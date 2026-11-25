@@ -1,0 +1,98 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cashflow categories open</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 24px; max-width:900px; line-height:1.5; }
+  .wrap { display:flex; gap:24px; align-items:flex-start; }
+  .col { width:330px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 12px; min-height:72px; }
+  .pro { color:#248a3d; } .con { color:#a05a00; }
+  .card { background:#fff; border-radius:20px; padding:14px 16px 14px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 22px rgba(0,0,0,.07); position:relative; overflow:hidden; }
+  .month { display:flex; justify-content:space-between; align-items:center; color:var(--ink3); }
+  .month span { background:#f0f0f4; color:var(--ink); border-radius:16px; padding:6px 14px; font-weight:600; font-size:14px; }
+  .seg { display:flex; background:#ececf1; border-radius:10px; padding:2px; margin:12px 0 10px; }
+  .seg div { flex:1; text-align:center; padding:6px 0; font-size:13.5px; font-weight:600; color:#6e6e73; border-radius:8px; }
+  .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .ring { width:150px; height:150px; margin:6px auto 4px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:conic-gradient(#1a9b4b 0 42%, #f4a340 42% 64%, #5b8def 64% 82%, #c56cf0 82% 92%, #c7c7cc 92% 100%); }
+  .ring .in { width:112px; height:112px; border-radius:50%; background:#fff; text-align:center; display:flex; flex-direction:column; justify-content:center; }
+  .ring .t { font-size:10.5px; color:var(--ink3); } .ring .v { font-size:15px; font-weight:700; } .ring .n { font-size:10.5px; color:var(--ink3); }
+  .dots { display:flex; justify-content:center; gap:6px; margin:8px 0 2px; } .dots i { width:6px; height:6px; border-radius:50%; background:#d1d1d6; } .dots i:first-child { background:#1c1c1e; }
+  .row { display:flex; align-items:center; gap:10px; padding:9px 0; }
+  .row + .row { border-top:1px solid var(--hair); }
+  .dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .nm { flex:1; font-size:15px; } .pc { width:40px; text-align:right; color:var(--ink3); font-size:13px; } .am { width:100px; text-align:right; font-variant-numeric:tabular-nums; font-size:15px; }
+  .rows { border-top:1px solid var(--hair); margin-top:8px; }
+  .pill { display:flex; align-items:center; justify-content:center; gap:6px; margin:10px auto 2px; width:max-content; font-size:13.5px; font-weight:600; color:var(--tint); background:#eef4ff; border-radius:14px; padding:6px 14px; }
+  .more { display:flex; justify-content:space-between; align-items:center; padding:10px 0 2px; border-top:1px solid var(--hair); font-size:14.5px; color:var(--tint); font-weight:600; }
+  .dim { position:absolute; inset:0; background:rgba(0,0,0,.28); border-radius:20px; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#fff; border-radius:18px 18px 20px 20px; padding:8px 16px 12px; box-shadow:0 -6px 18px rgba(0,0,0,.12); }
+  .grab { width:36px; height:5px; border-radius:3px; background:#d1d1d6; margin:0 auto 8px; }
+  .sh-h { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; } .sh-h b { font-size:16px; } .x { width:28px; height:28px; border-radius:50%; background:#efeff4; display:flex; align-items:center; justify-content:center; color:#555; font-size:13px; }
+  .tapnote { font-size:11.5px; color:var(--ink3); text-align:center; margin-top:6px; }
+</style></head><body>
+<h1>Cashflow chart: opening the category list on purpose</h1>
+<p class="sub">Today a tap anywhere on the chart card opens or closes the list below it, so a swipe between pages or a stray touch opens it, and closing it means finding the chart again. Each option below makes opening and closing a clear, separate control; the chart itself no longer toggles anything. Invented figures.</p>
+
+<div class="wrap">
+
+  <div class="col">
+    <p class="cap"><b>A</b> Show / Hide button</p>
+    <p class="note">A small button under the ring: <b>Categories ⌄</b> opens the list, <b>Hide ⌃</b> closes it. <span class="pro">Clear, can't open by accident.</span> <span class="con">One more control on the card.</span></p>
+    <div class="card">
+      <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+      <div class="seg"><div class="on">Expense</div><div>Income</div></div>
+      <div class="ring"><div class="in"><div class="t">Total spent</div><div class="v">Rp 8.400.000</div><div class="n">42 transactions</div></div></div>
+      <div class="dots"><i></i><i></i></div>
+      <div class="pill">Hide ⌃</div>
+      <div class="rows">
+        <div class="row"><span class="dot" style="background:#1a9b4b"></span><span class="nm">Groceries</span><span class="pc">42%</span><span class="am">3.528.000</span></div>
+        <div class="row"><span class="dot" style="background:#f4a340"></span><span class="nm">Eating out</span><span class="pc">22%</span><span class="am">1.848.000</span></div>
+        <div class="row"><span class="dot" style="background:#5b8def"></span><span class="nm">Transport</span><span class="pc">18%</span><span class="am">1.512.000</span></div>
+        <div class="row"><span class="dot" style="background:#c56cf0"></span><span class="nm">Shopping</span><span class="pc">10%</span><span class="am">840.000</span></div>
+        <div class="row"><span class="dot" style="background:#c7c7cc"></span><span class="nm">4 smaller</span><span class="pc">8%</span><span class="am">672.000</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>B</b> Top 3 always, "See all" for the rest</p>
+    <p class="note">The three biggest categories always sit under the ring; <b>See all 8 ›</b> opens the full list and turns into <b>Show less</b>. <span class="pro">Most useful at a glance, nothing hidden.</span> <span class="con">Card a little taller.</span></p>
+    <div class="card">
+      <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+      <div class="seg"><div class="on">Expense</div><div>Income</div></div>
+      <div class="ring"><div class="in"><div class="t">Total spent</div><div class="v">Rp 8.400.000</div><div class="n">42 transactions</div></div></div>
+      <div class="dots"><i></i><i></i></div>
+      <div class="rows">
+        <div class="row"><span class="dot" style="background:#1a9b4b"></span><span class="nm">Groceries</span><span class="pc">42%</span><span class="am">3.528.000</span></div>
+        <div class="row"><span class="dot" style="background:#f4a340"></span><span class="nm">Eating out</span><span class="pc">22%</span><span class="am">1.848.000</span></div>
+        <div class="row"><span class="dot" style="background:#5b8def"></span><span class="nm">Transport</span><span class="pc">18%</span><span class="am">1.512.000</span></div>
+      </div>
+      <div class="more"><span>See all 8</span><span>›</span></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>C</b> List in a sheet</p>
+    <p class="note">A <b>Categories</b> button opens the list as a sheet from the bottom; swipe down or ✕ closes it. <span class="pro">Chart card never changes size.</span> <span class="con">The list covers the page while open.</span></p>
+    <div class="card" style="height:520px">
+      <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+      <div class="seg"><div class="on">Expense</div><div>Income</div></div>
+      <div class="ring"><div class="in"><div class="t">Total spent</div><div class="v">Rp 8.400.000</div><div class="n">42 transactions</div></div></div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="sh-h"><b>November categories</b><span class="x">✕</span></div>
+        <div class="row"><span class="dot" style="background:#1a9b4b"></span><span class="nm">Groceries</span><span class="pc">42%</span><span class="am">3.528.000</span></div>
+        <div class="row"><span class="dot" style="background:#f4a340"></span><span class="nm">Eating out</span><span class="pc">22%</span><span class="am">1.848.000</span></div>
+        <div class="row"><span class="dot" style="background:#5b8def"></span><span class="nm">Transport</span><span class="pc">18%</span><span class="am">1.512.000</span></div>
+        <div class="row"><span class="dot" style="background:#c56cf0"></span><span class="nm">Shopping</span><span class="pc">10%</span><span class="am">840.000</span></div>
+        <div class="row"><span class="dot" style="background:#c7c7cc"></span><span class="nm">4 smaller</span><span class="pc">8%</span><span class="am">672.000</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<p class="sub" style="margin-top:22px">In every option, swiping the chart only turns its pages, and tapping a slice of the ring still opens that category. My pick: <b>B</b>.</p>
+</body></html>
