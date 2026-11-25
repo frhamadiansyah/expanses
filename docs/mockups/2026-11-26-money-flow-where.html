@@ -111,6 +111,15 @@
   </div>
 
 </div>
+
+<h2 style="font-size:17px;margin:34px 0 6px">After tapping: the same screen from all four</h2>
+<p class="sub" style="margin-bottom:14px">The phone turns sideways and the whole flow fills the screen: sources → Income → the parts → categories. ✕ goes back to where it was opened. Tapping a band opens those transactions.</p>
+<div style="width:860px;background:#1c1c1e;border-radius:40px;padding:18px;box-shadow:0 8px 24px rgba(0,0,0,.18)">
+  <div style="background:#fff;border-radius:26px;padding:14px 18px 10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span style="width:30px;height:30px;border-radius:50%;background:#f0f0f4;display:flex;align-items:center;justify-content:center;color:#555">✕</span><span style="font-size:14px;color:#8e8e93">November 2026 · where <b style="color:#1c1c1e">Rp 20.000.000</b> went</span><span style="width:30px"></span></div>
+    <svg id="full" width="790" height="340"></svg>
+  </div>
+</div>
 <script>
 const C={ess:'#0a84ff',life:'#e2b98a',debt:'#5cc08a',trip:'#9b7be0',inc:'#aeaeb2'};const TOTAL=20e6;
 const income=[['Salary',13e6],['Side job',5e6],['Affiliate',2e6]];
@@ -126,5 +135,36 @@ function mini(id,H){const svg=document.getElementById(id);const top=6;const S=st
  el(svg,'rect',{x:xs[1],y:I[0].y,width:6,height:I[0].h,rx:2,fill:'#8e8e93'});
  P.forEach((o,k)=>{el(svg,'rect',{x:xs[2],y:o.y,width:6,height:o.h,rx:2,fill:parts[k][2]});el(svg,'text',{x:xs[2]+10,y:o.y+o.h/2+3,'font-size':9.5,fill:'#3a3a3c'},parts[k][0]);});}
 mini('mini',224);mini('mini2',190);
+</script>
+<script>
+const F_C = { ess:'#0a84ff', life:'#e2b98a', debt:'#5cc08a', trip:'#9b7be0', inc:'#aeaeb2' };
+const F_fmt = v => (v/1e6).toLocaleString('id-ID',{maximumFractionDigits:1}) + 'jt';
+const F_TOTAL = 20000000;
+const F_income = [ ['Salary',13000000], ['Side job',5000000], ['Affiliate',2000000] ];
+const F_parts = [ ['Essential',9000000,F_C.ess], ['Lifestyle',5000000,F_C.life], ['Bali trip',4000000,F_C.trip], ['Debts & savings',2000000,F_C.debt] ];
+const F_cats = [ ['Groceries',3500000,0],['Bills',3000000,0],['Transport',2500000,0],['Eating out',3000000,1],['Shopping',2000000,1],['Bali trip',4000000,2],['Saved',1200000,3],['Loan',800000,3] ];
+const F_NS='http://www.w3.org/2000/svg';
+function F_el(svg,tag,a,txt){const e=document.createElementNS(F_NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;svg.appendChild(e);return e;}
+function F_stack(vals,top,height,gap){const t=vals.reduce((a,b)=>a+b,0);const sc=(height-gap*(vals.length-1))/t;let y=top;return vals.map(v=>{const o={y,h:v*sc};y+=o.h+gap;return o;});}
+function F_band(svg,x1,y1,h1,x2,y2,h2,col,op){const mx=(x1+x2)/2;F_el(svg,'path',{d:`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2} L${x2},${y2+h2} C${mx},${y2+h2} ${mx},${y1+h1} ${x1},${y1+h1} Z`,fill:col,'fill-opacity':op});}
+function F_bar(svg,x,o,col){F_el(svg,'rect',{x,y:o.y,width:7,height:Math.max(2,o.h),rx:2.5,fill:col});}
+function F_lab(svg,x,o,name,val,anchor,weight,fs){const cy=o.y+o.h/2;if(o.h<26){F_el(svg,'text',{x,y:cy+fs/2-1,'font-size':fs,'text-anchor':anchor,fill:'#1c1c1e','font-weight':weight},name+' ');F_el(svg,'text',{x:anchor==='start'?x+name.length*fs*0.52+6:x,y:cy+fs/2-1,'font-size':fs-1,'text-anchor':anchor,fill:'#8e8e93'},val);return;}F_el(svg,'text',{x,y:cy-1,'font-size':fs,'text-anchor':anchor,fill:'#1c1c1e','font-weight':weight},name);F_el(svg,'text',{x,y:cy+fs+1,'font-size':fs-1,'text-anchor':anchor,fill:'#8e8e93'},val);}
+function F_pour(svg,L,Lv,xL,R,Rv,xR,colourOf,op){let i=0,j=0,li=0,rj=0,ly=L[0].y,ry=R[0].y;const ls=L.map((o,k)=>o.h/Lv[k]),rs=R.map((o,k)=>o.h/Rv[k]);
+  while(i<L.length&&j<R.length){const take=Math.min(Lv[i]-li,Rv[j]-rj);const h1=take*ls[i],h2=take*rs[j];F_band(svg,xL,ly,h1,xR,ry,h2,colourOf(i,j),op);ly+=h1;ry+=h2;li+=take;rj+=take;
+    if(li>=Lv[i]-1){i++;li=0;if(i<L.length)ly=L[i].y;} if(rj>=Rv[j]-1){j++;rj=0;if(j<R.length)ry=R[j].y;}}}
+function F_draw(id,H,xs,fs,chip){const svg=document.getElementById(id);const top=30;
+ const S=F_stack(F_income.map(i=>i[1]),top,H,12), I=F_stack([F_TOTAL],top,H,0), P=F_stack(F_parts.map(p=>p[1]),top,H,12), K=F_stack(F_cats.map(c=>c[1]),top,H,8);
+ const [xS,xI,xP,xK]=xs;
+ F_pour(svg,S,F_income.map(i=>i[1]),xS+7,I,[F_TOTAL],xI,()=>F_C.inc,.22);
+ F_pour(svg,I,[F_TOTAL],xI+7,P,F_parts.map(p=>p[1]),xP,(i,j)=>F_parts[j][2],.30);
+ F_pour(svg,P,F_parts.map(p=>p[1]),xP+7,K,F_cats.map(c=>c[1]),xK,(i,j)=>F_parts[F_cats[j][2]][2],.42);
+ S.forEach(o=>F_bar(svg,xS,o,F_C.inc)); F_bar(svg,xI,I[0],'#8e8e93'); P.forEach((o,k)=>F_bar(svg,xP,o,F_parts[k][2])); K.forEach((o,k)=>F_bar(svg,xK,o,F_parts[F_cats[k][2]][2]));
+ S.forEach((o,k)=>F_lab(svg,xS-5,o,F_income[k][0],F_fmt(F_income[k][1]),'end',600,fs));
+ F_el(svg,'text',{x:xI+3,y:top-14,'font-size':fs,'text-anchor':'middle','font-weight':700,fill:'#1c1c1e'},'Income '+F_fmt(F_TOTAL));
+ P.forEach((o,k)=>{const cy=o.y+o.h/2;const w=F_parts[k][0].length*(fs*0.56)+10;F_el(svg,'rect',{x:xP-w-3,y:cy-13,width:w,height:28,rx:7,fill:'#fff','fill-opacity':.94});F_lab(svg,xP-7,o,F_parts[k][0],Math.round(F_parts[k][1]/F_TOTAL*100)+'%','end',600,fs);});
+ K.forEach((o,k)=>F_lab(svg,xK+11,o,F_cats[k][0],F_fmt(F_cats[k][1]),'start',400,fs));
+}
+
+F_draw('full',300,[80,250,450,600],12);
 </script>
 </body></html>
