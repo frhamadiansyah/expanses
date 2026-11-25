@@ -82,9 +82,83 @@ export function payerChoices(view: SharedEventView): { personId: string; label: 
     .map((p) => ({ personId: p.personId, label: p.isMe ? `${p.name} (this phone)` : p.name }));
 }
 
-export function splitSummary(draft: SharedExpenseDraft): string {
+/** The people who may be named as having paid, other than this phone's: in the event, and without the app (R13). */
+export function paidBySomeoneElse(view: SharedEventView): { personId: string; name: string }[] {
+  return live(view)
+    .filter((p) => !p.isMe && !p.hasApp)
+    .map((p) => ({ personId: p.personId, name: p.name }));
+}
+
+/** The Split row's words (owner's mockup, 26 Nov 2026): "Equally · 3", "By amount · 2". */
+export function splitSummary(draft: Pick<SharedExpenseDraft, 'splitMode' | 'ticked' | 'amounts'>): string {
   const count = draft.splitMode === 'equal' ? draft.ticked.length : Object.values(draft.amounts).filter((v) => v.trim()).length;
-  return `${draft.splitMode === 'equal' ? 'Equal' : 'By amount'} · ${count} ${count === 1 ? 'person' : 'people'}`;
+  return `${draft.splitMode === 'equal' ? 'Equally' : 'By amount'} · ${count}`;
+}
+
+/**
+ * What the Add form holds for a shared event beyond its own fields (owner, 26 Nov 2026: one form, a shared event changes
+ * a few rows' words). The amount, its currency, the charged figure, the note, the date and the account stay the form's
+ * own, so None brings the form back with them; these are the event's alone.
+ */
+export interface SharedExtra {
+  eventId: string;
+  /** The payer's person id: this phone's person, or a person without the app. */
+  payer: string;
+  rate: string;
+  splitMode: 'equal' | 'amounts';
+  ticked: string[];
+  amounts: Record<string, string>;
+  /** One of the event's own categories: never a workspace's. */
+  categoryId: string;
+}
+
+/** A shared event just picked on the Add form: this person pays, everyone still in it shares equally, no category yet. */
+export function freshSharedExtra(view: SharedEventView, currency: string, categoryId: string | null = null): SharedExtra {
+  const empty = emptySharedDraft(view, '');
+  return {
+    eventId: view.eventId,
+    payer: empty.payer,
+    rate: currency === view.currency ? '1' : '',
+    splitMode: empty.splitMode,
+    ticked: empty.ticked,
+    amounts: {},
+    categoryId: categoryId ?? '',
+  };
+}
+
+/** The fields of the Add form a shared expense is read from. */
+export interface SharedFormFields {
+  occurredOn: string;
+  description: string;
+  amount: string;
+  currency: string;
+  moneyId: string;
+  cardId: string;
+  chargedAmount: string;
+}
+
+/**
+ * The Add form, read as the shared card's draft: what `sharedDraftToInput` checks and sends, exactly as the shared card
+ * sent it. Paid by someone else uses none of this person's accounts and nothing was charged to one, so the account the
+ * form still holds (for None to bring back) is left out here.
+ */
+export function sharedDraftOf(form: SharedFormFields, extra: SharedExtra, view: SharedEventView): SharedExpenseDraft {
+  const mine = extra.payer === view.me;
+  return {
+    occurredOn: form.occurredOn,
+    note: form.description,
+    amount: form.amount,
+    currency: form.currency || view.currency,
+    rate: extra.rate,
+    payer: extra.payer,
+    accountId: mine ? form.moneyId : '',
+    cardId: mine ? form.cardId : '',
+    charged: mine ? form.chargedAmount : '',
+    splitMode: extra.splitMode,
+    ticked: extra.ticked,
+    amounts: extra.amounts,
+    categoryId: extra.categoryId,
+  };
 }
 
 /**

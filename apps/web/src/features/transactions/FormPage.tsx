@@ -4,7 +4,7 @@ import { eventPostingOf, linkEventItem, listTransactions, ownerScope } from '@ex
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router';
 import { originHref } from '../../app/from-search';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { Card, RowHint } from '../../ui';
@@ -12,7 +12,7 @@ import { PushedTitle, SCREEN } from '../../ui/native';
 import { buyRefusal, buySeed, coverTarget, eventOpening, isNothingLeft } from '../events/buy-item';
 import { useEventPlan, useEvents } from '../events/queries';
 import { useSharedEventPlan, useSharedEventView } from '../events/shared-queries';
-import { EventChip, useEventModeState } from '../events/EventMode';
+import { useEventModeState } from '../events/EventMode';
 import { addInCurrency, eventModeApplies, opensInEventMode } from '../events/event-mode';
 import { useIsBookShared } from '../../lib/queries';
 import { isEditable } from './draft';
@@ -43,24 +43,24 @@ export function NewTransactionRoute() {
   const { mode, account, to, item, expense, ws: tab, amount, note, date, partner, pay, fixed, purchases, start, end, today } = search;
   /*
    * Event mode (screen 3): a new purchase opens with the event already set, the amount in its "Add in" currency. Read
-   * once the mode is settled, as the card reads its seed once. ✕ on the chip leaves this one transaction out.
+   * once the mode is settled, as the card reads its seed once. ✕ on the chip leaves this one transaction out: the card
+   * takes the event off its Event row.
    */
   const eventModeState = useEventModeState();
-  const [leftOut, setLeftOut] = useState(false);
   // A private event never fills in a shared workspace's spending (sync gaps D1); a shared one, which it moves into, does.
   const bookShared = useIsBookShared();
-  const inMode = eventModeState.active && !leftOut && opensInEventMode(search) && eventModeApplies(eventModeState.active, bookShared) ? eventModeState.active : null;
+  const inMode = eventModeState.active && opensInEventMode(search) && eventModeApplies(eventModeState.active, bookShared) ? eventModeState.active : null;
   // Pinned only when "Add in" is not the workspace's own currency, or the event has its own (fix round 1, M4).
   const modeCurrency = addInCurrency(inMode, ws.baseCurrency);
-  // A shared event is recorded on its own card, exactly as picking it on the Event row opens it (shared events §6).
+  // A shared event opens the Add form with it picked, exactly as picking it on the Event row does (owner, 26 Nov 2026).
   const modeShared = inMode?.shared ? inMode : null;
   const event = search.event ?? modeShared?.event.id;
   const currency = search.currency ?? (modeShared ? (modeCurrency ?? undefined) : undefined);
   const events = useEvents();
   /*
-   * A shared event is recorded on its own card (shared events §6, R14): Paid by, Split, its categories, its rate. Read
-   * before anything is drawn, because which card opens is the answer; an event that is not shared reads null here and
-   * opens the workspace card exactly as before (D10). Its plan is the shared plan, for "Buy it now".
+   * A shared event: read before anything is drawn, because a saved expense of one opens its own card, and a new one the
+   * Add form with the event's rows; an event that is not shared reads null here and opens the workspace card exactly as
+   * before (D10). Its plan is the shared plan, for "Buy it now".
    */
   const shared = useSharedEventView(event ?? null);
   const sharedPlan = useSharedEventPlan(event && item && shared.data ? event : null);
@@ -126,36 +126,53 @@ export function NewTransactionRoute() {
     // Save and Back land on the event, which is where a shared expense is read; Save takes this screen's place.
     // Opened by event mode rather than from the event, Save goes back wherever the form was opened from.
     const toEvent = modeShared ? back : () => void navigate({ to: '/events/$eventId', params: { eventId: event }, replace: true });
-    const bought = item ? (sharedPlan.data?.lines ?? []).flatMap((line) => line.items).find((row) => row.id === item) : undefined;
-    // An expense deleted meanwhile — on this phone or another — is not opened as a new one: it says so, and Back leaves.
-    if (expense && !view.expenses.some((e) => e.expenseId === expense && !e.voided)) {
+    if (expense) {
+      // An expense deleted meanwhile — on this phone or another — is not opened as a new one: it says so, and Back leaves.
+      if (!view.expenses.some((e) => e.expenseId === expense && !e.voided)) {
+        return (
+          <div className={SCREEN}>
+            <PushedTitle title="Edit transaction" back="Back" onBack={back} />
+            <Card>That expense was deleted.</Card>
+          </div>
+        );
+      }
+      // A saved shared expense is changed on its own card, its event fixed (owner, 26 Nov 2026).
       return (
         <div className={SCREEN}>
-          <PushedTitle title="Edit transaction" back="Back" onBack={back} />
-          <Card>That expense was deleted.</Card>
+          <SharedExpenseCard view={view} expenseId={expense} onBack={back} onDone={toEvent} />
         </div>
       );
     }
+    /*
+     * A new one is the Add form with the shared event picked (owner, 26 Nov 2026): the same layout as any expense, its
+     * rows in the event's words, the Event row a way to another event or None. "Buy it now" fills it from the plan
+     * item; event mode puts its chip on top, whose ✕ takes the event off, here, and leaves the plain form.
+     */
+    const bought = item ? (sharedPlan.data?.lines ?? []).flatMap((line) => line.items).find((row) => row.id === item) : undefined;
     return (
       <div className={SCREEN}>
-        <SharedExpenseCard
-          view={view}
-          {...(expense ? { expenseId: expense } : {})}
-          {...(bought ? { itemId: bought.id, title: `Pay ${bought.name}`, seed: { note: bought.name, amount: minorToMajorString(bought.estimateMinor, view.currency), categoryId: bought.categoryId } } : {})}
-          {...(!bought && !expense && (amount || note || date || currency || (modeShared && account))
-            ? {
-                seed: {
-                  note: note ?? '',
-                  amount: amount ?? '',
-                  categoryId: null,
+        <TransactionCard
+          full
+          key={`shared-${event}`}
+          title={bought ? `Pay ${bought.name}` : newScreenTitle({ mode: 'expense' })}
+          label="Add a transaction"
+          mode="expense"
+          seed={{
+            eventId: event,
+            // An account's Spend, in event mode: that account pays (fix round 1).
+            ...(modeShared && account ? { moneyId: account } : {}),
+            ...(bought
+              ? { description: bought.name, amount: minorToMajorString(bought.estimateMinor, view.currency), currency: view.currency }
+              : {
+                  ...(amount ? { amount } : {}),
+                  ...(note ? { description: note } : {}),
                   ...(currency ? { currency } : {}),
                   ...(date ? { occurredOn: date } : {}),
-                  // An account's Spend, in event mode: that account pays (fix round 1).
-                  ...(modeShared && account ? { accountId: account } : {}),
-                },
-              }
-            : {})}
-          {...(modeShared ? { top: <EventChip name={modeShared.event.name} sharedWith={modeShared.shared!.people.map((person) => person.name)} onRemove={() => setLeftOut(true)} /> } : {})}
+                }),
+          }}
+          {...(bought ? { sharedSeed: { itemId: bought.id, categoryId: bought.categoryId } } : {})}
+          {...(modeShared ? { eventChip: { eventId: modeShared.event.id, name: modeShared.event.name, sharedWith: modeShared.shared!.people.map((person) => person.name) } } : {})}
+          defaultPaidWith={!(modeShared && account)}
           onBack={back}
           onDone={toEvent}
         />
@@ -193,8 +210,7 @@ export function NewTransactionRoute() {
           payCard={!!paying}
           {...(paysPurchases ? { paysPurchases } : {})}
           // The tab bar's + leaves Trade for the plain Add form, so the card is built afresh rather than keeping the trade draft.
-          // Leaving a shared event's card by its chip's ✕ builds the plain card afresh too.
-          key={trading ? 'trade' : paying ? `pay-${paying}` : leftOut ? 'add-left-out' : 'add'}
+          key={trading ? 'trade' : paying ? `pay-${paying}` : 'add'}
           seed={paying ? (statementAddress ? statementPaySeed(paying, statementPay.purchases, statementPay.currency) : cardPaySeed(paying, amount)) : {
             moneyId: account,
             toId: to,

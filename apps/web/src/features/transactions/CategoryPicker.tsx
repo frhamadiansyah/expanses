@@ -58,10 +58,10 @@ export interface EventCategoryChoice {
 }
 
 /** The drawing an event category was given, from the same bundled set the tree's categories draw from. */
-export function EventCategoryGlyph({ icon }: { icon: string | null }) {
+export function EventCategoryGlyph({ icon, tone }: { icon: string | null; tone?: 'fill' | 'trip' }) {
   const Icon = (icon ? ICONS[icon] : undefined) ?? Tag;
   return (
-    <RowGlyph>
+    <RowGlyph tone={tone}>
       <Icon size={15} />
     </RowGlyph>
   );

@@ -9,13 +9,15 @@ import { optionLabel } from '../../ui/native';
  * The approved mockup (Option B) draws an emoji per row; the kit draws a Lucide glyph in a tinted circle, so every
  * glyph here is a Lucide one and every colour a kit token — the same row in the dark as in the light.
  */
-export function RowGlyph({ children, tone = 'fill' }: { children: ReactNode; tone?: 'fill' | 'plain' }) {
+export function RowGlyph({ children, tone = 'fill' }: { children: ReactNode; tone?: 'fill' | 'plain' | 'trip' }) {
   return (
     <span
       aria-hidden
       className={cx(
-        'flex h-7 w-7 items-center justify-center rounded-full text-[var(--ph-ink-2)]',
-        tone === 'fill' ? 'bg-[var(--ph-fill)]' : 'bg-transparent',
+        'flex h-7 w-7 items-center justify-center rounded-full',
+        // `trip`: a row a shared event changed (owner, 26 Nov 2026) — the event purple on its own panel.
+        tone === 'trip' ? 'bg-[var(--ph-trip-panel)] text-[var(--ph-trip)]' : 'text-[var(--ph-ink-2)]',
+        tone === 'fill' ? 'bg-[var(--ph-fill)]' : tone === 'plain' ? 'bg-transparent' : '',
       )}
     >
       {children}
