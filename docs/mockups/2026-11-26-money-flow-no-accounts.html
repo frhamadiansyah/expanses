@@ -1,0 +1,84 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Money flow</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1000px; line-height:1.5; }
+  .wrap { display:flex; gap:28px; align-items:flex-start; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 12px; max-width:360px; min-height:54px; }
+  .card { background:#fff; border-radius:20px; padding:14px 14px 12px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 22px rgba(0,0,0,.07); }
+  .month { display:flex; justify-content:space-between; align-items:center; color:var(--ink3); margin-bottom:10px; }
+  .month span { background:#f0f0f4; color:var(--ink); border-radius:16px; padding:6px 14px; font-weight:600; font-size:14px; }
+  .title { text-align:center; color:var(--ink3); font-size:13.5px; margin-bottom:6px; } .title b { color:var(--ink); }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+  .foot { font-size:11.5px; color:var(--ink3); text-align:center; margin-top:4px; }
+</style></head><body>
+<h1>Money flow, without accounts</h1>
+<p class="sub">Where the month's income came from and where it went, as bands whose thickness is the money. No bank or card names. Two ways to draw it on the phone; tapping a band would open those transactions. Invented figures: income Rp 20.000.000.</p>
+<div class="wrap">
+  <div>
+    <p class="cap"><b>1</b> Income → the parts → categories</p>
+    <p class="note">One income bar on the left, split into the same Essential / Lifestyle / trip / Debts &amp; savings as the Income page, then each part into its categories.</p>
+    <div class="card" style="width:380px">
+      <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+      <div class="title">Where <b>Rp 20.000.000</b> went</div>
+      <svg id="s1" width="352" height="430"></svg>
+      <div class="foot">Tap a band to see its transactions</div>
+    </div>
+  </div>
+  <div>
+    <p class="cap"><b>2</b> Where income came from → the parts</p>
+    <p class="note">Income sources on the left (Salary, Freelance, Affiliate), the parts on the right. Tapping a part opens its categories.</p>
+    <div class="card" style="width:380px">
+      <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+      <div class="title">Where <b>Rp 20.000.000</b> went</div>
+      <svg id="s2" width="352" height="430"></svg>
+      <div class="foot">Tap a band to see its transactions</div>
+    </div>
+  </div>
+</div>
+<script>
+const C = { ess:'#0a84ff', life:'#e2b98a', debt:'#5cc08a', trip:'#9b7be0', inc:'#aeaeb2' };
+const fmt = v => (v/1e6).toLocaleString('id-ID',{maximumFractionDigits:1}) + 'jt';
+const TOTAL = 20000000;
+const income = [ ['Salary',13000000], ['Freelance',5000000], ['Affiliate',2000000] ];
+const parts = [ ['Essential',9000000,C.ess], ['Lifestyle',5000000,C.life], ['Bali trip',4000000,C.trip], ['Debts & savings',2000000,C.debt] ];
+const cats = [
+  ['Groceries',3500000,0],['Bills',3000000,0],['Transport',2500000,0],
+  ['Eating out',3000000,1],['Shopping',2000000,1],
+  ['Bali trip',4000000,2],
+  ['Saved',1200000,3],['Loan',800000,3],
+];
+const NS='http://www.w3.org/2000/svg';
+function el(svg,tag,a,txt){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;svg.appendChild(e);return e;}
+function stack(vals,top,height,gap){const t=vals.reduce((a,b)=>a+b,0);const sc=(height-gap*(vals.length-1))/t;let y=top;return vals.map(v=>{const o={y,h:v*sc};y+=o.h+gap;return o;});}
+function band(svg,x1,y1,h1,x2,y2,h2,col,op){const mx=(x1+x2)/2;el(svg,'path',{d:`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2} L${x2},${y2+h2} C${mx},${y2+h2} ${mx},${y1+h1} ${x1},${y1+h1} Z`,fill:col,'fill-opacity':op});}
+function bar(svg,x,o,col){el(svg,'rect',{x,y:o.y,width:7,height:Math.max(2,o.h),rx:2.5,fill:col});}
+function lab(svg,x,o,name,val,anchor,weight){const cy=o.y+o.h/2;el(svg,'text',{x,y:cy-1,'font-size':11,'text-anchor':anchor,fill:'#1c1c1e','font-weight':weight},name);el(svg,'text',{x,y:cy+12,'font-size':10,'text-anchor':anchor,fill:'#8e8e93'},val);}
+/* Money is poured top to bottom, so bands never cross. */
+function pour(svg,L,Lv,xL,R,Rv,xR,colourOf,op){let i=0,j=0,li=0,rj=0,ly=L[0].y,ry=R[0].y;const ls=L.map((o,k)=>o.h/Lv[k]),rs=R.map((o,k)=>o.h/Rv[k]);
+  while(i<L.length&&j<R.length){const take=Math.min(Lv[i]-li,Rv[j]-rj);const h1=take*ls[i],h2=take*rs[j];band(svg,xL,ly,h1,xR,ry,h2,colourOf(i,j),op);ly+=h1;ry+=h2;li+=take;rj+=take;
+    if(li>=Lv[i]-1){i++;li=0;if(i<L.length)ly=L[i].y;} if(rj>=Rv[j]-1){j++;rj=0;if(j<R.length)ry=R[j].y;}}}
+// 1: Income -> parts -> categories
+(function(){const svg=document.getElementById('s1');const top=8,H=404;
+ const I=stack([TOTAL],top,H,0), P=stack(parts.map(p=>p[1]),top,H,14), K=stack(cats.map(c=>c[1]),top,H,7);
+ const x0=56,x1=170,x2=262;
+ pour(svg,I,[TOTAL],x0+7,P,parts.map(p=>p[1]),x1,(i,j)=>parts[j][2],.30);
+ pour(svg,P,parts.map(p=>p[1]),x1+7,K,cats.map(c=>c[1]),x2,(i,j)=>parts[cats[j][2]][2],.42);
+ bar(svg,x0,I[0],C.inc); P.forEach((o,k)=>bar(svg,x1,o,parts[k][2])); K.forEach((o,k)=>bar(svg,x2,o,parts[cats[k][2]][2]));
+ lab(svg,x0-6,I[0],'Income',fmt(TOTAL),'end',600);
+ P.forEach((o,k)=>{const cy=o.y+o.h/2;const w=parts[k][0].length*6.2+12;el(svg,'rect',{x:x1-w-4,y:cy-12,width:w,height:28,rx:7,fill:'#fff','fill-opacity':.92});lab(svg,x1-8,o,parts[k][0],Math.round(parts[k][1]/TOTAL*100)+'%','end',600);});
+ K.forEach((o,k)=>lab(svg,x2+12,o,cats[k][0],fmt(cats[k][1]),'start',400));
+})();
+// 2: sources -> parts
+(function(){const svg=document.getElementById('s2');const top=8,H=404;
+ const L=stack(income.map(i=>i[1]),top,H,14), R=stack(parts.map(p=>p[1]),top,H,14);
+ const xL=80,xR=232;
+ pour(svg,L,income.map(i=>i[1]),xL+7,R,parts.map(p=>p[1]),xR,(i,j)=>parts[j][2],.34);
+ L.forEach(o=>bar(svg,xL,o,C.inc)); R.forEach((o,k)=>bar(svg,xR,o,parts[k][2]));
+ L.forEach((o,k)=>lab(svg,xL-6,o,income[k][0],fmt(income[k][1]),'end',600));
+ R.forEach((o,k)=>lab(svg,xR+12,o,parts[k][0]+' ›',Math.round(parts[k][1]/TOTAL*100)+'% · '+fmt(parts[k][1]),'start',600));
+})();
+</script>
+</body></html>
