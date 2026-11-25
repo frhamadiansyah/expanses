@@ -9,7 +9,7 @@ import { usePhone } from '../../app/use-phone';
 import { useApp } from '../../app/context';
 import { useInvalidateAll } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
-import { ToastCard } from '../../ui/UndoToast';
+import { ToastCard, UndoToast } from '../../ui/UndoToast';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
 import { ActionRow, EARLIER, GlyphButton, Line, StepperRow, SUBTITLE, TITLE } from './rows';
 import { WorkspaceBadge } from '../workspaces/WorkspaceBadge';
@@ -136,6 +136,11 @@ export function StatementPanel({
   // What the card's payments cover, oldest first: worked out by the ledger with the statement, never stored.
   const cover = useMemo<ReadonlyMap<string, LineCover>>(() => (statement.data ? statementCover(statement.data) : new Map()), [statement.data]);
   const coveredWhole = (line: StatementLine) => cover.get(line.key)?.whole === true;
+  // Covered in part (a lump payment, or a payment for part of it): still to pay, drawn half paid.
+  const partPaid = (line: StatementLine) => {
+    const covered = cover.get(line.key);
+    return !!covered && !covered.whole && covered.coveredMinor > 0;
+  };
   /*
    * An instalment of a plan with no purchase (0124): its ✓ is the plan's Paid list's. Ticked, it and every one before it
    * are paid; only the latest ticked can be unticked, which leaves the ones before it paid.
@@ -170,6 +175,8 @@ export function StatementPanel({
   const assignable = (line: StatementLine) => line.spending && !line.instalment?.noPurchase && plastic.length > 1 && !plastic.some((piece) => piece.id === line.cardId);
   const lines = statement.data?.lines ?? [];
   const chosen = lines.filter((line) => selected.has(line.transactionId) && payable(line));
+  // What is left to pay of each, as Pay counts it: a purchase a payment covered in part owes only the rest.
+  const chosenTotal = chosen.reduce((total, line) => total + (cover.get(line.key)?.leftMinor ?? line.owedMinor), 0);
   // Payments are kept off the list (owner, 21 Nov 2026): it holds what was charged and money back. Paid opens them.
   const shown = lines.filter((line) => !isPaymentLine(line));
   // One statement, split by card when the account carries more than one, the way the bank prints it.
@@ -179,6 +186,46 @@ export function StatementPanel({
   // Ticking a plan's instalment ticks it and every one before it, as its Paid list does.
   const markPaidOff = (line: StatementLine) =>
     void run(() => (planRow(line) ? setPlanPaidSoFar(database, ws, line.instalment!.planId, line.instalment!.number) : setSettledBeforeApp(database, ws, line.transactionId, true)));
+
+  /*
+   * Paid off for every ticked purchase at once (owner, 25 Nov 2026): the select bar's ✓ beside Pay. It marks what one
+   * row's swipe would — a purchase settled before the app, a plan's instalment ticked with every one before it — and
+   * ticked rows already paid cannot be ticked, so there is nothing to take back here but this. Undo puts them back.
+   */
+  const [paidUndo, setPaidUndo] = useState<{ text: string; purchases: string[]; plans: { planId: string; was: number }[] } | null>(null);
+  function markChosenPaidOff(targets: StatementLine[]) {
+    if (targets.length === 0) return;
+    const purchases = targets.filter((line) => !planRow(line)).map((line) => line.transactionId);
+    const plans = new Map<string, { to: number; was: number }>();
+    for (const line of targets.filter(planRow)) {
+      const plan = line.instalment!;
+      const seen = plans.get(plan.planId);
+      plans.set(plan.planId, { to: Math.max(seen?.to ?? 0, plan.number), was: plan.paidSoFar ?? 0 });
+    }
+    let done = false;
+    void run(async () => {
+      for (const id of purchases) await setSettledBeforeApp(database, ws, id, true);
+      for (const [planId, plan] of plans) await setPlanPaidSoFar(database, ws, planId, plan.to);
+      done = true;
+    }).then(() => {
+      if (!done) return;
+      setSelected(new Set());
+      setPaidUndo({
+        text: `${targets.length} ${targets.length === 1 ? 'purchase' : 'purchases'} paid off`,
+        purchases,
+        plans: [...plans].map(([planId, plan]) => ({ planId, was: plan.was })),
+      });
+    });
+  }
+  const undoPaidOff = () => {
+    const undo = paidUndo;
+    setPaidUndo(null);
+    if (!undo) return;
+    void run(async () => {
+      for (const id of undo.purchases) await setSettledBeforeApp(database, ws, id, false);
+      for (const plan of undo.plans) await setPlanPaidSoFar(database, ws, plan.planId, plan.was);
+    });
+  };
 
   async function run(work: () => Promise<unknown>) {
     setError(null);
@@ -308,10 +355,14 @@ export function StatementPanel({
         onChange={() => toggle(line.transactionId)}
         aria-label={`Pay ${line.description}`}
       />
-      {/* A line picked to pay is an ink ring with a ✓, not filled. */}
+      {/* A line picked to pay is an ink ring with a ✓, not filled. One paid in part is half filled green until picked. */}
       <span
         aria-hidden
-        className="flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[var(--ph-ink-3)] text-transparent peer-checked:border-[var(--ph-ink)] peer-checked:text-[var(--ph-ink)] peer-disabled:opacity-60"
+        {...(partPaid(line) ? { 'data-testid': 'statement-part-paid' } : {})}
+        className={cx(
+          'flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[var(--ph-ink-3)] text-transparent peer-checked:border-[var(--ph-ink)] peer-checked:bg-none peer-checked:text-[var(--ph-ink)] peer-disabled:opacity-60',
+          partPaid(line) && 'border-[var(--ph-up)] bg-[linear-gradient(90deg,var(--ph-up)_50%,transparent_50%)]',
+        )}
       >
         <Check size={11} strokeWidth={3.5} aria-hidden />
       </span>
@@ -339,11 +390,13 @@ export function StatementPanel({
     // An instalment row names the purchase's category, as a purchase row on Cashflow does; its "1 of 12" is a pill.
     if (line.instalment) out.push([categoryNameOf(line.instalment.categoryId), 'instalment'].filter(Boolean).join(' · '));
     if (line.convertedTo) out.push(`converted to ${line.convertedTo.months} months, billed monthly`);
-    // How a paid line was paid is in its ✓'s bubble; part covered says how much is left to pay.
+    // How a paid line was paid is in its ✓'s bubble; one paid in part (its half-filled ring) says what is left to pay,
+    // first, so a phone's narrow row never cuts it off.
     const covered = cover.get(line.key);
-    if (covered && !covered.whole && covered.coveredMinor > 0) out.push(`${money(covered.coveredMinor)} covered, ${money(covered.leftMinor)} left`);
+    if (covered && !covered.whole && covered.coveredMinor > 0) out.unshift(<span data-testid="statement-left" className="text-[var(--ph-warn-ink)]">{money(covered.leftMinor)} left</span>);
     // A payment made for chosen purchases says so, so a batch can be told from a bill payment.
     if (line.settles > 0) out.push(`for ${line.settles} purchase${line.settles === 1 ? '' : 's'}`);
+    else if (line.paysPartOf) out.push('for part of a purchase');
     if (!grouped && last4(line.cardId)) out.push(<span className="tabular font-semibold">···· {last4(line.cardId)}</span>);
     const tag = tagFor(line);
     if (tag) out.push(tag);
@@ -609,7 +662,7 @@ export function StatementPanel({
     const subtitle = [
       day(line.occurredOn),
       entry.refund ? 'counts as paid' : from ? `from ${from}` : null,
-      line.settles > 0 ? `for ${line.settles} purchase${line.settles === 1 ? '' : 's'}` : null,
+      line.settles > 0 ? `for ${line.settles} purchase${line.settles === 1 ? '' : 's'}` : line.paysPartOf ? 'for part of a purchase' : null,
       entry.countedMinor < entry.wholeMinor ? `part of ${money(entry.wholeMinor)}` : null,
       line.postedOn ? `posted ${day(line.postedOn)}` : null,
     ]
@@ -873,13 +926,19 @@ export function StatementPanel({
           <button type="button" aria-label="Clear" disabled={busy} onClick={() => setSelected(new Set())} className={`${SELECT_CIRCLE} text-[var(--ph-ink-2)]`}>
             <X size={19} aria-hidden />
           </button>
-          <span aria-live="polite" className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold text-[var(--ph-ink)]">
-            {chosen.length} selected
+          {/* The ticked purchases' total, what Pay would pay, rather than how many (owner, 25 Nov 2026); the count stays for a reader. */}
+          <span aria-live="polite" aria-label={`${money(chosenTotal)}, ${chosen.length} selected`} className="tabular min-w-0 flex-1 truncate text-center text-[17px] font-semibold text-[var(--ph-ink)]">
+            {money(chosenTotal)}
           </span>
           {/*
             Pay as the card's own Pay glyph, a circle matching Clear: the name stays for screen readers. It opens the
             same "Pay credit card" screen as the card's Pay, the ticked purchases listed under it (owner, 17 Nov 2026).
           */}
+          {chosen.some(settleable) && (
+            <button type="button" aria-label="Paid off" disabled={busy} onClick={() => markChosenPaidOff(chosen.filter(settleable))} className={`${SELECT_CIRCLE} text-[var(--ph-tint)] disabled:text-[var(--ph-ink-3)]`}>
+              <CircleCheck size={20} aria-hidden />
+            </button>
+          )}
           <button type="button" aria-label="Pay" disabled={busy} onClick={() => void navigate(statementPayLink(card.id, cycle, today, chosen.map((line) => line.transactionId)))} className={`${SELECT_CIRCLE} text-[var(--ph-tint)] disabled:text-[var(--ph-ink-3)]`}>
             <Banknote size={20} aria-hidden />
           </button>
@@ -888,6 +947,7 @@ export function StatementPanel({
 
       <ErrorBox error={error ?? statement.error} />
       {noteShown && note && <ToastCard text={note} />}
+      {paidUndo && <UndoToast icon="paid" testId="statement-paid-off-toast" text={paidUndo.text} onUndo={undoPaidOff} onDone={() => setPaidUndo(null)} />}
     </div>
   );
 }

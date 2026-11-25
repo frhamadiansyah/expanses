@@ -100,6 +100,7 @@ import { DuplicateTransactionRoute, EditTransactionRoute, NewTransactionRoute } 
 import { OneLinePage } from '../features/transactions/OneLinePage';
 import { newTransactionSearch } from '../features/transactions/new-search';
 import { statementSearch } from '../features/cards/statement-dates';
+import { trackOpeners } from './opened-from';
 import { MoneyFlowPage, moneyFlowSearch } from '../features/transactions/MoneyFlow';
 import { PasteListPage } from '../features/transactions/PasteListPage';
 import { ReceiptSplitPage } from '../features/transactions/ReceiptSplitPage';
@@ -642,6 +643,7 @@ const routeTree = buildRoutes(mainRoot);
 
 export const router = createRouter({ routeTree });
 trackOrigin(router);
+trackOpeners(router);
 
 /**
  * The page under a Mac form's panel (option C, owner 2026-11-23): the same pages in a router of their own, held at the

@@ -386,7 +386,8 @@ export function DesktopBills() {
                       <GroupHead title={group.title} span={span} />
                       {group.rows.map((bill) => (
                         <BillTableRow
-                          key={bill.id}
+                          // A bill by weeks is in a month once for each of its dates: each is a row of its own.
+                          key={`${bill.id}:${dueOf(bill)}`}
                           cols={cols}
                           bill={bill}
                           today={today}

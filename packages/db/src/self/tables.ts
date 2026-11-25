@@ -103,6 +103,7 @@ const REPLICATE: readonly string[] = [
   'card_fee_waivers',
   'card_identity',
   'card_installments',
+  'card_part_payments',
   'card_postings',
   'card_settlements',
   'card_statement_settings',
@@ -229,6 +230,8 @@ const SETTINGS_PREFIXES: readonly (readonly [string, SelfClass])[] = [
   ['repair.', 'seat'],
   // this install's own
   ['sync.', 'device'],
+  // a one-off upkeep a migration asks this install's open to do on its own copy (0131)
+  ['upkeep.', 'device'],
   ['last_backup_at', 'device'],
   ['icloud_backup', 'device'],
   ['fx.recalc_failures', 'device'],

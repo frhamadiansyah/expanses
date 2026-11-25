@@ -10,7 +10,7 @@ import { checkDueCapTx, type DueCap, dueCapForEdit, relinkDueMonthTx } from './g
 import { transactionPointActuals } from '../schema-points';
 import { captureCardChangingTx, captureReorderingTx, captureVoidingTx, capturePostedTx, type PaidFrom, splitRefusalTx } from '../sync/capture';
 import { billPayments, expenseTemplates } from '../schema-recurring';
-import { BILL_MONTH, billTablesExist } from './bill-months';
+import { BILL_KEY, billTablesExist } from './bill-months';
 import { notMonthlyBillPaymentsOf } from './bill-repeat';
 import { dayOrderExists } from './day-order-column';
 import { debitTotal, exactExists, exactFitsPosting, exactForLinesTx, isExactFigure } from './exact-column';
@@ -402,7 +402,8 @@ export async function postTransactionTx(tx: Db, ws: WorkspaceContext, given: Pos
   }
   const mcc = input.mcc ?? null;
   if (mcc !== null && !isMcc(mcc)) throw new LedgerError('INVALID_MCC', `An MCC is four digits, got "${mcc}"`);
-  if (input.billMonth != null && !BILL_MONTH.test(input.billMonth)) {
+  // A bill's month, or a weekly bill's day (2026-11-25).
+  if (input.billMonth != null && !BILL_KEY.test(input.billMonth)) {
     throw new LedgerError('INVALID_BILL_MONTH', `A bill month is YYYY-MM, got "${input.billMonth}"`);
   }
   const exact = input.exactHundredths ?? null;
@@ -579,7 +580,7 @@ async function writeBillLinksTx(tx: Db, ws: WorkspaceContext, transactionId: str
     const key = `${link.templateId}|${link.billMonth}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (!BILL_MONTH.test(link.billMonth)) throw new LedgerError('INVALID_BILL_MONTH', 'A bill month is written YYYY-MM');
+    if (!BILL_KEY.test(link.billMonth)) throw new LedgerError('INVALID_BILL_MONTH', 'A bill month is written YYYY-MM');
     const [bill] = await tx
       .select({ id: expenseTemplates.id, name: expenseTemplates.name })
       .from(expenseTemplates)
@@ -1471,6 +1472,11 @@ export async function replaceTransactionTx(tx: Tx, ws: WorkspaceContext, id: str
   }
   await tx.update(cardSettlements).set({ purchaseTransactionId: replacement }).where(and(eq(cardSettlements.purchaseTransactionId, id), eq(cardSettlements.workspaceId, ws.workspaceId)));
   await tx.update(cardSettlements).set({ paymentTransactionId: replacement }).where(and(eq(cardSettlements.paymentTransactionId, id), eq(cardSettlements.workspaceId, ws.workspaceId)));
+  // So is a payment for part of one purchase (0130), whichever of the two was edited.
+  if ((await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_part_payments'`)).length > 0) {
+    await tx.run(sql`UPDATE card_part_payments SET purchase_transaction_id = ${replacement} WHERE purchase_transaction_id = ${id} AND workspace_id = ${ws.workspaceId}`);
+    await tx.run(sql`UPDATE card_part_payments SET payment_transaction_id = ${replacement} WHERE payment_transaction_id = ${id} AND workspace_id = ${ws.workspaceId}`);
+  }
   // The instalment plan a purchase was converted to is a fact about the same money too: its statement rows and its
   // Each month spreading (0120) follow the edited purchase rather than staying with the voided one.
   await tx.run(sql`UPDATE card_installments SET transaction_id = ${replacement} WHERE transaction_id = ${id} AND workspace_id = ${ws.workspaceId}`);

@@ -16,6 +16,8 @@ const stored = (categoryAccountId: string, amountMinor: number, extra: Partial<B
   amountMinor,
   overridden: false,
   frequency: 'monthly',
+  everyWeeks: null,
+  startsOn: null,
   amountAsSetMinor: amountMinor,
   share: null,
   ...extra,

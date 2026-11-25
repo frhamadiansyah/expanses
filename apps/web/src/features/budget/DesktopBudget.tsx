@@ -22,6 +22,7 @@ import { TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { CategoryPeek, TONE_COLOUR } from './CategoryPeek';
 import { useBudgets, useBudgetSheet, useCommittedBills, useSpendingHistory } from './queries';
+import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { macV2 } from '../../ui/mac-detail';
 import { DeskMonthPill } from '../bills/DeskMonthPill';
@@ -399,6 +400,7 @@ export function DesktopBudget() {
                         tab={tab}
                         compact={compact}
                         currency={currency}
+                        repeat={row.kind === 'group' ? null : repeatLine(storedOf(row.categoryId), planCurrency)}
                         accounts={accounts}
                         counts={counts(row.categoryId)}
                         folded={folded.has(row.categoryId)}
@@ -569,6 +571,7 @@ function BudgetTableRow({
   tab,
   compact,
   currency,
+  repeat,
   accounts,
   counts,
   folded,
@@ -590,6 +593,8 @@ function BudgetTableRow({
   /** The peek is open: no Counts as, no bar. */
   compact: boolean;
   currency: string;
+  /** How the budget repeats as typed (Budget C), "100.000 a week": the phone's second line, here ahead of the month's figure. */
+  repeat: string | null;
   accounts: Parameters<typeof CategoryIcon>[0]['accounts'];
   counts: string;
   folded: boolean;
@@ -654,7 +659,7 @@ function BudgetTableRow({
         type="button"
         data-budget-cell="true"
         aria-label={`Budget for ${row.label}`}
-        title={row.edit === 'editor' ? `Set ${row.frequency}: opens Edit budgets` : row.edit === 'sheet' ? 'This month has its own figure' : 'Type a budget (an amount, or a %)'}
+        title={row.edit === 'editor' ? `Set ${repeat ?? row.frequency}: opens Edit budgets` : row.edit === 'sheet' ? 'This month has its own figure' : 'Type a budget (an amount, or a %)'}
         onClick={onBegin}
         onKeyDown={(event) => {
           if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -669,7 +674,7 @@ function BudgetTableRow({
         ) : (
           <>
             {(row.percent || row.frequency !== 'monthly' || row.overridden) && (
-              <span className="text-[12px] text-[var(--mk-ink-2)]">{row.overridden ? 'this month' : row.percent ?? row.frequency} · </span>
+              <span className="text-[12px] text-[var(--mk-ink-2)]">{row.overridden ? 'this month' : row.percent ?? repeat ?? row.frequency} · </span>
             )}
             <span className="text-[var(--mk-blue)]">{bareFigure(row.budgetMinor, currency)}</span>
           </>

@@ -1,4 +1,4 @@
-import { dayMonth, formatMinor, isoDate, monthName, ordinal, periodicRepeat, thisBillMonth, yearlyRepeat } from '@expanses/core';
+import { dayMonth, formatMinor, isoDate, monthName, ordinal, periodicRepeat, thisBillMonth, weeklyRepeat, yearlyRepeat } from '@expanses/core';
 import { RecurringError, resumeBill, skipBill, undoBillPayments, unskipBill } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { useOpenReceipt } from '../transactions/ReceiptPeekHost';
@@ -84,6 +84,8 @@ export function BillPeek({
   const category = accounts.find((a) => a.id === bill.categoryAccountId);
   // The month Pay and Skip act on, as the bill's page picks it: the oldest still owed, else the next one ahead.
   const actMonth = bill.payableMonths[0] ?? null;
+  // A bill by weeks (0128) is paid for the day it is paid, as its own page has it: no month to skip, no pause.
+  const weekly = bill.repeat === 'weeks';
   const payLabel = actMonth === bill.billMonth ? 'Pay' : `Pay ${actMonth ? monthName(actMonth, 'long') : ''}`;
 
   async function act(run: () => Promise<void>) {
@@ -100,7 +102,13 @@ export function BillPeek({
     {
       label: 'Repeats',
       value:
-        bill.repeat === 'yearly' ? yearlyRepeat(bill.repeatMonth!, bill.dayOfMonth) : bill.repeat === 'months' ? periodicRepeat(bill.repeatEvery!, bill.repeatMonth!, bill.dayOfMonth) : 'Every month',
+        weekly
+          ? weeklyRepeat(bill.repeatEvery!)
+          : bill.repeat === 'yearly'
+            ? yearlyRepeat(bill.repeatMonth!, bill.dayOfMonth)
+            : bill.repeat === 'months'
+              ? periodicRepeat(bill.repeatEvery!, bill.repeatMonth!, bill.dayOfMonth)
+              : 'Every month',
     },
     ...(bill.repeat === 'monthly' ? [{ label: 'Out on', value: `The ${ordinal(bill.dayOfMonth)}` }] : []),
     {
@@ -146,7 +154,7 @@ export function BillPeek({
             {payLabel}
           </button>
         )}
-        {actMonth && (
+        {actMonth && !weekly && (
           <button
             type="button"
             className={PEEK_BUTTON}
@@ -164,7 +172,7 @@ export function BillPeek({
             Skip
           </button>
         )}
-        {bill.pausedUntil ? (
+        {weekly ? null : bill.pausedUntil ? (
           <button type="button" className={PEEK_BUTTON} onClick={() => void act(() => resumeBill(database, ws, bill.id))}>
             Resume
           </button>
