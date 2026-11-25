@@ -1,7 +1,7 @@
 import { isoDate, parsePeriod, spendingComparisons, spendingTrend, type TrendBar, type TrendComparison, type TrendUnit, trendWindow, weekOf } from '@expanses/core';
 import { dailyTotalsIn, firstDayOf } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
 import { cx, Money } from '../../ui';
@@ -74,24 +74,17 @@ function tickEvery(unit: TrendUnit, count: number): number {
  * dragging moves the reading along, and Escape lets go. Thirty figures printed over thirty bars would be none of them
  * legible. The biggest bar is drawn in the warning colour, the one still under way faint, and one yet to come not at all.
  *
- * A tap also unfolds what is listed under the card, as a tap on the ring or the gauge does. Another bar moves the
- * reading and leaves the list open; the same bar again folds the list and lets go of the reading.
+ * A tap only reads: what is listed under the card opens from the page's bar under the chart. The same bar again lets
+ * go of the reading.
  */
 export function TrendBars({
   bars,
   unit,
   currency,
-  open = false,
-  onAsk,
-  onFold,
 }: {
   bars: readonly TrendBar[];
   unit: TrendUnit;
   currency: string;
-  /** Whether the card's list is unfolded. */
-  open?: boolean;
-  onAsk?: () => void;
-  onFold?: () => void;
 }) {
   const base = HEIGHT - TICK_ROOM;
   const top = READING_ROOM;
@@ -108,37 +101,24 @@ export function TrendBars({
   const picked = reading ? points.indexOf(reading) : -1;
   /*
    * The bar last pressed, not the bar being read: a mouse reads whatever it passes over, so "the same bar again" is the
-   * same press again, or a click on any other bar would fold the list.
+   * same press again. A new period or side is a new drawing altogether: the card keys this by both.
    */
   const pressed = useRef<number | null>(null);
-  // Folded from anywhere else — another page of the card — the reading goes with it. A new period or side is a new
-  // drawing altogether: the card keys this by both.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only the fold is followed
-  useEffect(() => {
-    if (!open) {
-      clear();
-      pressed.current = null;
-    }
-  }, [open]);
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const at = nearestIndex(points, ((event.clientX - box.left) / box.width) * WIDTH);
-    if (open && at !== null && at === pressed.current) {
+    if (at !== null && at === pressed.current) {
       clear();
       pressed.current = null;
-      onFold?.();
       return;
     }
     pressed.current = at;
     svgProps.onPointerDown(event);
-    if (!open) onAsk?.();
   };
   const every = tickEvery(unit, bars.length);
 
   return (
-    // The card under it folds its categories on a tap; a tap here is a reading, so it stops before it gets there.
-    // biome-ignore lint/a11y/noStaticElementInteractions: only keeps the tap from reaching the card behind
-    <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} data-testid="trend-bars">
+    <div data-testid="trend-bars">
       {/*
        * Sideways is the deck's: the bars sit on its last page, and a swipe that starts on them must still turn the card
        * back. The net worth line keeps a drag for itself because nothing under it scrolls sideways; here a drag pans,
