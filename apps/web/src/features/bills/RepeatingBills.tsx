@@ -30,6 +30,11 @@ export function RepeatingHero({ needs, currency }: { needs: RepeatingNeeds; curr
             {needs.approximate && '≈ '}
             <Money minor={totalMinor * 12} currency={currency} /> a year
           </p>
+        ) : needs.bills.length === 0 ? (
+          // Said under the figure, so the key below keeps both its lines.
+          <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="repeating-empty-note">
+            No repeating bills yet
+          </p>
         ) : (
           <span aria-hidden className="block h-[17px]" />
         )}
@@ -45,9 +50,9 @@ export function RepeatingHero({ needs, currency }: { needs: RepeatingNeeds; curr
         )}
       </span>
       <ul className="flex min-h-[78px] flex-col text-[12.5px] leading-[26px] text-[var(--ph-ink-3)]" data-testid="repeating-legend">
-        {needs.bills.length === 0 && <li className="flex h-[26px] items-center">No repeating bills yet</li>}
-        {fundedMinor > 0 && <KeyItem colour="var(--ph-up)" label="Set aside" minor={fundedMinor} currency={currency} />}
-        {unfundedMinor > 0 && <KeyItem colour="var(--ph-warn)" label="Not set aside" minor={unfundedMinor} currency={currency} />}
+        {/* Both parts always named, at Rp 0 when there is none (owner, 25 Nov 2026), so the box never looks empty. */}
+        <KeyItem colour="var(--ph-up)" label="Set aside" minor={fundedMinor} currency={currency} />
+        <KeyItem colour="var(--ph-warn)" label="Not set aside" minor={unfundedMinor} currency={currency} />
       </ul>
     </Panel>
   );

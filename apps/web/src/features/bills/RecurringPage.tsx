@@ -34,6 +34,11 @@ const PAGE_KEY = 'recurring-page';
 
 /** The bar's three parts in the kit's own tones: late in alarm, soon in warning, the rest a quiet grey. */
 const PART_COLOUR: Record<BillSummary['parts'][number]['key'], string> = { overdue: 'var(--ph-alarm)', dueSoon: 'var(--ph-warn)' };
+/** The key's lines, in this order whatever the month holds. */
+const LEGEND_PARTS: { key: BillSummary['parts'][number]['key']; label: string }[] = [
+  { key: 'overdue', label: 'Overdue' },
+  { key: 'dueSoon', label: 'Due soon' },
+];
 /** What is already paid, in the green of money settled. */
 const PAID_COLOUR = 'var(--ph-up)';
 
@@ -60,6 +65,11 @@ function StillToPay({ summary, currency, note }: { summary: BillSummary; currenc
           <p className="tabular text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="bills-month-total">
             of <Money minor={summary.monthTotalMinor} currency={currency} /> this month
           </p>
+        ) : empty !== null && total === 0 ? (
+          // Nothing to pay says why under the figure, so the key below keeps its three lines.
+          <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="bills-empty-note">
+            {empty}
+          </p>
         ) : (
           /* The line's place is kept, so this card is as tall as the Repeating one it slides to. */
           <span aria-hidden className="block h-[17px]" />
@@ -71,32 +81,28 @@ function StillToPay({ summary, currency, note }: { summary: BillSummary; currenc
           <span key={part.key} className="block h-full" style={{ width: `${(part.minor / total) * 100}%`, background: PART_COLOUR[part.key] }} />
         ))}
       </span>
-      {/* Three lines are kept whatever is shown, the most this legend has: the Repeating hero keeps the same, so sliding between them never changes the card. */}
+      {/* The three parts are always named, at Rp 0 when there is none (owner, 25 Nov 2026), so the box never looks empty. */}
       <ul className="flex min-h-[78px] flex-col text-[12.5px] leading-[26px] text-[var(--ph-ink-3)]" data-testid="bills-legend">
-        {empty !== null && total === 0 && (
-          <li className="flex h-[26px] items-center" data-testid="bills-empty-note">
-            {empty}
-          </li>
-        )}
-        {summary.parts.map((part) => (
-          <li key={part.key} className="flex h-[26px] items-center gap-[6px]">
-            <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PART_COLOUR[part.key] }} />
-            {part.label}{' '}
-            <span className="tabular text-[var(--ph-ink-2)]">
-              {part.approximate && '~'}
-              <Money minor={part.minor} currency={currency} />
-            </span>
-          </li>
-        ))}
-        {summary.paidMinor > 0 && (
-          <li className="flex h-[26px] items-center gap-[6px]">
-            <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PAID_COLOUR }} />
-            Paid{' '}
-            <span className="tabular text-[var(--ph-ink-2)]">
-              <Money minor={summary.paidMinor} currency={currency} />
-            </span>
-          </li>
-        )}
+        {LEGEND_PARTS.map(({ key, label }) => {
+          const part = summary.parts.find((one) => one.key === key);
+          return (
+            <li key={key} className="flex h-[26px] items-center gap-[6px]">
+              <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PART_COLOUR[key] }} />
+              {label}{' '}
+              <span className="tabular text-[var(--ph-ink-2)]">
+                {part?.approximate && '~'}
+                <Money minor={part?.minor ?? 0} currency={currency} />
+              </span>
+            </li>
+          );
+        })}
+        <li className="flex h-[26px] items-center gap-[6px]">
+          <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PAID_COLOUR }} />
+          Paid{' '}
+          <span className="tabular text-[var(--ph-ink-2)]">
+            <Money minor={summary.paidMinor} currency={currency} />
+          </span>
+        </li>
       </ul>
     </Panel>
   );
