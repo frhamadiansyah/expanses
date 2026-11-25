@@ -1,0 +1,107 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Shared event same form</title><style>
+  :root { --ink:#1c1c1e; --ink3:#8e8e93; --hair:#e5e5ea; --ground:#f2f2f7; --tint:#007aff; --warn:#ff9f0a; --purple:#6b4fb3; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px; font:15px -apple-system, system-ui, sans-serif; background:#e9e9ee; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 4px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.5; }
+  .wrap { display:flex; gap:24px; align-items:flex-start; }
+  .col { width:330px; }
+  .cap { font-weight:700; margin:0 0 4px; font-size:15px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; margin:0 0 12px; line-height:1.45; min-height:56px; }
+  .phone { background:var(--ground); border-radius:28px; padding:14px 12px 18px; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.07); }
+  .bar { display:flex; justify-content:space-between; align-items:center; margin:2px 6px 12px; }
+  .bar .x { width:32px; height:32px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; color:#555; }
+  .bar .ok { background:var(--ink); color:#fff; }
+  .seg { display:flex; background:#e3e3e8; border-radius:10px; padding:2px; margin:0 2px 12px; }
+  .seg div { flex:1; text-align:center; padding:6px 0; font-size:13.5px; font-weight:600; color:#6e6e73; border-radius:8px; }
+  .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .grp { background:#fff; border-radius:14px; overflow:hidden; margin-bottom:10px; }
+  .r { display:flex; align-items:center; gap:11px; padding:10px 12px; min-height:50px; }
+  .r + .r { border-top:.5px solid var(--hair); }
+  .g { width:30px; height:30px; border-radius:50%; background:#eef0f4; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .t { flex:1; min-width:0; } .t .k { font-size:11.5px; color:var(--ink3); } .t .v { font-size:15.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .t .v.ph { color:#b0b0b5; }
+  .ch { color:#c7c7cc; }
+  .amt { font-size:30px; font-weight:700; text-align:center; padding:14px 0 4px; font-variant-numeric:tabular-nums; }
+  .amt small { display:block; font-size:12px; color:var(--ink3); font-weight:400; margin-top:2px; }
+  .more { font-size:12px; color:var(--ink3); letter-spacing:.05em; font-weight:600; margin:14px 8px 6px; }
+  .chg { box-shadow:inset 0 0 0 2px var(--warn); border-radius:12px; }
+  .ev { background:#efe8fb; color:var(--purple); }
+  .jump { color:#c0392b; font-weight:600; }
+</style></head><body>
+<h1>Picking a shared event without the form jumping</h1>
+<p class="sub">Add screen, Expense. Rows stay in the same places; picking a shared event only changes what some rows say (orange outline). Choosing None in the Event row puts them back. Invented figures.</p>
+<div class="wrap">
+
+  <div class="col">
+    <p class="cap"><b>Normal</b></p>
+    <p class="note">The form as it is with no event.</p>
+    <div class="phone">
+      <div class="bar"><span class="x">‹</span><span class="x ok">✓</span></div>
+      <div class="seg"><div class="on">Expense</div><div>Income</div><div>Transfer</div></div>
+      <div class="grp">
+        <div class="r"><span class="g">🏠</span><span class="t"><div class="k">Workspace</div><div class="v">Personal</div></span><span class="ch">›</span></div>
+        <div class="r"><span class="g">💳</span><span class="t"><div class="k">Payment method</div><div class="v">BCA Visa 4417</div></span><span class="ch">›</span></div>
+      </div>
+      <div class="grp"><div class="amt">Rp 450.000</div></div>
+      <div class="grp">
+        <div class="r"><span class="g">🍽</span><span class="t"><div class="k">Category</div><div class="v">Eating out</div></span><span class="ch">›</span></div>
+        <div class="r"><span class="g">✎</span><span class="t"><div class="k">Remarks</div><div class="v">Dinner Jimbaran</div></span></div>
+        <div class="r"><span class="g">📅</span><span class="t"><div class="k">Date</div><div class="v">Mon 16 Nov</div></span><span class="ch">›</span></div>
+      </div>
+      <div class="more">MORE DETAILS</div>
+      <div class="grp">
+        <div class="r"><span class="g">✈</span><span class="t"><div class="k">Event</div><div class="v ph">None</div></span><span class="ch">›</span></div>
+        <div class="r"><span class="g">👥</span><span class="t"><div class="k">With</div><div class="v ph">Nobody</div></span><span class="ch">›</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>Now</b> shared event picked</p>
+    <p class="note"><span class="jump">The whole form is swapped</span>: rows move, the Event row is locked, and More details opens by itself.</p>
+    <div class="phone">
+      <div class="bar"><span class="x">‹</span><span class="x ok">✓</span></div>
+      <div class="grp">
+        <div class="r"><span class="g">👤</span><span class="t"><div class="k">Paid by</div><div class="v">Me · BCA Visa 4417</div></span><span class="ch">›</span></div>
+      </div>
+      <div class="grp"><div class="amt">Rp 450.000</div></div>
+      <div class="grp">
+        <div class="r"><span class="g">🍽</span><span class="t"><div class="k">Category</div><div class="v">Meals</div></span><span class="ch">›</span></div>
+        <div class="r"><span class="g">✎</span><span class="t"><div class="k">Remarks</div><div class="v">Dinner Jimbaran</div></span></div>
+        <div class="r"><span class="g">📅</span><span class="t"><div class="k">Date</div><div class="v">Mon 16 Nov</div></span><span class="ch">›</span></div>
+      </div>
+      <div class="grp">
+        <div class="r"><span class="g">✈</span><span class="t"><div class="k">Event</div><div class="v">Bali trip</div></span></div>
+        <div class="r"><span class="g">⑂</span><span class="t"><div class="k">Split</div><div class="v">Equally · 2 people</div></span><span class="ch">›</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>New</b> shared event picked</p>
+    <p class="note">Same layout as Normal. The top row now says where it goes (the event), Payment method becomes Paid by in its place, Category lists the event's categories, With becomes Split.</p>
+    <div class="phone">
+      <div class="bar"><span class="x">‹</span><span class="x ok">✓</span></div>
+      <div class="seg"><div class="on">Expense</div><div>Income</div><div>Transfer</div></div>
+      <div class="grp">
+        <div class="r chg"><span class="g ev">✈</span><span class="t"><div class="k">Shared event</div><div class="v">Bali trip · with Budi</div></span><span class="ch">›</span></div>
+        <div class="r chg"><span class="g">👤</span><span class="t"><div class="k">Paid by</div><div class="v">Me · BCA Visa 4417</div></span><span class="ch">›</span></div>
+      </div>
+      <div class="grp"><div class="amt">Rp 450.000</div></div>
+      <div class="grp">
+        <div class="r chg"><span class="g">🍽</span><span class="t"><div class="k">Category · event's</div><div class="v">Meals</div></span><span class="ch">›</span></div>
+        <div class="r"><span class="g">✎</span><span class="t"><div class="k">Remarks</div><div class="v">Dinner Jimbaran</div></span></div>
+        <div class="r"><span class="g">📅</span><span class="t"><div class="k">Date</div><div class="v">Mon 16 Nov</div></span><span class="ch">›</span></div>
+      </div>
+      <div class="more">MORE DETAILS</div>
+      <div class="grp">
+        <div class="r chg"><span class="g ev">✈</span><span class="t"><div class="k">Event</div><div class="v">Bali trip</div></span><span class="ch">›</span></div>
+        <div class="r chg"><span class="g">⑂</span><span class="t"><div class="k">Split</div><div class="v">Equally · 2 people</div></span><span class="ch">›</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<p class="sub" style="margin-top:20px">In <b>New</b>, tapping either the top row or the Event row opens the event list; <b>None</b> turns every outlined row back to Normal and keeps the amount, remarks and date. A personal (not shared) event changes nothing but the Event row, as today. An event in another currency shows its rate under the amount, in the same box.</p>
+</body></html>
