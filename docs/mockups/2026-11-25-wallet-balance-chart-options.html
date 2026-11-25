@@ -1,0 +1,145 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Wallet balance chart options</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e5e5ea; --ground:#f2f2f7; --tint:#007aff; --green:#248a3d; --red:#d9534f; --warn:#ff9f0a; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; font:15px -apple-system, system-ui, sans-serif; background:#e5e5ea; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 4px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.4; }
+  .grid { display:grid; grid-template-columns:repeat(3, 360px); gap:26px 22px; }
+  .cap { font-weight:700; margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; }
+  .note { font-size:12.5px; color:#444; margin:0 0 10px; line-height:1.45; min-height:54px; }
+  .note .pro { color:var(--green); } .note .con { color:#a05a00; }
+  .card { width:343px; height:216px; background:#fff; border-radius:16px; padding:14px; box-shadow:0 2px 8px rgba(0,0,0,.12); position:relative; overflow:hidden; }
+  .flip { position:absolute; top:12px; right:12px; width:30px; height:30px; border-radius:50%; background:#efeff4; color:var(--ink3); font-size:14px; display:flex; align-items:center; justify-content:center; }
+  .k { font-size:12px; letter-spacing:.08em; color:var(--ink3); font-weight:600; text-transform:uppercase; line-height:15px; }
+  .big { font-size:26px; line-height:32px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .s { font-size:13px; line-height:18px; color:var(--ink3); margin-top:2px; }
+  .rule { border-top:1px dashed var(--hair); margin-top:10px; padding-top:10px; }
+  .ends { display:flex; justify-content:space-between; font-size:11px; color:var(--ink3); margin-top:3px; }
+  .num { font-variant-numeric:tabular-nums; }
+  .hrow { display:flex; align-items:center; gap:8px; font-size:12.5px; height:22px; }
+  .hrow .lbl { width:28px; color:var(--ink3); }
+  .hrow .track { flex:1; height:8px; border-radius:4px; background:#efeff4; overflow:hidden; }
+  .hrow .track i { display:block; height:100%; border-radius:4px; }
+  .hrow .v { width:92px; text-align:right; color:var(--ink2); }
+  .chip { display:inline-block; font-size:12px; font-weight:600; border-radius:9px; padding:2px 8px; }
+  .chip.g { color:var(--green); background:#e5f5e9; }
+  .facts { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; margin-top:8px; font-size:12.5px; }
+  .facts .t { color:var(--ink3); font-size:11.5px; } .facts .n { color:var(--ink2); }
+  .pick { outline:3px solid var(--warn); outline-offset:3px; }
+</style></head><body>
+<h1>Wallet card, balance side: other options to the line</h1>
+<p class="sub">This is the back of a money card in Wallet (tap to flip). Today it shows a line of the balance over the last 30 days. Each option below uses the same space under the dashed rule. All figures are invented. <b>My pick: C</b> (orange outline).</p>
+
+<div class="grid">
+
+  <div>
+    <p class="cap"><b>A</b> Line (today)</p>
+    <p class="note">Balance every day for 30 days. <span class="con">Hard to read on a small card: peaks and dips without saying why.</span></p>
+    <div class="card"><span class="flip">↺</span>
+      <div class="k">Balance</div><div class="big">Rp 12.480.350</div><div class="s">BCA · Tahapan</div>
+      <div class="rule"><svg id="line" width="315" height="56"></svg><div class="ends"><span>30 days ago</span><span>today</span></div></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap"><b>B</b> Money in and out, by day</p>
+    <p class="note">One small bar a day: green up = money in, red down = money out. <span class="pro">Shows salary day and big spends.</span> <span class="con">Many thin bars.</span></p>
+    <div class="card"><span class="flip">↺</span>
+      <div class="k">Balance</div><div class="big">Rp 12.480.350</div><div class="s">BCA · Tahapan</div>
+      <div class="rule"><svg id="daily" width="315" height="56"></svg><div class="ends"><span>30 days ago</span><span>today</span></div></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap"><b>C</b> This month: In vs Out</p>
+    <p class="note">Two bars with their amounts. <span class="pro">Readable in one look, matches Cashflow's words.</span> <span class="con">No day-by-day shape.</span></p>
+    <div class="card pick"><span class="flip">↺</span>
+      <div class="k">Balance</div><div class="big">Rp 12.480.350</div><div class="s">BCA · Tahapan</div>
+      <div class="rule">
+        <div class="hrow"><span class="lbl">In</span><span class="track"><i style="width:100%;background:var(--green)"></i></span><span class="v num">15.200.000</span></div>
+        <div class="hrow"><span class="lbl">Out</span><span class="track"><i style="width:72%;background:var(--red)"></i></span><span class="v num">10.950.000</span></div>
+        <div class="ends"><span>November</span><span class="num" style="color:var(--green);font-weight:600">+4.250.000</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap"><b>D</b> End of each month</p>
+    <p class="note">Balance at the end of the last 6 months, this month darker. <span class="pro">Shows if savings grow.</span> <span class="con">Quiet for an account with little change.</span></p>
+    <div class="card"><span class="flip">↺</span>
+      <div class="k">Balance</div><div class="big">Rp 12.480.350</div><div class="s">BCA · Tahapan</div>
+      <div class="rule"><svg id="months" width="315" height="56"></svg><div class="ends" id="monthNames"></div></div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap"><b>E</b> Words only</p>
+    <p class="note">No drawing: the change and the low and high points. <span class="pro">Plain and calm.</span> <span class="con">Less to see at a glance.</span></p>
+    <div class="card"><span class="flip">↺</span>
+      <div class="k">Balance</div><div class="big">Rp 12.480.350</div><div class="s">BCA · Tahapan</div>
+      <div class="rule">
+        <span class="chip g num" id="chg"></span>
+        <div class="facts">
+          <div><div class="t">Lowest</div><div class="n num" id="lo"></div></div>
+          <div><div class="t">Highest</div><div class="n num" id="hi"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap"><b>F</b> Line + In/Out underneath</p>
+    <p class="note">Keeps a short line, adds one In/Out line in words. <span class="pro">Both shape and amounts.</span> <span class="con">Busiest of all.</span></p>
+    <div class="card"><span class="flip">↺</span>
+      <div class="k">Balance</div><div class="big">Rp 12.480.350</div><div class="s">BCA · Tahapan</div>
+      <div class="rule"><svg id="line2" width="315" height="36"></svg>
+        <div class="ends"><span class="num"><span style="color:var(--green)">In 15.200.000</span> · <span style="color:var(--red)">Out 10.950.000</span></span><span>30 days</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+  // Invented 30-day balance: salary on day 6, spending through the month.
+  const flows = []; let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let d = 0; d < 30; d++) {
+    let inn = d === 6 ? 15200000 : (rnd() < 0.08 ? 400000 : 0);
+    let out = rnd() < 0.7 ? Math.round(rnd() * 900000) : 0;
+    if (d === 9) out = 3200000; if (d === 20) out = 1800000;
+    flows.push({ inn, out });
+  }
+  let bal = 11230350; const series = [];
+  for (const f of flows) { bal += f.inn - f.out; series.push(bal); }
+  const shift = 12480350 - series[29]; for (let i = 0; i < 30; i++) series[i] += shift;
+  const ns = 'http://www.w3.org/2000/svg';
+  const el = (svg, tag, attrs) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; };
+  function line(id, h) {
+    const svg = document.getElementById(id); const w = 315, min = Math.min(...series), max = Math.max(...series);
+    const pts = series.map((v, i) => `${(i / 29) * w},${h - 3 - ((v - min) / (max - min)) * (h - 6)}`).join(' ');
+    el(svg, 'polyline', { points: pts, fill: 'none', stroke: '#007aff', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  }
+  const fmt = v => v.toLocaleString('id-ID'); const day = i => { const d = new Date(2026, 9, 27 + i); return d.getDate() + ' ' + d.toLocaleString('en', { month: 'short' }); };
+  const lo = series.indexOf(Math.min(...series)), hi = series.indexOf(Math.max(...series));
+  document.getElementById('lo').textContent = fmt(series[lo]) + ' · ' + day(lo); document.getElementById('hi').textContent = fmt(series[hi]) + ' · ' + day(hi);
+  const ch = series[29] - (series[0] - flows[0].inn + flows[0].out);
+  document.getElementById('chg').textContent = (ch >= 0 ? '▲ ' : '▼ ') + fmt(Math.abs(ch)) + ' in 30 days';
+  document.getElementById('chg').className = 'chip num ' + (ch >= 0 ? 'g' : '');
+  line('line', 56); line('line2', 36);
+  (function daily() {
+    const svg = document.getElementById('daily'); const w = 315, h = 56, mid = 30, bw = w / 30 - 2;
+    const max = Math.max(...flows.map(f => Math.max(f.inn, f.out)));
+    el(svg, 'line', { x1: 0, x2: w, y1: mid, y2: mid, stroke: '#e5e5ea' });
+    flows.forEach((f, i) => {
+      const x = i * (w / 30) + 1;
+      if (f.inn) { const bh = Math.max(2, Math.sqrt(f.inn / max) * (mid - 2)); el(svg, 'rect', { x, y: mid - bh, width: bw, height: bh, rx: 1.5, fill: '#248a3d' }); }
+      if (f.out) { const bh = Math.max(2, Math.sqrt(f.out / max) * (h - mid - 2)); el(svg, 'rect', { x, y: mid + 1, width: bw, height: bh, rx: 1.5, fill: '#d9534f' }); }
+    });
+  })();
+  (function months() {
+    const svg = document.getElementById('months'); const vals = [6.1, 7.4, 6.8, 9.2, 8.2, 12.48], names = ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'];
+    const w = 315, h = 56, gap = 12, bw = (w - gap * 5) / 6, max = Math.max(...vals);
+    vals.forEach((v, i) => { const bh = (v / max) * (h - 2); el(svg, 'rect', { x: i * (bw + gap), y: h - bh, width: bw, height: bh, rx: 4, fill: i === 5 ? '#007aff' : '#c7d9f5' }); });
+    document.getElementById('monthNames').innerHTML = names.map(n => `<span style="width:${bw}px;text-align:center">${n}</span>`).join('');
+  })();
+</script>
+</body></html>
