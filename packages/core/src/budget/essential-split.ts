@@ -46,6 +46,12 @@ export interface EssentialSplitInput {
   spending: readonly { accountId: string; amountBaseMinor: number }[];
   /** Each spending category's resolved mark. Missing counts as essential. */
   needs: Readonly<Record<string, CategoryNeed>>;
+  /**
+   * Spending kept apart from the three parts and taken off the income first: Cashflow's Income page 2 passes what its
+   * events cost in the period when the workspace leaves events out of Cashflow. The three then share what is left.
+   * Budget and Financial health pass nothing.
+   */
+  apartMinor?: number;
 }
 
 export interface EssentialSplitParts {
@@ -56,19 +62,23 @@ export interface EssentialSplitParts {
 
 export interface EssentialSplit {
   incomeMinor: number;
+  /** What was taken off the income before the three parts (`apartMinor`), 0 when nothing was. */
+  apartMinor: number;
+  /** What the three parts share: the income less `apartMinor`. The percents and the bar are of this. */
+  baseMinor: number;
   /** Every category's spending, Debts & savings marked ones included. */
   spendingMinor: number;
   /** The part of the spending in categories marked Debts & savings: inside `debtsSavingsMinor`, never beside it. */
   debtsSavingsSpentMinor: number;
   essentialMinor: number;
   lifestyleMinor: number;
-  /** Income less both kinds of spending. Below nought when more was spent than earned. */
+  /** The base less both kinds of spending. Below nought when more was spent than earned. */
   debtsSavingsMinor: number;
-  /** How much more was spent than earned, all spending counted, or 0. */
+  /** How much more was spent than earned, all spending counted (what was kept apart too), or 0. */
   overspentMinor: number;
-  /** Whole percents of income, or null with no income to divide by. Debts & savings is 0 when it went below nought. */
+  /** Whole percents of the base, or null with no base to divide by. Debts & savings is 0 when it went below nought. */
   percents: EssentialSplitParts | null;
-  /** How much of the bar each part takes, 0 to 1, or null with no income. Adds up to 1 whenever anything was spent or kept. */
+  /** How much of the bar each part takes, 0 to 1, or null with no base. Adds up to 1 whenever anything was spent or kept. */
   bar: EssentialSplitParts | null;
 }
 
@@ -97,10 +107,12 @@ export function essentialSplit(input: EssentialSplitInput): EssentialSplit {
   }
   const spendingMinor = essentialMinor + lifestyleMinor + debtsSavingsSpentMinor;
   const incomeMinor = input.incomeMinor;
-  const debtsSavingsMinor = incomeMinor - essentialMinor - lifestyleMinor;
-  const overspentMinor = Math.max(0, spendingMinor - incomeMinor);
-  const base = { incomeMinor, spendingMinor, debtsSavingsSpentMinor, essentialMinor, lifestyleMinor, debtsSavingsMinor, overspentMinor };
-  if (incomeMinor <= 0) return { ...base, percents: null, bar: null };
+  const apartMinor = Math.max(0, input.apartMinor ?? 0);
+  const baseMinor = incomeMinor - apartMinor;
+  const debtsSavingsMinor = baseMinor - essentialMinor - lifestyleMinor;
+  const overspentMinor = Math.max(0, spendingMinor + apartMinor - incomeMinor);
+  const base = { incomeMinor, apartMinor, baseMinor, spendingMinor, debtsSavingsSpentMinor, essentialMinor, lifestyleMinor, debtsSavingsMinor, overspentMinor };
+  if (baseMinor <= 0) return { ...base, percents: null, bar: null };
 
   const essential = Math.max(0, essentialMinor);
   const lifestyle = Math.max(0, lifestyleMinor);
@@ -110,7 +122,7 @@ export function essentialSplit(input: EssentialSplitInput): EssentialSplit {
   const whole = essential + lifestyle + kept;
   const bar = whole > 0 ? { essential: essential / whole, lifestyle: lifestyle / whole, debtsSavings: kept / whole } : { essential: 0, lifestyle: 0, debtsSavings: 0 };
 
-  const exact = [essentialMinor, lifestyleMinor, debtsSavingsMinor].map((part) => (part / incomeMinor) * 100);
+  const exact = [essentialMinor, lifestyleMinor, debtsSavingsMinor].map((part) => (part / baseMinor) * 100);
   const percents =
     debtsSavingsMinor >= 0 && essentialMinor >= 0 && lifestyleMinor >= 0
       ? (([e, l, d]) => ({ essential: e!, lifestyle: l!, debtsSavings: d! }))(roundTo(exact, 100))
@@ -124,7 +136,7 @@ export function essentialSplit(input: EssentialSplitInput): EssentialSplit {
  */
 export function gradeSplit(split: EssentialSplit, guide: SpendingGuide): RatioStatus {
   if (split.percents === null) return 'unknown';
-  const kept = (split.debtsSavingsMinor / split.incomeMinor) * 100;
+  const kept = (split.debtsSavingsMinor / split.baseMinor) * 100;
   if (kept >= guide.debtsSavings) return 'good';
   return kept >= guide.debtsSavings / WATCH_BAND ? 'watch' : 'act';
 }

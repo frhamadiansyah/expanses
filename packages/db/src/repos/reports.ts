@@ -3,6 +3,7 @@ import { and, eq, gte, inArray, isNotNull, isNull, lte, notInArray, type SQL, sq
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { accounts, entries, transactions } from '../schema';
+import { events } from '../schema-events';
 import { attributedOn, billTablesExist } from './bill-months';
 import { notMonthlyBillPaymentIds, notMonthlyBillsReadable } from './bill-repeat';
 import { monthStartFor } from './month-start';
@@ -313,6 +314,85 @@ export async function categoryTotalsIn(
       .filter((row) => row.amountBaseMinor !== 0),
     currency: money.currency,
     missing: money.missing(),
+  };
+}
+
+/** One event's spending in a period, as Cashflow would have counted it had events not been held out. */
+export interface EventTotal {
+  eventId: string;
+  /** Null when the event's row is not on this phone. */
+  name: string | null;
+  amountMinor: number;
+}
+
+/**
+ * What Cashflow leaves out of a period because it is tagged to an event, event by event: the rows `categoryTotalsIn`
+ * reads with events kept in that carry an event — exactly what `excludeEvents` takes away (each transaction on its own
+ * day, a bill in its bill's month, an instalment on its statement date, the Paid with and not-monthly filters, a refund
+ * netting against its event). Only spending, in the currency the open workspace reads in; an event that comes to nought or less is dropped.
+ * Biggest first.
+ */
+export async function eventTotalsIn(
+  database: Database,
+  ws: WorkspaceContext,
+  from: string,
+  to: string,
+  opts: Omit<CategoryTotalsOptions, 'excludeEvents'> = {},
+): Promise<{ events: EventTotal[]; currency: string; missing: Unconverted[] }> {
+  const money = await bookMoneyFor(database, ws);
+  const read: CategoryTotalsOptions = { ...opts, excludeEvents: false };
+  const spread = await spreadPlans(database, ws, 'expense');
+  const { where, onDate, share } = await categoryRows(database, ws, 'expense', from, to, read, spread.ids);
+  const tagged = and(where, isNotNull(transactions.eventId));
+  const byEvent = new Map<string, number>();
+  const add = (eventId: string, amount: number) => byEvent.set(eventId, (byEvent.get(eventId) ?? 0) + amount);
+  if (!money.converts) {
+    const rows = await database.db
+      .select({ eventId: transactions.eventId, total: sql<number>`sum(${entries.amountBaseMinor} * ${share})` })
+      .from(entries)
+      .innerJoin(transactions, eq(entries.transactionId, transactions.id))
+      .innerJoin(accounts, eq(entries.accountId, accounts.id))
+      .where(tagged)
+      .groupBy(transactions.eventId);
+    for (const row of rows) if (row.eventId) add(row.eventId, displayAmount('expense', Math.round(Number(row.total))));
+  } else {
+    const rows = await database.db
+      .select({ eventId: transactions.eventId, amountMinor: entries.amountMinor, currency: entries.currency, onDate, share })
+      .from(entries)
+      .innerJoin(transactions, eq(entries.transactionId, transactions.id))
+      .innerJoin(accounts, eq(entries.accountId, accounts.id))
+      .where(tagged);
+    for (const row of rows) {
+      const converted = money.convert(displayAmount('expense', Number(row.amountMinor)), row.currency, row.onDate);
+      if (converted === null || !row.eventId) continue; // left out, and named by money.missing()
+      add(row.eventId, converted * Number(row.share ?? 0));
+    }
+  }
+  // An instalment of a spread purchase tagged to an event: counted on its statement date, as the rings would count it.
+  const lines = (await spreadIn(database, ws, 'expense', from, to, read, spread)).filter((line) => line.transactionId);
+  if (lines.length > 0) {
+    const ids = [...new Set(lines.map((line) => line.transactionId!))];
+    const owners = await database.db
+      .select({ id: transactions.id, eventId: transactions.eventId })
+      .from(transactions)
+      .where(and(inArray(transactions.id, ids), isNotNull(transactions.eventId)));
+    const eventOf = new Map(owners.map((row) => [row.id, row.eventId!]));
+    for (const line of lines) {
+      const eventId = eventOf.get(line.transactionId!);
+      if (!eventId) continue;
+      const amount = money.converts ? money.convert(line.amountBaseMinor, ws.baseCurrency, line.statementOn) : line.amountBaseMinor;
+      if (amount !== null) add(eventId, amount);
+    }
+  }
+  const ids = [...byEvent].filter(([, amount]) => Math.round(amount) > 0).map(([eventId]) => eventId);
+  const names = ids.length > 0 ? await database.db.select({ id: events.id, name: events.name }).from(events).where(inArray(events.id, ids)) : [];
+  const nameOf = new Map(names.map((row) => [row.id, row.name]));
+  return {
+    events: ids
+      .map((eventId) => ({ eventId, name: nameOf.get(eventId) ?? null, amountMinor: Math.round(byEvent.get(eventId)!) }))
+      .sort((a, b) => b.amountMinor - a.amountMinor || a.eventId.localeCompare(b.eventId)),
+    currency: money.currency,
+    missing: money.converts ? money.missing() : [],
   };
 }
 

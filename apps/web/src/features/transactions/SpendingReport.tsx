@@ -340,11 +340,12 @@ export function SpendingReport({
   const trend = useSpendingTrend(month, kind, !eventsInCaps, leaveOutNotMonthly);
   /*
    * Income's last page is where the income went (Essential · Lifestyle · Debts & savings), not income over time: read
-   * through the same totals as the two rings, over the same period and Paid with filter.
+   * through the same totals as the two rings, over the same period and Paid with filter. Events the workspace leaves out
+   * of Cashflow are taken off the income first and shown on a row of their own, so a trip is not read as money kept.
    */
   const guide = useSpendingGuide();
-  const split = useEssentialSplit({ from, to }, { paidAccountId, enabled: kind === 'income', leaveOutNotMonthly });
-  const incomeSplit = split.data ? splitView(split.data.split, guide) : null;
+  const split = useEssentialSplit({ from, to }, { paidAccountId, enabled: kind === 'income', leaveOutNotMonthly, eventsApart: true });
+  const incomeSplit = split.data ? splitView(split.data.split, guide, split.data.events) : null;
   const caps: Record<string, number> = {};
   /** A category's budget, or what its children were budgeted between them: a parent row measures the lot. */
   const readCaps = (line: BudgetLine): number => {

@@ -1,11 +1,57 @@
 import { formatMinor } from '@expanses/core';
+import { Link } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { cx } from '../../ui';
-import { SplitBar } from './SplitBar';
 import { SPLIT_COLOURS, type SplitView } from './split-view';
 
 /**
+ * The guide behind the month: three pale zones as wide as the guide's shares, with the month's three parts drawn on top
+ * as a thinner bar. No numbers and no marks: each colour is read against its own zone. It opens the guide.
+ */
+function ZoneBar({ view, faded, onGuide }: { view: SplitView; faded: (key: string) => boolean; onGuide: () => void }) {
+  return (
+    <button type="button" className="ph-focus relative mb-[8px] block h-[18px] w-full cursor-pointer rounded-[9px]" aria-label={`Guide ${view.guide}`} data-testid="split-guide" onClick={onGuide}>
+      <span aria-hidden className="flex h-full w-full overflow-hidden rounded-[9px]" data-testid="split-zones">
+        {view.zones
+          .filter((zone) => zone.width > 0)
+          .map((zone, index) => (
+            <i key={zone.key} className={cx('block h-full', index > 0 && 'border-l-2 border-[var(--ph-surface)]')} style={{ width: `${zone.width}%`, background: zone.colour }} />
+          ))}
+      </span>
+      {view.bar && (
+        <span aria-hidden className="absolute inset-x-[4px] top-[4px] flex h-[10px] gap-[2px]" data-testid="split-bar">
+          {view.bar
+            .filter((part) => part.width > 0)
+            .map((part) => (
+              <i key={part.key} className="block h-full rounded-[5px] transition-opacity" style={{ width: `${part.width}%`, background: part.colour, opacity: faded(part.key) ? 0.3 : 1 }} />
+            ))}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** One legend line: dot, name, share in its own column, amount, and a chevron's room so every amount ends in one place. */
+function Line({ colour, label, percent, amount, warn, chevron }: { colour: string; label: string; percent: string | null; amount: string; warn?: boolean; chevron?: boolean }) {
+  return (
+    <>
+      <span aria-hidden className="h-[10px] w-[10px] shrink-0 rounded-full" style={{ background: colour }} />
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      <span className="tabular w-[44px] shrink-0 text-right text-[14px] text-[var(--ph-ink-3)]">{percent}</span>
+      <span className={cx('tabular shrink-0 text-right', warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')}>{amount}</span>
+      <span aria-hidden className="-ml-[4px] flex w-[14px] shrink-0 justify-end text-[var(--ph-chevron)]">
+        {chevron && <ChevronRight size={14} strokeWidth={2.5} />}
+      </span>
+    </>
+  );
+}
+
+/**
  * Cashflow's Income page 2: where the period's income went. Essential and Lifestyle filter the list below, as a ring
- * slice does — the picked row stays, the others fade, and the same row again lets go. The guide line opens the guide.
+ * slice does — the picked row stays, the others fade, and the same row again lets go. When the workspace leaves events
+ * out of Cashflow, what they cost in the period was taken off the income first: it is a row of its own under a line,
+ * with no share and no part of the bar, leading to the event (or, for several, to the events list).
  */
 export function IncomeSplit({
   view,
@@ -22,31 +68,25 @@ export function IncomeSplit({
 }) {
   if (!view) return <div className="aspect-[400/290] w-full" />;
   const faded = (key: string) => active !== undefined && key !== active;
+  const rowClass = 'flex min-h-[34px] w-full items-center gap-[10px] py-[6px] text-[15px] leading-[20px] whitespace-nowrap';
+  const apart = view.apart;
+  const apartLine: ReactNode = apart && <Line colour="var(--ph-trip)" label={apart.label} percent={null} amount={formatMinor(apart.amountMinor, currency)} chevron />;
   return (
     // The card around it answers Enter and Space by folding its list; a row's own keys stay the row's.
     <div className="flex aspect-[400/290] w-full flex-col justify-center px-1" data-testid="income-split" onKeyDown={(event) => event.stopPropagation()}>
       <p className="mb-[10px] text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="income-split-headline">
         Where {formatMinor(view.incomeMinor, currency)} went
       </p>
-      {view.bar && <SplitBar parts={view.bar} marks={view.marks} faded={faded} />}
-      <div className="divide-y divide-[var(--ph-hair)]">
+      <ZoneBar view={view} faded={faded} onGuide={onGuide} />
+      <div>
         {view.rows.map((row) => {
-          const inner = (
-            <>
-              <span aria-hidden className="h-[11px] w-[11px] shrink-0 rounded-[3px]" style={{ background: SPLIT_COLOURS[row.key] }} />
-              <span className="min-w-0 flex-1 truncate text-left">
-                {row.label}
-                {row.percent !== null && <span className="ml-[6px] text-[13px] text-[var(--ph-ink-3)]">{row.percent}</span>}
-              </span>
-              <span className={cx('tabular shrink-0', row.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')}>{formatMinor(row.amountMinor, currency)}</span>
-            </>
-          );
-          const rowClass = cx('flex min-h-[38px] w-full items-center gap-[10px] py-[7px] text-[15px] leading-[20px] whitespace-nowrap transition-opacity', faded(row.key) && 'opacity-40');
+          const inner = <Line colour={SPLIT_COLOURS[row.key]} label={row.label} percent={row.percent} amount={formatMinor(row.amountMinor, currency)} warn={row.warn} />;
+          const className = cx(rowClass, 'transition-opacity', faded(row.key) && 'opacity-40');
           return row.filters ? (
             <button
               key={row.key}
               type="button"
-              className={cx(rowClass, 'ph-focus cursor-pointer')}
+              className={cx(className, 'ph-focus cursor-pointer')}
               aria-pressed={active === row.key}
               data-testid={`split-row-${row.key}`}
               onClick={() => onPick(active === row.key ? undefined : (row.key as 'essential' | 'lifestyle'))}
@@ -54,20 +94,30 @@ export function IncomeSplit({
               {inner}
             </button>
           ) : (
-            <div key={row.key} className={rowClass} data-testid={`split-row-${row.key}`}>
+            <div key={row.key} className={className} data-testid={`split-row-${row.key}`}>
               {inner}
             </div>
           );
         })}
       </div>
+      {apart && (
+        <div className="mt-[4px] border-t border-[var(--ph-hair)] pt-[4px]">
+          {apart.kind === 'event' ? (
+            <Link to="/events/$eventId" params={{ eventId: apart.eventId }} className={cx(rowClass, 'ph-focus')} data-testid="split-row-apart">
+              {apartLine}
+            </Link>
+          ) : (
+            <Link to="/events" className={cx(rowClass, 'ph-focus')} data-testid="split-row-apart">
+              {apartLine}
+            </Link>
+          )}
+        </div>
+      )}
       {view.overspentMinor > 0 && (
         <p className="mt-[2px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]" data-testid="split-overspent">
           Spent {formatMinor(view.overspentMinor, currency)} more than earned
         </p>
       )}
-      <button type="button" className="ph-focus mt-[4px] self-start text-left text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="split-guide" onClick={onGuide}>
-        Guide: {view.guide}
-      </button>
     </div>
   );
 }

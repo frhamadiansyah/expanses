@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
+  categoryIdsByKey,
   categoryTotalsIn,
   createAccount,
   essentialSplitIn,
@@ -8,8 +9,10 @@ import {
   postTransaction,
   resetSpendingGuide,
   saveCategoryNeed,
+  saveEvent,
   saveSpendingGuide,
   schema,
+  tagTransaction,
   SpendingGuideError,
 } from '../src/index';
 import type { Database, WorkspaceContext } from '../src/index';
@@ -52,8 +55,93 @@ async function month() {
       { accountId: bank.id, amountMinor: -5_000_000, currency: 'IDR' },
     ],
   });
-  return { database, ws, restaurants, groceries };
+  return { database, ws, bank, pay, restaurants, groceries };
 }
+
+/**
+ * The same month with a Bali trip (invented): a flight bought in July, a hotel and a refunded tour in August, and a
+ * wedding gift in August too. Cashflow leaves all of it out; Income page 2 takes August's part off the income first.
+ */
+async function monthWithTrips() {
+  const held = await month();
+  const { database, ws, pay } = held;
+  const keys = await categoryIdsByKey(database, ws);
+  const flights = keys['travel.flights']!;
+  const hotels = keys['travel.hotels']!;
+  const gifts = keys['gift_giving.wedding']!;
+  const bali = await saveEvent(database, ws, { name: 'Bali trip', startsOn: '2026-08-20', endsOn: '2026-08-25' });
+  const wedding = await saveEvent(database, ws, { name: 'Wedding', startsOn: '2026-08-29', endsOn: '2026-08-29' });
+  const tag = async (eventId: string, made: Promise<string>) => tagTransaction(database, ws, await made, eventId);
+  await tag(bali, pay('2026-07-15', 'Flight to Bali', flights, 3_100_000));
+  await tag(bali, pay('2026-08-21', 'Hotel in Ubud', hotels, 2_450_000));
+  await tag(bali, pay('2026-08-22', 'Tour', hotels, 600_000));
+  await tag(bali, pay('2026-08-23', 'Tour refund', hotels, -600_000));
+  return { ...held, bali, wedding, gifts, tag };
+}
+
+describe('essentialSplitIn with events kept apart', () => {
+  const august = ['2026-08-01', '2026-08-31'] as const;
+
+  it('takes the event spending paid in the month off the income first; Debts & savings no longer holds it', async () => {
+    const { database, ws, bali } = await monthWithTrips();
+    const plain = await essentialSplitIn(database, ws, ...august, { excludeEvents: true });
+    const apart = await essentialSplitIn(database, ws, ...august, { excludeEvents: true, eventsApart: true });
+
+    // Only August's hotel counts, its tour netted out by its refund; July's flight stays in July.
+    expect(apart.events).toEqual([{ eventId: bali, name: 'Bali trip', amountMinor: 2_450_000 }]);
+    expect(apart.split.incomeMinor).toBe(18_600_000);
+    expect(apart.split.apartMinor).toBe(2_450_000);
+    expect(apart.split.baseMinor).toBe(18_600_000 - 2_450_000);
+    expect(apart.split.essentialMinor).toBe(plain.split.essentialMinor);
+    expect(apart.split.lifestyleMinor).toBe(plain.split.lifestyleMinor);
+    expect(apart.split.debtsSavingsMinor).toBe(plain.split.debtsSavingsMinor - 2_450_000);
+    const { essential, lifestyle, debtsSavings } = apart.split.percents!;
+    expect(essential + lifestyle + debtsSavings).toBe(100);
+    expect(essential).toBe(Math.round((plain.split.essentialMinor / apart.split.baseMinor) * 100));
+
+    // Without the ask, the reading is today's: Budget and Financial health read it so.
+    expect(plain.events).toEqual([]);
+    expect(plain.split.apartMinor).toBe(0);
+    expect(plain.split.debtsSavingsMinor).toBe(18_600_000 - 1_270_000 + 170_000 - 2_340_000);
+  });
+
+  it('counts a flight in the month it was bought', async () => {
+    const { database, ws, bali } = await monthWithTrips();
+    const july = await essentialSplitIn(database, ws, '2026-07-01', '2026-07-31', { excludeEvents: true, eventsApart: true });
+    expect(july.events).toEqual([{ eventId: bali, name: 'Bali trip', amountMinor: 3_100_000 }]);
+    expect(july.split.apartMinor).toBe(3_100_000);
+  });
+
+  it('takes nothing off when the workspace counts events in its budget: the events are in the three parts already', async () => {
+    const { database, ws } = await monthWithTrips();
+    const counted = await essentialSplitIn(database, ws, ...august, { excludeEvents: false, eventsApart: true });
+    const before = await essentialSplitIn(database, ws, ...august, { excludeEvents: false });
+    expect(counted.events).toEqual([]);
+    expect(counted.split).toEqual(before.split);
+    // The hotel is in the three parts there, as Cashflow's ring shows it.
+    expect(counted.split.spendingMinor).toBe(1_100_000 + 2_340_000 + 2_450_000);
+  });
+
+  it('lists each event that spent in the month, biggest first, all of them off the income', async () => {
+    const { database, ws, pay, bali, wedding, gifts, tag } = await monthWithTrips();
+    await tag(wedding, pay('2026-08-29', 'Wedding gift', gifts, 1_500_000));
+    const { events, split } = await essentialSplitIn(database, ws, ...august, { excludeEvents: true, eventsApart: true });
+    expect(events.map((event) => [event.eventId, event.amountMinor])).toEqual([
+      [bali, 2_450_000],
+      [wedding, 1_500_000],
+    ]);
+    expect(split.apartMinor).toBe(3_950_000);
+    expect(split.baseMinor).toBe(18_600_000 - 3_950_000);
+  });
+
+  it('drops an event whose month came to nought', async () => {
+    const { database, ws, pay, bali, groceries, tag } = await monthWithTrips();
+    await tag(bali, pay('2026-09-02', 'Snacks', groceries, 80_000));
+    await tag(bali, pay('2026-09-03', 'Snacks back', groceries, -80_000));
+    const september = await essentialSplitIn(database, ws, '2026-09-01', '2026-09-30', { excludeEvents: true, eventsApart: true });
+    expect(september.events).toEqual([]);
+  });
+});
 
 describe('essentialSplitIn', () => {
   it('reads the same income and spending Cashflow’s rings read, split by each category’s mark', async () => {
