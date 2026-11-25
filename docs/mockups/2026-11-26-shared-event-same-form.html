@@ -3,8 +3,8 @@
   * { box-sizing:border-box; }
   body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
   h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 24px; max-width:900px; line-height:1.5; }
-  .wrap { display:flex; gap:26px; align-items:flex-start; }
-  .col { width:330px; }
+  .wrap { display:flex; gap:22px; align-items:flex-start; }
+  .col { width:336px; }
   .cap { font-weight:700; font-size:15px; margin:0 0 4px; } .cap span { font-weight:400; color:#666; }
   .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 12px; min-height:54px; }
   .phone { background:var(--ground); border-radius:32px; padding:18px 12px 22px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.08); }
@@ -21,7 +21,7 @@
   .ic svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .val { flex:1; min-width:0; font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .val.ph { color:#b9b9be; }
-  .lab { font-size:12.5px; color:var(--ink3); white-space:nowrap; }
+  .lab { font-size:12px; color:var(--ink3); white-space:nowrap; }
   .ch { color:#c7c7cc; margin-left:6px; font-size:15px; }
   .amt { font-size:17px; } .amt b { font-size:12px; color:var(--ink3); font-weight:600; margin-right:6px; }
   .date { flex:1; display:flex; align-items:center; gap:6px; }
@@ -40,7 +40,7 @@
   .foot { margin-top:24px; font-size:13.5px; color:#444; line-height:1.6; max-width:1050px; }
 </style></head><body>
 <h1>Event in the Add form: same layout for every case</h1>
-<p class="sub">Drawn from today's Add screen (390 wide). A personal event changes only the Event row, as today. A shared event no longer swaps the whole form: the same rows stay in place and four of them change their words, marked by a purple icon and a purple label. Invented figures.</p>
+<p class="sub">Drawn from today's Add screen (390 wide). A personal event changes only the Event row, as today. A shared event no longer swaps the whole form: the same rows stay in place and three of them change their words, marked by a purple icon and a purple label. Invented figures.</p>
 
 <svg width="0" height="0" style="position:absolute">
   <symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
@@ -84,13 +84,13 @@
   <!-- 2. Shared event: same layout -->
   <div class="col">
     <p class="cap">Shared event <span>(new)</span></p>
-    <p class="note">Same rows, same places. Workspace → the shared event, Payment method → Paid by, Category → the event's own, With → Split.</p>
+    <p class="note">Same rows, same places. Only three change: Workspace → the shared event, Category → the event's own, With → Split. Payment method stays.</p>
     <div class="phone">
       <div class="top"><span class="circ">‹</span><h2>New transaction</h2><span class="circ">✓</span></div>
       <div class="card">
         <div class="seg"><div class="on">Expense</div><div>Income</div><div>Transfer</div></div>
         <div class="r s"><span class="ic"><svg><use href="#plane"/></svg></span><span class="val">Bali trip</span><span class="lab">Shared event</span><span class="ch">›</span></div>
-        <div class="r s"><span class="ic"><svg><use href="#user"/></svg></span><span class="val">Me · BCA Tahapan</span><span class="lab">Paid by</span><span class="ch">›</span></div>
+        <div class="r"><span class="ic"><svg><use href="#card"/></svg></span><span class="val">BCA Tahapan</span><span class="lab">Payment method</span><span class="ch">›</span></div>
         <div class="r"><span class="ic">🇮🇩</span><span class="val amt"><b>IDR</b>450.000</span></div>
         <div class="r s"><span class="ic"><svg><use href="#tag"/></svg></span><span class="val">Meals</span><span class="lab">Event's</span><span class="ch">›</span></div>
         <div class="r"><span class="ic"><svg><use href="#lines"/></svg></span><span class="val">Dinner Jimbaran</span></div>
@@ -102,6 +102,28 @@
         <div class="r"><span class="ic"><svg><use href="#eye"/></svg></span><span class="left">Exclude from report</span><span class="sw"></span></div>
       </div>
       <div class="fewer">Fewer details</div>
+    </div>
+  </div>
+
+
+  <div class="col">
+    <p class="cap">Tap Payment method <span>(shared event)</span></p>
+    <p class="note">Own accounts first, as always. Under them, the event's people, for when someone else paid.</p>
+    <div class="phone" style="background:#cfcfd4;padding-top:90px">
+      <div class="sheet">
+        <div class="sh-h"><span>Cancel</span><b>Payment method</b><span></span></div>
+        <div class="grp-t">ACCOUNTS</div>
+        <div class="r"><span class="ic"><svg><use href="#card"/></svg></span><span class="left">BCA Tahapan</span><span class="tick">✓</span></div>
+        <div class="r"><span class="ic"><svg><use href="#card"/></svg></span><span class="left">BCA Visa 4417</span></div>
+        <div class="grp-t">PAID BY SOMEONE ELSE</div>
+        <div class="r s"><span class="ic"><svg><use href="#user"/></svg></span><span class="left">Andi</span></div>
+        <div class="r s"><span class="ic"><svg><use href="#user"/></svg></span><span class="left">Budi</span></div>
+        <div style="height:10px"></div>
+      </div>
+      <p style="font-size:12.5px;color:#333;line-height:1.5;margin:14px 6px 8px">Pick a person and the row reads:</p>
+      <div class="card" style="padding:4px 0">
+        <div class="r s"><span class="ic"><svg><use href="#user"/></svg></span><span class="val">Budi</span><span class="lab">Paid by</span><span class="ch">›</span></div>
+      </div>
     </div>
   </div>
 
