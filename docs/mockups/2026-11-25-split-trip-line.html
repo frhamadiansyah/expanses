@@ -22,7 +22,10 @@
   .fill { position:absolute; top:4px; left:4px; right:4px; height:10px; display:flex; gap:2px; }
   .fill i { display:block; height:100%; border-radius:5px; }
   .row { display:flex; align-items:center; gap:10px; padding:10px 0; }
-  .row + .row { border-top:1px solid var(--hair); }
+  .row { padding:7px 0; }
+  .row.trip-row { border-top:1px solid var(--hair); margin-top:6px; padding-top:12px; }
+  .row.trip-row .amt { color:var(--ink); }
+  .row:not(.trip-row) .amt::after { content:"›"; visibility:hidden; margin-left:6px; }
   .dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
   .lbl { flex:1; min-width:0; font-size:15px; white-space:nowrap; display:flex; align-items:center; }
   .pct { font-size:13px; color:var(--ink2); font-variant-numeric:tabular-nums; margin-left:6px; }
@@ -50,33 +53,33 @@ The light zones behind the bar are the 50 / 30 / 20 guide. A small sign beside e
 
   <div class="col">
     <p class="cap"><b>1</b> Shares of the whole income</p>
-    <p class="note">Every share is out of the full <b>Rp 20.000.000</b>. The trip takes 20% of it, so the three parts make <b>80%</b> and the trip the other 20% (the empty end of the bar).</p>
+    <p class="note">Every share is out of the full <b>Rp 20.000.000</b>. The trip takes 20% of it (purple end of the bar), so the three parts make <b>80%</b>. The trip is a legend row of its own under a line.</p>
     <div class="hero">
       <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
       <div class="seg"><div>Expense</div><div class="on">Income</div></div>
       <div class="title">Where <b>Rp 20.000.000</b> went</div>
       <div class="meter"><div class="z" style="width:50%;background:var(--essz)"></div><div class="z" style="width:30%;background:var(--lifez)"></div><div class="z" style="width:20%;background:var(--debtz)"></div>
-        <div class="fill"><i style="width:45%;background:var(--ess)"></i><i style="width:25%;background:var(--life)"></i><i style="width:10%;background:var(--debt)"></i></div></div>
+        <div class="fill"><i style="width:45%;background:var(--ess)"></i><i style="width:25%;background:var(--life)"></i><i style="width:10%;background:var(--debt)"></i><i style="width:20%;background:#9b7be0"></i></div></div>
       <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="pct">45%</span><span class="st ok"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 9.000.000</span></div>
       <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="pct">25%</span><span class="st ok"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 5.000.000</span></div>
       <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="pct">10%</span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 2v6M2.4 5.6L5 8.2l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 2.000.000</span></div>
-      <div class="trip"><span class="ic">✈</span><span class="g"><div class="n">Bali trip</div><div class="s">Event · 20%</div></span><span class="a">Rp 4.000.000<span class="chev">›</span></span></div>
+      <div class="row trip-row"><span class="dot" style="background:#9b7be0"></span><span class="lbl">Bali trip<span class="pct">20%</span></span><span class="amt">Rp 4.000.000<span class="chev">›</span></span></div>
     </div>
   </div>
 
   <div class="col">
     <p class="cap"><b>2</b> Shares of what is left after the trip</p>
-    <p class="note">The trip is taken off first. The three parts share the other <b>Rp 16.000.000</b> and make <b>100%</b> together; the trip is named above the bar and is in no share.</p>
+    <p class="note">The trip is taken off first. The three parts share the other <b>Rp 16.000.000</b> and make <b>100%</b> together; the trip is a legend row of its own under a line, with no share and not in the bar.</p>
     <div class="hero">
       <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
       <div class="seg"><div>Expense</div><div class="on">Income</div></div>
       <div class="title">Where <b>Rp 20.000.000</b> went</div>
-      <div class="pill">✈ Rp 4.000.000 to Bali trip<span class="chev">›</span></div>
       <div class="meter"><div class="z" style="width:50%;background:var(--essz)"></div><div class="z" style="width:30%;background:var(--lifez)"></div><div class="z" style="width:20%;background:var(--debtz)"></div>
         <div class="fill"><i style="width:56%;background:var(--ess)"></i><i style="width:31%;background:var(--life)"></i><i style="width:13%;background:var(--debt)"></i></div></div>
       <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="pct">56%</span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 8V2M2.4 4.4L5 1.8l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 9.000.000</span></div>
       <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="pct">31%</span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 8V2M2.4 4.4L5 1.8l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 5.000.000</span></div>
       <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="pct">13%</span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 2v6M2.4 5.6L5 8.2l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 2.000.000</span></div>
+      <div class="row trip-row"><span class="dot" style="background:#9b7be0"></span><span class="lbl">Bali trip</span><span class="amt">Rp 4.000.000<span class="chev">›</span></span></div>
     </div>
   </div>
 
