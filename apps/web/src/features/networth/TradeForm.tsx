@@ -210,7 +210,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   return (
     <form ref={formRef} onSubmit={submit} className="mb-[18px] flex flex-col gap-[10px]">
       {/*
-        Trade's rows (owner, 13 Nov 2026): Paid with (Received into), the amount, the holding — fixed, it is this
+        Trade's rows (owner, 13 Nov 2026): Paid with (Deposit method), the amount, the holding — fixed, it is this
         page's — the units it is counted in, the day. A payment has its tax on the card; a change of units has only
         the units and the day.
       */}

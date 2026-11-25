@@ -27,7 +27,7 @@ async function addCardCashback(page: Page, card: string, amount: string) {
   await choosePayment(page, card, 'Into');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByTestId('category-card-cashback').click();
-  await form.getByLabel('Note').fill('Promo cashback');
+  await form.getByLabel('Remarks').fill('Promo cashback');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 }

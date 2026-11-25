@@ -104,7 +104,7 @@ test('a transfer between own accounts: each side follows its own account’s day
   await openAmount(form);
   await fillAmount(page, form, '400000');
   await chooseTo(form, 'Bank Contoh');
-  await form.getByLabel('Note').fill('Pindah');
+  await form.getByLabel('Remarks').fill('Pindah');
   await form.getByLabel('Date').fill('2026-11-10');
   // The money arrived before Bank Contoh was added: Bank Contoh stays, Tabungan Lama pays it.
   await expect(sideBadge(form, 'To')).toBeVisible();

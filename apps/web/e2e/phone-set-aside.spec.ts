@@ -22,7 +22,7 @@ test('the laptop on a phone: borrowed from the Emergency fund, and the account p
   await form.getByRole('button', { name: 'No — borrowing from it' }).click();
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').pressSequentially('Laptop');
+  await form.getByLabel('Remarks').pressSequentially('Laptop');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 

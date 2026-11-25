@@ -60,7 +60,7 @@ async function buy(page: Page, p: Purchase) {
   await form.getByLabel('Amount', { exact: true }).fill(p.amount);
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: p.category, exact: true }).click();
-  await form.getByLabel('Note').fill(p.description);
+  await form.getByLabel('Remarks').fill(p.description);
   if (p.on) await form.getByLabel('Date').fill(p.on);
   await form.getByRole('button', { name: 'Add more details' }).click();
   const more = page.getByRole('region', { name: 'More details' });

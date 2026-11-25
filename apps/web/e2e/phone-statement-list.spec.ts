@@ -66,7 +66,7 @@ test('a wallet list travels from screenshots to recorded rows, and a second run 
   // The rest of the row opens the full Add screen on it; its ✓ writes the row back and posts nothing.
   await transfer.click();
   const form = page.getByRole('form', { name: 'Edit Transfer to Person A' });
-  await expect(form.getByLabel('Note')).toHaveValue('Transfer to Person A');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Transfer to Person A');
   // Only what a row carries: no Add more details, no receipt camera, no split, no online or offline on the Note.
   await expect(page.getByRole('button', { name: /Add more details/ })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'More details' })).toHaveCount(0);
@@ -85,7 +85,7 @@ test('a wallet list travels from screenshots to recorded rows, and a second run 
   await fillAmount(page, form, '10500');
   await expect(page.getByTestId('finish-refusal')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/list-sheet.png' });
-  await form.getByLabel('Note').fill('Transfer to Person A, lunch');
+  await form.getByLabel('Remarks').fill('Transfer to Person A, lunch');
   await page.getByRole('button', { name: 'Save row' }).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId('new-row').filter({ hasText: 'Transfer to Person A, lunch' })).toContainText('Choose a category');

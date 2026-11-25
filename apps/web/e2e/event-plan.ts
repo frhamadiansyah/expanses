@@ -249,7 +249,7 @@ export async function recordIntoEvent(
   await fillAmount(page, form, tx.amount);
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: tx.category ?? 'Food and beverage', exact: true }).click();
-  await form.getByLabel('Note').fill(tx.description);
+  await form.getByLabel('Remarks').fill(tx.description);
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
   await expect(page).toHaveURL(event);

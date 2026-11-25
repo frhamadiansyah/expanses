@@ -46,7 +46,7 @@ test('cashback into a credit card is Cashback & Rewards: total spent drops, Groc
   expect(first).toBe('Cashback & Rewards');
   await cashback.click();
   await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Cashback & Rewards');
-  await form.getByLabel('Note').fill('Promo cashback');
+  await form.getByLabel('Remarks').fill('Promo cashback');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 

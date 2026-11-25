@@ -441,7 +441,7 @@ function Face({
  * otherwise, and both names of a transfer with each side's digits after it (`paidWithLook`). The digits read in the
  * line's own weight — tabular, so they line up, but no bolder than the note beside them.
  */
-export function PaidWith({ row }: { row: ListRow }) {
+export function PaidWith({ row }: { row: Pick<ListRow, 'accountLabel' | 'accountIds' | 'last4' | 'pocketCurrency'> }) {
   const { name, last4 } = paidWithLook(row);
   return (
     <>

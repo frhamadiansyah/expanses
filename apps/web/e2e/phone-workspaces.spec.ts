@@ -133,7 +133,7 @@ test('a transfer is filed in the workspace it was recorded in, listed there only
   const keypad = page.getByTestId('keypad');
   for (const digit of '500000') await keypad.getByRole('button', { name: digit, exact: true }).click();
   await keypad.getByRole('button', { name: 'DONE' }).click();
-  await form.getByLabel('Note').fill('Top up');
+  await form.getByLabel('Remarks').fill('Top up');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 

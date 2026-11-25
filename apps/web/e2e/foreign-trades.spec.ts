@@ -30,7 +30,7 @@ test('a USD holding’s Sell sells into a rupiah account at exactly the rupiah t
   await addMoneyAccount(page, 'BCA Tahapan', 'bank', '1000000');
   await addUsdStock(page);
   await openTradeForm(page, 'sell', 'AAPL');
-  await pickTradeCash(page, tradeForm(page), 'Received into', 'BCA Tahapan');
+  await pickTradeCash(page, tradeForm(page), 'Deposit method', 'BCA Tahapan');
   await page.getByLabel('Shares', { exact: true }).pressSequentially('3');
   await page.getByLabel(/Proceeds, before fees/).pressSequentially('642,90');
   await page.getByLabel('Charged in IDR').pressSequentially('10.447.125');
@@ -91,7 +91,7 @@ test('editing a sell into a rupiah account opens with what arrived, and saves wi
   await addMoneyAccount(page, 'BCA Tahapan', 'bank', '1000000');
   await addUsdStock(page);
   await openTradeForm(page, 'sell', 'AAPL');
-  await pickTradeCash(page, tradeForm(page), 'Received into', 'BCA Tahapan');
+  await pickTradeCash(page, tradeForm(page), 'Deposit method', 'BCA Tahapan');
   await page.getByLabel('Shares', { exact: true }).pressSequentially('3');
   await page.getByLabel(/Proceeds, before fees/).pressSequentially('642,90');
   await page.getByLabel('Charged in IDR').pressSequentially('10.447.125');
@@ -112,7 +112,7 @@ test('a USD sell whose fee took all of it records with nothing reaching the rupi
   await addMoneyAccount(page, 'BCA Tahapan', 'bank', '1000000');
   await addUsdStock(page);
   await openTradeForm(page, 'sell', 'AAPL');
-  await pickTradeCash(page, tradeForm(page), 'Received into', 'BCA Tahapan');
+  await pickTradeCash(page, tradeForm(page), 'Deposit method', 'BCA Tahapan');
   await page.getByLabel('Shares', { exact: true }).pressSequentially('1');
   await page.getByLabel(/Proceeds, before fees/).pressSequentially('1.500,00');
   // The fee waits under Add more details.

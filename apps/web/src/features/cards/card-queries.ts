@@ -1,6 +1,7 @@
 import { CATALOG } from '@expanses/catalog';
 import { accountNumberLast4s, listCardIdentities, listCards, listCardTiers, listIssuers, listProgrammeTiers, listPrograms, listWalletLast4 } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { useApp } from '../../app/context';
 
 export function useCards(accountId?: string) {
@@ -27,6 +28,16 @@ export function useAccountNumberLast4() {
 export function useWalletLast4() {
   const { database, ws } = useApp();
   return useQuery({ queryKey: ['wallet-last4', ws.workspaceId], queryFn: () => listWalletLast4(database, ws) });
+}
+
+/**
+ * The digits an account shows on a list's rows when no card paid, by account: a wallet's phone, or a bank account's
+ * own number (0080) — `buildRows`'s and `paidWithReader`'s `walletLast4`.
+ */
+export function useRowDigits(): Readonly<Record<string, string>> {
+  const wallets = useWalletLast4().data;
+  const numbers = useAccountNumberLast4().data;
+  return useMemo(() => ({ ...(numbers ?? {}), ...(wallets ?? {}) }), [numbers, wallets]);
 }
 
 /** Each bank account's card tier, by account id (0087): which of its bank's debit faces Wallet draws it as. */

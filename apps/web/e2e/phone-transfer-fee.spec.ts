@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectWalletFigure, openAccountHistory } from './accounts';
-import { addForm, chooseGoal, choosePayment, chooseTo, saveButton } from './add-transaction';
+import { addForm, chooseGoal, choosePayment, chooseTo, openTradeMore, saveButton } from './add-transaction';
 import { addGoal, addMoneyAccount, goalCard, typeAmount, typeSecondFigure } from './set-aside';
 
 /*
@@ -49,10 +49,12 @@ test('a transfer for a goal takes a fee on its own row: the account pays both, t
   await expect(feeRow.getByLabel(/^Fee in IDR$/)).toHaveText('Fee');
   await typeSecondFigure(page, form, /^Fee in IDR$/, '2500');
   await expect(feeRow.getByLabel(/^Fee in IDR$/)).toHaveText('2.500');
-  await form.getByLabel('Note').fill('A to B for Kyoto');
+  await form.getByLabel('Remarks').fill('A to B for Kyoto');
   if (process.env.FEE_ROW_SHOT) await page.screenshot({ path: process.env.FEE_ROW_SHOT });
 
-  // Goal is a box of its own under the form (None until one is chosen), and the fee row stays when a goal is chosen.
+  // Goal is under Add more details (None until one is chosen), and the fee row stays when a goal is chosen.
+  await expect(form.getByRole('button', { name: /^Goal/ })).toHaveCount(0);
+  await openTradeMore(form);
   await expect(form.getByRole('button', { name: /^Goal/ })).toContainText('None');
   await chooseGoal(form, 'Kyoto trip');
   await expect(form.getByRole('button', { name: /^Goal/ })).toContainText('Kyoto trip');

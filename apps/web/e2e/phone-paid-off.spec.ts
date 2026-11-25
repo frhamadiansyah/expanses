@@ -127,7 +127,7 @@ test('money back on the card reads Settled on its receipt and in its ⋯', async
   await choosePayment(page, 'BCA Visa', 'Into');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Hotel Mulia refund');
+  await form.getByLabel('Remarks').fill('Hotel Mulia refund');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 

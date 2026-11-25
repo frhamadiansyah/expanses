@@ -72,7 +72,7 @@ test('a refund moved into a shared event shows on both phones with the same rows
   await choosePayment(rina, 'Rina Bank', 'Into');
   await form.getByRole('button', { name: /^Category/ }).click();
   await rina.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Refund · Fish dinner');
+  await form.getByLabel('Remarks').fill('Refund · Fish dinner');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 

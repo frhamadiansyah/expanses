@@ -44,7 +44,7 @@ async function startSplit(page: Page) {
   await choosePayment(page, 'BCA Visa');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Toko Sinar Jaya');
+  await form.getByLabel('Remarks').fill('Toko Sinar Jaya');
   await form.getByRole('button', { name: 'Add more details' }).click();
   await openSplit(page);
   const split = page.getByRole('dialog', { name: 'Split' });

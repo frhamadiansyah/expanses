@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import BetterSqlite3 from 'better-sqlite3';
-import { addForm, addTransaction, choosePayment, saveButton } from './add-transaction';
+import { addForm, EMPTY_CATEGORY, addTransaction, choosePayment, saveButton } from './add-transaction';
 import { addEvent, addItem, addWallet, buyItNow, expectCover, expectFigures, expectGauge, expectKitFigures, expectPlanHero, figures, fillItem, moneyIn, recordIntoEvent, spend, showPlanCard, showPlan } from './event-plan';
 import { replaceTheDatabase } from './recovery-fixture';
 
@@ -82,10 +82,10 @@ test("a note typed into an event's spending does not fill in a category the even
   await page.getByRole('button', { name: 'Add spending', exact: true }).click();
   const form = addForm(page);
   const category = form.getByRole('button', { name: /^Category/ });
-  await form.getByLabel('Note').fill('Indomaret Bintaro');
+  await form.getByLabel('Remarks').fill('Indomaret Bintaro');
   // Longer than the quarter of a second the guess waits for, so a guess that was going to land has landed.
   await page.waitForTimeout(600);
-  await expect(category).toContainText('Choose later');
+  await expect(category).toHaveText(EMPTY_CATEGORY);
   await expect(category).not.toContainText('Groceries');
   // The set's own categories are still what the row offers.
   await category.click();
@@ -100,14 +100,14 @@ test("a note typed into an event's spending does not fill in a category the even
   await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
   const everyday = addForm(page);
   const row = everyday.getByRole('button', { name: /^Category/ });
-  await everyday.getByLabel('Note').fill('Indomaret Bintaro');
+  await everyday.getByLabel('Remarks').fill('Indomaret Bintaro');
   await expect(row).toContainText('Groceries');
   await everyday.getByRole('button', { name: 'Add more details' }).click();
   const more = page.getByRole('region', { name: 'More details' });
   await more.getByRole('button', { name: 'Event' }).click();
   await page.getByRole('dialog', { name: 'Event' }).getByRole('button', { name: 'Rumah Bintaro' }).click();
   await expect(more.getByRole('button', { name: 'Event' })).toContainText('Rumah Bintaro');
-  await expect(row).toContainText('Choose later');
+  await expect(row).toHaveText(EMPTY_CATEGORY);
 
   // Picked by hand, a category stays whatever the Event row then says.
   await page.goto('/transactions');
@@ -270,7 +270,7 @@ test('an item is bought at the real price, and one receipt can answer three', as
   const buying = addForm(page);
   await expect(page.getByRole('heading', { name: 'Pay Crib' })).toBeVisible();
   await expect(buying).toContainText('Filled in from the estimate');
-  await expect(buying.getByLabel('Note')).toHaveValue('Crib');
+  await expect(buying.getByLabel('Remarks')).toHaveValue('Crib');
   await expect(buying.getByLabel('Amount', { exact: true })).toHaveValue('7500000');
   await expect(buying.getByRole('button', { name: /^Category/ })).toContainText('Food and beverage');
   await expect(buying.getByRole('button', { name: 'Event', exact: true })).toContainText('Newborn');

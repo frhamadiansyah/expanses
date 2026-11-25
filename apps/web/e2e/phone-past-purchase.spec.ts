@@ -24,7 +24,7 @@ async function fillExpense(page: Page, date: string, note = 'Noodle Stall') {
   await choosePayment(page, 'Dompet Satu');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill(note);
+  await form.getByLabel('Remarks').fill(note);
   await form.getByLabel('Date').fill(date);
   return form;
 }

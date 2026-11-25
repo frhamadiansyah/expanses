@@ -17,7 +17,7 @@ test('an old card purchase already paid off is spending, and the card still owes
   await choosePayment(page, 'BCA Visa');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Anniversary dinner');
+  await form.getByLabel('Remarks').fill('Anniversary dinner');
   // Today: still owed on the card, the card's icon unticked.
   const paidOff = form.getByRole('button', { name: 'Already paid off' });
   await expect(paidOff).toHaveAttribute('aria-pressed', 'false');
@@ -51,7 +51,7 @@ test('a recent card purchase can be ticked paid off by hand, and the card still 
   await choosePayment(page, 'BCA Visa');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Lunch paid off already');
+  await form.getByLabel('Remarks').fill('Lunch paid off already');
   const paidOff = form.getByRole('button', { name: 'Already paid off' });
   await paidOff.click();
   await expect(paidOff).toHaveAttribute('aria-pressed', 'true');

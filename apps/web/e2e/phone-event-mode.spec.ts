@@ -47,7 +47,7 @@ async function addSpend(page: Page, o: { note: string; amount: string; paidWith:
   await choosePayment(page, o.paidWith);
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill(o.note);
+  await form.getByLabel('Remarks').fill(o.note);
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 }

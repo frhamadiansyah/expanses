@@ -42,10 +42,10 @@ test('Sell gold bars: the gain against the average cost, no more grams than are 
   await page.getByRole('button', { name: 'Sell', exact: true }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByRole('heading', { name: 'Sell' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Received into/ })).not.toContainText('BCA');
+  await expect(sheet.getByRole('button', { name: /^Deposit method/ })).not.toContainText('BCA');
   // Nothing is chosen for her until an account has been used for this holding (owner, 25 Nov 2026): picked once.
-  await pickTradeCash(page, sheet, 'Received into', 'BCA');
-  await expect(sheet.getByRole('button', { name: /^Received into/ })).toContainText('BCA');
+  await pickTradeCash(page, sheet, 'Deposit method', 'BCA');
+  await expect(sheet.getByRole('button', { name: /^Deposit method/ })).toContainText('BCA');
   const grams = sheet.getByLabel('Grams', { exact: true });
   await grams.fill('2');
   await sheet.getByLabel('Received', { exact: true }).pressSequentially('3640000');

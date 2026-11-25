@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   await choosePayment(page, 'Dompet Contoh');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Warung Contoh');
+  await form.getByLabel('Remarks').fill('Warung Contoh');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 });

@@ -58,7 +58,7 @@ async function buyOnCard(page: Page, note: string, amount: string, on: string) {
   await typeAmount(page, form, amount);
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').pressSequentially(note);
+  await form.getByLabel('Remarks').pressSequentially(note);
   await form.getByLabel('Date').fill(on);
   // Owed on the card, an old date or not: the spec pays it from the bank.
   await setPaidOff(form, false);
@@ -411,13 +411,13 @@ test('spending on an event from Jenius asks', async ({ page }) => {
   await choosePayment(page, 'Jenius');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Food and beverage', exact: true }).click();
-  await form.getByLabel('Note').pressSequentially('Hampers');
+  await form.getByLabel('Remarks').pressSequentially('Hampers');
   await typeAmount(page, form, '6800000');
   await expect(page.getByText(/1\.800\.000 more than is free/)).toBeVisible();
   const save = saveButton(form);
   await expect(save).toBeDisabled();
   await enterWaitsForTheQuestion(page, form.getByLabel('Amount', { exact: true }));
-  await expect(form.getByLabel('Note')).toHaveValue('Hampers');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Hampers');
   await borrowFromEmergencyFund(page.locator('body'));
   await save.click();
   // Saved, it is back on the event it was opened from.

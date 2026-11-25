@@ -80,7 +80,7 @@ import { NoteSuggestions } from './NoteSuggestions';
 import { partnerTitle, partnerTransferSections } from './member-transfer';
 import { WithdrawalLine } from './WithdrawalLine';
 import { PastBadge, PastBadgeOverRow } from './PastBadge';
-import { PaymentSheet, chosenPayment, removedCardPayment, sharedTitle } from './PaymentSheet';
+import { PaymentSheet, chosenPayment, removedCardPayment, sharedTitle, usePaymentDigits } from './PaymentSheet';
 import { useTransactionPhotoIds } from './queries';
 import { paymentOptions, placeholderLabel, withoutPlaceholders } from './quick-row';
 import { extraRowRefusal, extraRows, offersTransferFee, pastMarkOn, postingCurrency } from './tx-form';
@@ -440,7 +440,10 @@ function CardBody({
   // Opened from an event it starts open, because the Event row it fills in lives there and should be seen set.
   // Event mode's event shows as the chip at the top instead, so Add more details stays folded.
   // A capture that arrived with its event picked (event mode) opens them too, so the Event row is seen set.
-  const [detailsOpen, setDetailsOpen] = useState(() => !!held || (!!draft.eventId && ((!!seed?.eventId && !eventChip) || !!finish?.prefill.eventId)));
+  // A transfer that opens with its goal set opens them too: the Goal row is one of them, and is seen set.
+  const [detailsOpen, setDetailsOpen] = useState(
+    () => !!held || (!!draft.eventId && ((!!seed?.eventId && !eventChip) || !!finish?.prefill.eventId)) || (draft.mode === 'transfer' && !!draft.goalId),
+  );
   const formRef = useRef<HTMLFormElement>(null);
   const [needsRate, setNeedsRate] = useState<string | null>(null);
   /*
@@ -867,8 +870,12 @@ function CardBody({
   const splitCurrency = postingCurrency(draft, accounts, ws.baseCurrency);
 
   // B2 reads a card as its account's name with the digits as the caption — "BCA KrisFlyer · ···· 1467" — and
-  // anything else as its name with what the row is for: "BCA Tahapan · Received into".
+  // anything else as its name with what the row is for: "Cash · Deposit method".
   const paying = payable.find((option) => option.accountId === draft.moneyId && (option.cardId ?? '') === draft.cardId);
+  // Any account with digits on record reads them as a card does — a bank's number, a wallet's phone — whatever the
+  // row is for: "BCA Tahapan · ···· 0917" under Income as under Expense, as the account sheet lists it.
+  const digitsOf = usePaymentDigits(accounts);
+  const payingDigits = paying && !paying.cardId ? digitsOf(paying) : null;
   /*
    * A credit card purchase can be recorded as already paid off: the spending it was, with a settlement beside it so
    * what the card owes today stays as it is. The card's icon on Paid with says so with a tick and is what changes it.
@@ -925,7 +932,7 @@ function CardBody({
   // An older purchase made on a card since removed reads as that card, with its digits, and says it was removed.
   const removedCard = draft.mode === 'expense' || draft.mode === 'trade' ? removedCardPayment(everyCard, accounts, draft.moneyId, draft.cardId) : null;
   // Money back lands in the account it was paid with, so the row says where it goes.
-  const payLabel = draft.mode === 'income' ? 'Received into' : draft.mode === 'transfer' ? 'From' : !finish && isRefund(draft) ? 'Into' : 'Payment method';
+  const payLabel = draft.mode === 'income' ? 'Deposit method' : draft.mode === 'transfer' ? 'From' : !finish && isRefund(draft) ? 'Into' : 'Payment method';
   const categoryName = draft.categoryId === CARD_CASHBACK_CHOICE ? CARD_CASHBACK.name : draft.categoryId ? (byId.get(draft.categoryId)?.name ?? '') : '';
   // Where a transfer may land: money you hold, by the rule the From list uses — never a motorbike, a laptop or a
   // car, which hold value but receive nothing; never a card or a loan, which are paid through their own Pay; never
@@ -1161,7 +1168,7 @@ function CardBody({
         )}
         {draft.mode === 'trade' ? (
           /*
-           * Expense's order and look (owner, 13 Nov 2026): Paid with (Received into) first, the same account sheet;
+           * Expense's order and look (owner, 13 Nov 2026): Paid with (Deposit method) first, the same account sheet;
            * the amount as Expense's amount row; the holding as Expense's Category row, opening its own sheet; the
            * units its kind is counted in; the date. The goal, a card's two facts for points and the fee are under
            * Add more details. There is no workspace row: a trade posts through `recordTrade`, whose money half
@@ -1266,7 +1273,7 @@ function CardBody({
               caption={
                 partnerShown && draft.partner?.side === 'from'
                   ? partnerShown.caption
-                  : sharedShown ? sharedShown.caption : removedCard ? removedCard.caption : paying?.cardId ? `···· ${paying.last4 ?? '????'}` : payLabel
+                  : sharedShown ? sharedShown.caption : removedCard ? removedCard.caption : paying?.cardId ? `···· ${paying.last4 ?? '????'}` : payingDigits ? `···· ${payingDigits}` : payLabel
               }
               onClick={() => setSheet('money')}
               // A side of a transfer with a partner keeps its accounts: only its date, figure and note change (§7.2).
@@ -1379,7 +1386,7 @@ function CardBody({
               <FormRow
                 lead="value"
                 label="Category"
-                placeholder={(!finish || finish.categoryLater) && categoryLater(draft) ? 'Choose later' : 'Select category'}
+                placeholder={(!finish || finish.categoryLater) && categoryLater(draft) ? 'Category' : 'Select category'}
                 icon={categoryLead}
                 value={categoryName}
                 caption=""
@@ -1443,21 +1450,6 @@ function CardBody({
 
       {paysPurchases?.list(draft)}
 
-      {offersTransferGoal(draft, { editing: !!initial, payCard, goals: goals.length }) && (
-        <FormRows>
-          <FormRow
-            icon={
-              <RowGlyph>
-                <Target size={15} />
-              </RowGlyph>
-            }
-            label="Goal"
-            value={goals.find((goal) => goal.id === draft.goalId)?.name ?? 'None'}
-            onClick={() => setSheet('goal')}
-          />
-        </FormRows>
-      )}
-
       {/*
         §4's rows, every one of them, behind one way in — B2's green "Add more details" under the card. The card
         used to carry "Someone owes part of this" here as well — one name, one figure, the shape the form had
@@ -1492,7 +1484,19 @@ function CardBody({
             receiptSplit={full && !initial && !duplicateOf && !finish && draft.mode === 'expense'}
             openWith={!!held && !held.recorded}
             lead={
-              draft.mode === 'trade' ? (
+              offersTransferGoal(draft, { editing: !!initial, payCard, goals: goals.length }) ? (
+                // A transfer's goal is one of its details (owner, 26 Nov 2026), first in their group.
+                <FormRow
+                  icon={
+                    <RowGlyph>
+                      <Target size={15} />
+                    </RowGlyph>
+                  }
+                  label="Goal"
+                  value={goals.find((goal) => goal.id === draft.goalId)?.name ?? 'None'}
+                  onClick={() => setSheet('goal')}
+                />
+              ) : draft.mode === 'trade' ? (
                 // Goal, a card's two facts for points, then the fee: the trade's own details, ahead of Photos and Exclude.
                 <TradeDetailRows
                   kind={purchase.mode}
