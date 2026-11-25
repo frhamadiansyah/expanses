@@ -1,0 +1,122 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Overview page</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; --ground:#f2f2f7; --tint:#007aff; --ess:#0a84ff; --life:#e2b98a; --debt:#5cc08a; --trip:#9b7be0; --up:#1a9b4b; --down:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.5; }
+  .wrap { display:flex; gap:24px; align-items:flex-start; }
+  .col { width:330px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 12px; min-height:90px; }
+  .pro { color:#248a3d; } .con { color:#a05a00; }
+  .phone { background:var(--ground); border-radius:32px; padding:16px 12px 12px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.08); height:760px; display:flex; flex-direction:column; }
+  .scroll { flex:1; overflow:hidden; }
+  .hdr { display:flex; align-items:center; justify-content:space-between; margin:0 4px 10px; }
+  .hdr h2 { margin:0; font-size:26px; font-weight:800; letter-spacing:-.02em; }
+  .back { color:var(--tint); font-size:15px; margin:0 4px 4px; }
+  .circ { width:34px; height:34px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--ink2); }
+  .switch { display:flex; background:#e3e3e8; border-radius:10px; padding:2px; margin:0 2px 10px; }
+  .switch div { flex:1; text-align:center; padding:6px 0; font-size:13.5px; font-weight:600; color:#55555a; border-radius:8px; }
+  .switch .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .hl { box-shadow:0 0 0 2px #ff9f0a; }
+  .month { display:flex; justify-content:space-between; align-items:center; color:var(--ink3); margin:0 4px 10px; }
+  .month span { background:#fff; color:var(--ink); border-radius:14px; padding:5px 12px; font-weight:600; font-size:13px; }
+  .tiles { display:flex; gap:8px; margin-bottom:10px; }
+  .tile { flex:1; background:#fff; border-radius:14px; padding:9px 10px; }
+  .tile .k { font-size:11px; color:var(--ink3); } .tile .v { font-size:15px; font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .card { background:#fff; border-radius:16px; padding:10px 12px; margin-bottom:10px; }
+  .ch { display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--ink3); font-weight:600; margin-bottom:2px; }
+  .ch .x { color:var(--tint); font-weight:600; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; font-size:14px; } .row + .row { border-top:1px solid var(--hair); }
+  .row .v { font-weight:600; font-variant-numeric:tabular-nums; } .row .v small { font-weight:400; color:var(--ink3); font-size:11.5px; margin-left:4px; }
+  .tabbar { display:flex; justify-content:space-around; align-items:center; background:#fff; border-radius:26px; height:54px; margin-top:8px; box-shadow:0 2px 10px rgba(0,0,0,.08); padding:0 6px; }
+  .tab { width:40px; height:40px; border-radius:20px; display:flex; align-items:center; justify-content:center; color:#6e6e73; }
+  .tab.on { background:#ececf1; color:var(--ink); }
+  .tab.add { background:var(--ink); color:#fff; border-radius:50%; width:42px; height:42px; font-size:22px; }
+  .tab svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .tab.new { box-shadow:0 0 0 2px #ff9f0a; }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+</style></head><body>
+<h1>An Overview page for the month</h1>
+<p class="sub">Overview = the month at a glance: Income / Spent / Saved, Money flow (tap ⤢ for full screen sideways), and the health figures. Three places to put it. Orange outline = what is new. Invented figures.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="arrows" viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></symbol>
+  <symbol id="trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+  <symbol id="card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+</svg>
+
+<template id="body">
+  <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+  <div class="tiles">
+    <div class="tile"><div class="k">Income</div><div class="v" style="color:var(--up)">20jt</div></div>
+    <div class="tile"><div class="k">Spent</div><div class="v" style="color:var(--down)">18jt</div></div>
+    <div class="tile"><div class="k">Saved</div><div class="v">2jt</div></div>
+  </div>
+  <div class="card"><div class="ch"><span>Money flow</span><span class="x">⤢</span></div><svg class="mini" width="282" height="200"></svg></div>
+  <div class="card">
+    <div class="row"><span>Savings ratio</span><span class="v">10%<small>guide 20%</small></span></div>
+    <div class="row"><span>Emergency fund</span><span class="v">4,2 months</span></div>
+    <div class="row"><span>Debt payments</span><span class="v">4%<small>of income</small></span></div>
+  </div>
+</template>
+<template id="tabs4">
+  <div class="tabbar"><span class="tab"><svg><use href="#arrows"/></svg></span><span class="tab"><svg><use href="#trend"/></svg></span><span class="tab add">+</span><span class="tab"><svg><use href="#card"/></svg></span><span class="tab"><svg><use href="#user"/></svg></span></div>
+</template>
+
+<div class="wrap">
+
+  <div class="col">
+    <p class="cap"><b>1</b> Health becomes Overview</p>
+    <p class="note">The Health page is renamed Overview and gains Money flow and the month's three figures. Opened where Health opens today (Account). <span class="pro">No new page, no new tab.</span> <span class="con">Still two taps away.</span></p>
+    <div class="phone"><div class="scroll">
+      <div class="back">‹ Account</div>
+      <div class="hdr"><h2 class="hlt">Overview</h2><span class="circ">P</span></div>
+      <slot data-t="body"></slot>
+    </div><slot data-t="tabs4"></slot></div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>2</b> Overview at the top of Cashflow</p>
+    <p class="note">A switch under the title: <b>Overview | Transactions</b>. Overview shows the month at a glance; Transactions is today's Cashflow (chart and list). One month picker for both. <span class="pro">One tap, nothing new on the bar.</span> <span class="con">Cashflow opens on a different view than today.</span></p>
+    <div class="phone"><div class="scroll">
+      <div class="hdr"><h2>Cashflow</h2><span style="display:flex;gap:8px"><span class="circ">⌕</span><span class="circ">P</span></span></div>
+      <div class="switch hl"><div class="on">Overview</div><div>Transactions</div></div>
+      <slot data-t="body"></slot>
+    </div>
+      <div class="tabbar"><span class="tab on"><svg><use href="#arrows"/></svg></span><span class="tab"><svg><use href="#trend"/></svg></span><span class="tab add">+</span><span class="tab"><svg><use href="#card"/></svg></span><span class="tab"><svg><use href="#user"/></svg></span></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>3</b> Overview as its own tab</p>
+    <p class="note">A new place on the bottom bar, first from the left. <span class="pro">Always one tap away.</span> <span class="con">Six things on the bar (crowded), or one tab moves into Account.</span></p>
+    <div class="phone"><div class="scroll">
+      <div class="hdr"><h2>Overview</h2><span class="circ">P</span></div>
+      <slot data-t="body"></slot>
+    </div>
+      <div class="tabbar"><span class="tab on new"><svg><use href="#grid"/></svg></span><span class="tab"><svg><use href="#arrows"/></svg></span><span class="tab"><svg><use href="#trend"/></svg></span><span class="tab add">+</span><span class="tab"><svg><use href="#card"/></svg></span><span class="tab"><svg><use href="#user"/></svg></span></div>
+    </div>
+  </div>
+
+</div>
+<script>
+for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
+document.querySelector('.hlt').style.cssText='box-shadow:0 0 0 2px #ff9f0a;border-radius:8px;padding:0 6px';
+const C={ess:'#0a84ff',life:'#e2b98a',debt:'#5cc08a',trip:'#9b7be0',inc:'#aeaeb2'};const TOTAL=20e6;
+const income=[['Salary',13e6],['Side job',5e6],['Affiliate',2e6]];
+const parts=[['Essential',9e6,C.ess],['Lifestyle',5e6,C.life],['Bali trip',4e6,C.trip],['Debts & savings',2e6,C.debt]];
+const NS='http://www.w3.org/2000/svg';
+function el(svg,tag,a,t){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;svg.appendChild(e);return e;}
+function stack(v,top,H,gap){const t=v.reduce((a,b)=>a+b,0);const sc=(H-gap*(v.length-1))/t;let y=top;return v.map(x=>{const o={y,h:x*sc};y+=o.h+gap;return o;});}
+function band(svg,x1,y1,h1,x2,y2,h2,col,op){const mx=(x1+x2)/2;el(svg,'path',{d:'M'+x1+','+y1+' C'+mx+','+y1+' '+mx+','+y2+' '+x2+','+y2+' L'+x2+','+(y2+h2)+' C'+mx+','+(y2+h2)+' '+mx+','+(y1+h1)+' '+x1+','+(y1+h1)+' Z',fill:col,'fill-opacity':op});}
+function pour(svg,L,Lv,xL,R,Rv,xR,col,op){let i=0,j=0,li=0,rj=0,ly=L[0].y,ry=R[0].y;const ls=L.map((o,k)=>o.h/Lv[k]),rs=R.map((o,k)=>o.h/Rv[k]);while(i<L.length&&j<R.length){const t=Math.min(Lv[i]-li,Rv[j]-rj);const h1=t*ls[i],h2=t*rs[j];band(svg,xL,ly,h1,xR,ry,h2,col(i,j),op);ly+=h1;ry+=h2;li+=t;rj+=t;if(li>=Lv[i]-1){i++;li=0;if(i<L.length)ly=L[i].y;}if(rj>=Rv[j]-1){j++;rj=0;if(j<R.length)ry=R[j].y;}}}
+for (const svg of document.querySelectorAll('svg.mini')) {const H=190,top=5;const S=stack(income.map(i=>i[1]),top,H,8),I=stack([TOTAL],top,H,0),P=stack(parts.map(p=>p[1]),top,H,8);const xs=[52,108,166];
+ pour(svg,S,income.map(i=>i[1]),xs[0]+6,I,[TOTAL],xs[1],()=>C.inc,.22);pour(svg,I,[TOTAL],xs[1]+6,P,parts.map(p=>p[1]),xs[2],(i,j)=>parts[j][2],.32);
+ S.forEach((o,k)=>{el(svg,'rect',{x:xs[0],y:o.y,width:6,height:o.h,rx:2,fill:C.inc});el(svg,'text',{x:xs[0]-4,y:o.y+o.h/2+3,'font-size':9.5,'text-anchor':'end',fill:'#3a3a3c'},income[k][0]);});
+ el(svg,'rect',{x:xs[1],y:I[0].y,width:6,height:I[0].h,rx:2,fill:'#8e8e93'});
+ P.forEach((o,k)=>{el(svg,'rect',{x:xs[2],y:o.y,width:6,height:o.h,rx:2,fill:parts[k][2]});el(svg,'text',{x:xs[2]+10,y:o.y+o.h/2+3,'font-size':9.5,fill:'#3a3a3c'},parts[k][0]+' '+Math.round(parts[k][1]/TOTAL*100)+'%');});}
+</script>
+</body></html>
