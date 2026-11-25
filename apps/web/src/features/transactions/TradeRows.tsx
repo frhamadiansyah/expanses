@@ -11,13 +11,13 @@ import { detailsToggleLabel } from './tx-form';
 
 /*
  * One Buy / Sell, wherever it is made (owner, 13 Nov 2026): the Trade screen and every holding's own sheet read like
- * the Expense form. Paid with (Received into), the amount (`FigureRow`), the holding as Expense's Category row, the
+ * the Expense form. Paid with (Deposit method), the amount (`FigureRow`), the holding as Expense's Category row, the
  * units the kind is counted in, the date; then, behind Add more details, the goal, a card's two facts for points,
  * the fee and the tax. These are only the rows: each form keeps its own draft and its own save, so what is recorded
  * is exactly what it recorded before.
  */
 
-/** Paid with or Received into: the row Expense and Income lead with, opening the same account sheet. */
+/** Paid with or Deposit method: the row Expense and Income lead with, opening the same account sheet. */
 export function TradeMoneyRow({ kind, value, onClick, disabled = false }: { kind: TradeSide; value: string; onClick: () => void; disabled?: boolean }) {
   const { label, caption } = payRowText(kind);
   return (

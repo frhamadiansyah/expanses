@@ -54,7 +54,7 @@ test('a capture asks which account it is once, and the app remembers', async ({ 
   // The reader knew the figure and the merchant. Whose money it was is the one thing only the owner knows, and the
   // account row asks it as a question of the app rather than of this one payment.
   const form = page.getByRole('form', { name: 'Review TOKO KOPI' });
-  await expect(form.getByLabel('Note')).toHaveValue('TOKO KOPI');
+  await expect(form.getByLabel('Remarks')).toHaveValue('TOKO KOPI');
   await expect(form.getByText('Remembered for every capture from Pay')).toBeVisible();
   const record = page.getByRole('button', { name: 'Record', exact: true });
   await expect(record).toBeDisabled();
@@ -109,7 +109,7 @@ test('correcting the merchant teaches the source, and the next screenshot is rea
   const first = page.getByTestId('draft-row').filter({ hasText: 'Pay' });
   await first.click();
   const form = page.getByRole('form', { name: 'Review Pay' });
-  await form.getByLabel('Note').fill('TOKO KOPI MAKMUR');
+  await form.getByLabel('Remarks').fill('TOKO KOPI MAKMUR');
   await form.getByRole('button', { name: 'Which account is this?' }).click();
   await page.getByRole('dialog', { name: 'Payment method' }).getByRole('button', { name: /Pay wallet/ }).click();
   await form.getByRole('button', { name: 'Category' }).click();
@@ -129,7 +129,7 @@ test('correcting the merchant teaches the source, and the next screenshot is rea
     picture('captures/52.000.png'),
   );
   await page.getByTestId('draft-row').filter({ hasText: 'SOTO BETAWI' }).click();
-  await expect(page.getByRole('form', { name: 'Review SOTO BETAWI' }).getByLabel('Note')).toHaveValue('SOTO BETAWI');
+  await expect(page.getByRole('form', { name: 'Review SOTO BETAWI' }).getByLabel('Remarks')).toHaveValue('SOTO BETAWI');
 });
 
 test('a screenshot opens as the plain picture, with nothing drawn over it', async ({ page }) => {

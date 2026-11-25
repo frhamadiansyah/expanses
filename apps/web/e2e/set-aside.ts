@@ -191,7 +191,7 @@ export async function transferOutBorrowingFromUmrah(page: Page) {
   await expect(form.getByText(/16\.500\.000 more than is free/)).toBeVisible();
   await form.getByRole('button', { name: 'Take from Umrah 2027' }).click();
   await form.getByRole('button', { name: 'No — borrowing from it' }).click();
-  await form.getByLabel('Note').pressSequentially('To BCA');
+  await form.getByLabel('Remarks').pressSequentially('To BCA');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 }

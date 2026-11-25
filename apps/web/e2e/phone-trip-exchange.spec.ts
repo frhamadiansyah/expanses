@@ -60,7 +60,7 @@ async function recordExchange(owner: Page) {
   const keypad = owner.getByTestId('keypad');
   for (const digit of '2500') await keypad.getByRole('button', { name: digit, exact: true }).click();
   await keypad.getByRole('button', { name: 'DONE' }).click();
-  await form.getByLabel('Note').fill('Bank Contoh');
+  await form.getByLabel('Remarks').fill('Bank Contoh');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 }

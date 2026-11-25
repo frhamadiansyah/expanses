@@ -19,7 +19,7 @@ test('the last part is the Rest: it follows the other parts, and an edit that wo
   await fillAmount(page, form, '250000');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Pasar Baru');
+  await form.getByLabel('Remarks').fill('Pasar Baru');
   await form.getByRole('button', { name: 'Add more details' }).click();
   await openSplit(page);
   const split = splitSheet(page);

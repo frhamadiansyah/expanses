@@ -98,7 +98,7 @@ test('a Split part’s Bill row links that bill to the purchase', async ({ page 
   await fillAmount(page, form, '535000');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Internet provider', exact: true }).click();
-  await form.getByLabel('Note').fill('Tokopedia');
+  await form.getByLabel('Remarks').fill('Tokopedia');
   await form.getByRole('button', { name: 'Add more details' }).click();
   await openSplit(page);
   await addPart(page);

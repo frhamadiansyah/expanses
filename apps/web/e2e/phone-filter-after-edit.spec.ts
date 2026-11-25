@@ -22,8 +22,8 @@ test('Paid with stays on after a transaction is edited and saved', async ({ page
 
   await rows.first().click();
   await page.getByRole('button', { name: 'Edit this transaction' }).click();
-  const edit = page.getByRole('form').or(page.getByRole('dialog')).filter({ has: page.getByLabel('Note') }).first();
-  await edit.getByLabel('Note').fill('Kopi Kenangan Senopati');
+  const edit = page.getByRole('form').or(page.getByRole('dialog')).filter({ has: page.getByLabel('Remarks') }).first();
+  await edit.getByLabel('Remarks').fill('Kopi Kenangan Senopati');
   await saveButton(edit).click();
   await expect(edit).toHaveCount(0);
 

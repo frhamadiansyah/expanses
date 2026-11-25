@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
-import { addForm, addTransaction, choosePayment, openAmount, saveButton } from './add-transaction';
+import { addForm, EMPTY_CATEGORY, addTransaction, choosePayment, openAmount, saveButton } from './add-transaction';
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -20,9 +20,9 @@ test('an expense saved with its category left for later waits under Uncategorise
   await keypad.getByRole('button', { name: 'DONE' }).click();
   await form.getByRole('button', { name: /^Payment method/ }).click();
   await choosePayment(page, 'BCA Tahapan');
-  // No category chosen: the row offers to choose it later, and the ✓ saves anyway.
-  await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Choose later');
-  await form.getByLabel('Note').fill('Mystery stall');
+  // No category chosen: the row reads its empty Category, and the ✓ saves anyway.
+  await expect(form.getByRole('button', { name: /^Category/ })).toHaveText(EMPTY_CATEGORY);
+  await form.getByLabel('Remarks').fill('Mystery stall');
   // Last year: out of the month on show, and still counted.
   await form.getByLabel('Date').fill('2025-06-15');
   await saveButton(form).click();
@@ -82,7 +82,7 @@ test('a refund typed with a minus nets the category it went back under: the car 
   await expect(form.getByText(/money back to/i)).toHaveCount(0);
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Ride hailing', exact: true }).click();
-  await form.getByLabel('Note').fill('Deposit back');
+  await form.getByLabel('Remarks').fill('Deposit back');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 
@@ -118,8 +118,8 @@ test('typing a note fills an empty category with the one that note had last time
   await form.getByRole('button', { name: /^Payment method/ }).click();
   await choosePayment(page, 'BCA Tahapan');
   const category = form.getByRole('button', { name: /^Category/ });
-  await expect(category).toContainText('Choose later');
-  await form.getByLabel('Note').fill('Kopi Kenangan');
+  await expect(category).toHaveText(EMPTY_CATEGORY);
+  await form.getByLabel('Remarks').fill('Kopi Kenangan');
   // Filled from history, and drawn exactly as a category chosen by hand: no marker says where it came from.
   await expect(category).toContainText('Cafe & dessert');
   await expect(category).not.toContainText(/history/i);
@@ -137,13 +137,13 @@ test('a new shop of a known first word is filed where that word always went, fol
   await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
   const form = addForm(page);
   const category = form.getByRole('button', { name: /^Category/ });
-  const note = form.getByLabel('Note');
+  const note = form.getByLabel('Remarks');
   // Pasted in one go.
   await note.fill('Grabfood Ayam Kremes');
   await expect(category).toContainText('Takeaways');
-  // Only the note's guess so far, so it follows the note: nothing matches now, and the row is back to Choose later.
+  // Only the note's guess so far, so it follows the note: nothing matches now, and the row is back to its empty Category.
   await note.fill('Toko Baru Sekali');
-  await expect(category).toContainText('Choose later');
+  await expect(category).toHaveText(EMPTY_CATEGORY);
   await note.fill('Grabfood Sate');
   await expect(category).toContainText('Takeaways');
 

@@ -124,7 +124,7 @@ export async function recordSharedSpend(page: Page, spend: SharedSpend) {
     await card.getByRole('button', { name: `Charged in ${spend.charged.currency}` }).click();
     await fillAmount(page, card, spend.charged.amount);
   }
-  await card.getByLabel('Note', { exact: true }).fill(spend.note);
+  await card.getByLabel('Remarks', { exact: true }).fill(spend.note);
   if (spend.leaveOut?.length) {
     await card.getByRole('button', { name: /^Split/ }).click();
     const split = page.getByRole('dialog', { name: 'Split' });

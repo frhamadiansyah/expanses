@@ -107,7 +107,7 @@ test('the phone header adds, searches and filters from three round buttons', asy
 
   // The header's + opens the same form the tab bar's does.
   await page.getByRole('button', { name: 'Add a transaction' }).first().click();
-  await expect(addForm(page).getByLabel('Note')).toBeVisible();
+  await expect(addForm(page).getByLabel('Remarks')).toBeVisible();
 });
 
 /** Where an element sits down the page, whatever the page has been scrolled to. */

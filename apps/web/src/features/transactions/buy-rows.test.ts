@@ -48,11 +48,11 @@ describe('what each Buy / sell row says', () => {
     expect(buy.label).toBe('Payment method');
     expect(buy.caption).toBe('Payment method');
     expect(buy.hint).toBeUndefined();
-    // Received into, as the Income form says it (owner, 13 Nov 2026) — not Proceeds into, To or Money account.
+    // Deposit method, as the Income form says it (owner, 13 Nov 2026) — not Proceeds into, To or Money account.
     const sell = payRowText('sell');
-    expect(sell.label).toBe('Received into');
-    expect(sell.caption).toBe('Received into');
-    expect(payRowText('income').label).toBe('Received into');
+    expect(sell.label).toBe('Deposit method');
+    expect(sell.caption).toBe('Deposit method');
+    expect(payRowText('income').label).toBe('Deposit method');
     // A sell into a card is refused by `purchaseDraftToInput`, so the row does not offer one in words either.
     expect(sell.hint).toBeUndefined();
   });

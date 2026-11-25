@@ -68,7 +68,7 @@ test('a purchase typed with cents posts rounded up, reopens whole, and an edit o
   await choosePayment(page, 'CIMB Octo');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Kopi');
+  await form.getByLabel('Remarks').fill('Kopi');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 
@@ -86,7 +86,7 @@ test('a purchase typed with cents posts rounded up, reopens whole, and an edit o
   const edit = page.getByRole('form', { name: 'Edit a transaction' });
   await expect(edit.getByRole('button', { name: 'Amount', exact: true })).toHaveText('12.501');
   // The amount is left alone and only the note changes: the exact figure is kept.
-  await edit.getByLabel('Note').fill('Kopi susu');
+  await edit.getByLabel('Remarks').fill('Kopi susu');
   await saveButton(edit).click();
   await expect(edit).toHaveCount(0);
 
@@ -126,7 +126,7 @@ test('the card shows a purchase typed with cents at what it was charged, and sti
   await choosePayment(page, 'CIMB Octo');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Kopi');
+  await form.getByLabel('Remarks').fill('Kopi');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 
@@ -160,11 +160,11 @@ test('an income typed with cents posts rounded down', async ({ page }) => {
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
   await typeOnDock(page, '12345,67');
   await expect(form.getByRole('button', { name: 'Amount', exact: true })).toHaveText('12.345,67');
-  await form.getByRole('button', { name: /^Received into/ }).click();
+  await form.getByRole('button', { name: /^Deposit method/ }).click();
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Salary, wage, or pay', exact: true }).click();
-  await form.getByLabel('Note').fill('Bunga');
+  await form.getByLabel('Remarks').fill('Bunga');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 
@@ -181,7 +181,7 @@ test('a split takes whole rupiah only, and its dock keeps 00', async ({ page }) 
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   await form.getByRole('button', { name: 'Add more details' }).click();
   await openSplit(page);

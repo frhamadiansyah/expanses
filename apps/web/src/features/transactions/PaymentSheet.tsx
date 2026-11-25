@@ -57,6 +57,28 @@ export function removedCardPayment(cards: readonly CardRow[], accounts: readonly
   return { value: accounts.find((account) => account.id === accountId)?.name ?? '', caption: `···· ${card.last4 ?? '????'} · removed card` };
 }
 
+/**
+ * The digits a Paid with choice is known by: a card's own, else a bank account's number (0080), else a wallet's phone;
+ * a pocket its account's when it has none of its own. The sheet's rows and the form's chosen row both read them.
+ */
+export function paymentDigits(
+  option: Pick<PaymentOption, 'accountId' | 'last4'>,
+  accounts: readonly AccountRow[],
+  numbers: Readonly<Record<string, string>> | undefined,
+  phones: Readonly<Record<string, string>> | undefined,
+): string | null {
+  const digitsOf = (accountId: string) => numbers?.[accountId] ?? phones?.[accountId];
+  const parentId = accounts.find((a) => a.id === option.accountId)?.parentId ?? '';
+  return option.last4 ?? digitsOf(option.accountId) ?? digitsOf(parentId) ?? null;
+}
+
+/** `paymentDigits`, with the numbers and phones on record. */
+export function usePaymentDigits(accounts: readonly AccountRow[]): (option: Pick<PaymentOption, 'accountId' | 'last4'>) => string | null {
+  const numbers = useAccountNumberLast4().data;
+  const phones = useWalletLast4().data;
+  return (option) => paymentDigits(option, accounts, numbers, phones);
+}
+
 export type PaymentTab = 'accounts' | 'cards';
 
 /**
@@ -144,7 +166,7 @@ export function PaymentSheet({
   shared,
   leadCurrency,
 }: {
-  /** "Paid with", "Received into", "From" or "To", as the mode names it. */
+  /** "Paid with", "Deposit method", "From" or "To", as the mode names it. */
   title: string;
   options: readonly PaymentOption[];
   accounts: readonly AccountRow[];
@@ -153,7 +175,7 @@ export function PaymentSheet({
   chosenCardId?: string;
   /** The chosen card was removed since: the purchase's value, which no row in the list stands for. */
   chosenCardRemoved?: boolean;
-  /** Whether a card can answer this question — Paid with, not Received into — which is when the tabs are drawn. */
+  /** Whether a card can answer this question — Paid with, not Deposit method — which is when the tabs are drawn. */
   cards?: boolean;
   onPick: (option: PaymentOption) => void;
   onClose: () => void;
@@ -192,14 +214,11 @@ export function PaymentSheet({
    * was enough to choose by — but the digits are how a statement or an alert names it. A pocket is known by its
    * account's digits when it has none of its own.
    */
-  const numbers = useAccountNumberLast4().data;
-  const phones = useWalletLast4().data;
+  const digitsOf = usePaymentDigits(accounts);
   const balances = useBalances().data;
-  const parentIdOf = (accountId: string) => accounts.find((a) => a.id === accountId)?.parentId ?? '';
-  const digitsOf = (accountId: string) => numbers?.[accountId] ?? phones?.[accountId];
   const options = allOptions
     .filter((option) => !placeholders.has(option.accountId) || option.accountId === chosenAccountId)
-    .map((option) => ({ ...option, last4: option.last4 ?? digitsOf(option.accountId) ?? digitsOf(parentIdOf(option.accountId)) ?? null }));
+    .map((option) => ({ ...option, last4: digitsOf(option) }));
   const [search, setSearch] = useState('');
   // D of the search mockup: no field on screen until ⌕ in the header asks for one; it then takes the tabs' row.
   const [finding, setFinding] = useState(false);

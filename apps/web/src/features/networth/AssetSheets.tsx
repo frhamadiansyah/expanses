@@ -146,7 +146,7 @@ export function ValueSheet({ accountId, currency, editing, onClose }: { accountI
 /**
  * The full trade form, in a sheet over the holding's own page (or its Settings), with the holding already chosen: a
  * buy, a sale, a payment or a change of units, or an edit of one already recorded. It reads as Trade does (owner,
- * 13 Nov 2026): ✕ and ✓ at the top, Paid with (Received into) first, the holding fixed, the units in its kind's word.
+ * 13 Nov 2026): ✕ and ✓ at the top, Paid with (Deposit method) first, the holding fixed, the units in its kind's word.
  */
 export function TradeSheet({
   title,

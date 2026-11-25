@@ -37,7 +37,7 @@ async function spendLira(page: Page, account: string, amount: string) {
 async function saveAs(page: Page, form: ReturnType<typeof addForm>, note: string) {
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill(note);
+  await form.getByLabel('Remarks').fill(note);
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 }

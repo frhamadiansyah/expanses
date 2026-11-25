@@ -222,7 +222,7 @@ test('a split bill says which figure is the share and which is the bill', async 
   await split.getByLabel('Amount', { exact: true }).fill('400000');
   await split.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await split.getByLabel('Note').fill('Dinner at Plataran');
+  await split.getByLabel('Remarks').fill('Dinner at Plataran');
   const { more, sheet } = await shareWith(page, split, [{ name: 'Andi', owes: '300000' }]);
   await closeDetails(more, sheet);
   await split.getByRole('button', { name: 'Save' }).click();

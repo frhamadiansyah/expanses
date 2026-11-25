@@ -99,7 +99,7 @@ async function expenseBorrowingEf(page: Page, amount: string, over: RegExp, note
   await form.getByRole('button', { name: 'Take from Emergency fund' }).click();
   await form.getByRole('button', { name: 'No — borrowing from it' }).click();
   await pickCategory(page, form);
-  await form.getByLabel('Note').pressSequentially(note);
+  await form.getByLabel('Remarks').pressSequentially(note);
   await saveForm(form);
 }
 
@@ -168,7 +168,7 @@ export const JOURNEYS: Journey[] = [
       await expect(form.getByText(/15\.000\.000 more than is free/)).toBeVisible();
       await form.getByRole('button', { name: 'Take from Emergency fund' }).click();
       await form.getByRole('button', { name: 'Move the promise to BCA' }).click();
-      await form.getByLabel('Note').pressSequentially('To BCA');
+      await form.getByLabel('Remarks').pressSequentially('To BCA');
       await saveForm(form);
 
       // 20.000.000 − 5.000.000 free = 15.000.000 of the fund's promise follows the money.
@@ -199,7 +199,7 @@ export const JOURNEYS: Journey[] = [
       await expect(form.getByText(/15\.000\.000 more than is free/)).toBeVisible();
       await form.getByRole('button', { name: 'Take from Emergency fund' }).click();
       await form.getByRole('button', { name: 'Move the promise to Wise USD' }).click();
-      await form.getByLabel('Note').pressSequentially('To Wise');
+      await form.getByLabel('Remarks').pressSequentially('To Wise');
       await saveForm(form);
 
       // 15.000.000 × 123.465 ÷ 20.000.000 = 92.598,75 cents: US$925,98 — rounding would say US$925,99.
@@ -222,7 +222,7 @@ export const JOURNEYS: Journey[] = [
       const form = await openTransfer(page, 'Jenius', 'BCA (IDR)');
       await typeAmount(page, form, '7500000');
       await chooseGoal(form, 'Umrah 2027');
-      await form.getByLabel('Note').pressSequentially('Umrah to BCA');
+      await form.getByLabel('Remarks').pressSequentially('Umrah to BCA');
       await expect(form.getByText(/more than is free/)).toHaveCount(0);
       await saveForm(form);
 
@@ -243,7 +243,7 @@ export const JOURNEYS: Journey[] = [
       await form.getByRole('button', { name: 'Take from Umrah 2027' }).click();
       await form.getByRole('button', { name: 'Yes — this is what I saved for' }).click();
       await pickCategory(page, form);
-      await form.getByLabel('Note').pressSequentially('Umrah tickets');
+      await form.getByLabel('Remarks').pressSequentially('Umrah tickets');
       await saveForm(form);
 
       await page.goto('/goals');
@@ -277,7 +277,7 @@ export const JOURNEYS: Journey[] = [
 
       const topUp = await openTransfer(page, 'BCA', 'Jenius (IDR)');
       await typeAmount(page, topUp, '16600000');
-      await topUp.getByLabel('Note').pressSequentially('Top up');
+      await topUp.getByLabel('Remarks').pressSequentially('Top up');
       await expect(topUp.getByText(/more than is free/)).toHaveCount(0);
       await saveForm(topUp);
 
@@ -330,7 +330,7 @@ export const JOURNEYS: Journey[] = [
       await form.getByRole('button', { name: 'Take from Emergency fund' }).click();
       await form.getByRole('button', { name: 'Yes — this is what I saved for' }).click();
       await pickCategory(page, form);
-      await form.getByLabel('Note').pressSequentially('Hospital');
+      await form.getByLabel('Remarks').pressSequentially('Hospital');
       await saveForm(form);
 
       await page.goto('/goals');
@@ -356,7 +356,7 @@ export const JOURNEYS: Journey[] = [
       await form.getByRole('button', { name: 'Take from Education' }).click();
       await form.getByRole('button', { name: 'No — borrowing from it' }).click();
       await pickCategory(page, form);
-      await form.getByLabel('Note').pressSequentially('Books');
+      await form.getByLabel('Remarks').pressSequentially('Books');
       await saveForm(form);
 
       await page.goto('/goals');

@@ -68,7 +68,7 @@ test('every paid purchase wears one green ✓, and a tap on it says how it was p
   await choosePayment(page, 'Kartu Contoh', 'Into');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Refund Toko Contoh');
+  await form.getByLabel('Remarks').fill('Refund Toko Contoh');
   await form.getByLabel('Date').fill(lastMonth(27));
   // Still to settle on the card, an old date or not: the statement settles it below.
   await setPaidOff(form, false);

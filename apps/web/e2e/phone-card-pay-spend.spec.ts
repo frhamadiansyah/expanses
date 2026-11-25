@@ -56,7 +56,7 @@ test('Pay opens “Pay credit card”: From to choose, To fixed on the card, the
   await expect(form.getByTestId('pay-card-to').getByRole('button')).toHaveCount(0);
   // The bill filled in, and the note.
   await expect(form).toContainText('3.000.000');
-  await expect(form.getByLabel('Note')).toHaveValue('Credit card payment');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Credit card payment');
   // Add more details: Photos, but no Exclude from report — a card payment never counts in Cashflow anyway.
   await form.getByRole('button', { name: 'Add more details' }).click();
   const more = form.getByRole('region', { name: 'More details' });
@@ -96,7 +96,7 @@ test('Pay opens “Pay credit card”: From to choose, To fixed on the card, the
   await edit.getByRole('button', { name: 'Add more details' }).click();
   await expect(edit.getByRole('region', { name: 'More details' }).getByText('Exclude from report')).toHaveCount(0);
   // A smaller payment, and a note of its own.
-  await edit.getByLabel('Note').fill('Visa bill paid');
+  await edit.getByLabel('Remarks').fill('Visa bill paid');
   await edit.getByRole('button', { name: 'Clear amount' }).click();
   await openAmount(edit);
   await fillAmount(page, edit, '2000000');
@@ -174,7 +174,7 @@ test('the statement’s Pay for ticked purchases opens “Pay credit card” wit
   await expect(form.getByRole('button', { name: 'Amount', exact: true })).toBeDisabled();
   await expect(form.getByRole('button', { name: 'Clear amount' })).toHaveCount(0);
   await expect(form.getByText('Fees & charges')).toHaveCount(0);
-  await expect(form.getByLabel('Note')).toHaveValue('Credit card payment');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Credit card payment');
   const listed = page.getByTestId('paying-purchases');
   await expect(listed).toContainText('Paying 2 purchases');
   await expect(listed).toContainText('Pasar Satu');

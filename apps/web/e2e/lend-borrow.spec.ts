@@ -162,7 +162,7 @@ test('splits a bill: your share is spending, your friend owes theirs', async ({ 
   await form.getByLabel('Amount', { exact: true }).fill('900000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Dinner at Plataran');
+  await form.getByLabel('Remarks').fill('Dinner at Plataran');
   // With, under Add more details: the row that replaced the card's single-person checkbox.
   const { more, sheet } = await shareWith(page, form, [{ name: 'Andi', owes: '600000' }]);
   await closeDetails(more, sheet);

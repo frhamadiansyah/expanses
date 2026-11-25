@@ -58,7 +58,7 @@ async function recordSteak(page: Page, day: string, withEvent: boolean) {
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Warung Steak');
+  await form.getByLabel('Remarks').fill('Warung Steak');
   await form.getByLabel('Date').fill(day);
   if (withEvent) {
     await form.getByRole('button', { name: 'Add more details' }).click();
@@ -77,7 +77,7 @@ async function expectCopied(page: Page, day: string) {
   const form = page.getByRole('form', { name: 'Duplicate a transaction' });
   await expect(form.getByRole('button', { name: /^Payment method/ })).toContainText('BCA Tahapan');
   await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Restaurants');
-  await expect(form.getByLabel('Note')).toHaveValue('Warung Steak');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Warung Steak');
   await expect(form.getByLabel('Date')).toHaveValue(day);
   return form;
 }

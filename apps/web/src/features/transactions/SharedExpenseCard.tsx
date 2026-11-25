@@ -14,7 +14,7 @@ import { DateRow, NoteRow } from './CardRows';
 import { CategoryPicker, EventCategoryGlyph } from './CategoryPicker';
 import { ChoiceSheet } from './ChoiceSheet';
 import { FieldRow, FormRow, FormRows, RowGlyph } from './FormRow';
-import { chosenPayment, PaymentSheet } from './PaymentSheet';
+import { chosenPayment, PaymentSheet, usePaymentDigits } from './PaymentSheet';
 import { paymentOptions } from './quick-row';
 import {
   draftFromExpense,
@@ -227,6 +227,9 @@ export function SharedExpenseCard({
   const paying =
     payable.find((option) => option.accountId === draft.accountId && (option.cardId ?? '') === draft.cardId) ??
     payable.find((option) => option.accountId === draft.accountId && option.cardId === null);
+  // An account's own number or phone reads as a card's digits do, as the Add form shows it.
+  const digitsOf = usePaymentDigits(accounts);
+  const payingDigits = paying && !paying.cardId ? digitsOf(paying) : null;
   const category = view.categories.find((c) => c.categoryId === draft.categoryId) ?? null;
   const initials = (personId: string) => view.people.find((p) => p.personId === personId)?.initials ?? '?';
 
@@ -268,7 +271,7 @@ export function SharedExpenseCard({
                 }
                 label="Payment method"
                 value={paying?.cardId ? paying.accountName : editing ? (account?.name ?? '') : chosenPayment(payable, amountForm)}
-                caption={paying?.cardId ? `···· ${paying.last4 ?? '????'}` : 'Payment method'}
+                caption={paying?.cardId ? `···· ${paying.last4 ?? '????'}` : payingDigits ? `···· ${payingDigits}` : 'Payment method'}
                 // What this person paid takes another account or card on an edit as on Add (owner, 22 Nov 2026): the
                 // payment moves there on this phone alone, as the account is never shared (R5).
                 onClick={() => setSheet('money')}

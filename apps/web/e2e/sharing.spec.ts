@@ -464,7 +464,7 @@ test('a purchase in a shared workspace can be typed in another currency, and rea
   } else await form.getByLabel('Charged in IDR').fill('1600000');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Hotel abroad');
+  await form.getByLabel('Remarks').fill('Hotel abroad');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
   await expect(rowOf(page, 'Hotel abroad')).toContainText('US$100,00');
@@ -783,7 +783,7 @@ test('two people share their net worth: one tax ID, pay with the other’s card,
   await paidWith.getByRole('button', { name: 'Fandri Card, Fandri’s, shared', exact: true }).click();
   await form.getByRole('button', { name: /^Category/ }).click();
   await dewi.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Dewi dinner');
+  await form.getByLabel('Remarks').fill('Dewi dinner');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
   await page.goto('/wallet');
@@ -807,7 +807,7 @@ test('two people share their net worth: one tax ID, pay with the other’s card,
   await expect(transfer.getByRole('button', { name: /^To/ })).toContainText('Dewi Bank');
   await openAmount(transfer);
   await fillAmount(page, transfer, '5000000');
-  await transfer.getByLabel('Note').fill('For the house');
+  await transfer.getByLabel('Remarks').fill('For the house');
   await shot(page, info, '18-transfer-to-partner');
   await saveButton(transfer).click();
   await expect(transfer).toHaveCount(0);
@@ -988,7 +988,7 @@ test('a joint account: the partner pays from it, both list the same rows with wh
   await paidWithJoint.click();
   await form.getByRole('button', { name: /^Category/ }).click();
   await dewi.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Dewi groceries');
+  await form.getByLabel('Remarks').fill('Dewi groceries');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 
@@ -1068,7 +1068,7 @@ test('a joint account: the partner pays from it, both list the same rows with wh
   await expect(withdrawal.getByRole('button', { name: /^From/ })).toContainText('Fandri Bank');
   await openAmount(withdrawal);
   await fillAmount(dewi, withdrawal, '300000');
-  await withdrawal.getByLabel('Note').fill('Cash withdrawal');
+  await withdrawal.getByLabel('Remarks').fill('Cash withdrawal');
   await saveButton(withdrawal).click();
   await expect(withdrawal).toHaveCount(0);
   await accountReads(page, 'Fandri Bank', '9.470.000');
@@ -1211,7 +1211,7 @@ test('the partner’s joint account and joint card are cards in Wallet, counted 
   await fillAmount(andi, form, '350000');
   await form.getByRole('button', { name: /^Category/ }).click();
   await andi.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Fuel');
+  await form.getByLabel('Remarks').fill('Fuel');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
   await andi.goto('/wallet');

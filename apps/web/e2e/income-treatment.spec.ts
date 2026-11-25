@@ -44,7 +44,7 @@ async function recordDividend(page: Page) {
   // A payment: what it was before tax, its tax withheld on the card, where it was received.
   await expect(form.getByRole('heading', { name: 'Dividend' })).toBeVisible();
   await form.getByLabel('Date').fill(`${YEAR}-06-10`);
-  await pickTradeCash(page, form, 'Received into', 'BCA Tahapan');
+  await pickTradeCash(page, form, 'Deposit method', 'BCA Tahapan');
   await form.getByLabel('Amount before tax (IDR)').fill('1000000');
   await form.getByLabel('Tax withheld (IDR)').fill('100000');
   await recordTrade(page);

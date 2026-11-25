@@ -82,7 +82,7 @@ test('a purchase split between a shared workspace and a private one reaches the 
   const form = page.getByRole('dialog', { name: 'Add a transaction' });
   await form.getByRole('button', { name: 'Payment method' }).click();
   await choosePayment(page, 'BCA Tahapan');
-  await form.getByLabel('Note').fill('Toko Sumber Rejeki');
+  await form.getByLabel('Remarks').fill('Toko Sumber Rejeki');
   await openSplit(page);
   const split = page.getByRole('dialog', { name: 'Split' });
   await addPart(page);

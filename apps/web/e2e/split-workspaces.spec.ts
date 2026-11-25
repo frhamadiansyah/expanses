@@ -36,7 +36,7 @@ test('a purchase split across workspaces lists each part in its workspace, and t
   const form = page.getByRole('dialog', { name: 'Add a transaction' });
   await form.getByRole('button', { name: 'Payment method' }).click();
   await choosePayment(page, 'BCA Tahapan');
-  await form.getByLabel('Note').fill('Pasar Sentosa');
+  await form.getByLabel('Remarks').fill('Pasar Sentosa');
   await openSplit(page);
   const split = page.getByRole('dialog', { name: 'Split' });
   await addPart(page);
