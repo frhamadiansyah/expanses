@@ -27,8 +27,9 @@
   .row.trip-row .amt { color:var(--ink); }
   .row:not(.trip-row) .amt::after { content:"›"; visibility:hidden; margin-left:6px; }
   .dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
-  .lbl { flex:1; min-width:0; font-size:15px; white-space:nowrap; display:flex; align-items:center; }
-  .pct { font-size:13px; color:var(--ink2); font-variant-numeric:tabular-nums; margin-left:6px; }
+  .lbl { flex:1; min-width:0; font-size:15px; white-space:nowrap; }
+  .pct { width:44px; text-align:right; font-size:14px; color:var(--ink3); font-variant-numeric:tabular-nums; flex-shrink:0; }
+  .amt { width:118px; text-align:right; }
   .amt { font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .st { width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; margin-left:6px; flex-shrink:0; }
   .st svg { width:10px; height:10px; }
@@ -43,12 +44,7 @@
 </style></head><body>
 <h1>Where the income went, with the trip kept apart</h1>
 <p class="sub">Same invented month: income Rp 20.000.000 · Essential 9.000.000 · Lifestyle 5.000.000 · Debts &amp; savings 2.000.000 · Bali trip paid this month 4.000.000.<br>
-The light zones behind the bar are the 50 / 30 / 20 guide. A small sign beside each share says how it stands against its zone, with no words:</p>
-<div class="key">
-  <span><span class="st ok"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span> within the guide</span>
-  <span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 8V2M2.4 4.4L5 1.8l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span> spending above its guide</span>
-  <span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 2v6M2.4 5.6L5 8.2l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span> savings below its guide</span>
-</div>
+The light zones behind the bar are the 50 / 30 / 20 guide. Each colour can be read against its zone; there is no other sign.</p>
 <div class="wrap">
 
   <div class="col">
@@ -60,10 +56,10 @@ The light zones behind the bar are the 50 / 30 / 20 guide. A small sign beside e
       <div class="title">Where <b>Rp 20.000.000</b> went</div>
       <div class="meter"><div class="z" style="width:50%;background:var(--essz)"></div><div class="z" style="width:30%;background:var(--lifez)"></div><div class="z" style="width:20%;background:var(--debtz)"></div>
         <div class="fill"><i style="width:45%;background:var(--ess)"></i><i style="width:25%;background:var(--life)"></i><i style="width:10%;background:var(--debt)"></i><i style="width:20%;background:#9b7be0"></i></div></div>
-      <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="pct">45%</span><span class="st ok"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 9.000.000</span></div>
-      <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="pct">25%</span><span class="st ok"><svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 5.000.000</span></div>
-      <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="pct">10%</span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 2v6M2.4 5.6L5 8.2l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 2.000.000</span></div>
-      <div class="row trip-row"><span class="dot" style="background:#9b7be0"></span><span class="lbl">Bali trip<span class="pct">20%</span></span><span class="amt">Rp 4.000.000<span class="chev">›</span></span></div>
+      <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential</span><span class="pct">45%</span><span class="amt">Rp 9.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle</span><span class="pct">25%</span><span class="amt">Rp 5.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings</span><span class="pct">10%</span><span class="amt">Rp 2.000.000</span></div>
+      <div class="row trip-row"><span class="dot" style="background:#9b7be0"></span><span class="lbl">Bali trip</span><span class="pct">20%</span><span class="amt">Rp 4.000.000<span class="chev">›</span></span></div>
     </div>
   </div>
 
@@ -76,10 +72,10 @@ The light zones behind the bar are the 50 / 30 / 20 guide. A small sign beside e
       <div class="title">Where <b>Rp 20.000.000</b> went</div>
       <div class="meter"><div class="z" style="width:50%;background:var(--essz)"></div><div class="z" style="width:30%;background:var(--lifez)"></div><div class="z" style="width:20%;background:var(--debtz)"></div>
         <div class="fill"><i style="width:56%;background:var(--ess)"></i><i style="width:31%;background:var(--life)"></i><i style="width:13%;background:var(--debt)"></i></div></div>
-      <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="pct">56%</span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 8V2M2.4 4.4L5 1.8l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 9.000.000</span></div>
-      <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="pct">31%</span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 8V2M2.4 4.4L5 1.8l2.6 2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 5.000.000</span></div>
-      <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="pct">13%</span><span class="st over"><svg viewBox="0 0 10 10"><path d="M5 2v6M2.4 5.6L5 8.2l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="amt">Rp 2.000.000</span></div>
-      <div class="row trip-row"><span class="dot" style="background:#9b7be0"></span><span class="lbl">Bali trip</span><span class="amt">Rp 4.000.000<span class="chev">›</span></span></div>
+      <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential</span><span class="pct">56%</span><span class="amt">Rp 9.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle</span><span class="pct">31%</span><span class="amt">Rp 5.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings</span><span class="pct">13%</span><span class="amt">Rp 2.000.000</span></div>
+      <div class="row trip-row"><span class="dot" style="background:#9b7be0"></span><span class="lbl">Bali trip</span><span class="pct"></span><span class="amt">Rp 4.000.000<span class="chev">›</span></span></div>
     </div>
   </div>
 
