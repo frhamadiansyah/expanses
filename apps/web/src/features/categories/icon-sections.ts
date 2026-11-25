@@ -25,7 +25,7 @@ export const ICON_SECTIONS: readonly IconSection[] = [
   { title: 'Shopping', keys: ['shopping-bag', 'shopping-cart', 'shirt', 'watch', 'gem', 'laptop', 'cpu', 'blocks', 'book', 'package'] },
   {
     title: 'Money',
-    keys: ['wallet', 'banknote', 'credit-card', 'piggy-bank', 'hand-coins', 'landmark', 'percent', 'badge-percent', 'trending-up', 'chart-line', 'chart-column', 'circle-plus', 'arrow-left-right', 'gavel', 'file-check', 'id-card', 'coins', 'target', 'wallet-cards', 'banknote-arrow-up', 'banknote-arrow-down', 'vault', 'ticket-percent', 'tags', 'receipt-text', 'file-signature', 'scroll-text'],
+    keys: ['wallet', 'banknote', 'credit-card', 'piggy-bank', 'hand-coins', 'landmark', 'percent', 'badge-percent', 'trending-up', 'chart-line', 'chart-column', 'circle-plus', 'arrow-left-right', 'gavel', 'file-check', 'id-card', 'coins', 'target', 'wallet-cards', 'banknote-arrow-up', 'banknote-arrow-down', 'vault', 'ticket-percent', 'tags', 'link', 'receipt-text', 'file-signature', 'scroll-text'],
   },
   {
     title: 'Fun & travel',
@@ -106,7 +106,7 @@ export const ICON_WORDS: Readonly<Record<string, readonly string[]>> = {
   shirt: ['baju', 'clothes', 'pakaian', 'fashion', 'laundry'],
   watch: ['jam', 'accessories', 'aksesoris'],
   gem: ['perhiasan', 'jewelry', 'wedding', 'nikah'],
-  laptop: ['komputer', 'computer', 'electronics', 'elektronik', 'gadget'],
+  laptop: ['komputer', 'computer', 'electronics', 'elektronik', 'gadget', 'freelance', 'consulting', 'konsultan'],
   blocks: ['toys', 'mainan', 'lego'],
   book: ['buku', 'books', 'reading'],
   package: ['paket', 'delivery', 'takeaway', 'online'],
@@ -115,6 +115,7 @@ export const ICON_WORDS: Readonly<Record<string, readonly string[]>> = {
   'credit-card': ['kartu kredit', 'card', 'kartu', 'debit'],
   'piggy-bank': ['tabungan', 'savings', 'nabung'],
   'hand-coins': ['zakat', 'infaq', 'donation', 'sedekah'],
+  link: ['affiliate', 'afiliasi', 'komisi', 'commission', 'referral', 'tautan'],
   landmark: ['bank', 'government', 'pemerintah', 'tax', 'pajak'],
   percent: ['interest', 'bunga', 'rate'],
   'badge-percent': ['fee', 'biaya', 'admin', 'cashback', 'diskon', 'discount'],

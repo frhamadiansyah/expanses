@@ -161,13 +161,30 @@ const ADDED_CHILDREN: readonly string[] = ['travel.transport', 'travel.souvenirs
  * a book gets the new one only where that default is open at the top level, so a book started empty or as a business
  * (whose untouched personal income was archived) is left as it was. Added as `ADDED_CHILDREN` are, in the same pass.
  */
-const ADDED_TOP_LEVEL: Readonly<Record<string, string>> = { 'income.side_business': 'income.salary' };
+const ADDED_TOP_LEVEL: Readonly<Record<string, string>> = {
+  'income.side_business': 'income.salary',
+  // Freelance & consulting and Affiliate commission (owner, 25 Nov 2026), each a year total of its own on the tax
+  // report. After Side business in this table, so a book that has none yet gets it first and they go in before it.
+  'income.freelance': 'income.salary',
+  'income.affiliate': 'income.salary',
+};
 
 /**
  * A child that belongs before a sibling an earlier build already added, where appending it would put it after. It takes
  * that sibling's place and the sibling moves to the end; both values follow from the book's own rows, so phones agree.
  */
 const PLACED_BEFORE: Readonly<Record<string, string>> = { 'travel.meals': 'travel.others', 'income.side_business': 'income.other' };
+
+/**
+ * A default that goes in just before a sibling that is not the last one: the first of the listed siblings the book holds.
+ * It takes that sibling's place, and that sibling and every one after it move down one, keeping their order, so two
+ * added in one pass before the same sibling keep their own order and Other Income stays last. Every value follows from
+ * the book's own rows, so phones agree. (`PLACED_BEFORE`, from before, sends its one sibling to the end instead.)
+ */
+const INSERTED_BEFORE: Readonly<Record<string, readonly string[]>> = {
+  'income.freelance': ['income.side_business', 'income.other'],
+  'income.affiliate': ['income.side_business', 'income.other'],
+};
 
 /**
  * The id a default category added on open has in one book (or, before books, one workspace): the same on every
@@ -273,7 +290,14 @@ async function ensureAddedChildrenTx(tx: Db, workspaceId: string, bookId: string
     const before = PLACED_BEFORE[key] ? byKey.get(PLACED_BEFORE[key]!) : undefined;
     const end = Math.max(-1, ...rows.filter(isSibling).map((sibling) => sibling.sortOrder)) + 1;
     let sortOrder = end;
-    if (before && isSibling(before)) {
+    const insertBefore = (INSERTED_BEFORE[key] ?? []).map((siblingKey) => byKey.get(siblingKey)).find((sibling) => sibling && isSibling(sibling));
+    if (insertBefore) {
+      sortOrder = insertBefore.sortOrder;
+      for (const sibling of rows.filter((row) => isSibling(row) && row.sortOrder >= sortOrder)) {
+        await tx.update(accounts).set({ sortOrder: sibling.sortOrder + 1 }).where(eq(accounts.id, sibling.id));
+        sibling.sortOrder += 1;
+      }
+    } else if (before && isSibling(before)) {
       sortOrder = before.sortOrder;
       await tx.update(accounts).set({ sortOrder: end }).where(eq(accounts.id, before.id));
       before.sortOrder = end;

@@ -38,6 +38,8 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
   { kind: 'income', key: 'income.realized_gains', name: 'Realized Gains' },
   { kind: 'income', key: 'income.cashback', name: 'Cashback & Rewards' },
   { kind: 'income', key: 'income.gifts', name: 'Gifts, awards, and grants' },
+  { kind: 'income', key: 'income.freelance', name: 'Freelance & consulting' },
+  { kind: 'income', key: 'income.affiliate', name: 'Affiliate commission' },
   { kind: 'income', key: 'income.side_business', name: 'Side business and selling' },
   { kind: 'income', key: 'income.other', name: 'Other Income' },
 ];

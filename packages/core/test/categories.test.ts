@@ -37,7 +37,7 @@ describe('default categories', () => {
 
   it('names every default, so a workspace can be matched by name where it has no key', () => {
     const names = DEFAULT_CATEGORIES.flatMap((c) => [c.name, ...(c.children ?? []).map((child) => child.name)]);
-    for (const name of ['Household', 'Groceries', 'Food and beverage', 'Restaurants', 'Utilities', 'Electricity', 'Water & sanitation', 'Donation', 'Charity', 'Miscellaneous', 'Membership fee', 'Salary, wage, or pay', 'Side business and selling', 'Other Income']) {
+    for (const name of ['Household', 'Groceries', 'Food and beverage', 'Restaurants', 'Utilities', 'Electricity', 'Water & sanitation', 'Donation', 'Charity', 'Miscellaneous', 'Membership fee', 'Salary, wage, or pay', 'Freelance & consulting', 'Affiliate commission', 'Side business and selling', 'Other Income']) {
       expect(names, name).toContain(name);
     }
     expect(new Set(names).size, 'names are unique, so a match is never ambiguous').toBe(names.length);
