@@ -1,103 +1,101 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Split with trip line</title><style>
-  :root { --ink:#1c1c1e; --ink3:#8e8e93; --hair:#e5e5ea; --tint:#007aff; --ess:#0a84ff; --life:#e9cba7; --debt:#a9d5bd; --track:#ececf1; --warn:#ff9f0a; }
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; --ess:#0a84ff; --life:#e2b98a; --debt:#5cc08a; --essz:#e3efff; --lifez:#f8eddf; --debtz:#e2f5ea; }
   * { box-sizing:border-box; }
-  body { margin:0; padding:24px; font:15px -apple-system, system-ui, sans-serif; background:#e5e5ea; color:var(--ink); }
-  h1 { font-size:20px; margin:0 0 4px; } .sub { color:#555; margin:0 0 20px; max-width:1200px; line-height:1.4; }
-  .wrap { display:flex; gap:22px; align-items:flex-start; }
+  body { margin:0; padding:28px; font:15px -apple-system, system-ui, sans-serif; background:#e9e9ee; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 4px; } .sub { color:#555; margin:0 0 22px; max-width:1140px; line-height:1.45; }
+  .wrap { display:flex; gap:26px; align-items:flex-start; }
   .col { width:340px; }
-  .cap { font-weight:700; margin:0 0 3px; font-size:15px; display:flex; gap:8px; align-items:center; }
+  .cap { font-weight:700; margin:0 0 4px; font-size:15px; display:flex; gap:8px; align-items:center; }
   .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 5px; }
-  .note { font-size:12.5px; color:#444; margin:0 0 10px; line-height:1.45; min-height:72px; }
-  .note .pro { color:#248a3d; } .note .con { color:#a05a00; }
-  .hero { background:#fff; border-radius:18px; padding:14px 16px 16px; box-shadow:0 1px 3px rgba(0,0,0,.12); }
-  .month { display:flex; justify-content:space-between; align-items:center; color:var(--ink3); }
-  .month span { background:#efeff4; color:var(--ink); border-radius:16px; padding:5px 14px; font-weight:600; font-size:14px; }
-  .seg { display:flex; background:#e9e9ee; border-radius:10px; padding:2px; margin:12px 0 14px; }
-  .seg div { flex:1; text-align:center; padding:6px 0; font-size:14px; font-weight:600; color:#555; border-radius:8px; }
-  .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.12); }
-  .title { text-align:center; color:var(--ink3); font-size:14px; margin-bottom:8px; }
-  .bar { display:flex; height:14px; border-radius:7px; overflow:hidden; background:var(--track); }
-  .bar i { display:block; height:100%; }
-  .row { display:flex; align-items:center; gap:9px; padding:9px 0; }
-  .row + .row { border-top:.5px solid var(--hair); }
-  .dot { width:12px; height:12px; border-radius:3px; flex-shrink:0; }
-  .lbl { flex:1; font-size:16px; } .lbl .p { color:var(--ink3); font-size:13px; margin-left:4px; }
-  .amt { font-size:16px; font-variant-numeric:tabular-nums; }
-  .gbar { display:flex; gap:2px; margin-top:4px; }
-  .gbar span { display:block; text-align:center; font-size:10.5px; color:#8e8e93; padding-top:5px; position:relative; }
-  .gbar span::before { content:""; position:absolute; left:0; right:0; top:0; height:4px; border-radius:2px; opacity:.45; }
-  .gbar .e::before { background:var(--ess); } .gbar .l::before { background:var(--life); opacity:.8; } .gbar .d::before { background:var(--debt); opacity:.9; }
-  .glabel { font-size:10.5px; color:#8e8e93; margin-top:2px; }
-  .gwrap { position:relative; padding-bottom:16px; margin-top:2px; }
-  .gwrap .bar { height:16px; }
-  .tick { position:absolute; top:-4px; height:24px; width:2px; background:#3a3a3c; border-radius:1px; }
-  .glab { position:absolute; top:20px; font-size:10.5px; color:#6e6e73; text-align:center; transform:translateX(-50%); white-space:nowrap; }
-  .guide { font-size:12.5px; color:var(--ink3); margin-top:6px; }
-  .trip { display:flex; align-items:center; gap:10px; margin-top:12px; padding-top:12px; border-top:1px dashed var(--hair); }
-  .trip .ic { width:30px; height:30px; border-radius:50%; background:#efe8fb; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
-  .trip .g { flex:1; } .trip .n { font-size:15px; } .trip .s { font-size:12px; color:var(--ink3); }
-  .trip .a { font-size:15px; font-variant-numeric:tabular-nums; color:#555; } .chev { color:#c7c7cc; margin-left:4px; }
-  .notebar { display:flex; align-items:center; justify-content:center; gap:6px; font-size:13px; color:#555; background:#f4f0fc; border-radius:10px; padding:6px 10px; margin:0 0 10px; }
-  .chip { display:inline-block; font-size:12px; color:#6b4fb3; background:#f1ebfc; border-radius:10px; padding:2px 8px; margin-left:4px; vertical-align:1px; }
-  .new { box-shadow:inset 0 0 0 2px var(--warn); border-radius:10px; }
+  .note { font-size:12.5px; color:#444; margin:0 0 12px; line-height:1.45; min-height:56px; }
+  .hero { background:#fff; border-radius:20px; padding:16px 18px 18px; box-shadow:0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.06); }
+  .month { display:flex; justify-content:space-between; align-items:center; color:var(--ink3); font-size:18px; }
+  .month span { background:#f0f0f4; color:var(--ink); border-radius:16px; padding:6px 14px; font-weight:600; font-size:14px; }
+  .seg { display:flex; background:#ececf1; border-radius:10px; padding:2px; margin:14px 0 18px; }
+  .seg div { flex:1; text-align:center; padding:6px 0; font-size:14px; font-weight:600; color:#6e6e73; border-radius:8px; }
+  .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .title { text-align:center; color:var(--ink3); font-size:14px; }
+  .title b { color:var(--ink); font-weight:600; }
+
+  /* The guide is the track: three soft zones at 50 / 30 / 20, the month drawn over it. */
+  .meter { position:relative; height:18px; border-radius:9px; display:flex; overflow:hidden; margin:14px 0 6px; }
+  .meter .z { height:100%; }
+  .meter .z + .z { border-left:2px solid #fff; }
+  .fill { position:absolute; top:4px; left:4px; right:4px; height:10px; display:flex; gap:2px; }
+  .fill i { display:block; height:100%; border-radius:5px; }
+  .scale { display:flex; font-size:10.5px; color:#a1a1a6; letter-spacing:.02em; margin-bottom:6px; }
+  .scale span { text-align:center; }
+
+  .row { display:flex; align-items:center; gap:10px; padding:10px 0; }
+  .row + .row { border-top:1px solid var(--hair); }
+  .dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .lbl { flex:1; min-width:0; font-size:15px; white-space:nowrap; } .row .amt { white-space:nowrap; }
+  .pct { font-size:12.5px; color:var(--ink2); font-variant-numeric:tabular-nums; margin-left:6px; }
+  .of { font-size:12px; color:#a1a1a6; margin-left:3px; }
+  .amt { font-size:15px; font-variant-numeric:tabular-nums; }
+
+  .trip { display:flex; align-items:center; gap:12px; margin-top:6px; padding:12px; background:#f7f5fc; border-radius:14px; }
+  .trip .ic { width:32px; height:32px; border-radius:50%; background:#e9e1fa; color:#6b4fb3; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; }
+  .trip .g { flex:1; } .trip .n { font-size:15px; } .trip .s { font-size:12px; color:var(--ink3); margin-top:1px; }
+  .trip .a { font-size:15px; font-variant-numeric:tabular-nums; color:var(--ink2); } .chev { color:#c7c7cc; margin-left:6px; }
+  .pill { display:flex; align-items:center; justify-content:center; gap:6px; font-size:13px; color:#6b4fb3; background:#f4effd; border-radius:12px; padding:7px 12px; margin:10px auto 0; width:max-content; }
 </style></head><body>
-<h1>Trip kept outside the three parts: three ways to show it</h1>
-<p class="sub">Cashflow › Income › page 2. Same invented month: income Rp 20.000.000 · Essential 9.000.000 · Lifestyle 5.000.000 · Debts &amp; savings really 2.000.000 · Bali trip (event) 4.000.000. Orange outline = new. The guide is now on the bar: two dark marks at 50% and 80% and the guide share under each stretch, so each colour can be seen against its guide at a glance; the "Guide: 50 / 30 / 20" line goes. Budget and the chart are unchanged.</p>
+<h1>Trip kept outside the three parts, with the 50 / 30 / 20 guide inside the bar</h1>
+<p class="sub">Cashflow › Income › page 2. Same invented month: income Rp 20.000.000 · Essential 9.000.000 · Lifestyle 5.000.000 · Debts &amp; savings 2.000.000 · Bali trip (event) 4.000.000.<br>
+<b>The guide is the bar's background:</b> three soft zones sized 50 / 30 / 20, with the month drawn on top in full colour. Each colour can be seen against its own zone; each row says its share and, in grey, its guide.</p>
 <div class="wrap">
 
   <div class="col">
     <p class="cap"><b>1</b> Trip line below</p>
-    <p class="note">Percentages of the whole income (45 / 25 / 10). The bar leaves the trip's share as empty track, and the trip has its own line under the guide that opens the event. <span class="pro">Income stays 20.000.000; trip clearly separate.</span> <span class="con">The three don't add to 100%.</span></p>
+    <p class="note">Shares of the whole income (45 / 25 / 10); the trip's 20% is left open and has its own line, which opens the event.</p>
     <div class="hero">
       <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
       <div class="seg"><div>Expense</div><div class="on">Income</div></div>
-      <div class="title">Where Rp 20.000.000 went</div>
-      <div class="gwrap new" style="padding:6px 4px 18px"><div class="bar"><i style="width:45%;background:var(--ess)"></i><i style="width:25%;background:var(--life)"></i><i style="width:10%;background:var(--debt)"></i></div><span class="tick" style="left:calc(4px + (100% - 8px)*.5 - 1px);top:2px"></span><span class="tick" style="left:calc(4px + (100% - 8px)*.8 - 1px);top:2px"></span><span class="glab" style="left:calc(4px + (100% - 8px)*.25)">Essential 50%</span><span class="glab" style="left:calc(4px + (100% - 8px)*.65)">Lifestyle 30%</span><span class="glab" style="left:calc(4px + (100% - 8px)*.9)">20%</span></div>
-      <div style="margin-top:8px">
-        <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="p">45%</span></span><span class="amt">Rp 9.000.000</span></div>
-        <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="p">25%</span></span><span class="amt">Rp 5.000.000</span></div>
-        <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="p">10%</span></span><span class="amt">Rp 2.000.000</span></div>
-      </div>
-      
-      <div class="trip new" style="padding:10px 8px 8px"><span class="ic">✈</span><span class="g"><div class="n">Bali trip</div><div class="s">Event · 20% of income</div></span><span class="a">Rp 4.000.000<span class="chev">›</span></span></div>
+      <div class="title">Where <b>Rp 20.000.000</b> went</div>
+      <div class="meter"><div class="z" style="width:50%;background:var(--essz)"></div><div class="z" style="width:30%;background:var(--lifez)"></div><div class="z" style="width:20%;background:var(--debtz)"></div>
+        <div class="fill"><i style="width:45%;background:var(--ess)"></i><i style="width:25%;background:var(--life)"></i><i style="width:10%;background:var(--debt)"></i></div></div>
+      <div class="scale"><span style="width:50%">50</span><span style="width:30%">30</span><span style="width:20%">20</span></div>
+      <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="pct">45%</span><span class="of">/ 50</span></span><span class="amt">Rp 9.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="pct">25%</span><span class="of">/ 30</span></span><span class="amt">Rp 5.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="pct">10%</span><span class="of">/ 20</span></span><span class="amt">Rp 2.000.000</span></div>
+      <div class="trip"><span class="ic">✈</span><span class="g"><div class="n">Bali trip</div><div class="s">Event · 20%</div></span><span class="a">Rp 4.000.000<span class="chev">›</span></span></div>
     </div>
   </div>
 
   <div class="col">
-    <p class="cap"><b>2</b> Trip note above, percent of the rest</p>
-    <p class="note">A one-line note above the bar names the trip; the three parts split what is left (16.000.000) and add to 100% (56 / 31 / 13). <span class="pro">Reads like 50/30/20.</span> <span class="con">The bar is no longer the whole income.</span></p>
+    <p class="cap"><b>2</b> Trip note above</p>
+    <p class="note">A soft note names the trip; the three parts split what is left (16.000.000) and add to 100% (56 / 31 / 13).</p>
     <div class="hero">
       <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
       <div class="seg"><div>Expense</div><div class="on">Income</div></div>
-      <div class="title">Where Rp 20.000.000 went</div>
-      <div class="notebar new">✈ Rp 4.000.000 went to Bali trip<span class="chev">›</span></div>
-      <div class="gwrap new" style="padding:6px 4px 18px"><div class="bar"><i style="width:56%;background:var(--ess)"></i><i style="width:31%;background:var(--life)"></i><i style="width:13%;background:var(--debt)"></i></div><span class="tick" style="left:calc(4px + (100% - 8px)*.5 - 1px);top:2px"></span><span class="tick" style="left:calc(4px + (100% - 8px)*.8 - 1px);top:2px"></span><span class="glab" style="left:calc(4px + (100% - 8px)*.25)">Essential 50%</span><span class="glab" style="left:calc(4px + (100% - 8px)*.65)">Lifestyle 30%</span><span class="glab" style="left:calc(4px + (100% - 8px)*.9)">20%</span></div>
-      <div style="margin-top:8px">
-        <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="p">56%</span></span><span class="amt">Rp 9.000.000</span></div>
-        <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="p">31%</span></span><span class="amt">Rp 5.000.000</span></div>
-        <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="p">13%</span></span><span class="amt">Rp 2.000.000</span></div>
-      </div>
-      
+      <div class="title">Where <b>Rp 20.000.000</b> went</div>
+      <div class="pill">✈ Rp 4.000.000 to Bali trip<span class="chev">›</span></div>
+      <div class="meter"><div class="z" style="width:50%;background:var(--essz)"></div><div class="z" style="width:30%;background:var(--lifez)"></div><div class="z" style="width:20%;background:var(--debtz)"></div>
+        <div class="fill"><i style="width:56%;background:var(--ess)"></i><i style="width:31%;background:var(--life)"></i><i style="width:13%;background:var(--debt)"></i></div></div>
+      <div class="scale"><span style="width:50%">50</span><span style="width:30%">30</span><span style="width:20%">20</span></div>
+      <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="pct">56%</span><span class="of">/ 50</span></span><span class="amt">Rp 9.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="pct">31%</span><span class="of">/ 30</span></span><span class="amt">Rp 5.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="pct">13%</span><span class="of">/ 20</span></span><span class="amt">Rp 2.000.000</span></div>
     </div>
   </div>
 
   <div class="col">
-    <p class="cap"><b>3</b> Title says it, percent of the rest</p>
-    <p class="note">Like 2, but quieter: no note box, the title itself carries a small trip tag that opens the event. The three add to 100%. <span class="pro">Smallest change to today's look.</span></p>
+    <p class="cap"><b>3</b> Trip in the title</p>
+    <p class="note">Like 2 but quieter: the title counts what the three parts split, and the trip is a small tag under it.</p>
     <div class="hero">
       <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
       <div class="seg"><div>Expense</div><div class="on">Income</div></div>
-      <div class="title new" style="padding:5px 6px;line-height:1.6">Where Rp 16.000.000 went<br><span class="chip">+ ✈ Bali trip Rp 4.000.000 ›</span></div>
-      <div class="gwrap new" style="padding:6px 4px 18px"><div class="bar"><i style="width:56%;background:var(--ess)"></i><i style="width:31%;background:var(--life)"></i><i style="width:13%;background:var(--debt)"></i></div><span class="tick" style="left:calc(4px + (100% - 8px)*.5 - 1px);top:2px"></span><span class="tick" style="left:calc(4px + (100% - 8px)*.8 - 1px);top:2px"></span><span class="glab" style="left:calc(4px + (100% - 8px)*.25)">Essential 50%</span><span class="glab" style="left:calc(4px + (100% - 8px)*.65)">Lifestyle 30%</span><span class="glab" style="left:calc(4px + (100% - 8px)*.9)">20%</span></div>
-      <div style="margin-top:8px">
-        <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="p">56%</span></span><span class="amt">Rp 9.000.000</span></div>
-        <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="p">31%</span></span><span class="amt">Rp 5.000.000</span></div>
-        <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="p">13%</span></span><span class="amt">Rp 2.000.000</span></div>
-      </div>
-      
+      <div class="title">Where <b>Rp 16.000.000</b> went</div>
+      <div class="title" style="font-size:12.5px;margin-top:3px;color:#6b4fb3">+ ✈ Bali trip Rp 4.000.000 ›</div>
+      <div class="meter"><div class="z" style="width:50%;background:var(--essz)"></div><div class="z" style="width:30%;background:var(--lifez)"></div><div class="z" style="width:20%;background:var(--debtz)"></div>
+        <div class="fill"><i style="width:56%;background:var(--ess)"></i><i style="width:31%;background:var(--life)"></i><i style="width:13%;background:var(--debt)"></i></div></div>
+      <div class="scale"><span style="width:50%">50</span><span style="width:30%">30</span><span style="width:20%">20</span></div>
+      <div class="row"><span class="dot" style="background:var(--ess)"></span><span class="lbl">Essential<span class="pct">56%</span><span class="of">/ 50</span></span><span class="amt">Rp 9.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--life)"></span><span class="lbl">Lifestyle<span class="pct">31%</span><span class="of">/ 30</span></span><span class="amt">Rp 5.000.000</span></div>
+      <div class="row"><span class="dot" style="background:var(--debt)"></span><span class="lbl">Debts &amp; savings<span class="pct">13%</span><span class="of">/ 20</span></span><span class="amt">Rp 2.000.000</span></div>
     </div>
   </div>
 
 </div>
-<p class="sub" style="margin-top:18px">Several trips in a month: one line / note / tag with the total ("2 events Rp …"), opening a list of them. A month without trips looks exactly like today. Debts &amp; savings stays "income minus the rest", now with the trip taken out first.</p>
+<p class="sub" style="margin-top:20px">A month without trips looks like 2 and 3 without the trip. Several trips: one line / note / tag with the total ("2 events Rp …"), opening the list.</p>
 </body></html>
