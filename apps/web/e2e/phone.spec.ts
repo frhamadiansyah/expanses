@@ -279,21 +279,20 @@ test('the chart card turns to the month over time, and a bar is read by tapping 
   const today = new Date();
   await expect(bars.getByTestId('trend-bar')).toHaveCount(today.getDate());
 
-  // Nothing is written on the bars, and nothing listed under them, until one is tapped — as the ring keeps its rows.
+  // Nothing is written on the bars until one is tapped, and a tap only reads: the list stays folded.
   await expect(bars.getByTestId('net-worth-reading')).toHaveCount(0);
   await expect(chart.getByTestId('trend-under')).toHaveCount(0);
-  await bars.getByTestId('trend-bar').last().click();
+  await bars.getByTestId('trend-bar').last().click({ force: true });
   await expect(bars.getByTestId('net-worth-reading')).toContainText('Rp 290.000');
-  await expect(chart.getByTestId('trend-under')).toBeVisible();
-  // The page lists its own things: the categories stay with the ring.
-  await expect(chart.getByTestId('report-row')).toHaveCount(0);
-
-  // The same bar again folds the list and lets go of the reading; one more tap brings both back.
-  await bars.getByTestId('trend-bar').last().click();
   await expect(chart.getByTestId('trend-under')).toHaveCount(0);
+  // The same bar again lets go of the reading.
+  await bars.getByTestId('trend-bar').last().click({ force: true });
   await expect(bars.getByTestId('net-worth-reading')).toHaveCount(0);
-  await bars.getByTestId('trend-bar').last().click();
+
+  // The page's bar under the chart opens its own list: the categories stay with the ring.
+  await chart.getByRole('button', { name: 'Show comparison and biggest' }).click();
   await expect(chart.getByTestId('trend-under')).toBeVisible();
+  await expect(chart.getByTestId('report-row')).toHaveCount(0);
 
   // Under the bars, the biggest day, on one line, and nothing to compare a first month with.
   await expect(chart.getByTestId('trend-comparisons')).toHaveCount(0);
@@ -325,7 +324,7 @@ test('the list under the chart is padded like the top of the card', async ({ pag
 
   const chart = page.getByTestId('spending-report');
   await chart.getByTestId('see-categories').click();
-  await expect(chart.getByTestId('report-row').first()).toBeVisible();
+  await expect(chart.getByTestId('report-row')).toHaveCount(2);
 
   const gaps = await chart.evaluate((report) => {
     const card = report.querySelector('section');

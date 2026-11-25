@@ -14,7 +14,7 @@ import { budgetProgress } from './budget-progress';
 import { BudgetGauge } from './BudgetGauge';
 import { OTHER_COLOUR, ringSlices, shade } from './category-colours';
 import { CapLine, ShareLine } from './CategoryLines';
-import { Deck } from './Deck';
+import { Deck, type DeckHandle } from './Deck';
 import { Donut, type DonutSlice } from './Donut';
 import { PeriodPicker, yearsSince } from './PeriodPicker';
 import { TrendBars, TrendUnder, useSpendingTrend } from './SpendingTrend';
@@ -140,14 +140,12 @@ function Ring({
   page?: number;
   onPage?: (page: number) => void;
   onOpen?: (node: CategoryTreeNode) => void;
-  /** Unfolds the rows. Given together with onFold, the pair is how the chart opens and closes the list. */
+  /** Unfolds the rows. Given together with onFold, the pair is how the current page's bar under the chart opens and closes the list. */
   onAsk?: () => void;
   onFold?: () => void;
   /** A category's ring: the middle is the way back to the month's. */
   onBack?: () => void;
 }) {
-  // One tap on the chart, whichever way the list is at the time.
-  const fold = showRows ? onFold : onAsk;
   const onThird = third !== undefined && page === (second ? 2 : 1);
   const colourFor = useCategoryMarkColour();
   const ordered = [...nodes].sort((a, b) => b.totalMinor - a.totalMinor);
@@ -177,34 +175,10 @@ function Ring({
       middle={formatMinor(totalMinor, currency)}
       label={middleLabel}
       under={transactions > 0 ? `${transactions} transaction${transactions === 1 ? '' : 's'}` : undefined}
-      onPick={fold ? undefined : onOpen ? (key) => { const node = byId.get(key); if (node) onOpen(node); } : undefined}
+      onPick={onOpen ? (key) => { const node = byId.get(key); if (node) onOpen(node); } : undefined}
       onBack={onBack}
     />
   );
-  // A div rather than a button: the deck inside it scrolls sideways, which a button's content will not do on iOS.
-  const frame = (content: ReactNode) =>
-    fold ? (
-      <div
-        role="button"
-        tabIndex={0}
-        // The bars fold their list themselves, since the same tap also reads the bar under it.
-        onClick={onThird ? undefined : fold}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            fold();
-          }
-        }}
-        aria-expanded={showRows}
-        aria-label={onThird ? (showRows ? 'Hide the comparison and biggest' : 'Show the comparison and biggest') : showRows ? 'Hide categories' : 'See all categories'}
-        data-testid={showRows ? 'hide-categories' : 'see-categories'}
-        className="block w-full cursor-pointer"
-      >
-        {content}
-      </div>
-    ) : (
-      content
-    );
   /*
    * The card is a deck whether or not it has a second page to turn to.
    *
@@ -214,8 +188,22 @@ function Ring({
    */
   const pages = [donut, ...(second ? [second] : []), ...(third ? [third] : [])];
   const labels = [['Where the month went', true], ['Against budget', second !== undefined], [thirdLabel, third !== undefined]] as const;
+  /*
+   * The list opens from the current page's bar under the chart, never from the chart: a tap on the card while swiping
+   * opened it by accident, and the chart's own taps (a slice, a bar) are readings. What each page's bar opens is that
+   * page's own list; the Income split already shows its own and has none.
+   */
+  const whatOf = (at: number) => {
+    if (at === 0) return 'categories';
+    if (second !== undefined && at === 1) return 'categories against budget';
+    return under ? 'comparison and biggest' : undefined;
+  };
+  const handle: DeckHandle | undefined =
+    onAsk && onFold
+      ? { open: showRows ?? false, onToggle: showRows ? onFold : onAsk, what: whatOf, testIds: { closed: 'see-categories', open: 'hide-categories' } }
+      : undefined;
   const chart = (
-    <Deck page={page} onPage={onPage} labels={pages.length > 1 ? labels.filter(([, has]) => has).map(([label]) => label) : []} frame={frame}>
+    <Deck page={page} onPage={onPage} labels={handle || pages.length > 1 ? labels.filter(([, has]) => has).map(([label]) => label) : []} handle={handle}>
       {pages}
     </Deck>
   );
@@ -478,7 +466,7 @@ export function SpendingReport({
                   <IncomeSplit view={incomeSplit} currency={split.data?.currency ?? currency} active={need} onPick={(next) => onNeed?.(next)} onGuide={() => setGuiding(true)} />
                 ) : trend ? (
                   // Keyed by what it draws, so a reading taken on one period or side is not carried onto the next.
-                  <TrendBars key={`${month}:${kind}`} bars={trend.bars} unit={trend.unit} currency={trend.currency} open={showAll} onAsk={() => setShowAll(true)} onFold={() => setShowAll(false)} />
+                  <TrendBars key={`${month}:${kind}`} bars={trend.bars} unit={trend.unit} currency={trend.currency} />
                 ) : (
                   // Held at the bars' own size while the days are read, so the card does not grow when they arrive.
                   <div className="aspect-[400/290] w-full" />
