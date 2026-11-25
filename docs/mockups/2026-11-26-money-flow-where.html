@@ -1,0 +1,130 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Where money flow goes</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; --ground:#f2f2f7; --tint:#007aff; --ess:#0a84ff; --life:#e2b98a; --debt:#5cc08a; --trip:#9b7be0; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1200px; line-height:1.5; }
+  .wrap { display:flex; gap:22px; align-items:flex-start; }
+  .col { width:300px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 12px; min-height:92px; }
+  .pro { color:#248a3d; } .con { color:#a05a00; }
+  .phone { background:var(--ground); border-radius:30px; padding:16px 12px 18px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.08); min-height:600px; }
+  .hdr { display:flex; align-items:center; justify-content:space-between; margin:0 4px 12px; }
+  .hdr h2 { margin:0; font-size:26px; font-weight:800; letter-spacing:-.02em; }
+  .hdr .btns { display:flex; gap:8px; } .circ { width:36px; height:36px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--ink2); }
+  .circ.hi { box-shadow:0 0 0 2px #ff9f0a; }
+  .card { background:#fff; border-radius:18px; padding:12px 14px 12px; margin-bottom:10px; }
+  .month { display:flex; justify-content:space-between; align-items:center; color:var(--ink3); font-size:14px; }
+  .month span { background:#f0f0f4; color:var(--ink); border-radius:14px; padding:5px 12px; font-weight:600; font-size:13px; }
+  .seg { display:flex; background:#ececf1; border-radius:9px; padding:2px; margin:10px 0 12px; }
+  .seg div { flex:1; text-align:center; padding:5px 0; font-size:13px; font-weight:600; color:#6e6e73; border-radius:7px; }
+  .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .title { text-align:center; color:var(--ink3); font-size:13px; } .title b { color:var(--ink); }
+  .meter { position:relative; height:14px; border-radius:7px; display:flex; overflow:hidden; margin:10px 0 8px; } .meter .z { height:100%; } .meter .z + .z { border-left:2px solid #fff; }
+  .fill { position:absolute; top:3px; left:3px; right:3px; height:8px; display:flex; gap:2px; } .fill i { display:block; height:100%; border-radius:4px; }
+  .lg .r { display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13.5px; } .lg .r .d { width:8px; height:8px; border-radius:50%; } .lg .r .n { flex:1; } .lg .r .p { width:34px; text-align:right; color:var(--ink3); font-size:12px; } .lg .r .a { width:78px; text-align:right; font-variant-numeric:tabular-nums; }
+  .sep { border-top:1px solid var(--hair); margin:4px 0; }
+  .flowrow { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--hair); margin-top:6px; padding:9px 10px 7px; font-size:14px; color:var(--tint); font-weight:600; border-radius:8px; }
+  .hl { box-shadow:inset 0 0 0 2px #ff9f0a; border-radius:10px; }
+  .handle { display:flex; justify-content:center; gap:5px; margin:10px 0 2px; } .handle i { height:5px; width:10px; border-radius:3px; background:#d1d1d6; } .handle i.on { width:26px; background:#8e8e93; }
+  .row { display:flex; align-items:center; gap:10px; padding:9px 0; font-size:14px; } .row + .row { border-top:1px solid var(--hair); }
+  .ic { width:28px; height:28px; border-radius:50%; background:#eef0f4; display:flex; align-items:center; justify-content:center; font-size:12px; }
+  .tx .n { flex:1; } .tx .a { color:#c0392b; font-variant-numeric:tabular-nums; }
+  .hp { font-size:12px; color:var(--ink3); font-weight:600; letter-spacing:.05em; margin:6px 4px 6px; }
+  .stat { display:flex; justify-content:space-between; align-items:baseline; } .stat .k { color:var(--ink3); font-size:13px; } .stat .v { font-size:20px; font-weight:700; }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+</style></head><body>
+<h1>Where to put Money flow</h1>
+<p class="sub">Four places, drawn on the phone. In every one, the full chart opens full screen and sideways (as in the Money flow mockup), follows the month picked, and a band opens its transactions. Orange outline = the way in. Invented figures.</p>
+
+<div class="wrap">
+
+  <div class="col">
+    <p class="cap"><b>1</b> Under "Where Rp X went"</p>
+    <p class="note">Cashflow › Income › last page. A <b>Money flow ›</b> row under the split's legend opens the full chart. <span class="pro">Right next to the same story, card stays simple.</span> <span class="con">Only found from the Income tab.</span></p>
+    <div class="phone">
+      <div class="hdr"><h2>Cashflow</h2><div class="btns"><span class="circ">⌕</span><span class="circ">P</span></div></div>
+      <div class="card">
+        <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+        <div class="seg"><div>Expense</div><div class="on">Income</div></div>
+        <div class="title">Where <b>Rp 20.000.000</b> went</div>
+        <div class="meter"><div class="z" style="width:50%;background:#e3efff"></div><div class="z" style="width:30%;background:#f8eddf"></div><div class="z" style="width:20%;background:#e2f5ea"></div><div class="fill"><i style="width:56%;background:var(--ess)"></i><i style="width:31%;background:var(--life)"></i><i style="width:13%;background:var(--debt)"></i></div></div>
+        <div class="lg">
+          <div class="r"><span class="d" style="background:var(--ess)"></span><span class="n">Essential</span><span class="p">56%</span><span class="a">9.000.000</span></div>
+          <div class="r"><span class="d" style="background:var(--life)"></span><span class="n">Lifestyle</span><span class="p">31%</span><span class="a">5.000.000</span></div>
+          <div class="r"><span class="d" style="background:var(--debt)"></span><span class="n">Debts &amp; savings</span><span class="p">13%</span><span class="a">2.000.000</span></div>
+          <div class="sep"></div>
+          <div class="r"><span class="d" style="background:var(--trip)"></span><span class="n">Bali trip</span><span class="p"></span><span class="a">4.000.000 ›</span></div>
+        </div>
+        <div class="flowrow hl"><span>Money flow</span><span>›</span></div>
+        <div class="handle"><i></i><i class="on"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>2</b> Its own page in the Income card</p>
+    <p class="note">One more page to swipe to on the Income side, drawn small; tap it for full screen. <span class="pro">Seen without looking for it.</span> <span class="con">Tiny labels on the card; one more page.</span></p>
+    <div class="phone">
+      <div class="hdr"><h2>Cashflow</h2><div class="btns"><span class="circ">⌕</span><span class="circ">P</span></div></div>
+      <div class="card hl">
+        <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+        <div class="seg"><div>Expense</div><div class="on">Income</div></div>
+        <div class="title">Money flow · <b>Rp 20.000.000</b></div>
+        <svg id="mini" width="272" height="230"></svg>
+        <div class="handle"><i></i><i></i><i class="on"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>3</b> An icon at the top of Cashflow</p>
+    <p class="note">A flow icon beside search opens the full chart for the month shown. <span class="pro">One tap from anywhere in Cashflow.</span> <span class="con">An icon alone doesn't say what it is; the top gets busier.</span></p>
+    <div class="phone">
+      <div class="hdr"><h2>Cashflow</h2><div class="btns"><span class="circ hi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3a3a3c" stroke-width="1.8" stroke-linecap="round"><path d="M3 6c6 0 8 6 18 6M3 18c6 0 8-6 18-6M3 12h4"/></svg></span><span class="circ">⌕</span><span class="circ">P</span></div></div>
+      <div class="card">
+        <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+        <div class="seg"><div class="on">Expense</div><div>Income</div></div>
+        <div style="display:flex;justify-content:center;margin:6px 0"><div style="width:118px;height:118px;border-radius:50%;background:conic-gradient(#1a9b4b 0 42%,#f4a340 42% 64%,#5b8def 64% 82%,#c56cf0 82% 92%,#c7c7cc 92% 100%);display:flex;align-items:center;justify-content:center"><div style="width:88px;height:88px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:12.5px">8,4jt<span style="font-weight:400;font-size:9.5px;color:#8e8e93">spent</span></div></div></div>
+        <div class="handle"><i class="on"></i><i></i><i></i></div>
+      </div>
+      <div class="card">
+        <div class="row tx"><span class="ic">🧺</span><span class="n">Groceries</span><span class="a">470.000</span></div>
+        <div class="row tx"><span class="ic">🍽</span><span class="n">Eating out</span><span class="a">600.000</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>4</b> On the Health page</p>
+    <p class="note">A Money flow card among the health figures, small chart with a › to full screen. <span class="pro">Fits "how am I doing".</span> <span class="con">Away from Cashflow, where the month's money is read.</span></p>
+    <div class="phone">
+      <div class="hdr"><h2>Health</h2><div class="btns"><span class="circ">P</span></div></div>
+      <div class="card"><div class="stat"><span class="k">Savings ratio</span><span class="v">10%</span></div></div>
+      <div class="card hl">
+        <div class="stat" style="margin-bottom:4px"><span class="k">Money flow · November</span><span style="color:#c7c7cc">›</span></div>
+        <svg id="mini2" width="272" height="200"></svg>
+      </div>
+      <div class="card"><div class="stat"><span class="k">Emergency fund</span><span class="v">4,2 months</span></div></div>
+    </div>
+  </div>
+
+</div>
+<script>
+const C={ess:'#0a84ff',life:'#e2b98a',debt:'#5cc08a',trip:'#9b7be0',inc:'#aeaeb2'};const TOTAL=20e6;
+const income=[['Salary',13e6],['Side job',5e6],['Affiliate',2e6]];
+const parts=[['Essential',9e6,C.ess],['Lifestyle',5e6,C.life],['Bali trip',4e6,C.trip],['Debts & savings',2e6,C.debt]];
+const NS='http://www.w3.org/2000/svg';
+function el(svg,tag,a,t){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;svg.appendChild(e);return e;}
+function stack(v,top,H,gap){const t=v.reduce((a,b)=>a+b,0);const sc=(H-gap*(v.length-1))/t;let y=top;return v.map(x=>{const o={y,h:x*sc};y+=o.h+gap;return o;});}
+function band(svg,x1,y1,h1,x2,y2,h2,col,op){const mx=(x1+x2)/2;el(svg,'path',{d:`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2} L${x2},${y2+h2} C${mx},${y2+h2} ${mx},${y1+h1} ${x1},${y1+h1} Z`,fill:col,'fill-opacity':op});}
+function pour(svg,L,Lv,xL,R,Rv,xR,col,op){let i=0,j=0,li=0,rj=0,ly=L[0].y,ry=R[0].y;const ls=L.map((o,k)=>o.h/Lv[k]),rs=R.map((o,k)=>o.h/Rv[k]);while(i<L.length&&j<R.length){const t=Math.min(Lv[i]-li,Rv[j]-rj);const h1=t*ls[i],h2=t*rs[j];band(svg,xL,ly,h1,xR,ry,h2,col(i,j),op);ly+=h1;ry+=h2;li+=t;rj+=t;if(li>=Lv[i]-1){i++;li=0;if(i<L.length)ly=L[i].y;}if(rj>=Rv[j]-1){j++;rj=0;if(j<R.length)ry=R[j].y;}}}
+function mini(id,H){const svg=document.getElementById(id);const top=6;const S=stack(income.map(i=>i[1]),top,H,8),I=stack([TOTAL],top,H,0),P=stack(parts.map(p=>p[1]),top,H,8);const xs=[50,104,160];
+ pour(svg,S,income.map(i=>i[1]),xs[0]+6,I,[TOTAL],xs[1],()=>C.inc,.22);pour(svg,I,[TOTAL],xs[1]+6,P,parts.map(p=>p[1]),xs[2],(i,j)=>parts[j][2],.32);
+ S.forEach((o,k)=>{el(svg,'rect',{x:xs[0],y:o.y,width:6,height:o.h,rx:2,fill:C.inc});el(svg,'text',{x:xs[0]-4,y:o.y+o.h/2+3,'font-size':9.5,'text-anchor':'end',fill:'#3a3a3c'},income[k][0]);});
+ el(svg,'rect',{x:xs[1],y:I[0].y,width:6,height:I[0].h,rx:2,fill:'#8e8e93'});
+ P.forEach((o,k)=>{el(svg,'rect',{x:xs[2],y:o.y,width:6,height:o.h,rx:2,fill:parts[k][2]});el(svg,'text',{x:xs[2]+10,y:o.y+o.h/2+3,'font-size':9.5,fill:'#3a3a3c'},parts[k][0]);});}
+mini('mini',224);mini('mini2',190);
+</script>
+</body></html>
