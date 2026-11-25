@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cashflow one switch</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; --ground:#f2f2f7; --ess:#0a84ff; --life:#e2b98a; --debt:#5cc08a; --trip:#9b7be0; --up:#1a9b4b; --down:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1050px; line-height:1.5; }
+  .wrap { display:flex; gap:24px; align-items:flex-start; }
+  .col { width:320px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 10px; } .cap span { font-weight:400; color:#666; }
+  .phone { background:var(--ground); border-radius:32px; padding:16px 12px 14px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.08); height:700px; overflow:hidden; }
+  .hdr { display:flex; align-items:center; justify-content:space-between; margin:0 4px 10px; } .hdr h2 { margin:0; font-size:26px; font-weight:800; letter-spacing:-.02em; }
+  .circ { width:34px; height:34px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--ink2); }
+  .card { background:#fff; border-radius:18px; padding:12px 14px; margin-bottom:10px; }
+  .month { display:flex; justify-content:space-between; align-items:center; color:var(--ink3); }
+  .month span { background:#f0f0f4; color:var(--ink); border-radius:14px; padding:5px 12px; font-weight:600; font-size:13px; }
+  .seg { display:flex; background:#ececf1; border-radius:10px; padding:2px; margin:10px 0 12px; box-shadow:0 0 0 2px #ff9f0a; }
+  .seg div { flex:1; text-align:center; padding:6px 0; font-size:13px; font-weight:600; color:#6e6e73; border-radius:8px; }
+  .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .tiles { display:flex; gap:7px; } .tile { flex:1; background:#f6f6f8; border-radius:12px; padding:8px 9px; } .tile .k { font-size:10.5px; color:var(--ink3); } .tile .v { font-size:15px; font-weight:700; margin-top:1px; }
+  .row { display:flex; justify-content:space-between; padding:7px 0; font-size:13.5px; } .row + .row { border-top:1px solid var(--hair); } .row b { font-variant-numeric:tabular-nums; }
+  .ring { width:120px; height:120px; margin:4px auto; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .ring .in { width:90px; height:90px; border-radius:50%; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:700; font-size:12.5px; } .ring .in span { font-weight:400; font-size:9.5px; color:var(--ink3); }
+  .handle { display:flex; justify-content:center; gap:5px; margin-top:8px; } .handle i { height:5px; width:10px; border-radius:3px; background:#d1d1d6; } .handle i.on { width:26px; background:#8e8e93; }
+  .lh { font-size:17px; font-weight:700; margin:6px 6px 8px; }
+  .tx { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:14px; } .tx + .tx { border-top:1px solid var(--hair); } .tx .ic { width:28px; height:28px; border-radius:50%; background:#eef0f4; display:flex; align-items:center; justify-content:center; font-size:12px; } .tx .n { flex:1; }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+</style></head><body>
+<h1>Cashflow with one switch: Overview · Expense · Income</h1>
+<p class="sub">No second switch: Overview joins Expense and Income in the switch Cashflow already has. Overview = the month at a glance (Income / Spent / Saved, Money flow, health figures). Expense and Income = today's chart, with the list under it showing that side only. One month picker for all three. Orange outline = the switch. Invented figures.</p>
+<div class="wrap">
+
+<div class="col"><p class="cap">Overview</p><div class="phone">
+  <div class="hdr"><h2>Cashflow</h2><span style="display:flex;gap:8px"><span class="circ">⌕</span><span class="circ">P</span></span></div>
+  <div class="card">
+    <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+    <div class="seg"><div class="on">Overview</div><div>Expense</div><div>Income</div></div>
+    <div class="tiles"><div class="tile"><div class="k">Income</div><div class="v" style="color:var(--up)">20jt</div></div><div class="tile"><div class="k">Spent</div><div class="v" style="color:var(--down)">18jt</div></div><div class="tile"><div class="k">Saved</div><div class="v">2jt</div></div></div>
+  </div>
+  <div class="card"><div style="display:flex;justify-content:space-between;font-size:13px;color:#8e8e93;font-weight:600"><span>Money flow</span><span style="color:#007aff">⤢</span></div><svg class="mini" width="272" height="196"></svg></div>
+  <div class="card"><div class="row"><span>Savings ratio</span><b>10%</b></div><div class="row"><span>Emergency fund</span><b>4,2 months</b></div><div class="row"><span>Debt payments</span><b>4%</b></div></div>
+</div></div>
+
+<div class="col"><p class="cap">Expense</p><div class="phone">
+  <div class="hdr"><h2>Cashflow</h2><span style="display:flex;gap:8px"><span class="circ">⌕</span><span class="circ">P</span></span></div>
+  <div class="card">
+    <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+    <div class="seg"><div>Overview</div><div class="on">Expense</div><div>Income</div></div>
+    <div class="ring" style="background:conic-gradient(#1a9b4b 0 42%,#f4a340 42% 64%,#5b8def 64% 82%,#c56cf0 82% 92%,#c7c7cc 92% 100%)"><div class="in">14jt<span>spent</span></div></div>
+    <div class="handle"><i class="on"></i><i></i><i></i></div>
+  </div>
+  <div class="lh">Expenses</div>
+  <div class="card"><div class="tx"><span class="ic">🧺</span><span class="n">Groceries</span><b style="color:var(--down)">470.000</b></div><div class="tx"><span class="ic">🍽</span><span class="n">Eating out</span><b style="color:var(--down)">600.000</b></div><div class="tx"><span class="ic">🚕</span><span class="n">Transport</span><b style="color:var(--down)">85.000</b></div></div>
+</div></div>
+
+<div class="col"><p class="cap">Income</p><div class="phone">
+  <div class="hdr"><h2>Cashflow</h2><span style="display:flex;gap:8px"><span class="circ">⌕</span><span class="circ">P</span></span></div>
+  <div class="card">
+    <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+    <div class="seg"><div>Overview</div><div>Expense</div><div class="on">Income</div></div>
+    <div class="ring" style="background:conic-gradient(#1a9b4b 0 65%,#34c3a0 65% 90%,#8fd6b0 90% 100%)"><div class="in">20jt<span>earned</span></div></div>
+    <div class="handle"><i class="on"></i><i></i></div>
+  </div>
+  <div class="lh">Income</div>
+  <div class="card"><div class="tx"><span class="ic">💵</span><span class="n">Salary, wage, or pay</span><b style="color:var(--up)">13.000.000</b></div><div class="tx"><span class="ic">💻</span><span class="n">Freelance &amp; consulting</span><b style="color:var(--up)">5.000.000</b></div><div class="tx"><span class="ic">🔗</span><span class="n">Affiliate commission</span><b style="color:var(--up)">2.000.000</b></div></div>
+</div></div>
+
+</div>
+<script>
+const C={ess:'#0a84ff',life:'#e2b98a',debt:'#5cc08a',trip:'#9b7be0',inc:'#aeaeb2'};const TOTAL=20e6;
+const income=[['Salary',13e6],['Side job',5e6],['Affiliate',2e6]];
+const parts=[['Essential',9e6,C.ess],['Lifestyle',5e6,C.life],['Bali trip',4e6,C.trip],['Debts & savings',2e6,C.debt]];
+const NS='http://www.w3.org/2000/svg';
+function el(svg,tag,a,t){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;svg.appendChild(e);return e;}
+function stack(v,top,H,gap){const t=v.reduce((a,b)=>a+b,0);const sc=(H-gap*(v.length-1))/t;let y=top;return v.map(x=>{const o={y,h:x*sc};y+=o.h+gap;return o;});}
+function band(svg,x1,y1,h1,x2,y2,h2,col,op){const mx=(x1+x2)/2;el(svg,'path',{d:'M'+x1+','+y1+' C'+mx+','+y1+' '+mx+','+y2+' '+x2+','+y2+' L'+x2+','+(y2+h2)+' C'+mx+','+(y2+h2)+' '+mx+','+(y1+h1)+' '+x1+','+(y1+h1)+' Z',fill:col,'fill-opacity':op});}
+function pour(svg,L,Lv,xL,R,Rv,xR,col,op){let i=0,j=0,li=0,rj=0,ly=L[0].y,ry=R[0].y;const ls=L.map((o,k)=>o.h/Lv[k]),rs=R.map((o,k)=>o.h/Rv[k]);while(i<L.length&&j<R.length){const t=Math.min(Lv[i]-li,Rv[j]-rj);const h1=t*ls[i],h2=t*rs[j];band(svg,xL,ly,h1,xR,ry,h2,col(i,j),op);ly+=h1;ry+=h2;li+=t;rj+=t;if(li>=Lv[i]-1){i++;li=0;if(i<L.length)ly=L[i].y;}if(rj>=Rv[j]-1){j++;rj=0;if(j<R.length)ry=R[j].y;}}}
+for (const svg of document.querySelectorAll('svg.mini')) {const H=186,top=5;const S=stack(income.map(i=>i[1]),top,H,8),I=stack([TOTAL],top,H,0),P=stack(parts.map(p=>p[1]),top,H,8);const xs=[50,104,160];
+ pour(svg,S,income.map(i=>i[1]),xs[0]+6,I,[TOTAL],xs[1],()=>C.inc,.22);pour(svg,I,[TOTAL],xs[1]+6,P,parts.map(p=>p[1]),xs[2],(i,j)=>parts[j][2],.32);
+ S.forEach((o,k)=>{el(svg,'rect',{x:xs[0],y:o.y,width:6,height:o.h,rx:2,fill:C.inc});el(svg,'text',{x:xs[0]-4,y:o.y+o.h/2+3,'font-size':9.5,'text-anchor':'end',fill:'#3a3a3c'},income[k][0]);});
+ el(svg,'rect',{x:xs[1],y:I[0].y,width:6,height:I[0].h,rx:2,fill:'#8e8e93'});
+ P.forEach((o,k)=>{el(svg,'rect',{x:xs[2],y:o.y,width:6,height:o.h,rx:2,fill:parts[k][2]});el(svg,'text',{x:xs[2]+10,y:o.y+o.h/2+3,'font-size':9.5,fill:'#3a3a3c'},parts[k][0]+' '+Math.round(parts[k][1]/TOTAL*100)+'%');});}
+</script>
+</body></html>
