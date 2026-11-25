@@ -27,20 +27,45 @@ export interface SplitRowView {
   filters: boolean;
 }
 
+/** An event's spending in the period, as `eventTotalsIn` reads it. */
+export interface SplitEvent {
+  eventId: string;
+  name: string | null;
+  amountMinor: number;
+}
+
+/**
+ * The row under the three parts for what events cost in the period, taken off the income before the three share it:
+ * one event by its name, opening its page; two or more as one row, opening the events list. Not drawn in the bar.
+ */
+export type SplitApartRow = { kind: 'event'; eventId: string; label: string; amountMinor: number } | { kind: 'events'; label: string; amountMinor: number };
+
 export interface SplitView {
   incomeMinor: number;
   rows: SplitRowView[];
   /** The bar's three widths, 0 to 100, or null with no income. */
   bar: { key: SplitKey; width: number; colour: string }[] | null;
-  /** Where the guide's two marks sit along the bar, 0 to 100. */
-  marks: [number, number];
+  /** The guide drawn as the bar's background: three pale zones, each as wide as its share of the guide, 0 to 100. */
+  zones: { key: SplitKey; width: number; colour: string }[];
+  /** The events taken off first, or null when none spent in the period. */
+  apart: SplitApartRow | null;
   /** What was spent past the income, or 0. */
   overspentMinor: number;
   guide: string;
 }
 
-/** Cashflow's Income page 2. */
-export function splitView(split: EssentialSplit, guide: SpendingGuide): SplitView {
+/** A part's colour, faint: the guide's zone behind the bar. Mixed into the card's own surface, so it reads in dark mode too. */
+export const zoneColour = (key: SplitKey): string => `color-mix(in srgb, ${SPLIT_COLOURS[key]} 18%, var(--ph-surface))`;
+
+function apartRow(events: readonly SplitEvent[]): SplitApartRow | null {
+  const spent = events.filter((event) => event.amountMinor > 0);
+  if (spent.length === 0) return null;
+  if (spent.length === 1) return { kind: 'event', eventId: spent[0]!.eventId, label: spent[0]!.name?.trim() || 'Event', amountMinor: spent[0]!.amountMinor };
+  return { kind: 'events', label: `${spent.length} events`, amountMinor: spent.reduce((sum, event) => sum + event.amountMinor, 0) };
+}
+
+/** Cashflow's Income page 2. `events`: what was taken off the income first (`essentialSplitIn`'s `eventsApart`). */
+export function splitView(split: EssentialSplit, guide: SpendingGuide, events: readonly SplitEvent[] = []): SplitView {
   const amounts: Record<SplitKey, number> = { essential: split.essentialMinor, lifestyle: split.lifestyleMinor, debtsSavings: split.debtsSavingsMinor };
   return {
     incomeMinor: split.incomeMinor,
@@ -53,7 +78,8 @@ export function splitView(split: EssentialSplit, guide: SpendingGuide): SplitVie
       filters: key !== 'debtsSavings',
     })),
     bar: split.bar ? SPLIT_KEYS.map((key) => ({ key, width: split.bar![key] * 100, colour: SPLIT_COLOURS[key] })) : null,
-    marks: [guide.essential, guide.essential + guide.lifestyle],
+    zones: SPLIT_KEYS.map((key) => ({ key, width: guide[key], colour: zoneColour(key) })),
+    apart: apartRow(events),
     overspentMinor: split.overspentMinor,
     guide: guideText(guide),
   };

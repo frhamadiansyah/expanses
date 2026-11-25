@@ -4,6 +4,58 @@ import { capsByNeed, DEFAULT_SPENDING_GUIDE, essentialSplit, gradeSplit, guideLe
 // Invented month: Rp 31.400.000 in, rent and groceries essential, dining lifestyle, one category never marked.
 const needs = { rent: 'essential', groceries: 'essential', dining: 'lifestyle', hobbies: 'lifestyle' } as const;
 
+describe('essentialSplit with events kept apart', () => {
+  // Invented month: Rp 20.000.000 in, Rp 9.000.000 essential, Rp 5.000.000 lifestyle, a trip paid this month Rp 4.000.000.
+  const spending = [
+    { accountId: 'rent', amountBaseMinor: 9_000_000 },
+    { accountId: 'dining', amountBaseMinor: 5_000_000 },
+  ];
+
+  it('takes the events off the income first and shares the rest between the three', () => {
+    const split = essentialSplit({ incomeMinor: 20_000_000, spending, needs, apartMinor: 4_000_000 });
+    expect(split.incomeMinor).toBe(20_000_000);
+    expect(split.apartMinor).toBe(4_000_000);
+    expect(split.baseMinor).toBe(16_000_000);
+    expect(split.essentialMinor).toBe(9_000_000);
+    expect(split.lifestyleMinor).toBe(5_000_000);
+    // The trip's money is no longer read as kept.
+    expect(split.debtsSavingsMinor).toBe(2_000_000);
+    expect(split.percents).toEqual({ essential: 56, lifestyle: 31, debtsSavings: 13 });
+    expect(split.bar!.essential + split.bar!.lifestyle + split.bar!.debtsSavings).toBeCloseTo(1);
+  });
+
+  it('adds the three shares to exactly 100 of what is left', () => {
+    const split = essentialSplit({ incomeMinor: 7_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_000_000 }, { accountId: 'dining', amountBaseMinor: 1_000_000 }], needs, apartMinor: 1_000_000 });
+    const { essential, lifestyle, debtsSavings } = split.percents!;
+    expect(essential + lifestyle + debtsSavings).toBe(100);
+    expect(split.percents).toEqual({ essential: 17, lifestyle: 17, debtsSavings: 66 });
+  });
+
+  it('reads exactly as before with nothing kept apart', () => {
+    const before = essentialSplit({ incomeMinor: 20_000_000, spending, needs });
+    const none = essentialSplit({ incomeMinor: 20_000_000, spending, needs, apartMinor: 0 });
+    expect(none).toEqual(before);
+    expect(before.baseMinor).toBe(20_000_000);
+    expect(before.debtsSavingsMinor).toBe(6_000_000);
+    expect(before.percents).toEqual({ essential: 45, lifestyle: 25, debtsSavings: 30 });
+  });
+
+  it('counts the trip in what was spent past the income, and keeps Debts & savings at 0% of the bar below nought', () => {
+    const split = essentialSplit({ incomeMinor: 16_000_000, spending, needs, apartMinor: 4_000_000 });
+    expect(split.debtsSavingsMinor).toBe(-2_000_000);
+    expect(split.overspentMinor).toBe(2_000_000);
+    expect(split.percents!.debtsSavings).toBe(0);
+    expect(split.bar!.debtsSavings).toBe(0);
+  });
+
+  it('has no shares when the events took the whole income', () => {
+    const split = essentialSplit({ incomeMinor: 4_000_000, spending: [], needs, apartMinor: 4_000_000 });
+    expect(split.baseMinor).toBe(0);
+    expect(split.percents).toBeNull();
+    expect(split.bar).toBeNull();
+  });
+});
+
 describe('essentialSplit', () => {
   it('splits spending by each category’s mark and keeps the rest as debts & savings', () => {
     const split = essentialSplit({

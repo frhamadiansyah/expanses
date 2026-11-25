@@ -22,13 +22,46 @@ describe('Cashflow Income page 2', () => {
       ['Lifestyle', '30%', 7_440_000, true],
       ['Debts & savings', '18%', 4_460_000, false],
     ]);
-    expect(view.marks).toEqual([50, 80]);
+    expect(view.zones.map((zone) => [zone.key, zone.width])).toEqual([
+      ['essential', 50],
+      ['lifestyle', 30],
+      ['debtsSavings', 20],
+    ]);
     expect(view.guide).toBe('50 / 30 / 20');
+    expect(view.apart).toBeNull();
     expect(view.overspentMinor).toBe(0);
   });
 
-  it('puts the marks where a changed guide puts them', () => {
-    expect(splitView(month(1_000_000, 0, 0), { essential: 60, lifestyle: 25, debtsSavings: 15 }).marks).toEqual([60, 85]);
+  it('sizes the zones behind the bar by a changed guide', () => {
+    expect(splitView(month(1_000_000, 0, 0), { essential: 60, lifestyle: 25, debtsSavings: 15 }).zones.map((zone) => zone.width)).toEqual([60, 25, 15]);
+  });
+
+  it('draws each zone as a pale mix of its part’s colour into the card', () => {
+    expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE).zones[0]!.colour).toBe('color-mix(in srgb, #0a84ff 18%, var(--ph-surface))');
+  });
+
+  it('names one event on its own row, leading to it, and its shares stay off the bar', () => {
+    // Invented: Rp 20.000.000 in, a Bali trip of Rp 4.000.000 taken off first; the three share Rp 16.000.000.
+    const split = essentialSplit({ incomeMinor: 20_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 9_000_000 }, { accountId: 'dining', amountBaseMinor: 5_000_000 }], needs, apartMinor: 4_000_000 });
+    const view = splitView(split, DEFAULT_SPENDING_GUIDE, [{ eventId: 'ev-1', name: 'Bali trip', amountMinor: 4_000_000 }]);
+    expect(view.incomeMinor).toBe(20_000_000);
+    expect(view.apart).toEqual({ kind: 'event', eventId: 'ev-1', label: 'Bali trip', amountMinor: 4_000_000 });
+    expect(view.rows.map((row) => row.percent)).toEqual(['56%', '31%', '13%']);
+    expect(view.bar!.map((part) => part.key)).toEqual(['essential', 'lifestyle', 'debtsSavings']);
+    expect(view.bar!.reduce((sum, part) => sum + part.width, 0)).toBeCloseTo(100);
+  });
+
+  it('gathers two or more events into one row with their total, leading to the events list', () => {
+    const view = splitView(month(20_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, [
+      { eventId: 'ev-1', name: 'Bali trip', amountMinor: 4_000_000 },
+      { eventId: 'ev-2', name: 'Wedding', amountMinor: 1_250_000 },
+    ]);
+    expect(view.apart).toEqual({ kind: 'events', label: '2 events', amountMinor: 5_250_000 });
+  });
+
+  it('draws no event row when no event spent in the period, and names an event it cannot read plainly', () => {
+    expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, []).apart).toBeNull();
+    expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, [{ eventId: 'ev-9', name: null, amountMinor: 10_000 }]).apart).toMatchObject({ kind: 'event', label: 'Event' });
   });
 
   it('shows debts & savings below nought in the warn colour, with the overspend named and no share of the bar', () => {
