@@ -50,9 +50,9 @@ test('Wallet opens on Balance, swipes to Until payday, and Add to the pot raises
   await addTransaction(page, { description: 'Kopi', paidWith: 'Everyday', category: 'Groceries', amount: '100000' });
   await addTransaction(page, { mode: 'Income', description: 'Logo job', paidWith: 'Everyday', category: 'Freelance & consulting', amount: '600000' });
 
-  // Wallet opens on Balance, over the pile; its rows still filter the cards under it.
+  // The box is the grid's alone (owner, 26 Nov 2026): it opens on Balance, and its rows still filter the cards under it.
   await page.goto('/wallet');
-  await pickView(page, 'Stack');
+  await pickView(page, 'Grid');
   const box = page.getByTestId('wallet-box');
   const balance = page.getByTestId('wallet-balance');
   await expect(balance).toBeVisible();

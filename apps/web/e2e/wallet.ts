@@ -8,12 +8,12 @@ import { openAssets } from './drawers';
  * Wallet's two promises, walked once and run at both widths (`wallet.spec.ts`, `phone-wallet.spec.ts`).
  *
  * "For spending" off keeps an account as savings: it leaves Wallet, its Balance and every Paid with, and stays on Net
- * worth's Assets and in a transfer's To. The box over the cards (Balance, then Until payday) is over every view, with no eye.
+ * worth's Assets and in a transfer's To. The Balance box is the grid's, always shown there, with no eye.
  */
 
 /**
- * Picks a Wallet view from the View corner. A wide screen has no View corner: Mac Wallet always shows its Balance box
- * over the cards, so there is nothing to pick.
+ * Picks a Wallet view from the View corner; the pile shows no Balance box, so a journey that reads it picks the grid first.
+ * A wide screen has no View corner: Mac Wallet always shows its Balance box over the cards, so there is nothing to pick.
  */
 export async function pickView(page: Page, name: 'Stack' | 'Grid' | 'Carousel') {
   if (wideScreen(page)) return;
@@ -38,10 +38,11 @@ export async function forSpendingOff(page: Page) {
   await openAccount(page, { subtype: 'bank', name: 'Everyday', balance: '3000000' });
   await openAccount(page, { subtype: 'savings', name: 'Rainy day', balance: '5000000' });
 
-  // Both are cards to begin with, and the Balance counts both — over the pile as over the grid (owner, 26 Nov 2026).
+  // Both are cards to begin with, and the Balance counts both (the box is the grid's; the pile shows none).
   await page.goto('/wallet');
   await expect(walletCard(page, 'Everyday')).toBeVisible();
-  await expect(page.getByTestId('wallet-balance')).toContainText('8.000.000');
+  // The phone's pile has no Balance box; Mac Wallet always has it.
+  if (!wideScreen(page)) await expect(page.getByTestId('wallet-balance')).toHaveCount(0);
   await pickView(page, 'Grid');
   await expect(page.getByTestId('wallet-balance')).toContainText('8.000.000');
 
@@ -145,8 +146,8 @@ export async function walletViews(page: Page) {
   await expect(page.getByTestId('wallet-carousel')).toBeVisible();
   await expect(page.getByTestId('wallet-grid')).toHaveCount(0);
   await expect(page.getByTestId('wallet-dot')).toHaveCount(2);
-  // The box is over the carousel too (owner, 26 Nov 2026), with no eye.
-  await expect(page.getByTestId('wallet-balance')).toBeVisible();
+  // The carousel is the cards alone: no Balance box over it, and no eye.
+  await expect(page.getByTestId('wallet-balance')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /balance$/ })).toHaveCount(0);
   // On a phone the strip runs to the screen's edges, so the next card peeks in from the edge, not cut at the gutter.
   if (page.viewportSize()!.width < 768) {
@@ -190,33 +191,26 @@ export async function walletViews(page: Page) {
   await expect(wall.locator('[data-place="slot"]')).toHaveCount(2);
 }
 
-/**
- * One box over the cards in every view (owner, 26 Nov 2026): Balance, the page Wallet opens on, with no line under it
- * and no eye, and Until payday a swipe away. The cards stay under it as they were.
- */
-export async function boxOverEveryView(page: Page) {
+export async function balanceOnGridOnly(page: Page) {
   await openAccount(page, { subtype: 'cash', name: 'Pocket cash', balance: '250000' });
   await page.goto('/wallet');
   const box = page.getByTestId('wallet-balance');
   const noEye = () => expect(page.getByRole('button', { name: /balance$/ })).toHaveCount(0);
-  // Over the pile, which is still the pile.
+  // The pile is the cards alone: no Balance box over it, and no eye anywhere.
   await expect(page.getByRole('region', { name: 'Cards' }).locator('[data-place="slot"]')).toHaveCount(1);
-  await expect(box).toBeVisible();
-  await expect(box).toContainText('250.000');
-  await expect(box.locator('svg')).toHaveCount(0);
+  await expect(box).toHaveCount(0);
   await noEye();
-  // Its page bars: Balance in view, Until payday the other one.
-  await expect(page.getByTestId('wallet-box').getByTestId('page-bar')).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Page 2 of 2: Until payday' })).toBeVisible();
 
+  // The grid prints no figure on a face, so the box is always over it, with nothing to hide it with.
   await pickView(page, 'Grid');
   await expect(box).toBeVisible();
   await noEye();
   await page.reload();
   await expect(box).toBeVisible();
 
+  // The carousel, like the pile, is the cards alone.
   await pickView(page, 'Carousel');
-  await expect(box).toBeVisible();
+  await expect(box).toHaveCount(0);
   await noEye();
 }
 
