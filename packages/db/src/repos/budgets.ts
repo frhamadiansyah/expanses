@@ -1,4 +1,5 @@
 import {
+  addMonths,
   averageMonthlyMinor,
   BILL_DAY_KEY,
   BUDGET_FREQUENCIES,
@@ -10,12 +11,14 @@ import {
   isCardCashbackKey,
   isCountedRepeat,
   isUncategorisedKey,
+  isoDate,
   isWeeksEvery,
   monthPeriod,
+  periodMonthOf,
   resolveCaps,
   uuidv7,
 } from '@expanses/core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db, Tx } from '../database';
 import { accounts } from '../schema';
@@ -27,7 +30,7 @@ import { weeklyBillDatesIn, type WeeklyBillDates } from './expense-templates';
 import { monthStartFor } from './month-start';
 import { phonesBehindBudgetRepeat } from '../sync/weekly-bills';
 import { budgetSharesExist } from './share-tables';
-import { getBudgetIncome } from './budget-settings';
+import { budgetTakeHome } from './budget-settings';
 import { bookMoneyFor } from './book-currency';
 import { withCapture } from '../sync/capture';
 
@@ -306,11 +309,105 @@ async function deleteBudget(tx: Tx, ws: WorkspaceContext, categoryAccountId: str
   });
 }
 
-export async function saveBudget(database: Database, ws: WorkspaceContext, input: SaveBudgetInput): Promise<string> {
+/** One past month's figure, kept as that month's own (an override) before a change would move it. */
+export interface KeptMonth {
+  budgetId: string;
+  month: string;
+  amountMinor: number;
+}
+
+/** The most months looked back over: twenty years of a budget is more than anyone keeps. */
+const MAX_MONTHS_BACK = 240;
+
+/**
+ * The categories among `inputs` whose plan a save would change: an existing budget given another amount, unit, repeat,
+ * start or share. A new budget has no past to keep, and one saved as it was changes nothing.
+ */
+async function changedPlans(database: Database, ws: WorkspaceContext, inputs: readonly SaveBudgetInput[], today: string): Promise<string[]> {
+  if (inputs.length === 0) return [];
+  const current = periodMonthOf(today, await monthStartFor(database, ws));
+  const stored = new Map((await listBudgets(database, ws, current)).map((row) => [row.categoryAccountId, row]));
+  return inputs.flatMap((input) => {
+    const row = stored.get(input.categoryAccountId);
+    if (!row) return [];
+    if (input.share || row.share) {
+      const same = input.share && row.share && input.share.basis === row.share.basis && input.share.bp === row.share.bp;
+      return same ? [] : [input.categoryAccountId];
+    }
+    const frequency = input.frequency ?? 'monthly';
+    const everyWeeks = frequency === 'weekly' ? (input.everyWeeks ?? 1) : null;
+    const startsOn = everyWeeks !== null && everyWeeks > 1 ? (input.startsOn ?? null) : null;
+    const same =
+      row.frequency === frequency && row.amountAsSetMinor === input.amountMinor && row.everyWeeks === everyWeeks && (row.startsOn ?? null) === startsOn;
+    return same ? [] : [input.categoryAccountId];
+  });
+}
+
+/** The budgets that are a % of one of these categories' budgets: removing the parent turns each into an amount. */
+async function shareChildrenOf(database: Database, ws: WorkspaceContext, parents: readonly string[]): Promise<string[]> {
+  if (parents.length === 0 || !(await budgetSharesExist(database.db))) return [];
+  const rows = await database.db
+    .select({ categoryAccountId: budgets.categoryAccountId })
+    .from(budgets)
+    .innerJoin(budgetShares, eq(budgetShares.budgetId, budgets.id))
+    .innerJoin(accounts, eq(accounts.id, budgets.categoryAccountId))
+    .where(and(eq(budgets.workspaceId, ws.workspaceId), eq(budgetShares.basis, 'parent'), inArray(accounts.parentId, [...parents])));
+  return rows.map((row) => row.categoryAccountId);
+}
+
+/**
+ * Way 2 (owner, 26 Nov 2026): a budget change counts from this month on. For each of these categories' budgets, every
+ * month from the one it was made in up to last month that has no figure of its own yet, with the figure the budget
+ * gives it now — read before anything is written, so it is the figure the month had. This month and later are left
+ * to the new plan.
+ */
+export async function pastMonthsKept(database: Database, ws: WorkspaceContext, categoryIds: readonly string[], today: string = isoDate()): Promise<KeptMonth[]> {
+  if (categoryIds.length === 0) return [];
+  const monthStart = await monthStartFor(database, ws);
+  const current = periodMonthOf(today, monthStart);
+  const rows = await database.db
+    .select({ id: budgets.id, categoryAccountId: budgets.categoryAccountId, createdAt: budgets.createdAt })
+    .from(budgets)
+    .where(and(eq(budgets.workspaceId, ws.workspaceId), inArray(budgets.categoryAccountId, [...new Set(categoryIds)])));
+  const made = new Map(rows.map((row) => [row.id, periodMonthOf(row.createdAt.slice(0, 10), monthStart)]));
+  const first = [...made.values()].reduce((a, b) => (a < b ? a : b), current);
+  const kept: KeptMonth[] = [];
+  let month = first < addMonths(current, -MAX_MONTHS_BACK) ? addMonths(current, -MAX_MONTHS_BACK) : first;
+  for (; month < current; month = addMonths(month, 1)) {
+    const listed = new Map((await listBudgets(database, ws, month)).map((row) => [row.id, row]));
+    for (const row of rows) {
+      if (made.get(row.id)! > month) continue;
+      const figure = listed.get(row.id);
+      if (!figure || figure.overridden) continue;
+      kept.push({ budgetId: row.id, month, amountMinor: figure.amountMinor });
+    }
+  }
+  return kept;
+}
+
+/** Writes each kept month as that month's own figure, inside the change's transaction; a month that has one keeps it. */
+async function keepPastMonths(tx: Tx, ws: WorkspaceContext, kept: readonly KeptMonth[]): Promise<void> {
+  if (kept.length === 0) return;
+  await withCapture(tx, { entity: 'budget_override' }, async () => {
+    for (const row of kept) {
+      const [existing] = await tx
+        .select({ id: budgetOverrides.id })
+        .from(budgetOverrides)
+        .where(and(eq(budgetOverrides.budgetId, row.budgetId), eq(budgetOverrides.month, row.month)));
+      if (existing) continue;
+      await tx.insert(budgetOverrides).values({ id: uuidv7(), workspaceId: ws.workspaceId, budgetId: row.budgetId, month: row.month, amountMinor: row.amountMinor });
+    }
+  });
+}
+
+export async function saveBudget(database: Database, ws: WorkspaceContext, input: SaveBudgetInput, today: string = isoDate()): Promise<string> {
   const checked = checkedMonthly(input);
   await assertCategory(database, ws, input.categoryAccountId);
   const now = new Date().toISOString();
+  // A change counts from this month on (Way 2, owner 26 Nov 2026): the months already over keep the figure they had.
+  const kept = await pastMonthsKept(database, ws, await changedPlans(database, ws, [input], today), today);
   return database.transaction(async (tx) => {
+    await keepPastMonths(tx, ws, kept);
     const id = await writeBudget(tx, ws, input, checked, now);
     await assertParentsCapped(tx, ws, [input]);
     return id;
@@ -318,10 +415,15 @@ export async function saveBudget(database: Database, ws: WorkspaceContext, input
 }
 
 /** Removes the budget and every override that only made sense against it; its %-children keep their plan in `month`. */
-export async function removeBudget(database: Database, ws: WorkspaceContext, categoryAccountId: string, month: string): Promise<void> {
+export async function removeBudget(database: Database, ws: WorkspaceContext, categoryAccountId: string, month: string, today: string = isoDate()): Promise<void> {
   assertMonth(month);
   const figures = await planFiguresOf(database, ws, month);
-  await database.transaction((tx) => deleteBudget(tx, ws, categoryAccountId, figures));
+  // Its %-children become amounts: the months already over keep the share they came to then.
+  const kept = await pastMonthsKept(database, ws, await shareChildrenOf(database, ws, [categoryAccountId]), today);
+  await database.transaction(async (tx) => {
+    await keepPastMonths(tx, ws, kept);
+    await deleteBudget(tx, ws, categoryAccountId, figures);
+  });
 }
 
 export interface BudgetChanges {
@@ -334,7 +436,7 @@ export interface BudgetChanges {
  * one refusal leaves every budget as it was. A refusal names its category. A removed parent's %-children keep their
  * plan in `month`, the month the screen shows.
  */
-export async function saveBudgets(database: Database, ws: WorkspaceContext, changes: BudgetChanges, month: string): Promise<void> {
+export async function saveBudgets(database: Database, ws: WorkspaceContext, changes: BudgetChanges, month: string, today: string = isoDate()): Promise<void> {
   assertMonth(month);
   const checked: { input: SaveBudgetInput; monthly: Checked }[] = [];
   for (const input of changes.save) {
@@ -350,7 +452,10 @@ export async function saveBudgets(database: Database, ws: WorkspaceContext, chan
   if (checked.length === 0 && changes.remove.length === 0) return;
   const now = new Date().toISOString();
   const figures = changes.remove.length > 0 ? await planFiguresOf(database, ws, month) : new Map<string, number>();
+  const changed = new Set([...(await changedPlans(database, ws, changes.save, today)), ...(await shareChildrenOf(database, ws, changes.remove))]);
+  const kept = await pastMonthsKept(database, ws, [...changed], today);
   await database.transaction(async (tx) => {
+    await keepPastMonths(tx, ws, kept);
     for (const categoryAccountId of changes.remove) await deleteBudget(tx, ws, categoryAccountId, figures);
     for (const { input, monthly } of checked) {
       try {
@@ -444,7 +549,7 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
   let resolved: ReturnType<typeof resolveCaps> | null = null;
   if (rows.some((row) => shareOf.has(row.id))) {
     const [income, money, parents] = await Promise.all([
-      getBudgetIncome(database, ws, month),
+      budgetTakeHome(database, ws, month),
       bookMoneyFor(database, ws),
       database.db.select({ id: accounts.id, parentId: accounts.parentId }).from(accounts).where(eq(accounts.workspaceId, ws.workspaceId)),
     ]);

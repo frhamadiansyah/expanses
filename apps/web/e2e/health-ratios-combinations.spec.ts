@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currencyRow, setCurrency } from './currency-field';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
-import { addCap, budgetTab, capField, openCapOf, openDrawer, openEditBudgets } from './budget';
+import { addCap, budgetTab, openCapOf, openDrawer } from './budget';
 import { editGoal, openGoalForm, openWorking } from './goals';
 import { goalCard, goalRow } from './set-aside';
 import { countsAs, expectNeed, markNeed, openCategory } from './categories';
@@ -160,9 +160,11 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await expect(sheet.getByLabel('Every')).toHaveValue('weekly');
   await sheet.getByRole('button', { name: 'Close' }).click();
 
+  // Next month on Spending (the Plan tab has no month): the week again, not this month's own figure.
   await page.getByRole('button', { name: 'Next month' }).click();
-  await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('2.000.000');
+  await openDrawer(page, 'Household');
+  await expect(page.getByTestId('line-Groceries')).toContainText('500.000 a week');
+  await expect(page.getByTestId('line-Groceries')).not.toContainText('3.000.000');
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
 });
@@ -178,9 +180,9 @@ test('row 8 — five units, and the total is the sum of the converted lines', as
   // 1.500.000 + 2.500.000 + 900.000 + 5.128.667 + 200.000 — a day × 30, a week × 5 Mondays; a quarter and a year their
   // average month, never the typed figures.
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText('left of 1.500.000');
-  await expect(page.getByTestId('line-Education')).toContainText('left of 5.128.667');
-  await expect(page.getByTestId('line-Personal care')).toContainText('left of 200.000');
+  await expect(page.getByTestId('line-Groceries')).toContainText(' of 1.500.000');
+  await expect(page.getByTestId('line-Education')).toContainText(' of 5.128.667');
+  await expect(page.getByTestId('line-Personal care')).toContainText(' of 200.000');
   await budgetTab(page, 'Plan');
   await expect(page.getByTestId('caps-total')).toContainText('10.228.667');
 
@@ -207,14 +209,7 @@ test('row 9 — a workspace that reads in dollars types and converts in cents', 
   await expect(page.getByRole('button', { name: 'Workspace', exact: true })).toContainText('Studio');
 
   await page.goto('/budget');
-  const screen = await openEditBudgets(page);
-  const { field, label } = await capField(screen, '— Groceries');
-  await screen.getByLabel(`${label} every`).selectOption('weekly');
-  await type(field, '10,00');
-  // 1.000 cents × 5 Mondays = 5.000 cents.
-  await expect(screen.getByTestId('edit-budgeted')).toContainText('50,00');
-  await page.getByRole('button', { name: 'Save budgets' }).click();
-  await expect(page.getByTestId('budget-page')).toBeVisible();
+  await addCap(page, { option: '— Groceries', amount: '10,00', every: 'weekly', typed: true });
   await budgetTab(page, 'Plan');
   await expect(page.getByTestId('caps-total')).toContainText('50,00');
   const again = await openCapOf(page, '— Groceries');

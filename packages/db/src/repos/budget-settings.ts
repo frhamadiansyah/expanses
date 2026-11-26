@@ -1,3 +1,4 @@
+import { addMonths, monthPeriod } from '@expanses/core';
 import { and, eq } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
@@ -6,6 +7,8 @@ import { budgetIncomeOverrides, budgetSettings } from '../schema-budget';
 import { BudgetError } from './budgets';
 import { hasBooks, personalBookIdTx } from './books';
 import { withCapture } from '../sync/capture';
+import { periodFlows } from './flows';
+import { monthStartFor } from './month-start';
 
 export interface BudgetIncome {
   /** What an ordinary month is expected to bring in. */
@@ -145,4 +148,33 @@ export async function getBudgetIncome(database: Database, ws: WorkspaceContext, 
 
   const planMinor = settings?.expectedIncomeMinor ?? 0;
   return { planMinor, amountMinor: override?.amountMinor ?? planMinor, overridden: override !== undefined };
+}
+
+/** The take-home a month's plan reads: the one typed, else last month's income (take-home option A, owner 26 Nov 2026). */
+export interface BudgetTakeHome extends BudgetIncome {
+  /** True when nothing was typed and the figure is last month's income. */
+  fromLastMonth: boolean;
+}
+
+/**
+ * What the month before `month` brought in: the income its Month so far reads ("Take-home received"), in the open
+ * workspace's months and money.
+ */
+export async function lastMonthIncome(database: Database, ws: WorkspaceContext, month: string): Promise<number> {
+  assertMonth(month);
+  const { from, to } = monthPeriod(addMonths(month, -1), await monthStartFor(database, ws));
+  return (await periodFlows(database, ws, { from, to })).incomeMinor;
+}
+
+/**
+ * The take-home `month` plans with (option A, owner 26 Nov 2026). The one typed — this month's own, or the usual — when
+ * there is one; with none typed (nothing kept, or nought), last month's income, so a % budget has something to be a
+ * share of. Nothing typed and no income last month either: nought, as before.
+ */
+export async function budgetTakeHome(database: Database, ws: WorkspaceContext, month: string): Promise<BudgetTakeHome> {
+  const income = await getBudgetIncome(database, ws, month);
+  if (income.overridden || income.planMinor > 0) return { ...income, fromLastMonth: false };
+  const last = await lastMonthIncome(database, ws, month);
+  if (last <= 0) return { ...income, fromLastMonth: false };
+  return { planMinor: last, amountMinor: last, overridden: false, fromLastMonth: true };
 }

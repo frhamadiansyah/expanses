@@ -26,7 +26,7 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
 
   // A capped row: what is left, of what. It opens the cap sheet: ✕ · its name · ✓.
   const row = page.getByTestId('line-Transportation');
-  await expect(row).toContainText('left of 1.000.000');
+  await expect(row).toContainText(' of 1.000.000');
   await row.tap();
   const sheet = page.getByRole('dialog', { name: 'Transportation' });
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('1.000.000');

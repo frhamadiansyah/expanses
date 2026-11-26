@@ -198,6 +198,18 @@ describe('the budget box', () => {
     expect(bare.map((row) => row.plannedMinor)).toEqual([null, null, null]);
   });
 
+  it('before any income this month, reads Debts & savings from the planned take-home rather than from nought', () => {
+    const split = essentialSplit({ incomeMinor: 0, spending: [{ accountId: 'rent', amountBaseMinor: 1_250_000 }, { accountId: 'dining', amountBaseMinor: 450_000 }], needs: marks });
+    const rows = needsPlan(split, capsByNeed(lines, marks), 26_500_000);
+    // 26,5 jt less what Essential and Lifestyle used so far; planned is 26,5 jt less both caps.
+    expect(rows[2]).toMatchObject({ usedMinor: 24_800_000, plannedMinor: 13_200_000, warn: false });
+    // With no take-home either, it stays what it was: nothing in, spending out.
+    expect(needsPlan(split, capsByNeed(lines, marks), 0)[2]).toMatchObject({ usedMinor: -1_700_000, warn: true });
+    // Once income has come in, the month's own income is read, as before.
+    const paid = essentialSplit({ incomeMinor: 5_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_250_000 }], needs: marks });
+    expect(needsPlan(paid, capsByNeed(lines, marks), 26_500_000)[2]!.usedMinor).toBe(3_750_000);
+  });
+
   it('counts a cap on a Debts & savings category inside that side’s plan, neither adding to nor taking from it', () => {
     const withCover = [...lines, { id: 'cover', capMinor: 1_200_000, children: [] }];
     const both = { ...marks, cover: 'debts_savings' } as const;

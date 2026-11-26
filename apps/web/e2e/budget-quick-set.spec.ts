@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
-import { capField, openEditBudgets } from './budget';
+import { addCap, addRow, openAddBudget, openCapFromAdd, openPlan } from './budget';
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -21,7 +21,7 @@ test('a category that spent is a Set away from its cap, and the sheet opens read
   await sheet.getByRole('button', { name: 'Spent so far, 85.000' }).click();
   await expect(cap).toHaveValue('85.000');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(page.getByTestId('line-Personal care')).toContainText('left of 85.000');
+  await expect(page.getByTestId('line-Personal care')).toContainText(' of 85.000');
   await expect(page.getByTestId('uncapped-Personal care')).toHaveCount(0);
 
   // Opened again, the figure is selected: typing replaces it.
@@ -32,55 +32,36 @@ test('a category that spent is a Set away from its cap, and the sheet opens read
   await expect(again).toHaveValue('120.000');
 });
 
-test('Edit budgets sets several caps at once, counts a yearly one as its month, and Save brings them to the page', async ({ page }) => {
+test('Plan › ＋ Add sets caps one by one, counts a yearly one as its month, and each comes to the page', async ({ page }) => {
   await page.goto('/budget');
-  const screen = await openEditBudgets(page);
-  const care = await capField(screen, 'Personal care');
-  await care.field.fill('300000');
-  await care.field.press('Enter');
-  const transport = await capField(screen, 'Transportation');
-  await transport.field.fill('1200000');
-  await screen.getByLabel(`${transport.label} every`).selectOption('yearly');
-  await expect(screen.getByTestId('edit-budgeted')).toContainText('400.000');
-
-  await page.getByRole('button', { name: 'Save budgets' }).click();
-  await expect(page.getByTestId('budget-page')).toBeVisible();
-  await expect(page.getByTestId('line-Personal care')).toContainText('left of 300.000');
-  await expect(page.getByTestId('line-Transportation')).toContainText('left of 100.000');
+  await addCap(page, { option: 'Personal care', amount: '300000' });
+  await addCap(page, { option: 'Transportation', amount: '1200000', every: 'yearly' });
+  await expect(page.getByTestId('line-Personal care')).toContainText(' of 300.000');
+  await expect(page.getByTestId('line-Transportation')).toContainText(' of 100.000');
+  await openPlan(page);
+  await expect(page.getByTestId('caps-total')).toContainText('400.000');
+  await expect(page.getByTestId('plan-budget-Transportation')).toContainText('a year');
 });
 
-test('a cap of nothing keeps Edit budgets open, names its row, and saves none of the others', async ({ page }) => {
+test('a cap of nothing keeps the budget sheet open with the refusal, and saves nothing', async ({ page }) => {
   await page.goto('/budget');
-  const screen = await openEditBudgets(page);
-  await (await capField(screen, 'Personal care')).field.fill('300000');
-  const transport = await capField(screen, 'Transportation');
-  await transport.field.fill('0');
-  await page.getByRole('button', { name: 'Save budgets' }).click();
-  await expect(screen.getByRole('alert')).toContainText(`${transport.label}: A budget must be above zero`);
-  await expect(page.getByTestId('edit-budgets')).toBeVisible();
-  // The refused row is where the reader is taken, however far down the list it sits: focused, and on screen.
-  await expect(transport.field).toBeFocused();
-  await expect(transport.field).toBeInViewport();
+  const sheet = await openCapFromAdd(page, 'Transportation');
+  await sheet.getByLabel('Cap', { exact: true }).fill('0');
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('A budget must be above zero');
+  await expect(sheet).toBeVisible();
 
   await page.goto('/budget');
-  await expect(page.getByTestId('line-Personal care')).toHaveCount(0);
+  await expect(page.getByTestId('line-Transportation')).toHaveCount(0);
 });
 
-test('back from Edit budgets with changes asks first; without them it simply goes back', async ({ page }) => {
+test('＋ Add finds a category by its name, and closing it changes nothing', async ({ page }) => {
   await page.goto('/budget');
-  await openEditBudgets(page);
-  await page.getByRole('button', { name: /Budget/ }).first().click();
-  await expect(page.getByTestId('budget-page')).toBeVisible();
-
-  const screen = await openEditBudgets(page);
-  await (await capField(screen, 'Personal care')).field.fill('50000');
-  page.removeAllListeners('dialog');
-  let asked = '';
-  page.once('dialog', (dialog) => {
-    asked = dialog.message();
-    void dialog.dismiss();
-  });
-  await page.getByRole('button', { name: /Budget/ }).first().click();
-  await expect.poll(() => asked).toBe('Discard changes?');
-  await expect(page.getByTestId('edit-budgets')).toBeVisible();
+  const sheet = await openAddBudget(page);
+  await sheet.getByRole('searchbox', { name: 'Search categories' }).or(sheet.getByLabel('Search categories')).first().fill('personal');
+  await expect(addRow(sheet, 'Personal care')).toBeVisible();
+  await expect(addRow(sheet, 'Transportation')).toHaveCount(0);
+  await sheet.getByRole('button', { name: /Close/ }).first().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('caps-total')).toContainText('0');
 });

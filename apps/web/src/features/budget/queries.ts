@@ -1,8 +1,8 @@
 import { addMonths } from '@expanses/core';
-import { budgetMonthOf, budgetSheetFor, committedByCategory, listBudgets } from '@expanses/db';
+import { budgetMonthOf, budgetSheetFor, committedByCategory, listBudgets, planDebtPayments } from '@expanses/db';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
-import { historyOf } from './budget-view';
+import { historyOf, incomeHistoryOf } from './budget-view';
 
 export function useBudgetSheet(month: string, enabled = true) {
   const { database, ws } = useApp();
@@ -49,5 +49,30 @@ export function useSpendingHistory(month: string, currency: string) {
   return historyOf(
     sheets.map((sheet) => sheet.data!.lines),
     currency,
+    // A month with nothing at all kept in it (before the app was used) is not a month of nothing spent.
+    sheets.map((sheet) => sheet.data!.spendingActualMinor !== 0 || sheet.data!.incomeActualMinor !== 0),
   );
+}
+
+/**
+ * The take-home sheet's figures: what came in last month, and on average over the three months before `month` — read
+ * from those months' own sheets, the "Take-home received" each one's Month so far shows. Null until all three are read.
+ */
+export function useIncomeHistory(month: string, currency: string) {
+  const { database, ws } = useApp();
+  const months = [1, 2, 3].map((back) => addMonths(month, -back));
+  const sheets = useQueries({
+    queries: months.map((each) => ({ queryKey: ['budget-sheet', ws.workspaceId, ws.bookId ?? null, each], queryFn: () => budgetSheetFor(database, ws, each) })),
+  });
+  if (!sheets.every((sheet) => sheet.data)) return null;
+  return incomeHistoryOf(
+    sheets.map((sheet) => sheet.data!.incomeActualMinor),
+    currency,
+  );
+}
+
+/** The month's debt payments one by one, for the Plan tab's Debt payments group. */
+export function usePlanDebtPayments(month: string) {
+  const { database, ws } = useApp();
+  return useQuery({ queryKey: ['plan-debt-payments', ws.workspaceId, ws.bookId ?? null, month], queryFn: () => planDebtPayments(database, ws, month) });
 }

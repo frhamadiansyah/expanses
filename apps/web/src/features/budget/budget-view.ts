@@ -134,6 +134,14 @@ export function spendingView(lines: readonly BudgetLine[]): SpendingView {
   };
 }
 
+/**
+ * The Spending tab's Budgeted rows (owner, 26 Nov 2026): every category with a budget, each on its own row whatever
+ * its depth, the most used first — so one over its budget leads.
+ */
+export function budgetedLines(lines: readonly BudgetLine[]): BudgetLine[] {
+  return flatten(lines).filter(capped).sort(byUse);
+}
+
 /** Whether a capped line sits between `root` and the line with this id — its spending is then that cap's. */
 function hasCappedAncestor(root: BudgetLine, id: string): boolean {
   const walk = (line: BudgetLine, above: boolean): boolean | null => {
@@ -194,8 +202,12 @@ export interface SpendHistory {
   averageMinor: number;
 }
 
-/** Each category's history from earlier months' lines, newest first; a month it is missing from counts as nothing. */
-export function historyOf(months: readonly (readonly BudgetLine[])[], currency: string): Map<string, SpendHistory> {
+/**
+ * Each category's history from earlier months' lines, newest first; a month it is missing from counts as nothing. A
+ * month marked not `recorded` (nothing at all was kept in it — before the app was used) is left out of the average, so
+ * one month of records is not spread over three (owner, 26 Nov 2026).
+ */
+export function historyOf(months: readonly (readonly BudgetLine[])[], currency: string, recorded?: readonly boolean[]): Map<string, SpendHistory> {
   const totals = new Map<string, number[]>();
   months.forEach((lines, index) => {
     const walk = (rows: readonly BudgetLine[]) => {
@@ -208,12 +220,30 @@ export function historyOf(months: readonly (readonly BudgetLine[])[], currency: 
     };
     walk(lines);
   });
+  const counted = months.map((_, index) => recorded?.[index] ?? true);
+  const count = counted.filter(Boolean).length;
   return new Map(
     [...totals].map(([id, list]) => [
       id,
-      { lastMinor: Math.max(0, list[0] ?? 0), averageMinor: roundUpToMajor(Math.ceil(list.reduce((sum, minor) => sum + minor, 0) / months.length), currency) },
+      {
+        lastMinor: Math.max(0, list[0] ?? 0),
+        averageMinor: count > 0 ? roundUpToMajor(Math.ceil(list.reduce((sum, minor, index) => sum + (counted[index] ? minor : 0), 0) / count), currency) : 0,
+      },
     ]),
   );
+}
+
+/**
+ * What came in the month before, and on average (newest first, rounded up to a whole unit) over the months that had
+ * income — a month with none, before the first salary was kept, is not counted as a month of nothing.
+ */
+export function incomeHistoryOf(months: readonly number[], currency: string): SpendHistory {
+  const paid = months.filter((minor) => minor > 0);
+  const total = paid.reduce((sum, minor) => sum + minor, 0);
+  return {
+    lastMinor: Math.max(0, months[0] ?? 0),
+    averageMinor: paid.length > 0 ? roundUpToMajor(Math.ceil(total / paid.length), currency) : 0,
+  };
 }
 
 export type SplitSheetKey = 'essential' | 'lifestyle' | 'debtsSavings';
