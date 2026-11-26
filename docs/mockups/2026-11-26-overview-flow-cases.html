@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Overview flow cases</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1300px; line-height:1.5; }
+  h2 { font-size:17px; margin:0 0 12px; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  .row { display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:370px; min-height:68px; }
+  .phone { width:370px; background:#f2f2f7; border-radius:34px; padding:16px 14px 20px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { margin:2px 4px 12px; font-size:28px; font-weight:700; }
+  .card { background:#fff; border-radius:18px; padding:14px 14px 12px; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .month span { color:var(--ink2); font-size:18px; padding:0 6px; } .month b { background:#f0f0f4; border-radius:16px; padding:6px 14px; font-size:15px; font-weight:500; }
+  .seg { display:flex; background:#e9e9ee; border-radius:10px; padding:2px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:500; color:var(--ink2); border-radius:8px; } .seg .on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .line { text-align:center; font-size:13px; color:#c25e00; margin-top:6px; min-height:18px; }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+</style></head><body>
+<h1>Overview flow: the four kinds of month</h1>
+<p class="sub">The approved look (vivid bars, fading bands, names only, no legend, Not spent straight to its end bar), drawn for each case the flow has to handle. Shown with the Income bar; the same four work without it. Invented figures.</p>
+<div class="place"><h2>With the Income bar</h2><div class="row" id="withI"></div></div>
+<div class="place"><h2>Without the Income bar</h2><div class="row" id="noI"></div></div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+const el=(s,t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!==undefined)e.textContent=x;s.appendChild(e);return e;};
+let gid=0;
+const V={sal:'#2b8ae6',free:'#22c3c3',aff:'#7b61ff',inc:'#c04ac0',over:'#e8590c',ess:'#e53935',life:'#f6a83a',sav:'#3c9a40',ns:'#9aa0a6',trip:'#00a5a0',
+  cat:['#ff8a1a','#ff6090','#ff9ec8','#5a5ae6','#96c8f0','#94a647','#b0b4ba']};
+// case: {sources:[[name,v,col]], parts:[[name,v,col]], notSpent:v, over:v, trip:[name,v]|null, cats:[[part,name,v]]}
+function draw(s, c, noIncome){
+  const defs=el(s,'defs',{}); const ink='#1c1c1e', op=.32;
+  const H=282, top=2, bar=10, gap=9;
+  const X=noIncome?[0,0,124,304-bar]:[0,70,174,304-bar];
+  const inc=c.sources.reduce((a,x)=>a+x[1],0), spent=c.parts.reduce((a,x)=>a+x[1],0)+(c.trip?c.trip[1]:0);
+  const T=Math.max(inc, spent+ (c.notSpent||0)); // every column is T tall (money in = money out)
+  const place=(vals,extraGap=0)=>{const n=vals.length;const sc=(H-top-(n-1)*gap)/T;let y=top;return vals.map(v=>{const r={y,h:v*sc};y+=v*sc+gap;return r;});};
+  const band=(x0,y0,x1,y1,h,c0,c1,h1=h)=>{if(h<=0)return;const g='g'+(gid++);const lg=el(defs,'linearGradient',{id:g,x1:'0',x2:'1',y1:'0',y2:'0'});el(lg,'stop',{offset:'0%','stop-color':c0});el(lg,'stop',{offset:'100%','stop-color':c1});
+    const m=(x0+x1)/2;el(s,'path',{d:`M${x0} ${y0} C${m} ${y0} ${m} ${y1} ${x1} ${y1} L${x1} ${y1+h1} C${m} ${y1+h1} ${m} ${y0+h} ${x0} ${y0+h} Z`,fill:`url(#${g})`,'fill-opacity':op});};
+  const node=(x,y,h,col)=>el(s,'rect',{x,y,width:bar,height:Math.max(h,2),fill:col});
+  const label=(x,y,t,anchor='start',col=ink)=>el(s,'text',{x,y,'font-size':11.5,'font-weight':500,fill:col,'text-anchor':anchor,'dominant-baseline':'middle'},t);
+  // column 1: sources (+ "More than earned" when over)
+  const src=[...c.sources]; if(c.over) src.push(['Overspent',c.over,V.over]);
+  const sP=place(src.map(x=>x[1]));
+  // column 2: Income (+ over bar under it)
+  const midVals=[]; if(inc>0) midVals.push(inc); if(c.over) midVals.push(c.over);
+  const mP=place(midVals); const incP=inc>0?mP[0]:null; const overP=c.over?mP[mP.length-1]:null;
+  // column 3: parts, then the trip apart (Not spent has no middle bar)
+  const mid3=[...c.parts.map(p=>p[1])]; if(c.trip) mid3.push(c.trip[1]);
+  const pP=place(mid3.concat(c.notSpent?[c.notSpent]:[])); // reserve Not spent's slot so heights line up
+  // column 4: categories, then the trip, then Not spent
+  const end=[...c.cats.map(x=>x[2])]; if(c.trip) end.push(c.trip[1]); if(c.notSpent) end.push(c.notSpent);
+  const eP=place(end); const tripE=c.trip?eP[c.cats.length]:null; const nsE=c.notSpent?eP[eP.length-1]:null;
+  // what flows into column 3 (+ Not spent's end) in order: parts, trip, notSpent
+  const targets=c.parts.map((p,i)=>({v:p[1],col:p[2],x:X[2],y:pP[i].y,h:pP[i].h}));
+  if(c.trip) targets.push({v:c.trip[1],col:V.trip,x:X[2],y:pP[c.parts.length].y,h:pP[c.parts.length].h});
+  if(c.notSpent) targets.push({v:c.notSpent,col:V.ns,x:X[3],y:nsE.y,h:nsE.h});
+  // feeders: Income then the over bar (or the sources straight, without Income)
+  const feeders=noIncome? src.map((x,i)=>({col:x[2],x:X[0]+bar,y:sP[i].y,h:sP[i].h,v:x[1]})) : [ ...(incP?[{col:V.inc,x:X[1]+bar,y:incP.y,h:incP.h,v:inc}]:[]), ...(overP?[{col:V.over,x:X[1]+bar,y:overP.y,h:overP.h,v:c.over}]:[]) ];
+  if(!noIncome){ let yi=incP?incP.y:0; c.sources.forEach((x,i)=>{const h=incP.h*x[1]/inc;band(X[0]+bar,sP[i].y,X[1],yi,sP[i].h,x[2],V.inc,h);yi+=h;}); if(c.over) band(X[0]+bar,sP[src.length-1].y,X[1],overP.y,sP[src.length-1].h,V.over,V.over,overP.h); }
+  let fi=0, fleft=feeders.length?feeders[0].v:0, fy=feeders.length?feeders[0].y:0;
+  for(const t of targets){let need=t.v, ty=t.y; while(need>1e-9&&fi<feeders.length){const f=feeders[fi];const take=Math.min(need,fleft);const hf=take*f.h/f.v, ht=take*t.h/t.v;band(f.x,fy,t.x,ty,hf,f.col,t.col,ht);fy+=hf;ty+=ht;fleft-=take;need-=take;if(fleft<1e-9){fi++;if(fi<feeders.length){fleft=feeders[fi].v;fy=feeders[fi].y;}}}}
+  // parts -> categories
+  const used=pP.map(p=>p.y); c.cats.forEach(([pi,n,v],i)=>{const hp=pP[pi].h*v/c.parts[pi][1];band(X[2]+bar,used[pi],X[3],eP[i].y,hp,c.parts[pi][2],V.cat[i],eP[i].h);used[pi]+=hp;});
+  if(c.trip){const p=pP[c.parts.length];band(X[2]+bar,p.y,X[3],tripE.y,p.h,V.trip,V.trip,tripE.h);}
+  // bars
+  src.forEach((x,i)=>node(X[0],sP[i].y,sP[i].h,x[2])); if(!noIncome){ if(incP) node(X[1],incP.y,incP.h,V.inc); if(overP) node(X[1],overP.y,overP.h,V.over); }
+  c.parts.forEach((p,i)=>node(X[2],pP[i].y,pP[i].h,p[2])); if(c.trip) node(X[2],pP[c.parts.length].y,pP[c.parts.length].h,V.trip);
+  c.cats.forEach((x,i)=>node(X[3],eP[i].y,eP[i].h,V.cat[i])); if(c.trip) node(X[3],tripE.y,tripE.h,V.trip); if(c.notSpent) node(X[3],nsE.y,nsE.h,V.ns);
+  // names
+  src.forEach((x,i)=>label(X[0]+bar+5,sP[i].y+sP[i].h/2,x[0],'start',x[0]==='Overspent'?'#c25e00':ink));
+  if(!noIncome){ if(incP) label(X[1]+bar+5,incP.y+14,'Income'); }
+  c.parts.forEach((p,i)=>label(X[2]-5,pP[i].y+pP[i].h/2,p[0],'end'));
+  c.cats.forEach((x,i)=>label(X[3]-5,eP[i].y+eP[i].h/2,x[1],'end')); if(c.trip) label(X[3]-5,tripE.y+tripE.h/2,c.trip[0],'end'); if(c.notSpent) label(X[3]-5,nsE.y+nsE.h/2,'Not spent','end');
+}
+const CASES=[
+ {t:'1 · Normal month',n:'Earned more than spent: what is left goes straight to "Not spent".',m:'November 2026',line:'',
+  c:{sources:[['Salary',25,V.sal],['Freelance',1.5,V.free]],parts:[['Essential',11.5,V.ess],['Lifestyle',6.3,V.life],['Debts & savings',1.3,V.sav]],notSpent:7.4,over:0,trip:null,
+   cats:[[0,'Household',6.5],[0,'Utilities',3],[0,'Transport',2],[1,'Food & beverage',4],[1,'Shopping',2.3],[2,'Protection',1.3]]}},
+ {t:'2 · Spent more than earned',n:'An orange "Overspent" bar under Income covers the rest; a line under the chart says by how much. No "Not spent".',m:'December 2026',line:'Spent Rp 3.000.000 more than earned',
+  c:{sources:[['Salary',20,V.sal],['Freelance',1,V.free]],parts:[['Essential',15,V.ess],['Lifestyle',7,V.life],['Debts & savings',2,V.sav]],notSpent:0,over:3,trip:null,
+   cats:[[0,'Household',8],[0,'Utilities',4],[0,'Transport',3],[1,'Food & beverage',4.5],[1,'Shopping',2.5],[2,'Protection',2]]}},
+ {t:'3 · A trip kept apart',n:'Trip spending has its own bar next to the parts and its own end bar with the trip\'s name; it is not counted as Essential or Lifestyle.',m:'January 2027',line:'',
+  c:{sources:[['Salary',25,V.sal],['Freelance',1.5,V.free]],parts:[['Essential',11,V.ess],['Lifestyle',5,V.life],['Debts & savings',1.5,V.sav]],notSpent:5,over:0,trip:['Bali trip',4],
+   cats:[[0,'Household',6],[0,'Utilities',3],[0,'Transport',2],[1,'Food & beverage',3],[1,'Shopping',2],[2,'Protection',1.5]]}},
+ {t:'4 · No income recorded',n:'Only the orange "Overspent" bar feeds the parts; the line says nothing came in.',m:'February 2027',line:'No income recorded · Rp 9.000.000 spent',
+  c:{sources:[],parts:[['Essential',6,V.ess],['Lifestyle',2.5,V.life],['Debts & savings',0.5,V.sav]],notSpent:0,over:9,trip:null,
+   cats:[[0,'Household',3.5],[0,'Utilities',1.5],[0,'Transport',1],[1,'Food & beverage',1.5],[1,'Shopping',1],[2,'Protection',0.5]]}},
+];
+for (const [rowId,noIncome] of [['withI',false],['noI',true]]) {
+  const row=document.getElementById(rowId);
+  for (const k of CASES) {
+    const d=document.createElement('div');
+    d.innerHTML=`<p class="cap">${k.t}</p><p class="note">${k.n}</p><div class="phone"><div class="head">Cashflow</div><div class="card"><div class="month"><span>‹</span><b>${k.m} ⌄</b><span>›</span></div><div class="seg"><div class="on">Overview</div><div>Expense</div><div>Income</div></div><svg width="314" height="300" style="margin-top:14px"></svg><div class="line">${k.line}</div></div></div>`;
+    row.appendChild(d); draw(d.querySelector('svg'),k.c,noIncome);
+  }
+}
+</script>
+</body></html>
