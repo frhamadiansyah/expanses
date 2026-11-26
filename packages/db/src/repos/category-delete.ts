@@ -27,7 +27,9 @@ import { writeAccountAuditTx } from './accounts';
  *     a confirmed one's transaction is a use on its own, and a dismissed one is never shown again.
  *
  * A category with a system key is never deleted: `ensureCategoryKeys` makes a keyed category again on the next start,
- * so a delete would quietly undo itself. Such a category is archived instead.
+ * so a delete would quietly undo itself. Such a category is archived instead. The one exception is a default no longer
+ * built in (`RETIRED_DEFAULT_CATEGORIES`), which nothing makes again: the app itself deletes it, untouched and unused,
+ * by the same steps (`removeUnusedCategoryTx`, from `ensureCategoryKeys`).
  */
 
 export class CategoryDeleteError extends Error {
@@ -165,14 +167,23 @@ export async function deleteCategory(database: Database, ws: WorkspaceContext, i
     const uses = await categoryUsesTx(tx, id);
     if (uses.length > 0) throw new CategoryDeleteError('IN_USE', `${categoryInUseMessage(row.name, uses)} Archive it instead.`);
 
-    const tables = await tablesOf(tx);
-    // The category first, so a receiver meets its delete before those of its settings (apply decides them together).
-    const targets: CaptureTarget[] = [{ entity: 'category', id }, { entity: 'category_need', id }];
-    if (tables.has('category_colours')) targets.push({ entity: 'category_colour', id });
-    await withCapture(tx, targets, async () => {
-      await removeCategorySettingsTx(tx, id);
-      await tx.delete(accounts).where(and(eq(accounts.id, id), eq(accounts.workspaceId, ws.workspaceId)));
-    });
-    await writeAccountAuditTx(tx, ws, 'delete', id, { name: row.name });
+    await removeUnusedCategoryTx(tx, ws, id, row.name);
   });
+}
+
+/**
+ * The delete itself, once the caller has found the category unused: its settings and its row go, captured in a shared
+ * book as Delete in the editor sends them, and the audit says so. Inside a transaction already running, outside any
+ * other capture of the category.
+ */
+export async function removeUnusedCategoryTx(tx: Db, ws: WorkspaceContext, id: string, name: string): Promise<void> {
+  const tables = await tablesOf(tx);
+  // The category first, so a receiver meets its delete before those of its settings (apply decides them together).
+  const targets: CaptureTarget[] = [{ entity: 'category', id }, { entity: 'category_need', id }];
+  if (tables.has('category_colours')) targets.push({ entity: 'category_colour', id });
+  await withCapture(tx, targets, async () => {
+    await removeCategorySettingsTx(tx, id);
+    await tx.delete(accounts).where(and(eq(accounts.id, id), eq(accounts.workspaceId, ws.workspaceId)));
+  });
+  await writeAccountAuditTx(tx, ws, 'delete', id, { name });
 }

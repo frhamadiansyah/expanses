@@ -223,7 +223,7 @@ describe('a repayment', () => {
     await expect(getDebtProfile(database, ws, debtAccountId)).resolves.toMatchObject({ status: 'open' });
   });
 
-  it('puts interest under Other Income, leaving principal alone', async () => {
+  it('puts interest under Other income, leaving principal alone', async () => {
     const { debtAccountId } = await lend(10_000_000);
 
     await recordRepayment(database, ws, { debtAccountId, occurredOn: '2026-10-05', amountMinor: 3_000_000, interestMinor: 200_000, moneyAccountId: bca.id });

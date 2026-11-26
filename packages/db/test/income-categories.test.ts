@@ -19,11 +19,11 @@ import { setupDb } from './helpers';
 
 /*
  * Income categories (owner, 16 Nov 2026): Salary, Bonus and Gifts Received get clearer names, by migration 0117 and only
- * where the owner kept the app's name; "Side business and selling" is new, built in for a new workspace and added on
- * open to every book of an existing one that still holds the personal income list, before Other Income.
+ * where the owner kept the app's name; "Side business & selling" is new, built in for a new workspace and added on
+ * open to every book of an existing one that still holds the personal income list, before Other income.
  *
  * Freelance & consulting and Affiliate commission (owner, 25 Nov 2026) are new the same way, each a main income category
- * with a year total of its own for the tax report, and go in before Side business and selling.
+ * with a year total of its own for the tax report, and go in before Side business & selling.
  */
 
 const SIDE = 'income.side_business';
@@ -66,33 +66,33 @@ async function asBeforeTheUpgrade(database: Database): Promise<void> {
     UPDATE accounts SET name = 'Salary' WHERE system_key = 'income.salary';
     UPDATE accounts SET name = 'Bonus' WHERE system_key = 'income.bonus';
     UPDATE accounts SET name = 'Gifts Received' WHERE system_key = 'income.gifts';
-    DELETE FROM schema_migrations WHERE version = 117;`);
+    DELETE FROM schema_migrations WHERE version IN (117, 133);`);
   await without(database, ADDED);
 }
 
 /** A workspace as the build with Side business left it: everything but Freelance & consulting and Affiliate commission. */
 const asBeforeFreelance = (database: Database) => without(database, [FREELANCE, AFFILIATE]);
 
-const OLD_LIST = ['Salary', 'Bonus', 'Investment Income', 'Realized Gains', 'Cashback & Rewards', 'Gifts Received', 'Other Income'];
+const OLD_LIST = ['Salary', 'Bonus', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts Received', 'Other income'];
 const NEW_LIST = [
-  'Salary, wage, or pay', 'Bonus and benefits', 'Investment Income', 'Realized Gains', 'Cashback & Rewards', 'Gifts, awards, and grants',
-  'Freelance & consulting', 'Affiliate commission', 'Side business and selling', 'Other Income',
+  'Salary, wage, or pay', 'Bonus & benefits', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts, awards, or grants',
+  'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income',
 ];
-const ADDED_NAMES = ['Freelance & consulting', 'Affiliate commission', 'Side business and selling'];
+const ADDED_NAMES = ['Freelance & consulting', 'Affiliate commission', 'Side business & selling'];
 
 describe('the built-in income list', () => {
   it('is the owner-approved ten, in order, keys unchanged', () => {
     expect(DEFAULT_CATEGORIES.filter((category) => category.kind === 'income').map((category) => [category.key, category.name])).toEqual([
       ['income.salary', 'Salary, wage, or pay'],
-      ['income.bonus', 'Bonus and benefits'],
-      ['income.investment', 'Investment Income'],
-      ['income.realized_gains', 'Realized Gains'],
-      ['income.cashback', 'Cashback & Rewards'],
-      ['income.gifts', 'Gifts, awards, and grants'],
+      ['income.bonus', 'Bonus & benefits'],
+      ['income.investment', 'Investment income'],
+      ['income.realized_gains', 'Realized gains'],
+      ['income.cashback', 'Cashback & rewards'],
+      ['income.gifts', 'Gifts, awards, or grants'],
       [FREELANCE, 'Freelance & consulting'],
       [AFFILIATE, 'Affiliate commission'],
-      [SIDE, 'Side business and selling'],
-      ['income.other', 'Other Income'],
+      [SIDE, 'Side business & selling'],
+      ['income.other', 'Other income'],
     ]);
   });
 
@@ -198,8 +198,8 @@ describe('migration 0117 (income category names)', () => {
   });
 });
 
-describe('Side business and selling on open', () => {
-  it('is added once to every book of an existing workspace, before Other Income, under the id worked out from the book', async () => {
+describe('Side business & selling on open', () => {
+  it('is added once to every book of an existing workspace, before Other income, under the id worked out from the book', async () => {
     const db = await setupDb();
     executor = db.executor;
     const { database, ws } = db;
@@ -221,7 +221,7 @@ describe('Side business and selling on open', () => {
     expect(await incomeOf(database, personal.id)).toEqual(once);
   });
 
-  it('goes before Other Income with the owner’s own income categories left where they were', async () => {
+  it('goes before Other income with the owner’s own income categories left where they were', async () => {
     const db = await setupDb();
     executor = db.executor;
     const { database, ws } = db;
@@ -233,7 +233,7 @@ describe('Side business and selling on open', () => {
       INSERT INTO book_categories (category_account_id, workspace_id, book_id) VALUES ('own-rent', '${ws.workspaceId}', '${personal.id}');`);
 
     await ensureCategoryKeys(database, ws);
-    expect(open(await incomeOf(database, personal.id)).slice(-5)).toEqual([...ADDED_NAMES, 'Kos rental', 'Other Income']);
+    expect(open(await incomeOf(database, personal.id)).slice(-5)).toEqual([...ADDED_NAMES, 'Kos rental', 'Other income']);
   });
 
   it('takes over an unkeyed top-level income category of the same name instead of making a second', async () => {
@@ -327,11 +327,11 @@ describe('Freelance & consulting and Affiliate commission on open', () => {
 
     await ensureCategoryKeys(database, ws);
     const after = open(await incomeOf(database, personal.id));
-    expect(after.slice(-5)).toEqual([...ADDED_NAMES, 'Kos rental', 'Other Income']);
+    expect(after.slice(-5)).toEqual([...ADDED_NAMES, 'Kos rental', 'Other income']);
     expect(after.filter((name) => name !== 'Freelance & consulting' && name !== 'Affiliate commission')).toEqual(before);
   });
 
-  it('go in before Other Income where Side business is no longer a main category', async () => {
+  it('go in before Other income where Side business is no longer a main category', async () => {
     const db = await setupDb();
     executor = db.executor;
     const { database, ws } = db;
@@ -342,7 +342,7 @@ describe('Freelance & consulting and Affiliate commission on open', () => {
       UPDATE accounts SET parent_id = (SELECT id FROM accounts WHERE system_key = 'income.salary') WHERE system_key = '${SIDE}';`);
 
     expect((await ensureCategoryKeys(database, ws)).created).toEqual([FREELANCE, AFFILIATE]);
-    expect(open(await incomeOf(database, personal.id)).slice(-3)).toEqual(['Freelance & consulting', 'Affiliate commission', 'Other Income']);
+    expect(open(await incomeOf(database, personal.id)).slice(-3)).toEqual(['Freelance & consulting', 'Affiliate commission', 'Other income']);
   });
 
   it('take over unkeyed top-level income categories of the same name, any case, instead of making second ones', async () => {
@@ -406,7 +406,7 @@ describe('keying a workspace from before keys', () => {
     await database.execScript(`
       UPDATE accounts SET name = 'Salary' WHERE system_key = 'income.salary';
       UPDATE accounts SET system_key = NULL WHERE system_key IN ('income.salary', 'income.bonus', 'income.gifts');
-      UPDATE accounts SET name = 'Bonus' WHERE kind = 'income' AND name = 'Bonus and benefits';`);
+      UPDATE accounts SET name = 'Bonus' WHERE kind = 'income' AND name = 'Bonus & benefits';`);
 
     const result = await ensureCategoryKeys(database, ws);
     expect(result.keyed.sort()).toEqual(['income.bonus', 'income.gifts', 'income.salary']);
@@ -414,7 +414,7 @@ describe('keying a workspace from before keys', () => {
     expect(rows.filter((row) => ['income.salary', 'income.bonus', 'income.gifts'].includes(row.key ?? '')).map((row) => [row.key, row.name])).toEqual([
       ['income.salary', 'Salary'],
       ['income.bonus', 'Bonus'],
-      ['income.gifts', 'Gifts, awards, and grants'],
+      ['income.gifts', 'Gifts, awards, or grants'],
     ]);
   });
 });

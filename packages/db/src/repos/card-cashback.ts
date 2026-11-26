@@ -6,11 +6,11 @@ import { withCapture } from '../sync/capture';
 import { namespaceOf, uuidv5 } from '../sync/uuidv5';
 import { hasBooks, personalBookIdTx } from './books';
 
-/** Where Cashback & Rewards is drawn among the top-level spending categories: near the end, before Uncategorised. */
+/** Where Cashback & rewards is drawn among the top-level spending categories: near the end, before Uncategorised. */
 const CARD_CASHBACK_SORT = 998;
 
 /**
- * The id Cashback & Rewards into a credit card has in a book (or, before books, a workspace): the same on every device
+ * The id Cashback & rewards into a credit card has in a book (or, before books, a workspace): the same on every device
  * without any device telling the others, so two phones of one shared workspace saving their first cashback offline
  * make one category, not two.
  */
@@ -19,7 +19,7 @@ export async function cardCashbackIdOf(bookOrWorkspaceId: string): Promise<strin
 }
 
 /**
- * Cashback & Rewards in one book, inserted if absent. The book's own open row with the key comes first — a workspace
+ * Cashback & rewards in one book, inserted if absent. The book's own open row with the key comes first — a workspace
  * whose categories were copied from another's carries one under a new id — so a book never holds two. A row already
  * holding the id keeps whatever it carries (renamed, archived): it was put that way on purpose. Capture is the caller's.
  */
@@ -43,7 +43,7 @@ async function ensureCardCashbackRowTx(tx: Db, workspaceId: string, bookId: stri
 }
 
 /**
- * The open book's Cashback & Rewards (`CARD_CASHBACK`), made the first time cashback into a credit card is saved and
+ * The open book's Cashback & rewards (`CARD_CASHBACK`), made the first time cashback into a credit card is saved and
  * reused after. It sits at the top of the spending tree, so no parent's budget counts it.
  */
 export async function cardCashbackCategory(database: Database, ws: WorkspaceContext): Promise<string> {

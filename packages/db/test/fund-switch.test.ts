@@ -85,7 +85,7 @@ describe('Switch between two funds tracked by money', () => {
     const into = inputs.holdings.find((holding) => holding.accountId === bond.id);
     expect(from).toMatchObject({ code: '0307', valueMinor: 5_000_000, byYear: { '2026': { costMinor: 4_000_000 } } });
     expect(into).toMatchObject({ code: '0307', valueMinor: 4_975_000, byYear: { '2026': { costMinor: 4_000_000 } } });
-    // Nothing reached the Realized Gains category: the switch posted the two funds' lines alone.
+    // Nothing reached the Realized gains category: the switch posted the two funds' lines alone.
     const trades = await listTrades(database, ws);
     const { entries } = await import('../src/schema');
     const { eq } = await import('drizzle-orm');

@@ -163,7 +163,7 @@ function Ring({
   for (const slice of extra) if (slice.totalMinor > 0) slices.push({ ...slice, colour: OTHER_COLOUR });
   /*
    * What each share is of: the slices drawn, so a category's share and its slice always agree. It is the month's total
-   * except when a category holds money back of its own (Cashback & Rewards into a card): that lowers the middle's
+   * except when a category holds money back of its own (Cashback & rewards into a card): that lowers the middle's
    * total but draws no slice, so Household reads 100% of the ring rather than 131% of a total it is larger than.
    */
   const sharedOf = slices.reduce((sum, slice) => sum + slice.totalMinor, 0);

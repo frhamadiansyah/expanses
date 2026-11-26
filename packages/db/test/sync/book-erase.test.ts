@@ -710,10 +710,10 @@ describe('fix round 3: a kept trade leaves no id of the copy behind (R2-I1, R2-M
     const lines = await fandri.database.db.values<[string, number, string]>(sql`
       SELECT a.name, e.amount_minor, b.book_id FROM entries e JOIN accounts a ON a.id = e.account_id JOIN book_categories b ON b.category_account_id = a.id
       JOIN transactions t ON t.id = e.transaction_id
-      WHERE t.status = 'posted' AND a.kind IN ('income', 'expense') AND a.name IN ('Realized Gains', 'Estimated tax') ORDER BY a.name`);
+      WHERE t.status = 'posted' AND a.kind IN ('income', 'expense') AND a.name IN ('Realized gains', 'Estimated tax') ORDER BY a.name`);
     expect(lines).toEqual([
       ['Estimated tax', 5_000, t.personal.id],
-      ['Realized Gains', -90_000, t.personal.id],
+      ['Realized gains', -90_000, t.personal.id],
     ]);
     expect(await fandri.database.db.values(sql`SELECT 1 FROM entries WHERE transaction_id = ${sellNow}`)).toHaveLength(4);
   });

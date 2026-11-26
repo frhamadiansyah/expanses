@@ -11,12 +11,12 @@ const accounts = [
   { id: 'acct-card', name: 'BCA Visa', kind: 'liability', subtype: 'credit_card', currency: 'IDR', archivedAt: null },
   { id: 'acct-gopay', name: 'GoPay', kind: 'asset', subtype: 'ewallet', currency: 'IDR', archivedAt: null },
   { id: 'cat-groceries', name: 'Groceries', kind: 'expense', subtype: 'category', currency: null, systemKey: 'household.groceries', parentId: null, archivedAt: null },
-  { id: 'cat-cashback', name: 'Cashback & Rewards', kind: 'expense', subtype: 'category', currency: null, systemKey: CARD_CASHBACK.key, parentId: null, archivedAt: null },
+  { id: 'cat-cashback', name: 'Cashback & rewards', kind: 'expense', subtype: 'category', currency: null, systemKey: CARD_CASHBACK.key, parentId: null, archivedAt: null },
 ] as AccountRow[];
 
 const cashback: FormDraft = { ...emptyForm('ws-1'), mode: 'expense', moneyId: 'acct-card', amount: '-75000', description: 'Promo cashback', categoryId: CARD_CASHBACK_CHOICE };
 
-describe('Cashback & Rewards on the Add screen', () => {
+describe('Cashback & rewards on the Add screen', () => {
   it('is offered only for money back (a minus first) into a credit card', () => {
     expect(cardCashbackOffered(cashback, accounts)).toBe(true);
     expect(cardCashbackOffered({ ...cashback, amount: '−75000' }, accounts)).toBe(true);
@@ -39,7 +39,7 @@ describe('Cashback & Rewards on the Add screen', () => {
     expect(isCardCashbackChoice('', accounts)).toBe(false);
   });
 
-  it('posts as money back into the card under the book’s own Cashback & Rewards once Save has made it', () => {
+  it('posts as money back into the card under the book’s own Cashback & rewards once Save has made it', () => {
     const post = formToPost(withCardCashback(cashback, 'cat-cashback'), accounts);
     expect(post.kind === 'post' && post.input.lines).toEqual(refundLines({ categoryAccountId: 'cat-cashback', paymentAccountId: 'acct-card', amountMinor: 75_000, currency: 'IDR' }));
     // Any other category is left as it is.
@@ -47,7 +47,7 @@ describe('Cashback & Rewards on the Add screen', () => {
   });
 
   it('is refused anywhere else, so it can never be saved on a purchase or into a bank', () => {
-    const refusal = 'Cashback & Rewards is money back into a credit card: start the amount with a minus and choose the card in Into';
+    const refusal = 'Cashback & rewards is money back into a credit card: start the amount with a minus and choose the card in Into';
     expect(() => formToPost({ ...cashback, categoryId: 'cat-cashback', amount: '75000' }, accounts)).toThrow(refusal);
     expect(() => formToPost({ ...cashback, categoryId: 'cat-cashback', moneyId: 'acct-bank' }, accounts)).toThrow(refusal);
   });

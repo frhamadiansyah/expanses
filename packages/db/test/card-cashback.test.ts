@@ -47,13 +47,13 @@ async function november() {
   return { database, ws, bank, card, groceries, salary, cashback };
 }
 
-describe('Cashback & Rewards into a credit card', () => {
+describe('Cashback & rewards into a credit card', () => {
   it('is made once, at the top of the spending tree, keyed, and reused', async () => {
     const { database, ws, cashback } = await november();
     expect(await cardCashbackCategory(database, ws)).toBe(cashback);
     const made = (await listAccounts(database, ws)).filter((a) => a.systemKey === CARD_CASHBACK.key);
     expect(made).toHaveLength(1);
-    expect(made[0]).toMatchObject({ id: cashback, kind: 'expense', subtype: 'category', name: 'Cashback & Rewards', parentId: null });
+    expect(made[0]).toMatchObject({ id: cashback, kind: 'expense', subtype: 'category', name: 'Cashback & rewards', parentId: null });
   });
 
   it('is made in the open workspace, never borrowed from another', async () => {

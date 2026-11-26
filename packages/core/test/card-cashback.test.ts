@@ -12,9 +12,9 @@ import {
   needOf,
 } from '../src/index';
 
-describe('Cashback & Rewards into a credit card', () => {
+describe('Cashback & rewards into a credit card', () => {
   it('is a spending category of its own, made on first use rather than with every workspace', () => {
-    expect(CARD_CASHBACK).toEqual({ key: 'expense.cashback', name: 'Cashback & Rewards', kind: 'expense' });
+    expect(CARD_CASHBACK).toEqual({ key: 'expense.cashback', name: 'Cashback & rewards', kind: 'expense' });
     expect(DEFAULT_CATEGORY_KEYS.has(CARD_CASHBACK.key)).toBe(false);
     expect(isCardCashbackKey('expense.cashback')).toBe(true);
     // The income one, for cashback into a bank, cash or a wallet, stays income.
@@ -23,7 +23,7 @@ describe('Cashback & Rewards into a credit card', () => {
     expect(isUncategorisedKey(CARD_CASHBACK.key)).toBe(false);
   });
 
-  it('wears the badge-percent in the income green, as Income › Cashback & Rewards does', () => {
+  it('wears the badge-percent in the income green, as Income › Cashback & rewards does', () => {
     expect(categoryVisual(CARD_CASHBACK.key, CARD_CASHBACK.key)).toEqual({ icon: 'badge-percent', colour: CATEGORY_COLOURS.income });
     expect(categoryVisual('income.cashback', 'income.cashback')).toEqual({ icon: 'badge-percent', colour: CATEGORY_COLOURS.income });
   });

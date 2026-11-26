@@ -143,7 +143,7 @@ export function TransactionRow({
   // category stays the category, and the green plus beside it says the rest. A workspace mark takes the corner first,
   // then the refund's arrow, then a not-monthly bill's ↻ (left out of a month's Cashflow, its amount grey: option D,
   // owner 2026-11-18), then an event's plane.
-  // Cashback & Rewards into a card is money back too, but no refund of a purchase: its own badge says what it is.
+  // Cashback & rewards into a card is money back too, but no refund of a purchase: its own badge says what it is.
   const cashback = !!row.refund && isCardCashbackKey(accounts.find((a) => a.id === row.categoryId)?.systemKey);
   const refundMark = !!row.refund && !cashback;
   const mark =

@@ -165,7 +165,7 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   // Money back on a purchase: its category was credited. Said so, and its total reads as money in.
   const spent = tx.entries.filter((entry) => entry.accountKind === 'expense');
   const refund = spent.length > 0 && spent.reduce((sum, entry) => sum + entry.amountMinor, 0) < 0;
-  // Cashback & Rewards into a credit card is no refund of anything: it says what it does instead (owner, 17 Nov 2026).
+  // Cashback & rewards into a credit card is no refund of anything: it says what it does instead (owner, 17 Nov 2026).
   const cashback = refund && spent.every((entry) => isCardCashbackKey(entry.accountSystemKey));
   if (cashback) lines.push({ label: 'Cashback', value: 'Lowers spending' });
   else if (refund) lines.push({ label: 'Refund', value: 'Money back' });

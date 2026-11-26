@@ -66,7 +66,7 @@ export interface BudgetSheetInput {
    */
   unfiledMinor?: number;
   /**
-   * Card cashback (Cashback & Rewards into a credit card), signed — below nought when money came back. No line and no
+   * Card cashback (Cashback & rewards into a credit card), signed — below nought when money came back. No line and no
    * cap: it lowers what was spent and what is left, never a category's figure, and counts with Debts & savings, so
    * essential and lifestyle keep their full amounts and the three still add back to what was spent.
    */
@@ -91,7 +91,7 @@ export interface BudgetSheet {
    */
   debtsSavingsActualMinor: number;
   /**
-   * Card cashback (Cashback & Rewards into a credit card), signed: below nought when money came back. Already inside
+   * Card cashback (Cashback & rewards into a credit card), signed: below nought when money came back. Already inside
    * `spendingActualMinor` and `debtsSavingsActualMinor`; named apart so a screen can show shares of what was bought.
    */
   cashbackActualMinor: number;
