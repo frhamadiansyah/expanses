@@ -89,7 +89,21 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
     keyColumns: ['id'],
     // monthStartDay (0118): the day the workspace's months start on, one value on every phone. A build before
     // MONTH_START_MIN_APP_VERSION drops it and keeps its clock; repair R6 sends it again once that phone updates.
-    fields: { name: 'name', baseCurrency: 'base_currency', countEventsInBudget: 'count_events_in_budget', archivedAt: 'archived_at', monthStartDay: 'month_start_day' },
+    // The payday* fields (0136): Until payday's settings and the side income added to its pot, one pot on every phone.
+    // A build before PAYDAY_MIN_APP_VERSION drops them and keeps their clocks; repair R11 sends them again once it updates.
+    fields: {
+      name: 'name',
+      baseCurrency: 'base_currency',
+      countEventsInBudget: 'count_events_in_budget',
+      archivedAt: 'archived_at',
+      monthStartDay: 'month_start_day',
+      paydayDay: 'payday_day',
+      paydayWeekend: 'payday_weekend',
+      paydayPotMinor: 'payday_pot_minor',
+      paydayLeaveOutBills: 'payday_leave_out_bills',
+      paydayLeaveOutEvents: 'payday_leave_out_events',
+      paydayAdded: 'payday_added',
+    },
     // `kind` is the owner's label and never travels; a joiner inserts 'shared' (spec §4.2).
     localOnInsert: ['kind', 'created_at'],
   },

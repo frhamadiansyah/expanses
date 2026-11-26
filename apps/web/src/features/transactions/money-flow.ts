@@ -1,5 +1,5 @@
-import { currencyInfo, isExchangeResultKey, parsePeriod } from '@expanses/core';
-import type { TransactionEntryView, TransactionView } from '@expanses/db';
+import { currencyInfo, essentialSplit } from '@expanses/core';
+import type { SplitKey } from '../essential-split/split-view';
 
 /** A figure short enough to sit beside a bar — `12M`, `900K`, `45` — with no currency, since every bar shares one. */
 export function compactMinor(amountMinor: number, currency: string): string {
@@ -7,17 +7,47 @@ export function compactMinor(amountMinor: number, currency: string): string {
   return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(amountMinor / 10 ** exponent);
 }
 
-/** A bar in one of the three columns: what it is, what it is called, and how much ran through it. */
-export interface FlowNode {
+/** An income category (its top-level parent, as the ring folds it) and what it brought in over the period. */
+export interface FlowSourceInput {
   key: string;
   name: string;
   amountMinor: number;
+  /** The category a tap opens: the key itself when left out, null for a set. */
+  categoryId?: string | null;
 }
 
-/** A money account in the middle column, with which side of the ledger it sits on. */
-export interface FlowAccount extends FlowNode {
-  /** A credit card, which the chart draws in the alarm colour: money spent that is owed rather than gone. */
-  card: boolean;
+/**
+ * A spending category (its top-level parent, or a category set as one) and what it cost, by the part each of its
+ * categories counts under: a parent whose children carry different marks feeds more than one part.
+ */
+export interface FlowSpendingInput {
+  key: string;
+  name: string;
+  parts: Partial<Record<SplitKey, number>>;
+  /** The category a tap opens; null for a set, which is listed in its own card. */
+  categoryId: string | null;
+}
+
+/** What events cost in the period, kept apart from the three parts as Income page 2 keeps it (`SplitApartRow`). */
+export interface FlowApartInput {
+  label: string;
+  amountMinor: number;
+}
+
+export type FlowNodeKind = 'source' | 'income' | 'over' | 'part' | 'notSpent' | 'apart' | 'category' | 'others';
+
+export interface FlowNode {
+  /** Unique across the four columns. */
+  key: string;
+  name: string;
+  amountMinor: number;
+  kind: FlowNodeKind;
+  /** The part a part bar is, or the part a category mostly counts under (its colour). */
+  part?: SplitKey;
+  /** A part's share of the income ("43%"); null with no income to divide by. Only parts and Not spent carry one. */
+  percent?: string | null;
+  /** A category's own id, for a tap. */
+  categoryId?: string | null;
 }
 
 /** A band between two bars, as thick as the money it carries. */
@@ -27,167 +57,182 @@ export interface FlowLink {
   amountMinor: number;
 }
 
-export interface MoneyFlow {
-  /** Where the money came from: income categories, biggest first. */
-  sources: FlowNode[];
-  /** What it landed in and was paid from, biggest first. */
-  accounts: FlowAccount[];
-  /** Where it went: spending categories, biggest first, then `others` and `saved` when there is anything in them. */
-  targets: FlowNode[];
-  /** Left to middle and middle to right, in no particular order. */
+export interface OverviewFlow {
+  /** Income categories · Income (and what went out past it) · the parts · where the money went. */
+  columns: [FlowNode[], FlowNode[], FlowNode[], FlowNode[]];
   links: FlowLink[];
   incomeMinor: number;
+  /** Every category's spending, events kept apart not included. */
   spentMinor: number;
+  apartMinor: number;
+  notSpentMinor: number;
+  /** How much more went out (spending and events) than came in, or 0. */
+  overMinor: number;
 }
 
-/** The tail of the spending folded into one bar. */
+export const PART_ORDER: readonly SplitKey[] = ['essential', 'lifestyle', 'debtsSavings'];
+const PART_NAMES: Record<SplitKey, string> = { essential: 'Essential', lifestyle: 'Lifestyle', debtsSavings: 'Debts & savings' };
+
+export const INCOME_KEY = 'income';
+export const OVER_KEY = 'over';
+export const NOT_SPENT_KEY = 'not-spent';
+/** Not spent and the events apart reach the right-hand column too, so every column after the first adds up to the same. */
+export const NOT_SPENT_END_KEY = 'not-spent:end';
+export const APART_KEY = 'apart';
+export const APART_END_KEY = 'apart:end';
 export const OTHERS_KEY = 'others';
-/** What came in and was not spent. */
-export const SAVED_KEY = 'saved';
+export const OTHER_INCOME_KEY = 'src:other-income';
+export const partKey = (part: SplitKey) => `part:${part}`;
+export const categoryKey = (key: string) => `cat:${key}`;
+export const sourceKey = (key: string) => `src:${key}`;
 
-export interface MoneyFlowOptions {
-  /** How many spending categories stand on their own before the rest fold into Others. Infinity folds nothing. */
+export interface OverviewFlowOptions {
+  /** How many spending categories stand on their own before the rest fold into Others. */
   topCategories: number;
-  /**
-   * A category's top-level ancestor, by category id, for the categories that have one: a child's spending is drawn
-   * under its parent, as the ring draws it. A category not named here stands as itself.
-   */
-  roots?: Readonly<Record<string, { id: string; name: string }>>;
-  /** The day the workspace's months start on ("Month starts on"); absent, the 1st. */
-  monthStart?: number;
+  /** How many income categories stand on their own before the rest fold into Other income. */
+  topSources?: number;
 }
 
-const isMoney = (entry: TransactionEntryView) => entry.accountKind === 'asset' || entry.accountKind === 'liability';
-const isCard = (entry: TransactionEntryView) => entry.accountSubtype === 'credit_card';
-
-/** Rounds a split so the parts add back up to the whole, the last part taking whatever rounding left over. */
-function splitAcross(amountMinor: number, weights: readonly number[]): number[] {
-  const whole = weights.reduce((sum, weight) => sum + weight, 0);
-  if (whole <= 0) return weights.map((_, index) => (index === 0 ? amountMinor : 0));
-  const parts = weights.map((weight) => Math.round((amountMinor * weight) / whole));
-  const over = parts.reduce((sum, part) => sum + part, 0) - amountMinor;
-  parts[parts.length - 1]! -= over;
-  return parts;
+/** The biggest `top`, and the rest; a rest of one stands as itself rather than as a group of one. */
+function keepTop<T>(items: readonly T[], top: number): { kept: T[]; rest: T[] } {
+  if (items.length <= top + 1) return { kept: [...items], rest: [] };
+  return { kept: items.slice(0, top), rest: items.slice(top) };
 }
 
 /**
- * Where a period's money came from, what it passed through and where it went, as three columns and the bands
- * between them.
+ * The Overview page of Cashflow's card: one flow, left to right, from the income categories into Income, from Income
+ * into Essential · Lifestyle · Debts & savings and what was not spent, and from those into the biggest spending
+ * categories, the rest folded into Others. No money account appears anywhere: this is what the money was for, not where
+ * it sat.
  *
- * Only money that changed hands with the outside world is a flow: income lands in an account, spending leaves one.
- * A transfer between two money accounts — a top-up, a card paid off, cash drawn — moves nothing in or out, so it is
- * left out; a fee charged on one is spending, and is kept. Opening balances and corrections are nobody's money.
- * A refund is spending in reverse, so it comes off its category and goes back to its account.
+ * The figures are the ones the rings and Income page 2 read — the same category totals over the same period — so the
+ * shares here are Income page 2's, with its Debts & savings (what was not spent on Essential or Lifestyle) told apart
+ * into what was spent in categories marked Debts & savings and what was not spent at all. Events the workspace keeps out
+ * of Cashflow are kept apart as Income page 2 keeps them: a bar of their own beside the parts, with no share.
  *
- * Amounts are in the minor units the rows were read in — the workspace's own currency, as the list's totals are.
- * `saved` is what came in and was not spent, when that is more than nothing; it is drawn out of the accounts that
- * ended the period with more in them than went out, in proportion, so the bands still meet the bars they leave.
+ * When more went out than came in, the second column has a second bar under Income for the difference, so the flow
+ * still adds up: Income fills the parts from the top down, and what it could not cover comes from that bar.
  */
-export function moneyFlow(rows: readonly TransactionView[], month: string, options: MoneyFlowOptions): MoneyFlow {
-  const period = parsePeriod(month, options.monthStart);
-  const inPeriod = (tx: TransactionView) => period !== null && (period.from === null || tx.occurredOn >= period.from) && (period.to === null || tx.occurredOn <= period.to);
-  const rootOf = (entry: TransactionEntryView) => options.roots?.[entry.accountId] ?? { id: entry.accountId, name: entry.accountName };
+export function overviewFlow(
+  sourcesIn: readonly FlowSourceInput[],
+  spendingIn: readonly FlowSpendingInput[],
+  apartIn: FlowApartInput | null,
+  options: OverviewFlowOptions,
+): OverviewFlow {
+  // Refunds larger than what was spent would be bars of negative height: a category or part below nought is left out.
+  const sourcesAll = sourcesIn.filter((source) => source.amountMinor > 0).sort((a, b) => b.amountMinor - a.amountMinor);
+  const spending = spendingIn
+    .map((category) => {
+      const parts: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
+      for (const part of PART_ORDER) parts[part] = Math.max(0, category.parts[part] ?? 0);
+      return { ...category, parts, totalMinor: parts.essential + parts.lifestyle + parts.debtsSavings };
+    })
+    .filter((category) => category.totalMinor > 0)
+    .sort((a, b) => b.totalMinor - a.totalMinor);
+  const apartMinor = Math.max(0, apartIn?.amountMinor ?? 0);
 
-  const sources = new Map<string, FlowNode>();
-  const accounts = new Map<string, FlowAccount>();
-  const spending = new Map<string, FlowNode>();
-  /** `source|target` → amount, so two purchases from one account in one category are one band. */
-  const bands = new Map<string, number>();
-  const add = (source: string, target: string, amountMinor: number) => bands.set(`${source}|${target}`, (bands.get(`${source}|${target}`) ?? 0) + amountMinor);
-  const bump = <T extends FlowNode>(into: Map<string, T>, node: T) => {
-    const had = into.get(node.key);
-    if (had) had.amountMinor += node.amountMinor;
-    else into.set(node.key, { ...node });
+  const incomeMinor = sourcesAll.reduce((sum, source) => sum + source.amountMinor, 0);
+  const partTotals: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
+  for (const category of spending) for (const part of PART_ORDER) partTotals[part] += category.parts[part];
+  const spentMinor = partTotals.essential + partTotals.lifestyle + partTotals.debtsSavings;
+  const outMinor = spentMinor + apartMinor;
+  const notSpentMinor = Math.max(0, incomeMinor - outMinor);
+  const overMinor = Math.max(0, outMinor - incomeMinor);
+
+  /*
+   * The shares are Income page 2's own, read by the same function: Essential and Lifestyle as it rounds them, and its
+   * Debts & savings told apart into what was spent under that mark and what was left, the two adding back up to it.
+   */
+  const split = essentialSplit({
+    incomeMinor,
+    spending: [
+      { accountId: 'e', amountBaseMinor: partTotals.essential },
+      { accountId: 'l', amountBaseMinor: partTotals.lifestyle },
+      { accountId: 'd', amountBaseMinor: partTotals.debtsSavings },
+    ],
+    needs: { e: 'essential', l: 'lifestyle', d: 'debts_savings' },
+    apartMinor,
+  });
+  const percents = split.percents;
+  const ofBase = (minor: number) => Math.round((minor / split.baseMinor) * 100);
+  const debtsSpentPercent = percents ? (notSpentMinor > 0 ? Math.min(percents.debtsSavings, ofBase(partTotals.debtsSavings)) : ofBase(partTotals.debtsSavings)) : null;
+  const percentOf: Record<SplitKey, number | null> = {
+    essential: percents?.essential ?? null,
+    lifestyle: percents?.lifestyle ?? null,
+    debtsSavings: debtsSpentPercent,
   };
+  const notSpentPercent = percents && debtsSpentPercent !== null ? percents.debtsSavings - debtsSpentPercent : null;
+  const shown = (value: number | null) => (value === null ? null : `${value}%`);
 
-  for (const tx of rows) {
-    if (tx.status !== 'posted' || tx.excluded || !inPeriod(tx)) continue;
-    const money = tx.entries.filter(isMoney);
-    // An exchange's gain or loss rides on the transfer it came from and is neither spending nor income.
-    const expenses = tx.entries.filter((entry) => entry.accountKind === 'expense' && !isExchangeResultKey(entry.accountSystemKey));
-    const incomes = tx.entries.filter((entry) => entry.accountKind === 'income' && !isExchangeResultKey(entry.accountSystemKey));
-    if (expenses.length === 0 && incomes.length === 0) continue;
-    const paid = money.filter((entry) => entry.amountBaseMinor < 0);
-    const received = money.filter((entry) => entry.amountBaseMinor > 0);
+  // Left: the income categories.
+  const { kept: sourcesKept, rest: sourcesRest } = keepTop(sourcesAll, options.topSources ?? 4);
+  const sources: FlowNode[] = sourcesKept.map((source) => ({ key: sourceKey(source.key), name: source.name, amountMinor: source.amountMinor, kind: 'source', categoryId: source.categoryId === undefined ? source.key : source.categoryId }));
+  const otherIncome = sourcesRest.reduce((sum, source) => sum + source.amountMinor, 0);
+  if (otherIncome > 0) sources.push({ key: OTHER_INCOME_KEY, name: 'Other income', amountMinor: otherIncome, kind: 'source', categoryId: null });
 
-    /*
-     * Which accounts the money went through: spending comes out of the ones that were credited, income lands in
-     * the ones that were debited, and a refund — spending with its sign turned — comes back into a debited one. A
-     * purchase paid from two accounts at once is split between them in the proportion each paid.
-     */
-    const through = (amountMinor: number, outward: boolean) => {
-      const first = outward === amountMinor > 0 ? paid : received;
-      const sides = first.length > 0 ? first : money;
-      return splitAcross(Math.abs(amountMinor), sides.map((entry) => Math.abs(entry.amountBaseMinor))).map((part, index) => ({ entry: sides[index]!, part: amountMinor < 0 ? -part : part }));
-    };
-    for (const expense of expenses) {
-      const root = rootOf(expense);
-      bump(spending, { key: root.id, name: root.name, amountMinor: expense.amountBaseMinor });
-      for (const { entry, part } of through(expense.amountBaseMinor, true)) {
-        bump(accounts, { key: entry.accountId, name: entry.accountName, amountMinor: 0, card: isCard(entry) });
-        add(entry.accountId, root.id, part);
-      }
-    }
-    for (const income of incomes) {
-      const root = rootOf(income);
-      // Income is a credit, so it comes through negative: the chart reads it as the money it brought in.
-      const earned = -income.amountBaseMinor;
-      bump(sources, { key: root.id, name: root.name, amountMinor: earned });
-      for (const { entry, part } of through(earned, false)) {
-        bump(accounts, { key: entry.accountId, name: entry.accountName, amountMinor: 0, card: isCard(entry) });
-        add(root.id, entry.accountId, part);
-      }
-    }
-  }
+  // Second: Income, and under it what went out past it.
+  const middle: FlowNode[] = [];
+  if (incomeMinor > 0) middle.push({ key: INCOME_KEY, name: 'Income', amountMinor: incomeMinor, kind: 'income' });
+  if (overMinor > 0) middle.push({ key: OVER_KEY, name: 'More than earned', amountMinor: overMinor, kind: 'over' });
 
-  // A category refunded more than it was charged this period would be a bar of negative height: it is left out.
-  const positive = (nodes: Map<string, FlowNode>) => [...nodes.values()].filter((node) => node.amountMinor > 0).sort((a, b) => b.amountMinor - a.amountMinor);
-  const earned = positive(sources);
-  const spent = positive(spending);
-  const incomeMinor = earned.reduce((sum, node) => sum + node.amountMinor, 0);
-  const spentMinor = spent.reduce((sum, node) => sum + node.amountMinor, 0);
+  // Third: the parts, then what was not spent, then the events apart.
+  const parts: FlowNode[] = PART_ORDER.filter((part) => partTotals[part] > 0).map((part) => ({
+    key: partKey(part),
+    name: PART_NAMES[part],
+    amountMinor: partTotals[part],
+    kind: 'part',
+    part,
+    percent: shown(percentOf[part]),
+  }));
+  if (notSpentMinor > 0) parts.push({ key: NOT_SPENT_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) });
+  if (apartMinor > 0) parts.push({ key: APART_KEY, name: apartIn?.label ?? 'Events', amountMinor: apartMinor, kind: 'apart' });
 
-  // The tail folds into Others; a bar on its own that would be the whole of Others stays as itself.
-  const kept = spent.length > options.topCategories + 1 ? spent.slice(0, options.topCategories) : spent;
-  const folded = new Set(spent.slice(kept.length).map((node) => node.key));
-  const othersMinor = spent.slice(kept.length).reduce((sum, node) => sum + node.amountMinor, 0);
-  const targets: FlowNode[] = [...kept];
-  if (othersMinor > 0) targets.push({ key: OTHERS_KEY, name: 'Others', amountMinor: othersMinor });
+  // Right: the biggest categories, each beside the part it mostly counts under, then Others, Not spent and the events.
+  const { kept, rest } = keepTop(spending, options.topCategories);
+  const mainPart = (category: (typeof spending)[number]) => PART_ORDER.reduce((best, part) => (category.parts[part] > category.parts[best] ? part : best), 'essential' as SplitKey);
+  const ordered = [...kept].sort((a, b) => PART_ORDER.indexOf(mainPart(a)) - PART_ORDER.indexOf(mainPart(b)) || b.totalMinor - a.totalMinor);
+  const targets: FlowNode[] = ordered.map((category) => ({
+    key: categoryKey(category.key),
+    name: category.name,
+    amountMinor: category.totalMinor,
+    kind: 'category',
+    part: mainPart(category),
+    categoryId: category.categoryId,
+  }));
+  const othersParts: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
+  for (const category of rest) for (const part of PART_ORDER) othersParts[part] += category.parts[part];
+  const othersMinor = othersParts.essential + othersParts.lifestyle + othersParts.debtsSavings;
+  if (othersMinor > 0) targets.push({ key: OTHERS_KEY, name: 'Others', amountMinor: othersMinor, kind: 'others' });
+  if (notSpentMinor > 0) targets.push({ key: NOT_SPENT_END_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent' });
+  if (apartMinor > 0) targets.push({ key: APART_END_KEY, name: apartIn?.label ?? 'Events', amountMinor: apartMinor, kind: 'apart' });
 
   const links: FlowLink[] = [];
-  const inOf = new Map<string, number>();
-  const outOf = new Map<string, number>();
-  for (const [pair, amountMinor] of bands) {
-    if (amountMinor <= 0) continue;
-    const [source, target] = pair.split('|') as [string, string];
-    if (sources.has(source) && !earned.some((node) => node.key === source)) continue;
-    if (spending.has(target) && !spent.some((node) => node.key === target)) continue;
-    const to = folded.has(target) ? OTHERS_KEY : target;
-    const had = links.find((link) => link.source === source && link.target === to);
-    if (had) had.amountMinor += amountMinor;
-    else links.push({ source, target: to, amountMinor });
-    if (accounts.has(source)) outOf.set(source, (outOf.get(source) ?? 0) + amountMinor);
-    if (accounts.has(target)) inOf.set(target, (inOf.get(target) ?? 0) + amountMinor);
+  for (const source of sources) links.push({ source: source.key, target: INCOME_KEY, amountMinor: source.amountMinor });
+
+  // Income fills the parts from the top down; what it could not cover comes from the bar under it.
+  const givers = middle.map((node) => ({ key: node.key, left: node.amountMinor }));
+  let giver = 0;
+  for (const part of parts) {
+    let need = part.amountMinor;
+    while (need > 0 && giver < givers.length) {
+      const from = givers[giver]!;
+      const take = Math.min(need, from.left);
+      if (take > 0) links.push({ source: from.key, target: part.key, amountMinor: take });
+      from.left -= take;
+      need -= take;
+      if (from.left <= 0) giver += 1;
+    }
   }
 
-  // What was kept, drawn from the accounts that ended up ahead, each in proportion to how far ahead it was.
-  const savedMinor = incomeMinor - spentMinor;
-  if (savedMinor > 0) {
-    const ahead = [...accounts.values()].map((account) => ({ key: account.key, by: (inOf.get(account.key) ?? 0) - (outOf.get(account.key) ?? 0) })).filter((account) => account.by > 0);
-    const parts = splitAcross(savedMinor, ahead.map((account) => account.by));
-    ahead.forEach((account, index) => {
-      if (parts[index]! <= 0) return;
-      links.push({ source: account.key, target: SAVED_KEY, amountMinor: parts[index]! });
-      outOf.set(account.key, (outOf.get(account.key) ?? 0) + parts[index]!);
-    });
-    targets.push({ key: SAVED_KEY, name: 'Saved', amountMinor: savedMinor });
+  for (const part of PART_ORDER) {
+    for (const category of ordered) if (category.parts[part] > 0) links.push({ source: partKey(part), target: categoryKey(category.key), amountMinor: category.parts[part] });
+    if (othersParts[part] > 0) links.push({ source: partKey(part), target: OTHERS_KEY, amountMinor: othersParts[part] });
   }
+  if (notSpentMinor > 0) links.push({ source: NOT_SPENT_KEY, target: NOT_SPENT_END_KEY, amountMinor: notSpentMinor });
+  if (apartMinor > 0) links.push({ source: APART_KEY, target: APART_END_KEY, amountMinor: apartMinor });
 
-  // An account is as tall as the busier of its two sides, and one nothing ran through is not drawn.
-  const through = [...accounts.values()]
-    .map((account) => ({ ...account, amountMinor: Math.max(inOf.get(account.key) ?? 0, outOf.get(account.key) ?? 0) }))
-    .filter((account) => account.amountMinor > 0)
-    .sort((a, b) => b.amountMinor - a.amountMinor);
-
-  return { sources: earned, accounts: through, targets, links, incomeMinor, spentMinor };
+  return { columns: [sources, middle, parts, targets], links, incomeMinor, spentMinor, apartMinor, notSpentMinor, overMinor };
 }
+
+/** Nothing came in and nothing went out: no flow to draw. */
+export const isEmptyFlow = (flow: OverviewFlow) => flow.incomeMinor === 0 && flow.spentMinor === 0 && flow.apartMinor === 0;

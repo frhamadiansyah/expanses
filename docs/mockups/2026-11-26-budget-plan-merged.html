@@ -1,0 +1,105 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Budget plan merged</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --tint:#007aff; --track:#e5e5ea; --debt:#3c3c43; --goal:#2f6fdb; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1300px; line-height:1.5; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1200px; line-height:1.45; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:350px; min-height:66px; }
+  .phone { position:relative; width:350px; height:900px; background:#f2f2f7; border-radius:34px; padding:16px 14px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 10px; } .head h3 { font-size:28px; margin:0; } .icons { display:flex; gap:8px; } .icons i { width:36px; height:36px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:15px; }
+  .navt { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .navt .b { width:36px; height:36px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; color:var(--ink2); } .navt .t { font-weight:600; font-size:17px; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin:0 4px 10px; } .month b { background:#e9e9ee; border-radius:16px; padding:6px 14px; font-weight:500; } .month span { font-size:18px; color:var(--ink2); }
+  .seg { display:flex; background:#e4e4e9; border-radius:10px; padding:2px; margin-bottom:12px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:600; color:#6e6e73; border-radius:8px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .panel { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:12px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); display:flex; justify-content:space-between; align-items:baseline; } .k span { letter-spacing:0; font-weight:500; font-size:12.5px; }
+  .fig { font-size:26px; font-weight:700; letter-spacing:-.02em; margin:2px 0 8px; display:flex; align-items:center; gap:6px; } .fig .chev { font-size:18px; color:#c6c6c8; font-weight:400; }
+  .from { font-size:12px; color:var(--ink3); margin:-6px 0 8px; }
+  .sbar { height:10px; border-radius:5px; background:var(--track); display:flex; gap:2px; overflow:hidden; margin-bottom:10px; } .sbar i { display:block; height:100%; }
+  .lg { display:flex; align-items:center; gap:8px; font-size:14px; padding:6px 0; } .lg + .lg { border-top:.5px solid var(--hair); } .lg .n { flex:1; } .lg .a { font-variant-numeric:tabular-nums; } .dot { width:8px; height:8px; border-radius:50%; }
+  .gh { font-size:12px; color:var(--ink3); text-transform:uppercase; letter-spacing:.04em; margin:6px 6px 6px; display:flex; justify-content:space-between; align-items:center; } .gh .act { text-transform:none; letter-spacing:0; color:var(--tint); font-size:14px; }
+  .group { background:#fff; border-radius:16px; overflow:hidden; margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:10px; padding:8px 14px; min-height:52px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .ic { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .r .n { flex:1; min-width:0; } .r .n small { display:block; font-size:12.5px; color:var(--ink3); }
+  .r .v { font-variant-numeric:tabular-nums; text-align:right; } .r .v small { display:block; font-size:12px; color:var(--ink3); }
+  .chev { color:#c6c6c8; font-size:17px; } .tint { color:var(--tint); }
+  .addrow { color:var(--tint); font-weight:500; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; top:90px; background:#f2f2f7; border-radius:22px 22px 0 0; padding:10px 14px; box-shadow:0 -6px 20px rgba(0,0,0,.14); }
+  .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; } .sh b { font-size:17px; } .sh .x, .sh .ok { width:32px; height:32px; border-radius:50%; background:#e4e4e9; display:flex; align-items:center; justify-content:center; font-size:14px; } .sh .ok { background:#1c1c1e; color:#fff; }
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.3); }
+  .pill { font-size:13px; color:var(--tint); background:#eaf2ff; border-radius:14px; padding:4px 10px; }
+  .new { outline:2px solid #ff9500; outline-offset:2px; border-radius:10px; }
+  .search { background:#e4e4e9; border-radius:10px; padding:8px 12px; color:var(--ink3); font-size:15px; margin-bottom:12px; }
+  .tabbar { position:absolute; left:14px; right:14px; bottom:16px; height:58px; background:rgba(255,255,255,.95); border-radius:29px; box-shadow:0 4px 16px rgba(0,0,0,.1); display:flex; justify-content:space-around; align-items:center; font-size:18px; color:#8e8e93; } .tabbar .plus { width:40px; height:40px; border-radius:50%; background:#1c1c1e; color:#fff; display:flex; align-items:center; justify-content:center; }
+</style></head><body>
+<h1>Budget: Plan and Edit budgets as one page</h1>
+<p class="sub">Today the Plan tab is a summary (take-home, debt, budgeted, unplanned) and the budgets themselves are typed on a separate Edit budgets page that lists every category there is — 90-odd rows of "Amount / Nothing last month". Merged: the Plan tab is where the plan is read <i>and</i> changed. Nothing is removed: take-home, debt payments, goals, budgeted, unplanned, amount or % budgets, every week/month/…, Just this month, Last month / 3-month average figures, Fill from last month, parents covering everything under them, Remove. New parts outlined in orange. Invented figures.</p>
+
+<div class="place"><h2>Merged Plan tab</h2><p class="q">The ✎ Edit budgets page goes; its work happens here.</p><div class="row">
+  <div><p class="cap">1 · Plan tab</p><p class="note">Top: the take-home (tap to change) and where it goes — one bar, four rows. Then only the categories with a budget, each tappable. "＋ Add a budget" and "Fill from last month" sit on the group's header.</p>
+    <div class="phone"><div class="head"><h3>Budget</h3><div class="icons"><i>⋯</i></div></div>
+      <div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+      <div class="seg"><div>Spending</div><div class="on">Plan</div></div>
+      <div class="panel"><div class="k">TAKE-HOME</div><div class="fig">Rp 26.500.000 <span class="chev">›</span></div>
+        <div class="sbar"><i style="width:8%;background:var(--debt)"></i><i style="width:11%;background:var(--goal)"></i><i style="width:40%;background:var(--up)"></i></div>
+        <div class="lg"><span class="dot" style="background:var(--debt)"></span><span class="n">Debt payments ⓘ</span><span class="a">2.100.000</span></div>
+        <div class="lg"><span class="dot" style="background:var(--goal)"></span><span class="n">Goals</span><span class="a">3.000.000</span></div>
+        <div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgeted</span><span class="a">10.500.000</span></div>
+        <div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span class="a">10.900.000</span></div></div>
+      <div class="gh new"><span>Budgets · 4</span><span class="act">＋ Add</span></div>
+      <div class="group">
+        <div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>Last month 4.800.000</small></span><span class="v">5.000.000<small>a month</small></span><span class="chev">›</span></div>
+        <div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="n">Food &amp; beverage<small>Covers everything under it</small></span><span class="v">10%<small>= 2.650.000</small></span><span class="chev">›</span></div>
+        <div class="r"><span class="ic" style="background:#e8f0fe">⚡</span><span class="n">Electricity<small>Every 3 weeks</small></span><span class="v">300.000<small>every 3 weeks</small></span><span class="chev">›</span></div>
+        <div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="n">Fuel cost<small>November only (plan 1.500.000)</small></span><span class="v">2.000.000<small>this month</small></span><span class="chev">›</span></div>
+      </div>
+      <div class="group new"><div class="r"><span class="n addrow">Fill from last month</span><span class="v" style="color:#8e8e93;font-size:13px">6 categories</span></div></div>
+      <div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></div></div>
+
+  <div><p class="cap">2 · ＋ Add: a category to budget</p><p class="note">Only categories without a budget, those that spent last month first, each with what it spent. Search for any other. Tap one: the budget sheet (3).</p>
+    <div class="phone"><div class="head"><h3>Budget</h3><div class="icons"><i>⋯</i></div></div><div class="scrim"></div>
+      <div class="sheet new"><div class="sh"><span class="x">✕</span><b>Add a budget</b><span></span></div>
+        <div class="search">⌕ Search categories</div>
+        <div class="gh"><span>Spent last month</span></div>
+        <div class="group">
+          <div class="r"><span class="ic" style="background:#f3e8fd">🛍️</span><span class="n">Shopping<small>Last month 1.250.000 · 3-month avg 1.100.000</small></span><span class="chev">›</span></div>
+          <div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="n">Restaurants<small>Last month 900.000 · avg 1.050.000</small></span><span class="chev">›</span></div>
+          <div class="r"><span class="ic" style="background:#e3f4e8">💊</span><span class="n">Health<small>Last month 450.000 · avg 300.000</small></span><span class="chev">›</span></div>
+          <div class="r"><span class="ic" style="background:#e8f0fe">📶</span><span class="n">Internet<small>Last month 350.000 · avg 350.000</small></span><span class="chev">›</span></div>
+        </div>
+        <div class="gh"><span>All other categories</span></div>
+        <div class="group"><div class="r"><span class="n">Business &amp; invoices</span><span class="chev">›</span></div><div class="r"><span class="n">Donation</span><span class="chev">›</span></div><div class="r"><span class="n">Education</span><span class="chev">›</span></div><div class="r"><span class="n" style="color:#8e8e93">and 14 more…</span></div></div>
+      </div></div></div>
+
+  <div><p class="cap">3 · The budget sheet (unchanged, already built)</p><p class="note">Amount or %, every…, Just this month, Remove. The figures to use ride over the keyboard. Same sheet whether opened from a row or from ＋ Add.</p>
+    <div class="phone"><div class="head"><h3>Budget</h3><div class="icons"><i>⋯</i></div></div><div class="scrim"></div>
+      <div class="sheet"><div class="sh"><span class="x">✕</span><b>Shopping</b><span class="ok">✓</span></div>
+        <div class="seg"><div class="on">Amount</div><div>%</div></div>
+        <div class="group"><div class="r"><span class="n">Cap</span><span class="v" style="color:#8e8e93">Amount<span style="color:#007aff">|</span></span></div><div class="r"><span class="n">Every</span><span class="v" style="color:#8e8e93">Month ›</span></div></div>
+        <div style="position:absolute;left:0;right:0;bottom:250px;display:flex;background:#d6d7dc;border-top:.5px solid #c0c0c6">
+          <div style="flex:1;text-align:center;padding:6px 0;border-right:.5px solid #bbb"><div style="font-size:11px;color:#6e6e73">Last month</div><b>1.250.000</b></div>
+          <div style="flex:1;text-align:center;padding:6px 0"><div style="font-size:11px;color:#6e6e73">3-month average</div><b>1.100.000</b></div></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:250px;background:#d1d3d9;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px"><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i></div>
+      </div></div></div>
+
+  <div><p class="cap">4 · Fill from last month</p><p class="note">One sheet, ticked rows: each category that spent last month and has no budget, at last month's figure (editable). Save sets them all — the old "Fill empty from last month", without the 90-row page.</p>
+    <div class="phone"><div class="head"><h3>Budget</h3><div class="icons"><i>⋯</i></div></div><div class="scrim"></div>
+      <div class="sheet new"><div class="sh"><span class="x">✕</span><b>Fill from last month</b><span class="ok">✓</span></div>
+        <div class="group">
+          <div class="r"><span style="color:#007aff">✓</span><span class="n">Shopping</span><span class="v">1.250.000</span></div>
+          <div class="r"><span style="color:#007aff">✓</span><span class="n">Restaurants</span><span class="v">900.000</span></div>
+          <div class="r"><span style="color:#007aff">✓</span><span class="n">Health</span><span class="v">450.000</span></div>
+          <div class="r"><span style="color:#007aff">✓</span><span class="n">Internet</span><span class="v">350.000</span></div>
+          <div class="r"><span style="color:#c7c7cc">○</span><span class="n" style="color:#8e8e93">Parking &amp; tolls</span><span class="v" style="color:#8e8e93">120.000</span></div>
+          <div class="r"><span style="color:#c7c7cc">○</span><span class="n" style="color:#8e8e93">Laundry</span><span class="v" style="color:#8e8e93">80.000</span></div>
+        </div>
+        <p style="font-size:12.5px;color:#8e8e93;margin:0 6px">4 budgets · Rp 2.950.000 a month. Each a month's figure; change any after on its row.</p>
+      </div></div></div>
+</div></div>
+
+<div class="place"><h2>Where each old part went</h2><div style="font-size:13.5px;line-height:1.7;color:#333;max-width:1100px">
+  Take-home row → the box's figure (tap ›). · Debt payments ⓘ, Goals, Budgeted, Unplanned → the box's four rows under one bar. · "Budgeted X of take-home, N% budgeted", "Over by" → the Unplanned row (turns orange and reads "Over by" when negative). · Edit budgets' rows → only budgeted categories listed; the rest through ＋ Add. · Amount / % and the unit (/mo, wk, 3wk…) → the budget sheet. · "Covers everything under it" (a parent) → the row's grey line. · "November only" overrides → the row's grey line and "this month". · Fill empty from last month → Fill from last month. · Last month / 3-month average → over the keyboard in the sheet, and on ＋ Add's rows. · ✎ Edit budgets button → gone (nothing left for it).
+</div></div>
+</body></html>

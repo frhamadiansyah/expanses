@@ -48,6 +48,8 @@ import { CardStatementPage } from '../features/cards/CardStatementPage';
 import { JointItemPage } from '../features/wallet/JointItemPage';
 import { WalletPage } from '../features/wallet/WalletPage';
 import { WalletReorderPage } from '../features/wallet/WalletReorderPage';
+import { UntilPaydayPage } from '../features/wallet/UntilPaydayPage';
+import { UntilPaydaySettingsPage } from '../features/wallet/UntilPaydaySettingsPage';
 import { ProgrammePage } from '../features/cards/ProgrammePage';
 import { ProgrammeCardPage } from '../features/cards/ProgrammeCardPage';
 import { ProgrammeExpiryPage } from '../features/cards/ProgrammeExpiryPage';
@@ -101,7 +103,6 @@ import { OneLinePage } from '../features/transactions/OneLinePage';
 import { newTransactionSearch } from '../features/transactions/new-search';
 import { statementSearch } from '../features/cards/statement-dates';
 import { trackOpeners } from './opened-from';
-import { MoneyFlowPage, moneyFlowSearch } from '../features/transactions/MoneyFlow';
 import { PasteListPage } from '../features/transactions/PasteListPage';
 import { ReceiptSplitPage } from '../features/transactions/ReceiptSplitPage';
 import { ReceiptSplitStartPage } from '../features/transactions/ReceiptSplitStartPage';
@@ -259,8 +260,6 @@ const routeTree = rootRoute.addChildren([
   // ordered here — asserted in `add-transaction.spec.ts` rather than trusted, since being wrong about it means
   // opening a receipt for a transaction called "new".
   createRoute({ getParentRoute: () => rootRoute, path: '/transactions/new', component: NewTransactionRoute, validateSearch: newTransactionSearch }),
-  // The Money flow box, on a screen of its own and sideways: "flow" is static too, so it beats `$transactionId`.
-  createRoute({ getParentRoute: () => rootRoute, path: '/transactions/flow', component: MoneyFlowPage, validateSearch: moneyFlowSearch }),
   // A list of purchases pasted as notes: "paste" is static too. `account` and `card` carry the form's Paid with.
   createRoute({
     getParentRoute: () => rootRoute,
@@ -398,6 +397,15 @@ const routeTree = rootRoute.addChildren([
   // Wallet's cards put in an order by hand, opened from its ⋯: a page of its own over the wallet, as Points is.
   // Nothing in the wallet's layout is a pattern under `/wallet`, so the static path is never read as a card.
   createRoute({ getParentRoute: () => rootRoute, path: '/wallet/reorder', component: WalletReorderPage }),
+  // Until payday (owner, 26 Nov 2026): the pot's own page, opened from Wallet's second page, and its settings from its ⋯.
+  createRoute({ getParentRoute: () => rootRoute, path: '/wallet/payday', component: UntilPaydayPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/wallet/payday/settings',
+    component: UntilPaydaySettingsPage,
+    // Opened from Wallet's box before it was set up, its ‹ says Wallet; from Until payday's ⋯, Until payday.
+    validateSearch: (search: Record<string, unknown>): { from?: 'wallet' } => (search.from === 'wallet' ? { from: 'wallet' } : {}),
+  }),
   // A card's pages, each pushed from its summary with ‹ back to it: the statement, this statement's points with the
   // purchases and the statement's own figure under them, and the settings with the card product, the earning rules
   // and the spend bonuses under them. Static last segments, so none is read as the wallet's `$cardId`.

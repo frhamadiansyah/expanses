@@ -795,3 +795,23 @@ export {
   SMALL_DEBT_SHARE_BPS,
   suggestMethod,
 } from './debts/payoff';
+export {
+  countsAgainstPot,
+  isPaydayDay,
+  isPaydayWeekend,
+  isSideIncome,
+  PAYDAY_WEEKENDS,
+  type PaydayDay,
+  type PaydayDayState,
+  paydayIn,
+  type PaydayRow,
+  type PaydaySettings,
+  type PaydayWeekend,
+  type PayPeriod,
+  payPeriodOf,
+  type PotAddition,
+  stripColumns,
+  untilPayday,
+  type UntilPayday,
+  withAddition,
+} from './payday/until-payday';

@@ -33,7 +33,8 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveAttribute('placeholder', 'Amount');
   await expect(sheet.getByLabel('Every')).toHaveValue('monthly');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
-  await expect(sheet.getByTestId('cap-spent')).toContainText('120.000');
+  // The figures to use ride over the keyboard while the Cap field has it.
+  await expect(page.getByRole('listbox', { name: 'Figures to use' }).getByRole('option', { name: 'Spent so far, 120.000' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Remove budget' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close' }).tap();
 

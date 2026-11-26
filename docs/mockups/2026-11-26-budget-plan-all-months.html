@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Budget plan all months</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --tint:#007aff; --track:#e5e5ea; --debt:#3c3c43; --goal:#2f6fdb; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1300px; line-height:1.5; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1200px; line-height:1.45; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:340px; min-height:66px; }
+  .phone { position:relative; width:340px; height:820px; background:#f2f2f7; border-radius:34px; padding:16px 14px 90px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 10px; } .head h3 { font-size:28px; margin:0; } .icons i { width:36px; height:36px; border-radius:50%; background:#fff; display:inline-flex; align-items:center; justify-content:center; font-style:normal; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin:0 4px 12px; } .month b { background:#e9e9ee; border-radius:16px; padding:6px 14px; font-weight:500; } .month span { font-size:18px; color:var(--ink2); }
+  .seg { display:flex; background:#e4e4e9; border-radius:10px; padding:2px; margin-bottom:12px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:600; color:#6e6e73; border-radius:8px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .panel { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:12px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); display:flex; justify-content:space-between; } .k span { letter-spacing:0; font-weight:500; font-size:12.5px; }
+  .fig { font-size:26px; font-weight:700; letter-spacing:-.02em; margin:2px 0 8px; }
+  .bar { height:6px; border-radius:3px; background:var(--track); overflow:hidden; margin:6px 0 4px; } .bar i { display:block; height:100%; }
+  .sbar { height:10px; border-radius:5px; background:var(--track); display:flex; gap:2px; overflow:hidden; margin-bottom:8px; } .sbar i { display:block; height:100%; }
+  .p { font-size:13px; color:var(--ink3); display:flex; justify-content:space-between; }
+  .lg { display:flex; align-items:center; gap:8px; font-size:14px; padding:6px 0; } .lg + .lg { border-top:.5px solid var(--hair); } .lg .n { flex:1; } .dot { width:8px; height:8px; border-radius:50%; }
+  .gh { font-size:12px; color:var(--ink3); text-transform:uppercase; letter-spacing:.04em; margin:6px 6px 6px; display:flex; justify-content:space-between; } .gh .act { text-transform:none; letter-spacing:0; color:var(--tint); font-size:14px; }
+  .group { background:#fff; border-radius:16px; overflow:hidden; margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:10px; padding:9px 14px; min-height:50px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .ic { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .r .n { flex:1; min-width:0; } .r .n small { display:block; font-size:12.5px; color:var(--ink3); } .r .v { text-align:right; font-variant-numeric:tabular-nums; } .r .v small { display:block; font-size:12px; color:var(--ink3); }
+  .chev { color:#c6c6c8; font-size:17px; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; top:120px; background:#f2f2f7; border-radius:22px 22px 0 0; padding:10px 14px; box-shadow:0 -6px 20px rgba(0,0,0,.14); }
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.3); }
+  .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; } .sh b { font-size:17px; } .sh .x, .sh .ok { width:32px; height:32px; border-radius:50%; background:#e4e4e9; display:flex; align-items:center; justify-content:center; font-size:14px; } .sh .ok { background:#1c1c1e; color:#fff; }
+  .tabbar { position:absolute; left:14px; right:14px; bottom:16px; height:58px; background:rgba(255,255,255,.95); border-radius:29px; box-shadow:0 4px 16px rgba(0,0,0,.1); display:flex; justify-content:space-around; align-items:center; font-size:18px; color:#8e8e93; } .tabbar .plus { width:40px; height:40px; border-radius:50%; background:#1c1c1e; color:#fff; display:flex; align-items:center; justify-content:center; }
+  .new { outline:2px solid #ff9500; outline-offset:2px; border-radius:10px; }
+  .foot { font-size:12.5px; color:var(--ink3); margin:-4px 8px 12px; line-height:1.4; }
+  .hist .r { min-height:42px; font-size:14px; }
+</style></head><body>
+<h1>Budget: Plan for every month, and a change that starts from a month</h1>
+<p class="sub">Two fixes. (1) The tabs move above the month, and the month arrows belong to Spending only: the Plan has no month, it is the plan going forward. (2) Today a budget is one figure for all time: changing Internet from 250.000 to 275.000 would also change what 2025 is compared against. Instead, a change starts from a month; months before keep the old figure. "Just this month" stays for one-off months. Invented figures.</p>
+
+<template id="tabs"><div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></template>
+<div class="place"><h2>The two tabs</h2><div class="row">
+  <div><p class="cap">Spending — has the month</p><p class="note">Tabs on top, then ‹ month ›. Each month is measured against the plan as it stood in that month.</p>
+    <div class="phone"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div>
+      <div class="seg new"><div class="on">Spending</div><div>Plan</div></div>
+      <div class="month"><span>‹</span><b>March 2025</b><span>›</span></div>
+      <div class="panel"><div class="k">LEFT TO SPEND <span>month ended</span></div><div class="fig">Rp 120.000</div><div class="bar"><i style="width:98%;background:var(--up)"></i></div><div class="p"><span>Spent 7.880.000 of 8.000.000</span></div></div>
+      <div class="gh"><span>Budgeted</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#e8f0fe">📶</span><span class="n">Internet<small>250.000 of 250.000</small></span><span class="v">0 left</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>4.700.000 of 4.500.000</small></span><span class="v" style="color:#b25000">200.000 over</span><span class="chev">›</span></div></div>
+      <p class="foot new" style="padding:4px">March 2025 is read against March 2025's plan: Internet 250.000, as it was then.</p>
+      <slot data-t="tabs"></slot></div></div>
+
+  <div><p class="cap">Plan — no month</p><p class="note">The plan from now on. A row that changed says since when. No month arrows: the same plan is shown whatever month Spending was on.</p>
+    <div class="phone"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div>
+      <div class="seg"><div>Spending</div><div class="on">Plan</div></div>
+      <div class="panel"><div class="k">TAKE-HOME <span>a month</span></div><div class="fig">Rp 26.500.000</div><div class="sbar"><i style="width:8%;background:var(--debt)"></i><i style="width:11%;background:var(--goal)"></i><i style="width:32%;background:var(--up)"></i></div>
+        <div class="lg"><span class="dot" style="background:var(--debt)"></span><span class="n">Debt payments ⓘ</span><span>2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--goal)"></span><span class="n">Goals</span><span>3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgeted</span><span>8.525.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span>12.875.000</span></div></div>
+      <div class="gh"><span>Budgets · 3</span><span class="act">＋ Add</span></div>
+      <div class="group"><div class="r new"><span class="ic" style="background:#e8f0fe">📶</span><span class="n">Internet<small>Since Jan 2026 · was 250.000</small></span><span class="v">275.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries</span><span class="v">5.000.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e8f0fe">⚡</span><span class="n">Electricity</span><span class="v">300.000<small>every 3 weeks</small></span><span class="chev">›</span></div></div>
+      <slot data-t="tabs"></slot></div></div>
+
+  <div><p class="cap">Changing Internet to 275.000</p><p class="note">The sheet asks from when: "This month on" by default, or another month. Earlier months keep 250.000. "Just this month" stays, for one month only.</p>
+    <div class="phone"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="scrim"></div>
+      <div class="sheet"><div class="sh"><span class="x">✕</span><b>Internet</b><span class="ok">✓</span></div>
+        <div class="seg"><div class="on">Amount</div><div>%</div></div>
+        <div class="group"><div class="r"><span class="n">Cap</span><span class="v">275.000</span></div><div class="r"><span class="n">Every</span><span class="v" style="color:#8e8e93">Month ›</span></div><div class="r new"><span class="n">Starting</span><span class="v" style="color:#007aff">January 2026 ›</span></div><div class="r"><span class="n">Just this month</span><span style="width:44px;height:26px;border-radius:13px;background:#e5e5ea;display:inline-block"></span></div></div>
+        <p class="foot">Before January 2026 Internet stays 250.000.</p>
+        <div class="gh"><span>History</span></div>
+        <div class="group hist new"><div class="r"><span class="n">From Jan 2026</span><span class="v">275.000</span></div><div class="r"><span class="n">Mar 2024 – Dec 2025</span><span class="v" style="color:#8e8e93">250.000</span></div></div>
+      </div></div></div>
+</div></div>
+
+<div class="place"><h2>Your example</h2><div style="font-size:13.5px;line-height:1.7;color:#333;max-width:1100px">
+  <b>Today:</b> a budget has one figure for all time. Set Internet to 275.000 and every month, 2025 too, is compared against 275.000 — March 2025 would show 25.000 left when it spent its 250.000. Only "Just this month" keeps a month apart.<br>
+  <b>After:</b> the change starts from the month chosen (January 2026). Spending in 2025 is still read against 250.000, 2026 against 275.000. The Plan tab shows the plan from now on, with "Since Jan 2026 · was 250.000" under the row. The take-home works the same way: a new figure starts from a month.
+</div></div>
+<script>for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));</script>
+</body></html>

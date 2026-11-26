@@ -85,7 +85,7 @@ import { asksAboutSetAside, SetAsideSheet } from '../goals/SetAsideQuestion';
 import { useShareCategoryIds } from './queries';
 import { WaitingBox } from './WaitingBox';
 import { Sheet } from '../../app/Sheet';
-import { SpendingReport } from './SpendingReport';
+import { type ReportKind, SpendingReport } from './SpendingReport';
 import { SidewaysTable } from './SidewaysTable';
 import { DesktopCashflow, type DeskRowHelpers } from './DesktopCashflow';
 import { DESK_SORT, type Selection, type SelectionAction, selectionReducer, sortDesk, waitingOrder } from './cashflow-desk-model';
@@ -301,8 +301,9 @@ export function TransactionsPage() {
     }
   });
   const [openCategory, setOpenCategory] = useState<string | null>(null);
-  // Money out or money in: the chart shows one at a time, and the categories under it follow.
-  const [kindChosen, setKind] = useState<'expense' | 'income'>('expense');
+  // The Overview's money flow, money out or money in: the chart shows one at a time, and the categories under it follow.
+  // It opens on the Overview each time Cashflow does; nothing is remembered.
+  const [kindChosen, setKind] = useState<ReportKind>('overview');
   // Photographing a receipt is one more way in to the queue; it lands on Review, where the draft it made waits.
   const scan = useScanReceipt();
   /*
@@ -399,7 +400,7 @@ export function TransactionsPage() {
   // A category opened on the chart is on one side of the ledger, and the chart shows that side while it is open.
   // …and a list filtered to Essential or Lifestyle was filtered from Income's last page, which stays on show.
   const need = inCategory ? undefined : search.need;
-  const kind: 'expense' | 'income' = inCategory ? (scope.kind as 'expense' | 'income') : need ? 'income' : kindChosen;
+  const kind: ReportKind = inCategory ? (scope.kind as 'expense' | 'income') : need ? 'income' : kindChosen;
   const needIds = useNeedCategoryIds(need);
   /** A category and everything under it: opening Property must show the rent booked to its child. */
   const scopeIds = (() => {
@@ -2031,8 +2032,8 @@ export function TransactionsPage() {
             grouping === 'category' ? (
               (() => {
                 // Gathering by category answers "what did the money go on", so it answers it for one
-                // direction at a time: the chart's own choice of money out or money in.
-                const groups = groupByCategory(shown.filter((row) => row.type === kind));
+                // direction at a time: the chart's own choice of money out or money in. The Overview shows both.
+                const groups = groupByCategory(kind === 'overview' ? shown : shown.filter((row) => row.type === kind));
                 // Signed: a category whose refunds outweigh what it spent comes to less than nothing, and takes that off the whole.
                 const whole = groups.reduce((sum, group) => sum + group.totalMinor, 0);
                 return groups.map((group) => {

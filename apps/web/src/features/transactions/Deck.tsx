@@ -13,6 +13,7 @@ export function Deck({
   labels,
   frame = (pages) => pages,
   handle,
+  bleed,
   children,
 }: {
   page: number;
@@ -25,6 +26,11 @@ export function Deck({
    * short bars and the current page's bar is the handle; the chart itself is left to its own taps.
    */
   handle?: DeckHandle;
+  /**
+   * How far the pages reach past the card's padding on each side, in px, when it is not the 12 px a `Card` has: Wallet's
+   * box is a `Panel`, whose rows run edge to edge of it (`ROW_PAD_X`).
+   */
+  bleed?: number;
   children: ReactNode[];
 }) {
   const deck = useRef<HTMLDivElement>(null);
@@ -88,11 +94,17 @@ export function Deck({
          * with its page. Unpositioned, the bars' screen-reader line was placed against the page instead, and iOS WebKit
          * counted the third page's left edge as the page's width — Cashflow scrolled sideways onto blank ground.
          */
-        <div ref={deck} onScroll={onScroll} className="relative -mx-3 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="chart-deck">
+        <div
+          ref={deck}
+          onScroll={onScroll}
+          className={`relative ${bleed === undefined ? '-mx-3' : ''} flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+          style={bleed === undefined ? undefined : { margin: `0 -${bleed}px` }}
+          data-testid="chart-deck"
+        >
           {children.map((child, index) => (
             // The charts are fixed in order, so their position is the only name they have.
             // biome-ignore lint/suspicious/noArrayIndexKey: the pages are positional
-            <div key={index} className="w-full shrink-0 snap-center px-3">
+            <div key={index} className={`w-full shrink-0 snap-center ${bleed === undefined ? 'px-3' : ''}`} style={bleed === undefined ? undefined : { padding: `0 ${bleed}px` }}>
               {child}
             </div>
           ))}

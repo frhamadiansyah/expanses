@@ -1,6 +1,8 @@
 import { type BudgetLine, formatMinor, groupTypedAmount, isCountedRepeat, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
 import { type BudgetRow, clearBudgetOverride, followedBill, removeBudget, saveBudget, setBudgetOverride } from '@expanses/db';
 import { useState } from 'react';
+import { selectFigure } from '../../lib/caret';
+import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { useInvalidateAll } from '../../lib/queries';
@@ -8,7 +10,6 @@ import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SegmentedControl, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
 import { BUDGET_UNITS, type BudgetUnit, isWeeksUnit, perMonthPreview, repeatOfUnit, unitWord } from './frequency-form';
-import { FigureRow } from './budget-rows';
 import type { SpendHistory } from './budget-view';
 import { openForm, savedOf, setStart, setUnit, switchMode, switchMonth, takeFigure, typeFigure } from './cap-sheet-state';
 import { useBudgetMonth } from './queries';
@@ -16,10 +17,11 @@ import { type Dependant, keptWarning, type ShareBase } from './share-form';
 
 /**
  * The cap of one category: ✕ · its name · ✓. The cap, the unit it was typed in, and whether it is this month's alone;
- * then what the month has spent against it, and a way to take it off.
+ * then a way to take it off.
  *
- * Always opened for a known category, from its row. The Cap row has focus with its figure selected, so typing replaces
- * it; figures to start from — last month, the average, the month so far — are a tap each.
+ * Always opened for a known category, from its row. The Cap row has focus with its figure selected, so typing replaces it; figures to
+ * start from — last month, the average, the month so far — ride over the keyboard on a phone (as Paid with's banks do)
+ * and sit under the form on a desktop, a tap each (owner, 26 Nov 2026).
  */
 export function CapSheet({
   categoryId,
@@ -32,7 +34,6 @@ export function CapSheet({
   ready,
   lineOf,
   rowOf,
-  committed,
   onClose,
 }: {
   categoryId: string;
@@ -51,7 +52,6 @@ export function CapSheet({
   ready: boolean;
   lineOf: (id: string) => BudgetLine | undefined;
   rowOf: (id: string) => BudgetRow | undefined;
-  committed: Readonly<Record<string, number>>;
   onClose: () => void;
 }) {
   const { database, ws } = useApp();
@@ -62,6 +62,8 @@ export function CapSheet({
   const { mode, amount, frequency, thisMonthOnly } = form;
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // The figures ride the keyboard only while the Cap field has it.
+  const [capFocused, setCapFocused] = useState(false);
 
   // An override is always a month's figure; only the plan is typed in the unit it is thought of in.
   const unit: BudgetUnit = thisMonthOnly ? 'monthly' : frequency;
@@ -142,7 +144,8 @@ export function CapSheet({
           />
         </div>
       )}
-      <InsetGroup footer={!thisMonthOnly && !sharing && bill ? <span data-testid="cap-follows-bill">{`Counted on the ${bill.name} bill's dates`}</span> : undefined}>
+      {/* A week budget still counts on its bill's dates when it has one; the sheet no longer says so (owner, 26 Nov 2026). */}
+      <InsetGroup>
         {sharing ? (
           <TextRow
             key="share"
@@ -152,7 +155,7 @@ export function CapSheet({
             inputMode="decimal"
             hint={`= ${formatMinor(shareMinor, currency)} of ${base.label}`}
             autoFocus
-            onFocus={(e) => e.currentTarget.select()}
+            onFocus={(e) => selectFigure(e.currentTarget)}
             onChange={(e) => {
               const typed = e.target.value.replace(/[^\d.,]/g, '');
               setForm((was) => typeFigure(was, typed));
@@ -166,7 +169,11 @@ export function CapSheet({
             placeholder="Amount"
             inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
             autoFocus
-            onFocus={(e) => e.currentTarget.select()}
+            onFocus={(e) => {
+              setCapFocused(true);
+              selectFigure(e.currentTarget);
+            }}
+            onBlur={() => setCapFocused(false)}
             onChange={(e) => {
               const typed = groupTypedAmount(e.target.value, currency);
               setForm((was) => typeFigure(was, typed));
@@ -185,13 +192,29 @@ export function CapSheet({
         {!thisMonthOnly && !sharing && isWeeksUnit(unit) && !bill && (
           <TextRow label="Starts on" type="date" value={form.startsOn} onChange={(e) => setForm((was) => setStart(was, e.target.value))} />
         )}
-        {unit !== 'monthly' && <ReadOnlyRow label={counted ? monthName : 'Per month'} value={preview === null ? null : formatMinor(preview, currency)} />}
+        {/* A counted budget (day, week, every few weeks) shows no month figure here: the owner reads the month's count as
+            misleading beside the repeat (26 Nov 2026). Quarterly and yearly still show what they come to a month. */}
+        {unit !== 'monthly' && !counted && <ReadOnlyRow label="Per month" value={preview === null ? null : formatMinor(preview, currency)} />}
         {/* Only a cap that exists can be changed for one month: there is nothing to override before it. */}
         {row && <SwitchRow label="Just this month" checked={thisMonthOnly} onChange={(on) => setForm((was) => switchMonth(was, on, row, base, currency))} />}
       </InsetGroup>
 
+      {capFocused && !sharing && (
+        <KeyboardStrip
+          label="Figures to use"
+          cells={chips.map((chip) => ({
+            key: chip.key,
+            label: `${chip.label}, ${bareFigure(chip.minor, currency)}`,
+            caption: chip.label,
+            title: bareFigure(chip.minor, currency),
+            onPick: () => setForm((was) => takeFigure(was, chip.minor, currency)),
+          }))}
+        />
+      )}
+
+      {/* On a desktop, with no keyboard to ride, the same figures sit under the form. */}
       {chips.length > 0 && (
-        <section className="mb-[18px] w-full" data-testid="cap-chips">
+        <section className="mb-[18px] hidden w-full md:block" data-testid="cap-chips">
           <p className="mb-[6px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)] uppercase">Use a figure</p>
           <div className="flex flex-wrap gap-2">
             {chips.map((chip) => (
@@ -208,13 +231,6 @@ export function CapSheet({
             ))}
           </div>
         </section>
-      )}
-
-      {line && (
-        <InsetGroup>
-          <FigureRow label="Spent so far" value={formatMinor(line.totalMinor, currency)} dim testId="cap-spent" />
-          {committed[line.id] !== undefined && <FigureRow label="Of it, bills" value={formatMinor(committed[line.id]!, currency)} dim testId="cap-bills" />}
-        </InsetGroup>
       )}
 
       <ErrorBox error={error} />

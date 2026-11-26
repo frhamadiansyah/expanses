@@ -21,7 +21,7 @@ import { daysLeft, findLine } from './budget-view';
 import { TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { CategoryPeek, TONE_COLOUR } from './CategoryPeek';
-import { useBudgets, useBudgetSheet, useCommittedBills, useSpendingHistory } from './queries';
+import { useBudgets, useBudgetSheet, useSpendingHistory } from './queries';
 import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { macV2 } from '../../ui/mac-detail';
@@ -112,7 +112,6 @@ export function DesktopBudget() {
   const sheetQuery = useBudgetSheet(month);
   const sheet = sheetQuery.data;
   const budgets = useBudgets(month).data;
-  const committed = useCommittedBills().data ?? {};
   // A budget is typed in the workspace's own money, and not before its row has been read (as Edit budgets).
   const openBook = useOpenBook();
   const planCurrency = openBook?.baseCurrency ?? ws.baseCurrency;
@@ -485,7 +484,6 @@ export function DesktopBudget() {
           ready={planReady}
           lineOf={(id) => findLine(sheet.lines, id)}
           rowOf={storedOf}
-          committed={committed}
           onClose={() => setOpen(null)}
         />
       )}

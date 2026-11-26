@@ -136,6 +136,11 @@
   /* The faint green ring round a paid ✓ while its bubble is open. */
   --ph-up-ring: rgb(36 138 61 / 0.22);
 
+  /* Until payday's day strip (owner, 26 Nov 2026): a day spent within its share, a day over it, a day still to come. */
+  --ph-day-under: #cdebd6;
+  --ph-day-over: #f6b8b1;
+  --ph-day-ahead: #efeff4;
+
   /*
    * The wide screen's sidebar (Mac sidebar A): a Mac source list's light grey, its selected row a faint grey fill, its
    * hover fainter still. `--ph-side-top` is the room above the workspace: the Mac app's window buttons sit there.
@@ -255,6 +260,9 @@
     --ph-bubble-alarm: #ff6961;
     --ph-bubble-shadow: 0 8px 24px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.12);
     --ph-up-ring: rgb(48 209 88 / 0.3);
+    --ph-day-under: #1f5a32;
+    --ph-day-over: #7a2a24;
+    --ph-day-ahead: #2c2c2e;
 
     /* The owner rings as iOS lifts the same hues for a dark ground. */
     --owner-blue: #0a84ff;

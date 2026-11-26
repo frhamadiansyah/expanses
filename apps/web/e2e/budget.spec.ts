@@ -45,10 +45,10 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   await expect(page.getByTestId('needs-a-look')).toContainText(/−Rp\s200\.000/);
   await expect(page.getByTestId('left-to-spend').getByRole('img')).toHaveAccessibleName(/^Rp\s200\.000 over budget by$/);
 
-  // Its name opens the side peek, and Edit budget its cap: what was spent against it, read back.
+  // Its name opens the side peek, and Edit budget its cap: what was spent against it is a figure to use.
   const sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('300.000');
-  await expect(sheet.getByTestId('cap-spent')).toContainText('500.000');
+  await expect(sheet.getByRole('button', { name: 'Spent so far, 500.000' })).toBeVisible();
 });
 
 test('every spending category can be budgeted on Edit budgets, capped or not', async ({ page }) => {

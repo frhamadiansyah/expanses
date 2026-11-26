@@ -126,6 +126,8 @@ test('the month’s chart leads the list, and a category opens inside the ring',
   // The chart sits above the list, on the same page: no view to switch to.
   const chart = page.getByTestId('spending-report');
   await expect(chart).toBeVisible();
+  // The card opens on Overview; the ring is Expense's.
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
 
   // The month is moved from the chart itself, and the list follows it.
   const thisMonth = await chart.getByTestId('chart-month').textContent();
@@ -215,6 +217,7 @@ test('the chart card keeps its height when the month is read the other way', asy
   await page.goto('/transactions');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   const card = page.getByTestId('spending-report').locator('section').first();
   const ring = card.locator('svg[role="img"]').first();
   await expect(ring).toBeVisible();
@@ -242,6 +245,7 @@ test('Cashflow never scrolls sideways: whatever the chart card places is placed 
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '20000000' });
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Superindo', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '250000' });
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   const deck = page.getByTestId('chart-deck');
   await expect(deck.locator('[data-testid="trend-bars"]')).toHaveCount(1);
 
@@ -269,6 +273,7 @@ test('the chart card turns to the month over time, and a bar is read by tapping 
   await addTransaction(page, { description: 'Kopi Kenangan', paidWith: 'BCA Tahapan', category: 'Restaurants', amount: '40000' });
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   const chart = page.getByTestId('spending-report');
   const card = chart.locator('section').first();
   const ringHeight = (await card.boundingBox())!.height;
@@ -337,6 +342,7 @@ test('the list under the chart is padded like the top of the card', async ({ pag
   await addTransaction(page, { description: 'Kopi Kenangan', paidWith: 'BCA Tahapan', category: 'Restaurants', amount: '40000' });
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   const chart = page.getByTestId('spending-report');
   await chart.getByTestId('see-categories').click();
   await expect(chart.getByTestId('report-row')).toHaveCount(2);

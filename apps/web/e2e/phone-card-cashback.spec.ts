@@ -61,6 +61,7 @@ test('cashback into a credit card is Cashback & rewards: total spent drops, Groc
   const report = page.getByTestId('spending-report');
   await expect(report.getByTestId('period-total')).toContainText('245.000');
   await expect(report).not.toContainText(/after .* cashback/i);
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   await report.getByTestId('see-categories').click();
   const rows = report.getByTestId('report-row');
   await expect(rows.filter({ hasText: 'Household' })).toContainText('320.000');

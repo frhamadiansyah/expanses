@@ -1,7 +1,5 @@
 import { formatMinor, periodMonthOf } from '@expanses/core';
 import { useMonthStart } from '../workspaces/queries';
-import { listTransactionsIn } from '@expanses/db';
-import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { ArrowUpDown, Award, GalleryHorizontal, LayoutGrid, Layers, Plus, Settings, Sparkles, Store, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -10,23 +8,25 @@ import { itemOf, stepsToOpener } from '../../app/opened-from';
 import { usePhone, useSideways } from '../../app/use-phone';
 import { cx, Empty, Money } from '../../ui';
 import { CardStack, CornerButton, type CornerAction, heroFigure, InsetGroup, InsetRow, LargeTitle, Panel, ROW_PAD_X } from '../../ui/native';
-import { BalanceSpark } from '../accounts/BalanceSpark';
-import { balanceSeries, crossing, daysBefore } from '../accounts/balance-series';
-import { pocketsOf } from '../accounts/pockets';
 import { useHeldRates } from '../accounts/queries';
 import { sharedSections } from '../accounts/shared-accounts';
 import { billCurrencyOf } from '../bills/bill-view';
 import { useBillsInMonth } from '../debt-plan/queries';
 import { useSetAsideViews } from '../goals/queries';
 import { useOwnedTogether, useOwnerRings, useSharedNetWorth } from '../networth/queries';
+import { Deck, type DeckHandle } from '../transactions/Deck';
 import { BillsToPaySheet } from './BillsToPaySheet';
 import { DesktopWallet } from './DesktopWallet';
+import { PaydayHero, PaydayPrompt } from './UntilPaydayBox';
+import { daysLeftLine } from './until-payday-model';
+import { useUntilPayday } from './until-payday-queries';
 import { useWalletCards } from './useWalletCards';
 import { filteredCards, toggleFilter, walletBox, type WalletFilter, walletFilterSets } from './wallet-balance';
 import { jointKey } from './wallet-joint';
 import { walletAsideCredit, walletAsideMoney } from './wallet-model';
 import { WALLET_VIEW_LABELS, WALLET_VIEWS, changeWalletView, useWalletView } from './wallet-view';
 import { WalletCarousel, WalletGrid } from './WalletViews';
+import { openedFromPayday, takeWalletPage, WALLET_BOX_PAGES } from './wallet-deck';
 
 /** The ground a native screen is laid on, and the column a desktop reads it in. */
 function Screen({ children }: { children: ReactNode }) {
@@ -36,9 +36,6 @@ function Screen({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-/** How many days of history the Balance box's line is drawn over. */
-const SPARK_DAYS = 30;
 
 /**
  * One share of the Balance box: a dot in the line's own colour, what it is called, and its figure on the right. The
@@ -101,16 +98,19 @@ function SpendRow({
 /** A hairline between two of the box's rows, edge to edge of the box like the rows' tint. */
 const Hair = () => <div aria-hidden className="border-t-[0.5px] border-[var(--ph-hair)]" style={{ margin: `0 -${ROW_PAD_X}px` }} />;
 
-/** What the grid's header names a filter by. */
+/** What the cards' header names a filter by. */
 const FILTER_LABELS: Record<WalletFilter, string> = { spending: 'Spending money', cards: 'Outstanding on cards' };
+
+/** The box's page bars, as Cashflow's card draws them: a bar a page, the long one the page in view, with nothing to open. */
+const BOX_BARS: DeckHandle = { open: false, onToggle: () => undefined, what: () => undefined };
 
 /**
  * `/wallet` — everything money is spent from or owed on, as one Wallet stack. It is what the Accounts page and the
  * Cards tab were, folded into one place (owner, 23 Oct).
  *
- * At the top, the Balance box the Accounts page drew: what is left of the money kept for spending once goals have
- * had their share and the credit cards are paid, with the month behind it. The eye in the corner hides it — on this
- * device, remembered — and the stack moves up into its place. Then the cards, back to front: the bank accounts a
+ * At the top, one box of two pages (owner, 26 Nov 2026), swiped as Cashflow's card is: Balance, the page Wallet opens on —
+ * what is left of the money kept for spending once goals have had their share and the credit cards are paid, its rows
+ * filtering the cards under it — and Until payday, the pot's days left, opening its own page. Then the cards, back to front: the bank accounts a
  * debit card spends from, cash, digital wallets, and the credit cards in front (`walletMoney`, `walletCredit`) — or,
  * once ⋯ → Reorder cards has put them in an order by hand, that order, money and credit cards mixed (`walletOrder`). Every
  * card's band carries its figure — a balance, or what a credit card owes — unmasked. Then the points programmes the
@@ -142,7 +142,7 @@ export function WalletPage() {
 
 /** Wallet as the phone draws it — the stack, the grid, the carousel — and every wide screen's raised card over its page. */
 function StackWallet() {
-  const { database, ws } = useApp();
+  const { ws } = useApp();
   const navigate = useNavigate();
   const router = useRouter();
   const { cardId, accountId, itemId } = useParams({ strict: false }) as { cardId?: string; accountId?: string; itemId?: string };
@@ -162,8 +162,12 @@ function StackWallet() {
 
   // How the cards are laid out on this device: the pile, a grid, or one at a time (`wallet-view`).
   const view = useWalletView();
-  // The pile and the carousel are the cards and nothing else; the grid always has the Balance box over it.
-  const boxed = view === 'grid';
+  /*
+   * One box over the cards, whichever way they are laid out (owner, 26 Nov 2026), turning pages as Cashflow's card does:
+   * Balance first, the page Wallet opens on, and Until payday second. The cards stay under it as they were.
+   */
+  const [boxPage, setBoxPage] = useState(takeWalletPage);
+  const payday = useUntilPayday();
 
   /*
    * The Balance box: money kept for spending, less what goals have claimed of it, less what is outstanding on the
@@ -175,7 +179,7 @@ function StackWallet() {
   // This month's bills, as the Recurring page reads them — the workspace's month ("Month starts on"), each bill by the
   // bill month whose day falls inside it; read only while the box is on screen.
   const month = periodMonthOf(today, useMonthStart());
-  const monthBills = useBillsInMonth(boxed ? month : null, { workspaceMonth: true });
+  const monthBills = useBillsInMonth(openId === undefined ? month : null, { workspaceMonth: true });
   const billRows = (monthBills.data ?? []).map((row) => ({
     id: row.bill.id,
     name: row.bill.name,
@@ -207,38 +211,21 @@ function StackWallet() {
   const boxReady = boxRead && box.accounts > 0;
   const figures = box.balanceMinor !== null && box.spendingMinor !== null;
 
-  // Which of the box's rows the grid is filtered to: this visit's only, and only while the grid and its box are drawn.
+  // Which of the box's rows the cards are filtered to: this visit's only, and only while Balance is the page in view.
   const [filter, setFilter] = useState<WalletFilter | null>(null);
   const [billsOpen, setBillsOpen] = useState(false);
-  const filtering = boxed && boxReady && figures ? filter : null;
-  useEffect(() => {
-    if (!boxed) setFilter(null);
-  }, [boxed]);
+  const filtering = boxReady && figures && boxPage === 0 ? filter : null;
   const openBills = () => {
     setFilter(null);
     setBillsOpen(true);
   };
-  /** The money the box counts — a parent's pockets rather than the parent — so its line is drawn from the same money. */
-  const countedIds = money.flatMap((account) => {
-    const pockets = pocketsOf(account.id, book);
-    return pockets.length > 0 ? pockets.map((pocket) => pocket.id) : [account.id];
-  });
-  /** What moved in and out of that money each day: the ledger's own conversion, so the line needs no rate of its own. */
-  const flows = useQuery({
-    queryKey: ['wallet-flows', ws.workspaceId, today, countedIds.join(',')],
-    // Read only while the box is on screen: an open card's page and a hidden box draw no line.
-    enabled: accounts.isSuccess && openId === undefined && boxed,
-    queryFn: async () => {
-      const { transactions } = await listTransactionsIn(database, ws, { from: daysBefore(today, SPARK_DAYS), to: today });
-      const ids = new Set(countedIds);
-      return transactions.flatMap((transaction) => {
-        const minor = transaction.entries.reduce((sum, entry) => (ids.has(entry.accountId) ? sum + entry.amountBaseMinor : sum), 0);
-        return minor === 0 ? [] : [{ on: transaction.occurredOn, minor }];
-      });
-    },
-  });
-  const series = flows.data && box.balanceMinor !== null ? balanceSeries({ todayMinor: box.balanceMinor, today, days: SPARK_DAYS, flows: flows.data }) : null;
-  const crossed = series ? crossing(series) : null;
+  // The cards under the box, in whichever view: every card, or those of the Balance row pressed.
+  const shownCards = filteredCards(wallet, filtering, moneySet, creditSet);
+  const turnBox = (page: number) => {
+    setBoxPage(page);
+    // Turned to Until payday, the cards under the box are every card again.
+    if (page !== 0) setFilter(null);
+  };
 
   /*
    * The open card: one of the stack's, or a credit card or money switched off "For spending" (`aside`), raised the
@@ -336,70 +323,94 @@ function StackWallet() {
         )}
       </div>
       {/*
-       * Balance, and the two numbers it is made of, as one block: the figure, the month behind it, and the rows that
-       * are its legend. The goals are already subtracted in the first row. The grid's alone.
+       * The box: Balance, and the rows it is made of, as page 1 — the figure and the rows that are its legend, no line
+       * under it any more (owner, 26 Nov 2026); the goals are already subtracted in the first row. Page 2 is Until payday,
+       * which opens its own page when tapped, or asks to be set up. Swiped like Cashflow's card, with its page bars.
        */}
-      {!raised && boxed && boxReady &&
-        (box.balanceMinor !== null && box.spendingMinor !== null ? (
-          <Panel className="space-y-3" testId="wallet-balance">
-            <div>
-              <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
-              {/* One line, whatever the amount is: a figure that wraps reads as two figures where there is one. */}
-              <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]">
-                {box.estimated && <span className="text-[var(--ph-ink-3)]">≈ </span>}
-                {heroFigure(box.balanceMinor, ws.baseCurrency).text}
-              </p>
-            </div>
-            {series && <BalanceSpark series={series} currency={ws.baseCurrency} crossing={crossed} className="pt-1" />}
-            {/* Edge to edge, like its rows, and down to the box's foot so a filled row has no white strip under the last line. */}
-            <div className="border-t-[0.5px] border-[var(--ph-hair)]" style={{ margin: `0 -${ROW_PAD_X}px -${ROW_PAD_X - 3}px`, padding: `0 ${ROW_PAD_X}px` }}>
-              <SpendRow
-                colour="var(--ph-up)"
-                label="Spending money"
-                value={box.spendingMinor}
-                currency={ws.baseCurrency}
-                pressed={filtering === 'spending'}
-                tint="var(--ph-up-panel)"
-                dimmed={filtering !== null && filtering !== 'spending'}
-                onClick={() => setFilter((current) => toggleFilter(current, 'spending'))}
-                testId="wallet-spending-row"
-              />
-              <Hair />
-              <SpendRow
-                colour="var(--ph-alarm)"
-                label="Outstanding on cards"
-                value={-(box.cardsMinor ?? 0)}
-                currency={ws.baseCurrency}
-                pressed={filtering === 'cards'}
-                tint="var(--ph-alarm-panel)"
-                dimmed={filtering !== null && filtering !== 'cards'}
-                onClick={() => setFilter((current) => toggleFilter(current, 'cards'))}
-                testId="wallet-cards-row"
-              />
-              {box.bills.length > 0 && (
-                <>
-                  <Hair />
-                  <SpendRow
-                    colour="var(--ph-ink-3)"
-                    label="Bills still to pay"
-                    value={-(box.billsMinor ?? 0)}
-                    currency={ws.baseCurrency}
-                    dimmed={filtering !== null}
-                    onClick={openBills}
-                    testId="wallet-bills-row"
-                  />
-                </>
-              )}
-            </div>
-          </Panel>
-        ) : (
-          <Panel header="Balance" testId="wallet-balance">
-            <p className="text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
-              No {box.missing.join(', ')} rate yet, so what is left to spend cannot be worked out. Each card below is exact.
-            </p>
-          </Panel>
-        ))}
-      {billsOpen && !raised && boxed && (
+      {!raised && boxReady && (
+        <Panel testId="wallet-box" pad={false}>
+          {/* The row padding all round but the foot, where the page bars' own strip gives the air. */}
+          <div style={{ padding: `${ROW_PAD_X}px ${ROW_PAD_X}px 3px` }}>
+          <Deck page={boxPage} onPage={turnBox} labels={[...WALLET_BOX_PAGES]} handle={BOX_BARS} bleed={ROW_PAD_X}>
+            {[
+              box.balanceMinor !== null && box.spendingMinor !== null ? (
+                <div key="balance" className="space-y-3" data-testid="wallet-balance">
+                  <div>
+                    <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
+                    {/* One line, whatever the amount is: a figure that wraps reads as two figures where there is one. */}
+                    <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]">
+                      {box.estimated && <span className="text-[var(--ph-ink-3)]">≈ </span>}
+                      {heroFigure(box.balanceMinor, ws.baseCurrency).text}
+                    </p>
+                  </div>
+                  {/* Edge to edge, like its rows. */}
+                  <div className="border-t-[0.5px] border-[var(--ph-hair)]" style={{ margin: `0 -${ROW_PAD_X}px`, padding: `0 ${ROW_PAD_X}px` }}>
+                    <SpendRow
+                      colour="var(--ph-up)"
+                      label="Spending money"
+                      value={box.spendingMinor}
+                      currency={ws.baseCurrency}
+                      pressed={filtering === 'spending'}
+                      tint="var(--ph-up-panel)"
+                      dimmed={filtering !== null && filtering !== 'spending'}
+                      onClick={() => setFilter((current) => toggleFilter(current, 'spending'))}
+                      testId="wallet-spending-row"
+                    />
+                    <Hair />
+                    <SpendRow
+                      colour="var(--ph-alarm)"
+                      label="Outstanding on cards"
+                      value={-(box.cardsMinor ?? 0)}
+                      currency={ws.baseCurrency}
+                      pressed={filtering === 'cards'}
+                      tint="var(--ph-alarm-panel)"
+                      dimmed={filtering !== null && filtering !== 'cards'}
+                      onClick={() => setFilter((current) => toggleFilter(current, 'cards'))}
+                      testId="wallet-cards-row"
+                    />
+                    {box.bills.length > 0 && (
+                      <>
+                        <Hair />
+                        <SpendRow
+                          colour="var(--ph-ink-3)"
+                          label="Bills still to pay"
+                          value={-(box.billsMinor ?? 0)}
+                          currency={ws.baseCurrency}
+                          dimmed={filtering !== null}
+                          onClick={openBills}
+                          testId="wallet-bills-row"
+                        />
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div key="balance" data-testid="wallet-balance">
+                  <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
+                  <p className="mt-[6px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+                    No {box.missing.join(', ')} rate yet, so what is left to spend cannot be worked out. Each card below is exact.
+                  </p>
+                </div>
+              ),
+              <div key="payday" data-testid="wallet-payday">
+                {payday.view ? (
+                  <Link
+                    to="/wallet/payday"
+                    onClick={openedFromPayday}
+                    aria-label={`Until payday: ${daysLeftLine(payday.view.daysLeft)}, ${formatMinor(payday.view.leftMinor, payday.view.currency)} left, ${formatMinor(payday.view.dailyMinor, payday.view.currency)} a day`}
+                    className="ph-focus block rounded-[8px]" data-testid="wallet-payday-open">
+                    <PaydayHero view={payday.view} />
+                  </Link>
+                ) : (
+                  payday.ready && !payday.setUp && <PaydayPrompt onSetUp={openedFromPayday} />
+                )}
+              </div>,
+            ]}
+          </Deck>
+          </div>
+        </Panel>
+      )}
+      {billsOpen && !raised && (
         <BillsToPaySheet bills={box.bills} month={month} totalMinor={box.billsMinor ?? 0} currency={ws.baseCurrency} accounts={everything} onClose={() => setBillsOpen(false)} />
       )}
       {!raised && ready && wallet.length === 0 && (
@@ -416,11 +427,23 @@ function StackWallet() {
        * alone, with no pile over its page: the grid and the carousel are ways of reading the cards at rest, and
        * come back as soon as the card is put down.
        */}
-      {ready && (raised || (wallet.length > 0 && view === 'stack')) && (
+      {/* Under a filter, what the cards hold now and the way back to every card — over the pile, the grid or the carousel. */}
+      {ready && boxRead && wallet.length > 0 && !raised && filtering && (
+        <div className="flex items-baseline justify-between gap-3 px-[4px] pb-[6px]" data-testid="wallet-filter">
+          <h2 className="text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+            {FILTER_LABELS[filtering]} · {shownCards.length}
+          </h2>
+          <button type="button" onClick={() => setFilter(null)} className="ph-focus ph-tap text-[15px] leading-[20px] text-[var(--ph-tint)]">
+            Show all
+          </button>
+        </div>
+      )}
+      {/* The pile waits for the box over it, as the grid does, so it never jumps down under it. */}
+      {ready && (raised || (boxRead && wallet.length > 0 && view === 'stack')) && (
         <CardStack
           label="Cards"
           // An open card stands alone, from whichever view it was opened: the pile left over its page was clutter.
-          cards={raised ? [raised] : wallet}
+          cards={raised ? [raised] : shownCards}
           raised={raised?.key ?? null}
           onClose={close}
           onOpen={(key) => void navigate({ to: '/accounts/$accountId', params: { accountId: key } })}
@@ -428,23 +451,8 @@ function StackWallet() {
           <Outlet />
         </CardStack>
       )}
-      {ready && boxRead && wallet.length > 0 && !raised && view === 'grid' && (
-        <>
-          {/* Under a filter, what the grid holds now and the way back to every card. */}
-          {filtering && (
-            <div className="flex items-baseline justify-between gap-3 px-[4px] pb-[6px]" data-testid="wallet-filter">
-              <h2 className="text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
-                {FILTER_LABELS[filtering]} · {filteredCards(wallet, filtering, moneySet, creditSet).length}
-              </h2>
-              <button type="button" onClick={() => setFilter(null)} className="ph-focus ph-tap text-[15px] leading-[20px] text-[var(--ph-tint)]">
-                Show all
-              </button>
-            </div>
-          )}
-          <WalletGrid cards={filteredCards(wallet, filtering, moneySet, creditSet)} />
-        </>
-      )}
-      {ready && wallet.length > 0 && !raised && view === 'carousel' && <WalletCarousel cards={wallet} accounts={everything} />}
+      {ready && boxRead && wallet.length > 0 && !raised && view === 'grid' && <WalletGrid cards={shownCards} />}
+      {ready && boxRead && wallet.length > 0 && !raised && view === 'carousel' && <WalletCarousel cards={shownCards} accounts={everything} />}
       {/* A bank account's debit card rewards are set up from the account's Settings (`DebitRewardsGroup`), not from here. */}
       {/*
        * With separate tax IDs, the other members' shared items (joint-net-worth §8.2): listed under "Andi's, shared",

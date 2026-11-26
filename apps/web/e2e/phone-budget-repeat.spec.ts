@@ -47,11 +47,9 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
   const sheet = await openCapOf(page, 'Electricity');
   await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('weeks-3');
   await expect(sheet.getByLabel('Starts on')).toHaveValue('2026-11-25');
-  await sheet.getByLabel('Starts on').fill('2026-11-10');
-  await expect(sheet.getByText('November', { exact: true })).toBeVisible();
-  await expect(sheet).toContainText(/Rp\s?1\.000\.000/);
   await sheet.getByLabel('Starts on').fill('2026-11-03');
-  await expect(sheet).toContainText(/Rp\s?2\.000\.000/);
+  // No month figure on the sheet for a budget by weeks (owner, 26 Nov 2026).
+  await expect(sheet.getByText('In November', { exact: true })).toHaveCount(0);
   await shot(page, 'edit-sheet-every-3-weeks');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
