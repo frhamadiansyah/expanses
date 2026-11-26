@@ -28,7 +28,7 @@
   <div><p class="cap"><b>C</b> Running total vs last month</p><p class="note">A line of the month's total so far, with last month's line faint behind it to compare. Ends at today. <span class="pro">Shows "am I spending faster than last month".</span> <span class="con">A line, not bars.</span></p>
     <div class="card"><div class="t">Spent so far <b>Rp 8.400.000</b> · last month by now 7.600.000</div><svg id="c" width="312" height="170"></svg><div class="handle"><i></i><i></i><i class="on"></i></div></div></div>
 
-  <div><p class="cap"><b>D</b> Up to today, average line</p><p class="note">Like A, plus a thin dashed line at the daily average; days above it are full green, days below lighter. <span class="pro">See normal vs heavy days.</span> <span class="con">One more line on the chart.</span></p>
+  <div><p class="cap"><b>D</b> Up to today, average line</p><p class="note">Bars up to today, all one green, with a thin dashed line at the daily average: days above the line stand out by height alone. <span class="pro">See normal vs heavy days.</span> <span class="con">One more line on the chart.</span></p>
     <div class="card"><div class="t">Spent so far <b>Rp 8.400.000</b> · <span style="color:#8e8e93">avg 323.000 a day</span></div><svg id="d" width="312" height="170"></svg><div class="handle"><i></i><i></i><i class="on"></i></div></div></div>
 </div>
 <script>
@@ -57,7 +57,7 @@ function axis(svg,n,labels){labels.forEach(([i,t])=>el(svg,'text',{x:(i+0.5)*(W/
  const [x,y]=pt(25,run[25]).split(',');el(svg,'circle',{cx:x,cy:y,r:4,fill:'#1a9b4b'});
  axis(svg,n,[[0,'1'],[9,'10'],[19,'20'],[29,'30']]);})();
 // D average line
-(function(){const svg=document.getElementById('d');const n=26,bw=W/n-2.5;const avg=days.reduce((a,b)=>a+b,0)/26;days.forEach((v,i)=>{const h=v/max*(H-TOP);el(svg,'rect',{x:i*(W/n)+1,y:H-h,width:bw,height:h,rx:2.5,fill:'#1a9b4b','fill-opacity':v>avg?.9:.4});});
+(function(){const svg=document.getElementById('d');const n=26,bw=W/n-2.5;const avg=days.reduce((a,b)=>a+b,0)/26;days.forEach((v,i)=>{const h=v/max*(H-TOP);el(svg,'rect',{x:i*(W/n)+1,y:H-h,width:bw,height:h,rx:2.5,fill:'#1a9b4b','fill-opacity':.9});});
  const y=H-avg/max*(H-TOP);el(svg,'line',{x1:0,x2:W,y1:y,y2:y,stroke:'#8e8e93','stroke-dasharray':'4 3','stroke-width':1.2});
  axis(svg,n,[[0,'1'],[9,'10'],[19,'20'],[25,'26']]);})();
 </script>
