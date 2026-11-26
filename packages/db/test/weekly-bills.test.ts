@@ -100,7 +100,7 @@ describe('a bill that repeats every few weeks', () => {
     const row = (await monthlyBills(database, ws, '2026-11-01')).find((b) => b.id === token)!;
     expect(row).toMatchObject({ billMonth: '2026-11-03', state: 'upcoming', days: 2, payableMonths: ['2026-11-03'] });
     expect(row.window).toEqual({ month: '2026-11', opensOn: '2026-11-03', payBy: '2026-11-03' });
-    expect((await billDetail(database, ws, token, '2026-11-01')).weeks).toEqual({ everyWeeks: 3, startOn: '2026-11-03', nextDue: '2026-11-03', afterNext: '2026-11-24' });
+    expect((await billDetail(database, ws, token, '2026-11-01')).weeks).toMatchObject({ everyWeeks: 3, startOn: '2026-11-03', nextDue: '2026-11-03', afterNext: '2026-11-24', anchor: { kind: 'start', on: '2026-11-03' } });
   });
 
   it('keys each payment by its own day, so November holds two with neither paid twice', async () => {
@@ -110,7 +110,7 @@ describe('a bill that repeats every few weeks', () => {
     expect(await keysOf(database, token)).toEqual(['2026-11-03', '2026-11-24']);
 
     const detail = await billDetail(database, ws, token, '2026-11-25');
-    expect(detail.weeks).toEqual({ everyWeeks: 3, startOn: '2026-11-03', nextDue: '2026-12-15', afterNext: '2027-01-05' });
+    expect(detail.weeks).toMatchObject({ everyWeeks: 3, startOn: '2026-11-03', nextDue: '2026-12-15', afterNext: '2027-01-05', anchor: { kind: 'paid', on: '2026-11-24' } });
     expect(detail.history.map((r) => [r.month, r.state, r.paidOn, r.paidMinor])).toEqual([
       ['2026-11-24', 'paid', '2026-11-24', TOKEN],
       ['2026-11-03', 'paid', '2026-11-03', TOKEN],
@@ -225,9 +225,9 @@ describe('a bill that repeats every few weeks', () => {
     expect((await billDetail(database, ws, token, '2026-11-25')).history[0]).toMatchObject({ month: '2026-11-24', paidOn: '2026-11-24', payments: [{ id: bought, linked: true }] });
   });
 
-  it('is neither skipped nor paused', async () => {
+  it('is skipped by its day, never by a month, and paused from a day, never by months', async () => {
     const { database, ws, token } = await setup();
-    expect(await code(skipBill(database, ws, token, '2026-11'))).toBe('WEEKS_NO_SKIP');
+    expect(await code(skipBill(database, ws, token, '2026-11'))).toBe('WEEKS_SKIP_DAY');
     expect(await code(pauseBill(database, ws, token, '2027-01', '2026-11-25'))).toBe('WEEKS_NO_PAUSE');
   });
 

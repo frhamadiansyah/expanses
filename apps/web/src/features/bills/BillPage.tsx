@@ -1,5 +1,19 @@
 import { type BillWindow, dayMonth, formatMinor, isoDate, monthName, ordinal, periodicRepeat, weeklyRepeat, yearlyRepeat } from '@expanses/core';
-import { type BillHistoryRow, paymentBills, RecurringError, resumeBill, skipBill, undoBillPayments, unlinkPurchaseFromBill, unskipBill, type WeeklySchedule } from '@expanses/db';
+import {
+  type BillHistoryRow,
+  pauseWeeklyBill,
+  paymentBills,
+  RecurringError,
+  resumeBill,
+  resumeWeeklyBill,
+  skipBill,
+  undoBillPayments,
+  unlinkPurchaseFromBill,
+  unpauseWeeklyBill,
+  unresumeWeeklyBill,
+  unskipBill,
+  type WeeklySchedule,
+} from '@expanses/db';
 import { undoPaymentQuestion } from './undo-payment';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { Check, Circle, Pause, Pencil, Play, SkipForward } from 'lucide-react';
@@ -10,10 +24,24 @@ import { useBack } from '../../app/BackHeader';
 import { useFrom, useFromTransaction } from '../../app/from-search';
 import { moneyHolders, useAccounts, useInvalidateAll, useMemberPayers } from '../../lib/queries';
 import { cx, ErrorBox, Money } from '../../ui';
-import { UndoToast } from '../../ui/UndoToast';
+import { type ToastIcon, UndoToast } from '../../ui/UndoToast';
 import { ActionButtons, type GroupChild, InsetGroup, InsetRow, LargeTitle, Panel, PushedTitle, ReadOnlyRow, type RoundAction, SCREEN, toneClass } from '../../ui/native';
 import { CategoryIcon } from '../categories/CategoryIcon';
-import { billCurrencyOf, heroLineOf, pillOf, weekdayDayMonth, weeklyDueWords, weeklyHeroLine, weeksWords } from './bill-view';
+import {
+  billCurrencyOf,
+  heroLineOf,
+  pauseSpanNote,
+  pauseSpanWords,
+  pillOf,
+  weekdayDayMonth,
+  weeklyDueWords,
+  weeklyHeroLine,
+  weeklyPaidNote,
+  weeklyPausedLines,
+  weeklySkippedText,
+  weeklyWhyLine,
+  weeksWords,
+} from './bill-view';
 import { usePaidFromLabels } from './PaidFromSheet';
 import { PauseSheet } from './PauseSheet';
 import { PaySheet } from './PaySheet';
@@ -79,6 +107,8 @@ export function BillPage({ billId }: { billId: string }) {
   // The paid month whose sheet is open: its payments, to open or to undo.
   const [paidOpen, setPaidOpen] = useState<{ title: string; month: string; payments: { id: string; paidMinor: number | null; paidCurrency: string | null; linked: boolean }[] } | null>(null);
   const [justPaid, setJustPaid] = useState<JustPaid | null>(null);
+  // A bill by weeks' one-tap Skip, Pause or Resume (2026-11-26), with the Undo that takes it back.
+  const [stopped, setStopped] = useState<{ icon: ToastIcon; text: string; undo: () => Promise<void> } | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   // A stopped bill's own page turns into this: gone from the list, but its history is still there if anyone asks.
@@ -96,8 +126,10 @@ export function BillPage({ billId }: { billId: string }) {
   if (!detail.data) return <ErrorBox error={detail.error} />;
 
   const { bill, history, bookName } = detail.data;
-  // A bill by weeks (2026-11-25): its own hero line and list of dates; no months to skip or pause.
+  // A bill by weeks (2026-11-25): its own hero line and list of dates. Skipped by its date and paused from today, each
+  // in one tap with Undo (2026-11-26); no months to skip or pause.
   const weeks = detail.data.weeks ?? null;
+  const weeksPaused = weeks?.pausedSince != null;
   const account = accounts.find((a) => a.id === bill.moneyAccountId);
   const currency = billCurrencyOf(bill, accounts, ws.baseCurrency);
   const hero = heroLineOf(bill, windowLine(bill.window));
@@ -134,9 +166,50 @@ export function BillPage({ billId }: { billId: string }) {
     }
   }
 
+  /** One tap on a bill by weeks, then the toast whose Undo takes it back. */
+  async function stop(run: () => Promise<{ icon: ToastIcon; text: string; undo: () => Promise<void> }>) {
+    setError(null);
+    try {
+      const done = await run();
+      await invalidate();
+      setJustPaid(null);
+      setStopped(done);
+    } catch (e) {
+      setError(e);
+    }
+  }
+
+  async function undoStop() {
+    if (!stopped) return;
+    const { undo: takeBack } = stopped;
+    setStopped(null);
+    await act(takeBack);
+  }
+
+  const weeklySkip = (day: string) =>
+    void stop(async () => {
+      await skipBill(database, ws, bill.id, day);
+      return { icon: 'skipped', text: weeklySkippedText(bill.name, day), undo: () => unskipBill(database, ws, bill.id, day) };
+    });
+  const weeklyPause = () =>
+    void stop(async () => {
+      const from = await pauseWeeklyBill(database, ws, bill.id, today);
+      return { icon: 'paused', text: `${bill.name} paused`, undo: () => unpauseWeeklyBill(database, ws, bill.id, from) };
+    });
+  const weeklyResume = () =>
+    void stop(async () => {
+      const from = await resumeWeeklyBill(database, ws, bill.id, today);
+      return { icon: 'resumed', text: `${bill.name} resumed`, undo: async () => (from ? unresumeWeeklyBill(database, ws, bill.id, from) : undefined) };
+    });
+
   const actions: RoundAction[] = weeks
     ? [
         { key: 'pay', label: 'Pay', glyph: <Check size={20} aria-hidden />, run: () => setPaying(true) },
+        // While paused nothing is due, so Skip stays in its place but cannot be pressed (owner, 26 Nov 2026).
+        { key: 'skip', label: 'Skip', glyph: <SkipForward size={20} aria-hidden />, disabled: weeksPaused || weeks.nextDue === null, run: () => weeks.nextDue && weeklySkip(weeks.nextDue) },
+        weeksPaused
+          ? { key: 'resume', label: 'Resume', glyph: <Play size={20} aria-hidden />, run: weeklyResume }
+          : { key: 'pause', label: 'Pause', glyph: <Pause size={20} aria-hidden />, run: weeklyPause },
         { key: 'edit', label: 'Edit', glyph: <Pencil size={18} aria-hidden />, to: '/bills/$billId/edit', params: { billId } },
       ]
     : [
@@ -176,7 +249,9 @@ export function BillPage({ billId }: { billId: string }) {
             )}
           </p>
         </div>
-        {bill.amountMinor !== null ? (
+        {weeksPaused ? (
+          <p className="text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink-3)]">Paused</p>
+        ) : bill.amountMinor !== null ? (
           <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]">
             <Money minor={bill.amountMinor} currency={currency} />
           </p>
@@ -193,9 +268,17 @@ export function BillPage({ billId }: { billId: string }) {
           </p>
         )}
         {weeks ? (
-          <p className="tabular text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
-            {weeklyHeroLine(bill.amountMinor, weeks.everyWeeks, weeks.nextDue, (minor) => formatMinor(minor, currency), today)}
-          </p>
+          <>
+            <p className="tabular text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
+              {weeks.nextDue === null
+                ? weeklyPausedLines(weeks.pausedSince ?? today).status
+                : weeklyHeroLine(bill.amountMinor, weeks.everyWeeks, weeks.nextDue, (minor) => formatMinor(minor, currency), today)}
+            </p>
+            {/* Why the date is that day (rule C): N weeks after the last top-up, the skipped one or the day back. */}
+            <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="bill-why">
+              {weeks.nextDue === null ? weeklyPausedLines(weeks.pausedSince ?? today).why : weeklyWhyLine(weeks)}
+            </p>
+          </>
         ) : (
           <p className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
             {hero.lead && <span className={hero.tone === 'alarm' ? 'text-[var(--ph-alarm)]' : hero.tone === 'warn' ? 'text-[var(--ph-warn)]' : undefined}>{hero.lead}</span>}
@@ -215,6 +298,8 @@ export function BillPage({ billId }: { billId: string }) {
           onDone={() => setJustPaid(null)}
         />
       )}
+
+      {stopped && <UndoToast testId="weekly-stop" icon={stopped.icon} text={stopped.text} onUndo={() => void undoStop()} onDone={() => setStopped(null)} />}
 
       <ActionButtons actions={actions} />
 
@@ -266,6 +351,7 @@ export function BillPage({ billId }: { billId: string }) {
             return paidFrom ? paidName(paidFrom) : '';
           }}
           onOpen={(row) => setPaidOpen({ title: `${bill.name} · ${weekdayDayMonth(row.paidOn!)}`, month: row.month, payments: row.payments })}
+          onUnskip={(day) => setUnskipping({ month: day, title: weekdayDayMonth(day) })}
         />
       )}
 
@@ -340,6 +426,7 @@ export function BillPage({ billId }: { billId: string }) {
           }}
           onPaid={(ids, amountMinor, paidOn, month) => {
             setPaying(false);
+            setStopped(null);
             setJustPaid({ ids, amountMinor, paidOn, month });
             fromLink.done();
           }}
@@ -459,9 +546,11 @@ function HistoryRow({ position, fresh, title, value, onOpen }: GroupChild & { fr
 }
 
 /**
- * A bill by weeks' dates, newest first (owner's mockup, 25 Nov 2026): the one after next ("3 weeks after 15 Dec"), the
- * next one and how far it is, then every payment, ticked, with the account that paid it. A payment opens to be opened,
- * unlinked or undone, as a paid month does.
+ * A bill by weeks' dates, newest first (owner's mockups, 25 and 26 Nov 2026): the one after next ("3 weeks after 15 Dec"),
+ * the next one and how far it is — neither while paused, when nothing is due — then what happened to it, newest first:
+ * every payment, ticked, with the account that paid it (and how early or late it was), every date skipped with its amount
+ * struck through, and every pause as one line. A payment opens to be opened, unlinked or undone, as a paid month does; a
+ * skipped date opens to be unskipped.
  */
 function WeeklyDates({
   weeks,
@@ -474,6 +563,7 @@ function WeeklyDates({
   onAll,
   accountName,
   onOpen,
+  onUnskip,
 }: {
   weeks: WeeklySchedule;
   history: BillHistoryRow[];
@@ -485,14 +575,20 @@ function WeeklyDates({
   onAll: () => void;
   accountName: (row: BillHistoryRow) => string;
   onOpen: (row: BillHistoryRow) => void;
+  onUnskip: (day: string) => void;
 }) {
-  const due = weeklyDueWords(weeks.nextDue, today);
   const expected = amountMinor === null ? undefined : <Money minor={amountMinor} currency={currency} />;
-  const paid = all ? history : history.filter((row, index) => index < HISTORY_SHOWN || row.month === freshMonth);
-  return (
-    <div data-testid="bill-dates">
-      <InsetGroup header="Dates">
-        {[
+  // On one day, a payment above a skip above a pause, as the next date is worked out.
+  const events = [
+    ...history.map((row) => ({ key: `paid-${row.month}`, on: row.paidOn ?? row.month, rank: 2, fresh: freshMonth === row.month, row })),
+    ...weeks.skipped.map((day) => ({ key: `skip-${day}`, on: day, rank: 1, fresh: false, skipped: day })),
+    ...weeks.pauses.map((span) => ({ key: `pause-${span.from}`, on: span.from, rank: 0, fresh: false, span })),
+  ].sort((a, b) => b.on.localeCompare(a.on) || b.rank - a.rank);
+  const shown = all ? events : events.filter((event, index) => index < HISTORY_SHOWN || event.fresh);
+  const ahead =
+    weeks.nextDue === null || weeks.afterNext === null
+      ? []
+      : [
           <InsetRow
             key="after"
             testId="bill-date-after"
@@ -507,15 +603,51 @@ function WeeklyDates({
             testId="bill-date-next"
             icon={<Circle size={14} aria-hidden />}
             title={weekdayDayMonth(weeks.nextDue)}
-            subtitle={<span className={toneClass(due.tone)}>{due.text}</span>}
+            subtitle={<span className={toneClass(weeklyDueWords(weeks.nextDue, today).tone)}>{weeklyDueWords(weeks.nextDue, today).text}</span>}
             value={expected}
             valueTone="ink"
             chevron={false}
           />,
-          ...paid.map((row) => (
-            <PaidDateRow key={row.month} fresh={freshMonth === row.month} row={row} accountName={accountName(row)} currency={currency} onOpen={() => onOpen(row)} />
-          )),
-          ...(history.length > paid.length ? [<InsetRow key="all" title="See all" label="See all" action onClick={onAll} />] : []),
+        ];
+  return (
+    <div data-testid="bill-dates">
+      <InsetGroup header="Dates">
+        {[
+          ...ahead,
+          ...shown.map((event) =>
+            'row' in event ? (
+              <PaidDateRow
+                key={event.key}
+                fresh={event.fresh}
+                row={event.row}
+                accountName={accountName(event.row)}
+                note={weeklyPaidNote(event.row.paidOn ?? event.row.month, weeks.dueBefore)}
+                currency={currency}
+                onOpen={() => onOpen(event.row)}
+              />
+            ) : 'skipped' in event ? (
+              <InsetRow
+                key={event.key}
+                testId="bill-date-skipped"
+                icon={<SkipForward size={14} aria-hidden />}
+                title={weekdayDayMonth(event.skipped)}
+                subtitle="Skipped"
+                value={amountMinor === null ? undefined : <span className="text-[var(--ph-ink-3)] line-through"><Money minor={amountMinor} currency={currency} tone="none" /></span>}
+                valueTone="ink-3"
+                onClick={() => onUnskip(event.skipped)}
+              />
+            ) : (
+              <InsetRow
+                key={event.key}
+                testId="bill-date-paused"
+                icon={<Pause size={14} aria-hidden />}
+                title={pauseSpanWords(event.span.from, event.span.until)}
+                subtitle={pauseSpanNote(event.span.notDue)}
+                chevron={false}
+              />
+            ),
+          ),
+          ...(events.length > shown.length ? [<InsetRow key="all" title="See all" label="See all" action onClick={onAll} />] : []),
         ]}
       </InsetGroup>
     </div>
@@ -523,7 +655,15 @@ function WeeklyDates({
 }
 
 /** A payment of a bill by weeks: ticked, on its day, with what paid it. Just paid, it is washed in the tint as a fresh month is. */
-function PaidDateRow({ position, fresh, row, accountName, currency, onOpen }: GroupChild & { fresh: boolean; row: BillHistoryRow; accountName: string; currency: string; onOpen: () => void }) {
+function PaidDateRow({
+  position,
+  fresh,
+  row,
+  accountName,
+  note,
+  currency,
+  onOpen,
+}: GroupChild & { fresh: boolean; row: BillHistoryRow; accountName: string; note: string | null; currency: string; onOpen: () => void }) {
   return (
     <div data-new={fresh} className={cx(fresh && 'bg-[var(--ph-tint-panel)]')}>
       <InsetRow
@@ -532,7 +672,7 @@ function PaidDateRow({ position, fresh, row, accountName, currency, onOpen }: Gr
         icon={<Check size={15} strokeWidth={2.5} aria-hidden />}
         iconColour="var(--ph-up-ink)"
         title={weekdayDayMonth(row.paidOn!)}
-        subtitle={['Paid', accountName].filter(Boolean).join(' · ')}
+        subtitle={['Paid', accountName, note].filter(Boolean).join(' · ')}
         value={<Money minor={row.paidMinor ?? 0} currency={row.paidCurrency ?? currency} />}
         valueTone="ink-2"
         onClick={onOpen}

@@ -29,6 +29,21 @@ export async function billPausesExist(db: Db): Promise<boolean> {
   return exists;
 }
 
+const untilSeen = new WeakSet<object>();
+
+/**
+ * Whether migration 0135 has run: bill_pauses.until_on, the day a bill by weeks was resumed. Without it no bill by weeks
+ * is paused. Not declared on the drizzle table (a drizzle insert names every declared column, so a database stopped
+ * before 0135 could no longer pause a monthly bill): read and written by name, and only where the column is.
+ */
+export async function billPauseUntilExists(db: Db): Promise<boolean> {
+  if (untilSeen.has(db)) return true;
+  const rows = await db.values<[number]>(sql`SELECT 1 FROM pragma_table_info('bill_pauses') WHERE name = 'until_on'`);
+  if (rows.length === 0) return false;
+  untilSeen.add(db);
+  return true;
+}
+
 export const BILL_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**

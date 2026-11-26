@@ -112,3 +112,21 @@ export const WEEKLY_BILLS_MIN_APP_VERSION = '0.5.8';
  * phone saying 0.5.8 may not read it; every build that says 0.5.9 contains migration 0129 and Budget C.
  */
 export const BUDGET_REPEAT_MIN_APP_VERSION = '0.5.9';
+
+/**
+ * The first app version that reads Skip and Pause on a bill by weeks (2026-11-26): a skip keyed by the day skipped
+ * (bill_skips.month 'YYYY-MM-DD') and a pause keyed by the day it began, open until bill_pauses.until_on (migration
+ * 0135). An older build stores both rows as they come and reads neither for a bill by weeks: it would still show the
+ * skipped date as due and the paused bill as due, so the two phones would count Still to pay, Budget and Cashflow
+ * differently. It would also drop a pause's `untilOn` (a field it does not have), so once it updated it would read a
+ * resumed pause as still going on. So a bill by weeks is skipped or paused in a shared workspace only while every other
+ * phone in it says this version or later (`skipBill`, `pauseWeeklyBill`, refused with WEEKS_STOP_PHONES_BEHIND, naming
+ * them), and a linked device on an older build holds every change of this data version (migration 0135) until it updates.
+ *
+ * Ship order: every build that says 0.5.10 must contain migration 0135 and Skip and Pause by weeks.
+ *
+ * Left open, as for bills by weeks: a phone on an older build that joins a shared workspace after one of its weekly
+ * bills was skipped or paused shows those dates as due until it updates, and reads a pause resumed before it updated as
+ * going on until the next top-up is recorded (a top-up ends a pause by itself). Shared books hold two phones today.
+ */
+export const WEEKLY_STOPS_MIN_APP_VERSION = '0.5.10';
