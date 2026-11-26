@@ -16,8 +16,8 @@ async function daysAhead(page: Page, days: number) {
   return { month: date.getMonth() + 1, day: date.getDate(), iso: localIsoDate(date) };
 }
 
-/** An every-3-months bill whose first occurrence is on the month and day given. */
-async function addEveryThreeMonths(page: Page, name: string, at: { month: number; day: number }) {
+/** An every-3-months bill (or every `every` months) whose first occurrence is on the month and day given. */
+async function addEveryThreeMonths(page: Page, name: string, at: { month: number; day: number }, every?: number) {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '20000000' });
   await page.goto('/bills/new');
   await page.getByLabel('Name', { exact: true }).fill(name);
@@ -29,6 +29,7 @@ async function addEveryThreeMonths(page: Page, name: string, at: { month: number
   await expect(page.getByLabel('Months', { exact: true })).toHaveValue('3');
   await expect(page.getByLabel('Bill date')).toHaveCount(0);
   await expect(page.getByLabel('Month', { exact: true })).toHaveCount(0);
+  if (every) await page.getByLabel('Months', { exact: true }).selectOption(String(every));
   await page.getByLabel('Starting').selectOption(String(at.month));
   await page.getByLabel('Due by').selectOption(String(at.day));
   await page.getByRole('button', { name: 'Save' }).click();
@@ -66,4 +67,20 @@ test('an every-3-months bill far from its date is under Repeating bills, due on 
   const rubbish = page.getByTestId('yearly-bill-row').filter({ hasText: 'Rubbish' });
   await expect(rubbish).toContainText(`Due ${at.day} `);
   await expect(rubbish).toContainText('every 3 months');
+});
+
+test('every 6 months from a month just past: first owed six months on, not a year on (Mazda Service, 26 Nov 2026)', async ({ page }) => {
+  // Its starting month's day 40 days ago, on the 28th at most so every month has it.
+  const past = await daysAhead(page, -40);
+  const at = { month: past.month, day: Math.min(past.day, 28) };
+  await addEveryThreeMonths(page, 'Mazda Service', at, 6);
+  const [year, month] = (await todayIn(page)).split('-').map(Number) as [number, number];
+  // Six months after the starting month, in the year that lands in.
+  const first = new Date(year, month - 1 - (month < at.month ? 12 : 0) + (at.month - month) + 6, 1);
+  const longName = first.toLocaleString('en-GB', { month: 'long' });
+  await showRepeating(page);
+  const mazda = page.getByTestId('yearly-bill-row').filter({ hasText: 'Mazda Service' });
+  await expect(mazda).toContainText(`Due ${at.day} ${longName.slice(0, 3)}`);
+  await mazda.click();
+  await expect(page.getByTestId('bill-hero')).toContainText(`${longName} ${first.getFullYear()} bill`);
 });
