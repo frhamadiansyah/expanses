@@ -14,6 +14,8 @@ export interface FlowSourceInput {
   amountMinor: number;
   /** The category a tap opens: the key itself when left out, null for a set. */
   categoryId?: string | null;
+  /** Drawn first whatever its size: the salary (owner, 26 Nov 2026). */
+  first?: boolean;
 }
 
 /**
@@ -120,7 +122,7 @@ export function overviewFlow(
   options: OverviewFlowOptions,
 ): OverviewFlow {
   // Refunds larger than what was spent would be bars of negative height: a category or part below nought is left out.
-  const sourcesAll = sourcesIn.filter((source) => source.amountMinor > 0).sort((a, b) => b.amountMinor - a.amountMinor);
+  const sourcesAll = sourcesIn.filter((source) => source.amountMinor > 0).sort((a, b) => Number(Boolean(b.first)) - Number(Boolean(a.first)) || b.amountMinor - a.amountMinor);
   const spending = spendingIn
     .map((category) => {
       const parts: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };

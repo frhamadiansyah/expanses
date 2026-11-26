@@ -79,8 +79,8 @@ export function FlowChart({
   const perChar = font * 0.56;
   const bar = 6;
   const gap = 4;
-  // A title row over Income, and the right-hand names' room.
-  const top = flow.incomeMinor > 0 ? 15 : 3;
+  // A title row over Income, clear of the switch above the chart, and the right-hand names' room.
+  const top = flow.incomeMinor > 0 ? 26 : 6;
   const bottom = 2;
   const rightRoom = Math.min(100, Math.round(width * 0.3));
   const span = width - rightRoom - bar;
@@ -175,7 +175,8 @@ export function FlowChart({
       height - bottom - font * 0.4,
     );
   };
-  const halo = { stroke: 'var(--ph-surface)', strokeWidth: 3, paintOrder: 'stroke' as const, strokeLinejoin: 'round' as const };
+  // No outline round the words (owner, 26 Nov 2026): plain text, readable on the bands' pale fill.
+  const halo = {};
   const sourceYs = labelYs(0);
   const partNodes = flow.columns[2]!;
   const partYs = labelYs(2);

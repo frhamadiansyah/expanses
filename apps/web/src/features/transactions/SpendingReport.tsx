@@ -422,7 +422,7 @@ export function SpendingReport({
     overview && totals.data && incomeTrees && incomeTotals.data && needs && split.data
       ? overviewFlow(
           [
-            ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor })),
+            ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor, first: accounts.find((a) => a.id === node.id)?.systemKey === 'income.salary' })),
             ...incomeTrees.setGroups.map((group) => ({ key: `set:${group.set.id}`, name: group.set.name, amountMinor: group.tree.reduce((sum, node) => sum + node.totalMinor, 0), categoryId: null })),
           ],
           [
