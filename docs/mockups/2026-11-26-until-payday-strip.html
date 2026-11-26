@@ -105,11 +105,11 @@ function chart3() {
 }
 function chartS() {
   const d = document.createElement('div'); d.style.marginTop = '14px';
-  let h = '<div style="display:grid;grid-template-columns:repeat(15,1fr);gap:4px">';
+  let h = '<div style="display:grid;grid-template-columns:repeat(10,1fr);gap:5px">';
   for (let i = 0; i < N; i++) {
     const bg = i < TODAY ? (days[i] > 466000 ? '#f6b8b1' : '#cdebd6') : '#efeff4';
     const ring = i === TODAY - 1 ? 'box-shadow:0 0 0 2px #1c1c1e;' : '';
-    h += `<i style="display:block;height:26px;border-radius:5px;background:${bg};${ring}"></i>`;
+    h += `<i style="display:block;height:24px;border-radius:5px;background:${bg};${ring}"></i>`;
   }
   h += '</div><div class="split"><span>25 Nov</span><span>24 Dec</span></div>';
   d.innerHTML = h; return d;
