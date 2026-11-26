@@ -143,12 +143,46 @@ export function periodLabel(value: string): string {
   }
 }
 
-/** Every ISO week that touches a month, in order: what a week picker shows for that month. */
+/**
+ * Every ISO week that starts in a month — whose Monday falls in it — in order: what a week picker shows for that month.
+ * A week that starts in the month before is that month's, so each week is listed once, under the month it starts in.
+ */
 export function weeksOfMonth(month: string): Period[] {
   const { from, to } = monthRange(month);
   const weeks: Period[] = [];
-  for (let day = toDay(parsePeriod(weekOf(from))!.from!); day <= toDay(to); day += 7) {
-    weeks.push(parsePeriod(weekOf(fromDay(day)))!);
-  }
+  let day = toDay(parsePeriod(weekOf(from))!.from!);
+  if (day < toDay(from)) day += 7;
+  for (; day <= toDay(to); day += 7) weeks.push(parsePeriod(weekOf(fromDay(day)))!);
   return weeks;
+}
+
+/** The ready-made ranges a period picker offers beside its two dates. */
+export type QuickRange = 'last-7-days' | 'last-30-days' | 'last-3-months' | 'last-12-months' | 'this-year' | 'all';
+
+/**
+ * A ready-made range as a period string, ending on `today` and counting it: the last 7 days are today and the six
+ * before; the last 3 months start the day after the same date three months back (27 Aug – 26 Nov), a 31st landing
+ * on a shorter month's last day. This year starts on 1 January. All time is `all`.
+ */
+export function quickRange(choice: QuickRange, today: string): string {
+  const range = (from: string) => `${from}..${today}`;
+  const monthsBack = (n: number) => {
+    const month = addMonths(today.slice(0, 7), -n);
+    const day = Math.min(Number(today.slice(8, 10)), daysInMonth(Number(month.slice(0, 4)), Number(month.slice(5, 7))));
+    return fromDay(toDay(`${month}-${pad(day)}`) + 1);
+  };
+  switch (choice) {
+    case 'last-7-days':
+      return range(fromDay(toDay(today) - 6));
+    case 'last-30-days':
+      return range(fromDay(toDay(today) - 29));
+    case 'last-3-months':
+      return range(monthsBack(3));
+    case 'last-12-months':
+      return range(monthsBack(12));
+    case 'this-year':
+      return range(`${today.slice(0, 4)}-01-01`);
+    case 'all':
+      return 'all';
+  }
 }

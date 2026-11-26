@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePeriod, periodLabel, stepPeriod, weekOf, weeksOfMonth } from '../src/index';
+import { parsePeriod, periodLabel, quickRange, stepPeriod, weekOf, weeksOfMonth } from '../src/index';
 
 describe('parsePeriod', () => {
   it('reads a month', () => {
@@ -68,7 +68,44 @@ describe('weeks', () => {
     expect(weekOf('2027-01-01')).toBe('2026-W53');
   });
 
-  it('lists every week that touches a month', () => {
-    expect(weeksOfMonth('2026-09').map((week) => week.value)).toEqual(['2026-W36', '2026-W37', '2026-W38', '2026-W39', '2026-W40']);
+  it('lists the weeks that start in a month, not the one that started in the month before', () => {
+    // 1 Sep 2026 is a Tuesday: W36 began on 31 Aug, so it is August's.
+    expect(weeksOfMonth('2026-09').map((week) => week.value)).toEqual(['2026-W37', '2026-W38', '2026-W39', '2026-W40']);
+    expect(weeksOfMonth('2026-08').map((week) => week.value)).toEqual(['2026-W32', '2026-W33', '2026-W34', '2026-W35', '2026-W36']);
+    // A month starting on a Monday keeps its first week.
+    expect(weeksOfMonth('2027-02').map((week) => week.from)).toEqual(['2027-02-01', '2027-02-08', '2027-02-15', '2027-02-22']);
+    // The last week of December can run into the next year, and carries the old year's number.
+    expect(weeksOfMonth('2026-12').map((week) => week.value)).toEqual(['2026-W50', '2026-W51', '2026-W52', '2026-W53']);
+    expect(weeksOfMonth('2026-11').map((week) => `${week.from}..${week.to}`)).toEqual([
+      '2026-11-02..2026-11-08',
+      '2026-11-09..2026-11-15',
+      '2026-11-16..2026-11-22',
+      '2026-11-23..2026-11-29',
+      '2026-11-30..2026-12-06',
+    ]);
+  });
+});
+
+describe('quick ranges', () => {
+  it('end on today and count it', () => {
+    expect(quickRange('last-7-days', '2026-11-26')).toBe('2026-11-20..2026-11-26');
+    expect(quickRange('last-30-days', '2026-11-26')).toBe('2026-10-28..2026-11-26');
+    expect(quickRange('last-3-months', '2026-11-26')).toBe('2026-08-27..2026-11-26');
+    expect(quickRange('last-12-months', '2026-11-26')).toBe('2025-11-27..2026-11-26');
+    expect(quickRange('this-year', '2026-11-26')).toBe('2026-01-01..2026-11-26');
+    expect(quickRange('all', '2026-11-26')).toBe('all');
+  });
+
+  it('cross a year and a short month', () => {
+    expect(quickRange('last-7-days', '2026-01-03')).toBe('2025-12-28..2026-01-03');
+    // 31 May back three months is the last day of February; the range starts the day after.
+    expect(quickRange('last-3-months', '2026-05-31')).toBe('2026-03-01..2026-05-31');
+    expect(quickRange('this-year', '2026-01-01')).toBe('2026-01-01..2026-01-01');
+  });
+
+  it('are ranges the period reader takes', () => {
+    for (const choice of ['last-7-days', 'last-30-days', 'last-3-months', 'last-12-months', 'this-year'] as const) {
+      expect(parsePeriod(quickRange(choice, '2026-11-26'))?.kind).toBe('custom');
+    }
   });
 });

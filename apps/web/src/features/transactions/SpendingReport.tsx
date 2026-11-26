@@ -404,9 +404,6 @@ export function SpendingReport({
           )}
         </div>
       )}
-      {picking && onMonth && (
-        <PeriodPicker value={month} years={yearsSince(first.data ?? null)} onPick={onMonth} onClose={() => setPicking(false)} />
-      )}
       {/* The iOS segmented control, as every other either-or in the app is drawn. */}
       <SegmentedControl
         className="mt-5"
@@ -423,6 +420,11 @@ export function SpendingReport({
 
   return (
     <div className="space-y-4" data-testid="spending-report">
+      {/*
+        Out here rather than in the header: the header moves between the empty card and the ring as a period's totals
+        arrive, and a sheet inside it would be drawn afresh there, back on its first tab. A portal, so it sits nowhere.
+      */}
+      {picking && onMonth && <PeriodPicker value={month} years={yearsSince(first.data ?? null)} onPick={onMonth} onClose={() => setPicking(false)} />}
       <Unconverted missing={missing} currency={currency} />
       {open ? (
         // The same card as the month's, header and all: the ring sits where it sat, and the month is still stepped from here.
