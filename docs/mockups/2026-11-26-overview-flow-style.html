@@ -56,20 +56,20 @@ function draw(id,dark,noIncome){
   if(!noIncome){
   let yi=iP[0].y; SRC.forEach(([n,v,c],i)=>{const h=iP[0].h*v/TOT;band(X[0]+bar,sP[i].y,X[1],yi,sP[i].h,c,V.inc);yi+=h;});
   // income -> parts
-  yi=iP[0].y; PARTS.forEach(([n,pc,v,c],i)=>{const h=iP[0].h*v/TOT;band(X[1]+bar,yi,X[2],pP[i].y,pP[i].h,V.inc,c);yi+=h;});
+  yi=iP[0].y; PARTS.forEach(([n,pc,v,c],i)=>{const h=iP[0].h*v/TOT;if(i===3)band(X[1]+bar,yi,X[3],cP[6].y,cP[6].h,V.inc,c);else band(X[1]+bar,yi,X[2],pP[i].y,pP[i].h,V.inc,c);yi+=h;});
   } else {
   // sources straight into the parts: each source fills the parts top down in turn
   const src=SRC.map(([n,v,c],i)=>({c,y:sP[i].y,left:sP[i].h,k:sP[i].h/v}));const pl=PARTS.map(([n,pc,v],i)=>({y:pP[i].y,left:pP[i].h,k:pP[i].h/v}));
-  let si=0;for(let pi=0;pi<pl.length;pi++){let need=PARTS[pi][2];while(need>1e-9&&si<src.length){const take=Math.min(need,src[si].left/src[si].k);const hs=take*src[si].k,hp=take*pl[pi].k;band(X[0]+bar,src[si].y,X[2],pl[pi].y,hs,src[si].c,PARTS[pi][3]);src[si].y+=hs;src[si].left-=hs;pl[pi].y+=hp;need-=take;if(src[si].left<1e-6)si++;}}
+  let si=0;for(let pi=0;pi<pl.length;pi++){let need=PARTS[pi][2];while(need>1e-9&&si<src.length){const take=Math.min(need,src[si].left/src[si].k);const hs=take*src[si].k,hp=take*pl[pi].k;if(pi===3)band(X[0]+bar,src[si].y,X[3],cP[6].y+(pl[pi].y-pP[3].y)*cP[6].h/pP[3].h,hs,src[si].c,PARTS[pi][3]);else band(X[0]+bar,src[si].y,X[2],pl[pi].y,hs,src[si].c,PARTS[pi][3]);src[si].y+=hs;src[si].left-=hs;pl[pi].y+=hp;need-=take;if(src[si].left<1e-6)si++;}}
   }
   // parts -> categories
-  const used=pP.map(p=>p.y); CATS.forEach(([pi,n,v],i)=>{const col=V.cat[i];const hp=pP[pi].h*v/PARTS[pi][2];band(X[2]+bar,used[pi],X[3],cP[i].y,cP[i].h,PARTS[pi][3],col);used[pi]+=hp;});
+  const used=pP.map(p=>p.y); CATS.forEach(([pi,n,v],i)=>{if(pi===3)return;const col=V.cat[i];const hp=pP[pi].h*v/PARTS[pi][2];band(X[2]+bar,used[pi],X[3],cP[i].y,cP[i].h,PARTS[pi][3],col);used[pi]+=hp;});
   // bars
-  SRC.forEach(([n,v,c],i)=>node(X[0],sP[i].y,sP[i].h,c)); if(!noIncome) node(X[1],iP[0].y,iP[0].h,V.inc); PARTS.forEach(([n,pc,v,c],i)=>node(X[2],pP[i].y,pP[i].h,c)); CATS.forEach((x,i)=>node(X[3],cP[i].y,cP[i].h,V.cat[i]));
+  SRC.forEach(([n,v,c],i)=>node(X[0],sP[i].y,sP[i].h,c)); if(!noIncome) node(X[1],iP[0].y,iP[0].h,V.inc); PARTS.forEach(([n,pc,v,c],i)=>{if(i!==3)node(X[2],pP[i].y,pP[i].h,c);}); CATS.forEach((x,i)=>node(X[3],cP[i].y,cP[i].h,V.cat[i]));
   // labels: sources, Income and parts to the right of their bar; categories to the LEFT of theirs
   SRC.forEach(([n,v],i)=>label(X[0]+bar+5,sP[i].y+sP[i].h/2,n,'start'));
   if(!noIncome) label(X[1]+bar+5,iP[0].y+14,'Income');
-  PARTS.forEach(([n],i)=>label(X[2]-5,pP[i].y+pP[i].h/2,n,'end'));
+  PARTS.forEach(([n],i)=>{if(i!==3)label(X[2]-5,pP[i].y+pP[i].h/2,n,'end');});
   CATS.forEach(([pi,n],i)=>label(X[3]-5,cP[i].y+cP[i].h/2,n,'end'));
 }
 draw('f',false);draw('d',true);draw('n',false,true);
