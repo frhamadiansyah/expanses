@@ -108,7 +108,7 @@ const BOX_BARS: DeckHandle = { open: false, onToggle: () => undefined, what: () 
  *
  * At the top, one box of two pages (owner, 26 Nov 2026), swiped as Cashflow's card is: Balance, the page Wallet opens on —
  * what is left of the money kept for spending once goals have had their share and the credit cards are paid, its rows
- * filtering the cards under it — and Until payday, the pot's days left, opening its own page. Then the cards, back to front: the bank accounts a
+* filtering the cards under it — and Until payday, the pot's days left, opening its own page. Then the cards, back to front: the bank accounts a
  * debit card spends from, cash, digital wallets, and the credit cards in front (`walletMoney`, `walletCredit`) — or,
  * once ⋯ → Reorder cards has put them in an order by hand, that order, money and credit cards mixed (`walletOrder`). Every
  * card's band carries its figure — a balance, or what a credit card owes — unmasked. Then the points programmes the
@@ -200,7 +200,12 @@ export function WalletPage() {
   // Which of the box's rows the cards are filtered to: this visit's only, and only while Balance is the page in view.
   const [filter, setFilter] = useState<WalletFilter | null>(null);
   const [billsOpen, setBillsOpen] = useState(false);
-  const filtering = boxReady && figures && boxPage === 0 ? filter : null;
+  // The box is the grid's alone (owner, 26 Nov 2026): the pile and the carousel are the cards and nothing else.
+  const boxed = view === 'grid';
+  const filtering = boxed && boxReady && figures && boxPage === 0 ? filter : null;
+  useEffect(() => {
+    if (!boxed) setFilter(null);
+  }, [boxed]);
   const openBills = () => {
     setFilter(null);
     setBillsOpen(true);
@@ -313,7 +318,7 @@ export function WalletPage() {
        * under it any more (owner, 26 Nov 2026); the goals are already subtracted in the first row. Page 2 is Until payday,
        * which opens its own page when tapped, or asks to be set up. Swiped like Cashflow's card, with its page bars.
        */}
-      {!raised && boxReady && (
+      {!raised && boxed && boxReady && (
         <Panel testId="wallet-box" pad={false}>
           {/* The row padding all round but the foot, where the page bars' own strip gives the air. */}
           <div style={{ padding: `${ROW_PAD_X}px ${ROW_PAD_X}px 3px` }}>
@@ -424,12 +429,11 @@ export function WalletPage() {
           </button>
         </div>
       )}
-      {/* The pile waits for the box over it, as the grid does, so it never jumps down under it. */}
-      {ready && (raised || (boxRead && wallet.length > 0 && view === 'stack')) && (
+      {ready && (raised || (wallet.length > 0 && view === 'stack')) && (
         <CardStack
           label="Cards"
           // An open card stands alone, from whichever view it was opened: the pile left over its page was clutter.
-          cards={raised ? [raised] : shownCards}
+          cards={raised ? [raised] : wallet}
           raised={raised?.key ?? null}
           onClose={close}
           onOpen={(key) => void navigate({ to: '/accounts/$accountId', params: { accountId: key } })}
@@ -438,7 +442,7 @@ export function WalletPage() {
         </CardStack>
       )}
       {ready && boxRead && wallet.length > 0 && !raised && view === 'grid' && <WalletGrid cards={shownCards} />}
-      {ready && boxRead && wallet.length > 0 && !raised && view === 'carousel' && <WalletCarousel cards={shownCards} accounts={everything} />}
+      {ready && wallet.length > 0 && !raised && view === 'carousel' && <WalletCarousel cards={wallet} accounts={everything} />}
       {/* A bank account's debit card rewards are set up from the account's Settings (`DebitRewardsGroup`), not from here. */}
       {/*
        * With separate tax IDs, the other members' shared items (joint-net-worth §8.2): listed under "Andi's, shared",
