@@ -1,0 +1,80 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Wallet legend tap</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#248a3d; --upp:#ecfdf5; --alarm:#c6301f; --warn:#b25000; --chev:#c6c6c8; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#f2f2f7; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.5; }
+  .opt { margin-bottom:30px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:28px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 12px; max-width:760px; }
+  .pair { display:flex; gap:22px; align-items:flex-start; }
+  .lab { font-size:12px; color:#666; margin:0 0 6px; font-weight:600; letter-spacing:.04em; }
+  .panel { width:340px; background:#fff; border-radius:14px; padding:14px 16px 8px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); }
+  .fig { font-size:26px; line-height:32px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; margin-bottom:10px; }
+  .spark { height:46px; margin-bottom:10px; }
+  .rows { border-top:.5px solid var(--hair); padding-top:5px; }
+  .r { margin:0 -6px; padding:7px 6px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .hair { border-top:.5px solid var(--hair); }
+  .l { display:flex; align-items:center; gap:7px; }
+  .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+  .nm, .am { font-size:15px; line-height:20px; font-weight:500; }
+  .am { font-variant-numeric:tabular-nums; }
+  .rt { display:flex; align-items:center; gap:4px; }
+  .chev { font-size:17px; color:var(--chev); line-height:1; }
+  .dim .nm, .dim .am { color:var(--ink3); } .dim .dot { opacity:.5; }
+  .bold .nm, .bold .am { font-weight:600; }
+  .ck { width:15px; height:15px; display:inline-flex; align-items:center; justify-content:center; color:var(--ink3); }
+  .ck svg { width:15px; height:15px; }
+  .slot { width:15px; display:inline-block; }
+  .ring { width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .ring svg { width:11px; height:11px; color:#fff; }
+  .dslot { width:16px; display:inline-flex; justify-content:center; flex-shrink:0; }
+  .bar { box-shadow:inset 3px 0 0 var(--up); }
+  .guide { position:relative; }
+  .ghost { position:absolute; inset:0; pointer-events:none; }
+  .ln { position:absolute; top:0; bottom:0; width:0; border-left:1px dashed #ff3b30; }
+</style></head><body>
+<h1>Wallet: tapping Spending money without the row jumping</h1>
+<p class="sub">Today a tap makes the words and amount go bold (the text gets wider) and adds a ✓ to the right, which pushes the amount to the left. Each option keeps the text the same weight and leaves the amount where it is. The red dashed line marks where the amount ends before the tap, so you can see whether it moves. Invented figures.</p>
+
+<template id="top"><div class="k">BALANCE</div><div class="fig">Rp 18.240.000</div>
+<svg class="spark" width="308" height="46"><polyline points="0,34 40,30 80,36 120,22 160,26 200,14 240,20 280,10 308,12" fill="none" stroke="#248a3d" stroke-width="2"/></svg></template>
+
+<script>
+const CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// mode: now | a | b | c | d ; pressed: bool
+function panel(mode, pressed) {
+  const sp = { cls: '', bg: '', lead: '<span class="dot" style="background:var(--up)"></span>', tail: '' };
+  if (mode === 'now') { if (pressed) { sp.cls = 'bold'; sp.bg = 'var(--upp)'; sp.tail = `<span class="ck">${CK}</span>`; } }
+  if (mode === 'a') { if (pressed) sp.bg = 'var(--upp)'; }
+  if (mode === 'b') { sp.tail = pressed ? `<span class="ck">${CK}</span>` : '<span class="slot"></span>'; if (pressed) sp.bg = 'var(--upp)'; }
+  if (mode === 'c') { sp.lead = pressed ? `<span class="ring" style="background:var(--up)">${CK}</span>` : '<span class="dslot"><span class="dot" style="background:var(--up)"></span></span>'; if (pressed) sp.bg = 'var(--upp)'; }
+  if (mode === 'd') { if (pressed) { sp.bg = 'var(--upp)'; sp.cls = 'bar'; } }
+  const lead2 = (c) => mode === 'c' ? `<span class="dslot"><span class="dot" style="background:${c}"></span></span>` : `<span class="dot" style="background:${c}"></span>`;
+  const slot = mode === 'b' ? '<span class="slot"></span>' : '';
+  const dim = pressed ? 'dim' : '';
+  return `<div class="panel"><div>${document.getElementById('top').innerHTML}</div><div class="rows guide">
+    <div class="r ${sp.cls}" style="background:${sp.bg}"><span class="l">${sp.lead}<span class="nm">Spending money</span></span><span class="rt"><span class="am">Rp 12.480.000</span>${sp.tail}</span></div>
+    <div class="hair"></div>
+    <div class="r ${dim}"><span class="l">${lead2('var(--alarm)')}<span class="nm">Outstanding on cards</span></span><span class="rt"><span class="am">−Rp 3.920.000</span>${slot}</span></div>
+    <div class="hair"></div>
+    <div class="r ${dim}"><span class="l">${lead2('var(--warn)')}<span class="nm">Bills still to pay</span></span><span class="rt"><span class="am">−Rp 1.150.000</span><span class="chev">›</span></span></div>
+  </div></div>`;
+}
+const OPTS = [
+  ['now', 'Now', 'Tap: words and amount turn bold, ✓ appears on the right and pushes the amount left.'],
+  ['a', 'A', 'No ✓, no bold. Tapped row gets the soft green ground; the other rows go grey. The green ground alone says "showing these cards". Amount never moves.'],
+  ['b', 'B', 'Keep the ✓, but its space is always kept (empty until tapped), so the amount sits in the same place before and after. No bold.'],
+  ['c', 'C', 'The ✓ moves to the left: the green dot becomes a green circle with a white ✓. The amount on the right never moves. No bold.'],
+  ['d', 'D', 'Like A, plus a thin green line on the row\'s left edge, so the tapped row stands out a bit more. No ✓, no bold.'],
+];
+document.write(OPTS.map(([m, b, n]) => `<div class="opt"><p class="cap"><b>${b}</b>${m === 'now' ? 'Today' : ''}</p><p class="note">${n}</p><div class="pair"><div><p class="lab">BEFORE TAP</p><div id="${m}0">${panel(m, false)}</div></div><div><p class="lab">AFTER TAP</p><div id="${m}1">${panel(m, true)}</div></div></div></div>`).join(''));
+// red guide: where the Spending money amount ends before the tap, drawn on both panels
+addEventListener('load', () => { for (const [m] of OPTS) {
+  const a0 = document.querySelector(`#${m}0 .r .am`), p0 = document.querySelector(`#${m}0 .guide`);
+  const right = a0.getBoundingClientRect().right - p0.getBoundingClientRect().left;
+  for (const s of ['0', '1']) { const g = document.querySelector(`#${m}${s} .r`); const ln = document.createElement('div'); ln.className = 'ln'; ln.style.left = right + 'px'; g.style.position = 'relative'; const host = document.querySelector(`#${m}${s} .guide`); host.style.position='relative'; const box = document.createElement('div'); box.className='ghost'; box.style.height = g.offsetHeight + 'px'; box.style.top = g.offsetTop + 'px'; box.style.bottom='auto'; ln.style.left = (right) + 'px'; box.appendChild(ln); host.appendChild(box); }
+} });
+</script>
+</body></html>
