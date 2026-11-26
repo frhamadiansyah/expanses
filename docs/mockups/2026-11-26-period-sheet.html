@@ -14,52 +14,49 @@
   .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
   .body { flex:1; display:flex; flex-direction:column; }
   .step { display:flex; justify-content:space-between; align-items:center; margin:0 4px 10px; font-weight:600; font-size:14.5px; } .step span { color:#8e8e93; font-size:16px; font-weight:400; }
-  .g3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .g2 { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
-  .ch { background:#f2f2f6; border-radius:10px; text-align:center; padding:11px 0; font-size:14px; font-weight:500; }
+  .g3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .g2 { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; } .gq { display:grid; grid-template-columns:44px repeat(4,1fr); gap:8px; align-items:center; } .gq .yr { font-size:12.5px; color:#8e8e93; font-weight:600; } .chips { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; } .chip { background:#f2f2f6; border-radius:10px; height:36px; display:flex; align-items:center; justify-content:center; font-size:12.5px; } .chip.on { background:var(--ink); color:#fff; }
+  .ch { background:#f2f2f6; border-radius:10px; text-align:center; height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:14px; font-weight:500; }
   .ch.on { background:var(--ink); color:#fff; } .ch.fut { opacity:.35; } .ch small { display:block; font-size:11px; font-weight:400; opacity:.7; margin-top:1px; }
-  .wk { display:flex; justify-content:space-between; align-items:center; padding:0 12px; height:34px; border-radius:9px; font-size:14px; } .wk small { color:#8e8e93; font-size:12px; } .wk.on { background:var(--ink); color:#fff; } .wk.on small { color:#ffffffb0; } .wk.fut { opacity:.35; }
+  .wk { display:flex; justify-content:space-between; align-items:center; padding:0 12px; height:36px; border-radius:9px; font-size:14px; background:#f2f2f6; } .wks { display:grid; gap:5px; } .wk small { color:#8e8e93; font-size:12px; } .wk.on { background:var(--ink); color:#fff; } .wk.on small { color:#ffffffb0; } .wk.fut { opacity:.35; }
   .rows { background:#f6f6f8; border-radius:12px; overflow:hidden; }
-  .row { display:flex; justify-content:space-between; align-items:center; padding:0 14px; height:50px; font-size:15px; } .row + .row { border-top:1px solid #e5e5ea; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:0 14px; height:44px; font-size:15px; } .row + .row { border-top:1px solid #e5e5ea; }
   .pill { background:#e9e9ee; border-radius:8px; padding:6px 10px; font-size:14.5px; }
   .note { color:#8e8e93; font-size:13.5px; text-align:center; margin-top:auto; margin-bottom:12px; }
   .btn { margin-top:auto; background:var(--ink); color:#fff; border-radius:12px; text-align:center; padding:13px 0; font-weight:600; font-size:15px; }
   .hint { position:absolute; left:16px; right:16px; top:14px; font-size:11.5px; color:#fff; opacity:.85; }
 </style></head><body>
-<h1>Choose a period: every tab at the Month tab's height</h1>
-<p class="sub">The sheet keeps the Month tab's height on every tab, so switching tabs never makes it jump. Week fits by using slimmer rows (up to six weeks shown, as in a month that starts mid-week). Content sits at the top; the button for All and Custom sits at the bottom. Custom's From / To become two rows like the rest of the app (label left, date right), so nothing runs off the screen. Invented dates; today 26 Nov 2026.</p>
+<h1>Choose a period: every tab filled to the Month tab's shape</h1>
+<p class="sub">Every tab keeps the Month tab's height, and each fills the same block as Jan…Dec: <b>Week</b> lists the five weeks that start in the month (its last row lines up with Oct / Nov / Dec); <b>Quarter</b> shows four years of quarters in four rows; <b>Year</b> shows twelve years in the same 3 × 4 grid as months. <b>All</b> and <b>Custom</b> become one tab, <b>Range</b>: From / To rows, quick choices including All time, and the button at the bottom. Invented dates; today 26 Nov 2026.</p>
 
 <template id="head"><div class="grab"></div><div class="hd"><b>Choose a period</b><span class="x">✕</span></div></template>
 
 <div class="grid">
   <div><p class="cap">Week</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
-    <div class="seg"><div class="on">Week</div><div>Month</div><div>Quarter</div><div>Year</div><div>All</div><div>Custom</div></div>
+    <div class="seg"><div class="on">Week</div><div>Month</div><div>Quarter</div><div>Year</div><div>Range</div></div>
     <div class="body"><div class="step"><span>‹</span>November 2026<span>›</span></div>
-      <div class="wk"><span>26 Oct – 1 Nov</span><small>Week 44</small></div><div class="wk"><span>2 – 8 Nov</span><small>Week 45</small></div><div class="wk"><span>9 – 15 Nov</span><small>Week 46</small></div><div class="wk"><span>16 – 22 Nov</span><small>Week 47</small></div><div class="wk on"><span>23 – 29 Nov</span><small>Week 48</small></div><div class="wk fut"><span>30 Nov – 6 Dec</span><small>Week 49</small></div>
+      <div class="wks"><div class="wk"><span>2 – 8 Nov</span><small>Week 45</small></div><div class="wk"><span>9 – 15 Nov</span><small>Week 46</small></div><div class="wk"><span>16 – 22 Nov</span><small>Week 47</small></div><div class="wk on"><span>23 – 29 Nov</span><small>Week 48</small></div><div class="wk fut"><span>30 Nov – 6 Dec</span><small>Week 49</small></div></div>
     </div></div></div></div>
 
   <div><p class="cap">Month</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
-    <div class="seg"><div>Week</div><div class="on">Month</div><div>Quarter</div><div>Year</div><div>All</div><div>Custom</div></div>
+    <div class="seg"><div>Week</div><div class="on">Month</div><div>Quarter</div><div>Year</div><div>Range</div></div>
     <div class="body"><div class="step"><span>‹</span>2026<span>›</span></div>
       <div class="g3"><div class="ch">Jan</div><div class="ch">Feb</div><div class="ch">Mar</div><div class="ch">Apr</div><div class="ch">May</div><div class="ch">Jun</div><div class="ch">Jul</div><div class="ch">Aug</div><div class="ch">Sep</div><div class="ch">Oct</div><div class="ch on">Nov</div><div class="ch fut">Dec</div></div>
     </div></div></div></div>
 
   <div><p class="cap">Quarter</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
-    <div class="seg"><div>Week</div><div>Month</div><div class="on">Quarter</div><div>Year</div><div>All</div><div>Custom</div></div>
-    <div class="body"><div class="step"><span>‹</span>2026<span>›</span></div>
-      <div class="g2"><div class="ch">Q1<small>Jan – Mar</small></div><div class="ch">Q2<small>Apr – Jun</small></div><div class="ch">Q3<small>Jul – Sep</small></div><div class="ch on">Q4<small>Oct – Dec</small></div></div>
+    <div class="seg"><div>Week</div><div>Month</div><div class="on">Quarter</div><div>Year</div><div>Range</div></div>
+    <div class="body"><div class="step"><span>‹</span>2023 – 2026<span>›</span></div>
+      <div class="gq"><span class="yr">2023</span><div class="ch">Q1</div><div class="ch">Q2</div><div class="ch">Q3</div><div class="ch">Q4</div><span class="yr">2024</span><div class="ch">Q1</div><div class="ch">Q2</div><div class="ch">Q3</div><div class="ch">Q4</div><span class="yr">2025</span><div class="ch">Q1</div><div class="ch">Q2</div><div class="ch">Q3</div><div class="ch">Q4</div><span class="yr">2026</span><div class="ch">Q1</div><div class="ch">Q2</div><div class="ch">Q3</div><div class="ch on">Q4</div></div>
     </div></div></div></div>
 
   <div><p class="cap">Year</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
-    <div class="seg"><div>Week</div><div>Month</div><div>Quarter</div><div class="on">Year</div><div>All</div><div>Custom</div></div>
-    <div class="body"><div class="g3"><div class="ch">2024</div><div class="ch">2025</div><div class="ch on">2026</div></div></div></div></div></div>
+    <div class="seg"><div>Week</div><div>Month</div><div>Quarter</div><div class="on">Year</div><div>Range</div></div>
+    <div class="body"><div class="step"><span>‹</span>2015 – 2026<span>›</span></div><div class="g3"><div class="ch">2015</div><div class="ch">2016</div><div class="ch">2017</div><div class="ch">2018</div><div class="ch">2019</div><div class="ch">2020</div><div class="ch">2021</div><div class="ch">2022</div><div class="ch">2023</div><div class="ch">2024</div><div class="ch">2025</div><div class="ch on">2026</div></div></div></div></div></div>
 
-  <div><p class="cap">All</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
-    <div class="seg"><div>Week</div><div>Month</div><div>Quarter</div><div>Year</div><div class="on">All</div><div>Custom</div></div>
-    <div class="body"><p class="note" style="margin-top:20px">Everything, from the first transaction.</p><div class="btn">Show all time</div></div></div></div></div>
-
-  <div><p class="cap">Custom <span>(fixed: fits the screen)</span></p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
-    <div class="seg"><div>Week</div><div>Month</div><div>Quarter</div><div>Year</div><div>All</div><div class="on">Custom</div></div>
+  <div><p class="cap">Range <span>(All and Custom together)</span></p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
+    <div class="seg"><div>Week</div><div>Month</div><div>Quarter</div><div>Year</div><div class="on">Range</div></div>
     <div class="body"><div class="rows"><div class="row"><span>From</span><span class="pill">1 Nov 2026</span></div><div class="row"><span>To</span><span class="pill">26 Nov 2026</span></div></div>
+      <div class="chips"><span class="chip">Last 7 days</span><span class="chip">Last 30 days</span><span class="chip">Last 3 months</span><span class="chip">Last 12 months</span><span class="chip">This year</span><span class="chip">All time</span></div>
       <div class="btn">Show this period</div></div></div></div></div>
 </div>
 <script>for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));</script>
