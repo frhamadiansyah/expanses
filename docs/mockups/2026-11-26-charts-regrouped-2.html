@@ -1,0 +1,156 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Charts regrouped 2</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --alarm:#c6301f; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1300px; line-height:1.5; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1200px; line-height:1.45; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  .row { display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:340px; min-height:52px; }
+  .phone { position:relative; width:340px; height:1040px; background:#f2f2f7; border-radius:34px; padding:16px 14px 0; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 12px; } .head h3 { font-size:28px; margin:0; letter-spacing:-.01em; }
+  .icons { display:flex; gap:8px; } .icons i { width:36px; height:36px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:15px; color:var(--ink); }
+  .navt { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .navt .b { width:36px; height:36px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; color:var(--ink2); } .navt .t { font-weight:600; font-size:17px; }
+  .card { background:#fff; border-radius:18px; padding:14px 14px 12px; margin-bottom:14px; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .month span { color:var(--ink2); font-size:18px; padding:0 6px; } .month b { background:#f0f0f4; border-radius:16px; padding:6px 14px; font-size:15px; font-weight:500; }
+  .seg { display:flex; background:#e9e9ee; border-radius:10px; padding:2px; margin-bottom:10px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:500; color:var(--ink2); border-radius:8px; } .seg .on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .dashes { display:flex; justify-content:center; gap:5px; margin-top:8px; } .dashes i { height:5px; width:10px; border-radius:3px; background:#d1d1d6; } .dashes i.on { width:26px; background:#8e8e93; }
+  .k { font-size:11.5px; font-weight:600; letter-spacing:.07em; color:var(--ink3); } .fig { font-size:26px; font-weight:700; letter-spacing:-.02em; } .day { font-size:13.5px; color:var(--ink2); } .day b { color:var(--ink); }
+  .strip { display:grid; grid-template-columns:repeat(10,1fr); gap:4px; margin-top:10px; } .strip i { display:block; height:20px; border-radius:4px; }
+  .ends { display:flex; justify-content:space-between; font-size:11px; color:var(--ink3); margin-top:5px; }
+  .lr { display:flex; justify-content:space-between; align-items:center; font-size:14.5px; padding:10px 14px; margin:0 -14px; border-top:.5px solid var(--hair); }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:7px; } .chev { color:#c6c6c8; margin-left:4px; }
+  .sect { display:flex; justify-content:space-between; align-items:center; margin:4px 2px 8px; } .sect h4 { font-size:22px; margin:0; } .sect .tools { display:flex; gap:6px; } .sect .tools i { width:34px; height:28px; border-radius:8px; background:#e9e9ee; font-style:normal; font-size:12px; display:flex; align-items:center; justify-content:center; color:var(--ink2); }
+  .group { background:#fff; border-radius:16px; overflow:hidden; margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:11px; padding:0 14px; min-height:52px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .r .ic { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .r .n { flex:1; min-width:0; } .r .n small { display:block; font-size:12.5px; color:var(--ink3); } .r .v { font-variant-numeric:tabular-nums; } .neg { color:var(--alarm); } .pos { color:var(--up); }
+  .dh { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:.5px solid var(--hair); } .dh b { font-size:24px; font-weight:600; width:30px; } .dh span { flex:1; font-size:13px; color:var(--ink3); line-height:1.2; } .dh span strong { display:block; color:var(--ink); font-weight:600; font-size:14px; }
+  .gh { font-size:11.5px; font-weight:600; letter-spacing:.06em; color:var(--ink3); margin:4px 4px 6px; display:flex; justify-content:space-between; } .gh span { letter-spacing:0; font-weight:500; font-size:12px; }
+  .stack { position:relative; height:330px; margin-bottom:14px; }
+  .pl { position:absolute; left:0; right:0; height:200px; border-radius:16px; padding:14px 16px; color:#fff; font-weight:600; box-shadow:0 -2px 8px rgba(0,0,0,.12); }
+  .pl small { display:block; font-weight:500; opacity:.85; font-size:12px; margin-top:4px; }
+  .tabbar { position:absolute; left:14px; right:14px; bottom:16px; height:58px; background:rgba(255,255,255,.95); border-radius:29px; box-shadow:0 4px 16px rgba(0,0,0,.1); display:flex; justify-content:space-around; align-items:center; font-size:18px; color:#8e8e93; } .tabbar .plus { width:40px; height:40px; border-radius:50%; background:#1c1c1e; color:#fff; display:flex; align-items:center; justify-content:center; } .tabbar .on { background:#ececf0; border-radius:16px; padding:6px 14px; color:#3c3c43; }
+  .link { color:var(--tint); }
+  .new { outline:2px solid #ff9500; outline-offset:2px; }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+  .lg { display:flex; align-items:center; gap:8px; font-size:14px; padding:7px 0; } .lg + .lg { border-top:.5px solid var(--hair); } .lg .n { flex:1; } .lg .p { width:40px; text-align:right; color:var(--ink3); font-size:13px; font-variant-numeric:tabular-nums; } .lg .a { width:92px; text-align:right; font-variant-numeric:tabular-nums; }
+</style></head><body>
+<h1>Charts regrouped, full pages</h1>
+<p class="sub">Drawn on today's real screens: Cashflow's card (month, Expense/Income switch, chart, page bars) and Wallet (cards under the title). New parts outlined in orange. Invented figures; payday 25 Nov, today 14 Dec.</p>
+
+<div class="place"><h2>1 · Wallet — one box, two pages, the cards under it</h2>
+<p class="q">One box only. Like Cashflow's card, it turns pages with a swipe (the bars under it): page 1 Until payday, page 2 Balance. The cards stay under the box exactly as today (stack, grid or carousel). The pot's details — spending since payday, side income, the pot's settings — are not on Wallet: tapping the box opens its own page.</p>
+<div class="row">
+  <div><p class="cap">Wallet — page 1: Until payday</p><p class="note">The approved box. Swipe for Balance. Tap the box: Until payday's page.</p>
+    <div class="phone"><div class="head"><h3>Wallet</h3><div class="icons"><i>☰</i><i>✪</i><i>＋</i><i>⋯</i></div></div>
+      <div class="card new"><div class="k">11 DAYS LEFT UNTIL PAYDAY</div><div class="fig">Rp 4.600.000</div><div class="day"><b>Rp 418.000 a day</b> from today</div><div class="strip" data-strip></div><div class="ends"><span>25 Nov</span><span>24 Dec</span></div><div class="dashes"><i class="on"></i><i></i></div></div>
+      <div class="stack"><div class="pl" style="top:0;background:linear-gradient(120deg,#3b4fb8,#5a2ca0)">Bank A</div><div class="pl" style="top:52px;background:linear-gradient(120deg,#0a8fb8,#13b0c9)">E-wallet</div><div class="pl" style="top:104px;background:linear-gradient(120deg,#4a5568,#2d3748)">Card A<small>•••• 1234</small></div></div>
+      <div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span class="on">▭</span><span>◯</span></div></div></div>
+
+  <div><p class="cap">Wallet — page 2: Balance</p><p class="note">Swiped: today's Balance box, without its line. Its three rows still filter the cards under it.</p>
+    <div class="phone"><div class="head"><h3>Wallet</h3><div class="icons"><i>☰</i><i>✪</i><i>＋</i><i>⋯</i></div></div>
+      <div class="card" style="padding-bottom:0"><div class="k">BALANCE</div><div class="fig" style="margin-bottom:10px">Rp 18.240.000</div>
+        <div class="lr"><span><span class="dot" style="background:#248a3d"></span>Spending money</span><span>Rp 12.480.000<span class="chev">›</span></span></div>
+        <div class="lr"><span><span class="dot" style="background:#c6301f"></span>Outstanding on cards</span><span>−Rp 3.920.000<span class="chev">›</span></span></div>
+        <div class="lr" style="border-bottom:0"><span><span class="dot" style="background:#8e8e93"></span>Bills still to pay</span><span>−Rp 1.150.000<span class="chev">›</span></span></div>
+        <div class="dashes" style="padding-bottom:10px"><i></i><i class="on"></i></div></div>
+      <div class="stack"><div class="pl" style="top:0;background:linear-gradient(120deg,#3b4fb8,#5a2ca0)">Bank A</div><div class="pl" style="top:52px;background:linear-gradient(120deg,#0a8fb8,#13b0c9)">E-wallet</div><div class="pl" style="top:104px;background:linear-gradient(120deg,#4a5568,#2d3748)">Card A<small>•••• 1234</small></div></div>
+      <div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span class="on">▭</span><span>◯</span></div></div></div>
+
+  <div><p class="cap">Until payday — its own page (tap the box)</p><p class="note">Everything about the pot, scrolled: the box, spending since payday, side income with Add to the pot. ⋯ holds the settings (payday, pot).</p>
+    <div class="phone new"><div class="navt"><span class="b">‹</span><span class="t">Until payday</span><span class="b">⋯</span></div>
+      <div class="card"><div class="k">11 DAYS LEFT UNTIL PAYDAY</div><div class="fig">Rp 4.600.000</div><div class="day"><b>Rp 418.000 a day</b> from today</div><div class="strip" data-strip></div><div class="ends"><span>25 Nov</span><span>24 Dec</span></div></div>
+      <div class="gh">TODAY <span>120.000</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>Superindo · Bank A</small></span><span class="v neg">85.000</span></div><div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="n">Fuel cost<small>Pertamina · Bank A</small></span><span class="v neg">35.000</span></div></div>
+      <div class="gh">SPENT SINCE PAYDAY <span>9.400.000 of 14.000.000</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries</span><span class="v">3.600.000</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="n">Food &amp; beverage</span><span class="v">2.700.000</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="n">Fuel cost</span><span class="v">1.150.000</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#f3e8fd">🛍️</span><span class="n">Shopping</span><span class="v">1.250.000</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#f0f0f4">⋯</span><span class="n">5 more</span><span class="v">700.000</span><span class="chev">›</span></div></div>
+      <div class="gh">SIDE INCOME SINCE PAYDAY <span>kept apart</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#e3f4e8">💼</span><span class="n">Freelance &amp; consulting<small>3 Dec</small></span><span class="v pos">1.500.000</span></div><div class="r"><span class="n link">Add to the pot</span></div></div>
+    </div></div>
+</div></div>
+
+<div class="place"><h2>2 · Cashflow — Overview · Expense · Income inside the card, under the month</h2>
+<p class="q">The switch stays where it is today, inside the card under ‹ month ›, with Overview added first. Overview has two pages: the full money flow (income categories → Income → the three parts → spending categories), then the 50/30/20 three-part bar. Expense and Income keep today's pages; the bar moves from Income to Overview. The list under the card follows the switch.</p>
+<div class="row">
+  <div><p class="cap">Overview — page 1: money flow</p><p class="note">Complete now: where the income came from (left), the three parts and what is left (middle), the biggest spending (right).</p>
+    <div class="phone"><div class="head"><h3>Cashflow</h3><div class="icons"><i>⌕</i><i>P</i></div></div>
+      <div class="card"><div class="month"><span>‹</span><b>December 2026 ⌄</b><span>›</span></div><div class="seg new"><div class="on">Overview</div><div>Expense</div><div>Income</div></div>
+        <svg id="sankey" width="312" height="300"></svg><div class="dashes"><i class="on"></i><i></i></div></div>
+      <div class="sect"><h4>Transactions</h4><div class="tools"><i>▦</i><i>⋯</i></div></div>
+      <div class="group"><div class="dh"><b>14</b><span><strong>Sunday</strong>December 2026</span><span style="flex:none" class="v neg">Rp 120.000</span></div><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>Superindo · Bank A</small></span><span class="v neg">Rp 85.000</span></div><div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="n">Fuel cost<small>Pertamina · Bank A</small></span><span class="v neg">Rp 35.000</span></div></div>
+      <div class="tabbar"><span>↗</span><span class="on">⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></div></div>
+
+  <div><p class="cap">Overview — page 2: 50/30/20 bar</p><p class="note">The three-part bar as built (guide as soft zones behind it, trip kept apart under a line), now next to the flow it summarises.</p>
+    <div class="phone"><div class="head"><h3>Cashflow</h3><div class="icons"><i>⌕</i><i>P</i></div></div>
+      <div class="card"><div class="month"><span>‹</span><b>December 2026 ⌄</b><span>›</span></div><div class="seg"><div class="on">Overview</div><div>Expense</div><div>Income</div></div>
+        <div style="text-align:center;font-size:12.5px;color:#8e8e93;margin:4px 0 8px">Income <b style="color:#1c1c1e">Rp 26.500.000</b></div>
+        <div style="position:relative;height:30px;border-radius:8px;overflow:hidden;display:flex;margin-bottom:4px">
+          <div style="position:absolute;inset:0;background:linear-gradient(90deg,#2f6fdb18 0 50%,#e0832b18 50% 80%,#7a5cd618 80% 100%)"></div>
+          <i style="position:relative;width:43%;background:#2f6fdb"></i><i style="position:relative;width:24%;background:#e0832b"></i><i style="position:relative;width:13%;background:#7a5cd6"></i></div>
+        <div style="display:flex;font-size:10.5px;color:#aeaeb2;margin-bottom:10px"><span style="width:50%">guide 50</span><span style="width:30%">30</span><span>20</span></div>
+        <div class="lg"><span class="dot" style="background:#2f6fdb"></span><span class="n">Essential</span><span class="p">43%</span><span class="a">11.500.000</span></div>
+        <div class="lg"><span class="dot" style="background:#e0832b"></span><span class="n">Lifestyle</span><span class="p">24%</span><span class="a">6.300.000</span></div>
+        <div class="lg"><span class="dot" style="background:#7a5cd6"></span><span class="n">Debts &amp; savings</span><span class="p">13%</span><span class="a">3.500.000</span></div>
+        <div class="lg"><span class="dot" style="background:#d1d1d6"></span><span class="n">Not spent</span><span class="p">20%</span><span class="a">5.200.000</span></div>
+        <div class="lg" style="border-top:1px solid #c7c7cc;margin-top:4px"><span class="dot" style="background:#00a5a0"></span><span class="n">Bali trip (apart)</span><span class="p"></span><span class="a">4.000.000</span></div>
+        <div class="dashes"><i></i><i class="on"></i></div></div>
+      <div class="sect"><h4>Transactions</h4><div class="tools"><i>▦</i><i>⋯</i></div></div>
+      <div class="group"><div class="dh"><b>14</b><span><strong>Sunday</strong>December 2026</span><span style="flex:none" class="v neg">Rp 120.000</span></div><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>Superindo · Bank A</small></span><span class="v neg">Rp 85.000</span></div></div>
+      <div class="tabbar"><span>↗</span><span class="on">⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></div></div>
+
+  <div><p class="cap">Expense — as today</p><p class="note">Donut, then the daily bars (D) on page 2. Unchanged; the list shows spending only.</p>
+    <div class="phone"><div class="head"><h3>Cashflow</h3><div class="icons"><i>⌕</i><i>P</i></div></div>
+      <div class="card"><div class="month"><span>‹</span><b>December 2026 ⌄</b><span>›</span></div><div class="seg"><div>Overview</div><div class="on">Expense</div><div>Income</div></div><svg id="donutE" width="312" height="230"></svg><div class="dashes"><i class="on"></i><i></i></div></div>
+      <div class="sect"><h4>Transactions</h4><div class="tools"><i>▦</i><i>⋯</i></div></div>
+      <div class="group"><div class="dh"><b>14</b><span><strong>Sunday</strong>December 2026</span><span style="flex:none" class="v neg">Rp 120.000</span></div><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>Superindo · Bank A</small></span><span class="v neg">Rp 85.000</span></div></div>
+      <div class="tabbar"><span>↗</span><span class="on">⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></div></div>
+
+  <div><p class="cap">Income — donut</p><p class="note">Where the money came from. One page now: its old second page (the bar) is Overview's page 2.</p>
+    <div class="phone"><div class="head"><h3>Cashflow</h3><div class="icons"><i>⌕</i><i>P</i></div></div>
+      <div class="card"><div class="month"><span>‹</span><b>December 2026 ⌄</b><span>›</span></div><div class="seg"><div>Overview</div><div>Expense</div><div class="on">Income</div></div><svg id="donutI" width="312" height="230"></svg></div>
+      <div class="sect"><h4>Transactions</h4><div class="tools"><i>▦</i><i>⋯</i></div></div>
+      <div class="group"><div class="dh"><b>3</b><span><strong>Wednesday</strong>December 2026</span><span style="flex:none" class="v pos">Rp 1.500.000</span></div><div class="r"><span class="ic" style="background:#e3f4e8">💼</span><span class="n">Freelance &amp; consulting<small>Bank A</small></span><span class="v pos">Rp 1.500.000</span></div></div>
+      <div class="tabbar"><span>↗</span><span class="on">⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></div></div>
+</div></div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const el = (svg, tag, a, t) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; svg.appendChild(e); return e; };
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const days = []; for (let d = 0; d < 20; d++) days.push(Math.round(200000 + rnd() * 450000)); days[6] = 1350000; days[13] = 1050000;
+const s = days.reduce((a, b) => a + b, 0); for (let i = 0; i < 20; i++) days[i] = Math.round(days[i] * 9400000 / s);
+for (const st of document.querySelectorAll('[data-strip]')) st.innerHTML = Array.from({ length: 30 }, (_, i) => `<i style="background:${i < 20 ? (days[i] > 466000 ? '#f6b8b1' : '#cdebd6') : '#efeff4'};${i === 19 ? 'box-shadow:0 0 0 2px #1c1c1e;' : ''}"></i>`).join('');
+function donut(id, parts, label, total, sub) {
+  const svg = document.getElementById(id); const cx = 156, cy = 112, r = 72, w = 22, tot = parts.reduce((a, p) => a + p[0], 0); let a0 = -Math.PI / 2;
+  for (const [v, c, n] of parts) { const a1 = a0 + v / tot * Math.PI * 2; const large = a1 - a0 > Math.PI ? 1 : 0;
+    el(svg, 'path', { d: `M${cx + r * Math.cos(a0)} ${cy + r * Math.sin(a0)} A${r} ${r} 0 ${large} 1 ${cx + r * Math.cos(a1 - .03)} ${cy + r * Math.sin(a1 - .03)}`, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round' }); a0 = a1; }
+  el(svg, 'text', { x: cx, y: cy - 10, 'text-anchor': 'middle', 'font-size': 11, fill: '#8e8e93' }, label);
+  el(svg, 'text', { x: cx, y: cy + 8, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 700, fill: '#1c1c1e' }, total);
+  el(svg, 'text', { x: cx, y: cy + 24, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#8e8e93' }, sub);
+}
+donut('donutE', [[5.5, '#5b8def'], [4.9, '#1f9d55'], [3.4, '#e8590c'], [1.15, '#c56cf0'], [6.35, '#c7c7cc']], 'Total spent', 'Rp 21.300.000', '86 transactions');
+donut('donutI', [[25, '#0f9d6e'], [1.5, '#30b0c7']], 'Total earned', 'Rp 26.500.000', '2 transactions');
+// Sankey: sources -> Income -> parts -> categories
+(function () {
+  const svg = document.getElementById('sankey'); const top = 6, H = 270; const scale = (H - 30) / 26.5;
+  const link = (x0, y0, x1, y1, h, c) => { const m = (x0 + x1) / 2; el(svg, 'path', { d: `M${x0} ${y0} C${m} ${y0} ${m} ${y1} ${x1} ${y1} L${x1} ${y1 + h} C${m} ${y1 + h} ${m} ${y0 + h} ${x0} ${y0 + h} Z`, fill: c, 'fill-opacity': .22 }); };
+  const bar = (x, y, h, c, w = 6) => el(svg, 'rect', { x, y, width: w, height: h, rx: 2, fill: c });
+  const lab = (x, y, t, anchor, bold, col) => el(svg, 'text', { x, y, 'font-size': 9.5, fill: col || '#3c3c43', 'text-anchor': anchor || 'start', 'font-weight': bold ? 600 : 400 }, t);
+  // sources at x=0..6
+  const srcs = [['Salary', 25, '#0f9d6e'], ['Freelance', 1.5, '#30b0c7']];
+  const X0 = 0, X1 = 74, X2 = 150, X3 = 228;
+  let y = top, yInc = top + 10; const incTop = yInc;
+  for (const [n, v, c] of srcs) { const h = v * scale; bar(X0, y, h, c); link(X0 + 6, y, X1, yInc, h, c); lab(X0 + 9, y + Math.max(h / 2, 6) + 3, n, 'start', true, '#1c1c1e'); y += h + 12; yInc += h; }
+  // income node
+  bar(X1, incTop, 26.5 * scale, '#1f9d55', 7); lab(X1 + 3, incTop - 3, 'Income', 'middle', true, '#1c1c1e');
+  const parts = [['43%', 11.5, '#2f6fdb'], ['24%', 6.3, '#e0832b'], ['13%', 3.5, '#7a5cd6'], ['20%', 5.2, '#aeaeb2']];
+  let yIn = incTop, yMid = top; const mids = [];
+  for (const [p, v, c] of parts) { const h = v * scale; link(X1 + 7, yIn, X2, yMid, h, c); bar(X2, yMid, h, c, 7); lab(X2 - 3, yMid + Math.min(h / 2 + 3, h + 9), p, 'end', true, '#1c1c1e'); mids.push([yMid, c]); yIn += h; yMid += h + 6; }
+  const cats = [[0, 'Home loan', 5.5], [0, 'Groceries', 4.9], [0, 'Utilities', 1.1], [1, 'Food & bev.', 3.4], [1, 'Other', 2.9], [2, 'Savings', 3.5], [3, 'Not spent', 5.2]];
+  const used = mids.map((m) => m[0]); let yR = top;
+  for (const [pi, n, v] of cats) { const h = v * scale; const c = mids[pi][1]; link(X2 + 7, used[pi], X3, yR, h, c); bar(X3, yR, h, c); lab(X3 + 9, yR + h / 2 + 3, n); used[pi] += h; yR += h + 3; }
+  lab(0, H + 22, 'Essential · Lifestyle · Debts & savings · Not spent', 'start', false, '#8e8e93');
+})();
+</script>
+</body></html>
