@@ -65,6 +65,7 @@ test('the last part is the Rest: it follows the other parts, and an edit that wo
   // Restaurants (20.000) under Food & beverage, and the receipt names all three categories.
   await page.goto('/transactions');
   await expect(page.getByTestId('period-total')).toHaveText('Rp 250.000');
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   await page.getByTestId('see-categories').click();
   await expect(page.getByTestId('report-row').filter({ hasText: 'Household' })).toContainText('230.000');
   await expect(page.getByTestId('report-row').filter({ hasText: 'Food & beverage' })).toContainText('20.000');

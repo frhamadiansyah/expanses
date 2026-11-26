@@ -855,6 +855,7 @@ test('a split by category posts one line per category, each with its own figure'
   // Household and Restaurants under Food & beverage, so the two figures cannot hide in one row.
   await page.goto('/transactions');
   await expect(page.getByTestId('period-total')).toHaveText('Rp 85.000');
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   await page.getByTestId('see-categories').click();
   await expect(page.getByTestId('report-row').filter({ hasText: 'Household' })).toContainText('Rp 40.000');
   await expect(page.getByTestId('report-row').filter({ hasText: 'Food & beverage' })).toContainText('Rp 45.000');

@@ -24,6 +24,8 @@ test('a budget row leads with what is left or over, then what was spent and its 
   await expect(page.getByTestId('line-Food & beverage')).toContainText('over by');
 
   await page.goto('/transactions');
+  // The card opens on Overview; Against budget is Expense's page.
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   await page.getByRole('button', { name: 'Against budget' }).click();
   await page.getByTestId('see-categories').click();
 

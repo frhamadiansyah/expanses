@@ -158,6 +158,7 @@ test('a yearly and an every-6-months bill are listed grey with a ↻ and left ou
   await expect(total(page)).toHaveText('Rp 14.066.000');
   await expect(page.getByTestId('not-monthly-note')).toHaveCount(0);
   await expect(page.getByTestId('not-monthly-badge')).toHaveCount(0);
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   await page.getByTestId('see-categories').first().click();
   await expect(page.getByTestId('report-row').filter({ hasText: 'Protection' })).toContainText('12.000.000');
   await historyMenu(page).click();
