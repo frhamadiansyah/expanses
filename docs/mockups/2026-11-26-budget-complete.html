@@ -1,0 +1,131 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Budget complete</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --tint:#007aff; --track:#e5e5ea; --debt:#3c3c43; --goal:#2f6fdb; --ess:#2f6fdb; --life:#e0832b; --sav:#7a5cd6; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1500px; line-height:1.5; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1400px; line-height:1.45; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .cap .n { display:inline-block; min-width:22px; height:22px; border-radius:6px; background:#1c1c1e; color:#fff; text-align:center; line-height:22px; font-size:12px; margin-right:6px; }
+  .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:330px; min-height:52px; }
+  .phone { position:relative; width:330px; background:#f2f2f7; border-radius:32px; padding:16px 13px 90px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 10px; } .head h3 { font-size:27px; margin:0; } .icons i { width:34px; height:34px; border-radius:50%; background:#fff; display:inline-flex; align-items:center; justify-content:center; font-style:normal; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin:0 4px 12px; } .month b { background:#e9e9ee; border-radius:16px; padding:6px 14px; font-weight:500; font-size:14.5px; } .month span { font-size:18px; color:var(--ink2); }
+  .seg { display:flex; background:#e4e4e9; border-radius:10px; padding:2px; margin-bottom:12px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:600; color:#6e6e73; border-radius:8px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .every { text-align:center; font-size:13.5px; color:var(--ink2); margin:-2px 0 12px; } .every b { color:var(--ink); }
+  .panel { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:12px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); display:flex; justify-content:space-between; } .k span { letter-spacing:0; font-weight:500; font-size:12.5px; }
+  .fig { font-size:26px; font-weight:700; letter-spacing:-.02em; margin:2px 0 8px; } .fig .chev { color:#c6c6c8; font-size:18px; font-weight:400; }
+  .bar { height:6px; border-radius:3px; background:var(--track); overflow:hidden; margin:6px 0 4px; } .bar i { display:block; height:100%; }
+  .sbar { height:10px; border-radius:5px; background:var(--track); display:flex; gap:2px; overflow:hidden; margin-bottom:8px; } .sbar i { display:block; height:100%; }
+  .p { font-size:13px; color:var(--ink3); display:flex; justify-content:space-between; }
+  .lg { display:flex; align-items:center; gap:8px; font-size:14px; padding:6px 0; } .lg + .lg { border-top:.5px solid var(--hair); } .lg .n { flex:1; } .dot { width:8px; height:8px; border-radius:50%; }
+  .part { padding:6px 0; } .part + .part { border-top:.5px solid var(--hair); } .part .t { display:flex; justify-content:space-between; font-size:14px; } .part .t span:last-child { color:var(--ink3); font-size:13px; }
+  .gh { font-size:12px; color:var(--ink3); text-transform:uppercase; letter-spacing:.04em; margin:6px 6px 6px; display:flex; justify-content:space-between; align-items:center; } .gh .act { text-transform:none; letter-spacing:0; color:var(--tint); font-size:14px; } .gh .sum { text-transform:none; letter-spacing:0; font-size:13px; }
+  .group { background:#fff; border-radius:16px; overflow:hidden; margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:10px; padding:9px 14px; min-height:48px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .ic { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .r .n { flex:1; min-width:0; } .r .n small { display:block; font-size:12.5px; color:var(--ink3); } .r .v { text-align:right; font-variant-numeric:tabular-nums; } .r .v small { display:block; font-size:12px; color:var(--ink3); }
+  .chev { color:#c6c6c8; font-size:17px; } .addrow { color:var(--tint); font-weight:500; } .over { color:var(--warn); }
+  .tabbar { position:absolute; left:13px; right:13px; bottom:16px; height:58px; background:rgba(255,255,255,.95); border-radius:29px; box-shadow:0 4px 16px rgba(0,0,0,.1); display:flex; justify-content:space-around; align-items:center; font-size:18px; color:#8e8e93; } .tabbar .plus { width:40px; height:40px; border-radius:50%; background:#1c1c1e; color:#fff; display:flex; align-items:center; justify-content:center; }
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.3); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#f2f2f7; border-radius:22px 22px 0 0; padding:10px 13px 20px; box-shadow:0 -6px 20px rgba(0,0,0,.14); }
+  .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; } .sh b { font-size:17px; } .sh .x, .sh .ok { width:30px; height:30px; border-radius:50%; background:#e4e4e9; display:flex; align-items:center; justify-content:center; font-size:13px; } .sh .ok { background:#1c1c1e; color:#fff; }
+  .menu { position:absolute; right:13px; top:56px; width:220px; background:rgba(250,250,252,.98); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.2); overflow:hidden; z-index:5; } .menu div { padding:12px 14px; font-size:15px; display:flex; justify-content:space-between; } .menu div + div { border-top:.5px solid var(--hair); }
+  .kb { position:absolute; left:0; right:0; bottom:0; height:220px; background:#d1d3d9; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:8px; } .kb i { background:#fff; border-radius:6px; }
+  .strip { position:absolute; left:0; right:0; bottom:220px; display:flex; background:#d6d7dc; border-top:.5px solid #c0c0c6; } .strip div { flex:1; text-align:center; padding:6px 0; } .strip div + div { border-left:.5px solid #bbb; } .strip small { display:block; font-size:11px; color:#6e6e73; }
+  .search { background:#e4e4e9; border-radius:10px; padding:8px 12px; color:var(--ink3); font-size:15px; margin-bottom:12px; }
+  .sw { width:44px; height:26px; border-radius:13px; background:#e5e5ea; display:inline-block; }
+  .foot { font-size:12px; color:var(--ink3); margin:-6px 8px 12px; line-height:1.4; }
+  .arrow { font-size:12px; color:#a05a00; margin-top:6px; }
+</style></head><body>
+<h1>Budget, the whole flow on one page</h1>
+<p class="sub">Two tabs at the top: Spending (this month, with ‹ month ›) and Plan (every month, no arrows). The Edit budgets page is gone: everything it did happens on Plan. A budget change counts from this month on; past months keep their figures. Every screen of the flow is below, numbered. Invented figures; November 2026, 5 days left.</p>
+
+<template id="tabs"><div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></template>
+<template id="spendingTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div></template>
+<template id="planTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div>Spending</div><div class="on">Plan</div></div><div class="every">Every month · <b>from now on</b></div></template>
+
+<div class="place"><h2>Spending — how this month is going</h2><p class="q">Left to spend, the three parts, each budget's spent / left, and categories that spent with no budget. ⋯ holds Essential and lifestyle, and Month so far.</p><div class="row">
+  <div><p class="cap"><span class="n">1</span>Spending tab, scrolled</p><p class="note">Tap a budget row: its budget sheet (8). Tap "Set a budget" under No budget yet: the same sheet, empty.</p>
+    <div class="phone" style="height:1160px"><slot data-t="spendingTop"></slot>
+      <div class="panel"><div class="k">LEFT TO SPEND <span>5 days left</span></div><div class="fig">Rp 6.650.000</div><div class="bar"><i style="width:22%;background:var(--up)"></i></div><div class="p"><span>Spent 1.850.000 of 8.500.000</span></div></div>
+      <div class="panel"><div class="k">ESSENTIAL · LIFESTYLE · DEBTS &amp; SAVINGS</div>
+        <div class="part"><div class="t"><span>Essential</span><span>1.250.000 of 6.500.000</span></div><div class="bar"><i style="width:19%;background:var(--ess)"></i></div></div>
+        <div class="part"><div class="t"><span>Lifestyle</span><span>600.000 of 2.000.000</span></div><div class="bar"><i style="width:30%;background:var(--life)"></i></div></div>
+        <div class="part"><div class="t"><span>Debts &amp; savings</span><span>5.100.000 of 5.100.000</span></div><div class="bar"><i style="width:100%;background:var(--sav)"></i></div></div></div>
+      <div class="gh"><span>Budgeted</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>1.250.000 of 5.000.000</small></span><span class="v">3.750.000 left</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="n">Food &amp; beverage<small>600.000 of 2.000.000</small></span><span class="v">1.400.000 left</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="n">Fuel cost<small>1.700.000 of 1.500.000</small></span><span class="v over">200.000 over</span><span class="chev">›</span></div></div>
+      <div class="gh"><span>No budget yet</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#f3e8fd">🛍️</span><span class="n">Shopping<small>Set a budget</small></span><span class="v">450.000</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e3f4e8">💊</span><span class="n">Health<small>Set a budget</small></span><span class="v">120.000</span><span class="chev">›</span></div></div>
+      <slot data-t="tabs"></slot></div></div>
+  <div><p class="cap"><span class="n">2</span>⋯ menu (Spending)</p><p class="note">Same two items as today, minus Edit budgets (gone).</p>
+    <div class="phone" style="height:640px"><slot data-t="spendingTop"></slot>
+      <div class="menu"><div>Essential and lifestyle <span>⚖︎</span></div><div>Month so far <span>📅</span></div></div>
+      <div class="panel" style="opacity:.5"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 6.650.000</div></div>
+      <slot data-t="tabs"></slot></div></div>
+  <div><p class="cap"><span class="n">3</span>Month so far</p><p class="note">As today: what came in and went out this month, and what is left over.</p>
+    <div class="phone" style="height:640px"><slot data-t="spendingTop"></slot><div class="scrim"></div>
+      <div class="sheet" style="top:150px"><div class="sh"><span class="x">✕</span><b>Month so far</b><span></span></div>
+        <div class="group"><div class="r"><span class="n">Take-home received</span><span class="v">26.500.000</span></div><div class="r"><span class="n">Spent</span><span class="v">1.850.000</span></div><div class="r"><span class="n">Events</span><span class="v">4.000.000</span></div><div class="r"><span class="n">Debt payments</span><span class="v">2.100.000</span></div><div class="r"><span class="n">Set aside for goals</span><span class="v">3.000.000</span></div></div>
+        <div class="group"><div class="r"><span class="n"><b>Left over</b></span><span class="v"><b>15.550.000</b></span></div></div></div></div></div>
+  <div><p class="cap"><span class="n">4</span>Essential and lifestyle</p><p class="note">As today: each part spent against what it was given, and where its share comes from.</p>
+    <div class="phone" style="height:640px"><slot data-t="spendingTop"></slot><div class="scrim"></div>
+      <div class="sheet" style="top:150px"><div class="sh"><span class="x">✕</span><b>Essential and lifestyle</b><span></span></div>
+        <div class="group"><div class="r"><span class="dot" style="background:var(--ess)"></span><span class="n">Essential<small>Groceries, Utilities, Transport…</small></span><span class="v">1.250.000<small>of 6.500.000</small></span></div><div class="r"><span class="dot" style="background:var(--life)"></span><span class="n">Lifestyle<small>Food &amp; beverage, Shopping…</small></span><span class="v">600.000<small>of 2.000.000</small></span></div><div class="r"><span class="dot" style="background:var(--sav)"></span><span class="n">Debts &amp; savings<small>Loans, goals</small></span><span class="v">5.100.000<small>of 5.100.000</small></span></div></div>
+        <div class="group"><div class="r"><span class="n">Cashback &amp; rewards</span><span class="v">−35.000</span></div><div class="r"><span class="n" style="color:#8e8e93">Spent</span><span class="v" style="color:#8e8e93">6.915.000</span></div></div></div></div></div>
+</div></div>
+
+<div class="place"><h2>Plan — the plan for every month (replaces Edit budgets)</h2><p class="q">No month arrows. Take-home and its four parts, then each part listed: debt payments, goals, budgets, unplanned. Every row opens what it is.</p><div class="row">
+  <div><p class="cap"><span class="n">5</span>Plan tab, scrolled</p><p class="note">Take-home › opens 6. A debt opens the loan; a goal opens the goal. A budget opens 8; ＋ Add opens 9; Fill from last month opens 10.</p>
+    <div class="phone" style="height:1440px"><slot data-t="planTop"></slot>
+      <div class="panel"><div class="k">TAKE-HOME</div><div class="fig">Rp 26.500.000 <span class="chev">›</span></div><div class="sbar"><i style="width:8%;background:var(--debt)"></i><i style="width:11%;background:var(--goal)"></i><i style="width:32%;background:var(--up)"></i></div>
+        <div class="lg"><span class="dot" style="background:var(--debt)"></span><span class="n">Debt payments</span><span>2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--goal)"></span><span class="n">Goals</span><span>3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgets</span><span>8.500.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span>12.900.000</span></div></div>
+      <div class="gh"><span>Debt payments ⓘ</span><span class="sum">2.100.000</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#ececf0">🏠</span><span class="n">Home loan<small>Bank A · 120 of 180 left</small></span><span class="v">1.500.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#ececf0">💳</span><span class="n">Card A instalment<small>Phone · 4 of 12 left</small></span><span class="v">600.000<small>a month</small></span><span class="chev">›</span></div></div>
+      <div class="gh"><span>Goals</span><span class="sum">3.000.000</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#fff1e0">🛡️</span><span class="n">Emergency fund<small>42 jt of 60 jt · by Jun 2027</small></span><span class="v">1.000.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e3f4e8">🌙</span><span class="n">Hajj<small>38,5 jt of 150 jt · by Dec 2031</small></span><span class="v">1.500.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e8f0fe">🎓</span><span class="n">School fees<small>9,2 jt of 72 jt · by Jul 2029</small></span><span class="v">500.000<small>a month</small></span><span class="chev">›</span></div></div>
+      <div class="gh"><span>Budgets · 3</span><span class="act">＋ Add</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>Last month 4.800.000</small></span><span class="v">5.000.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="n">Food &amp; beverage<small>Covers everything under it</small></span><span class="v">2.000.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e8f0fe">⚡</span><span class="n">Electricity</span><span class="v">300.000<small>every 3 weeks</small></span><span class="chev">›</span></div></div>
+      <div class="group"><div class="r"><span class="n addrow">Fill from last month</span><span class="v" style="color:#8e8e93;font-size:13px">6 categories</span></div></div>
+      <div class="gh"><span>Unplanned</span><span class="sum">12.900.000</span></div>
+      <p class="foot" style="margin-top:0">Take-home less debt payments, goals and budgets: free to give to a goal or a budget.</p>
+      <slot data-t="tabs"></slot></div></div>
+
+  <div><p class="cap"><span class="n">6</span>Take-home</p><p class="note">The income expected each month. Last month's income is offered over the keyboard.</p>
+    <div class="phone" style="height:640px"><slot data-t="planTop"></slot><div class="scrim"></div>
+      <div class="sheet" style="top:130px"><div class="sh"><span class="x">✕</span><b>Take-home</b><span class="ok">✓</span></div>
+        <div class="group"><div class="r"><span class="n">Take-home</span><span class="v">26.500.000</span></div></div>
+        <div class="strip"><div><small>Last month's income</small><b>26.500.000</b></div><div><small>3-month average</small><b>25.900.000</b></div></div><div class="kb"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div></div>
+
+  <div><p class="cap"><span class="n">7</span>A goal / a debt</p><p class="note">Opens its own page as today (the goal's page, the loan's page); its monthly amount is changed there.</p>
+    <div class="phone" style="height:640px"><div class="head" style="justify-content:center"><b style="font-size:17px">Hajj</b></div>
+      <div class="panel"><div class="k">SAVED</div><div class="fig">Rp 38.500.000</div><div class="bar"><i style="width:26%;background:var(--up)"></i></div><div class="p"><span>of 150.000.000 · by Dec 2031</span></div></div>
+      <div class="group"><div class="r"><span class="n">Each month</span><span class="v">1.500.000</span><span class="chev">›</span></div><div class="r"><span class="n">Funded by</span><span class="v" style="color:#8e8e93">Bank A · Savings</span><span class="chev">›</span></div></div>
+      <p class="arrow">‹ back to Plan</p></div></div>
+</div></div>
+
+<div class="place"><h2>Setting budgets (all from Plan)</h2><div class="row">
+  <div><p class="cap"><span class="n">8</span>Budget sheet</p><p class="note">From a budget row (Plan or Spending). Amount or %, how often, Just this month, Remove. Figures ride over the keyboard. Past months keep their old figure.</p>
+    <div class="phone" style="height:700px"><slot data-t="planTop"></slot><div class="scrim"></div>
+      <div class="sheet" style="top:110px"><div class="sh"><span class="x">✕</span><b>Groceries</b><span class="ok">✓</span></div>
+        <div class="seg"><div class="on">Amount</div><div>%</div></div>
+        <div class="group"><div class="r"><span class="n">Cap</span><span class="v">5.000.000</span></div><div class="r"><span class="n">Every</span><span class="v" style="color:#8e8e93">Month ›</span></div><div class="r"><span class="n">Just this month</span><span class="sw"></span></div></div>
+        <div class="group"><div class="r"><span class="n" style="color:#c6301f;text-align:center">Remove budget</span></div></div>
+        <div class="strip"><div><small>Last month</small><b>4.800.000</b></div><div><small>3-month average</small><b>4.650.000</b></div><div><small>Spent so far</small><b>1.250.000</b></div></div><div class="kb"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div></div>
+  <div><p class="cap"><span class="n">9</span>＋ Add a budget</p><p class="note">Categories with no budget; those that spent last month first, with what they spent. Search for the rest. Tap: an empty budget sheet (8).</p>
+    <div class="phone" style="height:700px"><slot data-t="planTop"></slot><div class="scrim"></div>
+      <div class="sheet" style="top:90px"><div class="sh"><span class="x">✕</span><b>Add a budget</b><span></span></div>
+        <div class="search">⌕ Search categories</div>
+        <div class="gh"><span>Spent last month</span></div>
+        <div class="group"><div class="r"><span class="ic" style="background:#f3e8fd">🛍️</span><span class="n">Shopping<small>Last month 1.250.000 · avg 1.100.000</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e3f4e8">💊</span><span class="n">Health<small>Last month 450.000 · avg 300.000</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e8f0fe">📶</span><span class="n">Internet<small>Last month 275.000 · avg 258.000</small></span><span class="chev">›</span></div></div>
+        <div class="gh"><span>All other categories</span></div>
+        <div class="group"><div class="r"><span class="n">Business &amp; invoices</span><span class="chev">›</span></div><div class="r"><span class="n">Donation</span><span class="chev">›</span></div><div class="r"><span class="n" style="color:#8e8e93">and 14 more…</span></div></div></div></div></div>
+  <div><p class="cap"><span class="n">10</span>Fill from last month</p><p class="note">Every category that spent last month and has no budget, at last month's figure, ticked. Untick, or change a figure, then ✓.</p>
+    <div class="phone" style="height:700px"><slot data-t="planTop"></slot><div class="scrim"></div>
+      <div class="sheet" style="top:90px"><div class="sh"><span class="x">✕</span><b>Fill from last month</b><span class="ok">✓</span></div>
+        <div class="group"><div class="r"><span style="color:#007aff">✓</span><span class="n">Shopping</span><span class="v">1.250.000</span></div><div class="r"><span style="color:#007aff">✓</span><span class="n">Health</span><span class="v">450.000</span></div><div class="r"><span style="color:#007aff">✓</span><span class="n">Internet</span><span class="v">275.000</span></div><div class="r"><span style="color:#c7c7cc">○</span><span class="n" style="color:#8e8e93">Parking &amp; tolls</span><span class="v" style="color:#8e8e93">120.000</span></div><div class="r"><span style="color:#c7c7cc">○</span><span class="n" style="color:#8e8e93">Laundry</span><span class="v" style="color:#8e8e93">80.000</span></div></div>
+        <p class="foot" style="margin-top:0">3 budgets · Rp 1.975.000 a month.</p></div></div></div>
+</div></div>
+<script>for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));</script>
+</body></html>
