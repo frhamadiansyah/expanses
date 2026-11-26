@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Take-home for percent</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --tint:#007aff; --track:#e5e5ea; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1200px; line-height:1.5; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1100px; line-height:1.45; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:340px; min-height:52px; }
+  .phone { position:relative; width:340px; height:600px; background:#f2f2f7; border-radius:34px; padding:16px 14px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .navt { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .navt .b { width:34px; height:34px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; color:var(--ink2); } .navt .t { font-weight:600; font-size:17px; }
+  .panel { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:12px; }
+  .kk { display:flex; justify-content:space-between; align-items:baseline; } .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); } .kr { font-size:13px; color:var(--ink3); }
+  .fig { font-size:24px; font-weight:700; letter-spacing:-.02em; margin:2px 0 8px; }
+  .bar { height:8px; border-radius:4px; background:var(--track); display:flex; gap:2px; overflow:hidden; margin-bottom:8px; } .bar i { display:block; height:100%; }
+  .p { font-size:13px; color:var(--ink3); margin:3px 0; line-height:1.35; } .p b { color:var(--ink); font-weight:600; }
+  .warn { color:var(--warn); } .link { color:var(--tint); font-weight:500; }
+  .from { display:inline-block; font-size:12px; background:#f0f0f4; color:var(--ink2); border-radius:6px; padding:1px 6px; margin-left:4px; }
+  .gh { font-size:12px; color:var(--ink3); text-transform:uppercase; margin:4px 14px 6px; display:flex; justify-content:space-between; }
+  .group { background:#fff; border-radius:14px; overflow:hidden; margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:10px; padding:8px 14px; min-height:48px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .r .n { flex:1; } .r .n small { display:block; font-size:12px; color:var(--ink3); }
+  .in { width:110px; height:34px; border-radius:8px; background:#f0f0f4; text-align:right; padding:0 10px; line-height:34px; font-variant-numeric:tabular-nums; }
+  .in.f { background:#fff; box-shadow:0 0 0 2px var(--tint); }
+  .unit { width:30px; text-align:center; font-size:13px; color:var(--ink3); }
+  .seg { display:flex; background:#e4e4e9; border-radius:9px; padding:2px; margin-bottom:12px; } .seg div { flex:1; text-align:center; padding:6px 0; font-size:13px; font-weight:600; color:#6e6e73; border-radius:7px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; top:70px; background:#f2f2f7; border-radius:22px 22px 0 0; padding:10px 14px; box-shadow:0 -6px 20px rgba(0,0,0,.12); }
+  .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; } .sh b { font-size:17px; } .sh .x, .sh .ok { width:32px; height:32px; border-radius:50%; background:#e4e4e9; display:flex; align-items:center; justify-content:center; font-size:14px; } .sh .ok { background:#1c1c1e; color:#fff; }
+  .hint { font-size:12px; color:var(--ink3); padding:0 14px 8px; margin-top:-4px; }
+  .new { outline:2px solid #ff9500; outline-offset:2px; border-radius:8px; }
+  .dim { opacity:.4; }
+</style></head><body>
+<h1>Budget by %: where the take-home comes from</h1>
+<p class="sub">A % budget is a share of the take-home (the income expected each month). With none set, Edit budgets says "Set a take-home first to budget by %" and the % choice is greyed, with no way there from the page. Two fixes. New parts outlined in orange. Invented figures: last month's income Rp 26.500.000.</p>
+
+<div class="place"><h2>Today</h2><p class="q">The message, and nothing to tap. The take-home is set on the Budget page's Take-home row.</p><div class="row">
+  <div><p class="cap">Edit budgets</p><p class="note">"Set a take-home first" in orange; % greyed in each row's unit.</p>
+    <div class="phone"><div class="navt"><span class="b">✕</span><span class="t">Edit budgets</span><span class="b">✓</span></div>
+      <div class="panel"><div class="kk"><span class="k">BUDGETED</span><span class="kr">of Rp 0 take-home</span></div><div class="fig">Rp 9.300.000</div><div class="bar"><i style="width:0"></i></div><p class="p">Debt Rp 0 · Goals Rp 0 · <b class="warn">Over by Rp 9.300.000</b></p><p class="p warn">Set a take-home first to budget by %</p></div>
+      <div class="gh"><span>Every month</span></div>
+      <div class="group"><div class="r"><span class="n">Groceries<small>Last month Rp 4.800.000</small></span><span class="in">5.000.000</span><span class="unit">mo</span></div><div class="r"><span class="n">Food &amp; beverage<small>Last month Rp 3.200.000</small></span><span class="in">3.000.000</span><span class="unit">mo</span></div></div>
+    </div></div>
+  <div><p class="cap">Budget sheet, % chosen</p><p class="note">"= Rp 0 of take-home": nothing to work from.</p>
+    <div class="phone"><div class="navt"><span class="b">‹</span><span class="t">Budget</span><span></span></div>
+      <div class="sheet"><div class="sh"><span class="x">✕</span><b>Groceries</b><span class="ok">✓</span></div><div class="seg"><div>Amount</div><div class="on">%</div></div>
+        <div class="group"><div class="r"><span class="n">Share</span><span class="in f">20</span></div></div><p class="hint">= Rp 0 of take-home</p></div></div></div>
+</div></div>
+
+<div class="place"><h2>A · Use last month's income by itself</h2><p class="q">With no take-home typed, the app uses last month's income (salary and side income) and says so. % works at once. Typing a take-home on the Budget page replaces it.</p><div class="row">
+  <div><p class="cap">Edit budgets</p><p class="note">"of Rp 26.500.000 take-home", with "last month's income" beside it. % open on every row.</p>
+    <div class="phone"><div class="navt"><span class="b">✕</span><span class="t">Edit budgets</span><span class="b">✓</span></div>
+      <div class="panel"><div class="kk"><span class="k">BUDGETED</span><span class="kr new">of Rp 26.500.000 take-home</span></div><div class="fig">Rp 9.300.000</div><div class="bar"><i style="width:35%;background:#1f9d55"></i></div><p class="p">Debt Rp 0 · Goals Rp 0 · <b>Unplanned Rp 17.200.000</b></p><p class="p new">35% of take-home budgeted <span class="from">last month's income</span></p></div>
+      <div class="gh"><span>Every month</span></div>
+      <div class="group"><div class="r"><span class="n">Groceries<small>= Rp 5.300.000 of take-home</small></span><span class="in f">20</span><span class="unit" style="color:#1c1c1e;font-weight:600">%</span></div><div class="r"><span class="n">Food &amp; beverage<small>Last month Rp 3.200.000</small></span><span class="in">3.000.000</span><span class="unit">mo</span></div></div>
+    </div></div>
+  <div><p class="cap">Budget sheet, % chosen</p><p class="note">20% works out at once, and says what it is of.</p>
+    <div class="phone"><div class="navt"><span class="b">‹</span><span class="t">Budget</span><span></span></div>
+      <div class="sheet"><div class="sh"><span class="x">✕</span><b>Groceries</b><span class="ok">✓</span></div><div class="seg"><div>Amount</div><div class="on">%</div></div>
+        <div class="group"><div class="r"><span class="n">Share</span><span class="in f">20</span></div></div><p class="hint new">= Rp 5.300.000 of Rp 26.500.000, last month's income</p></div></div></div>
+</div></div>
+
+<div class="place"><h2>B · A button to set it, right there</h2><p class="q">The message becomes a tappable "Set take-home ›" that opens the Take-home sheet; after saving, % opens. Nothing is guessed.</p><div class="row">
+  <div><p class="cap">Edit budgets</p><p class="note">"Set take-home ›" in blue where the orange message was.</p>
+    <div class="phone"><div class="navt"><span class="b">✕</span><span class="t">Edit budgets</span><span class="b">✓</span></div>
+      <div class="panel"><div class="kk"><span class="k">BUDGETED</span><span class="kr">no take-home yet</span></div><div class="fig">Rp 9.300.000</div><div class="bar"><i style="width:0"></i></div><p class="p">Debt Rp 0 · Goals Rp 0</p><p class="p new"><span class="link">Set take-home ›</span> to budget by %</p></div>
+      <div class="gh"><span>Every month</span></div>
+      <div class="group"><div class="r"><span class="n">Groceries<small>Last month Rp 4.800.000</small></span><span class="in">5.000.000</span><span class="unit">mo</span></div><div class="r"><span class="n">Food &amp; beverage<small>Last month Rp 3.200.000</small></span><span class="in">3.000.000</span><span class="unit">mo</span></div></div>
+    </div></div>
+  <div><p class="cap">Budget sheet, % chosen</p><p class="note">A Take-home row inside the sheet; Share waits until it is set.</p>
+    <div class="phone"><div class="navt"><span class="b">‹</span><span class="t">Budget</span><span></span></div>
+      <div class="sheet"><div class="sh"><span class="x">✕</span><b>Groceries</b><span class="ok">✓</span></div><div class="seg"><div>Amount</div><div class="on">%</div></div>
+        <div class="group new"><div class="r"><span class="n">Take-home<small>Last month's income was Rp 26.500.000</small></span><span class="link">Set ›</span></div></div>
+        <div class="group dim"><div class="r"><span class="n">Share</span><span class="in">%</span></div></div></div></div></div>
+  <div><p class="cap">Take-home sheet (from Set ›)</p><p class="note">The existing sheet, last month's income offered over the keyboard.</p>
+    <div class="phone"><div class="navt"><span class="b">‹</span><span class="t">Budget</span><span></span></div>
+      <div class="sheet"><div class="sh"><span class="x">✕</span><b>Take-home</b><span class="ok">✓</span></div>
+        <div class="group"><div class="r"><span class="n">Take-home</span><span class="in f">26.500.000</span></div></div>
+        <div style="position:absolute;left:0;right:0;bottom:250px;display:flex;background:#d6d7dc;border-top:.5px solid #c0c0c6"><div style="flex:1;text-align:center;padding:6px 0"><div style="font-size:11px;color:#6e6e73">Last month's income</div><b style="font-size:15px">26.500.000</b></div></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:250px;background:#d1d3d9;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px">
+          <i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i><i style="background:#fff;border-radius:6px"></i></div></div></div></div>
+</div></div>
+</body></html>
