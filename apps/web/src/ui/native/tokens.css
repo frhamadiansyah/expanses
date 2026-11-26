@@ -154,6 +154,33 @@
   --owner-orange: #e8730c;
   --owner-brown: #a2845e;
   --owner-magenta: #d6336c;
+
+  /*
+   * Cashflow's Overview money flow (owner, 26 Nov 2026): vivid, one colour per bar, the bands fading from one bar's
+   * colour to the next at part strength. Sources take the src colours in order (the salary first), categories the cat
+   * colours in order down the right-hand column.
+   */
+  --flow-src-1: #2b8ae6;
+  --flow-src-2: #22c3c3;
+  --flow-src-3: #7b61ff;
+  --flow-src-4: #c04ac0;
+  --flow-src-5: #3fa7d6;
+  --flow-over: #e8590c;
+  --flow-essential: #e53935;
+  --flow-lifestyle: #f6a83a;
+  --flow-debts: #3c9a40;
+  --flow-not-spent: #9aa0a6;
+  --flow-trip: #00a5a0;
+  --flow-cat-1: #ff8a1a;
+  --flow-cat-2: #ff6090;
+  --flow-cat-3: #ff9ec8;
+  --flow-cat-4: #5a5ae6;
+  --flow-cat-5: #96c8f0;
+  --flow-cat-6: #94a647;
+  --flow-cat-7: #c98a5a;
+  --flow-cat-8: #b07cf0;
+  --flow-others: #b0b4ba;
+  --flow-band-opacity: 0.3;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -232,6 +259,29 @@
     --owner-orange: #ff8a2a;
     --owner-brown: #ac8e68;
     --owner-magenta: #ec5c91;
+
+    /* The flow's colours lifted for a dark ground, still vivid; the bands a little stronger to read on it. */
+    --flow-src-1: #3d9bf5;
+    --flow-src-2: #2fd4d4;
+    --flow-src-3: #9580ff;
+    --flow-src-4: #d25ed2;
+    --flow-src-5: #52b8e6;
+    --flow-over: #ff7a2e;
+    --flow-essential: #ff5a52;
+    --flow-lifestyle: #ffb54f;
+    --flow-debts: #4cbb52;
+    --flow-not-spent: #8e949a;
+    --flow-trip: #1cc4bd;
+    --flow-cat-1: #ff9a3a;
+    --flow-cat-2: #ff74a0;
+    --flow-cat-3: #ffacd2;
+    --flow-cat-4: #7676ff;
+    --flow-cat-5: #a6d4f8;
+    --flow-cat-6: #aabd55;
+    --flow-cat-7: #d99d6e;
+    --flow-cat-8: #c094ff;
+    --flow-others: #8e949a;
+    --flow-band-opacity: 0.45;
   }
 }
 
