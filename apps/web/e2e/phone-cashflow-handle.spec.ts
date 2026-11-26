@@ -37,6 +37,8 @@ async function setUp(page: Page) {
   await expect(page.getByTestId('line-Food & beverage')).toContainText('over by');
   await page.goto('/transactions');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  // The card opens on Overview; these are Expense's pages.
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
 }
 
 test('the chart never opens the list: swiping and tapping it leave the list folded', async ({ page }) => {

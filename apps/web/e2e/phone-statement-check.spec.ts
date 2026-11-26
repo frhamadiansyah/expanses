@@ -106,6 +106,7 @@ test('a statement travels from screenshots to a reconciled month', async ({ page
   await page.getByRole('dialog', { name: 'Payment method' }).getByRole('button', { name: /^BCA Visa/ }).click();
   // 85.000 + 126.500 + 45.000 + 60.000 + 10.000: the card's spending, the payments line not among it.
   await expect(chart.getByTestId('period-total')).toContainText('326.500');
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   await chart.getByTestId('see-categories').click();
   const rows = chart.getByTestId('report-row');
   await expect(rows.filter({ hasText: 'Food & beverage' })).toContainText('190.000');

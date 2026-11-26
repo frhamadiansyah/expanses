@@ -11,6 +11,8 @@ test('the ring slice for Food & beverage is the same colour as its category mark
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Warung Makan Sederhana', paidWith: 'BCA Tahapan', category: 'Restaurants', amount: '85000' });
 
+  // The card opens on Overview; the ring is Expense's.
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   const report = page.getByTestId('spending-report');
   const slice = report.locator('svg path[stroke]').first();
   await expect(slice).toBeVisible();

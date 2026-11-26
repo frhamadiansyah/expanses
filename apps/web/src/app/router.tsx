@@ -98,7 +98,6 @@ import { OneLinePage } from '../features/transactions/OneLinePage';
 import { newTransactionSearch } from '../features/transactions/new-search';
 import { statementSearch } from '../features/cards/statement-dates';
 import { trackOpeners } from './opened-from';
-import { MoneyFlowPage, moneyFlowSearch } from '../features/transactions/MoneyFlow';
 import { PasteListPage } from '../features/transactions/PasteListPage';
 import { ReceiptSplitPage } from '../features/transactions/ReceiptSplitPage';
 import { ReceiptSplitStartPage } from '../features/transactions/ReceiptSplitStartPage';
@@ -247,8 +246,6 @@ const routeTree = rootRoute.addChildren([
   // ordered here — asserted in `add-transaction.spec.ts` rather than trusted, since being wrong about it means
   // opening a receipt for a transaction called "new".
   createRoute({ getParentRoute: () => rootRoute, path: '/transactions/new', component: NewTransactionRoute, validateSearch: newTransactionSearch }),
-  // The Money flow box, on a screen of its own and sideways: "flow" is static too, so it beats `$transactionId`.
-  createRoute({ getParentRoute: () => rootRoute, path: '/transactions/flow', component: MoneyFlowPage, validateSearch: moneyFlowSearch }),
   // A list of purchases pasted as notes: "paste" is static too. `account` and `card` carry the form's Paid with.
   createRoute({
     getParentRoute: () => rootRoute,

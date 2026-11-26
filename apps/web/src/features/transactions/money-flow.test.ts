@@ -1,126 +1,163 @@
-import type { TransactionEntryView, TransactionView } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { compactMinor, moneyFlow, OTHERS_KEY, SAVED_KEY } from './money-flow';
+import {
+  APART_END_KEY,
+  APART_KEY,
+  categoryKey,
+  compactMinor,
+  INCOME_KEY,
+  isEmptyFlow,
+  NOT_SPENT_END_KEY,
+  NOT_SPENT_KEY,
+  OTHER_INCOME_KEY,
+  OTHERS_KEY,
+  OVER_KEY,
+  type OverviewFlow,
+  overviewFlow,
+  partKey,
+  sourceKey,
+} from './money-flow';
 
-type Line = [accountId: string, kind: TransactionEntryView['accountKind'], amountMinor: number, subtype?: string];
+/** Invented month: Rp 26.500.000 in from pay and a side job. */
+const pay = [
+  { key: 'salary', name: 'Salary', amountMinor: 25_000_000 },
+  { key: 'freelance', name: 'Freelance', amountMinor: 1_500_000 },
+];
 
-/** A posted transaction on the day given, its lines named by their account ids. */
-function tx(id: string, occurredOn: string, lines: readonly Line[], extra: Partial<TransactionView> = {}): TransactionView {
-  return {
-    id,
-    occurredOn,
-    description: id,
-    source: 'manual',
-    status: 'posted',
-    externalRef: null,
-    originalCurrency: null,
-    originalAmountMinor: null,
-    mcc: null,
-    cardId: null,
-    goalId: null,
-    createdAt: `${occurredOn}T00:00:00Z`,
-    entries: lines.map(([accountId, accountKind, amountMinor, accountSubtype], index) => ({
-      id: `${id}-${index}`,
-      accountId,
-      accountName: accountId,
-      accountKind,
-      accountSubtype,
-      amountMinor,
-      currency: 'IDR',
-      fxRateToBase: 1,
-      amountBaseMinor: amountMinor,
-      memo: null,
-      spendCategoryId: null,
-    })),
-    ...extra,
-  };
-}
+/** Spending categories, each by part: Household is mostly essential with a lifestyle child. */
+const month = [
+  { key: 'home', name: 'Home loan', parts: { essential: 5_500_000 }, categoryId: 'home' },
+  { key: 'household', name: 'Household', parts: { essential: 4_000_000, lifestyle: 900_000 }, categoryId: 'household' },
+  { key: 'food', name: 'Food & beverage', parts: { lifestyle: 3_400_000 }, categoryId: 'food' },
+  { key: 'insurance', name: 'Insurance', parts: { debtsSavings: 1_200_000 }, categoryId: 'insurance' },
+  { key: 'utilities', name: 'Utilities', parts: { essential: 1_100_000 }, categoryId: 'utilities' },
+  { key: 'fun', name: 'Entertainment', parts: { lifestyle: 600_000 }, categoryId: 'fun' },
+  { key: 'gifts', name: 'Gifts', parts: { lifestyle: 300_000 }, categoryId: 'gifts' },
+];
 
-const salary = tx('salary', '2026-09-01', [['bca', 'asset', 12_000_000, 'bank'], ['Salary', 'income', -12_000_000]]);
-const groceriesBca = tx('superindo', '2026-09-03', [['Groceries', 'expense', 900_000], ['bca', 'asset', -900_000, 'bank']]);
-const groceriesCard = tx('ranch', '2026-09-10', [['Groceries', 'expense', 600_000], ['card', 'liability', -600_000, 'credit_card']]);
-const topUp = tx('topup', '2026-09-05', [['gopay', 'asset', 500_000, 'ewallet'], ['bca', 'asset', -500_000, 'bank']]);
-const link = (flow: ReturnType<typeof moneyFlow>, source: string, target: string) => flow.links.find((l) => l.source === source && l.target === target)?.amountMinor;
+const node = (flow: OverviewFlow, key: string) => flow.columns.flat().find((each) => each.key === key);
+const linksInto = (flow: OverviewFlow, key: string) => flow.links.filter((link) => link.target === key).reduce((sum, link) => sum + link.amountMinor, 0);
+const linksOutOf = (flow: OverviewFlow, key: string) => flow.links.filter((link) => link.source === key).reduce((sum, link) => sum + link.amountMinor, 0);
+const columnTotal = (flow: OverviewFlow, column: number) => flow.columns[column]!.reduce((sum, each) => sum + each.amountMinor, 0);
 
-describe('moneyFlow', () => {
-  it('draws salary into the bank, spending out of the bank and the card, and what was kept — never the top-up', () => {
-    const flow = moneyFlow([salary, groceriesBca, groceriesCard, topUp], '2026-09', { topCategories: 5 });
-    expect(flow.sources).toEqual([{ key: 'Salary', name: 'Salary', amountMinor: 12_000_000 }]);
-    // The bank ran 12m in, 900k out to groceries and the rest to Saved; the card only ever paid. GoPay saw a transfer alone.
-    expect(flow.accounts).toEqual([
-      { key: 'bca', name: 'bca', amountMinor: 12_000_000, card: false },
-      { key: 'card', name: 'card', amountMinor: 600_000, card: true },
-    ]);
-    expect(flow.targets).toEqual([
-      { key: 'Groceries', name: 'Groceries', amountMinor: 1_500_000 },
-      { key: SAVED_KEY, name: 'Saved', amountMinor: 10_500_000 },
-    ]);
-    expect(link(flow, 'Salary', 'bca')).toBe(12_000_000);
-    expect(link(flow, 'bca', 'Groceries')).toBe(900_000);
-    expect(link(flow, 'card', 'Groceries')).toBe(600_000);
-    // Saved is the month's income less its spending, drawn out of the one account that ended ahead.
-    expect(link(flow, 'bca', SAVED_KEY)).toBe(10_500_000);
-    expect(flow.links).toHaveLength(4);
-    expect(flow).toMatchObject({ incomeMinor: 12_000_000, spentMinor: 1_500_000 });
+describe('overviewFlow', () => {
+  it('runs income categories into Income, Income into the parts and Not spent, and the parts into categories', () => {
+    const flow = overviewFlow(pay, month, null, { topCategories: 5 });
+    expect(flow.columns[0].map((each) => each.name)).toEqual(['Salary', 'Freelance']);
+    expect(flow.columns[1].map((each) => each.key)).toEqual([INCOME_KEY]);
+    expect(flow.columns[2].map((each) => each.name)).toEqual(['Essential', 'Lifestyle', 'Debts & savings', 'Not spent']);
+    expect(node(flow, partKey('essential'))!.amountMinor).toBe(10_600_000);
+    expect(node(flow, partKey('lifestyle'))!.amountMinor).toBe(5_200_000);
+    expect(node(flow, partKey('debtsSavings'))!.amountMinor).toBe(1_200_000);
+    expect(node(flow, NOT_SPENT_KEY)!.amountMinor).toBe(9_500_000);
+    expect(flow.incomeMinor).toBe(26_500_000);
+    expect(flow.spentMinor).toBe(17_000_000);
+    // Every band leaving a bar adds up to the bar, and every column after the first is the whole income.
+    for (const each of [INCOME_KEY, partKey('essential'), partKey('lifestyle'), partKey('debtsSavings'), NOT_SPENT_KEY]) expect(linksOutOf(flow, each)).toBe(node(flow, each)!.amountMinor);
+    for (const column of [0, 1, 2, 3]) expect(columnTotal(flow, column)).toBe(26_500_000);
+    expect(flow.links).toContainEqual({ source: sourceKey('salary'), target: INCOME_KEY, amountMinor: 25_000_000 });
   });
 
-  it('is empty for a month with nothing in it, and has no Saved bar', () => {
-    const flow = moneyFlow([salary, groceriesBca], '2026-10', { topCategories: 5 });
-    expect(flow).toEqual({ sources: [], accounts: [], targets: [], links: [], incomeMinor: 0, spentMinor: 0 });
+  it('gives each part its share of the income, Income page 2 shares with Debts & savings told apart from Not spent', () => {
+    const flow = overviewFlow(pay, month, null, { topCategories: 5 });
+    // Income page 2 reads 40 / 20 / 40 for this month; its 40 is 5 spent under the mark and 35 not spent.
+    expect(node(flow, partKey('essential'))!.percent).toBe('40%');
+    expect(node(flow, partKey('lifestyle'))!.percent).toBe('20%');
+    expect(node(flow, partKey('debtsSavings'))!.percent).toBe('5%');
+    expect(node(flow, NOT_SPENT_KEY)!.percent).toBe('35%');
   });
 
-  it('folds the tail of the spending into Others, and their bands with it', () => {
-    const rows = ['Rent', 'Groceries', 'Transport', 'Eating out', 'Phone'].map((name, index) =>
-      tx(name, '2026-09-02', [[name, 'expense', (5 - index) * 100_000], ['bca', 'asset', -(5 - index) * 100_000, 'bank']]),
-    );
-    const flow = moneyFlow(rows, '2026-09', { topCategories: 3 });
-    expect(flow.targets.map((node) => [node.key, node.amountMinor])).toEqual([['Rent', 500_000], ['Groceries', 400_000], ['Transport', 300_000], [OTHERS_KEY, 300_000]]);
-    expect(link(flow, 'bca', OTHERS_KEY)).toBe(300_000);
-    expect(flow.links).toHaveLength(4);
-    // One category past the limit would be an Others of one, so it stands as itself instead.
-    expect(moneyFlow(rows, '2026-09', { topCategories: 4 }).targets.map((node) => node.key)).toEqual(['Rent', 'Groceries', 'Transport', 'Eating out', 'Phone']);
-    // Nothing is folded with no spending at all to spare, and nothing is saved when there was no income.
-    expect(flow.targets.some((node) => node.key === SAVED_KEY)).toBe(false);
+  it('keeps the biggest categories, each beside its main part, and folds the rest into Others', () => {
+    const flow = overviewFlow(pay, month, null, { topCategories: 5 });
+    // Kept: Home loan, Household, Food & beverage, Insurance, Utilities. Entertainment and Gifts fold into Others.
+    expect(flow.columns[3].map((each) => each.name)).toEqual(['Home loan', 'Household', 'Utilities', 'Food & beverage', 'Insurance', 'Others', 'Not spent']);
+    expect(node(flow, OTHERS_KEY)!.amountMinor).toBe(900_000);
+    expect(node(flow, categoryKey('household'))!.part).toBe('essential');
+    expect(node(flow, categoryKey('household'))!.categoryId).toBe('household');
+    // A parent with children under two marks is fed by both parts.
+    expect(flow.links).toContainEqual({ source: partKey('essential'), target: categoryKey('household'), amountMinor: 4_000_000 });
+    expect(flow.links).toContainEqual({ source: partKey('lifestyle'), target: categoryKey('household'), amountMinor: 900_000 });
+    expect(flow.links).toContainEqual({ source: partKey('lifestyle'), target: OTHERS_KEY, amountMinor: 900_000 });
+    expect(flow.links).toContainEqual({ source: NOT_SPENT_KEY, target: NOT_SPENT_END_KEY, amountMinor: 9_500_000 });
+    for (const each of flow.columns[3]) expect(linksInto(flow, each.key)).toBe(each.amountMinor);
   });
 
-  it('takes a refund off its category and its band', () => {
-    const refund = tx('refund', '2026-09-12', [['Groceries', 'expense', -200_000], ['bca', 'asset', 200_000, 'bank']]);
-    const flow = moneyFlow([salary, groceriesBca, refund], '2026-09', { topCategories: 5 });
-    expect(flow.targets).toEqual([
-      { key: 'Groceries', name: 'Groceries', amountMinor: 700_000 },
-      { key: SAVED_KEY, name: 'Saved', amountMinor: 11_300_000 },
-    ]);
-    expect(link(flow, 'bca', 'Groceries')).toBe(700_000);
-    expect(flow.spentMinor).toBe(700_000);
+  it('leaves a single leftover category as itself rather than an Others of one', () => {
+    const flow = overviewFlow(pay, month.slice(0, 6), null, { topCategories: 5 });
+    expect(node(flow, OTHERS_KEY)).toBeUndefined();
+    expect(node(flow, categoryKey('fun'))).toBeDefined();
   });
 
-  it('draws a child category under its top-level parent, and keeps a transfer’s fee as spending', () => {
-    const child = tx('cinema', '2026-09-08', [['Cinema', 'expense', 150_000], ['card', 'liability', -150_000, 'credit_card']]);
-    const feed = tx('topup-fee', '2026-09-09', [['gopay', 'asset', 500_000, 'ewallet'], ['card', 'liability', -510_000, 'credit_card'], ['Fees', 'expense', 10_000]]);
-    const flow = moneyFlow([child, feed], '2026-09', { topCategories: 5, roots: { Cinema: { id: 'Leisure', name: 'Leisure' } } });
-    expect(flow.targets).toEqual([
-      { key: 'Leisure', name: 'Leisure', amountMinor: 150_000 },
-      { key: 'Fees', name: 'Fees', amountMinor: 10_000 },
-    ]);
-    expect(link(flow, 'card', 'Leisure')).toBe(150_000);
-    expect(link(flow, 'card', 'Fees')).toBe(10_000);
-    expect(flow.accounts.map((node) => node.key)).toEqual(['card']);
+  it('folds small income categories into Other income', () => {
+    const sources = [...pay, { key: 'rent', name: 'Rent received', amountMinor: 400_000 }, { key: 'gift', name: 'Gift', amountMinor: 300_000 }, { key: 'interest', name: 'Interest', amountMinor: 20_000 }];
+    const flow = overviewFlow(sources, month, null, { topCategories: 5, topSources: 3 });
+    expect(flow.columns[0].map((each) => each.name)).toEqual(['Salary', 'Freelance', 'Rent received', 'Other income']);
+    expect(node(flow, OTHER_INCOME_KEY)!.amountMinor).toBe(320_000);
+    expect(node(flow, OTHER_INCOME_KEY)!.categoryId).toBeNull();
   });
 
-  it('writes a figure short enough to sit beside a bar, in the currency’s own units', () => {
+  it('keeps events apart as Income page 2 does: a bar of their own with no share, the parts sharing the rest', () => {
+    const flow = overviewFlow(pay, month, { label: 'Bali trip', amountMinor: 4_000_000 }, { topCategories: 5 });
+    expect(flow.columns[2].map((each) => each.name)).toEqual(['Essential', 'Lifestyle', 'Debts & savings', 'Not spent', 'Bali trip']);
+    expect(node(flow, APART_KEY)!.percent).toBeUndefined();
+    expect(node(flow, APART_KEY)!.amountMinor).toBe(4_000_000);
+    expect(node(flow, APART_END_KEY)!.name).toBe('Bali trip');
+    // The trip is not money kept, and the shares are of the Rp 22.500.000 left: 47 / 23 / 30 on Income page 2.
+    expect(node(flow, NOT_SPENT_KEY)!.amountMinor).toBe(5_500_000);
+    expect(node(flow, partKey('essential'))!.percent).toBe('47%');
+    expect(node(flow, partKey('lifestyle'))!.percent).toBe('23%');
+    expect(node(flow, partKey('debtsSavings'))!.percent).toBe('5%');
+    expect(node(flow, NOT_SPENT_KEY)!.percent).toBe('25%');
+    expect(flow.links).toContainEqual({ source: INCOME_KEY, target: APART_KEY, amountMinor: 4_000_000 });
+    expect(flow.columns[3].at(-1)!.key).toBe(APART_END_KEY);
+    for (const column of [1, 2, 3]) expect(columnTotal(flow, column)).toBe(26_500_000);
+  });
+
+  it('reads a month that spent more than it earned: a second bar under Income covers what Income could not', () => {
+    const flow = overviewFlow([{ key: 'salary', name: 'Salary', amountMinor: 10_000_000 }], month, { label: 'Bali trip', amountMinor: 1_000_000 }, { topCategories: 5 });
+    expect(flow.overMinor).toBe(8_000_000);
+    expect(flow.notSpentMinor).toBe(0);
+    expect(flow.columns[1].map((each) => each.key)).toEqual([INCOME_KEY, OVER_KEY]);
+    expect(node(flow, OVER_KEY)!.name).toBe('More than earned');
+    expect(node(flow, NOT_SPENT_KEY)).toBeUndefined();
+    // Income fills Essential first (Rp 10.600.000), so it runs out there; the bar under it covers the rest.
+    expect(flow.links).toContainEqual({ source: INCOME_KEY, target: partKey('essential'), amountMinor: 10_000_000 });
+    expect(flow.links).toContainEqual({ source: OVER_KEY, target: partKey('essential'), amountMinor: 600_000 });
+    expect(flow.links).toContainEqual({ source: OVER_KEY, target: APART_KEY, amountMinor: 1_000_000 });
+    expect(linksOutOf(flow, INCOME_KEY)).toBe(10_000_000);
+    expect(linksOutOf(flow, OVER_KEY)).toBe(8_000_000);
+    for (const each of flow.columns[2]) expect(linksInto(flow, each.key)).toBe(each.amountMinor);
+    // Shares are still of the income, as Income page 2 gives them, so they add up to more than 100.
+    expect(node(flow, partKey('essential'))!.percent).toBe('118%');
+    expect(columnTotal(flow, 1)).toBe(columnTotal(flow, 3));
+  });
+
+  it('reads a month with no income: no sources, no shares, everything from the bar for more than earned', () => {
+    const flow = overviewFlow([], month, null, { topCategories: 5 });
+    expect(flow.columns[0]).toEqual([]);
+    expect(flow.columns[1].map((each) => each.key)).toEqual([OVER_KEY]);
+    expect(flow.overMinor).toBe(17_000_000);
+    expect(flow.columns[2].every((each) => each.percent === null)).toBe(true);
+    expect(linksOutOf(flow, OVER_KEY)).toBe(17_000_000);
+    expect(isEmptyFlow(flow)).toBe(false);
+  });
+
+  it('reads a month with income and no spending as all of it not spent', () => {
+    const flow = overviewFlow(pay, [], null, { topCategories: 5 });
+    expect(flow.columns[2].map((each) => [each.name, each.percent])).toEqual([['Not spent', '100%']]);
+    expect(flow.columns[3].map((each) => each.key)).toEqual([NOT_SPENT_END_KEY]);
+  });
+
+  it('leaves out a category refunded more than it cost, and draws nothing for an empty month', () => {
+    const flow = overviewFlow(pay, [{ key: 'back', name: 'Refunded', parts: { essential: -50_000 }, categoryId: 'back' }, ...month.slice(0, 1)], null, { topCategories: 5 });
+    expect(node(flow, categoryKey('back'))).toBeUndefined();
+    expect(flow.spentMinor).toBe(5_500_000);
+    expect(isEmptyFlow(overviewFlow([], [], null, { topCategories: 5 }))).toBe(true);
+  });
+});
+
+describe('compactMinor', () => {
+  it('writes a short figure without the currency', () => {
     expect(compactMinor(12_000_000, 'IDR')).toBe('12M');
-    expect(compactMinor(900_000, 'IDR')).toBe('900K');
-    expect(compactMinor(45_000, 'IDR')).toBe('45K');
-    expect(compactMinor(123_456, 'USD')).toBe('1.2K');
-  });
-
-  it('leaves out what is void or excluded, and what fell outside the period', () => {
-    const gone = tx('void', '2026-09-04', [['Groceries', 'expense', 1_000_000], ['bca', 'asset', -1_000_000, 'bank']], { status: 'void' });
-    const aside = tx('aside', '2026-09-04', [['Groceries', 'expense', 1_000_000], ['bca', 'asset', -1_000_000, 'bank']], { excluded: true });
-    const later = tx('later', '2026-10-01', [['Groceries', 'expense', 1_000_000], ['bca', 'asset', -1_000_000, 'bank']]);
-    const flow = moneyFlow([groceriesBca, gone, aside, later], '2026-09', { topCategories: 5 });
-    expect(flow.spentMinor).toBe(900_000);
-    // A week is a period too.
-    expect(moneyFlow([groceriesBca, later], '2026-09-01..2026-09-07', { topCategories: 5 }).spentMinor).toBe(900_000);
+    expect(compactMinor(950_000, 'IDR')).toBe('950K');
   });
 });
