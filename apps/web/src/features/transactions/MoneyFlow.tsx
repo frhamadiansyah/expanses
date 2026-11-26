@@ -112,7 +112,8 @@ export function FlowChart({
   onCategory?: (categoryId: string) => void;
 }) {
   const ids = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const font = 11.5;
+  // 10.5 rather than 11.5 (owner, 26 Nov 2026): "Salary, wage, or pay" reads in one line, and still well above the smallest.
+  const font = 10.5;
   const measure = textWidth(font, 500);
   const step = font + 2;
   const bar = 10;
@@ -209,7 +210,8 @@ export function FlowChart({
     return nodes.map((p, i) => ({ lines: wrap(p.node.name, room, p.h >= step * 2 + 2, measure), y: ys[i]! }));
   };
   const between = xs[2]! - xs[1]! - bar - 10;
-  const sourceLabels = labelsOf(0, xs[1]! - bar - 11);
+  const sourceX = xs[0]! + bar + 5;
+  const narrowSources = labelsOf(0, xs[1]! - bar - 11);
   // The parts' names right of their bars take at most three-fifths of the gap; the ends' names left of theirs the rest.
   const partX = xs[1]! + bar + 5;
   const partLabels = labelsOf(1, between * 0.6);
@@ -226,6 +228,27 @@ export function FlowChart({
     const shown = fit(node.name, endX - partEnd - 10, measure);
     // A cut that leaves less than three letters says nothing: left out.
     return { lines: shown.replace('…', '').length >= 3 ? [shown] : [], y: label.y };
+  });
+
+  /*
+   * A source's name is kept left of the parts' bars — unless nothing of the parts' column is beside it: a source whose
+   * money goes straight to Not spent ("Freelance & consulting" under the parts) runs on across the empty middle, up to
+   * the end's name beside it or the ends' bars, rather than being cut short at a column with nothing in it there.
+   */
+  const spanOf = (label: Label) => [label.y - (Math.max(1, label.lines.length) * step) / 2, label.y + (Math.max(1, label.lines.length) * step) / 2] as const;
+  const meets = (a: readonly [number, number], b: readonly [number, number]) => a[0] < b[1] && b[0] < a[1];
+  const partBars = flow.columns[1]!.map((node) => placed.get(node.key)!);
+  const sourceLabels = narrowSources.map((label, index): Label => {
+    const node = flow.columns[0]![index]!;
+    if (label.lines.length === 1 && label.lines[0] === node.name) return label;
+    const line = [label.y - step / 2, label.y + step / 2] as const;
+    const blocked =
+      partBars.some((part) => meets(line, [part.y - 2, part.y + part.h + 2])) || partLabels.some((part) => part.lines.length > 0 && meets(line, spanOf(part)));
+    if (blocked) return label;
+    const beside = endLabels.filter((end) => end.lines.length > 0 && meets(line, spanOf(end)));
+    const reach = beside.length > 0 ? endX - Math.max(...beside.flatMap((end) => end.lines.map((l) => measure(l)))) - 10 : xs[2]! - 5;
+    const shown = fit(node.name, reach - sourceX, measure);
+    return shown ? { lines: [shown], y: label.y } : label;
   });
 
   const text = (label: Label, x: number, anchor: 'start' | 'end') =>
@@ -276,7 +299,7 @@ export function FlowChart({
         return (
           <g key={node.key} data-testid={`flow-source-${node.key}`} aria-label={named(p)} {...press(node.categoryId)}>
             {rect(p)}
-            {text(sourceLabels[index]!, p.x + bar + 5, 'start')}
+            {text(sourceLabels[index]!, sourceX, 'start')}
           </g>
         );
       })}
