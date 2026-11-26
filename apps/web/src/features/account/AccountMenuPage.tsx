@@ -158,13 +158,14 @@ export function AccountMenuPage() {
         ]}
       </InsetGroup>
 
-      <InsetGroup header="Settings">{rows(SETTINGS_ITEMS.filter((item) => (item.to !== '/settings/capture' || isNative()) && (item.to !== '/settings/widget' || hasWidget())))}</InsetGroup>
-
       {MORE_GROUPS.map((group) => (
         <InsetGroup key={group.title} header={group.title}>
           {rows(group.items)}
         </InsetGroup>
       ))}
+
+      {/* Last (owner, 26 Nov 2026): Money, Cards and Work it out are opened far more often than the settings. */}
+      <InsetGroup header="Settings">{rows(SETTINGS_ITEMS.filter((item) => (item.to !== '/settings/capture' || isNative()) && (item.to !== '/settings/widget' || hasWidget())))}</InsetGroup>
 
       {adding && (
         <AddWorkspaceSheet

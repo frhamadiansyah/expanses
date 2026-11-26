@@ -145,7 +145,7 @@ export function UntilPaydayPage() {
             )}
           </InsetGroup>
 
-          <InsetGroup header="Side income since payday" trailing={<Plain>kept apart</Plain>} footer="Side income stays out of the pot until it is added. Added, the pot and the day's amount go up.">
+          <InsetGroup header="Side income since payday" trailing={<Plain>kept apart</Plain>}>
             {view.sideRows.length === 0 ? (
               <InsetRow title={<span className="text-[var(--ph-ink-3)]">No side income since payday</span>} chevron={false} />
             ) : (
