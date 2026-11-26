@@ -98,6 +98,7 @@ export {
   billSchedule,
   type BillMonthsInput,
   type BillRepeat,
+  firstOccurrenceFrom,
   firstYearlyMonth,
   isNotMonthlyRepeat,
   isOwedMonth,

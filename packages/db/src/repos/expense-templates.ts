@@ -7,6 +7,7 @@ import {
   type BillWindow,
   currentBillMonth,
   latestLinkMonth as latestLinkMonthOf,
+  firstOccurrenceFrom,
   linkChoice,
   matchBillsToLines,
   nextOccurrenceMonth,
@@ -52,10 +53,11 @@ import { dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, 
 import { sinkingFactsOf } from './sinking-views';
 import { BILL_MONTH, billPausesExist, billTablesExist } from './bill-months';
 import { monthStartFor } from './month-start';
-import { captureBillLinkingTx, withCapture } from '../sync/capture';
+import { BookReadOnlyError, captureBillLinkingTx, withCapture } from '../sync/capture';
 import { bookMoneyFor, type Unconverted } from './book-currency';
 import { bookOfCategory, hasBooks } from './books';
 import { postTransactionTx, voidTransactionTx } from './ledger';
+import { partnerPurchaseRefusalTx } from './shared-workspace-rows';
 import type { SetAsideChoice } from './set-aside-tx';
 import { recordActivityTx } from './activity-log';
 
@@ -311,8 +313,11 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
   const today = isoDate();
   // A weekly bill saved with its start writes that start, whatever else changed: it is the one date it is counted from.
   const repeatChanged = Boolean(before) && (!sameRepeat || (yearlyMonth !== null && before!.dayOfMonth !== input.dayOfMonth) || input.repeat === 'weeks');
-  // The first occurrence on or after today, which an every-few-months bill counts its gaps from.
-  const startsMonth = input.startsMonth ?? (yearlyMonth === null ? today.slice(0, 7) : nextOccurrenceMonth(today, yearlyMonth, input.dayOfMonth));
+  // The first occurrence on or after today, which an every-few-months bill counts its gaps from: every 6 months from
+  // October, saved on 26 Nov 2026, is first owed in April 2027 (not the next October, as a yearly bill would be).
+  const startsMonth =
+    input.startsMonth ??
+    (yearlyMonth === null ? today.slice(0, 7) : nextOccurrenceMonth(today, yearlyMonth, input.dayOfMonth, repeatNow?.repeat === 'months' ? repeatNow.every : null));
 
   // The sinking fund is worked out and checked BEFORE anything is written: a refusal leaves the bill as it was. (The
   // free-money check reads the whole book, which cannot be done from inside the transaction below.)
@@ -1800,4 +1805,85 @@ export async function billMonthsBefore(
     months.push({ month, count: inMonth.length, closeCount: inMonth.filter((p) => p.isClose).length });
   }
   return { months, nextFrom: month >= earliest ? month : null };
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * A bill's first month put right (owner, 26 Nov 2026). Before this build an every-few-months bill was first owed at the
+ * next occurrence of its named month — a yearly bill's rule — so every 6 months from October, added on 26 Nov 2026,
+ * started in October 2027 and April 2027 was never owed; and a purchase from before a yearly or every-few-months bill
+ * started was linked to that first occurrence, so the service paid on 2 Oct 2026 read "Paid in 2027".
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+/** This device's mark that the fix below has run for a workspace: device upkeep (`upkeep.`), never sent anywhere. */
+const firstMonthFixMark = (workspaceId: string) => `upkeep.bill_first_month.v1.${workspaceId}`;
+
+/**
+ * Once per workspace on this device, on open:
+ *
+ * 1. An every-few-months bill whose first month skips an occurrence still to come starts at that one instead — the
+ *    first month a save makes now (`firstOccurrenceFrom`, core). It only ever moves earlier, and never to a day already
+ *    past, so nothing turns overdue; a bill whose first month is right is left as it was.
+ * 2. A purchase linked (not paid with Pay) to a yearly or every-few-months bill's first month or later, though made
+ *    before the bill started, moves to the month a link takes now (`linkChoice`, core: the occurrence out in the
+ *    purchase's own month, by its day) when that is another month and nothing settles it. A purchase paying its bill's
+ *    first month early stays; so does another member's purchase, which their phone moves.
+ *
+ * Each bill's two changes are one transaction, sent to a shared workspace as an edit is (the bill's window; the
+ * purchase's `billLink`), so the partner's phone reads the same. A bill that cannot be changed (a workspace no longer
+ * shared is read-only) is left as it was. The mark is written once every bill went through, so a failure is tried
+ * again at the next open — from the bill as it was, since its transaction wrote nothing. Answers what was changed.
+ */
+export async function fixBillFirstMonthsOnce(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<{ starts: number; links: number }> {
+  const done = { starts: 0, links: 0 };
+  if (!(await billTablesExist(database.db))) return done;
+  const mark = firstMonthFixMark(ws.workspaceId);
+  if ((await database.db.values(sql`SELECT 1 FROM settings WHERE key = ${mark}`)).length > 0) return done;
+  const everyBill: WorkspaceContext = { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency };
+  const templates = (await listExpenseTemplates(database, everyBill)).filter((t) => (t.repeat === 'yearly' || t.repeat === 'months') && t.repeatMonth !== null);
+  const facts = await billFacts(database, everyBill, templates);
+  let failed = false;
+  for (const template of templates) {
+    try {
+      const changed = await database.transaction(async (tx) => {
+        const was = template.startsMonth;
+        const startsMonth = template.repeat === 'months' && template.repeatEvery !== null ? firstOccurrenceFrom(was, template.repeatEvery, template.dayOfMonth, today) : was;
+        let starts = 0;
+        let links = 0;
+        if (startsMonth < was) {
+          await withCapture(tx, { entity: 'bill_window', id: template.id }, () =>
+            tx.run(sql`UPDATE bill_windows SET starts_month = ${startsMonth} WHERE template_id = ${template.id} AND workspace_id = ${ws.workspaceId}`),
+          );
+          starts = 1;
+        }
+        const payments = facts.payments.get(template.id) ?? [];
+        for (const payment of payments) {
+          // Linked from before the bill started to a month since: what the older build's link did. (Read against the
+          // first month as it is now, which a partner's phone may already have put right.)
+          if (!payment.linked || !BILL_MONTH.test(payment.billMonth) || payment.occurredOn.slice(0, 7) >= startsMonth || payment.billMonth < startsMonth) continue;
+          // Read as if this purchase were linked to nothing yet: the month it would take today.
+          const others = { ...facts, payments: new Map(facts.payments).set(template.id, payments.filter((p) => p.transactionId !== payment.transactionId)) };
+          const rules = linkInput({ ...template, startsMonth }, others, today);
+          const { month } = linkChoice(payment.occurredOn, rules);
+          if (month === payment.billMonth || rules.settled[month] !== undefined) continue;
+          if (!isOwedMonth(month, template.repeatMonth, template.repeatEvery, startsMonth)) continue;
+          // Another member's purchase is put right on their phone, and comes here as their link (D3).
+          if ((await partnerPurchaseRefusalTx(tx, payment.transactionId)) !== null) continue;
+          await captureBillLinkingTx(tx, payment.transactionId);
+          await tx
+            .update(billPayments)
+            .set({ billMonth: month })
+            .where(and(eq(billPayments.transactionId, payment.transactionId), eq(billPayments.templateId, template.id), eq(billPayments.billMonth, payment.billMonth)));
+          links += 1;
+        }
+        return { starts, links };
+      });
+      done.starts += changed.starts;
+      done.links += changed.links;
+    } catch (error) {
+      // A workspace no longer shared keeps every row as it was (§8.6): nothing to put right there, ever.
+      if (!(error instanceof BookReadOnlyError)) failed = true;
+    }
+  }
+  if (!failed) await database.db.run(sql`INSERT OR REPLACE INTO settings (key, value) VALUES (${mark}, '1')`);
+  return done;
 }

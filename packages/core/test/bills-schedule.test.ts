@@ -6,8 +6,10 @@ import {
   billWindow,
   currentBillMonth,
   dayMonth,
+  linkChoice,
   monthName,
   monthYear,
+  nextOccurrenceMonth,
   payableBillMonths,
   pausedMonths,
   pausedUntil,
@@ -143,5 +145,35 @@ describe('words', () => {
     expect(billSchedule(1, null)).toBe('Every month · out on the 1st');
     expect(billSchedule(22, 23)).toBe('Every month · out on the 22nd · pay by the 23rd');
     expect(billSchedule(11, 12)).toBe('Every month · out on the 11th · pay by the 12th');
+  });
+});
+
+describe('an every-few-months bill added after its starting month has passed (Mazda Service, 26 Nov 2026)', () => {
+  // Every 6 months from October, due on the 1st: 1 Oct 2026, 1 Apr 2027, 1 Oct 2027.
+  it('starts at the next occurrence of its gap, not at the next October', () => {
+    expect(nextOccurrenceMonth('2026-11-26', 10, 1, 6)).toBe('2027-04');
+    expect(nextOccurrenceMonth('2026-11-26', 10, 1, 2)).toBe('2026-12');
+    // Its day not passed yet this month: this month's.
+    expect(nextOccurrenceMonth('2026-10-01', 10, 1, 6)).toBe('2026-10');
+    // A yearly bill is unchanged: the next October.
+    expect(nextOccurrenceMonth('2026-11-26', 10, 1)).toBe('2027-10');
+    expect(nextOccurrenceMonth('2026-11-26', 10, 1, 12)).toBe('2027-10');
+  });
+
+  it('a purchase from before the bill started goes to the occurrence it was made in, asked', () => {
+    const rules = { today: '2026-11-26', startsMonth: '2027-04', outDay: 1, payByDay: null, settled: {}, yearlyMonth: 10, repeatEvery: 6 };
+    expect(linkChoice('2026-10-02', rules)).toEqual({ month: '2026-10', ask: true });
+    // A month the bill did not come out in: its first occurrence, asked.
+    expect(linkChoice('2027-03-25', { ...rules, today: '2027-03-25' })).toEqual({ month: '2027-04', ask: true });
+    expect(linkChoice('2026-11-03', rules)).toEqual({ month: '2027-04', ask: true });
+    // In October, but before its day: not October's.
+    expect(linkChoice('2026-10-01', { ...rules, outDay: 5 })).toEqual({ month: '2027-04', ask: true });
+    // October already has a payment: the first occurrence, asked.
+    expect(linkChoice('2026-10-02', { ...rules, settled: { '2026-10': 'paid' } })).toEqual({ month: '2027-04', ask: true });
+  });
+
+  it('a yearly bill takes a purchase from before it started in that year, not the next', () => {
+    const rules = { today: '2026-11-26', startsMonth: '2027-10', outDay: 1, payByDay: null, settled: {}, yearlyMonth: 10 };
+    expect(linkChoice('2026-10-02', rules)).toEqual({ month: '2026-10', ask: true });
   });
 });
