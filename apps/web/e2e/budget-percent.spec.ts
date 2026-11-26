@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { budgetTab, capField, openCapOf, openEditBudgets } from './budget';
+import { addCap, addShare, budgetTab, openCapFromAdd, openCapOf } from './budget';
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -19,25 +19,25 @@ test('a budget set as 30% of take-home follows the take-home when it changes', a
   await page.goto('/budget');
   await setTakeHome(page, '10000000');
 
-  const screen = await openEditBudgets(page);
-  const { field, label } = await capField(screen, 'Food & beverage');
-  await screen.getByLabel(`${label} every`).selectOption('share');
-  await field.fill('30');
-  await expect(screen.getByTestId('edit-budgeted')).toContainText('3.000.000');
-  await expect(screen.getByTestId('edit-share')).toContainText('30% of take-home');
-  await page.getByRole('button', { name: 'Save budgets' }).click();
-  await expect(page.getByTestId('line-Food & beverage')).toContainText('left of 3.000.000');
+  const sheet = await openCapFromAdd(page, 'Food & beverage');
+  await sheet.getByRole('radio', { name: '%' }).click();
+  await sheet.getByLabel('Share', { exact: true }).fill('30');
+  await expect(sheet).toContainText(/= Rp\s3\.000\.000 of take-home/);
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByTestId('plan-budget-Food & beverage')).toContainText('30%');
+  await expect(page.getByTestId('plan-budget-Food & beverage')).toContainText('of take-home');
+  await expect(page.getByTestId('caps-total')).toContainText('3.000.000');
+  await budgetTab(page, 'Spending');
+  await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 3.000.000');
 
   await setTakeHome(page, '12000000');
-  await expect(page.getByTestId('line-Food & beverage')).toContainText('left of 3.600.000');
+  await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 3.600.000');
 });
 
 test('the sheet turns a figure into its % and back, and keeps the budget a % after saving', async ({ page }) => {
   await page.goto('/budget');
   await setTakeHome(page, '12000000');
-  const screen = await openEditBudgets(page);
-  await (await capField(screen, 'Household')).field.fill('1860000');
-  await page.getByRole('button', { name: 'Save budgets' }).click();
+  await addCap(page, { option: 'Household', amount: '1860000' });
 
   const sheet = await openCapOf(page, 'Household');
   await sheet.getByRole('radio', { name: '%' }).click();
@@ -53,14 +53,9 @@ test('the sheet turns a figure into its % and back, and keeps the budget a % aft
 
 test('a % of a parent: removing the parent asks first, and the child keeps its figure as an amount', async ({ page }) => {
   await page.goto('/budget');
-  const screen = await openEditBudgets(page);
-  const parent = await capField(screen, 'Household');
-  await parent.field.fill('2000000');
-  const child = await capField(screen, 'Groceries');
-  await screen.getByLabel(`${child.label} every`).selectOption('share');
-  await child.field.fill('40');
-  await expect(screen.getByTestId('edit-row-Groceries')).toContainText('of Household');
-  await page.getByRole('button', { name: 'Save budgets' }).click();
+  await addCap(page, { option: 'Household', amount: '2000000' });
+  await addShare(page, 'Groceries', '40');
+  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('of Household');
 
   page.removeAllListeners('dialog');
   let asked = '';
@@ -77,28 +72,26 @@ test('a % of a parent: removing the parent asks first, and the child keeps its f
   await expect(groceries.getByLabel('Cap', { exact: true })).toHaveValue('800.000');
 });
 
-test('Edit budgets shows a cleared parent’s %-child at the amount it keeps, and asks before saving', async ({ page }) => {
+test('the Plan tab lists a %-child as its share of the parent, and removing the parent there asks before it goes', async ({ page }) => {
   await page.goto('/budget');
-  const screen = await openEditBudgets(page);
-  await (await capField(screen, 'Household')).field.fill('2000000');
-  const child = await capField(screen, 'Groceries');
-  await screen.getByLabel(`${child.label} every`).selectOption('share');
-  await child.field.fill('40');
-  await page.getByRole('button', { name: 'Save budgets' }).click();
-  await expect(page.getByTestId('budget-page')).toBeVisible();
+  await addCap(page, { option: 'Household', amount: '2000000' });
+  await addShare(page, 'Groceries', '40');
+  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('40%');
+  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('of Household');
 
-  const again = await openEditBudgets(page);
-  await (await capField(again, 'Household')).field.fill('');
-  await expect(again.getByTestId('edit-row-Groceries')).toContainText(/Kept as Rp\s800\.000 a month/);
   page.removeAllListeners('dialog');
   let asked = '';
   page.once('dialog', (dialog) => {
     asked = dialog.message();
     void dialog.accept();
   });
-  await page.getByRole('button', { name: 'Save budgets' }).click();
+  await page.getByTestId('plan-budget-Household').click();
+  await page.getByRole('dialog', { name: 'Household' }).getByRole('button', { name: 'Remove budget' }).click();
   await expect.poll(() => asked).toMatch(/^Groceries keeps Rp\s800\.000 a month\. Remove this budget\?$/);
-  await expect(page.getByTestId('budget-page')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('plan-budget-Household')).toHaveCount(0);
+  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('800.000');
+  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('a month');
 
   const groceries = await openCapOf(page, 'Groceries');
   await expect(groceries.getByRole('radio', { name: 'Amount' })).toHaveAttribute('aria-checked', 'true');

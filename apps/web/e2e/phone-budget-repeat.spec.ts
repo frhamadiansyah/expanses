@@ -34,14 +34,14 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
   await spend(page, 'Warung Padang', 'Restaurants', '850000', '2026-11-18');
 
   await page.goto('/budget');
-  // On Edit budgets: a week, a day and every 3 weeks by the Every list.
+  // From Plan › ＋ Add: a week, a day and every 3 weeks by the Every list.
   await addCap(page, { option: 'Pocket money', amount: '100000', every: 'weekly' });
   await addCap(page, { option: 'Cafe & dessert', amount: '50000', every: 'daily' });
   await addCap(page, { option: 'Restaurants', amount: '2000000' });
   await addCap(page, { option: 'Electricity', amount: '1000000', every: 'weeks-3' });
   for (const parent of ['Education', 'Food & beverage', 'Utilities']) await openDrawer(page, parent);
   // Every 3 weeks set there is counted from the day it was saved, 25 Nov, forwards and back: 4 and 25 Nov.
-  await expect(line(page, 'Electricity')).toContainText('left of 2.000.000');
+  await expect(line(page, 'Electricity')).toContainText(' of 2.000.000');
 
   // On the category's own sheet, its start moved: from 10 Nov, November holds one date; from 3 Nov, two (3 and 24 Nov).
   const sheet = await openCapOf(page, 'Electricity');
@@ -54,14 +54,14 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await expect(line(page, 'Pocket money')).toContainText('left of 500.000');
+  await expect(line(page, 'Pocket money')).toContainText(' of 500.000');
   await expect(line(page, 'Pocket money').getByTestId('budget-repeat')).toHaveText('100.000 a week');
-  await expect(line(page, 'Cafe & dessert')).toContainText('left of 1.500.000');
+  await expect(line(page, 'Cafe & dessert')).toContainText(' of 1.500.000');
   await expect(line(page, 'Cafe & dessert').getByTestId('budget-repeat')).toHaveText('50.000 a day');
-  await expect(line(page, 'Electricity')).toContainText('left of 2.000.000');
+  await expect(line(page, 'Electricity')).toContainText(' of 2.000.000');
   await expect(line(page, 'Electricity').getByTestId('budget-repeat')).toHaveText('1.000.000 every 3 weeks');
   // A monthly budget is exactly as it was: no second line.
-  await expect(line(page, 'Restaurants')).toContainText('left of 2.000.000');
+  await expect(line(page, 'Restaurants')).toContainText(' of 2.000.000');
   await expect(line(page, 'Restaurants').getByTestId('budget-repeat')).toHaveCount(0);
   await shot(page, 'budget-november');
 
@@ -76,20 +76,18 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
   // December: 4 Mondays, 31 days, one token date.
   await page.goto('/budget?month=2026-12');
   for (const parent of ['Education', 'Food & beverage', 'Utilities']) await openDrawer(page, parent);
-  await expect(line(page, 'Pocket money')).toContainText('left of 400.000');
-  await expect(line(page, 'Cafe & dessert')).toContainText('left of 1.550.000');
-  await expect(line(page, 'Electricity')).toContainText('left of 1.000.000');
-  await expect(line(page, 'Restaurants')).toContainText('left of 2.000.000');
+  await expect(line(page, 'Pocket money')).toContainText(' of 400.000');
+  await expect(line(page, 'Cafe & dessert')).toContainText(' of 1.550.000');
+  await expect(line(page, 'Electricity')).toContainText(' of 1.000.000');
+  await expect(line(page, 'Restaurants')).toContainText(' of 2.000.000');
   await shot(page, 'budget-december');
 
-  // Edit budgets keeps each row's unit, and every 3 weeks shows as such.
-  await page.goto('/budget?month=2026-11');
-  await page.getByRole('button', { name: 'Edit budgets', exact: true }).first().click();
-  const screen = page.getByTestId('edit-budgets');
-  await expect(screen.getByLabel('Electricity every')).toHaveValue('weeks-3');
-  await expect(screen.getByLabel('Pocket money every')).toHaveValue('weekly');
-  await expect(screen.getByLabel('Cafe & dessert every')).toHaveValue('daily');
-  // The screen is long: the shot is the part around Electricity, as it is seen.
-  await screen.getByTestId('edit-row-Electricity').scrollIntoViewIfNeeded();
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/edit-budgets.png` });
+  // The Plan tab lists each budget in its own unit, and every 3 weeks shows as such.
+  await page.goto('/budget?tab=plan');
+  await expect(page.getByTestId('plan-budget-Electricity')).toContainText('every 3 weeks');
+  await expect(page.getByTestId('plan-budget-Pocket money')).toContainText('a week');
+  await expect(page.getByTestId('plan-budget-Cafe & dessert')).toContainText('a day');
+  await expect(page.getByTestId('plan-budget-Restaurants')).toContainText('a month');
+  await page.getByTestId('plan-budget-Electricity').scrollIntoViewIfNeeded();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-budgets.png` });
 });

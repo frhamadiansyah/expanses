@@ -9,6 +9,8 @@ export interface ShareBase {
   basis: ShareBasis;
   label: string;
   minor: number;
+  /** The take-home is last month's income, none having been typed (option A, owner 26 Nov 2026). */
+  fromLastMonth?: boolean;
 }
 
 /**
@@ -16,7 +18,7 @@ export interface ShareBase {
  * (take-home always is; a parent, while it has a budget). A new share, or one whose parent has gone, takes the tree's:
  * the parent's budget when the category's direct parent has one, take-home otherwise.
  */
-export function shareBaseOf(lines: readonly BudgetLine[], categoryId: string, takeHomeMinor: number, stored: BudgetShare | null): ShareBase {
+export function shareBaseOf(lines: readonly BudgetLine[], categoryId: string, takeHomeMinor: number, stored: BudgetShare | null, fromLastMonth = false): ShareBase {
   const parentOf = (rows: readonly BudgetLine[], parent: BudgetLine | null): BudgetLine | null | undefined => {
     for (const row of rows) {
       if (row.id === categoryId) return parent;
@@ -27,7 +29,16 @@ export function shareBaseOf(lines: readonly BudgetLine[], categoryId: string, ta
   };
   const parent = parentOf(lines, null);
   if (parent && parent.capMinor !== null && stored?.basis !== 'take-home') return { basis: 'parent', label: parent.name, minor: parent.capMinor };
-  return { basis: 'take-home', label: 'take-home', minor: takeHomeMinor };
+  return { basis: 'take-home', label: 'take-home', minor: takeHomeMinor, ...(fromLastMonth ? { fromLastMonth: true } : {}) };
+}
+
+/**
+ * Under a %: what it comes to, and of what — "= Rp 5.300.000 of take-home", or, with the take-home read from last
+ * month's income, "= Rp 5.300.000 of Rp 26.500.000, last month's income".
+ */
+export function shareHint(shareMinor: number, base: ShareBase, currency: string): string {
+  if (base.basis === 'take-home' && base.fromLastMonth) return `= ${formatMinor(shareMinor, currency)} of ${formatMinor(base.minor, currency)}, last month's income`;
+  return `= ${formatMinor(shareMinor, currency)} of ${base.label}`;
 }
 
 /**

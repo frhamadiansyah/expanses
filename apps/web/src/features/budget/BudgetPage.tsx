@@ -1,28 +1,32 @@
 import { addMonths, formatMinor, isoDate, periodMonthOf } from '@expanses/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Scale, Target } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, MoreHorizontal, Scale } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts } from '../../lib/queries';
 import { cx, ErrorBox, Money } from '../../ui';
-import { type CornerAction, Drawer, InsetGroup, InsetRow, LargeTitle, Panel, SCREEN, SegmentedControl, useDrawers } from '../../ui/native';
+import { type CornerAction, InsetGroup, InsetRow, LargeTitle, Panel, SCREEN, SegmentedControl } from '../../ui/native';
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
 import { Unconverted } from '../workspaces/Unconverted';
 import { NeedsBox } from '../essential-split/NeedsBox';
-import { CappedRow, FigureRow, OverRow, UseBar, useCategoryMarks } from './budget-rows';
-import { daysLeft, findLine, noBudgetRows, planSplit, spendingView } from './budget-view';
+import { BudgetedRow, UseBar, useCategoryMarks } from './budget-rows';
+import { budgetedLines, daysLeft, findLine, noBudgetRows, spendingView } from './budget-view';
 import { MonthSheet, SplitSheet, TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
-import { useBudgets, useBudgetSheet, useSpendingHistory } from './queries';
+import { useBudgets, useBudgetSheet, useIncomeHistory, usePlanDebtPayments, useSpendingHistory } from './queries';
+import { AddBudgetSheet } from './AddBudgetSheet';
+import { PlanTab } from './PlanTab';
+import { planGoalRows } from './plan-view';
+import { useGoalPlans } from '../goals/queries';
 
 function monthLabel(month: string) {
   return new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 }
 
 type Tab = 'spending' | 'plan';
-type Open = { kind: 'cap'; id: string } | { kind: 'take-home' } | { kind: 'split' } | { kind: 'month' } | null;
+type Open = { kind: 'cap'; id: string } | { kind: 'take-home' } | { kind: 'split' } | { kind: 'month' } | { kind: 'add' } | null;
 
 /** ‹ October 2026 ›, as Cashflow steps its months. */
 function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
@@ -57,31 +61,23 @@ function FigureCard({ label, figure, warn = false, testId, children }: { label: 
   );
 }
 
-/** A tinted category circle, drawn inside a drawer's own circle so the drawer wears the category's colour too. */
-function TintedGlyph({ icon, colour }: { icon: ReactNode; colour: string }) {
-  return (
-    <span className="flex h-7 w-7 items-center justify-center rounded-full" style={{ background: `color-mix(in srgb, ${colour} 12%, var(--ph-surface))`, color: colour }}>
-      {icon}
-    </span>
-  );
-}
-
-const PLAN_COLOURS = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', budgeted: 'var(--ph-up)', unplanned: 'var(--ph-track)' } as const;
-
 export function BudgetPage() {
   const { ws } = useApp();
   const today = isoDate();
-  // Edit budgets sends the reader back to the month they left from.
-  const asked = useSearch({ strict: false }) as { month?: string };
+  // `?month=` opens Spending on that month, and `?tab=plan` on the Plan tab: back from a goal or a loan lands where it left.
+  const asked = useSearch({ strict: false }) as { month?: string; tab?: Tab };
   // The workspace's months ("Month starts on"): until one is picked, the one holding today — from the 25th, on 26 Nov
   // that is December. Read on every render, so it follows the setting once the workspace's row has been read.
   const monthStart = useMonthStart();
   const [picked, setMonth] = useState<string | null>(asked.month ?? null);
-  const month = picked ?? periodMonthOf(today, monthStart);
+  // The Plan tab has no month: it is the plan from now on, read as this month reads it.
+  const thisMonth = periodMonthOf(today, monthStart);
+  const shown = picked ?? thisMonth;
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('spending');
+  const tab: Tab = asked.tab === 'plan' ? 'plan' : 'spending';
+  const setTab = (next: Tab) => void navigate({ to: '/budget', search: { ...(picked ? { month: picked } : {}), ...(next === 'plan' ? { tab: 'plan' } : {}) }, replace: true });
+  const month = tab === 'plan' ? thisMonth : shown;
   const [open, setOpen] = useState<Open>(null);
-  const drawers = useDrawers();
 
   const accounts = useAccounts().data ?? [];
   const markOf = useCategoryMarks(accounts);
@@ -97,6 +93,9 @@ export function BudgetPage() {
 
   const view = sheet ? spendingView(sheet.lines) : null;
   const history = useSpendingHistory(month, currency);
+  const incomeHistory = useIncomeHistory(month, currency);
+  const debts = usePlanDebtPayments(thisMonth).data ?? [];
+  const goalPlans = useGoalPlans().data?.plans ?? [];
   const openCap = (id: string) => setOpen({ kind: 'cap', id });
   // A budget by days or weeks says how it repeats under its name (Budget C); every other row is as it was.
   const repeatOf = (id: string) => repeatLine(budgets.find((row) => row.categoryAccountId === id), planCurrency);
@@ -106,12 +105,10 @@ export function BudgetPage() {
     { key: 'split', label: 'Essential and lifestyle', glyph: <Scale size={18} aria-hidden />, run: () => setOpen({ kind: 'split' }), disabled: !sheet },
     { key: 'month', label: 'Month so far', glyph: <CalendarDays size={18} aria-hidden />, run: () => setOpen({ kind: 'month' }), disabled: !sheet },
   ];
-  const editBudgets = () => void navigate({ to: '/budget/edit', search: { month } });
-  const actions: CornerAction[] = [
-    { key: 'edit', label: 'Edit budgets', glyph: <Pencil size={18} aria-hidden />, run: editBudgets },
-    { key: 'more', label: 'More', glyph: <MoreHorizontal size={20} aria-hidden />, menu },
-  ];
+  // ⋯ holds the month's two sheets; budgets are set on the Plan tab now (no Edit budgets any more).
+  const actions: CornerAction[] = [{ key: 'more', label: 'More', glyph: <MoreHorizontal size={20} aria-hidden />, menu }];
   const unbudgeted = view ? noBudgetRows(view.noBudget) : [];
+  const budgeted = sheet ? budgetedLines(sheet.lines) : [];
 
   const left = sheet && view ? sheet.capsTotalMinor - view.spentMinor : 0;
   const days = daysLeft(month, today, monthStart);
@@ -119,8 +116,8 @@ export function BudgetPage() {
   return (
     <div className={SCREEN} data-testid="budget-page">
       <LargeTitle title="Budget" actions={actions} />
-      <MonthPicker month={month} onMonth={setMonth} />
-      <div className="mb-4 w-full md:max-w-2xl">
+      {/* The tabs above the month: the month arrows belong to Spending alone (owner, 26 Nov 2026). */}
+      <div className="mb-3 w-full md:max-w-2xl">
         <SegmentedControl
           label="Budget view"
           segments={[
@@ -131,6 +128,7 @@ export function BudgetPage() {
           onChange={(key) => setTab(key as Tab)}
         />
       </div>
+      {tab === 'spending' && <MonthPicker month={month} onMonth={setMonth} />}
 
       <ErrorBox error={sheetQuery.error} />
       <Unconverted missing={sheet?.unconverted ?? []} currency={currency} />
@@ -150,56 +148,13 @@ export function BudgetPage() {
           {/* Essential · Lifestyle · Debts & savings: the month's split against what the caps plan for each. */}
           <NeedsBox sheet={sheet} month={month} />
 
-          {view.over.length > 0 && (
-            <InsetGroup header="Over the cap">
-              {view.over.map((line) => (
-                <OverRow key={line.id} line={line} mark={markOf(line.id)} currency={currency} repeat={repeatOf(line.id)} onOpen={() => openCap(line.id)} />
-              ))}
-            </InsetGroup>
-          )}
-
+          {/* Every budget on its own row, its own category (owner, 26 Nov 2026): spent of budget in grey under the name,
+              what is left — or over, in the warn colour — on the right. */}
           <InsetGroup header="Budgeted">
-            {view.budgeted.length === 0 ? (
-              <InsetRow title="Set budgets" action onClick={editBudgets} label="Set budgets" />
+            {budgeted.length === 0 ? (
+              <InsetRow title="Set budgets" action onClick={() => setOpen({ kind: 'add' })} label="Set budgets" />
             ) : (
-              view.budgeted.flatMap((entry, index) => {
-                if (entry.kind === 'line') {
-                  return [<CappedRow key={entry.line.id} line={entry.line} mark={markOf(entry.line.id)} currency={currency} repeat={repeatOf(entry.line.id)} onOpen={() => openCap(entry.line.id)} />];
-                }
-                const key = entry.parent.id;
-                const shown = drawers.open.has(key);
-                const mark = markOf(entry.parent.id);
-                return [
-                  <Drawer
-                    key={key}
-                    icon={<TintedGlyph icon={mark.icon} colour={mark.colour} />}
-                    label={entry.parent.name}
-                    figure={
-                      <span className="tabular shrink-0 text-[15px] leading-[20px] whitespace-nowrap text-[var(--ph-ink)]">
-                        <Money minor={entry.leftMinor} currency={currency} /> <span className="text-[var(--ph-ink-3)]">left</span>
-                      </span>
-                    }
-                    open={shown}
-                    separator={index > 0}
-                    testId={`drawer-${entry.parent.name}`}
-                    onToggle={() => drawers.toggle(key)}
-                  />,
-                  ...(shown
-                    ? entry.lines.map((line) => (
-                        <CappedRow
-                          key={line.id}
-                          line={line}
-                          mark={null}
-                          depth={1}
-                          title={line.id === entry.parent.id ? `All ${line.name}` : line.name}
-                          currency={currency}
-                          repeat={repeatOf(line.id)}
-                          onOpen={() => openCap(line.id)}
-                        />
-                      ))
-                    : []),
-                ];
-              })
+              budgeted.map((line) => <BudgetedRow key={line.id} line={line} mark={markOf(line.id)} currency={currency} repeat={repeatOf(line.id)} onOpen={() => openCap(line.id)} />)
             )}
           </InsetGroup>
 
@@ -210,15 +165,6 @@ export function BudgetPage() {
                 <span className="tabular text-[13px] text-[var(--ph-ink-3)]">
                   <Money minor={view.noBudgetMinor} currency={currency} /> spent
                 </span>
-              }
-              footer={
-                <>
-                  Several to set?{' '}
-                  <button type="button" onClick={editBudgets} className="ph-focus font-semibold text-[var(--ph-tint)]">
-                    Edit budgets
-                  </button>{' '}
-                  sets them all on one screen.
-                </>
               }
             >
               {unbudgeted.map((row) => {
@@ -249,89 +195,31 @@ export function BudgetPage() {
       )}
 
       {sheet && tab === 'plan' && (
-        <>
-          <FigureCard label="Take-home" figure={formatMinor(sheet.incomePlanMinor, currency)} testId="take-home-card">
-            {(() => {
-              const split = planSplit({
-                incomeMinor: sheet.incomePlanMinor,
-                debtMinor: sheet.debtPaymentsPlanMinor,
-                goalsMinor: sheet.savingsPlanMinor,
-                budgetedMinor: sheet.capsTotalMinor,
-              });
-              return (
-                <>
-                  <span aria-hidden className="flex h-[8px] w-full gap-[2px] overflow-hidden rounded-full bg-[var(--ph-track)]">
-                    {split.scaleMinor > 0 &&
-                      split.parts
-                        .filter((part) => part.minor > 0)
-                        .map((part) => <span key={part.key} className="block h-full" style={{ width: `${(part.minor / split.scaleMinor) * 100}%`, background: PLAN_COLOURS[part.key] }} />)}
-                  </span>
-                  <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="plan-legend">
-                    {split.parts.map((part) => (
-                      <li key={part.key} className="flex items-center gap-[6px]">
-                        <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PLAN_COLOURS[part.key] }} />
-                        {part.label} {part.percent === null ? '—' : `${part.percent}%`}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              );
-            })()}
-          </FigureCard>
-
-          <InsetGroup>
-            <InsetRow
-              testId="income-line"
-              title="Take-home"
-              subtitle={sheet.incomeOverridden ? 'Just this month' : undefined}
-              value={<Money minor={sheet.incomePlanMinor} currency={currency} />}
-              valueTone="ink"
-              onClick={() => setOpen({ kind: 'take-home' })}
-            />
-            <FigureRow label="Debt payments" info="Loans and instalments are paid first, before anything else." value={<Money minor={sheet.debtPaymentsPlanMinor} currency={currency} />} testId="debt-line" />
-            <FigureRow label="Budgeted" value={<Money minor={sheet.capsTotalMinor} currency={currency} />} testId="caps-total" />
-            <FigureRow label="Unplanned" value={<Money minor={sheet.leftOverPlanMinor} currency={currency} />} dim testId="left-over-plan" />
-            {sheet.eventSpendingMinor > 0 && (
-              <FigureRow
-                label="Events"
-                info={
-                  sheet.eventsInCaps
-                    ? 'Inside the caps: this workspace counts event spending in its budget.'
-                    : 'Outside the caps, as money meant to be spent. Still taken off what is left.'
-                }
-                value={<Money minor={sheet.eventSpendingMinor} currency={currency} />}
-                testId="event-line"
-              />
-            )}
-          </InsetGroup>
-
-          {sheet.savings.length > 0 && (
-            <InsetGroup header="Goals">
-              {sheet.savings.map((row) => (
-                <InsetRow
-                  key={row.goalId}
-                  testId={`savings-${row.name}`}
-                  icon={<Target size={15} strokeWidth={2.2} aria-hidden />}
-                  iconColour="var(--ph-tint)"
-                  title={row.name}
-                  subtitle={`${formatMinor(row.planMinor, currency)} a month`}
-                  value={<Money minor={row.actualMinor} currency={currency} />}
-                  valueTone="ink"
-                  chevron={false}
-                />
-              ))}
-            </InsetGroup>
-          )}
-        </>
+        <PlanTab
+          sheet={sheet}
+          budgets={budgets}
+          debts={debts}
+          goals={planGoalRows(sheet.savings, goalPlans)}
+          history={history}
+          month={month}
+          currency={currency}
+          markOf={markOf}
+          onTakeHome={() => setOpen({ kind: 'take-home' })}
+          onBudget={openCap}
+          onAdd={() => setOpen({ kind: 'add' })}
+        />
       )}
 
+      {open?.kind === 'add' && sheet && (
+        <AddBudgetSheet lines={sheet.lines} budgets={budgets} history={history} currency={planCurrency} accounts={accounts} onPick={openCap} onClose={close} />
+      )}
       {open?.kind === 'cap' && sheet && (
         <CapSheet
           key={open.id}
           categoryId={open.id}
           name={findLine(sheet.lines, open.id)?.name ?? 'Budget'}
           history={history?.get(open.id) ?? null}
-          base={shareBaseOf(sheet.lines, open.id, sheet.incomePlanMinor, budgets.find((row) => row.categoryAccountId === open.id)?.share ?? null)}
+          base={shareBaseOf(sheet.lines, open.id, sheet.incomePlanMinor, budgets.find((row) => row.categoryAccountId === open.id)?.share ?? null, sheet.incomeFromLastMonth)}
           dependants={dependantsOf(sheet.lines, budgets, open.id)}
           month={month}
           currency={planCurrency}
@@ -341,7 +229,7 @@ export function BudgetPage() {
           onClose={close}
         />
       )}
-      {open?.kind === 'take-home' && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={planCurrency} ready={planReady} onClose={close} />}
+      {open?.kind === 'take-home' && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={planCurrency} ready={planReady} history={incomeHistory} onClose={close} />}
       {open?.kind === 'split' && sheet && <SplitSheet sheet={sheet} currency={currency} onClose={close} />}
       {open?.kind === 'month' && sheet && <MonthSheet sheet={sheet} currency={currency} onClose={close} />}
     </div>

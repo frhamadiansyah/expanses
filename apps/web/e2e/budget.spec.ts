@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
-import { budgetTab, capField, openCapOf, openEditBudgets, setBudget } from './budget';
+import { addRow, budgetTab, openAddBudget, openCapFromAdd, openCapOf, setBudget } from './budget';
 import { openGoalForm } from './goals';
 
 test.beforeEach(({ page }) => {
@@ -22,13 +22,10 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   await page.goto('/budget');
   await setBudget(page, 'Food & beverage', '300000');
 
-  // 500.000 spent under Restaurants against a 300.000 cap on the parent.
-  const over = page.getByRole('heading', { name: 'Over the cap' });
-  await expect(over).toBeVisible();
+  // 500.000 spent under Restaurants against a 300.000 cap on the parent: its row says so, in the Budgeted group.
   const line = page.getByTestId('line-Food & beverage');
-  await expect(line).toContainText('500.000');
-  await expect(line).toContainText('over by');
-  await expect(line).toContainText('200.000');
+  await expect(line).toContainText('500.000 of 300.000');
+  await expect(line).toContainText('200.000 over');
   // The card says the month is over, and by how much.
   await expect(page.getByTestId('left-to-spend')).toContainText('Over by Rp 200.000');
 
@@ -39,14 +36,16 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   await expect(sheet.getByRole('button', { name: 'Spent so far, 500.000' })).toBeVisible();
 });
 
-test('every spending category can be budgeted on Edit budgets, capped or not', async ({ page }) => {
+test('every spending category can be budgeted from Plan › ＋ Add, capped or not', async ({ page }) => {
   await page.goto('/budget');
-  const screen = await openEditBudgets(page);
-  const { field } = await capField(screen, 'Personal care');
+  const sheet = await openCapFromAdd(page, 'Personal care');
+  const field = sheet.getByLabel('Cap', { exact: true });
   await expect(field).toHaveValue('');
   await field.fill('400000');
-  await page.getByRole('button', { name: 'Save budgets' }).click();
-  await expect(page.getByTestId('line-Personal care')).toContainText('left of 400.000');
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByTestId('plan-budget-Personal care')).toContainText('400.000');
+  await budgetTab(page, 'Spending');
+  await expect(page.getByTestId('line-Personal care')).toContainText(' of 400.000');
 });
 
 test('an override changes one month and leaves the next alone', async ({ page }) => {
@@ -61,7 +60,7 @@ test('an override changes one month and leaves the next alone', async ({ page })
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Next month' }).click();
-  await expect(page.getByTestId('line-Food & beverage')).toContainText('left of 1.000.000');
+  await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 1.000.000');
   sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('1.000.000');
@@ -76,9 +75,11 @@ test('Remove budget takes the cap off, and the category is uncapped again', asyn
   await page.getByRole('dialog', { name: 'Transportation' }).getByRole('button', { name: 'Remove budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('line-Transportation')).toHaveCount(0);
-  // Nothing was spent on it, so it waits on Edit budgets, empty, rather than under No budget yet.
-  const screen = await openEditBudgets(page);
-  await expect((await capField(screen, 'Transportation')).field).toHaveValue('');
+  // Nothing was spent on it, so it waits in ＋ Add with a dash, its sheet empty, rather than under No budget yet.
+  const add = await openAddBudget(page);
+  await expect(addRow(add, 'Transportation')).toContainText('—');
+  await addRow(add, 'Transportation').click();
+  await expect(page.getByRole('dialog', { name: 'Transportation' }).getByLabel('Cap', { exact: true })).toHaveValue('');
 });
 
 test('the plan divides a typed take-home, and a bonus month is that month alone', async ({ page }) => {
@@ -96,7 +97,7 @@ test('the plan divides a typed take-home, and a bonus month is that month alone'
   await expect(page.getByTestId('caps-total')).toContainText('5.000.000');
   // Nothing owed and no goals, so 20 juta is left unplanned.
   await expect(page.getByTestId('left-over-plan')).toContainText('20.000.000');
-  await expect(page.getByTestId('plan-legend')).toContainText('Budgeted 20%');
+  await expect(page.getByTestId('plan-legend')).toContainText('Unplanned');
 
   // A bonus month: just this month, and the next is the usual figure again.
   await page.getByTestId('income-line').click();
@@ -107,7 +108,9 @@ test('the plan divides a typed take-home, and a bonus month is that month alone'
   await expect(page.getByTestId('income-line')).toContainText('40.000.000');
   await expect(page.getByTestId('income-line')).toContainText('Just this month');
 
-  await page.getByRole('button', { name: 'Next month' }).click();
+  // The Plan tab has no month: the usual figure is a tap away, and comes back as it was.
+  await page.getByTestId('income-line').click();
+  await page.getByRole('dialog', { name: 'Take-home' }).getByRole('button', { name: 'Use the usual take-home' }).click();
   await expect(page.getByTestId('income-line')).toContainText('25.000.000');
   await expect(page.getByTestId('income-line')).not.toContainText('Just this month');
 });

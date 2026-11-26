@@ -1,0 +1,195 @@
+import type { BudgetLine } from '@expanses/core';
+import type { BudgetRow } from '@expanses/db';
+import { describe, expect, it } from 'vitest';
+import { incomeHistoryOf } from './budget-view';
+import { addBudgetGroups, planBox, planBudgetRows, planGoalRows } from './plan-view';
+import { shareBaseOf, shareHint } from './share-form';
+
+// Invented figures throughout.
+function line(id: string, children: BudgetLine[] = [], capMinor: number | null = null): BudgetLine {
+  return { id, name: id, ownMinor: 0, totalMinor: 0, capMinor, overMinor: 0, children };
+}
+
+function budget(categoryAccountId: string, patch: Partial<BudgetRow> = {}): BudgetRow {
+  const amount = patch.amountAsSetMinor ?? 1_000_000;
+  return {
+    id: `b-${categoryAccountId}`,
+    categoryAccountId,
+    planMinor: amount,
+    amountMinor: amount,
+    overridden: false,
+    frequency: 'monthly',
+    amountAsSetMinor: amount,
+    everyWeeks: null,
+    startsOn: null,
+    share: null,
+    ...patch,
+  };
+}
+
+describe('the take-home box', () => {
+  it('splits the take-home into debt, goals, budgets and what is left unplanned', () => {
+    const box = planBox({ takeHomeMinor: 20_000_000, debtMinor: 2_000_000, goalsMinor: 3_000_000, budgetsMinor: 9_000_000 });
+    expect(box.rows.map((row) => [row.label, row.minor, row.warn])).toEqual([
+      ['Debt payments', 2_000_000, false],
+      ['Goals', 3_000_000, false],
+      ['Budgets', 9_000_000, false],
+      ['Unplanned', 6_000_000, false],
+    ]);
+    expect(box.bar.map((part) => part.share)).toEqual([0.1, 0.15, 0.45]);
+  });
+
+  it('reads "Over by" in the warn colour when the plan is more than the take-home, the bar drawn against the plan', () => {
+    const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 4_000_000, goalsMinor: 2_000_000, budgetsMinor: 6_000_000 });
+    expect(box.rows[3]).toEqual({ key: 'unplanned', label: 'Over by', minor: 2_000_000, warn: true });
+    expect(box.bar.map((part) => part.share)).toEqual([4 / 12, 2 / 12, 6 / 12]);
+  });
+
+  it('with no take-home at all, everything planned is over', () => {
+    const box = planBox({ takeHomeMinor: 0, debtMinor: 0, goalsMinor: 0, budgetsMinor: 500_000 });
+    expect(box.rows[3]).toMatchObject({ label: 'Over by', minor: 500_000, warn: true });
+  });
+});
+
+describe('the Budgets group', () => {
+  const lines = [
+    line('Household', [line('Groceries'), line('Laundry')]),
+    line('Food', [line('Takeaways')], 2_000_000),
+    line('Utilities', [line('Electricity')]),
+    line('Health'),
+  ];
+  const history = new Map([
+    ['Groceries', { lastMinor: 4_800_000, averageMinor: 4_700_000 }],
+    ['Food', { lastMinor: 2_100_000, averageMinor: 2_000_000 }],
+  ]);
+
+  it('lists only the budgeted categories, in the tree order, each with its line and unit', () => {
+    const rows = planBudgetRows(
+      lines,
+      [
+        budget('Groceries', { amountAsSetMinor: 5_000_000 }),
+        budget('Food', { amountAsSetMinor: 2_000_000 }),
+        budget('Electricity', { frequency: 'weekly', everyWeeks: 3, amountAsSetMinor: 300_000, startsOn: '2026-11-03' }),
+      ],
+      history,
+      '2026-11',
+      'IDR',
+    );
+    expect(rows).toEqual([
+      { id: 'Food', name: 'Food', line: 'Covers everything under it', figure: '2.000.000', unit: 'a month' },
+      { id: 'Groceries', name: 'Groceries', line: 'Last month 4.800.000', figure: '5.000.000', unit: 'a month' },
+      { id: 'Electricity', name: 'Electricity', line: null, figure: '300.000', unit: 'every 3 weeks' },
+    ]);
+  });
+
+  it('says a month on its own as "<Month> only", this month', () => {
+    const [row] = planBudgetRows(lines, [budget('Groceries', { overridden: true, amountMinor: 6_000_000, amountAsSetMinor: 5_000_000 })], history, '2026-11', 'IDR');
+    expect(row).toMatchObject({ line: 'November only', figure: '6.000.000', unit: 'this month' });
+  });
+
+  it('shows a % as its share and what it is of', () => {
+    const rows = planBudgetRows(
+      lines,
+      [budget('Food'), budget('Takeaways', { share: { basis: 'parent', bp: 2500 } }), budget('Health', { share: { basis: 'take-home', bp: 550 } })],
+      null,
+      '2026-11',
+      'IDR',
+    );
+    expect(rows.find((row) => row.id === 'Takeaways')).toMatchObject({ figure: '25%', unit: 'of Food' });
+    expect(rows.find((row) => row.id === 'Health')).toMatchObject({ figure: '5,5%', unit: 'of take-home', line: null });
+  });
+
+  it('a yearly or weekly plan reads in its own unit', () => {
+    const rows = planBudgetRows(lines, [budget('Health', { frequency: 'yearly', amountAsSetMinor: 1_200_000 }), budget('Laundry', { frequency: 'weekly', everyWeeks: 1 })], null, '2026-11', 'IDR');
+    expect(rows.map((row) => [row.id, row.unit])).toEqual([['Health', 'a year'], ['Laundry', 'a week']]);
+  });
+});
+
+describe('the ＋ Add a budget tree', () => {
+  const lines = [line('Household', [line('Groceries'), line('Supplies', [line('Soap')]), line('Home repair')]), line('Education'), line('Food', [line('Cafe')])];
+  const history = new Map([
+    ['Household', { lastMinor: 5_100_000, averageMinor: 0 }],
+    ['Supplies', { lastMinor: 220_000, averageMinor: 0 }],
+    ['Groceries', { lastMinor: 4_800_000, averageMinor: 0 }],
+  ]);
+  const budgets = [budget('Groceries', { amountAsSetMinor: 5_000_000 }), budget('Food', { share: { basis: 'take-home', bp: 1000 } })];
+
+  it('opens every category, roots by name with the whole tree under each', () => {
+    const groups = addBudgetGroups(lines, budgets, history, 'IDR');
+    expect(groups.map((group) => [group.root.name, group.children.map((child) => child.name)])).toEqual([
+      ['Education', []],
+      ['Food', ['Cafe']],
+      ['Household', ['Groceries', 'Home repair', 'Supplies', 'Soap']],
+    ]);
+  });
+
+  it('a budgeted row shows its budget, an unbudgeted one last month, and neither a dash', () => {
+    const groups = addBudgetGroups(lines, budgets, history, 'IDR');
+    const value = (name: string) => groups.flatMap((group) => [group.root, ...group.children]).find((row) => row.name === name)!.value;
+    expect(value('Groceries')).toEqual({ kind: 'budget', figure: '5.000.000' });
+    expect(value('Food')).toEqual({ kind: 'budget', figure: '10%' });
+    expect(value('Household')).toEqual({ kind: 'last', figure: '5.100.000' });
+    expect(value('Supplies')).toEqual({ kind: 'last', figure: '220.000' });
+    expect(value('Home repair')).toEqual({ kind: 'none' });
+    expect(value('Education')).toEqual({ kind: 'none' });
+  });
+
+  it('with the history still being read, nothing unbudgeted shows a figure', () => {
+    const groups = addBudgetGroups(lines, budgets, null, 'IDR');
+    expect(groups.find((group) => group.root.name === 'Household')!.root.value).toEqual({ kind: 'none' });
+  });
+
+  it('a search keeps a matching root whole, else only the matching children under their root', () => {
+    expect(addBudgetGroups(lines, budgets, history, 'IDR', 'house').map((group) => group.children.length)).toEqual([4]);
+    const groups = addBudgetGroups(lines, budgets, history, 'IDR', 'SOAP');
+    expect(groups.map((group) => [group.root.name, group.children.map((child) => child.name)])).toEqual([['Household', ['Soap']]]);
+    expect(addBudgetGroups(lines, budgets, history, 'IDR', 'zzz')).toEqual([]);
+  });
+});
+
+describe('the Goals group', () => {
+  it('lists each goal with a monthly amount, with saved of target and the date it is due by', () => {
+    const rows = planGoalRows(
+      [
+        { goalId: 'hajj', name: 'Hajj', planMinor: 1_500_000 },
+        { goalId: 'done', name: 'Done', planMinor: 0 },
+        { goalId: 'lost', name: 'No plan read', planMinor: 500_000 },
+      ],
+      [
+        { goalId: 'hajj', currentMinor: 38_500_000, allTargetMinor: 150_000_000, currency: 'IDR', stages: [{ dueOn: '2031-12-01' }, { dueOn: '2029-06-01' }] },
+        { goalId: 'done', currentMinor: 1, allTargetMinor: 1, currency: 'IDR', stages: [] },
+      ],
+    );
+    expect(rows).toEqual([
+      { goalId: 'hajj', name: 'Hajj', monthlyMinor: 1_500_000, line: '38.500.000 of 150.000.000 · by Dec 2031' },
+      { goalId: 'lost', name: 'No plan read', monthlyMinor: 500_000, line: null },
+    ]);
+  });
+});
+
+describe('the take-home sheet figures', () => {
+  it('last month is the newest month read; the average rounds up', () => {
+    expect(incomeHistoryOf([26_500_000, 25_000_000, 26_200_001], 'IDR')).toEqual({ lastMinor: 26_500_000, averageMinor: 25_900_001 });
+    expect(incomeHistoryOf([0, 0, 0], 'IDR')).toEqual({ lastMinor: 0, averageMinor: 0 });
+  });
+
+  it('averages only the months that had income: one paid month is not spread over three', () => {
+    expect(incomeHistoryOf([26_500_000, 0, 0], 'IDR')).toEqual({ lastMinor: 26_500_000, averageMinor: 26_500_000 });
+    expect(incomeHistoryOf([0, 24_000_000, 26_000_000], 'IDR')).toEqual({ lastMinor: 0, averageMinor: 25_000_000 });
+  });
+});
+
+describe('a % of last month income (take-home option A)', () => {
+  it('names the figure it is of when the take-home is last month income', () => {
+    const base = shareBaseOf([line('Groceries')], 'Groceries', 26_500_000, null, true);
+    expect(base).toEqual({ basis: 'take-home', label: 'take-home', minor: 26_500_000, fromLastMonth: true });
+    expect(shareHint(5_300_000, base, 'IDR')).toMatch(/^= Rp\s5\.300\.000 of Rp\s26\.500\.000, last month's income$/);
+  });
+
+  it('reads as before with a typed take-home, and under a budgeted parent', () => {
+    expect(shareHint(5_300_000, shareBaseOf([line('Groceries')], 'Groceries', 26_500_000, null), 'IDR')).toMatch(/^= Rp\s5\.300\.000 of take-home$/);
+    const parent = shareBaseOf([line('Food', [line('Cafe')], 2_000_000)], 'Cafe', 26_500_000, null, true);
+    expect(parent).toEqual({ basis: 'parent', label: 'Food', minor: 2_000_000 });
+    expect(shareHint(500_000, parent, 'IDR')).toMatch(/of Food$/);
+  });
+});

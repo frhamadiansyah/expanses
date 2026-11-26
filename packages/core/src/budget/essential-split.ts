@@ -221,10 +221,14 @@ export function needsPlan(
   const essentialPlan = sidePlan(caps.capped?.essential, caps.essentialMinor);
   const lifestylePlan = sidePlan(caps.capped?.lifestyle, caps.lifestyleMinor);
   const debtsSavingsPlan = caps.any ? income - caps.essentialMinor - caps.lifestyleMinor : null;
+  // Before anything has come in this month, what is left for Debts & savings is read from the take-home the plan reads
+  // (typed, or last month's income), not from nought: a month not yet paid is not a month in the red (owner, 26 Nov 2026).
+  const debtsSavingsUsed =
+    split.incomeMinor <= 0 && incomePlanMinor > 0 ? incomePlanMinor - split.apartMinor - split.essentialMinor - split.lifestyleMinor : split.debtsSavingsMinor;
   const fillOf = (used: number, plan: number | null) => (plan === null ? 0 : plan > 0 ? Math.max(0, Math.min(1, used / plan)) : used > 0 ? 1 : 0);
   return [
     { key: 'essential', usedMinor: split.essentialMinor, plannedMinor: essentialPlan, warn: essentialPlan !== null && split.essentialMinor > essentialPlan, fill: fillOf(split.essentialMinor, essentialPlan) },
     { key: 'lifestyle', usedMinor: split.lifestyleMinor, plannedMinor: lifestylePlan, warn: lifestylePlan !== null && split.lifestyleMinor > lifestylePlan, fill: fillOf(split.lifestyleMinor, lifestylePlan) },
-    { key: 'debtsSavings', usedMinor: split.debtsSavingsMinor, plannedMinor: debtsSavingsPlan, warn: split.debtsSavingsMinor < 0, fill: fillOf(split.debtsSavingsMinor, debtsSavingsPlan) },
+    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: debtsSavingsUsed < 0, fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
   ];
 }
