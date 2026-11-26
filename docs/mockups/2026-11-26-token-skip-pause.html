@@ -1,0 +1,104 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Token skip and pause</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#248a3d; --warn:#b25000; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1200px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(4, 340px); gap:22px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 10px; min-height:74px; }
+  .phone { position:relative; width:340px; height:690px; background:#f2f2f7; border-radius:34px; padding:18px 16px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .bar .b { width:34px; height:34px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; color:var(--ink2); }
+  .bar .t { font-weight:600; font-size:17px; }
+  .hero { background:#fff; border-radius:14px; padding:14px; text-align:center; margin-bottom:12px; }
+  .hk { font-size:12.5px; color:var(--ink3); } .hf { font-size:28px; font-weight:700; margin:2px 0; letter-spacing:-.02em; }
+  .hs { font-size:13.5px; color:var(--ink2); } .hs b { color:var(--ink); }
+  .why { font-size:12px; color:var(--ink3); margin-top:6px; }
+  .acts { display:flex; justify-content:space-around; margin:4px 0 14px; }
+  .act { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; color:var(--ink2); }
+  .act i { width:46px; height:46px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:17px; color:var(--ink); }
+  .act.new i { box-shadow:0 0 0 2px #ff9500; }
+  .gh { font-size:11.5px; font-weight:600; letter-spacing:.06em; color:var(--ink3); margin:0 4px 6px; }
+  .group { background:#fff; border-radius:14px; overflow:hidden; margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:10px; padding:0 14px; min-height:44px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .r .d { flex:1; } .r .s { font-size:12.5px; color:var(--ink3); display:block; } .r .v { font-variant-numeric:tabular-nums; }
+  .skipped .d, .skipped .v { color:var(--ink3); } .skipped .v { text-decoration:line-through; }
+  .new { outline:2px solid #ff9500; outline-offset:-2px; }
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.32); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#f2f2f7; border-radius:22px 22px 0 0; padding:8px 16px 22px; }
+  .grab { width:38px; height:5px; border-radius:3px; background:#c7c7cc; margin:0 auto 10px; }
+  .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; } .sh b { font-size:17px; } .sh span { color:var(--ink3); }
+  .seg { display:flex; background:#e4e4e9; border-radius:9px; padding:2px; margin-bottom:14px; }
+  .seg div { flex:1; text-align:center; padding:7px 0; font-size:13px; font-weight:600; color:#6e6e73; border-radius:7px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .pill { background:#e9e9ee; border-radius:8px; padding:5px 10px; font-size:14.5px; }
+  .foot { font-size:12.5px; color:var(--ink3); margin:0 4px 14px; line-height:1.45; }
+  .btn { background:var(--ink); color:#fff; border-radius:12px; text-align:center; padding:13px 0; font-weight:600; }
+  .toast { position:absolute; left:16px; right:16px; bottom:22px; background:#1c1c1e; color:#fff; border-radius:12px; padding:11px 14px; font-size:13.5px; display:flex; justify-content:space-between; } .toast span { color:#64d2ff; font-weight:600; }
+</style></head><body>
+<h1>Electricity token: Skip, Pause, and "3 weeks after the last top-up" (C)</h1>
+<p class="sub">Rule C: the next top-up is due 3 weeks after the last one recorded. Bought early or late, the next date follows it. <b>Skip</b> drops one top-up (the token is still full): the next is 3 weeks after the skipped date. <b>Pause</b> covers time away: nothing is due while away, and the 3 weeks start again from the day back. New parts outlined in orange. Today 26 Nov; last top-up 21 Nov. Invented figures.</p>
+<div class="grid">
+
+  <div><p class="cap"><b>1</b> Bill page</p><p class="note">Under the date, why it is that date. Skip and Pause join Pay and Edit, as on monthly bills.</p>
+    <div class="phone">
+      <div class="bar"><span class="b">‹</span><span class="t">Electricity token</span><span style="width:34px"></span></div>
+      <div class="hero"><div class="hk">Next top-up</div><div class="hf">12 Dec</div><div class="hs"><b>Rp 300.000</b> · every 3 weeks</div><div class="why new" style="padding:4px;border-radius:6px">3 weeks after the last one, 21 Nov</div></div>
+      <div class="acts"><span class="act"><i>✓</i>Pay</span><span class="act new"><i>⏭</i>Skip</span><span class="act new"><i>⏸</i>Pause</span><span class="act"><i>✎</i>Edit</span></div>
+      <div class="gh">HISTORY</div>
+      <div class="group">
+        <div class="r"><span class="d">21 Nov<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div>
+        <div class="r"><span class="d">30 Oct<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div>
+        <div class="r"><span class="d">9 Oct<span class="s">GoPay</span></span><span class="v">300.000</span></div>
+      </div>
+    </div></div>
+
+  <div><p class="cap"><b>2</b> Skip one top-up</p><p class="note">Tap Skip: the 12 Dec top-up is dropped at once (no sheet), with Undo. It no longer counts in Still to pay, Budget or Cashflow. Next: 3 weeks after 12 Dec, so 2 Jan.</p>
+    <div class="phone">
+      <div class="bar"><span class="b">‹</span><span class="t">Electricity token</span><span style="width:34px"></span></div>
+      <div class="hero"><div class="hk">Next top-up</div><div class="hf">2 Jan</div><div class="hs"><b>Rp 300.000</b> · every 3 weeks</div><div class="why">3 weeks after the skipped one, 12 Dec</div></div>
+      <div class="acts"><span class="act"><i>✓</i>Pay</span><span class="act"><i>⏭</i>Skip</span><span class="act"><i>⏸</i>Pause</span><span class="act"><i>✎</i>Edit</span></div>
+      <div class="gh">HISTORY</div>
+      <div class="group">
+        <div class="r skipped new"><span class="d">12 Dec<span class="s">Skipped</span></span><span class="v">300.000</span></div>
+        <div class="r"><span class="d">21 Nov<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div>
+        <div class="r"><span class="d">30 Oct<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div>
+      </div>
+      <div class="toast">12 Dec top-up skipped<span>Undo</span></div>
+    </div></div>
+
+  <div><p class="cap"><b>3</b> Pause for a holiday</p><p class="note">For: 3 / 6 / 9 weeks, or Until a day. The sheet says which top-ups drop and when the next one is: 3 weeks after the day back.</p>
+    <div class="phone">
+      <div class="bar"><span class="b">‹</span><span class="t">Electricity token</span><span style="width:34px"></span></div>
+      <div class="hero" style="opacity:.6"><div class="hk">Next top-up</div><div class="hf">12 Dec</div></div>
+      <div class="scrim"></div>
+      <div class="sheet new" style="outline-offset:-3px">
+        <div class="grab"></div>
+        <div class="sh"><span>✕</span><b>Pause</b><span style="width:12px"></span></div>
+        <div class="seg"><div>3 weeks</div><div>6 weeks</div><div>9 weeks</div><div class="on">Until a day</div></div>
+        <div class="group">
+          <div class="r"><span class="d">Away from</span><span class="pill">20 Dec</span></div>
+          <div class="r"><span class="d">Back on</span><span class="pill">5 Jan</span></div>
+        </div>
+        <div class="group">
+          <div class="r"><span class="d">Next top-up</span><span class="v">12 Dec</span></div>
+          <div class="r"><span class="d">Then</span><span class="v">26 Jan</span></div>
+        </div>
+        <p class="foot">Nothing due while away. Back on 5 Jan, the 3 weeks start again: next top-up 26 Jan. Topping up before then moves it, as any top-up does.</p>
+        <div class="btn">Pause Electricity token</div>
+      </div>
+    </div></div>
+
+  <div><p class="cap"><b>4</b> Bought off schedule</p><p class="note">Topped up early on 5 Dec (token running low). Pay links it to the 12 Dec top-up as usual, and the next date follows the real top-up: 26 Dec, not 2 Jan.</p>
+    <div class="phone">
+      <div class="bar"><span class="b">‹</span><span class="t">Electricity token</span><span style="width:34px"></span></div>
+      <div class="hero"><div class="hk">Next top-up</div><div class="hf">26 Dec</div><div class="hs"><b>Rp 300.000</b> · every 3 weeks</div><div class="why">3 weeks after the last one, 5 Dec</div></div>
+      <div class="acts"><span class="act"><i>✓</i>Pay</span><span class="act"><i>⏭</i>Skip</span><span class="act"><i>⏸</i>Pause</span><span class="act"><i>✎</i>Edit</span></div>
+      <div class="gh">HISTORY</div>
+      <div class="group">
+        <div class="r new"><span class="d">5 Dec<span class="s">BCA · Debit · 7 days early</span></span><span class="v">300.000</span></div>
+        <div class="r"><span class="d">21 Nov<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div>
+        <div class="r"><span class="d">30 Oct<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div>
+      </div>
+    </div></div>
+</div>
+</body></html>
