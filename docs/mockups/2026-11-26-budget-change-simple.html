@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Budget change simple</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --alarm:#c6301f; --tint:#007aff; --track:#e5e5ea; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1300px; line-height:1.5; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1200px; line-height:1.45; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:320px; min-height:50px; }
+  .phone { position:relative; width:320px; height:560px; background:#f2f2f7; border-radius:30px; padding:14px 13px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { font-size:26px; font-weight:700; margin:2px 2px 10px; }
+  .seg { display:flex; background:#e4e4e9; border-radius:10px; padding:2px; margin-bottom:10px; } .seg div { flex:1; text-align:center; padding:6px 0; font-size:13.5px; font-weight:600; color:#6e6e73; border-radius:8px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .month { display:flex; justify-content:space-between; align-items:center; margin:0 4px 10px; } .month b { background:#e9e9ee; border-radius:16px; padding:5px 13px; font-weight:500; font-size:14.5px; } .month span { font-size:17px; color:var(--ink2); }
+  .group { background:#fff; border-radius:16px; overflow:hidden; margin-bottom:10px; }
+  .r { padding:11px 14px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .t { display:flex; justify-content:space-between; align-items:baseline; gap:8px; } .t small { color:var(--ink3); font-size:12.5px; }
+  .bar { height:6px; border-radius:3px; background:var(--track); overflow:hidden; margin-top:7px; } .bar i { display:block; height:100%; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; top:110px; background:#f2f2f7; border-radius:20px 20px 0 0; padding:10px 13px; box-shadow:0 -6px 20px rgba(0,0,0,.14); }
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.28); }
+  .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; } .sh b { font-size:17px; } .sh .x, .sh .ok { width:30px; height:30px; border-radius:50%; background:#e4e4e9; display:flex; align-items:center; justify-content:center; font-size:13px; } .sh .ok { background:#1c1c1e; color:#fff; }
+  .kv { display:flex; justify-content:space-between; padding:12px 14px; font-size:15px; } .kv + .kv { border-top:.5px solid var(--hair); }
+  .big { font-size:13px; line-height:1.5; color:#333; background:#fff; border-radius:12px; padding:10px 12px; margin-top:8px; }
+  .good { color:var(--up); font-weight:600; } .bad { color:var(--alarm); font-weight:600; } .muted { color:var(--ink3); }
+  .tag { display:inline-block; font-size:11.5px; font-weight:700; border-radius:6px; padding:2px 7px; margin-left:6px; } .tag.g { background:#e3f4e8; color:#1f7a45; } .tag.r { background:#fde8e6; color:#a3261a; }
+</style></head><body>
+<h1>Changing a budget: what happens to past months</h1>
+<p class="sub">Example: Internet was budgeted at 250.000 a month through 2025 (and spent exactly 250.000 each month). In January 2026 the bill goes up, and the budget is changed to 275.000. Then March 2025 is looked at again. Three ways, step by step. Invented figures.</p>
+
+<div class="place"><h2>Today (the problem)</h2><p class="q">A budget is one figure for all time.</p><div class="row">
+  <div><p class="cap">1 · Change Internet to 275.000</p><p class="note">The usual sheet.</p>
+    <div class="phone"><div class="head">Budget</div><div class="scrim"></div><div class="sheet"><div class="sh"><span class="x">✕</span><b>Internet</b><span class="ok">✓</span></div><div class="group"><div class="kv"><span>Cap</span><span>275.000</span></div><div class="kv"><span>Every</span><span class="muted">Month</span></div></div></div></div></div>
+  <div><p class="cap">2 · Look back at March 2025 <span class="tag r">wrong</span></p><p class="note">March 2025 is now compared with 275.000, a figure it never had. It says 25.000 left.</p>
+    <div class="phone"><div class="head">Budget</div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>March 2025</b><span>›</span></div>
+      <div class="group"><div class="r"><div class="t"><span>Internet</span><span class="bad">25.000 left</span></div><div class="t"><small>250.000 of 275.000</small></div><div class="bar"><i style="width:91%;background:var(--up)"></i></div></div></div>
+      <div class="big">Wrong: in March 2025 the budget was 250.000, and it was spent exactly.</div></div></div>
+</div></div>
+
+<div class="place"><h2>Way 1 · Only this month is compared</h2><p class="q">Budgets show "left / over" for the current month only. Past months show what was spent, with no budget beside it.</p><div class="row">
+  <div><p class="cap">1 · Change Internet to 275.000</p><p class="note">The same sheet as today.</p>
+    <div class="phone"><div class="head">Budget</div><div class="scrim"></div><div class="sheet"><div class="sh"><span class="x">✕</span><b>Internet</b><span class="ok">✓</span></div><div class="group"><div class="kv"><span>Cap</span><span>275.000</span></div><div class="kv"><span>Every</span><span class="muted">Month</span></div></div></div></div></div>
+  <div><p class="cap">2 · March 2025 <span class="tag g">no mistake</span></p><p class="note">Only what was spent. No "left", no bar: nothing to compare, so nothing wrong. (But "was I over in March?" can't be seen.)</p>
+    <div class="phone"><div class="head">Budget</div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>March 2025</b><span>›</span></div>
+      <div class="group"><div class="r"><div class="t"><span>Internet</span><span>250.000 spent</span></div></div><div class="r"><div class="t"><span>Groceries</span><span>4.700.000 spent</span></div></div></div>
+      <div class="big">Past months: spending only.</div></div></div>
+  <div><p class="cap">3 · This month (November 2026)</p><p class="note">Compared with today's budget, as now.</p>
+    <div class="phone"><div class="head">Budget</div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+      <div class="group"><div class="r"><div class="t"><span>Internet</span><span class="good">275.000 left</span></div><div class="t"><small>0 of 275.000</small></div><div class="bar"><i style="width:0"></i></div></div><div class="r"><div class="t"><span>Groceries</span><span class="good">3.750.000 left</span></div><div class="t"><small>1.250.000 of 5.000.000</small></div><div class="bar"><i style="width:25%;background:var(--up)"></i></div></div></div></div></div>
+</div></div>
+
+<div class="place"><h2>Way 2 · Past months keep their budget (my pick)</h2><p class="q">Same sheet, nothing new to fill in. When a budget changes, the months already over keep the figure they had. The change counts from this month on.</p><div class="row">
+  <div><p class="cap">1 · Change Internet to 275.000</p><p class="note">The same sheet as today. Nothing extra to choose.</p>
+    <div class="phone"><div class="head">Budget</div><div class="scrim"></div><div class="sheet"><div class="sh"><span class="x">✕</span><b>Internet</b><span class="ok">✓</span></div><div class="group"><div class="kv"><span>Cap</span><span>275.000</span></div><div class="kv"><span>Every</span><span class="muted">Month</span></div></div><div class="big" style="color:#8e8e93">After saving, months before this one keep 250.000.</div></div></div></div>
+  <div><p class="cap">2 · March 2025 <span class="tag g">right</span></p><p class="note">Still compared with 250.000, as it was then: spent exactly, 0 left.</p>
+    <div class="phone"><div class="head">Budget</div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>March 2025</b><span>›</span></div>
+      <div class="group"><div class="r"><div class="t"><span>Internet</span><span>0 left</span></div><div class="t"><small>250.000 of 250.000</small></div><div class="bar"><i style="width:100%;background:var(--up)"></i></div></div><div class="r"><div class="t"><span>Groceries</span><span style="color:#b25000;font-weight:600">200.000 over</span></div><div class="t"><small>4.700.000 of 4.500.000</small></div><div class="bar"><i style="width:100%;background:#b25000"></i></div></div></div>
+      <div class="big">Past months: compared with the budget they had.</div></div></div>
+  <div><p class="cap">3 · This month (November 2026)</p><p class="note">Compared with 275.000 from now on.</p>
+    <div class="phone"><div class="head">Budget</div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+      <div class="group"><div class="r"><div class="t"><span>Internet</span><span class="good">275.000 left</span></div><div class="t"><small>0 of 275.000</small></div><div class="bar"><i style="width:0"></i></div></div><div class="r"><div class="t"><span>Groceries</span><span class="good">3.750.000 left</span></div><div class="t"><small>1.250.000 of 5.000.000</small></div><div class="bar"><i style="width:25%;background:var(--up)"></i></div></div></div></div></div>
+</div></div>
+<p style="font-size:13px;color:#444;max-width:1100px">In both ways the tabs sit above the month, and the month arrows are on Spending only: the Plan tab has no month (it is the plan from now on).</p>
+</body></html>
