@@ -126,17 +126,20 @@ describe('overviewFlow', () => {
     expect(linksOutOf(flow, INCOME_KEY)).toBe(10_000_000);
     expect(linksOutOf(flow, OVER_KEY)).toBe(8_000_000);
     for (const each of flow.columns[2]) expect(linksInto(flow, each.key)).toBe(each.amountMinor);
-    // Shares are still of the income, as Income page 2 gives them, so they add up to more than 100.
-    expect(node(flow, partKey('essential'))!.percent).toBe('118%');
+    // Spent more than earned: the shares are of what was spent (the trip apart left out), and add up to 100 (owner, 26 Nov 2026).
+    const shares = flow.columns[2].filter((each) => each.kind === 'part').map((each) => Number(each.percent!.replace('%', '')));
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(node(flow, partKey('essential'))!.percent).toBe('62%');
     expect(columnTotal(flow, 1)).toBe(columnTotal(flow, 3));
   });
 
-  it('reads a month with no income: no sources, no shares, everything from the bar for more than earned', () => {
+  it('reads a month with no income: no sources, shares of what was spent, everything from the bar for more than earned', () => {
     const flow = overviewFlow([], month, null, { topCategories: 5 });
     expect(flow.columns[0]).toEqual([]);
     expect(flow.columns[1].map((each) => each.key)).toEqual([OVER_KEY]);
     expect(flow.overMinor).toBe(17_000_000);
-    expect(flow.columns[2].every((each) => each.percent === null)).toBe(true);
+    const shares = flow.columns[2].filter((each) => each.kind === 'part').map((each) => Number(each.percent!.replace('%', '')));
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(100);
     expect(linksOutOf(flow, OVER_KEY)).toBe(17_000_000);
     expect(isEmptyFlow(flow)).toBe(false);
   });

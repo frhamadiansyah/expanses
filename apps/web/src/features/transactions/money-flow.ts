@@ -156,11 +156,16 @@ export function overviewFlow(
   const percents = split.percents;
   const ofBase = (minor: number) => Math.round((minor / split.baseMinor) * 100);
   const debtsSpentPercent = percents ? (notSpentMinor > 0 ? Math.min(percents.debtsSavings, ofBase(partTotals.debtsSavings)) : ofBase(partTotals.debtsSavings)) : null;
-  const percentOf: Record<SplitKey, number | null> = {
-    essential: percents?.essential ?? null,
-    lifestyle: percents?.lifestyle ?? null,
-    debtsSavings: debtsSpentPercent,
-  };
+  // Spent more than earned: the parts are shares of what was spent (events apart left out), adding up to 100%, never
+  // more; the overspend is told by the "More than earned" bar and the line under the flow (owner, 26 Nov 2026).
+  const overspent = overMinor > 0 && spentMinor > 0;
+  const percentOf: Record<SplitKey, number | null> = overspent
+    ? sharesOfSpent(partTotals, spentMinor)
+    : {
+        essential: percents?.essential ?? null,
+        lifestyle: percents?.lifestyle ?? null,
+        debtsSavings: debtsSpentPercent,
+      };
   const notSpentPercent = percents && debtsSpentPercent !== null ? percents.debtsSavings - debtsSpentPercent : null;
   const shown = (value: number | null) => (value === null ? null : `${value}%`);
 
@@ -236,3 +241,17 @@ export function overviewFlow(
 
 /** Nothing came in and nothing went out: no flow to draw. */
 export const isEmptyFlow = (flow: OverviewFlow) => flow.incomeMinor === 0 && flow.spentMinor === 0 && flow.apartMinor === 0;
+
+/** Each part's whole-number share of what was spent, the largest remainders rounded up so the three add up to 100. */
+function sharesOfSpent(totals: Record<SplitKey, number>, spentMinor: number): Record<SplitKey, number> {
+  const raw = PART_ORDER.map((part) => ({ part, exact: (totals[part] / spentMinor) * 100 }));
+  const floors = raw.map((entry) => ({ ...entry, whole: Math.floor(entry.exact) }));
+  let left = 100 - floors.reduce((sum, entry) => sum + entry.whole, 0);
+  for (const entry of [...floors].sort((a, b) => b.exact - b.whole - (a.exact - a.whole))) {
+    if (left <= 0) break;
+    if (totals[entry.part] <= 0) continue;
+    entry.whole += 1;
+    left -= 1;
+  }
+  return Object.fromEntries(floors.map((entry) => [entry.part, entry.whole])) as Record<SplitKey, number>;
+}
