@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { openAccount, walletCard } from './accounts';
-import { balanceOnGridOnly, balanceRows, forSpendingOff, walletReorder, walletViews } from './wallet';
+import { boxOverEveryView, balanceRows, forSpendingOff, walletReorder, walletViews } from './wallet';
 
 test('an account switched off For spending leaves Wallet and Paid with, and stays on Assets and in a transfer’s To', async ({ page }) => {
   await forSpendingOff(page);
 });
 
-test('the Balance box is always over the grid and nowhere else, with no eye', async ({ page }) => {
-  await balanceOnGridOnly(page);
+test('one box is over the cards in every view, Balance first, with no line and no eye', async ({ page }) => {
+  await boxOverEveryView(page);
 });
 
 test('Spending money and Outstanding on cards filter the grid, and Bills still to pay comes off the Balance and opens its sheet', async ({ page }) => {

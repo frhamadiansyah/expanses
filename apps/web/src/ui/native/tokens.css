@@ -136,6 +136,11 @@
   /* The faint green ring round a paid ✓ while its bubble is open. */
   --ph-up-ring: rgb(36 138 61 / 0.22);
 
+  /* Until payday's day strip (owner, 26 Nov 2026): a day spent within its share, a day over it, a day still to come. */
+  --ph-day-under: #cdebd6;
+  --ph-day-over: #f6b8b1;
+  --ph-day-ahead: #efeff4;
+
   /*
    * Whose an item is, in a household's Net worth (joint-net-worth §8.2; owner rings, 12 Nov): the ring round a row's
    * icon circle. Each member picks one (`RING_COLOURS`, in this order); one who never picks has the colour of their
@@ -215,6 +220,9 @@
     --ph-bubble-alarm: #ff6961;
     --ph-bubble-shadow: 0 8px 24px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.12);
     --ph-up-ring: rgb(48 209 88 / 0.3);
+    --ph-day-under: #1f5a32;
+    --ph-day-over: #7a2a24;
+    --ph-day-ahead: #2c2c2e;
 
     /* The owner rings as iOS lifts the same hues for a dark ground. */
     --owner-blue: #0a84ff;
