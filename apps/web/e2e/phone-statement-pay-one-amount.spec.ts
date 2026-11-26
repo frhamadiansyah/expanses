@@ -48,7 +48,7 @@ test('one purchase paid with less keeps the rest to pay, and ticking it again pa
   await openStatement(page);
 
   const form = await payTyped(page, 'Toko Sepatu Contoh', '300000', /^450\.000$/);
-  await expect(page.getByTestId('paying-note')).toHaveText(/^Toko Sepatu Contoh: Rp\s150\.000 left to pay$/);
+  await expect(page.getByTestId('paying-note')).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-less.png` });
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
@@ -91,7 +91,7 @@ test('one purchase paid with more is paid whole, and the extra goes to the cardâ
   await expect(page.getByTestId('statement-select-bar')).toHaveCount(0);
 
   const form = await payTyped(page, 'Toko Sepatu Contoh', '500000', /^450\.000$/);
-  await expect(page.getByTestId('paying-note')).toHaveText(/^Rp\s50\.000 extra goes to the cardâ€™s other purchases$/);
+  await expect(page.getByTestId('paying-note')).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-more.png` });
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
