@@ -1,0 +1,83 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Until payday merged</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#248a3d; --warn:#b25000; --warnp:#fff4e5; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.5; }
+  .wrap { display:flex; gap:24px; align-items:flex-start; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; } .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 10px; max-width:372px; min-height:36px; }
+  .phone { width:372px; background:#f2f2f7; border-radius:34px; padding:18px 16px 22px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .title { font-size:28px; font-weight:700; margin:4px 4px 12px; }
+  .panel { background:#fff; border-radius:14px; padding:14px; margin-bottom:14px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); display:flex; justify-content:space-between; } .k span { letter-spacing:0; font-weight:500; font-size:12.5px; }
+  .today { text-align:center; } .today .k { justify-content:center; }
+  .big { font-size:40px; font-weight:700; letter-spacing:-.02em; margin-top:2px; }
+  .line { font-size:13.5px; color:var(--ink2); margin-top:2px; } .line b { color:var(--ink); }
+  .meter { height:12px; border-radius:6px; background:#efeff4; overflow:hidden; margin:12px 0 6px; } .meter i { display:block; height:100%; background:var(--up); border-radius:6px; }
+  .ms { display:flex; justify-content:space-between; font-size:12px; color:var(--ink3); }
+  .fig { font-size:22px; font-weight:700; letter-spacing:-.02em; margin-top:2px; }
+  .pace { display:inline-block; margin-top:6px; font-size:12.5px; font-weight:600; padding:3px 8px; border-radius:7px; background:var(--warnp); color:var(--warn); }
+  .lg { display:flex; gap:14px; font-size:11.5px; color:var(--ink3); margin-top:6px; } .lg i { display:inline-block; width:14px; height:0; border-top:2px solid; margin-right:5px; vertical-align:3px; }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+  .gh { font-size:11.5px; font-weight:600; letter-spacing:.06em; color:var(--ink3); margin:0 4px 6px; display:flex; justify-content:space-between; } .gh span { letter-spacing:0; font-weight:500; font-size:12.5px; }
+  .group { background:#fff; border-radius:14px; overflow:hidden; margin-bottom:14px; }
+  .r { display:flex; align-items:center; gap:10px; padding:0 14px; min-height:44px; } .r + .r { border-top:.5px solid var(--hair); }
+  .ic { width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .nm { flex:1; font-size:15px; } .nm small { display:block; font-size:12px; color:var(--ink3); } .am { font-variant-numeric:tabular-nums; font-size:15px; } .chev { color:#c6c6c8; font-size:17px; }
+  .link { color:var(--tint); font-size:15px; }
+</style></head><body>
+<h1>Until payday: "Today first" (D) with the plan-and-left lines (1) as the pot</h1>
+<p class="sub">Top: what can still be spent today. Under it, the pot from payday to payday as two lines: grey dashed = the plan (even pace to 0 on payday), green = what is actually left; below the dashed line means spending a little fast. Then today's spending, the period's spending by category, and side income kept apart. Payday 25 Nov to 25 Dec; today 14 Dec. Invented figures.</p>
+<div class="wrap">
+ <div><p class="cap">Top of the page</p><p class="note">What fits on the first screen.</p>
+  <div class="phone">
+    <div class="title">Until payday</div>
+    <div class="panel today"><div class="k">TODAY, 14 DEC</div><div class="big">Rp 298.000</div><div class="line">left to spend today, of <b>Rp 418.000</b></div>
+      <div class="meter"><i style="width:29%"></i></div><div class="ms"><span>Spent today 120.000</span><span>418.000</span></div></div>
+    <div class="panel"><div class="k">THE POT <span>11 days · 25 Dec</span></div><div class="fig">Rp 4.600.000 left</div>
+      <div class="pace">A little fast: plan was Rp 466.000 a day</div>
+      <div id="chart"></div>
+      <div class="lg"><span><i style="border-color:#248a3d"></i>Left</span><span><i style="border-color:#aeaeb2;border-top-style:dashed"></i>Plan</span></div>
+    </div>
+  </div></div>
+ <div><p class="cap">Scrolled down</p><p class="note">The rest of the page under the pot.</p>
+  <div class="phone">
+    <div class="gh">TODAY <span>120.000</span></div>
+    <div class="group">
+      <div class="r"><span class="ic" style="background:#eaf7ee">🛒</span><span class="nm">Groceries<small>Supermarket</small></span><span class="am">85.000</span><span class="chev">›</span></div>
+      <div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="nm">Fuel cost</span><span class="am">35.000</span><span class="chev">›</span></div>
+    </div>
+    <div class="gh">SPENT SINCE PAYDAY <span>9.400.000 of 14.000.000</span></div>
+    <div class="group">
+      <div class="r"><span class="ic" style="background:#eaf7ee">🛒</span><span class="nm">Groceries</span><span class="am">3.600.000</span><span class="chev">›</span></div>
+      <div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="nm">Food &amp; beverage</span><span class="am">2.700.000</span><span class="chev">›</span></div>
+      <div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="nm">Fuel cost</span><span class="am">1.150.000</span><span class="chev">›</span></div>
+      <div class="r"><span class="ic" style="background:#f3e8fd">🛍️</span><span class="nm">Shopping</span><span class="am">1.250.000</span><span class="chev">›</span></div>
+      <div class="r"><span class="ic" style="background:#f2f2f7">⋯</span><span class="nm">5 more</span><span class="am">700.000</span><span class="chev">›</span></div>
+    </div>
+    <div class="gh">SIDE INCOME SINCE PAYDAY <span>kept apart</span></div>
+    <div class="group">
+      <div class="r"><span class="ic" style="background:#eaf7ee">💼</span><span class="nm">Freelance &amp; consulting</span><span class="am">1.500.000</span></div>
+      <div class="r"><span class="link">Add to the pot</span></div>
+    </div>
+  </div></div>
+</div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const el = (svg, tag, a, t) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; svg.appendChild(e); return e; };
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const N = 30, TODAY = 20, POT = 14000000;
+const days = []; for (let d = 0; d < TODAY; d++) days.push(Math.round(200000 + rnd() * 450000)); days[6] = 1350000; days[13] = 1050000;
+const s = days.reduce((a, b) => a + b, 0); for (let i = 0; i < TODAY; i++) days[i] = Math.round(days[i] * 9400000 / s);
+const W = 312, H = 120;
+const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', H + 20); svg.style.marginTop = '10px';
+const x = (i) => 2 + i * (W - 4) / N, y = (v) => 6 + (1 - v / POT) * (H - 6);
+el(svg, 'line', { x1: x(0), y1: y(POT), x2: x(N), y2: y(0), stroke: '#aeaeb2', 'stroke-dasharray': '4 3', 'stroke-width': 1.5 });
+let left = POT; const pts = [`${x(0)},${y(POT)}`]; days.forEach((v, i) => { left -= v; pts.push(`${x(i + 1)},${y(left)}`); });
+el(svg, 'polyline', { points: pts.join(' ') + ` ${x(TODAY)},${H} ${x(0)},${H}`, fill: '#248a3d', 'fill-opacity': .1, stroke: 'none' });
+el(svg, 'polyline', { points: pts.join(' '), fill: 'none', stroke: '#248a3d', 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+el(svg, 'circle', { cx: x(TODAY), cy: y(left), r: 4, fill: '#248a3d' });
+el(svg, 'line', { x1: 0, x2: W, y1: H, y2: H, stroke: '#e0e0e4' });
+[[0, '25 Nov'], [TODAY, 'today'], [N, '25 Dec']].forEach(([i, t]) => el(svg, 'text', { x: x(i), y: H + 15, 'font-size': 11, fill: '#8e8e93', 'text-anchor': i === 0 ? 'start' : i === N ? 'end' : 'middle' }, t));
+document.getElementById('chart').appendChild(svg);
+</script>
+</body></html>
