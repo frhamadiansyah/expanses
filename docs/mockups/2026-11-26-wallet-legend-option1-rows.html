@@ -1,0 +1,72 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Wallet option 1 rows</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#248a3d; --upp:#ecfdf5; --alarm:#c6301f; --alarmp:#fef2f2; --warn:#b25000; --chev:#c6c6c8; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(4, 372px); gap:22px; }
+  .cap { font-weight:700; font-size:14px; margin:0 0 4px; } .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 10px; min-height:54px; }
+  .phone { position:relative; width:372px; height:720px; background:#f2f2f7; border-radius:34px; padding:16px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .panel { background:#fff; border-radius:14px; padding:14px 16px 0; overflow:hidden; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); }
+  .fig { font-size:26px; line-height:32px; font-weight:700; letter-spacing:-.02em; margin-bottom:10px; }
+  .spark { height:46px; margin-bottom:10px; display:block; }
+  .r { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 16px; margin:0 -16px; border-top:.5px solid var(--hair); }
+  .r.last { padding-bottom:13px; }
+  .l { display:flex; align-items:center; gap:7px; }
+  .dslot { width:16px; display:inline-flex; justify-content:center; flex-shrink:0; }
+  .dot { width:9px; height:9px; border-radius:50%; }
+  .ring { width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; }
+  .ring svg { width:11px; height:11px; color:#fff; }
+  .nm, .am { font-size:15px; line-height:20px; font-weight:500; } .am { font-variant-numeric:tabular-nums; }
+  .rt { display:flex; align-items:center; gap:4px; } .chev { font-size:17px; color:var(--chev); line-height:1; width:6px; text-align:right; }
+  .dim .nm, .dim .am { color:var(--ink3); } .dim .dot { opacity:.5; }
+  .gh { display:flex; justify-content:space-between; align-items:baseline; margin:18px 4px 8px; font-size:11.5px; font-weight:600; letter-spacing:.06em; color:var(--ink3); }
+  .gh span { letter-spacing:0; font-weight:500; text-transform:none; color:var(--ink3); font-size:12.5px; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .cd { height:88px; border-radius:12px; padding:10px 12px; color:#fff; display:flex; flex-direction:column; justify-content:space-between; font-size:12.5px; }
+  .cd b { font-size:14px; font-variant-numeric:tabular-nums; }
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.32); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; height:470px; background:#f2f2f7; border-radius:22px 22px 0 0; padding:8px 16px 18px; }
+  .grab { width:38px; height:5px; border-radius:3px; background:#c7c7cc; margin:0 auto 10px; }
+  .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; } .sh b { font-size:17px; } .x { color:var(--ink3); }
+  .ig { display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink3); margin:0 4px 6px; text-transform:uppercase; letter-spacing:.04em; }
+  .group { background:#fff; border-radius:12px; overflow:hidden; }
+  .br { display:flex; align-items:center; gap:10px; padding:10px 14px; } .br + .br { border-top:.5px solid var(--hair); }
+  .ic { width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; }
+  .bt { flex:1; } .bt div { font-size:15px; } .bt small { font-size:12.5px; color:var(--ink3); }
+  .bv { font-variant-numeric:tabular-nums; font-size:15px; }
+  .foot { font-size:12px; color:var(--ink3); margin:8px 4px 0; line-height:1.4; }
+</style></head><body>
+<h1>Option 1: what each row does when tapped</h1>
+<p class="sub">Spending money and Outstanding on cards are filters: the tapped row fills with its own colour (green or red), its dot becomes a ✓ circle in that colour, the other rows go grey, and the cards below show only the ones it is made of. Tap again to show all. Bills still to pay is not a filter: it opens its sheet, so its row never fills. Invented names and figures.</p>
+<div class="grid" id="g"></div>
+<script>
+const CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const TOP = '<div class="k">BALANCE</div><div class="fig">Rp 18.240.000</div><svg class="spark" width="308" height="46"><polyline points="0,34 40,30 80,36 120,22 160,26 200,14 240,20 280,10 308,12" fill="none" stroke="#248a3d" stroke-width="2"/></svg>';
+const ROWS = [['spending', 'var(--up)', 'var(--upp)', 'Spending money', 'Rp 12.480.000'], ['cards', 'var(--alarm)', 'var(--alarmp)', 'Outstanding on cards', '−Rp 3.920.000'], ['bills', 'var(--warn)', '', 'Bills still to pay', '−Rp 1.150.000']];
+const CARDS = { spending: [['Bank A · Debit', 'Rp 8.900.000', '#2c5aa0'], ['E-wallet', 'Rp 1.230.000', '#00a5cf'], ['Bank B · Savings', 'Rp 2.100.000', '#5b6770'], ['Cash', 'Rp 250.000', '#6b8e23']], cards: [['Card A · Credit', '−Rp 2.640.000', '#1c1c1e'], ['Card B · Credit', '−Rp 1.280.000', '#8a1538']] };
+function box(on) {
+  return `<div class="panel">${TOP}<div>${ROWS.map(([key, c, tint, nm, am], i) => {
+    const sel = on === key, dim = on && on !== key && on !== 'bills';
+    const lead = sel ? `<span class="ring" style="background:${c}">${CK}</span>` : `<span class="dslot"><span class="dot" style="background:${c}"></span></span>`;
+    return `<div class="r ${dim ? 'dim' : ''} ${i === 2 ? 'last' : ''}" style="background:${sel ? tint : ''}"><span class="l">${lead}<span class="nm">${nm}</span></span><span class="rt"><span class="am">${am}</span><span class="chev">›</span></span></div>`;
+  }).join('')}</div></div>`;
+}
+function cards(on) {
+  const list = on === 'spending' ? CARDS.spending : on === 'cards' ? CARDS.cards : [...CARDS.spending, ...CARDS.cards];
+  const [left, right] = on === 'spending' ? ['SPENDING MONEY', '4 of 6'] : on === 'cards' ? ['OUTSTANDING ON CARDS', '2 of 6'] : ['CARDS', '6'];
+  return `<div class="gh"><span style="letter-spacing:.06em;font-weight:600;font-size:11.5px">${left}</span><span>${right}</span></div><div class="cards">${list.map(([n, v, bg]) => `<div class="cd" style="background:${bg}"><span>${n}</span><b>${v}</b></div>`).join('')}</div>`;
+}
+const BILLS = [['⚡', '#fff4e5', 'Electricity token', '28 Nov · about', 'Rp 300.000'], ['📶', '#e8f0fe', 'Internet', '30 Nov', 'Rp 450.000'], ['🛡️', '#eaf7ee', 'Car insurance', '30 Nov · Rp 200.000 set aside', 'Rp 400.000']];
+const sheet = `<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sh"><span></span><b>Bills still to pay</b><span class="x">✕</span></div>
+  <div class="ig"><span>November</span><span>Rp 1.150.000</span></div><div class="group">${BILLS.map(([e, bg, t, s, v]) => `<div class="br"><span class="ic" style="background:${bg}">${e}</span><span class="bt"><div>${t}</div><small>${s}</small></span><span class="bv">${v}</span><span class="chev">›</span></div>`).join('')}</div>
+  <p class="foot">Bills not yet paid this month. A bill drops off once paid; paid with a credit card, it is counted in Outstanding on cards instead. Skipped and paused bills are left out.</p></div>`;
+const COLS = [
+  [null, 'Nothing tapped', 'All rows plain, every card shown below.'],
+  ['spending', 'Spending money tapped', 'Row fills green, green ✓ circle. Other rows grey. Only the accounts that make up Spending money below.'],
+  ['cards', 'Outstanding on cards tapped', 'Row fills red, red ✓ circle. Other rows grey. Only the credit cards below.'],
+  ['bills', 'Bills still to pay tapped', 'Opens its sheet, as today. The row does not fill or get a ✓; closing the sheet leaves the box as it was.'],
+];
+document.getElementById('g').innerHTML = COLS.map(([on, cap, note]) => `<div><p class="cap">${cap}</p><p class="note">${note}</p><div class="phone">${box(on === 'bills' ? null : on)}${cards(on === 'bills' ? null : on)}${on === 'bills' ? sheet : ''}</div></div>`).join('');
+</script>
+</body></html>
