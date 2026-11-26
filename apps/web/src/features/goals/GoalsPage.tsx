@@ -9,7 +9,6 @@ import { FigureRow, InfoButton, UseBar } from '../budget/budget-rows';
 import { bareFigure } from '../networth/debt-rows';
 import { InfoHeader } from './InfoHeader';
 import { type GoalCard, goalCard, GOAL_KIND_MARKS, goalsTotals, onTrackLine } from './goal-cards';
-import { initialsLine } from './goal-sharing';
 import { useGoalPlans, useGoalShares } from './queries';
 
 /** The page's two sections, in funding order: what is saved reaches the compulsory goals first. */
@@ -47,32 +46,13 @@ function GoalListRow({ card, currency, members, position }: GroupChild & { card:
       testId="goal-row"
       icon={<Glyph size={15} strokeWidth={2.2} aria-hidden />}
       iconColour={colour}
-      title={
-        members ? (
-          <span className="flex min-w-0 items-center gap-[6px]">
-            <span className="truncate">{card.name}</span>
-            <span className="flex shrink-0 gap-[2px]" data-testid="goal-row-initials" aria-hidden>
-              {initialsLine(members).map((initials, index) => (
-                <span key={index} className="rounded-full bg-[var(--ph-fill)] px-[5px] text-[10.5px] leading-[16px] font-semibold text-[var(--ph-ink-2)]">
-                  {initials}
-                </span>
-              ))}
-            </span>
-          </span>
-        ) : (
-          card.name
-        )
-      }
-      subtitle={
-        <>
-          <span className="block truncate">
-            by {card.dueLabel} · <span className={warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-up)]'}>{card.statusLabel}</span>
-          </span>
-          <span className="mt-[6px] block">
-            <UseBar share={card.done ? 1 : card.progressPercent / 100} warn={warn} />
-          </span>
-        </>
-      }
+      // A shared goal carries the two-person mark on its circle rather than initials after its name (owner, 26 Nov 2026).
+      iconMark={Boolean(members)}
+      title={card.name}
+      // Only the date: the bar's colour says on track (green) or behind (orange), so the words went (owner, 26 Nov 2026).
+      subtitle={`by ${card.dueLabel}`}
+      // The bar runs the row's whole width, under the amount too, so every goal's bar ends at the same edge.
+      below={<UseBar share={card.done ? 1 : card.progressPercent / 100} warn={warn} />}
       value={
         <span className="block text-right">
           <Money minor={card.currentMinor} currency={currency} />

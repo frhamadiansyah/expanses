@@ -179,6 +179,11 @@ export interface InsetRowProps extends GroupChild {
   iconMark?: boolean;
   title: ReactNode;
   subtitle?: ReactNode;
+  /**
+   * A line under the whole row — under the title and the value alike, from where the title starts to the row's right
+   * edge — for a bar that should end at the same place on every row (Goals, owner 26 Nov 2026).
+   */
+  below?: ReactNode;
   /** The title in the regular weight a form row's label has, for a row set among form rows (a Settings page); lists keep medium. */
   plain?: boolean;
   /** How many levels down a tree the row sits: its start and its hairline move in, and its circle is smaller. */
@@ -271,6 +276,7 @@ export function InsetRow({
   iconMark = false,
   title,
   subtitle,
+  below,
   plain = false,
   depth = 0,
   value,
@@ -321,20 +327,32 @@ export function InsetRow({
   );
 
   const treeLine = tree && depth > 0 ? <TreeLines depth={depth} tree={tree} /> : null;
-  const inner = (
-    <span
-      className="flex w-full items-center"
-      style={{
-        gap: icon ? 10 : 8,
-        minHeight: rowHeight(Boolean(subtitle)),
-        // Beside a › of its own the body stops short of the hairline by the gap its parts keep from each other.
-        padding: `${ROW_PAD_Y}px ${detail ? ROW_ICON_GAP : ROW_PAD_X}px ${ROW_PAD_Y}px ${nestedPad(depth)}px`,
-      }}
-    >
-      {treeLine}
-      {body}
-    </span>
-  );
+  const padding = `${ROW_PAD_Y}px ${detail ? ROW_ICON_GAP : ROW_PAD_X}px ${ROW_PAD_Y}px ${nestedPad(depth)}px`;
+  const inner =
+    below === undefined || below === null ? (
+      <span
+        className="flex w-full items-center"
+        style={{
+          gap: icon ? 10 : 8,
+          minHeight: rowHeight(Boolean(subtitle)),
+          // Beside a › of its own the body stops short of the hairline by the gap its parts keep from each other.
+          padding,
+        }}
+      >
+        {treeLine}
+        {body}
+      </span>
+    ) : (
+      <span className="block w-full" style={{ minHeight: rowHeight(Boolean(subtitle)), padding }}>
+        <span className="flex w-full items-center" style={{ gap: icon ? 10 : 8 }}>
+          {treeLine}
+          {body}
+        </span>
+        <span className="mt-[6px] block" style={{ marginLeft: icon ? (depth > 0 ? NESTED_ICON : ROW_ICON) + 10 : 0 }}>
+          {below}
+        </span>
+      </span>
+    );
 
   const shell = cx('relative block w-full bg-transparent', disabled && 'opacity-40', className);
   const separator = position?.separator ? (
