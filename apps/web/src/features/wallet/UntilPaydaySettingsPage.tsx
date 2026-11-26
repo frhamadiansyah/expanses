@@ -122,7 +122,7 @@ export function UntilPaydaySettingsPage() {
       <InsetGroup
         footer={
           <>
-            Bills are paid from money already moved out; events have their own money.
+            The pot stays as typed. Spending on what is excluded is not taken from it.
             {names.length > 0 && (
               <span className="mt-[6px] block" data-testid="payday-behind">
                 {names.join(', ')} {names.length === 1 ? 'shows' : 'show'} no Until payday until updated.
