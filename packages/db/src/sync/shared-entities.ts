@@ -103,6 +103,8 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
       paydayLeaveOutBills: 'payday_leave_out_bills',
       paydayLeaveOutEvents: 'payday_leave_out_events',
       paydayAdded: 'payday_added',
+      // paydayPotSource (0137): Manual or Automatic. A build before PAYDAY_POT_MIN_APP_VERSION drops it; repair R12.
+      paydayPotSource: 'payday_pot_source',
     },
     // `kind` is the owner's label and never travels; a joiner inserts 'shared' (spec §4.2).
     localOnInsert: ['kind', 'created_at'],

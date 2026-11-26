@@ -13,12 +13,21 @@ export type PaydayWeekend = 'before' | 'after' | 'same';
 
 export const PAYDAY_WEEKENDS: readonly PaydayWeekend[] = ['before', 'after', 'same'];
 
+/** Where the pot comes from (0137): typed once (Manual), or what the plan leaves this period (Automatic). */
+export type PaydayPotSource = 'manual' | 'automatic';
+
+export const PAYDAY_POT_SOURCES: readonly PaydayPotSource[] = ['manual', 'automatic'];
+
+export const isPaydayPotSource = (value: unknown): value is PaydayPotSource => typeof value === 'string' && (PAYDAY_POT_SOURCES as readonly string[]).includes(value);
+
 export interface PaydaySettings {
   /** 1–31; a month shorter than the day pays on its last day. */
   day: number;
   weekend: PaydayWeekend;
-  /** The pot each payday, in the workspace's currency (minor units). */
+  /** The pot each payday as typed, in the workspace's currency (minor units); 0 when Automatic and never typed. */
   potMinor: number;
+  /** Manual: `potMinor` is the pot. Automatic: the pot is worked out (`automaticPot`) and bills are left out. */
+  potSource: PaydayPotSource;
   leaveOutBills: boolean;
   leaveOutEvents: boolean;
 }
@@ -198,6 +207,55 @@ export function untilPayday(input: { today: string; settings: PaydaySettings; ro
     sideIncome,
     counted,
   };
+}
+
+/**
+ * The pay period before the one `today` is in: the last one finished. Its income is the take-home an Automatic pot reads
+ * when none is typed — a calendar month can hold two salaries, or none, once the weekend rule moves a payday.
+ */
+export function lastPayPeriodOf(today: string, day: number, weekend: PaydayWeekend): PayPeriod {
+  return payPeriodOf(plusDays(payPeriodOf(today, day, weekend).from, -1), day, weekend);
+}
+
+/** A bill's occurrence as the Automatic pot reads it: the day it is due and what it comes to in the workspace's money. */
+export interface PeriodBill {
+  id: string;
+  name: string;
+  dueOn: string;
+  minor: number;
+  /** A skipped or paused occurrence counts for nothing. */
+  settled?: 'skipped' | 'paused' | null;
+}
+
+/** The bills due inside the period (skipped and paused ones left out), soonest first, and what they come to. */
+export function billsThisPeriod(bills: readonly PeriodBill[], period: Pick<PayPeriod, 'from' | 'to'>): { minor: number; bills: PeriodBill[] } {
+  const due = bills
+    .filter((bill) => !bill.settled && bill.dueOn >= period.from && bill.dueOn <= period.to)
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.name.localeCompare(b.name));
+  return { minor: due.reduce((sum, bill) => sum + bill.minor, 0), bills: due };
+}
+
+/** What an Automatic pot is made of: the plan's take-home, debt payments and goals, and this period's bills. */
+export interface AutomaticPotParts {
+  takeHomeMinor: number;
+  /** No take-home typed: the income of the last pay period stands in for it. */
+  takeHomeFromLastPeriod: boolean;
+  debtMinor: number;
+  goalsMinor: number;
+  billsMinor: number;
+}
+
+/** Take-home less debt payments, goals and this period's bills. May be below nothing; it is not held at nought. */
+export const automaticPot = (parts: Pick<AutomaticPotParts, 'takeHomeMinor' | 'debtMinor' | 'goalsMinor' | 'billsMinor'>): number =>
+  parts.takeHomeMinor - parts.debtMinor - parts.goalsMinor - parts.billsMinor;
+
+/**
+ * The settings `untilPayday` reads: as kept for Manual; for Automatic, the worked-out pot, with bills left out — they
+ * were taken off the pot up front, so their payments are not taken from it again.
+ */
+export function potSettingsOf(settings: PaydaySettings, automaticMinor: number | null): PaydaySettings {
+  if (settings.potSource !== 'automatic') return settings;
+  return { ...settings, potMinor: automaticMinor ?? 0, leaveOutBills: true };
 }
 
 /** The day strip's columns: the days in three rows, the last of them ending short when the days do not divide by three. */

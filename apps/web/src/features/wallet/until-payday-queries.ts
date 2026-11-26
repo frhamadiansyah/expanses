@@ -1,5 +1,5 @@
-import { isoDate, payPeriodOf, untilPayday, type UntilPayday } from '@expanses/core';
-import { instalmentSpendingIn, listTransactionsIn, potAdditionIdsOf, untilPaydayFor } from '@expanses/db';
+import { isoDate, type PaydayWeekend, payPeriodOf, potSettingsOf, untilPayday, type UntilPayday } from '@expanses/core';
+import { instalmentSpendingIn, listTransactionsIn, paydayPotFor, type PaydayPotRead, potAdditionIdsOf, untilPaydayFor } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useAccounts } from '../../lib/queries';
@@ -16,11 +16,27 @@ export function useUntilPaydaySettings() {
   return useQuery({ queryKey: ['until-payday', ws.workspaceId, ws.bookId ?? null], queryFn: () => untilPaydayFor(database, ws) });
 }
 
+/**
+ * The Automatic pot's parts for a payday (0137): the Plan tab's take-home, debt payments and goals, and the bills due
+ * this pay period. Worked out live; off (null data) while `day` is null or `enabled` is false.
+ */
+export function usePaydayPot(day: number | null, weekend: PaydayWeekend, enabled = true) {
+  const { database, ws } = useApp();
+  const today = isoDate();
+  return useQuery({
+    queryKey: ['payday-pot', ws.workspaceId, ws.bookId ?? null, day, weekend, today],
+    enabled: enabled && day !== null,
+    queryFn: () => paydayPotFor(database, ws, { day: day!, weekend, today }),
+  });
+}
+
 export type UntilPaydayView = UntilPayday & {
   /** The rows taken from the pot so far and the period's side income, with the list rows they came from. */
   countedRows: PotRow[];
   sideRows: (PotRow & { added: boolean })[];
   currency: string;
+  /** An Automatic pot's parts; null for a Manual one. */
+  automatic: PaydayPotRead | null;
 };
 
 /**
@@ -36,6 +52,8 @@ export function useUntilPayday(): { ready: boolean; setUp: boolean; view: UntilP
   const accounts = useAccounts();
   const cards = useCardsWithArchived();
   const digits = useRowDigits();
+  const automatic = settings?.potSource === 'automatic';
+  const pot = usePaydayPot(settings?.day ?? null, settings?.weekend ?? 'before', automatic);
   const read = useQuery({
     queryKey: ['until-payday-rows', ws.workspaceId, ws.bookId ?? null, period?.from ?? null, period?.to ?? null, settings?.leaveOutEvents ?? true],
     enabled: period !== null,
@@ -51,16 +69,17 @@ export function useUntilPayday(): { ready: boolean; setUp: boolean; view: UntilP
   });
   if (!saved.isSuccess) return { ready: false, setUp: false, view: null };
   if (!settings) return { ready: true, setUp: false, view: null };
-  if (!read.data || !accounts.isSuccess || !cards.isSuccess) return { ready: false, setUp: true, view: null };
+  if (!read.data || !accounts.isSuccess || !cards.isSuccess || (automatic && !pot.data && !pot.isError)) return { ready: false, setUp: true, view: null };
 
   const all = accounts.data;
   const { transactions, currency, instalments, ids } = read.data;
   const spreadOver = new Map(Object.entries(instalments.spreadMonths));
   const rows = [...markSpread(buildRows(transactions, [], all, cards.data, digits, ws.bookId), spreadOver), ...instalmentRows(instalments, all, currency)];
   const potRows = potRowsOf(rows, salaryCategoryIds(all), (id) => ids.get(id) ?? id);
-  const sums = untilPayday({ today, settings, rows: potRows, added: saved.data.added });
+  // Automatic: the worked-out pot, with bills left out of what is taken from it (they were taken off it up front).
+  const sums = untilPayday({ today, settings: potSettingsOf(settings, automatic ? (pot.data?.potMinor ?? 0) : null), rows: potRows, added: saved.data.added });
   // Core hands back the rows it was given (with `added` spread onto the side income), so each still carries its list row.
   const countedRows = sums.counted as PotRow[];
   const sideRows = sums.sideIncome as (PotRow & { added: boolean })[];
-  return { ready: true, setUp: true, view: { ...sums, countedRows, sideRows, currency } };
+  return { ready: true, setUp: true, view: { ...sums, countedRows, sideRows, currency, automatic: automatic ? (pot.data ?? null) : null } };
 }

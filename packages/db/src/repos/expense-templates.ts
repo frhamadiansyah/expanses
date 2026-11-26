@@ -44,6 +44,7 @@ import {
   type WeeklyInput,
   type WeeklyPause,
   type WeeklyPauseSpan,
+  type PeriodBill,
 } from '@expanses/core';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
@@ -1110,6 +1111,40 @@ export async function billsInMonth(
     ...templates.map((template) => ({ ...monthOfBill(template, facts, billMonthOf(template), today), bill: template, estimateMinor: estimateOf(template) })),
     ...weeklyRows,
   ].sort((a, b) => a.window.payBy.localeCompare(b.window.payBy) || a.bill.name.localeCompare(b.bill.name));
+}
+
+/**
+ * Every bill occurrence due from `from` to `to` (both included) — a pay period's — by its pay-by day, each at its amount
+ * (else what it came to last time) in the open workspace's money: a bill by weeks once for each top-up due in it, a
+ * skipped or paused one marked so. Read as `billsInMonth` reads a calendar month, over the months the dates can fall in.
+ * An occurrence with no figure, or no rate reaching it, is left out (the latter named in `missing`).
+ */
+export async function billsDueBetween(
+  database: Database,
+  ws: WorkspaceContext,
+  from: string,
+  to: string,
+  today: string = isoDate(),
+): Promise<{ bills: PeriodBill[]; currency: string; missing: Unconverted[] }> {
+  const money = await bookMoneyFor(database, ws, { foreign: true });
+  const payers = new Map(
+    (await database.db.select({ id: accounts.id, currency: accounts.currency }).from(accounts).where(eq(accounts.workspaceId, ws.workspaceId))).map((row) => [row.id, row.currency]),
+  );
+  // A bill's pay-by day may be in the month after its own, so the month before `from` is read too.
+  const months: string[] = [];
+  for (let month = addMonths(monthOf(from), -1); month <= monthOf(to); month = addMonths(month, 1)) months.push(month);
+  const rows = (await Promise.all(months.map((month) => billsInMonth(database, ws, month, today)))).flat();
+  const bills: PeriodBill[] = [];
+  for (const row of rows) {
+    const dueOn = row.window.payBy;
+    if (dueOn < from || dueOn > to || row.estimateMinor === null) continue;
+    const convert = row.bill.currency ? (money.convertForeign ?? money.convert) : money.convert;
+    const minor = convert(row.estimateMinor, row.bill.currency ?? payers.get(row.bill.moneyAccountId) ?? ws.baseCurrency, dueOn);
+    if (minor === null) continue;
+    const settled = row.state === 'skipped' || row.state === 'paused' ? row.state : null;
+    bills.push({ id: `${row.bill.id}|${row.month}`, name: row.bill.name, dueOn, minor, settled });
+  }
+  return { bills, currency: money.currency, missing: money.missing() };
 }
 
 /** One bill with its months, newest first: every month paid or skipped, and every month since it was tracked. */

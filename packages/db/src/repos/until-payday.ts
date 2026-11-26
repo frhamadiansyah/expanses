@@ -1,4 +1,4 @@
-import { isPaydayDay, isPaydayWeekend, type PaydaySettings, type PotAddition, withAddition } from '@expanses/core';
+import { isPaydayDay, isPaydayPotSource, isPaydayWeekend, type PaydayPotSource, type PaydaySettings, type PotAddition, withAddition } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
@@ -13,7 +13,7 @@ import { lineageOfTransaction, withCapture } from '../sync/capture';
 
 export class UntilPaydayError extends Error {
   constructor(
-    readonly code: 'NO_WORKSPACE' | 'NO_COLUMN' | 'BAD_DAY' | 'BAD_WEEKEND' | 'BAD_POT' | 'NOT_FOUND',
+    readonly code: 'NO_WORKSPACE' | 'NO_COLUMN' | 'BAD_DAY' | 'BAD_WEEKEND' | 'BAD_POT' | 'BAD_SOURCE' | 'NOT_FOUND',
     message: string,
   ) {
     super(message);
@@ -31,8 +31,21 @@ export async function paydayColumnsExist(db: Db): Promise<boolean> {
   return rows.length > 0;
 }
 
+const potSourceColumn = new WeakMap<Db, boolean>();
+
+/** Whether migration 0137 (the pot's source) has run; kept per handle once it has. */
+export async function potSourceColumnExists(db: Db): Promise<boolean> {
+  if (potSourceColumn.get(db)) return true;
+  const rows = await db.values(sql`SELECT 1 FROM pragma_table_info('books') WHERE name = 'payday_pot_source'`);
+  if (rows.length > 0) potSourceColumn.set(db, true);
+  return rows.length > 0;
+}
+
 export interface UntilPaydayRead {
-  /** Null while Until payday is not set up: no payday or no pot yet, or a value this build does not read. */
+  /**
+   * Null while Until payday is not set up: no payday, or no pot yet (Manual), or a value this build does not read. An
+   * Automatic pot needs no typed figure: `potMinor` is then 0 when none was ever typed.
+   */
   settings: PaydaySettings | null;
   /** The side income added to the pot, by the id `potAdditionIdsOf` gives a row. */
   added: PotAddition[];
@@ -54,18 +67,23 @@ function readAdded(raw: unknown): PotAddition[] {
 /** The open workspace's Until payday; nothing set up when none is open (an owner-wide read) or before 0136. */
 export async function untilPaydayFor(database: Database, ws: WorkspaceContext): Promise<UntilPaydayRead> {
   if (!ws.bookId || !(await paydayColumnsExist(database.db))) return { settings: null, added: [] };
-  const [row] = await database.db.values<[unknown, unknown, unknown, unknown, unknown, unknown]>(sql`
-    SELECT payday_day, payday_weekend, payday_pot_minor, payday_leave_out_bills, payday_leave_out_events, payday_added
+  // Before 0137 every pot is Manual: the column is read as 'manual' rather than asked for.
+  const source = (await potSourceColumnExists(database.db)) ? sql`payday_pot_source` : sql`'manual'`;
+  const [row] = await database.db.values<[unknown, unknown, unknown, unknown, unknown, unknown, unknown]>(sql`
+    SELECT payday_day, payday_weekend, payday_pot_minor, payday_leave_out_bills, payday_leave_out_events, payday_added, ${source}
     FROM books WHERE id = ${ws.bookId} AND workspace_id = ${ws.workspaceId}`);
   if (!row) return { settings: null, added: [] };
-  const [day, weekend, pot, bills, events, added] = row;
+  const [day, weekend, pot, bills, events, added, rawSource] = row;
+  const potSource: PaydayPotSource = isPaydayPotSource(rawSource) ? rawSource : 'manual';
   const potMinor = pot === null ? null : Number(pot);
+  const typed = potMinor !== null && Number.isSafeInteger(potMinor) && potMinor >= 0;
   const settings: PaydaySettings | null =
-    isPaydayDay(day === null ? null : Number(day)) && potMinor !== null && Number.isSafeInteger(potMinor) && potMinor >= 0
+    isPaydayDay(day === null ? null : Number(day)) && (typed || potSource === 'automatic')
       ? {
           day: Number(day),
           weekend: isPaydayWeekend(weekend) ? weekend : 'before',
-          potMinor,
+          potMinor: typed ? potMinor! : 0,
+          potSource,
           leaveOutBills: Number(bills) !== 0,
           leaveOutEvents: Number(events) !== 0,
         }
@@ -81,17 +99,31 @@ async function writable(database: Database, ws: WorkspaceContext): Promise<strin
   return ws.bookId;
 }
 
+/**
+ * What Save keeps: the settings, the pot as typed — null with Automatic when nothing valid is typed, which keeps the one
+ * held (so going back to Manual finds it) — and the pot's source, Manual unless said.
+ */
+export type UntilPaydaySave = Omit<PaydaySettings, 'potMinor' | 'potSource'> & { potMinor: number | null; potSource?: PaydayPotSource };
+
 /** Keeps the open workspace's Until payday settings. In a shared workspace they are the book's, so both phones follow. */
-export async function saveUntilPayday(database: Database, ws: WorkspaceContext, settings: PaydaySettings): Promise<void> {
+export async function saveUntilPayday(database: Database, ws: WorkspaceContext, settings: UntilPaydaySave): Promise<void> {
+  const potSource = settings.potSource ?? 'manual';
   if (!isPaydayDay(settings.day)) throw new UntilPaydayError('BAD_DAY', 'Payday is a day of the month, from the 1st to the 31st');
   if (!isPaydayWeekend(settings.weekend)) throw new UntilPaydayError('BAD_WEEKEND', 'A payday on a weekend moves to the Friday before, the Monday after, or stays');
-  if (!Number.isSafeInteger(settings.potMinor) || settings.potMinor < 0) throw new UntilPaydayError('BAD_POT', 'The pot is an amount of nothing or more');
+  if (!isPaydayPotSource(potSource)) throw new UntilPaydayError('BAD_SOURCE', 'The pot is Manual or Automatic');
+  if (settings.potMinor === null ? potSource === 'manual' : !Number.isSafeInteger(settings.potMinor) || settings.potMinor < 0) {
+    throw new UntilPaydayError('BAD_POT', 'The pot is an amount of nothing or more');
+  }
   const bookId = await writable(database, ws);
+  const withSource = await potSourceColumnExists(database.db);
+  if (potSource === 'automatic' && !withSource) throw new UntilPaydayError('NO_COLUMN', 'This database is too old to keep the setting; reopen the app to update it');
   await database.transaction((tx) =>
     withCapture(tx, { entity: 'book', id: bookId }, () =>
       tx.run(sql`
-        UPDATE books SET payday_day = ${settings.day}, payday_weekend = ${settings.weekend}, payday_pot_minor = ${settings.potMinor},
+        UPDATE books SET payday_day = ${settings.day}, payday_weekend = ${settings.weekend},
+          payday_pot_minor = ${settings.potMinor === null ? sql`payday_pot_minor` : sql`${settings.potMinor}`},
           payday_leave_out_bills = ${settings.leaveOutBills ? 1 : 0}, payday_leave_out_events = ${settings.leaveOutEvents ? 1 : 0}
+          ${withSource ? sql`, payday_pot_source = ${potSource}` : sql``}
         WHERE id = ${bookId} AND workspace_id = ${ws.workspaceId}`),
     ),
   );
