@@ -116,8 +116,8 @@ export function FlowChart({
   const measure = textWidth(font, 500);
   const step = font + 2;
   const bar = 10;
-  // Clear of the Overview · Expense · Income switch above the chart.
-  const top = 14;
+  // Room for the top and bottom names to reach half a line past their bars; the space around the chart is the card's.
+  const top = 2;
   const bottom = 2;
   const room = height - top - bottom;
   // Sources at the left edge, the parts two-fifths across, the ends at the right edge: the parts' names go right of

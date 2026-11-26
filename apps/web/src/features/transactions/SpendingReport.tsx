@@ -522,15 +522,16 @@ export function SpendingReport({
             </Card>
           ) : overview ? (
             /*
-             * The Overview: one page, the money flow, in the deck's own frame so it is drawn in the same space as every
-             * other page. One page has no bars to turn by and no list to open, so the strip under it is kept empty —
-             * the card is the same height whichever tab or page is showing.
+             * The Overview: one page, the money flow, with nothing to turn to and no list to open, so no deck and no dots.
+             * The 30 px the deck's dots strip takes on the other tabs is shared above and below the chart instead, so the
+             * card is still the same height whichever tab is showing, and the chart sits midway between the switch above
+             * it and the card's edge below: 23 px over it, and 7 px plus the card's own 16 px under it.
              */
             <Card>
               {header}
-              <Deck page={0} labels={[]}>
-                {[<OverviewFlowPage key="flow" flow={flow} currency={split.data?.currency ?? currency} onCategory={onPick} />]}
-              </Deck>
+              <div className="pt-[23px] pb-[7px]">
+                <OverviewFlowPage flow={flow} currency={split.data?.currency ?? currency} onCategory={onPick} />
+              </div>
             </Card>
           ) : (
             <Ring
