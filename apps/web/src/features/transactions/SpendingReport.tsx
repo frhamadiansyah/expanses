@@ -28,6 +28,9 @@ import { usePhone } from '../../app/use-phone';
 import { type FlowSpendingInput, isEmptyFlow, overviewFlow } from './money-flow';
 import { OverviewFlowPage } from './MoneyFlow';
 
+/** The money flow's sources in the owner's order (26 Nov 2026): salary, freelance, affiliate, side business; then the rest by size. */
+const SOURCE_RANK: Record<string, number> = { 'income.salary': 0, 'income.freelance': 1, 'income.affiliate': 2, 'income.side_business': 3 };
+
 /** How many spending categories stand on their own in the Overview's flow before the rest fold into Others. */
 const FLOW_TOP_ON_PHONE = 5;
 const FLOW_TOP_ON_WIDE = 7;
@@ -422,7 +425,7 @@ export function SpendingReport({
     overview && totals.data && incomeTrees && incomeTotals.data && needs && split.data
       ? overviewFlow(
           [
-            ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor, first: accounts.find((a) => a.id === node.id)?.systemKey === 'income.salary' })),
+            ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor, rank: SOURCE_RANK[accounts.find((a) => a.id === node.id)?.systemKey ?? ''] })),
             ...incomeTrees.setGroups.map((group) => ({ key: `set:${group.set.id}`, name: group.set.name, amountMinor: group.tree.reduce((sum, node) => sum + node.totalMinor, 0), categoryId: null })),
           ],
           [

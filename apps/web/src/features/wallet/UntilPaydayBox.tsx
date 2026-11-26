@@ -19,22 +19,31 @@ export function stripSummary(days: readonly PaydayDay[]): string {
 /**
  * The day strip (owner, 26 Nov 2026): one block a day from payday to the day before the next, in three rows — the last
  * may end short — green for a day spent within its share, soft red for one over it, grey for the days to come, and today
- * ringed in ink. The period's first and last days under it; no legend.
+ * marked by a small dot (no outline, owner 26 Nov 2026). The period's first and last days under it; no legend. In a box
+ * taller than it needs (Wallet's two pages share one height), the blocks grow to fill it rather than leave a gap.
  */
 export function DayStrip({ days }: { days: readonly PaydayDay[] }) {
   const [first, last] = stripEnds(days[0]!.on, days[days.length - 1]!.on);
   return (
-    <div className="mt-[10px]">
-      <div role="img" aria-label={stripSummary(days)} className="grid gap-[4px]" style={{ gridTemplateColumns: `repeat(${stripColumns(days.length)}, minmax(0, 1fr))` }} data-testid="payday-strip">
+    <div className="mt-[10px] flex flex-1 flex-col">
+      <div
+        role="img"
+        aria-label={stripSummary(days)}
+        className="grid flex-1 gap-[4px]"
+        style={{ gridTemplateColumns: `repeat(${stripColumns(days.length)}, minmax(0, 1fr))`, gridAutoRows: 'minmax(18px, 1fr)' }}
+        data-testid="payday-strip"
+      >
         {days.map((day) => (
           <i
             key={day.on}
             aria-hidden
             data-state={day.state}
             data-today={day.today || undefined}
-            className="block h-[18px] rounded-[4px]"
-            style={{ background: DAY_FILL[day.state], boxShadow: day.today ? '0 0 0 2px var(--ph-ink)' : undefined }}
-          />
+            className="relative block min-h-[18px] rounded-[4px]"
+            style={{ background: DAY_FILL[day.state] }}
+          >
+            {day.today && <span className="absolute top-1/2 left-1/2 h-[6px] w-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--ph-ink-2)]" />}
+          </i>
         ))}
       </div>
       <div className="mt-[5px] flex justify-between text-[11px] leading-[14px] text-[var(--ph-ink-3)]">
@@ -48,7 +57,7 @@ export function DayStrip({ days }: { days: readonly PaydayDay[] }) {
 /** The hero: days left as the title, what is left, the day's amount from today, and the strip. */
 export function PaydayHero({ view }: { view: UntilPaydayView }) {
   return (
-    <div data-testid="payday-hero">
+    <div className="flex h-full flex-col" data-testid="payday-hero">
       <p className="text-[12px] leading-[16px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase" data-testid="payday-days-left">
         {daysLeftLine(view.daysLeft)}
       </p>

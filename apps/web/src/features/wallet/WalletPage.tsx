@@ -383,13 +383,13 @@ export function WalletPage() {
                   </p>
                 </div>
               ),
-              <div key="payday" data-testid="wallet-payday">
+              <div key="payday" className="flex h-full flex-col" data-testid="wallet-payday">
                 {payday.view ? (
                   <Link
                     to="/wallet/payday"
                     onClick={openedFromPayday}
                     aria-label={`Until payday: ${daysLeftLine(payday.view.daysLeft)}, ${formatMinor(payday.view.leftMinor, payday.view.currency)} left, ${formatMinor(payday.view.dailyMinor, payday.view.currency)} a day`}
-                    className="ph-focus block rounded-[8px]" data-testid="wallet-payday-open">
+                    className="ph-focus flex flex-1 flex-col rounded-[8px]" data-testid="wallet-payday-open">
                     <PaydayHero view={payday.view} />
                   </Link>
                 ) : (

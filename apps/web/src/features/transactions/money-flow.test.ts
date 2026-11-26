@@ -84,7 +84,7 @@ describe('overviewFlow', () => {
   it('draws the salary first whatever its size, the other sources biggest first', () => {
     const sources = [
       { key: 'bonus', name: 'Bonus', amountMinor: 30_000_000 },
-      { key: 'salary', name: 'Salary', amountMinor: 10_000_000, first: true },
+      { key: 'salary', name: 'Salary', amountMinor: 10_000_000, rank: 0 },
       { key: 'rent', name: 'Rent received', amountMinor: 2_000_000 },
       { key: 'freelance', name: 'Freelance', amountMinor: 5_000_000 },
     ];
