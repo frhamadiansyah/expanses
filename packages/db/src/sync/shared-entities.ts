@@ -310,8 +310,11 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
     scopeRule: 'its template_id is a bill of the book',
     scope: (bookId) => sql`t.template_id IN (${billsOfBook(bookId)})`,
     // Keyed as a skip is: (workspace_id, template_id, month), with workspace_id dropped since it differs per device.
+    // A bill by weeks' pause (0135) is one row from the day it began (`month` 'YYYY-MM-DD'), open until `untilOn`, the
+    // day it was resumed; a monthly pause's is always null. An older build drops the field, so it is sent only once every
+    // phone reads it (WEEKLY_STOPS_MIN_APP_VERSION).
     keyColumns: ['template_id', 'month'],
-    fields: {},
+    fields: { untilOn: 'until_on' },
     localOnInsert: ['created_at'],
   },
   {

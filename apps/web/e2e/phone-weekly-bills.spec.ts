@@ -42,9 +42,10 @@ async function addToken(page: Page) {
 async function payOn(page: Page, day: string) {
   await page.getByRole('group', { name: 'Actions' }).getByRole('button', { name: 'Pay' }).click();
   const sheet = page.getByRole('dialog', { name: 'Pay Electricity' });
-  // Paid for the day it is paid: no month to choose, none to skip.
+  // Paid for the day it is paid: no month to choose, nor a month to skip — only the date due.
   await expect(sheet.getByLabel('For')).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Skip this month' })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: /^Skip \d+ [A-Z][a-z]{2}$/ })).toBeVisible();
   await sheet.getByLabel('Paid on').fill(day);
   await sheet.getByRole('button', { name: 'Record payment' }).click();
   await expect(sheet).toHaveCount(0);
@@ -56,10 +57,10 @@ test('a bill every 3 weeks: two payments in November, each on its day, and the n
   await expect(bill).toBeVisible();
   await bill.click();
   await expect(page.getByRole('heading', { name: 'Electricity' })).toBeVisible();
-  // No month's bill, nothing to skip or pause.
+  // No month's bill: Skip skips the date and Pause pauses from today (2026-11-26, phone-weekly-skip-pause.spec.ts).
   const actions = page.getByRole('group', { name: 'Actions' });
-  await expect(actions.getByRole('button', { name: 'Skip' })).toHaveCount(0);
-  await expect(actions.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+  await expect(actions.getByRole('button', { name: 'Skip' })).toBeVisible();
+  await expect(actions.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect(page.getByTestId('bill-hero')).toContainText('Every 3 weeks');
   await expect(page.getByTestId('bill-date-next')).toContainText('Tue, 3 Nov');
   await expect(page.getByTestId('bill-date-next')).toContainText('Overdue · 22 days');
