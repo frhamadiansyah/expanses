@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Wallet legend highlight</title><style>
+  :root { --ink:#1c1c1e; --ink3:#8e8e93; --hair:#e0e0e4; --up:#248a3d; --upp:#ecfdf5; --alarm:#c6301f; --warn:#b25000; --chev:#c6c6c8; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#f2f2f7; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.5; }
+  .opt { margin-bottom:30px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:28px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 12px; max-width:760px; }
+  .pair { display:flex; gap:22px; align-items:flex-start; }
+  .lab { font-size:12px; color:#666; margin:0 0 6px; font-weight:600; letter-spacing:.04em; }
+  .panel { width:340px; background:#fff; border-radius:14px; padding:14px 16px 0; overflow:hidden; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); }
+  .fig { font-size:26px; line-height:32px; font-weight:700; letter-spacing:-.02em; margin-bottom:10px; }
+  .spark { height:46px; margin-bottom:10px; display:block; }
+  .r { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 0; border-top:.5px solid var(--hair); }
+  .l { display:flex; align-items:center; gap:7px; }
+  .dslot { width:16px; display:inline-flex; justify-content:center; flex-shrink:0; }
+  .dot { width:9px; height:9px; border-radius:50%; }
+  .ring { width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--up); }
+  .ring svg { width:11px; height:11px; color:#fff; }
+  .nm, .am { font-size:15px; line-height:20px; font-weight:500; } .am { font-variant-numeric:tabular-nums; }
+  .rt { display:flex; align-items:center; gap:4px; } .chev { font-size:17px; color:var(--chev); line-height:1; width:6px; text-align:right; }
+  .dim .nm, .dim .am { color:var(--ink3); } .dim .dot { opacity:.5; }
+  /* last row: bottom padding of the card */
+  .r.last { padding-bottom:13px; }
+  /* Now: inset, rounded, gap */
+  .now .rows { border-top:.5px solid var(--hair); padding-top:5px; padding-bottom:8px; }
+  .now .r { border-top:0; padding:7px 6px; margin:0 -6px; border-radius:8px; }
+  .now .r + .r { box-shadow:0 -0.5px 0 var(--hair); }
+  /* F1: band fills between the lines, edge to edge of the card */
+  .f1 .r { margin:0 -16px; padding-left:16px; padding-right:16px; }
+  .f1 .r.on { background:var(--upp); }
+  /* F2: band fills between the lines, same width as the lines */
+  .f2 .r.on { background:var(--upp); }
+  /* F3: no colour, ✓ only */
+</style></head><body>
+<h1>Wallet: the tapped row's colour without a gap above or below it</h1>
+<p class="sub">Today the green box is a rounded block floating inside the row, so a white strip shows between it and the lines above and below. Each option below lets the colour reach the lines, or drops it. All use the ✓ circle (C) and › on every row; no bold, nothing moves. Invented figures.</p>
+
+<script>
+const CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const TOP = '<div class="k">BALANCE</div><div class="fig">Rp 18.240.000</div><svg class="spark" width="308" height="46"><polyline points="0,34 40,30 80,36 120,22 160,26 200,14 240,20 280,10 308,12" fill="none" stroke="#248a3d" stroke-width="2"/></svg>';
+function row(c, nm, am, { on = false, dim = false, last = false } = {}) {
+  const lead = on ? `<span class="ring">${CK}</span>` : `<span class="dslot"><span class="dot" style="background:${c}"></span></span>`;
+  return `<div class="r ${on ? 'on' : ''} ${dim ? 'dim' : ''} ${last ? 'last' : ''}"><span class="l">${lead}<span class="nm">${nm}</span></span><span class="rt"><span class="am">${am}</span><span class="chev">›</span></span></div>`;
+}
+function panel(mode, pressed) {
+  const d = pressed;
+  const rows = row('var(--up)', 'Spending money', 'Rp 12.480.000', { on: pressed }) + row('var(--alarm)', 'Outstanding on cards', '−Rp 3.920.000', { dim: d }) + row('var(--warn)', 'Bills still to pay', '−Rp 1.150.000', { dim: d, last: true });
+  const nowStyle = mode === 'now' && pressed ? '<style>.now .r.on{background:var(--upp)}</style>' : '';
+  return `${nowStyle}<div class="panel ${mode}">${TOP}<div class="rows">${rows}</div></div>`;
+}
+const OPTS = [
+  ['now', 'Now', 'Rounded green box inside the row: white gap between it and the lines.'],
+  ['f1', '1', 'Green fills the whole row, from line to line and from one edge of the box to the other. No rounding, no gap.'],
+  ['f2', '2', 'Green fills from line to line, and is exactly as wide as the lines. Square corners, no gap.'],
+  ['f3', '3', 'No green at all. The ✓ circle alone says which cards are showing; the other rows go grey.'],
+];
+document.write(OPTS.map(([m, b, n]) => `<div class="opt"><p class="cap"><b>${b}</b>${m === 'now' ? 'Today' : ''}</p><p class="note">${n}</p><div class="pair"><div><p class="lab">BEFORE TAP</p>${panel(m, false)}</div><div><p class="lab">AFTER TAP</p>${panel(m, true)}</div></div></div>`).join(''));
+</script>
+</body></html>
