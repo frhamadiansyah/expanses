@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import { household, MONTHS, pauseFor } from './bill-pause';
-import { openCapOf, setBudget } from './budget';
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -35,13 +34,8 @@ test('pausing a bill for two months takes it out of Still to pay, shows the mont
   await expect(page.getByTestId('bills-paused')).toHaveCount(0);
 });
 
-test('a paused bill is not counted by Cashflow or by the budget’s bills', async ({ page }) => {
+test('a paused bill is not counted by Cashflow', async ({ page }) => {
   await household(page);
-  await page.goto('/budget');
-  await setBudget(page, '— Sports & fitness', '1000000');
-  let cap = await openCapOf(page, '— Sports & fitness');
-  await expect(cap.getByTestId('cap-bills')).toContainText('350.000');
-  await page.keyboard.press('Escape');
 
   await page.goto('/bills');
   await pauseFor(page, 'Gym', 1);
@@ -49,9 +43,4 @@ test('a paused bill is not counted by Cashflow or by the budget’s bills', asyn
   await page.goto('/transactions');
   await expect(page.getByTestId('recurring-card')).toContainText('0 of 1 bill paid');
   await expect(page.getByTestId('recurring-card')).toContainText('150.000');
-
-  await page.goto('/budget');
-  cap = await openCapOf(page, '— Sports & fitness');
-  await expect(cap.getByTestId('cap-spent')).toBeVisible();
-  await expect(cap.getByTestId('cap-bills')).toHaveCount(0);
 });

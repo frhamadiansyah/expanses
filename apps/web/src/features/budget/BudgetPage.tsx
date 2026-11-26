@@ -15,7 +15,7 @@ import { MonthSheet, SplitSheet, TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
-import { useBudgets, useBudgetSheet, useCommittedBills, useSpendingHistory } from './queries';
+import { useBudgets, useBudgetSheet, useSpendingHistory } from './queries';
 
 function monthLabel(month: string) {
   return new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -88,7 +88,6 @@ export function BudgetPage() {
   const sheetQuery = useBudgetSheet(month);
   const sheet = sheetQuery.data;
   const budgets = useBudgets(month).data ?? [];
-  const committed = useCommittedBills().data ?? {};
   // A cap and the take-home are typed in the workspace's own money, read from its own row — and not until that row
   // has been read, or a cap typed in a workspace that reads in dollars would be parsed as rupiah.
   const openBook = useOpenBook();
@@ -339,7 +338,6 @@ export function BudgetPage() {
           ready={planReady}
           lineOf={(id) => findLine(sheet.lines, id)}
           rowOf={(id) => budgets.find((row) => row.categoryAccountId === id)}
-          committed={committed}
           onClose={close}
         />
       )}

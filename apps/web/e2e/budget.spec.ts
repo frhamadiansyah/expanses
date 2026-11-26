@@ -32,11 +32,11 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   // The card says the month is over, and by how much.
   await expect(page.getByTestId('left-to-spend')).toContainText('Over by Rp 200.000');
 
-  // The row opens its cap: what was spent against it, read back.
+  // The row opens its cap: what was spent against it is a figure to use.
   await line.click();
   const sheet = page.getByRole('dialog', { name: 'Food & beverage' });
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('300.000');
-  await expect(sheet.getByTestId('cap-spent')).toContainText('500.000');
+  await expect(sheet.getByRole('button', { name: 'Spent so far, 500.000' })).toBeVisible();
 });
 
 test('every spending category can be budgeted on Edit budgets, capped or not', async ({ page }) => {

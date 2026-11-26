@@ -15,6 +15,8 @@ import { basisOfRow, changesOf, editGroups, type EditRow, type EditState, fillFr
 import { BUDGET_UNITS, type BudgetUnit, repeatOfUnit, unitWord } from './frequency-form';
 import { useBudgetMonth, useBudgets, useBudgetSheet, useSpendingHistory } from './queries';
 import { keptWarning, type ShareBase } from './share-form';
+import { selectFigure } from '../../lib/caret';
+import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
 
 const UNIT_SHORT: Record<string, string> = { daily: '/day', weekly: '/wk', monthly: '/mo', quarterly: '/qtr', yearly: '/yr' };
 
@@ -310,7 +312,7 @@ function BudgetField({
           enterKeyHint={last ? 'done' : 'next'}
           onFocus={(e) => {
             onFocus();
-            e.currentTarget.select();
+            selectFigure(e.currentTarget);
           }}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
@@ -340,8 +342,21 @@ function BudgetField({
           </option>
         </select>
       </div>
+      {/* On a phone the focused row's figures ride the keyboard, as Paid with's banks do (owner, 26 Nov 2026). */}
       {focused && offered.length > 0 && (
-        <div className="flex flex-wrap gap-2 pr-[12px] pb-[10px]" style={{ paddingLeft: inset }}>
+        <KeyboardStrip
+          label="Figures to use"
+          cells={offered.map((chip) => ({
+            key: chip.key,
+            label: `${chip.label}, ${bareFigure(chip.minor, currency)}`,
+            caption: chip.label,
+            title: bareFigure(chip.minor, currency),
+            onPick: () => onChange({ amount: bareFigure(chip.minor, currency), frequency: 'monthly', mode: 'amount' }),
+          }))}
+        />
+      )}
+      {focused && offered.length > 0 && (
+        <div className="hidden flex-wrap gap-2 pr-[12px] pb-[10px] md:flex" style={{ paddingLeft: inset }}>
           {offered.map((chip) => (
             <button
               key={chip.key}

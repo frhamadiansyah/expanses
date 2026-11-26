@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { household, pauseFor } from './bill-pause';
-import { openCapOf, setBudget } from './budget';
+import { setBudget } from './budget';
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -32,8 +32,4 @@ test('on a phone: Budget and Cashflow leave a paused bill out', async ({ page })
   await pauseFor(page, 'Gym', 1);
   await page.goto('/transactions');
   await expect(page.getByTestId('recurring-card')).toContainText('0 of 1 bill paid');
-  await page.goto('/budget');
-  const cap = await openCapOf(page, '— Sports & fitness');
-  await expect(cap.getByTestId('cap-spent')).toBeVisible();
-  await expect(cap.getByTestId('cap-bills')).toHaveCount(0);
 });
