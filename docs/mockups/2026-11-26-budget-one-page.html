@@ -1,0 +1,86 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Budget one page</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --tint:#007aff; --track:#e5e5ea; --debt:#3c3c43; --goal:#2f6fdb; --ess:#2f6fdb; --life:#e0832b; --sav:#7a5cd6; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1300px; line-height:1.5; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1200px; line-height:1.45; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:350px; min-height:50px; }
+  .phone { position:relative; width:350px; background:#f2f2f7; border-radius:34px; padding:16px 14px 90px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 10px; } .head h3 { font-size:28px; margin:0; } .icons { display:flex; gap:8px; } .icons i { width:36px; height:36px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:15px; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin:0 4px 10px; } .month b { background:#e9e9ee; border-radius:16px; padding:6px 14px; font-weight:500; } .month span { font-size:18px; color:var(--ink2); }
+  .seg { display:flex; background:#e4e4e9; border-radius:10px; padding:2px; margin-bottom:12px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:600; color:#6e6e73; border-radius:8px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .panel { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:12px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); display:flex; justify-content:space-between; align-items:baseline; } .k span { letter-spacing:0; font-weight:500; font-size:12.5px; }
+  .fig { font-size:26px; font-weight:700; letter-spacing:-.02em; margin:2px 0 8px; } .fig .chev { font-size:18px; color:#c6c6c8; font-weight:400; }
+  .bar { height:6px; border-radius:3px; background:var(--track); overflow:hidden; margin:6px 0 4px; } .bar i { display:block; height:100%; border-radius:3px; }
+  .sbar { height:10px; border-radius:5px; background:var(--track); display:flex; gap:2px; overflow:hidden; margin-bottom:8px; } .sbar i { display:block; height:100%; }
+  .p { font-size:13px; color:var(--ink3); display:flex; justify-content:space-between; }
+  .lg { display:flex; align-items:center; gap:8px; font-size:14px; padding:6px 0; } .lg + .lg { border-top:.5px solid var(--hair); } .lg .n { flex:1; } .lg .a { font-variant-numeric:tabular-nums; } .dot { width:8px; height:8px; border-radius:50%; }
+  .gh { font-size:12px; color:var(--ink3); text-transform:uppercase; letter-spacing:.04em; margin:6px 6px 6px; display:flex; justify-content:space-between; align-items:center; } .gh .act { text-transform:none; letter-spacing:0; color:var(--tint); font-size:14px; }
+  .group { background:#fff; border-radius:16px; overflow:hidden; margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:10px; padding:9px 14px; min-height:52px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .ic { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .r .n { flex:1; min-width:0; } .r .n small { display:block; font-size:12.5px; color:var(--ink3); }
+  .r .v { font-variant-numeric:tabular-nums; text-align:right; } .r .v small { display:block; font-size:12px; color:var(--ink3); }
+  .chev { color:#c6c6c8; font-size:17px; } .addrow { color:var(--tint); font-weight:500; }
+  .part { padding:6px 0; } .part + .part { border-top:.5px solid var(--hair); } .part .t { display:flex; justify-content:space-between; font-size:14px; } .part .t span:last-child { color:var(--ink3); font-size:13px; font-variant-numeric:tabular-nums; }
+  .tabbar { position:absolute; left:14px; right:14px; bottom:16px; height:58px; background:rgba(255,255,255,.95); border-radius:29px; box-shadow:0 4px 16px rgba(0,0,0,.1); display:flex; justify-content:space-around; align-items:center; font-size:18px; color:#8e8e93; } .tabbar .plus { width:40px; height:40px; border-radius:50%; background:#1c1c1e; color:#fff; display:flex; align-items:center; justify-content:center; }
+  .new { outline:2px solid #ff9500; outline-offset:2px; border-radius:10px; }
+  .side { font-size:13px; color:#333; line-height:1.6; max-width:380px; padding-top:40px; }
+</style></head><body>
+<h1>Budget: two tabs, or one page</h1>
+<p class="sub">Spending answers "how is this month going?"; Plan answers "how is the income divided?". Both list the budgets. Left: the two tabs as last mockup (Plan merged with Edit budgets). Right: one page with no tabs, every part kept. Invented figures; November 2026, 5 days left.</p>
+
+<template id="tabs"><div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></template>
+<template id="parts"><div class="panel"><div class="k">ESSENTIAL · LIFESTYLE · DEBTS &amp; SAVINGS</div>
+  <div class="part"><div class="t"><span>Essential</span><span>1.250.000 of 6.500.000</span></div><div class="bar"><i style="width:19%;background:var(--ess)"></i></div></div>
+  <div class="part"><div class="t"><span>Lifestyle</span><span>600.000 of 2.000.000</span></div><div class="bar"><i style="width:30%;background:var(--life)"></i></div></div>
+  <div class="part"><div class="t"><span>Debts &amp; savings</span><span>5.100.000 of 5.100.000</span></div><div class="bar"><i style="width:100%;background:var(--sav)"></i></div></div></div></template>
+
+<div class="place"><h2>A · Two tabs (Spending · Plan)</h2><p class="q">As today, with Plan merged with Edit budgets (last mockup).</p><div class="row">
+  <div><p class="cap">Spending tab</p><p class="note">Left to spend, the three parts, and each budget's "left".</p>
+    <div class="phone" style="height:960px"><div class="head"><h3>Budget</h3><div class="icons"><i>⋯</i></div></div>
+      <div class="month"><span>‹</span><b>November 2026</b><span>›</span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div>
+      <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 6.650.000</div><div class="bar"><i style="width:22%;background:var(--up)"></i></div><div class="p"><span>Spent 1.850.000 of 8.500.000</span><span>5 days left</span></div></div>
+      <slot data-t="parts"></slot>
+      <div class="gh"><span>Budgeted</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries</span><span class="v">3.750.000 left</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="n">Food &amp; beverage</span><span class="v">1.400.000 left</span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="n">Fuel cost</span><span class="v">1.500.000 left</span><span class="chev">›</span></div></div>
+      <slot data-t="tabs"></slot></div></div>
+  <div><p class="cap">Plan tab</p><p class="note">Take-home and where it goes; the budgets as set; ＋ Add, Fill from last month.</p>
+    <div class="phone" style="height:960px"><div class="head"><h3>Budget</h3><div class="icons"><i>⋯</i></div></div>
+      <div class="month"><span>‹</span><b>November 2026</b><span>›</span></div><div class="seg"><div>Spending</div><div class="on">Plan</div></div>
+      <div class="panel"><div class="k">TAKE-HOME</div><div class="fig">Rp 26.500.000 <span class="chev">›</span></div><div class="sbar"><i style="width:8%;background:var(--debt)"></i><i style="width:11%;background:var(--goal)"></i><i style="width:32%;background:var(--up)"></i></div>
+        <div class="lg"><span class="dot" style="background:var(--debt)"></span><span class="n">Debt payments ⓘ</span><span class="a">2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--goal)"></span><span class="n">Goals</span><span class="a">3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgeted</span><span class="a">8.500.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span class="a">12.900.000</span></div></div>
+      <div class="gh"><span>Budgets · 3</span><span class="act">＋ Add</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>Last month 4.800.000</small></span><span class="v">5.000.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="n">Food &amp; beverage</span><span class="v">2.000.000<small>a month</small></span><span class="chev">›</span></div><div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="n">Fuel cost</span><span class="v">1.500.000<small>a month</small></span><span class="chev">›</span></div></div>
+      <div class="group"><div class="r"><span class="n addrow">Fill from last month</span><span class="v" style="color:#8e8e93;font-size:13px">6 categories</span></div></div>
+      <slot data-t="tabs"></slot></div></div>
+</div></div>
+
+<div class="place"><h2>B · One page, no tabs</h2><p class="q">Scrolled top to bottom. The plan box shrinks to one line under Left to spend (tap it to see the take-home split); each budget row shows both numbers: spent of set, and left.</p><div class="row">
+  <div><p class="cap">Budget — whole page</p><p class="note">One scroll: how it is going on top, the plan inside it, the parts, then every budget with spent / set / left.</p>
+    <div class="phone new" style="height:1260px"><div class="head"><h3>Budget</h3><div class="icons"><i>⋯</i></div></div>
+      <div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+      <div class="panel"><div class="k">LEFT TO SPEND <span>5 days left</span></div><div class="fig">Rp 6.650.000</div><div class="bar"><i style="width:22%;background:var(--up)"></i></div><div class="p"><span>Spent 1.850.000 of 8.500.000 budgeted</span></div>
+        <div style="border-top:.5px solid var(--hair);margin:10px -14px 0;padding:10px 14px 0">
+          <div class="k" style="margin-bottom:6px">PLAN <span style="color:#007aff">Take-home 26.500.000 ›</span></div>
+          <div class="sbar"><i style="width:8%;background:var(--debt)"></i><i style="width:11%;background:var(--goal)"></i><i style="width:32%;background:var(--up)"></i></div>
+          <div class="p"><span><span class="dot" style="display:inline-block;background:var(--debt)"></span> Debt 2,1 jt · <span class="dot" style="display:inline-block;background:var(--goal)"></span> Goals 3 jt · <span class="dot" style="display:inline-block;background:var(--up)"></span> Budgets 8,5 jt</span></div>
+          <div class="p" style="margin-top:2px"><span>Unplanned 12.900.000</span></div></div></div>
+      <slot data-t="parts"></slot>
+      <div class="gh"><span>Budgets · 3</span><span class="act">＋ Add</span></div>
+      <div class="group">
+        <div class="r" style="display:block"><div style="display:flex;align-items:center;gap:10px"><span class="ic" style="background:#e3f4e8">🛒</span><span class="n">Groceries<small>1.250.000 of 5.000.000 a month</small></span><span class="v">3.750.000<small>left</small></span><span class="chev">›</span></div><div class="bar" style="margin-left:40px"><i style="width:25%;background:var(--up)"></i></div></div>
+        <div class="r" style="display:block"><div style="display:flex;align-items:center;gap:10px"><span class="ic" style="background:#fdeee6">🍴</span><span class="n">Food &amp; beverage<small>600.000 of 2.000.000 a month</small></span><span class="v">1.400.000<small>left</small></span><span class="chev">›</span></div><div class="bar" style="margin-left:40px"><i style="width:30%;background:var(--up)"></i></div></div>
+        <div class="r" style="display:block"><div style="display:flex;align-items:center;gap:10px"><span class="ic" style="background:#e8f0fe">⛽</span><span class="n">Fuel cost<small>0 of 1.500.000 a month</small></span><span class="v">1.500.000<small>left</small></span><span class="chev">›</span></div><div class="bar" style="margin-left:40px"><i style="width:0;background:var(--up)"></i></div></div>
+      </div>
+      <div class="group"><div class="r"><span class="n addrow">Fill from last month</span><span class="v" style="color:#8e8e93;font-size:13px">6 categories</span></div></div>
+      <div class="gh"><span>Not budgeted, spent this month</span></div>
+      <div class="group"><div class="r"><span class="ic" style="background:#f3e8fd">🛍️</span><span class="n">Shopping<small>Set a budget</small></span><span class="v">450.000</span><span class="chev">›</span></div></div>
+      <slot data-t="tabs"></slot></div></div>
+  <div class="side"><b>What B changes</b><br>• No Spending / Plan switch: one scroll.<br>• The take-home split (debt, goals, budgets, unplanned) is a compact strip inside the top box; tap "Take-home ›" to change it.<br>• Each budget row: spent of set (grey line), left (right), its own bar — the Spending tab's "left" and the Plan tab's "set" in one row.<br>• ＋ Add, Fill from last month, and "Not budgeted, spent this month" (today's "No budget yet") stay.<br><br><b>Kept from both tabs</b>: Left to spend, days left, Essential / Lifestyle / Debts &amp; savings, take-home, debt ⓘ, goals, unplanned, every budget, Add, Fill, the budget sheet.</div>
+</div></div>
+<script>for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));</script>
+</body></html>
