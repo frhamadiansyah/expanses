@@ -1,7 +1,7 @@
 import { billWindow, parseMajor } from '@expanses/core';
 import type { MonthlyBill } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { amountInput, heroLineOf, owedNow, paidText, sectionsOf, settledOf, skippedText, statusOf, sublineOf, summaryOf } from './bill-view';
+import { amountInput, fundPreviewMonthly, heroLineOf, owedNow, paidText, sectionsOf, settledOf, skippedText, statusOf, sublineOf, summaryOf } from './bill-view';
 
 const bill = (over: Partial<MonthlyBill>): MonthlyBill => ({
   id: over.name ?? 'x',
@@ -145,5 +145,23 @@ describe('heroLineOf', () => {
   });
   it('keeps the window line for an open bill', () => {
     expect(heroLineOf(bill({ state: 'open', window }), 'Out 28 Sep · pay by 10 Oct 2026')).toEqual({ lead: null, tone: 'ink-3', rest: 'Out 28 Sep · pay by 10 Oct 2026' });
+  });
+});
+
+describe('fundPreviewMonthly', () => {
+  // Mazda Service, 26 Nov 2026: every 6 months from October, due by the 1st.
+  const base = { targetMinor: 5_000_000, today: '2026-11-26', repeat: 'months' as const, repeatMonth: 10, every: 6, dayOfMonth: 1, currency: 'IDR' };
+  it('an every-few-months bill saves toward its next occurrence by its gap: April 2027, five months', () => {
+    expect(fundPreviewMonthly(base)).toBe(1_000_000);
+  });
+  it('a yearly bill saves toward its month next year: October 2027, eleven months', () => {
+    expect(fundPreviewMonthly({ ...base, repeat: 'yearly' })).toBe(Math.ceil(5_000_000 / 11));
+  });
+  it('an edited bill with the same schedule counts from its own first month', () => {
+    // Every 5 months from a first month of December 2026: due in December, one month left.
+    const saved = { repeat: 'months', repeatMonth: 10, repeatEvery: 5, dayOfMonth: 1, startsMonth: '2026-12' };
+    expect(fundPreviewMonthly({ ...base, every: 5, saved })).toBe(5_000_000);
+    // The gap changed: counted afresh, as the save will.
+    expect(fundPreviewMonthly({ ...base, saved })).toBe(1_000_000);
   });
 });

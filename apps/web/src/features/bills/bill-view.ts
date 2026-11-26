@@ -1,4 +1,4 @@
-import { BILL_DUE_SOON_DAYS, billPill, type BillTone, convertMinor, dayMonth, daysFrom, minorToMajorString, monthName, monthYear, periodMonthOf, thisBillMonth, weeklyMonthlyMinor } from '@expanses/core';
+import { BILL_DUE_SOON_DAYS, billPill, type BillTone, convertMinor, dayMonth, daysFrom, minorToMajorString, monthName, monthYear, periodMonthOf, sinkingPlan, thisBillMonth, weeklyMonthlyMinor } from '@expanses/core';
 import type { BookMoney, MemberPayer, MonthlyBill, PurchasePayer } from '@expanses/db';
 import type { Tone } from '../../ui/native/row';
 import { payerLine } from '../sharing/sharing-copy';
@@ -269,6 +269,37 @@ export function statusOf(bill: Pick<MonthlyBill, 'state' | 'days' | 'window' | '
  */
 export function amountInput(amountMinor: number | null, currency: string): string {
   return amountMinor === null ? '' : minorToMajorString(amountMinor, currency);
+}
+
+/**
+ * What the bill form's sinking fund shows it sets aside each month, counted toward the bill's next date as a save would
+ * count it: every few months by its gap (every 6 months from October, on 26 Nov 2026: April 2027, not October), once a
+ * year in its month. An edited bill whose schedule is unchanged keeps counting from its own first month (`saved`);
+ * a changed one starts again from today, as the save does.
+ */
+export function fundPreviewMonthly(input: {
+  targetMinor: number;
+  today: string;
+  repeat: 'monthly' | 'weeks' | 'months' | 'yearly';
+  repeatMonth: number;
+  every: number;
+  dayOfMonth: number;
+  currency: string;
+  saved?: { repeat: string; repeatMonth: number | null; repeatEvery: number | null; dayOfMonth: number; startsMonth: string } | null;
+}): number {
+  const repeatEvery = input.repeat === 'months' ? input.every : null;
+  const { saved } = input;
+  const unchanged =
+    saved && saved.repeat === input.repeat && saved.repeatMonth === input.repeatMonth && (saved.repeatEvery ?? null) === repeatEvery && saved.dayOfMonth === input.dayOfMonth;
+  return sinkingPlan({
+    targetMinor: input.targetMinor,
+    today: input.today,
+    repeatMonth: input.repeatMonth,
+    dayOfMonth: input.dayOfMonth,
+    currency: input.currency,
+    repeatEvery,
+    ...(unchanged ? { startsMonth: saved.startsMonth } : {}),
+  }).monthlyMinor;
 }
 
 /** The toast after recording: the bill by name when there was one, else how many. */
