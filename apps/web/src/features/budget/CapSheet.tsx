@@ -192,8 +192,9 @@ export function CapSheet({
         {!thisMonthOnly && !sharing && isWeeksUnit(unit) && !bill && (
           <TextRow label="Starts on" type="date" value={form.startsOn} onChange={(e) => setForm((was) => setStart(was, e.target.value))} />
         )}
-        {/* What the budget comes to in the month on screen: a day, a week or every few weeks, times how often it falls in it. */}
-        {unit !== 'monthly' && <ReadOnlyRow label={counted ? `In ${monthName}` : 'Per month'} value={preview === null ? null : formatMinor(preview, currency)} />}
+        {/* A counted budget (day, week, every few weeks) shows no month figure here: the owner reads the month's count as
+            misleading beside the repeat (26 Nov 2026). Quarterly and yearly still show what they come to a month. */}
+        {unit !== 'monthly' && !counted && <ReadOnlyRow label="Per month" value={preview === null ? null : formatMinor(preview, currency)} />}
         {/* Only a cap that exists can be changed for one month: there is nothing to override before it. */}
         {row && <SwitchRow label="Just this month" checked={thisMonthOnly} onChange={(on) => setForm((was) => switchMonth(was, on, row, base, currency))} />}
       </InsetGroup>

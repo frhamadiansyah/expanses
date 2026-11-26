@@ -267,9 +267,10 @@ export function TextRow({
                 id={id}
                 className={cx(
                   'ph-focus absolute inset-0 w-full min-w-0 rounded bg-transparent text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]',
-                  // Left only under a placeholder, so the caret stands before its first letter; with no placeholder the caret
-                  // stands at the right edge, where the typing will appear.
-                  filled || !props.placeholder ? 'text-right' : 'text-left',
+                  // Left only under a word's placeholder, so the caret stands before its first letter. A figure (numeric or
+                  // decimal keyboard) is right-aligned even when empty: its caret stands at the right edge, after the
+                  // placeholder, where the digits will appear (owner, 26 Nov 2026: the caret before "Amount" felt wrong).
+                  filled || !props.placeholder || props.inputMode === 'numeric' || props.inputMode === 'decimal' ? 'text-right' : 'text-left',
                   'placeholder:text-[var(--ph-ink-3)]',
                   className,
                 )}
