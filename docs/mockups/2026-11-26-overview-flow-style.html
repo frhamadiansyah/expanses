@@ -1,0 +1,72 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Overview flow style</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1200px; line-height:1.5; }
+  .row { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:370px; min-height:50px; }
+  .phone { width:370px; background:#f2f2f7; border-radius:34px; padding:16px 14px 20px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { margin:2px 4px 12px; font-size:28px; font-weight:700; }
+  .card { background:#fff; border-radius:18px; padding:14px 14px 12px; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .month span { color:var(--ink2); font-size:18px; padding:0 6px; } .month b { background:#f0f0f4; border-radius:16px; padding:6px 14px; font-size:15px; font-weight:500; }
+  .seg { display:flex; background:#e9e9ee; border-radius:10px; padding:2px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:500; color:var(--ink2); border-radius:8px; } .seg .on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .legend { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; font-size:12.5px; color:var(--ink2); margin-top:6px; } .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+  img { width:370px; border-radius:34px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+</style></head><body>
+<h1>Overview flow in the reference style</h1>
+<p class="sub">Same money flow (sources → Income → the three parts and Not spent → biggest categories), drawn like the reference: solid bars, bands that fade from the colour they leave to the colour they reach, every label plain text to the right of its bar, no outline. Salary first. Invented figures.</p>
+<div class="row">
+  <div><p class="cap">Today (built)</p><p class="note">One flat colour per band, thin bars, % to the left of the parts with an outline.</p><img src="2026-11-26-cashflow-overview-shots/overview.png"></div>
+  <div><p class="cap">Reference style</p><p class="note">Bands fade from source colour to target colour; labels right of each bar ("Essential 41%"); the chart starts lower under the switch.</p>
+    <div class="phone"><div class="head">Cashflow</div><div class="card"><div class="month"><span>‹</span><b>November 2026 ⌄</b><span>›</span></div><div class="seg"><div class="on">Overview</div><div>Expense</div><div>Income</div></div>
+      <svg id="f" width="314" height="300" style="margin-top:14px"></svg>
+      <div class="legend"><span><i style="background:#0a84ff"></i>Essential</span><span><i style="background:#ff9f0a"></i>Lifestyle</span><span><i style="background:#30b158"></i>Debts &amp; savings</span><span><i style="background:#aeaeb2"></i>Not spent</span></div></div></div></div>
+  <div><p class="cap">Reference style · dark</p><p class="note">The same on the dark theme.</p>
+    <div class="phone" style="background:#000"><div class="head" style="color:#fff">Cashflow</div><div class="card" style="background:#1c1c1e"><div class="month"><span style="color:#ebebf5">‹</span><b style="background:#2c2c2e;color:#fff">November 2026 ⌄</b><span style="color:#ebebf5">›</span></div><div class="seg" style="background:#2c2c2e"><div class="on" style="background:#636366;color:#fff">Overview</div><div style="color:#ebebf5">Expense</div><div style="color:#ebebf5">Income</div></div>
+      <svg id="d" width="314" height="300" style="margin-top:14px"></svg>
+      <div class="legend" style="color:#ebebf5"><span><i style="background:#0a84ff"></i>Essential</span><span><i style="background:#ff9f0a"></i>Lifestyle</span><span><i style="background:#30d158"></i>Debts &amp; savings</span><span><i style="background:#8e8e93"></i>Not spent</span></div></div></div></div>
+</div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+const el=(s,t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!==undefined)e.textContent=x;s.appendChild(e);return e;};
+let gid=0;
+function draw(id,dark){
+  const s=document.getElementById(id);const defs=el(s,'defs',{});
+  const ink=dark?'#f2f2f7':'#1c1c1e', ink3=dark?'#98989f':'#8e8e93', op=dark?.38:.3;
+  const C={sal:'#1f9d55',free:'#30b0c7',inc:dark?'#30d158':'#248a3d',ess:'#0a84ff',life:'#ff9f0a',sav:dark?'#30d158':'#30b158',ns:dark?'#8e8e93':'#aeaeb2'};
+  const H=282, top=4, W=314, bar=8, gap=6;
+  const X=[0,70,140,206];
+  const SAL=25, FREE=1.5, TOT=SAL+FREE; const sc=(H-top-4*gap)/TOT;
+  const band=(x0,y0,x1,y1,h,c0,c1)=>{const g='g'+(gid++);const lg=el(defs,'linearGradient',{id:g,x1:'0',x2:'1',y1:'0',y2:'0'});el(lg,'stop',{offset:'0%','stop-color':c0});el(lg,'stop',{offset:'100%','stop-color':c1});
+    const m=(x0+x1)/2;el(s,'path',{d:`M${x0} ${y0} C${m} ${y0} ${m} ${y1} ${x1} ${y1} L${x1} ${y1+h} C${m} ${y1+h} ${m} ${y0+h} ${x0} ${y0+h} Z`,fill:`url(#${g})`,'fill-opacity':op});};
+  const node=(x,y,h,c)=>el(s,'rect',{x,y,width:bar,height:Math.max(h,2),fill:c});
+  const label=(x,y,t,sub,bold=true)=>{const tx=el(s,'text',{x,y,'font-size':11.5,'font-weight':bold?600:500,fill:ink,'dominant-baseline':'middle'},t);if(sub){const ts=el(s,'tspan',{fill:ink3,'font-weight':500},' '+sub);tx.appendChild(ts);}};
+  // sources
+  const salH=SAL*sc, freeH=FREE*sc; const salY=top, freeY=top+salH+gap*2;
+  // income
+  const incY=top, incH=TOT*sc;
+  // parts
+  const parts=[['Essential',11.5,C.ess,'43%'],['Lifestyle',6.3,C.life,'24%'],['Debts & savings',1.3,C.sav,'5%'],['Not spent',7.4,C.ns,'28%']];
+  let yP=top;const P=[];for(const [n,v,c,p] of parts){P.push({n,v,c,p,y:yP,h:v*sc});yP+=v*sc+gap;}
+  // targets
+  const T=[[0,'Household',6.5],[0,'Utilities',3],[0,'Transport',2],[1,'Food & beverage',4],[1,'Shopping',2.3],[2,'Protection',1.3],[3,'Not spent',7.4]];
+  // bands sources->income
+  band(X[0]+bar,salY,X[1],incY,salH,C.sal,C.inc); band(X[0]+bar,freeY,X[1],incY+salH,freeH,C.free,C.inc);
+  // income->parts
+  let yi=incY;for(const p of P){band(X[1]+bar,yi,X[2],p.y,p.h,C.inc,p.c);yi+=p.h;}
+  // parts->targets
+  const used=P.map(p=>p.y);let yT=top;const TT=[];
+  for(const [pi,n,v] of T){const h=v*sc;const p=P[pi];band(X[2]+bar,used[pi],X[3],yT,h,p.c,p.c);TT.push({n,y:yT,h,c:p.c});used[pi]+=h;yT+=h+gap-1;}
+  // nodes on top
+  node(X[0],salY,salH,C.sal);node(X[0],freeY,freeH,C.free);node(X[1],incY,incH,C.inc);for(const p of P)node(X[2],p.y,p.h,p.c);for(const t of TT)node(X[3],t.y,t.h,t.c);
+  // labels: right of each bar
+  label(X[0]+bar+4,salY+salH/2-7,'Salary');label(X[0]+bar+4,salY+salH/2+8,'25 jt',null,false);
+  label(X[0]+bar+4,freeY+freeH/2,'Freelance');
+  label(X[1]+bar+4,incY+incH/2,'Income');
+  for(const p of P) label(X[2]+bar+4,p.y+p.h/2,p.p);
+  for(const t of TT) label(X[3]+bar+4,t.y+t.h/2,t.n,null,false);
+}
+draw('f',false);draw('d',true);
+</script>
+</body></html>
