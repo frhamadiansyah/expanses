@@ -1,10 +1,11 @@
-import { isoDate, parsePeriod, spendingComparisons, spendingTrend, type TrendBar, type TrendComparison, type TrendUnit, trendWindow, weekOf } from '@expanses/core';
+import { drawnTrend, formatMinor, groupedMajorString, isoDate, parsePeriod, spendingComparisons, spendingTrend, type TrendBar, type TrendComparison, type TrendUnit, trendWindow, weekOf } from '@expanses/core';
 import { dailyTotalsIn, firstDayOf } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
 import { cx, Money } from '../../ui';
+import { textWidth } from '../../ui/native';
 import { ChartAnnouncement, ChartReading, READING_ROOM, useChartReading } from '../networth/chart-reading';
 import { type ChartPoint, nearestIndex } from '../networth/value-chart';
 
@@ -72,27 +73,31 @@ function tickEvery(unit: TrendUnit, count: number): number {
  *
  * Read the way the net worth line is read: a tap picks the bar under it and its total is written in a pill above it,
  * dragging moves the reading along, and Escape lets go. Thirty figures printed over thirty bars would be none of them
- * legible. The biggest bar is drawn in the warning colour, the one still under way faint, and one yet to come not at all.
+ * legible. Every bar is the one green: a period still running is drawn up to today, so the bars fill the width, and a
+ * dashed line at the average bar lets a heavy day stand out by its height alone. The total and that average are
+ * written above, in the strip the reading takes while a bar is read.
  *
  * A tap only reads: what is listed under the card opens from the page's bar under the chart. The same bar again lets
  * go of the reading.
  */
 export function TrendBars({
-  bars,
+  bars: all,
   unit,
   currency,
+  today = isoDate(),
 }: {
   bars: readonly TrendBar[];
   unit: TrendUnit;
   currency: string;
+  today?: string;
 }) {
+  const { bars, totalMinor, averageMinor, running } = drawnTrend(all, today);
   const base = HEIGHT - TICK_ROOM;
   const top = READING_ROOM;
   const step = WIDTH / Math.max(1, bars.length);
   const gap = bars.length > 20 ? 3 : step * 0.28;
   const width = step - gap;
   const peak = Math.max(0, ...bars.map((bar) => bar.totalMinor ?? 0));
-  const peakAt = peak > 0 ? bars.findIndex((bar) => bar.totalMinor === peak) : -1;
   const height = (minor: number) => (peak > 0 ? Math.max(minor > 0 ? 2 : 0, (minor / peak) * (base - top)) : 0);
   const points: (ChartPoint | null)[] = bars.map((bar, index) =>
     bar.totalMinor === null ? null : { x: index * step + step / 2, y: base - height(bar.totalMinor), value: bar.totalMinor, label: bar.partial ? `${bar.label} so far` : bar.label },
@@ -116,9 +121,22 @@ export function TrendBars({
     svgProps.onPointerDown(event);
   };
   const every = tickEvery(unit, bars.length);
+  /*
+   * A period still running ends on today's bar, and that is the one tick it always writes ("26"): the regular tick
+   * nearest it gives way when the two would run into each other.
+   */
+  const last = bars.length - 1;
+  const tickX = (index: number) => Math.min(Math.max(index * step + step / 2, 14), WIDTH - 14);
+  const ticked = (index: number) => {
+    if (running && index === last) return true;
+    if (index % every) return false;
+    if (!running || last < 0) return true;
+    return tickX(last) - tickX(index) >= (textWidth(bars[index]!.tick, 12) + textWidth(bars[last]!.tick, 12)) / 2 + 6;
+  };
+  const averageY = averageMinor === null ? null : base - height(averageMinor);
 
   return (
-    <div data-testid="trend-bars">
+    <div data-testid="trend-bars" className="relative">
       {/*
        * Sideways is the deck's: the bars sit on its last page, and a swipe that starts on them must still turn the card
        * back. The net worth line keeps a drag for itself because nothing under it scrolls sideways; here a drag pans,
@@ -136,16 +154,19 @@ export function TrendBars({
               width={width}
               height={height(bar.totalMinor)}
               rx={Math.min(4, width / 3)}
-              fill={index === peakAt ? 'var(--ph-warn)' : 'var(--ph-up)'}
-              fillOpacity={(index === peakAt ? 1 : bar.partial ? 0.3 : 0.6) * (picked >= 0 && picked !== index ? 0.45 : 1)}
+              fill="var(--ph-up)"
+              fillOpacity={0.9 * (picked >= 0 && picked !== index ? 0.45 : 1)}
             />
           ),
         )}
         <line x1={0} x2={WIDTH} y1={base} y2={base} stroke="var(--ph-hair)" strokeWidth={1} />
+        {averageY !== null && (
+          <line data-testid="trend-average" x1={0} x2={WIDTH} y1={averageY} y2={averageY} stroke="var(--ph-ink-3)" strokeWidth={1.2} strokeDasharray="4 3" />
+        )}
         {bars.map((bar, index) =>
-          index % every ? null : (
+          !ticked(index) ? null : (
             // biome-ignore lint/suspicious/noArrayIndexKey: the ticks are positional
-            <text key={index} x={Math.min(Math.max(index * step + step / 2, 14), WIDTH - 14)} y={HEIGHT - 6} textAnchor="middle" fontSize={12} fill="var(--ph-ink-3)">
+            <text key={index} x={tickX(index)} y={HEIGHT - 6} textAnchor="middle" fontSize={12} fill="var(--ph-ink-3)">
               {bar.tick}
             </text>
           ),
@@ -154,6 +175,13 @@ export function TrendBars({
         <rect x={0} y={0} width={WIDTH} height={HEIGHT} fill="transparent" />
         {reading && <ChartReading point={reading} currency={currency} width={WIDTH} />}
       </svg>
+      {/* Written in the reading's own strip, so the drawing stays the ring's size; a reading takes the strip over. */}
+      {averageMinor !== null && !reading && (
+        <p className="pointer-events-none absolute inset-x-0 top-1 truncate text-center text-[12.5px] text-[var(--ph-ink-3)]" data-testid="trend-figures">
+          {running ? 'Spent so far' : 'Spent'} <b className="tabular font-semibold text-[var(--ph-ink)]">{formatMinor(totalMinor, currency)}</b>
+          {' · '}avg {groupedMajorString(averageMinor, currency)} a {unit}
+        </p>
+      )}
       <ChartAnnouncement point={reading} currency={currency} />
     </div>
   );

@@ -159,6 +159,35 @@ export function spendingTrend(period: Period, days: readonly DayTotal[], ctx: Tr
   return { unit, bars };
 }
 
+export interface DrawnTrend {
+  /**
+   * The bars that are drawn: a period still running stops at its last bar with anything on it — today's, or a later day
+   * a bill paid early is already counted on — so the bars fill the width rather than leave room for days to come. A
+   * finished period keeps all of its bars, and one that has not begun keeps its empty slots: there is nothing to fill.
+   */
+  bars: TrendBar[];
+  /** What the drawn bars add up to. */
+  totalMinor: number;
+  /**
+   * What a bar comes to on average: the total over the bars that have begun, today's included. Null when no bar has
+   * begun, or nothing has been spent.
+   */
+  averageMinor: number | null;
+  /** Whether today falls in the period: its total is "so far". */
+  running: boolean;
+}
+
+/** The part of a period's bars that is drawn, and the figures written above them. */
+export function drawnTrend(bars: readonly TrendBar[], today: string): DrawnTrend {
+  let last = bars.length - 1;
+  while (last >= 0 && bars[last]!.totalMinor === null) last -= 1;
+  const drawn = last < 0 ? [...bars] : bars.slice(0, last + 1);
+  const totalMinor = drawn.reduce((sum, bar) => sum + (bar.totalMinor ?? 0), 0);
+  const begun = drawn.filter((bar) => bar.from <= today).length;
+  const running = bars.length > 0 && bars[0]!.from <= today && today <= bars[bars.length - 1]!.to;
+  return { bars: drawn, totalMinor, averageMinor: begun > 0 && totalMinor > 0 ? Math.round(totalMinor / begun) : null, running };
+}
+
 /** How far back each comparison reaches, in the period's own steps. A year's "a year ago" is the one before last. */
 const REACH: Partial<Record<Period['kind'], { yearAgo: number; usual: number }>> = {
   week: { yearAgo: 52, usual: 6 },

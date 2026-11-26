@@ -278,16 +278,31 @@ test('the chart card turns to the month over time, and a bar is read by tapping 
   // One bar for every day of the month so far; the days still to come are not drawn.
   const today = new Date();
   await expect(bars.getByTestId('trend-bar')).toHaveCount(today.getDate());
+  // So the bars fill the width: today's is the last, against the drawing's right edge, and its day is the last tick.
+  const svg = (await bars.locator('svg').boundingBox())!;
+  const lastBar = (await bars.getByTestId('trend-bar').last().boundingBox())!;
+  expect(svg.x + svg.width - (lastBar.x + lastBar.width)).toBeLessThan(svg.width / today.getDate());
+  await expect(bars.locator('svg text').last()).toHaveText(String(today.getDate()));
+  // Every bar is the one green, at one strength: no bar is singled out by colour.
+  const fills = await bars.getByTestId('trend-bar').evaluateAll((rects) => [...new Set(rects.map((rect) => `${rect.getAttribute('fill')} ${rect.getAttribute('fill-opacity')}`))]);
+  expect(fills).toEqual(['var(--ph-up) 0.9']);
+  // A dashed line at the daily average, and the figures above the bars say it.
+  await expect(bars.getByTestId('trend-average')).toHaveCount(1);
+  const average = Math.round(290_000 / today.getDate()).toLocaleString('id-ID');
+  await expect(bars.getByTestId('trend-figures')).toHaveText(`Spent so far Rp 290.000 · avg ${average} a day`);
 
   // Nothing is written on the bars until one is tapped, and a tap only reads: the list stays folded.
   await expect(bars.getByTestId('net-worth-reading')).toHaveCount(0);
   await expect(chart.getByTestId('trend-under')).toHaveCount(0);
   await bars.getByTestId('trend-bar').last().click({ force: true });
   await expect(bars.getByTestId('net-worth-reading')).toContainText('Rp 290.000');
+  // The reading takes the figures' strip while it is up.
+  await expect(bars.getByTestId('trend-figures')).toHaveCount(0);
   await expect(chart.getByTestId('trend-under')).toHaveCount(0);
   // The same bar again lets go of the reading.
   await bars.getByTestId('trend-bar').last().click({ force: true });
   await expect(bars.getByTestId('net-worth-reading')).toHaveCount(0);
+  await expect(bars.getByTestId('trend-figures')).toBeVisible();
 
   // The page's bar under the chart opens its own list: the categories stay with the ring.
   await chart.getByRole('button', { name: 'Show comparison and biggest' }).click();

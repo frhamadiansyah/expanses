@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type DayTotal, parsePeriod, spendingComparisons, spendingTrend, trendWindow } from '../src/index';
+import { type DayTotal, drawnTrend, parsePeriod, spendingComparisons, spendingTrend, trendWindow } from '../src/index';
 
 const period = (value: string) => parsePeriod(value)!;
 /** One amount on each of the given days. */
@@ -90,6 +90,67 @@ describe('spendingTrend', () => {
     expect(spendingTrend(period('2026-07-01..2026-09-30'), [], past).unit).toBe('week');
     expect(spendingTrend(period('2025-01-01..2026-09-30'), [], past).unit).toBe('month');
     expect(spendingTrend(period('2020-01-01..2026-09-30'), [], past).unit).toBe('year');
+  });
+});
+
+describe('drawnTrend', () => {
+  it('draws a month under way up to today, and averages it over the days so far', () => {
+    // Today is 3 October: three days drawn, not thirty-one, and today's own spending counts toward the average.
+    const { bars } = spendingTrend(period('2026-10'), on(['2026-10-01', 100_000], ['2026-10-03', 50_000]), past);
+    const drawn = drawnTrend(bars, past.today);
+    expect(drawn.bars.map((bar) => bar.tick)).toEqual(['1', '2', '3']);
+    expect(drawn.totalMinor).toBe(150_000);
+    expect(drawn.averageMinor).toBe(50_000);
+    expect(drawn.running).toBe(true);
+  });
+
+  it('keeps every day of a finished month, and averages over all of them', () => {
+    const { bars } = spendingTrend(period('2026-09'), on(['2026-09-12', 900_000]), past);
+    const drawn = drawnTrend(bars, past.today);
+    expect(drawn.bars).toHaveLength(30);
+    expect(drawn.averageMinor).toBe(30_000);
+    expect(drawn.running).toBe(false);
+  });
+
+  it('reaches as far as a bill already counted on a later day, but averages over the days begun', () => {
+    const { bars } = spendingTrend(period('2026-10'), on(['2026-10-05', 450_000], ['2026-10-02', 70_000]), past);
+    const drawn = drawnTrend(bars, past.today);
+    expect(drawn.bars).toHaveLength(5);
+    expect(drawn.totalMinor).toBe(520_000);
+    expect(drawn.averageMinor).toBe(Math.round(520_000 / 3));
+  });
+
+  it('draws a year under way by the months so far, today’s month counted', () => {
+    const { unit, bars } = spendingTrend(period('2026'), on(['2026-09-12', 980_000], ['2026-10-02', 70_000]), past);
+    expect(unit).toBe('month');
+    const drawn = drawnTrend(bars, past.today);
+    expect(drawn.bars.map((bar) => bar.tick)).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct']);
+    expect(drawn.averageMinor).toBe(105_000);
+  });
+
+  it('draws a quarter under way by its weeks so far', () => {
+    const { unit, bars } = spendingTrend(period('2026-Q4'), on(['2026-10-02', 70_000]), past);
+    expect(unit).toBe('week');
+    // 1 October 2026 is a Thursday: the first week is 1–4 October and holds today.
+    const drawn = drawnTrend(bars, past.today);
+    expect(drawn.bars).toHaveLength(1);
+    expect(drawn.averageMinor).toBe(70_000);
+  });
+
+  it('draws a week under way up to today', () => {
+    // Week 40 of 2026 is Monday 28 September to Sunday 4 October.
+    const { bars } = spendingTrend(period('2026-W40'), on(['2026-09-28', 20_000]), past);
+    const drawn = drawnTrend(bars, past.today);
+    expect(drawn.bars.map((bar) => bar.tick)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+    expect(drawn.averageMinor).toBe(Math.round(20_000 / 6));
+  });
+
+  it('has no average for a period that has not begun, or that came to nothing', () => {
+    const ahead = drawnTrend(spendingTrend(period('2026-11'), [], past).bars, past.today);
+    expect(ahead.bars).toHaveLength(30);
+    expect(ahead.averageMinor).toBeNull();
+    expect(drawnTrend(spendingTrend(period('2026-09'), [], past).bars, past.today).averageMinor).toBeNull();
+    expect(drawnTrend([], past.today)).toEqual({ bars: [], totalMinor: 0, averageMinor: null, running: false });
   });
 });
 
