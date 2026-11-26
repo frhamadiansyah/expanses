@@ -5,7 +5,7 @@ import { defaultCategoryIdOf } from '../../src/repos/categories';
 import { Household, skipsOf, type Device } from './household';
 
 /*
- * The income renames (migration 0117) and Side business and selling in a shared book, each phone upgrading on its own
+ * The income renames (migration 0117) and Side business & selling in a shared book, each phone upgrading on its own
  * day. Each phone renames its own copy, so nothing is sent and the book agrees once both have upgraded; a phone still
  * on the older build keeps the old names meanwhile, and gets Side business from the owner's phone by sync. A rename made
  * by hand travels as ever, and the migration never overwrites it.
@@ -32,7 +32,7 @@ async function asBeforeTheUpgrade(d: Device): Promise<void> {
     UPDATE accounts SET name = 'Salary' WHERE system_key = 'income.salary';
     UPDATE accounts SET name = 'Bonus' WHERE system_key = 'income.bonus';
     UPDATE accounts SET name = 'Gifts Received' WHERE system_key = 'income.gifts';
-    DELETE FROM schema_migrations WHERE version = 117;`);
+    DELETE FROM schema_migrations WHERE version IN (117, 133);`);
   await without(d, [SIDE, FREELANCE, AFFILIATE]);
 }
 
@@ -52,10 +52,10 @@ const incomeIn = async (d: Device, bookId: string) =>
 const names = async (d: Device, bookId: string) => (await incomeIn(d, bookId)).map(([, , name]) => name);
 const outbox = async (d: Device) => (await d.database.db.values<[number]>(sql`SELECT count(*) FROM sync_outbox`))[0]![0];
 
-const OLD = ['Salary', 'Bonus', 'Investment Income', 'Realized Gains', 'Cashback & Rewards', 'Gifts Received', 'Other Income'];
+const OLD = ['Salary', 'Bonus', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts Received', 'Other income'];
 const NEW = [
-  'Salary, wage, or pay', 'Bonus and benefits', 'Investment Income', 'Realized Gains', 'Cashback & Rewards', 'Gifts, awards, and grants',
-  'Freelance & consulting', 'Affiliate commission', 'Side business and selling', 'Other Income',
+  'Salary, wage, or pay', 'Bonus & benefits', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts, awards, or grants',
+  'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income',
 ];
 /** The list as the build with Side business left it. */
 const WITH_SIDE = NEW.filter((name) => name !== 'Freelance & consulting' && name !== 'Affiliate commission');
@@ -87,8 +87,8 @@ describe('income categories in a shared book', () => {
     expect(await names(fandri, bookId)).toEqual(NEW);
     // Dewi's phone, still on the older build: the old three names, and the new category from the owner's phone.
     expect(await names(dewi, bookId)).toEqual([
-      'Salary', 'Bonus', 'Investment Income', 'Realized Gains', 'Cashback & Rewards', 'Gifts Received',
-      'Freelance & consulting', 'Affiliate commission', 'Side business and selling', 'Other Income',
+      'Salary', 'Bonus', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts Received',
+      'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income',
     ]);
 
     await upgrade(dewi);
@@ -207,7 +207,7 @@ describe('Freelance & consulting and Affiliate commission in a shared book', () 
     await upgrade(fandri);
     await home.settle();
     expect(await names(fandri, bookId)).toEqual(NEW);
-    // Side business and Other Income moved down on the owner's phone, and the joined phone took the same values.
+    // Side business and Other income moved down on the owner's phone, and the joined phone took the same values.
     expect(await names(dewi, bookId)).toEqual(NEW);
     expect(await sorted(dewi, bookId)).toEqual(await sorted(fandri, bookId));
 

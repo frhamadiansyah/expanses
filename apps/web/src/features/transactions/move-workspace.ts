@@ -39,7 +39,7 @@ export function draftIn(
   const missing: string[] = [];
   const swap = (id: string) => {
     if (!id) return '';
-    // Cashback & Rewards is made where it is first saved: the stand-in goes, and Save makes that workspace's own.
+    // Cashback & rewards is made where it is first saved: the stand-in goes, and Save makes that workspace's own.
     if (isCardCashbackChoice(id, accounts)) return CARD_CASHBACK_CHOICE;
     const there = categoryIn(id, toBook, accounts, books);
     if (!there) missing.push(nameOf(id));

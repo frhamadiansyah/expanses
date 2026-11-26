@@ -16,7 +16,7 @@ async function addWallet(page: Page, name: string) {
 /** A sale: money into a wallet against an income category, which is what makes it turnover. */
 async function recordSale(page: Page, into: string, amount: string) {
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Sale', paidWith: into, category: 'Other Income', amount });
+  await addTransaction(page, { mode: 'Income', description: 'Sale', paidWith: into, category: 'Other income', amount });
   await expect(page.getByText('Sale').first()).toBeVisible();
 }
 

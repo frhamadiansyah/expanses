@@ -407,7 +407,7 @@ describe('money back on a purchase', () => {
     expect(valueOf(lines, 'Total')).toBe('+Rp 450.000');
   });
 
-  it('reads Cashback · Lowers spending for Cashback & Rewards into a card, and no Refund', () => {
+  it('reads Cashback · Lowers spending for Cashback & rewards into a card, and no Refund', () => {
     const promo = dinner({
       description: 'Promo cashback',
       entries: [

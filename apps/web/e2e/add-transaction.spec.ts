@@ -1599,7 +1599,7 @@ test('an edit that turns a purchase into income drops the card’s facts and kee
   await edit.getByRole('radio', { name: 'Income' }).click();
   // Changing the tab clears the category, because a category of the old shape cannot answer the new one.
   await edit.getByRole('button', { name: /^Category/ }).click();
-  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Cashback & Rewards', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Cashback & rewards', exact: true }).click();
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toHaveCount(0);
 

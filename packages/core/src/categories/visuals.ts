@@ -25,7 +25,7 @@ export const CATEGORY_COLOURS: Readonly<Record<string, string>> = {
   business: '#334155',
   // Exchange loss is a top-level expense (withdrawal rate §5): the transfer slate, since it is what a transfer cost.
   'expense.exchange_loss': '#475569',
-  // Card cashback (Cashback & Rewards into a credit card) is money back, drawn as Income › Cashback & Rewards is.
+  // Card cashback (Cashback & rewards into a credit card) is money back, drawn as Income › Cashback & rewards is.
   'expense.cashback': '#059669',
   income: '#059669',
 };
@@ -38,6 +38,8 @@ export const CATEGORY_ICONS: Readonly<Record<string, string>> = {
   'food_beverage.cafe_dessert': 'coffee', 'food_beverage.home_catering': 'chef-hat', 'food_beverage.school_catering': 'sandwich',
   transportation: 'car', 'transportation.vehicle_maintenance': 'wrench', 'transportation.fuel_cost': 'fuel',
   'transportation.parking_tolls': 'circle-parking', 'transportation.ride_hailing': 'car-taxi-front', 'transportation.public_transport': 'bus',
+  'transportation.auto_care': 'car-front',
+  // No longer built in (merged into Maintenance & repair), kept for a book that still holds its row.
   'transportation.auto_repair': 'hammer',
   property: 'building-2', 'property.housing_rent': 'key-round', 'property.house_maintenance': 'paint-roller', 'property.community_security': 'shield',
   'property.home_services': 'hand-helping', 'property.decor_furnishings': 'sofa', 'property.repair_improvements': 'hammer', 'property.real_estate': 'building',

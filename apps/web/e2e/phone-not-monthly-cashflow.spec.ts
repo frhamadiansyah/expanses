@@ -74,7 +74,7 @@ test('a yearly and an every-6-months bill are listed grey with a ↻ and left ou
   await openAccount(page, { subtype: 'bank', name: 'Contoh Tabungan', balance: '50000000' });
 
   await addBill(page, 'Life cover premium', '12000000', 'Life insurance', { yearly: true });
-  await addBill(page, 'Car service', '1780000', 'Vehicle maintenance', { every: 6 });
+  await addBill(page, 'Car service', '1780000', 'Maintenance & repair', { every: 6 });
   // Each paid from its own row.
   for (const name of ['Life cover premium', 'Car service']) {
     await swipe(page, unpaid(page, name), 140);

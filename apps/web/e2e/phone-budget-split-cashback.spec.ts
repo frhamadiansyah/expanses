@@ -51,7 +51,7 @@ test('with card cashback: shares of what was bought, the cashback on its own lin
   await expect(sheet.getByTestId('lifestyle-spent')).toHaveText(/^38% · Rp\s?200\.000$/);
   // Never below nought from the cashback, and never past 100% between them.
   await expect(sheet.getByTestId('debts-savings-spent')).toHaveText(/^0% · Rp\s?0$/);
-  await expect(sheet.getByText('Cashback & Rewards')).toBeVisible();
+  await expect(sheet.getByText('Cashback & rewards')).toBeVisible();
   await expect(sheet.getByTestId('cashback-total')).toHaveText(/^[−-]Rp\s?75\.000$/);
   await expect(sheet.getByTestId('spent-total')).toHaveText(/^Rp\s?445\.000$/);
 
@@ -76,6 +76,6 @@ test('with no cashback the box is the single Spent row it always was', async ({ 
   await expect(sheet.getByTestId('lifestyle-spent')).toHaveText(/^38% · Rp\s?200\.000$/);
   await expect(sheet.getByTestId('debts-savings-spent')).toHaveText(/^0% · Rp\s?0$/);
   await expect(sheet.getByTestId('cashback-total')).toHaveCount(0);
-  await expect(sheet.getByText('Cashback & Rewards')).toHaveCount(0);
+  await expect(sheet.getByText('Cashback & rewards')).toHaveCount(0);
   await expect(sheet.getByTestId('spent-total')).toHaveText(/^Rp\s?520\.000$/);
 });

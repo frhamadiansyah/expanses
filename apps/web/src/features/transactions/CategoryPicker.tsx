@@ -136,7 +136,7 @@ function CategoryButton({
   );
 }
 
-/** Cashback & Rewards into a credit card's mark: its badge-percent in the income green, before the book holds it. */
+/** Cashback & rewards into a credit card's mark: its badge-percent in the income green, before the book holds it. */
 export function CardCashbackMark({ size = 'md' }: { size?: 'md' | 'sm' | 'row' }) {
   const look = categoryVisual(CARD_CASHBACK.key, CARD_CASHBACK.key);
   return <MarkChip Glyph={ICONS[look.icon] ?? Tag} colour={look.colour} size={size} />;
@@ -216,7 +216,7 @@ export function CategoryPicker({
   /** Whether No category carries the ✓: by default when nothing is chosen. */
   noneChosen?: boolean;
   /**
-   * Offer Cashback & Rewards, on its own at the top of the spending list: only for money back into a credit card
+   * Offer Cashback & rewards, on its own at the top of the spending list: only for money back into a credit card
    * (`cardCashbackOffered`). Picking it picks the stand-in (`CARD_CASHBACK_CHOICE`); Save makes the book's own.
    */
   cardCashback?: boolean;
@@ -250,7 +250,7 @@ export function CategoryPicker({
     onPick(categoryId);
     onClose();
   };
-  // Cashback & Rewards, first in the spending list when the money goes back into a credit card; found by its name too.
+  // Cashback & rewards, first in the spending list when the money goes back into a credit card; found by its name too.
   const cashbackShown = cardCashback && showing === 'expense' && CARD_CASHBACK.name.toLowerCase().includes(search.trim().toLowerCase());
   // New category is a step this sheet moves to, not a sheet stacked on it.
   const newCategory = useNewCategoryForm({ kind: showing, parents, onCreated: (categoryId) => choose(categoryId) });

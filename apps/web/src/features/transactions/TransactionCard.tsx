@@ -707,7 +707,7 @@ function CardBody({
     setDraft((d) => ({ ...d, bookId, categoryId: '', splits: [] }));
   }, [bookId, draft.bookId]);
 
-  // Cashback & Rewards is money back into a credit card only: Into moved off the card, or the minus gone, takes it away
+  // Cashback & rewards is money back into a credit card only: Into moved off the card, or the minus gone, takes it away
   // rather than leave a category the save would refuse.
   useEffect(() => {
     setDraft((d) => withoutStrayCashback(d, accounts));
@@ -781,7 +781,7 @@ function CardBody({
       // another workspace names that workspace's Uncategorised, never the open one's, so the move happens.
       const later = categoryLater(draft);
       const laterFiled = later ? withCategoryLater(draft, await uncategorisedCategory(database, moveTo ? inBook(ws, moveTo) : ws, later)) : draft;
-      // Cashback & Rewards into a credit card is made the first time one is saved, in the workspace it is saved into.
+      // Cashback & rewards into a credit card is made the first time one is saved, in the workspace it is saved into.
       const categorised = laterFiled.categoryId === CARD_CASHBACK_CHOICE ? withCardCashback(laterFiled, await cardCashbackCategory(database, moveTo ? inBook(ws, moveTo) : ws)) : laterFiled;
       const from = accounts.find((account) => account.id === categorised.moneyId);
       const to = accounts.find((account) => account.id === categorised.toId);

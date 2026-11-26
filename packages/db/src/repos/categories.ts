@@ -1,4 +1,4 @@
-import { DEFAULT_CATEGORIES, FORMER_DEFAULT_NAMES, UNCATEGORISED, uuidv7 } from '@expanses/core';
+import { CARD_CASHBACK, CARD_CASHBACK_FORMER_NAMES, DEFAULT_CATEGORIES, FORMER_DEFAULT_NAMES, RETIRED_DEFAULT_CATEGORIES, UNCATEGORISED, uuidv7 } from '@expanses/core';
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
@@ -8,6 +8,7 @@ import { NOT_IN_A_SET } from '../schema-category-sets';
 import { hasBooks, isJoinedBookTx, personalBookIdTx } from './books';
 import { withCapture, withCaptureSuspended } from '../sync/capture';
 import { createAccountTx } from './accounts';
+import { categoryUsesTx, removeUnusedCategoryTx } from './category-delete';
 import { uncategorisedIdOf } from './uncategorised';
 import { namespaceOf, uuidv5 } from '../sync/uuidv5';
 
@@ -30,17 +31,17 @@ export async function ensureCategoryKeys(database: Database, ws: WorkspaceContex
   // After that has committed, each book in a transaction of its own: one that fails is skipped until the next open,
   // and neither the keys above nor the other books are lost with it. Run whatever Personal turned out to be — a joined
   // book standing in for Personal must not keep this device's own books from theirs.
-  const added = await ensureAddedChildren(database, ws.workspaceId);
+  const added = await ensureAddedChildren(database, ws);
   try {
     await database.transaction((tx) => withCaptureSuspended(tx, () => renameSyncedFormerDefaultsTx(tx, ws.workspaceId)));
   } catch (error) {
-    console.warn('The built-in income names could not be updated; trying again at the next open', error);
+    console.warn('The built-in category names could not be updated; trying again at the next open', error);
   }
   return { keyed: [...result.keyed, ...added.keyed], created: [...result.created, ...added.created] };
 }
 
 /**
- * Migration 0117's renames, for a row that reached this phone by sync after the migration ran: a phone that joins a
+ * Migrations 0117's, 0132's and 0133's renames, for a row that reached this phone by sync after the migration ran: a phone that joins a
  * book (or is handed it again) gets the rows as the book's log holds them, and a log written before the owner's phone
  * upgraded still says "Salary". Each phone renames its own copy as the migration does — nothing sent, no clock moved —
  * and only where the name was never written after the row was made: its clock is no later than the row's `kind`,
@@ -49,11 +50,15 @@ export async function ensureCategoryKeys(database: Database, ws: WorkspaceContex
  */
 async function renameSyncedFormerDefaultsTx(tx: Db, workspaceId: string): Promise<void> {
   if ((await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_books'`)).length === 0) return;
-  for (const [key, former] of Object.entries(FORMER_DEFAULT_NAMES)) {
-    const name = DEFAULT_BY_KEY.get(key)!.name;
+  const renamed: [key: string, name: string, kind: 'expense' | 'income', former: readonly string[]][] = [
+    ...Object.entries(FORMER_DEFAULT_NAMES).map(([key, former]) => [key, DEFAULT_BY_KEY.get(key)!.name, DEFAULT_BY_KEY.get(key)!.kind, former] as [string, string, 'expense' | 'income', readonly string[]]),
+    // Card cashback is made on first need, not a default, but was renamed with them (0133).
+    [CARD_CASHBACK.key, CARD_CASHBACK.name, CARD_CASHBACK.kind, CARD_CASHBACK_FORMER_NAMES],
+  ];
+  for (const [key, name, kind, former] of renamed) {
     await tx.run(sql`
       UPDATE accounts SET name = ${name}
-       WHERE workspace_id = ${workspaceId} AND subtype = 'category' AND kind = 'income' AND system_key = ${key}
+       WHERE workspace_id = ${workspaceId} AND subtype = 'category' AND kind = ${kind} AND system_key = ${key}
          AND name IN (${sql.join(former.map((old) => sql`${old}`), sql`, `)})
          AND EXISTS (
            SELECT 1 FROM sync_field_clocks n
@@ -154,7 +159,11 @@ async function ensurePersonalKeys(database: Database, ws: WorkspaceContext): Pro
  * Top-ups was made on first need (a card's top-up of a wallet, `ensureCategoryByKeyTx`) before it became an ordinary
  * child of Miscellaneous: a book that already holds it under that key, made that way, keeps its own and gets no second.
  */
-const ADDED_CHILDREN: readonly string[] = ['travel.transport', 'travel.souvenirs', 'travel.meals', 'travel.others', 'miscellaneous.top_ups', 'miscellaneous.platform_fee', 'education.early_childhood', 'education.development_fees'];
+const ADDED_CHILDREN: readonly string[] = [
+  'travel.transport', 'travel.souvenirs', 'travel.meals', 'travel.others', 'miscellaneous.top_ups', 'miscellaneous.platform_fee', 'education.early_childhood', 'education.development_fees',
+  // Car wash, detailing and accessories (owner, 26 Nov 2026), right after Maintenance & repair.
+  'transportation.auto_care',
+];
 
 /**
  * Top-level defaults added after workspaces already held the list, each with the default that stands in for a parent:
@@ -178,13 +187,23 @@ const PLACED_BEFORE: Readonly<Record<string, string>> = { 'travel.meals': 'trave
 /**
  * A default that goes in just before a sibling that is not the last one: the first of the listed siblings the book holds.
  * It takes that sibling's place, and that sibling and every one after it move down one, keeping their order, so two
- * added in one pass before the same sibling keep their own order and Other Income stays last. Every value follows from
+ * added in one pass before the same sibling keep their own order and Other income stays last. Every value follows from
  * the book's own rows, so phones agree. (`PLACED_BEFORE`, from before, sends its one sibling to the end instead.)
  */
 const INSERTED_BEFORE: Readonly<Record<string, readonly string[]>> = {
   'income.freelance': ['income.side_business', 'income.other'],
   'income.affiliate': ['income.side_business', 'income.other'],
+  'transportation.auto_care': ['transportation.fuel_cost', 'transportation.parking_tolls', 'transportation.ride_hailing', 'transportation.public_transport', 'transportation.auto_repair'],
 };
+
+/**
+ * Retired defaults that go when the default replacing them arrives in a book (`ADDED_CHILDREN`): Auto repair, merged
+ * into Maintenance & repair, goes when Auto care comes in. Deleted, as Delete in the editor deletes, in the same
+ * transaction just before, and only where it is the app's own and nothing uses it (`retirableTx`); otherwise it stays
+ * as it is, with everything on it. Once Auto care is in the book this is never asked again, and nothing makes a retired
+ * default again (it is in neither `DEFAULT_CATEGORIES` nor the lists above), so it never comes back.
+ */
+const RETIRED_WHEN_ADDED: Readonly<Record<string, readonly string[]>> = { 'transportation.auto_care': ['transportation.auto_repair'] };
 
 /**
  * The id a default category added on open has in one book (or, before books, one workspace): the same on every
@@ -193,6 +212,9 @@ const INSERTED_BEFORE: Readonly<Record<string, readonly string[]>> = {
 export async function defaultCategoryIdOf(bookOrWorkspaceId: string, key: string): Promise<string> {
   return uuidv5(await namespaceOf(bookOrWorkspaceId), `category:${key}`);
 }
+
+/** A default's name now and every name it had before. */
+const namesOf = (key: string): string[] => [DEFAULT_BY_KEY.get(key)!.name, ...(FORMER_DEFAULT_NAMES[key] ?? [])];
 
 // Not toLocaleLowerCase: under a Turkish locale 'I' would lower to a dotless ı, and the same name would not match.
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -216,7 +238,8 @@ async function ownOpenBooksTx(tx: Db, workspaceId: string): Promise<string[]> {
  * `ensureCategoryKeys`, one transaction per book. A book that fails is left as it was, said in the console, and tried
  * again at the next open — the open itself always carries on.
  */
-async function ensureAddedChildren(database: Database, workspaceId: string): Promise<{ keyed: string[]; created: string[] }> {
+async function ensureAddedChildren(database: Database, ws: WorkspaceContext): Promise<{ keyed: string[]; created: string[] }> {
+  const { workspaceId } = ws;
   const keyed: string[] = [];
   const created: string[] = [];
   let scopes: (string | null)[];
@@ -229,9 +252,11 @@ async function ensureAddedChildren(database: Database, workspaceId: string): Pro
   const now = new Date().toISOString();
   for (const bookId of scopes) {
     try {
-      const done = await database.transaction((tx) =>
-        withCapture(tx, bookId ? { entity: 'category', bookId } : { entity: 'category' }, () => ensureAddedChildrenTx(tx, workspaceId, bookId, now)),
-      );
+      const done = await database.transaction(async (tx) => {
+        // First, and captured on its own, so the add below compares the book as the delete left it.
+        await retireDefaultsTx(tx, ws, bookId);
+        return withCapture(tx, bookId ? { entity: 'category', bookId } : { entity: 'category' }, () => ensureAddedChildrenTx(tx, workspaceId, bookId, now));
+      });
       keyed.push(...done.keyed);
       created.push(...done.created);
     } catch (error) {
@@ -241,15 +266,8 @@ async function ensureAddedChildren(database: Database, workspaceId: string): Pro
   return { keyed, created };
 }
 
-/**
- * One book's (or, before books, the workspace's) `ADDED_CHILDREN`. A book whose parent is archived, or that has no
- * keyed parent, gets nothing. A child the owner already made under that parent with the same name (any case, archived
- * or not) is given the key instead of a second row being made beside it. A key already in the book — archived,
- * renamed or moved — is never made again.
- */
-async function ensureAddedChildrenTx(tx: Db, workspaceId: string, bookId: string | null, now: string): Promise<{ keyed: string[]; created: string[] }> {
-  const keyed: string[] = [];
-  const created: string[] = [];
+/** One book's (or, before books, the workspace's) categories outside any set, oldest first, and the first row per key. */
+async function bookCategoryRowsTx(tx: Db, workspaceId: string, bookId: string | null): Promise<{ rows: AccountRow[]; byKey: Map<string, AccountRow> }> {
   const rows: AccountRow[] = await tx
     .select()
     .from(accounts)
@@ -264,6 +282,74 @@ async function ensureAddedChildrenTx(tx: Db, workspaceId: string, bookId: string
     .orderBy(asc(accounts.createdAt), asc(accounts.id));
   const byKey = new Map<string, AccountRow>();
   for (const row of rows) if (row.systemKey && !byKey.has(row.systemKey)) byKey.set(row.systemKey, row);
+  return { rows, byKey };
+}
+
+/**
+ * Deletes, just before their replacement arrives in the book, the retired defaults that may go (`RETIRED_WHEN_ADDED`).
+ * Asked only while the replacement is still missing and `ensureAddedChildrenTx` is about to make it (or key the owner's
+ * own of that name), so once per book; a joined book is never asked (`ownOpenBooksTx`), and gets the delete by sync.
+ */
+async function retireDefaultsTx(tx: Db, ws: WorkspaceContext, bookId: string | null): Promise<void> {
+  const { rows, byKey } = await bookCategoryRowsTx(tx, ws.workspaceId, bookId);
+  for (const [addedKey, retiredKeys] of Object.entries(RETIRED_WHEN_ADDED)) {
+    if (byKey.has(addedKey)) continue;
+    const spec = DEFAULT_BY_KEY.get(addedKey)!;
+    const parent = spec.parentKey ? byKey.get(spec.parentKey) : undefined;
+    if (!parent || parent.archivedAt !== null || parent.kind !== spec.kind) continue;
+    const own = rows.some((row) => row.systemKey === null && row.parentId === parent.id && row.kind === spec.kind && namesOf(addedKey).some((name) => sameName(row.name, name)));
+    // Its id already taken elsewhere: the add below makes nothing, so nothing is replaced either.
+    if (!own && (await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, await defaultCategoryIdOf(bookId ?? ws.workspaceId, addedKey)))).length > 0) continue;
+    for (const key of retiredKeys) {
+      const row = byKey.get(key);
+      const retired = RETIRED_DEFAULT_CATEGORIES[key]!;
+      const into = byKey.get(retired.mergedInto);
+      if (!row || !into || into.archivedAt !== null) continue;
+      if (await retirableTx(tx, row, parent.id, retired.name)) await removeUnusedCategoryTx(tx, ws, row.id, row.name);
+    }
+  }
+}
+
+/**
+ * Whether a retired default is still the app's own and nothing at all names it. The app's own: open, the name the app
+ * gave it to the letter, under its own parent, with no icon of its own. Nothing names it: no use the editor's Delete
+ * checks for (`categoryUsesTx`: transactions, drafts, subcategories, budgets, bills, event plans, card rules), and no
+ * other row of any table that points at it by a column referring to accounts or named for a category or an account —
+ * its Essential or Lifestyle mark, colour, MCC, set, split lines and the rest included. Its book tag does not count, nor a
+ * draft already confirmed or dismissed (the editor's Delete clears that suggestion too).
+ */
+async function retirableTx(tx: Db, row: AccountRow, parentId: string, name: string): Promise<boolean> {
+  if (row.archivedAt !== null || row.name !== name || row.parentId !== parentId || row.icon !== null) return false;
+  if ((await categoryUsesTx(tx, row.id)).length > 0) return false;
+  const tables = await tx.values<[string]>(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`);
+  for (const [table] of tables) {
+    const refs = new Set(
+      (await tx.values<[string, string]>(sql`SELECT "from", "table" FROM pragma_foreign_key_list(${table})`)).filter(([, to]) => to === 'accounts').map(([from]) => from),
+    );
+    for (const [column] of await tx.values<[string]>(sql`SELECT name FROM pragma_table_info(${table})`)) {
+      if (/categor.*id$|(^|_)account_id$/.test(column)) refs.add(column);
+    }
+    for (const column of refs) {
+      if ((table === 'book_categories' && column === 'category_account_id') || (table === 'accounts' && column === 'id')) continue;
+      // A pending draft is a use above; a confirmed or dismissed one's suggestion is cleared with the category, as Delete does.
+      if (table === 'draft_transactions') continue;
+      const [hit] = await tx.values(sql`SELECT 1 FROM ${sql.identifier(table)} WHERE ${sql.identifier(column)} = ${row.id} LIMIT 1`);
+      if (hit) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * One book's (or, before books, the workspace's) `ADDED_CHILDREN`. A book whose parent is archived, or that has no
+ * keyed parent, gets nothing. A child the owner already made under that parent with the same name (any case, archived
+ * or not) is given the key instead of a second row being made beside it. A key already in the book — archived,
+ * renamed or moved — is never made again.
+ */
+async function ensureAddedChildrenTx(tx: Db, workspaceId: string, bookId: string | null, now: string): Promise<{ keyed: string[]; created: string[] }> {
+  const keyed: string[] = [];
+  const created: string[] = [];
+  const { rows, byKey } = await bookCategoryRowsTx(tx, workspaceId, bookId);
 
   for (const key of [...ADDED_CHILDREN, ...Object.keys(ADDED_TOP_LEVEL)]) {
     if (byKey.has(key)) continue;
@@ -276,7 +362,8 @@ async function ensureAddedChildrenTx(tx: Db, workspaceId: string, bookId: string
     const parentId = spec.parentKey ? anchor.id : null;
     // Top-level rows of both kinds share the null parent; a top-level default is ordered among its own kind only.
     const isSibling = (row: AccountRow) => row.parentId === parentId && (parentId !== null || row.kind === spec.kind);
-    const own = rows.find((row) => row.systemKey === null && isSibling(row) && row.kind === spec.kind && sameName(row.name, spec.name));
+    // The owner's own of that name, or of a name the default had before (Side business and selling, say), is keyed.
+    const own = rows.find((row) => row.systemKey === null && isSibling(row) && row.kind === spec.kind && namesOf(key).some((name) => sameName(row.name, name)));
     if (own) {
       await tx.update(accounts).set({ systemKey: key }).where(eq(accounts.id, own.id));
       own.systemKey = key;
