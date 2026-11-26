@@ -12,7 +12,7 @@ afterEach(() => {
   current = undefined;
 });
 
-const SETTINGS = { day: 25, weekend: 'before', potMinor: 4_000_000, leaveOutBills: true, leaveOutEvents: false } as const;
+const SETTINGS = { day: 25, weekend: 'before', potMinor: 4_000_000, potSource: 'manual', leaveOutBills: true, leaveOutEvents: false } as const;
 
 async function workspace() {
   current = await setupDb();
@@ -59,6 +59,36 @@ describe('the settings', () => {
     await saveUntilPayday(database, ws, SETTINGS);
     await database.db.run(sql`UPDATE books SET payday_weekend = 'someday', payday_added = 'not json' WHERE id = ${book.id}`);
     expect(await untilPaydayFor(database, ws)).toEqual({ settings: { ...SETTINGS, weekend: 'before' }, added: [] });
+  });
+});
+
+describe('the pot’s source (0137)', () => {
+  it('is Manual until Automatic is chosen, kept in its own column', async () => {
+    const { database, ws, book } = await workspace();
+    const { potSource: _, ...older } = SETTINGS;
+    // Saved without a source, as a build before 0137 did: Manual.
+    await saveUntilPayday(database, ws, older);
+    expect((await untilPaydayFor(database, ws)).settings?.potSource).toBe('manual');
+    await saveUntilPayday(database, ws, { ...SETTINGS, potSource: 'automatic', potMinor: null });
+    const [row] = await database.db.values<[string]>(sql`SELECT payday_pot_source FROM books WHERE id = ${book.id}`);
+    expect(row?.[0]).toBe('automatic');
+    // The typed pot is kept, so going back to Manual finds it.
+    expect((await untilPaydayFor(database, ws)).settings).toEqual({ ...SETTINGS, potSource: 'automatic' });
+    await saveUntilPayday(database, ws, { ...SETTINGS, potMinor: null, potSource: 'automatic', leaveOutEvents: true });
+    expect((await untilPaydayFor(database, ws)).settings).toMatchObject({ potMinor: 4_000_000, leaveOutEvents: true });
+  });
+
+  it('Automatic needs no typed pot; Manual does', async () => {
+    const { database, ws } = await workspace();
+    await expect(saveUntilPayday(database, ws, { ...SETTINGS, potMinor: null })).rejects.toThrow(/pot/);
+    await saveUntilPayday(database, ws, { ...SETTINGS, potMinor: null, potSource: 'automatic' });
+    expect((await untilPaydayFor(database, ws)).settings).toEqual({ ...SETTINGS, potMinor: 0, potSource: 'automatic' });
+    await expect(saveUntilPayday(database, ws, { ...SETTINGS, potSource: 'typed' as never })).rejects.toThrow(/Manual or Automatic/);
+  });
+
+  it('refuses a source the column does not hold', async () => {
+    const { database, book } = await workspace();
+    await expect(database.db.run(sql`UPDATE books SET payday_pot_source = 'typed' WHERE id = ${book.id}`)).rejects.toThrow();
   });
 });
 

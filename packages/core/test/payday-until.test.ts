@@ -1,9 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { countsAgainstPot, isSideIncome, paydayIn, type PaydayRow, type PaydaySettings, payPeriodOf, stripColumns, untilPayday, withAddition } from '../src/index';
+import {
+  automaticPot,
+  billsThisPeriod,
+  countsAgainstPot,
+  isPaydayPotSource,
+  isSideIncome,
+  lastPayPeriodOf,
+  paydayIn,
+  type PaydayRow,
+  type PaydaySettings,
+  payPeriodOf,
+  type PeriodBill,
+  potSettingsOf,
+  stripColumns,
+  untilPayday,
+  weeklyDueDatesBetween,
+  withAddition,
+} from '../src/index';
 
 /* Until payday (owner, 26 Nov 2026). Invented figures throughout. */
 
-const SETTINGS: PaydaySettings = { day: 25, weekend: 'before', potMinor: 3_000_000, leaveOutBills: true, leaveOutEvents: true };
+const SETTINGS: PaydaySettings = { day: 25, weekend: 'before', potMinor: 3_000_000, potSource: 'manual', leaveOutBills: true, leaveOutEvents: true };
 
 const spend = (id: string, on: string, spentMinor: number, more: Partial<PaydayRow> = {}): PaydayRow => ({ id, on, spentMinor, earnedMinor: 0, ...more });
 const income = (id: string, on: string, earnedMinor: number, more: Partial<PaydayRow> = {}): PaydayRow => ({ id, on, spentMinor: 0, earnedMinor, ...more });
@@ -202,5 +219,80 @@ describe('side income and Add to the pot', () => {
 describe('the day strip', () => {
   it('lays the days in three rows', () => {
     expect([stripColumns(28), stripColumns(29), stripColumns(30), stripColumns(31)]).toEqual([10, 10, 10, 11]);
+  });
+});
+
+describe('the last pay period', () => {
+  it('is the period before the one today is in', () => {
+    expect(lastPayPeriodOf('2026-12-14', 25, 'before')).toMatchObject({ from: '2026-10-23', to: '2026-11-24' });
+    expect(lastPayPeriodOf('2026-11-25', 25, 'before')).toMatchObject({ from: '2026-10-23', to: '2026-11-24' });
+  });
+
+  it('holds one payday where its calendar month holds two', () => {
+    // Paid on the 1st, the Friday before a weekend: 1 Oct 2026 is a Thursday, 1 Nov a Sunday (paid Friday 30 Oct), so
+    // October holds two paydays and November none.
+    expect([paydayIn(2026, 10, 1, 'before'), paydayIn(2026, 11, 1, 'before'), paydayIn(2026, 12, 1, 'before')]).toEqual(['2026-10-01', '2026-10-30', '2026-12-01']);
+    const salaries = ['2026-10-01', '2026-10-30', '2026-12-01'];
+    // From 15 Nov the last period is 1–29 Oct: the first salary only, where October as a month holds both.
+    const last = lastPayPeriodOf('2026-11-15', 1, 'before');
+    expect([last.from, last.to]).toEqual(['2026-10-01', '2026-10-29']);
+    expect(salaries.filter((on) => on >= last.from && on <= last.to)).toEqual(['2026-10-01']);
+    expect(salaries.filter((on) => on.startsWith('2026-10'))).toHaveLength(2);
+  });
+
+  it('holds one payday where its calendar month holds none', () => {
+    const salaries = ['2026-10-01', '2026-10-30', '2026-12-01'];
+    // From 10 Dec the last period is 30 Oct – 30 Nov: the salary paid early for November, where November as a month holds none.
+    const last = lastPayPeriodOf('2026-12-10', 1, 'before');
+    expect([last.from, last.to]).toEqual(['2026-10-30', '2026-11-30']);
+    expect(salaries.filter((on) => on >= last.from && on <= last.to)).toEqual(['2026-10-30']);
+    expect(salaries.filter((on) => on.startsWith('2026-11'))).toHaveLength(0);
+  });
+});
+
+describe('an automatic pot', () => {
+  const period = payPeriodOf('2026-12-01', 25, 'before'); // 25 Nov – 24 Dec
+
+  it('is the take-home less debt payments, goals and the bills due this period', () => {
+    const bills: PeriodBill[] = [
+      { id: 'net', name: 'Internet', dueOn: '2026-12-05', minor: 350_000 },
+      { id: 'rent', name: 'Rent', dueOn: '2026-12-25', minor: 2_000_000 }, // the next period's
+      { id: 'water', name: 'Water', dueOn: '2026-11-20', minor: 90_000 }, // the last period's
+      { id: 'gym', name: 'Gym', dueOn: '2026-12-10', minor: 250_000, settled: 'skipped' },
+      { id: 'phone', name: 'Phone', dueOn: '2026-11-25', minor: 120_000 },
+    ];
+    const due = billsThisPeriod(bills, period);
+    expect(due.bills.map((bill) => bill.id)).toEqual(['phone', 'net']);
+    expect(due.minor).toBe(470_000);
+    expect(automaticPot({ takeHomeMinor: 9_000_000, debtMinor: 1_500_000, goalsMinor: 1_000_000, billsMinor: due.minor })).toBe(6_030_000);
+  });
+
+  it('counts a bill by weeks once for each top-up due in the period', () => {
+    // A token every 2 weeks, last topped up 21 Nov: due 5 and 19 Dec inside 25 Nov – 24 Dec.
+    const dates = weeklyDueDatesBetween({ startOn: '2026-10-10', everyWeeks: 2, paidOn: ['2026-11-07', '2026-11-21'] }, period.from, period.to);
+    expect(dates).toEqual(['2026-12-05', '2026-12-19']);
+    const bills = dates.map((dueOn) => ({ id: 'token', name: 'Electricity token', dueOn, minor: 200_000 }));
+    expect(billsThisPeriod(bills, period).minor).toBe(400_000);
+  });
+
+  it('may come out below nothing, and is not held at nought', () => {
+    expect(automaticPot({ takeHomeMinor: 2_000_000, debtMinor: 1_800_000, goalsMinor: 500_000, billsMinor: 300_000 })).toBe(-600_000);
+    const settings = potSettingsOf({ ...SETTINGS, potSource: 'automatic' }, -600_000);
+    const read = untilPayday({ today: '2026-12-01', settings, rows: [spend('a', '2026-11-28', 50_000)], added: [] });
+    expect(read.leftMinor).toBe(-650_000);
+    expect(read.dailyMinor).toBe(0);
+  });
+
+  it('leaves bills out of what is taken from it, and is the kept pot when Manual', () => {
+    const automatic = potSettingsOf({ ...SETTINGS, potSource: 'automatic', leaveOutBills: false }, 4_000_000);
+    expect(automatic).toMatchObject({ potMinor: 4_000_000, leaveOutBills: true });
+    expect(potSettingsOf({ ...SETTINGS, leaveOutBills: false }, 4_000_000)).toMatchObject({ potMinor: 3_000_000, leaveOutBills: false });
+    expect(potSettingsOf({ ...SETTINGS, potSource: 'automatic' }, null).potMinor).toBe(0);
+  });
+
+  it('reads Manual and Automatic only', () => {
+    expect(isPaydayPotSource('manual')).toBe(true);
+    expect(isPaydayPotSource('automatic')).toBe(true);
+    expect(isPaydayPotSource('typed')).toBe(false);
   });
 });

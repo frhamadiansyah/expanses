@@ -14,6 +14,7 @@ import { PaydayHero, PaydayPrompt } from './UntilPaydayBox';
 import { SPENT_SHOWN, spentByCategory } from './until-payday-model';
 import { useUntilPayday } from './until-payday-queries';
 import { walletBoxHeight } from './wallet-deck';
+import { potFigure, potMadeOfRows } from './UntilPaydayPot';
 
 /** A group header's figure, in the case it is written in rather than the header's capitals (mockup v3). */
 const Plain = ({ children, testId }: { children: string; testId?: string }) => (
@@ -28,7 +29,7 @@ const rowLine = (parts: readonly (string | null | undefined)[]) => parts.filter(
 /**
  * `/wallet/payday` — Until payday's own page, opened from Wallet's second page (owner, 26 Nov 2026): the same box, then
  * what was spent today, what was spent since payday by category ("X of the pot"), and the side income since payday,
- * kept apart, each with Add to the pot. ⋯ opens the settings.
+ * kept apart, each with Add to the pot. ⋯ opens the settings. An Automatic pot (0137) lists what it is made of at the foot.
  */
 export function UntilPaydayPage() {
   const { database, ws } = useApp();
@@ -184,6 +185,19 @@ export function UntilPaydayPage() {
               })
             )}
           </InsetGroup>
+
+          {view.automatic && (
+            <InsetGroup
+              header="Pot · automatic"
+              trailing={
+                <span className={view.automatic.potMinor < 0 ? 'text-[var(--ph-alarm)]' : undefined}>
+                  <Plain testId="payday-pot-foot-total">{potFigure(view.automatic.potMinor, view.currency)}</Plain>
+                </span>
+              }
+            >
+              {potMadeOfRows(view.automatic, view.currency, false)}
+            </InsetGroup>
+          )}
         </>
       )}
       {undo && (

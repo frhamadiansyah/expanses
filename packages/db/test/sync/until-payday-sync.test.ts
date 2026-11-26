@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { inBook, listAccounts, PAYDAY_MIN_APP_VERSION, phonesBehindPayday, postTransaction, potAdditionIdsOf, runSharedBookRepairs, saveUntilPayday, setPotAddition, untilPaydayFor } from '../../src/index';
+import { inBook, listAccounts, PAYDAY_MIN_APP_VERSION, PAYDAY_POT_MIN_APP_VERSION, phonesBehindPayday, phonesBehindPaydayPot, postTransaction, potAdditionIdsOf, runSharedBookRepairs, saveUntilPayday, setPotAddition, untilPaydayFor } from '../../src/index';
 import { SyncEngine } from '../../src/sync/engine';
 import { Household, skipsOf, type Device } from './household';
 
@@ -12,7 +12,7 @@ import { Household, skipsOf, type Device } from './household';
  */
 
 const BUILD = PAYDAY_MIN_APP_VERSION;
-const SETTINGS = { day: 25, weekend: 'before', potMinor: 5_000_000, leaveOutBills: true, leaveOutEvents: true } as const;
+const SETTINGS = { day: 25, weekend: 'before', potMinor: 5_000_000, potSource: 'manual', leaveOutBills: true, leaveOutEvents: true } as const;
 
 async function family(dimasVersion = BUILD) {
   const h = new Household();
@@ -41,7 +41,9 @@ async function migrateTo0136(d: Device) {
   await d.database.execScript(text.replace(/^ALTER TABLE .*$/gm, ''));
 }
 
-const clocksOf = (d: Device) => d.database.db.values<[string]>(sql`SELECT field FROM sync_field_clocks WHERE entity = 'book' AND field LIKE 'payday%' ORDER BY field`);
+// 0136's fields only: the pot's source (0137) has its own clock drop and repair, below.
+const clocksOf = (d: Device) =>
+  d.database.db.values<[string]>(sql`SELECT field FROM sync_field_clocks WHERE entity = 'book' AND field LIKE 'payday%' AND field != 'paydayPotSource' ORDER BY field`);
 
 describe('one pot on both phones', () => {
   it('set up on one phone, the other reads the same settings; changed there, both follow', async () => {
@@ -125,5 +127,59 @@ describe('a phone on an older build', () => {
     await f.h.settle();
     expect((await f.read(f.sari)).settings).toEqual({ ...SETTINGS, day: 28, potMinor: 3_000_000 });
     expect((await f.read(f.dimas)).settings).toEqual({ ...SETTINGS, day: 28, potMinor: 3_000_000 });
+  });
+});
+
+describe('the pot’s source on both phones (0137)', () => {
+  const POT_BUILD = PAYDAY_POT_MIN_APP_VERSION;
+
+  async function potFamily(dimasVersion = POT_BUILD) {
+    const h = new Household();
+    const sari = await h.device('Sari', 'member-Sari', 'IDR', POT_BUILD);
+    const dimas = await h.device('Dimas', 'member-Dimas', 'IDR', dimasVersion);
+    await h.share(sari);
+    await h.join(dimas, sari);
+    await h.settle();
+    const ws = (d: Device) => inBook(d.ws, h.bookId);
+    return { h, sari, dimas, ws, read: (d: Device) => untilPaydayFor(d.database, ws(d)) };
+  }
+
+  const sourceClocks = (d: Device) => d.database.db.values<[string]>(sql`SELECT field FROM sync_field_clocks WHERE entity = 'book' AND field = 'paydayPotSource'`);
+
+  it('Automatic chosen on one phone is Automatic on the other, and back', async () => {
+    const f = await potFamily();
+    await saveUntilPayday(f.sari.database, f.ws(f.sari), { ...SETTINGS, potSource: 'automatic', potMinor: null });
+    await f.h.settle();
+    expect((await f.read(f.dimas)).settings).toEqual({ ...SETTINGS, potMinor: 0, potSource: 'automatic' });
+    await saveUntilPayday(f.dimas.database, f.ws(f.dimas), { ...SETTINGS, potMinor: 4_000_000 });
+    await f.h.settle();
+    expect((await f.read(f.sari)).settings).toEqual({ ...SETTINGS, potMinor: 4_000_000 });
+    expect(await skipsOf(f.dimas.database)).toEqual([]);
+  });
+
+  it('names a phone before 0.5.12, and sends the source again once it updates (R12)', async () => {
+    const f = await potFamily(PAYDAY_MIN_APP_VERSION);
+    expect(await phonesBehindPaydayPot(f.sari.database, f.h.bookId)).toEqual(["Dimas's phone"]);
+    expect(await phonesBehindPayday(f.sari.database, f.h.bookId)).toEqual([]);
+    await saveUntilPayday(f.sari.database, f.ws(f.sari), { ...SETTINGS, potSource: 'automatic' });
+    await runSharedBookRepairs(f.sari.database, f.h.bookId);
+    await f.h.settle();
+    // What a 0.5.11 build holds once it applied the change: the field's clock, and the column's default.
+    await f.dimas.database.execScript(`UPDATE books SET payday_pot_source = 'manual'`);
+    expect((await f.read(f.dimas)).settings?.potSource).toBe('manual');
+    expect(await sourceClocks(f.dimas)).toHaveLength(1);
+    expect((await runSharedBookRepairs(f.sari.database, f.h.bookId)).paydayPot).toBeNull();
+
+    // Migration 0137 on that phone as it updates, its column already there: the clock drop alone.
+    const text = readFileSync(fileURLToPath(new URL('../../migrations/0137_payday_pot_source.sql', import.meta.url)), 'utf8');
+    await f.dimas.database.execScript(text.replace(/^ALTER TABLE .*$/gm, ''));
+    expect(await sourceClocks(f.dimas)).toEqual([]);
+    f.dimas.engine = new SyncEngine(f.dimas.database, f.dimas.transport, f.dimas.keys, undefined, { appVersion: POT_BUILD, shareRecords: f.dimas.records });
+    await f.h.settle();
+    expect((await runSharedBookRepairs(f.sari.database, f.h.bookId)).paydayPot).toBe(1);
+    await f.h.settle();
+    expect((await f.read(f.dimas)).settings?.potSource).toBe('automatic');
+    expect((await runSharedBookRepairs(f.sari.database, f.h.bookId)).paydayPot).toBeNull();
+    expect(await phonesBehindPaydayPot(f.sari.database, f.h.bookId)).toEqual([]);
   });
 });

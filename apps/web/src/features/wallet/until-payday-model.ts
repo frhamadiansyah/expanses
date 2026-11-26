@@ -1,4 +1,4 @@
-import { dayMonth, ordinal, type PaydayRow, type PaydayWeekend } from '@expanses/core';
+import { dayMonth, ordinal, type PaydayPotSource, type PaydayRow, type PaydayWeekend } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { countsInOrOut, type ListRow } from '../transactions/list-model';
 
@@ -78,6 +78,9 @@ export const SPENT_SHOWN = 4;
 export const daysLeftLine = (days: number) => `${days} ${days === 1 ? 'day' : 'days'} left until payday`;
 
 export const WEEKEND_LABELS: Record<PaydayWeekend, string> = { before: 'Friday before', after: 'Monday after', same: 'Same day' };
+
+/** The Pot row's choice (0137): typed once, or left after the plan. */
+export const POT_SOURCE_LABELS: Record<PaydayPotSource, string> = { manual: 'Manual', automatic: 'Automatic' };
 
 /** "25th", the payday as its settings row shows it. */
 export const paydayLabel = (day: number) => ordinal(day);
