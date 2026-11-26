@@ -122,7 +122,7 @@ export function UntilPaydaySettingsPage() {
       <InsetGroup
         footer={
           <>
-            Bills are paid from the money already moved out; trips have their own money.
+            Bills are paid from money already moved out; events have their own money.
             {names.length > 0 && (
               <span className="mt-[6px] block" data-testid="payday-behind">
                 {names.join(', ')} {names.length === 1 ? 'shows' : 'show'} no Until payday until updated.
@@ -131,8 +131,8 @@ export function UntilPaydaySettingsPage() {
           </>
         }
       >
-        <SwitchRow label="Leave out bills" checked={shown.leaveOutBills} disabled={off} onChange={(leaveOutBills) => set({ leaveOutBills })} testId="payday-leave-out-bills" />
-        <SwitchRow label="Leave out trips & events" checked={shown.leaveOutEvents} disabled={off} onChange={(leaveOutEvents) => set({ leaveOutEvents })} testId="payday-leave-out-events" />
+        <SwitchRow label="Exclude bills" checked={shown.leaveOutBills} disabled={off} onChange={(leaveOutBills) => set({ leaveOutBills })} testId="payday-leave-out-bills" />
+        <SwitchRow label="Exclude events" checked={shown.leaveOutEvents} disabled={off} onChange={(leaveOutEvents) => set({ leaveOutEvents })} testId="payday-leave-out-events" />
       </InsetGroup>
     </div>
   );
