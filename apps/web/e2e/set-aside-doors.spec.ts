@@ -410,7 +410,7 @@ test('spending on an event from Jenius asks', async ({ page }) => {
   await form.getByRole('button', { name: /^Payment method/ }).click();
   await choosePayment(page, 'Jenius');
   await form.getByRole('button', { name: /^Category/ }).click();
-  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Food and beverage', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Food & beverage', exact: true }).click();
   await form.getByLabel('Remarks').pressSequentially('Hampers');
   await typeAmount(page, form, '6800000');
   await expect(page.getByText(/1\.800\.000 more than is free/)).toBeVisible();

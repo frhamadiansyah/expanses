@@ -20,12 +20,12 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   await spendOnDinner(page, '500000');
 
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '300000');
+  await setBudget(page, 'Food & beverage', '300000');
 
   // 500.000 spent under Restaurants against a 300.000 cap on the parent.
   const over = page.getByRole('heading', { name: 'Over the cap' });
   await expect(over).toBeVisible();
-  const line = page.getByTestId('line-Food and beverage');
+  const line = page.getByTestId('line-Food & beverage');
   await expect(line).toContainText('500.000');
   await expect(line).toContainText('over by');
   await expect(line).toContainText('200.000');
@@ -34,7 +34,7 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
 
   // The row opens its cap: what was spent against it, read back.
   await line.click();
-  const sheet = page.getByRole('dialog', { name: 'Food and beverage' });
+  const sheet = page.getByRole('dialog', { name: 'Food & beverage' });
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('300.000');
   await expect(sheet.getByTestId('cap-spent')).toContainText('500.000');
 });
@@ -51,18 +51,18 @@ test('every spending category can be budgeted on Edit budgets, capped or not', a
 
 test('an override changes one month and leaves the next alone', async ({ page }) => {
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '1000000');
-  await expect(page.getByTestId('line-Food and beverage')).toContainText('1.000.000');
+  await setBudget(page, 'Food & beverage', '1000000');
+  await expect(page.getByTestId('line-Food & beverage')).toContainText('1.000.000');
 
-  await setBudget(page, 'Food and beverage', '9000000', true);
-  await expect(page.getByTestId('line-Food and beverage')).toContainText('9.000.000');
-  let sheet = await openCapOf(page, 'Food and beverage');
+  await setBudget(page, 'Food & beverage', '9000000', true);
+  await expect(page.getByTestId('line-Food & beverage')).toContainText('9.000.000');
+  let sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Just this month')).toBeChecked();
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Next month' }).click();
-  await expect(page.getByTestId('line-Food and beverage')).toContainText('left of 1.000.000');
-  sheet = await openCapOf(page, 'Food and beverage');
+  await expect(page.getByTestId('line-Food & beverage')).toContainText('left of 1.000.000');
+  sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('1.000.000');
 });
@@ -83,7 +83,7 @@ test('Remove budget takes the cap off, and the category is uncapped again', asyn
 
 test('the plan divides a typed take-home, and a bonus month is that month alone', async ({ page }) => {
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '5000000');
+  await setBudget(page, 'Food & beverage', '5000000');
   await budgetTab(page, 'Plan');
 
   await page.getByTestId('income-line').click();

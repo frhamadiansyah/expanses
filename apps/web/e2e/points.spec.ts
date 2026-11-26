@@ -31,9 +31,9 @@ test('points: bonus cap cascades to base rule and the recommender ranks by value
   await page.getByLabel('Points', { exact: true }).fill('5');
   await page.getByLabel('Per spend').fill('2500');
   await page.getByTestId('counts-row').click();
-  await page.getByRole('checkbox', { name: 'Food and beverage', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Food & beverage', exact: true }).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByTestId('counts-row')).toContainText('Food and beverage');
+  await expect(page.getByTestId('counts-row')).toContainText('Food & beverage');
   await page.getByLabel('Priority').fill('10');
   await page.getByLabel('Bonus cap: spend per cycle').fill('3000000');
   await page.getByRole('button', { name: 'Save rule' }).click();

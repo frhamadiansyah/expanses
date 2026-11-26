@@ -12,7 +12,7 @@ import { countsAs, expectNeed, markNeed, openCategory } from './categories';
  *
  * Every figure is typed a key at a time, as a person types it, and every assertion is a figure. The set-up is a
  * bank at Rp 20.000.000, Groceries Rp 2.000.000 and Home catering Rp 1.000.000: Rp 17.000.000 is left and
- * Rp 3.000.000 went out, Rp 1.000.000 of it under Food and beverage.
+ * Rp 3.000.000 went out, Rp 1.000.000 of it under Food & beverage.
  */
 
 test.beforeEach(({ page }) => {
@@ -29,15 +29,15 @@ async function setUp(page: Page) {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '20000000' });
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Superindo', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '2000000', keyByKey: true });
-  // Home catering: under Food and beverage and essential built in, so nothing marked reads as before the built-in marks.
+  // Home catering: under Food & beverage and essential built in, so nothing marked reads as before the built-in marks.
   await addTransaction(page, { description: 'Katering rumah', paidWith: 'BCA Tahapan', category: 'Home catering', amount: '1000000', keyByKey: true });
 }
 
-/** Row 2's marks: Food and beverage lifestyle, so Home catering inherits it over its built-in Essential. */
+/** Row 2's marks: Food & beverage lifestyle, so Home catering inherits it over its built-in Essential. */
 async function markFoodLifestyle(page: Page) {
-  await markNeed(page, 'Food and beverage', 'Lifestyle');
+  await markNeed(page, 'Food & beverage', 'Lifestyle');
   await openCategory(page, 'Home catering');
-  await expectNeed(page, 'Home catering', 'Lifestyle', 'Follows Food and beverage');
+  await expectNeed(page, 'Home catering', 'Lifestyle', 'Follows Food & beverage');
 }
 
 function emergencyCard(page: Page) {
@@ -82,7 +82,7 @@ test('row 1 — nothing marked: essential and all read the same months', async (
   await expect(card).toContainText('5,7 months');
 });
 
-test('row 2 — Food and beverage lifestyle: essential counts groceries only', async ({ page }) => {
+test('row 2 — Food & beverage lifestyle: essential counts groceries only', async ({ page }) => {
   await setUp(page);
   await markFoodLifestyle(page);
   await page.goto('/net-worth/health');

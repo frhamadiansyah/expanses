@@ -16,7 +16,7 @@ test('an event is planned as a list of things to pay, and suggests what to tag',
 
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Hampers', price: '3000000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Hampers', price: '3000000', category: 'Food & beverage' });
   await page.getByRole('link', { name: 'Back to the event' }).click();
 
   const suggestions = page.getByTestId('event-suggestions');
@@ -38,21 +38,21 @@ test('tagged spending leaves the monthly caps but is still taken off what is lef
 
   await page.goto('/budget');
   // The same sheet budget.spec.ts drives: the parent option is its plain name.
-  await addCap(page, { option: 'Food and beverage', amount: '1000000' });
-  await expect(page.getByTestId('line-Food and beverage')).toContainText('4.200.000');
+  await addCap(page, { option: 'Food & beverage', amount: '1000000' });
+  await expect(page.getByTestId('line-Food & beverage')).toContainText('4.200.000');
   await monthSoFar(page);
   await expect(page.getByTestId('month-spent')).toContainText('4.200.000');
   const leftOverBefore = await page.getByTestId('left-over-actual').textContent();
 
   await addEvent(page, 'Lebaran');
-  await planFor(page, 'Food and beverage', '1000000');
+  await planFor(page, 'Food & beverage', '1000000');
   await page.getByTestId('event-suggestions').getByRole('button', { name: 'Tag Hampers' }).click();
   // Wait for the write to land: navigating on the next line can abandon it in flight.
   await expect(page.getByTestId('event-sheet')).toContainText('4.200.000');
 
   await page.goto('/budget');
   // Out of the caps, named on its own line, and what is left has not moved.
-  await expect(page.getByTestId('line-Food and beverage')).toContainText('left of 1.000.000');
+  await expect(page.getByTestId('line-Food & beverage')).toContainText('left of 1.000.000');
   await budgetTab(page, 'Plan');
   await expect(page.getByTestId('event-line')).toContainText('4.200.000');
   await monthSoFar(page);
@@ -63,7 +63,7 @@ test('tagged spending leaves the monthly caps but is still taken off what is lef
 test('a category on Where it went filters the history to its own payments, and Show all brings the rest back', async ({ page }) => {
   await addWallet(page);
   await addEvent(page, 'Bandung weekend');
-  await recordIntoEvent(page, { description: 'Kopi Aroma', amount: '120000', category: 'Food and beverage' });
+  await recordIntoEvent(page, { description: 'Kopi Aroma', amount: '120000', category: 'Food & beverage' });
   await recordIntoEvent(page, { description: 'Parkir Braga', amount: '30000', category: 'Groceries' });
   const history = page.getByTestId('event-history');
   await expect(history).toHaveCount(2);
@@ -88,7 +88,7 @@ test('Settings renames the event in place; its categories stay once something is
   await page.getByRole('link', { name: 'Bandung long weekend', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Bandung long weekend', exact: true })).toBeVisible();
 
-  await recordIntoEvent(page, { description: 'Kopi Aroma', amount: '120000', category: 'Food and beverage' });
+  await recordIntoEvent(page, { description: 'Kopi Aroma', amount: '120000', category: 'Food & beverage' });
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   const categories = page.getByTestId('settings-categories');
   await expect(categories).toContainText('The monthly categories');
@@ -101,7 +101,7 @@ test('Settings renames the event in place; its categories stay once something is
 test('the plan under the gauge starts folded, and a tap on the gauge shows it and folds it again', async ({ page }) => {
   await addWallet(page);
   await addEvent(page, 'Lebaran');
-  await planFor(page, 'Food and beverage', '1000000');
+  await planFor(page, 'Food & beverage', '1000000');
 
   // The plan card was opened to add the item, which leaves the plan shown: a fresh load starts it folded.
   await page.reload();

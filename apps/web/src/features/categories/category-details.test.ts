@@ -3,8 +3,8 @@ import { deleteBlockedBy, mccCaption, needCaption } from './category-details';
 
 describe('needCaption', () => {
   it('names where the mark came from', () => {
-    expect(needCaption('yours', 'Food and beverage')).toBe('Custom');
-    expect(needCaption('parent', 'Food and beverage')).toBe('Follows Food and beverage');
+    expect(needCaption('yours', 'Food & beverage')).toBe('Custom');
+    expect(needCaption('parent', 'Food & beverage')).toBe('Follows Food & beverage');
     expect(needCaption('parent', null)).toBe('Follows its parent');
     expect(needCaption(null, null)).toBeUndefined();
     expect(needCaption('default', 'Protection')).toBe('Built in');

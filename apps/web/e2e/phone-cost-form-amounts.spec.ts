@@ -33,7 +33,7 @@ test('Price each groups as it is typed, the Estimate is spaced, both are regular
   await expect(page.getByLabel('Remarks')).toHaveAttribute('placeholder', 'Note');
   await page.getByLabel('Purchase link').fill('https://example.com/flight');
 
-  await chooseCategory(page, 'Food and beverage');
+  await chooseCategory(page, 'Food & beverage');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('plan-item').filter({ hasText: 'Flight' })).toContainText('Rp 9.800.000');
 

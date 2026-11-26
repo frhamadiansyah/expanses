@@ -6,7 +6,7 @@ import { addTransaction } from './add-transaction';
  * Cashflow's ring is drawn in the colour of each category's own mark (not a colour worked out from its id), so the ring,
  * its rows and the category marks always agree. Invented figures: Rp 85.000 at Warung Makan Sederhana.
  */
-test('the ring slice for Food and beverage is the same colour as its category mark', async ({ page }) => {
+test('the ring slice for Food & beverage is the same colour as its category mark', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '5000000' });
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Warung Makan Sederhana', paidWith: 'BCA Tahapan', category: 'Restaurants', amount: '85000' });
@@ -20,6 +20,6 @@ test('the ring slice for Food and beverage is the same colour as its category ma
   await expect(mark).toBeVisible();
   const markColour = await mark.evaluate((el) => getComputedStyle(el).color);
   expect(ring).toBe(markColour);
-  // Food and beverage's own orange, not a wheel colour.
+  // Food & beverage's own orange, not a wheel colour.
   expect(markColour).toBe('rgb(234, 88, 12)');
 });

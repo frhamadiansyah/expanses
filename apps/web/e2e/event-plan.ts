@@ -155,10 +155,10 @@ export async function addWallet(page: Page) {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '50000000' });
 }
 
-/** Spending against the Food and beverage parent, which the event can then be planned against. */
+/** Spending against the Food & beverage parent, which the event can then be planned against. */
 export async function spend(page: Page, description: string, amount: string) {
   await page.goto('/transactions');
-  await addTransaction(page, { description: description, paidWith: 'BCA Tahapan', category: 'Food and beverage', amount: amount });
+  await addTransaction(page, { description: description, paidWith: 'BCA Tahapan', category: 'Food & beverage', amount: amount });
   await expect(page.getByRole('listitem').filter({ hasText: description }).first()).toBeVisible();
 }
 
@@ -248,7 +248,7 @@ export async function recordIntoEvent(
   await openAmount(form);
   await fillAmount(page, form, tx.amount);
   await form.getByRole('button', { name: /^Category/ }).click();
-  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: tx.category ?? 'Food and beverage', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: tx.category ?? 'Food & beverage', exact: true }).click();
   await form.getByLabel('Remarks').fill(tx.description);
   await saveButton(form).click();
   await expect(form).toHaveCount(0);

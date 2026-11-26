@@ -46,7 +46,7 @@ test('an event is planned, bought from and settled with a thumb', async ({ page 
   // Recorded before the event exists, so there is a real receipt to share out between two items later on.
   await page.goto('/wallet');
   await settle(page);
-  await addTransaction(page, { description: 'Mothercare', paidWith: 'BCA Tahapan', category: 'Food and beverage', amount: '4150000' });
+  await addTransaction(page, { description: 'Mothercare', paidWith: 'BCA Tahapan', category: 'Food & beverage', amount: '4150000' });
 
   // The way to an event on a phone: the Account page, where every screen the tab bar cannot hold lives.
   await page.goto('/');
@@ -90,7 +90,7 @@ test('an event is planned, bought from and settled with a thumb', async ({ page 
   await page.getByLabel('What', { exact: true }).fill('Muslin wraps');
   await page.getByLabel('How many').fill('4');
   await page.getByLabel('Price each').fill('175000');
-  await chooseCategory(page, 'Food and beverage');
+  await chooseCategory(page, 'Food & beverage');
   await expect(page.getByLabel('Estimate')).toHaveValue(/700\.000/);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('plan-item').filter({ hasText: 'Muslin wraps' })).toContainText('4 × Rp 175.000');
@@ -100,7 +100,7 @@ test('an event is planned, bought from and settled with a thumb', async ({ page 
     { name: 'Newborn clothes', quantity: '10', price: '150000' },
   ]) {
     await page.getByRole('link', { name: 'Add a cost' }).first().click();
-    await fillItem(page, { ...item, category: 'Food and beverage' });
+    await fillItem(page, { ...item, category: 'Food & beverage' });
   }
   await noSideways(page, 'a plan with items');
 

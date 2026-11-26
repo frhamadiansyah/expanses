@@ -37,7 +37,7 @@ describe('default categories', () => {
 
   it('names every default, so a workspace can be matched by name where it has no key', () => {
     const names = DEFAULT_CATEGORIES.flatMap((c) => [c.name, ...(c.children ?? []).map((child) => child.name)]);
-    for (const name of ['Household', 'Groceries', 'Food and beverage', 'Restaurants', 'Utilities', 'Electricity', 'Water & sanitation', 'Donation', 'Charity', 'Miscellaneous', 'Membership fee', 'Salary, wage, or pay', 'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income']) {
+    for (const name of ['Household', 'Groceries', 'Food & beverage', 'Restaurants', 'Utilities', 'Electricity', 'Water & sanitation', 'Donation', 'Charity', 'Miscellaneous', 'Membership fee', 'Salary, wage, or pay', 'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income']) {
       expect(names, name).toContain(name);
     }
     expect(new Set(names).size, 'names are unique, so a match is never ambiguous').toBe(names.length);
@@ -56,6 +56,7 @@ describe('default categories', () => {
       'income.cashback': ['Cashback & Rewards'],
       'income.other': ['Other Income'],
       'income.side_business': ['Side business and selling'],
+      food_beverage: ['Food and beverage'],
     });
     for (const [key, former] of Object.entries(FORMER_DEFAULT_NAMES)) {
       expect(DEFAULT_CATEGORY_KEYS.has(key), key).toBe(true);

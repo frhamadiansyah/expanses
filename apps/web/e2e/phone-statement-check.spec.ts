@@ -108,7 +108,7 @@ test('a statement travels from screenshots to a reconciled month', async ({ page
   await expect(chart.getByTestId('period-total')).toContainText('326.500');
   await chart.getByTestId('see-categories').click();
   const rows = chart.getByTestId('report-row');
-  await expect(rows.filter({ hasText: 'Food and beverage' })).toContainText('190.000');
+  await expect(rows.filter({ hasText: 'Food & beverage' })).toContainText('190.000');
   await expect(rows.filter({ hasText: 'Shopping' })).toContainText('126.500');
   await expect(rows.filter({ hasText: 'Miscellaneous' })).toContainText('10.000');
   await expect(rows).toHaveCount(3);

@@ -24,7 +24,7 @@ describe('workspace seed', () => {
     const { database, ws } = await setupDb();
     const all = await listAccounts(database, ws);
     expect(all.filter((a) => a.kind === 'equity').map((a) => a.systemKey).sort()).toEqual(['balance_correction', 'before_the_app', 'currency_exchange', 'not_counted', 'opening_balance']);
-    const food = all.find((a) => a.name === 'Food and beverage')!;
+    const food = all.find((a) => a.name === 'Food & beverage')!;
     const groceries = all.find((a) => a.name === 'Groceries')!;
     expect(food.kind).toBe('expense');
     expect(groceries.parentId).toBe(all.find((a) => a.name === 'Household')!.id);
@@ -66,7 +66,7 @@ describe('createAccount', () => {
   it('validates kind, subtype, currency, and parent', async () => {
     const { database, ws } = await setupDb();
     const all = await listAccounts(database, ws);
-    const food = all.find((a) => a.name === 'Food and beverage')!;
+    const food = all.find((a) => a.name === 'Food & beverage')!;
     const salary = all.find((a) => a.name === 'Salary, wage, or pay')!;
     await expect(createAccount(database, ws, { name: 'X', kind: 'asset', subtype: 'credit_card', currency: 'IDR' })).rejects.toThrow(AccountError);
     await expect(createAccount(database, ws, { name: 'X', kind: 'asset', subtype: 'bank', currency: null })).rejects.toThrow(AccountError);

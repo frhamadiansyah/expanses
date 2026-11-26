@@ -7,7 +7,7 @@ import { addEvent, recordIntoEvent } from './event-plan';
 
 /**
  * Essential · Lifestyle · Debts & savings, walked once for both shapes. Invented month: Rp 20.000.000 in; Rp 9.000.000
- * on groceries (never marked, so essential) and Rp 5.000.000 at restaurants (Food and beverage marked lifestyle) —
+ * on groceries (never marked, so essential) and Rp 5.000.000 at restaurants (Food & beverage marked lifestyle) —
  * 45 / 25 / 30.
  */
 export async function seedMonth(page: Page) {
@@ -17,7 +17,7 @@ export async function seedMonth(page: Page) {
   await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary, wage, or pay', amount: '20000000' });
   await addTransaction(page, { description: 'Market run', paidWith: 'Bank Satu', category: 'Groceries', amount: '9000000' });
   await addTransaction(page, { description: 'Dinner out', paidWith: 'Bank Satu', category: 'Restaurants', amount: '5000000' });
-  await markNeed(page, 'Food and beverage', 'Lifestyle');
+  await markNeed(page, 'Food & beverage', 'Lifestyle');
 }
 
 /** Cashflow, turned to Income and to its last page. */
@@ -119,10 +119,10 @@ export async function checkGuideSheet(page: Page, shot?: string) {
 
 export async function checkBudgetBox(page: Page, shot?: string) {
   await page.goto('/budget');
-  // Caps: groceries (essential) and Food and beverage (lifestyle). No take-home typed, so Debts & savings plans the
+  // Caps: groceries (essential) and Food & beverage (lifestyle). No take-home typed, so Debts & savings plans the
   // income so far less both.
   await setBudget(page, 'Groceries', '8000000');
-  await setBudget(page, 'Food and beverage', '6000000');
+  await setBudget(page, 'Food & beverage', '6000000');
   const box = page.locator('section', { has: page.getByTestId('needs-essential') });
   await expect(box).toContainText('Essential · Lifestyle · Debts & savings');
   await expect(box.getByTestId('needs-essential-figure')).toHaveText(/Rp\s?9\.000\.000 of Rp\s?8\.000\.000/);

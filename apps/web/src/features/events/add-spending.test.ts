@@ -17,7 +17,7 @@ import { type BuyingItem, buyRefusal, buySeed, eventOpening } from './buy-item';
 const accounts = [
   { id: 'wallet', name: 'Dompet', kind: 'asset', subtype: 'cash', currency: 'IDR' },
   { id: 'usd', name: 'Travel USD', kind: 'asset', subtype: 'savings', currency: 'USD' },
-  { id: 'cat-food', name: 'Food and beverage', kind: 'expense', subtype: 'category', currency: null },
+  { id: 'cat-food', name: 'Food & beverage', kind: 'expense', subtype: 'category', currency: null },
   { id: 'cat-tiles', name: 'Tiles', kind: 'expense', subtype: 'category', currency: null },
   { id: 'cat-salary', name: 'Salary', kind: 'income', subtype: 'category', currency: null },
 ] as AccountRow[];

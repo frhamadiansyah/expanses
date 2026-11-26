@@ -62,12 +62,12 @@ test('the last part is the Rest: it follows the other parts, and an edit that wo
   await expect(form).toHaveCount(0);
 
   // The three entries: the month counts the whole 250.000, Groceries and Household (150.000 and 80.000) under Household,
-  // Restaurants (20.000) under Food and beverage, and the receipt names all three categories.
+  // Restaurants (20.000) under Food & beverage, and the receipt names all three categories.
   await page.goto('/transactions');
   await expect(page.getByTestId('period-total')).toHaveText('Rp 250.000');
   await page.getByTestId('see-categories').click();
   await expect(page.getByTestId('report-row').filter({ hasText: 'Household' })).toContainText('230.000');
-  await expect(page.getByTestId('report-row').filter({ hasText: 'Food and beverage' })).toContainText('20.000');
+  await expect(page.getByTestId('report-row').filter({ hasText: 'Food & beverage' })).toContainText('20.000');
   await page.goto('/transactions');
   await page.getByTestId('transaction-row').filter({ hasText: 'Pasar Baru' }).first().click();
   await expect(page.getByTestId('hero-amount')).toContainText('250.000');

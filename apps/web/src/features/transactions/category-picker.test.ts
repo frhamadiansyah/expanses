@@ -7,7 +7,7 @@ const category = (id: string, name: string, extra: Partial<AccountRow> = {}): Ac
   valuationMode: 'derived', systemKey: null, sortOrder: 0, archivedAt: null, createdAt: '2026-09-01T00:00:00Z', ...extra,
 });
 
-const food = category('food', 'Food and beverage');
+const food = category('food', 'Food & beverage');
 const groceries = category('groceries', 'Groceries', { parentId: 'food' });
 const restaurants = category('restaurants', 'Restaurants', { parentId: 'food' });
 const boba = category('boba', 'Boba', { parentId: 'food' });
@@ -22,11 +22,11 @@ const shown = (search?: string, keep: (a: AccountRow) => boolean = all, membersh
 
 describe('the tree the category picker draws', () => {
   it('puts each top-level category first, with what hangs off it under it', () => {
-    expect(shown()).toEqual(['Food and beverage: Groceries, Restaurants, Boba', 'Fuel: ']);
+    expect(shown()).toEqual(['Food & beverage: Groceries, Restaurants, Boba', 'Fuel: ']);
   });
 
   it('narrows on the whole path, so a parent brings its children with it', () => {
-    expect(shown('food')).toEqual(['Food and beverage: Groceries, Restaurants, Boba']);
+    expect(shown('food')).toEqual(['Food & beverage: Groceries, Restaurants, Boba']);
   });
 
   /*
@@ -51,7 +51,7 @@ describe('the tree the category picker draws', () => {
    * them: a picker that stopped would offer another workspace's copy of a name nothing on screen tells apart.
    */
   it('keeps the filters it is given, searching or not', () => {
-    expect(shown(undefined, (a) => a.id !== 'fuel')).toEqual(['Food and beverage: Groceries, Restaurants, Boba']);
+    expect(shown(undefined, (a) => a.id !== 'fuel')).toEqual(['Food & beverage: Groceries, Restaurants, Boba']);
     expect(shown('groceries', all, { groceries: 'wedding' })).toEqual([]);
   });
 });

@@ -852,12 +852,12 @@ test('a split by category posts one line per category, each with its own figure'
   await expectWalletFigure(page, 'BCA Tahapan', '49.915.000');
 
   // And the month knows which 40.000 was groceries and which 45.000 was a restaurant: Groceries sits under
-  // Household and Restaurants under Food and beverage, so the two figures cannot hide in one row.
+  // Household and Restaurants under Food & beverage, so the two figures cannot hide in one row.
   await page.goto('/transactions');
   await expect(page.getByTestId('period-total')).toHaveText('Rp 85.000');
   await page.getByTestId('see-categories').click();
   await expect(page.getByTestId('report-row').filter({ hasText: 'Household' })).toContainText('Rp 40.000');
-  await expect(page.getByTestId('report-row').filter({ hasText: 'Food and beverage' })).toContainText('Rp 45.000');
+  await expect(page.getByTestId('report-row').filter({ hasText: 'Food & beverage' })).toContainText('Rp 45.000');
 });
 
 /**
@@ -1020,8 +1020,8 @@ test('a bill split equally between three people leaves each of them owing their 
   // a split that posted the whole bill to Restaurants would read 400.000 here.
   await page.goto('/transactions');
   await expect(page.getByTestId('period-total')).toHaveText('Rp 100.000');
-  // The ring folds every category into its top-level parent: Restaurants is read as Food and beverage here.
-  await expect(page.getByTestId('spending-report')).toContainText('Food and beverage');
+  // The ring folds every category into its top-level parent: Restaurants is read as Food & beverage here.
+  await expect(page.getByTestId('spending-report')).toContainText('Food & beverage');
 });
 
 /**
@@ -1166,7 +1166,7 @@ test('the category picker is a tree, it searches, and a new category is made wit
 
   // A parent is a row like any other, and its children are drawn indented beneath it — the elbow's own indent,
   // which is what tells a card's children from the cards themselves.
-  const parent = picker.getByRole('button', { name: 'Food and beverage', exact: true });
+  const parent = picker.getByRole('button', { name: 'Food & beverage', exact: true });
   const child = picker.getByRole('button', { name: 'Restaurants', exact: true });
   await expect(parent).toHaveCSS('padding-left', '14px');
   await expect(child).toHaveCSS('padding-left', '34px');
@@ -1180,10 +1180,10 @@ test('the category picker is a tree, it searches, and a new category is made wit
   await search.fill('');
   await expect(picker.getByRole('button', { name: 'Groceries', exact: true })).toHaveCount(1);
 
-  // Tapping a parent picks the parent. "Food and beverage" is an answer, not a heading.
+  // Tapping a parent picks the parent. "Food & beverage" is an answer, not a heading.
   await parent.click();
   await expect(picker).toHaveCount(0);
-  await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Food and beverage');
+  await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Food & beverage');
 
   // + New category: the name, where it goes, and the icon it draws.
   await form.getByRole('button', { name: /^Category/ }).click();
@@ -1200,7 +1200,7 @@ test('the category picker is a tree, it searches, and a new category is made wit
   await picker.getByRole('button', { name: 'New category' }).click();
   await expect(made.getByLabel('Name', { exact: true })).toHaveValue('');
   await made.getByLabel('Name', { exact: true }).fill('Boba');
-  await made.getByLabel('Parent', { exact: true }).selectOption({ label: 'Food and beverage' });
+  await made.getByLabel('Parent', { exact: true }).selectOption({ label: 'Food & beverage' });
   // Its look is behind the circle: one step further in the same sheet, then back to the form.
   await made.getByRole('button', { name: 'Icon and colour' }).click();
   const look = page.getByRole('dialog', { name: 'Icon and colour' });
@@ -1214,9 +1214,9 @@ test('the category picker is a tree, it searches, and a new category is made wit
 
   await form.getByRole('button', { name: /^Category/ }).click();
   const boba = picker.getByRole('button', { name: 'Boba', exact: true });
-  // Filed under Food and beverage: indented like its siblings, and the whole path is its title.
+  // Filed under Food & beverage: indented like its siblings, and the whole path is its title.
   await expect(boba).toHaveCSS('padding-left', '34px');
-  await expect(boba).toHaveAttribute('title', 'Food and beverage › Boba');
+  await expect(boba).toHaveAttribute('title', 'Food & beverage › Boba');
   // And it draws the icon that was picked for it, rather than inheriting its parent's.
   await expect(boba.locator('svg.lucide-coffee')).toHaveCount(1);
   await boba.click();

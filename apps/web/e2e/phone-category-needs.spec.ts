@@ -11,17 +11,17 @@ test('a parent’s mark reaches its children, a child can keep its own, and clea
   await expect(page.getByText(/Sets the emergency fund size and the Budget split/)).toBeVisible();
 
   // A mark set on the parent wins over the built-in one.
-  await markNeed(page, 'Food and beverage', 'Essential');
+  await markNeed(page, 'Food & beverage', 'Essential');
   await openCategory(page, 'Restaurants');
-  await expectNeed(page, 'Restaurants', 'Essential', 'Follows Food and beverage');
-  await markNeed(page, 'Food and beverage', 'Lifestyle');
+  await expectNeed(page, 'Restaurants', 'Essential', 'Follows Food & beverage');
+  await markNeed(page, 'Food & beverage', 'Lifestyle');
   await openCategory(page, 'Restaurants');
-  await expectNeed(page, 'Restaurants', 'Lifestyle', 'Follows Food and beverage');
+  await expectNeed(page, 'Restaurants', 'Lifestyle', 'Follows Food & beverage');
 
   await markNeed(page, 'School catering', 'Essential');
 
   await page.getByRole('button', { name: 'Clear the mark on School catering' }).click();
-  await expectNeed(page, 'School catering', 'Lifestyle', 'Follows Food and beverage');
+  await expectNeed(page, 'School catering', 'Lifestyle', 'Follows Food & beverage');
   await expect(page.getByRole('button', { name: 'Clear the mark on School catering' })).toHaveCount(0);
 
   await openCategory(page, 'Groceries');

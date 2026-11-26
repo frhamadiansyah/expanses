@@ -77,4 +77,18 @@ describe('sentence-case category names', () => {
     expect(await nameOf(database, 'income.bonus')).toEqual(['Bonus & benefits']);
     expect(await nameOf(database, 'income.gifts')).toEqual(['Gifts, awards, or grants']);
   });
+
+  it('give Food and beverage its "&" (0134): new workspaces have it, an untouched old copy is renamed, an own name stays', async () => {
+    const { database } = await setup();
+    expect(await nameOf(database, 'food_beverage')).toEqual(['Food & beverage']);
+    await database.db.run(sql`UPDATE accounts SET name = 'Food and beverage' WHERE system_key = 'food_beverage'`);
+    await database.execScript('DELETE FROM schema_migrations WHERE version = 134;');
+    await migrate(database);
+    expect(await nameOf(database, 'food_beverage')).toEqual(['Food & beverage']);
+
+    await database.db.run(sql`UPDATE accounts SET name = 'Makan' WHERE system_key = 'food_beverage'`);
+    await database.execScript('DELETE FROM schema_migrations WHERE version = 134;');
+    await migrate(database);
+    expect(await nameOf(database, 'food_beverage')).toEqual(['Makan']);
+  });
 });

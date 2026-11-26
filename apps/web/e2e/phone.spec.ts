@@ -211,7 +211,7 @@ test('the chart card keeps its height when the month is read the other way', asy
 
   // A budget, so the outgoing side really does have a second page to turn to — which is the difference being measured.
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '300000');
+  await setBudget(page, 'Food & beverage', '300000');
   await page.goto('/transactions');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 

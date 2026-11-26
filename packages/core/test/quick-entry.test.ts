@@ -72,8 +72,8 @@ describe('matchPayment', () => {
 describe('matchCategory', () => {
   const options = [
     { id: 'groceries', name: 'Groceries', parentName: 'Household' },
-    { id: 'restaurants', name: 'Restaurants', parentName: 'Food and beverage' },
-    { id: 'cafe', name: 'Cafe & dessert', parentName: 'Food and beverage' },
+    { id: 'restaurants', name: 'Restaurants', parentName: 'Food & beverage' },
+    { id: 'cafe', name: 'Cafe & dessert', parentName: 'Food & beverage' },
     { id: 'fuel', name: 'Fuel cost', parentName: 'Transportation' },
   ];
 

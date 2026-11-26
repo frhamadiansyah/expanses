@@ -17,7 +17,7 @@ const children = (parent: string, list: [key: string, name: string][]): DefaultC
 export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
   { kind: 'expense', key: 'utilities', name: 'Utilities', children: children('utilities', [['electricity', 'Electricity'], ['internet_provider', 'Internet provider'], ['mobile_phone', 'Mobile phone'], ['water_sanitation', 'Water & sanitation'], ['sewer_waste', 'Sewer & waste'], ['gas_energy', 'Gas & energy']]) },
   { kind: 'expense', key: 'household', name: 'Household', children: children('household', [['groceries', 'Groceries'], ['supplies', 'Supplies']]) },
-  { kind: 'expense', key: 'food_beverage', name: 'Food and beverage', children: children('food_beverage', [['takeaways', 'Takeaways'], ['restaurants', 'Restaurants'], ['cafe_dessert', 'Cafe & dessert'], ['home_catering', 'Home catering'], ['school_catering', 'School catering']]) },
+  { kind: 'expense', key: 'food_beverage', name: 'Food & beverage', children: children('food_beverage', [['takeaways', 'Takeaways'], ['restaurants', 'Restaurants'], ['cafe_dessert', 'Cafe & dessert'], ['home_catering', 'Home catering'], ['school_catering', 'School catering']]) },
   { kind: 'expense', key: 'transportation', name: 'Transportation', children: children('transportation', [['vehicle_maintenance', 'Maintenance & repair'], ['auto_care', 'Auto care'], ['fuel_cost', 'Fuel cost'], ['parking_tolls', 'Parking & tolls'], ['ride_hailing', 'Ride hailing'], ['public_transport', 'Public transport']]) },
   { kind: 'expense', key: 'property', name: 'Property', children: children('property', [['housing_rent', 'Housing rent'], ['house_maintenance', 'House maintenance'], ['community_security', 'Community & security'], ['home_services', 'Home services'], ['decor_furnishings', 'Decor & furnishings'], ['repair_improvements', 'Repair & improvements'], ['real_estate', 'Real estate']]) },
   { kind: 'expense', key: 'health_care', name: 'Health care', children: children('health_care', [['supplements', 'Supplements'], ['outpatient_care', 'Outpatient care'], ['pharmacy', 'Pharmacy'], ['vision_dental_care', 'Vision & dental care'], ['accident_emergency', 'Accident & emergency'], ['general_check_up', 'General check-up']]) },
@@ -62,6 +62,8 @@ export const FORMER_DEFAULT_NAMES: Readonly<Record<string, readonly string[]>> =
   'income.cashback': ['Cashback & Rewards'],
   'income.other': ['Other Income'],
   'income.side_business': ['Side business and selling'],
+  // With "&" like Cafe & dessert (owner, 26 Nov 2026; migration 0134).
+  food_beverage: ['Food and beverage'],
 };
 
 /**

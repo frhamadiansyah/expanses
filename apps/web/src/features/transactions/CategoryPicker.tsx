@@ -91,7 +91,7 @@ function EventCategoryList({ categories, value, onPick }: { categories: readonly
     </button>
   );
   return (
-    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]">
+    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]">
       {row('', 'No category', null)}
       {offered.map((c) => row(c.categoryId, c.name, c.icon))}
     </div>
@@ -342,7 +342,7 @@ export function CategoryPicker({
 
 
         {onNone && !search.trim() && (
-          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1">
+          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1">
             <button
               type="button"
               data-testid="category-none"
@@ -363,7 +363,7 @@ export function CategoryPicker({
         )}
 
         {cashbackShown && (
-          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1">
+          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1">
             <button
               type="button"
               data-testid="category-card-cashback"
@@ -383,7 +383,7 @@ export function CategoryPicker({
         {groups.map((group) => (
           <div
             key={group.root.id}
-            className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]"
+            className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]"
           >
             <CategoryButton category={group.root} accounts={accounts} chosen={group.root.id === value} child={false} onPick={() => choose(group.root.id)} />
             {group.children.map((child) => (

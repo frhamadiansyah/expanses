@@ -95,7 +95,7 @@ export function CategoriesPage() {
         {groups.map((group) => (
           <div
             key={group.root.id}
-            className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]"
+            className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]"
           >
             <CategoryLine category={group.root} accounts={accounts} child={false} />
             {group.children.map((child) => (

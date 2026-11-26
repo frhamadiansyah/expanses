@@ -32,7 +32,7 @@ describe('categoryTotalsBetween', () => {
     const tree = categoryTree(all, spending);
     expect(tree.map((n) => [n.name, n.totalMinor])).toEqual([
       ['Household', 500_000],
-      ['Food and beverage', 300_000],
+      ['Food & beverage', 300_000],
     ]);
 
     expect(await categoryTotalsBetween(database, ws, 'income', '2026-09-01', '2026-09-30')).toEqual([
