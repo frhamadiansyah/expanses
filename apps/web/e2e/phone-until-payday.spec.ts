@@ -108,9 +108,12 @@ test('Wallet opens on Balance, swipes to Until payday, and Add to the pot raises
   await shot(page, '2a-wallet-until-payday-first-day');
 
   // A tap opens its own page: today, spent since payday against the pot, the side income kept apart.
+  // The box keeps its size on the way in (owner, 26 Nov 2026): the page's box is as tall as Wallet's was.
+  const walletHeight = (await box.boundingBox())!.height;
   await hero.click();
   await expect(page).toHaveURL(/\/wallet\/payday$/);
   await expect(page.getByRole('heading', { name: 'Until payday' })).toBeVisible();
+  expect(Math.abs((await page.getByTestId('payday-box').boundingBox())!.height - walletHeight)).toBeLessThan(1);
   await expect(page.getByTestId('payday-today-row')).toHaveCount(1);
   await expect(page.getByTestId('payday-today-row')).toContainText('Kopi');
   await expect(page.getByTestId('payday-spent-row')).toHaveCount(1);

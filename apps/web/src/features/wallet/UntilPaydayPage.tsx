@@ -6,13 +6,14 @@ import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox, Money } from '../../ui';
-import { InsetGroup, InsetRow, Panel, PushedTitle, SCREEN } from '../../ui/native';
+import { InsetGroup, InsetRow, Panel, PushedTitle, ROW_PAD_X, SCREEN } from '../../ui/native';
 import { UndoToast } from '../../ui/UndoToast';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { useOpenBookReadOnly } from '../sharing/queries';
 import { PaydayHero, PaydayPrompt } from './UntilPaydayBox';
 import { SPENT_SHOWN, spentByCategory } from './until-payday-model';
 import { useUntilPayday } from './until-payday-queries';
+import { walletBoxHeight } from './wallet-deck';
 
 /** A group header's figure, in the case it is written in rather than the header's capitals (mockup v3). */
 const Plain = ({ children, testId }: { children: string; testId?: string }) => (
@@ -37,6 +38,8 @@ export function UntilPaydayPage() {
   const accounts = useAccounts().data ?? [];
   const { ready, setUp, view } = useUntilPayday();
   const [more, setMore] = useState(false);
+  // Read once on arrival: the box this page was opened from, so the hero keeps its size.
+  const [boxHeight] = useState(walletBoxHeight);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [undo, setUndo] = useState<{ transactionId: string; on: string; name: string } | null>(null);
@@ -78,8 +81,14 @@ export function UntilPaydayPage() {
       )}
       {view && (
         <>
+          {/*
+           * The same size as Wallet's box it was opened from (owner, 26 Nov 2026): the box there is as tall as its
+           * Balance page plus the page bars, and here the strip takes that height instead, so nothing jumps on the way in.
+           */}
           <Panel testId="payday-box">
-            <PaydayHero view={view} />
+            <div className="flex flex-col" style={boxHeight ? { height: boxHeight - 2 * ROW_PAD_X } : undefined}>
+              <PaydayHero view={view} />
+            </div>
           </Panel>
 
           <InsetGroup header="Today" trailing={<Plain>{groupedMajorString(todayMinor, view.currency)}</Plain>}>

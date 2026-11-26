@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Payday pot explained</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --tint:#007aff; --up:#1f9d55; --down:#d70015; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1200px; line-height:1.5; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1200px; line-height:1.45; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:330px; min-height:52px; }
+  .phone { width:330px; background:#f2f2f7; border-radius:32px; padding:16px 13px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .nav { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 14px; color:var(--tint); font-size:16px; } .nav b { color:var(--ink); font-size:17px; } .nav .ok { width:32px; height:32px; border-radius:50%; background:#1c1c1e; color:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .group { background:#fff; border-radius:12px; overflow:hidden; }
+  .gh { font-size:12.5px; color:var(--ink3); text-transform:uppercase; letter-spacing:.04em; padding:0 16px 6px; margin-top:16px; }
+  .r { display:flex; align-items:center; gap:10px; padding:0 16px; min-height:46px; font-size:16px; } .r + .r { border-top:.5px solid var(--hair); }
+  .r .n { flex:1; } .r .v { color:var(--ink3); } .r .v.typed { color:var(--ink); }
+  .foot { font-size:12.5px; color:var(--ink3); padding:6px 16px 0; line-height:1.4; margin-bottom:4px; }
+  .sw { width:50px; height:30px; border-radius:15px; background:#e9e9ea; position:relative; flex:none; } .sw::after { content:''; position:absolute; top:2px; left:2px; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow:0 2px 4px rgba(0,0,0,.2); } .sw.on { background:#34c759; } .sw.on::after { left:22px; }
+  .new { outline:2px solid #ff9500; outline-offset:2px; border-radius:12px; }
+  .hero { background:#fff; border-radius:16px; padding:14px; margin-bottom:12px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); text-transform:uppercase; }
+  .t { font-size:15px; font-weight:600; margin:2px 0 8px; }
+  .big { font-size:30px; font-weight:700; letter-spacing:-.02em; } .small { font-size:13px; color:var(--ink3); margin-top:2px; }
+  .calc { background:#fff; border-radius:12px; overflow:hidden; font-size:14.5px; }
+  .calc .r { min-height:42px; font-size:14.5px; } .calc .amt { font-variant-numeric:tabular-nums; }
+  .calc .out { color:var(--ink3); } .calc .out .n { text-decoration:line-through; } .tag { font-size:11.5px; background:#f0f0f4; color:var(--ink2); border-radius:6px; padding:2px 6px; margin-left:4px; text-decoration:none; display:inline-block; }
+  .calc .tot { font-weight:700; } .minus { color:var(--down); }
+</style></head><body>
+<h1>Until payday: what the pot is, and what the two switches do</h1>
+<p class="sub">The pot is the figure typed once: the money for everyday spending from one payday to the next. The two switches never change that figure. They only decide which spending is taken out of it. Invented figures: pot Rp 10.000.000; since payday, Groceries 2.000.000, Restaurants 1.000.000, Electricity token (a bill) 500.000, Bali trip hotel 3.000.000.</p>
+
+<div class="place"><h2>1 · Today: both switches on (the default)</h2><p class="q">Bills and the trip are not taken from the pot: bills are paid from money already set aside for them, and the trip has its own money. Only Groceries and Restaurants count.</p><div class="row">
+  <div><p class="cap">Settings, as built</p><p class="note">The pot is typed. The two switches sit under it.</p>
+    <div class="phone"><div class="nav"><span>‹ Wallet</span><b>Until payday</b><span class="ok">✓</span></div>
+      <div class="group"><div class="r"><span class="n">Payday</span><span class="v">25th ›</span></div><div class="r"><span class="n">On a weekend</span><span class="v">Friday before ›</span></div></div>
+      <p class="foot">A month shorter than the payday pays on its last day.</p>
+      <div class="group" style="margin-top:16px"><div class="r"><span class="n">Pot each payday</span><span class="v typed">Rp 10.000.000</span></div></div>
+      <p class="foot">Money for flexible spending from one payday to the next.</p>
+      <div class="group" style="margin-top:16px"><div class="r"><span class="n">Leave out bills</span><span class="sw on"></span></div><div class="r"><span class="n">Leave out trips &amp; events</span><span class="sw on"></span></div></div>
+      <p class="foot">Bills are paid from the money already moved out; trips have their own money.</p></div></div>
+  <div><p class="cap">How "left" is worked out</p><p class="note">The pot minus only what counts. Electricity and Bali are crossed out: they are not taken from the pot.</p>
+    <div class="phone">
+      <div class="calc"><div class="r"><span class="n">Pot each payday</span><span class="amt">10.000.000</span></div>
+        <div class="r"><span class="n">Groceries</span><span class="amt minus">− 2.000.000</span></div>
+        <div class="r"><span class="n">Restaurants</span><span class="amt minus">− 1.000.000</span></div>
+        <div class="r out"><span class="n">Electricity token</span><span class="tag">bill</span><span class="amt">500.000</span></div>
+        <div class="r out"><span class="n">Bali trip hotel</span><span class="tag">trip</span><span class="amt">3.000.000</span></div>
+        <div class="r tot"><span class="n">Left until payday</span><span class="amt">7.000.000</span></div></div></div></div>
+  <div><p class="cap">Wallet box</p><p class="note">Shows Rp 7.000.000 left.</p>
+    <div class="phone"><div class="hero"><div class="k">Until payday</div><div class="t">25 Dec · 11 days</div><div class="big">Rp 7.000.000</div><div class="small">left · Rp 636.000 a day</div></div></div></div>
+</div></div>
+
+<div class="place"><h2>2 · Leave out bills switched off</h2><p class="q">The pot is still Rp 10.000.000. Now the electricity token is taken from it too, so 500.000 less is left. Useful only if bills are paid out of the same money as everyday spending.</p><div class="row">
+  <div><p class="cap">Settings</p><p class="note">Same pot; only the first switch is off.</p>
+    <div class="phone"><div class="nav"><span>‹ Wallet</span><b>Until payday</b><span class="ok">✓</span></div>
+      <div class="group"><div class="r"><span class="n">Pot each payday</span><span class="v typed">Rp 10.000.000</span></div></div>
+      <div class="group" style="margin-top:16px"><div class="r"><span class="n">Leave out bills</span><span class="sw"></span></div><div class="r"><span class="n">Leave out trips &amp; events</span><span class="sw on"></span></div></div></div></div>
+  <div><p class="cap">How "left" is worked out</p><p class="note">Electricity now counts.</p>
+    <div class="phone">
+      <div class="calc"><div class="r"><span class="n">Pot each payday</span><span class="amt">10.000.000</span></div>
+        <div class="r"><span class="n">Groceries</span><span class="amt minus">− 2.000.000</span></div>
+        <div class="r"><span class="n">Restaurants</span><span class="amt minus">− 1.000.000</span></div>
+        <div class="r"><span class="n">Electricity token</span><span class="amt minus">− 500.000</span></div>
+        <div class="r out"><span class="n">Bali trip hotel</span><span class="tag">trip</span><span class="amt">3.000.000</span></div>
+        <div class="r tot"><span class="n">Left until payday</span><span class="amt">6.500.000</span></div></div></div></div>
+</div></div>
+
+<div class="place"><h2>3 · Clearer words (nothing else changes)</h2><p class="q">"Leave out" under the pot reads as if it changes the pot. Two ways to say what the switches really do. New parts outlined in orange.</p><div class="row">
+  <div><p class="cap">A · "Taken from the pot" heading (my pick)</p><p class="note">A heading says what the switches are about. Each row is just the thing: on = taken from the pot. Off by default, which is how it works today.</p>
+    <div class="phone"><div class="nav"><span>‹ Wallet</span><b>Until payday</b><span class="ok">✓</span></div>
+      <div class="group"><div class="r"><span class="n">Pot each payday</span><span class="v typed">Rp 10.000.000</span></div></div>
+      <p class="foot">Money for everyday spending from one payday to the next.</p>
+      <div class="gh new" style="display:inline-block;padding:2px 8px;margin-left:8px">Taken from the pot</div>
+      <div class="group new"><div class="r"><span class="n">Everyday spending</span><span class="v">Always</span></div><div class="r"><span class="n">Bills</span><span class="sw"></span></div><div class="r"><span class="n">Trips &amp; events</span><span class="sw"></span></div></div>
+      <p class="foot">Bills are usually paid from money moved out for them, and trips have their own money.</p></div></div>
+  <div><p class="cap">B · Same rows, plainer note</p><p class="note">The switches stay as they are; only the note under them says what happens.</p>
+    <div class="phone"><div class="nav"><span>‹ Wallet</span><b>Until payday</b><span class="ok">✓</span></div>
+      <div class="group"><div class="r"><span class="n">Pot each payday</span><span class="v typed">Rp 10.000.000</span></div></div>
+      <p class="foot">Money for everyday spending from one payday to the next.</p>
+      <div class="group" style="margin-top:16px"><div class="r"><span class="n">Leave out bills</span><span class="sw on"></span></div><div class="r"><span class="n">Leave out trips &amp; events</span><span class="sw on"></span></div></div>
+      <p class="foot new" style="padding:4px 8px;margin:6px 8px 0">The pot stays as typed. Spending on what is left out is not taken from it.</p></div></div>
+</div></div>
+
+<div class="place"><h2>4 · If the app works out the pot instead of it being typed</h2><p class="q">The Pot row gets a choice: Typed (today) or worked out one of three ways. The figure shown is read-only and follows the source each payday. Invented figures: take-home Rp 26.500.000 (last month's income), debt payments 2.100.000, goals 3.000.000, bills this period 3.400.000; everyday budgets Groceries 4.000.000, Restaurants 2.000.000, Transport 1.500.000, Shopping 1.000.000.</p><div class="row">
+  <div><p class="cap">Settings: the choice</p><p class="note">"Pot" opens a short list. The figure under it is what that way gives this payday.</p>
+    <div class="phone"><div class="nav"><span>‹ Wallet</span><b>Until payday</b><span class="ok">✓</span></div>
+      <div class="group new"><div class="r"><span class="n">Pot</span><span class="v">Budgets added up ›</span></div><div class="r"><span class="n">This payday</span><span class="v typed">Rp 8.500.000</span></div></div>
+      <p class="foot">Worked out again each payday.</p>
+      <div class="gh" style="margin-top:22px">Pot, chosen from</div>
+      <div class="group"><div class="r"><span class="n">Typed</span><span class="v"></span></div><div class="r"><span class="n">Budgets added up</span><span class="v" style="color:var(--tint)">✓</span></div><div class="r"><span class="n">Left after the plan</span><span class="v"></span></div><div class="r"><span class="n">Last 3 paydays' spending</span><span class="v"></span></div></div></div></div>
+  <div><p class="cap">a · Budgets added up (my pick)</p><p class="note">Adds the monthly budgets of everyday categories (bills' and trips' budgets left out while those switches are on). Same figures as the Budget page, so the two never disagree; what is not budgeted stays as savings.</p>
+    <div class="phone"><div class="calc"><div class="r"><span class="n">Groceries</span><span class="amt">4.000.000</span></div><div class="r"><span class="n">Restaurants</span><span class="amt">2.000.000</span></div><div class="r"><span class="n">Transport</span><span class="amt">1.500.000</span></div><div class="r"><span class="n">Shopping</span><span class="amt">1.000.000</span></div><div class="r out"><span class="n">Internet</span><span class="tag">bill</span><span class="amt">275.000</span></div><div class="r tot"><span class="n">Pot</span><span class="amt">8.500.000</span></div></div></div></div>
+  <div><p class="cap">b · Left after the plan</p><p class="note">Take-home minus what is already promised: debts, goals, bills. Biggest figure; anything not spent is the only saving, so it reads generous.</p>
+    <div class="phone"><div class="calc"><div class="r"><span class="n">Take-home</span><span class="amt">26.500.000</span></div><div class="r"><span class="n">Debt payments</span><span class="amt minus">− 2.100.000</span></div><div class="r"><span class="n">Goals</span><span class="amt minus">− 3.000.000</span></div><div class="r"><span class="n">Bills this period</span><span class="amt minus">− 3.400.000</span></div><div class="r tot"><span class="n">Pot</span><span class="amt">18.000.000</span></div></div></div></div>
+  <div><p class="cap">c · Last 3 paydays' spending</p><p class="note">The average of what was really spent (counted the same way as the pot) in the last three pay periods. No plan needed, but it copies habits rather than setting a limit.</p>
+    <div class="phone"><div class="calc"><div class="r"><span class="n">25 Aug – 24 Sep</span><span class="amt">9.200.000</span></div><div class="r"><span class="n">25 Sep – 24 Oct</span><span class="amt">8.700.000</span></div><div class="r"><span class="n">25 Oct – 24 Nov</span><span class="amt">10.100.000</span></div><div class="r tot"><span class="n">Pot (average)</span><span class="amt">9.333.333</span></div></div></div></div>
+</div></div>
+</body></html>
