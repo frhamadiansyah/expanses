@@ -28,6 +28,9 @@ import { usePhone } from '../../app/use-phone';
 import { type FlowSpendingInput, isEmptyFlow, overviewFlow } from './money-flow';
 import { OverviewFlowPage } from './MoneyFlow';
 
+/** The money flow's sources in the owner's order (26 Nov 2026): salary, freelance, affiliate, side business; then the rest by size. */
+const SOURCE_RANK: Record<string, number> = { 'income.salary': 0, 'income.freelance': 1, 'income.affiliate': 2, 'income.side_business': 3 };
+
 /** How many spending categories stand on their own in the Overview's flow before the rest fold into Others. */
 const FLOW_TOP_ON_PHONE = 5;
 const FLOW_TOP_ON_WIDE = 7;
@@ -422,7 +425,7 @@ export function SpendingReport({
     overview && totals.data && incomeTrees && incomeTotals.data && needs && split.data
       ? overviewFlow(
           [
-            ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor })),
+            ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor, rank: SOURCE_RANK[accounts.find((a) => a.id === node.id)?.systemKey ?? ''] })),
             ...incomeTrees.setGroups.map((group) => ({ key: `set:${group.set.id}`, name: group.set.name, amountMinor: group.tree.reduce((sum, node) => sum + node.totalMinor, 0), categoryId: null })),
           ],
           [
@@ -519,15 +522,16 @@ export function SpendingReport({
             </Card>
           ) : overview ? (
             /*
-             * The Overview: one page, the money flow, in the deck's own frame so it is drawn in the same space as every
-             * other page. One page has no bars to turn by and no list to open, so the strip under it is kept empty —
-             * the card is the same height whichever tab or page is showing.
+             * The Overview: one page, the money flow, with nothing to turn to and no list to open, so no deck and no dots.
+             * The 30 px the deck's dots strip takes on the other tabs is shared above and below the chart instead, so the
+             * card is still the same height whichever tab is showing, and the chart sits midway between the switch above
+             * it and the card's edge below: 23 px over it, and 7 px plus the card's own 16 px under it.
              */
             <Card>
               {header}
-              <Deck page={0} labels={[]}>
-                {[<OverviewFlowPage key="flow" flow={flow} currency={split.data?.currency ?? currency} onCategory={onPick} />]}
-              </Deck>
+              <div className="pt-[23px] pb-[7px]">
+                <OverviewFlowPage flow={flow} currency={split.data?.currency ?? currency} onCategory={onPick} />
+              </div>
             </Card>
           ) : (
             <Ring

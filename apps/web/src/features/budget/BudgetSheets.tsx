@@ -1,4 +1,4 @@
-import { formatMinor, groupTypedAmount, parseMajor } from '@expanses/core';
+import { formatMinor, groupTypedAmount, parseMajor, roundUpToMajor } from '@expanses/core';
 import { clearIncomeOverride, saveExpectedIncome, setIncomeOverride } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
@@ -9,7 +9,9 @@ import { InsetGroup, InsetRow, SwitchRow, TextRow } from '../../ui/native';
 import type { BudgetSheetResult } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { FigureRow } from './budget-rows';
-import { type SplitSheetKey, splitSheetView } from './budget-view';
+import { type SpendHistory, type SplitSheetKey, splitSheetView } from './budget-view';
+import { selectFigure } from '../../lib/caret';
+import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
 import { SPLIT_COLOURS } from '../essential-split/split-view';
 
 /** The expected take-home: the usual figure, or this month's alone. */
@@ -18,17 +20,29 @@ export function TakeHomeSheet({
   month,
   currency,
   ready,
+  history,
   onClose,
 }: {
   sheet: BudgetSheetResult;
   month: string;
   currency: string;
   ready: boolean;
+  /** What came in last month and on average over three; null while those months are still being read. */
+  history: SpendHistory | null;
   onClose: () => void;
 }) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
-  const [amount, setAmount] = useState(sheet.incomePlanMinor > 0 ? bareFigure(sheet.incomePlanMinor, currency) : '');
+  // Last month's income stands in until a take-home is typed (option A): the field starts empty then, to be typed.
+  const [amount, setAmount] = useState(sheet.incomePlanMinor > 0 && !sheet.incomeFromLastMonth ? bareFigure(sheet.incomePlanMinor, currency) : '');
+  const [focused, setFocused] = useState(false);
+  // Figures to start from, over the keyboard as the budget sheet offers them: last month's income, the 3-month average.
+  const chips = history
+    ? [
+        { key: 'last', label: "Last month's income", minor: roundUpToMajor(history.lastMinor, currency) },
+        { key: 'average', label: '3-month average', minor: history.averageMinor },
+      ].filter((chip) => chip.minor > 0)
+    : [];
   const [thisMonthOnly, setThisMonthOnly] = useState(sheet.incomeOverridden);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -64,10 +78,47 @@ export function TakeHomeSheet({
           value={amount}
           placeholder="Amount"
           inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
+          autoFocus
+          onFocus={(e) => {
+            setFocused(true);
+            selectFigure(e.currentTarget);
+          }}
+          onBlur={() => setFocused(false)}
           onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))}
         />
         <SwitchRow label="Just this month" checked={thisMonthOnly} onChange={setThisMonthOnly} />
       </InsetGroup>
+      {focused && (
+        <KeyboardStrip
+          label="Figures to use"
+          cells={chips.map((chip) => ({
+            key: chip.key,
+            label: `${chip.label}, ${bareFigure(chip.minor, currency)}`,
+            caption: chip.label,
+            title: bareFigure(chip.minor, currency),
+            onPick: () => setAmount(bareFigure(chip.minor, currency)),
+          }))}
+        />
+      )}
+      {/* On a desktop, with no keyboard to ride, the same figures sit under the form. */}
+      {chips.length > 0 && (
+        <section className="mb-[18px] hidden w-full md:block" data-testid="take-home-chips">
+          <div className="flex flex-wrap gap-2">
+            {chips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => setAmount(bareFigure(chip.minor, currency))}
+                aria-label={`${chip.label}, ${bareFigure(chip.minor, currency)}`}
+                className="ph-focus ph-tap flex min-h-[44px] flex-col items-start justify-center rounded-[12px] bg-[var(--ph-surface)] px-[14px] py-[4px] text-left ring-1 ring-[var(--ph-hair)] ring-inset"
+              >
+                <span className="text-[12px] leading-[16px] text-[var(--ph-ink-3)]">{chip.label}</span>
+                <span className="tabular text-[15px] leading-[20px] font-semibold text-[var(--ph-tint)]">{bareFigure(chip.minor, currency)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <InsetGroup>
         <FigureRow label="Received so far" value={formatMinor(sheet.incomeActualMinor, currency)} dim testId="income-received" />
       </InsetGroup>
@@ -150,7 +201,7 @@ export function MonthSheet({ sheet, currency, onClose }: { sheet: BudgetSheetRes
         <FigureRow label="Take-home received" value={<Money minor={sheet.incomeActualMinor} currency={currency} />} />
         <FigureRow label="Spent" value={<Money minor={sheet.spendingActualMinor} currency={currency} />} testId="month-spent" />
         {sheet.eventSpendingMinor > 0 && !sheet.eventsInCaps && (
-          <FigureRow label="Events" value={<Money minor={sheet.eventSpendingMinor} currency={currency} />} />
+          <FigureRow label="Events" value={<Money minor={sheet.eventSpendingMinor} currency={currency} />} testId="event-line" />
         )}
         <FigureRow label="Debt payments" value={<Money minor={sheet.debtPaymentsActualMinor} currency={currency} />} />
         <FigureRow label="Set aside for goals" value={<Money minor={sheet.savingsActualMinor} currency={currency} />} />

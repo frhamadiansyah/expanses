@@ -1,0 +1,92 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Overview flow salary</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#c25e00; --tint:#007aff; --ess:#0a84ff; --life:#ff9f0a; --sav:#30b158; --ns:#8e8e93; --side:#30b0c7; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1300px; line-height:1.5; }
+  .row { display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:370px; min-height:84px; }
+  .phone { width:370px; background:#f2f2f7; border-radius:34px; padding:16px 14px 20px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { display:flex; justify-content:space-between; align-items:center; margin:2px 4px 12px; } .head h3 { font-size:28px; margin:0; }
+  .card { background:#fff; border-radius:18px; padding:14px 14px 12px; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .month span { color:var(--ink2); font-size:18px; padding:0 6px; } .month b { background:#f0f0f4; border-radius:16px; padding:6px 14px; font-size:15px; font-weight:500; }
+  .seg { display:flex; background:#e9e9ee; border-radius:10px; padding:2px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:500; color:var(--ink2); border-radius:8px; } .seg .on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .area { height:300px; margin-top:16px; }
+  .legend { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; font-size:12.5px; color:var(--ink2); margin-top:6px; } .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+  .warnl { text-align:center; font-size:13px; color:var(--warn); margin-top:4px; }
+  img { width:370px; border-radius:34px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+</style></head><body>
+<h1>Overview flow: salary first, the three parts paid from salary, side income kept apart</h1>
+<p class="sub">Changes: (1) Salary is always the first source. (2) Essential / Lifestyle / Debts &amp; savings come from Salary only, and their % is of the salary; side income (freelance, affiliate…) gets its own bar, kept apart — it only joins the parts when the salary ran out. (3) No "Income" bar and label under the switch: the space is clear. (4) Labels are plain text on a small white chip, no outline; the % sits right of its part. (5) The chart starts lower under the switch, on Overview and on the daily bars alike. Invented figures.</p>
+<div class="row">
+  <div><p class="cap">Today (built)</p><p class="note">Salary and Freelance both pour into one Income bar, then the parts; "Income" sits right under the switch; % labels have a white outline.</p>
+    <img src="2026-11-26-cashflow-overview-shots/overview.png"></div>
+  <div><p class="cap">Revised · a normal month</p><p class="note">Salary 20 jt → Essential 45%, Lifestyle 25%, Debts &amp; savings 5%, Not spent 25% (of the salary). Freelance 1,5 jt → "Side income, kept apart". Then the biggest categories.</p>
+    <div class="phone"><div class="head"><h3>Cashflow</h3></div><div class="card"><div class="month"><span>‹</span><b>November 2026 ⌄</b><span>›</span></div><div class="seg"><div class="on">Overview</div><div>Expense</div><div>Income</div></div>
+      <div class="area"><svg id="f1" width="342" height="300"></svg></div>
+      <div class="legend"><span><i style="background:var(--ess)"></i>Essential</span><span><i style="background:var(--life)"></i>Lifestyle</span><span><i style="background:var(--sav)"></i>Debts &amp; savings</span><span><i style="background:var(--side)"></i>Side income</span></div></div></div></div>
+  <div><p class="cap">Revised · salary ran out</p><p class="note">Salary 10 jt covers Essential and part of Lifestyle; side income covers the rest (its band shows where it went); still short → "More than earned" (orange). % are of what was spent.</p>
+    <div class="phone"><div class="head"><h3>Cashflow</h3></div><div class="card"><div class="month"><span>‹</span><b>December 2026 ⌄</b><span>›</span></div><div class="seg"><div class="on">Overview</div><div>Expense</div><div>Income</div></div>
+      <div class="area"><svg id="f2" width="342" height="300"></svg></div>
+      <div class="legend"><span><i style="background:var(--ess)"></i>Essential</span><span><i style="background:var(--life)"></i>Lifestyle</span><span><i style="background:var(--side)"></i>Side income</span><span><i style="background:var(--warn)"></i>More than earned</span></div>
+      <div class="warnl">Spent Rp 1.500.000 more than earned</div></div></div></div>
+  <div><p class="cap">Expense · daily bars, same fix</p><p class="note">"Spent so far · avg" moves down from the switch, with the same space as the flow, so it no longer sits tight under the tabs.</p>
+    <div class="phone"><div class="head"><h3>Cashflow</h3></div><div class="card"><div class="month"><span>‹</span><b>November 2026 ⌄</b><span>›</span></div><div class="seg"><div>Overview</div><div class="on">Expense</div><div>Income</div></div>
+      <div class="area"><svg id="f3" width="314" height="300"></svg></div></div></div></div>
+</div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+const el=(s,t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!==undefined)e.textContent=x;s.appendChild(e);return e;};
+const band=(s,x0,y0,x1,y1,h,c,op=.22)=>{const m=(x0+x1)/2;el(s,'path',{d:`M${x0} ${y0} C${m} ${y0} ${m} ${y1} ${x1} ${y1} L${x1} ${y1+h} C${m} ${y1+h} ${m} ${y0+h} ${x0} ${y0+h} Z`,fill:c,'fill-opacity':op});};
+const bar=(s,x,y,h,c,w=7)=>el(s,'rect',{x,y,width:w,height:Math.max(h,2),rx:2,fill:c});
+function chip(s,x,y,text,anchor='start',bold=false,col='#1c1c1e'){ // plain text on a white chip
+  const t=el(s,'text',{x,y,'font-size':11.5,'font-weight':bold?650:500,fill:col,'text-anchor':anchor,'dominant-baseline':'middle'},text);
+  const b=t.getBBox(); const r=el(s,'rect',{x:b.x-4,y:b.y-2,width:b.width+8,height:b.height+4,rx:6,fill:'#fff','fill-opacity':.92}); s.insertBefore(r,t); }
+const C={ess:'#0a84ff',life:'#ff9f0a',sav:'#30b158',ns:'#aeaeb2',side:'#30b0c7',warn:'#c25e00',sal:'#1f9d55'};
+// f1: normal month
+(function(){const s=document.getElementById('f1');const H=270,top=6;const SAL=20,SIDE=1.5;const sc=(H-30)/(SAL+SIDE);
+ const X0=0,X1=118,X2=226;
+ // sources
+ const salH=SAL*sc, sideH=SIDE*sc; bar(s,X0,top,salH,C.sal); const sideY=top+salH+18; bar(s,X0,sideY,sideH,C.side);
+ // parts of salary
+ const parts=[['Essential',9,C.ess,'45%'],['Lifestyle',5,C.life,'25%'],['Debts & savings',1,C.sav,'5%'],['Not spent',5,C.ns,'25%']];
+ let yS=top,yM=top;const mids=[];
+ for(const [n,v,c,p] of parts){const h=v*sc;band(s,X0+7,yS,X1,yM,h,c);bar(s,X1,yM,h,c);mids.push([n,yM,h,c,p,v]);yS+=h;yM+=h+5;}
+ // side income kept apart
+ const sideMid=yM+8; band(s,X0+7,sideY,X1,sideMid,sideH,C.side); bar(s,X1,sideMid,sideH,C.side);
+ // categories
+ const cats=[[0,'Home loan',4.5],[0,'Groceries',3],[0,'Utilities',1.5],[1,'Food & beverage',3],[1,'Shopping',2],[2,'Insurance',1],[3,'Not spent',5]];
+ const used=mids.map(m=>m[1]);let yR=top;
+ for(const [pi,n,v] of cats){const h=v*sc;const m=mids[pi];band(s,X1+7,used[pi],X2,yR,h,m[3]);bar(s,X2,yR,h,m[3],6);el(s,'text',{x:X2+11,y:yR+h/2,'font-size':11.5,fill:'#3c3c43','dominant-baseline':'middle'},n);used[pi]+=h;yR+=h+4;}
+ band(s,X1+7,sideMid,X2,sideMid,sideH,C.side);bar(s,X2,sideMid,sideH,C.side,6);el(s,'text',{x:X2+11,y:sideMid+sideH/2,'font-size':11.5,fill:'#3c3c43','dominant-baseline':'middle'},'Kept apart');
+ // labels last (chips)
+ chip(s,X0+11,top+salH/2,'Salary',  'start',true); chip(s,X0+11,top+salH/2+16,'20 jt','start',false,'#8e8e93');
+ chip(s,X0+11,sideY+sideH/2-2,'Freelance 1,5 jt','start',true);
+ for(const [n,y,h,c,p] of mids) chip(s,X1+12,y+h/2,p,'start',true);
+})();
+// f2: salary ran out
+(function(){const s=document.getElementById('f2');const H=270,top=6;const SAL=10,SIDE=1.5,OVER=1.5,SP=13;const sc=(H-40)/SP;
+ const X0=0,X1=118,X2=226;
+ const salH=SAL*sc, sideH=SIDE*sc, overH=OVER*sc; bar(s,X0,top,salH,C.sal); const sideY=top+salH+10; bar(s,X0,sideY,sideH,C.side); const overY=sideY+sideH+10; bar(s,X0,overY,overH,C.warn);
+ const parts=[['Essential',9,C.ess,'69%'],['Lifestyle',4,C.life,'31%']];
+ const mids=[];let yM=top; for(const [n,v,c,p] of parts){mids.push([n,yM,v*sc,c,p]);yM+=v*sc+6;}
+ // salary 10 -> ess 9, life 1 ; side 1.5 -> life ; over 1.5 -> life
+ band(s,X0+7,top,X1,mids[0][1],9*sc,C.ess); band(s,X0+7,top+9*sc,X1,mids[1][1],1*sc,C.life);
+ band(s,X0+7,sideY,X1,mids[1][1]+1*sc,sideH,C.side,.35); band(s,X0+7,overY,X1,mids[1][1]+2.5*sc,overH,C.warn,.28);
+ for(const [n,y,h,c] of mids) bar(s,X1,y,h,c);
+ const cats=[[0,'Home loan',4.5],[0,'Groceries',3],[0,'Utilities',1.5],[1,'Food & beverage',2.5],[1,'Shopping',1.5]];
+ const used=mids.map(m=>m[1]);let yR=top;
+ for(const [pi,n,v] of cats){const h=v*sc;const m=mids[pi];band(s,X1+7,used[pi],X2,yR,h,m[3]);bar(s,X2,yR,h,m[3],6);el(s,'text',{x:X2+11,y:yR+h/2,'font-size':11.5,fill:'#3c3c43','dominant-baseline':'middle'},n);used[pi]+=h;yR+=h+4;}
+ chip(s,X0+11,top+salH/2,'Salary','start',true); chip(s,X0+11,top+salH/2+16,'10 jt','start',false,'#8e8e93');
+ chip(s,X0+11,sideY+sideH/2,'Freelance 1,5 jt','start',true);
+ chip(s,X0+11,overY+overH/2,'More than earned','start',true,'#c25e00');
+ for(const [n,y,h,c,p] of mids) chip(s,X1+12,y+h/2,p,'start',true);
+})();
+ (function(){const s=document.getElementById('f3');const W=314,H=240,TOP=56;let sd=5;const rn=()=>(sd=(sd*9301+49297)%233280)/233280;const d=[];for(let i=0;i<26;i++)d.push(200+rn()*700);d[5]=1500;
+ const max=Math.max(...d),avg=d.reduce((a,b)=>a+b,0)/d.length,n=d.length,bw=W/n-2.5;
+ el(s,'text',{x:W/2,y:20,'text-anchor':'middle','font-size':13,fill:'#8e8e93'},'Spent so far ');const t=s.lastChild;const b1=el(s,'tspan',{fill:'#1c1c1e','font-weight':650},'Rp 8.400.000');t.appendChild(b1);const b2=el(s,'tspan',{fill:'#8e8e93'},' · avg 323.000 a day');t.appendChild(b2);
+ d.forEach((v,i)=>{const h=v/max*(H-TOP);el(s,'rect',{x:i*W/n+1,y:H-h,width:bw,height:h,rx:2.5,fill:'#1f9d55','fill-opacity':.9});});
+ const y=H-avg/max*(H-TOP);el(s,'line',{x1:0,x2:W,y1:y,y2:y,stroke:'#8e8e93','stroke-dasharray':'4 3'});
+ [[0,'1'],[9,'10'],[19,'20'],[25,'26']].forEach(([i,tx])=>el(s,'text',{x:(i+.5)*W/n,y:H+18,'text-anchor':'middle','font-size':11,fill:'#8e8e93'},tx));})();
+</script>
+</body></html>

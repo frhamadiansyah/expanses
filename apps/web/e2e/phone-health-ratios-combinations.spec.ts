@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { currencyRow, setCurrency } from './currency-field';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
-import { addCap, budgetTab, capField, openCapOf, openDrawer, openEditBudgets } from './budget';
+import { addCap, budgetTab, openCapOf, openDrawer } from './budget';
 import { editGoal, openGoalForm, openWorking } from './goals';
 import { goalCard, goalRow } from './set-aside';
 import { expectNeed, markNeed, openCategory } from './categories';
@@ -70,10 +70,12 @@ test('row 2 — Food & beverage lifestyle: essential counts groceries only', asy
 });
 
 test('row 7 — a weekly line overridden for one month keeps its unit, and next month is the week again', async ({ page }) => {
+  // A week is counted by the month's Mondays (Budget C), as the desktop row 7 reads it: five in November 2026.
+  await page.clock.setSystemTime(new Date('2026-11-25T10:00:00'));
   await page.goto('/budget');
   await cap(page, '— Groceries', 'weekly', '500000');
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('2.166.667');
+  await expect(page.getByTestId('caps-total')).toContainText('2.500.000');
 
   let sheet = await openCapOf(page, '— Groceries');
   await sheet.getByLabel('Just this month').check();
@@ -94,13 +96,17 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await expect(sheet.getByLabel('Every')).toHaveValue('weekly');
   await sheet.getByRole('button', { name: 'Close' }).click();
 
+  // Next month on Spending (the Plan tab has no month): the week again, not this month's own figure.
   await page.getByRole('button', { name: 'Next month' }).click();
-  await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('2.166.667');
+  await openDrawer(page, 'Household');
+  await expect(page.getByTestId('line-Groceries')).toContainText('500.000 a week');
+  await expect(page.getByTestId('line-Groceries')).not.toContainText('3.000.000');
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
 });
 test('row 9 — a workspace that reads in dollars types and converts in cents', async ({ page }) => {
+  // A week is counted by the month's Mondays (Budget C): five in November 2026.
+  await page.clock.setSystemTime(new Date('2026-11-25T10:00:00'));
   // A phone reaches the workspaces from Cashflow's ⋯.
   await page.goto('/account');
   await page.getByTestId('add-workspace').click();
@@ -114,16 +120,9 @@ test('row 9 — a workspace that reads in dollars types and converts in cents', 
   await page.goto('/transactions');
 
   await page.goto('/budget');
-  const screen = await openEditBudgets(page);
-  const { field, label } = await capField(screen, '— Groceries');
-  await screen.getByLabel(`${label} every`).selectOption('weekly');
-  await type(field, '10,00');
-  // 1.000 cents × 52 ÷ 12 = 4.333,3 → 4.333 cents.
-  await expect(screen.getByTestId('edit-budgeted')).toContainText('43,33');
-  await page.getByRole('button', { name: 'Save budgets' }).click();
-  await expect(page.getByTestId('budget-page')).toBeVisible();
+  await addCap(page, { option: '— Groceries', amount: '10,00', every: 'weekly', typed: true });
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('43,33');
+  await expect(page.getByTestId('caps-total')).toContainText('50,00');
   const again = await openCapOf(page, '— Groceries');
   await expect(again.getByLabel('Cap', { exact: true })).toHaveValue('10,00');
   await expect(again.getByLabel('Every')).toHaveValue('weekly');

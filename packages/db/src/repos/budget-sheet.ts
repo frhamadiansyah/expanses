@@ -1,5 +1,5 @@
-import { type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
-import { and, eq, sql } from 'drizzle-orm';
+import { addMonths, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { accounts } from '../schema';
@@ -7,12 +7,13 @@ import { NOT_IN_A_SET } from '../schema-category-sets';
 import { monthStartFor } from './month-start';
 import { bookMoneyFor, type Unconverted } from './book-currency';
 import { hasBooks, listBooks } from './books';
-import { getBudgetIncome } from './budget-settings';
+import { budgetTakeHome } from './budget-settings';
 import { goalContributionsFor } from './goal-contributions';
 import { listBudgets } from './budgets';
 import { resolvedCategoryNeeds } from './category-needs';
 import { committedByCategory } from './expense-templates';
 import { periodFlows } from './flows';
+import { listLoans, scheduleFor } from './loans';
 import { goalPlansFor } from './goal-funding';
 import { categoryTotalsIn, eventSpendingBetween } from './reports';
 import { eventOnlyExists, notShareCategory } from './event-only';
@@ -20,6 +21,8 @@ import { eventOnlyExists, notShareCategory } from './event-only';
 export interface BudgetSheetResult extends BudgetSheet {
   /** True when this month's income is a bonus-month figure rather than the plan. */
   incomeOverridden: boolean;
+  /** True when no take-home was typed and the plan reads last month's income instead (option A, 26 Nov 2026). */
+  incomeFromLastMonth: boolean;
   /** The currency the sheet reads in: the open workspace's own. */
   currency: string;
   /** Amounts left out of the figures above: no rate reaches `currency` for that date or earlier. */
@@ -86,7 +89,7 @@ export async function budgetSheetFor(
     // and budgetSheet subtracts them from what is left only when the caps have not already counted them.
     categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, leaveOutNotMonthly: opts.leaveOutNotMonthly }),
     listBudgets(database, ws, month),
-    getBudgetIncome(database, ws, month),
+    budgetTakeHome(database, ws, month),
     periodFlows(database, ws, { from, to }),
     // As the month ends, so a goal due inside it still says what it asked for.
     goalPlansFor(database, ws, to),
@@ -138,7 +141,71 @@ export async function budgetSheetFor(
   return {
     ...sheet,
     incomeOverridden: income.overridden,
+    incomeFromLastMonth: income.fromLastMonth,
     currency: amounts.currency,
     unconverted: mergeMissing(amounts.missing, eventSpending.missing, flows.missing, committed.missing, money.missing()),
   };
+}
+
+/** One debt payment on the Budget page's Plan tab: what it is, what it paid in the month, and where it opens. */
+export interface PlanDebtPayment {
+  key: string;
+  name: string;
+  /** Who it is owed to and how many payments are left, when known: "Bank A · 120 of 180 left". */
+  line: string | null;
+  minor: number;
+  /** Where a tap goes: the loan's page, or a card's instalment plan. */
+  opens: { to: 'loan'; accountId: string } | { to: 'instalment'; cardId: string; planId: string };
+}
+
+/**
+ * The month's debt payments one by one — the lines `budgetSheetFor`'s debt figure adds up — named, with a short line
+ * each, largest first.
+ */
+export async function planDebtPayments(database: Database, ws: WorkspaceContext, month: string): Promise<PlanDebtPayment[]> {
+  const { from, to } = monthPeriod(month, await monthStartFor(database, ws));
+  const flows = await periodFlows(database, ws, { from, to });
+  if (flows.debtPaymentLines.length === 0) return [];
+  const ids = [...new Set(flows.debtPaymentLines.map((line) => (line.kind === 'loan' ? line.accountId : line.cardAccountId)))];
+  const names = new Map(
+    (await database.db.select({ id: accounts.id, name: accounts.name }).from(accounts).where(inArray(accounts.id, ids))).map((row) => [row.id, row.name]),
+  );
+  const loans = new Map((await listLoans(database, ws)).map((loan) => [loan.accountId, loan]));
+  const rows: PlanDebtPayment[] = [];
+  for (const line of flows.debtPaymentLines) {
+    if (line.kind === 'loan') {
+      const loan = loans.get(line.accountId);
+      const name = names.get(line.accountId) ?? 'Loan';
+      if (!loan) {
+        rows.push({ key: line.accountId, name, line: null, minor: line.minor, opens: { to: 'loan', accountId: line.accountId } });
+        continue;
+      }
+      // What is still to pay after this month, against the term it was taken for.
+      const left = (await scheduleFor(database, ws, line.accountId, addDay(to))).length;
+      // "120 of 180 left" once some of the term is paid; "120 left" while the term is all still to come.
+      const count = left <= 0 ? null : loan.tenorMonths > left ? `${left} of ${loan.tenorMonths} left` : `${left} left`;
+      const parts = [loan.lenderName, count].filter(Boolean);
+      rows.push({ key: line.accountId, name, line: parts.join(' · ') || null, minor: line.minor, opens: { to: 'loan', accountId: line.accountId } });
+      continue;
+    }
+    // Billed through this month: the first billed month counts as one.
+    let billed = 0;
+    for (let at = line.firstBilledMonth; at <= month && billed < line.months; at = addMonths(at, 1)) billed += 1;
+    const card = names.get(line.cardAccountId);
+    const parts = [card ?? null, `${line.months - billed} of ${line.months} left`].filter(Boolean);
+    rows.push({
+      key: line.planId,
+      name: line.description || 'Card instalment',
+      line: parts.join(' · '),
+      minor: line.minor,
+      opens: { to: 'instalment', cardId: line.cardAccountId, planId: line.planId },
+    });
+  }
+  return rows.sort((a, b) => b.minor - a.minor || a.name.localeCompare(b.name));
+}
+
+function addDay(date: string): string {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
 }

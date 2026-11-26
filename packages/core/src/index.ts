@@ -796,8 +796,17 @@ export {
   suggestMethod,
 } from './debts/payoff';
 export {
+  automaticPot,
+  type AutomaticPotParts,
+  billsThisPeriod,
   countsAgainstPot,
   isPaydayDay,
+  isPaydayPotSource,
+  lastPayPeriodOf,
+  PAYDAY_POT_SOURCES,
+  type PaydayPotSource,
+  type PeriodBill,
+  potSettingsOf,
   isPaydayWeekend,
   isSideIncome,
   PAYDAY_WEEKENDS,

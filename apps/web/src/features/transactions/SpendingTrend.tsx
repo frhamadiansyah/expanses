@@ -93,7 +93,8 @@ export function TrendBars({
 }) {
   const { bars, totalMinor, averageMinor, running } = drawnTrend(all, today);
   const base = HEIGHT - TICK_ROOM;
-  const top = READING_ROOM;
+  // The figures line sits clear of the switch above the card's chart (owner, 26 Nov 2026), so the bars start lower too.
+  const top = READING_ROOM + 16;
   const step = WIDTH / Math.max(1, bars.length);
   const gap = bars.length > 20 ? 3 : step * 0.28;
   const width = step - gap;
@@ -177,7 +178,7 @@ export function TrendBars({
       </svg>
       {/* Written in the reading's own strip, so the drawing stays the ring's size; a reading takes the strip over. */}
       {averageMinor !== null && !reading && (
-        <p className="pointer-events-none absolute inset-x-0 top-1 truncate text-center text-[12.5px] text-[var(--ph-ink-3)]" data-testid="trend-figures">
+        <p className="pointer-events-none absolute inset-x-0 top-[14px] truncate text-center text-[12.5px] text-[var(--ph-ink-3)]" data-testid="trend-figures">
           {running ? 'Spent so far' : 'Spent'} <b className="tabular font-semibold text-[var(--ph-ink)]">{formatMinor(totalMinor, currency)}</b>
           {' · '}avg {groupedMajorString(averageMinor, currency)} a {unit}
         </p>

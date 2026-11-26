@@ -21,7 +21,7 @@ test('a budget row leads with what is left or over, then what was spent and its 
   await page.goto('/budget');
   await setBudget(page, 'Food & beverage', '300000');
   // Saved before leaving: the budget screen already shows the month past it.
-  await expect(page.getByTestId('line-Food & beverage')).toContainText('over by');
+  await expect(page.getByTestId('line-Food & beverage')).toContainText(/\d over/);
 
   await page.goto('/transactions');
   // The card opens on Overview; Against budget is Expense's page.
@@ -44,17 +44,19 @@ test('a budget row leads with what is left or over, then what was spent and its 
 test('by thumb: a ✓ takes the tap it is given, even as the page opens', async ({ page }) => {
   /*
    * The ✓ is drawn before the workspace's books are read, and the books decide the currency a typed figure is parsed
-   * in — so it is a real `disabled` button until then, which a tap waits for instead of vanishing into. Edit budgets'
-   * own ✓ is the same: with nothing changed, the way back to the Budget page is the proof it landed.
+   * in — so it is a real `disabled` button until then, which a tap waits for instead of vanishing into. A new budget's
+   * ✓, from Plan › ＋ Add, is the same: with nothing typed, its worded refusal is the proof it landed.
    */
   await page.goto('/budget');
-  await page.getByRole('button', { name: 'Edit budgets', exact: true }).tap();
-  await page.getByRole('button', { name: 'Save budgets' }).tap();
-  await expect(page.getByTestId('budget-page')).toBeVisible();
-  await expect(page.getByTestId('edit-budgets')).toHaveCount(0);
+  await page.getByRole('radiogroup', { name: 'Budget view' }).getByRole('radio', { name: 'Plan' }).tap();
+  await page.getByTestId('add-budget-open').tap();
+  await page.getByTestId('add-row-Groceries').tap();
+  await page.getByRole('dialog', { name: 'Groceries' }).getByRole('button', { name: 'Save budget' }).tap();
+  await expect(page.getByRole('alert')).toHaveText('The cap is empty — type a figure');
+  await page.getByRole('dialog', { name: 'Groceries' }).getByRole('button', { name: 'Close' }).tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // The same for the take-home, whose own empty case is worded rather than left to `parseMajor`.
-  await page.getByRole('radiogroup', { name: 'Budget view' }).getByRole('radio', { name: 'Plan' }).tap();
   await page.getByTestId('income-line').tap();
   await page.getByRole('button', { name: 'Save take-home' }).tap();
   await expect(page.getByRole('alert')).toHaveText('The take-home is empty — type a figure');

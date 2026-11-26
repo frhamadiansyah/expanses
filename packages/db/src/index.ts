@@ -283,8 +283,9 @@ export { householdPurchases, type HouseholdPurchase } from './repos/household-pu
 // Joint tax report (joint-net-worth §8.4, task 10): the report's inputs, with a joint group's received rows.
 export { type JointReport, reportInputsFor } from './repos/joint-tax';
 export { MONTH_START_MIN_APP_VERSION, phonesBehindMonthStart } from './sync/month-start';
-export { PAYDAY_MIN_APP_VERSION, phonesBehindPayday } from './sync/until-payday';
-export { paydayColumnsExist, potAdditionIdsOf, saveUntilPayday, setPotAddition, untilPaydayFor, UntilPaydayError, type UntilPaydayRead } from './repos/until-payday';
+export { PAYDAY_MIN_APP_VERSION, PAYDAY_POT_MIN_APP_VERSION, phonesBehindPayday, phonesBehindPaydayPot } from './sync/until-payday';
+export { paydayPotFor, type PaydayPotRead } from './repos/payday-pot';
+export { paydayColumnsExist, potAdditionIdsOf, potSourceColumnExists, saveUntilPayday, setPotAddition, untilPaydayFor, UntilPaydayError, type UntilPaydayRead, type UntilPaydaySave } from './repos/until-payday';
 export { INSTALMENT_SPREAD_MIN_APP_VERSION, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION, SHARED_EVENTS_MIN_APP_VERSION, TRIP_SWITCHES_MIN_APP_VERSION, WEEKLY_BILLS_MIN_APP_VERSION, BUDGET_REPEAT_MIN_APP_VERSION, WEEKLY_STOPS_MIN_APP_VERSION, meetsVersion } from './sync/events/version';
 export { phonesBehindBudgetRepeat, phonesBehindWeeklyBills, phonesBehindWeeklyStops } from './sync/weekly-bills';
 export type { EventInviteDetails } from './sync/invite';

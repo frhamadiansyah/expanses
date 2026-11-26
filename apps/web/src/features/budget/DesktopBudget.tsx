@@ -21,7 +21,7 @@ import { daysLeft, findLine } from './budget-view';
 import { TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { CategoryPeek, TONE_COLOUR } from './CategoryPeek';
-import { useBudgets, useBudgetSheet, useSpendingHistory } from './queries';
+import { useBudgets, useBudgetSheet, useIncomeHistory, useSpendingHistory } from './queries';
 import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { macV2 } from '../../ui/mac-detail';
@@ -118,6 +118,8 @@ export function DesktopBudget() {
   const planReady = useBooks().isSuccess;
   const currency = sheet?.currency ?? planCurrency;
   const history = useSpendingHistory(month, currency);
+  // The take-home sheet's Last month's income and 3-month average, as the phone offers them.
+  const incomeHistory = useIncomeHistory(month, currency);
   const needs = useResolvedNeeds().data;
   // The three tiles: the phone's Essential · Lifestyle · Debts & savings box (`needsPlan`), over the budget's own month.
   const split = useEssentialSplit(monthPeriod(month, monthStart)).data;
@@ -487,7 +489,7 @@ export function DesktopBudget() {
           onClose={() => setOpen(null)}
         />
       )}
-      {open?.kind === 'take-home' && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={planCurrency} ready={planReady} onClose={() => setOpen(null)} />}
+      {open?.kind === 'take-home' && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={planCurrency} ready={planReady} history={incomeHistory} onClose={() => setOpen(null)} />}
     </div>
   );
 }

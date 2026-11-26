@@ -1,12 +1,15 @@
 import { formatMinor } from '@expanses/core';
-import { useEffect, useState } from 'react';
-import { useCategoryMarkColour } from '../categories/CategoryIcon';
-import { SPLIT_COLOURS } from '../essential-split/split-view';
-import { OTHER_COLOUR } from './category-colours';
-import { type FlowNode, INCOME_KEY, type OverviewFlow, PART_ORDER } from './money-flow';
+import { useEffect, useId, useState } from 'react';
+import type { SplitKey } from '../essential-split/split-view';
+import type { FlowNode, OverviewFlow } from './money-flow';
 
-/** Not spent, in both columns: the grey of money that went nowhere. */
-const NOT_SPENT_COLOUR = 'var(--ph-ink-3)';
+/*
+ * The flow's colours, one per bar (owner, 26 Nov 2026): tokens in `ui/native/tokens.css`, each lifted for the dark.
+ * Sources take theirs in order, the salary first; the categories down the right-hand column take theirs in order.
+ */
+const SOURCE_COLOURS = ['--flow-src-1', '--flow-src-2', '--flow-src-3', '--flow-src-4', '--flow-src-5'].map((name) => `var(${name})`);
+const CATEGORY_COLOURS = ['--flow-cat-1', '--flow-cat-2', '--flow-cat-3', '--flow-cat-4', '--flow-cat-5', '--flow-cat-6', '--flow-cat-7', '--flow-cat-8'].map((name) => `var(${name})`);
+const PART_COLOURS: Record<SplitKey, string> = { essential: 'var(--flow-essential)', lifestyle: 'var(--flow-lifestyle)', debtsSavings: 'var(--flow-debts)' };
 
 /** A bar once it has been placed: where it is, and how far down each side the bands have reached. */
 interface Placed {
@@ -21,21 +24,46 @@ interface Placed {
   right: number;
 }
 
-/** Cuts a name to what fits beside a bar, with an ellipsis where it ran out. */
-const fit = (name: string, chars: number) => (name.length > chars ? `${name.slice(0, Math.max(1, chars - 1)).trimEnd()}…` : name);
+/** How wide a piece of text is drawn: measured in the page's own font, or worked out from its length where nothing can measure. */
+type Width = (text: string) => number;
+
+let canvas: HTMLCanvasElement | null = null;
+function textWidth(size: number, weight: number): Width {
+  const guess: Width = (text) => text.length * size * 0.56;
+  if (typeof document === 'undefined') return guess;
+  try {
+    canvas ??= document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) return guess;
+    context.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'}`;
+    return (text) => context.measureText(text).width;
+  } catch {
+    return guess;
+  }
+}
+
+/** Cuts a name to what fits in `room`, with an ellipsis where it ran out; empty when not even a letter does. */
+function fit(name: string, room: number, width: Width): string {
+  if (width(name) <= room) return name;
+  for (let length = name.length - 1; length >= 1; length -= 1) {
+    const cut = `${name.slice(0, length).trimEnd()}…`;
+    if (width(cut) <= room) return cut;
+  }
+  return '';
+}
 
 /**
  * A name in one line, or — where its bar is tall enough for two — broken between words into two, so "Salary, wage, or
  * pay" reads whole beside a tall bar rather than as "Salary, w…". What still does not fit ends in an ellipsis.
  */
-function wrap(name: string, chars: number, twoLines: boolean): string[] {
-  if (name.length <= chars) return [name];
-  if (!twoLines) return [fit(name, chars)];
+function wrap(name: string, room: number, twoLines: boolean, width: Width): string[] {
+  if (width(name) <= room) return [name];
+  if (!twoLines) return [fit(name, room, width)];
   const words = name.split(' ');
   let first = '';
-  while (words.length > 0 && `${first} ${words[0]}`.trim().length <= chars) first = `${first} ${words.shift()}`.trim();
-  if (!first) return [fit(name, chars)];
-  return [first, fit(words.join(' '), chars)];
+  while (words.length > 0 && width(`${first} ${words[0]}`.trim()) <= room) first = `${first} ${words.shift()}`.trim();
+  if (!first) return [fit(name, room, width)];
+  return [first, fit(words.join(' '), room, width)];
 }
 
 /**
@@ -52,13 +80,22 @@ function spreadLabels(centres: readonly number[], step: number, top: number, bot
   return at;
 }
 
+/** A label as laid out: its lines, centred on `y`. */
+interface Label {
+  lines: string[];
+  y: number;
+}
+
 /**
- * The Overview's money flow: four columns of bars with the bands between them, drawn into exactly the size it is given
- * (the donut's), so the card never changes height between Overview, Expense and Income.
+ * The Overview's money flow: three columns of bars — where the money came from, the parts it went to, where it ended —
+ * with the bands between them, drawn into exactly the size it is given (the donut's), so the card never changes height
+ * between Overview, Expense and Income.
  *
- * Plain SVG, as every chart in the app is. A band is one filled shape — a cubic out, a straight edge, a cubic back — so
- * its two ends are exactly the heights of the bars it joins. The parts are drawn in Income page 2's colours, and each
- * category in the colour of the part it mostly counts under, so the right-hand column reads as the parts broken down.
+ * Plain SVG, as every chart in the app is. Money in is money out, so every column runs the whole height: each column is
+ * scaled to fill it with even gaps between its bars, and a band is one filled shape — a cubic out, a straight edge, a
+ * cubic back — whose two ends are the heights it takes on the two bars it joins. Each bar has its own vivid colour and
+ * each band fades from the colour it leaves to the colour it reaches. The bars carry names only: no figures, no shares
+ * (owner, 26 Nov 2026); a bar's accessible name still says both.
  */
 export function FlowChart({
   flow,
@@ -74,80 +111,76 @@ export function FlowChart({
   /** A tap on a category's bar, name or band, on either side. Others, Not spent and the events are nobody's category. */
   onCategory?: (categoryId: string) => void;
 }) {
-  const colourFor = useCategoryMarkColour();
+  const ids = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  // 10.5 rather than 11.5 (owner, 26 Nov 2026): "Salary, wage, or pay" reads in one line, and still well above the smallest.
   const font = 10.5;
-  const perChar = font * 0.56;
-  const bar = 6;
-  const gap = 4;
-  // A title row over Income, and the right-hand names' room.
-  const top = flow.incomeMinor > 0 ? 15 : 3;
+  const measure = textWidth(font, 500);
+  const step = font + 2;
+  const bar = 10;
+  // Room for the top and bottom names to reach half a line past their bars; the space around the chart is the card's.
+  const top = 2;
   const bottom = 2;
-  const rightRoom = Math.min(100, Math.round(width * 0.3));
-  const span = width - rightRoom - bar;
-  const xs = [0, span / 3, (span * 2) / 3, span];
-
-  const scale = Math.min(
-    ...flow.columns.map((nodes) => {
-      const total = nodes.reduce((sum, node) => sum + node.amountMinor, 0);
-      return total > 0 ? (height - top - bottom - (nodes.length - 1) * gap) / total : Number.POSITIVE_INFINITY;
-    }),
-  );
-  if (!Number.isFinite(scale) || scale <= 0) return null;
-
-  const colourOf = (node: FlowNode): string => {
-    switch (node.kind) {
-      case 'source':
-        return node.categoryId ? colourFor(node.categoryId) : OTHER_COLOUR;
-      case 'income':
-        return 'var(--ph-up)';
-      case 'over':
-        return 'var(--ph-warn)';
-      case 'notSpent':
-        return NOT_SPENT_COLOUR;
-      case 'apart':
-        return 'var(--ph-trip)';
-      case 'others':
-        return OTHER_COLOUR;
-      default:
-        return node.part ? SPLIT_COLOURS[node.part] : OTHER_COLOUR;
-    }
-  };
-  const placed = new Map<string, Placed>();
-  const order = new Map<string, number>();
-  flow.columns.forEach((nodes, column) => {
-    let y = top;
-    nodes.forEach((node, index) => {
-      const h = node.amountMinor * scale;
-      placed.set(node.key, { node, column, x: xs[column]!, y, h, colour: colourOf(node), left: 0, right: 0 });
-      order.set(node.key, index);
-      y += h + gap;
-    });
-  });
+  const room = height - top - bottom;
+  // Sources at the left edge, the parts two-fifths across, the ends at the right edge: the parts' names go right of
+  // their bars and the ends' names left of theirs, so they share the widest gap.
+  const xs = [0, Math.round(width * 0.4), width - bar];
+  if (room <= 0 || flow.totalMinor <= 0) return null;
 
   /*
-   * The bands, laid down each side of a bar in the order of the bars they reach, so none crosses another needlessly. A
-   * band is coloured by the part it belongs to: out of a source by the source, into a part by the part, out of a part by
-   * the part.
+   * Each column fills the height: its gaps are even, and its bars share what the gaps leave. The middle column keeps a
+   * slot at its foot as tall as Not spent, the band from the sources passing straight through it to its end.
    */
-  const bands = [...flow.links]
-    .sort((a, b) => (order.get(a.source) ?? 0) - (order.get(b.source) ?? 0) || (order.get(a.target) ?? 0) - (order.get(b.target) ?? 0))
-    .flatMap((link) => {
-      const from = placed.get(link.source);
-      const to = placed.get(link.target);
-      if (!from || !to) return [];
-      const thick = link.amountMinor * scale;
-      const y0 = from.y + from.right;
-      const y1 = to.y + to.left;
-      from.right += thick;
-      to.left += thick;
-      const x0 = from.x + bar;
-      const x1 = to.x;
-      const mid = (x0 + x1) / 2;
-      const d = `M${x0},${y0} C${mid},${y0} ${mid},${y1} ${x1},${y1} L${x1},${y1 + thick} C${mid},${y1 + thick} ${mid},${y0 + thick} ${x0},${y0 + thick} Z`;
-      const colour = from.column === 1 ? to.colour : from.colour;
-      const category = to.node.kind === 'category' ? (to.node.categoryId ?? null) : from.node.kind === 'source' ? (from.node.categoryId ?? null) : null;
-      return [{ key: `${link.source}|${link.target}`, d, colour, category, label: `${from.node.name} to ${to.node.name}: ${formatMinor(link.amountMinor, currency)}` }];
+  const placed = new Map<string, Placed>();
+  const scales = flow.columns.map((nodes, column) => {
+    const slots = nodes.length + (column === 1 && flow.notSpentMinor > 0 ? 1 : 0);
+    const gap = slots > 1 ? Math.min(8, (room * 0.3) / (slots - 1)) : 0;
+    const scale = (room - Math.max(0, slots - 1) * gap) / flow.totalMinor;
+    let y = top;
+    nodes.forEach((node) => {
+      const h = node.amountMinor * scale;
+      placed.set(node.key, { node, column, x: xs[column]!, y, h, colour: '', left: 0, right: 0 });
+      y += h + gap;
     });
+    return scale;
+  });
+  let sourceIndex = 0;
+  let categoryIndex = 0;
+  for (const p of placed.values()) {
+    const node = p.node;
+    p.colour =
+      node.kind === 'source'
+        ? SOURCE_COLOURS[sourceIndex++ % SOURCE_COLOURS.length]!
+        : node.kind === 'over'
+          ? 'var(--flow-over)'
+          : node.kind === 'part'
+            ? PART_COLOURS[node.part ?? 'essential']
+            : node.kind === 'apart'
+              ? 'var(--flow-trip)'
+              : node.kind === 'category'
+                ? CATEGORY_COLOURS[categoryIndex++ % CATEGORY_COLOURS.length]!
+                : node.kind === 'notSpent'
+                  ? 'var(--flow-not-spent)'
+                  : 'var(--flow-others)';
+  }
+
+  // The bands, laid down each side of a bar in the order the flow gives them: top down, so none crosses another needlessly.
+  const bands = flow.links.flatMap((link, index) => {
+    const from = placed.get(link.source);
+    const to = placed.get(link.target);
+    if (!from || !to) return [];
+    const out = link.amountMinor * scales[from.column]!;
+    const into = link.amountMinor * scales[to.column]!;
+    const y0 = from.y + from.right;
+    const y1 = to.y + to.left;
+    from.right += out;
+    to.left += into;
+    const x0 = from.x + bar;
+    const x1 = to.x;
+    const mid = (x0 + x1) / 2;
+    const d = `M${x0},${y0} C${mid},${y0} ${mid},${y1} ${x1},${y1} L${x1},${y1 + into} C${mid},${y1 + into} ${mid},${y0 + out} ${x0},${y0 + out} Z`;
+    const category = to.node.kind === 'category' ? (to.node.categoryId ?? null) : from.node.kind === 'source' ? (from.node.categoryId ?? null) : null;
+    return [{ key: `${link.source}|${link.target}`, gradient: `${ids}-band-${index}`, d, from: from.colour, to: to.colour, category, label: `${from.node.name} to ${to.node.name}: ${formatMinor(link.amountMinor, currency)}` }];
+  });
 
   const press = (categoryId: string | null | undefined) => {
     if (!categoryId || !onCategory) return {};
@@ -165,35 +198,71 @@ export function FlowChart({
     };
   };
 
-  const step = font + 1;
-  const labelYs = (column: number) => {
+  /** A column's names, each in one line or two (when its bar has the height), spread so none sits on another. */
+  const labelsOf = (column: number, room: number): Label[] => {
     const nodes = flow.columns[column]!.map((node) => placed.get(node.key)!);
-    return spreadLabels(
+    const ys = spreadLabels(
       nodes.map((p) => p.y + p.h / 2),
       step,
-      top + font * 0.4,
-      height - bottom - font * 0.4,
+      top + font * 0.5,
+      height - bottom - font * 0.5,
     );
+    return nodes.map((p, i) => ({ lines: wrap(p.node.name, room, p.h >= step * 2 + 2, measure), y: ys[i]! }));
   };
-  const halo = { stroke: 'var(--ph-surface)', strokeWidth: 3, paintOrder: 'stroke' as const, strokeLinejoin: 'round' as const };
-  const sourceYs = labelYs(0);
-  const partNodes = flow.columns[2]!;
-  const partYs = labelYs(2);
-  const targetYs = labelYs(3);
-  const sourceChars = Math.floor((xs[1]! - bar - 8) / perChar);
-  const targetChars = Math.floor((rightRoom - 6) / perChar);
-  const income = placed.get(INCOME_KEY);
+  const between = xs[2]! - xs[1]! - bar - 10;
+  const sourceX = xs[0]! + bar + 5;
+  const narrowSources = labelsOf(0, xs[1]! - bar - 11);
+  // The parts' names right of their bars take at most three-fifths of the gap; the ends' names left of theirs the rest.
+  const partX = xs[1]! + bar + 5;
+  const partLabels = labelsOf(1, between * 0.6);
+  const endX = xs[2]! - 5;
+  const endLabels = labelsOf(2, between).map((label, index): Label => {
+    /*
+     * An end's name that would run into a part's name beside it is cut to the room left, in one line; with too little
+     * room for a word it is left out rather than laid over the other (its bar still says it to a screen reader).
+     */
+    const node = flow.columns[2]![index]!;
+    const clash = partLabels.filter((part) => Math.abs(part.y - label.y) < ((part.lines.length + label.lines.length) * step) / 2);
+    if (clash.length === 0) return label;
+    const partEnd = partX + Math.max(...clash.flatMap((part) => part.lines.map((line) => measure(line))));
+    const shown = fit(node.name, endX - partEnd - 10, measure);
+    // A cut that leaves less than three letters says nothing: left out.
+    return { lines: shown.replace('…', '').length >= 3 ? [shown] : [], y: label.y };
+  });
 
-  /** A name beside a bar: one line, or two when the bar has the height for them, centred on `y`. */
-  const lines = (p: Placed, name: string, chars: number, x: number, y: number) => {
-    const shown = wrap(name, chars, p.h >= step * 2 + 2);
-    return shown.map((line, i) => (
-      <tspan key={i} x={x} y={y + font * 0.35 + (i - (shown.length - 1) / 2) * step}>
-        {line}
-      </tspan>
-    ));
-  };
-  const rect = (p: Placed) => <rect x={p.x} y={p.y} width={bar} height={Math.max(1.5, p.h)} rx={2} fill={p.colour} />;
+  /*
+   * A source's name is kept left of the parts' bars — unless nothing of the parts' column is beside it: a source whose
+   * money goes straight to Not spent ("Freelance & consulting" under the parts) runs on across the empty middle, up to
+   * the end's name beside it or the ends' bars, rather than being cut short at a column with nothing in it there.
+   */
+  const spanOf = (label: Label) => [label.y - (Math.max(1, label.lines.length) * step) / 2, label.y + (Math.max(1, label.lines.length) * step) / 2] as const;
+  const meets = (a: readonly [number, number], b: readonly [number, number]) => a[0] < b[1] && b[0] < a[1];
+  const partBars = flow.columns[1]!.map((node) => placed.get(node.key)!);
+  const sourceLabels = narrowSources.map((label, index): Label => {
+    const node = flow.columns[0]![index]!;
+    if (label.lines.length === 1 && label.lines[0] === node.name) return label;
+    const line = [label.y - step / 2, label.y + step / 2] as const;
+    const blocked =
+      partBars.some((part) => meets(line, [part.y - 2, part.y + part.h + 2])) || partLabels.some((part) => part.lines.length > 0 && meets(line, spanOf(part)));
+    if (blocked) return label;
+    const beside = endLabels.filter((end) => end.lines.length > 0 && meets(line, spanOf(end)));
+    const reach = beside.length > 0 ? endX - Math.max(...beside.flatMap((end) => end.lines.map((l) => measure(l)))) - 10 : xs[2]! - 5;
+    const shown = fit(node.name, reach - sourceX, measure);
+    return shown ? { lines: [shown], y: label.y } : label;
+  });
+
+  const text = (label: Label, x: number, anchor: 'start' | 'end') =>
+    label.lines.length > 0 && (
+      // Plain words, no outline (owner, 26 Nov 2026): the bands' pale fill reads through.
+      <text fontSize={font} fontWeight={500} fill="var(--ph-ink)" textAnchor={anchor}>
+        {label.lines.map((line, i) => (
+          <tspan key={i} x={x} y={label.y + font * 0.35 + (i - (label.lines.length - 1) / 2) * step}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+    );
+  const rect = (p: Placed) => <rect x={p.x} y={p.y} width={bar} height={Math.max(1.5, p.h)} fill={p.colour} />;
   const named = (p: Placed) => `${p.node.name}: ${formatMinor(p.node.amountMinor, currency)}${p.node.percent ? `, ${p.node.percent}` : ''}`;
 
   return (
@@ -206,61 +275,49 @@ export function FlowChart({
       aria-label={`Money flow: ${formatMinor(flow.incomeMinor, currency)} in, ${formatMinor(flow.spentMinor + flow.apartMinor, currency)} out`}
       data-testid="flow-chart"
     >
+      <defs>
+        {bands.map((band) => (
+          <linearGradient key={band.gradient} id={band.gradient} x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0%" style={{ stopColor: band.from }} />
+            <stop offset="100%" style={{ stopColor: band.to }} />
+          </linearGradient>
+        ))}
+      </defs>
       {bands.map((band) => (
-        <path key={band.key} d={band.d} fill={band.colour} fillOpacity={0.25} aria-label={band.label} data-testid={`flow-band-${band.key}`} {...press(band.category)} />
+        <path
+          key={band.key}
+          d={band.d}
+          fill={`url(#${band.gradient})`}
+          style={{ fillOpacity: 'var(--flow-band-opacity)' }}
+          aria-label={band.label}
+          data-testid={`flow-band-${band.key}`}
+          {...press(band.category)}
+        />
       ))}
       {flow.columns[0]!.map((node, index) => {
         const p = placed.get(node.key)!;
         return (
           <g key={node.key} data-testid={`flow-source-${node.key}`} aria-label={named(p)} {...press(node.categoryId)}>
             {rect(p)}
-            {/* Over the band it starts, haloed in the surface so it reads through it. */}
-            <text fontSize={font} fontWeight={600} fill="var(--ph-ink)" {...halo}>
-              {lines(p, node.name, sourceChars, p.x + bar + 4, sourceYs[index]!)}
-            </text>
+            {text(sourceLabels[index]!, sourceX, 'start')}
           </g>
         );
       })}
-      {flow.columns[1]!.map((node) => {
-        const p = placed.get(node.key)!;
-        return (
-          <g key={node.key} data-testid={`flow-middle-${node.key}`} aria-label={named(p)}>
-            {rect(p)}
-            {node.kind === 'over' && (
-              // Under the sources, where nothing comes in: what went out past the income, said in the warning colour.
-              <text x={p.x - 4} y={Math.max(p.y + p.h / 2, p.y + font) + font * 0.35} textAnchor="end" fontSize={font} fontWeight={600} fill="var(--ph-warn)" {...halo}>
-                {fit('Over income', Math.floor((p.x - 6) / perChar))}
-              </text>
-            )}
-          </g>
-        );
-      })}
-      {income && (
-        <text x={income.x + bar / 2} y={top - 4} textAnchor="middle" fontSize={font} fontWeight={600} fill="var(--ph-ink)">
-          Income
-        </text>
-      )}
-      {partNodes.map((node, index) => {
+      {flow.columns[1]!.map((node, index) => {
         const p = placed.get(node.key)!;
         return (
           <g key={node.key} data-testid={`flow-part-${node.key}`} aria-label={named(p)}>
             {rect(p)}
-            {node.percent && (
-              <text x={p.x - 4} y={partYs[index]! + font * 0.35} textAnchor="end" fontSize={font} fontWeight={600} fill="var(--ph-ink)" className="tabular" {...halo}>
-                {node.percent}
-              </text>
-            )}
+            {text(partLabels[index]!, partX, 'start')}
           </g>
         );
       })}
-      {flow.columns[3]!.map((node, index) => {
+      {flow.columns[2]!.map((node, index) => {
         const p = placed.get(node.key)!;
         return (
           <g key={node.key} data-testid={`flow-target-${node.key}`} aria-label={named(p)} {...press(node.kind === 'category' ? node.categoryId : null)}>
             {rect(p)}
-            <text fontSize={font} fill="var(--ph-ink-2)">
-              {lines(p, node.name, targetChars, p.x + bar + 5, targetYs[index]!)}
-            </text>
+            {text(endLabels[index]!, endX, 'end')}
           </g>
         );
       })}
@@ -287,39 +344,19 @@ function useShownSize(element: HTMLElement | null): { width: number; height: num
 }
 
 /**
- * Cashflow's Overview page: the money flow, a line naming the parts' colours, and — when more went out than came in —
- * a line saying by how much. It keeps the donut's own shape (400 by 290), so the card is the same height on every tab
- * and page; the flow takes whatever of it the two lines leave.
+ * Cashflow's Overview page: the money flow alone, no legend and no line under it — the bars are named, and an
+ * Overspent bar says when more went out than came in (owner, 26 Nov 2026). It keeps the donut's own shape (400 by 290),
+ * so the card is the same height on every tab and page.
  */
 export function OverviewFlowPage({ flow, currency, onCategory }: { flow: OverviewFlow | null; currency: string; onCategory?: (categoryId: string) => void }) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const size = useShownSize(frame);
-  const parts = flow?.columns[2] ?? [];
-  const legend = [
-    ...PART_ORDER.filter((part) => parts.some((node) => node.part === part)).map((part) => ({ key: part, label: parts.find((node) => node.part === part)!.name, colour: SPLIT_COLOURS[part] })),
-    ...(parts.some((node) => node.kind === 'notSpent') ? [{ key: 'notSpent', label: 'Not spent', colour: NOT_SPENT_COLOUR }] : []),
-  ];
   return (
     // The card around it answers Enter and Space by folding its list; a bar's own keys stay the bar's.
     <div className="flex aspect-[400/290] w-full flex-col" data-testid="overview-flow" onKeyDown={(event) => event.stopPropagation()}>
       <div ref={setFrame} className="min-h-0 flex-1 overflow-hidden">
         {flow && size && <FlowChart flow={flow} currency={currency} width={size.width} height={size.height} onCategory={onCategory} />}
       </div>
-      {legend.length > 0 && (
-        <p className="mt-[6px] flex flex-wrap justify-center gap-x-[10px] gap-y-[2px] text-[11.5px] leading-[15px] text-[var(--ph-ink-3)]" data-testid="overview-legend">
-          {legend.map((item) => (
-            <span key={item.key} className="inline-flex items-center gap-[4px] whitespace-nowrap">
-              <i aria-hidden className="block h-[8px] w-[8px] rounded-full" style={{ background: item.colour }} />
-              {item.label}
-            </span>
-          ))}
-        </p>
-      )}
-      {flow && flow.overMinor > 0 && (
-        <p className="mt-[2px] text-center text-[12px] leading-[16px] text-[var(--ph-warn)]" data-testid="overview-over">
-          {flow.incomeMinor > 0 ? `Spent ${formatMinor(flow.overMinor, currency)} more than earned` : `No income recorded · ${formatMinor(flow.overMinor, currency)} spent`}
-        </p>
-      )}
     </div>
   );
 }

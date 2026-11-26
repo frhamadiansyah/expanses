@@ -1,6 +1,6 @@
 import type { BudgetLine } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { daysLeft, historyOf, noBudgetRows, planSplit, spendingView, splitSheetView, uncoveredMinor } from './budget-view';
+import { budgetedLines, daysLeft, historyOf, noBudgetRows, planSplit, spendingView, splitSheetView, uncoveredMinor } from './budget-view';
 
 function line(id: string, ownMinor: number, capMinor: number | null, children: BudgetLine[] = []): BudgetLine {
   const totalMinor = children.reduce((total, child) => total + child.totalMinor, ownMinor);
@@ -113,6 +113,13 @@ describe('noBudgetRows', () => {
 });
 
 describe('historyOf', () => {
+  it('leaves a month with nothing kept in it out of the average', () => {
+    const months = [[line('food', 4_800_000, null)], [], []];
+    expect(historyOf(months, 'IDR', [true, false, false]).get('food')).toEqual({ lastMinor: 4_800_000, averageMinor: 4_800_000 });
+    expect(historyOf(months, 'IDR', [true, true, false]).get('food')).toEqual({ lastMinor: 4_800_000, averageMinor: 2_400_000 });
+    expect(historyOf(months, 'IDR', [false, false, false]).get('food')).toEqual({ lastMinor: 4_800_000, averageMinor: 0 });
+  });
+
   it('reads last month and the three-month average, rounded up to a whole unit', () => {
     const months = [[line('food', 1_000, null)], [line('food', 2_000, null)], [line('food', 1_001, null)]];
     expect(historyOf(months, 'USD').get('food')).toEqual({ lastMinor: 1_000, averageMinor: 1_400 });
@@ -186,5 +193,14 @@ describe('the Essential and lifestyle sheet', () => {
     const view = splitSheetView({ spendingActualMinor: 200_000, essentialActualMinor: 250_000, lifestyleActualMinor: -50_000, debtsSavingsActualMinor: 0, cashbackActualMinor: 0 });
     expect(view.rows.map((row) => row.percent)).toEqual(['125%', '-25%', '0%']);
     expect(view.bar).toEqual({ essential: 100, lifestyle: 0, debtsSavings: 0 });
+  });
+});
+
+describe('the Budgeted rows', () => {
+  it('lists every budgeted category on its own row, whatever its depth, the most used first', () => {
+    const food = line('Food', 0, 3_000_000, [line('Groceries', 1_000_000, 800_000), line('Restaurants', 500_000, null)]);
+    const transport = line('Transport', 200_000, 1_000_000);
+    const care = line('Care', 0, null, [line('Hair', 100_000, null), line('Gym', 300_000, 250_000)]);
+    expect(budgetedLines([food, transport, care]).map((row) => row.id)).toEqual(['Groceries', 'Gym', 'Food', 'Transport']);
   });
 });

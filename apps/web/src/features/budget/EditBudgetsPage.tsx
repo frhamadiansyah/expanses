@@ -17,7 +17,7 @@ import { useCategoryMarks } from './budget-rows';
 import type { SpendHistory } from './budget-view';
 import { basisOfRow, changesOf, editGroups, type EditRow, type EditState, fillFromLastMonth, initialState, isDirty, keptOf, liveCapsTotal, type RowState, rowStateOf, switchRow, typedCaps } from './edit-budgets-model';
 import { BUDGET_UNITS, type BudgetUnit, repeatOfUnit, unitWord } from './frequency-form';
-import { useBudgetMonth, useBudgets, useBudgetSheet, useSpendingHistory } from './queries';
+import { useBudgetMonth, useBudgets, useBudgetSheet, useIncomeHistory, useSpendingHistory } from './queries';
 import { keptWarning, type ShareBase } from './share-form';
 import { selectFigure } from '../../lib/caret';
 import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
@@ -48,6 +48,7 @@ export function EditBudgetsPage() {
   // A day or a week is counted in this month's days (Budget C): the Budgeted figure says what the month will hold.
   const calendar = useBudgetMonth(month).data ?? null;
   const history = useSpendingHistory(month, currency);
+  const incomeHistory = useIncomeHistory(month, currency);
   const markOf = useCategoryMarks(useAccounts().data ?? []);
 
   const groups = useMemo(() => (sheet ? editGroups(sheet.lines) : []), [sheet]);
@@ -260,7 +261,7 @@ export function EditBudgetsPage() {
               })}
             </section>
           ))}
-        {takeHomeOpen && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={currency} ready={ready} onClose={() => setTakeHomeOpen(false)} />}
+        {takeHomeOpen && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={currency} ready={ready} history={incomeHistory} onClose={() => setTakeHomeOpen(false)} />}
       </div>
     );
   }

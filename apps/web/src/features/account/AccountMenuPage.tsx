@@ -172,14 +172,15 @@ function PhoneAccountPage() {
         ]}
       </InsetGroup>
 
-      {/* On a wide screen the page itself is Settings, so this group is its General part (as a Mac Settings window names it). */}
-      <InsetGroup header={phone ? 'Settings' : 'General'}>{rows(SETTINGS_ITEMS.filter((item) => (item.to !== '/settings/capture' || isPhoneApp()) && (item.to !== '/settings/widget' || hasWidget())))}</InsetGroup>
-
       {MORE_GROUPS.map((group) => (
         <InsetGroup key={group.title} header={group.title}>
           {rows(group.items)}
         </InsetGroup>
       ))}
+
+      {/* Last (owner, 26 Nov 2026): Money, Cards and Work it out are opened far more often than the settings. On a wide
+          screen the page itself is Settings, so this group is its General part (as a Mac Settings window names it). */}
+      <InsetGroup header={phone ? 'Settings' : 'General'}>{rows(SETTINGS_ITEMS.filter((item) => (item.to !== '/settings/capture' || isPhoneApp()) && (item.to !== '/settings/widget' || hasWidget())))}</InsetGroup>
 
       {adding && (
         <AddWorkspaceSheet

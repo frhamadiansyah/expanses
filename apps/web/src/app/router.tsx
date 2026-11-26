@@ -300,6 +300,7 @@ const routeTree = rootRoute.addChildren([
     },
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/budget', component: BudgetPage, validateSearch: budgetSearch }),
+  // The Mac's Edit plan panel (option B); the phone plans on Budget's Plan tab.
   createRoute({ getParentRoute: () => rootRoute, path: '/budget/edit', component: EditBudgetsPage, validateSearch: budgetSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/bills', component: RecurringPage, validateSearch: fromSearch }),
   createRoute({ getParentRoute: () => rootRoute, path: '/bills/yearly', component: YearlyBillsPage, validateSearch: fromSearch }),

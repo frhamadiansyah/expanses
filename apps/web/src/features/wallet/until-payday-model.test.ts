@@ -68,7 +68,7 @@ describe('the pot’s rows', () => {
   });
 
   it('add up as the pot reads them: bills and trips left out, the side income kept apart', () => {
-    const read = untilPayday({ today: '2026-11-26', settings: { day: 25, weekend: 'before', potMinor: 3_000_000, leaveOutBills: true, leaveOutEvents: true }, rows, added: [] });
+    const read = untilPayday({ today: '2026-11-26', settings: { day: 25, weekend: 'before', potMinor: 3_000_000, potSource: 'manual', leaveOutBills: true, leaveOutEvents: true }, rows, added: [] });
     expect(read.spentMinor).toBe(200_000);
     expect(read.sideIncome.map((row) => row.earnedMinor)).toEqual([600_000]);
     expect(spentByCategory(read.counted as typeof rows)).toEqual([{ key: 'groceries', categoryId: 'groceries', name: 'Groceries', totalMinor: 200_000 }]);

@@ -51,7 +51,7 @@ export async function openEditBudgets(page: Page): Promise<Locator> {
   return screen;
 }
 
-/** A category's field on Edit budgets: a root with sub-categories is "All <root>" there. */
+/** A category's field on the Mac's Edit plan panel: a root with sub-categories is "All <root>" there. */
 export async function capField(screen: Locator, option: string): Promise<{ field: Locator; label: string }> {
   const name = plain(option);
   // The rows arrive once the month's sheet and its budgets are read; asked before then, every label is missing.
@@ -61,14 +61,48 @@ export async function capField(screen: Locator, option: string): Promise<{ field
   return { field: screen.getByLabel(label, { exact: true }), label };
 }
 
-/** Opens a parent's drawer on the Spending tab, if it is not open already; on a wide screen, unfolds its group. */
+/** The Plan tab (owner, 26 Nov 2026): the plan for every month, where budgets are set now that Edit budgets is gone. */
+export async function openPlan(page: Page) {
+  await page.keyboard.press('Escape');
+  await budgetTab(page, 'Plan');
+  await expect(page.getByTestId('take-home-card')).toBeVisible();
+}
+
+/** Plan › ＋ Add: every spending category, the whole tree open. */
+export async function openAddBudget(page: Page): Promise<Locator> {
+  await openPlan(page);
+  await page.getByTestId('add-budget-open').click();
+  const sheet = page.getByRole('dialog', { name: 'Add a budget' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** A category's row in ＋ Add a budget: a parent by its name, a child as "— Groceries" or "Groceries". */
+export function addRow(sheet: Locator, option: string): Locator {
+  return sheet.getByTestId(`add-row-${plain(option)}`);
+}
+
+/** A category's budget sheet, opened from Plan › ＋ Add — empty for one with no budget yet. */
+export async function openCapFromAdd(page: Page, option: string): Promise<Locator> {
+  const sheet = await openAddBudget(page);
+  await addRow(sheet, option).click();
+  const cap = page.getByRole('dialog', { name: plain(option) });
+  await expect(cap).toBeVisible();
+  return cap;
+}
+
+/** Opens a parent's drawer on the Spending tab, if one is drawn and not open already; on a wide screen, unfolds its group. */
 export async function openDrawer(page: Page, parent: string) {
   if (await deskBudget(page)) {
     const fold = page.getByRole('button', { name: `Unfold ${parent}`, exact: true });
     if (await fold.isVisible()) await fold.click();
     return;
   }
+  await budgetTab(page, 'Spending');
+  // Every budget has its own row now (owner, 26 Nov 2026): a drawer is opened only where one is still drawn.
+  await expect(page.getByTestId('left-to-spend')).toBeVisible();
   const drawer = page.getByTestId(`drawer-${parent}`);
+  if ((await drawer.count()) === 0) return;
   if ((await drawer.getAttribute('aria-expanded')) !== 'true') await drawer.click();
 }
 
@@ -84,8 +118,9 @@ export interface CapInput {
 }
 
 /**
- * Sets one cap and saves it: on Edit budgets, or — for one month alone — on the category's own sheet, which only a cap
- * that already exists offers. Back on the Budget page when it returns.
+ * Sets one cap and saves it: from Plan › ＋ Add and the category's budget sheet (on the Mac, Edit plan's panel), or —
+ * for one month alone — on the category's own sheet from Spending, which only a cap that already exists offers. Back
+ * on the Spending tab (the Mac's Budget page) when it returns.
  */
 export async function addCap(page: Page, input: CapInput) {
   if (input.thisMonthOnly) {
@@ -96,21 +131,40 @@ export async function addCap(page: Page, input: CapInput) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     return;
   }
-  const screen = await openEditBudgets(page);
-  const { field, label } = await capField(screen, input.option);
-  await screen.getByLabel(`${label} every`).selectOption(input.every ?? 'monthly');
+  if (await deskBudget(page)) {
+    // The Mac (option B): Edit plan's panel, one box a row, Save budgets at its foot.
+    const screen = await openEditBudgets(page);
+    const { field, label } = await capField(screen, input.option);
+    await screen.getByLabel(`${label} every`).selectOption(input.every ?? 'monthly');
+    if (input.typed) {
+      await field.click();
+      await field.clear();
+      await field.pressSequentially(input.amount, { delay: 30 });
+    } else await field.fill(input.amount);
+    await page.getByRole('button', { name: 'Save budgets' }).click();
+    await expect(page.getByTestId('edit-budgets')).toHaveCount(0);
+    await expect(page.getByTestId('budget-page')).toBeVisible();
+    return;
+  }
+  const sheet = await openCapFromAdd(page, input.option);
+  // A budget set as a % opens on %; the figure here is an amount.
+  if ((await sheet.getByLabel('Share', { exact: true }).count()) > 0) await sheet.getByRole('radio', { name: 'Amount' }).click();
+  const field = sheet.getByLabel('Cap', { exact: true });
   if (input.typed) {
     await field.click();
     await field.clear();
     await field.pressSequentially(input.amount, { delay: 30 });
   } else await field.fill(input.amount);
-  await page.getByRole('button', { name: 'Save budgets' }).click();
-  await expect(page.getByTestId('edit-budgets')).toHaveCount(0);
+  await sheet.getByLabel('Every', { exact: true }).selectOption(input.every ?? 'monthly');
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Back on Spending, where Edit budgets used to return to.
+  await budgetTab(page, 'Spending');
   await expect(page.getByTestId('budget-page')).toBeVisible();
 }
 
 /**
- * Sets a cap on a category from Edit budgets, and waits for its sheet to read it back.
+ * Sets a cap on a category from Plan › ＋ Add, and waits for its sheet to read it back.
  *
  * The sheet closes once the write is stored; the page's own re-read is a second round trip, and on a loaded machine
  * it can answer with the plan as it was. So the walk waits for the fast path and, failing that, reloads — safe,
@@ -161,4 +215,13 @@ export async function openCapOf(page: Page, option: string): Promise<Locator> {
   const sheet = page.getByRole('dialog', { name });
   await expect(sheet).toBeVisible();
   return sheet;
+}
+
+/** Sets a category's budget as a % from Plan › ＋ Add: of its parent's budget when that has one, else of take-home. */
+export async function addShare(page: Page, option: string, percent: string) {
+  const sheet = await openCapFromAdd(page, option);
+  await sheet.getByRole('radio', { name: '%' }).click();
+  await sheet.getByLabel('Share', { exact: true }).fill(percent);
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 }

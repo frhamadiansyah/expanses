@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
+import { addBill } from './debt-plan';
 import { pickView } from './wallet';
 
 /*
@@ -108,9 +109,12 @@ test('Wallet opens on Balance, swipes to Until payday, and Add to the pot raises
   await shot(page, '2a-wallet-until-payday-first-day');
 
   // A tap opens its own page: today, spent since payday against the pot, the side income kept apart.
+  // The box keeps its size on the way in (owner, 26 Nov 2026): the page's box is as tall as Wallet's was.
+  const walletHeight = (await box.boundingBox())!.height;
   await hero.click();
   await expect(page).toHaveURL(/\/wallet\/payday$/);
   await expect(page.getByRole('heading', { name: 'Until payday' })).toBeVisible();
+  expect(Math.abs((await page.getByTestId('payday-box').boundingBox())!.height - walletHeight)).toBeLessThan(1);
   await expect(page.getByTestId('payday-today-row')).toHaveCount(1);
   await expect(page.getByTestId('payday-today-row')).toContainText('Kopi');
   await expect(page.getByTestId('payday-spent-row')).toHaveCount(1);
@@ -178,7 +182,10 @@ test('the screens of a period under way', async ({ page }) => {
   await page.getByLabel('On a weekend').selectOption('same');
   await page.getByLabel('Pot each payday').fill('3000000');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/wallet\/payday$/);
   await page.goto('/wallet');
+  // The box is the grid's alone.
+  await pickView(page, 'Grid');
   const box = page.getByTestId('wallet-box');
   await box.getByRole('button', { name: 'Page 2 of 2: Until payday' }).click();
   await expect(box.getByTestId('payday-hero')).toBeInViewport();
@@ -187,4 +194,65 @@ test('the screens of a period under way', async ({ page }) => {
   await box.getByTestId('payday-hero').click();
   await expect(page.getByTestId('payday-side-row')).toHaveCount(1);
   await shot(page, '3-until-payday-page');
+});
+
+/*
+ * An Automatic pot (0137): left after the plan — the take-home less debt payments, goals and the bills due this pay
+ * period. On 10 Dec 2026, paid on the 25th (the Friday before a weekend), the period is 25 Nov – 24 Dec and the last one
+ * 23 Oct – 24 Nov: one salary of 8.000.000 in it, and no take-home typed, so that is the take-home. Internet, 300.000 on
+ * the 1st, is due inside the period. Invented figures.
+ */
+test('Automatic works the pot out from the plan, hides Exclude bills, and lists what it is made of', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2026-12-10T10:00:00'));
+  await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '20000000', opened: '2026-10-01' });
+  await page.goto('/transactions');
+  const salary = (date: string) => addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'BCA Tahapan', category: 'Salary, wage, or pay', amount: '8000000', date });
+  await salary('2026-10-23');
+  await salary('2026-11-25');
+  await addTransaction(page, { description: 'Pasar', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '200000', date: '2026-12-05' });
+  await addBill(page, { name: 'Internet', amount: '300000', outDay: '1' });
+
+  await page.goto('/wallet/payday/settings');
+  await page.getByLabel('Payday', { exact: true }).selectOption('25');
+  // Manual first: the typed pot and both switches.
+  await expect(page.getByLabel('Pot', { exact: true })).toHaveValue('manual');
+  await expect(page.getByLabel('Pot each payday')).toBeVisible();
+  await expect(page.getByTestId('payday-leave-out-bills')).toBeVisible();
+  await page.getByLabel('Pot', { exact: true }).selectOption('automatic');
+
+  // Automatic: no amount to type, no Exclude bills, and what the pot is made of.
+  await expect(page.getByLabel('Pot each payday')).toHaveCount(0);
+  await expect(page.getByTestId('payday-leave-out-bills')).toHaveCount(0);
+  await expect(page.getByTestId('payday-leave-out-events')).toBeChecked();
+  await expect(page.getByText('Bills are taken off the pot up front.', { exact: false })).toBeVisible();
+  const takeHome = page.getByTestId('payday-pot-take-home');
+  await expect(takeHome).toContainText(grouped(8_000_000));
+  await expect(takeHome).toContainText("From last pay period's income");
+  await expect(page.getByTestId('payday-pot-debt')).toContainText('Debt payments');
+  await expect(page.getByTestId('payday-pot-goals')).toContainText('Goals');
+  await expect(page.getByTestId('payday-pot-bills')).toContainText(`− ${grouped(300_000)}`);
+  await expect(page.getByTestId('payday-pot-total')).toContainText(grouped(7_700_000));
+  await shot(page, '6-settings-automatic');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  // Back on the page: what is left of the worked-out pot, and at its foot what the pot is made of, each row opening the Plan tab.
+  await expect(page).toHaveURL(/\/wallet\/payday$/);
+  await expect(page.getByTestId('payday-hero').getByTestId('payday-left')).toContainText(grouped(7_500_000));
+  await expect(page.getByTestId('payday-spent-of')).toHaveText(`${grouped(200_000)} of ${grouped(7_700_000)}`);
+  await expect(page.getByTestId('payday-pot-foot-total')).toHaveText(grouped(7_700_000));
+  await expect(page.getByText('Pot · automatic')).toBeVisible();
+  await expect(page.getByTestId('payday-pot-total')).toHaveCount(0);
+  const bills = page.getByTestId('payday-pot-bills');
+  await bills.scrollIntoViewIfNeeded();
+  await shot(page, '7-until-payday-pot-foot');
+  await bills.click();
+  await expect(page).toHaveURL(/\/budget\?tab=plan$/);
+  await expect(page.getByRole('radiogroup', { name: 'Budget view' }).getByRole('radio', { name: 'Plan' })).toHaveAttribute('aria-checked', 'true');
+
+  // Back in the settings, Automatic is kept; Manual again shows the amount field, empty, since none was ever typed.
+  await page.goto('/wallet/payday/settings');
+  await expect(page.getByLabel('Pot', { exact: true })).toHaveValue('automatic');
+  await page.getByLabel('Pot', { exact: true }).selectOption('manual');
+  await expect(page.getByLabel('Pot each payday')).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 });

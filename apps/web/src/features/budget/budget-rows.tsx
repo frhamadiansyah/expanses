@@ -65,89 +65,6 @@ export function useCategoryMarks(accounts: readonly AccountRow[]) {
 
 type Mark = ReturnType<ReturnType<typeof useCategoryMarks>>;
 
-/** A two-line figure at a row's end: the amount, and a small line under it. */
-function Stacked({ minor, currency, under, warn = false }: { minor: number; currency: string; under: ReactNode; warn?: boolean }) {
-  return (
-    <span className="block text-right">
-      <Money minor={minor} currency={currency} />
-      <span className={cx('block text-[12.5px] leading-[16px]', warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink-3)]')}>{under}</span>
-    </span>
-  );
-}
-
-/**
- * Under a row's name: the bar, and for a budget by days or weeks (Budget C) first the short line saying how it repeats —
- * "100.000 a week". Every other row keeps its bar alone, exactly as before.
- */
-function UnderName({ repeat, bar }: { repeat?: string | null; bar: ReactNode }) {
-  if (!repeat) return bar;
-  return (
-    <>
-      <span className="block truncate" data-testid="budget-repeat">
-        {repeat}
-      </span>
-      <span className="mt-[4px] block">{bar}</span>
-    </>
-  );
-}
-
-/** A line past its cap: what it spent, and by how much it is over. */
-export function OverRow({
-  line,
-  mark,
-  currency,
-  repeat,
-  onOpen,
-  position,
-}: GroupChild & { line: BudgetLine; mark: Mark; currency: string; repeat?: string | null; onOpen: () => void }) {
-  return (
-    <InsetRow
-      position={position}
-      testId={`line-${line.name}`}
-      icon={mark.icon}
-      iconColour={mark.colour}
-      title={line.name}
-      subtitle={<UnderName repeat={repeat} bar={<UseBar share={2} />} />}
-      value={<Stacked minor={line.totalMinor} currency={currency} under={<>over by <Money minor={line.overMinor} currency={currency} /></>} warn />}
-      valueTone="ink"
-      chevron={false}
-      onClick={onOpen}
-      label={`${line.name}, over by ${bareFigure(line.overMinor, currency)}`}
-    />
-  );
-}
-
-/** A capped line: its bar, and what is left of the cap. */
-export function CappedRow({
-  line,
-  mark,
-  title,
-  depth = 0,
-  currency,
-  repeat,
-  onOpen,
-  position,
-}: GroupChild & { line: BudgetLine; mark: Mark | null; title?: string; depth?: number; currency: string; repeat?: string | null; onOpen: () => void }) {
-  const cap = line.capMinor ?? 0;
-  const share = cap > 0 ? line.totalMinor / cap : line.totalMinor > 0 ? 2 : 0;
-  return (
-    <InsetRow
-      position={position}
-      testId={`line-${line.name}`}
-      depth={depth}
-      icon={mark?.icon}
-      iconColour={mark?.colour}
-      title={title ?? line.name}
-      subtitle={<UnderName repeat={repeat} bar={<UseBar share={share} />} />}
-      value={<Stacked minor={cap - line.totalMinor} currency={currency} under={`left of ${bareFigure(cap, currency)}`} />}
-      valueTone="ink"
-      chevron={false}
-      onClick={onOpen}
-      label={`${title ?? line.name}, ${bareFigure(cap - line.totalMinor, currency)} left of ${bareFigure(cap, currency)}`}
-    />
-  );
-}
-
 /** The ⓘ beside a label, which shows its explanation under the row. */
 export function InfoButton({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
   return (
@@ -206,5 +123,54 @@ export function FigureRow({
       </div>
       {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
+  );
+}
+
+/**
+ * A budgeted category on the Spending tab (owner, 26 Nov 2026): its own icon and name, what was spent of its budget in
+ * grey under the name (after how it repeats, for a budget by days or weeks), and on the right what is left — or how far
+ * over, in the warn colour.
+ */
+export function BudgetedRow({
+  line,
+  mark,
+  currency,
+  repeat,
+  onOpen,
+  position,
+}: GroupChild & { line: BudgetLine; mark: Mark; currency: string; repeat?: string | null; onOpen: () => void }) {
+  const cap = line.capMinor ?? 0;
+  const left = cap - line.totalMinor;
+  const spentOf = `${bareFigure(line.totalMinor, currency)} of ${bareFigure(cap, currency)}`;
+  return (
+    <InsetRow
+      position={position}
+      testId={`line-${line.name}`}
+      icon={mark.icon}
+      iconColour={mark.colour}
+      title={line.name}
+      subtitle={
+        <>
+          {repeat && (
+            <span className="block truncate" data-testid="budget-repeat">
+              {repeat}
+            </span>
+          )}
+          <span className="block truncate" data-testid="spent-of">
+            {spentOf}
+          </span>
+        </>
+      }
+      value={
+        left < 0 ? (
+          <span className="text-[var(--ph-warn)]">{bareFigure(-left, currency)} over</span>
+        ) : (
+          <span className="text-[var(--ph-ink)]">{bareFigure(left, currency)} left</span>
+        )
+      }
+      valueTone="ink"
+      onClick={onOpen}
+      label={`${line.name}, ${bareFigure(Math.abs(left), currency)} ${left < 0 ? 'over' : 'left'}, ${spentOf}`}
+    />
   );
 }

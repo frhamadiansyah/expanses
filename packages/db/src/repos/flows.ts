@@ -23,7 +23,17 @@ export interface MonthFlow {
   debtPaymentsMinor: number;
 }
 
+/**
+ * One debt's part of the period's debt payments: a loan paid down (principal with the interest paid in the same go),
+ * or a card instalment billed in the period. Together they add up to `debtPaymentsMinor`.
+ */
+export type DebtPaymentLine =
+  | { kind: 'loan'; accountId: string; minor: number }
+  | { kind: 'instalment'; planId: string; cardAccountId: string; description: string; months: number; firstBilledMonth: string; minor: number };
+
 export interface PeriodFlowsResult extends PeriodFlows {
+  /** What `debtPaymentsMinor` is made of, a line per loan and per card instalment plan. */
+  debtPaymentLines: DebtPaymentLine[];
   from: string;
   to: string;
   byMonth: MonthFlow[];
@@ -56,6 +66,8 @@ interface TransactionRoll {
   intoSavingsMinor: number;
   /** True when everyday money funded it, so a move between two savings pots counts nothing. */
   fromSpendingMoney: boolean;
+  /** The loan it paid down, when it paid one. */
+  loanAccountId?: string;
 }
 
 /**
@@ -224,7 +236,10 @@ export async function periodFlows(
     const roll: TransactionRoll =
       perTransaction.get(row.transactionId) ??
       { month, principalMinor: 0, interestMinor: 0, touchesHomeLoan: false, intoSavingsMinor: 0, fromSpendingMoney: false };
-    if (row.subtype === 'loan' && row.amountBaseMinor > 0) roll.principalMinor += read;
+    if (row.subtype === 'loan' && row.amountBaseMinor > 0) {
+      roll.principalMinor += read;
+      roll.loanAccountId ??= row.accountId;
+    }
     if (interest.has(row.accountId)) roll.interestMinor += displayAmount('expense', read);
     if (homeLoans.has(row.accountId)) roll.touchesHomeLoan = true;
     if (row.kind === 'asset' && isSavingsDestination(row.accountId, row.subtype)) roll.intoSavingsMinor += read;
@@ -255,6 +270,8 @@ export async function periodFlows(
   const tradeTransactions = new Set(tradeRows.map((trade) => trade.transactionId).filter((id): id is string => id !== null));
 
   let debtPaymentsMinor = 0;
+  const loanLines = new Map<string, number>();
+  const planLines = new Map<string, Extract<DebtPaymentLine, { kind: 'instalment' }>>();
   let nonMortgageDebtPaymentsMinor = 0;
   let debtPrincipalMinor = 0;
   let putAwayMinor = 0;
@@ -264,6 +281,7 @@ export async function periodFlows(
       // Interest only counts as a debt payment when the same transaction also pays down a loan.
       const total = roll.principalMinor + roll.interestMinor;
       debtPaymentsMinor += total;
+      if (roll.loanAccountId) loanLines.set(roll.loanAccountId, (loanLines.get(roll.loanAccountId) ?? 0) + total);
       if (!roll.touchesHomeLoan) nonMortgageDebtPaymentsMinor += total;
       const bucket = byMonth.get(roll.month);
       if (bucket) bucket.debtPaymentsMinor += total;
@@ -355,6 +373,17 @@ export async function periodFlows(
       if (!bucket) continue;
       const billed = intoRead(plan.monthlyMinor, `${month}-01`);
       debtPaymentsMinor += billed;
+      const line = planLines.get(plan.id) ?? {
+        kind: 'instalment' as const,
+        planId: plan.id,
+        cardAccountId: plan.cardAccountId,
+        description: plan.description,
+        months: plan.months,
+        firstBilledMonth: plan.firstBilledMonth,
+        minor: 0,
+      };
+      line.minor += billed;
+      planLines.set(plan.id, line);
       nonMortgageDebtPaymentsMinor += billed;
       // A plan books no interest of its own, and the purchase was spent in the month it happened, so the
       // whole instalment sits outside this period's spending.
@@ -378,6 +407,7 @@ export async function periodFlows(
     spendingMinor: totals.spendingMinor,
     lifestyleSpendingMinor,
     debtPaymentsMinor,
+    debtPaymentLines: [...[...loanLines].map(([accountId, minor]) => ({ kind: 'loan' as const, accountId, minor })), ...planLines.values()],
     nonMortgageDebtPaymentsMinor,
     debtPrincipalMinor,
     putAwayMinor,

@@ -13,7 +13,7 @@ import { BUDGET_UNITS, type BudgetUnit, isWeeksUnit, perMonthPreview, repeatOfUn
 import type { SpendHistory } from './budget-view';
 import { openForm, savedOf, setStart, setUnit, switchMode, switchMonth, takeFigure, typeFigure } from './cap-sheet-state';
 import { useBudgetMonth } from './queries';
-import { type Dependant, keptWarning, type ShareBase } from './share-form';
+import { type Dependant, keptWarning, type ShareBase, shareHint } from './share-form';
 
 /**
  * The cap of one category: ✕ · its name · ✓. The cap, the unit it was typed in, and whether it is this month's alone;
@@ -153,7 +153,7 @@ export function CapSheet({
             value={amount}
             placeholder="%"
             inputMode="decimal"
-            hint={`= ${formatMinor(shareMinor, currency)} of ${base.label}`}
+            hint={shareHint(shareMinor, base, currency)}
             autoFocus
             onFocus={(e) => selectFigure(e.currentTarget)}
             onChange={(e) => {
