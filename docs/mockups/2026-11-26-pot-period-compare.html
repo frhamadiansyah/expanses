@@ -1,0 +1,80 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Pot period compare</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --sal:#1f9d55; --bill:#d70015; --debt:#3c3c43; --goal:#2f6fdb; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); width:1180px; }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 18px; line-height:1.5; }
+  .place { background:#fff; border-radius:18px; padding:18px 20px; margin-bottom:20px; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13.5px; color:#555; margin:0 0 14px; line-height:1.45; }
+  .tl { position:relative; height:150px; margin:0 10px; }
+  .axis { position:absolute; left:0; right:0; top:70px; height:2px; background:#c7c7cc; }
+  .tick { position:absolute; top:64px; width:1px; height:14px; background:#aeaeb2; } .tick b { position:absolute; top:18px; left:-30px; width:60px; text-align:center; font-size:11.5px; font-weight:500; color:var(--ink3); }
+  .ev { position:absolute; transform:translateX(-50%); text-align:center; font-size:11px; line-height:13px; width:76px; }
+  .ev i { display:block; width:10px; height:10px; border-radius:50%; margin:0 auto 3px; }
+  .up { top:2px; } .down { top:96px; }
+  .span { position:absolute; top:58px; height:26px; border-radius:6px; opacity:.18; }
+  .spanlab { position:absolute; top:40px; font-size:12px; font-weight:700; }
+  .row { display:flex; gap:20px; }
+  .calc { flex:1; border:1px solid var(--hair); border-radius:12px; overflow:hidden; font-size:14px; }
+  .calc .r { display:flex; justify-content:space-between; padding:8px 12px; } .calc .r + .r { border-top:.5px solid var(--hair); }
+  .calc .h { background:#f2f2f7; font-weight:700; } .calc .tot { font-weight:700; } .m { color:var(--bill); } .s { color:var(--ink3); font-size:12.5px; }
+  .verdict { margin-top:12px; padding:10px 12px; border-radius:10px; font-size:13.5px; line-height:1.45; }
+  .bad { background:#fff1f0; } .good { background:#eefaf2; }
+  .legend { display:flex; gap:16px; font-size:12.5px; color:var(--ink2); margin:0 0 6px 10px; } .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+</style></head><body>
+<h1>The pot's month: 1–31 or 25–24?</h1>
+<p class="sub">Invented figures. Salary Rp 25.000.000 arrives on the 25th. Bills: Phone 150.000 on the 28th, Internet 275.000 on the 5th, electricity token 125.000 every week. Mazda loan 2.100.000 on the 10th. Goal 3.000.000 a month. The plan (take-home, loan, goal) is written per month; the question is only which days the pot covers.</p>
+
+<div class="legend"><span><i style="background:var(--sal)"></i>Salary</span><span><i style="background:var(--bill)"></i>Bill</span><span><i style="background:var(--debt)"></i>Loan</span></div>
+
+<div class="place"><h2>A · Pot covers 1–31 December (calendar month)</h2><p class="q">The pot starts on 1 Dec, but the salary that pays for it only arrives on 25 Dec, six days before it ends. The first 24 days are spent from November's salary, which belongs to November's pot.</p>
+  <div class="tl" id="a"></div>
+  <div class="row">
+    <div class="calc"><div class="r h"><span>Pot, 1–31 Dec</span><span></span></div>
+      <div class="r"><span>Take-home <span class="s">December's salary, arrives 25 Dec</span></span><span>25.000.000</span></div>
+      <div class="r"><span>Mazda loan <span class="s">10 Dec</span></span><span class="m">− 2.100.000</span></div>
+      <div class="r"><span>Goal</span><span class="m">− 3.000.000</span></div>
+      <div class="r"><span>Bills <span class="s">Internet 5 Dec, Phone 28 Dec, 4 tokens</span></span><span class="m">− 925.000</span></div>
+      <div class="r tot"><span>Pot</span><span>18.975.000</span></div></div>
+    <div class="calc"><div class="r h"><span>What the box says</span><span></span></div>
+      <div class="r"><span>On 1 Dec</span><span>"31 days left" · 612.000 a day</span></div>
+      <div class="r"><span>On 25 Dec, payday</span><span>"7 days left": the new salary lands in the old pot</span></div>
+      <div class="r"><span>25–31 Dec</span><span>New salary, old pot nearly used up</span></div></div>
+  </div>
+  <div class="verdict bad">Same total, wrong days: "days left until payday" counts to the 31st, not to payday, and the salary lands near the end of the pot instead of at its start.</div>
+</div>
+
+<div class="place"><h2>B · Pot covers 25 November – 24 December (payday to payday) · the build</h2><p class="q">The pot starts the day the salary arrives and ends the day before the next one. The monthly plan counts once (one salary, one loan payment, one goal), and bills by their dates inside these days.</p>
+  <div class="tl" id="b"></div>
+  <div class="row">
+    <div class="calc"><div class="r h"><span>Pot, 25 Nov – 24 Dec</span><span></span></div>
+      <div class="r"><span>Take-home <span class="s">salary of 25 Nov, arrives day 1</span></span><span>25.000.000</span></div>
+      <div class="r"><span>Mazda loan <span class="s">10 Dec</span></span><span class="m">− 2.100.000</span></div>
+      <div class="r"><span>Goal</span><span class="m">− 3.000.000</span></div>
+      <div class="r"><span>Bills <span class="s">Phone 28 Nov, Internet 5 Dec, 4 tokens</span></span><span class="m">− 925.000</span></div>
+      <div class="r tot"><span>Pot</span><span>18.975.000</span></div></div>
+    <div class="calc"><div class="r h"><span>What the box says</span><span></span></div>
+      <div class="r"><span>On 25 Nov, payday</span><span>"30 days left" · 632.000 a day</span></div>
+      <div class="r"><span>On 24 Dec</span><span>"1 day left"</span></div>
+      <div class="r"><span>25 Dec</span><span>New salary, new pot starts</span></div></div>
+  </div>
+  <div class="verdict good">The money and the days match: the pot is filled by the salary on its first day and runs out the day before the next salary.</div>
+</div>
+<script>
+const START = Date.UTC(2026,10,20), END = Date.UTC(2027,0,3), W = 1100;
+const x = (d) => ((Date.UTC(2026, d[0], d[1]) - START) / (END - START)) * W;
+function draw(id, span, label, colour) {
+  const t = document.getElementById(id);
+  t.insertAdjacentHTML('beforeend', '<div class="axis"></div>');
+
+  [[10,25,'25 Nov'],[11,1,'1 Dec'],[11,10,'10 Dec'],[11,25,'25 Dec'],[11,31,'31 Dec']].forEach(([m,d,l]) => t.insertAdjacentHTML('beforeend', `<div class="tick" style="left:${x([m,d])}px"><b>${l}</b></div>`));
+  const a = x(span[0]), b = x(span[1]);
+  t.insertAdjacentHTML('beforeend', `<div class="span" style="left:${a}px;width:${b-a}px;background:${colour}"></div><div class="spanlab" style="left:${a}px;color:${colour}">${label}</div>`);
+  const ev = (m,d,c,l,pos) => t.insertAdjacentHTML('beforeend', `<div class="ev ${pos}" style="left:${x([m,d])}px"><i style="background:${c}"></i>${l}</div>`);
+  ev(10,25,'var(--sal)','Salary','up'); ev(11,25,'var(--sal)','Salary','up');
+  ev(10,28,'var(--bill)','Phone','down'); ev(11,28,'var(--bill)','Phone','down');
+  ev(11,5,'var(--bill)','Internet','down'); ev(11,10,'var(--debt)','Mazda','up');
+}
+draw('a', [[11,1],[11,31]], 'Pot: 1–31 Dec', '#d70015');
+draw('b', [[10,25],[11,24]], 'Pot: 25 Nov – 24 Dec', '#1f9d55');
+</script>
+</body></html>
