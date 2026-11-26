@@ -129,6 +129,10 @@ import billRepeatWeeks from '../migrations/0128_bill_repeat_weeks.sql?raw';
 import budgetRepeat from '../migrations/0129_budget_repeat.sql?raw';
 import cardPartPayments from '../migrations/0130_card_part_payments.sql?raw';
 import fundInstitutionLinks from '../migrations/0131_fund_institution_links.sql?raw';
+import transportCategoryNames from '../migrations/0132_transport_category_names.sql?raw';
+import sentenceCaseCategoryNames from '../migrations/0133_sentence_case_category_names.sql?raw';
+import foodBeverageName from '../migrations/0134_food_beverage_name.sql?raw';
+import billWeekStops from '../migrations/0135_bill_week_stops.sql?raw';
 import type { Database } from './database';
 import { dropSelfTriggers, installSelfCapture, selfCaptureOn } from './self/triggers';
 
@@ -269,6 +273,10 @@ export const MIGRATIONS: Migration[] = [
   { version: 129, name: 'budget_repeat', sql: budgetRepeat },
   { version: 130, name: 'card_part_payments', sql: cardPartPayments },
   { version: 131, name: 'fund_institution_links', sql: fundInstitutionLinks },
+  { version: 132, name: 'transport_category_names', sql: transportCategoryNames },
+  { version: 133, name: 'sentence_case_category_names', sql: sentenceCaseCategoryNames },
+  { version: 134, name: 'food_beverage_name', sql: foodBeverageName },
+  { version: 135, name: 'bill_week_stops', sql: billWeekStops },
 ];
 
 /** The highest version this build of the app knows how to produce. */

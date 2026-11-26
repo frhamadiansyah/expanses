@@ -188,5 +188,5 @@ test('a trip in lira shared by two phones and a name: euro dinner, payer-only mo
   await expect(rina).toHaveURL(/\/transactions\/[0-9a-zA-Z-]{20,}$/);
   await rina.getByRole('button', { name: 'Edit this transaction' }).click();
   await expect(rina.getByTestId('shared-expense-card')).toBeVisible();
-  await expect(rina.getByLabel('Note', { exact: true })).toHaveValue('Taxi');
+  await expect(rina.getByLabel('Remarks', { exact: true })).toHaveValue('Taxi');
 });

@@ -17,7 +17,7 @@ test('Link to costs reads as two plain boxes with the share grouped as typed', a
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '50000000' });
   await page.goto('/wallet');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-  await addTransaction(page, { description: 'Hospital', paidWith: 'BCA Tahapan', category: 'Food and beverage', amount: '4500000' });
+  await addTransaction(page, { description: 'Hospital', paidWith: 'BCA Tahapan', category: 'Food & beverage', amount: '4500000' });
 
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Account', exact: true }).click();
@@ -31,13 +31,13 @@ test('Link to costs reads as two plain boxes with the share grouped as typed', a
   await expect(page.getByRole('heading', { name: 'Newborn', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Delivery package', price: '3000000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Delivery package', price: '3000000', category: 'Food & beverage' });
   for (const item of [
     { name: 'Check up', price: '1500000' },
     { name: 'Stroller', price: '3000000' },
   ]) {
     await page.getByRole('link', { name: 'Add a cost' }).first().click();
-    await fillItem(page, { ...item, category: 'Food and beverage' });
+    await fillItem(page, { ...item, category: 'Food & beverage' });
   }
 
   // The receipt is offered once the plan names its category, so it is tagged now and not earlier.

@@ -37,7 +37,7 @@ test('a foreign card purchase is two lines on each side, the card named "4417"',
   await keypad.getByRole('button', { name: 'DONE' }).click();
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Lantern Noodle Bar');
+  await form.getByLabel('Remarks').fill('Lantern Noodle Bar');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 
@@ -93,7 +93,7 @@ test('a foreign purchase that earns cashback shows the foreign amount alone unde
   await keypad.getByRole('button', { name: 'DONE' }).click();
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Harbour Lantern Brasserie');
+  await form.getByLabel('Remarks').fill('Harbour Lantern Brasserie');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 
@@ -148,7 +148,7 @@ test('a wallet with phone digits shows "5521" on its rows, and is never offered 
   await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
   const form = addForm(page);
   await form.getByRole('button', { name: 'Payment method' }).click();
-  const sheet = page.getByRole('dialog', { name: /^(Payment method|Received into|From)$/ });
+  const sheet = page.getByRole('dialog', { name: /^(Payment method|Deposit method|From)$/ });
   await expect(sheet.getByRole('button', { name: 'Kantong Biru', exact: true })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /5521/ })).toHaveCount(0);
   // On Wallet it is a card of its own kind — an e-wallet, drawn by the app — never a credit card with digits.
@@ -167,4 +167,35 @@ test('a wallet with phone digits shows "5521" on its rows, and is never offered 
   // Away inside the app, as a person would: a reload straight after the blur could cut the save short.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Transactions' }).click();
   await expect(row(page, 'Mie Ayam Pak Darmo')).toContainText('Mie Ayam Pak Darmo · 7310');
+});
+
+/*
+ * The Add form's account row reads a bank account's number as it reads a card's digits, under Income's Deposit method
+ * as under Expense's Payment method: "Bank Teduh Harian · ···· 0917", as the account sheet lists it.
+ */
+test('a bank account picked to receive income shows its number on the row, as a card shows its digits', async ({ page }) => {
+  await openAccount(page, {
+    subtype: 'bank',
+    name: 'Bank Teduh Harian',
+    balance: '5000000',
+    extra: async (p) => {
+      await p.getByLabel('Account number', { exact: true }).fill('0917');
+    },
+  });
+  await page.goto('/transactions');
+  await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
+  const form = addForm(page);
+  await form.getByRole('radio', { name: 'Income', exact: true }).click();
+  const into = form.getByRole('button', { name: 'Deposit method', exact: true });
+  await into.click();
+  const sheet = page.getByRole('dialog', { name: 'Deposit method' });
+  await expect(sheet.getByRole('button', { name: 'Bank Teduh Harian', exact: true })).toContainText('···· 0917');
+  await sheet.getByRole('button', { name: 'Bank Teduh Harian', exact: true }).click();
+  await expect(into).toContainText('Bank Teduh Harian');
+  await expect(into).toContainText('···· 0917');
+  if (process.env.DEPOSIT_DIGITS_SHOT) await page.screenshot({ path: process.env.DEPOSIT_DIGITS_SHOT });
+
+  // Expense names the same account the same way.
+  await form.getByRole('radio', { name: 'Expense', exact: true }).click();
+  await expect(form.getByRole('button', { name: 'Payment method', exact: true })).toContainText('···· 0917');
 });

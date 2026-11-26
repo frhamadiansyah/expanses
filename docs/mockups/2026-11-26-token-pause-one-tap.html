@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Token pause one tap</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(3, 340px); gap:22px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 10px; min-height:56px; }
+  .phone { position:relative; width:340px; height:560px; background:#f2f2f7; border-radius:34px; padding:18px 16px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .bar .b { width:34px; height:34px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; color:var(--ink2); } .bar .t { font-weight:600; font-size:17px; }
+  .hero { background:#fff; border-radius:14px; padding:14px; text-align:center; margin-bottom:12px; }
+  .hk { font-size:12.5px; color:var(--ink3); } .hf { font-size:28px; font-weight:700; margin:2px 0; } .hs { font-size:13.5px; color:var(--ink2); } .why { font-size:12px; color:var(--ink3); margin-top:6px; }
+  .acts { display:flex; justify-content:space-around; margin:4px 0 14px; }
+  .act { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; color:var(--ink2); }
+  .act i { width:46px; height:46px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:17px; color:var(--ink); }
+  .act.hot i { background:var(--ink); color:#fff; }
+  .gh { font-size:11.5px; font-weight:600; letter-spacing:.06em; color:var(--ink3); margin:0 4px 6px; }
+  .group { background:#fff; border-radius:14px; overflow:hidden; }
+  .r { display:flex; align-items:center; gap:10px; padding:0 14px; min-height:44px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .r .d { flex:1; } .r .s { font-size:12.5px; color:var(--ink3); display:block; } .r .v { font-variant-numeric:tabular-nums; }
+  .grey .d, .grey .v { color:var(--ink3); }
+  .toast { position:absolute; left:16px; right:16px; bottom:22px; background:#1c1c1e; color:#fff; border-radius:12px; padding:11px 14px; font-size:13.5px; display:flex; justify-content:space-between; } .toast span { color:#64d2ff; font-weight:600; }
+</style></head><body>
+<h1>Pause in one tap: Pause when leaving, Resume when back</h1>
+<p class="sub">No sheet, nothing to choose. Pause stops the bill from today; nothing is due while paused. Resume (or simply recording a top-up) starts the 3 weeks again from that day. Invented figures; today 20 Dec, leaving for holiday.</p>
+<div class="grid">
+  <div><p class="cap"><b>1</b> Leaving: tap Pause</p><p class="note">One tap, paused from today. Undo in case it was a mistake.</p>
+    <div class="phone">
+      <div class="bar"><span class="b">‹</span><span class="t">Electricity token</span><span style="width:34px"></span></div>
+      <div class="hero"><div class="hk">Paused</div><div class="hf">Since 20 Dec</div><div class="hs">Nothing due while paused</div><div class="why">Resume when back; a top-up resumes it too</div></div>
+      <div class="acts"><span class="act"><i>✓</i>Pay</span><span class="act hot"><i>▶</i>Resume</span><span class="act"><i>✎</i>Edit</span></div>
+      <div class="gh">HISTORY</div>
+      <div class="group"><div class="r grey"><span class="d">20 Dec<span class="s">Paused</span></span></div><div class="r"><span class="d">12 Dec<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div></div>
+      <div class="toast">Electricity token paused<span>Undo</span></div>
+    </div></div>
+  <div><p class="cap"><b>2</b> Back: tap Resume</p><p class="note">Back on 5 Jan: Resume. The 3 weeks start again from today, so the next top-up is 26 Jan. History keeps the pause as one line.</p>
+    <div class="phone">
+      <div class="bar"><span class="b">‹</span><span class="t">Electricity token</span><span style="width:34px"></span></div>
+      <div class="hero"><div class="hk">Next top-up</div><div class="hf">26 Jan</div><div class="hs"><b>Rp 300.000</b> · every 3 weeks</div><div class="why">3 weeks after resuming, 5 Jan</div></div>
+      <div class="acts"><span class="act"><i>✓</i>Pay</span><span class="act"><i>⏭</i>Skip</span><span class="act"><i>⏸</i>Pause</span><span class="act"><i>✎</i>Edit</span></div>
+      <div class="gh">HISTORY</div>
+      <div class="group"><div class="r grey"><span class="d">20 Dec – 5 Jan<span class="s">Paused · 2 Jan top-up not due</span></span></div><div class="r"><span class="d">12 Dec<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div></div>
+    </div></div>
+  <div><p class="cap"><b>3</b> Forgot to Resume</p><p class="note">Bought a token on 8 Jan without tapping Resume: recording the top-up resumes the bill by itself, and the next is 3 weeks after it.</p>
+    <div class="phone">
+      <div class="bar"><span class="b">‹</span><span class="t">Electricity token</span><span style="width:34px"></span></div>
+      <div class="hero"><div class="hk">Next top-up</div><div class="hf">29 Jan</div><div class="hs"><b>Rp 300.000</b> · every 3 weeks</div><div class="why">3 weeks after the last one, 8 Jan</div></div>
+      <div class="acts"><span class="act"><i>✓</i>Pay</span><span class="act"><i>⏭</i>Skip</span><span class="act"><i>⏸</i>Pause</span><span class="act"><i>✎</i>Edit</span></div>
+      <div class="gh">HISTORY</div>
+      <div class="group"><div class="r"><span class="d">8 Jan<span class="s">BCA · Debit · resumed</span></span><span class="v">300.000</span></div><div class="r grey"><span class="d">20 Dec – 8 Jan<span class="s">Paused</span></span></div><div class="r"><span class="d">12 Dec<span class="s">BCA · Debit</span></span><span class="v">300.000</span></div></div>
+    </div></div>
+</div>
+</body></html>

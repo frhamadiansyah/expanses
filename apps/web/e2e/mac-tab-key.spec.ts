@@ -130,9 +130,9 @@ test('in the Mac app, Tab and ⇧Tab visit the same places in the New transactio
     async (page) => {
       await page.goto('/transactions/new');
       await expect(page.getByRole('heading', { name: 'New transaction' })).toBeVisible();
-      return page.getByLabel('Note');
+      return page.getByLabel('Remarks');
     },
-    // Up from Note and back: below it is the Date field, which Chromium walks a part at a time (month, day, year) where
+    // Up from Remarks and back: below it is the Date field, which Chromium walks a part at a time (month, day, year) where
     // the Mac's date field is one place.
     backAndForth(8),
   );

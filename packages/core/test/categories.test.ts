@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATEGORY_ICONS, currencyInfo, DEFAULT_CATEGORIES, DEFAULT_CATEGORY_KEYS, DEFAULT_CATEGORY_MCCS, FORMER_DEFAULT_NAMES, ON_DEMAND_CATEGORY_KEYS } from '../src/index';
+import { CARD_CASHBACK, CATEGORY_ICONS, currencyInfo, DEFAULT_CATEGORIES, DEFAULT_CATEGORY_KEYS, DEFAULT_CATEGORY_MCCS, FORMER_DEFAULT_NAMES, ON_DEMAND_CATEGORY_KEYS, RETIRED_DEFAULT_CATEGORIES } from '../src/index';
 
 describe('default categories', () => {
   const allKeys = DEFAULT_CATEGORIES.flatMap((c) => [c.key, ...(c.children ?? []).map((child) => child.key)]);
@@ -37,7 +37,7 @@ describe('default categories', () => {
 
   it('names every default, so a workspace can be matched by name where it has no key', () => {
     const names = DEFAULT_CATEGORIES.flatMap((c) => [c.name, ...(c.children ?? []).map((child) => child.name)]);
-    for (const name of ['Household', 'Groceries', 'Food and beverage', 'Restaurants', 'Utilities', 'Electricity', 'Water & sanitation', 'Donation', 'Charity', 'Miscellaneous', 'Membership fee', 'Salary, wage, or pay', 'Side business and selling', 'Other Income']) {
+    for (const name of ['Household', 'Groceries', 'Food & beverage', 'Restaurants', 'Utilities', 'Electricity', 'Water & sanitation', 'Donation', 'Charity', 'Miscellaneous', 'Membership fee', 'Salary, wage, or pay', 'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income']) {
       expect(names, name).toContain(name);
     }
     expect(new Set(names).size, 'names are unique, so a match is never ambiguous').toBe(names.length);
@@ -45,11 +45,40 @@ describe('default categories', () => {
 
   it('keeps the names renamed defaults had, for defaults only and never one a default carries now', () => {
     const names = new Set(DEFAULT_CATEGORIES.flatMap((c) => [c.name, ...(c.children ?? []).map((child) => child.name)]));
-    expect(FORMER_DEFAULT_NAMES).toEqual({ 'income.salary': ['Salary'], 'income.bonus': ['Bonus'], 'income.gifts': ['Gifts Received'] });
+    expect(FORMER_DEFAULT_NAMES).toEqual({
+      'income.salary': ['Salary'],
+      'income.bonus': ['Bonus', 'Bonus and benefits'],
+      'income.gifts': ['Gifts Received', 'Gifts, awards, and grants'],
+      'transportation.vehicle_maintenance': ['Vehicle maintenance'],
+      business: ['Business & Invoices'],
+      'income.investment': ['Investment Income'],
+      'income.realized_gains': ['Realized Gains'],
+      'income.cashback': ['Cashback & Rewards'],
+      'income.other': ['Other Income'],
+      'income.side_business': ['Side business and selling'],
+      food_beverage: ['Food and beverage'],
+    });
     for (const [key, former] of Object.entries(FORMER_DEFAULT_NAMES)) {
       expect(DEFAULT_CATEGORY_KEYS.has(key), key).toBe(true);
       for (const name of former) expect(names.has(name), name).toBe(false);
     }
+  });
+
+  it('lists Transportation as Maintenance & repair, Auto care, then the rest, with Auto repair retired into the first', () => {
+    const transportation = DEFAULT_CATEGORIES.find((category) => category.key === 'transportation')!;
+    expect(transportation.children!.map((child) => child.name)).toEqual(['Maintenance & repair', 'Auto care', 'Fuel cost', 'Parking & tolls', 'Ride hailing', 'Public transport']);
+    expect(transportation.children![0]!.key).toBe('transportation.vehicle_maintenance');
+    expect(DEFAULT_CATEGORY_KEYS.has('transportation.auto_repair')).toBe(false);
+    expect(RETIRED_DEFAULT_CATEGORIES).toEqual({ 'transportation.auto_repair': { name: 'Auto repair', mergedInto: 'transportation.vehicle_maintenance' } });
+    expect(DEFAULT_CATEGORY_MCCS['transportation.auto_care']).toBe('7542');
+    expect(CATEGORY_ICONS['transportation.auto_care']).toBe('car-front');
+    // A book that still holds Auto repair keeps its look.
+    expect(CATEGORY_ICONS['transportation.auto_repair']).toBe('hammer');
+  });
+
+  it('names every built-in category in sentence case: only the first word starts with a capital', () => {
+    const names = [...DEFAULT_CATEGORIES.flatMap((c) => [c.name, ...(c.children ?? []).map((child) => child.name)]), CARD_CASHBACK.name];
+    expect(names.filter((name) => name.split(/[\s/]+/).slice(1).some((word) => /^[A-Z]/.test(word)))).toEqual([]);
   });
 
   it('offers Top-ups under Miscellaneous like any other child, with its MCC and an icon of its own', () => {
@@ -103,7 +132,7 @@ describe('addendum categories', () => {
     expect(DEFAULT_CATEGORY_KEYS.has('business')).toBe(true);
     const property = DEFAULT_CATEGORIES.find((c) => c.key === 'property');
     expect(property?.children?.find((c) => c.key === 'property.real_estate')?.name).toBe('Real estate');
-    expect(DEFAULT_CATEGORIES.find((c) => c.key === 'business')?.name).toBe('Business & Invoices');
+    expect(DEFAULT_CATEGORIES.find((c) => c.key === 'business')?.name).toBe('Business & invoices');
   });
 });
 

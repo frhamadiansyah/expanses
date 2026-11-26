@@ -6,7 +6,7 @@ import { accounts, entries, transactions } from '../schema';
 import { eventOnlyExists, notShareCategory } from './event-only';
 
 /**
- * Filed under Uncategorised: saved with its category left for later, so no evidence of one. Nor is Cashback & Rewards
+ * Filed under Uncategorised: saved with its category left for later, so no evidence of one. Nor is Cashback & rewards
  * into a credit card: it is money back, chosen only for money back into a card, and never a purchase's category. Nor
  * an exchange's gain or loss, the withdrawal rate's own line on a transfer, which no form ever files a purchase under.
  */

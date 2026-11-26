@@ -34,7 +34,7 @@ describe('points repository', () => {
     const program = await createProgram(database, ws, { cardAccountId: card.id, name: 'CIMB Points', unit: 'points', cycleAnchor: 'statement' });
     expect((await listPrograms(database, ws)).map((p) => p.id)).toEqual([program.id]);
     const dining = await saveEarnRule(database, ws, program.id, {
-      name: '5x dining', priority: 10, stackable: false, match: { categoryIds: [id('Food and beverage')] }, rateNum: 5, rateDen: 2500,
+      name: '5x dining', priority: 10, stackable: false, match: { categoryIds: [id('Food & beverage')] }, rateNum: 5, rateDen: 2500,
       rounding: 'per_transaction_floor', capSpendMinor: 3_000_000, capPoints: null, minTransactionMinor: null, validFrom: null, validTo: null,
     });
     await saveEarnRule(database, ws, program.id, {
@@ -42,7 +42,7 @@ describe('points repository', () => {
       rounding: 'per_transaction_floor', capSpendMinor: null, capPoints: null, minTransactionMinor: null, validFrom: null, validTo: null,
     });
     const rules = await listEarnRules(database, ws, program.id);
-    expect(rules.find((r) => r.id === dining)?.match).toEqual({ categoryIds: [id('Food and beverage')] });
+    expect(rules.find((r) => r.id === dining)?.match).toEqual({ categoryIds: [id('Food & beverage')] });
 
     const buy = (occurredOn: string, category: string, amountMinor: number) =>
       postTransaction(database, ws, { occurredOn, description: category, lines: expenseLines({ categoryAccountId: id(category), paymentAccountId: card.id, amountMinor, currency: 'IDR' }) });

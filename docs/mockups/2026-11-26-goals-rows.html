@@ -1,0 +1,65 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Goals rows</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#248a3d; --warn:#b25000; --track:#e5e5ea; --fill:#ececf0; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1150px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(3, 372px); gap:24px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:28px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 10px; min-height:56px; }
+  .phone { width:372px; background:#f2f2f7; border-radius:34px; padding:18px 16px 22px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .title { font-size:28px; font-weight:700; margin:4px 4px 12px; }
+  .group { background:#fff; border-radius:14px; overflow:hidden; }
+  .row { position:relative; display:flex; gap:12px; padding:11px 14px 12px; } .row + .row::before { content:''; position:absolute; top:0; left:56px; right:0; border-top:.5px solid var(--hair); }
+  .ic { position:relative; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#fff; margin-top:1px; }
+  .ic svg { width:15px; height:15px; }
+  .badge { position:absolute; right:-4px; bottom:-3px; width:15px; height:15px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; }
+  .badge i { width:12px; height:12px; border-radius:50%; background:#5e5ce6; display:flex; align-items:center; justify-content:center; }
+  .badge svg { width:8px; height:8px; color:#fff; }
+  .body { flex:1; min-width:0; }
+  .top { display:flex; justify-content:space-between; gap:10px; }
+  .nm { font-size:15.5px; line-height:20px; display:flex; align-items:center; gap:6px; min-width:0; } .nm span.t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ini { border-radius:9px; background:var(--fill); padding:0 5px; font-size:10.5px; line-height:16px; font-weight:600; color:var(--ink2); }
+  .sb { font-size:13px; color:var(--ink3); margin-top:1px; white-space:nowrap; } .ok { color:var(--up); } .bad { color:var(--warn); }
+  .val { text-align:right; flex-shrink:0; } .val .a { font-size:15.5px; font-variant-numeric:tabular-nums; } .val .o { font-size:12.5px; color:var(--ink3); }
+  .bar { height:4px; border-radius:2px; background:var(--track); overflow:hidden; margin-top:8px; } .bar i { display:block; height:100%; border-radius:2px; }
+  .split { display:flex; } .split .l { flex:1; min-width:0; }
+</style></head><body>
+<h1>Goals list: a bar the full width, and a small shared mark on the icon</h1>
+<p class="sub">Today the bar sits under the date line only, so it stops where the amount column starts and every bar ends at a different place. Shared goals carry the members' initials after the name. Options: the bar runs the whole width of the row (to the right edge, under the amount), and a shared goal gets a small round "people" mark on its icon instead of the initials. Invented goals and figures.</p>
+<div class="grid" id="g"></div>
+<script>
+const ICONS = {
+  shield: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  moon: '<path d="M18 14.5A7 7 0 0 1 9.5 6a7 7 0 1 0 8.5 8.5z"/>',
+  cap: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
+  house: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  plane: '<path d="M10 14l-7-3 1-2 9 1 5-5a2 2 0 0 1 3 3l-5 5 1 9-2 1-3-7"/>',
+};
+const PEOPLE = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="4"/><circle cx="17" cy="9" r="3"/><path d="M1 21c0-4 3.5-7 8-7s8 3 8 7z"/><path d="M15 14.5c3.5 0 8 1.5 8 6.5h-5"/></svg>';
+const GOALS = [
+  { n: 'Emergency fund', c: '#ff9500', i: 'shield', by: 'Jun 2027', s: 'On track', ok: true, a: 'Rp 42.000.000', o: '60.000.000', p: .70 },
+  { n: 'Hajj', c: '#34c759', i: 'moon', by: 'Dec 2031', s: 'On track', ok: true, a: 'Rp 38.500.000', o: '150.000.000', p: .26, shared: ['DW', 'RS'] },
+  { n: 'School fees', c: '#007aff', i: 'cap', by: 'Jul 2029', s: 'Behind', ok: false, a: 'Rp 9.200.000', o: '72.000.000', p: .13, shared: ['DW', 'RS'] },
+  { n: 'House down payment', c: '#5856d6', i: 'house', by: 'Mar 2028', s: 'On track', ok: true, a: 'Rp 115.000.000', o: '250.000.000', p: .46 },
+  { n: 'Japan trip', c: '#00a5a0', i: 'plane', by: 'Apr 2027', s: 'Funded', ok: true, a: 'Rp 30.000.000', o: '30.000.000', p: 1 },
+];
+const icon = (g, badge) => `<span class="ic" style="background:${g.c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONS[g.i]}</svg>${badge && g.shared ? `<span class="badge"><i>${PEOPLE}</i></span>` : ''}</span>`;
+const bar = (g) => `<div class="bar"><i style="width:${g.p * 100}%;background:${g.ok ? 'var(--up)' : 'var(--warn)'}"></i></div>`;
+const name = (g, initials) => `<span class="nm"><span class="t">${g.n}</span>${initials && g.shared ? g.shared.map((x) => `<span class="ini">${x}</span>`).join('') : ''}</span>`;
+const sub = (g) => `<div class="sb">by ${g.by} · <span class="${g.ok ? 'ok' : 'bad'}">${g.s}</span></div>`;
+const val = (g) => `<div class="val"><div class="a">${g.a}</div><div class="o">of ${g.o}</div></div>`;
+// Now: bar under the left column only.
+const rowNow = (g) => `<div class="row">${icon(g, false)}<div class="body split"><div class="l">${name(g, true)}${sub(g)}${bar(g)}</div>${val(g)}</div></div>`;
+// New: name/sub + amount on top, bar across the whole width under both.
+const rowNew = (g) => `<div class="row">${icon(g, true)}<div class="body"><div class="top"><div style="min-width:0">${name(g, false)}${sub(g)}</div>${val(g)}</div>${bar(g)}</div></div>`;
+// New B: amount on the bar line ends; bar width full but percent at right.
+const rowB = (g) => `<div class="row">${icon(g, true)}<div class="body"><div class="top"><div style="min-width:0">${name(g, false)}${sub(g)}</div><div class="val"><div class="a">${g.a}</div></div></div><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><div class="bar" style="flex:1;margin:0"><i style="width:${g.p * 100}%;background:${g.ok ? 'var(--up)' : 'var(--warn)'}"></i></div><span style="font-size:12px;color:#8e8e93;font-variant-numeric:tabular-nums;width:92px;text-align:right">of ${g.o}</span></div></div></div>`;
+const COLS = [
+  ['Now', 'Today', 'Bar stops under the amount column. Shared goals: initials after the name.', rowNow],
+  ['A', 'Full-width bar, shared mark on the icon', 'The bar runs from the name to the right edge, under the amount. Hajj and School fees carry a small purple "people" circle on their icon; no initials.', rowNew],
+  ['B', 'Full-width bar, "of" at its end', 'Same, but "of 150.000.000" sits at the right end of the bar, so the top line has only the saved amount.', rowB],
+];
+document.getElementById('g').innerHTML = COLS.map(([b, t, n, f]) => `<div><p class="cap"><b>${b}</b>${t}</p><p class="note">${n}</p><div class="phone"><div class="title">Goals</div><div class="group">${GOALS.map(f).join('')}</div></div></div>`).join('');
+</script>
+</body></html>

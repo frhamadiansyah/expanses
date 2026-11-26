@@ -33,7 +33,7 @@ async function topUpWithFee(page: Page) {
   await chooseTo(form, 'Dompet');
   await typeAmount(page, form, '50000');
   await typeSecondFigure(page, form, /^Fee in IDR$/, '2500');
-  await form.getByLabel('Note').fill('Top-up with fee');
+  await form.getByLabel('Remarks').fill('Top-up with fee');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 }

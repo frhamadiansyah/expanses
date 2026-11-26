@@ -373,22 +373,14 @@ export function draftNeeds(draft: DraftRow): string[] {
   return needs;
 }
 
-export function buildRows(
-  txs: readonly TransactionView[],
-  drafts: readonly DraftRow[],
-  accounts: readonly AccountRow[],
-  cards: readonly CardRow[],
-  /**
-   * The digits an account shows when no card paid, by account: a digital wallet's phone number (`listWalletLast4`),
-   * a bank or fund account's number (`accountNumberLast4s`). Never a card's.
-   */
-  walletLast4: Readonly<Record<string, string>> = {},
-  /**
-   * The workspace the list is read in, when it is narrowed to one: a purchase split across workspaces counts only its
-   * part there. Left out (an account's history, an event's), every row is read whole.
-   */
-  openBookId?: string,
-): ListRow[] {
+/** How a row names what paid: the fields `paidWithLook` and `PaidWith` read. */
+export type PaidWithFields = Pick<ListRow, 'accountLabel' | 'accountIds' | 'last4' | 'pocketCurrency' | 'sidesLast4'>;
+
+/**
+ * How a list names the accounts its rows were paid with — Cashflow's rows, and the Review queue's, which name what paid
+ * the same way (owner, 26 Nov 2026). `walletLast4` is `buildRows`'s: the digits an account shows when no card paid.
+ */
+export function paidWithReader(accounts: readonly AccountRow[], cards: readonly CardRow[], walletLast4: Readonly<Record<string, string>> = {}) {
   const byId = new Map(accounts.map((account) => [account.id, account]));
   // Archived cards included (`listCards`'s `withArchived`): a row that named a card since put away still reads its digits.
   const cardById = new Map(cards.map((card) => [card.id, card]));
@@ -434,6 +426,56 @@ export function buildRows(
     const card = cardById.get(cardId);
     return card?.accountId === accountId ? card.last4 : (walletLast4[accountId] ?? null);
   };
+  // A side with digits reads them alone (a bank pocket keeps its currency first: "USD 0917"); one without keeps its name.
+  const sideOf = (accountId: string | undefined, name: string, last4: string | null) =>
+    last4 ? (accountId && pocketCode(accountId) ? `${label(accountId, name)} ${last4}` : last4) : label(accountId, name);
+  /** One side of money moving between two accounts, as a two-sided row names it ("4821" of "4821 → 5521"). */
+  const sideText = (accountId: string, name: string, cardId: string | null) => sideOf(accountId, name, sideDigits(accountId, cardId));
+  /**
+   * The paid-with fields of a row whose money moved through `sides`, in the order it moved (`accountIds` the distinct
+   * accounts among them): one account reads its digits apart from its name (`last4`); two read each side's in the label.
+   */
+  const fields = (sides: readonly { id: string | undefined; name: string }[], accountIds: readonly string[], cardId: string | null): PaidWithFields => {
+    const between = accountIds.length > 1;
+    const digits = sides.map((side) => (between ? sideDigits(side.id ?? '', cardId) : null));
+    const sidesLast4 = digits.flatMap((last4) => (last4 ? [last4] : []));
+    const pocketCurrency = !between && accountIds.length === 1 ? pocketCode(accountIds[0]!) : null;
+    return {
+      accountIds: [...accountIds],
+      accountLabel: sides.map((side, i) => sideOf(side.id, side.name, digits[i] ?? null)).join(' → '),
+      last4: between ? null : digitsOf(cardId, accountIds),
+      // a pocket's row keeps its currency beside its digits, where another account shows its digits alone
+      ...(pocketCurrency ? { pocketCurrency } : {}),
+      ...(sidesLast4.length > 0 ? { sidesLast4 } : {}),
+    };
+  };
+  /** What paid, for a row paid from one account (and the card named, if any), as `paidWithLook` reads it. */
+  const one = (accountId: string, cardId: string | null) => fields([{ id: accountId, name: byId.get(accountId)?.name ?? '' }], [accountId], cardId);
+  return { digitsOf, fields, one, sideText };
+}
+
+/** How one list names what its rows were paid with (`paidWithReader`). */
+export type PaidWithReader = ReturnType<typeof paidWithReader>;
+
+export function buildRows(
+  txs: readonly TransactionView[],
+  drafts: readonly DraftRow[],
+  accounts: readonly AccountRow[],
+  cards: readonly CardRow[],
+  /**
+   * The digits an account shows when no card paid, by account: a digital wallet's phone number (`listWalletLast4`),
+   * a bank or fund account's number (`accountNumberLast4s`). Never a card's.
+   */
+  walletLast4: Readonly<Record<string, string>> = {},
+  /**
+   * The workspace the list is read in, when it is narrowed to one: a purchase split across workspaces counts only its
+   * part there. Left out (an account's history, an event's), every row is read whole.
+   */
+  openBookId?: string,
+): ListRow[] {
+  const byId = new Map(accounts.map((account) => [account.id, account]));
+  const cardById = new Map(cards.map((card) => [card.id, card]));
+  const reader = paidWithReader(accounts, cards, walletLast4);
   const isPerson = (id: string) => ['receivable', 'payable'].includes(byId.get(id)?.subtype ?? '');
 
   // A statement check's "Payments not tracked" adjustment (statement-check spec §3.6) is the card's business alone: it
@@ -459,14 +501,12 @@ export function buildRows(
     const accountIds = [...new Set(money.map((e) => e.accountId))];
     // Money moving between accounts: each name's own digits after it, the names in the order the money moved. A row
     // paid from one account keeps its digits out of the label (`last4`), where the row shows them alone.
-    const between = accountIds.length > 1;
     const idByName = new Map(money.map((e) => [e.accountName, e.accountId]));
-    const sides = c.moneyAccountNames.map((name) => ({
-      name: label(idByName.get(name), name),
-      pocket: !!idByName.get(name) && !!pocketCode(idByName.get(name)!),
-      last4: between ? sideDigits(idByName.get(name) ?? '', tx.cardId) : null,
-    }));
-    const sidesLast4 = sides.flatMap((side) => (side.last4 ? [side.last4] : []));
+    const paid = reader.fields(
+      c.moneyAccountNames.map((name) => ({ id: idByName.get(name), name })),
+      accountIds,
+      tx.cardId,
+    );
     const type: RowType = tx.entries.some((e) => isPerson(e.accountId)) ? 'debt' : c.type;
     // Named by the two accounts the money moved between; a fee or an exchange spread beside them is not a side.
     const moved = type === 'transfer' && money.length === 2 ? [...money].sort((a, b) => a.amountMinor - b.amountMinor) : [];
@@ -494,15 +534,13 @@ export function buildRows(
       categoryName: categoryId ? (byId.get(categoryId)?.name ?? null) : null,
       parentName: parentNameOf(categoryId, byId),
       accountIds,
-      // A side with digits reads them alone (a bank pocket keeps its currency first: "USD 0917"); one without keeps its name.
-      accountLabel: sides.map((side) => (side.last4 ? (side.pocket ? `${side.name} ${side.last4}` : side.last4) : side.name)).join(' → '),
+      accountLabel: paid.accountLabel,
       // The accounts' whole names, for search: a pocket's row reads "TRY" but is still found by "Cash".
       accountNames: c.moneyAccountNames,
       cardId: tx.cardId,
-      last4: between ? null : digitsOf(tx.cardId, accountIds),
-      // a pocket's row keeps its currency beside its digits, where another account shows its digits alone
-      ...(!between && accountIds.length === 1 && pocketCode(accountIds[0]!) ? { pocketCurrency: pocketCode(accountIds[0]!)! } : {}),
-      ...(sidesLast4.length > 0 ? { sidesLast4 } : {}),
+      last4: paid.last4,
+      ...(paid.pocketCurrency ? { pocketCurrency: paid.pocketCurrency } : {}),
+      ...(paid.sidesLast4 ? { sidesLast4: paid.sidesLast4 } : {}),
       ...(named ? { transferName: named } : {}),
       ...(c.feeMinor ? { feeMinor: c.feeMinor, ...(c.feeCurrency ? { feeCurrency: c.feeCurrency } : {}) } : {}),
       holderName: card?.holderName ?? null,
@@ -538,7 +576,7 @@ export function buildRows(
       accountIds: draft.accountId ? [draft.accountId] : [],
       accountLabel: draft.accountId ? (byId.get(draft.accountId)?.name ?? '') : '',
       cardId: draft.cardId,
-      last4: digitsOf(draft.cardId, draft.accountId ? [draft.accountId] : []),
+      last4: reader.digitsOf(draft.cardId, draft.accountId ? [draft.accountId] : []),
       holderName: card?.holderName ?? null,
       deleted: false,
       // Nothing is excluded until it is recorded: a draft counts nothing either way.

@@ -74,7 +74,7 @@ test('a workspace is made from the Account page and starts with none of the othe
   // The same on the income side: Personal's Salary is not here, and the realised gain the app posts into is,
   // once. The other workspace's copy of it would make two.
   await expect(picker.getByRole('button', { name: 'Salary, wage, or pay', exact: true })).toHaveCount(0);
-  await expect(picker.getByRole('button', { name: 'Realized Gains', exact: true })).toHaveCount(1);
+  await expect(picker.getByRole('button', { name: 'Realized gains', exact: true })).toHaveCount(1);
 });
 
 /** A workspace is renamed from its own page, through the Name row's small sheet; Budget and Currency sit beside it. */
@@ -133,7 +133,7 @@ test('a transfer is filed in the workspace it was recorded in, listed there only
   const keypad = page.getByTestId('keypad');
   for (const digit of '500000') await keypad.getByRole('button', { name: digit, exact: true }).click();
   await keypad.getByRole('button', { name: 'DONE' }).click();
-  await form.getByLabel('Note').fill('Top up');
+  await form.getByLabel('Remarks').fill('Top up');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 

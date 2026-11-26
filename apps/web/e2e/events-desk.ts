@@ -78,17 +78,17 @@ export async function eventsHousehold(page: Page): Promise<{ baby: string; lake:
   // Newborn: from 61 days ahead, two months of saving left.
   const baby = await deskEvent(page, EVENTS.baby, await dayFrom(page, 61), await dayFrom(page, 150));
   await deskCost(page, baby, { name: 'Stroller', price: '8200000', category: 'Groceries' });
-  await deskCost(page, baby, { name: 'Check-ups', price: '2400000', category: 'Food and beverage' });
+  await deskCost(page, baby, { name: 'Check-ups', price: '2400000', category: 'Food & beverage' });
   await deskCost(page, baby, { name: 'Car seat', price: '4500000', category: 'Groceries' });
-  await deskCost(page, baby, { name: 'Clothes', price: '500000', category: 'Food and beverage', quantity: '4' });
+  await deskCost(page, baby, { name: 'Clothes', price: '500000', category: 'Food & beverage', quantity: '4' });
   await deskPay(page, baby, 'Stroller', { paid: '7950000', paidWith: 'BCA Tahapan', done: true });
   await deskPay(page, baby, 'Check-ups', { paid: '900000', paidWith: 'Mandiri Giro' });
 
   // Lake house week: last month, no plan, three payments from two accounts.
   const lake = await deskEvent(page, EVENTS.lake, await todayIn(page, 40), await todayIn(page, 33));
-  await recordIntoEvent(page, { description: 'Villa deposit', amount: '3200000', category: 'Food and beverage', paidWith: 'BCA Tahapan' });
+  await recordIntoEvent(page, { description: 'Villa deposit', amount: '3200000', category: 'Food & beverage', paidWith: 'BCA Tahapan' });
   await recordIntoEvent(page, { description: 'Fish market', amount: '640000', category: 'Groceries', paidWith: 'Mandiri Giro' });
-  await recordIntoEvent(page, { description: 'Boat hire', amount: '450000', category: 'Food and beverage', paidWith: 'Mandiri Giro' });
+  await recordIntoEvent(page, { description: 'Boat hire', amount: '450000', category: 'Food & beverage', paidWith: 'Mandiri Giro' });
 
   // Office dinner: today, nothing yet.
   const dinner = await deskEvent(page, EVENTS.dinner, today, today);

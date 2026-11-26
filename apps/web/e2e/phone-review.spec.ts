@@ -273,3 +273,30 @@ test('a row pasted into Cashflow’s table on a wide screen waits in the phone�
   await page.goto('/transactions');
   await expect(page.getByTestId('not-recorded-card')).toHaveCount(0);
 });
+
+/*
+ * A capture's second line names what paid as a Cashflow row does (owner, 26 Nov 2026): a card by its last four digits,
+ * a bank account with its number on record by that number — never the long account name.
+ */
+test('a capture names its card and its bank account by their digits, as Cashflow does', async ({ page }) => {
+  await openCard(page, { name: 'Nusa Visa Infinite', owed: '0', last4: '4417' });
+  await openAccount(page, {
+    subtype: 'bank',
+    name: 'Bank Teduh Harian',
+    balance: '5000000',
+    extra: async (p) => {
+      await p.getByLabel('Account number', { exact: true }).fill('0917');
+    },
+  });
+  await capture(page, 'Nusa Visa Infinite (IDR)', ['Date,Description,Amount', '12/09/2026,KOPI SENJA,64000'].join('\n'));
+  await capture(page, 'Bank Teduh Harian (IDR)', ['Date,Description,Amount', '13/09/2026,PASAR LAMA,-81000'].join('\n'));
+
+  await page.goto('/review');
+  const onCard = row(page, 'KOPI SENJA');
+  await expect(onCard).toContainText('KOPI SENJA · 4417');
+  await expect(onCard).not.toContainText('Nusa Visa Infinite');
+  const fromBank = row(page, 'PASAR LAMA');
+  await expect(fromBank).toContainText('PASAR LAMA · 0917');
+  await expect(fromBank).not.toContainText('Bank Teduh Harian');
+  if (process.env.REVIEW_DIGITS_SHOT) await page.screenshot({ path: process.env.REVIEW_DIGITS_SHOT });
+});

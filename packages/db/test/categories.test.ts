@@ -41,7 +41,7 @@ describe('ensureCategoryKeys', () => {
     expect(named('Real estate').parentId).toBe(named('Property').id);
     expect(named('Charity').parentId).toBe(named('Donation').id);
     expect(named('Obligation').parentId).toBe(named('Donation').id);
-    expect(named('Business & Invoices')).toMatchObject({ kind: 'expense', parentId: null, systemKey: 'business' });
+    expect(named('Business & invoices')).toMatchObject({ kind: 'expense', parentId: null, systemKey: 'business' });
     expect(named('Sports & fitness')).toMatchObject({ systemKey: 'personal_care.sports_fitness', parentId: named('Personal care').id });
   });
 

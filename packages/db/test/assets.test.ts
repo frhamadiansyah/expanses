@@ -102,7 +102,7 @@ describe('asset profiles', () => {
 });
 
 describe('category keys', () => {
-  it('adds Realized Gains and Final Tax, once', async () => {
+  it('adds Realized gains and Final Tax, once', async () => {
     await ensureCategoryKeys(database, ws);
     await ensureCategoryKeys(database, ws);
 

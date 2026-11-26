@@ -62,10 +62,10 @@ describe('the assembled sheet', () => {
 
   it('counts a child category against a cap on its parent', async () => {
     const { database, ws } = await workspaceWithSpending();
-    await saveBudget(database, ws, { categoryAccountId: await categoryId(database, ws, 'Food and beverage'), amountMinor: 300_000 });
+    await saveBudget(database, ws, { categoryAccountId: await categoryId(database, ws, 'Food & beverage'), amountMinor: 300_000 });
 
     const sheet = await budgetSheetFor(database, ws, MONTH);
-    const food = sheet.lines.find((line) => line.name === 'Food and beverage')!;
+    const food = sheet.lines.find((line) => line.name === 'Food & beverage')!;
 
     expect(food.totalMinor).toBe(500_000);
     expect(food.overMinor).toBe(200_000);
@@ -92,7 +92,7 @@ describe('the assembled sheet', () => {
 
   it('carries each category’s resolved need through to the lifestyle split, inherited from a marked parent', async () => {
     const { database, ws } = await workspaceWithSpending();
-    const food = await categoryId(database, ws, 'Food and beverage');
+    const food = await categoryId(database, ws, 'Food & beverage');
     await saveCategoryNeed(database, ws, food, 'lifestyle');
 
     const sheet = await budgetSheetFor(database, ws, MONTH);
@@ -105,7 +105,7 @@ describe('the assembled sheet', () => {
   it('leaves both bottom lines standing on their own figures', async () => {
     const { database, ws } = await workspaceWithSpending();
     await saveExpectedIncome(database, ws, 25_000_000);
-    await saveBudget(database, ws, { categoryAccountId: await categoryId(database, ws, 'Food and beverage'), amountMinor: 300_000 });
+    await saveBudget(database, ws, { categoryAccountId: await categoryId(database, ws, 'Food & beverage'), amountMinor: 300_000 });
 
     const sheet = await budgetSheetFor(database, ws, MONTH);
 

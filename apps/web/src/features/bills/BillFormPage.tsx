@@ -1,4 +1,4 @@
-import { categoryPath, currencyInfo, groupedMajorString, groupTypedAmount, isNotMonthlyRepeat, isoDate, monthName, ordinal, parseGroupedMajor, sinkingPlan, WEEKS_EVERY_MAX, WEEKS_EVERY_MIN, weeklyStartOn } from '@expanses/core';
+import { categoryPath, currencyInfo, groupedMajorString, groupTypedAmount, isNotMonthlyRepeat, isoDate, monthName, ordinal, parseGroupedMajor, WEEKS_EVERY_MAX, WEEKS_EVERY_MIN, weeklyStartOn } from '@expanses/core';
 import { deleteExpenseTemplate, saveExpenseTemplate } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
@@ -13,6 +13,7 @@ import { CurrencySheet } from '../transactions/CurrencySheet';
 import { NOT_MONTHLY_BILL_NOTE } from '../transactions/not-monthly';
 import { useExpenseTemplates } from '../transactions/queries';
 import { PaidFromSheet, usePaidFromLabels } from './PaidFromSheet';
+import { fundPreviewMonthly } from './bill-view';
 import { useSinkingFunds } from './queries';
 import { mirrorPref } from '../../lib/synced-prefs';
 
@@ -110,7 +111,16 @@ export function BillFormPage({ billId }: { billId?: string }) {
   // What each month comes to, from what is left after Already saved and the months left; the field shows it until another is typed.
   const worked =
     parsedAmount !== null && parsedAmount > 0 && month !== '' && outDay !== ''
-      ? sinkingPlan({ targetMinor: Math.max(0, parsedAmount - parsedSaved), today: isoDate(), repeatMonth: Number(month), dayOfMonth: Number(outDay), currency: billCurrency }).monthlyMinor
+      ? fundPreviewMonthly({
+          targetMinor: Math.max(0, parsedAmount - parsedSaved),
+          today: isoDate(),
+          repeat,
+          repeatMonth: Number(month),
+          every: Number(every),
+          dayOfMonth: Number(outDay),
+          currency: billCurrency,
+          saved: billId ? (templates.data ?? []).find((t) => t.id === billId) : null,
+        })
       : null;
 
   // Filled once the bill being edited has arrived; not kept in sync after, so typing is never clobbered.

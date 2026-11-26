@@ -218,7 +218,7 @@ describe('books', () => {
     });
 
     // The interest is the only category line, so it decides the workspace. It must be Business's own copy of
-    // Other Income — a workspace with none would borrow Personal's and file the repayment there.
+    // Other income — a workspace with none would borrow Personal's and file the repayment there.
     expect(await database.db.values(sql`SELECT book_id FROM book_transactions WHERE transaction_id = ${transactionId}`)).toEqual([[business]]);
     const otherIncome = (await categoryIdsByKey(database, scope))['income.other']!;
     expect(await categoryIdsOfBook(database, business)).toContain(otherIncome);

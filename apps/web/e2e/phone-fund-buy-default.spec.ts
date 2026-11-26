@@ -46,7 +46,7 @@ test('phone: a fund’s Buy and Sell start on the broker’s cash its Institutio
   await expect(paymentRow(page)).toContainText('Contoh Sekuritas');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Sell', exact: true }).click();
-  await expect(page.getByRole('dialog').getByRole('button', { name: /^Received into/ })).toContainText('Contoh Sekuritas');
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Deposit method/ })).toContainText('Contoh Sekuritas');
 });
 
 test('phone: a new fund picks its Institution as it is added; a new purchase is paid from it, and Buy starts there', async ({ page }) => {

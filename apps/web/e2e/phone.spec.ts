@@ -107,7 +107,7 @@ test('the phone header adds, searches and filters from three round buttons', asy
 
   // The header's + opens the same form the tab bar's does.
   await page.getByRole('button', { name: 'Add a transaction' }).first().click();
-  await expect(addForm(page).getByLabel('Note')).toBeVisible();
+  await expect(addForm(page).getByLabel('Remarks')).toBeVisible();
 });
 
 /** Where an element sits down the page, whatever the page has been scrolled to. */
@@ -211,7 +211,7 @@ test('the chart card keeps its height when the month is read the other way', asy
 
   // A budget, so the outgoing side really does have a second page to turn to — which is the difference being measured.
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '300000');
+  await setBudget(page, 'Food & beverage', '300000');
   await page.goto('/transactions');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 
@@ -278,22 +278,36 @@ test('the chart card turns to the month over time, and a bar is read by tapping 
   // One bar for every day of the month so far; the days still to come are not drawn.
   const today = new Date();
   await expect(bars.getByTestId('trend-bar')).toHaveCount(today.getDate());
+  // So the bars fill the width: today's is the last, against the drawing's right edge, and its day is the last tick.
+  const svg = (await bars.locator('svg').boundingBox())!;
+  const lastBar = (await bars.getByTestId('trend-bar').last().boundingBox())!;
+  expect(svg.x + svg.width - (lastBar.x + lastBar.width)).toBeLessThan(svg.width / today.getDate());
+  await expect(bars.locator('svg text').last()).toHaveText(String(today.getDate()));
+  // Every bar is the one green, at one strength: no bar is singled out by colour.
+  const fills = await bars.getByTestId('trend-bar').evaluateAll((rects) => [...new Set(rects.map((rect) => `${rect.getAttribute('fill')} ${rect.getAttribute('fill-opacity')}`))]);
+  expect(fills).toEqual(['var(--ph-up) 0.9']);
+  // A dashed line at the daily average, and the figures above the bars say it.
+  await expect(bars.getByTestId('trend-average')).toHaveCount(1);
+  const average = Math.round(290_000 / today.getDate()).toLocaleString('id-ID');
+  await expect(bars.getByTestId('trend-figures')).toHaveText(`Spent so far Rp 290.000 · avg ${average} a day`);
 
-  // Nothing is written on the bars, and nothing listed under them, until one is tapped — as the ring keeps its rows.
+  // Nothing is written on the bars until one is tapped, and a tap only reads: the list stays folded.
   await expect(bars.getByTestId('net-worth-reading')).toHaveCount(0);
   await expect(chart.getByTestId('trend-under')).toHaveCount(0);
-  await bars.getByTestId('trend-bar').last().click();
+  await bars.getByTestId('trend-bar').last().click({ force: true });
   await expect(bars.getByTestId('net-worth-reading')).toContainText('Rp 290.000');
-  await expect(chart.getByTestId('trend-under')).toBeVisible();
-  // The page lists its own things: the categories stay with the ring.
-  await expect(chart.getByTestId('report-row')).toHaveCount(0);
-
-  // The same bar again folds the list and lets go of the reading; one more tap brings both back.
-  await bars.getByTestId('trend-bar').last().click();
+  // The reading takes the figures' strip while it is up.
+  await expect(bars.getByTestId('trend-figures')).toHaveCount(0);
   await expect(chart.getByTestId('trend-under')).toHaveCount(0);
+  // The same bar again lets go of the reading.
+  await bars.getByTestId('trend-bar').last().click({ force: true });
   await expect(bars.getByTestId('net-worth-reading')).toHaveCount(0);
-  await bars.getByTestId('trend-bar').last().click();
+  await expect(bars.getByTestId('trend-figures')).toBeVisible();
+
+  // The page's bar under the chart opens its own list: the categories stay with the ring.
+  await chart.getByRole('button', { name: 'Show comparison and biggest' }).click();
   await expect(chart.getByTestId('trend-under')).toBeVisible();
+  await expect(chart.getByTestId('report-row')).toHaveCount(0);
 
   // Under the bars, the biggest day, on one line, and nothing to compare a first month with.
   await expect(chart.getByTestId('trend-comparisons')).toHaveCount(0);
@@ -325,7 +339,7 @@ test('the list under the chart is padded like the top of the card', async ({ pag
 
   const chart = page.getByTestId('spending-report');
   await chart.getByTestId('see-categories').click();
-  await expect(chart.getByTestId('report-row').first()).toBeVisible();
+  await expect(chart.getByTestId('report-row')).toHaveCount(2);
 
   const gaps = await chart.evaluate((report) => {
     const card = report.querySelector('section');

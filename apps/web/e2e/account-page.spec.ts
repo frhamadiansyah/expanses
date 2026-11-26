@@ -91,7 +91,7 @@ test('Spend and Receive on a bank with pockets open the Add screen with the pock
   await expect(form.getByRole('button', { name: /^Payment method/ })).toContainText('Valas Plus · IDR');
   // Receive and Transfer are the tabs: the pocket stays the account on the one it fits.
   await form.getByRole('radio', { name: 'Income', exact: true }).click();
-  await expect(form.getByRole('button', { name: /^Received into/ })).toContainText('Valas Plus · IDR');
+  await expect(form.getByRole('button', { name: /^Deposit method/ })).toContainText('Valas Plus · IDR');
   await form.getByRole('radio', { name: 'Transfer', exact: true }).click();
   await expect(form.getByRole('radio', { name: 'Transfer', exact: true })).toBeChecked();
   await expect(form.getByRole('button', { name: /^From/ })).toContainText('Valas Plus · IDR');
@@ -100,7 +100,7 @@ test('Spend and Receive on a bank with pockets open the Add screen with the pock
   await page.getByRole('button', { name: 'Receive', exact: true }).click();
   await expect(page).toHaveURL(/\/transactions\/new\?.*mode=income/);
   await expect(addForm(page).getByRole('radio', { name: 'Income', exact: true })).toBeChecked();
-  await expect(addForm(page).getByRole('button', { name: /^Received into/ })).toContainText('Valas Plus · IDR');
+  await expect(addForm(page).getByRole('button', { name: /^Deposit method/ })).toContainText('Valas Plus · IDR');
 });
 
 test('a cash account with pockets: Record, Move, Withdraw, Adjust; Withdraw is into the rupiah pocket and Adjust asks which pocket', async ({ page }) => {
@@ -414,7 +414,7 @@ test('an expense added from an account is saved by the Add screen’s ✓, goes 
   await fillAmount(page, form, '45000');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Market');
+  await form.getByLabel('Remarks').fill('Market');
   await expect(save).toBeEnabled();
   await save.click();
   // Saved, the app is back on the account's page, where the new row leads its Recent.

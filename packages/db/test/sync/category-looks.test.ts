@@ -13,7 +13,7 @@ async function household() {
   const bookId = await home.share(fandri);
   await home.join(dewi, fandri);
   await home.settle();
-  const food = await categoryOf(fandri.database, bookId, 'Food and beverage');
+  const food = await categoryOf(fandri.database, bookId, 'Food & beverage');
   return { home, fandri, dewi, bookId, food, ws: (d: typeof fandri) => inBook(d.ws, bookId) };
 }
 

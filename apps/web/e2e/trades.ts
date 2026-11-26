@@ -56,8 +56,8 @@ export async function openShortTrade(page: Page, doing: 'buy' | 'sell', holding:
   return sheet;
 }
 
-/** The trade's account row ("Paid with" or "Received into"), and the account picked from its list. */
-export async function pickTradeCash(page: Page, sheet: Locator, row: 'Payment method' | 'Received into', account: string) {
+/** The trade's account row ("Paid with" or "Deposit method"), and the account picked from its list. */
+export async function pickTradeCash(page: Page, sheet: Locator, row: 'Payment method' | 'Deposit method', account: string) {
   await sheet.getByRole('button', { name: new RegExp(`^${row}`) }).click();
   const list = page.getByRole('dialog', { name: row, exact: true });
   await list.getByRole('button', { name: new RegExp(`^${escape(account)}`) }).first().click();

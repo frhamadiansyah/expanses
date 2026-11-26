@@ -136,14 +136,14 @@ it('counts in budget commitments only in a month it is owed', async () => {
 it('the first month owed is the first occurrence on or after the day it is made', async () => {
   const h = await household();
   const id = await saveExpenseTemplate(h.database, h.ws, { ...h.base, name: 'Domain', dayOfMonth: 15, amountMinor: 200_000, repeat: 'months', repeatMonth: 7, repeatEvery: 2 });
-  expect((await listExpenseTemplates(h.database, h.ws)).find((r) => r.id === id)!.startsMonth).toBe(nextOccurrenceMonth(isoDate(), 7, 15));
+  expect((await listExpenseTemplates(h.database, h.ws)).find((r) => r.id === id)!.startsMonth).toBe(nextOccurrenceMonth(isoDate(), 7, 15, 2));
 });
 
 it('switching between monthly, yearly and every few months restarts the schedule; other edits leave it', async () => {
   const h = await household();
   await saveExpenseTemplate(h.database, h.ws, { ...h.base, id: h.gym, name: 'Gym', dayOfMonth: 5, amountMinor: 350_000, repeat: 'months', repeatMonth: 9, repeatEvery: 2 });
   let row = (await listExpenseTemplates(h.database, h.ws)).find((r) => r.id === h.gym)!;
-  expect(row).toMatchObject({ repeat: 'months', repeatMonth: 9, repeatEvery: 2, startsMonth: nextOccurrenceMonth(isoDate(), 9, 5) });
+  expect(row).toMatchObject({ repeat: 'months', repeatMonth: 9, repeatEvery: 2, startsMonth: nextOccurrenceMonth(isoDate(), 9, 5, 2) });
   await saveExpenseTemplate(h.database, h.ws, { ...h.base, id: h.gym, name: 'Gym', dayOfMonth: 5, amountMinor: 350_000, repeat: 'yearly', repeatMonth: 9 });
   row = (await listExpenseTemplates(h.database, h.ws)).find((r) => r.id === h.gym)!;
   expect(row).toMatchObject({ repeat: 'yearly', repeatMonth: 9, repeatEvery: null });

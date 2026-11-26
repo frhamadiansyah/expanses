@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Until payday place</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#248a3d; --alarm:#c6301f; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } h2 { font-size:18px; margin:34px 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1200px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(4, 330px); gap:22px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:26px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 10px; min-height:92px; }
+  .pro { color:#248a3d; } .con { color:#a05a00; }
+  .phone { position:relative; width:330px; height:640px; background:#f2f2f7; border-radius:34px; padding:16px 14px 0; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .title { font-size:26px; font-weight:700; margin:2px 4px 10px; }
+  .navt { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; } .navt .b { width:32px; height:32px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; color:var(--ink2); } .navt .t { font-weight:600; font-size:17px; }
+  .panel { background:#fff; border-radius:14px; padding:12px 13px; margin-bottom:12px; }
+  .k { font-size:11.5px; font-weight:600; letter-spacing:.07em; color:var(--ink3); display:flex; justify-content:space-between; } .k span { letter-spacing:0; font-weight:500; font-size:12px; }
+  .fig { font-size:25px; font-weight:700; letter-spacing:-.02em; margin-top:1px; } .day { font-size:13px; color:var(--ink2); } .day b { color:var(--ink); }
+  .strip { display:grid; grid-template-columns:repeat(10,1fr); gap:4px; margin-top:10px; } .strip i { display:block; height:18px; border-radius:4px; }
+  .ends { display:flex; justify-content:space-between; font-size:11px; color:var(--ink3); margin-top:5px; }
+  .row { display:flex; justify-content:space-between; align-items:center; font-size:14px; padding:8px 0; } .row + .row { border-top:.5px solid var(--hair); }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:7px; }
+  .tabbar { position:absolute; left:0; right:0; bottom:0; height:66px; background:rgba(249,249,251,.96); border-top:.5px solid #d1d1d6; display:flex; justify-content:space-around; align-items:flex-start; padding-top:8px; }
+  .tab { display:flex; flex-direction:column; align-items:center; font-size:10px; color:#8e8e93; gap:2px; } .tab i { font-style:normal; font-size:18px; } .tab.on { color:var(--tint); }
+  .seg { display:flex; background:#e4e4e9; border-radius:9px; padding:2px; margin-bottom:10px; } .seg div { flex:1; text-align:center; padding:6px 0; font-size:12.5px; font-weight:600; color:#6e6e73; border-radius:7px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .dots { display:flex; justify-content:center; gap:5px; margin:-4px 0 10px; } .dots i { width:10px; height:5px; border-radius:3px; background:#d1d1d6; } .dots i.on { width:26px; background:#8e8e93; }
+  .new { outline:2px solid #ff9500; outline-offset:2px; }
+  .gh { font-size:11.5px; font-weight:600; letter-spacing:.06em; color:var(--ink3); margin:0 4px 6px; }
+  .group { background:#fff; border-radius:14px; overflow:hidden; margin-bottom:12px; }
+  .r { display:flex; align-items:center; gap:10px; padding:0 13px; min-height:44px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  .r .n { flex:1; } .r .n small { display:block; font-size:12px; color:var(--ink3); } .r .v { color:var(--ink3); } .r .c { color:#c6c6c8; font-size:17px; }
+  .r .v.ink { color:var(--ink); font-variant-numeric:tabular-nums; }
+  .foot { font-size:12px; color:var(--ink3); margin:-6px 4px 12px; line-height:1.4; }
+  .sw { width:44px; height:26px; border-radius:13px; background:#34c759; position:relative; } .sw::after { content:''; position:absolute; right:2px; top:2px; width:22px; height:22px; border-radius:50%; background:#fff; }
+  .find { background:#fff; border-radius:14px; padding:13px; margin-bottom:12px; font-size:14px; }
+  .find .l { display:flex; justify-content:space-between; padding:6px 0; } .find .l + .l { border-top:.5px solid var(--hair); }
+  .find .tot { font-weight:700; }
+  .btn { background:var(--ink); color:#fff; border-radius:12px; text-align:center; padding:12px 0; font-weight:600; margin-bottom:8px; }
+  .btn2 { text-align:center; color:var(--tint); padding:6px 0; }
+</style></head><body>
+<h1>Until payday: where it lives, and how it is set up</h1>
+<p class="sub">The hero is the one approved: days left in the title, the amount left, the day's amount, and the 3-row day strip. Tabs today: Net worth · Transactions · Wallet · Account (Budget sits inside Account). New parts outlined in orange. Invented figures.</p>
+
+<template id="hero"><div class="panel new"><div class="k">11 DAYS LEFT UNTIL PAYDAY</div><div class="fig">Rp 4.600.000</div><div class="day"><b>Rp 418.000 a day</b> from today</div><div class="strip" data-strip></div><div class="ends"><span>25 Nov</span><span>24 Dec</span></div></div></template>
+<template id="tabs"><div class="tabbar"><span class="tab" data-t="nw"><i>📈</i>Net worth</span><span class="tab" data-t="tx"><i>⇄</i>Transactions</span><span class="tab" data-t="wa"><i>💳</i>Wallet</span><span class="tab" data-t="ac"><i>👤</i>Account</span></div></template>
+
+<h2>Where</h2>
+<div class="grid">
+  <div><p class="cap"><b>W1</b> Top of Wallet</p><p class="note">Wallet is already "money to spend from". The payday box sits above the Balance box, the cards under both. <span class="pro">Seen every time money is about to be spent; no new place.</span> <span class="con">Wallet gets longer.</span></p>
+    <div class="phone"><div class="title">Wallet</div><slot data-hero></slot>
+      <div class="panel"><div class="k">BALANCE</div><div class="fig" style="font-size:22px">Rp 18.240.000</div><div class="row"><span><span class="dot" style="background:#248a3d"></span>Spending money</span><span>12.480.000 ›</span></div><div class="row"><span><span class="dot" style="background:#c6301f"></span>Outstanding on cards</span><span>−3.920.000 ›</span></div></div>
+      <slot data-tabs="wa"></slot></div></div>
+
+  <div><p class="cap"><b>W2</b> A page in Cashflow's chart</p><p class="note">Transactions' top card already turns pages (Where the month went, Against budget, Month by month). Until payday becomes the first page. <span class="pro">Next to the spending it comes from.</span> <span class="con">One swipe among others; Cashflow counts calendar months, this counts payday to payday.</span></p>
+    <div class="phone"><div class="title">Transactions</div><div class="seg"><div class="on">Expense</div><div>Income</div></div><slot data-hero></slot><div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="gh">TODAY</div><div class="group"><div class="r"><span class="n">Supermarket<small>Groceries</small></span><span class="v ink">85.000</span></div><div class="r"><span class="n">Pertamina<small>Fuel cost</small></span><span class="v ink">35.000</span></div></div>
+      <slot data-tabs="tx"></slot></div></div>
+
+  <div><p class="cap"><b>W3</b> Top of Budget</p><p class="note">Budget is the plan; the pot is the plan for flexible money. The box leads the Budget page, the category budgets under it. <span class="pro">One place for all planning.</span> <span class="con">Budget is inside Account: two taps away.</span></p>
+    <div class="phone"><div class="navt"><span class="b">‹</span><span class="t">Budget</span><span style="width:32px"></span></div><slot data-hero></slot>
+      <div class="gh">THIS MONTH</div><div class="group"><div class="r"><span class="n">Groceries<small>3.600.000 of 4.000.000</small></span><span class="c">›</span></div><div class="r"><span class="n">Food &amp; beverage<small>2.700.000 of 3.000.000</small></span><span class="c">›</span></div><div class="r"><span class="n">Fuel cost<small>1.150.000 of 1.500.000</small></span><span class="c">›</span></div></div>
+      <slot data-tabs="ac"></slot></div></div>
+
+  <div><p class="cap"><b>W4</b> Its own tab</p><p class="note">A fifth tab, "Payday", between Transactions and Wallet: the whole page from the last mockup. <span class="pro">One tap, always there; room for the lists under it.</span> <span class="con">Five tabs instead of four.</span></p>
+    <div class="phone"><div class="title">Until payday</div><slot data-hero></slot>
+      <div class="gh">SPENT SINCE PAYDAY</div><div class="group"><div class="r"><span class="n">Groceries</span><span class="v ink">3.600.000</span></div><div class="r"><span class="n">Food &amp; beverage</span><span class="v ink">2.700.000</span></div></div>
+      <div class="tabbar"><span class="tab"><i>📈</i>Net worth</span><span class="tab"><i>⇄</i>Transactions</span><span class="tab on new" style="outline-offset:0"><i>📅</i>Payday</span><span class="tab"><i>💳</i>Wallet</span><span class="tab"><i>👤</i>Account</span></div></div></div>
+</div>
+
+<h2>Settings</h2>
+<p class="sub">What the box needs: the payday, the pot, and which spending counts. Three ways to get them.</p>
+<div class="grid">
+  <div><p class="cap"><b>S1</b> Typed once</p><p class="note">A small settings page (from ⋯ on the box). Payday is a day of the month; the pot an amount. <span class="pro">Plain, predictable.</span> <span class="con">Must be changed by hand when the salary changes.</span></p>
+    <div class="phone"><div class="navt"><span class="b">‹</span><span class="t">Until payday</span><span style="width:32px"></span></div>
+      <div class="group"><div class="r"><span class="n">Payday</span><span class="v">25th</span><span class="c">›</span></div><div class="r"><span class="n">On a weekend</span><span class="v">Friday before</span><span class="c">›</span></div></div>
+      <div class="group"><div class="r"><span class="n">Pot each payday</span><span class="v ink">14.000.000</span></div></div>
+      <p class="foot">Money for flexible spending from one payday to the next.</p>
+      <div class="group"><div class="r"><span class="n">Counts</span><span class="v">All spending</span><span class="c">›</span></div><div class="r"><span class="n">Leave out bills</span><span class="sw"></span></div><div class="r"><span class="n">Leave out trips &amp; events</span><span class="sw"></span></div></div>
+      <p class="foot">Bills are paid from the money already moved out; trips have their own money.</p>
+    </div></div>
+
+  <div><p class="cap"><b>S2</b> Found from the salary</p><p class="note">No amount typed: payday is the day the Salary income lands, and the pot is the salary minus what moved to the bills account that day. <span class="pro">Follows a raise or a smaller month by itself.</span> <span class="con">Needs the salary and the move both recorded; a late record moves the start.</span></p>
+    <div class="phone"><div class="navt"><span class="b">‹</span><span class="t">Until payday</span><span style="width:32px"></span></div>
+      <div class="group"><div class="r"><span class="n">Starts when</span><span class="v">Salary lands</span><span class="c">›</span></div><div class="r"><span class="n">Bills money goes to</span><span class="v">Bank B · Savings</span><span class="c">›</span></div></div>
+      <div class="gh">LAST PAYDAY, 25 NOV</div>
+      <div class="find"><div class="l"><span>Salary, wage, or pay</span><span>25.000.000</span></div><div class="l"><span>Moved to Bank B · Savings</span><span>−11.000.000</span></div><div class="l tot"><span>Pot</span><span>14.000.000</span></div></div>
+      <div class="group"><div class="r"><span class="n">Leave out bills</span><span class="sw"></span></div><div class="r"><span class="n">Leave out trips &amp; events</span><span class="sw"></span></div></div>
+    </div></div>
+
+  <div><p class="cap"><b>S3</b> Asked on payday</p><p class="note">Typed once like S1, and on payday, when the salary arrives, the box asks once: "Salary 25.000.000 in. Pot for this period?" with the last pot filled in. <span class="pro">Right every month, one tap.</span> <span class="con">One more question each payday.</span></p>
+    <div class="phone"><div class="title">Wallet</div>
+      <div class="panel new"><div class="k">PAYDAY · 25 DEC</div><div style="font-size:15px;margin:6px 0 10px">Salary <b>Rp 25.000.000</b> landed. Pot until 25 Jan?</div>
+        <div class="group" style="background:#f2f2f7;margin-bottom:10px"><div class="r"><span class="n">Pot</span><span class="v ink">14.000.000</span></div></div>
+        <div class="btn">Start with 14.000.000</div><div class="btn2">Change amount</div></div>
+      <slot data-tabs="wa"></slot></div></div>
+
+  <div><p class="cap"><b>Side jobs</b> (all three)</p><p class="note">Side income never joins the pot by itself. On the box's page it shows under "Side income since payday" with Add to the pot; added, the pot and the day's amount go up from today.</p>
+    <div class="phone"><div class="navt"><span class="b">‹</span><span class="t">Until payday</span><span style="width:32px"></span></div>
+      <div class="gh">SIDE INCOME SINCE PAYDAY</div>
+      <div class="group"><div class="r"><span class="n">Freelance &amp; consulting<small>3 Dec</small></span><span class="v ink">1.500.000</span></div><div class="r"><span class="n" style="color:#007aff">Add to the pot</span></div></div>
+      <div class="gh">AFTER ADDING</div>
+      <div class="panel"><div class="k">11 DAYS LEFT UNTIL PAYDAY</div><div class="fig">Rp 6.100.000</div><div class="day"><b>Rp 554.000 a day</b> from today</div></div>
+    </div></div>
+</div>
+<script>
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const days = []; for (let d = 0; d < 20; d++) days.push(Math.round(200000 + rnd() * 450000)); days[6] = 1350000; days[13] = 1050000;
+const s = days.reduce((a, b) => a + b, 0); for (let i = 0; i < 20; i++) days[i] = Math.round(days[i] * 9400000 / s);
+const strip = () => Array.from({ length: 30 }, (_, i) => `<i style="background:${i < 20 ? (days[i] > 466000 ? '#f6b8b1' : '#cdebd6') : '#efeff4'};${i === 19 ? 'box-shadow:0 0 0 2px #1c1c1e;' : ''}"></i>`).join('');
+for (const sl of document.querySelectorAll('slot[data-hero]')) { const f = document.getElementById('hero').content.cloneNode(true); f.querySelector('[data-strip]').innerHTML = strip(); sl.replaceWith(f); }
+for (const sl of document.querySelectorAll('slot[data-tabs]')) { const f = document.getElementById('tabs').content.cloneNode(true); f.querySelector(`[data-t="${sl.dataset.tabs}"]`).classList.add('on'); sl.replaceWith(f); }
+</script>
+</body></html>

@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import BetterSqlite3 from 'better-sqlite3';
-import { addForm, addTransaction, choosePayment, saveButton } from './add-transaction';
+import { addForm, EMPTY_CATEGORY, addTransaction, choosePayment, saveButton } from './add-transaction';
 import { addEvent, addItem, addWallet, buyItNow, expectCover, expectFigures, expectGauge, expectKitFigures, expectPlanHero, figures, fillItem, moneyIn, recordIntoEvent, spend, showPlanCard, showPlan } from './event-plan';
 import { replaceTheDatabase } from './recovery-fixture';
 
@@ -105,10 +105,10 @@ test("a note typed into an event's spending does not fill in a category the even
   await page.getByRole('button', { name: 'Add spending', exact: true }).click();
   const form = addForm(page);
   const category = form.getByRole('button', { name: /^Category/ });
-  await form.getByLabel('Note').fill('Indomaret Bintaro');
+  await form.getByLabel('Remarks').fill('Indomaret Bintaro');
   // Longer than the quarter of a second the guess waits for, so a guess that was going to land has landed.
   await page.waitForTimeout(600);
-  await expect(category).toContainText('Choose later');
+  await expect(category).toHaveText(EMPTY_CATEGORY);
   await expect(category).not.toContainText('Groceries');
   // The set's own categories are still what the row offers.
   await category.click();
@@ -123,14 +123,14 @@ test("a note typed into an event's spending does not fill in a category the even
   await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
   const everyday = addForm(page);
   const row = everyday.getByRole('button', { name: /^Category/ });
-  await everyday.getByLabel('Note').fill('Indomaret Bintaro');
+  await everyday.getByLabel('Remarks').fill('Indomaret Bintaro');
   await expect(row).toContainText('Groceries');
   await everyday.getByRole('button', { name: 'Add more details' }).click();
   const more = page.getByRole('region', { name: 'More details' });
   await more.getByRole('button', { name: 'Event' }).click();
   await page.getByRole('dialog', { name: 'Event' }).getByRole('button', { name: 'Rumah Bintaro' }).click();
   await expect(more.getByRole('button', { name: 'Event' })).toContainText('Rumah Bintaro');
-  await expect(row).toContainText('Choose later');
+  await expect(row).toHaveText(EMPTY_CATEGORY);
 
   // Picked by hand, a category stays whatever the Event row then says.
   await page.goto('/transactions');
@@ -154,10 +154,10 @@ test('a plan is a list of things to pay, and a category is only their sum', asyn
   await expect(page.getByText('Nothing planned yet')).toBeVisible();
 
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  // 'Food and beverage' is the label the other event specs already prove is in the default tree; the point here is
+  // 'Food & beverage' is the label the other event specs already prove is in the default tree; the point here is
   // the arithmetic, not which category the pram lands in.
-  await fillItem(page, { name: 'Stroller Bugaboo', price: '12000000', category: 'Food and beverage', link: 'tokopedia.com/bugaboo', note: 'Second-hand ok' });
-  await addItem(page, { name: 'Check-ups', quantity: '6', price: '500000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Stroller Bugaboo', price: '12000000', category: 'Food & beverage', link: 'tokopedia.com/bugaboo', note: 'Second-hand ok' });
+  await addItem(page, { name: 'Check-ups', quantity: '6', price: '500000', category: 'Food & beverage' });
 
   // Six at Rp500.000 is Rp3.000.000, and the arithmetic is shown on the row.
   await expect(page.getByTestId('plan-item').filter({ hasText: 'Check-ups' })).toContainText('6 × Rp 500.000');
@@ -224,7 +224,7 @@ test('an edit changes the item it opened, and never quietly makes a second one',
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food & beverage' });
   await expect(page.getByTestId('plan-totals')).toContainText('700.000');
 
   await page.getByTestId('plan-item').filter({ hasText: 'Muslin wraps' }).getByRole('link').click();
@@ -250,7 +250,7 @@ test('what was tagged before the plan is not planned: said on the event, and kep
   await expect(page.getByText('Nothing planned yet')).toBeVisible();
 
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Hampers for the office', price: '3000000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Hampers for the office', price: '3000000', category: 'Food & beverage' });
   await page.getByRole('link', { name: 'Back to the event' }).click();
   await page.getByTestId('event-suggestions').getByRole('button', { name: 'Tag Hampers' }).click();
   await expect(page.getByTestId('event-sheet')).toContainText('4.200.000');
@@ -284,9 +284,9 @@ test('an item is bought at the real price, and one receipt can answer three', as
   await addEvent(page, 'Newborn');
   await openWholePlan(page);
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Newborn clothes', quantity: '10', price: '150000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Newborn clothes', quantity: '10', price: '150000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food & beverage' });
 
   // Pay now: the Add screen, pre-filled from the item — its name, its estimate, its category, the event — and
   // only what paid and the real price change.
@@ -295,9 +295,9 @@ test('an item is bought at the real price, and one receipt can answer three', as
   const buying = addForm(page);
   await expect(page.getByRole('heading', { name: 'Pay Crib' })).toBeVisible();
   await expect(buying).toContainText('Filled in from the estimate');
-  await expect(buying.getByLabel('Note')).toHaveValue('Crib');
+  await expect(buying.getByLabel('Remarks')).toHaveValue('Crib');
   await expect(buying.getByLabel('Amount', { exact: true })).toHaveValue('7500000');
-  await expect(buying.getByRole('button', { name: /^Category/ })).toContainText('Food and beverage');
+  await expect(buying.getByRole('button', { name: /^Category/ })).toContainText('Food & beverage');
   await expect(buying.getByRole('button', { name: 'Event', exact: true })).toContainText('Newborn');
   await buying.getByRole('button', { name: /^Payment method/ }).click();
   await choosePayment(page, 'BCA Tahapan');
@@ -353,8 +353,8 @@ test('a receipt that is already spoken for is shown as fully accounted for, not 
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food & beverage' });
 
   // The crib's own receipt takes the whole of itself, which is what one tick means.
   await page.getByTestId('plan-item').filter({ hasText: 'Crib' }).getByRole('link').click();
@@ -391,8 +391,8 @@ test('the list says what is still to pay, and the history row is the payment alo
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Newborn clothes', quantity: '10', price: '150000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Car seat', price: '6500000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Newborn clothes', quantity: '10', price: '150000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Car seat', price: '6500000', category: 'Food & beverage' });
   await page.getByRole('link', { name: 'Back to the event' }).click();
   await page.getByTestId('event-suggestions').getByRole('button', { name: 'Tag Mothercare' }).click();
   await showPlanCard(page);
@@ -438,9 +438,9 @@ test('the figures agree with each other', async ({ page }) => {
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Car seat', price: '6500000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Car seat', price: '6500000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food & beverage' });
   /*
    * Read once before anything is bought as well as after, because after the buy "Bought so far" and "Still to pay"
    * are both Rp7.200.000 — and a pair of figures that are equal cannot tell which label belongs to which. Here they
@@ -493,8 +493,8 @@ test('one receipt answers two items and not one entry of the ledger moves', asyn
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Newborn clothes', quantity: '10', price: '150000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Newborn clothes', quantity: '10', price: '150000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food & beverage' });
   await page.getByRole('link', { name: 'Back to the event' }).click();
   await page.getByTestId('event-suggestions').getByRole('button', { name: 'Tag Mothercare' }).click();
   await expect(page.getByTestId('event-total')).toContainText('4.150.000');
@@ -547,7 +547,7 @@ test('money back is named with the rows it adds up, beside spending nobody plann
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Crib', price: '3000000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Crib', price: '3000000', category: 'Food & beverage' });
   await page.getByTestId('plan-item').filter({ hasText: 'Crib' }).getByRole('link').click();
   await buyItNow(page);
 
@@ -591,7 +591,7 @@ test('an event whose refunds outran it says what came back, and shows no negativ
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Crib', price: '5000000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Crib', price: '5000000', category: 'Food & beverage' });
   await page.getByRole('link', { name: 'Back to the event' }).click();
 
   // Nothing is ticked off: the refund answers no item, and 3.000.000 back against 2.000.000 out is 1.000.000 more
@@ -633,8 +633,8 @@ test('a purchase can be unticked from either screen, and the item itself removed
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Car seat', price: '6500000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Car seat', price: '6500000', category: 'Food & beverage' });
 
   for (const [name, paid] of [['Crib', '7200000'], ['Car seat', '6500000']] as const) {
     await page.getByTestId('plan-item').filter({ hasText: name }).getByRole('link').click();
@@ -699,7 +699,7 @@ test('buying something for nothing is refused before a rupiah is written', async
   await addEvent(page, 'Newborn');
   await openWholePlan(page);
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food & beverage' });
 
   const before = await ledgerOf(page);
   expect(before.entries.length).toBeGreaterThan(0);
@@ -784,7 +784,7 @@ test('souvenirs bought at two shops: one item, two payments, open until marked d
   await addEvent(page, 'Bali trip');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Souvenirs', price: '1000000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Souvenirs', price: '1000000', category: 'Food & beverage' });
 
   const souvenirs = page.getByTestId('plan-item').filter({ hasText: 'Souvenirs' });
   await souvenirs.getByRole('link').click();
@@ -811,8 +811,8 @@ test('the plan reads by category: a group each on the whole plan, and each opens
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Stroller', price: '8000000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Car seat', price: '4500000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Stroller', price: '8000000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Car seat', price: '4500000', category: 'Food & beverage' });
   await addItem(page, { name: 'Bodysuit', quantity: '6', price: '50000', category: 'Groceries' });
 
   // The whole plan: one card per category, its header how many are bought and what was paid of what it plans, its items under it.
@@ -828,10 +828,10 @@ test('the plan reads by category: a group each on the whole plan, and each opens
   await page.getByRole('link', { name: 'Back to the event' }).click();
   await showPlanCard(page);
   await expect(page.getByTestId('plan-card-item')).toHaveCount(0);
-  await page.getByTestId('plan-card-category').filter({ hasText: 'Food and beverage' }).click();
+  await page.getByTestId('plan-card-category').filter({ hasText: 'Food & beverage' }).click();
   await expect(page.getByTestId('plan-card-item')).toHaveCount(2);
   await expect(page.getByTestId('plan-card-item').first()).toContainText('Stroller');
-  await page.getByTestId('plan-card-category').filter({ hasText: 'Food and beverage' }).click();
+  await page.getByTestId('plan-card-category').filter({ hasText: 'Food & beverage' }).click();
   await expect(page.getByTestId('plan-card-item')).toHaveCount(0);
 });
 
@@ -840,7 +840,7 @@ test('an event kept without a plan draws the ring alone, and gets its plan back'
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Stroller', price: '8000000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Stroller', price: '8000000', category: 'Food & beverage' });
   await page.getByRole('link', { name: 'Back to the event' }).click();
   const sheet = page.getByTestId('event-sheet');
   await expect(sheet.getByRole('button', { name: 'Against the plan' })).toHaveCount(1);
@@ -873,8 +873,8 @@ test('a payment bigger than its cost also covers a second cost, without untaggin
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Delivery package', price: '18000000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Check up', price: '1500000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Delivery package', price: '18000000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Check up', price: '1500000', category: 'Food & beverage' });
 
   await page.getByTestId('plan-item').filter({ hasText: 'Delivery package' }).getByRole('link').click();
   await buyItNow(page, { paid: '18200000', done: false });
@@ -906,8 +906,8 @@ test('a settled cost is not offered to another receipt, but stays on the one tha
   await addEvent(page, 'Newborn');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food and beverage' });
-  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Crib', price: '7500000', category: 'Food & beverage' });
+  await addItem(page, { name: 'Muslin wraps', quantity: '4', price: '175000', category: 'Food & beverage' });
 
   // The crib is paid and settled by its own receipt.
   await page.getByTestId('plan-item').filter({ hasText: 'Crib' }).getByRole('link').click();

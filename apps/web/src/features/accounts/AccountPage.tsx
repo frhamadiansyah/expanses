@@ -367,7 +367,7 @@ export function actionsFor(
   const newTx = (key: string, label: string, glyph: RoundAction['glyph'], draft: NewTxDraft): RoundAction => ({ key, label, glyph, run: () => open.newTx(draft) });
   if (pockets) {
     // Recorded, withdrawn into and topped up from a pocket: the one in the workspace's own currency, or the first —
-    // the form's Paid with, Received into and From still switch to any other.
+    // the form's Paid with, Deposit method and From still switch to any other.
     const pocket = (pockets.find((p) => p.currency === baseCurrency) ?? pockets[0])?.id;
     const byKey: Record<string, RoundAction> = {
       record: newTx('record', 'Record', <PenLine size={20} aria-hidden />, { mode: 'expense', ...(pocket ? { account: pocket } : {}) }),

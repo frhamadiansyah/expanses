@@ -7,7 +7,6 @@ import { useApp } from '../../app/context';
 import { ratePreview } from '../../lib/rates';
 import { useIsBookShared } from '../../lib/queries';
 import { InputRow, RowHint } from '../../ui';
-import { addSpendingTarget, carriedFromDraft } from '../events/buy-item';
 import { useEvents } from '../events/queries';
 import { useSharedEventSummaries } from '../events/shared-queries';
 import { ChannelSheet } from './ChannelSheet';
@@ -52,6 +51,8 @@ export function MoreDetails({
   missingRate,
   omit = [],
   opensSharedEvent = true,
+  onPickEvent,
+  shared,
   onPhotos,
   lead,
   receiptSplit = false,
@@ -64,10 +65,18 @@ export function MoreDetails({
   /** Rows the caller cannot carry to the ledger — a captured draft has one category and one payer. */
   omit?: readonly ExtraRow[];
   /**
-   * Whether picking a shared event while adding opens that event's own card (shared events §6, R14). A captured draft
-   * being confirmed says no: leaving for another card would leave the draft behind unconfirmed.
+   * Whether a shared event picked while adding turns the form's rows to the event's (owner, 26 Nov 2026) — the form
+   * says so through `shared`. A captured draft being confirmed says no: it is recorded, then moved in, and the Event
+   * row says so before anything is saved.
    */
   opensSharedEvent?: boolean;
+  /** The Event row's pick, when the form decides what a pick does (a shared event changes more than the row). */
+  onPickEvent?: (eventId: string) => void;
+  /**
+   * A shared event is picked on a new expense: only the rows its save carries are drawn — the Event row, in the event's
+   * purple and still a way to another event or None, and Split (when the event splits costs) in With's place.
+   */
+  shared?: { eventName: string; split: string | null; onSplit: () => void };
   /** Pictures just attached under Photos, for the form to read a receipt off. */
   onPhotos?: (files: readonly File[]) => void;
   /** A row of the caller's own drawn first in the same group — a transfer's For goal — so it reads as one of these. */
@@ -85,9 +94,8 @@ export function MoreDetails({
   const events = useEvents().data ?? [];
   const eventName = draft.eventId ? (events.find((event) => event.id === draft.eventId)?.name ?? '') : '';
   /*
-   * A shared event is recorded on its own card — Paid by, Split, its categories — so picking one while adding opens
-   * that card in this one's place. On an edit the purchase already exists: tagging it moves it there when it saves
-   * (D2), and the row says so before anything is saved.
+   * On an edit the purchase already exists: tagging it into a shared event moves it there when it saves (D2), and the
+   * row says so before anything is saved.
    */
   const summaries = useSharedEventSummaries().data ?? {};
   const navigate = useNavigate();
@@ -109,6 +117,7 @@ export function MoreDetails({
    */
   // Only said here while the Split row is: drawn on the card instead, its refusal stands in the category picker.
   const splitRefusal = rows.includes('split') ? extraRowRefusal('split', draft) : null;
+  const pickEvent = (eventId: string) => (onPickEvent ? onPickEvent(eventId) : set({ eventId }));
   const withRefusal = extraRowRefusal('with', draft);
 
   // With → By receipt: the photo is read here, then the form waits while the receipt page divides the bill.
@@ -129,6 +138,25 @@ export function MoreDetails({
         },
       }
     : undefined;
+
+  if (shared) {
+    return (
+      <>
+        <FormRows>
+          <FormRow
+            icon={<RowGlyph tone="trip"><Plane size={15} /></RowGlyph>}
+            label="Event"
+            value={<span className="text-[var(--ph-trip)]">{shared.eventName}</span>}
+            onClick={() => setSheet('event')}
+          />
+          {shared.split !== null && (
+            <FormRow icon={<RowGlyph tone="trip"><Split size={15} /></RowGlyph>} label="Split" value={<span className="text-[var(--ph-trip)]">{shared.split}</span>} onClick={shared.onSplit} />
+          )}
+        </FormRows>
+        {sheet === 'event' && <EventSheet value={draft.eventId} sharedOnly={sharedBook} onPick={pickEvent} onClose={() => setSheet(null)} />}
+      </>
+    );
+  }
 
   return (
     <>
@@ -192,7 +220,7 @@ export function MoreDetails({
         <EventSheet
           value={draft.eventId}
           sharedOnly={sharedBook}
-          onPick={(eventId) => (opensSharedEvent && !draft.editing && summaries[eventId] ? void navigate({ ...addSpendingTarget(eventId, carriedFromDraft(draft)), replace: true }) : set({ eventId }))}
+          onPick={pickEvent}
           onClose={() => setSheet(null)}
         />
       )}

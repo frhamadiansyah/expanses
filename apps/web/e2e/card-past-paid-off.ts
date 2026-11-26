@@ -60,7 +60,7 @@ async function fillOnCard(page: Page, date: string) {
   await choosePayment(page, CARD);
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Bakmi Contoh');
+  await form.getByLabel('Remarks').fill('Bakmi Contoh');
   await form.getByLabel('Date').fill(date);
   return form;
 }

@@ -54,7 +54,7 @@ async function buy(page: Page, p: { card: string; description: string; category:
   await form.getByLabel('Charged in IDR').fill(p.amount);
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: p.category, exact: true }).click();
-  await form.getByLabel('Note').fill(p.description);
+  await form.getByLabel('Remarks').fill(p.description);
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(p.description)).toBeVisible();
 }

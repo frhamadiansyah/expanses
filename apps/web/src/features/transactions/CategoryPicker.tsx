@@ -58,10 +58,10 @@ export interface EventCategoryChoice {
 }
 
 /** The drawing an event category was given, from the same bundled set the tree's categories draw from. */
-export function EventCategoryGlyph({ icon }: { icon: string | null }) {
+export function EventCategoryGlyph({ icon, tone }: { icon: string | null; tone?: 'fill' | 'trip' }) {
   const Icon = (icon ? ICONS[icon] : undefined) ?? Tag;
   return (
-    <RowGlyph>
+    <RowGlyph tone={tone}>
       <Icon size={15} />
     </RowGlyph>
   );
@@ -91,7 +91,7 @@ function EventCategoryList({ categories, value, onPick }: { categories: readonly
     </button>
   );
   return (
-    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]">
+    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]">
       {row('', 'No category', null)}
       {offered.map((c) => row(c.categoryId, c.name, c.icon))}
     </div>
@@ -136,7 +136,7 @@ function CategoryButton({
   );
 }
 
-/** Cashback & Rewards into a credit card's mark: its badge-percent in the income green, before the book holds it. */
+/** Cashback & rewards into a credit card's mark: its badge-percent in the income green, before the book holds it. */
 export function CardCashbackMark({ size = 'md' }: { size?: 'md' | 'sm' | 'row' }) {
   const look = categoryVisual(CARD_CASHBACK.key, CARD_CASHBACK.key);
   return <MarkChip Glyph={ICONS[look.icon] ?? Tag} colour={look.colour} size={size} />;
@@ -216,7 +216,7 @@ export function CategoryPicker({
   /** Whether No category carries the ✓: by default when nothing is chosen. */
   noneChosen?: boolean;
   /**
-   * Offer Cashback & Rewards, on its own at the top of the spending list: only for money back into a credit card
+   * Offer Cashback & rewards, on its own at the top of the spending list: only for money back into a credit card
    * (`cardCashbackOffered`). Picking it picks the stand-in (`CARD_CASHBACK_CHOICE`); Save makes the book's own.
    */
   cardCashback?: boolean;
@@ -250,7 +250,7 @@ export function CategoryPicker({
     onPick(categoryId);
     onClose();
   };
-  // Cashback & Rewards, first in the spending list when the money goes back into a credit card; found by its name too.
+  // Cashback & rewards, first in the spending list when the money goes back into a credit card; found by its name too.
   const cashbackShown = cardCashback && showing === 'expense' && CARD_CASHBACK.name.toLowerCase().includes(search.trim().toLowerCase());
   // New category is a step this sheet moves to, not a sheet stacked on it.
   const newCategory = useNewCategoryForm({ kind: showing, parents, onCreated: (categoryId) => choose(categoryId) });
@@ -342,7 +342,7 @@ export function CategoryPicker({
 
 
         {onNone && !search.trim() && (
-          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1">
+          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1">
             <button
               type="button"
               data-testid="category-none"
@@ -363,7 +363,7 @@ export function CategoryPicker({
         )}
 
         {cashbackShown && (
-          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1">
+          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1">
             <button
               type="button"
               data-testid="category-card-cashback"
@@ -383,7 +383,7 @@ export function CategoryPicker({
         {groups.map((group) => (
           <div
             key={group.root.id}
-            className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] py-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]"
+            className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]"
           >
             <CategoryButton category={group.root} accounts={accounts} chosen={group.root.id === value} child={false} onPick={() => choose(group.root.id)} />
             {group.children.map((child) => (

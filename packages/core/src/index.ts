@@ -1,10 +1,10 @@
 export { uuidv7, uuidv7Ms } from './ids';
-export { DEFAULT_CATEGORIES, DEFAULT_CATEGORY_KEYS, DEFAULT_CATEGORY_MCCS, type DefaultCategory, type DefaultCategoryChild, FORMER_DEFAULT_NAMES, ON_DEMAND_CATEGORY_KEYS } from './categories/defaults';
+export { DEFAULT_CATEGORIES, DEFAULT_CATEGORY_KEYS, DEFAULT_CATEGORY_MCCS, type DefaultCategory, type DefaultCategoryChild, FORMER_DEFAULT_NAMES, ON_DEMAND_CATEGORY_KEYS, RETIRED_DEFAULT_CATEGORIES } from './categories/defaults';
 export { MCC_NAMES, type MccMatch, mccName, searchMccs } from './mcc/codes';
 export { BUSINESS_CATEGORIES, type BusinessCategory } from './categories/business';
 export { eventCategoryIcon } from './categories/event-icons';
 export { isUncategorisedKey, UNCATEGORISED } from './categories/uncategorised';
-export { CARD_CASHBACK, isCardCashbackKey } from './categories/card-cashback';
+export { CARD_CASHBACK, CARD_CASHBACK_FORMER_NAMES, isCardCashbackKey } from './categories/card-cashback';
 export { CATEGORY_COLOURS, CATEGORY_ICONS, CATEGORY_PALETTE, categoryVisual, isPaletteColour, TRANSFER_VISUAL, UNKNOWN_VISUAL } from './categories/visuals';
 export {
   capturedCategory,
@@ -99,6 +99,7 @@ export {
   billSchedule,
   type BillMonthsInput,
   type BillRepeat,
+  firstOccurrenceFrom,
   firstYearlyMonth,
   isNotMonthlyRepeat,
   isOwedMonth,
@@ -130,8 +131,8 @@ export {
   pausedUntil,
   pauseStart,
 } from './bills/schedule';
-export { type Period, type PeriodKind, parsePeriod, periodLabel, stepPeriod, weekOf, weeksOfMonth } from './reports/view-period';
-export { type DayTotal, spendingComparisons, spendingTrend, type TrendBar, type TrendComparison, type TrendContext, type TrendUnit, trendWindow } from './reports/spending-trend';
+export { type Period, type PeriodKind, parsePeriod, periodLabel, type QuickRange, quickRange, stepPeriod, weekOf, weeksOfMonth } from './reports/view-period';
+export { type DayTotal, type DrawnTrend, drawnTrend, spendingComparisons, spendingTrend, type TrendBar, type TrendComparison, type TrendContext, type TrendUnit, trendWindow } from './reports/spending-trend';
 export {
   categoryAncestors,
   type CategoryAmount,
@@ -378,7 +379,8 @@ export {
   withPlan,
 } from './bills/sinking';
 export { type BillToMatch, type LineToMatch, matchBillsToLines } from './bills/match-lines';
-export { addDaysIso, BILL_DAY_KEY, isWeeksEvery, WEEKS_EVERY_MAX, WEEKS_EVERY_MIN, weeklyDueDatesBetween, weeklyMonthlyMinor, weeklyNextDue, weeklyRepeat, weeklyStartOn } from './bills/weeks';
+export { addDaysIso, BILL_DAY_KEY, isWeeksEvery, WEEKS_EVERY_MAX, WEEKS_EVERY_MIN, weeklyDueBefore, weeklyDueDatesBetween, weeklyMonthlyMinor, weeklyNextDue, weeklyPauseSpans, weeklyPlan, weeklyRepeat, weeklyStartOn } from './bills/weeks';
+export type { WeeklyAnchor, WeeklyInput, WeeklyPause, WeeklyPauseSpan, WeeklyPlan } from './bills/weeks';
 export { formatLots, lotsOf, unitsFromLots } from './assets/units';
 export { type GoldPriceChoice, GRAMS_PER_TROY_OUNCE, gramPriceMicroFromOunce, type PriceSource, wantsWorldPrice } from './assets/world-gold';
 export {

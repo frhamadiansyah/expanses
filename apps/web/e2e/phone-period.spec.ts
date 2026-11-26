@@ -11,13 +11,12 @@ test('the period is chosen from the chart, and its arrows step by that period', 
   const chartMonth = page.getByTestId('chart-month');
   await expect(chartMonth).toBeVisible();
 
-  // A quarter, two taps away from any month.
+  // A quarter, two taps away from any month: the Quarter tab shows four years of them at once.
   await chartMonth.click();
   const picker = page.getByTestId('period-picker');
   await picker.getByRole('tab', { name: 'Quarter' }).click();
-  await picker.getByRole('button', { name: 'Earlier' }).click();
-  await picker.getByRole('button', { name: /^Q2/ }).click();
   const lastYear = String(new Date().getFullYear() - 1);
+  await picker.getByRole('button', { name: `Q2 ${lastYear}`, exact: true }).click();
   await expect(chartMonth).toHaveText(new RegExp(`Q2 ${lastYear}`));
 
   // The arrows now move a quarter at a time.
@@ -26,8 +25,8 @@ test('the period is chosen from the chart, and its arrows step by that period', 
 
   // All time has nothing either side of it.
   await chartMonth.click();
-  await page.getByTestId('period-picker').getByRole('tab', { name: 'All' }).click();
-  await page.getByRole('button', { name: 'Show all time' }).click();
+  await page.getByTestId('period-picker').getByRole('tab', { name: 'Range' }).click();
+  await page.getByTestId('period-picker').getByRole('button', { name: 'All time' }).click();
   await expect(chartMonth).toHaveText(/All time/);
   await expect(page.getByRole('button', { name: 'Earlier period' })).toHaveCount(0);
 });

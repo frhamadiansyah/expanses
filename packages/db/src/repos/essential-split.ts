@@ -6,18 +6,24 @@ import { calculatorInputs } from '../schema-health';
 import type { Unconverted } from './book-currency';
 import { resolvedCategoryNeeds } from './category-needs';
 import { healthTablesExist } from './health-tables';
-import { categoryTotalsIn } from './reports';
+import { categoryTotalsIn, type EventTotal, eventTotalsIn } from './reports';
 
 export interface EssentialSplitResult {
   split: EssentialSplit;
   currency: string;
   missing: Unconverted[];
+  /** The events taken off the income first (`eventsApart`), biggest first; empty when none were. */
+  events: EventTotal[];
 }
 
 /**
  * Essential · Lifestyle · Debts & savings over a period, read through exactly what Cashflow's two rings read: the
  * category totals on each side, bills in the month they came out, events held out unless the workspace counts them,
  * and the Paid with filter when one is on. No second definition of income or spending is made here.
+ *
+ * `eventsApart` (Cashflow's Income page 2): when events are held out, what they cost in the period is taken off the
+ * income first, so a trip's money is not read as kept. The three parts share the rest. Read through the same rows the
+ * rings would read with events kept in (`eventTotalsIn`). With events counted (`excludeEvents` false) nothing is taken.
  */
 export async function essentialSplitIn(
   database: Database,
@@ -25,23 +31,31 @@ export async function essentialSplitIn(
   from: string,
   to: string,
   /** `leaveOutNotMonthly`: Cashflow's own month, which leaves not-monthly bills out of its rings (see `categoryTotalsIn`). */
-  opts: { excludeEvents: boolean; paidAccountId?: string; leaveOutNotMonthly?: boolean },
+  opts: { excludeEvents: boolean; paidAccountId?: string; leaveOutNotMonthly?: boolean; eventsApart?: boolean },
 ): Promise<EssentialSplitResult> {
   const read = { excludeEvents: opts.excludeEvents, billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly };
-  const [income, spending, needs] = await Promise.all([
+  const apart = opts.eventsApart === true && opts.excludeEvents;
+  const [income, spending, needs, events] = await Promise.all([
     categoryTotalsIn(database, ws, 'income', from, to, read),
     categoryTotalsIn(database, ws, 'expense', from, to, read),
     resolvedCategoryNeeds(database.db, ws),
+    apart ? eventTotalsIn(database, ws, from, to, { billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly }) : null,
   ]);
   const missing = new Map<string, string>();
-  for (const row of [...income.missing, ...spending.missing]) {
+  for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? [])]) {
     const held = missing.get(row.currency);
     if (!held || row.onDate < held) missing.set(row.currency, row.onDate);
   }
   return {
-    split: essentialSplit({ incomeMinor: income.rows.reduce((sum, row) => sum + row.amountBaseMinor, 0), spending: spending.rows, needs }),
+    split: essentialSplit({
+      incomeMinor: income.rows.reduce((sum, row) => sum + row.amountBaseMinor, 0),
+      spending: spending.rows,
+      needs,
+      apartMinor: (events?.events ?? []).reduce((sum, event) => sum + event.amountMinor, 0),
+    }),
     currency: spending.currency,
     missing: [...missing].map(([currency, onDate]) => ({ currency, onDate })),
+    events: events?.events ?? [],
   };
 }
 

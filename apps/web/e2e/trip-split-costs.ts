@@ -75,7 +75,8 @@ export async function splitCostsJourney(page: Page, shots?: string) {
   await corner(page, 'Add spending');
   await expect(sharedCard(page)).toBeVisible({ timeout: 30_000 });
   await expect(sharedCard(page).getByRole('button', { name: /^Split/ })).toHaveCount(0);
-  await expect(sharedCard(page).getByRole('button', { name: /^Paid by/ })).toBeVisible();
+  // Who paid is Payment method's answer (owner, 26 Nov 2026): this phone's account, or someone without the app.
+  await expect(sharedCard(page).getByRole('button', { name: /^Payment method/ })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/2026-11-14-trip-split-costs-add.png` });
   await recordSharedSpend(page, { note: 'Boat ride', amount: '150000', paidWith: 'Rina Bank' });
   await expect(spendingRow(page, 'Boat ride')).toContainText('Boat ride · Rina · Rina Bank');

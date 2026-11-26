@@ -117,7 +117,7 @@ export function SplitBox({ sheet, currency }: { sheet: BudgetSheetResult; curren
             testId={SPLIT_WORDS[row.key].testId}
           />
         ))}
-        {view.cashbackMinor !== null && <Line label="Cashback & Rewards" value={formatMinor(view.cashbackMinor, currency)} tone="text-[var(--ph-ink-3)]" testId="cashback-total" />}
+        {view.cashbackMinor !== null && <Line label="Cashback & rewards" value={formatMinor(view.cashbackMinor, currency)} tone="text-[var(--ph-ink-3)]" testId="cashback-total" />}
       </div>
     </section>
   );

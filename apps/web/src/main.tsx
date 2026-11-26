@@ -11,11 +11,14 @@ import { OpeningScreen } from './features/recovery/OpeningScreen';
 import { paceStages } from './features/recovery/opening-copy';
 import { RecoveryScreen } from './features/recovery/RecoveryScreen';
 import { isMacApp, isPhoneApp } from './lib/mac';
+import { installPress } from './lib/press';
 import { registerServiceWorker } from './lib/pwa';
 import { lockPortrait } from './native/orientation';
 import { installTabKey } from './native/tab-key';
 import { noteSkippedCopy } from './sync/sync-log-device';
 import './styles.css';
+
+installPress();
 
 // Upright from the first frame in the iPhone app: Info.plist lists landscape only so Cashflow can unlock it
 // (native/orientation.ts). A Mac window has no way up, so the Mac app is left alone.

@@ -119,7 +119,7 @@ test('a photograph attached by thumb is on the receipt', async ({ page }) => {
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   const { more, sheet } = await attachPhoto(page, form, { name: 'receipt.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('a receipt') });
   await expect(sheet.getByText('Photos stay on this device with the transaction and go into backups.')).toBeVisible();
@@ -176,7 +176,7 @@ test('the dock adds up what a thumb types, and has no Save key of its own', asyn
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId('transaction-row').filter({ hasText: 'Superindo' })).toContainText('155.000');
@@ -215,7 +215,7 @@ test('tapping from the typed figure to the charged one shows the move, and the b
 test('Note clears in one tap', async ({ page }) => {
   await addWallet(page);
   await page.goto('/transactions/new');
-  const note = page.getByLabel('Note');
+  const note = page.getByLabel('Remarks');
   await expect(page.getByRole('button', { name: 'Clear text' })).toHaveCount(0);
   await note.fill('Lantern Noodle Bar');
   await page.getByRole('button', { name: 'Clear text' }).click();
@@ -300,7 +300,7 @@ test('the flag brings the charged row, pre-filled at the day’s rate, and takes
 
   await page.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await page.getByLabel('Note').fill('Luckin Coffee');
+  await page.getByLabel('Remarks').fill('Luckin Coffee');
   await page.getByRole('button', { name: 'Save' }).click();
 
   // The figure that posted is the one the bank took; the typed one is kept as what the merchant charged.
@@ -345,7 +345,7 @@ test('Channel, a photograph and Exclude all reach the receipt from the phone', a
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   const { more, sheet } = await attachPhoto(page, form, { name: 'receipt.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('a thumbed receipt') });
   await sheet.getByRole('button', { name: 'Close' }).click();
@@ -411,7 +411,7 @@ test('Paid with adds an account as a step of its own sheet, and the transaction 
   const keypad = page.getByTestId('keypad');
   for (const digit of '85000') await keypad.getByRole('button', { name: digit, exact: true }).click();
   await keypad.getByRole('button', { name: 'DONE' }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   // Not on the list yet: the list's own last row turns the same sheet into New account — no page, no second sheet.
   await form.getByRole('button', { name: 'Payment method' }).click();
@@ -433,7 +433,7 @@ test('Paid with adds an account as a step of its own sheet, and the transaction 
 
   // Back on the form, as it was, with Jago paying.
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(form.getByLabel('Note')).toHaveValue('Superindo');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Superindo');
   await expect(form.getByRole('button', { name: 'Amount', exact: true })).toContainText('85.000');
   await expect(form.getByRole('button', { name: 'Payment method' })).toContainText('Jago');
 });
@@ -572,7 +572,7 @@ test('‹ out of New account returns to the list, and makes nothing', async ({ p
   await page.goto('/transactions');
   await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
   const form = addForm(page);
-  await form.getByLabel('Note').fill('Parking');
+  await form.getByLabel('Remarks').fill('Parking');
   await form.getByRole('button', { name: 'Payment method' }).click();
   await page.getByRole('dialog', { name: 'Payment method' }).getByRole('button', { name: 'Add account' }).click();
   const step = page.getByRole('dialog', { name: 'New account' });
@@ -584,7 +584,7 @@ test('‹ out of New account returns to the list, and makes nothing', async ({ p
   await expect(sheet.getByRole('button', { name: 'Never saved' })).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Add account' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(form.getByLabel('Note')).toHaveValue('Parking');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Parking');
   await expect(form.getByRole('button', { name: 'Payment method' })).not.toContainText('BCA');
 });
 
@@ -711,7 +711,7 @@ test('Add credit card on the Credit cards tab is a step of the sheet, and the ca
   await page.goto('/transactions');
   await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
   const form = addForm(page);
-  await form.getByLabel('Note').fill('Hotel');
+  await form.getByLabel('Remarks').fill('Hotel');
   await form.getByRole('button', { name: 'Payment method' }).click();
   const sheet = page.getByRole('dialog', { name: 'Payment method' });
   await sheet.getByRole('radiogroup', { name: 'Payment method: which kind' }).getByRole('radio', { name: 'Credit cards' }).click();
@@ -736,7 +736,7 @@ test('Add credit card on the Credit cards tab is a step of the sheet, and the ca
   await step.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(form.getByLabel('Note')).toHaveValue('Hotel');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Hotel');
   // Saved as its bank and its own name — UOB, PRVI — and shown by both, the bank once.
   await expect(form.getByRole('button', { name: 'Payment method' })).toContainText('UOB PRVI');
   // Picked as the card row is: the sheet opens on Credit cards with it marked.
@@ -793,7 +793,7 @@ test('Note offers past notes over the keyboard, and a pick brings its category',
 
   await page.goto('/transactions/new');
   const form = addForm(page);
-  const note = form.getByRole('textbox', { name: 'Note' });
+  const note = form.getByRole('textbox', { name: 'Remarks' });
   const suggestions = page.getByRole('listbox', { name: 'Suggested notes' });
 
   // One letter is too little to go on.
@@ -817,7 +817,7 @@ test('a note typed out in full brings its category on leaving Note, but never ov
 
   await page.goto('/transactions/new');
   const form = addForm(page);
-  const note = form.getByRole('textbox', { name: 'Note' });
+  const note = form.getByRole('textbox', { name: 'Remarks' });
   await note.fill('Kopi Kenangan');
   await note.blur();
   await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Restaurants');
@@ -884,7 +884,7 @@ test('a receipt from the Amount row’s camera fills what is empty, says so, and
     window.__statementLines = [read];
   }, lines);
   // Typed first, so the receipt must leave it alone.
-  await page.getByLabel('Note').fill('Groceries run');
+  await page.getByLabel('Remarks').fill('Groceries run');
 
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
   // The Amount row's camera goes straight to the system picker (no sheet of ours first); a picture chosen is read.
@@ -893,7 +893,7 @@ test('a receipt from the Amount row’s camera fills what is empty, says so, and
 
   await expect(page.getByTestId('receipt-filled')).toHaveText(/Filled from the receipt: amount, date\. Check them\.\s*Undo/);
   await expect(page.getByRole('button', { name: 'Amount', exact: true })).toHaveText('41.300');
-  await expect(page.getByLabel('Note')).toHaveValue('Groceries run');
+  await expect(page.getByLabel('Remarks')).toHaveValue('Groceries run');
   await expect(page.getByLabel('Date')).toHaveValue('2026-10-20');
 
   await page.getByTestId('receipt-filled').getByRole('button', { name: 'Undo' }).click();

@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Toggle on every page</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; --tint:#007aff; --ess:#0a84ff; --life:#e2b98a; --debt:#5cc08a; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 20px; max-width:1150px; line-height:1.5; }
+  table { border-collapse:separate; border-spacing:14px 14px; margin-left:-14px; }
+  th { text-align:left; font-size:14px; vertical-align:bottom; padding:0 2px 2px; }
+  th small { display:block; font-weight:400; color:#666; font-size:12px; line-height:1.4; margin-top:3px; max-width:250px; }
+  th.rowh { width:150px; vertical-align:middle; font-size:13.5px; }
+  th.rowh small { max-width:150px; }
+  .card { width:250px; background:#fff; border-radius:18px; padding:12px 14px 10px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.07); }
+  .ptitle { text-align:center; font-size:11.5px; color:var(--ink3); margin-bottom:6px; }
+  .chart { height:112px; display:flex; align-items:center; justify-content:center; }
+  .ring { width:100px; height:100px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:conic-gradient(#1a9b4b 0 42%, #f4a340 42% 64%, #5b8def 64% 82%, #c56cf0 82% 92%, #c7c7cc 92% 100%); }
+  .ring .in { width:74px; height:74px; border-radius:50%; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; }
+  .ring .in span { font-weight:400; color:var(--ink3); font-size:8.5px; }
+  .gauge { width:150px; height:76px; border-radius:76px 76px 0 0; background:conic-gradient(from -90deg at 50% 100%, #1a9b4b 0 120deg, #ececf1 120deg 180deg, transparent 180deg); position:relative; }
+  .gauge::after { content:""; position:absolute; left:20px; right:20px; bottom:0; height:55px; border-radius:55px 55px 0 0; background:#fff; }
+  .gauge b { position:absolute; left:0; right:0; bottom:2px; text-align:center; font-size:11px; z-index:1; }
+  .bars { display:flex; align-items:flex-end; gap:7px; height:90px; }
+  .bars i { display:block; width:18px; border-radius:4px 4px 0 0; background:#c7d9f5; } .bars i:last-child { background:#0a84ff; }
+  .split { width:100%; }
+  .meter { position:relative; height:14px; border-radius:7px; display:flex; overflow:hidden; } .meter .z { height:100%; } .meter .z + .z { border-left:2px solid #fff; }
+  .fill { position:absolute; top:3px; left:3px; right:3px; height:8px; display:flex; gap:2px; } .fill i { display:block; height:100%; border-radius:4px; }
+  .lg { font-size:11.5px; margin-top:8px; } .lg div { display:flex; justify-content:space-between; padding:2px 0; } .lg span:first-child::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; background:var(--c); }
+  .dots { display:flex; justify-content:center; gap:5px; margin-top:6px; } .dots i { width:5px; height:5px; border-radius:50%; background:#d1d1d6; } .dots i.on { background:#1c1c1e; }
+  .chev { display:inline-block; width:7px; height:7px; border-right:1.8px solid currentColor; border-bottom:1.8px solid currentColor; transform:rotate(45deg); margin-left:7px; position:relative; top:-2px; }
+  .disc { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--hair); margin-top:8px; padding:8px 1px 1px; font-size:12.5px; color:var(--ink2); }
+  .disc .r { color:var(--ink3); }
+  .round { width:24px; height:24px; border-radius:50%; background:#f0f0f4; color:#6e6e73; display:flex; align-items:center; justify-content:center; margin:8px auto 0; } .round .chev { margin:0; }
+  .words { display:flex; justify-content:center; align-items:center; font-size:12px; color:var(--ink3); margin-top:8px; }
+  .handle { margin:10px auto 2px; width:38px; height:4px; border-radius:2px; background:#d1d1d6; }
+  .none { text-align:center; font-size:11px; color:#b0b0b5; margin-top:8px; height:24px; line-height:24px; }
+  .verdict { font-size:12px; line-height:1.45; color:#333; padding-top:4px; }
+  .ok { color:#248a3d; font-weight:600; } .meh { color:#a05a00; font-weight:600; }
+</style></head><body>
+<h1>Open / close control on every Cashflow chart</h1>
+<p class="sub">Each row is one page of the Cashflow card (swipe between them). Each column is one style of control, shown closed. What it opens differs by page: the categories (ring), each category against its budget (budget), the months compared and biggest spends (trend). The Income split already shows its legend, so it needs no control. Invented figures.</p>
+
+<template id="ring"><div class="ptitle">Where the month went</div><div class="chart"><div class="ring"><div class="in">8,4jt<span>spent</span></div></div></div><div class="dots"><i class="on"></i><i></i><i></i></div></template>
+<template id="gauge"><div class="ptitle">Against budget</div><div class="chart"><div class="gauge"><b>6,2jt of 9jt</b></div></div><div class="dots"><i></i><i class="on"></i><i></i></div></template>
+<template id="trend"><div class="ptitle">Month by month</div><div class="chart"><div class="bars"><i style="height:52px"></i><i style="height:70px"></i><i style="height:44px"></i><i style="height:80px"></i><i style="height:60px"></i><i style="height:74px"></i></div></div><div class="dots"><i></i><i></i><i class="on"></i></div></template>
+<template id="split"><div class="ptitle">Where Rp 20.000.000 went</div><div class="split"><div class="meter"><div class="z" style="width:50%;background:#e3efff"></div><div class="z" style="width:30%;background:#f8eddf"></div><div class="z" style="width:20%;background:#e2f5ea"></div><div class="fill"><i style="width:56%;background:var(--ess)"></i><i style="width:31%;background:var(--life)"></i><i style="width:13%;background:var(--debt)"></i></div></div>
+  <div class="lg"><div style="--c:var(--ess)"><span>Essential</span><span>56%</span></div><div style="--c:var(--life)"><span>Lifestyle</span><span>31%</span></div><div style="--c:var(--debt)"><span>Debts &amp; savings</span><span>13%</span></div></div></div><div class="dots"><i class="on"></i><i></i></div></template>
+
+<table>
+  <tr><th></th>
+    <th>A1 Row at the foot<small>Words change with the page.</small></th>
+    <th>A2 Round arrow<small>Same arrow on every page.</small></th>
+    <th>A3 Grey words<small>Words change with the page.</small></th>
+    <th>A4 Handle<small>Same handle on every page.</small></th></tr>
+  <tr><th class="rowh">Expense · ring<small>opens the categories</small></th>
+    <td><div class="card"><slot data-t="ring"></slot><div class="disc"><span>8 categories</span><span class="r chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="ring"></slot><div class="round"><span class="chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="ring"></slot><div class="words">Categories<span class="chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="ring"></slot><div class="handle"></div></div></td></tr>
+  <tr><th class="rowh">Expense · budget<small>opens each category against its budget</small></th>
+    <td><div class="card"><slot data-t="gauge"></slot><div class="disc"><span>By category</span><span class="r chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="gauge"></slot><div class="round"><span class="chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="gauge"></slot><div class="words">By category<span class="chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="gauge"></slot><div class="handle"></div></div></td></tr>
+  <tr><th class="rowh">Expense · trend<small>opens the months compared and biggest spends</small></th>
+    <td><div class="card"><slot data-t="trend"></slot><div class="disc"><span>Compare and biggest</span><span class="r chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="trend"></slot><div class="round"><span class="chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="trend"></slot><div class="words">Compare<span class="chev"></span></div></div></td>
+    <td><div class="card"><slot data-t="trend"></slot><div class="handle"></div></div></td></tr>
+  <tr><th class="rowh">Income · split<small>legend already shown: nothing to open</small></th>
+    <td><div class="card"><slot data-t="split"></slot><div class="none">no row</div></div></td>
+    <td><div class="card"><slot data-t="split"></slot><div class="none">no arrow</div></div></td>
+    <td><div class="card"><slot data-t="split"></slot><div class="none">no words</div></div></td>
+    <td><div class="card"><slot data-t="split"></slot><div class="none">no handle</div></div></td></tr>
+  <tr><th class="rowh">Works the same everywhere?</th>
+    <td class="verdict"><span class="ok">Yes</span>, and says what opens. Needs a short name per page.</td>
+    <td class="verdict"><span class="ok">Yes</span>, identical on every page. Doesn't say what opens.</td>
+    <td class="verdict"><span class="ok">Yes</span>, like A1 but lighter. Words can feel like a caption, not a button.</td>
+    <td class="verdict"><span class="meh">Mostly</span>: same everywhere, but pulling can clash with swiping the pages.</td></tr>
+</table>
+<script>for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));</script>
+</body></html>

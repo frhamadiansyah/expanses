@@ -95,13 +95,27 @@ export function nextOwedMonth(from: string, yearlyMonth: number, every?: number 
 
 /**
  * The month of the next occurrence of a bill made or edited today, on or after today: this one when its day has not
- * passed yet. For an every-few-months bill with a known first month, the occurrences count from it.
+ * passed yet. For an every-few-months bill with a known first month, the occurrences count from it; without one (a bill
+ * being made), they count from its month named in the form (`firstOccurrenceFrom`): every 6 months from October,
+ * made on 26 Nov 2026, is next owed in April 2027 — not the next October.
  */
 export function nextOccurrenceMonth(today: string, yearlyMonth: number, outDay: number, every?: number | null, startsMonth?: string): string {
-  if (every == null || every === 12 || !startsMonth) return firstYearlyMonth(today, yearlyMonth, outDay);
+  if (every == null || every === 12) return firstYearlyMonth(today, yearlyMonth, outDay);
+  if (!startsMonth) return firstOccurrenceFrom(firstYearlyMonth(today, yearlyMonth, outDay), every, outDay, today);
   let month = nextOwedMonth(today.slice(0, 7), yearlyMonth, every, startsMonth);
   if (dayIn(month, outDay) < today) month = nextOwedMonth(addMonths(month, 1), yearlyMonth, every, startsMonth);
   return month;
+}
+
+/**
+ * The earliest occurrence on or after `today` of an every-few-months bill that is owed in `month`: `month` itself, or
+ * one `every` months before it, and before that, while its day has not passed. October 2027, every 6 months, on
+ * 26 Nov 2026: April 2027.
+ */
+export function firstOccurrenceFrom(month: string, every: number, outDay: number, today: string): string {
+  let first = month;
+  while (every > 0 && dayIn(addMonths(first, -every), outDay) >= today) first = addMonths(first, -every);
+  return first;
 }
 
 /**
@@ -229,7 +243,8 @@ export function latestLinkMonth(input: BillMonthsInput): string {
  * A yearly or every-few-months bill: the newest occurrence already out on the purchase date when it is still owed,
  * paid late — never a later one while an earlier one is open. Settled, the occurrence whose day is nearest the
  * purchase date: the next one, paid early (the later on a tie, and only when it can be linked yet, `latestLinkMonth`),
- * or the settled one, asked. Bought before the bill started: its first occurrence, asked.
+ * or the settled one, asked. Bought before the bill started: its first occurrence, asked — or, when the bill came out
+ * in the purchase's own month (by then) and that month is open, that one, asked.
  */
 export function linkChoice(purchasedOn: string, input: BillMonthsInput): { month: string; ask: boolean } {
   // A monthly bill's months are read from the bill month that counts in the purchase's own month — the calendar
@@ -256,8 +271,14 @@ export function linkChoice(purchasedOn: string, input: BillMonthsInput): { month
   if (dayIn(earlier, input.outDay) > purchasedOn) earlier = previousOwedMonth(addMonths(earlier, -1), yearlyMonth, every, startsMonth);
   // Out and never paid: that one, paid late — never a later occurrence while an earlier one is open.
   if (earlier >= startsMonth && !input.settled[earlier]) return { month: earlier, ask: false };
-  // Before the bill started: its first occurrence, asked — never one before it.
-  if (earlier < startsMonth) return { month: nextOwedMonth(startsMonth, yearlyMonth, every, startsMonth), ask: true };
+  // Before the bill started: its first occurrence, asked — unless the bill came out in the purchase's own month, on or
+  // before its day, and that month is still open: that one, asked. A bill added in November for a service paid on
+  // 2 Oct is October's, not paid a year early (owner, 26 Nov 2026); bought 1 July for a bill every 3 months from August,
+  // it is August's, never May's (13 Nov).
+  if (earlier < startsMonth) {
+    const first = nextOwedMonth(startsMonth, yearlyMonth, every, startsMonth);
+    return { month: earlier === month && !input.settled[earlier] ? earlier : first, ask: true };
+  }
   const later = nextOwedMonth(addMonths(earlier, 1), yearlyMonth, every, startsMonth);
   if (later > latestLinkMonth(input)) return { month: earlier, ask: true };
   const away = (m: string) => Math.abs(daysFrom(purchasedOn, dayIn(m, input.outDay)));

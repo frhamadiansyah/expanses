@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Period sheet</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1100px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(3, 330px); gap:26px 22px; }
+  .cap { font-weight:700; font-size:14px; margin:0 0 8px; } .cap span { font-weight:400; color:#666; }
+  .phone { background:#9a9aa3; border-radius:30px; padding:0; height:600px; overflow:hidden; position:relative; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .sheet { position:absolute; left:0; right:0; bottom:0; height:346px; background:#fff; border-radius:22px 22px 30px 30px; padding:8px 16px 18px; display:flex; flex-direction:column; }
+  .grab { width:38px; height:5px; border-radius:3px; background:#d1d1d6; margin:0 auto 10px; }
+  .hd { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; } .hd b { font-size:18px; } .x { color:#8e8e93; font-size:18px; }
+  .seg { display:flex; background:#ececf1; border-radius:9px; padding:2px; margin-bottom:12px; }
+  .seg div { flex:1; text-align:center; padding:6px 0; font-size:11.5px; font-weight:600; color:#6e6e73; border-radius:7px; }
+  .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .body { flex:1; display:flex; flex-direction:column; }
+  .step { display:flex; justify-content:space-between; align-items:center; margin:0 4px 10px; font-weight:600; font-size:14.5px; } .step span { color:#8e8e93; font-size:16px; font-weight:400; }
+  .g3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .g2 { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; } .gq { display:grid; grid-template-columns:44px repeat(4,1fr); gap:8px; align-items:center; } .gq .yr { font-size:12.5px; color:#8e8e93; font-weight:600; } .chips { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; } .chip { background:#f2f2f6; border-radius:10px; height:36px; display:flex; align-items:center; justify-content:center; font-size:12.5px; } .chip.on { background:var(--ink); color:#fff; }
+  .ch { background:#f2f2f6; border-radius:10px; text-align:center; height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:14px; font-weight:500; }
+  .ch.on { background:var(--ink); color:#fff; } .ch.fut { opacity:.35; } .ch small { display:block; font-size:11px; font-weight:400; opacity:.7; margin-top:1px; }
+  .wk { display:flex; justify-content:space-between; align-items:center; padding:0 12px; height:36px; border-radius:9px; font-size:14px; background:#f2f2f6; } .wks { display:grid; gap:5px; } .wk small { color:#8e8e93; font-size:12px; } .wk.on { background:var(--ink); color:#fff; } .wk.on small { color:#ffffffb0; } .wk.fut { opacity:.35; }
+  .rows { background:#f6f6f8; border-radius:12px; overflow:hidden; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:0 14px; height:44px; font-size:15px; } .row + .row { border-top:1px solid #e5e5ea; }
+  .pill { background:#e9e9ee; border-radius:8px; padding:6px 10px; font-size:14.5px; width:124px; text-align:center; }
+  .note { color:#8e8e93; font-size:13.5px; text-align:center; margin-top:auto; margin-bottom:12px; }
+  .btn { margin-top:auto; background:var(--ink); color:#fff; border-radius:12px; text-align:center; padding:13px 0; font-weight:600; font-size:15px; }
+  .hint { position:absolute; left:16px; right:16px; top:14px; font-size:11.5px; color:#fff; opacity:.85; }
+</style></head><body>
+<h1>Choose a period: every tab filled to the Month tab's shape</h1>
+<p class="sub">Every tab keeps the Month tab's height, and each fills the same block as Jan…Dec: <b>Week</b> lists the five weeks that start in the month (its last row lines up with Oct / Nov / Dec); <b>Quarter</b> shows four years of quarters in four rows; <b>Year</b> shows twelve years in the same 3 × 4 grid as months. <b>All</b> and <b>Custom</b> become one tab, <b>Range</b>: From / To rows, quick choices including All time, and the button at the bottom. Invented dates; today 26 Nov 2026.</p>
+
+<template id="head"><div class="grab"></div><div class="hd"><b>Choose a period</b><span class="x">✕</span></div></template>
+
+<div class="grid">
+  <div><p class="cap">Week</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
+    <div class="seg"><div class="on">Week</div><div>Month</div><div>Quarter</div><div>Year</div><div>Range</div></div>
+    <div class="body"><div class="step"><span>‹</span>November 2026<span>›</span></div>
+      <div class="wks"><div class="wk"><span>2 – 8 Nov</span><small>Week 45</small></div><div class="wk"><span>9 – 15 Nov</span><small>Week 46</small></div><div class="wk"><span>16 – 22 Nov</span><small>Week 47</small></div><div class="wk on"><span>23 – 29 Nov</span><small>Week 48</small></div><div class="wk fut"><span>30 Nov – 6 Dec</span><small>Week 49</small></div></div>
+    </div></div></div></div>
+
+  <div><p class="cap">Month</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
+    <div class="seg"><div>Week</div><div class="on">Month</div><div>Quarter</div><div>Year</div><div>Range</div></div>
+    <div class="body"><div class="step"><span>‹</span>2026<span>›</span></div>
+      <div class="g3"><div class="ch">Jan</div><div class="ch">Feb</div><div class="ch">Mar</div><div class="ch">Apr</div><div class="ch">May</div><div class="ch">Jun</div><div class="ch">Jul</div><div class="ch">Aug</div><div class="ch">Sep</div><div class="ch">Oct</div><div class="ch on">Nov</div><div class="ch fut">Dec</div></div>
+    </div></div></div></div>
+
+  <div><p class="cap">Quarter</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
+    <div class="seg"><div>Week</div><div>Month</div><div class="on">Quarter</div><div>Year</div><div>Range</div></div>
+    <div class="body"><div class="step"><span>‹</span>2023 – 2026<span>›</span></div>
+      <div class="gq"><span class="yr">2023</span><div class="ch">Q1</div><div class="ch">Q2</div><div class="ch">Q3</div><div class="ch">Q4</div><span class="yr">2024</span><div class="ch">Q1</div><div class="ch">Q2</div><div class="ch">Q3</div><div class="ch">Q4</div><span class="yr">2025</span><div class="ch">Q1</div><div class="ch">Q2</div><div class="ch">Q3</div><div class="ch">Q4</div><span class="yr">2026</span><div class="ch">Q1</div><div class="ch">Q2</div><div class="ch">Q3</div><div class="ch on">Q4</div></div>
+    </div></div></div></div>
+
+  <div><p class="cap">Year</p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
+    <div class="seg"><div>Week</div><div>Month</div><div>Quarter</div><div class="on">Year</div><div>Range</div></div>
+    <div class="body"><div class="step"><span>‹</span>2015 – 2026<span>›</span></div><div class="g3"><div class="ch">2015</div><div class="ch">2016</div><div class="ch">2017</div><div class="ch">2018</div><div class="ch">2019</div><div class="ch">2020</div><div class="ch">2021</div><div class="ch">2022</div><div class="ch">2023</div><div class="ch">2024</div><div class="ch">2025</div><div class="ch on">2026</div></div></div></div></div></div>
+
+  <div><p class="cap">Range <span>(All and Custom together)</span></p><div class="phone"><div class="sheet"><slot data-t="head"></slot>
+    <div class="seg"><div>Week</div><div>Month</div><div>Quarter</div><div>Year</div><div class="on">Range</div></div>
+    <div class="body"><div class="rows"><div class="row"><span>From</span><span class="pill">1 Nov 2026</span></div><div class="row"><span>To</span><span class="pill">26 Nov 2026</span></div></div>
+      <div class="chips"><span class="chip">Last 7 days</span><span class="chip">Last 30 days</span><span class="chip">Last 3 months</span><span class="chip">Last 12 months</span><span class="chip">This year</span><span class="chip">All time</span></div>
+      <div class="btn">Show this period</div></div></div></div></div>
+</div>
+<script>for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));</script>
+</body></html>

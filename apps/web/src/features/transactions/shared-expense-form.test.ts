@@ -1,7 +1,7 @@
 import { formatMinor } from '@expanses/core';
 import type { AccountRow, SharedEventView, SharedExpenseView } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { draftFromExpense, emptySharedDraft, moneyLocked, payerChoices, sharedDraftToInput, sharedDraftToPatch, splitPreview, splitSummary, suggestedRate } from './shared-expense-form';
+import { draftFromExpense, emptySharedDraft, freshSharedExtra, moneyLocked, paidBySomeoneElse, payerChoices, sharedDraftOf, sharedDraftToInput, sharedDraftToPatch, splitPreview, splitSummary, suggestedRate } from './shared-expense-form';
 
 /*
  * The Add screen in a shared event (shared events §6): Paid by this person (with an account) or a person without the
@@ -29,7 +29,8 @@ describe('the shared Add screen', () => {
   it('opens on this person paying, everyone still in the event ticked, in the event currency at rate 1', () => {
     const draft = emptySharedDraft(view, '2026-10-06');
     expect(draft).toMatchObject({ occurredOn: '2026-10-06', currency: 'TRY', rate: '1', payer: 'p-rina', splitMode: 'equal', ticked: ['p-rina', 'p-andi', 'p-budi'] });
-    expect(splitSummary(draft)).toBe('Equal · 3 people');
+    expect(splitSummary(draft)).toBe('Equally · 3');
+    expect(splitSummary({ ...draft, splitMode: 'amounts', amounts: { 'p-rina': '10', 'p-andi': '' } })).toBe('By amount · 1');
   });
 
   it('offers this person and the people without the app as the payer (R13)', () => {
@@ -37,6 +38,31 @@ describe('the shared Add screen', () => {
       { personId: 'p-rina', label: 'Rina (this phone)' },
       { personId: 'p-budi', label: 'Budi' },
     ]);
+  });
+
+  it('offers only the people without the app under Paid by someone else: an app member records their own (owner, 26 Nov 2026)', () => {
+    expect(paidBySomeoneElse(view)).toEqual([{ personId: 'p-budi', name: 'Budi' }]);
+    expect(paidBySomeoneElse({ ...view, people: view.people.filter((p) => p.hasApp) })).toEqual([]);
+  });
+
+  it('reads the Add form as the shared card read its own draft, and sends what the shared card sent', () => {
+    const form = { occurredOn: '2026-10-06', description: 'Fish dinner', amount: '90', currency: 'EUR', moneyId: 'wallet', cardId: '', chargedAmount: '' };
+    const extra = { ...freshSharedExtra(view, 'EUR', 'cat-dinners'), rate: '31,5' };
+    expect(freshSharedExtra(view, 'TRY')).toEqual({ eventId: 'ev', payer: 'p-rina', rate: '1', splitMode: 'equal', ticked: ['p-rina', 'p-andi', 'p-budi'], amounts: {}, categoryId: '' });
+    expect(freshSharedExtra(view, 'EUR').rate).toBe('');
+    const shared = { ...emptySharedDraft(view, '2026-10-06'), note: 'Fish dinner', amount: '90', currency: 'EUR', rate: '31,5', accountId: 'wallet', categoryId: 'cat-dinners' };
+    expect(sharedDraftOf(form, extra, view)).toEqual(shared);
+    expect(sharedDraftToInput(sharedDraftOf(form, extra, view), view, accounts)).toEqual(sharedDraftToInput(shared, view, accounts));
+  });
+
+  it('Paid by Budi uses none of the account the form still holds, nor what it was charged', () => {
+    const form = { occurredOn: '2026-10-06', description: 'Boat', amount: '300', currency: 'TRY', moneyId: 'card', cardId: 'c1', chargedAmount: '168000' };
+    const draft = sharedDraftOf(form, { ...freshSharedExtra(view, 'TRY'), payer: 'p-budi' }, view);
+    expect(draft).toMatchObject({ payer: 'p-budi', accountId: '', cardId: '', charged: '' });
+    expect(sharedDraftToInput(draft, view, accounts)).toMatchObject({ payerPersonId: 'p-budi', paidFrom: null, amountMinor: 30_000, rateToEvent: '1' });
+    // The same as the shared card's Paid by Budi: its payer sheet cleared the account and the charged figure.
+    const card = { ...emptySharedDraft(view, '2026-10-06'), note: 'Boat', amount: '300', payer: 'p-budi' };
+    expect(sharedDraftToInput(draft, view, accounts)).toEqual(sharedDraftToInput(card, view, accounts));
   });
 
   it('suggests the rate to the event currency through the base currency', () => {

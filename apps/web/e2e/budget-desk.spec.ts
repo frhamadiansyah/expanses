@@ -112,7 +112,7 @@ test('the gauge reads the Total budgeted row: a group’s whole Spent, its Budge
   await expect(box.getByTestId('spent-of-budget')).toHaveText(/^Rp\s460\.000$/);
   await expect(box.getByTestId('budgeted-total')).toHaveText(/^Rp\s400\.000$/);
   await expect(box.getByRole('img')).toHaveAccessibleName(/^Rp\s60\.000 over budget by$/);
-  // Not budgeted: Food and beverage alone (Restaurants), a top-level category with no budget anywhere in it.
+  // Not budgeted: Food & beverage alone (Restaurants), a top-level category with no budget anywhere in it.
   await expect(box.getByTestId('not-budgeted')).toHaveText(/^Rp\s500\.000$/);
   // Needs a look names the group by its row's figure, and the one category without a budget.
   const look = page.getByTestId('needs-a-look');
@@ -129,15 +129,15 @@ test('Edit budgets still sets any budget, and the table shows it', async ({ page
   await expect(page.getByTestId('budget-page')).toBeVisible();
   await expect(budgetCells(page, 'Restaurants').budget).toHaveText('700.000');
   await expect(budgetCells(page, 'Restaurants').left).toHaveText('200.000');
-  await expect(budgetCells(page, 'Food and beverage').budget).toHaveText('700.000');
-  await expect(budgetCells(page, 'Food and beverage').left).toHaveText('200.000');
+  await expect(budgetCells(page, 'Food & beverage').budget).toHaveText('700.000');
+  await expect(budgetCells(page, 'Food & beverage').left).toHaveText('200.000');
 
   // Over its budget, a sub-category's Left is "… over", in red, and takes its group's Left down with it.
   await typeBudget(page, 'Restaurants', '300000');
   const restaurants = budgetCells(page, 'Restaurants');
   await expect(restaurants.left).toHaveText('200.000 over');
   await expect(restaurants.left).toHaveClass(/mk-t-red/);
-  await expect(budgetCells(page, 'Food and beverage').left).toHaveText('200.000 over');
+  await expect(budgetCells(page, 'Food & beverage').left).toHaveText('200.000 over');
   await expect(page.getByTestId('total-left')).toHaveText('200.000 over');
 });
 
@@ -160,9 +160,9 @@ test('a category’s name opens its side peek: the month’s figures and transac
   await expect(receipt).toHaveCount(0);
   await expect(peek.getByTestId('peek-title')).toHaveText('Groceries');
 
-  // ↓ is the next category in the table's order (Food and beverage, under No budget yet).
+  // ↓ is the next category in the table's order (Food & beverage, under No budget yet).
   await page.keyboard.press('ArrowDown');
-  await expect(peek.getByTestId('peek-title')).toHaveText('Food and beverage');
+  await expect(peek.getByTestId('peek-title')).toHaveText('Food & beverage');
   await page.keyboard.press('Escape');
   await expect(peek).toHaveCount(0);
 });

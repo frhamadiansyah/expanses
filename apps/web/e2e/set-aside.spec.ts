@@ -37,7 +37,7 @@ test('the laptop: pick a goal, say it is borrowing, and the goal and the account
   await form.getByRole('button', { name: 'No — borrowing from it' }).click();
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').pressSequentially('Laptop');
+  await form.getByLabel('Remarks').pressSequentially('Laptop');
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toHaveCount(0);
 
@@ -101,7 +101,7 @@ test('Umrah tickets from the Umrah fund: the goal is done, not short', async ({ 
   await form.getByRole('button', { name: 'Yes — this is what I saved for' }).click();
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').pressSequentially('Umrah tickets');
+  await form.getByLabel('Remarks').pressSequentially('Umrah tickets');
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   // Saved, not merely pressed: navigating before the card closes loses the save.
   await expect(form).toHaveCount(0);
@@ -242,7 +242,7 @@ test('a goal that was whole says when it stood whole and where the money went', 
   await form.getByRole('button', { name: 'No — borrowing from it' }).click();
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').pressSequentially('Laptop');
+  await form.getByLabel('Remarks').pressSequentially('Laptop');
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toHaveCount(0);
 
@@ -267,11 +267,11 @@ test('the goal form\'s free figure reads today\'s balance, as the question does:
   const form = page.getByRole('dialog', { name: 'Add a transaction' });
   await form.getByRole('radio', { name: 'Income' }).click();
   await typeAmount(page, form, '5000000');
-  await form.getByRole('button', { name: /^Received into/ }).click();
-  await page.getByRole('dialog', { name: 'Received into' }).getByRole('button', { name: 'BCA', exact: true }).click();
+  await form.getByRole('button', { name: /^Deposit method/ }).click();
+  await page.getByRole('dialog', { name: 'Deposit method' }).getByRole('button', { name: 'BCA', exact: true }).click();
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Salary, wage, or pay', exact: true }).click();
-  await form.getByLabel('Note').pressSequentially('Bonus');
+  await form.getByLabel('Remarks').pressSequentially('Bonus');
   const next = new Date();
   next.setMonth(next.getMonth() + 1);
   await form.getByLabel('Date').fill(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-15`);

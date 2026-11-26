@@ -16,7 +16,7 @@ test('by thumb: an item’s circle lines up with its category’s mark, and its 
   await page.getByRole('link', { name: 'Add the first cost' }).click();
   await page.getByLabel('What', { exact: true }).fill('Tickets');
   await page.getByLabel('Price each').fill('100000');
-  await chooseCategory(page, 'Food and beverage');
+  await chooseCategory(page, 'Food & beverage');
   await page.getByRole('button', { name: 'Save' }).click();
 
   const card = page.getByTestId('plan-category').first();

@@ -45,8 +45,9 @@ export interface NavGroup {
  * The fourth place is the Account page, which holds everything else; it is `ACCOUNT_TAB`, drawn last on the bar.
  */
 export const TABS: readonly NavItem[] = [
-  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
+  // Net worth first, then Cashflow (owner, 26 Nov 2026): the whole picture before the month's movements.
   { to: '/net-worth', label: 'Net worth', icon: TrendingUp },
+  { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
   // Everything money is spent from or owed on: the Accounts page and the Cards tab, as one place.
   { to: '/wallet', label: 'Wallet', icon: CreditCard },
 ] as const;

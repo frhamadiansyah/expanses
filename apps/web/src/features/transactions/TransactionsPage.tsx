@@ -48,7 +48,7 @@ import { CategoryIcon } from '../categories/CategoryIcon';
 import { offeredCategories } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
 import { useNeedCategoryIds } from '../essential-split/queries';
-import { useAccountNumberLast4, useCards, useCardsWithArchived, useWalletLast4 } from '../cards/card-queries';
+import { useCards, useCardsWithArchived, useRowDigits } from '../cards/card-queries';
 import { useScanReceipt } from '../../capture/use-scan';
 import { useDrafts } from '../review/queries';
 import { useEvents } from '../events/queries';
@@ -203,9 +203,7 @@ export function TransactionsPage() {
   const cardsQuery = useCards();
   const cards = cardsQuery.data ?? [];
   // The digits a row shows when no card paid: a wallet's phone, or a bank account's own number (0080).
-  const wallets = useWalletLast4().data;
-  const numbers = useAccountNumberLast4().data;
-  const walletLast4 = useMemo(() => ({ ...(numbers ?? {}), ...(wallets ?? {}) }), [numbers, wallets]);
+  const walletLast4 = useRowDigits();
   // What a row names may have been put away since; the rows read it from every card, archived ones too.
   const everyCard = useCardsWithArchived().data ?? [];
   const drafts = useDrafts();

@@ -210,7 +210,7 @@ test('a cash account’s page keeps the phone’s own actions: Record saves back
   await form.getByLabel('Amount', { exact: true }).fill('45000');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Pasar pagi');
+  await form.getByLabel('Remarks').fill('Pasar pagi');
   await saveButton(form).click();
   // Saved, the app is back on the account's page, where the new row leads the month.
   await expect(page).toHaveURL(/\/accounts\/[^/]+$/);

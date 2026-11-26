@@ -70,7 +70,7 @@ export function withEdit(rows: readonly NewRow[], id: number, patch: Partial<Omi
 
 /**
  * A new row, opened on the full Add screen (as Review opens a capture): the form's fields over an empty form. The
- * account is Paid with (or Received into); a transfer stands on the side the list showed, the other account opposite.
+ * account is Paid with (or Deposit method); a transfer stands on the side the list showed, the other account opposite.
  */
 export function formOfRow(row: NewRow, accountId: string, currency: string): Partial<FormDraft> {
   const transfer = row.type === 'transfer';
@@ -113,7 +113,7 @@ export function editFromForm(
     if (others && otherAccountId && !others.includes(otherAccountId)) throw new Error(`The other account of a transfer here is an open ${currency} account`);
     return { ...common, direction: side, otherAccountId, categoryId: '' };
   }
-  if (form.moneyId !== accountId) throw new Error(form.mode === 'income' ? 'Received into stays this account' : 'Payment method stays this account');
+  if (form.moneyId !== accountId) throw new Error(form.mode === 'income' ? 'Deposit method stays this account' : 'Payment method stays this account');
   return { ...common, direction: form.mode === 'income' ? 'in' : 'out', categoryId: form.categoryId, otherAccountId: '' };
 }
 

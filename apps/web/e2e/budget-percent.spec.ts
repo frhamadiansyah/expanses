@@ -27,7 +27,7 @@ test('a budget set as 30% of take-home follows the take-home when it changes', a
   await setTakeHome(page, '10000000');
 
   const screen = await openEditBudgets(page);
-  const { field, label } = await capField(screen, 'Food and beverage');
+  const { field, label } = await capField(screen, 'Food & beverage');
   await screen.getByLabel(`${label} every`).selectOption('share');
   await field.fill('30');
   await expect(screen.getByTestId('edit-budgeted')).toContainText('3.000.000');
@@ -35,10 +35,10 @@ test('a budget set as 30% of take-home follows the take-home when it changes', a
   await page.getByRole('button', { name: 'Save budgets' }).click();
   await expect(page.getByTestId('edit-budgets')).toHaveCount(0);
   // Its own budget, under its group: the % as typed, and what it comes to.
-  await expect(budgetCells(page, 'All Food and beverage').budget).toHaveText('30% · 3.000.000');
+  await expect(budgetCells(page, 'All Food & beverage').budget).toHaveText('30% · 3.000.000');
 
   await setTakeHome(page, '12000000');
-  await expect(budgetCells(page, 'All Food and beverage').budget).toHaveText('30% · 3.600.000');
+  await expect(budgetCells(page, 'All Food & beverage').budget).toHaveText('30% · 3.600.000');
 });
 
 test('the sheet turns a figure into its % and back, and keeps the budget a % after saving', async ({ page }) => {

@@ -41,10 +41,12 @@ export async function openPocketOf(dialog: Locator, name: string) {
   if ((await parent.count()) > 0) await parent.click();
 }
 
-/** A transfer's or a trade's Goal: its own box under the form, a row, then the goal in its sheet. */
+/** A transfer's or a trade's Goal: a row under Add more details, then the goal in its sheet. */
 export async function chooseGoal(form: Locator, goal: string) {
   // A sell takes its units From goal; everything else names its Goal.
-  await form.getByRole('button', { name: /^(Goal|From goal)$/ }).click();
+  const row = form.getByRole('button', { name: /^(Goal|From goal)$/ });
+  if (!(await row.isVisible())) await openTradeMore(form);
+  await row.click();
   await form.page().getByRole('dialog', { name: /^(Goal|From goal)$/ }).getByRole('button', { name: goal, exact: true }).click();
 }
 
@@ -65,7 +67,7 @@ export async function fillFigure(form: Locator, label: string | RegExp, amount: 
   await expect(keypad).toHaveCount(0);
 }
 
-/** Opens a trade's Add more details, when it is not open already: Goal, the card's points rows and Fee are there. */
+/** Opens Add more details, when it is not open already: a trade's Goal, points rows and Fee, and a transfer's Goal, are there. */
 export async function openTradeMore(form: Locator) {
   const more = form.getByRole('button', { name: 'Add more details' });
   if ((await more.count()) > 0 && (await more.getAttribute('aria-expanded')) !== 'true') await more.click();
@@ -82,9 +84,9 @@ export async function choosePointsCategory(form: Locator, category: string) {
 /**
  * Picks what paid — or received — in its sheet. Paid with keeps accounts and credit cards on two tabs and opens on
  * Accounts until a card is chosen, so a card not on the open tab is found by switching to Credit cards, as a person
- * would. Received into and From have no tabs and never need the switch.
+ * would. Deposit method and From have no tabs and never need the switch.
  */
-export async function choosePayment(page: Page, name: string, sheet: string | RegExp = /^(Payment method|Received into|From)$/) {
+export async function choosePayment(page: Page, name: string, sheet: string | RegExp = /^(Payment method|Deposit method|From)$/) {
   const dialog = page.getByRole('dialog', { name: sheet });
   const option = dialog.getByRole('button', { name, exact: true });
   const cardsTab = dialog.getByRole('radio', { name: 'Credit cards' });
@@ -95,11 +97,11 @@ export async function choosePayment(page: Page, name: string, sheet: string | Re
 }
 
 /**
- * A trade's Paid with (Buy) or Received into (Sell): the same account sheet a purchase's Paid with opens. `name` is
+ * A trade's Paid with (Buy) or Deposit method (Sell): the same account sheet a purchase's Paid with opens. `name` is
  * the account's name; a "(IDR)" left on it from the old picker's labels is dropped.
  */
 export async function chooseTradeMoney(form: Locator, name: string, sell = false) {
-  const label = sell ? 'Received into' : 'Payment method';
+  const label = sell ? 'Deposit method' : 'Payment method';
   await form.getByRole('button', { name: new RegExp(`^${label}`) }).first().click();
   await choosePayment(form.page(), name.replace(/ \([A-Z]{3}\)$/, ''), label);
 }
@@ -131,6 +133,9 @@ export async function openBuyOrSell(page: Page, kind: 'buy' | 'sell' = 'buy'): P
   await chooseInvestment(form, { index: 0 });
   return form;
 }
+
+/** The Category row's whole text while nothing is chosen: its placeholder, and the chevron. Saving still files it under Uncategorised. */
+export const EMPTY_CATEGORY = /^\s*Category\s*›\s*$/;
 
 export const addForm = (page: Page): Locator =>
   page.getByRole('dialog', { name: 'Add a transaction' }).or(page.getByRole('form', { name: 'Add a transaction' }));
@@ -167,11 +172,11 @@ export async function addTransaction(
   if (tx.mode && tx.mode !== 'Expense') await form.getByRole('radio', { name: tx.mode }).click();
   await openAmount(form);
   await fillAmount(page, form, tx.amount, tx.keyByKey);
-  await form.getByRole('button', { name: /^(Payment method|Received into)/ }).click();
+  await form.getByRole('button', { name: /^(Payment method|Deposit method)/ }).click();
   await choosePayment(page, tx.paidWith);
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: tx.category, exact: true }).click();
-  await form.getByLabel('Note').fill(tx.description);
+  await form.getByLabel('Remarks').fill(tx.description);
   if (tx.date) await form.getByLabel('Date').fill(tx.date);
   if (tx.paidOff !== undefined) await setPaidOff(form, tx.paidOff);
   await saveButton(form).click();
@@ -207,7 +212,7 @@ export async function addTransfer(
   await openAmount(form);
   await fillAmount(page, form, tx.amount);
   await chooseTo(form, tx.to);
-  await form.getByLabel('Note').fill(tx.note ?? 'Transfer');
+  await form.getByLabel('Remarks').fill(tx.note ?? 'Transfer');
   if (tx.goal) await chooseGoal(form, tx.goal);
   if (tx.receivedAmount) await form.getByLabel(/^Received amount/).fill(tx.receivedAmount);
   // The fee is its own row under the Amount, beside its category, on a transfer within one currency.
@@ -255,7 +260,7 @@ export async function addPurchase(
   const sell = trade.mode === 'sell';
   const form = await openBuyOrSell(page, trade.mode);
   await chooseInvestment(form, trade.what);
-  // Expense's order: Paid with (Received into), the amount, the holding, its units, the date.
+  // Expense's order: Paid with (Deposit method), the amount, the holding, its units, the date.
   await chooseTradeMoney(form, trade.paidWith, sell);
   await fillFigure(form, sell ? /^Proceeds, before fees/ : /^What it cost, before fees/, trade.amount);
   if (trade.charged) await fillFigure(form, /^Charged in /, trade.charged);

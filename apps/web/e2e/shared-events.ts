@@ -87,7 +87,10 @@ export async function showCard(page: Page, name: 'Spending' | 'Balances' | 'Plan
 /** The Balances card of the trip page, and the To settle up list under it. */
 export const showBalances = (page: Page) => showCard(page, 'Balances');
 
-/** The shared Add screen, whichever way it is drawn. */
+/**
+ * The Add form while a shared event is picked on it (owner, 26 Nov 2026: the same form, its rows in the event's words),
+ * or the shared card a saved shared expense is edited on.
+ */
 export const sharedCard = (page: Page): Locator => page.getByTestId('shared-expense-card');
 
 export interface SharedSpend {
@@ -105,8 +108,8 @@ export interface SharedSpend {
 }
 
 /**
- * Fills the open shared Add screen and saves it, in the card's own order: Paid with (Paid by is this phone's person by
- * default), the amount on the keypad (the owner's rule: no typed amount field on the Add screen), its currency, Note,
+ * Fills the open shared Add screen and saves it, in the form's own order: Payment method (an account of this phone's
+ * person; Paid by someone else is under it), the amount on the keypad (the owner's rule: no typed amount field on the Add screen), its currency, Note,
  * the Split, then the bar's ✓.
  */
 export async function recordSharedSpend(page: Page, spend: SharedSpend) {
@@ -124,7 +127,7 @@ export async function recordSharedSpend(page: Page, spend: SharedSpend) {
     await card.getByRole('button', { name: `Charged in ${spend.charged.currency}` }).click();
     await fillAmount(page, card, spend.charged.amount);
   }
-  await card.getByLabel('Note', { exact: true }).fill(spend.note);
+  await card.getByLabel('Remarks', { exact: true }).fill(spend.note);
   if (spend.leaveOut?.length) {
     await card.getByRole('button', { name: /^Split/ }).click();
     const split = page.getByRole('dialog', { name: 'Split' });

@@ -42,13 +42,13 @@ test('a trip planned in lira holds items in rupiah and euros and totals them in 
   await page.getByRole('button', { name: 'Currency: TRY' }).click();
   await pickCurrency(page, 'IDR');
   await page.getByLabel('Price each').fill('9800000');
-  await chooseCategory(page, 'Food and beverage');
-  await expect(page.getByRole('button', { name: 'Category, Food and beverage' })).toBeVisible();
+  await chooseCategory(page, 'Food & beverage');
+  await expect(page.getByRole('button', { name: 'Category, Food & beverage' })).toBeVisible();
   await expect(page.getByLabel('Estimate')).toHaveValue(/24\.500/);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('plan-item').filter({ hasText: 'Flight' })).toContainText('≈');
   // The category it was given through the sheet is the one it was saved under.
-  await expect(page.getByTestId('plan-category').filter({ hasText: 'Food and beverage' })).toContainText('Flight');
+  await expect(page.getByTestId('plan-category').filter({ hasText: 'Food & beverage' })).toContainText('Flight');
 
   // Museum pass: euros.
   await page.getByRole('link', { name: 'Add a cost' }).first().click();

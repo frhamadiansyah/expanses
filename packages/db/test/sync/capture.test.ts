@@ -306,8 +306,9 @@ describe('capture: rows edited in place', () => {
     await pauseBill(database, ws, id, '2026-12', '2026-10-01');
     await resumeBill(database, ws, id, '2026-11-02');
     expect(await outboxOps(database)).toEqual([
-      { entity: 'bill_pause', id: `${id}|2026-10`, op: 'upsert', fields: {} },
-      { entity: 'bill_pause', id: `${id}|2026-11`, op: 'upsert', fields: {} },
+      // untilOn (0135) is a bill by weeks' resume day; a monthly pause's is always null.
+      { entity: 'bill_pause', id: `${id}|2026-10`, op: 'upsert', fields: { untilOn: null } },
+      { entity: 'bill_pause', id: `${id}|2026-11`, op: 'upsert', fields: { untilOn: null } },
       { entity: 'bill_pause', id: `${id}|2026-11`, op: 'delete' },
     ]);
   });

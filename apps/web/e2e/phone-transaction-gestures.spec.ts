@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openAccount, openCard } from './accounts';
 import { openNewAsset, fillDay, pastPurchase } from './add-asset';
-import { addTransaction, attachPhoto, closeDetails, addForm, saveButton, choosePayment } from './add-transaction';
+import { addTransaction, attachPhoto, closeDetails, addForm, EMPTY_CATEGORY, saveButton, choosePayment } from './add-transaction';
 import { openDrawers } from './drawers';
 import { todayIn } from './today';
 
@@ -216,7 +216,7 @@ test('Edit — from the receipt or from the swipe — opens the Add screen on th
   await page.getByRole('button', { name: 'Edit this transaction' }).click();
   await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+\/edit$/);
   // The full card, on this transaction: the note it is already carrying proves which one was opened. No sheet.
-  await expect(editForm(page).getByLabel('Note')).toHaveValue('Warung Steak');
+  await expect(editForm(page).getByLabel('Remarks')).toHaveValue('Warung Steak');
   await expect(page.getByRole('dialog', { name: 'Edit', exact: true })).toHaveCount(0);
   // Back goes where Edit was opened.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -224,7 +224,7 @@ test('Edit — from the receipt or from the swipe — opens the Add screen on th
 
   await page.getByRole('button', { name: 'Edit this transaction' }).click();
   const form = editForm(page);
-  await form.getByLabel('Note').fill('Warung Steak Tebet');
+  await form.getByLabel('Remarks').fill('Warung Steak Tebet');
   // The card's own extras, as on Add: Event and Photos are there.
   await form.getByRole('button', { name: 'Add more details' }).click();
   const more = page.getByRole('region', { name: 'More details' });
@@ -252,7 +252,7 @@ test('Edit — from the receipt or from the swipe — opens the Add screen on th
   await swipeLeft(page, swiped);
   await swiped.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+\/edit$/);
-  await expect(editForm(page).getByLabel('Note')).toHaveValue('Warung Steak Tebet');
+  await expect(editForm(page).getByLabel('Remarks')).toHaveValue('Warung Steak Tebet');
   // And Back from it is the list it was swiped on.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/transactions(\?|$)/);
@@ -263,7 +263,7 @@ test('Edit — from the receipt or from the swipe — opens the Add screen on th
   await swiped.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await swipeLeft(page, swiped);
   await swiped.getByRole('button', { name: 'Edit', exact: true }).click();
-  await editForm(page).getByLabel('Note').fill('Warung Steak Kemang');
+  await editForm(page).getByLabel('Remarks').fill('Warung Steak Kemang');
   await saveButton(editForm(page)).click();
   await expect(editForm(page)).toHaveCount(0);
   await expect(row(page, 'Warung Steak Kemang')).toHaveCount(1);
@@ -281,7 +281,7 @@ test('a wrong category is taken back on the edit screen: No category files it un
   const form = editForm(page);
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByTestId('category-none').click();
-  await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Choose later');
+  await expect(form.getByRole('button', { name: /^Category/ })).toHaveText(EMPTY_CATEGORY);
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
   await expect(row(page, 'Toko Ornek')).toContainText('Uncategorised');
@@ -312,7 +312,7 @@ test('a foreign purchase opens the same Add screen, with both of its figures', a
   await keypad.getByRole('button', { name: 'DONE' }).click();
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Blue Bottle');
+  await form.getByLabel('Remarks').fill('Blue Bottle');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 
@@ -328,7 +328,7 @@ test('a foreign purchase opens the same Add screen, with both of its figures', a
   await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+\/edit$/);
   await expect(page.getByLabel('Row description')).toHaveCount(0);
   const edit = editForm(page);
-  await expect(edit.getByLabel('Note')).toHaveValue('Blue Bottle');
+  await expect(edit.getByLabel('Remarks')).toHaveValue('Blue Bottle');
   // US$100,00 at USD's own exponent, never "100": a pair reopened at the wrong exponent is a 100x error.
   await expect(edit.getByRole('button', { name: 'Amount', exact: true })).toHaveText('100,00');
   await expect(edit.getByRole('button', { name: 'Charged in IDR' })).toHaveText('1.600.000');
@@ -405,7 +405,7 @@ test('the edit screen shows the receipt the transaction already has', async ({ p
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Warung Steak');
+  await form.getByLabel('Remarks').fill('Warung Steak');
   const { more, sheet: photos } = await attachPhoto(page, form, { name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.from('a receipt') });
   await closeDetails(more, photos);
   await saveButton(form).click();

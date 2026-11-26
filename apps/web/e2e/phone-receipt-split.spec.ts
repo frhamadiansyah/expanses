@@ -78,7 +78,7 @@ test('With → By receipt: read a bill, tag who had what, and the form comes bac
 
   // Nothing was saved until the form's own Save; then each person owes exactly their share.
   await page.getByRole('dialog', { name: 'With', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(addForm(page).getByLabel('Note')).toHaveValue('WARUNG LAUT');
+  await expect(addForm(page).getByLabel('Remarks')).toHaveValue('WARUNG LAUT');
   await saveButton(addForm(page)).click();
   await expect(addForm(page)).toHaveCount(0);
   await page.goto('/net-worth/lend-borrow');

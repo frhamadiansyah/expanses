@@ -1,5 +1,5 @@
-import { BILL_DUE_SOON_DAYS, billPill, type BillTone, convertMinor, dayMonth, daysFrom, minorToMajorString, monthName, monthYear, periodMonthOf, thisBillMonth, weeklyMonthlyMinor } from '@expanses/core';
-import type { BookMoney, MemberPayer, MonthlyBill, PurchasePayer } from '@expanses/db';
+import { BILL_DUE_SOON_DAYS, billPill, type BillTone, convertMinor, dayMonth, daysFrom, minorToMajorString, monthName, monthYear, periodMonthOf, sinkingPlan, thisBillMonth, weeklyMonthlyMinor } from '@expanses/core';
+import type { BookMoney, MemberPayer, MonthlyBill, PurchasePayer, WeeklySchedule } from '@expanses/db';
 import type { Tone } from '../../ui/native/row';
 import { payerLine } from '../sharing/sharing-copy';
 import type { UnconvertedRow } from '../workspaces/Unconverted';
@@ -283,13 +283,48 @@ export function amountInput(amountMinor: number | null, currency: string): strin
   return amountMinor === null ? '' : minorToMajorString(amountMinor, currency);
 }
 
+/**
+ * What the bill form's sinking fund shows it sets aside each month, counted toward the bill's next date as a save would
+ * count it: every few months by its gap (every 6 months from October, on 26 Nov 2026: April 2027, not October), once a
+ * year in its month. An edited bill whose schedule is unchanged keeps counting from its own first month (`saved`);
+ * a changed one starts again from today, as the save does.
+ */
+export function fundPreviewMonthly(input: {
+  targetMinor: number;
+  today: string;
+  repeat: 'monthly' | 'weeks' | 'months' | 'yearly';
+  repeatMonth: number;
+  every: number;
+  dayOfMonth: number;
+  currency: string;
+  saved?: { repeat: string; repeatMonth: number | null; repeatEvery: number | null; dayOfMonth: number; startsMonth: string } | null;
+}): number {
+  const repeatEvery = input.repeat === 'months' ? input.every : null;
+  const { saved } = input;
+  const unchanged =
+    saved && saved.repeat === input.repeat && saved.repeatMonth === input.repeatMonth && (saved.repeatEvery ?? null) === repeatEvery && saved.dayOfMonth === input.dayOfMonth;
+  return sinkingPlan({
+    targetMinor: input.targetMinor,
+    today: input.today,
+    repeatMonth: input.repeatMonth,
+    dayOfMonth: input.dayOfMonth,
+    currency: input.currency,
+    repeatEvery,
+    ...(unchanged ? { startsMonth: saved.startsMonth } : {}),
+  }).monthlyMinor;
+}
+
 /** The toast after recording: the bill by name when there was one, else how many. */
 export function paidText(names: readonly string[]): string {
   return names.length === 1 ? `Paid ${names[0]}` : `Paid ${names.length} bills`;
 }
 
-/** The toast after a skip. Last month's or next month's bill is named, so the skip is not mistaken for this month's. */
+/**
+ * The toast after a skip. Last month's or next month's bill is named, so the skip is not mistaken for this month's. A
+ * bill by weeks is skipped by its day (`month` is then 'YYYY-MM-DD'), which is named instead.
+ */
 export function skippedText(name: string, month: string, today: string, thisMonth: string = today.slice(0, 7)): string {
+  if (month.length === 10) return weeklySkippedText(name, month);
   return month === thisMonth ? `Skipped ${name} this month` : `Skipped ${name}’s ${monthName(month, 'long')} bill`;
 }
 
@@ -322,4 +357,62 @@ export function weeklyDueWords(nextDue: string, today: string): { text: string; 
 export function weeklyHeroLine(amountMinor: number | null, everyWeeks: number, nextDue: string, money: (minor: number) => string, today: string): string {
   const next = nextDue < today ? `overdue since ${dayMonth(nextDue)}` : `next ${dayMonth(nextDue)}`;
   return amountMinor === null ? `Amount varies · ${next}` : `≈ ${money(weeklyMonthlyMinor(amountMinor, everyWeeks))} a month · ${next}`;
+}
+
+/* --------------------------------------- skip and pause by weeks (2026-11-26) --------------------------------------- */
+
+/**
+ * Under a bill by weeks' date, why it is that date (rule C): "3 weeks after the last one, 21 Nov", "… after the skipped
+ * one, 12 Dec", "… after resuming, 5 Jan"; before anything has happened to it, "From the start, 9 Oct".
+ */
+export function weeklyWhyLine(weeks: Pick<WeeklySchedule, 'everyWeeks' | 'anchor'>): string {
+  const { kind, on } = weeks.anchor;
+  const gap = weeksWords(weeks.everyWeeks);
+  switch (kind) {
+    case 'paid':
+      return `${gap} after the last one, ${dayMonth(on)}`;
+    case 'skipped':
+      return `${gap} after the skipped one, ${dayMonth(on)}`;
+    case 'resumed':
+      return `${gap} after resuming, ${dayMonth(on)}`;
+    case 'start':
+      return `From the start, ${dayMonth(on)}`;
+  }
+}
+
+/** A paused bill by weeks' hero: since when, that nothing is due, and how it comes back. */
+export function weeklyPausedLines(since: string): { status: string; why: string } {
+  return { status: `Since ${dayMonth(since)} · Nothing due while paused`, why: 'Resume when back; a top-up resumes it too' };
+}
+
+/** The toast after skipping one date of a bill by weeks. */
+export function weeklySkippedText(name: string, day: string): string {
+  return `Skipped ${name} for ${dayMonth(day)}`;
+}
+
+/**
+ * What a top-up's row adds after the account: how early or late it was against the date then due, or that it resumed a
+ * paused bill. Nothing when it was on the day.
+ */
+export function weeklyPaidNote(day: string, dueBefore: Readonly<Record<string, string | null>>): string | null {
+  if (!(day in dueBefore)) return null;
+  const due = dueBefore[day];
+  if (due === null || due === undefined) return 'resumed';
+  const days = daysFrom(day, due);
+  const plural = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  if (days > 0) return `${plural(days)} early`;
+  if (days < 0) return `${plural(-days)} late`;
+  return null;
+}
+
+/** "20 Dec – 5 Jan" (owner's mockup), or "20 Dec" while it goes on: named as the other dates of the list are. */
+export function pauseSpanWords(from: string, until: string | null): string {
+  return until === null ? dayMonth(from) : `${dayMonth(from)} – ${dayMonth(until)}`;
+}
+
+/** A pause's line under its days: "Paused", with the one date it took out ("Paused · 2 Jan not due") or how many. */
+export function pauseSpanNote(notDue: readonly string[]): string {
+  if (notDue.length === 0) return 'Paused';
+  if (notDue.length === 1) return `Paused · ${dayMonth(notDue[0]!)} not due`;
+  return `Paused · ${notDue.length} dates not due`;
 }

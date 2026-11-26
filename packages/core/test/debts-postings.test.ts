@@ -48,7 +48,7 @@ describe('a repayment received', () => {
     expect(on(lines, 'bca')).toBe(3_000_000);
   });
 
-  it('puts interest under Other Income, never into principal', () => {
+  it('puts interest under Other income, never into principal', () => {
     const lines = repaymentPostings({ amountMinor: 3_000_000, interestMinor: 200_000, currency: 'IDR', balanceMinor: 10_000_000, personName: 'Andi' }, accounts);
 
     // The principal falls by the principal only; the bank receives both.

@@ -58,7 +58,7 @@ async function addTripSpend(page: Page, o: { note: string; amount: string; paidW
   await choosePayment(page, o.paidWith);
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill(o.note);
+  await form.getByLabel('Remarks').fill(o.note);
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 }
@@ -217,7 +217,7 @@ test('a shared trip day with a spending, a settle-up and a household transfer: o
   await openAmount(form);
   await fillAmount(owner, form, '500000');
   await chooseTo(form, 'Rina Cash');
-  await form.getByLabel('Note').fill('Harbour ATM');
+  await form.getByLabel('Remarks').fill('Harbour ATM');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
   // Cashflow lists only money in and out (owner 2026-11-16): the cash wallet's own history lists the withdrawal.

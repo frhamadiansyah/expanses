@@ -3,13 +3,13 @@ import { useMonthStart } from '../workspaces/queries';
 import { listTransactionsIn } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useParams, useRouter } from '@tanstack/react-router';
-import { ArrowUpDown, Award, Check, GalleryHorizontal, LayoutGrid, Layers, Plus, Settings, Sparkles, Store, X } from 'lucide-react';
+import { ArrowUpDown, Award, GalleryHorizontal, LayoutGrid, Layers, Plus, Settings, Sparkles, Store, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { itemOf, stepsToOpener } from '../../app/opened-from';
 import { usePhone, useSideways } from '../../app/use-phone';
 import { cx, Empty, Money } from '../../ui';
-import { CardStack, CornerButton, type CornerAction, heroFigure, InsetGroup, InsetRow, LargeTitle, Panel } from '../../ui/native';
+import { CardStack, CornerButton, type CornerAction, heroFigure, InsetGroup, InsetRow, LargeTitle, Panel, ROW_PAD_X } from '../../ui/native';
 import { BalanceSpark } from '../accounts/BalanceSpark';
 import { balanceSeries, crossing, daysBefore } from '../accounts/balance-series';
 import { pocketsOf } from '../accounts/pockets';
@@ -44,9 +44,11 @@ const SPARK_DAYS = 30;
  * One share of the Balance box: a dot in the line's own colour, what it is called, and its figure on the right. The
  * legend and the picture are one thing, so the dot's colour is the line's colour and never a colour of its own.
  *
- * Each share is a button. Spending money and Outstanding on cards filter the grid under the box to the cards they are
- * made of (`pressed`), on their own tint with a ✓, the other rows greyed meanwhile (`dimmed`); Bills still to pay opens its
- * sheet, so it carries a chevron instead.
+ * Each share is a button and carries a chevron, so the three figures end in one column. Spending money and Outstanding
+ * on cards filter the grid under the box to the cards they are made of (`pressed`): the row fills with its own tint from
+ * hairline to hairline and edge to edge of the box, the other rows greyed meanwhile (`dimmed`). Nothing on a pressed row
+ * changes weight or gains a mark, so neither the words nor the figure move (owner, 26 Nov 2026). Bills still to pay
+ * opens its sheet and never fills.
  */
 function SpendRow({
   colour,
@@ -57,7 +59,6 @@ function SpendRow({
   pressed,
   tint,
   dimmed = false,
-  chevron = false,
   testId,
 }: {
   colour: string;
@@ -70,7 +71,6 @@ function SpendRow({
   /** The ground a pressed row is laid on. */
   tint?: string;
   dimmed?: boolean;
-  chevron?: boolean;
   testId?: string;
 }) {
   const ink = dimmed ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]';
@@ -78,31 +78,28 @@ function SpendRow({
     <button
       type="button"
       aria-pressed={pressed}
-      aria-haspopup={chevron ? 'dialog' : undefined}
+      aria-haspopup={pressed === undefined ? 'dialog' : undefined}
       onClick={onClick}
       data-testid={testId}
-      className="ph-focus -mx-[6px] flex w-[calc(100%+12px)] items-center justify-between gap-[10px] rounded-[8px] px-[6px] py-[7px] text-left"
-      style={{ background: pressed ? tint : undefined }}
+      className="ph-focus flex items-center justify-between gap-[10px] py-[10px] text-left"
+      style={{ background: pressed ? tint : undefined, margin: `0 -${ROW_PAD_X}px`, padding: `10px ${ROW_PAD_X}px`, width: `calc(100% + ${2 * ROW_PAD_X}px)` }}
     >
       <span className="flex min-w-0 items-center gap-[7px]">
         <span aria-hidden className="h-[9px] w-[9px] shrink-0 rounded-full" style={{ background: colour, opacity: dimmed ? 0.5 : 1 }} />
-        <span className={cx('truncate text-[15px] leading-[20px]', pressed ? 'font-semibold' : 'font-medium', ink)}>{label}</span>
+        <span className={cx('truncate text-[15px] leading-[20px] font-medium', ink)}>{label}</span>
       </span>
       <span className="flex shrink-0 items-center gap-[4px]">
-        <span className={cx('tabular text-[15px] leading-[20px]', pressed ? 'font-semibold' : 'font-medium', ink)}>{formatMinor(value, currency)}</span>
-        {pressed && <Check aria-hidden size={15} className="text-[var(--ph-ink-3)]" />}
-        {chevron && (
-          <span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)]">
-            {'›'}
-          </span>
-        )}
+        <span className={cx('tabular text-[15px] leading-[20px] font-medium', ink)}>{formatMinor(value, currency)}</span>
+        <span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)]">
+          {'›'}
+        </span>
       </span>
     </button>
   );
 }
 
-/** A hairline between two of the box's rows. */
-const Hair = () => <div aria-hidden className="border-t-[0.5px] border-[var(--ph-hair)]" />;
+/** A hairline between two of the box's rows, edge to edge of the box like the rows' tint. */
+const Hair = () => <div aria-hidden className="border-t-[0.5px] border-[var(--ph-hair)]" style={{ margin: `0 -${ROW_PAD_X}px` }} />;
 
 /** What the grid's header names a filter by. */
 const FILTER_LABELS: Record<WalletFilter, string> = { spending: 'Spending money', cards: 'Outstanding on cards' };
@@ -354,7 +351,8 @@ function StackWallet() {
               </p>
             </div>
             {series && <BalanceSpark series={series} currency={ws.baseCurrency} crossing={crossed} className="pt-1" />}
-            <div className="border-t-[0.5px] border-[var(--ph-hair)] pt-[5px]">
+            {/* Edge to edge, like its rows, and down to the box's foot so a filled row has no white strip under the last line. */}
+            <div className="border-t-[0.5px] border-[var(--ph-hair)]" style={{ margin: `0 -${ROW_PAD_X}px -${ROW_PAD_X - 3}px`, padding: `0 ${ROW_PAD_X}px` }}>
               <SpendRow
                 colour="var(--ph-up)"
                 label="Spending money"
@@ -382,12 +380,11 @@ function StackWallet() {
                 <>
                   <Hair />
                   <SpendRow
-                    colour="var(--ph-warn)"
+                    colour="var(--ph-ink-3)"
                     label="Bills still to pay"
                     value={-(box.billsMinor ?? 0)}
                     currency={ws.baseCurrency}
                     dimmed={filtering !== null}
-                    chevron
                     onClick={openBills}
                     testId="wallet-bills-row"
                   />

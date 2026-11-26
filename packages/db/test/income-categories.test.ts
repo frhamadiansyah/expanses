@@ -19,11 +19,17 @@ import { setupDb } from './helpers';
 
 /*
  * Income categories (owner, 16 Nov 2026): Salary, Bonus and Gifts Received get clearer names, by migration 0117 and only
- * where the owner kept the app's name; "Side business and selling" is new, built in for a new workspace and added on
- * open to every book of an existing one that still holds the personal income list, before Other Income.
+ * where the owner kept the app's name; "Side business & selling" is new, built in for a new workspace and added on
+ * open to every book of an existing one that still holds the personal income list, before Other income.
+ *
+ * Freelance & consulting and Affiliate commission (owner, 25 Nov 2026) are new the same way, each a main income category
+ * with a year total of its own for the tax report, and go in before Side business & selling.
  */
 
 const SIDE = 'income.side_business';
+const FREELANCE = 'income.freelance';
+const AFFILIATE = 'income.affiliate';
+const ADDED = [SIDE, FREELANCE, AFFILIATE];
 const ARCHIVED = "'2026-11-01T00:00:00.000Z'";
 
 let executor: NodeExecutor | undefined;
@@ -46,36 +52,58 @@ async function incomeOf(database: Database, bookId: string): Promise<Row[]> {
 
 const open = (rows: Row[]) => rows.filter((row) => row.archived === null).map((row) => row.name);
 
-/** A workspace as an older build left it: the old three names, no Side business, and 0117 not run yet. Not captured. */
+/** Takes the given defaults out of every book, as a build from before them never made them. Not captured. */
+async function without(database: Database, keys: readonly string[]): Promise<void> {
+  const list = keys.map((key) => `'${key}'`).join(', ');
+  await database.execScript(`
+    DELETE FROM book_categories WHERE category_account_id IN (SELECT id FROM accounts WHERE system_key IN (${list}));
+    DELETE FROM accounts WHERE system_key IN (${list});`);
+}
+
+/** A workspace as an older build left it: the old three names, none of the added three, and 0117 not run yet. Not captured. */
 async function asBeforeTheUpgrade(database: Database): Promise<void> {
   await database.execScript(`
     UPDATE accounts SET name = 'Salary' WHERE system_key = 'income.salary';
     UPDATE accounts SET name = 'Bonus' WHERE system_key = 'income.bonus';
     UPDATE accounts SET name = 'Gifts Received' WHERE system_key = 'income.gifts';
-    DELETE FROM book_categories WHERE category_account_id IN (SELECT id FROM accounts WHERE system_key = '${SIDE}');
-    DELETE FROM accounts WHERE system_key = '${SIDE}';
-    DELETE FROM schema_migrations WHERE version = 117;`);
+    DELETE FROM schema_migrations WHERE version IN (117, 133);`);
+  await without(database, ADDED);
 }
 
-const OLD_LIST = ['Salary', 'Bonus', 'Investment Income', 'Realized Gains', 'Cashback & Rewards', 'Gifts Received', 'Other Income'];
-const NEW_LIST = ['Salary, wage, or pay', 'Bonus and benefits', 'Investment Income', 'Realized Gains', 'Cashback & Rewards', 'Gifts, awards, and grants', 'Side business and selling', 'Other Income'];
+/** A workspace as the build with Side business left it: everything but Freelance & consulting and Affiliate commission. */
+const asBeforeFreelance = (database: Database) => without(database, [FREELANCE, AFFILIATE]);
+
+const OLD_LIST = ['Salary', 'Bonus', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts Received', 'Other income'];
+const NEW_LIST = [
+  'Salary, wage, or pay', 'Bonus & benefits', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts, awards, or grants',
+  'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income',
+];
+const ADDED_NAMES = ['Freelance & consulting', 'Affiliate commission', 'Side business & selling'];
 
 describe('the built-in income list', () => {
-  it('is the owner-approved eight, in order, keys unchanged', () => {
+  it('is the owner-approved ten, in order, keys unchanged', () => {
     expect(DEFAULT_CATEGORIES.filter((category) => category.kind === 'income').map((category) => [category.key, category.name])).toEqual([
       ['income.salary', 'Salary, wage, or pay'],
-      ['income.bonus', 'Bonus and benefits'],
-      ['income.investment', 'Investment Income'],
-      ['income.realized_gains', 'Realized Gains'],
-      ['income.cashback', 'Cashback & Rewards'],
-      ['income.gifts', 'Gifts, awards, and grants'],
-      [SIDE, 'Side business and selling'],
-      ['income.other', 'Other Income'],
+      ['income.bonus', 'Bonus & benefits'],
+      ['income.investment', 'Investment income'],
+      ['income.realized_gains', 'Realized gains'],
+      ['income.cashback', 'Cashback & rewards'],
+      ['income.gifts', 'Gifts, awards, or grants'],
+      [FREELANCE, 'Freelance & consulting'],
+      [AFFILIATE, 'Affiliate commission'],
+      [SIDE, 'Side business & selling'],
+      ['income.other', 'Other income'],
     ]);
   });
 
   it('draws Side business with the store icon in the income colour', () => {
     expect(categoryVisual(SIDE, SIDE)).toEqual({ icon: 'store', colour: categoryVisual('income.salary', 'income.salary').colour });
+  });
+
+  it('draws Freelance & consulting with a laptop and Affiliate commission with a link, in the income colour', () => {
+    const colour = categoryVisual('income.salary', 'income.salary').colour;
+    expect(categoryVisual(FREELANCE, FREELANCE)).toEqual({ icon: 'laptop', colour });
+    expect(categoryVisual(AFFILIATE, AFFILIATE)).toEqual({ icon: 'link', colour });
   });
 
   it('is what a new workspace starts with, and its first open adds nothing', async () => {
@@ -113,7 +141,7 @@ describe('migration 0117 (income category names)', () => {
     for (const [bookId, rows] of [[personal.id, before.personal], [business, before.business]] as const) {
       const after = await incomeOf(database, bookId);
       expect(after.map((row) => [row.id, row.key])).toEqual(rows.map((row) => [row.id, row.key]));
-      expect(open(after)).toEqual(NEW_LIST.filter((name) => name !== 'Side business and selling'));
+      expect(open(after)).toEqual(NEW_LIST.filter((name) => !ADDED_NAMES.includes(name)));
     }
   });
 
@@ -170,8 +198,8 @@ describe('migration 0117 (income category names)', () => {
   });
 });
 
-describe('Side business and selling on open', () => {
-  it('is added once to every book of an existing workspace, before Other Income, under the id worked out from the book', async () => {
+describe('Side business & selling on open', () => {
+  it('is added once to every book of an existing workspace, before Other income, under the id worked out from the book', async () => {
     const db = await setupDb();
     executor = db.executor;
     const { database, ws } = db;
@@ -181,7 +209,7 @@ describe('Side business and selling on open', () => {
     await migrate(database);
 
     const result = await ensureCategoryKeys(database, ws);
-    expect(result).toEqual({ keyed: [], created: [SIDE, SIDE] });
+    expect(result).toEqual({ keyed: [], created: [...ADDED, ...ADDED] });
     for (const bookId of [personal.id, second]) {
       const rows = await incomeOf(database, bookId);
       expect(open(rows)).toEqual(NEW_LIST);
@@ -193,7 +221,7 @@ describe('Side business and selling on open', () => {
     expect(await incomeOf(database, personal.id)).toEqual(once);
   });
 
-  it('goes before Other Income with the owner’s own income categories left where they were', async () => {
+  it('goes before Other income with the owner’s own income categories left where they were', async () => {
     const db = await setupDb();
     executor = db.executor;
     const { database, ws } = db;
@@ -205,7 +233,7 @@ describe('Side business and selling on open', () => {
       INSERT INTO book_categories (category_account_id, workspace_id, book_id) VALUES ('own-rent', '${ws.workspaceId}', '${personal.id}');`);
 
     await ensureCategoryKeys(database, ws);
-    expect(open(await incomeOf(database, personal.id)).slice(-3)).toEqual(['Side business and selling', 'Kos rental', 'Other Income']);
+    expect(open(await incomeOf(database, personal.id)).slice(-5)).toEqual([...ADDED_NAMES, 'Kos rental', 'Other income']);
   });
 
   it('takes over an unkeyed top-level income category of the same name instead of making a second', async () => {
@@ -220,7 +248,7 @@ describe('Side business and selling on open', () => {
       INSERT INTO book_categories (category_account_id, workspace_id, book_id) VALUES ('own-side', '${ws.workspaceId}', '${personal.id}');`);
 
     const result = await ensureCategoryKeys(database, ws);
-    expect(result).toEqual({ keyed: [SIDE], created: [] });
+    expect(result).toEqual({ keyed: [SIDE], created: [FREELANCE, AFFILIATE] });
     const side = (await incomeOf(database, personal.id)).filter((row) => row.name.toLowerCase() === 'side business and selling');
     expect(side.map((row) => [row.id, row.key, row.name])).toEqual([['own-side', SIDE, 'side business and selling']]);
   });
@@ -237,7 +265,7 @@ describe('Side business and selling on open', () => {
     await asBeforeTheUpgrade(database);
     await migrate(database);
 
-    expect((await ensureCategoryKeys(database, ws)).created).toEqual([SIDE]);
+    expect((await ensureCategoryKeys(database, ws)).created).toEqual(ADDED);
     expect((await incomeOf(database, empty)).filter((row) => row.key === SIDE)).toEqual([]);
     expect((await incomeOf(database, shop)).filter((row) => row.key === SIDE)).toEqual([]);
     expect((await incomeOf(database, personal.id)).filter((row) => row.key === SIDE)).toHaveLength(1);
@@ -252,8 +280,118 @@ describe('Side business and selling on open', () => {
     await database.execScript(`UPDATE accounts SET archived_at = ${ARCHIVED} WHERE system_key = 'income.salary'`);
     expect((await ensureCategoryKeys(database, ws)).created).toEqual([]);
     await database.execScript(`UPDATE accounts SET archived_at = NULL WHERE system_key = 'income.salary'`);
-    expect((await ensureCategoryKeys(database, ws)).created).toEqual([SIDE]);
+    expect((await ensureCategoryKeys(database, ws)).created).toEqual(ADDED);
     expect((await incomeOf(database, personal.id)).filter((row) => row.key === SIDE)).toHaveLength(1);
+  });
+});
+
+describe('Freelance & consulting and Affiliate commission on open', () => {
+  it('are added once to every book that already has Side business, before it and in order, under ids worked out from the book', async () => {
+    const db = await setupDb();
+    executor = db.executor;
+    const { database, ws } = db;
+    const personal = await personalBook(database, ws);
+    const second = await createBook(database, ws, { name: 'Family', kind: 'family', baseCurrency: 'IDR', copyCategoriesFrom: personal.id });
+    await asBeforeFreelance(database);
+    expect(open(await incomeOf(database, personal.id))).toEqual(NEW_LIST.filter((name) => name !== 'Freelance & consulting' && name !== 'Affiliate commission'));
+
+    expect(await ensureCategoryKeys(database, ws)).toEqual({ keyed: [], created: [FREELANCE, AFFILIATE, FREELANCE, AFFILIATE] });
+    for (const bookId of [personal.id, second]) {
+      const rows = await incomeOf(database, bookId);
+      expect(open(rows)).toEqual(NEW_LIST);
+      expect(rows.find((row) => row.key === FREELANCE)?.id).toBe(await defaultCategoryIdOf(bookId, FREELANCE));
+      expect(rows.find((row) => row.key === AFFILIATE)?.id).toBe(await defaultCategoryIdOf(bookId, AFFILIATE));
+      // Each its own place: no two rows share a sort value, so the order never rests on ids.
+      expect(new Set(rows.map((row) => row.sort)).size).toBe(rows.length);
+    }
+
+    const once = await incomeOf(database, personal.id);
+    expect(await ensureCategoryKeys(database, ws)).toEqual({ keyed: [], created: [] });
+    expect(await incomeOf(database, personal.id)).toEqual(once);
+  });
+
+  it('go in before Side business with the owner’s own income categories kept in their order', async () => {
+    const db = await setupDb();
+    executor = db.executor;
+    const { database, ws } = db;
+    const personal = await personalBook(database, ws);
+    await asBeforeFreelance(database);
+    await database.execScript(`
+      INSERT INTO accounts (id, workspace_id, parent_id, kind, subtype, name, valuation_mode, sort_order, created_at)
+        VALUES ('own-rent', '${ws.workspaceId}', NULL, 'income', 'category', 'Kos rental', 'derived', 30, '2026-09-01T00:00:00Z'),
+               ('own-early', '${ws.workspaceId}', NULL, 'income', 'category', 'Tunjangan', 'derived', 1, '2026-09-01T00:00:00Z');
+      INSERT INTO book_categories (category_account_id, workspace_id, book_id) VALUES
+        ('own-rent', '${ws.workspaceId}', '${personal.id}'), ('own-early', '${ws.workspaceId}', '${personal.id}');
+      UPDATE accounts SET sort_order = 31 WHERE system_key = 'income.other';`);
+    const before = open(await incomeOf(database, personal.id));
+
+    await ensureCategoryKeys(database, ws);
+    const after = open(await incomeOf(database, personal.id));
+    expect(after.slice(-5)).toEqual([...ADDED_NAMES, 'Kos rental', 'Other income']);
+    expect(after.filter((name) => name !== 'Freelance & consulting' && name !== 'Affiliate commission')).toEqual(before);
+  });
+
+  it('go in before Other income where Side business is no longer a main category', async () => {
+    const db = await setupDb();
+    executor = db.executor;
+    const { database, ws } = db;
+    const personal = await personalBook(database, ws);
+    await asBeforeFreelance(database);
+    // The owner put Side business under Salary: it keeps its key there, and is not made again at the top.
+    await database.execScript(`
+      UPDATE accounts SET parent_id = (SELECT id FROM accounts WHERE system_key = 'income.salary') WHERE system_key = '${SIDE}';`);
+
+    expect((await ensureCategoryKeys(database, ws)).created).toEqual([FREELANCE, AFFILIATE]);
+    expect(open(await incomeOf(database, personal.id)).slice(-3)).toEqual(['Freelance & consulting', 'Affiliate commission', 'Other income']);
+  });
+
+  it('take over unkeyed top-level income categories of the same name, any case, instead of making second ones', async () => {
+    const db = await setupDb();
+    executor = db.executor;
+    const { database, ws } = db;
+    const personal = await personalBook(database, ws);
+    await asBeforeFreelance(database);
+    await database.execScript(`
+      INSERT INTO accounts (id, workspace_id, parent_id, kind, subtype, name, valuation_mode, sort_order, created_at)
+        VALUES ('own-freelance', '${ws.workspaceId}', NULL, 'income', 'category', 'freelance & CONSULTING', 'derived', 30, '2026-09-01T00:00:00Z'),
+               ('own-affiliate', '${ws.workspaceId}', NULL, 'income', 'category', 'Affiliate commission', 'derived', 31, '2026-09-01T00:00:00Z');
+      INSERT INTO book_categories (category_account_id, workspace_id, book_id) VALUES
+        ('own-freelance', '${ws.workspaceId}', '${personal.id}'), ('own-affiliate', '${ws.workspaceId}', '${personal.id}');`);
+    const before = await incomeOf(database, personal.id);
+
+    const result = await ensureCategoryKeys(database, ws);
+    expect(result.created).toEqual([]);
+    expect(result.keyed.sort()).toEqual([AFFILIATE, FREELANCE]);
+    const rows = await incomeOf(database, personal.id);
+    expect(rows.filter((row) => row.key === FREELANCE || row.key === AFFILIATE).map((row) => [row.id, row.key, row.name])).toEqual([
+      ['own-freelance', FREELANCE, 'freelance & CONSULTING'],
+      ['own-affiliate', AFFILIATE, 'Affiliate commission'],
+    ]);
+    // Keyed where they stand: nothing else moved.
+    expect(rows.map((row) => [row.id, row.sort])).toEqual(before.map((row) => [row.id, row.sort]));
+  });
+
+  it('are not added to a book whose personal income list was put away, nor where Salary is archived', async () => {
+    const db = await setupDb();
+    executor = db.executor;
+    const { database, ws } = db;
+    const personal = await personalBook(database, ws);
+    const empty = await createBook(database, ws, { name: 'Blank', kind: 'family', baseCurrency: 'IDR', copyCategoriesFrom: personal.id });
+    const shop = await createBook(database, ws, { name: 'Shop', kind: 'business', baseCurrency: 'IDR', copyCategoriesFrom: personal.id });
+    await applyCategoryStart(database, ws, { bookId: empty, start: 'empty' });
+    await applyCategoryStart(database, ws, { bookId: shop, start: 'business' });
+    await asBeforeFreelance(database);
+    const personalSalary = `system_key = 'income.salary' AND id IN (SELECT category_account_id FROM book_categories WHERE book_id = '${personal.id}')`;
+    await database.execScript(`UPDATE accounts SET archived_at = ${ARCHIVED} WHERE ${personalSalary}`);
+
+    expect((await ensureCategoryKeys(database, ws)).created).toEqual([]);
+    await database.execScript(`UPDATE accounts SET archived_at = NULL WHERE ${personalSalary}`);
+    // Salary back in Personal; the empty and business books' was archived by their start and stays so.
+    expect((await ensureCategoryKeys(database, ws)).created).toEqual([FREELANCE, AFFILIATE]);
+    for (const bookId of [empty, shop]) {
+      expect((await incomeOf(database, bookId)).filter((row) => row.key === FREELANCE || row.key === AFFILIATE)).toEqual([]);
+    }
+    expect(open(await incomeOf(database, personal.id))).toEqual(NEW_LIST);
   });
 });
 
@@ -268,7 +406,7 @@ describe('keying a workspace from before keys', () => {
     await database.execScript(`
       UPDATE accounts SET name = 'Salary' WHERE system_key = 'income.salary';
       UPDATE accounts SET system_key = NULL WHERE system_key IN ('income.salary', 'income.bonus', 'income.gifts');
-      UPDATE accounts SET name = 'Bonus' WHERE kind = 'income' AND name = 'Bonus and benefits';`);
+      UPDATE accounts SET name = 'Bonus' WHERE kind = 'income' AND name = 'Bonus & benefits';`);
 
     const result = await ensureCategoryKeys(database, ws);
     expect(result.keyed.sort()).toEqual(['income.bonus', 'income.gifts', 'income.salary']);
@@ -276,7 +414,7 @@ describe('keying a workspace from before keys', () => {
     expect(rows.filter((row) => ['income.salary', 'income.bonus', 'income.gifts'].includes(row.key ?? '')).map((row) => [row.key, row.name])).toEqual([
       ['income.salary', 'Salary'],
       ['income.bonus', 'Bonus'],
-      ['income.gifts', 'Gifts, awards, and grants'],
+      ['income.gifts', 'Gifts, awards, or grants'],
     ]);
   });
 });

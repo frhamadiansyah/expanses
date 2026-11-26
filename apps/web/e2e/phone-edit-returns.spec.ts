@@ -62,7 +62,7 @@ test('an edit opened from Cashflow still returns to Cashflow', async ({ page }) 
   await row(page, 'Warung').getByRole('button', { name: /^Restaurants/ }).click();
   await page.getByRole('button', { name: 'Edit this transaction' }).click();
   const form = editForm(page);
-  await form.getByLabel('Note').fill('Warung Tebet');
+  await form.getByLabel('Remarks').fill('Warung Tebet');
   await saveButton(form).click();
   await expect(page).toHaveURL(/\/transactions(\?|$)/);
   await expect(row(page, 'Warung Tebet')).toHaveCount(1);

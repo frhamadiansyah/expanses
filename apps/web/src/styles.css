@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* `active:` lights a row only once src/lib/press.ts says it is pressed — not on the touch that starts a scroll. */
+@custom-variant active (&[data-pressed]);
+
 /*
  * One palette, reached through the names the app already uses.
  *

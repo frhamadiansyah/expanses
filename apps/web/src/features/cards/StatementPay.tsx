@@ -5,7 +5,7 @@ import { useRef } from 'react';
 import { useApp } from '../../app/context';
 import { InsetGroup, InsetRow } from '../../ui/native';
 import type { PaysPurchases } from '../transactions/TransactionCard';
-import { type StatementPayPurchase, statementPayChoice, statementPayFixed, statementPayInput, statementPayNote } from './card-pay';
+import { type StatementPayPurchase, statementPayChoice, statementPayFixed, statementPayInput } from './card-pay';
 
 /** Where the statement's Pay was opened from: the card, the purchases ticked, and the statement they were ticked on. */
 export interface StatementPayAddress {
@@ -42,14 +42,13 @@ export function useStatementPay(address: StatementPayAddress | null) {
 }
 
 /**
- * Under the card's rows: "Paying 2 purchases", then each one's words and what is left of it to pay. One purchase with
- * its amount typed says under it what that does: what it keeps to pay, or what extra goes to the card.
+ * Under the card's rows: "Paying 2 purchases", then each one's words and what is left of it to pay. No line under the
+ * list (owner, 26 Nov 2026): what a typed amount does shows on the statement afterwards, as the half-filled ring.
  */
-export function PayingPurchases({ purchases, currency, amount }: { purchases: readonly StatementPayPurchase[]; currency: string; amount: string }) {
-  const note = statementPayNote(purchases, amount, currency);
+export function PayingPurchases({ purchases, currency }: { purchases: readonly StatementPayPurchase[]; currency: string; amount?: string }) {
   return (
     <div data-testid="paying-purchases">
-      <InsetGroup wide header={`Paying ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}`} footer={note ? <span data-testid="paying-note">{note}</span> : undefined}>
+      <InsetGroup wide header={`Paying ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}`}>
         {purchases.map((p) => (
           <InsetRow key={p.transactionId} plain title={p.description} value={formatMinor(p.leftMinor, currency)} />
         ))}

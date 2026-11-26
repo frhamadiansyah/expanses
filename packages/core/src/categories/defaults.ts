@@ -17,8 +17,8 @@ const children = (parent: string, list: [key: string, name: string][]): DefaultC
 export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
   { kind: 'expense', key: 'utilities', name: 'Utilities', children: children('utilities', [['electricity', 'Electricity'], ['internet_provider', 'Internet provider'], ['mobile_phone', 'Mobile phone'], ['water_sanitation', 'Water & sanitation'], ['sewer_waste', 'Sewer & waste'], ['gas_energy', 'Gas & energy']]) },
   { kind: 'expense', key: 'household', name: 'Household', children: children('household', [['groceries', 'Groceries'], ['supplies', 'Supplies']]) },
-  { kind: 'expense', key: 'food_beverage', name: 'Food and beverage', children: children('food_beverage', [['takeaways', 'Takeaways'], ['restaurants', 'Restaurants'], ['cafe_dessert', 'Cafe & dessert'], ['home_catering', 'Home catering'], ['school_catering', 'School catering']]) },
-  { kind: 'expense', key: 'transportation', name: 'Transportation', children: children('transportation', [['vehicle_maintenance', 'Vehicle maintenance'], ['fuel_cost', 'Fuel cost'], ['parking_tolls', 'Parking & tolls'], ['ride_hailing', 'Ride hailing'], ['public_transport', 'Public transport'], ['auto_repair', 'Auto repair']]) },
+  { kind: 'expense', key: 'food_beverage', name: 'Food & beverage', children: children('food_beverage', [['takeaways', 'Takeaways'], ['restaurants', 'Restaurants'], ['cafe_dessert', 'Cafe & dessert'], ['home_catering', 'Home catering'], ['school_catering', 'School catering']]) },
+  { kind: 'expense', key: 'transportation', name: 'Transportation', children: children('transportation', [['vehicle_maintenance', 'Maintenance & repair'], ['auto_care', 'Auto care'], ['fuel_cost', 'Fuel cost'], ['parking_tolls', 'Parking & tolls'], ['ride_hailing', 'Ride hailing'], ['public_transport', 'Public transport']]) },
   { kind: 'expense', key: 'property', name: 'Property', children: children('property', [['housing_rent', 'Housing rent'], ['house_maintenance', 'House maintenance'], ['community_security', 'Community & security'], ['home_services', 'Home services'], ['decor_furnishings', 'Decor & furnishings'], ['repair_improvements', 'Repair & improvements'], ['real_estate', 'Real estate']]) },
   { kind: 'expense', key: 'health_care', name: 'Health care', children: children('health_care', [['supplements', 'Supplements'], ['outpatient_care', 'Outpatient care'], ['pharmacy', 'Pharmacy'], ['vision_dental_care', 'Vision & dental care'], ['accident_emergency', 'Accident & emergency'], ['general_check_up', 'General check-up']]) },
   { kind: 'expense', key: 'protection', name: 'Protection', children: children('protection', [['health_insurance', 'Health insurance'], ['life_insurance', 'Life insurance'], ['critical_insurance', 'Critical insurance'], ['auto_insurance', 'Auto insurance']]) },
@@ -31,26 +31,48 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
   { kind: 'expense', key: 'government_taxes', name: 'Government & taxes', children: children('government_taxes', [['estimated_tax', 'Estimated tax'], ['land_building_tax', 'Land & building tax'], ['motor_vehicle_tax', 'Motor vehicle tax']]) },
   { kind: 'expense', key: 'miscellaneous', name: 'Miscellaneous', children: children('miscellaneous', [['postal_service', 'Postal service'], ['professional_fee', 'Professional fee'], ['fine_penalty', 'Fine/penalty'], ['documentation', 'Documentation'], ['interest', 'Interest'], ['fees_charges', 'Fees & charges'], ['membership_fee', 'Membership fee'], ['top_ups', 'Top-ups'], ['platform_fee', 'Platform fee']]) },
   { kind: 'expense', key: 'travel', name: 'Travel', children: children('travel', [['flights', 'Flights'], ['hotels', 'Hotels'], ['activities', 'Activities'], ['transport', 'Transport'], ['souvenirs', 'Souvenirs'], ['meals', 'Meals'], ['others', 'Others']]) },
-  { kind: 'expense', key: 'business', name: 'Business & Invoices' },
+  { kind: 'expense', key: 'business', name: 'Business & invoices' },
   { kind: 'income', key: 'income.salary', name: 'Salary, wage, or pay' },
-  { kind: 'income', key: 'income.bonus', name: 'Bonus and benefits' },
-  { kind: 'income', key: 'income.investment', name: 'Investment Income' },
-  { kind: 'income', key: 'income.realized_gains', name: 'Realized Gains' },
-  { kind: 'income', key: 'income.cashback', name: 'Cashback & Rewards' },
-  { kind: 'income', key: 'income.gifts', name: 'Gifts, awards, and grants' },
-  { kind: 'income', key: 'income.side_business', name: 'Side business and selling' },
-  { kind: 'income', key: 'income.other', name: 'Other Income' },
+  { kind: 'income', key: 'income.bonus', name: 'Bonus & benefits' },
+  { kind: 'income', key: 'income.investment', name: 'Investment income' },
+  { kind: 'income', key: 'income.realized_gains', name: 'Realized gains' },
+  { kind: 'income', key: 'income.cashback', name: 'Cashback & rewards' },
+  { kind: 'income', key: 'income.gifts', name: 'Gifts, awards, or grants' },
+  { kind: 'income', key: 'income.freelance', name: 'Freelance & consulting' },
+  { kind: 'income', key: 'income.affiliate', name: 'Affiliate commission' },
+  { kind: 'income', key: 'income.side_business', name: 'Side business & selling' },
+  { kind: 'income', key: 'income.other', name: 'Other income' },
 ];
 
 /**
- * Names a default carried before it was renamed (income, 16 Nov 2026), newest last. Migration 0117 renames a row still
- * holding one of them; a row the owner renamed keeps its own. Keying an old unkeyed row also matches these, so a
- * workspace from before keys existed still finds its Salary.
+ * Names a default carried before it was renamed (income, 16 Nov 2026; Transportation and sentence case, 26 Nov 2026),
+ * newest last. Migrations 0117, 0132 and 0133 rename a row still holding one of them; a row the owner renamed keeps its own. Keying an old
+ * unkeyed row also matches these, so a workspace from before keys existed still finds its Salary.
  */
 export const FORMER_DEFAULT_NAMES: Readonly<Record<string, readonly string[]>> = {
   'income.salary': ['Salary'],
-  'income.bonus': ['Bonus'],
-  'income.gifts': ['Gifts Received'],
+  'income.bonus': ['Bonus', 'Bonus and benefits'],
+  'income.gifts': ['Gifts Received', 'Gifts, awards, and grants'],
+  // The key stays `vehicle_maintenance`: card rules and every transaction keep their category (key-change rules).
+  'transportation.vehicle_maintenance': ['Vehicle maintenance'],
+  // Sentence case (owner, 26 Nov 2026): only the first word starts with a capital (migration 0133).
+  business: ['Business & Invoices'],
+  'income.investment': ['Investment Income'],
+  'income.realized_gains': ['Realized Gains'],
+  'income.cashback': ['Cashback & Rewards'],
+  'income.other': ['Other Income'],
+  'income.side_business': ['Side business and selling'],
+  // With "&" like Cafe & dessert (owner, 26 Nov 2026; migration 0134).
+  food_beverage: ['Food and beverage'],
+};
+
+/**
+ * Defaults no longer built in, each with the name the app gave it and the default it was merged into. A new workspace
+ * never gets one; an existing book keeps its row (and the key, so its icon and points rules still know it). Auto repair
+ * went into Maintenance & repair (owner, 26 Nov 2026): put away by the app where it was untouched and nothing used it.
+ */
+export const RETIRED_DEFAULT_CATEGORIES: Readonly<Record<string, { name: string; mergedInto: string }>> = {
+  'transportation.auto_repair': { name: 'Auto repair', mergedInto: 'transportation.vehicle_maintenance' },
 };
 
 export const DEFAULT_CATEGORY_KEYS: ReadonlySet<string> = new Set(
@@ -102,6 +124,8 @@ export const DEFAULT_CATEGORY_MCCS: Readonly<Record<string, string>> = {
   shopping: '5311',
   'shopping.clothing': '5651',
   'shopping.electronics': '5732',
+  // Car washes, the most common Auto care purchase (detailing and accessories file under it too).
+  'transportation.auto_care': '7542',
   'transportation.fuel_cost': '5541',
   'transportation.parking_tolls': '7523',
   'transportation.public_transport': '4111',

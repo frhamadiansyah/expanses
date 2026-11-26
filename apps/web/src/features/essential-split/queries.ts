@@ -18,15 +18,16 @@ export function useSpendingGuide() {
 export function useEssentialSplit(
   range: { from: string; to: string },
   /** `leaveOutNotMonthly`: Cashflow's own month only (`not-monthly.ts`); Budget and Financial health keep them. */
-  opts: { paidAccountId?: string; owner?: boolean; enabled?: boolean; leaveOutNotMonthly?: boolean } = {},
+  /** `eventsApart`: Cashflow's Income page 2 takes held-out events off the income first (`essentialSplitIn`). */
+  opts: { paidAccountId?: string; owner?: boolean; enabled?: boolean; leaveOutNotMonthly?: boolean; eventsApart?: boolean } = {},
 ) {
   const { database, ws } = useApp();
   const excludeEvents = !(useOpenBook()?.countEventsInBudget ?? false);
   const read = opts.owner ? ownerScope(ws) : ws;
   return useQuery({
-    queryKey: ['essential-split', read.workspaceId, read.bookId ?? null, range.from, range.to, excludeEvents, opts.paidAccountId ?? null, opts.leaveOutNotMonthly ? 'not-monthly-out' : 'not-monthly-in'],
+    queryKey: ['essential-split', read.workspaceId, read.bookId ?? null, range.from, range.to, excludeEvents, opts.paidAccountId ?? null, opts.leaveOutNotMonthly ? 'not-monthly-out' : 'not-monthly-in', opts.eventsApart ? 'events-apart' : 'events-in'],
     enabled: opts.enabled ?? true,
-    queryFn: () => essentialSplitIn(database, read, range.from, range.to, { excludeEvents, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly }),
+    queryFn: () => essentialSplitIn(database, read, range.from, range.to, { excludeEvents, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly, eventsApart: opts.eventsApart }),
   });
 }
 

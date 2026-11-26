@@ -1,4 +1,4 @@
-import { groupedMajorString, groupTypedAmount, monthName, parseGroupedMajor } from '@expanses/core';
+import { dayMonth, groupedMajorString, groupTypedAmount, monthName, parseGroupedMajor } from '@expanses/core';
 import { type MonthlyBill, recordBillPayments, skipBill } from '@expanses/db';
 import { type FormEvent, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
@@ -58,8 +58,10 @@ export function PaySheet({
   const currency = bill.currency ?? payerCurrency;
   const foreign = currency !== payerCurrency;
   const months = bill.payableMonths.length > 0 ? bill.payableMonths : [bill.billMonth];
-  // A bill by weeks is paid for the day it is paid: no month to choose, none to skip.
+  // A bill by weeks is paid for the day it is paid: no month to choose. Its Skip skips the date it is next due
+  // (2026-11-26), and not while it is paused, when nothing is due.
   const weekly = bill.repeat === 'weeks';
+  const skipWords = weekly ? (bill.state === 'paused' ? null : `Skip ${dayMonth(month)}`) : 'Skip this month';
   /** The one reading of the typed figure: Save throws what it says, the question reads 0 until it parses. */
   const readAmount = () => (amount.trim() ? parseGroupedMajor(amount.trim(), currency) : 0);
   const typedMinor = (() => {
@@ -222,7 +224,7 @@ export function PaySheet({
 
         <InsetGroup>
           <InsetRow action title="Record payment" disabled={busy || !setAside.ready} onClick={submit} />
-          {!weekly && <InsetRow action title="Skip this month" disabled={busy} onClick={() => void skip()} className={grey} />}
+          {skipWords && <InsetRow action title={skipWords} disabled={busy} onClick={() => void skip()} className={grey} />}
           {onSeeBill && <InsetRow action title="See bill" onClick={onSeeBill} className={grey} />}
         </InsetGroup>
 

@@ -24,7 +24,7 @@ export async function splitForeignJourney(page: Page) {
   await page.getByRole('dialog', { name: 'Currency' }).getByRole('button', { name: 'USD US Dollar' }).first().click();
   await fillFigure(form, 'Amount', '120');
   await fillFigure(form, 'Charged in IDR', '1944000');
-  await form.getByLabel('Note').fill('Hotel Contoh');
+  await form.getByLabel('Remarks').fill('Hotel Contoh');
   await form.getByRole('button', { name: 'Add more details' }).click();
 
   await openSplit(page);

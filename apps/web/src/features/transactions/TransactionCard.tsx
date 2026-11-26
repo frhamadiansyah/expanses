@@ -34,7 +34,7 @@ import {
   uncategorisedCategory,
   cardCashbackCategory,
 } from '@expanses/db';
-import { ArrowDownLeft, ArrowUpRight, Check, CreditCard, Hash, Home, Landmark, Tag, Split, Target } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, CreditCard, Hash, Home, Landmark, Plane, Tag, Split, Target, User } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -48,7 +48,8 @@ import { PushedTitle, SegmentedControl } from '../../ui/native';
 import { useCards, useCardsWithArchived } from '../cards/card-queries';
 import { payableOptions, resolveDefaultPaidWith, useStoredDefaultPaidWith } from '../account/default-paid-with';
 import { useEvents } from '../events/queries';
-import { useSharedEventSummaries } from '../events/shared-queries';
+import { useSharedEventSummaries, useSharedEventView } from '../events/shared-queries';
+import { moneyAccounts } from '../events/shared-view';
 import { EventChip } from '../events/EventMode';
 import { showToast } from '../../ui/Toast';
 import { moveAfterSave } from './shared-move';
@@ -69,7 +70,8 @@ import { buyChoices, emptyPurchaseDraft, type PurchaseDraft, tradeMoneyChoices, 
 import { InvestmentSheet } from './InvestmentSheet';
 import { amountRowText, chargedRowText, feeRowText, holdingFace, holdingRowText, payRowText, unitsRowText } from './buy-rows';
 import { DateRow, NoteRow } from './CardRows';
-import { CardCashbackMark, CategoryPicker } from './CategoryPicker';
+import { CardCashbackMark, CategoryPicker, EventCategoryGlyph } from './CategoryPicker';
+import { EventSheet } from './EventSheet';
 import { ChoiceSheet } from './ChoiceSheet';
 import { useOpenings, useOpeningDay } from '../accounts/queries';
 import { Chevron, FieldRow, FixedRow, FormRow, FormRows, ROW_BODY, RowGlyph, RowLead, SelectFormRow } from './FormRow';
@@ -80,11 +82,14 @@ import { NoteSuggestions } from './NoteSuggestions';
 import { partnerTitle, partnerTransferSections } from './member-transfer';
 import { WithdrawalLine } from './WithdrawalLine';
 import { PastBadge, PastBadgeOverRow } from './PastBadge';
-import { PaymentSheet, chosenPayment, removedCardPayment, sharedTitle } from './PaymentSheet';
+import { PaymentSheet, chosenPayment, removedCardPayment, sharedTitle, usePaymentDigits } from './PaymentSheet';
 import { useTransactionPhotoIds } from './queries';
 import { paymentOptions, placeholderLabel, withoutPlaceholders } from './quick-row';
 import { extraRowRefusal, extraRows, offersTransferFee, pastMarkOn, postingCurrency } from './tx-form';
 import { SplitSheet, splitSummary } from './SplitSheet';
+import { freshSharedExtra, paidBySomeoneElse, type SharedExpenseDraft, type SharedExtra, sharedDraftOf, splitSummary as sharedSplitSummary } from './shared-expense-form';
+import { ShareSplitSheet } from './ShareSplitSheet';
+import { sharedDraftReady, useEventRate, useSaveSharedExpense } from './use-shared-expense';
 import { offerStatement } from '../../capture/statements';
 import { PhotosSheet, usePhotoAttach } from './PhotosSheet';
 import { PicturesSheet } from './PicturesSheet';
@@ -147,6 +152,12 @@ export interface CardFinish {
    * owner can name. `side` is which row asks; picking there is also `onAnswer`.
    */
   accountAsk?: { side: 'money' | 'to'; label: string; note: string; onAnswer: (accountId: string) => void };
+}
+
+/** See `TransactionCard`'s `sharedSeed`. */
+export interface SharedSeed {
+  categoryId?: string | null;
+  itemId?: string;
 }
 
 /** See `TransactionCard`'s `paysPurchases`. */
@@ -241,6 +252,11 @@ export function TransactionCard(props: {
    * it. Its ✕ leaves this one transaction out; the Event row under Add more details is the same field.
    */
   eventChip?: { eventId: string; name: string; sharedWith?: readonly string[] };
+  /**
+   * What a new expense in the shared event `seed.eventId` starts with beyond the form's own fields: one of the event's
+   * categories, and the shared plan's item "Buy it now" pays for (D7), which takes the whole expense as its share.
+   */
+  sharedSeed?: SharedSeed;
 }) {
   // An edit can read a placeholder the purchase is already posted against: one another member paid for (§4.4).
   const accounts = useAccountsFor(props.initial ?? props.duplicateOf);
@@ -280,6 +296,7 @@ function CardBody({
   defaultPay,
   eventChip,
   openSplit = false,
+  sharedSeed,
 }: {
   initial?: TransactionView;
   openSplit?: boolean;
@@ -304,6 +321,7 @@ function CardBody({
   /** The Default Paid with, already checked against what can pay: the blank form opens on it. */
   defaultPay?: { moneyId: string; cardId: string };
   eventChip?: { eventId: string; name: string; sharedWith?: readonly string[] };
+  sharedSeed?: SharedSeed;
 }) {
   const { database, ws } = useApp();
   const navigate = useNavigate();
@@ -425,7 +443,9 @@ function CardBody({
     setReceipt(null);
   };
 
-  const [sheet, setSheet] = useState<null | 'workspace' | 'money' | 'category' | 'to' | 'goal' | 'split' | 'move' | 'photos' | 'feeCategory' | 'tradeMoney' | 'investment'>(openSplit ? 'split' : null);
+  const [sheet, setSheet] = useState<
+    null | 'workspace' | 'money' | 'category' | 'to' | 'goal' | 'split' | 'move' | 'photos' | 'feeCategory' | 'tradeMoney' | 'investment' | 'event' | 'eventSplit'
+  >(openSplit ? 'split' : null);
   /*
    * A saved transaction moved to another workspace on its Edit screen: the workspace it goes to, or null while it stays.
    * Its category is swapped for that workspace's copy as the move is chosen, and the save says to move it.
@@ -444,7 +464,10 @@ function CardBody({
   // Opened from an event it starts open, because the Event row it fills in lives there and should be seen set.
   // Event mode's event shows as the chip at the top instead, so Add more details stays folded.
   // A capture that arrived with its event picked (event mode) opens them too, so the Event row is seen set.
-  const [detailsOpen, setDetailsOpen] = useState(() => !!held || (!!draft.eventId && ((!!seed?.eventId && !eventChip) || !!finish?.prefill.eventId)));
+  // A transfer that opens with its goal set opens them too: the Goal row is one of them, and is seen set.
+  const [detailsOpen, setDetailsOpen] = useState(
+    () => !!held || (!!draft.eventId && ((!!seed?.eventId && !eventChip) || !!finish?.prefill.eventId)) || (draft.mode === 'transfer' && !!draft.goalId),
+  );
   const formRef = useRef<HTMLFormElement>(null);
   const [needsRate, setNeedsRate] = useState<string | null>(null);
   /*
@@ -487,6 +510,60 @@ function CardBody({
   const choices = useMemo(() => buyChoices(assetValues.data ?? [], assetProfiles.data ?? []), [assetValues.data, assetProfiles.data]);
   const account = byId.get(draft.moneyId);
   const purchase = draft.purchase;
+
+  /*
+   * A shared event picked on a new expense (owner, 26 Nov 2026): the form keeps its layout — the tabs, every row in its
+   * place — and only the rows a shared expense reads differently change their words, in the event's purple: Workspace
+   * names the event, Category offers the event's own categories, With becomes Split, and Payment method also lists the
+   * event's people without the app, for what one of them paid. The amount, its currency, the note, the date and the
+   * account stay the form's own fields, so the Event row's None (or a private event) brings the form back with them.
+   * Saved, it writes exactly what the shared card wrote (`useSaveSharedExpense`): a saved shared expense is changed on
+   * that card, its event fixed.
+   */
+  const sharedAllowed = !initial && !finish && !paysPurchases && !payCard;
+  const sharedQuery = useSharedEventView(sharedAllowed && draft.eventId ? draft.eventId : null);
+  const sharedView = sharedAllowed && draft.mode === 'expense' && sharedQuery.data && sharedQuery.data.eventId === draft.eventId ? sharedQuery.data : null;
+  // Whether the Event row's event is shared is not known yet: Save waits for the answer.
+  const sharedPending = sharedAllowed && !!draft.eventId && sharedQuery.isPending;
+  const [sharedExtra, setSharedExtra] = useState<SharedExtra | null>(null);
+  if (sharedView) {
+    // The figure keeps the currency it reads in now; an empty one starts in the event's.
+    const shownCurrency = draft.currency || (draft.amount.trim() ? (account?.currency ?? ws.baseCurrency) : sharedView.currency);
+    if (sharedExtra?.eventId !== sharedView.eventId) {
+      setSharedExtra(freshSharedExtra(sharedView, shownCurrency, sharedSeed && seed?.eventId === sharedView.eventId ? sharedSeed.categoryId : null));
+      // Its Split row is under Add more details: open, as picking the event there left it — event mode's chip aside.
+      if (!eventChip || eventChip.eventId !== sharedView.eventId) setDetailsOpen(true);
+    }
+    if (!draft.currency) setDraft((d) => (d.currency ? d : { ...d, currency: shownCurrency }));
+  }
+  const sharedAccounts = listed.data ?? accounts;
+  const sh =
+    sharedView && sharedExtra?.eventId === sharedView.eventId && draft.currency
+      ? { view: sharedView, extra: sharedExtra, draft: sharedDraftOf(draft, sharedExtra, sharedView) }
+      : null;
+  const sharedMine = !sh || sh.extra.payer === sh.view.me;
+  const setExtra = (patch: Partial<SharedExtra>) => setSharedExtra((e) => (e ? { ...e, ...patch } : e));
+  useEventRate({
+    event: sh ? { eventId: sh.view.eventId, currency: sh.view.currency } : null,
+    currency: draft.currency,
+    occurredOn: draft.occurredOn,
+    opensOn: sh?.view.currency ?? '',
+    setRate: (rate) => setExtra({ rate }),
+    fillRate: (currency, rate) => {
+      if (latest.current.currency === currency) setSharedExtra((e) => (e && !e.rate ? { ...e, rate } : e));
+    },
+  });
+  const saveShared = useSaveSharedExpense();
+  // The accounts a shared expense may be paid from, cards included, as the shared card offered them.
+  const sharedPayable = sh ? paymentOptions(moneyAccounts(sharedAccounts), allCards as CardRow[]) : [];
+  const eventPaying =
+    sh && sharedMine
+      ? (sharedPayable.find((option) => option.accountId === draft.moneyId && (option.cardId ?? '') === draft.cardId) ??
+        sharedPayable.find((option) => option.accountId === draft.moneyId && option.cardId === null))
+      : undefined;
+  const eventPayer = sh && !sharedMine ? (sh.view.people.find((p) => p.personId === sh.extra.payer)?.name ?? '') : null;
+  const eventCategory = sh ? (sh.view.categories.find((c) => c.categoryId === sh.extra.categoryId) ?? null) : null;
+  const sharedSummaries = useSharedEventSummaries().data ?? {};
   const chosen = [...choices.buys, ...choices.sells].find((option) => option.value === `${purchase.mode}:${purchase.accountId}`);
   const purchaseMoney = byId.get(purchase.moneyId);
   // Buy is paid with what a purchase may be paid with, cards included; Sell's money lands in a bank or cash account.
@@ -524,7 +601,7 @@ function CardBody({
   // Money that left before its account was added draws on no goal: the question is not asked (the ledger agrees).
   const fromKept = keptSides.includes(draft.moneyId);
   const saved = useSetAsideChoiceOf(initial?.id ?? null);
-  const setAside = useSetAside(finish?.rowOnly || fromKept ? null : door, { excludeTransactionId: initial?.id ?? null, initial: saved.data ?? null, toName: toAccount?.name });
+  const setAside = useSetAside(finish?.rowOnly || fromKept || sh ? null : door, { excludeTransactionId: initial?.id ?? null, initial: saved.data ?? null, toName: toAccount?.name });
 
   /*
    * One list per question, because the label asks three different things. A purchase is paid with money you can spend
@@ -634,7 +711,7 @@ function CardBody({
     setDraft((d) => ({ ...d, bookId, categoryId: '', splits: [] }));
   }, [bookId, draft.bookId]);
 
-  // Cashback & Rewards is money back into a credit card only: Into moved off the card, or the minus gone, takes it away
+  // Cashback & rewards is money back into a credit card only: Into moved off the card, or the minus gone, takes it away
   // rather than leave a category the save would refuse.
   useEffect(() => {
     setDraft((d) => withoutStrayCashback(d, accounts));
@@ -647,8 +724,14 @@ function CardBody({
     setError(null);
     setBusy(true);
     try {
-      if (transferUnknown) return;
+      if (transferUnknown || sharedPending) return;
       onSaveStart?.();
+      // A shared event's expense: saved as the shared card saved it, nothing of the workspace's posting path.
+      if (sh) {
+        await saveShared(sh.view, sh.draft, sharedAccounts, sharedSeed?.itemId && seed?.eventId === sh.view.eventId ? { itemId: sharedSeed.itemId } : {});
+        onDone();
+        return;
+      }
       /*
        * A payment already written for a follow-up that then refused (an item deleted on another phone meanwhile, or a
        * failure linking it): Save never posts again — that would record one purchase twice for one press too many.
@@ -702,7 +785,7 @@ function CardBody({
       // another workspace names that workspace's Uncategorised, never the open one's, so the move happens.
       const later = categoryLater(draft);
       const laterFiled = later ? withCategoryLater(draft, await uncategorisedCategory(database, moveTo ? inBook(ws, moveTo) : ws, later)) : draft;
-      // Cashback & Rewards into a credit card is made the first time one is saved, in the workspace it is saved into.
+      // Cashback & rewards into a credit card is made the first time one is saved, in the workspace it is saved into.
       const categorised = laterFiled.categoryId === CARD_CASHBACK_CHOICE ? withCardCashback(laterFiled, await cardCashbackCategory(database, moveTo ? inBook(ws, moveTo) : ws)) : laterFiled;
       const from = accounts.find((account) => account.id === categorised.moneyId);
       const to = accounts.find((account) => account.id === categorised.toId);
@@ -867,12 +950,16 @@ function CardBody({
   const setFee = (fee: string) => set({ fee, feeCategoryId: latest.current.feeCategoryId || defaultFeeCategory });
   // Photos live on the Amount row's camera for a purchase, new or saved: its receipt. Income, a transfer and a buy or
   // sell keep them under Add more details.
-  const photosOnAmount = draft.mode === 'expense' && offered.includes('photos');
+  const photosOnAmount = !sh && draft.mode === 'expense' && offered.includes('photos');
   const splitCurrency = postingCurrency(draft, accounts, ws.baseCurrency);
 
   // B2 reads a card as its account's name with the digits as the caption — "BCA KrisFlyer · ···· 1467" — and
-  // anything else as its name with what the row is for: "BCA Tahapan · Received into".
+  // anything else as its name with what the row is for: "Cash · Deposit method".
   const paying = payable.find((option) => option.accountId === draft.moneyId && (option.cardId ?? '') === draft.cardId);
+  // Any account with digits on record reads them as a card does — a bank's number, a wallet's phone — whatever the
+  // row is for: "BCA Tahapan · ···· 0917" under Income as under Expense, as the account sheet lists it.
+  const digitsOf = usePaymentDigits(accounts);
+  const payingDigits = paying && !paying.cardId ? digitsOf(paying) : null;
   /*
    * A credit card purchase can be recorded as already paid off: the spending it was, with a settlement beside it so
    * what the card owes today stays as it is. The card's icon on Paid with says so with a tick and is what changes it.
@@ -897,7 +984,7 @@ function CardBody({
   });
   const statementDay = cardTerms.data?.statementDay ?? null;
   const billOpen = !initial || !statementDay || statementCycleFor(draft.occurredOn, statementDay).end >= isoDate();
-  const offersAlreadyPaid = draft.mode === 'expense' && cardStart !== null && !accountsLocked && billOpen;
+  const offersAlreadyPaid = !sh && draft.mode === 'expense' && cardStart !== null && !accountsLocked && billOpen;
   // A saved purchase reads its answer back from whether a settlement stands beside it; a new one goes by the date.
   const savedSettled = useQuery({
     queryKey: ['settled-before-app', ws.workspaceId, initial?.id ?? ''],
@@ -917,7 +1004,7 @@ function CardBody({
    * as until its date or account changes. Never for a transfer, a top-up or a card.
    */
   const moneyPaying = payingAccount !== undefined && payingAccount.kind === 'asset' && SPENDABLE_SUBTYPES.includes(payingAccount.subtype);
-  const offersPast = (draft.mode === 'expense' || draft.mode === 'income') && moneyPaying && !expenseTopUp && !accountsLocked;
+  const offersPast = !sh && (draft.mode === 'expense' || draft.mode === 'income') && moneyPaying && !expenseTopUp && !accountsLocked;
   const moneyOpeningDay = useOpeningDay(offersPast ? payingAccount : null);
   const openedOn = offersPast ? moneyOpeningDay : null;
   const savedPast = useQuery({
@@ -929,7 +1016,7 @@ function CardBody({
   // An older purchase made on a card since removed reads as that card, with its digits, and says it was removed.
   const removedCard = draft.mode === 'expense' || draft.mode === 'trade' ? removedCardPayment(everyCard, accounts, draft.moneyId, draft.cardId) : null;
   // Money back lands in the account it was paid with, so the row says where it goes.
-  const payLabel = draft.mode === 'income' ? 'Received into' : draft.mode === 'transfer' ? 'From' : !finish && isRefund(draft) ? 'Into' : 'Payment method';
+  const payLabel = draft.mode === 'income' ? 'Deposit method' : draft.mode === 'transfer' ? 'From' : !finish && isRefund(draft) ? 'Into' : 'Payment method';
   const categoryName = draft.categoryId === CARD_CASHBACK_CHOICE ? CARD_CASHBACK.name : draft.categoryId ? (byId.get(draft.categoryId)?.name ?? '') : '';
   // Where a transfer may land: money you hold, by the rule the From list uses — never a motorbike, a laptop or a
   // car, which hold value but receive nothing; never a card or a loan, which are paid through their own Pay; never
@@ -955,7 +1042,8 @@ function CardBody({
   );
   // What the bar's ✓ answers: whether this would post as it stands — the same question Save asks, asked early.
   const ready = (() => {
-    if (busy || !setAside.ready || transferUnknown) return false;
+    if (busy || !setAside.ready || transferUnknown || sharedPending) return false;
+    if (sh) return sharedDraftReady(sh.draft, sh.view, sharedAccounts);
     try {
       if (draft.mode === 'transfer' && draft.partner) memberTransferOf(draft, accounts, '', '');
       // A category left for later is answered at Save (Uncategorised); a capture's draft still needs its own.
@@ -1030,9 +1118,23 @@ function CardBody({
       const flag = currencyChoosable({ ...draft, mode: value }) ? {} : { currency: '', chargedAmount: '' };
       // A new transaction starts its guessing again on another tab; one that already exists never guesses.
       if (!prefilled) categorySource.current = null;
-      return set({ mode: value, categoryId: '', splits: [], ...flag, eventId: eventForMode(draft.eventId, value, !!eventChip && !draft.editing && draft.eventId === eventChip.eventId) });
+      // A shared event holds spending only: another tab leaves it, and the form is the plain one again.
+      const eventId = sharedView ? '' : eventForMode(draft.eventId, value, !!eventChip && !draft.editing && draft.eventId === eventChip.eventId);
+      return set({ mode: value, categoryId: '', splits: [], ...flag, eventId });
     }
     startTrade();
+  };
+  /*
+   * The Event row's pick, from Add more details or from the shared event in the Workspace row's place. A shared event
+   * is spending: picked on Income, the form moves to Expense with it (the shared card it once opened had no other tab).
+   */
+  const pickEvent = (eventId: string) => {
+    if (eventId && sharedAllowed && sharedSummaries[eventId] && draft.mode === 'income') {
+      if (!prefilled) categorySource.current = null;
+      set({ mode: 'expense', categoryId: '', splits: [], eventId });
+      return;
+    }
+    set({ eventId });
   };
   /** Trade's Buy / Sell tabs: the kind changes and the holding moves to the first one of that kind, unless the same one can be traded either way. */
   const [nothingToSell, setNothingToSell] = useState(false);
@@ -1135,7 +1237,7 @@ function CardBody({
     setDraft((d) => ({ ...d, categoryId: '' }));
   }, [eventSet, membership.isSuccess, membership.data, draft.categoryId]);
   const body = (
-    <form ref={formRef} id={headerSave?.formId} onSubmit={submit} aria-label={label} className="flex flex-col gap-[10px]">
+    <form ref={formRef} id={headerSave?.formId} onSubmit={submit} aria-label={label} data-testid={sh ? 'shared-expense-card' : undefined} className="flex flex-col gap-[10px]">
       {eventChip && draft.eventId === eventChip.eventId && !recorded && <EventChip name={eventChip.name} sharedWith={eventChip.sharedWith} onRemove={() => set({ eventId: '' })} />}
       {finish?.header}
       {/*
@@ -1165,7 +1267,7 @@ function CardBody({
         )}
         {draft.mode === 'trade' ? (
           /*
-           * Expense's order and look (owner, 13 Nov 2026): Paid with (Received into) first, the same account sheet;
+           * Expense's order and look (owner, 13 Nov 2026): Paid with (Deposit method) first, the same account sheet;
            * the amount as Expense's amount row; the holding as Expense's Category row, opening its own sheet; the
            * units its kind is counted in; the date. The goal, a card's two facts for points and the fee are under
            * Add more details. There is no workspace row: a trade posts through `recordTrade`, whose money half
@@ -1217,7 +1319,21 @@ function CardBody({
               it would be offering something the save cannot honour.
             */}
             {/* A draft belongs to the workspace it was captured in: switching here would leave it behind. */}
-            {workspaceRow && (
+            {workspaceRow && sh ? (
+              // A shared event in the workspace's place: the spending goes to the event, and tapping it picks another.
+              <FormRow
+                lead="value"
+                icon={
+                  <RowGlyph tone="trip">
+                    <Plane size={15} />
+                  </RowGlyph>
+                }
+                label="Shared event"
+                value={sh.view.name}
+                caption={<span className="text-[var(--ph-trip)]">Shared event</span>}
+                onClick={() => setSheet('event')}
+              />
+            ) : workspaceRow && (
               <FormRow
                 lead="value"
                 icon={
@@ -1243,6 +1359,11 @@ function CardBody({
               lead="value"
               divided={workspaceRow}
               icon={
+                eventPayer !== null ? (
+                  <RowGlyph tone="trip">
+                    <User size={15} />
+                  </RowGlyph>
+                ) : (
                 <span className="relative">
                   <RowGlyph>{payGlyph}</RowGlyph>
                   {/* A past purchase is ticked the way a card's Already paid off is: the account's own icon with a small tick at its corner. */}
@@ -1260,17 +1381,26 @@ function CardBody({
                     <PastBadge label="Paid off" testId="paid-off-tick" />
                   )}
                 </span>
+                )
               }
               label={payLabel}
               value={
-                partnerShown && draft.partner?.side === 'from'
+                eventPayer !== null
+                  ? eventPayer
+                  : sh
+                  ? eventPaying?.cardId ? eventPaying.accountName : chosenPayment(sharedPayable, draft)
+                  : partnerShown && draft.partner?.side === 'from'
                   ? partnerShown.value
                   : sharedShown ? sharedShown.value : removedCard ? removedCard.value : paying?.cardId ? paying.accountName : chosenPayment(payable, draft, placeholders)
               }
               caption={
-                partnerShown && draft.partner?.side === 'from'
+                eventPayer !== null
+                  ? <span className="text-[var(--ph-trip)]">Paid by</span>
+                  : sh
+                  ? eventPaying?.cardId ? `···· ${eventPaying.last4 ?? '????'}` : eventPaying && digitsOf(eventPaying) ? `···· ${digitsOf(eventPaying)}` : payLabel
+                  : partnerShown && draft.partner?.side === 'from'
                   ? partnerShown.caption
-                  : sharedShown ? sharedShown.caption : removedCard ? removedCard.caption : paying?.cardId ? `···· ${paying.last4 ?? '????'}` : payLabel
+                  : sharedShown ? sharedShown.caption : removedCard ? removedCard.caption : paying?.cardId ? `···· ${paying.last4 ?? '????'}` : payingDigits ? `···· ${payingDigits}` : payLabel
               }
               onClick={() => setSheet('money')}
               // A side of a transfer with a partner keeps its accounts: only its date, figure and note change (§7.2).
@@ -1346,11 +1476,12 @@ function CardBody({
               )
             )}
             <AmountRow
-              draft={draft}
+              // Paid by someone else: none of this person's accounts paid, so nothing was charged to one.
+              draft={sh && !sharedMine ? { ...draft, moneyId: '', cardId: '' } : draft}
               accounts={accounts}
               set={set}
               selectOnOpen={!!duplicateOf}
-              noRefund={!!finish}
+              noRefund={!!finish || !!sh}
               fixed={paysPurchases?.fixed === true}
               {...(photosOnAmount ? { photos: { count: draft.photoIds.length, open: () => (draft.photoIds.length === 0 ? receiptInput.current?.click() : setSheet('photos')) } } : {})}
               {...(transferSecond ? { second: transferSecond } : {})}
@@ -1364,10 +1495,33 @@ function CardBody({
                 onCategory={() => setSheet('feeCategory')}
               />
             )}
+            {/* A shared event in another currency: its rate, in the amount's own box, under the figure. */}
+            {sh && draft.currency !== sh.view.currency && (
+              <EventRateLine eventCurrency={sh.view.currency} currency={draft.currency} rate={sh.extra.rate} onChange={(rate) => setExtra({ rate })} />
+            )}
             {/* Withdrawal rate §7: what this foreign spend comes to at what the money cost. */}
-            {draft.mode === 'expense' && <WithdrawalLine draft={draft} accounts={accounts} editingId={initial?.id ?? null} />}
+            {draft.mode === 'expense' && !sh && <WithdrawalLine draft={draft} accounts={accounts} editingId={initial?.id ?? null} />}
 
-            {draft.mode === 'transfer' ? null : draft.splits.length > 0 ? (
+            {draft.mode === 'transfer' ? null : sh ? (
+              // A shared event's own categories, never the workspace's: the workspace's choice comes back with None.
+              <FormRow
+                lead="value"
+                label="Category"
+                placeholder="Category"
+                icon={
+                  eventCategory ? (
+                    <EventCategoryGlyph icon={eventCategory.icon} tone="trip" />
+                  ) : (
+                    <RowGlyph tone="trip">
+                      <Tag size={15} />
+                    </RowGlyph>
+                  )
+                }
+                value={eventCategory?.name ?? ''}
+                caption={<span className="text-[var(--ph-trip)]">Event's</span>}
+                onClick={() => setSheet('category')}
+              />
+            ) : draft.splits.length > 0 ? (
               // Split, the row reads the split and opens it; taking every line out of it gives the Category row back.
               <FormRow
                 icon={
@@ -1383,7 +1537,7 @@ function CardBody({
               <FormRow
                 lead="value"
                 label="Category"
-                placeholder={(!finish || finish.categoryLater) && categoryLater(draft) ? 'Choose later' : 'Select category'}
+                placeholder={(!finish || finish.categoryLater) && categoryLater(draft) ? 'Category' : 'Select category'}
                 icon={categoryLead}
                 value={categoryName}
                 caption=""
@@ -1391,7 +1545,7 @@ function CardBody({
               />
             )}
             {/* A card's purchase filed under Top-ups is a top-up of a wallet: where it went, and the fee in the charge. */}
-            {expenseTopUp && (
+            {expenseTopUp && !sh && (
               <>
                 <SelectFormRow
                   icon={
@@ -1433,9 +1587,9 @@ function CardBody({
               onChange={(description) => set({ description })}
               onFocus={() => setNoteFocused(true)}
               onBlur={() => setNoteFocused(false)}
-              {...(offersChannel ? { channel: draft.channel || null, onChannel: (channel: 'online' | 'offline' | null) => set({ channel: channel ?? '' }) } : {})}
+              {...(offersChannel && !sh ? { channel: draft.channel || null, onChannel: (channel: 'online' | 'offline' | null) => set({ channel: channel ?? '' }) } : {})}
               // A new expense, on a screen of its own: the list glyph opens Paste a list, carrying who pays.
-              {...(full && !initial && !duplicateOf && !finish && draft.mode === 'expense'
+              {...(full && !initial && !duplicateOf && !finish && !sh && draft.mode === 'expense'
                 ? { onPasteList: () => void navigate({ to: '/transactions/paste', search: { ...(draft.moneyId ? { account: draft.moneyId } : {}), ...(draft.cardId ? { card: draft.cardId } : {}) } }) }
                 : {})}
             />
@@ -1446,21 +1600,6 @@ function CardBody({
       </div>
 
       {paysPurchases?.list(draft)}
-
-      {offersTransferGoal(draft, { editing: !!initial, payCard, goals: goals.length }) && (
-        <FormRows>
-          <FormRow
-            icon={
-              <RowGlyph>
-                <Target size={15} />
-              </RowGlyph>
-            }
-            label="Goal"
-            value={goals.find((goal) => goal.id === draft.goalId)?.name ?? 'None'}
-            onClick={() => setSheet('goal')}
-          />
-        </FormRows>
-      )}
 
       {/*
         §4's rows, every one of them, behind one way in — B2's green "Add more details" under the card. The card
@@ -1496,7 +1635,19 @@ function CardBody({
             receiptSplit={full && !initial && !duplicateOf && !finish && draft.mode === 'expense'}
             openWith={!!held && !held.recorded}
             lead={
-              draft.mode === 'trade' ? (
+              offersTransferGoal(draft, { editing: !!initial, payCard, goals: goals.length }) ? (
+                // A transfer's goal is one of its details (owner, 26 Nov 2026), first in their group.
+                <FormRow
+                  icon={
+                    <RowGlyph>
+                      <Target size={15} />
+                    </RowGlyph>
+                  }
+                  label="Goal"
+                  value={goals.find((goal) => goal.id === draft.goalId)?.name ?? 'None'}
+                  onClick={() => setSheet('goal')}
+                />
+              ) : draft.mode === 'trade' ? (
                 // Goal, a card's two facts for points, then the fee: the trade's own details, ahead of Photos and Exclude.
                 <TradeDetailRows
                   kind={purchase.mode}
@@ -1516,7 +1667,10 @@ function CardBody({
                 />
               ) : undefined
             }
-            draft={draft} onChange={setDraft} accounts={accounts} missingRate={missingRate} omit={[...(finish ? DRAFT_OMITS : []), ...ON_CARD, ...(photosOnAmount ? (['photos'] as const) : []), ...(payCard ? CARD_PAY_OMITS : [])]} opensSharedEvent={!finish} onPhotos={(files) => void readReceiptFrom(files)} />
+            draft={draft} onChange={setDraft} accounts={accounts} missingRate={missingRate} omit={[...(finish ? DRAFT_OMITS : []), ...ON_CARD, ...(photosOnAmount ? (['photos'] as const) : []), ...(payCard ? CARD_PAY_OMITS : [])]} opensSharedEvent={!finish} onPhotos={(files) => void readReceiptFrom(files)}
+            onPickEvent={pickEvent}
+            {...(sh ? { shared: { eventName: sh.view.name, split: sh.view.splitCosts ? sharedSplitSummary(sh.extra) : null, onSplit: () => setSheet('eventSplit') } } : {})}
+          />
         </section>
       )}
       {/*
@@ -1678,7 +1832,36 @@ function CardBody({
           onClose={() => setSheet(null)}
         />
       )}
-      {sheet === 'money' && (
+      {sheet === 'money' && sh && (
+        <PaymentSheet
+          title={payLabel}
+          options={sharedPayable}
+          accounts={sharedAccounts}
+          chosenAccountId={sharedMine ? draft.moneyId : ''}
+          chosenCardId={sharedMine ? (eventPaying?.cardId ?? draft.cardId) : ''}
+          cards
+          // An account of this person's: this person paid. What it was charged starts afresh, as on the shared card.
+          onPick={(option) => {
+            set({ moneyId: option.accountId, cardId: option.cardId ?? '', chargedAmount: '', paidFrom: null });
+            setExtra({ payer: sh.view.me });
+          }}
+          people={{
+            people: paidBySomeoneElse(sh.view),
+            chosenId: sharedMine ? null : sh.extra.payer,
+            // Someone without the app paid; the account the form holds stays for None to bring back.
+            onPick: (payer) => setExtra({ payer }),
+          }}
+          onClose={() => setSheet(null)}
+          adding={{
+            kinds: CASH_ITEMS.map((item) => item.id as MoneyAccountSubtype).filter((subtype) => canPayWith({ id: '', kind: 'asset', subtype }, '')),
+            onAdded: (accountId) => {
+              set({ moneyId: accountId, cardId: '', chargedAmount: '', paidFrom: null });
+              setExtra({ payer: sh.view.me });
+            },
+          }}
+        />
+      )}
+      {sheet === 'money' && !sh && (
         <PaymentSheet
           title={payLabel}
           options={payable}
@@ -1741,7 +1924,25 @@ function CardBody({
           }
         />
       )}
-      {sheet === 'category' && (
+      {sheet === 'category' && sh && (
+        <CategoryPicker kind="expense" value={sh.extra.categoryId} eventCategories={sh.view.categories} onPick={(categoryId) => setExtra({ categoryId })} onClose={() => setSheet(null)} />
+      )}
+      {sheet === 'event' && <EventSheet value={draft.eventId} sharedOnly={bookShared} onPick={pickEvent} onClose={() => setSheet(null)} />}
+      {sheet === 'eventSplit' && sh && sh.view.splitCosts && (
+        <ShareSplitSheet
+          view={sh.view}
+          draft={sh.draft}
+          set={(patch: Partial<SharedExpenseDraft>) =>
+            setExtra({
+              ...(patch.splitMode !== undefined ? { splitMode: patch.splitMode } : {}),
+              ...(patch.ticked !== undefined ? { ticked: patch.ticked } : {}),
+              ...(patch.amounts !== undefined ? { amounts: patch.amounts } : {}),
+            })
+          }
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'category' && !sh && (
         <CategoryPicker
           kind={draft.mode === 'income' ? 'income' : 'expense'}
           value={draft.categoryId}
@@ -1831,5 +2032,30 @@ function CardBody({
       )}
       {sheet === 'split' && <SplitSheet draft={draft} onChange={setDraft} accounts={accounts} currency={splitCurrency} onClose={() => setSheet(null)} />}
     </>
+  );
+}
+
+/**
+ * A shared event's rate, in the amount row's own box (owner, 26 Nov 2026): a line under the figure, not a row of its
+ * own, so no row below moves to make room for it. Units of the event currency per one of the amount's, suggested from
+ * the day's rates and always editable (`useEventRate`).
+ */
+function EventRateLine({ eventCurrency, currency, rate, onChange }: { eventCurrency: string; currency: string; rate: string; onChange: (rate: string) => void }) {
+  return (
+    <div className="flex items-center gap-2 pr-[13px] pb-[8px] pl-[54px] text-[12.5px] leading-4 text-[var(--ph-ink-3)]">
+      <span className="shrink-0">Rate</span>
+      <input
+        aria-label={`Rate to ${eventCurrency}`}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="Rate"
+        value={rate}
+        onChange={(event) => onChange(event.target.value)}
+        className="ph-focus-inset tabular w-28 min-w-0 rounded-lg bg-[var(--ph-fill)] px-2 py-[3px] text-right text-base text-[var(--ph-ink)] md:text-[15px]"
+      />
+      <span className="min-w-0 truncate">
+        {eventCurrency} per 1 {currency}
+      </span>
+    </div>
   );
 }

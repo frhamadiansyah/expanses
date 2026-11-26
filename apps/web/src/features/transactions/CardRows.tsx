@@ -32,6 +32,9 @@ export function stepDay(iso: string, days: number): string {
 }
 
 /** Note is the Description, typed in place, drawn as the row's title with ☰ in the lead. */
+/** What a transaction form calls its note field, on screen and to a screen reader (owner, 26 Nov 2026). */
+export const NOTE_LABEL = 'Remarks';
+
 export function NoteRow({
   value,
   onChange,
@@ -84,13 +87,13 @@ export function NoteRow({
         <input
           ref={input}
           id={id}
-          aria-label="Note"
+          aria-label={NOTE_LABEL}
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           onFocus={onFocus}
           onBlur={onBlur}
-          placeholder="Note"
+          placeholder={NOTE_LABEL}
           className="ph-focus-inset min-w-0 flex-1 bg-transparent py-1 text-[17px] leading-[22px] md:text-[15px] md:leading-5 text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
         />
         {/* The amount row's own ×: the whole note gone in one tap, and the cursor left in the empty field. */}

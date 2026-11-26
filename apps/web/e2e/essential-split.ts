@@ -3,20 +3,21 @@ import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
 import { setBudget } from './budget';
 import { expectNeed, markNeed } from './categories';
+import { addEvent, recordIntoEvent } from './event-plan';
 
 /**
  * Essential · Lifestyle · Debts & savings, walked once for both shapes. Invented month: Rp 20.000.000 in; Rp 9.000.000
- * on groceries (never marked, so essential) and Rp 5.000.000 at restaurants (Food and beverage marked lifestyle) —
+ * on groceries (never marked, so essential) and Rp 5.000.000 at restaurants (Food & beverage marked lifestyle) —
  * 45 / 25 / 30.
  */
 export async function seedMonth(page: Page) {
   page.on('dialog', (dialog) => void dialog.accept());
   await openAccount(page, { subtype: 'bank', name: 'Bank Satu', balance: '30000000' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary', amount: '20000000' });
+  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary, wage, or pay', amount: '20000000' });
   await addTransaction(page, { description: 'Market run', paidWith: 'Bank Satu', category: 'Groceries', amount: '9000000' });
   await addTransaction(page, { description: 'Dinner out', paidWith: 'Bank Satu', category: 'Restaurants', amount: '5000000' });
-  await markNeed(page, 'Food and beverage', 'Lifestyle');
+  await markNeed(page, 'Food & beverage', 'Lifestyle');
 }
 
 /** Cashflow, turned to Income and to its last page. */
@@ -40,7 +41,9 @@ export async function checkIncomePage(page: Page, shot?: string) {
   await expect(split.getByTestId('split-row-lifestyle')).toContainText(money('5.000.000'));
   await expect(split.getByTestId('split-row-debtsSavings')).toContainText('30%');
   await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('6.000.000'));
-  await expect(split.getByTestId('split-guide')).toHaveText('Guide: 50 / 30 / 20');
+  await expect(split.getByTestId('split-guide')).toHaveAttribute('aria-label', 'Guide 50 / 30 / 20');
+  // No event spent this month: no row under the three.
+  await expect(split.getByTestId('split-row-apart')).toHaveCount(0);
   // Debts & savings is what was not spent: nothing to list, so it is no button.
   await expect(split.getByRole('button', { name: /Debts & savings/ })).toHaveCount(0);
   if (shot) await page.screenshot({ path: shot });
@@ -87,12 +90,12 @@ export async function checkGuideSheet(page: Page, shot?: string) {
   if (shot) await page.screenshot({ path: shot });
   await save.click();
   await expect(sheet).toHaveCount(0);
-  await expect(split.getByTestId('split-guide')).toHaveText('Guide: 60 / 15 / 25');
+  await expect(split.getByTestId('split-guide')).toHaveAttribute('aria-label', 'Guide 60 / 15 / 25');
 
   // Kept: after a reload the guide is still the workspace's own.
   await page.reload();
   split = await openIncomeSplit(page);
-  await expect(split.getByTestId('split-guide')).toHaveText('Guide: 60 / 15 / 25');
+  await expect(split.getByTestId('split-guide')).toHaveAttribute('aria-label', 'Guide 60 / 15 / 25');
 
   // The Health card reads the same guide: its line and its grade (30% kept against 25 is on track).
   await page.goto('/net-worth/health');
@@ -111,15 +114,15 @@ export async function checkGuideSheet(page: Page, shot?: string) {
   await split.getByTestId('split-guide').click();
   await page.getByRole('dialog', { name: 'Guide' }).getByTestId('guide-reset').click();
   await expect(page.getByRole('dialog', { name: 'Guide' })).toHaveCount(0);
-  await expect(split.getByTestId('split-guide')).toHaveText('Guide: 50 / 30 / 20');
+  await expect(split.getByTestId('split-guide')).toHaveAttribute('aria-label', 'Guide 50 / 30 / 20');
 }
 
 export async function checkBudgetBox(page: Page, shot?: string) {
   await page.goto('/budget');
-  // Caps: groceries (essential) and Food and beverage (lifestyle). No take-home typed, so Debts & savings plans the
+  // Caps: groceries (essential) and Food & beverage (lifestyle). No take-home typed, so Debts & savings plans the
   // income so far less both.
   await setBudget(page, 'Groceries', '8000000');
-  await setBudget(page, 'Food and beverage', '6000000');
+  await setBudget(page, 'Food & beverage', '6000000');
   if ((await page.getByTestId('budget-page').getAttribute('data-desk')) === 'true') {
     // A wide screen's box is the month's split as shares of what was bought (the phone's ⋯ Essential and lifestyle).
     const split = page.getByTestId('split-box');
@@ -180,4 +183,43 @@ export async function checkThirdMark(page: Page, shot?: string) {
   await expect(page).toHaveURL(/need=essential/);
   await expect(page.getByText('Market run')).toHaveCount(0);
   await expect(page.getByText('Dinner out')).toHaveCount(0);
+}
+
+/**
+ * A trip paid this month (invented, on the seeded month): Rp 4.000.000 for a Bali trip is left out of Cashflow, so it is
+ * taken off the income first and the three share the other Rp 16.000.000 — 56 / 31 / 13. The trip is a row of its own
+ * under a line, with no share, and leads to its event. A second event makes the row "2 events", leading to the list.
+ */
+export async function checkEventApart(page: Page, shot?: string) {
+  await addEvent(page, 'Bali trip');
+  await recordIntoEvent(page, { description: 'Hotel in Ubud', amount: '4000000', paidWith: 'Bank Satu' });
+  let split = await openIncomeSplit(page);
+  await expect(split.getByTestId('income-split-headline')).toHaveText(/Where Rp\s?20\.000\.000 went/);
+  await expect(split.getByTestId('split-row-essential')).toContainText('56%');
+  await expect(split.getByTestId('split-row-essential')).toContainText(money('9.000.000'));
+  await expect(split.getByTestId('split-row-lifestyle')).toContainText('31%');
+  await expect(split.getByTestId('split-row-lifestyle')).toContainText(money('5.000.000'));
+  // What was kept no longer holds the trip's money.
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('13%');
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('2.000.000'));
+  const trip = split.getByTestId('split-row-apart');
+  await expect(trip).toContainText('Bali trip');
+  await expect(trip).toContainText(money('4.000.000'));
+  await expect(trip).not.toContainText('%');
+  if (shot) await page.screenshot({ path: shot });
+  await trip.click();
+  await expect(page).toHaveURL(/\/events\/[^/]+$/);
+  await expect(page.getByRole('heading', { name: 'Bali trip', exact: true })).toBeVisible();
+
+  await addEvent(page, 'Wedding');
+  await recordIntoEvent(page, { description: 'Wedding gift', amount: '1000000', paidWith: 'Bank Satu' });
+  split = await openIncomeSplit(page);
+  await expect(split.getByTestId('split-row-essential')).toContainText('60%');
+  await expect(split.getByTestId('split-row-lifestyle')).toContainText('33%');
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('7%');
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('1.000.000'));
+  await expect(split.getByTestId('split-row-apart')).toContainText('2 events');
+  await expect(split.getByTestId('split-row-apart')).toContainText(money('5.000.000'));
+  await split.getByTestId('split-row-apart').click();
+  await expect(page).toHaveURL(/\/events$/);
 }

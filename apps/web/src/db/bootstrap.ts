@@ -8,6 +8,7 @@ import {
   type Database,
   ensureCategoryKeys,
   ensureDefaultCategorySets,
+  fixBillFirstMonthsOnce,
   retireDefaultSetCategories,
   linkFundInstitutionsOnce,
   moveHeldAtToInstitutions,
@@ -181,6 +182,13 @@ export async function openAppDb(
       await pairBeforeAppFees(database, contextOf(each), isoDate());
     } catch (error) {
       console.warn(`Adding the fee rows beside fees reversed before the app in ${each.name} failed`, error);
+    }
+    // Once (owner, 26 Nov 2026): an every-few-months bill first owed a year late starts at its next occurrence, and a
+    // purchase from before a yearly or every-few-months bill began moves off that bill's first month to its own.
+    try {
+      await fixBillFirstMonthsOnce(database, contextOf(each), isoDate());
+    } catch (error) {
+      console.warn(`Putting bills' first months right in ${each.name} failed`, error);
     }
   }
   // Shared goals' daily resend waits for the first screen, and the open does not wait for it.

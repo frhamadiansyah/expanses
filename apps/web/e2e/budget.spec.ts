@@ -29,24 +29,24 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   await spendOnDinner(page, '500000');
 
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '300000');
+  await setBudget(page, 'Food & beverage', '300000');
 
   // 500.000 spent under Restaurants against a 300.000 cap on the parent: the group row says so. Every row's Left is its
-  // own Budget less its own Spent, so "All Food and beverage" (nothing booked to the parent itself) has all 300.000.
-  const group = budgetCells(page, 'Food and beverage');
+  // own Budget less its own Spent, so "All Food & beverage" (nothing booked to the parent itself) has all 300.000.
+  const group = budgetCells(page, 'Food & beverage');
   await expect(group.budget).toHaveText('300.000');
   await expect(group.spent).toHaveText('500.000');
   // Over reads in words on the Mac: "200.000 over".
   await expect(group.left).toHaveText('200.000 over');
-  await expect(budgetCells(page, 'All Food and beverage').spent).toHaveText('0');
-  await expect(budgetCells(page, 'All Food and beverage').left).toHaveText('300.000');
+  await expect(budgetCells(page, 'All Food & beverage').spent).toHaveText('0');
+  await expect(budgetCells(page, 'All Food & beverage').left).toHaveText('300.000');
   // Needs a look names it, and the gauge says the month is over, and by how much.
-  await expect(page.getByTestId('needs-a-look')).toContainText('Food and beverage over');
+  await expect(page.getByTestId('needs-a-look')).toContainText('Food & beverage over');
   await expect(page.getByTestId('needs-a-look')).toContainText(/−Rp\s200\.000/);
   await expect(page.getByTestId('left-to-spend').getByRole('img')).toHaveAccessibleName(/^Rp\s200\.000 over budget by$/);
 
   // Its name opens the side peek, and Edit budget its cap: what was spent against it, read back.
-  const sheet = await openCapOf(page, 'Food and beverage');
+  const sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('300.000');
   await expect(sheet.getByTestId('cap-spent')).toContainText('500.000');
 });
@@ -65,20 +65,20 @@ test('every spending category can be budgeted on Edit budgets, capped or not', a
 
 test('an override changes one month and leaves the next alone', async ({ page }) => {
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '1000000');
-  await expect(budgetCells(page, 'All Food and beverage').budget).toHaveText('1.000.000');
+  await setBudget(page, 'Food & beverage', '1000000');
+  await expect(budgetCells(page, 'All Food & beverage').budget).toHaveText('1.000.000');
 
-  await setBudget(page, 'Food and beverage', '9000000', true);
+  await setBudget(page, 'Food & beverage', '9000000', true);
   // The month's own figure, said as such.
-  await expect(budgetCells(page, 'All Food and beverage').budget).toHaveText('this month · 9.000.000');
-  let sheet = await openCapOf(page, 'Food and beverage');
+  await expect(budgetCells(page, 'All Food & beverage').budget).toHaveText('this month · 9.000.000');
+  let sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Just this month')).toBeChecked();
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Next month' }).click();
-  await expect(budgetCells(page, 'All Food and beverage').budget).toHaveText('1.000.000');
-  sheet = await openCapOf(page, 'Food and beverage');
+  await expect(budgetCells(page, 'All Food & beverage').budget).toHaveText('1.000.000');
+  sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('1.000.000');
 });
@@ -100,7 +100,7 @@ test('Remove budget takes the cap off, and the category is uncapped again', asyn
 
 test('the plan divides a typed take-home, and a bonus month is that month alone', async ({ page }) => {
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '5000000');
+  await setBudget(page, 'Food & beverage', '5000000');
   await budgetTab(page, 'Plan');
 
   await page.getByTestId('income-line').click();

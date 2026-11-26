@@ -143,7 +143,7 @@ export function TransactionRow({
   // category stays the category, and the green plus beside it says the rest. A workspace mark takes the corner first,
   // then the refund's arrow, then a not-monthly bill's ↻ (left out of a month's Cashflow, its amount grey: option D,
   // owner 2026-11-18), then an event's plane.
-  // Cashback & Rewards into a card is money back too, but no refund of a purchase: its own badge says what it is.
+  // Cashback & rewards into a card is money back too, but no refund of a purchase: its own badge says what it is.
   const cashback = !!row.refund && isCardCashbackKey(accounts.find((a) => a.id === row.categoryId)?.systemKey);
   const refundMark = !!row.refund && !cashback;
   const mark =
@@ -441,7 +441,7 @@ function Face({
  * otherwise, and both names of a transfer with each side's digits after it (`paidWithLook`). The digits read in the
  * line's own weight — tabular, so they line up, but no bolder than the note beside them.
  */
-export function PaidWith({ row }: { row: ListRow }) {
+export function PaidWith({ row }: { row: Pick<ListRow, 'accountLabel' | 'accountIds' | 'last4' | 'pocketCurrency'> }) {
   const { name, last4 } = paidWithLook(row);
   return (
     <>

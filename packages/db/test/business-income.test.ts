@@ -26,7 +26,7 @@ async function wallets() {
 type Wallets = Awaited<ReturnType<typeof wallets>>;
 
 /** A sale: money into a wallet against an income category. */
-const sale = ({ database, ws, categoryId }: Wallets, into: string, occurredOn: string, amountMinor: number, category = 'Other Income') =>
+const sale = ({ database, ws, categoryId }: Wallets, into: string, occurredOn: string, amountMinor: number, category = 'Other income') =>
   postTransaction(database, ws, {
     occurredOn,
     description: 'Sale',

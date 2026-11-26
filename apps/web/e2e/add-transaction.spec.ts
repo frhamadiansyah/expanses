@@ -235,7 +235,7 @@ test('a desktop types the amount into a real input, and the keyboard does what t
 
   // Leaving the field evaluates it, as DONE does on the dock.
   await amount.fill('85000+15000');
-  await page.getByLabel('Note').click();
+  await page.getByLabel('Remarks').click();
   await expect(amount).toHaveValue('100000');
 
   // And so does Enter, without saving on the same press.
@@ -340,7 +340,7 @@ test('a transfer offers no currency of its own, and moves the figure its row sho
   await form.getByLabel('Amount', { exact: true }).fill('100');
   await chooseTo(form, 'Jago (IDR)');
   await expect(form.getByLabel(/^Charged in/)).toHaveCount(0);
-  await form.getByLabel('Note').fill('To Jago');
+  await form.getByLabel('Remarks').fill('To Jago');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toHaveCount(0);
 
@@ -462,7 +462,7 @@ test('"Charged in" opens filled in at the rate this device stored for the day', 
     // The sheet lists CNY under Recent once it has been chosen, and under All currencies always.
     await page.getByRole('dialog', { name: 'Currency' }).getByRole('button', { name: 'CNY Chinese Yuan' }).first().click();
     await page.getByLabel('Amount', { exact: true }).fill(amount);
-    await page.getByLabel('Note').click();
+    await page.getByLabel('Remarks').click();
   };
 
   // Nothing is stored for CNY yet, so nothing is guessed: an estimate built on a rate nobody has is worse
@@ -541,7 +541,7 @@ test('the charged row follows an amount typed a digit at a time, and that figure
   await page.getByLabel('Amount', { exact: true }).pressSequentially('120', { delay: 80 });
   await page.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await page.getByLabel('Note').fill('Luckin Coffee');
+  await page.getByLabel('Remarks').fill('Luckin Coffee');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/\/transactions(\?|$)/);
   const row = page.getByTestId('transaction-row').filter({ hasText: 'Luckin Coffee' });
@@ -584,7 +584,7 @@ test('a shared bill keeps the card it was charged on, and what the merchant char
   await form.getByLabel('Charged in IDR').fill('1600000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Dinner with Andi');
+  await form.getByLabel('Remarks').fill('Dinner with Andi');
   const { more, sheet } = await shareWith(page, form, [{ name: 'Andi', owes: '800000' }]);
   await closeDetails(more, sheet);
   await form.getByRole('button', { name: 'Save' }).click();
@@ -695,7 +695,7 @@ test('every extra survives the save, and leaving it out of the report leaves onl
   await form.getByLabel('Amount', { exact: true }).fill('85000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   await form.getByRole('button', { name: 'Add more details' }).click();
   const more = page.getByRole('region', { name: 'More details' });
@@ -757,7 +757,7 @@ test('every extra survives the save, and leaving it out of the report leaves onl
   await form.getByLabel('Amount', { exact: true }).fill('50000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Ranch Market');
+  await form.getByLabel('Remarks').fill('Ranch Market');
   await form.getByRole('button', { name: 'Add more details' }).click();
   await page.getByRole('region', { name: 'More details' }).getByRole('switch', { name: 'Exclude from report' }).click();
   await   await form.getByRole('button', { name: 'Save' }).click();
@@ -836,7 +836,7 @@ test('a split by category posts one line per category, each with its own figure'
   const form = page.getByRole('dialog', { name: 'Add a transaction' });
   await form.getByRole('button', { name: 'Payment method' }).click();
   await choosePayment(page, 'BCA Tahapan');
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   await form.getByRole('button', { name: 'Add more details' }).click();
   const more = page.getByRole('region', { name: 'More details' });
@@ -856,12 +856,12 @@ test('a split by category posts one line per category, each with its own figure'
   await expectWalletFigure(page, 'BCA Tahapan', '49.915.000');
 
   // And the month knows which 40.000 was groceries and which 45.000 was a restaurant: Groceries sits under
-  // Household and Restaurants under Food and beverage, so the two figures cannot hide in one row.
+  // Household and Restaurants under Food & beverage, so the two figures cannot hide in one row.
   await page.goto('/transactions');
   await expect(page.getByTestId('period-total')).toHaveText('Rp 85.000');
   // The ring box lists its categories beside it, each saying its figure (Mac Cashflow D): nothing to unfold.
   await expect(page.getByTestId('report-row').filter({ hasText: 'Household' })).toContainText('Rp 40.000');
-  await expect(page.getByTestId('report-row').filter({ hasText: 'Food and beverage' })).toContainText('Rp 45.000');
+  await expect(page.getByTestId('report-row').filter({ hasText: 'Food & beverage' })).toContainText('Rp 45.000');
 });
 
 /**
@@ -927,7 +927,7 @@ test('Split by category and With refuse each other in words, before Save', async
   await expect(more.getByRole('button', { name: 'With', exact: true })).toBeEnabled();
 
   // …and the bill still saves as a shared bill, whole, under the one category it was given.
-  await form.getByLabel('Note').fill('Warung Steak');
+  await form.getByLabel('Remarks').fill('Warung Steak');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toHaveCount(0);
   await page.goto('/net-worth/lend-borrow');
@@ -947,7 +947,7 @@ test('a missing rate is asked for under Add more details, and the save then goes
   await form.getByLabel('Amount', { exact: true }).fill('12.50');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Blue Bottle');
+  await form.getByLabel('Remarks').fill('Blue Bottle');
   await form.getByRole('button', { name: 'Save' }).click();
 
   // §3.3: the rate field lives under Add more details and only there, so the refusal says where to go.
@@ -991,7 +991,7 @@ test('a bill split equally between three people leaves each of them owing their 
   await form.getByLabel('Amount', { exact: true }).fill('400000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Dinner at Plataran');
+  await form.getByLabel('Remarks').fill('Dinner at Plataran');
 
   const { more, sheet } = await shareWith(page, form, [{ name: 'Andi' }, { name: 'Budi' }, { name: 'Citra' }]);
 
@@ -1026,8 +1026,8 @@ test('a bill split equally between three people leaves each of them owing their 
   // a split that posted the whole bill to Restaurants would read 400.000 here.
   await page.goto('/transactions');
   await expect(page.getByTestId('period-total')).toHaveText('Rp 100.000');
-  // The ring folds every category into its top-level parent: Restaurants is read as Food and beverage here.
-  await expect(page.getByTestId('cashflow-ring')).toContainText('Food and beverage');
+  // The ring folds every category into its top-level parent: Restaurants is read as Food & beverage here.
+  await expect(page.getByTestId('cashflow-ring')).toContainText('Food & beverage');
 });
 
 /**
@@ -1049,7 +1049,7 @@ test('a typed share leaves the rest of the bill as your own spending', async ({ 
   await form.getByLabel('Amount', { exact: true }).fill('400000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
-  await form.getByLabel('Note').fill('Sate Khas Senayan');
+  await form.getByLabel('Remarks').fill('Sate Khas Senayan');
 
   const { more, sheet } = await shareWith(page, form, [{ name: 'Andi', owes: '133333' }]);
   await expect(sheet.getByTestId('with-summary')).toContainText('Rp 133.333');
@@ -1089,7 +1089,7 @@ test('a photograph attached to a purchase is on its receipt, and ✕ takes it of
   await form.getByLabel('Amount', { exact: true }).fill('85000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   // Left behind by some earlier half-filled form, put there behind the app's back: closing the sheet runs the
   // orphan sweep, and a file no row names must go with it.
@@ -1173,7 +1173,7 @@ test('the category picker is a tree, it searches, and a new category is made wit
 
   // A parent is a row like any other, and its children are drawn indented beneath it — the elbow's own indent,
   // which is what tells a card's children from the cards themselves.
-  const parent = picker.getByRole('button', { name: 'Food and beverage', exact: true });
+  const parent = picker.getByRole('button', { name: 'Food & beverage', exact: true });
   const child = picker.getByRole('button', { name: 'Restaurants', exact: true });
   await expect(parent).toHaveCSS('padding-left', '14px');
   await expect(child).toHaveCSS('padding-left', '34px');
@@ -1187,10 +1187,10 @@ test('the category picker is a tree, it searches, and a new category is made wit
   await search.fill('');
   await expect(picker.getByRole('button', { name: 'Groceries', exact: true })).toHaveCount(1);
 
-  // Tapping a parent picks the parent. "Food and beverage" is an answer, not a heading.
+  // Tapping a parent picks the parent. "Food & beverage" is an answer, not a heading.
   await parent.click();
   await expect(picker).toHaveCount(0);
-  await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Food and beverage');
+  await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Food & beverage');
 
   // + New category: the name, where it goes, and the icon it draws.
   await form.getByRole('button', { name: /^Category/ }).click();
@@ -1207,7 +1207,7 @@ test('the category picker is a tree, it searches, and a new category is made wit
   await picker.getByRole('button', { name: 'New category' }).click();
   await expect(made.getByLabel('Name', { exact: true })).toHaveValue('');
   await made.getByLabel('Name', { exact: true }).fill('Boba');
-  await made.getByLabel('Parent', { exact: true }).selectOption({ label: 'Food and beverage' });
+  await made.getByLabel('Parent', { exact: true }).selectOption({ label: 'Food & beverage' });
   // Its look is behind the circle: one step further in the same sheet, then back to the form.
   await made.getByRole('button', { name: 'Icon and colour' }).click();
   const look = page.getByRole('dialog', { name: 'Icon and colour' });
@@ -1221,17 +1221,17 @@ test('the category picker is a tree, it searches, and a new category is made wit
 
   await form.getByRole('button', { name: /^Category/ }).click();
   const boba = picker.getByRole('button', { name: 'Boba', exact: true });
-  // Filed under Food and beverage: indented like its siblings, and the whole path is its title.
+  // Filed under Food & beverage: indented like its siblings, and the whole path is its title.
   await expect(boba).toHaveCSS('padding-left', '34px');
-  await expect(boba).toHaveAttribute('title', 'Food and beverage › Boba');
+  await expect(boba).toHaveAttribute('title', 'Food & beverage › Boba');
   // And it draws the icon that was picked for it, rather than inheriting its parent's.
   await expect(boba.locator('svg.lucide-coffee')).toHaveCount(1);
   await boba.click();
 
-  await form.getByRole('button', { name: /^(Payment method|Received into)/ }).click();
-  await page.getByRole('dialog', { name: /^(Payment method|Received into)$/ }).getByRole('button', { name: 'BCA Tahapan', exact: true }).click();
+  await form.getByRole('button', { name: /^(Payment method|Deposit method)/ }).click();
+  await page.getByRole('dialog', { name: /^(Payment method|Deposit method)$/ }).getByRole('button', { name: 'BCA Tahapan', exact: true }).click();
   await form.getByLabel('Amount', { exact: true }).fill('28000');
-  await form.getByLabel('Note').fill('Chatime');
+  await form.getByLabel('Remarks').fill('Chatime');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId('transaction-row').filter({ hasText: 'Chatime' })).toContainText('Boba');
@@ -1313,7 +1313,7 @@ test('nothing was lost: one purchase carries every field the old form had', asyn
   await form.getByLabel('Charged in IDR').fill('1600000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
   await form.getByLabel('Date').fill(OTHER_DAY);
 
   await form.getByRole('button', { name: 'Add more details' }).click();
@@ -1407,7 +1407,7 @@ test('an excluded purchase leaves the chart and the budget, keeps the statement 
     await form.getByLabel('Amount', { exact: true }).fill(amount);
     await form.getByRole('button', { name: 'Category' }).click();
     await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-    await form.getByLabel('Note').fill(note);
+    await form.getByLabel('Remarks').fill(note);
     if (exclude) {
       await form.getByRole('button', { name: 'Add more details' }).click();
       const more = page.getByRole('region', { name: 'More details' });
@@ -1479,7 +1479,7 @@ test('the keyboard alone records a purchase, and evaluating is not saving', asyn
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   const amount = form.getByLabel('Amount', { exact: true });
   await amount.fill('85000+15000');
@@ -1505,7 +1505,7 @@ test('the keyboard alone records a purchase, and evaluating is not saving', asyn
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Ranch Market');
+  await form.getByLabel('Remarks').fill('Ranch Market');
   const second = form.getByLabel('Amount', { exact: true });
   await second.fill('85000+15000');
   await second.press('Tab');
@@ -1537,7 +1537,7 @@ test('an event, a photograph and the exclusion survive one save together', async
   await form.getByLabel('Amount', { exact: true }).fill('85000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
 
   const { more, sheet } = await attachPhoto(page, form, { name: 'receipt.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('a Lebaran receipt') });
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
@@ -1582,7 +1582,7 @@ test('an edit that turns a purchase into income drops the card’s facts and kee
   await form.getByLabel('Amount', { exact: true }).fill('85000');
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Superindo');
+  await form.getByLabel('Remarks').fill('Superindo');
   await form.getByRole('button', { name: 'Add more details' }).click();
   const more = page.getByRole('region', { name: 'More details' });
   await more.getByRole('button', { name: 'Event' }).click();
@@ -1610,7 +1610,7 @@ test('an edit that turns a purchase into income drops the card’s facts and kee
   await edit.getByRole('radio', { name: 'Income' }).click();
   // Changing the tab clears the category, because a category of the old shape cannot answer the new one.
   await edit.getByRole('button', { name: /^Category/ }).click();
-  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Cashback & Rewards', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Cashback & rewards', exact: true }).click();
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toHaveCount(0);
 
@@ -1687,7 +1687,7 @@ test('a card purchase under Top-ups grows Into and Fee, and saves as one top-up 
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Top-ups', exact: true }).click();
   await form.getByLabel('Into').selectOption({ label: 'GoPay' });
   await form.getByLabel('Fee', { exact: true }).fill('10000');
-  await form.getByLabel('Note').fill('GoPay reload');
+  await form.getByLabel('Remarks').fill('GoPay reload');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 

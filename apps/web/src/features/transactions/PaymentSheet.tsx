@@ -1,4 +1,4 @@
-import { CreditCard, Landmark, Plus } from 'lucide-react';
+import { CreditCard, Landmark, Plus, User } from 'lucide-react';
 import { useId, useState } from 'react';
 import { cx } from '../../ui';
 import { OWNED_TOGETHER, SearchPill, type Segment, SegmentedControl, TreeLines, TreeStem, TwoPersonMark } from '../../ui/native';
@@ -55,6 +55,28 @@ export function removedCardPayment(cards: readonly CardRow[], accounts: readonly
   const card = cardId ? cards.find((row) => row.id === cardId && row.accountId === accountId && row.archived) : undefined;
   if (!card) return null;
   return { value: accounts.find((account) => account.id === accountId)?.name ?? '', caption: `···· ${card.last4 ?? '????'} · removed card` };
+}
+
+/**
+ * The digits a Paid with choice is known by: a card's own, else a bank account's number (0080), else a wallet's phone;
+ * a pocket its account's when it has none of its own. The sheet's rows and the form's chosen row both read them.
+ */
+export function paymentDigits(
+  option: Pick<PaymentOption, 'accountId' | 'last4'>,
+  accounts: readonly AccountRow[],
+  numbers: Readonly<Record<string, string>> | undefined,
+  phones: Readonly<Record<string, string>> | undefined,
+): string | null {
+  const digitsOf = (accountId: string) => numbers?.[accountId] ?? phones?.[accountId];
+  const parentId = accounts.find((a) => a.id === option.accountId)?.parentId ?? '';
+  return option.last4 ?? digitsOf(option.accountId) ?? digitsOf(parentId) ?? null;
+}
+
+/** `paymentDigits`, with the numbers and phones on record. */
+export function usePaymentDigits(accounts: readonly AccountRow[]): (option: Pick<PaymentOption, 'accountId' | 'last4'>) => string | null {
+  const numbers = useAccountNumberLast4().data;
+  const phones = useWalletLast4().data;
+  return (option) => paymentDigits(option, accounts, numbers, phones);
 }
 
 export type PaymentTab = 'accounts' | 'cards';
@@ -142,9 +164,10 @@ export function PaymentSheet({
   placeholders = new Set<string>(),
   footer,
   shared,
+  people,
   leadCurrency,
 }: {
-  /** "Paid with", "Received into", "From" or "To", as the mode names it. */
+  /** "Paid with", "Deposit method", "From" or "To", as the mode names it. */
   title: string;
   options: readonly PaymentOption[];
   accounts: readonly AccountRow[];
@@ -153,7 +176,7 @@ export function PaymentSheet({
   chosenCardId?: string;
   /** The chosen card was removed since: the purchase's value, which no row in the list stands for. */
   chosenCardRemoved?: boolean;
-  /** Whether a card can answer this question — Paid with, not Received into — which is when the tabs are drawn. */
+  /** Whether a card can answer this question — Paid with, not Deposit method — which is when the tabs are drawn. */
   cards?: boolean;
   onPick: (option: PaymentOption) => void;
   onClose: () => void;
@@ -185,6 +208,16 @@ export function PaymentSheet({
     /** The heading over an owner's items: "Rina’s, shared" unless the caller says otherwise (Transfer, §7.2). */
     title?: (ownerName: string | null) => string;
   };
+  /**
+   * A shared event's people without the app (owner, 26 Nov 2026), under "Paid by someone else" after one's own
+   * accounts: picking one says that person paid, and no account of this person's did. Members with the app record
+   * what they paid on their own phone, so they are never offered here. Left out, or with nobody in it, no group.
+   */
+  people?: {
+    people: readonly { personId: string; name: string }[];
+    chosenId: string | null;
+    onPick: (personId: string) => void;
+  };
 }) {
   /*
    * Every row carries the digits it is known by, shown beside its name and found by search: a card's own, else a bank
@@ -192,14 +225,11 @@ export function PaymentSheet({
    * was enough to choose by — but the digits are how a statement or an alert names it. A pocket is known by its
    * account's digits when it has none of its own.
    */
-  const numbers = useAccountNumberLast4().data;
-  const phones = useWalletLast4().data;
+  const digitsOf = usePaymentDigits(accounts);
   const balances = useBalances().data;
-  const parentIdOf = (accountId: string) => accounts.find((a) => a.id === accountId)?.parentId ?? '';
-  const digitsOf = (accountId: string) => numbers?.[accountId] ?? phones?.[accountId];
   const options = allOptions
     .filter((option) => !placeholders.has(option.accountId) || option.accountId === chosenAccountId)
-    .map((option) => ({ ...option, last4: option.last4 ?? digitsOf(option.accountId) ?? digitsOf(parentIdOf(option.accountId)) ?? null }));
+    .map((option) => ({ ...option, last4: digitsOf(option) }));
   const [search, setSearch] = useState('');
   // D of the search mockup: no field on screen until ⌕ in the header asks for one; it then takes the tabs' row.
   const [finding, setFinding] = useState(false);
@@ -222,7 +252,7 @@ export function PaymentSheet({
   const [canSave, setCanSave] = useState(false);
   const formId = useId();
   // The row already in Paid with: its icon sits in a filled circle, so the currencies stay where they are.
-  const picked = shared?.chosenItemId
+  const picked = shared?.chosenItemId || people?.chosenId
     ? undefined
     : pickedPayment(options, chosenAccountId, chosenCardId, chosenCardRemoved);
 
@@ -386,6 +416,41 @@ export function PaymentSheet({
     );
   };
 
+  const others = (people?.people ?? []).filter((person) => !searching || person.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const personRow = (person: { personId: string; name: string }) => {
+    const isPicked = people?.chosenId === person.personId;
+    return (
+      <li key={`person:${person.personId}`}>
+        <button
+          type="button"
+          aria-label={person.name}
+          aria-current={isPicked ? 'true' : undefined}
+          onClick={() => {
+            people?.onPick(person.personId);
+            onClose();
+          }}
+          className="ph-focus-inset flex w-full items-center gap-[10px] pl-[10px] text-left active:bg-[var(--ph-fill)]"
+        >
+          <span aria-hidden className="flex w-[34px] shrink-0 items-center justify-center">
+            <span
+              className={cx(
+                'flex size-[30px] items-center justify-center rounded-full',
+                isPicked ? 'bg-[var(--ph-trip)] text-[var(--ph-surface)]' : 'bg-[var(--ph-trip-panel)] text-[var(--ph-trip)]',
+              )}
+            >
+              <User size={15} />
+            </span>
+          </span>
+          <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 pr-[13px]">
+            <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">
+              <Marked text={person.name} typed={search} />
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  };
+
   const addRow = addable ? (
     <li key="add">
       <button
@@ -498,7 +563,14 @@ export function PaymentSheet({
             <ul className={LIST}>{section.items.map(sharedRow)}</ul>
           </section>
         ))}
-        {searching && sections.length === 0 && sharedSections.length === 0 ? (
+        {/* Someone else paid (a shared event): the people without the app, after everything of one's own. */}
+        {others.length > 0 ? (
+          <section aria-label="Paid by someone else">
+            <h3 className="px-[14px] pt-[10px] pb-[6px] text-[12px] tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Paid by someone else</h3>
+            <ul className={LIST}>{others.map(personRow)}</ul>
+          </section>
+        ) : null}
+        {searching && sections.length === 0 && sharedSections.length === 0 && others.length === 0 ? (
           <p className="px-4 pt-3 text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Nothing here matches “{search.trim()}”.</p>
         ) : null}
         {!searching && sections.length === 0 && sharedSections.length === 0 ? (

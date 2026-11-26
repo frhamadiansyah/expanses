@@ -1,0 +1,121 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Until payday strip</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#248a3d; --upp:#ecfdf5; --warn:#b25000; --warnp:#fff4e5; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1150px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(3, 372px); gap:24px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 10px; min-height:56px; }
+  .pro { color:#248a3d; } .con { color:#a05a00; }
+  .phone { width:372px; background:#f2f2f7; border-radius:34px; padding:18px 16px 22px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .title { font-size:28px; font-weight:700; margin:4px 4px 12px; letter-spacing:-.01em; }
+  .panel { background:#fff; border-radius:14px; padding:14px 14px 12px; margin-bottom:14px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); display:flex; justify-content:space-between; }
+  .k span { letter-spacing:0; font-weight:500; text-transform:none; font-size:12.5px; }
+  .fig { font-size:30px; line-height:36px; font-weight:700; letter-spacing:-.02em; margin-top:2px; }
+  .day { font-size:14px; color:var(--ink2); margin-top:2px; } .day b { color:var(--ink); }
+  .pace { display:inline-block; margin-top:8px; font-size:12.5px; font-weight:600; padding:3px 8px; border-radius:7px; background:var(--warnp); color:var(--warn); }
+  svg text { font-family:-apple-system, system-ui, sans-serif; }
+  .gh { font-size:11.5px; font-weight:600; letter-spacing:.06em; color:var(--ink3); margin:0 4px 6px; display:flex; justify-content:space-between; }
+  .gh span { letter-spacing:0; font-weight:500; font-size:12.5px; }
+  .group { background:#fff; border-radius:14px; overflow:hidden; margin-bottom:14px; }
+  .r { display:flex; align-items:center; gap:10px; padding:0 14px; min-height:44px; } .r + .r { border-top:.5px solid var(--hair); }
+  .ic { width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .nm { flex:1; font-size:15px; } .am { font-variant-numeric:tabular-nums; font-size:15px; } .chev { color:#c6c6c8; font-size:17px; }
+  .sm { font-size:12.5px; color:var(--ink3); }
+  .link { color:var(--tint); font-size:15px; }
+  .split { display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink3); margin-top:6px; }
+</style></head><body>
+<h1>Until payday: one hero box, the pot as a day strip</h1><p class="sub">The same page as option 1, with the lines swapped for the strip of days from option D. Payday 25 Nov to 25 Dec; today 14 Dec, day 20 of 30. Invented figures.</p>
+
+<template id="hero"><div class="panel">
+  <div class="k">11 DAYS LEFT UNTIL PAYDAY</div>
+  <div class="fig">Rp 4.600.000</div>
+  <div class="day"><b>Rp 418.000 a day</b> from today</div>
+  <slot data-chart></slot>
+</div></template>
+
+<template id="list">
+  <div class="gh">SPENT SINCE PAYDAY <span>Rp 9.400.000 of 14.000.000</span></div>
+  <div class="group">
+    <div class="r"><span class="ic" style="background:#eaf7ee">🛒</span><span class="nm">Groceries</span><span class="am">3.600.000</span><span class="chev">›</span></div>
+    <div class="r"><span class="ic" style="background:#fdeee6">🍴</span><span class="nm">Food &amp; beverage</span><span class="am">2.700.000</span><span class="chev">›</span></div>
+    <div class="r"><span class="ic" style="background:#e8f0fe">⛽</span><span class="nm">Fuel cost</span><span class="am">1.150.000</span><span class="chev">›</span></div>
+    <div class="r"><span class="ic" style="background:#f3e8fd">🛍️</span><span class="nm">Shopping</span><span class="am">1.250.000</span><span class="chev">›</span></div>
+    <div class="r"><span class="ic" style="background:#f2f2f7">⋯</span><span class="nm">5 more</span><span class="am">700.000</span><span class="chev">›</span></div>
+  </div>
+  <div class="gh">SIDE INCOME SINCE PAYDAY <span>kept apart</span></div>
+  <div class="group">
+    <div class="r"><span class="ic" style="background:#eaf7ee">💼</span><span class="nm">Freelance &amp; consulting</span><span class="am">1.500.000</span></div>
+    <div class="r"><span class="link">Add to the pot</span></div>
+  </div>
+</template>
+
+<div class="grid" style="grid-template-columns:372px 420px">
+  <div><div class="phone"><div class="title">Until payday</div><slot data-hero="s"></slot><slot data-list></slot></div></div>
+  <div style="font-size:13px;color:#444;line-height:1.5;padding-top:120px">
+    <p><b>One hero box.</b> The line chart is replaced by the pot's day strip: one block per day from payday to payday.</p>
+    <p><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#cdebd6;vertical-align:-1px"></span> a day spent under the plan's day (466.000)<br>
+    <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#f6b8b1;vertical-align:-1px"></span> a day spent over it<br>
+    <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#efeff4;vertical-align:-1px"></span> days still to come<br>
+    Today has a dark outline.</p>
+    <p>Tap a block: that day's spending.</p>
+  </div>
+</div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const el = (svg, tag, a, t) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; svg.appendChild(e); return e; };
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const N = 30, TODAY = 20, POT = 14000000;
+const days = []; for (let d = 0; d < TODAY; d++) days.push(Math.round(200000 + rnd() * 450000));
+days[6] = 1350000; days[13] = 1050000;
+const sum = days.reduce((a, b) => a + b, 0); const k = 9400000 / sum; for (let i = 0; i < days.length; i++) days[i] = Math.round(days[i] * k);
+const W = 316, H = 130, X0 = 2;
+function chart1() {
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', H + 22); svg.style.marginTop = '12px';
+  const x = (i) => X0 + i * (W - 4) / N, y = (v) => 6 + (1 - v / POT) * (H - 6);
+  el(svg, 'line', { x1: x(0), y1: y(POT), x2: x(N), y2: y(0), stroke: '#aeaeb2', 'stroke-dasharray': '4 3', 'stroke-width': 1.5 });
+  let left = POT; const pts = [`${x(0)},${y(POT)}`]; days.forEach((v, i) => { left -= v; pts.push(`${x(i + 1)},${y(left)}`); });
+  el(svg, 'polyline', { points: pts.join(' ') + ` ${x(TODAY)},${H} ${x(0)},${H}`, fill: '#248a3d', 'fill-opacity': .1, stroke: 'none' });
+  el(svg, 'polyline', { points: pts.join(' '), fill: 'none', stroke: '#248a3d', 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+  el(svg, 'circle', { cx: x(TODAY), cy: y(left), r: 4, fill: '#248a3d' });
+  el(svg, 'line', { x1: 0, x2: W, y1: H, y2: H, stroke: '#e0e0e4' });
+  [[0, '25 Nov'], [TODAY, 'today'], [N, '25 Dec']].forEach(([i, t]) => el(svg, 'text', { x: x(i), y: H + 16, 'font-size': 11, fill: '#8e8e93', 'text-anchor': i === 0 ? 'start' : i === N ? 'end' : 'middle' }, t));
+  return svg;
+}
+function chart2() {
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', H + 22); svg.style.marginTop = '12px';
+  const max = Math.max(...days), bw = W / N - 2;
+  for (let i = 0; i < N; i++) {
+    if (i < TODAY) { const h = days[i] / max * (H - 10); el(svg, 'rect', { x: i * W / N + 1, y: H - h, width: bw, height: h, rx: 2, fill: '#248a3d', 'fill-opacity': .9 }); }
+    else el(svg, 'rect', { x: i * W / N + 1, y: H - 3, width: bw, height: 3, rx: 1.5, fill: '#e5e5ea' });
+  }
+  const ay = H - 466000 / max * (H - 10);
+  el(svg, 'line', { x1: 0, x2: W, y1: ay, y2: ay, stroke: '#8e8e93', 'stroke-dasharray': '4 3', 'stroke-width': 1.2 });
+  el(svg, 'text', { x: W, y: ay - 4, 'font-size': 10.5, fill: '#8e8e93', 'text-anchor': 'end' }, '466rb a day');
+  [[0, '25 Nov'], [TODAY - 1, 'today'], [N - 1, '24 Dec']].forEach(([i, t]) => el(svg, 'text', { x: (i + .5) * W / N, y: H + 16, 'font-size': 11, fill: '#8e8e93', 'text-anchor': i === 0 ? 'start' : i === N - 1 ? 'end' : 'middle' }, t));
+  return svg;
+}
+function chart3() {
+  const d = document.createElement('div'); d.style.marginTop = '14px';
+  const bar = (label, pct, col, right) => `<div style="display:flex;justify-content:space-between;font-size:12.5px;color:#3c3c43;margin:0 0 4px"><span>${label}</span><span style="font-variant-numeric:tabular-nums">${right}</span></div><div style="height:12px;border-radius:6px;background:#efeff4;overflow:hidden;margin-bottom:10px"><div style="height:100%;width:${pct}%;background:${col};border-radius:6px"></div></div>`;
+  d.innerHTML = bar('Money spent', 67, '#248a3d', '67% · 9,4 jt of 14 jt') + bar('Time gone', 63, '#aeaeb2', '63% · day 20 of 30') + '<div class="split"><span>25 Nov</span><span>25 Dec</span></div>';
+  return d;
+}
+function chartS() {
+  const d = document.createElement('div'); d.style.marginTop = '14px';
+  let h = '<div style="display:grid;grid-template-columns:repeat(10,1fr);gap:5px">';
+  for (let i = 0; i < N; i++) {
+    const bg = i < TODAY ? (days[i] > 466000 ? '#f6b8b1' : '#cdebd6') : '#efeff4';
+    const ring = i === TODAY - 1 ? 'box-shadow:0 0 0 2px #1c1c1e;' : '';
+    h += `<i style="display:block;height:24px;border-radius:5px;background:${bg};${ring}"></i>`;
+  }
+  h += '</div><div class="split"><span>25 Nov</span><span>24 Dec</span></div>';
+  d.innerHTML = h; return d;
+}
+const CH = { s: chartS, 1: chart1, 2: chart2, 3: chart3 };
+for (const s of document.querySelectorAll('slot[data-hero]')) { const n = s.dataset.hero; const f = document.getElementById('hero').content.cloneNode(true); f.querySelector('slot[data-chart]').replaceWith(CH[n]()); s.replaceWith(f); }
+for (const s of document.querySelectorAll('slot[data-list]')) s.replaceWith(document.getElementById('list').content.cloneNode(true));
+</script>
+</body></html>

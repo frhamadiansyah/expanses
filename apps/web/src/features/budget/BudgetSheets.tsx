@@ -134,7 +134,7 @@ export function SplitSheet({ sheet, currency, onClose }: { sheet: BudgetSheetRes
       </InsetGroup>
       <InsetGroup>
         {view.cashbackMinor !== null && (
-          <FigureRow label="Cashback & Rewards" value={<Money minor={view.cashbackMinor} currency={currency} />} testId="cashback-total" />
+          <FigureRow label="Cashback & rewards" value={<Money minor={view.cashbackMinor} currency={currency} />} testId="cashback-total" />
         )}
         <FigureRow label="Spent" value={<Money minor={view.spentMinor} currency={currency} />} dim testId="spent-total" />
       </InsetGroup>

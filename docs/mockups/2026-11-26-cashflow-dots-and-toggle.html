@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Dots and toggle as one</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3a3a3c; --ink3:#8e8e93; --hair:#ececf0; --tint:#007aff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 22px; max-width:1000px; line-height:1.5; }
+  .opt { margin-bottom:30px; }
+  .cap { font-weight:700; font-size:15px; margin:0 0 4px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:28px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 6px; }
+  .note { font-size:12.5px; color:#444; line-height:1.45; margin:0 0 12px; max-width:760px; }
+  .pair { display:flex; gap:22px; align-items:flex-start; }
+  .lab { font-size:12px; color:#666; margin:0 0 6px; font-weight:600; letter-spacing:.04em; }
+  .card { width:300px; background:#fff; border-radius:20px; padding:14px 16px 12px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 22px rgba(0,0,0,.07); }
+  .ringwrap { display:flex; justify-content:center; }
+  .ring { width:120px; height:120px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:conic-gradient(#1a9b4b 0 42%, #f4a340 42% 64%, #5b8def 64% 82%, #c56cf0 82% 92%, #c7c7cc 92% 100%); }
+  .ring .in { width:90px; height:90px; border-radius:50%; background:#fff; text-align:center; display:flex; flex-direction:column; justify-content:center; font-size:12.5px; font-weight:700; }
+  .ring .in span { font-weight:400; color:var(--ink3); font-size:9.5px; }
+  .row { display:flex; align-items:center; gap:10px; padding:7px 0; } .row + .row { border-top:1px solid var(--hair); }
+  .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+  .nm { flex:1; font-size:14px; } .pc { width:36px; text-align:right; color:var(--ink3); font-size:12px; } .am { width:86px; text-align:right; font-variant-numeric:tabular-nums; font-size:14px; }
+  .rows { margin-top:10px; border-top:1px solid var(--hair); }
+  .chev { display:inline-block; width:7px; height:7px; border-right:1.8px solid currentColor; border-bottom:1.8px solid currentColor; transform:rotate(45deg); position:relative; top:-2px; }
+  .chev.up { transform:rotate(-135deg); top:1px; }
+  /* M1: one capsule, dots + arrow */
+  .capsule { display:flex; align-items:center; gap:10px; margin:12px auto 0; width:max-content; background:#f0f0f4; border-radius:14px; padding:6px 12px; color:#6e6e73; }
+  .capsule .d { display:flex; gap:5px; } .capsule .d i { width:6px; height:6px; border-radius:50%; background:#c7c7cc; } .capsule .d i.on { background:#1c1c1e; }
+  .capsule .sep { width:1px; height:14px; background:#d1d1d6; }
+  /* M2: page name at top */
+  .pt { display:flex; justify-content:center; align-items:center; gap:10px; font-size:13px; color:var(--ink3); margin-bottom:8px; }
+  .pt b { color:var(--ink2); font-weight:600; }
+  .pt .a { color:#c7c7cc; font-size:15px; }
+  .round { width:26px; height:26px; border-radius:50%; background:#f0f0f4; color:#6e6e73; display:flex; align-items:center; justify-content:center; margin:10px auto 0; }
+  /* M3: the dots are the handle */
+  .dashes { display:flex; justify-content:center; gap:5px; margin:14px auto 2px; }
+  .dashes i { height:5px; width:10px; border-radius:3px; background:#d1d1d6; } .dashes i.on { width:30px; background:#8e8e93; }
+</style></head><body>
+<h1>Page dots and the open/close control as one thing</h1>
+<p class="sub">Today the card has the chart, three page dots, and (in the last mockup) a separate arrow or handle: three small things under the chart. Each option below leaves one control under the chart. Swiping still turns pages; tapping a ring slice still opens that category. Invented figures.</p>
+
+<template id="ring"><div class="ringwrap"><div class="ring"><div class="in">8,4jt<span>spent</span></div></div></div></template>
+<template id="rows"><div class="rows">
+  <div class="row"><span class="dot" style="background:#1a9b4b"></span><span class="nm">Groceries</span><span class="pc">42%</span><span class="am">3.528.000</span></div>
+  <div class="row"><span class="dot" style="background:#f4a340"></span><span class="nm">Eating out</span><span class="pc">22%</span><span class="am">1.848.000</span></div>
+  <div class="row"><span class="dot" style="background:#5b8def"></span><span class="nm">Transport</span><span class="pc">18%</span><span class="am">1.512.000</span></div>
+  <div class="row"><span class="dot" style="background:#c56cf0"></span><span class="nm">Shopping</span><span class="pc">10%</span><span class="am">840.000</span></div>
+  <div class="row"><span class="dot" style="background:#c7c7cc"></span><span class="nm">4 smaller</span><span class="pc">8%</span><span class="am">672.000</span></div>
+</div></template>
+
+<div class="opt">
+  <p class="cap"><b>M1</b> One capsule: page dots + arrow</p>
+  <p class="note">The dots and the round arrow sit together in one soft capsule. The dots say which page; the arrow opens and closes. One shape instead of two.</p>
+  <div class="pair">
+    <div><p class="lab">CLOSED</p><div class="card"><slot data-t="ring"></slot><div class="capsule"><span class="d"><i class="on"></i><i></i><i></i></span><span class="sep"></span><span class="chev"></span></div></div></div>
+    <div><p class="lab">OPEN</p><div class="card"><slot data-t="ring"></slot><div class="capsule"><span class="d"><i class="on"></i><i></i><i></i></span><span class="sep"></span><span class="chev up"></span></div><slot data-t="rows"></slot></div></div>
+  </div>
+</div>
+
+<div class="opt">
+  <p class="cap"><b>M2</b> No dots: the page's name at the top</p>
+  <p class="note">The dots go. The chart's name sits above it with faint ‹ › either side ("Where the month went", "Against budget", "Month by month"), so it says what the page is. Under the chart only the round arrow is left.</p>
+  <div class="pair">
+    <div><p class="lab">CLOSED</p><div class="card"><div class="pt"><span class="a">‹</span><b>Where the month went</b><span class="a">›</span></div><slot data-t="ring"></slot><div class="round"><span class="chev"></span></div></div></div>
+    <div><p class="lab">OPEN</p><div class="card"><div class="pt"><span class="a">‹</span><b>Where the month went</b><span class="a">›</span></div><slot data-t="ring"></slot><div class="round"><span class="chev up"></span></div><slot data-t="rows"></slot></div></div>
+  </div>
+</div>
+
+<div class="opt">
+  <p class="cap"><b>M3</b> The dots are the handle</p>
+  <p class="note">The three dots become three short bars; the current page's bar is longer and darker, like a handle. Tap (or pull) it to open the list. Nothing else under the chart.</p>
+  <div class="pair">
+    <div><p class="lab">CLOSED</p><div class="card"><slot data-t="ring"></slot><div class="dashes"><i class="on"></i><i></i><i></i></div></div></div>
+    <div><p class="lab">OPEN</p><div class="card"><slot data-t="ring"></slot><div class="dashes"><i class="on"></i><i></i><i></i></div><slot data-t="rows"></slot></div></div>
+  </div>
+</div>
+<script>for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));</script>
+</body></html>

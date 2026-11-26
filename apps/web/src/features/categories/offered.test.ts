@@ -7,7 +7,7 @@ const category = (id: string, name: string, extra: Partial<AccountRow> = {}): Ac
   valuationMode: 'derived', systemKey: null, sortOrder: 0, archivedAt: null, createdAt: '2026-09-01T00:00:00Z', ...extra,
 });
 
-const food = category('food', 'Food and beverage');
+const food = category('food', 'Food & beverage');
 const groceries = category('groceries', 'Groceries', { parentId: 'food' });
 const restaurants = category('restaurants', 'Restaurants', { parentId: 'food' });
 const fuel = category('fuel', 'Fuel');
@@ -63,9 +63,9 @@ describe('the order a tree reads in', () => {
 describe('which workspace’s copy a picker may offer', () => {
   /** Two workspaces, one made by copying the other: same name, same path, twice, under different ids. */
   const copies = [
-    category('mine-food', 'Food and beverage'),
+    category('mine-food', 'Food & beverage'),
     category('mine-restaurants', 'Restaurants', { parentId: 'mine-food' }),
-    category('theirs-food', 'Food and beverage'),
+    category('theirs-food', 'Food & beverage'),
     category('theirs-restaurants', 'Restaurants', { parentId: 'theirs-food' }),
     category('mine-salary', 'Salary', { kind: 'income' }),
     category('mine-closed', 'Cigarettes', { archivedAt: '2026-01-01T00:00:00.000Z' }),

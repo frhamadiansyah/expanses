@@ -1,9 +1,9 @@
-import { CalendarDays, Check, Info, SkipForward, Tag, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, Info, Pause, Play, SkipForward, Tag, Trash2, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { tapReach } from './native';
 
 /** What a toast says happened, drawn as the small round icon at its left. */
-export type ToastIcon = 'paid' | 'recorded' | 'refund' | 'deleted' | 'discarded' | 'category' | 'event' | 'skipped' | 'info';
+export type ToastIcon = 'paid' | 'recorded' | 'refund' | 'deleted' | 'discarded' | 'category' | 'event' | 'skipped' | 'paused' | 'resumed' | 'info';
 
 /** The green ones are things done; the grey ones are things moved, removed or noted. */
 const GLYPHS: Record<ToastIcon, { glyph: ReactNode; done: boolean }> = {
@@ -15,6 +15,8 @@ const GLYPHS: Record<ToastIcon, { glyph: ReactNode; done: boolean }> = {
   category: { glyph: <Tag size={14} />, done: false },
   event: { glyph: <CalendarDays size={14} />, done: false },
   skipped: { glyph: <SkipForward size={14} />, done: false },
+  paused: { glyph: <Pause size={14} />, done: false },
+  resumed: { glyph: <Play size={14} />, done: false },
   info: { glyph: <Info size={15} />, done: false },
 };
 

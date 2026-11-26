@@ -1,0 +1,133 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cashflow list follows tab</title><style>
+  :root { --ink:#1c1c1e; --ink3:#8e8e93; --hair:#e5e5ea; --ground:#f2f2f7; --tint:#007aff; --green:#1a9b4b; --red:#c0392b; --warn:#ff9f0a; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; font:15px -apple-system, system-ui, sans-serif; background:#e5e5ea; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 4px; } .sub { color:#555; margin:0 0 20px; max-width:1300px; line-height:1.4; }
+  .wrap { display:flex; gap:20px; align-items:flex-start; }
+  .col { width:330px; }
+  .cap { font-weight:700; margin:0 0 3px; font-size:15px; display:flex; gap:8px; align-items:center; }
+  .cap b { display:inline-block; min-width:24px; height:24px; border-radius:7px; background:var(--ink); color:#fff; text-align:center; line-height:24px; font-size:13px; padding:0 5px; }
+  .note { font-size:12.5px; color:#444; margin:0 0 10px; line-height:1.45; min-height:52px; }
+  .phone { background:var(--ground); border-radius:28px; padding:14px 12px 16px; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  .hero { background:#fff; border-radius:18px; padding:12px 14px 14px; }
+  .month { display:flex; justify-content:space-between; align-items:center; color:var(--ink3); }
+  .month span { background:#efeff4; color:var(--ink); border-radius:16px; padding:5px 14px; font-weight:600; font-size:14px; }
+  .seg { display:flex; background:#e9e9ee; border-radius:10px; padding:2px; margin:12px 0 10px; }
+  .seg div { flex:1; text-align:center; padding:6px 0; font-size:14px; font-weight:600; color:#555; border-radius:8px; }
+  .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .ring { width:150px; height:150px; margin:6px auto 4px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .ring .in { width:112px; height:112px; border-radius:50%; background:#fff; text-align:center; display:flex; flex-direction:column; justify-content:center; }
+  .ring .t { font-size:10.5px; color:var(--ink3); } .ring .v { font-size:15px; font-weight:700; } .ring .n { font-size:10.5px; color:var(--ink3); }
+  .lh { display:flex; justify-content:space-between; align-items:center; margin:16px 4px 8px; }
+  .lh h3 { margin:0; font-size:20px; }
+  .lh .pill { font-size:12px; font-weight:600; color:var(--tint); background:#e6f0ff; border-radius:12px; padding:3px 10px; }
+  .lh .dots { background:#e3e3e8; border-radius:10px; padding:3px 10px; color:#666; }
+  .day { background:#fff; border-radius:14px; margin-bottom:10px; overflow:hidden; }
+  .dh { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:.5px solid var(--hair); }
+  .dh .d { font-size:24px; font-weight:600; width:32px; } .dh .w { flex:1; font-size:12.5px; line-height:1.25; } .dh .w span { color:var(--ink3); }
+  .dh .tot { font-weight:600; font-size:14px; font-variant-numeric:tabular-nums; }
+  .tx { display:flex; align-items:center; gap:10px; padding:9px 12px; }
+  .tx + .tx { border-top:.5px solid var(--hair); }
+  .ic { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; }
+  .grow { flex:1; min-width:0; } .grow .n { font-size:15px; } .grow .s { font-size:12px; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .amt { font-weight:600; font-size:14.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .amt.out { color:var(--red); } .amt.in { color:var(--green); }
+  .bad { box-shadow:inset 0 0 0 2px #ff3b30; }
+  .flag { font-size:11px; color:#c0392b; font-weight:600; margin:-4px 4px 8px; }
+  .sheet { background:#fff; border-radius:16px; padding:6px 0; margin-top:8px; box-shadow:0 6px 20px rgba(0,0,0,.18); }
+  .sheet .hd { font-size:11.5px; color:var(--ink3); letter-spacing:.05em; font-weight:600; padding:8px 14px 4px; }
+  .sheet .r { display:flex; justify-content:space-between; padding:10px 14px; font-size:15px; }
+  .sheet .r + .r { border-top:.5px solid var(--hair); }
+  .sheet .r .chk { color:var(--tint); font-weight:700; }
+  .new { box-shadow:inset 0 0 0 2px var(--warn); border-radius:12px; }
+</style></head><body>
+<h1>Cashflow on the phone: the list follows the Expense / Income tab</h1>
+<p class="sub">Today the tab changes only the chart; the list under it stays mixed. Proposed: the list shows the same side as the tab, and the ⋯ menu offers <b>All</b> to see both mixed. Figures are invented. Orange outline = new.</p>
+<div class="wrap">
+
+  <div class="col">
+    <p class="cap"><b>Now</b> Income tab</p>
+    <p class="note">Chart shows income, but the list still starts with expenses (red outline). The two don't match.</p>
+    <div class="phone">
+      <div class="hero">
+        <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+        <div class="seg"><div>Expense</div><div class="on">Income</div></div>
+        <div class="ring" style="background:conic-gradient(#1a9b4b 0 78%, #34c3a0 78% 100%)"><div class="in"><div class="t">Total received</div><div class="v">Rp 16.500.000</div><div class="n">3 transactions</div></div></div>
+      </div>
+      <div class="lh"><h3>Transactions</h3><span class="dots">•••</span></div>
+      <div class="day bad">
+        <div class="dh"><div class="d">24</div><div class="w">Tuesday<br><span>November 2026</span></div><div class="tot">Rp 470.000</div></div>
+        <div class="tx"><div class="ic" style="background:#e4f5ea">🧺</div><div class="grow"><div class="n">Groceries</div><div class="s">Superindo · BCA Tahapan</div></div><div class="amt out">Rp 470.000</div></div>
+      </div>
+      <div class="day">
+        <div class="dh"><div class="d">20</div><div class="w">Friday<br><span>November 2026</span></div><div class="tot">Rp 2.900.000</div></div>
+        <div class="tx bad"><div class="ic" style="background:#fde8e6">🍽</div><div class="grow"><div class="n">Eating out</div><div class="s">Dinner · BCA Visa</div></div><div class="amt out">Rp 600.000</div></div>
+        <div class="tx"><div class="ic" style="background:#e6f0ff">💻</div><div class="grow"><div class="n">Freelance &amp; consulting</div><div class="s">PT ABC · BCA Tahapan</div></div><div class="amt in">+Rp 3.500.000</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>1</b> Expense tab</p>
+    <p class="note">Only money out. Day totals add up the expenses of that day.</p>
+    <div class="phone">
+      <div class="hero">
+        <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+        <div class="seg"><div class="on">Expense</div><div>Income</div></div>
+        <div class="ring" style="background:conic-gradient(#1a9b4b 0 45%, #f4a340 45% 70%, #5b8def 70% 100%)"><div class="in"><div class="t">Total spent</div><div class="v">Rp 1.070.000</div><div class="n">2 transactions</div></div></div>
+      </div>
+      <div class="lh"><h3>Expenses</h3><span class="dots">•••</span></div>
+      <div class="day">
+        <div class="dh"><div class="d">24</div><div class="w">Tuesday<br><span>November 2026</span></div><div class="tot">Rp 470.000</div></div>
+        <div class="tx"><div class="ic" style="background:#e4f5ea">🧺</div><div class="grow"><div class="n">Groceries</div><div class="s">Superindo · BCA Tahapan</div></div><div class="amt out">Rp 470.000</div></div>
+      </div>
+      <div class="day">
+        <div class="dh"><div class="d">20</div><div class="w">Friday<br><span>November 2026</span></div><div class="tot">Rp 600.000</div></div>
+        <div class="tx"><div class="ic" style="background:#fde8e6">🍽</div><div class="grow"><div class="n">Eating out</div><div class="s">Dinner · BCA Visa</div></div><div class="amt out">Rp 600.000</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>2</b> Income tab</p>
+    <p class="note">Only money in, so the list matches the chart: 3 transactions, Rp 16.500.000.</p>
+    <div class="phone">
+      <div class="hero">
+        <div class="month">‹ <span>November 2026 ⌄</span> ›</div>
+        <div class="seg"><div>Expense</div><div class="on">Income</div></div>
+        <div class="ring" style="background:conic-gradient(#1a9b4b 0 78%, #34c3a0 78% 100%)"><div class="in"><div class="t">Total received</div><div class="v">Rp 16.500.000</div><div class="n">3 transactions</div></div></div>
+      </div>
+      <div class="lh"><h3>Income</h3><span class="dots">•••</span></div>
+      <div class="day">
+        <div class="dh"><div class="d">20</div><div class="w">Friday<br><span>November 2026</span></div><div class="tot">+Rp 3.500.000</div></div>
+        <div class="tx"><div class="ic" style="background:#e6f0ff">💻</div><div class="grow"><div class="n">Freelance &amp; consulting</div><div class="s">PT ABC · BCA Tahapan</div></div><div class="amt in">+Rp 3.500.000</div></div>
+      </div>
+      <div class="day">
+        <div class="dh"><div class="d">1</div><div class="w">Saturday<br><span>November 2026</span></div><div class="tot">+Rp 13.000.000</div></div>
+        <div class="tx"><div class="ic" style="background:#e4f5ea">💵</div><div class="grow"><div class="n">Salary, wage, or pay</div><div class="s">November pay · BCA Tahapan</div></div><div class="amt in">+Rp 12.000.000</div></div>
+        <div class="tx"><div class="ic" style="background:#fff1dc">🔗</div><div class="grow"><div class="n">Affiliate commission</div><div class="s">Shopee affiliate · BCA</div></div><div class="amt in">+Rp 1.000.000</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <p class="cap"><b>3</b> ⋯ menu: Show</p>
+    <p class="note">One new group at the top of the ⋯ menu. <b>All</b> brings back today's mixed list, whichever tab is on. Leaving Cashflow goes back to following the tab.</p>
+    <div class="phone">
+      <div class="lh"><h3>Transactions</h3><span class="dots">•••</span></div>
+      <div class="sheet">
+        <div class="new">
+          <div class="hd">SHOW</div>
+          <div class="r"><span>Same as the tab</span><span class="chk">✓</span></div>
+          <div class="r"><span>All (in and out)</span><span></span></div>
+        </div>
+        <div class="hd">SORT</div>
+        <div class="r"><span>Date</span><span style="color:var(--ink3)">Newest</span></div>
+        <div class="r"><span>Show deleted</span><span></span></div>
+      </div>
+      <p style="font-size:12px;color:#555;margin:12px 4px 0;line-height:1.4">The list title follows too: <b>Expenses</b>, <b>Income</b>, or <b>Transactions</b> when All is on.</p>
+    </div>
+  </div>
+
+</div>
+</body></html>

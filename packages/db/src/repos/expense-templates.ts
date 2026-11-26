@@ -7,6 +7,7 @@ import {
   type BillWindow,
   currentBillMonth,
   latestLinkMonth as latestLinkMonthOf,
+  firstOccurrenceFrom,
   linkChoice,
   matchBillsToLines,
   nextOccurrenceMonth,
@@ -33,10 +34,16 @@ import {
   isWeeksEvery,
   monthPeriod,
   periodMonthOf,
+  weeklyDueBefore,
   weeklyDueDatesBetween,
-  weeklyNextDue,
+  weeklyPauseSpans,
+  weeklyPlan,
   weeklyStartOn,
   addDaysIso,
+  type WeeklyAnchor,
+  type WeeklyInput,
+  type WeeklyPause,
+  type WeeklyPauseSpan,
 } from '@expanses/core';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
@@ -46,16 +53,17 @@ import { bookCategories, books } from '../schema-books';
 import { billPauses, billPayments, billSkips, billWindows, expenseTemplates } from '../schema-recurring';
 import { billCurrencies, writeBillCurrency } from './bill-currency';
 import { type BillRepeatFacts, billRepeatEveryExists, billRepeats, writeBillRepeat } from './bill-repeat';
-import { phonesBehindWeeklyBills } from '../sync/weekly-bills';
+import { phonesBehindWeeklyBills, phonesBehindWeeklyStops } from '../sync/weekly-bills';
 import { fundRoom, fundShortMessage } from './sinking-actions';
 import { dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
-import { BILL_MONTH, billPausesExist, billTablesExist } from './bill-months';
+import { BILL_MONTH, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
 import { monthStartFor } from './month-start';
-import { captureBillLinkingTx, withCapture } from '../sync/capture';
+import { BookReadOnlyError, captureBillLinkingTx, withCapture } from '../sync/capture';
 import { bookMoneyFor, type Unconverted } from './book-currency';
 import { bookOfCategory, hasBooks } from './books';
 import { postTransactionTx, voidTransactionTx } from './ledger';
+import { partnerPurchaseRefusalTx } from './shared-workspace-rows';
 import type { SetAsideChoice } from './set-aside-tx';
 import { recordActivityTx } from './activity-log';
 
@@ -90,7 +98,7 @@ export interface ExpenseTemplateRow {
   /**
    * 'yearly' for a bill owed once a year, in `repeatMonth` (0099); 'months' for one owed every `repeatEvery` months from
    * the month `repeatMonth` (0102); 'weeks' for one due every `repeatEvery` weeks, counted from its latest payment
-   * (2026-11-25, `weeklyNextDue` in core); 'monthly' for every other bill.
+   * (2026-11-25, `weeklyPlan` in core); 'monthly' for every other bill.
    */
   repeat: 'monthly' | 'yearly' | 'months' | 'weeks';
   /** 1-12: the month of the year a yearly bill comes out, or an every-few-months bill's first month; null when monthly or weekly. */
@@ -311,8 +319,11 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
   const today = isoDate();
   // A weekly bill saved with its start writes that start, whatever else changed: it is the one date it is counted from.
   const repeatChanged = Boolean(before) && (!sameRepeat || (yearlyMonth !== null && before!.dayOfMonth !== input.dayOfMonth) || input.repeat === 'weeks');
-  // The first occurrence on or after today, which an every-few-months bill counts its gaps from.
-  const startsMonth = input.startsMonth ?? (yearlyMonth === null ? today.slice(0, 7) : nextOccurrenceMonth(today, yearlyMonth, input.dayOfMonth));
+  // The first occurrence on or after today, which an every-few-months bill counts its gaps from: every 6 months from
+  // October, saved on 26 Nov 2026, is first owed in April 2027 (not the next October, as a yearly bill would be).
+  const startsMonth =
+    input.startsMonth ??
+    (yearlyMonth === null ? today.slice(0, 7) : nextOccurrenceMonth(today, yearlyMonth, input.dayOfMonth, repeatNow?.repeat === 'months' ? repeatNow.every : null));
 
   // The sinking fund is worked out and checked BEFORE anything is written: a refusal leaves the bill as it was. (The
   // free-money check reads the whole book, which cannot be done from inside the transaction below.)
@@ -584,14 +595,30 @@ export interface BillDetail {
   weeks?: WeeklySchedule;
 }
 
-/** Where a weekly bill stands: its gap, its start, the next due date and the one after, and what it comes to a month. */
+/** Where a weekly bill stands: its gap, its start, the next due date and the one after, why, and what happened to it. */
 export interface WeeklySchedule {
   everyWeeks: number;
   startOn: string;
-  /** N weeks after the latest payment; before any, the start (`weeklyNextDue`). */
-  nextDue: string;
-  /** N weeks after `nextDue`. */
-  afterNext: string;
+  /**
+   * N weeks after the latest top-up, skipped date or resume; before any, the start (`weeklyPlan`, rule C). Null while
+   * paused: nothing is due.
+   */
+  nextDue: string | null;
+  /** N weeks after `nextDue`; null while paused. */
+  afterNext: string | null;
+  /** Why `nextDue` is that day: N weeks after a top-up, a skipped one or a resume, or the bill's start. */
+  anchor: WeeklyAnchor;
+  /** The day the pause going on began; null when not paused. */
+  pausedSince: string | null;
+  /** The days whose top-up was skipped (2026-11-26), newest first; a day that was paid anyway is not among them. */
+  skipped: string[];
+  /** Its pauses, newest first: the days each covered, what ended it, and the dates it took out. */
+  pauses: WeeklyPauseSpan[];
+  /**
+   * For each day a top-up was made, the date that was due then — against it the top-up was early or late — or null when
+   * the bill was paused then, so that top-up resumed it.
+   */
+  dueBefore: Record<string, string | null>;
 }
 
 interface PaymentFact {
@@ -618,8 +645,12 @@ interface PaymentFact {
 interface BillFacts {
   /** Per bill, newest payment first. */
   payments: Map<string, PaymentFact[]>;
+  /** A bill's skipped and paused months, YYYY-MM. A bill by weeks' day-keyed ones are in `weekSkips`/`weekPauses`. */
   skips: Map<string, Set<string>>;
   pauses: Map<string, Set<string>>;
+  /** A bill by weeks' skipped days and its pauses, from the day each began (2026-11-26, migration 0135). */
+  weekSkips: Map<string, string[]>;
+  weekPauses: Map<string, WeeklyPause[]>;
   /**
    * The workspace's "Month starts on" (0118): which of a bill's months is this month's. A bill keeps its day and its
    * months; with months from the 25th, a bill out on the 27th counts in November by its 27 October bill.
@@ -665,8 +696,10 @@ async function billFacts(database: Database, ws: WorkspaceContext, templates: Ex
   const payments = new Map<string, PaymentFact[]>();
   const skips = new Map<string, Set<string>>();
   const pauses = new Map<string, Set<string>>();
+  const weekSkips = new Map<string, string[]>();
+  const weekPauses = new Map<string, WeeklyPause[]>();
   const startDay = await monthStartFor(database, ws);
-  if (ids.length === 0) return { payments, skips, pauses, startDay };
+  if (ids.length === 0) return { payments, skips, pauses, weekSkips, weekPauses, startDay };
 
   const rows = (await billTablesExist(database.db))
     ? await database.db
@@ -725,22 +758,35 @@ async function billFacts(database: Database, ws: WorkspaceContext, templates: Ex
     .from(billSkips)
     .where(and(eq(billSkips.workspaceId, ws.workspaceId), inArray(billSkips.templateId, ids)));
   for (const row of skipRows) {
+    // A day-keyed skip is a bill by weeks' (0135): kept apart, so no month's reading ever meets it.
+    if (BILL_DAY_KEY.test(row.month)) {
+      weekSkips.set(row.templateId, [...(weekSkips.get(row.templateId) ?? []), row.month]);
+      continue;
+    }
     const set = skips.get(row.templateId) ?? new Set<string>();
     set.add(row.month);
     skips.set(row.templateId, set);
   }
+  const withUntil = await billPauseUntilExists(database.db);
   const pauseRows = (await billPausesExist(database.db))
-    ? await database.db
-        .select({ templateId: billPauses.templateId, month: billPauses.month })
-        .from(billPauses)
-        .where(and(eq(billPauses.workspaceId, ws.workspaceId), inArray(billPauses.templateId, ids)))
+    ? await database.db.values<[string, string, string | null]>(
+        withUntil
+          ? sql`SELECT template_id, month, until_on FROM bill_pauses WHERE workspace_id = ${ws.workspaceId} AND template_id IN ${ids}`
+          : sql`SELECT template_id, month, NULL FROM bill_pauses WHERE workspace_id = ${ws.workspaceId} AND template_id IN ${ids}`,
+      )
     : [];
-  for (const row of pauseRows) {
-    const set = pauses.get(row.templateId) ?? new Set<string>();
-    set.add(row.month);
-    pauses.set(row.templateId, set);
+  for (const [templateId, month, until] of pauseRows) {
+    // A day-keyed pause is a bill by weeks' (0135): one row from the day it began, open until `until_on`. A database
+    // before 0135 has none of them.
+    if (BILL_DAY_KEY.test(month)) {
+      if (withUntil) weekPauses.set(templateId, [...(weekPauses.get(templateId) ?? []), { from: month, until: until && BILL_DAY_KEY.test(until) ? until : null }]);
+      continue;
+    }
+    const set = pauses.get(templateId) ?? new Set<string>();
+    set.add(month);
+    pauses.set(templateId, set);
   }
-  return { payments, skips, pauses, startDay };
+  return { payments, skips, pauses, weekSkips, weekPauses, startDay };
 }
 
 function settledOf(template: ExpenseTemplateRow, facts: BillFacts): Record<string, 'paid' | 'skipped' | 'paused'> {
@@ -792,16 +838,19 @@ const paidMinorOf = (payment: PaymentFact | undefined) => (payment ? paidFigures
 
 /* ------------------------------------------------------------------------------------------------------------------
  * Bills that repeat every few weeks (2026-11-25). Each payment is keyed by its own day, so a month holds as many as were
- * made; the next one is due N weeks after the latest (core, bills/weeks.ts). None of the month machinery above — pay-by
- * days, skips, pauses, owed months — applies to them.
+ * made; the next one is due N weeks after the latest top-up, skipped date or resume (core, bills/weeks.ts, rule C). None
+ * of the month machinery above — pay-by days, owed months, a month's skip or pause — applies to them: their skips and
+ * pauses (2026-11-26, 0135) are keyed by the day, and `weeklyPlan` reads them.
  * ------------------------------------------------------------------------------------------------------------------ */
 
-/** A weekly bill's start, gap and the days it was paid, as `weeklyNextDue` and `weeklyDueDatesBetween` read them. */
-function weeklyInputOf(template: ExpenseTemplateRow, facts: BillFacts) {
+/** A weekly bill's start, gap, the days it was paid and skipped, and its pauses, as core's `weeklyPlan` reads them. */
+function weeklyInputOf(template: ExpenseTemplateRow, facts: BillFacts): WeeklyInput {
   return {
     startOn: weeklyStartOn(template.startsMonth, template.dayOfMonth),
     everyWeeks: template.repeatEvery!,
     paidOn: (facts.payments.get(template.id) ?? []).map((payment) => payment.occurredOn),
+    skippedOn: facts.weekSkips.get(template.id) ?? [],
+    pauses: facts.weekPauses.get(template.id) ?? [],
   };
 }
 
@@ -864,8 +913,19 @@ function weeklyDueRow(day: string, today: string): BillHistoryRow {
 /** A weekly bill's schedule on `today`. */
 function weeklyScheduleOf(template: ExpenseTemplateRow, facts: BillFacts): WeeklySchedule {
   const input = weeklyInputOf(template, facts);
-  const nextDue = weeklyNextDue(input.startOn, input.everyWeeks, input.paidOn);
-  return { everyWeeks: input.everyWeeks, startOn: input.startOn, nextDue, afterNext: addDaysIso(nextDue, input.everyWeeks * 7) };
+  const plan = weeklyPlan(input);
+  const paidDays = new Set(input.paidOn);
+  return {
+    everyWeeks: input.everyWeeks,
+    startOn: input.startOn,
+    nextDue: plan.nextDue,
+    afterNext: plan.nextDue === null ? null : addDaysIso(plan.nextDue, input.everyWeeks * 7),
+    anchor: plan.anchor,
+    pausedSince: plan.pausedSince,
+    skipped: [...new Set(input.skippedOn)].filter((day) => !paidDays.has(day)).sort((a, b) => b.localeCompare(a)),
+    pauses: weeklyPauseSpans(input).reverse(),
+    dueBefore: Object.fromEntries([...paidDays].map((day) => [day, weeklyDueBefore(input, day)])),
+  };
 }
 
 /**
@@ -873,11 +933,58 @@ function weeklyScheduleOf(template: ExpenseTemplateRow, facts: BillFacts): Weekl
  * this month's end, the month is done with it: it reads as paid, for what the month's payments came to.
  */
 function weeklyBillRow(template: ExpenseTemplateRow, facts: BillFacts, today: string): MonthlyBill {
-  const { nextDue } = weeklyScheduleOf(template, facts);
+  const plan = weeklyPlan(weeklyInputOf(template, facts));
   const thisMonth = periodMonthOf(today, facts.startDay);
   const { from, to } = monthPeriod(thisMonth, facts.startDay);
   const payments = facts.payments.get(template.id) ?? [];
+  const estimateMinor = template.amountMinor ?? paidMinorOf(payments[0]) ?? null;
+  // Paused (2026-11-26): nothing is due, so it reads as a paused bill does — in the list's Paused group, its row keyed by
+  // the day the pause began. Pay still records a top-up, which resumes it.
+  if (plan.nextDue === null) {
+    const since = plan.pausedSince!;
+    return {
+      ...template,
+      billMonth: since,
+      window: dayWindow(since),
+      state: 'paused',
+      days: 0,
+      paidOn: null,
+      paidMinor: null,
+      paidCurrency: null,
+      chargedMinor: null,
+      chargedCurrency: null,
+      paymentId: null,
+      paidFromAccountId: null,
+      estimateMinor,
+      payableMonths: [since],
+      pausedUntil: null,
+      pauseFrom: thisMonth,
+    };
+  }
+  const nextDue = plan.nextDue;
   const inMonth = payments.filter((payment) => payment.occurredOn >= from && payment.occurredOn <= to);
+  // A month whose only date was skipped is done with as a skipped month is: it reads as skipped until the next one.
+  const skippedInMonth = (facts.weekSkips.get(template.id) ?? []).some((day) => day >= from && day <= to);
+  if (nextDue > to && inMonth.length === 0 && skippedInMonth) {
+    return {
+      ...template,
+      billMonth: nextDue,
+      window: dayWindow(nextDue),
+      state: 'skipped',
+      days: 0,
+      paidOn: null,
+      paidMinor: null,
+      paidCurrency: null,
+      chargedMinor: null,
+      chargedCurrency: null,
+      paymentId: null,
+      paidFromAccountId: null,
+      estimateMinor,
+      payableMonths: [nextDue],
+      pausedUntil: null,
+      pauseFrom: thisMonth,
+    };
+  }
   const done = nextDue > to && inMonth.length > 0;
   const figures = inMonth.map(paidFigures);
   // Added up when every payment is in the one money; else the latest one's figure, rather than two moneys added.
@@ -898,7 +1005,7 @@ function weeklyBillRow(template: ExpenseTemplateRow, facts: BillFacts, today: st
     chargedCurrency: done ? figures[0]!.chargedCurrency : null,
     paymentId: done ? latest!.transactionId : null,
     paidFromAccountId: done ? latest!.payerAccountId : null,
-    estimateMinor: template.amountMinor ?? paidMinorOf(payments[0]) ?? null,
+    estimateMinor,
     payableMonths: [nextDue],
     pausedUntil: null,
     pauseFrom: thisMonth,
@@ -989,12 +1096,18 @@ export async function billsInMonth(
   const templates = candidates.filter((template) => started(template) || (facts.payments.get(template.id) ?? []).some((payment) => payment.billMonth === billMonthOf(template)));
   // A weekly bill is in the month once for each of its due dates inside the month's dates: paid on that day, or not yet.
   const { from, to } = monthPeriod(month, startDay);
-  const weeklyRows = weekly.flatMap((template) =>
-    weeklyDueDates(template, facts, from, to).map((day) => {
-      const payment = (facts.payments.get(template.id) ?? []).find((p) => p.occurredOn === day);
-      return { ...(payment ? weeklyPaidRow(payment) : weeklyDueRow(day, today)), bill: template, estimateMinor: estimateOf(template) };
-    }),
-  );
+  const weeklyRows = weekly.flatMap((template) => {
+    const due = weeklyDueDates(template, facts, from, to);
+    // A skipped date is in its month as a skipped month is: listed, counting for nothing.
+    const skipped = (facts.weekSkips.get(template.id) ?? []).filter((day) => day >= from && day <= to && !due.includes(day));
+    return [
+      ...due.map((day) => {
+        const payment = (facts.payments.get(template.id) ?? []).find((p) => p.occurredOn === day);
+        return { ...(payment ? weeklyPaidRow(payment) : weeklyDueRow(day, today)), bill: template, estimateMinor: estimateOf(template) };
+      }),
+      ...[...new Set(skipped)].map((day) => ({ ...weeklyDueRow(day, today), state: 'skipped' as const, days: 0, bill: template, estimateMinor: estimateOf(template) })),
+    ];
+  });
   return [
     ...templates.map((template) => ({ ...monthOfBill(template, facts, billMonthOf(template), today), bill: template, estimateMinor: estimateOf(template) })),
     ...weeklyRows,
@@ -1050,10 +1163,15 @@ export async function dueExpenseTemplates(database: Database, ws: WorkspaceConte
   return (await monthlyBills(database, ws, onDate)).filter((bill) => bill.state === 'overdue' || bill.state === 'dueSoon' || bill.state === 'open');
 }
 
-/** Marks this month's bill as deliberately unpaid, so it stops being owed. Skipping twice changes nothing. */
+/**
+ * Marks this month's bill as deliberately unpaid, so it stops being owed. Skipping twice changes nothing.
+ *
+ * A bill by weeks (2026-11-26) is skipped by its DAY (`month` is 'YYYY-MM-DD', the date due): that date stops counting
+ * anywhere, and the next one is N weeks after it. Refused while it is paused (nothing is due) and, in a shared workspace,
+ * while another phone there is on a build that cannot read it (WEEKLY_STOPS_MIN_APP_VERSION).
+ */
 export async function skipBill(database: Database, ws: WorkspaceContext, templateId: string, month: string): Promise<void> {
-  // A weekly bill has no month to skip: its next one waits for the next payment.
-  if ((await billRepeats(database.db, ws)).get(templateId)?.repeat === 'weeks') throw new RecurringError('WEEKS_NO_SKIP', 'A bill by weeks is not skipped: its next one waits for the next payment');
+  if ((await billRepeats(database.db, ws)).get(templateId)?.repeat === 'weeks') return skipWeeklyBill(database, ws, templateId, month);
   await database.transaction((tx) =>
     withCapture(tx, { entity: 'bill_skip', id: `${templateId}|${month}` }, () =>
       tx
@@ -1069,6 +1187,103 @@ export async function unskipBill(database: Database, ws: WorkspaceContext, templ
   await database.transaction((tx) =>
     withCapture(tx, { entity: 'bill_skip', id: `${templateId}|${month}` }, () =>
       tx.delete(billSkips).where(and(eq(billSkips.workspaceId, ws.workspaceId), eq(billSkips.templateId, templateId), eq(billSkips.month, month))),
+    ),
+  );
+}
+
+/** A bill by weeks' skip of one day (see `skipBill`). */
+async function skipWeeklyBill(database: Database, ws: WorkspaceContext, templateId: string, day: string): Promise<void> {
+  if (!BILL_DAY_KEY.test(day)) throw new RecurringError('WEEKS_SKIP_DAY', 'A bill by weeks is skipped by its day, written YYYY-MM-DD');
+  const template = await liveTemplate(database, ws, templateId);
+  const facts = await billFacts(database, ws, [template]);
+  const plan = weeklyPlan(weeklyInputOf(template, facts));
+  if (plan.nextDue === null) throw new RecurringError('WEEKS_PAUSED', `${template.name} is paused: nothing is due to skip`);
+  if ((facts.payments.get(template.id) ?? []).some((p) => p.occurredOn === day)) throw new RecurringError('ALREADY_SETTLED', alreadySettledWords(template.name, day));
+  await database.transaction(async (tx) => {
+    await refuseWeeklyStopsBehind(tx, template);
+    await withCapture(tx, { entity: 'bill_skip', id: `${templateId}|${day}` }, () =>
+      tx.insert(billSkips).values({ workspaceId: ws.workspaceId, templateId, month: day, createdAt: new Date().toISOString() }).onConflictDoNothing(),
+    );
+  });
+}
+
+/**
+ * A skip or pause of a bill by weeks is a value an older build cannot read (WEEKLY_STOPS_MIN_APP_VERSION): it is made in
+ * a shared workspace only while no other phone sharing it is on one.
+ */
+async function refuseWeeklyStopsBehind(tx: Db, template: ExpenseTemplateRow): Promise<void> {
+  const owner = (await hasBooks(tx)) ? await bookOfCategory(tx, template.categoryAccountId) : null;
+  const behind = owner ? await phonesBehindWeeklyStops(tx, owner) : [];
+  if (behind.length > 0) {
+    throw new RecurringError('WEEKS_STOP_PHONES_BEHIND', `Update cicis on ${behind.join(' and ')} first: an older version cannot skip or pause a bill by weeks.`);
+  }
+}
+
+/**
+ * Pauses a bill by weeks from `today`, open-ended (2026-11-26): one tap, nothing to choose. Nothing is due while it is
+ * paused; Resume, or a top-up recorded after today, ends it, and the N weeks start again from that day. Returns the day
+ * it began, which Undo (`unpauseWeeklyBill`) takes back. Pausing a bill already paused changes nothing.
+ */
+export async function pauseWeeklyBill(database: Database, ws: WorkspaceContext, templateId: string, today: string = isoDate()): Promise<string> {
+  if (!BILL_DAY_KEY.test(today)) throw new RecurringError('WEEKS_SKIP_DAY', 'A day is written YYYY-MM-DD');
+  if (!(await billPausesExist(database.db)) || !(await billPauseUntilExists(database.db))) throw new RecurringError('NO_PAUSES', 'This database cannot pause a bill by weeks yet');
+  const template = await liveTemplate(database, ws, templateId);
+  if (!isWeekly(template)) throw new RecurringError('NOT_WEEKS', 'Only a bill by weeks is paused from a day');
+  const facts = await billFacts(database, ws, [template]);
+  const plan = weeklyPlan(weeklyInputOf(template, facts));
+  if (plan.pausedSince !== null) return plan.pausedSince;
+  await database.transaction(async (tx) => {
+    await refuseWeeklyStopsBehind(tx, template);
+    // A pause ended the day it began (Pause, Resume and Pause again on one day) starts afresh, open.
+    await withCapture(tx, { entity: 'bill_pause', id: `${templateId}|${today}` }, () =>
+      tx.run(sql`INSERT INTO bill_pauses (workspace_id, template_id, month, created_at, until_on) VALUES (${ws.workspaceId}, ${templateId}, ${today}, ${new Date().toISOString()}, NULL)
+        ON CONFLICT (workspace_id, template_id, month) DO UPDATE SET until_on = NULL`),
+    );
+  });
+  return today;
+}
+
+/** Undo of `pauseWeeklyBill`: the pause begun on `from` is taken away, as though it had never been. */
+export async function unpauseWeeklyBill(database: Database, ws: WorkspaceContext, templateId: string, from: string): Promise<void> {
+  if (!BILL_DAY_KEY.test(from) || !(await billPausesExist(database.db))) return;
+  await database.transaction((tx) =>
+    withCapture(tx, { entity: 'bill_pause', id: `${templateId}|${from}` }, () =>
+      tx.run(sql`DELETE FROM bill_pauses WHERE workspace_id = ${ws.workspaceId} AND template_id = ${templateId} AND month = ${from}`),
+    ),
+  );
+}
+
+/**
+ * Resumes a paused bill by weeks on `today`: the next one is N weeks after it. Returns the day the pause began (for
+ * Undo, `unresumeWeeklyBill`), or null when it was not paused. Resumed the day it was paused, the pause is taken away
+ * instead, so a mistaken tap moves no date.
+ */
+export async function resumeWeeklyBill(database: Database, ws: WorkspaceContext, templateId: string, today: string = isoDate()): Promise<string | null> {
+  if (!BILL_DAY_KEY.test(today)) throw new RecurringError('WEEKS_SKIP_DAY', 'A day is written YYYY-MM-DD');
+  if (!(await billPauseUntilExists(database.db))) return null;
+  const template = await liveTemplate(database, ws, templateId);
+  const facts = await billFacts(database, ws, [template]);
+  const since = weeklyPlan(weeklyInputOf(template, facts)).pausedSince;
+  if (since === null) return null;
+  if (since >= today) {
+    await unpauseWeeklyBill(database, ws, templateId, since);
+    return since;
+  }
+  await database.transaction((tx) =>
+    withCapture(tx, { entity: 'bill_pause', id: `${templateId}|${since}` }, () =>
+      tx.run(sql`UPDATE bill_pauses SET until_on = ${today} WHERE workspace_id = ${ws.workspaceId} AND template_id = ${templateId} AND month = ${since}`),
+    ),
+  );
+  return since;
+}
+
+/** Undo of `resumeWeeklyBill`: the pause begun on `from` goes on again. A pause it had taken away comes back. */
+export async function unresumeWeeklyBill(database: Database, ws: WorkspaceContext, templateId: string, from: string): Promise<void> {
+  if (!BILL_DAY_KEY.test(from) || !(await billPauseUntilExists(database.db))) return;
+  await database.transaction((tx) =>
+    withCapture(tx, { entity: 'bill_pause', id: `${templateId}|${from}` }, () =>
+      tx.run(sql`INSERT INTO bill_pauses (workspace_id, template_id, month, created_at, until_on) VALUES (${ws.workspaceId}, ${templateId}, ${from}, ${new Date().toISOString()}, NULL)
+        ON CONFLICT (workspace_id, template_id, month) DO UPDATE SET until_on = NULL`),
     ),
   );
 }
@@ -1106,13 +1321,18 @@ export async function resumeBill(database: Database, ws: WorkspaceContext, templ
   // From this month's bill: the calendar month, or by the workspace's "Month starts on" (0118) — the month the bills
   // page shows as paused now.
   const template = (await listExpenseTemplates(database, ws)).find((t) => t.id === templateId);
+  // A bill by weeks is resumed on the day (2026-11-26).
+  if (template && isWeekly(template)) {
+    await resumeWeeklyBill(database, ws, templateId, today);
+    return;
+  }
   const from = template ? thisBillMonth(today, template.dayOfMonth, await monthStartFor(database, ws)) : monthOf(today);
   await database.transaction(async (tx) => {
     const ahead = (
       await tx
         .select({ month: billPauses.month })
         .from(billPauses)
-        .where(and(eq(billPauses.workspaceId, ws.workspaceId), eq(billPauses.templateId, templateId), sql`${billPauses.month} >= ${from}`))
+        .where(and(eq(billPauses.workspaceId, ws.workspaceId), eq(billPauses.templateId, templateId), sql`${billPauses.month} >= ${from}`, sql`length(${billPauses.month}) = 7`))
     ).map((row) => row.month);
     if (ahead.length === 0) return;
     await withCapture(
@@ -1121,7 +1341,7 @@ export async function resumeBill(database: Database, ws: WorkspaceContext, templ
       () =>
         tx
           .delete(billPauses)
-          .where(and(eq(billPauses.workspaceId, ws.workspaceId), eq(billPauses.templateId, templateId), sql`${billPauses.month} >= ${from}`)),
+          .where(and(eq(billPauses.workspaceId, ws.workspaceId), eq(billPauses.templateId, templateId), sql`${billPauses.month} >= ${from}`, sql`length(${billPauses.month}) = 7`)),
     );
   });
 }
@@ -1166,10 +1386,13 @@ function paymentKey(repeat: BillRepeatFacts | undefined, asked: string, paidOn: 
 const alreadySettledWords = (name: string, key: string) => (BILL_DAY_KEY.test(key) ? `${name} is already paid on that day` : `${name} is already settled for that month`);
 
 async function isSettled(tx: Db, ws: WorkspaceContext, templateId: string, month: string): Promise<boolean> {
-  const [skipped] = await tx
-    .select({ month: billSkips.month })
-    .from(billSkips)
-    .where(and(eq(billSkips.workspaceId, ws.workspaceId), eq(billSkips.templateId, templateId), eq(billSkips.month, month)));
+  // A bill by weeks' skipped day still takes a top-up made that day: the top-up wins over the skip (2026-11-26).
+  const [skipped] = BILL_DAY_KEY.test(month)
+    ? []
+    : await tx
+        .select({ month: billSkips.month })
+        .from(billSkips)
+        .where(and(eq(billSkips.workspaceId, ws.workspaceId), eq(billSkips.templateId, templateId), eq(billSkips.month, month)));
   if (skipped) return true;
   const [paid] = (await billTablesExist(tx))
     ? await tx
@@ -1802,4 +2025,85 @@ export async function billMonthsBefore(
     months.push({ month, count: inMonth.length, closeCount: inMonth.filter((p) => p.isClose).length });
   }
   return { months, nextFrom: month >= earliest ? month : null };
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * A bill's first month put right (owner, 26 Nov 2026). Before this build an every-few-months bill was first owed at the
+ * next occurrence of its named month — a yearly bill's rule — so every 6 months from October, added on 26 Nov 2026,
+ * started in October 2027 and April 2027 was never owed; and a purchase from before a yearly or every-few-months bill
+ * started was linked to that first occurrence, so the service paid on 2 Oct 2026 read "Paid in 2027".
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+/** This device's mark that the fix below has run for a workspace: device upkeep (`upkeep.`), never sent anywhere. */
+const firstMonthFixMark = (workspaceId: string) => `upkeep.bill_first_month.v1.${workspaceId}`;
+
+/**
+ * Once per workspace on this device, on open:
+ *
+ * 1. An every-few-months bill whose first month skips an occurrence still to come starts at that one instead — the
+ *    first month a save makes now (`firstOccurrenceFrom`, core). It only ever moves earlier, and never to a day already
+ *    past, so nothing turns overdue; a bill whose first month is right is left as it was.
+ * 2. A purchase linked (not paid with Pay) to a yearly or every-few-months bill's first month or later, though made
+ *    before the bill started, moves to the month a link takes now (`linkChoice`, core: the occurrence out in the
+ *    purchase's own month, by its day) when that is another month and nothing settles it. A purchase paying its bill's
+ *    first month early stays; so does another member's purchase, which their phone moves.
+ *
+ * Each bill's two changes are one transaction, sent to a shared workspace as an edit is (the bill's window; the
+ * purchase's `billLink`), so the partner's phone reads the same. A bill that cannot be changed (a workspace no longer
+ * shared is read-only) is left as it was. The mark is written once every bill went through, so a failure is tried
+ * again at the next open — from the bill as it was, since its transaction wrote nothing. Answers what was changed.
+ */
+export async function fixBillFirstMonthsOnce(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<{ starts: number; links: number }> {
+  const done = { starts: 0, links: 0 };
+  if (!(await billTablesExist(database.db))) return done;
+  const mark = firstMonthFixMark(ws.workspaceId);
+  if ((await database.db.values(sql`SELECT 1 FROM settings WHERE key = ${mark}`)).length > 0) return done;
+  const everyBill: WorkspaceContext = { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency };
+  const templates = (await listExpenseTemplates(database, everyBill)).filter((t) => (t.repeat === 'yearly' || t.repeat === 'months') && t.repeatMonth !== null);
+  const facts = await billFacts(database, everyBill, templates);
+  let failed = false;
+  for (const template of templates) {
+    try {
+      const changed = await database.transaction(async (tx) => {
+        const was = template.startsMonth;
+        const startsMonth = template.repeat === 'months' && template.repeatEvery !== null ? firstOccurrenceFrom(was, template.repeatEvery, template.dayOfMonth, today) : was;
+        let starts = 0;
+        let links = 0;
+        if (startsMonth < was) {
+          await withCapture(tx, { entity: 'bill_window', id: template.id }, () =>
+            tx.run(sql`UPDATE bill_windows SET starts_month = ${startsMonth} WHERE template_id = ${template.id} AND workspace_id = ${ws.workspaceId}`),
+          );
+          starts = 1;
+        }
+        const payments = facts.payments.get(template.id) ?? [];
+        for (const payment of payments) {
+          // Linked from before the bill started to a month since: what the older build's link did. (Read against the
+          // first month as it is now, which a partner's phone may already have put right.)
+          if (!payment.linked || !BILL_MONTH.test(payment.billMonth) || payment.occurredOn.slice(0, 7) >= startsMonth || payment.billMonth < startsMonth) continue;
+          // Read as if this purchase were linked to nothing yet: the month it would take today.
+          const others = { ...facts, payments: new Map(facts.payments).set(template.id, payments.filter((p) => p.transactionId !== payment.transactionId)) };
+          const rules = linkInput({ ...template, startsMonth }, others, today);
+          const { month } = linkChoice(payment.occurredOn, rules);
+          if (month === payment.billMonth || rules.settled[month] !== undefined) continue;
+          if (!isOwedMonth(month, template.repeatMonth, template.repeatEvery, startsMonth)) continue;
+          // Another member's purchase is put right on their phone, and comes here as their link (D3).
+          if ((await partnerPurchaseRefusalTx(tx, payment.transactionId)) !== null) continue;
+          await captureBillLinkingTx(tx, payment.transactionId);
+          await tx
+            .update(billPayments)
+            .set({ billMonth: month })
+            .where(and(eq(billPayments.transactionId, payment.transactionId), eq(billPayments.templateId, template.id), eq(billPayments.billMonth, payment.billMonth)));
+          links += 1;
+        }
+        return { starts, links };
+      });
+      done.starts += changed.starts;
+      done.links += changed.links;
+    } catch (error) {
+      // A workspace no longer shared keeps every row as it was (§8.6): nothing to put right there, ever.
+      if (!(error instanceof BookReadOnlyError)) failed = true;
+    }
+  }
+  if (!failed) await database.db.run(sql`INSERT OR REPLACE INTO settings (key, value) VALUES (${mark}, '1')`);
+  return done;
 }

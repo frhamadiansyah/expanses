@@ -95,7 +95,7 @@ test('chosen purchases are paid before the statement, and show as paid', async (
   await expect(form.getByLabel('Amount', { exact: true })).toBeDisabled();
   await expect(form.getByRole('button', { name: 'Clear amount' })).toHaveCount(0);
   await expect(form.getByLabel(/^Fee in /)).toHaveCount(0);
-  await expect(form.getByLabel('Note')).toHaveValue('Credit card payment');
+  await expect(form.getByLabel('Remarks')).toHaveValue('Credit card payment');
   await expect(form.getByRole('radio')).toHaveCount(0);
   await expect(saveButton(form)).toBeDisabled();
   await chooseCardPayFrom(form, 'BCA Tahapan');
@@ -414,7 +414,7 @@ test('money back on the card can be marked settled before the app, so it does no
   await choosePayment(page, 'BCA Visa', 'Into');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Note').fill('Hotel Mulia refund');
+  await form.getByLabel('Remarks').fill('Hotel Mulia refund');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
 

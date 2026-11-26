@@ -21,7 +21,7 @@ async function addCost(page: Page, fields: { name: string; price: string; curren
   await page.getByRole('link', { name: 'Add a cost' }).first().click();
   await page.getByLabel('What', { exact: true }).fill(fields.name);
   if (fields.currency) await pickCurrency(page, 'TRY', fields.currency);
-  await fillItem(page, { ...fields, category: 'Food and beverage' });
+  await fillItem(page, { ...fields, category: 'Food & beverage' });
 }
 
 /** What a colour token comes to on this page, as the browser computes it, so a style can be compared with it. */
@@ -106,7 +106,7 @@ test('the ring card and the paid rows', async ({ page }) => {
   await page.getByRole('link', { name: 'Add the first cost' }).click();
   await page.getByLabel('What', { exact: true }).fill('Flight');
   await pickCurrency(page, 'TRY', 'IDR');
-  await fillItem(page, { name: 'Flight', price: '9800000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Flight', price: '9800000', category: 'Food & beverage' });
   await addCost(page, { name: 'Museum pass', price: '95', currency: 'EUR' });
   await addCost(page, { name: 'Dinner', price: '1800' });
   await addCost(page, { name: 'Guide', price: '50', currency: 'USD' });
@@ -197,7 +197,7 @@ test('an event in the workspace currency has no base equivalents on the card', a
   await addEvent(page, 'Coast week');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Tickets', quantity: '6', price: '55000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Tickets', quantity: '6', price: '55000', category: 'Food & beverage' });
   await expect(page.getByTestId('plan-totals')).toContainText('Estimate');
   for (const id of ['plan-to-go-base', 'plan-planned-base', 'plan-actual-base']) await expect(page.getByTestId(id)).toHaveCount(0);
   // The plan's arithmetic stays on the left of a cost.
@@ -227,10 +227,10 @@ test('the status line: partly paid, over at once while open, saved only once set
   await addEvent(page, 'Wedding');
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Venue', price: '18000000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Venue', price: '18000000', category: 'Food & beverage' });
   await page.getByRole('link', { name: 'Add a cost' }).first().click();
   await page.getByLabel('What', { exact: true }).fill('Cake');
-  await fillItem(page, { name: 'Cake', price: '500000', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Cake', price: '500000', category: 'Food & beverage' });
   const status = page.getByTestId('plan-status');
   await expect(status).toHaveText('Nothing paid yet');
 
@@ -269,7 +269,7 @@ test('big lira figures with two decimals and their rupiah lines stay inside the 
   await page.getByRole('button', { name: 'Save event' }).click();
   await page.getByRole('link', { name: 'Plan what to pay' }).click();
   await page.getByRole('link', { name: 'Add the first cost' }).click();
-  await fillItem(page, { name: 'Villa', price: '30575', category: 'Food and beverage' });
+  await fillItem(page, { name: 'Villa', price: '30575', category: 'Food & beverage' });
   await expect(page.getByTestId('plan-planned')).toContainText(/30\.575,00/);
   await expectRingMatchesText(page);
   await expectNothingWraps(page);

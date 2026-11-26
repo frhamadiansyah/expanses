@@ -19,15 +19,15 @@ test('a budget row leads with what is left or over, then what was spent and its 
   await spend(page, 'Grab', 'Ride hailing', '120000');
 
   await page.goto('/budget');
-  await setBudget(page, 'Food and beverage', '300000');
+  await setBudget(page, 'Food & beverage', '300000');
   // Saved before leaving: the budget screen already shows the month past it.
-  await expect(page.getByTestId('line-Food and beverage')).toContainText('over by');
+  await expect(page.getByTestId('line-Food & beverage')).toContainText('over by');
 
   await page.goto('/transactions');
   await page.getByRole('button', { name: 'Against budget' }).click();
   await page.getByTestId('see-categories').click();
 
-  const food = page.getByTestId('report-row').filter({ hasText: 'Food and beverage' });
+  const food = page.getByTestId('report-row').filter({ hasText: 'Food & beverage' });
   // How far past the budget leads the row; under it, what was spent and its share of the budget.
   await expect(food).toContainText(/Rp\s?200\.000 over/);
   await expect(food).toContainText(/Spent Rp\s?500\.000/);

@@ -42,7 +42,7 @@ test('phone: All sells every gram, down to 0 g, and more than is held is refused
   await sheet.getByRole('button', { name: 'All', exact: true }).click();
   await fillFigure(sheet, 'Received', '22000000');
   // No account is chosen for her until one has been used (owner, 25 Nov 2026): picked here once.
-  await pickTradeCash(page, sheet, 'Received into', 'BCA');
+  await pickTradeCash(page, sheet, 'Deposit method', 'BCA');
   await expect(page.getByTestId('gold-gain')).toContainText('−Rp 500.000');
   await page.getByRole('button', { name: 'Record sell' }).click();
   await expect(sheet).toHaveCount(0);

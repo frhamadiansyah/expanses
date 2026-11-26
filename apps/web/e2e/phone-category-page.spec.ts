@@ -26,7 +26,7 @@ test('the list is only names; a subcategory opens its page, where it is renamed,
 
   await tree.getByRole('link', { name: 'Restaurants', exact: true }).click();
   await expect(page).toHaveURL(/\/categories\/[^/]+$/);
-  await expect(page.getByTestId('category-hero')).toContainText('in Food and beverage');
+  await expect(page.getByTestId('category-hero')).toContainText('in Food & beverage');
 
   page.once('dialog', (dialog) => void dialog.accept('Warung makan'));
   await page.getByRole('button', { name: 'Rename Restaurants' }).click();
@@ -51,7 +51,7 @@ test('the list is only names; a subcategory opens its page, where it is renamed,
   await expect(page.getByRole('menuitem', { name: 'Archive category' })).not.toHaveClass(/ph-alarm/);
   await page.getByRole('menuitem', { name: 'Archive category' }).click();
   await expect(page).toHaveURL(/\/categories$/);
-  await expect(tree.getByRole('link', { name: 'Food and beverage', exact: true })).toBeVisible();
+  await expect(tree.getByRole('link', { name: 'Food & beverage', exact: true })).toBeVisible();
   await expect(tree.getByRole('link', { name: 'Warung makan', exact: true })).toHaveCount(0);
 });
 
@@ -90,23 +90,23 @@ test('a category of your own gets an icon, a colour and a parent from its page, 
   await expect(page.getByTestId('category-colour-swatch')).toHaveAttribute('data-colour', '#7c3aed');
   await expect(hero.getByTestId('category-mark')).toHaveCSS('color', 'rgb(124, 58, 237)');
 
-  // Parent: under Food and beverage. It is a subcategory now, so it has no colour of its own.
+  // Parent: under Food & beverage. It is a subcategory now, so it has no colour of its own.
   await page.getByRole('button', { name: 'Parent of Syalala' }).click();
   const parents = page.getByRole('dialog', { name: 'Parent' });
   await expect(parents.getByRole('button', { name: 'None (top level)' })).toHaveAttribute('aria-pressed', 'true');
   await expect(parents.getByRole('button', { name: 'Restaurants' })).toHaveCount(0);
-  await parents.getByRole('button', { name: 'Food and beverage' }).click();
+  await parents.getByRole('button', { name: 'Food & beverage' }).click();
   await parents.getByRole('button', { name: 'Save parent' }).click();
   await expect(parents).toHaveCount(0);
-  await expect(hero).toContainText('in Food and beverage');
+  await expect(hero).toContainText('in Food & beverage');
   await expect(page.getByRole('button', { name: 'Colour for Syalala' })).toHaveCount(0);
-  await expect(page.getByTestId('category-parent-row')).toContainText('Food and beverage');
+  await expect(page.getByTestId('category-parent-row')).toContainText('Food & beverage');
 
   // And back to the top: the caption goes, the Colour row returns — automatic, since the move dropped the pick.
   await page.getByRole('button', { name: 'Parent of Syalala' }).click();
   await parents.getByRole('button', { name: 'None (top level)' }).click();
   await parents.getByRole('button', { name: 'Save parent' }).click();
-  await expect(hero).not.toContainText('in Food and beverage');
+  await expect(hero).not.toContainText('in Food & beverage');
   // Back at the top the Colour row returns, the picked colour gone with the move: just the swatch, no word under it.
   await expect(page.getByRole('button', { name: 'Colour for Syalala' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Colour for Syalala' })).not.toContainText('Automatic');
@@ -114,8 +114,8 @@ test('a category of your own gets an icon, a colour and a parent from its page, 
 
 test('a category with subcategories of its own cannot be filed under another', async ({ page }) => {
   await page.goto('/categories');
-  await page.getByTestId('category-tree').getByRole('link', { name: 'Food and beverage', exact: true }).click();
-  await page.getByRole('button', { name: 'Parent of Food and beverage' }).click();
+  await page.getByTestId('category-tree').getByRole('link', { name: 'Food & beverage', exact: true }).click();
+  await page.getByRole('button', { name: 'Parent of Food & beverage' }).click();
   const parents = page.getByRole('dialog', { name: 'Parent' });
   await expect(parents.getByTestId('parent-blocked')).toContainText('Move or archive its subcategories first');
   await expect(parents.getByRole('button', { name: 'Transportation' })).toBeDisabled();
@@ -146,7 +146,7 @@ test('a category nothing uses can be deleted from its page; one with a transacti
   await expect(page).toHaveURL(/\/categories$/);
   expect(asked).toBe("Delete Syalala? This can't be undone.");
   await expect(tree.getByRole('link', { name: 'Syalala', exact: true })).toHaveCount(0);
-  await expect(tree.getByRole('link', { name: 'Food and beverage', exact: true })).toBeVisible();
+  await expect(tree.getByRole('link', { name: 'Food & beverage', exact: true })).toBeVisible();
 
   // A second one, spent in: its menu holds only Archive.
   page.once('dialog', (dialog) => void dialog.accept('Syalala'));
@@ -199,7 +199,7 @@ test('a top-level category made from Select category can take a colour; one insi
   const circle = made.getByRole('button', { name: 'Icon and colour' });
   const look = page.getByRole('dialog', { name: 'Icon and colour' });
   // With a parent, it is drawn in a shade of the parent's colour, so its look offers icons only.
-  await made.getByLabel('Parent', { exact: true }).selectOption({ label: 'Food and beverage' });
+  await made.getByLabel('Parent', { exact: true }).selectOption({ label: 'Food & beverage' });
   await circle.click();
   await expect(look.getByTestId('new-category-icons')).toBeVisible();
   await expect(look.getByTestId('new-category-colours')).toHaveCount(0);

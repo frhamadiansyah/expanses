@@ -39,7 +39,7 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
   await addCap(page, { option: 'Cafe & dessert', amount: '50000', every: 'daily' });
   await addCap(page, { option: 'Restaurants', amount: '2000000' });
   await addCap(page, { option: 'Electricity', amount: '1000000', every: 'weeks-3' });
-  for (const parent of ['Education', 'Food and beverage', 'Utilities']) await openDrawer(page, parent);
+  for (const parent of ['Education', 'Food & beverage', 'Utilities']) await openDrawer(page, parent);
   // Every 3 weeks set there is counted from the day it was saved, 25 Nov, forwards and back: 4 and 25 Nov.
   await expect(line(page, 'Electricity')).toContainText('left of 2.000.000');
 
@@ -77,7 +77,7 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
 
   // December: 4 Mondays, 31 days, one token date.
   await page.goto('/budget?month=2026-12');
-  for (const parent of ['Education', 'Food and beverage', 'Utilities']) await openDrawer(page, parent);
+  for (const parent of ['Education', 'Food & beverage', 'Utilities']) await openDrawer(page, parent);
   await expect(line(page, 'Pocket money')).toContainText('left of 400.000');
   await expect(line(page, 'Cafe & dessert')).toContainText('left of 1.550.000');
   await expect(line(page, 'Electricity')).toContainText('left of 1.000.000');
