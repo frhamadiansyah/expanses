@@ -16,6 +16,7 @@ import type { Op } from './types';
 import { uuidv5 } from './uuidv5';
 import { meetsVersion, TRIP_SWITCHES_MIN_APP_VERSION } from './events/version';
 import { MONTH_START_MIN_APP_VERSION, monthStartColumnTx, resendMonthStartTx } from './month-start';
+import { PAYDAY_MIN_APP_VERSION, paydayColumnsTx, resendPaydayTx } from './until-payday';
 
 /** Where a repair move's expense id is named from. Fixed for ever: an id worked out under it may already be on a phone. */
 const REPAIR_NAMESPACE = '5f0c9e3a-2b7d-4e61-9a48-c1d2e3f4a5b6';
@@ -54,6 +55,11 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  * drops. As R5 does for a trip's switches, each time a device in the book is first seen at `MONTH_START_MIN_APP_VERSION`
  * or later, this phone sends the value again at the clock it holds it at, and the updated phone, whose migration dropped
  * the stale clock, writes it. Nothing goes for a value never changed.
+ *
+ * R11 until payday (0136): a shared workspace's Until payday — its settings and the side income added to its pot — is
+ * kept in book fields an older build takes the clocks of and drops, as R6's month start is. Each time a device in the
+ * book is first seen at `PAYDAY_MIN_APP_VERSION` or later, this phone sends the fields again at the clocks it holds them
+ * at, and the updated phone, whose migration dropped the stale clocks, writes them. Nothing goes for a field never changed.
  *
  * R7 Debts & savings marks (0119): a category marked Debts & savings is held back from the book's log while any other
  * phone in it is on a build whose table refuses the value (`thirdMarkWaitsTx`), its clocks kept here as if sent. Each
@@ -115,6 +121,9 @@ const tripCrossedKey = (bookId: string) => `repair.trip-transfers-crossed.v1.${b
 
 /** Where R6 keeps the devices of a workspace it has already sent the month start for (`MONTH_START_MIN_APP_VERSION`). */
 const monthStartCrossedKey = (bookId: string) => `repair.month-start-crossed.v1.${bookId}`;
+
+/** Where R11 keeps the devices of a workspace it has already sent Until payday for (`PAYDAY_MIN_APP_VERSION`). */
+const paydayCrossedKey = (bookId: string) => `repair.payday-crossed.v1.${bookId}`;
 
 /** Where R5 keeps the devices of an event it has already sent the trip's switches for (`TRIP_SWITCHES_MIN_APP_VERSION`). */
 const switchesCrossedKey = (bookId: string) => `repair.trip-switches-crossed.v1.${bookId}`;
@@ -189,6 +198,8 @@ export interface RepairReport {
   tripSwitches?: number | null;
   /** R6: the workspace's month start sent again (1) or nothing to send (0); null when no device had newly crossed. */
   monthStart?: number | null;
+  /** R11: the workspace's Until payday sent again (1) or nothing to send (0); null when no device had newly crossed. */
+  payday?: number | null;
   /** R7: Debts & savings marks sent; null while a phone in the book cannot store one, or none had newly crossed. */
   thirdMarks?: number | null;
   /** R8: instalment spreads sent; null while a phone in the book cannot read one, or none had newly crossed. */
@@ -611,6 +622,23 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       const sent = await resendMonthStartTx(tx, database, book);
       const all = [...new Set([...crossed, ...nowAt])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${monthStartCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+      return sent;
+    });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    report.payday = await database.transaction(async (tx) => {
+      const book = await activeBookTx(tx, bookId);
+      if (!book || !(await paydayColumnsTx(tx))) return null;
+      // As R6: one pass each time another device in the book is seen at a build that reads Until payday.
+      const devices = await bookDevicesTx(tx, bookId);
+      const crossed = await crossedTx(tx, bookId, paydayCrossedKey(bookId));
+      const nowAt = devices.filter((d) => meetsVersion(d.version, PAYDAY_MIN_APP_VERSION)).map((d) => d.deviceId);
+      if (nowAt.every((id) => crossed.has(id))) return null;
+      const sent = await resendPaydayTx(tx, database, book);
+      const all = [...new Set([...crossed, ...nowAt])].sort();
+      await tx.run(sql`INSERT INTO settings (key, value) VALUES (${paydayCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
       return sent;
     });
   } catch (error) {
