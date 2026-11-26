@@ -257,7 +257,7 @@ export function TrendUnder({
                 data-testid="trend-biggest"
               >
                 <span className="min-w-0 truncate">{bar.partial ? `${bar.label} so far` : bar.label}</span>
-                <Money minor={bar.totalMinor!} currency={currency} className={cx('font-semibold', place === 0 && 'text-[var(--ph-warn)]')} />
+                <Money minor={bar.totalMinor!} currency={currency} className="font-semibold" />
               </button>
             ))}
           </div>
