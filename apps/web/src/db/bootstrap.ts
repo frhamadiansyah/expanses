@@ -26,6 +26,7 @@ import {
   upgradeCalculatorGoals,
   type WorkspaceContext,
 } from '@expanses/db';
+import { upkeepWaitsForPull } from '../lib/goal-upkeep';
 import { deviceSyncLog, noteSkippedCopy } from '../sync/sync-log-device';
 import { SyncService } from '../sync/sync-service';
 import { SelfService } from '../sync/self-service';
@@ -173,6 +174,7 @@ export async function openAppDb(
   }
   // Goals worked out before stages were kept in today's money are stated again once, in every workspace — a workspace
   // switched to later must not keep its double-inflated figures. One workspace failing stops neither the others nor the app.
+  const linked = await upkeepWaitsForPull(database);
   for (const each of await listWorkspaces(database)) {
     try {
       await upgradeCalculatorGoals(database, contextOf(each), isoDate());
@@ -208,9 +210,10 @@ export async function openAppDb(
       console.warn(`Moving bills' funds to their budgets in ${each.name} failed`, error);
     }
     // A goal's Monthly reserves by itself on its day (owner, 28 Nov 2026): the months come since the last open are
-    // reserved now, each once (one row a goal-month). A failure leaves them for the next save or open.
+    // reserved now, each once (one row a goal-month). With the owner's devices linked it waits for the first pull
+    // instead (App, `whenSynced`), so it never reserves on figures the other devices have moved since.
     try {
-      await reserveGoalMonths(database, contextOf(each), isoDate());
+      if (!linked) await reserveGoalMonths(database, contextOf(each), isoDate());
     } catch (error) {
       console.warn(`Reserving goals' months in ${each.name} failed`, error);
     }

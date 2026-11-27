@@ -3,8 +3,6 @@ import {
   type AccountRow,
   goalDueOf,
   goalHistory,
-  listGoalKeptIn,
-  reserveGoalMonths,
   goalShareOf,
   goalSharesOf,
   privateCopyOf,
@@ -27,6 +25,7 @@ import { useApp } from '../../app/context';
 import { moneyHolders, useAccounts } from '../../lib/queries';
 import { useAssetProfiles } from '../networth/queries';
 import { keptGoalFor } from './goal-monthly';
+import { upkeepEverywhere, upkeepWaitsForPull } from '../../lib/goal-upkeep';
 
 export function useGoals() {
   const { database, ws } = useApp();
@@ -136,27 +135,22 @@ export function usePrivateCopy(goalId: string, enabled: boolean) {
   return useQuery({ queryKey: ['goal-private-copy', goalId], queryFn: () => privateCopyOf(database, goalId), enabled });
 }
 
-/** Every goal's Kept in (0142): where its monthly money waits, for the buy forms' Goal row. */
-export function useGoalKeptIn() {
-  const { database, ws } = useApp();
-  return useQuery({ queryKey: ['goal-kept-in', ws.workspaceId], queryFn: () => listGoalKeptIn(database, ws) });
-}
-
 /**
  * Reserves the goals' months come due while the app stayed open (a new day, back from the background): the goal
  * screens read it as they open. Reads again only when a month was reserved.
  */
 export function useReserveGoalMonths() {
-  const { database, ws } = useApp();
+  const { database } = useApp();
   const queryClient = useQueryClient();
   useEffect(() => {
     let live = true;
+    // Linked to the owner's other devices, coming back syncs first and the run follows the pull (App, `whenSynced`).
     const run = () =>
-      void reserveGoalMonths(database, ws, isoDate())
-        .then((done) => {
-          if (live && done.reserved + done.switched > 0) void queryClient.invalidateQueries();
-        })
-        .catch(() => undefined);
+      void upkeepWaitsForPull(database).then(async (waits) => {
+        if (waits) return;
+        const done = await upkeepEverywhere(database);
+        if (live && done && done.reserved + done.switched > 0) void queryClient.invalidateQueries();
+      });
     run();
     const look = () => {
       if (document.visibilityState === 'visible') run();
@@ -166,17 +160,16 @@ export function useReserveGoalMonths() {
       live = false;
       document.removeEventListener('visibilitychange', look);
     };
-  }, [database, ws, queryClient]);
+  }, [database, queryClient]);
 }
 
 /**
- * A buy's Goal row, started on the goal the paying account's money waits for (`keptGoalFor`): filled while the row is
+ * A buy's Goal row, started on the one goal with money reserved in the paying account (`keptGoalFor`): filled while the row is
  * empty or still holds what this filled, so a goal picked by hand is never replaced. Returns the goal it fills.
  */
 export function useKeptGoalPrefill(o: { cashAccountId: string; current: string; buy: boolean; goalIds: readonly string[]; set: (goalId: string) => void; off?: boolean }): string | null {
   const earmarks = useEarmarks().data;
-  const keptIn = useGoalKeptIn().data;
-  const suggestion = !o.buy || o.off || !earmarks || !keptIn ? null : keptGoalFor(o.cashAccountId, earmarks, keptIn, o.goalIds);
+  const suggestion = !o.buy || o.off || !earmarks ? null : keptGoalFor(o.cashAccountId, earmarks, o.goalIds);
   const filled = useRef<string | null>(null);
   const { current, set } = o;
   useEffect(() => {

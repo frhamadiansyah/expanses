@@ -3,17 +3,20 @@ import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AccountRow,
+  archiveGoal,
   createAccount,
   createDatabase,
   type Database,
+  GOAL_KEPT_IN_MIN_APP_VERSION,
   goalDueOf,
+  KeptInDevicesBehindError,
   goalPlansFor,
   listEarmarks,
-  listGoalKeptIn,
   monthReserve,
   postTransaction,
   recordTrade,
   reserveGoalMonths,
+  saveEarmark,
   saveAssetProfile,
   saveGoal,
   saveGoalDue,
@@ -26,6 +29,7 @@ import {
 } from '../src/index';
 import { createNodeExecutor } from '../src/node';
 import { dumpForSelf } from '../src/self/dump';
+import { stableId } from '../src/self/stable-id';
 import { setupDb } from './helpers';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -144,7 +148,6 @@ describe('reserved by itself', () => {
     await reserveGoalMonths(database, ws, '2027-02-01');
     expect(await reservedIn(onTheWay.id)).toBe(MONTHLY);
     expect(await goalDueOf(database, ws, hajjId)).toMatchObject({ active: false, keptInAccountId: null });
-    expect(await listGoalKeptIn(database, ws)).toEqual([]);
   });
 
   it('a month the account lacks money for still counts; the missing part is red until money arrives', async () => {
@@ -187,7 +190,7 @@ describe('two devices, one month', () => {
     await reserveGoalMonths(database, ws, '2026-11-25');
     // The other device, a copy taken after the first one's change-set reached it.
     const mac = await copyOf(database);
-    expect(await reserveGoalMonths(mac, ws, '2026-11-26')).toEqual({ reserved: 0, switched: 0 });
+    expect(await reserveGoalMonths(mac, ws, '2026-11-26')).toEqual({ reserved: 0, switched: 0, behind: [] });
   });
 });
 
@@ -212,12 +215,12 @@ describe('a Kept in account in another currency', () => {
 
     await moveIdr('2026-11-26', source.id, onTheWay.id, MONTHLY);
     await convert('2026-11-27', MONTHLY, 14_375);
-    expect(await reserveGoalMonths(database, ws, '2026-11-27')).toEqual({ reserved: 0, switched: 1 });
+    expect(await reserveGoalMonths(database, ws, '2026-11-27')).toEqual({ reserved: 0, switched: 1, behind: [] });
     expect(await reservedIn(usd.id)).toBe(14_375);
     expect((await monthRows())[0]).toEqual(['2026-11', 'done', 14_375, MONTHLY, 'transfer']);
     // Fixed from now on: a second conversion that month changes nothing.
     await convert('2026-11-28', 1_000_000, 6_000);
-    expect(await reserveGoalMonths(database, ws, '2026-11-28')).toEqual({ reserved: 0, switched: 0 });
+    expect(await reserveGoalMonths(database, ws, '2026-11-28')).toEqual({ reserved: 0, switched: 0, behind: [] });
     expect(await reservedIn(usd.id)).toBe(14_375);
     const green = (await goalPlansFor(database, ws, '2026-11-28')).plans.find((plan) => plan.goalId === hajjId)!.links.find((row) => row.accountId === usd.id)!;
     expect(green).toMatchObject({ shortMinor: 0, valueMinor: 14_375 });
@@ -291,5 +294,120 @@ describe('Monthly settings from before (0142)', () => {
       ['2026-10', 1_200_000, null],
       ['2026-11', 1_000_000, 'same'],
     ]);
+  });
+});
+
+/* Code review of 22cb56de (28 Nov 2026): one reproducing test each. */
+
+/** Links this install to the owner's other devices, as Link my devices leaves its tables: this one and `others`. */
+async function linkDevices(db: Database, others: { id: string; name: string; version: string | null }[]): Promise<void> {
+  const at = '2026-11-01T00:00:00.000Z';
+  await db.db.run(sql`INSERT INTO self_group (id, device_id, relay_book_id, epoch, cursor, state, joined_at) VALUES (1, 'phone-1', 'book-1', 1, 0, 'active', ${at})`);
+  const all = [{ id: 'phone-1', name: 'iPhone', version: GOAL_KEPT_IN_MIN_APP_VERSION }, ...others];
+  for (const device of all) {
+    await db.db.run(sql`INSERT INTO self_devices (device_id, name, kind, sign_jwk, agree_jwk, app_version, added_at) VALUES (${device.id}, ${device.name}, 'other', '{}', '{}', ${device.version}, ${at})`);
+  }
+}
+
+describe('review 1 · a linked device on an older build', () => {
+  it('reserves nothing by itself and Kept in cannot be set while it is behind; None can; updated, it runs', async () => {
+    await saveGoalMonthly(database, ws, { goalId: hajjId, amountMinor: MONTHLY, keptInAccountId: onTheWay.id, day: 1 }, '2026-10-20');
+    await linkDevices(database, [{ id: 'mac-1', name: 'Mac', version: '0.5.14' }]);
+    const before = await reservedIn(onTheWay.id);
+    expect(await reserveGoalMonths(database, ws, '2026-11-02')).toEqual({ reserved: 0, switched: 0, behind: ['Mac'] });
+    expect(await reservedIn(onTheWay.id)).toBe(before);
+    const refused = await saveGoalMonthly(database, ws, { goalId: hajjId, amountMinor: MONTHLY, keptInAccountId: usd.id, day: 1 }, '2026-11-02').catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(KeptInDevicesBehindError);
+    expect(refused).toMatchObject({ code: 'KEPT_IN_DEVICES_BEHIND', devices: ['Mac'] });
+    expect((await goalDueOf(database, ws, hajjId))?.keptInAccountId).toBe(onTheWay.id);
+    // The Mac updates: its row says so, and the month is reserved.
+    await database.db.run(sql`UPDATE self_devices SET app_version = ${GOAL_KEPT_IN_MIN_APP_VERSION} WHERE device_id = 'mac-1'`);
+    expect((await reserveGoalMonths(database, ws, '2026-11-02')).reserved).toBe(1);
+    expect(await reservedIn(onTheWay.id)).toBe(before + MONTHLY);
+  });
+
+  it('a device unlinked, or one that never said its version, counts as it should', async () => {
+    await saveGoalMonthly(database, ws, { goalId: hajjId, amountMinor: MONTHLY, keptInAccountId: onTheWay.id, day: 1 }, '2026-10-20');
+    await linkDevices(database, [{ id: 'old-1', name: 'Old iPad', version: null }]);
+    expect((await reserveGoalMonths(database, ws, '2026-11-02')).behind).toEqual(['Old iPad']);
+    await database.db.run(sql`UPDATE self_devices SET removed_at = '2026-11-02T00:00:00.000Z' WHERE device_id = 'old-1'`);
+    expect((await reserveGoalMonths(database, ws, '2026-11-02')).behind).toEqual([]);
+  });
+});
+
+describe('review 2 · a month another device reserved, its row not here yet', () => {
+  it('is not reserved again once its contribution is here', async () => {
+    await saveGoalMonthly(database, ws, { goalId: hajjId, amountMinor: MONTHLY, keptInAccountId: onTheWay.id, day: 25 }, '2026-11-20');
+    // The other device's change-set brought its contribution for November (and its earmark of 2.300.000).
+    const id = await stableId(hajjId, 'monthly-reserve:2026-11');
+    await database.db.run(sql`INSERT INTO goal_contributions (id, workspace_id, goal_id, account_id, delta_minor, occurred_on, source, created_at)
+      VALUES (${id}, ${ws.workspaceId}, ${hajjId}, ${onTheWay.id}, ${MONTHLY}, '2026-11-25', 'earmark', '2026-11-25T03:00:00.000Z')`);
+    await saveEarmark(database, ws, { goalId: hajjId, accountId: onTheWay.id, amountMinor: MONTHLY });
+    expect(await reserveGoalMonths(database, ws, '2026-11-26')).toEqual({ reserved: 0, switched: 0, behind: [] });
+    expect(await reservedIn(onTheWay.id)).toBe(MONTHLY);
+  });
+});
+
+describe('review 3 · never past the target', () => {
+  async function smallGoal(): Promise<string> {
+    return saveGoal(database, ws, { name: 'Laptop', kind: 'other', growthBps: 0, returnBps: 0, stages: [{ name: 'Laptop', targetMinor: 5_000_000, targetMonths: null, dueOn: '2027-06-30' }] });
+  }
+  const target = async (goalId: string) => (await goalPlansFor(database, ws, '2026-11-28')).plans.find((plan) => plan.goalId === goalId)!.allTargetMinor;
+
+  it('catches up missed months but stops at what is left, and reserves nothing once it is all there', async () => {
+    const laptop = await smallGoal();
+    // Set up in September and not opened again until late November: three months to catch up.
+    await saveGoalMonthly(database, ws, { goalId: laptop, amountMinor: MONTHLY, keptInAccountId: onTheWay.id, day: 1 }, '2026-09-10', { reserveNow: false });
+    await reserveGoalMonths(database, ws, '2026-11-28');
+    const whole = await target(laptop);
+    expect(await reservedIn(onTheWay.id, laptop)).toBe(whole);
+    const months = await database.db.values<[string, number]>(sql`SELECT month, goal_amount_minor FROM goal_due_months WHERE goal_id = ${laptop} ORDER BY month`);
+    expect(months).toEqual([
+      ['2026-09', MONTHLY],
+      ['2026-10', MONTHLY],
+      ['2026-11', whole - 2 * MONTHLY],
+    ]);
+    await reserveGoalMonths(database, ws, '2027-01-05');
+    expect(await reservedIn(onTheWay.id, laptop)).toBe(whole);
+  });
+
+  it('counts what is already reserved or held: only what is left is reserved', async () => {
+    const laptop = await smallGoal();
+    await moveIdr('2026-11-01', source.id, onTheWay.id, 4_000_000);
+    await saveEarmark(database, ws, { goalId: laptop, accountId: onTheWay.id, amountMinor: 4_000_000 });
+    await saveGoalMonthly(database, ws, { goalId: laptop, amountMinor: MONTHLY, keptInAccountId: onTheWay.id, day: 1 }, '2026-11-10');
+    expect(await reservedIn(onTheWay.id, laptop)).toBe(await target(laptop));
+  });
+
+  it('an archived goal reserves nothing', async () => {
+    const laptop = await smallGoal();
+    await saveGoalMonthly(database, ws, { goalId: laptop, amountMinor: 1_000_000, keptInAccountId: onTheWay.id, day: 1 }, '2026-11-10');
+    const held = await reservedIn(onTheWay.id, laptop);
+    await archiveGoal(database, ws, laptop);
+    await reserveGoalMonths(database, ws, '2027-02-02');
+    expect(await reservedIn(onTheWay.id, laptop)).toBe(held);
+  });
+});
+
+describe('review 4 · scoped and bounded runs', () => {
+  it('a run for one account reserves only the goals kept there', async () => {
+    const umrah = await saveGoal(database, ws, { name: 'Umrah', kind: 'umrah', growthBps: 400, returnBps: 500, stages: [{ name: 'Package', targetMinor: 40_000_000, targetMonths: null, dueOn: '2028-03-31' }] });
+    await saveGoalMonthly(database, ws, { goalId: hajjId, amountMinor: MONTHLY, keptInAccountId: onTheWay.id, day: 25 }, '2026-11-20');
+    await saveGoalMonthly(database, ws, { goalId: umrah, amountMinor: 1_000_000, keptInAccountId: source.id, day: 25 }, '2026-11-20');
+    expect((await reserveGoalMonths(database, ws, '2026-11-26', { accountIds: [source.id] })).reserved).toBe(1);
+    expect(await reservedIn(onTheWay.id)).toBe(0);
+    expect(await reservedIn(source.id, umrah)).toBe(1_000_000);
+  });
+
+  it('a month older than last month keeps the day’s rate even when its transfer comes later', async () => {
+    await upsertRate(database, { fromCurrency: 'USD', toCurrency: 'IDR', onDate: '2026-09-01', rate: 16_100, source: 'manual', sourceDate: '2026-09-01' });
+    await saveGoalMonthly(database, ws, { goalId: hajjId, amountMinor: MONTHLY, keptInAccountId: usd.id, day: 25 }, '2026-09-20');
+    await reserveGoalMonths(database, ws, '2026-09-26');
+    expect((await monthRows())[0]).toEqual(['2026-09', 'done', 14_286, MONTHLY, 'day']);
+    // Recorded in November, dated September: September is not this month or the last, so it stays.
+    await moveIdr('2026-09-21', source.id, onTheWay.id, MONTHLY);
+    await convert('2026-09-22', MONTHLY, 14_375);
+    expect((await reserveGoalMonths(database, ws, '2026-11-28')).switched).toBe(0);
+    expect((await monthRows())[0]).toEqual(['2026-09', 'done', 14_286, MONTHLY, 'day']);
   });
 });

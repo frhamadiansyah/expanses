@@ -11,7 +11,6 @@ import {
   pocketParentIds,
   type RateFetcher,
   type ResolvedRates,
-  reserveGoalMonths,
   resolveRates,
 } from '@expanses/db';
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -127,17 +126,14 @@ export async function refreshAfterWrite(queryClient: QueryClient): Promise<void>
 
 export function useInvalidateAll() {
   const queryClient = useQueryClient();
-  const { sync, self, database, ws } = useApp();
+  const { sync, self } = useApp();
   // Every write in the app ends here, so this is also where a shared book — and the owner's other devices — hear that
   // there is something to send.
-  return useCallback(async () => {
-    // A goal's Monthly reserves by itself (0142): a save that brought its month's transfer, or a Monthly just set, is
-    // read here before the screens are. A failure leaves the months for the next save or open.
-    if (database && ws) await reserveGoalMonths(database, ws, isoDate()).catch((error: unknown) => console.warn('Goal months could not be reserved', error));
+  return useCallback(() => {
     sync.nudge();
     self?.nudge();
     return refreshAfterWrite(queryClient);
-  }, [queryClient, sync, self, database, ws]);
+  }, [queryClient, sync, self]);
 }
 
 export function useResolveRates() {

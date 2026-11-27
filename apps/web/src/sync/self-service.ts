@@ -120,6 +120,7 @@ export class SelfService {
   private scheduler: SyncScheduler | null = null;
   private readonly listeners = new Set<() => void>();
   private readonly appliedListeners = new Set<() => void>();
+  private readonly syncedListeners = new Set<() => void>();
   private state: SelfStatus = { group: null, devices: [], lastSyncedAt: null, lastError: null, held: null, seatId: null, photosMissing: 0 };
   /** Household sharing beside this group (Drop 5): its standby step after each run, its takeover when the seat goes. */
   private household: { afterRun: (engine: SelfEngine) => Promise<void>; takeOver: (lost: string) => Promise<void> } | null = null;
@@ -266,6 +267,7 @@ export class SelfService {
       photosMissing,
     };
     if (result.applied > 0 || result.unlinked) for (const listener of this.appliedListeners) listener();
+    if (!result.unlinked) for (const listener of this.syncedListeners) listener();
     if (result.unlinked) {
       this.scheduler?.stop();
       this.scheduler = null;
@@ -328,6 +330,12 @@ export class SelfService {
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Told after every run that pulled from the owner's other devices, whatever it applied: upkeep that must see theirs first. */
+  whenSynced(listener: () => void): () => void {
+    this.syncedListeners.add(listener);
+    return () => this.syncedListeners.delete(listener);
   }
 
   /** Told when a run applied what another device wrote: the screens re-read. */

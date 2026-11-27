@@ -60,6 +60,7 @@ import { CategoryIcon } from '../categories/CategoryIcon';
 import { fitsEventSet } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
 import { useCanHold, useGoals, useKeptGoalPrefill, useSetAsideChoiceOf } from '../goals/queries';
+import { upkeepAfterSave } from '../../lib/goal-upkeep';
 import { doorOfForm, postForDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 import { useAssetProfiles, useAssetValues } from '../networth/queries';
@@ -329,7 +330,7 @@ function CardBody({
   eventChip?: { eventId: string; name: string; sharedWith?: readonly string[] };
   sharedSeed?: SharedSeed;
 }) {
-  const { database, ws } = useApp();
+  const { database, ws, self } = useApp();
   const navigate = useNavigate();
   const invalidate = useInvalidateAll();
   const resolveRates = useResolveRates();
@@ -969,6 +970,9 @@ function CardBody({
         }
         return;
       }
+      // A transfer into a goal's Kept in account can give its month the transfer's rate (code review item 4: only then,
+      // and for the goals kept there).
+      if (filed.mode === 'transfer' && filed.toId) await upkeepAfterSave({ database, ws, syncNow: self ? () => self.syncNow() : null }, { accountIds: [filed.toId] });
       await invalidate();
       if (notMoved) showToast(notMoved);
       onDone();

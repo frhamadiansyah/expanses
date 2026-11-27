@@ -30,20 +30,12 @@ export const forGoal = (goalName: string) => `For ${goalName}`;
 export const notInYet = (accountName: string) => `Not in ${accountName} yet`;
 
 /**
- * The goal a buy's Goal row starts on, for the account that pays (owner, 28 Nov 2026): the one goal with money reserved
- * there; else, with none reserved there, the one goal whose Kept in it is. Two goals, or none: no goal.
+ * The goal a buy's Goal row starts on, for the account that pays (owner, 28 Nov 2026; code review item 5): the one goal
+ * with money reserved there. Two goals, or none reserved there (a Kept in with nothing in it yet included): no goal.
  */
-export function keptGoalFor(
-  accountId: string,
-  earmarks: readonly { goalId: string; accountId: string; amountMinor: number }[],
-  keptIn: readonly { goalId: string; accountId: string }[],
-  goalIds: readonly string[],
-): string | null {
+export function keptGoalFor(accountId: string, earmarks: readonly { goalId: string; accountId: string; amountMinor: number }[], goalIds: readonly string[]): string | null {
   if (!accountId) return null;
   const known = new Set(goalIds);
   const reserved = [...new Set(earmarks.filter((row) => row.accountId === accountId && row.amountMinor > 0 && known.has(row.goalId)).map((row) => row.goalId))];
-  if (reserved.length === 1) return reserved[0]!;
-  if (reserved.length > 1) return null;
-  const kept = [...new Set(keptIn.filter((row) => row.accountId === accountId && known.has(row.goalId)).map((row) => row.goalId))];
-  return kept.length === 1 ? kept[0]! : null;
+  return reserved.length === 1 ? reserved[0]! : null;
 }

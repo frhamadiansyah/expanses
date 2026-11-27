@@ -6,7 +6,7 @@ import { useOpeningDays } from '../accounts/queries';
 import type { Door } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 import { keptGoalFor } from '../goals/goal-monthly';
-import { useEarmarks, useGoalKeptIn, useGoals } from '../goals/queries';
+import { useEarmarks, useGoals } from '../goals/queries';
 import { assetKindTile } from '../ownables/catalogue-view';
 import { tradeMoneyChoices } from '../transactions/buy-in-form';
 import { PastBadge } from '../transactions/PastBadge';
@@ -111,7 +111,6 @@ export function usePurchasePays(
   const payers = purchases.map((purchase) => (paidByAccount(purchase) ? accounts.find((account) => account.id === purchase.moneyId) : undefined));
   const openingDays = useOpeningDays(payers);
   const earmarks = useEarmarks().data ?? [];
-  const keptIn = useGoalKeptIn().data ?? [];
   const goalIds = (useGoals().data ?? []).map((goal) => goal.id);
   const pays = purchases.map((purchase, index): BuyPayment | undefined => {
     const account = payers[index];
@@ -127,7 +126,7 @@ export function usePurchasePays(
       cashCurrency: account.currency ?? fallbackCurrency,
       isCard,
       past: on !== null && isPastDefault(openingDays.of(account), on),
-      goalId: isCard ? null : keptGoalFor(account.id, earmarks, keptIn, goalIds),
+      goalId: isCard ? null : keptGoalFor(account.id, earmarks, goalIds),
     };
   });
   return { payers, pays, ready: openingDays.ready };

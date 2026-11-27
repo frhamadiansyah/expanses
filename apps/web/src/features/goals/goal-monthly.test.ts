@@ -25,17 +25,17 @@ describe('the words', () => {
 describe('the goal a buy starts on', () => {
   const goals = ['hajj', 'home', 'umrah'];
   it('is the one goal with money reserved in the paying account', () => {
-    expect(keptGoalFor('usd', [{ goalId: 'hajj', accountId: 'usd', amountMinor: 100 }], [], goals)).toBe('hajj');
+    expect(keptGoalFor('usd', [{ goalId: 'hajj', accountId: 'usd', amountMinor: 100 }], goals)).toBe('hajj');
   });
   it('is none when two goals have money reserved there', () => {
-    expect(keptGoalFor('usd', [{ goalId: 'hajj', accountId: 'usd', amountMinor: 100 }, { goalId: 'home', accountId: 'usd', amountMinor: 5 }], [{ goalId: 'hajj', accountId: 'usd' }], goals)).toBeNull();
+    expect(keptGoalFor('usd', [{ goalId: 'hajj', accountId: 'usd', amountMinor: 100 }, { goalId: 'home', accountId: 'usd', amountMinor: 5 }], goals)).toBeNull();
   });
-  it('is the one goal kept in the account when nothing is reserved there yet', () => {
-    expect(keptGoalFor('usd', [{ goalId: 'home', accountId: 'idr', amountMinor: 100 }], [{ goalId: 'hajj', accountId: 'usd' }], goals)).toBe('hajj');
-    expect(keptGoalFor('usd', [], [{ goalId: 'hajj', accountId: 'usd' }, { goalId: 'umrah', accountId: 'usd' }], goals)).toBeNull();
+  it('is none when nothing is reserved there yet, even for the goal kept in it (review item 5)', () => {
+    expect(keptGoalFor('usd', [{ goalId: 'home', accountId: 'idr', amountMinor: 100 }], goals)).toBeNull();
+    expect(keptGoalFor('usd', [{ goalId: 'hajj', accountId: 'usd', amountMinor: 0 }], goals)).toBeNull();
   });
   it('leaves out goals the form does not offer, and an account with none', () => {
-    expect(keptGoalFor('usd', [{ goalId: 'old', accountId: 'usd', amountMinor: 100 }], [], goals)).toBeNull();
-    expect(keptGoalFor('', [{ goalId: 'hajj', accountId: 'usd', amountMinor: 100 }], [], goals)).toBeNull();
+    expect(keptGoalFor('usd', [{ goalId: 'old', accountId: 'usd', amountMinor: 100 }], goals)).toBeNull();
+    expect(keptGoalFor('', [{ goalId: 'hajj', accountId: 'usd', amountMinor: 100 }], goals)).toBeNull();
   });
 });

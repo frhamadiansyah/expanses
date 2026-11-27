@@ -15,6 +15,7 @@ import { type GoalEarmark, inGoalMoney, leftForGoal, lowered, monthlyPrefill, mo
 import { longDay } from './goal-cards';
 import { DUE_DAYS } from './goal-monthly';
 import { FundPickerSheet } from '../funds/FundRows';
+import { upkeepWaitsForPull } from '../../lib/goal-upkeep';
 import { useGoalDue } from './queries';
 
 
@@ -172,7 +173,7 @@ export function keptInChoices(accounts: readonly AccountRow[], keep: string | nu
 }
 
 function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: GoalDueSettings | null; onClose: () => void }) {
-  const { database, ws } = useApp();
+  const { database, ws, self } = useApp();
   const accounts = useAccounts().data ?? [];
   const currency = plan.currency;
   const standing = plan.goal.standingMonthlyMinor;
@@ -190,7 +191,12 @@ function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: 
   const keptName = choices.find((account) => account.id === keptIn)?.name ?? null;
 
   const save = () =>
-    saving.run(() => saveGoalMonthly(database, ws, { goalId: plan.goalId, amountMinor: typed ?? 0, keptInAccountId: keptName ? keptIn : null, day }, isoDate()));
+    saving.run(async () => {
+      // Linked to the owner's other devices, the months are reserved after the pull this asks for, not here.
+      const waits = await upkeepWaitsForPull(database);
+      await saveGoalMonthly(database, ws, { goalId: plan.goalId, amountMinor: typed ?? 0, keptInAccountId: keptName ? keptIn : null, day }, isoDate(), { reserveNow: !waits });
+      if (waits) void self?.syncNow().catch(() => undefined);
+    });
 
   if (picking) {
     return (
