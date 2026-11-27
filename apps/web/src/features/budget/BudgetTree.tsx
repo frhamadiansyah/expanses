@@ -157,7 +157,36 @@ export function BudgetHeading({
   text,
   testId,
   position,
-}: GroupChild & { root: BudgetLine; mark: Mark; folded: boolean; text: TreeRowText; testId: string }) {
+  oneLine = false,
+}: GroupChild & { root: BudgetLine; mark: Mark; folded: boolean; text: TreeRowText; testId: string; oneLine?: boolean }) {
+  // Spending (owner, 27 Nov 2026): one line, open or folded — the name, the sum left, ⌄ or ›; nothing moves on a fold.
+  if (oneLine) {
+    return (
+      <button
+        type="button"
+        onClick={() => toggleBudgetFold(root.id)}
+        aria-expanded={!folded}
+        aria-label={text.label}
+        data-testid={testId}
+        className={ROW_SHELL}
+        style={{ gap: ROW_ICON_GAP, minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }}
+      >
+        <Separator position={position} />
+        <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
+          {mark.icon}
+        </RowIcon>
+        <span className={cx(LINES, LINE_1, 'min-w-0 flex-1')} style={LINE_COLUMNS}>
+          <span className="truncate" data-testid={`${testId}-name`}>
+            {root.name}
+          </span>
+          <span className="tabular whitespace-nowrap" data-testid="budget-figure">
+            {text.figure}
+          </span>
+          <Column>{folded ? '›' : <ChevronDown size={15} strokeWidth={2.4} className="text-[var(--ph-chevron)]" />}</Column>
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -207,7 +236,10 @@ export function budgetTreeRows({
   foldedText,
   rowTestId,
   onOpen,
+  oneLineHeadings = false,
 }: {
+  /** Parent headings on one line, open or folded (Spending). */
+  oneLineHeadings?: boolean;
   groups: readonly BudgetGroup[];
   folded: ReadonlySet<string>;
   markOf: (id: string) => Mark;
@@ -230,7 +262,7 @@ export function budgetTreeRows({
       const fold: RowFold = { open: !shut, onToggle: () => toggleBudgetFold(root.id), testId: `budget-group-${root.name}` };
       return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} fold={fold} />, ...under(group.lines.slice(1))];
     }
-    const heading = <BudgetHeading key={`group-${root.id}`} root={root} mark={mark} folded={shut} text={foldedText(group)} testId={`budget-group-${root.name}`} />;
+    const heading = <BudgetHeading key={`group-${root.id}`} root={root} mark={mark} folded={shut} text={foldedText(group)} testId={`budget-group-${root.name}`} oneLine={oneLineHeadings} />;
     return [heading, ...under(group.lines)];
   });
 }

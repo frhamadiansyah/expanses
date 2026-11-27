@@ -174,6 +174,7 @@ export function BudgetPage() {
                 markOf,
                 rowTestId: (line) => `line-${line.name}`,
                 onOpen: openCap,
+                oneLineHeadings: true,
                 // Two lines always (owner, 27 Nov 2026): how a budget repeats is on Plan and in its sheet, not here.
                 rowText: (line) => spendingText(line.name, sumsOf([line])),
                 foldedText: (group) => spendingText(group.root.name, sumsOf(group.outer)),
