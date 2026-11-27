@@ -13,12 +13,16 @@ export interface EmergencyDraft {
   base: EmergencyBase;
 }
 
-export function emergencyDraftFrom(inputs?: EmergencyInputs): EmergencyDraft {
+/**
+ * `monthsFollow`: the months are the goal's own, with no working to say they were typed over the guide, so the two
+ * answers still move them when picked (a goal's Calculator opened with no working, 16a).
+ */
+export function emergencyDraftFrom(inputs?: EmergencyInputs, monthsFollow = false): EmergencyDraft {
   const household = inputs?.household ?? 'single';
   const income = inputs?.income ?? 'salaried';
   const guide = emergencyMonthsFor(household, income);
   const months = inputs?.months ?? guide;
-  return { household, income, months: String(months), monthsTyped: months !== guide, base: inputs?.base ?? 'essential' };
+  return { household, income, months: String(months), monthsTyped: !monthsFollow && months !== guide, base: inputs?.base ?? 'essential' };
 }
 
 export function withAnswers(draft: EmergencyDraft, patch: { household?: Household; income?: IncomeStability }): EmergencyDraft {
@@ -54,6 +58,8 @@ export interface EmergencyOpening {
   outgoingMinor?: number;
   horizon: number;
   returnPercent: number;
+  /** The months are the goal's own, not typed: the household and income still move them (`emergencyDraftFrom`). */
+  monthsFollow?: boolean;
 }
 
 /**
@@ -61,7 +67,8 @@ export interface EmergencyOpening {
  * the same Due by (16a, owner 28 Nov): the months the payment counts (or its amount, as an own target), the monthly
  * figure the goal reads today (`todayMinor` over the months), the months left to Due by, and the goal's return. A
  * working, when there is one, keeps its household, income and the rest; with none, the household and income open on
- * the guide's first answers but no longer decide the months. Opening it never re-dates or re-targets the goal.
+ * the guide's first answers, and picking one moves the months as on a new working. Opening it and saving with nothing
+ * changed never re-dates or re-targets the goal.
  */
 export function emergencyOpening(
   goal: { returnBps: number; stages: readonly { targetMinor: number | null; targetMonths: number | null; dueOn: string; paidOn: string | null }[] },
@@ -77,7 +84,7 @@ export function emergencyOpening(
   if (working) {
     return { inputs: { ...working, horizonMonths: horizon }, outgoingMinor: working.monthlyOutgoingMinor ? undefined : outgoingMinor, horizon, returnPercent };
   }
-  if (months !== null && months > 0) return { inputs: { months }, outgoingMinor, horizon, returnPercent };
+  if (months !== null && months > 0) return { inputs: { months }, outgoingMinor, horizon, returnPercent, monthsFollow: true };
   // A payment kept as an amount: that amount is the Calculator's own target, so saving it keeps the figure.
   if (stage?.targetMinor) return { inputs: { months: emergencyMonthsFor('single', 'salaried'), targetMinor: stage.targetMinor }, horizon, returnPercent };
   return { horizon, returnPercent };

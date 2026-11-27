@@ -17,6 +17,8 @@ export interface EmergencyStart {
   horizon?: number;
   /** The return in percent when the working names none. */
   returnPercent?: number;
+  /** The months are the goal's own, not typed over the guide: the two answers still move them. */
+  monthsFollow?: boolean;
 }
 
 /**
@@ -84,7 +86,7 @@ export function TargetAmountRow({ value, differs, onChange, onReset, position }:
  */
 export function useEmergencyFields(start: EmergencyStart = {}) {
   const { ws } = useApp();
-  const [emergency, setEmergency] = useState(() => emergencyDraftFrom(start.inputs));
+  const [emergency, setEmergency] = useState(() => emergencyDraftFrom(start.inputs, start.monthsFollow));
   const [monthlyOutgoing, setMonthlyOutgoing] = useState(
     () => start.outgoing ?? (start.inputs?.monthlyOutgoingMinor ? groupedMajorString(start.inputs.monthlyOutgoingMinor, ws.baseCurrency) : ''),
   );

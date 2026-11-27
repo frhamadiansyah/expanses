@@ -229,6 +229,7 @@ function EmergencyWorkingForm({
     outgoing: opening.outgoingMinor === undefined ? undefined : groupedMajorString(opening.outgoingMinor, ws.baseCurrency),
     horizon: opening.horizon,
     returnPercent: opening.returnPercent,
+    monthsFollow: opening.monthsFollow,
   });
 
   async function save() {
