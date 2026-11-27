@@ -5,8 +5,9 @@ import { cardPage, saveCardTerms } from './card-section';
 import { makeWorkspace } from './workspace-delete';
 
 /*
- * A card used from two workspaces marks each statement row with its workspace's letter (owner, 27 Nov 2026): a name
- * too long for the line is the part cut short, never the letter after it. Every name and figure is invented.
+ * A card used from two workspaces marks each statement row with its workspace's letter (owner, 27 Nov 2026), laid on
+ * the corner of the row's category icon (owner, 28 Nov 2026): a name too long for the line is cut short, and the letter
+ * stays in view. Every name and figure is invented.
  */
 test('a long name on the statement is cut short and keeps its workspace letter in view', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '20000000' });
@@ -39,6 +40,11 @@ test('a long name on the statement is cut short and keeps its workspace letter i
   expect(badgeBox.width).toBeGreaterThan(14);
   expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
   await expect(badge).toBeInViewport({ ratio: 1 });
+  // On the icon's corner, at the row's start: not after the name.
+  const markBox = (await row.getByTestId('category-mark').boundingBox())!;
+  expect(badgeBox.x).toBeGreaterThan(markBox.x);
+  expect(badgeBox.x).toBeLessThan(markBox.x + markBox.width);
+  expect(badgeBox.y).toBeGreaterThan(markBox.y);
   await expect(lines.filter({ hasText: 'Soto' }).getByTestId('workspace-badge')).toHaveText('Family');
   await lines.first().locator('xpath=..').screenshot({ path: 'test-results/statement-long-name-badge.png' });
 });

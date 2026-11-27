@@ -126,7 +126,7 @@ test('a bond bought with the card turned into 6: the statement bills 1 of 6, Cas
   await page.goto('/wallet');
   await walletCard(page, 'Mitra Visa').click();
   await cardPage(page, 'Statement');
-  await expect(page.getByTestId('statement-line').filter({ hasText: 'ORI031' }).getByTestId('instalment-pill')).toContainText('1 of 6');
+  await expect(page.getByTestId('statement-line').filter({ hasText: 'ORI031' }).getByTestId('instalment-count')).toContainText('1 of 6');
 
   // Cashflow: no row for it at all — saving is neither money in nor out (owner 2026-11-16); the statement lists it.
   await page.goto('/transactions');
