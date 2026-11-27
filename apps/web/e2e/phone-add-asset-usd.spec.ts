@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { openAccount } from './accounts';
-import { openNewAsset, pastPurchase, pickNewAsset } from './add-asset';
+import { openNewAsset, notRecorded, pickNewAsset } from './add-asset';
 import { choosePayment, chooseTradeMoney } from './add-transaction';
 import { expectBalance } from './deposit-maturity';
 import { openDrawers } from './drawers';
@@ -39,7 +39,7 @@ test('phone: Trade’s USD account comes into Add asset, and the bond is bought 
   // Trade lists what is held: one holding first, so the Investment sheet opens.
   await openNewAsset(page, 'Government bonds');
   await page.getByLabel('Name', { exact: true }).fill('SBR015');
-  await pastPurchase(page);
+  await notRecorded(page);
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await expect(page).toHaveURL(/\/net-worth\/assets$/);
 
@@ -54,7 +54,7 @@ test('phone: Trade’s USD account comes into Add asset, and the bond is bought 
   await expect(page).toHaveURL(/\/net-worth\/assets\/new\?from=trade&pay=/);
   await pickNewAsset(page, 'Government bonds');
   await page.getByLabel('Name', { exact: true }).fill('INDON 2034');
-  await expect(page.getByRole('button', { name: /^Payment method/ })).toContainText('Dolar Satu');
+  await expect(page.getByRole('button', { name: /^Paid with/ })).toContainText('Dolar Satu');
   await page.getByLabel('Par value', { exact: true }).fill('10000');
   await page.getByLabel('Purchase value', { exact: true }).fill('9900');
   // In USD, one figure a row: no Charged in, no rate to type.
@@ -85,18 +85,18 @@ test('phone: a currency set by hand stays when a USD account pays, and Charged i
   await page.getByLabel('Purchase value', { exact: true }).fill('1');
 
   // Picked with nothing set by hand, the USD account turns the bond to USD; another account turns it back.
-  await page.getByRole('button', { name: /^Payment method/ }).click();
-  await choosePayment(page, 'Dolar Satu', 'Payment method');
+  await page.getByRole('button', { name: /^Paid with/ }).click();
+  await choosePayment(page, 'Dolar Satu', 'Paid with');
   await expect(page.getByRole('button', { name: 'Purchase value currency: USD' })).toBeVisible();
-  await page.getByRole('button', { name: /^Payment method/ }).click();
-  await choosePayment(page, 'Mitra Giro', 'Payment method');
+  await page.getByRole('button', { name: /^Paid with/ }).click();
+  await choosePayment(page, 'Mitra Giro', 'Paid with');
   await expect(page.getByRole('button', { name: 'Purchase value currency: IDR' })).toBeVisible();
 
   // Rupiah chosen by its symbol: the USD account no longer changes it, and Charged in USD is asked.
   await page.getByRole('button', { name: 'Purchase value currency: IDR' }).click();
   await page.getByRole('dialog', { name: 'Currency' }).getByRole('button', { name: /^IDR / }).first().click();
-  await page.getByRole('button', { name: /^Payment method/ }).click();
-  await choosePayment(page, 'Dolar Satu', 'Payment method');
+  await page.getByRole('button', { name: /^Paid with/ }).click();
+  await choosePayment(page, 'Dolar Satu', 'Paid with');
   await expect(page.getByRole('button', { name: 'Purchase value currency: IDR' })).toBeVisible();
   await expect(page.getByLabel('Charged in USD', { exact: true })).toBeVisible();
 });

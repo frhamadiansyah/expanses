@@ -60,8 +60,8 @@ test('phone: a new fund picks its Institution as it is added; a new purchase is 
   await expect(list.getByRole('button', { name: /BCA/ })).toHaveCount(0);
   await list.getByRole('button', { name: /^Contoh Sekuritas/ }).click();
   await expect(institutionRow(page)).toContainText('Contoh Sekuritas');
-  // A new purchase is paid from the broker's cash picked.
-  await expect(page.getByRole('button', { name: /^Payment method/ })).toContainText('Contoh Sekuritas');
+  // The purchase is paid from the broker's cash picked.
+  await expect(page.getByRole('button', { name: /^Paid with/ })).toContainText('Contoh Sekuritas');
   await page.getByLabel('Amount', { exact: true }).fill('1000000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await expect(page).toHaveURL(/\/net-worth\/assets$/);

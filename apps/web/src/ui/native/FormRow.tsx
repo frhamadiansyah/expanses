@@ -58,10 +58,13 @@ export function PickerRow({
   info,
   testId,
   chevron,
+  lead,
 }: GroupChild & {
   label: string;
   value: string | null | undefined;
   placeholder?: string;
+  /** A small drawing just before the answer, such as the icon of the account an answer names. */
+  lead?: ReactNode;
   /** Whether the › is drawn; by default it is, with an answer or without. False for a row that does something rather than opens something. */
   chevron?: boolean;
   /**
@@ -87,6 +90,7 @@ export function PickerRow({
   const [explained, setExplained] = useState(false);
   const right = (
     <span className="flex min-w-0 flex-1 items-center justify-end gap-[6px]">
+      {lead && !plan.placeholder ? <span className="flex shrink-0 items-center">{lead}</span> : null}
       {twoLines ? (
         <span className="flex min-w-0 flex-col items-end">
           {answer}

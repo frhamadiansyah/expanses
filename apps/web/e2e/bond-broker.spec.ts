@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openAccount } from './accounts';
-import { fillDay, openNewAsset, pastPurchase } from './add-asset';
+import { fillDay, openNewAsset, notRecorded } from './add-asset';
 import { openDrawers } from './drawers';
 import { institutionRow, setInstitution } from './fund-trade';
 import { addHoldingFlow } from './securities';
@@ -10,8 +10,8 @@ test('a government bond held at a bank names the bank under Other place, its tax
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '1000000' });
   await openNewAsset(page, 'Government bonds');
   await page.getByLabel('Name', { exact: true }).fill('Retail bond');
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2026-02-10');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2026-02-10');
   await page.getByLabel('Par value', { exact: true }).fill('1000000');
   await page.getByLabel('Purchase value', { exact: true }).fill('1000000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();

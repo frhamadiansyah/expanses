@@ -4,7 +4,7 @@ import { type Browser, expect, type Locator, type Page, test, type TestInfo } fr
 import { currencyRow, setCurrency } from './currency-field';
 import BetterSqlite3 from 'better-sqlite3';
 import { openAccount, openAccountHistory, openCard, walletCard } from './accounts';
-import { fillDay, openNewAsset, pastPurchase } from './add-asset';
+import { fillDay, openNewAsset, notRecorded } from './add-asset';
 import { addForm, addTransaction, addTransfer, choosePayment, fillAmount, openAmount, saveButton } from './add-transaction';
 import { cardPage, chooseCatalogueCard, saveCardTerms } from './card-section';
 import { openDrawers } from './drawers';
@@ -1294,19 +1294,19 @@ test('net worth sharing from the one list: the first account starts it, a new as
   await page.getByLabel('Name', { exact: true }).fill('Shared gold');
   await page.getByTestId('asset-shared-switch').click({ force: true });
   await expect(page.getByTestId('asset-shared-switch')).toBeChecked();
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2024-02-03');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2024-02-03');
   await page.getByLabel('How much').fill('10');
-  await page.getByLabel('Total cost', { exact: true }).fill('13100000');
+  await page.getByLabel('Cost', { exact: true }).fill('13100000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await expect(page).toHaveURL(/\/net-worth\/assets$/);
   await openNewAsset(page, 'Gold bullion');
   await page.getByLabel('Name', { exact: true }).fill('Private gold');
   await expect(page.getByTestId('asset-shared-switch')).not.toBeChecked();
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2024-02-03');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2024-02-03');
   await page.getByLabel('How much').fill('10');
-  await page.getByLabel('Total cost', { exact: true }).fill('13100000');
+  await page.getByLabel('Cost', { exact: true }).fill('13100000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await expect(page).toHaveURL(/\/net-worth\/assets$/);
 
@@ -1580,10 +1580,10 @@ test('in a joint household every row of Net worth is ringed in its owner’s col
   });
   await openNewAsset(page, 'Gold bullion');
   await page.getByLabel('Name', { exact: true }).fill('Fandri gold');
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2024-02-03');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2024-02-03');
   await page.getByLabel('How much').fill('10');
-  await page.getByLabel('Total cost', { exact: true }).fill('13100000');
+  await page.getByLabel('Cost', { exact: true }).fill('13100000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await expect(page).toHaveURL(/\/net-worth\/assets$/);
 

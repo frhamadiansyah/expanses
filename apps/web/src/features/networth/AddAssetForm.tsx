@@ -1,19 +1,24 @@
 import { ASSET_FAMILIES, ASSET_ITEMS, goldBrandMatches, isoDate, tradeRateNeeds } from '@expanses/core';
-import { type OpenAssetInput, openAsset, openDebtBalance, type RecordTradeInput } from '@expanses/db';
+import { type AccountRow, isPastDefault, type OpenAssetInput, openAsset, openDebtBalance, type SetAsideChoice } from '@expanses/db';
+import { CircleDashed, CreditCard } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
 import { openingRateFor, ratePreview } from '../../lib/rates';
 import { ErrorBox } from '../../ui';
-import { InsetGroup, InsetRow, PickerRow, SegmentedControl, SelectRow, SwitchRow, TextRow } from '../../ui/native';
-import { tradeDoor } from '../goals/set-aside-question';
+import { InsetGroup, InsetRow, PickerRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { useOpeningDays } from '../accounts/queries';
+import { type Door, tradeDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
+import { assetKindTile } from '../ownables/catalogue-view';
 import { tradeMoneyChoices } from '../transactions/buy-in-form';
+import { PastBadge } from '../transactions/PastBadge';
 import { PaymentSheet } from '../transactions/PaymentSheet';
 import {
-  byMoneyItem, type BuyPayment, chosenItem, emptyDraft, emptyPurchase, followPayer, type NewAssetDraft, type NewAssetPlan, type NewBuyDraft, needsEstimate, needsPurchases, planNewAsset,
-  type PurchaseDraft, type PurchaseWhen,
+  byMoneyItem, type BuyPayment, chosenItem, emptyDraft, emptyPurchase, followPayer, movesAccount, type NewAssetDraft, needsEstimate, needsPurchases, NOT_RECORDED,
+  paidByAccount, planNewAsset, planPurchase, type PlannedPurchase, type PurchaseDraft,
 } from './add-asset';
+import { acquiredOn } from './acquired';
 import { AcquiredRow, MoneyRow } from './AssetRows';
 import { CardPointsBox } from './trade-sheet-parts';
 import { tradeRatesForSave } from './trade-money';
@@ -43,11 +48,34 @@ export interface FormConfirm {
   run: () => void;
 }
 
-/** New purchase or Past purchase, at the top of a holding's purchase part. */
-const WHEN_SEGMENTS: readonly { key: PurchaseWhen; label: string }[] = [
-  { key: 'new', label: 'New purchase' },
-  { key: 'past', label: 'Past purchase' },
-];
+/** What a purchase's set-aside question has answered so far. */
+interface AsideState {
+  ready: boolean;
+  choice: SetAsideChoice | null;
+}
+
+/**
+ * One purchase's set-aside question, as on Trade: a buy taking more than is free asks which goal paid. A component of
+ * its own so each purchase paid from an account asks its own; what it has answered goes up to the form's save.
+ */
+function PurchaseSetAside({ door, onState }: { door: Door | null; onState: (state: AsideState) => void }) {
+  const setAside = useSetAside(door);
+  const said = JSON.stringify([setAside.ready, setAside.choice]);
+  useEffect(() => onState({ ready: setAside.ready, choice: setAside.choice }), [said]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>{setAside.node}</>;
+}
+
+/** The icon of what Paid with names, in a small circle, with the ✓ badge when the purchase leaves its balance alone. */
+function PayerGlyph({ account, past }: { account: AccountRow | undefined; past: boolean }) {
+  const Glyph = !account ? CircleDashed : account.subtype === 'credit_card' ? CreditCard : assetKindTile('liquid', account.subtype);
+  return (
+    <span className="relative flex size-[24px] items-center justify-center rounded-full bg-[var(--ph-fill)] text-[var(--ph-ink-2)]">
+      <Glyph size={13} aria-hidden />
+      {/* Dated before this account was added: the ✓ past purchases wear elsewhere, and no words (owner, 22 Nov 2026). */}
+      {past ? <PastBadge label={account?.subtype === 'credit_card' ? 'Paid off' : 'Balance stays'} testId="past-purchase-badge" /> : null}
+    </span>
+  );
+}
 
 export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
   /** Saved: handed the new asset's account, so a screen may open it. */
@@ -65,15 +93,17 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
   const today = isoDate();
   const [draft, setDraft] = useState<NewAssetDraft>(() => {
     const start = emptyDraft(itemId ?? 'fund', ws.baseCurrency, today);
-    return payWith ? { ...start, buy: { ...start.buy, moneyId: payWith } } : start;
+    return payWith && start.purchases[0] ? { ...start, purchases: [{ ...start.purchases[0], moneyId: payWith }] } : start;
   });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  // New purchase's Paid with sheet, and the day rates typed for its buy — each kept under its own currency.
-  const [paying, setPaying] = useState(false);
-  const [dayRates, setDayRates] = useState<Record<string, string>>({});
+  // Which purchase's Paid with sheet is open, and the day rates typed for each purchase — each under its own currency.
+  const [paying, setPaying] = useState<number | null>(null);
+  const [dayRates, setDayRates] = useState<Record<number, Record<string, string>>>({});
   // A day rate the save could not find: its row is drawn to type it in, as Trade's own form asks one only then.
-  const [missingRates, setMissingRates] = useState<readonly string[]>([]);
+  const [missingRates, setMissingRates] = useState<Record<number, readonly string[]>>({});
+  // Each purchase's set-aside answer, by its place in the list.
+  const [asides, setAsides] = useState<Record<number, AsideState>>({});
   const form = useRef<HTMLFormElement>(null);
   // A fund's or bond's Institution, picked as on its page (owner, 25 Nov 2026): a broker's cash it links to, a place
   // typed by name, or none — and the sheet it is picked in.
@@ -97,47 +127,67 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
   const canType = rawBehaviour.opens === 'holding' && rawBehaviour.orTyped === true;
   const buying = needsPurchases(draft.itemId, draft.typedInstead);
   const legacyCash = draft.itemId === 'cash';
-  const buyingNow = buying && draft.when === 'new';
   const heldItem = item.behaviour.opens === 'holding' && (item.behaviour.assetKind === 'fund' || item.behaviour.assetKind === 'bond');
 
-  // New purchase: what paid, as Trade's Buy offers it — the same list, cards included — and what that asks of the buy.
-  const moneyOptions = tradeMoneyChoices(accounts, 'buy', draft.buy.moneyId);
-  const paidWith = accounts.find((account) => account.id === draft.buy.moneyId);
-  const pay: BuyPayment = { cashCurrency: paidWith?.currency ?? draft.currency, isCard: paidWith?.subtype === 'credit_card' };
-  const needs = tradeRateNeeds(draft.currency, pay.cashCurrency, ws.baseCurrency);
-  // The holding takes the paying account's currency unless it was set by hand, including an account carried in from
-  // Trade, which is only known once the accounts have loaded (`followPayer`).
-  useEffect(() => {
-    if (buyingNow && paidWith) setDraft((current) => followPayer(current, paidWith.currency));
-  }, [buyingNow, paidWith?.currency]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
-   * A new purchase asks one row per day rate its buy needs — two when neither the holding nor what paid is in the base
-   * — each typed under its own currency, so a rate typed for one is never filed as another's (fix round 1). Left
-   * empty, a row's rate is looked up for the day.
+   * One form, no New / Past purchase tabs (owner, 27 Nov 2026): each purchase's Paid with decides. An account pays as
+   * Trade's Buy would; dated before the day that account is counted from (`isPastDefault`, the rule every past purchase
+   * follows), it was bought before the account was added and its balance stays; "Not recorded", no account paid.
    */
-  const rateLabel = (currency: string) => (needs.dayRates.length > 1 ? `${currency} rate to ${ws.baseCurrency}` : `Rate to ${ws.baseCurrency}`);
-  /** The plan Save would send, or null while it cannot be read yet: the buy's set-aside door reads it. */
-  const planned = ((): NewAssetPlan | null => {
+  const payers = draft.purchases.map((purchase) => (paidByAccount(purchase) ? accounts.find((account) => account.id === purchase.moneyId) : undefined));
+  const openingDays = useOpeningDays(payers);
+  const pays: (BuyPayment | undefined)[] = draft.purchases.map((purchase, index) => {
+    const account = payers[index];
+    if (!account) return undefined;
+    let on: string | null = null;
     try {
-      return planNewAsset(draft, today, pay);
+      on = acquiredOn(purchase.on, today).on;
+    } catch {
+      on = null;
+    }
+    return { cashCurrency: account.currency ?? draft.currency, isCard: account.subtype === 'credit_card', past: on !== null && isPastDefault(openingDays.of(account), on) };
+  });
+  // The holding takes the first purchase's account's currency unless it was set by hand, including an account carried
+  // in from Trade, which is only known once the accounts have loaded (`followPayer`).
+  const leadCurrency = buying ? (payers[0]?.currency ?? undefined) : undefined;
+  useEffect(() => {
+    if (leadCurrency) setDraft((current) => followPayer(current, leadCurrency));
+  }, [leadCurrency]);
+  /** What a purchase posts with, its rates and its set-aside door: read while typing, so null until it can be. */
+  const plannedOf = (index: number): PlannedPurchase | null => {
+    try {
+      return planPurchase(draft, index, today, pays[index]);
     } catch {
       return null;
     }
-  })();
-  const buyInput: RecordTradeInput | null = planned?.buy ? { ...planned.buy, accountId: '' } : null;
-  // A buy is a set-aside door, as on Trade: one taking more than is free asks which goal paid.
-  const setAside = useSetAside(buyInput ? tradeDoor(buyInput) : null);
-  const setBuy = (patch: Partial<NewBuyDraft>) => setDraft((current) => ({ ...current, buy: { ...current.buy, ...patch } }));
+  };
+  const needsOf = (index: number) => {
+    const purchase = draft.purchases[index]!;
+    const cash = movesAccount(purchase, pays[index]) ? (pays[index]?.cashCurrency ?? draft.currency) : draft.currency;
+    return tradeRateNeeds(draft.currency, cash, ws.baseCurrency);
+  };
+  /*
+   * A purchase asks one row per day rate it needs — two when neither the holding nor what paid is in the base — each
+   * typed under its own currency, so a rate typed for one is never filed as another's (fix round 1). Paid in the
+   * holding's own currency (or by no account), the day rate is looked up and no row is drawn (owner, 27 Nov 2026), as
+   * Trade asks one only when none is found; a row then shows for it.
+   */
+  const rateLabelOf = (index: number) => (currency: string) => (needsOf(index).dayRates.length > 1 ? `${currency} rate to ${ws.baseCurrency}` : `Rate to ${ws.baseCurrency}`);
+  const setPurchase = (index: number, patch: Partial<PurchaseDraft>) =>
+    setDraft((current) => ({ ...current, purchases: current.purchases.map((row, i) => (i === index ? { ...row, ...patch } : row)) }));
+  // Only the purchases an account pays now ask the set-aside question; they wait on its answer.
+  const moving = draft.purchases.map((purchase, index) => movesAccount(purchase, pays[index]));
+  const asidesReady = moving.every((moves, index) => !moves || asides[index]?.ready === true);
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
     setError(null);
     setBusy(true);
     try {
-      if (!setAside.ready) return;
-      const plan = planNewAsset(draft, today, pay);
+      if (!asidesReady || !openingDays.ready) return;
+      const plan = planNewAsset(draft, today, pays);
       // One rate for the whole opening, as before: typed (parseRate, checked, stored for that day) or resolved for the day.
-      // A new purchase opens nothing against Opening Balances, so it asks none here: its buy's rates come below.
+      // A holding opens nothing against Opening Balances, so it asks none here: its purchases' rates come below.
       const openingRateToBase = await openingRateFor({ database, ws, currency: plan.account.currency, openedOn: plan.rateDate, openingBalanceMinor: plan.rateNeededMinor, typed: draft.openingRate, resolveRates });
       let opened: string | null = null;
       if (plan.person) {
@@ -154,29 +204,18 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
         await household.save([owed.id]);
         opened = owed.id;
       } else if (plan.profile) {
-        // The buy made now, with the rates Trade works out for it (spec §5.2) and the set-aside answer; else the past ones.
-        const trades: OpenAssetInput['trades'] = plan.buy
-          ? [
-              {
-                ...plan.buy,
-                ratesToBase: await tradeRatesForSave({
-                  database, ws, input: { ...plan.buy, accountId: '' }, holdingCurrency: plan.account.currency, cashCurrency: pay.cashCurrency,
-                  needsRate: null, manualRate: '', typedRates: dayRates, resolveRates, where: rateLabel,
-                  onMissing: (currency) => setMissingRates((was) => (was.includes(currency) ? was : [...was, currency])),
-                }),
-                setAside: setAside.choice,
-              },
-            ]
-          : plan.trades.map((trade) => ({
-              kind: 'buy' as const,
-              occurredOn: trade.occurredOn,
-              unitsMicro: trade.unitsMicro,
-              grossMinor: trade.grossMinor,
-              feeMinor: 0,
-              taxMinor: 0,
-              cashAccountId: null,
-              ratesToBase: openingRateToBase === undefined ? undefined : { [plan.account.currency]: openingRateToBase },
-            }));
+        // Each purchase with the rates Trade works out for it (spec §5.2), and, paid from an account now, its set-aside answer.
+        const trades: OpenAssetInput['trades'][number][] = [];
+        for (const planned of plan.trades) {
+          const ratesToBase = await tradeRatesForSave({
+            database, ws, input: { ...planned.input, accountId: '' }, holdingCurrency: plan.account.currency, cashCurrency: planned.cashCurrency,
+            needsRate: null, manualRate: '', typedRates: dayRates[planned.index] ?? {}, resolveRates, where: rateLabelOf(planned.index),
+            onMissing: (currency) => setMissingRates((was) => ({ ...was, [planned.index]: [...(was[planned.index] ?? []).filter((c) => c !== currency), currency] })),
+          });
+          trades.push({ ...planned.input, ratesToBase, ...(planned.input.cashAccountId ? { setAside: asides[planned.index]?.choice ?? null } : {}) });
+        }
+        // Oldest first, as a holding's buys are kept.
+        trades.sort((a, b) => (a.occurredOn < b.occurredOn ? -1 : a.occurredOn > b.occurredOn ? 1 : 0));
         // All or nothing: a buy that cannot be recorded leaves no half-made holding behind.
         const asset = await openAsset(database, ws, {
           account: {
@@ -213,15 +252,13 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
   const chosenBehaviour = chosenItem(draft.itemId, draft.typedInstead).behaviour;
   const byPar = chosenBehaviour.opens === 'holding' && chosenBehaviour.valuedBy === 'face';
   // Ready once it has a name and, where a year is asked, a year: the rest is optional or checked on save.
-  // A new purchase also waits on the set-aside question, when its buy asks one.
-  const ready = draft.name.trim() !== '' && (!(estimated || legacyCash) || draft.acquired.year.trim() !== '') && setAside.ready;
+  // A purchase paid from an account also waits on its set-aside question, and every purchase on its account's start day.
+  const ready = draft.name.trim() !== '' && (!(estimated || legacyCash) || draft.acquired.year.trim() !== '') && (!buying || (asidesReady && openingDays.ready));
   useEffect(() => {
     // `requestSubmit` rather than calling `submit` straight: the browser still checks `required` first.
     onConfirm?.({ disabled: busy || !ready, run: () => form.current?.requestSubmit() });
   }, [busy, ready, onConfirm]);
   useEffect(() => () => onConfirm?.(null), [onConfirm]);
-  const setPurchase = (index: number, patch: Partial<PurchaseDraft>) =>
-    change({ purchases: draft.purchases.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
   /** The currency's symbol tapped: set by hand, so it no longer follows the account that pays. */
   const setCurrency = (currency: string) => change({ currency, currencyByHand: true });
 
@@ -242,24 +279,23 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
       />
     ) : null;
 
-  /*
-   * Paid in the holding's own currency, its day rate is looked up and no row is drawn (owner, 27 Nov 2026), as Trade
-   * asks one only when none is found; a row then shows for it. Paid in another, each rate it needs is asked, as before.
-   */
-  const shownRates = needs.charged ? needs.dayRates : needs.dayRates.filter((currency) => missingRates.includes(currency) || (dayRates[currency] ?? '') !== '');
-  const newRateRows = buyingNow
-    ? shownRates.map((currency) => (
-        <TextRow
-          key={currency}
-          label={rateLabel(currency)}
-          hint={ratePreview(dayRates[currency] ?? '', currency, ws.baseCurrency) ?? `What one ${currency} was worth that day. Left empty, it is looked up.`}
-          value={dayRates[currency] ?? ''}
-          onChange={(e) => setDayRates((typed) => ({ ...typed, [currency]: e.target.value }))}
-          inputMode="decimal"
-          placeholder="Rate"
-        />
-      ))
-    : null;
+  /** A purchase's day-rate rows: every one it needs when what paid is in another currency, else only one not found. */
+  const rateRowsOf = (index: number) => {
+    const needs = needsOf(index);
+    const typed = dayRates[index] ?? {};
+    const shown = needs.charged ? needs.dayRates : needs.dayRates.filter((currency) => (missingRates[index] ?? []).includes(currency) || (typed[currency] ?? '') !== '');
+    return shown.map((currency) => (
+      <TextRow
+        key={currency}
+        label={rateLabelOf(index)(currency)}
+        hint={ratePreview(typed[currency] ?? '', currency, ws.baseCurrency) ?? `What one ${currency} was worth that day. Left empty, it is looked up.`}
+        value={typed[currency] ?? ''}
+        onChange={(e) => setDayRates((was) => ({ ...was, [index]: { ...(was[index] ?? {}), [currency]: e.target.value } }))}
+        inputMode="decimal"
+        placeholder="Rate"
+      />
+    ));
+  };
 
   /* No note under a chosen kind: how it is valued showed in the form as words like "par value × price" that only
      got in the way. Only the open picker, before a kind is chosen, says what choosing one does. */
@@ -327,99 +363,79 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
         </InsetGroup>
       )}
 
+      {buying &&
+        draft.purchases.map((purchase, index) => {
+          const pay = pays[index];
+          const payer = payers[index];
+          const moves = moving[index] === true;
+          const card = moves && pay?.isCard === true;
+          const needs = needsOf(index);
+          const planned = moves ? plannedOf(index) : null;
+          return (
+            <div key={index}>
+              {/* One group a purchase (owner, 27 Nov 2026): Paid with says whether an account pays — no tabs, no footer. */}
+              <InsetGroup header={index === 0 ? 'Purchase' : `Purchase ${index + 1}`} footer={card ? 'Paid with a card: the card owes it now; paying the card later is a transfer.' : undefined}>
+                <AcquiredRow label="Date" value={purchase.on} onChange={(on) => setPurchase(index, { on })} />
+                {/* What pays comes before the figures: its currency is the one they are typed in. */}
+                <PickerRow
+                  label="Paid with"
+                  value={purchase.moneyId === NOT_RECORDED ? 'Not recorded' : (payer?.name ?? null)}
+                  placeholder="Account"
+                  lead={purchase.moneyId === NOT_RECORDED || payer ? <PayerGlyph account={payer} past={pay?.past === true} /> : undefined}
+                  onOpen={() => setPaying(index)}
+                  testId={`paid-with-${index}`}
+                />
+                {/* A fund tracked by money is bought by amount: its units only if the fund app shows them. */}
+                <TextRow
+                  label={byMoney ? 'Units' : byPar ? 'Par value' : 'How much'}
+                  value={purchase.units}
+                  inputMode="decimal"
+                  placeholder={byMoney ? 'Optional' : byPar ? 'Amount' : 'Quantity'}
+                  suffix={item.behaviour.opens === 'holding' && item.behaviour.unitKind === 'grams' ? 'g' : undefined}
+                  info={byPar ? 'Usually the same as the purchase value; it differs when bought on the secondary market.' : undefined}
+                  onChange={(e) => setPurchase(index, { units: e.target.value })}
+                />
+                {/* Before fees, as Trade asks it: the fee has a row of its own. One currency per holding: the first
+                    purchase sets it, the rest only say it. */}
+                <MoneyRow
+                  label={byMoney ? 'Amount' : byPar ? 'Purchase value' : 'Cost'}
+                  value={purchase.cost}
+                  onChange={(cost) => setPurchase(index, { cost })}
+                  currency={draft.currency}
+                  base={ws.baseCurrency}
+                  onCurrency={index === 0 ? setCurrency : undefined}
+                />
+                <MoneyRow label="Fee" value={purchase.fee} onChange={(fee) => setPurchase(index, { fee })} currency={draft.currency} placeholder="None" />
+                {moves && needs.charged && pay ? (
+                  <MoneyRow
+                    label={`Charged in ${pay.cashCurrency}`}
+                    value={purchase.charged}
+                    onChange={(charged) => setPurchase(index, { charged })}
+                    currency={pay.cashCurrency}
+                    placeholder="Amount"
+                  />
+                ) : null}
+                {rateRowsOf(index)}
+              </InsetGroup>
+              <CardPointsBox details={{ draft: purchase, change: (patch) => setPurchase(index, patch) }} accounts={accounts} show={card} />
+              {moves ? (
+                <PurchaseSetAside
+                  door={planned ? tradeDoor({ ...planned.input }) : null}
+                  onState={(state) => setAsides((was) => ({ ...was, [index]: state }))}
+                />
+              ) : null}
+            </div>
+          );
+        })}
       {buying && (
-        /* New purchase records the buy made now, paid from an account, as Trade's Buy would; Past purchase is what was
-           owned before, which moves no account (owner, 13 Nov 2026). */
-        <div className="px-[4px] pb-[12px]">
-          <SegmentedControl
-            label="New or past purchase"
-            segments={WHEN_SEGMENTS}
-            value={draft.when}
-            onChange={(key) => change({ when: key as PurchaseWhen })}
-            className="w-full"
+        <InsetGroup>
+          {/* A later purchase starts paid with what the one above it was, so several old ones are quick to add. */}
+          <InsetRow
+            title="Add another purchase"
+            action
+            onClick={() => change({ purchases: [...draft.purchases, emptyPurchase(today, draft.purchases.at(-1)?.moneyId ?? '')] })}
           />
-        </div>
-      )}
-
-      {buyingNow && (
-        <>
-          <InsetGroup header="Purchase" footer={pay.isCard ? 'Paid with a card: the card owes it now; paying the card later is a transfer.' : undefined}>
-            <TextRow label="Date" type="date" value={draft.buy.on} max={today} onChange={(e) => setBuy({ on: e.target.value })} />
-            {/* What pays comes before the figures: its currency is the one they are typed in. */}
-            <PickerRow label="Payment method" value={paidWith?.name ?? null} placeholder="Account" onOpen={() => setPaying(true)} />
-            <TextRow
-              label={byMoney ? 'Units' : byPar ? 'Par value' : 'How much'}
-              value={draft.buy.units}
-              inputMode="decimal"
-              placeholder={byMoney ? 'Optional' : byPar ? 'Amount' : 'Quantity'}
-              suffix={item.behaviour.opens === 'holding' && item.behaviour.unitKind === 'grams' ? 'g' : undefined}
-              info={byPar ? 'Usually the same as the purchase value; it differs when bought on the secondary market.' : undefined}
-              onChange={(e) => setBuy({ units: e.target.value })}
-            />
-            {/* Before fees, as Trade asks it: the fee has a row of its own. */}
-            <MoneyRow
-              label={byMoney ? 'Amount' : byPar ? 'Purchase value' : 'Cost'}
-              value={draft.buy.cost}
-              onChange={(cost) => setBuy({ cost })}
-              currency={draft.currency}
-              base={ws.baseCurrency}
-              onCurrency={(currency) => {
-                setBuy({ charged: '' });
-                setCurrency(currency);
-              }}
-            />
-            <MoneyRow label="Fee" value={draft.buy.fee} onChange={(fee) => setBuy({ fee })} currency={draft.currency} placeholder="None" />
-            {needs.charged && paidWith ? (
-              <MoneyRow
-                label={`Charged in ${pay.cashCurrency}`}
-                value={draft.buy.charged}
-                onChange={(charged) => setBuy({ charged })}
-                currency={pay.cashCurrency}
-                placeholder="Amount"
-              />
-            ) : null}
-            {newRateRows}
-          </InsetGroup>
-          <CardPointsBox details={{ draft: draft.buy, change: setBuy }} accounts={accounts} show={pay.isCard} />
-          {setAside.node}
-        </>
-      )}
-
-      {buying && !buyingNow && (
-        <>
-          {draft.purchases.map((purchase, index) => (
-            <InsetGroup
-              key={index}
-              header={index === 0 ? 'Past purchase' : `Purchase ${index + 1}`}
-              footer={index === draft.purchases.length - 1 ? "Bought earlier, so no account's balance moves." : undefined}
-            >
-              <AcquiredRow label="Bought" value={purchase.on} onChange={(on) => setPurchase(index, { on })} />
-              {/* A fund tracked by money is bought by amount: its units only if the fund app shows them. */}
-              <TextRow
-                label={byMoney ? 'Units' : byPar ? 'Par value' : 'How much'}
-                value={purchase.units}
-                inputMode="decimal"
-                placeholder={byMoney ? 'Optional' : byPar ? 'Amount' : 'Quantity'}
-                suffix={item.behaviour.opens === 'holding' && item.behaviour.unitKind === 'grams' ? 'g' : undefined}
-                info={byPar ? 'Usually the same as the purchase value; it differs when bought on the secondary market.' : undefined}
-                onChange={(e) => setPurchase(index, { units: e.target.value })}
-              />
-              {/* One currency per holding: the first purchase sets it, the rest only say it. */}
-              <MoneyRow
-                label={byMoney ? 'Amount' : byPar ? 'Purchase value' : 'Total cost'}
-                value={purchase.cost}
-                onChange={(cost) => setPurchase(index, { cost })}
-                currency={draft.currency}
-                base={ws.baseCurrency}
-                onCurrency={index === 0 ? setCurrency : undefined}
-              />
-              {index === 0 ? rateRow : null}
-            </InsetGroup>
-          ))}
-          <InsetGroup>
-            <InsetRow title="Add another purchase" action onClick={() => change({ purchases: [...draft.purchases, emptyPurchase()] })} />
-          </InsetGroup>
-        </>
+        </InsetGroup>
       )}
 
       {/* Money owed leads with the person: what it is worth is whatever the ledger says they still owe. */}
@@ -457,26 +473,28 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
           onPick={(choice) => {
             setPickingPlace(false);
             setHeld(choice);
-            // A broker's cash picked is where a new purchase is paid from, unless an account was already picked. It is
+            // A broker's cash picked is where the first purchase is paid from, unless Paid with already says. It is
             // offered then even when it is not kept for spending, as an account already chosen always is (`canPayWith`).
-            if (choice && 'accountId' in choice && !draft.buy.moneyId) {
-              setBuy({ moneyId: choice.accountId, charged: '', spendCategoryId: '', mcc: '' });
+            if (choice && 'accountId' in choice && draft.purchases[0] && !draft.purchases[0].moneyId) {
+              setPurchase(0, { moneyId: choice.accountId, charged: '', spendCategoryId: '', mcc: '' });
             }
           }}
           onClose={() => setPickingPlace(false)}
         />
       )}
-      {paying && (
+      {paying !== null && draft.purchases[paying] && (
         <PaymentSheet
-          title="Payment method"
-          options={moneyOptions}
+          title="Paid with"
+          options={tradeMoneyChoices(accounts, 'buy', draft.purchases[paying].moneyId)}
           accounts={accounts}
-          chosenAccountId={draft.buy.moneyId}
+          chosenAccountId={draft.purchases[paying].moneyId}
           // Another account starts its charged figure and its card facts over, as Trade's Paid with does.
           onPick={(option) => {
-            setBuy({ moneyId: option.accountId, charged: '', ...(accounts.find((a) => a.id === option.accountId)?.subtype === 'credit_card' ? {} : { spendCategoryId: '', mcc: '' }) });
+            setPurchase(paying, { moneyId: option.accountId, charged: '', ...(accounts.find((a) => a.id === option.accountId)?.subtype === 'credit_card' ? {} : { spendCategoryId: '', mcc: '' }) });
           }}
-          onClose={() => setPaying(false)}
+          // No account paid: owned long ago, a gift, an inheritance.
+          notRecorded={{ chosen: draft.purchases[paying].moneyId === NOT_RECORDED, onPick: () => setPurchase(paying, { moneyId: NOT_RECORDED, charged: '', spendCategoryId: '', mcc: '' }) }}
+          onClose={() => setPaying(null)}
         />
       )}
     </form>

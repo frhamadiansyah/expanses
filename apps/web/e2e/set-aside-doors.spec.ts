@@ -3,7 +3,7 @@ import { openLoan, personRow } from './people';
 import { openAccount, openAccountHistory, openCard, walletCard } from './accounts';
 import { cardPage, chooseCardPayFrom, openCardPay, openStatementPay, saveCardTerms, showCardBack } from './card-section';
 import { addForm, choosePayment, saveButton, chooseGoal, setPaidOff } from './add-transaction';
-import { openNewAsset, fillDay, pastPurchase } from './add-asset';
+import { openNewAsset, fillDay, notRecorded } from './add-asset';
 import { openDrawers } from './drawers';
 import { addBill, addMoneyAccount, goalCard, jeniusWithTwoGoals, openAccountPage, openExpense, typeAmount } from './set-aside';
 import { openShortTrade, openTradeDetails, pickTradeCash, recordShortTrade, shortTrade } from './trades';
@@ -336,10 +336,10 @@ test('paying Budi back from Jenius asks; the loan came into another account', as
 async function addGold(page: Page) {
   await openNewAsset(page, 'Gold bullion');
   await page.getByLabel('Name', { exact: true }).pressSequentially('Antam gold bars');
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2026-03-09');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2026-03-09');
   await page.getByLabel('How much').pressSequentially('10');
-  await page.getByLabel('Total cost', { exact: true }).pressSequentially('18600000');
+  await page.getByLabel('Cost', { exact: true }).pressSequentially('18600000');
   // Paid from Opening Balances: nothing left Jenius, so nothing is asked.
   await expect(page.getByText(/more than is free/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Add asset' }).last().click();
