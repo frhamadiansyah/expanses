@@ -4,6 +4,7 @@ import {
   APART_KEY,
   categoryKey,
   compactMinor,
+  INVESTMENTS_KEY,
   isEmptyFlow,
   NOT_SPENT_KEY,
   OTHER_INCOME_KEY,
@@ -12,6 +13,8 @@ import {
   type OverviewFlow,
   overviewFlow,
   partKey,
+  ROLLOVER_KEY,
+  SAVINGS_KEY,
   sourceKey,
 } from './money-flow';
 
@@ -42,7 +45,7 @@ function expectFullColumns(flow: OverviewFlow) {
   expect(columnTotal(flow, 0)).toBe(flow.totalMinor);
   expect(columnTotal(flow, 1) + flow.notSpentMinor).toBe(flow.totalMinor);
   expect(columnTotal(flow, 2)).toBe(flow.totalMinor);
-  expect(flow.totalMinor).toBe(Math.max(flow.incomeMinor, flow.spentMinor + flow.apartMinor));
+  expect(flow.totalMinor).toBe(Math.max(flow.incomeMinor, flow.spentMinor + flow.apartMinor) + flow.rolloverMinor);
   // Every bar sends out what it is and takes in what it is.
   for (const each of flow.columns[0]) expect(linksOutOf(flow, each.key)).toBe(each.amountMinor);
   for (const each of flow.columns[1]) {
@@ -207,6 +210,116 @@ describe('overviewFlow', () => {
     expect(node(flow, categoryKey('back'))).toBeUndefined();
     expect(flow.spentMinor).toBe(5_500_000);
     expect(isEmptyFlow(overviewFlow([], [], null, { topCategories: 5 }))).toBe(true);
+  });
+});
+
+describe('overviewFlow: Savings and Investments out of Not spent', () => {
+  // The month above leaves Rp 9.500.000 not spent.
+  const opts = (savingsMinor: number, investmentsMinor: number) => ({ topCategories: 5, putAway: { savingsMinor, investmentsMinor } });
+
+  it('splits Savings and Investments out of Not spent, fed from Debts & savings after its categories', () => {
+    const flow = overviewFlow(pay, month, null, opts(2_000_000, 5_000_000));
+    expect(flow.columns[2].map((each) => each.name)).toEqual(['Home loan', 'Household', 'Utilities', 'Food & beverage', 'Insurance', 'Others', 'Savings', 'Investments', 'Not spent']);
+    expect(node(flow, SAVINGS_KEY)).toMatchObject({ amountMinor: 2_000_000, kind: 'savings' });
+    expect(node(flow, INVESTMENTS_KEY)).toMatchObject({ amountMinor: 5_000_000, kind: 'investments' });
+    expect(flow.notSpentMinor).toBe(2_500_000);
+    // Debts & savings is what was spent under the mark and what was put away.
+    expect(node(flow, partKey('debtsSavings'))!.amountMinor).toBe(1_200_000 + 7_000_000);
+    const fromDebts = flow.links.filter((link) => link.source === partKey('debtsSavings')).map((link) => [link.target, link.amountMinor]);
+    expect(fromDebts).toEqual([
+      [categoryKey('insurance'), 1_200_000],
+      [SAVINGS_KEY, 2_000_000],
+      [INVESTMENTS_KEY, 5_000_000],
+    ]);
+    expect(node(flow, ROLLOVER_KEY)).toBeUndefined();
+    expect(flow.rolloverMinor).toBe(0);
+    expectFullColumns(flow);
+  });
+
+  it('gives each a share of the income, Debts & savings and Not spent still adding up to Income page 2\'s 40%', () => {
+    const flow = overviewFlow(pay, month, null, opts(2_650_000, 5_300_000));
+    expect(node(flow, SAVINGS_KEY)!.percent).toBe('10%');
+    expect(node(flow, INVESTMENTS_KEY)!.percent).toBe('20%');
+    expect(node(flow, partKey('debtsSavings'))!.percent).toBe('35%');
+    expect(node(flow, NOT_SPENT_KEY)!.percent).toBe('5%');
+  });
+
+  it('owner case: Rp 3.000.000 into savings and a Rp 2.000.000 bill paid from it is Savings 1.000.000, the bill in its category', () => {
+    // The query nets the savings account (into 3.000.000, out 2.000.000); the bill is a category like any other.
+    const withBill = [...month, { key: 'bills', name: 'Electricity', parts: { essential: 2_000_000 }, categoryId: 'bills' }];
+    const flow = overviewFlow(pay, withBill, null, opts(1_000_000, 0));
+    expect(node(flow, SAVINGS_KEY)!.amountMinor).toBe(1_000_000);
+    expect(node(flow, categoryKey('bills'))?.amountMinor ?? node(flow, OTHERS_KEY)!.amountMinor).toBeGreaterThanOrEqual(2_000_000);
+    expect(flow.spentMinor).toBe(19_000_000);
+    expect(flow.notSpentMinor).toBe(26_500_000 - 19_000_000 - 1_000_000);
+    expect(node(flow, INVESTMENTS_KEY)).toBeUndefined();
+    expectFullColumns(flow);
+  });
+
+  it('draws nothing for nought: no Savings, no Investments, Not spent as before', () => {
+    const flow = overviewFlow(pay, month, null, opts(0, 0));
+    expect(node(flow, SAVINGS_KEY)).toBeUndefined();
+    expect(node(flow, INVESTMENTS_KEY)).toBeUndefined();
+    expect(flow.notSpentMinor).toBe(9_500_000);
+    expect(flow).toEqual(overviewFlow(pay, month, null, { topCategories: 5 }));
+  });
+
+  it('puts away exactly what was left: no Not spent and no Rollover', () => {
+    const flow = overviewFlow(pay, month, null, opts(4_500_000, 5_000_000));
+    expect(node(flow, NOT_SPENT_KEY)).toBeUndefined();
+    expect(node(flow, ROLLOVER_KEY)).toBeUndefined();
+    expectFullColumns(flow);
+  });
+
+  it('draws Savings and Investments whole beyond what was left: a grey Rollover source feeds Debts & savings the rest', () => {
+    // Rp 9.500.000 left; Rp 6.000.000 saved and Rp 8.000.000 bought: Rp 4.500.000 came from earlier periods.
+    const flow = overviewFlow(pay, month, null, opts(6_000_000, 8_000_000));
+    expect(flow.rolloverMinor).toBe(4_500_000);
+    expect(flow.notSpentMinor).toBe(0);
+    expect(node(flow, NOT_SPENT_KEY)).toBeUndefined();
+    expect(flow.columns[0].map((each) => [each.key, each.name, each.kind])).toEqual([
+      [sourceKey('salary'), 'Salary', 'source'],
+      [sourceKey('freelance'), 'Freelance', 'source'],
+      [ROLLOVER_KEY, 'Rollover', 'rollover'],
+    ]);
+    expect(node(flow, SAVINGS_KEY)!.amountMinor).toBe(6_000_000);
+    expect(node(flow, INVESTMENTS_KEY)!.amountMinor).toBe(8_000_000);
+    // Rollover runs into Debts & savings and nowhere else.
+    expect(flow.links.filter((link) => link.source === ROLLOVER_KEY)).toEqual([{ source: ROLLOVER_KEY, target: partKey('debtsSavings'), amountMinor: 4_500_000 }]);
+    expect(flow.totalMinor).toBe(26_500_000 + 4_500_000);
+    expectFullColumns(flow);
+    // The shares are of this period's income: Debts & savings is what the income left, at most.
+    expect(node(flow, partKey('debtsSavings'))!.percent).toBe('40%');
+  });
+
+  it('feeds Rollover into Debts & savings only, even with events apart below it', () => {
+    const flow = overviewFlow(pay, month, { label: 'Bali trip', amountMinor: 4_000_000 }, opts(3_000_000, 4_000_000));
+    // Rp 5.500.000 left after the trip; Rp 7.000.000 put away.
+    expect(flow.rolloverMinor).toBe(1_500_000);
+    expect(flow.columns[2].slice(-3).map((each) => each.key)).toEqual([SAVINGS_KEY, INVESTMENTS_KEY, APART_END_KEY]);
+    expect(flow.links.filter((link) => link.source === ROLLOVER_KEY).map((link) => link.target)).toEqual([partKey('debtsSavings')]);
+    expect(linksInto(flow, APART_KEY)).toBe(4_000_000);
+    expect(flow.links.filter((link) => link.target === APART_KEY).every((link) => link.source !== ROLLOVER_KEY)).toBe(true);
+    expectFullColumns(flow);
+  });
+
+  it('overspent and put away: Overspent covers the spending, Rollover all of what was put away', () => {
+    const flow = overviewFlow([{ key: 'salary', name: 'Salary', amountMinor: 10_000_000 }], month, null, opts(1_000_000, 2_000_000));
+    expect(flow.overMinor).toBe(7_000_000);
+    expect(flow.rolloverMinor).toBe(3_000_000);
+    expect(flow.columns[0].map((each) => each.key)).toEqual([sourceKey('salary'), OVER_KEY, ROLLOVER_KEY]);
+    expectFullColumns(flow);
+    const shares = flow.columns[1].filter((each) => each.kind === 'part').map((each) => Number(each.percent!.replace('%', '')));
+    expect(shares.reduce((a, b) => a + b, 0)).toBe(100);
+  });
+
+  it('draws a month with nothing but a buy: all of it Rollover', () => {
+    const flow = overviewFlow([], [], null, opts(0, 5_000_000));
+    expect(isEmptyFlow(flow)).toBe(false);
+    expect(flow.columns[0].map((each) => each.key)).toEqual([ROLLOVER_KEY]);
+    expect(flow.columns[1].map((each) => each.key)).toEqual([partKey('debtsSavings')]);
+    expect(flow.columns[2].map((each) => each.key)).toEqual([INVESTMENTS_KEY]);
+    expectFullColumns(flow);
   });
 });
 

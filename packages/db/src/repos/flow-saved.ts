@@ -1,0 +1,229 @@
+import { addMonths, isoDate, monthPeriod, periodMonthOf } from '@expanses/core';
+import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import type { WorkspaceContext } from '../context';
+import type { Database } from '../database';
+import { accounts, entries, transactions } from '../schema';
+import { assetProfiles, investmentTrades } from '../schema-assets';
+import { goalContributions } from '../schema-budget';
+import { goalDraws } from '../schema-goals';
+import { bookMoneyFor, type Unconverted } from './book-currency';
+import { listBudgets } from './budgets';
+import { eventOnlyExists, notEventOnly } from './event-only';
+import { monthStartFor } from './month-start';
+import { setAsideTablesExist } from './set-aside-tx';
+import { budgetFundColumnsExist } from './share-tables';
+
+/*
+ * Where money that was not spent went (Cashflow › Overview's money flow, owner 28 Nov 2026, mockup c): Savings — moved
+ * into a savings account or a time deposit, or reserved for a goal or a sinking fund — and Investments — things bought, less things sold.
+ * Read beside `periodFlows`, never inside it: its put-away figure mixes loan principal and broker cash in, which the
+ * flow already shows in a category or leaves as cash.
+ */
+
+/** A savings pot: still cash, but put away. A broker's cash and a holding are not: money there is counted when bought. */
+const SAVINGS_SUBTYPES = ['savings', 'time_deposit'];
+/** Everyday money: where a reserve (a goal's set-aside, a sinking fund's mark) is the only sign the money was put away. */
+const EVERYDAY_SUBTYPES = ['cash', 'bank', 'ewallet', 'emoney', 'other_cash'];
+/** How many of the period's months a sinking fund is read for, most recent first: a year is twelve. */
+const MAX_FUND_MONTHS = 12;
+
+export interface SavedAndInvested {
+  /**
+   * Money put away in the period, net, never below nought: what came into savings accounts and time deposits less what
+   * left them (spending paid from them, moves out to everyday accounts, a buy paid from them), plus the net change in
+   * what is reserved on everyday accounts for goals and for budgets' sinking funds. A move between two savings
+   * accounts, and a reserve that moved with its money into a savings account, count nothing.
+   */
+  savingsMinor: number;
+  /** What made up `savingsMinor` before it was held at nought (each may be below nought). */
+  savingsParts: { intoSavingsMinor: number; goalReservesMinor: number; fundReservesMinor: number };
+  /**
+   * What was bought in the period (bonds, shares, funds, gold…, its fee and tax included, goal or no goal) less what
+   * sales brought back to cash, never below nought.
+   */
+  investmentsMinor: number;
+  investmentParts: { boughtMinor: number; soldMinor: number };
+  currency: string;
+  missing: Unconverted[];
+}
+
+/**
+ * Savings and Investments over a period, in the open workspace's currency, as the Overview's flow reads them. The same
+ * workspace and period as every other figure of the flow; amounts converted on their own day, as the rest of it is.
+ */
+export async function savedAndInvestedIn(database: Database, ws: WorkspaceContext, range: { from: string; to: string }, opts: { today?: string } = {}): Promise<SavedAndInvested> {
+  const money = await bookMoneyFor(database, ws, { foreign: true });
+  // An amount kept in an account's own money (a set-aside, a buy): converted on its day when that is not the read one.
+  const readIn = (amountMinor: number, currency: string | null, onDate: string): number => {
+    if (!currency || currency === money.currency) return amountMinor;
+    return money.convertForeign!(amountMinor, currency, onDate) ?? 0;
+  };
+
+  const own = await database.db
+    .select({ id: accounts.id, kind: accounts.kind, subtype: accounts.subtype, currency: accounts.currency })
+    .from(accounts)
+    .where(eq(accounts.workspaceId, ws.workspaceId));
+  const invest = new Set(
+    (await database.db.select({ accountId: assetProfiles.accountId, planGroup: assetProfiles.planGroup }).from(assetProfiles).where(eq(assetProfiles.workspaceId, ws.workspaceId)))
+      .filter((profile) => profile.planGroup === 'invest')
+      .map((profile) => profile.accountId),
+  );
+  const byId = new Map(own.map((account) => [account.id, account]));
+  const isSavings = (id: string) => {
+    const account = byId.get(id);
+    return !!account && account.kind === 'asset' && SAVINGS_SUBTYPES.includes(account.subtype) && !invest.has(id);
+  };
+  const isEveryday = (id: string) => {
+    const account = byId.get(id);
+    return !!account && account.kind === 'asset' && EVERYDAY_SUBTYPES.includes(account.subtype) && !invest.has(id);
+  };
+
+  // ── Into savings accounts, net ────────────────────────────────────────────────────────────────────────────────
+  const eventOnly = await eventOnlyExists(database.db);
+  const rows = await database.db
+    .select({
+      transactionId: entries.transactionId,
+      accountId: entries.accountId,
+      amountMinor: entries.amountMinor,
+      currency: entries.currency,
+      amountBaseMinor: entries.amountBaseMinor,
+      kind: accounts.kind,
+      subtype: accounts.subtype,
+      occurredOn: transactions.occurredOn,
+    })
+    .from(entries)
+    .innerJoin(transactions, eq(entries.transactionId, transactions.id))
+    .innerJoin(accounts, eq(entries.accountId, accounts.id))
+    .where(
+      and(
+        eq(entries.workspaceId, ws.workspaceId),
+        eq(transactions.status, 'posted'),
+        gte(transactions.occurredOn, range.from),
+        lte(transactions.occurredOn, range.to),
+        ...(eventOnly ? [notEventOnly(transactions.id)] : []),
+      ),
+    );
+  const trades = await database.db
+    .select({
+      transactionId: investmentTrades.transactionId,
+      kind: investmentTrades.kind,
+      accountId: investmentTrades.accountId,
+      cashAccountId: investmentTrades.cashAccountId,
+      occurredOn: investmentTrades.occurredOn,
+      grossMinor: investmentTrades.grossMinor,
+      feeMinor: investmentTrades.feeMinor,
+      taxMinor: investmentTrades.taxMinor,
+    })
+    .from(investmentTrades)
+    .where(and(eq(investmentTrades.workspaceId, ws.workspaceId), eq(investmentTrades.status, 'active'), gte(investmentTrades.occurredOn, range.from), lte(investmentTrades.occurredOn, range.to)));
+  const perTransaction = new Map<string, { savingsMinor: number; leftOut: boolean }>();
+  for (const row of rows) {
+    const roll = perTransaction.get(row.transactionId) ?? { savingsMinor: 0, leftOut: false };
+    // An opening balance or a correction (equity) is no money moving, and a loan or a payable taken out is borrowed money.
+    if (row.kind === 'equity') roll.leftOut = true;
+    if (row.kind === 'liability' && (row.subtype === 'loan' || row.subtype === 'payable') && row.amountBaseMinor < 0) roll.leftOut = true;
+    if (isSavings(row.accountId)) {
+      roll.savingsMinor += (money.converts ? money.convert(row.amountMinor, row.currency, row.occurredOn) : row.amountBaseMinor) ?? 0;
+    }
+    perTransaction.set(row.transactionId, roll);
+  }
+  let intoSavingsMinor = 0;
+  for (const [transactionId, roll] of perTransaction) if (!roll.leftOut) intoSavingsMinor += roll.savingsMinor;
+
+  // ── Reserved on everyday accounts for goals, net ───────────────────────────────────────────────────────────────
+  // A reserve on a savings account is already in the move that brought the money there; one on broker cash or a holding
+  // is counted when bought. On an everyday account it is the only sign the money was put away.
+  let goalReservesMinor = 0;
+  const reserve = (accountId: string | null, amountMinor: number, onDate: string) => {
+    if (!accountId || !isEveryday(accountId) || amountMinor === 0) return;
+    goalReservesMinor += readIn(amountMinor, byId.get(accountId)?.currency ?? null, onDate);
+  };
+  // Set aside by hand, taken back, moved between goals, a goal's month done.
+  const changes = await database.db
+    .select({ accountId: goalContributions.accountId, deltaMinor: goalContributions.deltaMinor, occurredOn: goalContributions.occurredOn })
+    .from(goalContributions)
+    .where(and(eq(goalContributions.workspaceId, ws.workspaceId), gte(goalContributions.occurredOn, range.from), lte(goalContributions.occurredOn, range.to)));
+  for (const change of changes) reserve(change.accountId, change.deltaMinor, change.occurredOn);
+  if (await setAsideTablesExist(database.db)) {
+    // Spent from (what it was for), moved off with the money (a tagged transfer, a buy), or moved on to another account.
+    // A borrow leaves the promise standing until it is paid back, so it changes nothing here.
+    const draws = await database.db
+      .select({ accountId: goalDraws.accountId, intent: goalDraws.intent, amountMinor: goalDraws.amountMinor, toAccountId: goalDraws.toAccountId, toAmountMinor: goalDraws.toAmountMinor, occurredOn: goalDraws.occurredOn })
+      .from(goalDraws)
+      .innerJoin(transactions, eq(goalDraws.transactionId, transactions.id))
+      .where(and(eq(goalDraws.workspaceId, ws.workspaceId), eq(transactions.status, 'posted'), inArray(goalDraws.intent, ['spend', 'move']), gte(goalDraws.occurredOn, range.from), lte(goalDraws.occurredOn, range.to)));
+    for (const draw of draws) {
+      reserve(draw.accountId, -draw.amountMinor, draw.occurredOn);
+      if (draw.intent === 'move' && draw.toAccountId) reserve(draw.toAccountId, draw.toAmountMinor ?? 0, draw.occurredOn);
+    }
+  }
+  // A transfer tagged to a goal sets what landed aside on its destination.
+  const arrivals = await database.db
+    .select({ accountId: entries.accountId, amountMinor: entries.amountMinor, occurredOn: transactions.occurredOn })
+    .from(entries)
+    .innerJoin(transactions, eq(entries.transactionId, transactions.id))
+    .where(
+      and(
+        eq(entries.workspaceId, ws.workspaceId),
+        eq(transactions.status, 'posted'),
+        sql`${transactions.goalId} is not null`,
+        sql`${entries.amountMinor} > 0`,
+        gte(transactions.occurredOn, range.from),
+        lte(transactions.occurredOn, range.to),
+      ),
+    );
+  for (const arrival of arrivals) reserve(arrival.accountId, arrival.amountMinor, arrival.occurredOn);
+
+  // ── Budgets' sinking funds (0140), net ─────────────────────────────────────────────────────────────────────────
+  // Each whole month of the period up to today: the month's mark less what the fund paid in it, for a fund marked on an
+  // everyday account (one in a savings account is in the money moved there).
+  let fundReservesMinor = 0;
+  if (await budgetFundColumnsExist(database.db)) {
+    const startDay = await monthStartFor(database, ws);
+    const today = opts.today ?? isoDate();
+    const months: string[] = [];
+    for (let month = periodMonthOf(range.to < today ? range.to : today, startDay); months.length < MAX_FUND_MONTHS; month = addMonths(month, -1)) {
+      const { from, to } = monthPeriod(month, startDay);
+      if (from < range.from) break;
+      // A month the period ends inside (a week, two chosen dates) has not been read whole: its mark is left out.
+      if (to <= range.to) months.push(month);
+    }
+    for (const month of months) {
+      for (const budget of await listBudgets(database, ws, month)) {
+        for (const amount of budget.amounts) {
+          const read = amount.fundRead?.month;
+          if (!read || !amount.fund || !isEveryday(amount.fund.accountId)) continue;
+          if ((byId.get(amount.fund.accountId)?.currency ?? money.currency) !== money.currency) continue;
+          fundReservesMinor += read.markMinor - read.paidMinor;
+        }
+      }
+    }
+  }
+
+  // ── Bought, less sold ──────────────────────────────────────────────────────────────────────────────────────────
+  // Every buy and sale counts in its own period, by its own date, whatever paid it — an account, a card, Not recorded,
+  // or bought before the paying account's records start (owner, 28 Nov 2026: most past buys are typed in later with
+  // old dates). A buy costs its amount with fee and tax; a sale gives back what came to cash (its gain included: that
+  // is Realized gains income on the left as well). What the period's income does not cover is the flow's Rollover. A
+  // fund switch (a sell and a buy sharing one transaction) is money that stayed invested: neither half counts. A sale's
+  // cash landing in a savings account is Savings above as well.
+  const perTrade = new Map<string, number>();
+  for (const trade of trades) if (trade.transactionId) perTrade.set(trade.transactionId, (perTrade.get(trade.transactionId) ?? 0) + 1);
+  let boughtMinor = 0;
+  let soldMinor = 0;
+  for (const trade of trades) {
+    if (trade.transactionId && (perTrade.get(trade.transactionId) ?? 0) > 1) continue;
+    const currency = byId.get(trade.accountId)?.currency ?? null;
+    if (trade.kind === 'buy') boughtMinor += readIn(trade.grossMinor + trade.feeMinor + trade.taxMinor, currency, trade.occurredOn);
+    if (trade.kind === 'sell') soldMinor += readIn(trade.grossMinor - trade.feeMinor - trade.taxMinor, currency, trade.occurredOn);
+  }
+
+  return {
+    savingsMinor: Math.max(0, intoSavingsMinor + goalReservesMinor + fundReservesMinor),
+    savingsParts: { intoSavingsMinor, goalReservesMinor, fundReservesMinor },
+    investmentsMinor: Math.max(0, boughtMinor - soldMinor),
+    investmentParts: { boughtMinor, soldMinor },
+    currency: money.currency,
+    missing: money.missing(),
+  };
+}
