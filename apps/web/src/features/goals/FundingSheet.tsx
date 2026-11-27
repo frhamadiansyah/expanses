@@ -86,6 +86,7 @@ function BuysSheet({
   serves,
   onTag,
   onClose,
+  busy = false,
 }: {
   name: string;
   buys: readonly TradeRow[];
@@ -94,13 +95,15 @@ function BuysSheet({
   serves: (trade: TradeRow) => string;
   onTag: (tradeIds: string[]) => void;
   onClose: () => void;
+  /** True while the tags are being written: Tag N waits. */
+  busy?: boolean;
 }) {
   const all = buys.map((trade) => trade.id);
   const [ticked, setTicked] = useState<string[]>(all);
   const every = allTicked(all, ticked);
   const count = ticked.length;
   return (
-    <Sheet title={name} onClose={onClose} grouped confirm={{ label: `Tag ${count}`, disabled: count === 0, run: () => onTag(all.filter((id) => ticked.includes(id))) }}>
+    <Sheet title={name} onClose={onClose} grouped confirm={{ label: `Tag ${count}`, disabled: count === 0 || busy, run: () => onTag(all.filter((id) => ticked.includes(id))) }}>
       <div className="overflow-hidden rounded-[11px] bg-[var(--ph-surface)] [&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]">
         <button
           type="button"
@@ -146,7 +149,20 @@ function BuysSheet({
  * opens its own sheet of buys, each with when and how much it was and which goal it already serves, all ticked. Unticking
  * leaves a buy out; "Tag N" tags the ticked ones together, and asks once, naming the goals, when some serve another goal.
  */
-export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = false, onClose }: { goalId: string | undefined; tagged: readonly string[]; onPickMany: (tradeIds: string[]) => void; /** True on the goal form, where the tags are written when the goal is saved. */ savedLater?: boolean; onClose: () => void }) {
+export function TagPurchaseSheet({
+  goalId,
+  tagged,
+  onPickMany,
+  savedLater = false,
+  onClose,
+}: {
+  goalId: string | undefined;
+  tagged: readonly string[];
+  /** Takes the ticked buys; a promise (the goal page, which tags them at once) keeps the sheet open until it settles. */
+  onPickMany: (tradeIds: string[]) => void | Promise<void>;
+  /** True on the goal form, where the tags are written when the goal is saved. */ savedLater?: boolean;
+  onClose: () => void;
+}) {
   const trades = taggable(useTrades().data ?? []).filter((trade) => !tagged.includes(trade.id));
   const goals = useGoals().data ?? [];
   const { nameOf, sizeOf, sizeOfAll, paidOf, kindOf } = useHoldingWords();
@@ -154,6 +170,22 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
   const [opened, setOpened] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [tab, setTab] = useState<HoldingKind | 'all'>('all');
+  const [picking, setPicking] = useState(false);
+  /*
+   * The sheet goes only once the pick is taken: on the goal page that is once the tags are written, so nothing that
+   * follows (leaving the page, a Use saved straight after) runs while they are still on their way, and the page under
+   * the sheet already shows them.
+   */
+  const pick = async (ids: string[]) => {
+    if (picking) return;
+    setPicking(true);
+    try {
+      await onPickMany(ids);
+    } finally {
+      setPicking(false);
+    }
+    onClose();
+  };
   const serves = (trade: TradeRow) => (trade.goalParts?.length ? 'Several goals' : (goals.find((goal) => goal.id === trade.goalId)?.name ?? 'No goal'));
 
   // One entry per holding, with its buys left to tag, oldest first as the ledger has them.
@@ -223,12 +255,11 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
           paidOf={paidOf}
           serves={serves}
           onClose={() => setOpened(null)}
+          busy={picking}
           onTag={(ids) => {
             const moves = askAboutMoves(holding.buys, ids, goalId, (id) => goals.find((goal) => goal.id === id)?.name ?? 'No goal');
-            if (moves.count === 0) {
-              onPickMany(ids);
-              onClose();
-            } else setAsking({ ids, ...moves });
+            if (moves.count === 0) void pick(ids);
+            else setAsking({ ids, ...moves });
           }}
         />
       )}
@@ -242,11 +273,8 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
               title="Move to this goal"
               label="Move to this goal"
               action
-              onClick={() => {
-                onPickMany(asking.ids);
-                setAsking(null);
-                onClose();
-              }}
+              disabled={picking}
+              onClick={() => void pick(asking.ids)}
             />
           </InsetGroup>
           <InsetGroup>

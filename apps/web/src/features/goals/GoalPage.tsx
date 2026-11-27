@@ -247,7 +247,13 @@ export function GoalPage({ goalId }: { goalId: string }) {
         <TagPurchaseSheet
           goalId={goalId}
           tagged={trades.filter((trade) => trade.goalId === goalId).map((trade) => trade.id)}
-          onPickMany={(tradeIds) => void applyTagChanges((tradeId, to) => retagTrade(database, ws, tradeId, to), goalId, { tag: tradeIds, untag: [] }).then(({ failed }) => { invalidate(); if (failed.length > 0) setError(new Error(failed[0]!.message)); })}
+          onPickMany={(tradeIds) =>
+            // Returned, so the sheet stays until the tags are written: leaving the page straight after could drop them.
+            applyTagChanges((tradeId, to) => retagTrade(database, ws, tradeId, to), goalId, { tag: tradeIds, untag: [] }).then(({ failed }) => {
+              invalidate();
+              if (failed.length > 0) setError(new Error(failed[0]!.message));
+            })
+          }
           onClose={() => setTagging(false)}
         />
       )}
