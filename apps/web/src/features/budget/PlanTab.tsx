@@ -1,6 +1,6 @@
 import { formatMinor } from '@expanses/core';
 import type { BudgetRow, BudgetSheetResult, PlanDebtPayment } from '@expanses/db';
-import { CreditCard, Landmark, Plus, Target } from 'lucide-react';
+import { CreditCard, Landmark, Target } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
@@ -160,18 +160,8 @@ export function PlanTab({
         </InsetGroup>
       )}
 
-      <InsetGroup
-        header={`Budgets · ${rows.length}`}
-        trailing={
-          <button type="button" onClick={onAdd} className="ph-focus inline-flex items-center gap-[3px] text-[15px] font-normal tracking-normal text-[var(--ph-tint)] normal-case" data-testid="add-budget-open">
-            <Plus size={15} aria-hidden />
-            Add
-          </button>
-        }
-      >
-        {rows.length === 0 ? (
-          <InsetRow title="Add a budget" action onClick={onAdd} label="Add a budget" />
-        ) : (
+      <InsetGroup header={`Budgets · ${rows.length}`}>
+        {rows.length > 0 &&
           budgetTreeRows({
             groups,
             folded,
@@ -190,8 +180,16 @@ export function PlanTab({
               const figure = bareFigure(planSumMinor(group.outer, budgets, currency), currency);
               return { title: group.root.name, figure, under: '', aside: '', label: `${group.root.name}, ${figure} a month` };
             },
-          })
-        )}
+          })}
+        {/* The list's last row, not a word in its header (owner, 27 Nov 2026): alone while there is no budget yet. */}
+        <InsetRow
+          title={<span className="text-[var(--ph-tint)]">＋ Add budget</span>}
+          plain
+          chevron={false}
+          onClick={onAdd}
+          label="Add budget"
+          testId="add-budget-open"
+        />
       </InsetGroup>
     </>
   );
