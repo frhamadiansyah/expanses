@@ -194,6 +194,7 @@ export function AmountRow({
   fixed = false,
   photos,
   second,
+  partsTotal,
 }: {
   draft: FormDraft;
   accounts: readonly AccountRow[];
@@ -220,6 +221,11 @@ export function AmountRow({
    * currency is a row of its own (`FeeRow`), beside the category it is spent in.
    */
   second?: { field: MoneyFieldSpec; code: string; placeholder: string; onChange: (value: string) => void };
+  /**
+   * A split with no amount of its own: its parts added up, read here in the normal ink, and a tap opens the split
+   * rather than the keypad — the parts are the figure, changed where they are. Never the placeholder while parts exist.
+   */
+  partsTotal?: { value: string; open: () => void };
 }) {
   const phone = usePhone();
   const { ws } = useApp();
@@ -238,9 +244,10 @@ export function AmountRow({
   // spec first drew it disabled there, but a purchase's foreign figure has travelled to the partner with its charged
   // one since sharing's first build (`originalCurrency` in the money atom), so nothing on the other phone is missing.
   const choosable = currencyChoosable(draft) && !locked && !fixed;
-  const named = currencyShown(draft);
+  const named = currencyShown(draft) || !!partsTotal;
   // One decision about which currency each figure is typed in, read by the row, the keypad and nothing else.
-  const fields = amountFields(draft, accounts, ws.baseCurrency);
+  const typedFields = amountFields(draft, accounts, ws.baseCurrency);
+  const fields = partsTotal ? { ...typedFields, amount: { ...typedFields.amount, value: partsTotal.value } } : typedFields;
   // Money back: a minus typed first on an expense. The figure turns the green of money coming in; Into says where to
   // (owner, 17 Nov 2026: no line under the amount saying so).
   const refundable = !noRefund && refundAllowed(draft);
@@ -350,9 +357,10 @@ export function AmountRow({
             )}
             <MoneyField
               field={fields.amount}
-              phone={phone}
+              // The parts' total is a button on a desktop too: it opens the split, as a tap does on a phone.
+              phone={phone || !!partsTotal}
               onChange={(amount) => set({ amount })}
-              onKeypad={() => toggle('amount')}
+              onKeypad={partsTotal ? () => { setKeypad(null); partsTotal.open(); } : () => toggle('amount')}
               typing={keypad === 'amount'}
               className={cx(fieldBase, refund && 'text-[var(--ph-up)]')}
               selectOnOpen={selectOnOpen}

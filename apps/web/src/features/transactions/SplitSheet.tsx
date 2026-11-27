@@ -20,18 +20,11 @@ import { useBillChoices, useBillTemplates } from '../bills/queries';
 import { billChoicesForPart, billLabel, partBillLabel, withPartBill } from './split-bills';
 
 /**
- * "None", or "2 splits · Total Rp 85.000" — what the Split row says without being opened.
- *
- * `formatMinor`, never `minorToMajorString`: that one writes a figure the way a **form input** takes it back, so
- * USD 8500 comes out "85.00" — which under this app's own number formatting reads as eighty-five thousand. A
- * display figure has to carry its currency and its exponent with it, or the row is a 100× error waiting for a
- * reader.
+ * "None", or "2" — what the Split categories row says without being opened: how many parts there are. The total is
+ * the Amount row's (owner, 28 Nov 2026), and each part is listed under the row on the card with its own figure.
  */
-export function splitSummary(splits: readonly SplitRow[], currency: string): string {
-  if (splits.length === 0) return 'None';
-  // One row is reachable — **+ Split** makes two and ✕ takes one away — and "1 splits" is what it used to say,
-  // where both of its siblings count in words a person would use.
-  return `${splits.length} ${splits.length === 1 ? 'split' : 'splits'} · Total ${formatMinor(splitTotalMinor(splits, currency), currency)}`;
+export function splitSummary(splits: readonly SplitRow[]): string {
+  return splits.length === 0 ? 'None' : String(splits.length);
 }
 
 /** A workspace a split's line may take its category from, and that workspace's categories as one flat list. */

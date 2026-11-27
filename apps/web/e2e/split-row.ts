@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * A split is chosen in the category picker — its first row — and once made it is read and reopened on the card's
- * Category row, which reads "Split" while it holds one. Either way this opens the Split sheet.
+ * Category row, which reads "Split categories" while it holds one. Either way this opens the Split sheet.
  */
 export async function openSplit(page: Page) {
   const row = splitRow(page);
@@ -87,7 +87,7 @@ export async function pickPartCategory(page: Page, part: number, category: strin
 }
 
 /** The card's Category row while it holds a split. */
-export const splitRow = (page: Page) => page.getByRole('button', { name: 'Split', exact: true });
+export const splitRow = (page: Page) => page.getByRole('button', { name: 'Split categories', exact: true });
 
 /** Online or offline, set on the Note's own glyph: each tap goes not set → Online → Offline. */
 export async function setChannel(page: Page, to: 'Online' | 'Offline') {

@@ -708,7 +708,14 @@ test('every extra survives the save, and leaving it out of the report leaves onl
   await fillPart(page, 2, '45000');
   await expect(split.getByTestId('split-total')).toContainText('85.000');
   await split.getByRole('button', { name: 'Close' }).click();
-  await expect(splitRow(page)).toContainText('2 splits · Total Rp 85.000');
+  // The row counts the parts; each is listed under it with its own figure, and the total stays the Amount's.
+  await expect(splitRow(page)).toContainText('2');
+  await expect(splitRow(page)).not.toContainText('Total');
+  await expect(form.getByTestId('split-part-row')).toHaveCount(2);
+  await expect(form.getByTestId('split-part-row').nth(0)).toContainText('40.000');
+  await expect(form.getByTestId('split-part-row').nth(1)).toContainText('Restaurants');
+  await expect(form.getByTestId('split-part-row').nth(1)).toContainText('45.000');
+  await expect(form.getByLabel('Amount', { exact: true })).toHaveValue(/^85\.?000$/);
 
   await openMccSheet(page, more);
   await chooseMccCode(page, '5411');
@@ -805,12 +812,19 @@ test('a split is read in the paying account’s own currency, exponent and all',
   // card would be a hundred times what was typed. IDR cannot show that mistake at all — its exponent is 0.
   await expect(split.getByTestId('split-total')).toContainText('85,00');
   await split.getByRole('button', { name: 'Close' }).click();
-  await expect(splitRow(page)).toContainText('2 splits · Total US$85,00');
+  await expect(splitRow(page)).toContainText('2');
+  // No amount was typed: the Amount row reads the parts added up, never its placeholder, and opens the split.
+  await expect(form.getByLabel('Amount', { exact: true })).toContainText('85,00');
+  await expect(form.getByTestId('split-part-row').nth(0)).toContainText('40,50');
+  await expect(form.getByTestId('split-part-row').nth(1)).toContainText('44,50');
   // One row taken away leaves one row, counted as one: "1 splits" is what this used to say.
   await openSplit(page);
   await removePart(page, 2);
   await split.getByRole('button', { name: 'Close' }).click();
-  await expect(splitRow(page)).toContainText('1 split · Total US$40,50');
+  await expect(splitRow(page)).toContainText('1');
+  await expect(form.getByLabel('Amount', { exact: true })).toContainText('40,50');
+  await form.getByLabel('Amount', { exact: true }).click();
+  await expect(split).toBeVisible();
 });
 
 /**
