@@ -1,4 +1,4 @@
-import { ASSET_FAMILIES, ASSET_ITEMS, goldBrandMatches, isoDate, tradeRateNeeds } from '@expanses/core';
+import { ASSET_FAMILIES, ASSET_ITEMS, goldBrandMatches, groupTypedAmount, isoDate, tradeRateNeeds } from '@expanses/core';
 import { type AccountRow, isPastDefault, type OpenAssetInput, openAsset, openDebtBalance, type SetAsideChoice } from '@expanses/db';
 import { CircleDashed, CreditCard } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -393,7 +393,8 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
                   placeholder={byMoney ? 'Optional' : byPar ? 'Amount' : 'Quantity'}
                   suffix={item.behaviour.opens === 'holding' && item.behaviour.unitKind === 'grams' ? 'g' : undefined}
                   info={byPar ? 'Usually the same as the purchase value; it differs when bought on the secondary market.' : undefined}
-                  onChange={(e) => setPurchase(index, { units: e.target.value })}
+                  // Par value is money: grouped as typed, like the Purchase value under it (owner, 27 Nov 2026).
+                  onChange={(e) => setPurchase(index, { units: byPar ? groupTypedAmount(e.target.value, draft.currency) : e.target.value })}
                 />
                 {/* Before fees, as Trade asks it: the fee has a row of its own. One currency per holding: the first
                     purchase sets it, the rest only say it. */}

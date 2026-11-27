@@ -79,6 +79,8 @@ test('phone: dated before the bank was added, its icon wears the ✓ and its bal
   await fillDay(page, 'Date', '2019-03-12');
   await expect(badge(page)).toHaveCount(1);
   await page.getByLabel('Par value', { exact: true }).fill('50000000');
+  // Par value is money: grouped as typed.
+  await expect(page.getByLabel('Par value', { exact: true })).toHaveValue('50.000.000');
   await page.getByLabel('Purchase value', { exact: true }).fill('49250000');
   await shot(page, '13-before-the-account');
   await save(page);
