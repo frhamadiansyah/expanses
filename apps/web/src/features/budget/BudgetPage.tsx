@@ -2,6 +2,7 @@ import { addMonths, formatMinor, isoDate, periodMonthOf } from '@expanses/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CalendarDays, ChevronLeft, ChevronRight, MoreHorizontal, Scale } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import type { BudgetRow } from '@expanses/db';
 import { useApp } from '../../app/context';
 import { useAccounts } from '../../lib/queries';
 import { cx, ErrorBox, Money } from '../../ui';
@@ -23,6 +24,12 @@ import { AddBudgetSheet } from './AddBudgetSheet';
 import { PlanTab } from './PlanTab';
 import { planGoalRows } from './plan-view';
 import { useGoalPlans } from '../goals/queries';
+
+/** What a budget's sheet opens on, as one string: its amounts, its shares and whether this month has its own figure. */
+function budgetSignature(row: BudgetRow | undefined): string {
+  if (!row) return 'none';
+  return `${row.overridden ? row.amountMinor : '-'}:${row.amounts.map((a) => `${a.id}/${a.amountMinor}/${a.frequency}/${a.every ?? ''}/${a.startsIn ?? ''}/${a.startsOn ?? ''}/${a.share?.basis ?? ''}${a.share?.bp ?? ''}`).join(',')}`;
+}
 
 function monthLabel(month: string) {
   return new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -239,7 +246,9 @@ export function BudgetPage() {
       )}
       {open?.kind === 'cap' && sheet && (
         <CapSheet
-          key={open.id}
+          // Opened again on the budget as stored: a read that lands after the sheet opened (a save just made, a sync)
+          // starts it over rather than leaving it on the figures before.
+          key={`${open.id}|${budgetSignature(budgets.find((row) => row.categoryAccountId === open.id))}`}
           categoryId={open.id}
           name={findLine(sheet.lines, open.id)?.name ?? 'Budget'}
           history={history?.get(open.id) ?? null}

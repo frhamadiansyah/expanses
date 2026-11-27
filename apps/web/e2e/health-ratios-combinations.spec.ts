@@ -66,7 +66,7 @@ async function addFromTemplate(page: Page, template: string, amount?: string) {
 }
 
 /** Caps a category in a unit, the amount typed a key at a time, and waits for the sheet to close on it. */
-async function cap(page: Page, option: string, every: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly', figure: string) {
+async function cap(page: Page, option: string, every: 'daily' | 'weekly' | 'monthly' | 'months-3' | 'yearly', figure: string) {
   await addCap(page, { option, every, amount: figure, typed: true });
 }
 
@@ -163,7 +163,8 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   // Next month on Spending (the Plan tab has no month): the week again, not this month's own figure.
   await page.getByRole('button', { name: 'Next month' }).click();
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText('500.000 a week');
+  // December holds four Mondays; Spending rows are two lines always, the repeat said only on Plan and in the sheet.
+  await expect(page.getByTestId('line-Groceries')).toContainText('of 2.000.000');
   await expect(page.getByTestId('line-Groceries')).not.toContainText('3.000.000');
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
@@ -175,19 +176,20 @@ test('row 8 — five units, and the total is the sum of the converted lines', as
   await cap(page, '— Groceries', 'daily', '50000');
   await cap(page, 'Utilities', 'weekly', '500000');
   await cap(page, 'Transportation', 'monthly', '900000');
-  await cap(page, 'Education', 'quarterly', '15386000');
+  await cap(page, 'Education', 'months-3', '15386000');
   await cap(page, 'Personal care', 'yearly', '2400000');
-  // 1.500.000 + 2.500.000 + 900.000 + 5.128.667 + 200.000 — a day × 30, a week × 5 Mondays; a quarter and a year their
-  // average month, never the typed figures.
+  // A day × 30, a week × 5 Mondays; every 3 months and a year start in November (the month on screen), so the whole of
+  // each is due in it (budget amounts, 27 Nov 2026).
   await openDrawer(page, 'Household');
   await expect(page.getByTestId('line-Groceries')).toContainText(' of 1.500.000');
-  await expect(page.getByTestId('line-Education')).toContainText(' of 5.128.667');
-  await expect(page.getByTestId('line-Personal care')).toContainText(' of 200.000');
+  await expect(page.getByTestId('line-Education')).toContainText(' of 15.386.000');
+  await expect(page.getByTestId('line-Personal care')).toContainText(' of 2.400.000');
+  // The Plan adds their average months: 1.500.000 + 2.500.000 + 900.000 + 5.128.667 + 200.000.
   await budgetTab(page, 'Plan');
   await expect(page.getByTestId('caps-total')).toContainText('10.228.667');
 
   // Each cap keeps what was typed and the unit it was typed in.
-  for (const [option, figure, every] of [['— Groceries', '50.000', 'daily'], ['Education', '15.386.000', 'quarterly'], ['Personal care', '2.400.000', 'yearly']] as const) {
+  for (const [option, figure, every] of [['— Groceries', '50.000', 'daily'], ['Education', '15.386.000', 'months-3'], ['Personal care', '2.400.000', 'yearly']] as const) {
     const sheet = await openCapOf(page, option);
     await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue(figure);
     await expect(sheet.getByLabel('Every')).toHaveValue(every);

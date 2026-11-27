@@ -32,15 +32,16 @@ test('a category that spent is a Set away from its cap, and the sheet opens read
   await expect(again).toHaveValue('120.000');
 });
 
-test('Plan › ＋ Add sets caps one by one, counts a yearly one as its month, and each comes to the page', async ({ page }) => {
+test('Plan › ＋ Add sets caps one by one, counts a yearly one whole in its month and as a twelfth on Plan, and each comes to the page', async ({ page }) => {
   await page.goto('/budget');
   await addCap(page, { option: 'Personal care', amount: '300000' });
   await addCap(page, { option: 'Transportation', amount: '1200000', every: 'yearly' });
   await expect(page.getByTestId('line-Personal care')).toContainText(' of 300.000');
-  await expect(page.getByTestId('line-Transportation')).toContainText(' of 100.000');
+  // A year starts in the month it was set in: the whole of it is due now (budget amounts, 27 Nov 2026).
+  await expect(page.getByTestId('line-Transportation')).toContainText(' of 1.200.000');
   await openPlan(page);
   await expect(page.getByTestId('caps-total')).toContainText('400.000');
-  await expect(page.getByTestId('plan-budget-Transportation')).toContainText('a year');
+  await expect(page.getByTestId('plan-budget-Transportation')).toContainText('a month on average');
 });
 
 test('a cap of nothing keeps the budget sheet open with the refusal, and saves nothing', async ({ page }) => {

@@ -56,7 +56,7 @@ async function addFromTemplate(page: Page, template: string, amount?: string) {
 }
 
 /** Caps a category in a unit, the amount typed a key at a time, and waits for the sheet to close on it. */
-async function cap(page: Page, option: string, every: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly', figure: string) {
+async function cap(page: Page, option: string, every: 'daily' | 'weekly' | 'monthly' | 'months-3' | 'yearly', figure: string) {
   await addCap(page, { option, every, amount: figure, typed: true });
 }
 
@@ -99,7 +99,8 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   // Next month on Spending (the Plan tab has no month): the week again, not this month's own figure.
   await page.getByRole('button', { name: 'Next month' }).click();
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText('500.000 a week');
+  // December holds four Mondays; Spending rows are two lines always, the repeat said only on Plan and in the sheet.
+  await expect(page.getByTestId('line-Groceries')).toContainText('of 2.000.000');
   await expect(page.getByTestId('line-Groceries')).not.toContainText('3.000.000');
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
