@@ -60,11 +60,26 @@
   .newm { outline:2px solid var(--o); outline-offset:1px; border-radius:6px; }
   .note.tall { min-height:100px; } .note b { color:#222; }
   .key { font-size:12px; color:#444; background:#fff; border-radius:10px; padding:7px 10px; margin:8px 0 0; line-height:1.6; max-width:360px; } .key .mk { display:inline-flex; vertical-align:middle; }
-  /* 6 · folded headings with the marks. */
-  #fold6a .chev, #fold6b .chev { width:14px; text-align:center; flex-shrink:0; }
-  .stack { display:flex; flex-direction:column; align-items:flex-end; } .stack .o1 { font-size:12px; color:var(--warn); padding-right:24px; line-height:1.3; }
-  .openmark { outline:2px dashed var(--o); outline-offset:-3px; border-radius:10px; }
-  .pickline { background:#fff6e8; border:1.5px solid var(--o); border-radius:12px; padding:10px 14px; font-size:13.5px; line-height:1.5; max-width:1400px; margin:16px 0 0; }
+  /* 6 · the proposal: Cashflow-style two-line rows, the ring in the chevron's slot. */
+  .g6 { position:relative; background:#fff; border-radius:16px; overflow:hidden; margin-bottom:10px; }
+  .r6 { display:grid; grid-template-columns:1fr 22px; column-gap:8px; align-items:center; padding:9px 12px 9px 14px; min-height:50px; }
+  .r6 + .r6 { border-top:.5px solid var(--hair); }
+  .r6 .slot6 { display:flex; justify-content:center; align-items:center; }
+  .r6 .tog6 { color:#aeaeb2; font-size:14px; }
+  .r6 .body { display:flex; align-items:center; gap:10px; min-width:0; }
+  .r6.kid .body { padding-left:34px; }
+  .r6 .txt { flex:1; min-width:0; }
+  .r6 .l1 { display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:15px; line-height:20px; }
+  .r6 .l1 .nm { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .r6 .fg { font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; } /* line 1: the figure in the name's own style */
+  .r6 .l2 { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12.5px; line-height:17px; color:var(--ink3); margin-top:2px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .r6 .l2 .pc { display:inline-flex; align-items:center; gap:5px; }
+  .r6 .pre6 { font-size:12px; color:var(--ink3); line-height:15px; }
+  .r6.hd .hn6 { font-weight:600; font-size:13px; color:var(--ink3); }
+  .r6.hd.open { min-height:38px; padding-top:7px; padding-bottom:6px; }
+  .r6 .o1 { color:var(--warn); } .r6 .l3 { font-size:12.5px; line-height:17px; margin-top:1px; }
+  .edge6 { position:absolute; top:0; bottom:0; width:0; border-left:2px dashed var(--o); z-index:2; }
+  .mini6 { width:360px; background:#f2f2f7; border-radius:20px; padding:12px 13px 2px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
 </style></head><body>
 <h1>Budget tree B: parents fold, sub-categories line up with the parent's name</h1>
 <p class="sub">Follows the owner's pick of B (one list, parents as small grey headings), 27 Nov 2026. Two asks: "if close what does it look like?" and "i want the sub categories left align with the categories, now the sub categories is far too left". Same invented data and figures as the first tree mockup: November 2026, 4 days left, eight budgets across four parents.</p>
@@ -124,13 +139,19 @@
   <div class="row" style="margin-top:22px" id="marks2"></div>
 </div>
 
-<div class="place" id="s6"><h2>6 · Folded headings with the marks</h2><p class="q">Owner: "add when close icon will show or not?" With the marks of section 5 (the mark after the figure, every figure in one ink), what does a folded parent heading show? Main style: 5d, the tiny ring; 5c, the icon, is the third phone of each row, for comparison. Same eight budgets: Cafe &amp; dessert is over inside Food &amp; beverage while the parent as a whole is under; Transport is over as a whole.<br>
-<b>Open heading: no figure and no mark</b>, as in section 3. Its rows carry the figures and the marks, so the heading stays a plain grey name with ⌄ (dashed outline in the "one open" phones).</p>
-  <h3 style="font-size:15px;margin:10px 0 8px">(i) The folded heading carries its own mark <span class="pick">(my pick)</span></h3>
-  <div class="row" id="fold6a"></div>
-  <h3 style="font-size:15px;margin:26px 0 8px">(ii) No mark on a folded heading, the figure only</h3>
-  <div class="row" id="fold6b"></div>
-  <div class="pickline"><b>My pick: (i).</b> Folded, the list still has one column of marks to scan down, and a parent over as a whole shows the same orange ring as any row. With (ii) an all-folded list has no marks at all. In both, a budget over <i>inside</i> an under-budget parent is said in words, "1 over" under the figure. A small orange dot on the ring was considered, but at 18 px it is easy to miss.</div>
+<div class="place" id="s6"><h2>6 · The proposal: two-line rows, the ring in the chevron's place</h2><p class="q">Owner's notes: line 1 and line 2 each in one font size and style ("line 1 the font size and style should be the same"); and on the earlier section 6: "in the sub categories &gt; replaced with the 5d ring, but keep it in the categories. so the amount still aligned", and rows in the style of Cashflow's Against budget row. Sections 1 to 5 above stay as history; this section is the proposal. Same eight invented budgets as section 5 (School catering exactly used up; Cafe &amp; dessert over inside Food &amp; beverage; Transport over as a whole).</p>
+<div class="rule" style="margin-bottom:16px"><b>The row, as Cashflow draws it, without "left" / "over":</b>
+<ul>
+  <li><b>Line 1:</b> the name on the left, the figure on the right, both in one style: the row title's size, regular weight, ink. "−" for over (−50.000), same ink.</li>
+  <li><b>Line 2:</b> "Spent 1.250.000" on the left, "25% of 5.000.000" on the right, both in one style: the grey subtitle. No bar under the row: the ring replaces it.</li>
+  <li><b>One column on the far right</b>, 22 px wide, shared by everything: a budget row puts its ring there (where the › was), a heading keeps its › or ⌄ there. So every figure ends on the same edge, open or folded (dashed orange line).</li>
+  <li><b>No "Rp"</b> in the rows: it fits a phone better and matches the Budget page's rows today. Left to spend above keeps its "Rp".</li>
+  <li><b>Folded heading:</b> the parent's own two lines in the same two styles (its icon and › say it is a parent), its › in the column, and its ring on line 2, just before "40% of 6.300.000". It sits beside the share it draws, and neither the figure nor the percentage moves (see 6d). A budget over inside an under-budget parent gets one short orange line under the two, "1 over: Cafe &amp; dessert" (on line 2 it would not fit beside the share on a phone).</li>
+  <li><b>Open heading:</b> the plain grey name and ⌄, nothing else.</li>
+</ul></div>
+  <div class="row" id="six1"></div>
+  <h3 style="font-size:15px;margin:26px 0 8px">6d · Why the folded heading's ring goes on line 2</h3>
+  <div class="row" id="six2"></div>
 </div>
 
 <script>
@@ -256,53 +277,45 @@ document.getElementById('pMix').innerHTML = list(planRow, shutPlan, onlyFood);
   ].join('');
 })();
 (() => {
-  const ICON6 = { edu:['🎓','#ede8fd'], food:['🍴','#fdeee6'], home:['🏠','#e3f4e8'], car:['🚗','#e8f0fe'] };
-  const ic6 = (k) => `<span class="ic" style="background:${ICON6[k][1]}">${ICON6[k][0]}</span>`;
-  const tree6 = [
+  const IC = { edu:['🎓','#ede8fd'], food:['🍴','#fdeee6'], home:['🏠','#e3f4e8'], car:['🚗','#e8f0fe'] };
+  const ic = (k) => `<span class="ic" style="background:${IC[k][1]}">${IC[k][0]}</span>`;
+  const tree = [
     { name:'Education', ic:'edu', kids:[ { name:'After school club', spent:0, cap:250000 }, { name:'School catering', spent:800000, cap:800000 } ] },
     { name:'Food & beverage', ic:'food', kids:[ { name:'Cafe & dessert', spent:350000, cap:300000 }, { name:'Groceries', spent:1250000, cap:5000000 }, { name:'Restaurants', spent:900000, cap:1000000 } ] },
     { name:'Household', ic:'home', kids:[ { name:'Utilities', spent:900000, cap:1500000 }, { name:'Electricity token', parent:'Utilities', spent:500000, cap:600000 } ], outer:1 },
     { name:'Transport', ic:'car', kids:[ { name:'Fuel', spent:1700000, cap:1500000 } ] },
   ];
-  const svg = (inner, colour, label) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${label}">${inner}</svg>`;
-  const icon = (left, over) => over ? svg('<path d="M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/>', 'var(--warn)', 'over')
-    : left === 0 ? svg('<circle cx="12" cy="12" r="9.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>', 'var(--up)', 'used up') : svg('<circle cx="12" cy="12" r="9.5"/>', 'var(--up)', 'left');
-  function ring(used, over) {
+  function ring(used, over, size = 18) {
     const C = 2 * Math.PI * 7, part = over ? C : Math.max(0, Math.min(1, used)) * C, colour = over ? 'var(--warn)' : 'var(--up)';
-    return `<svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label="${over ? 'over' : used >= 1 ? 'used up' : 'left'}"><circle cx="9" cy="9" r="7" fill="none" stroke="#e5e5ea" stroke-width="2.6"/>${part > 0 ? `<circle cx="9" cy="9" r="7" fill="none" stroke="${colour}" stroke-width="2.6" stroke-dasharray="${part.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 9 9)" stroke-linecap="${over || used >= 1 ? 'butt' : 'round'}"/>` : ''}${over ? '<text x="9" y="12.3" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--warn)">!</text>' : ''}</svg>`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 18 18" role="img" aria-label="${over ? 'over' : used >= 1 ? 'used up' : 'left'}"><circle cx="9" cy="9" r="7" fill="none" stroke="#e5e5ea" stroke-width="2.6"/>${part > 0 ? `<circle cx="9" cy="9" r="7" fill="none" stroke="${colour}" stroke-width="2.6" stroke-dasharray="${part.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 9 9)" stroke-linecap="${over || used >= 1 ? 'butt' : 'round'}"/>` : ''}${over ? '<text x="9" y="12.3" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--warn)">!</text>' : ''}</svg>`;
   }
-  // The figure, then its mark in its own column (empty when `withMark` is false, so figures still line up).
-  const right = (style, spent, cap, withMark = true) => {
-    const left = cap - spent, over = left < 0, used = cap > 0 ? spent / cap : 1;
-    const fig = over ? `−${f(-left)}` : f(left);
-    const m = !withMark ? '' : style === 'd' ? ring(used, over) : icon(left, over);
-    return `<span class="mk">${fig}<span class="slot">${m}</span></span>`;
-  };
-  const folded = (style, p, withMark) => {
+  const figOf = (spent, cap) => (cap - spent < 0 ? `−${f(spent - cap)}` : f(cap - spent));
+  const pct = (spent, cap) => Math.round((spent / cap) * 100);
+  const kid = (k) => `<div class="r6 kid"><div class="body"><div class="txt">${k.parent ? `<div class="pre6">${k.parent} ›</div>` : ''}<div class="l1"><span class="nm">${k.name}</span><span class="fg">${figOf(k.spent, k.cap)}</span></div><div class="l2"><span>Spent ${f(k.spent)}</span><span>${pct(k.spent, k.cap)}% of ${f(k.cap)}</span></div></div></div><span class="slot6">${ring(k.spent / k.cap, k.spent > k.cap)}</span></div>`;
+  const openHead = (p) => `<div class="r6 hd open"><div class="body">${ic(p.ic)}<span class="hn6">${p.name}</span></div><span class="slot6 tog6">⌄</span></div>`;
+  function folded(p, where = 'line2') {
     const top = p.outer ? p.kids.slice(0, p.outer) : p.kids;
-    const spent = top.reduce((s, k) => s + k.spent, 0), cap = top.reduce((s, k) => s + k.cap, 0);
-    const inside = p.kids.filter((k) => k.spent > k.cap).length;
-    const wholeOver = spent > cap;
-    const fig = right(style, spent, cap, withMark);
-    const body = inside > 0 && !wholeOver ? `<span class="stack">${fig}<span class="o1">${inside} over</span></span>` : fig;
-    return `<div class="r hd shut">${ic6(p.ic)}<span class="n hn">${p.name}<small>${f(spent)} of ${f(cap)}</small></span><span class="newm">${body}</span><span class="tog">›</span></div>`;
-  };
-  const list = (style, withMark, open) => tree6.map((p) => {
-    if (p.name !== open) return folded(style, p, withMark);
-    return `<div class="r hd openmark">${ic6(p.ic)}<span class="n hn">${p.name}</span><span class="tog">⌄</span></div>` + p.kids.map((k) =>
-      `<div class="r kid"><span class="n">${k.parent ? `<span class="pre">${k.parent} ›</span>` : ''}${k.name}<small>${f(k.spent)} of ${f(k.cap)}</small></span>${right(style, k.spent, k.cap)}<span class="chev">›</span></div>`).join('');
-  }).join('');
-  const phone = (style, withMark, open) => `<div class="phone" style="padding-bottom:18px"><slot data-t="markTop"></slot><div class="group">${list(style, withMark, open)}</div></div>`;
+    const spent = top.reduce((t, k) => t + k.spent, 0), cap = top.reduce((t, k) => t + k.cap, 0);
+    const overs = p.kids.filter((k) => k.spent > k.cap), inside = overs.length, whole = spent > cap;
+    const r = ring(spent / cap, whole, where === 'line2' ? 14 : 18);
+    const fig = where === 'line2' ? `<span class="fg">${figOf(spent, cap)}</span>` : `<span class="fg" style="display:inline-flex;align-items:center;gap:6px">${figOf(spent, cap)}${r}</span>`;
+    const share = where === 'line2' ? `<span class="pc">${r}${pct(spent, cap)}% of ${f(cap)}</span>` : `<span>${pct(spent, cap)}% of ${f(cap)}</span>`;
+    return `<div class="r6 hd"><div class="body">${ic(p.ic)}<div class="txt"><div class="l1"><span class="nm">${p.name}</span>${fig}</div><div class="l2"><span>Spent ${f(spent)}</span>${share}</div>${inside && !whole ? `<div class="l3 o1">${inside} over: ${overs.map((k) => k.name).join(', ')}</div>` : ''}</div></div><span class="slot6 tog6">›</span></div>`;
+  }
+  // The figures' right edge: group width 334 − 12 padding − 22 column − 8 gap.
+  const edge = '<span class="edge6" style="left:292px"></span>';
+  const list = (open) => tree.map((p) => (open(p) ? openHead(p) + p.kids.map(kid).join('') : folded(p))).join('');
+  const phone = (open) => `<div class="phone" style="padding-bottom:18px"><slot data-t="markTop"></slot><div class="g6">${edge}${list(open)}</div></div>`;
   const col = (cap, note, body) => `<div><p class="cap">${cap}</p><p class="note">${note}</p>${body}</div>`;
-  document.getElementById('fold6a').innerHTML = [
-    col('<span class="n">6a</span>Ring, all folded', 'Each folded heading has a ring for its own total used. Transport is over as a whole: orange ring with "!". Food &amp; beverage is under (a normal ring), with "1 over" for Cafe &amp; dessert inside.', phone('d', true, null)),
-    col('<span class="n">6b</span>Ring, Food &amp; beverage open', 'Open, the heading shows no figure and no ring (dashed): its three rows carry them. The other three stay folded with their rings.', phone('d', true, 'Food & beverage')),
-    col('<span class="n">6c</span>Icon (5c), all folded, for comparison', 'The same with icons: an open circle for left, a triangle for Transport. The icon says nothing about how much of the parent is used.', phone('c', true, null)),
+  document.getElementById('six1').innerHTML = [
+    col('<span class="n">6a</span>All open <span class="pick">(the proposal)</span>', 'Every budget row: name and figure in one style, then Spent and its share in one grey style, the ring at the far right. Headings: grey name and ⌄ in the same column.', phone(() => true)),
+    col('<span class="n">6b</span>All folded', 'Each heading: the parent\'s own two lines, a small ring before its share on line 2, › at the far right. Food &amp; beverage: "1 over: Cafe &amp; dessert" in orange under its two lines. Transport: "−200.000" and an orange ring with "!".', phone(() => false)),
+    col('<span class="n">6c</span>Food &amp; beverage open, three folded', 'The open heading is a plain name; its three rows carry the rings. Folded and open figures end on the same edge.', phone((p) => p.name === 'Food & beverage')),
   ].join('');
-  document.getElementById('fold6b').innerHTML = [
-    col('<span class="n">6d</span>No mark, all folded', 'Figures only; the mark column stays empty, so the figures still line up with the rows\' figures. Over as a whole rests on the "−" (Transport); one over inside is the orange "1 over".', phone('d', false, null)),
-    col('<span class="n">6e</span>No mark, Food &amp; beverage open', 'Marks appear only on budget rows. The open heading is plain, as in (i).', phone('d', false, 'Food & beverage')),
-    col('<span class="n">6f</span>Icon (5c), no mark, all folded', 'Identical to 6d: with no mark on folded headings, 5c and 5d look the same until a parent is opened.', phone('c', false, null)),
+  const mini = (where) => `<div class="mini6"><div class="g6">${edge}${folded(tree[0], where)}${openHead(tree[1])}${kid(tree[1].kids[1])}</div></div>`;
+  document.getElementById('six2').innerHTML = [
+    col('Ring on line 2, before the share <span class="pick">(my pick)</span>', 'Education\'s figure ends on the dashed edge, with Groceries\' figure below it.', mini('line2')),
+    col('Ring before the ›, on line 1', 'The ring pushes Education\'s figure 24 px left of the edge, so it no longer lines up with Groceries\'.', mini('chev')),
   ].join('');
 })();
 for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
