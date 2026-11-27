@@ -1,9 +1,8 @@
 import { formatMinor, isoDate, sheetSectionOf } from '@expanses/core';
 import { type GoalLinkRow, leaveSharedGoal, retagTrade, setStagePaid } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { ArrowRightLeft, CalendarClock, Check, DoorOpen, HandCoins, MoreHorizontal, Pencil, PiggyBank, ShoppingBag, Tag, Undo2 } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, Check, DoorOpen, HandCoins, MoreHorizontal, Pencil, PiggyBank, Plus, ShoppingBag, Tag, Undo2 } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { useInvalidateAll } from '../../lib/queries';
@@ -22,14 +21,12 @@ import { SetAsideSheet } from './SetAside';
 import { MonthlySheet, MoveSheet, TakeBackSheet, useHasTaggedPurchase, UseSheet } from './GoalSheets';
 import { setAsideOf } from './goal-actions';
 import { cardHistory, dayMonth, fundedWindow, type GoalCard, goalCard, historyDay, monthsLeftLabel, stageShares } from './goal-cards';
-import { fundingGroups, type FundingGroup, GOAL_SHARING_COPY, heroSegments, initialsLine, sharedWithLabel } from './goal-sharing';
-import { InfoHeader } from './InfoHeader';
+import { fundingGroups, type FundingGroup, GOAL_SHARING_COPY, heroSegments } from './goal-sharing';
 import { useDraws, useEarmarks, useGoalDues, useGoalHistory, useGoalPlans, useGoalShare, usePrivateCopy } from './queries';
 import { type DueToast, MonthHistoryGroup } from './GoalDues';
 import { monthlySubtitle } from './goal-due';
 import { UndoToast } from '../../ui/UndoToast';
-import { moneyHolders, useAccounts } from '../../lib/queries';
-import { MONEY_SUBTYPES } from '../../lib/account-types';
+import { useAccounts } from '../../lib/queries';
 
 export function GoalRoute() {
   const { goalId } = useParams({ from: '/goals/$goalId' });
@@ -87,8 +84,6 @@ export function GoalPage({ goalId }: { goalId: string }) {
   // A history line's key is its draw's id, so a borrow can be asked whether the goal was whole when it was taken.
   const wholeBorrows = new Set((useDraws().data ?? []).filter((draw) => draw.intent === 'borrow' && draw.wasWhole).map((draw) => draw.id));
   const [settingAside, setSettingAside] = useState(false);
-  // The account whose figure Set aside opens with the caret in, when it was opened from that account's Funded-by line.
-  const [asideOn, setAsideOn] = useState<string | undefined>(undefined);
   // The one sheet open from the round actions or the ⋯, if any.
   const [open, setOpen] = useState<'use' | 'monthly' | 'take-back' | 'move' | null>(null);
   const hasPurchase = useHasTaggedPurchase(goalId);
@@ -179,10 +174,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
       key: 'set-aside',
       label: 'Set aside',
       glyph: <PiggyBank size={20} aria-hidden />,
-      run: () => {
-        setAsideOn(undefined);
-        setSettingAside(true);
-      },
+      run: () => setSettingAside(true),
     },
     { key: 'tag', label: 'Tag a purchase', glyph: <Tag size={20} aria-hidden />, run: () => setTagging(true) },
     ...(held ? [{ key: 'use', label: 'Use', glyph: <ShoppingBag size={20} aria-hidden />, run: () => setOpen('use') }] : []),
@@ -222,31 +214,16 @@ export function GoalPage({ goalId }: { goalId: string }) {
       else next.add(key);
       return next;
     });
-  /*
-   * A tap on this phone's own set-aside line opens Set aside with the caret in that account's figure (owner C1, 14 Nov).
-   * Drawn at once, inside the tap: iOS raises the keyboard only for a focus made while the tap is being handled, and
-   * the sheet focuses the line as it is first drawn. Only an account Set aside lists can be typed in there; any other
-   * line keeps opening its page.
-   */
-  const settable = new Set(moneyHolders(accountRows).filter((account) => MONEY_SUBTYPES.includes(account.subtype)).map((account) => account.id));
-  const setAsideFrom = (link: GoalLinkRow) =>
-    link.kind === 'earmark' && link.owner === undefined && settable.has(link.accountId)
-      ? () =>
-          flushSync(() => {
-            setAsideOn(link.accountId);
-            setSettingAside(true);
-          })
-      : undefined;
   // One row per account (2026-11-14): a multicurrency account's currencies fold under its own row, opened by a tap.
   const fundingRows = (links: readonly GoalLinkRow[], group: string) =>
     fundingLines(links, accountRows, plan.currency).map((line) => {
-      if (line.type === 'link') return <FundingRow key={line.key} link={line.link} goalCurrency={plan.currency} icon={glyph(line.link.accountId, line.link.kind)} onSetAside={setAsideFrom(line.link)} />;
+      if (line.type === 'link') return <FundingRow key={line.key} link={line.link} goalCurrency={plan.currency} icon={glyph(line.link.accountId, line.link.kind)} />;
       const key = `${group}:${line.key}`;
       const isOpen = openAccounts.has(key);
       return (
         <Fragment key={line.key}>
           <FundingAccountRow line={line} goalCurrency={plan.currency} icon={glyph(line.accountId, 'account')} open={isOpen} onToggle={() => toggleAccount(key)} />
-          {isOpen && line.children.map((child, index) => <FundingCurrencyRow key={child.key} child={child} tree={{ first: index === 0, last: index === line.children.length - 1 }} onSetAside={setAsideFrom(child.link)} />)}
+          {isOpen && line.children.map((child, index) => <FundingCurrencyRow key={child.key} child={child} tree={{ first: index === 0, last: index === line.children.length - 1 }} />)}
         </Fragment>
       );
     });
@@ -262,11 +239,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
           goal={plan.goal}
           earmarks={earmarks.data ?? []}
           neededMinor={card.targetMinor > 0 ? card.targetMinor - card.paidMinor - card.currentMinor : null}
-          focusAccountId={asideOn}
-          onDone={() => {
-            setSettingAside(false);
-            setAsideOn(undefined);
-          }}
+          onDone={() => setSettingAside(false)}
         />
       )}
 
@@ -290,18 +263,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
             {card.statusLabel}
           </span>
         </div>
-        {shared && share && (
-          <div className="flex items-center justify-between gap-3 text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="goal-shared-with">
-            <span className="min-w-0 truncate">{sharedWithLabel(otherMembers, share.bookName)}</span>
-            <span className="flex shrink-0 -space-x-1" aria-hidden>
-              {initialsLine(share.members.map((member) => member.name)).map((initials, index) => (
-                <span key={index} className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[var(--ph-fill)] px-[4px] text-[10.5px] font-semibold text-[var(--ph-ink-2)] ring-2 ring-[var(--ph-surface)]">
-                  {initials}
-                </span>
-              ))}
-            </span>
-          </div>
-        )}
+        {/* Who shares it is said by the key under the bar, one line a person (owner, 28 Nov): no line of names here. */}
         <div>
           <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="goal-target">
             {formatMinor(card.targetMinor > 0 ? card.targetMinor : card.currentMinor, currency)}
@@ -355,11 +317,8 @@ export function GoalPage({ goalId }: { goalId: string }) {
               key={line.stageId}
               testId="stage-line"
               title={`${line.when} · ${line.name}`}
-              subtitle={
-                <span className="mt-[4px] block">
-                  <UseBar share={shares[index]!} />
-                </span>
-              }
+              // Under the whole row, so every stage's bar ends at the same place whatever its figures' width (owner, 28 Nov).
+              below={<UseBar share={shares[index]!} label={`${line.name} progress`} />}
               value={
                 <span className="block text-right">
                   <Money minor={line.targetMinor} currency={currency} />
@@ -404,23 +363,23 @@ export function GoalPage({ goalId }: { goalId: string }) {
       )}
       {goalDue && <MonthHistoryGroup goal={{ goalId, name: card.name, currency }} months={goalDue.months} onToast={setToast} />}
 
-      <section className="w-full">
-        <InfoHeader
-          title="Funded by"
-          trailing={plan.links.length > 0 ? <Money minor={plan.currentMinor} currency={currency} /> : undefined}
-          info={
-            plan.goal.standingNote ? (
-              <>
-                {plan.goal.standingNote}, <Money minor={plan.goal.standingMonthlyMinor} currency={currency} />
-              </>
-            ) : undefined
-          }
-        />
+      {/* What funds the goal, with no header of its own (owner, 28 Nov): a shared goal's groups are headed by whose they are. */}
+      <section className="w-full" data-testid="goal-funding">
         {shared ? (
           sharedGroups.map((group) => (
             <InsetGroup key={group.memberId ?? 'me'} wide header={group.label} trailing={<Money minor={group.subtotalMinor} currency={currency} />}>
               {fundingRows(group.links, group.memberId ?? 'me')}
-              {group.memberId === null && <InsetRow key="set-aside" title={<span className="text-[var(--ph-tint)]">{GOAL_SHARING_COPY.setAsideRow}</span>} chevron={false} onClick={() => setSettingAside(true)} />}
+              {group.memberId === null && (
+                <InsetRow
+                  key="set-aside"
+                  testId="goal-set-aside-row"
+                  // The ＋ in the same circle the accounts above wear, so the row reads as one of the list (owner, 28 Nov).
+                  icon={<Plus size={16} aria-hidden className="text-[var(--ph-tint)]" />}
+                  title={<span className="text-[var(--ph-tint)]">{GOAL_SHARING_COPY.setAsideRow}</span>}
+                  chevron={false}
+                  onClick={() => setSettingAside(true)}
+                />
+              )}
             </InsetGroup>
           ))
         ) : (

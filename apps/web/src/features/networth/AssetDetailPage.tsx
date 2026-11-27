@@ -3,6 +3,7 @@ import { type AssetValueRow, couponOn, deleteTrade, deleteValuation, type Valuat
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { ArrowDownLeft, ArrowLeftRight, ChartLine, Info, Minus, MoreVertical, Plus, RotateCw, Settings, SquarePen } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
+import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { useAccounts, useBalances, useInvalidateAll } from '../../lib/queries';
 import { cx, Empty, ErrorBox, Money } from '../../ui';
@@ -118,6 +119,8 @@ function AssetBody({ value }: { value: AssetValueRow }) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const navigate = useNavigate();
+  // Back goes where the page was opened from (a goal's Funded by, Net worth, a search), as an account's page does.
+  const goBack = useBack('/net-worth/assets');
   const { accountId, currency } = value;
   const months = lastNMonths(monthOf(isoDate()), 12);
 
@@ -481,7 +484,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
 
   return (
     <div className={SCREEN}>
-      <PushedTitle title={value.name} back="Assets" backTo="/net-worth/assets" actions={menu} />
+      <PushedTitle title={value.name} back="Back" onBack={goBack} actions={menu} />
       <ErrorBox error={profile.error ?? error ?? stock.error} />
       {notice && (
         <Panel className="text-[13px] leading-[17px] text-[var(--ph-tint)]" testId="trade-notice">

@@ -7,12 +7,12 @@ import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
-import { type CornerAction, InsetGroup, InsetRow, PickerRow, PushedTitle, SCREEN, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { type CornerAction, InsetGroup, InsetRow, PickerRow, PushedTitle, ReadOnlyRow, SCREEN, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { CurrencySheet } from '../transactions/CurrencySheet';
 import { Sheet } from '../../app/Sheet';
 import { useOwnTarget } from '../calculators/emergency-fields';
 import { Calculator, calculatorKindOf } from './Calculator';
-import { assumptionsSummary, canSaveGoal, editBaseOf, keepsCalculatorWorking, onlyPaymentName, setAsideSummary } from './goal-form-model';
+import { assumptionsSummary, canSaveGoal, editBaseOf, emergencyWorkingAfter, frozenPayments, keepsCalculatorWorking, onlyPaymentName, setAsideSummary } from './goal-form-model';
 import { applyTagChanges, fundingSummary, tagChanges, taggedIds } from './goal-tags';
 import { FundingSheet, taggable } from './FundingSheet';
 import { useTrades } from '../networth/queries';
@@ -156,7 +156,6 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
     },
   };
 
-  const template = GOAL_TEMPLATES.find((row) => row.kind === kind);
 
   function pickKind(next: GoalKind) {
     setKind(next);
@@ -180,7 +179,8 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
   const single = stages.length === 1;
   const named = stages.map((stage) => (single ? { ...stage, name: onlyPaymentName(name, stage.name, goal?.name) } : stage));
   // A figure more than its account can hold waits, as the Set aside sheet's Save does.
-  const canSave = !busy && canSaveGoal(name, named) && !setAside.over;
+  // A saved goal waits for its working and its plan: a save before them would let a working go unseen (16a).
+  const canSave = !busy && canSaveGoal(name, named) && !setAside.over && (!goal || (calculators.isSuccess && plansNow.isSuccess));
   const setAsideEntries = setAside.entries;
   const blankPayment: StageDraft = { name: '', amount: '', months: '', dueOn: today, usesMonths: false, paidOn: null };
 
@@ -297,11 +297,18 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
       // a hand-typed save would drop the link and the keys a re-work finds its payments by. Judged against the goal as
       // the form opened on it, so a partner's change meanwhile is not taken for one made here.
       // An own target set, changed or cleared here is carried into the working below, so it is no reason to unlink.
-      const keepsWorking =
-        !!goal &&
-        !!opened &&
-        (calculators.data ?? []).some((row) => row.goalId === goal.id) &&
-        keepsCalculatorWorking(opened, { growthBps, returnBps, currency, stages: payments }, ownChanged || ownTarget.minor !== undefined);
+      const hasWorking = !!goal && (calculators.data ?? []).some((row) => row.goalId === goal.id);
+      const keepsWorking = hasWorking && !!opened && keepsCalculatorWorking(opened, { growthBps, returnBps, currency, stages: payments }, ownChanged || ownTarget.minor !== undefined);
+      // A working let go never leaves the target to move by itself: a payment counted in months is kept at the amount
+      // the goal showed (16a, owner 28 Nov), instead of months times spending read afresh with every purchase.
+      const plan = plansNow.data?.plans.find((row) => row.goalId === goal?.id);
+      const shown = new Map(
+        (opened?.stages ?? []).flatMap((stage) => {
+          const now = plan?.stages.find((row) => row.stageId === stage.id);
+          return stage.id && stage.targetMonths !== null && now ? [[stage.id, { months: stage.targetMonths, todayMinor: now.todayMinor }] as const] : [];
+        }),
+      );
+      const written = hasWorking && !keepsWorking ? frozenPayments(payments, shown) : payments;
       const goalId = await saveGoal(database, ws, {
         id: goalIdNow,
         derived: keepsWorking,
@@ -313,12 +320,22 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
         standingMonthlyMinor: goal?.standingMonthlyMinor ?? 0,
         standingNote: goal?.standingNote ?? null,
         currency,
-        stages: payments,
+        stages: written,
         ...(opened ? { base: opened } : {}),
       });
       setCreatedId(goalId);
-      if (ownable && keepsWorking) {
-        await setEmergencyOwnTarget(database, ws, goalId, { targetMinor: ownTarget.minor, months: Number(monthsText.replace(',', '.')) });
+      if (ownable && keepsWorking && opened) {
+        // Months, own target, Due by (the horizon) and return, carried into the working so it and the goal say the same.
+        await setEmergencyOwnTarget(
+          database,
+          ws,
+          goalId,
+          emergencyWorkingAfter(
+            { dueOn: opened.stages[0]!.dueOn, returnBps: opened.returnBps },
+            { months: Number(monthsText.replace(',', '.')), targetMinor: ownTarget.minor, dueOn: payments[0]!.dueOn, returnBps },
+            today,
+          ),
+        );
       }
       await setAside.write(goalId);
       await applyShare(goalId);
@@ -354,7 +371,7 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
       <form onSubmit={submit}>
         <InsetGroup>
           {[
-            <SelectRow key="kind" label="Kind" info={template?.hint} value={kind} onChange={(e) => pickKind(e.target.value as GoalKind)} disabled={!!goal}>
+            <SelectRow key="kind" label="Kind" value={kind} onChange={(e) => pickKind(e.target.value as GoalKind)} disabled={!!goal}>
               {GOAL_TEMPLATES.map((row) => (
                 <option key={row.kind} value={row.kind}>
                   {row.label}
@@ -428,7 +445,14 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
           {[
             <PickerRow key="assumptions" label="Assumptions" value={assumptionsSummary(growth, expectedReturn)} onOpen={() => setAssumptionsOpen(true)} />,
             ...(single && stages[0]!.usesMonths
-              ? [<PickerRow key="currency" label="Currency" value={currency} onOpen={() => setPickingCurrency(true)} disabled={funded} hint={funded ? 'Money is already counted toward this goal, so its currency is fixed.' : undefined} />]
+              ? [
+                  // Money counted toward the goal fixes its currency: shown in the same ink as the rows round it, not opened.
+                  funded ? (
+                    <ReadOnlyRow key="currency" label="Currency" value={currency} testId="goal-currency" />
+                  ) : (
+                    <PickerRow key="currency" label="Currency" value={currency} onOpen={() => setPickingCurrency(true)} testId="goal-currency" />
+                  ),
+                ]
               : []),
             <PickerRow key="funding" label="Funding" value={fundingSummary(setAsideSummary(setAsideEntries), taggedNow.length)} placeholder="None" onOpen={() => setFundingOpen(true)} />,
           ]}

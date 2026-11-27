@@ -116,7 +116,8 @@ export const accountOf = (box: string) => box.replace(/ \(.*\)$/, '');
 /** Through the goal page's round Set aside, whose sheet lists every account that can hold the goal's money, typed in place. */
 export async function setAside(page: Page, goal: string, box: string, amount: string) {
   const card = await goalCard(page, goal);
-  await card.getByRole('button', { name: 'Set aside', exact: true }).click();
+  // The round button; a shared goal's Me group has a Set aside row of the same name under its accounts too.
+  await card.getByRole('button', { name: 'Set aside', exact: true }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Set aside' });
   const account = accountOf(box);
   const input = sheet.getByLabel(account, { exact: true });

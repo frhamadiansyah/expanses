@@ -5,12 +5,12 @@ import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { useAccounts } from '../../lib/queries';
-import { type GroupChild, InsetGroup, InsetRow, SearchPill, SelectCircle } from '../../ui/native';
+import { type GroupChild, InsetGroup, InsetRow, SearchPill, SegmentedControl, SelectCircle } from '../../ui/native';
 import { useAssetProfiles, useTrades } from '../networth/queries';
 import { longDay } from './goal-cards';
 import { useGoals } from './queries';
 import { SetAsideGroup, type SetAsideState } from './SetAside';
-import { allTicked, askAboutMoves, toggleAll, toggleOne } from './tag-selection';
+import { allTicked, askAboutMoves, freeFirst, toggleAll, toggleOne } from './tag-selection';
 
 /** What the Funding sheet keeps while the goal form is open: the buys tagged to the goal, changed only when ✓ saves the goal. */
 export interface TagState {
@@ -159,7 +159,8 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
   // One entry per holding, with its buys left to tag, oldest first as the ledger has them.
   const byAccount = new Map<string, TradeRow[]>();
   for (const trade of trades) byAccount.set(trade.accountId, [...(byAccount.get(trade.accountId) ?? []), trade]);
-  const holdings = [...byAccount].map(([accountId, buys]) => ({ accountId, buys, kind: kindOf(accountId), name: nameOf(accountId) }));
+  // Holdings with a buy on no goal first; the ones whose buys all serve goals after, still open to a move (owner, 28 Nov).
+  const holdings = freeFirst([...byAccount].map(([accountId, buys]) => ({ accountId, buys, kind: kindOf(accountId), name: nameOf(accountId) })));
   const kinds = KIND_ORDER.filter((kind) => holdings.some((holding) => holding.kind === kind));
   const wanted = typed.trim().toLowerCase();
   const shown = holdings.filter((holding) => holding.name.toLowerCase().includes(wanted) && (tab === 'all' || holding.kind === tab));
@@ -170,8 +171,15 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
     <InsetRow
       key={item.accountId}
       testId="taggable-holding"
-      title={item.name}
-      subtitle={`${item.buys.length} ${item.buys.length === 1 ? 'buy' : 'buys'} · ${sizeOfAll(item.buys)}`}
+      title={item.free > 0 ? item.name : <span className="text-[var(--ph-ink-3)]">{item.name}</span>}
+      // How many of its buys serve no goal yet, in the gain's ink; a holding with none left says so, greyed.
+      subtitle={
+        item.free > 0 ? (
+          <span className="text-[var(--ph-up-ink)]">{`${item.free} of ${item.buys.length} free · ${sizeOfAll(item.buys)}`}</span>
+        ) : (
+          `All on goals · ${sizeOfAll(item.buys)}`
+        )
+      }
       plain
       onClick={() => setOpened(item.accountId)}
     />
@@ -189,23 +197,14 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
             <div className="mb-3">
               <SearchPill value={typed} onChange={setTyped} onClose={() => setTyped('')} placeholder="Search holdings" label="Find a holding" />
             </div>
-            <div role="tablist" aria-label="Kind" className="mb-3 flex gap-5 border-b border-[var(--ph-track)] px-[4px]">
-              {(['all', ...kinds] as const).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === key}
-                  onClick={() => setTab(key)}
-                  className={
-                    '-mb-px min-h-11 border-b-2 text-[15px] leading-[20px] font-medium ' +
-                    (tab === key ? 'border-[var(--ph-tint)] text-[var(--ph-tint)]' : 'border-transparent text-[var(--ph-ink-3)]')
-                  }
-                >
-                  {key === 'all' ? 'All' : KIND_TITLES[key]}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              segments={[{ key: 'all', label: 'All' }, ...kinds.map((key) => ({ key, label: KIND_TITLES[key] }))]}
+              value={tab}
+              onChange={(key) => setTab(key as HoldingKind | 'all')}
+              max={kinds.length + 1}
+              label="Kind"
+              className="mb-3 w-full"
+            />
             {groups.map((group) => (
               <InsetGroup key={group.kind} header={tab === 'all' ? KIND_TITLES[group.kind] : undefined}>
                 {group.items.map(holdingRow)}

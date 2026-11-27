@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatMinor } from '@expanses/core';
-import { assumptionsSummary, canSaveGoal, editBaseOf, isNoAmount, keepsCalculatorWorking, onlyPaymentName, setAsideSummary, setAsideWrites } from './goal-form-model';
+import { assumptionsSummary, canSaveGoal, editBaseOf, emergencyWorkingAfter, frozenPayments, isNoAmount, keepsCalculatorWorking, onlyPaymentName, setAsideSummary, setAsideWrites } from './goal-form-model';
 
 describe('onlyPaymentName', () => {
   it('a new goal saves its only payment under the goal name', () => {
@@ -122,5 +122,74 @@ describe('keepsCalculatorWorking (final re-review, out-of-scope 1)', () => {
     const [first, second] = opened.stages as [(typeof opened.stages)[0], (typeof opened.stages)[0]];
     expect(keepsCalculatorWorking(opened, { ...untouched, stages: [{ ...first, targetMinor: 30_000_000 }, second] }, true)).toBe(true);
     expect(keepsCalculatorWorking(opened, { ...untouched, stages: [{ ...first, name: 'Playgroup' }, second] }, true)).toBe(false);
+  });
+});
+
+describe('an emergency working through an edit (16a: the target never moves by itself)', () => {
+  const opened = {
+    name: 'Rainy Day', kind: 'emergency' as const, growthBps: 0, returnBps: 350, currency: 'IDR',
+    stages: [{ id: 'e1', name: 'Rainy Day', targetMinor: null, targetMonths: 7, dueOn: '2027-09-14', paidOn: null }],
+  };
+  const untouched = { growthBps: 0, returnBps: 350, currency: 'IDR', stages: opened.stages };
+  const first = opened.stages[0]!;
+
+  it('a Due by moved is its horizon moved: the working stays', () => {
+    expect(keepsCalculatorWorking(opened, { ...untouched, stages: [{ ...first, dueOn: '2028-02-03' }] }, false)).toBe(true);
+  });
+
+  it('the months, the name (the payment is named after the goal) and the return are carried, not reasons to drop it', () => {
+    expect(keepsCalculatorWorking(opened, { ...untouched, stages: [{ ...first, targetMonths: 9 }] }, false)).toBe(true);
+    expect(keepsCalculatorWorking(opened, { ...untouched, stages: [{ ...first, name: 'Cushion' }] }, false)).toBe(true);
+    expect(keepsCalculatorWorking(opened, { ...untouched, returnBps: 410 }, false)).toBe(true);
+  });
+
+  it('growth, currency or another payment still let it go', () => {
+    expect(keepsCalculatorWorking(opened, { ...untouched, growthBps: 200 }, false)).toBe(false);
+    expect(keepsCalculatorWorking(opened, { ...untouched, currency: 'USD' }, false)).toBe(false);
+    expect(keepsCalculatorWorking(opened, { ...untouched, stages: [first, { name: 'Top-up', targetMinor: 4_000_000, targetMonths: null, dueOn: '2028-01-01' }] }, false)).toBe(false);
+    expect(keepsCalculatorWorking(opened, { ...untouched, stages: [{ ...first, id: undefined }] }, false)).toBe(false);
+  });
+
+  it('a goal of two payments keeps the strict rule, since the form carries nothing into the working then', () => {
+    const two = { ...opened, stages: [first, { ...first, id: 'e2', paidOn: '2026-03-01' }] };
+    expect(keepsCalculatorWorking(two, { ...untouched, stages: [{ ...first, dueOn: '2028-02-03' }, two.stages[1]!] }, false)).toBe(false);
+  });
+
+  it('the working after: the horizon only when Due by moved, the return only when it changed', () => {
+    expect(emergencyWorkingAfter({ dueOn: '2027-09-14', returnBps: 350 }, { months: 7, targetMinor: undefined, dueOn: '2027-09-14', returnBps: 350 }, '2026-11-28')).toEqual({
+      months: 7,
+      targetMinor: undefined,
+    });
+    // 2026-11-28 to 2028-02-03 is 432 days, fourteen months of 30.44 days: the same count the plan reads.
+    expect(emergencyWorkingAfter({ dueOn: '2027-09-14', returnBps: 350 }, { months: 7, targetMinor: 61_000_000, dueOn: '2028-02-03', returnBps: 410 }, '2026-11-28')).toEqual({
+      months: 7,
+      targetMinor: 61_000_000,
+      horizonMonths: 14,
+      returnBps: 410,
+    });
+  });
+});
+
+describe('frozenPayments (16a: a working let go keeps the figure the goal showed)', () => {
+  const shown = new Map([['e1', { months: 7, todayMinor: 58_730_000 }]]);
+
+  it('a payment counted in months becomes the amount it showed', () => {
+    expect(frozenPayments([{ id: 'e1', name: 'Rainy Day', targetMinor: null, targetMonths: 7, dueOn: '2027-09-14' }], shown)).toEqual([
+      { id: 'e1', name: 'Rainy Day', targetMinor: 58_730_000, targetMonths: null, dueOn: '2027-09-14' },
+    ]);
+  });
+
+  it('months changed in the same edit scale the figure it showed, rather than reading spending again', () => {
+    // 58.730.000 over 7 months is 8.390.000 a month; 9 months of that.
+    expect(frozenPayments([{ id: 'e1', targetMinor: null, targetMonths: 9 }], shown)).toEqual([{ id: 'e1', targetMinor: 75_510_000, targetMonths: null }]);
+  });
+
+  it('an amount, a new payment or one with nothing shown is saved as typed', () => {
+    const amount = { id: 'e1', targetMinor: 40_000_000, targetMonths: null };
+    const fresh = { targetMinor: null, targetMonths: 4 };
+    const unknown = { id: 'e9', targetMinor: null, targetMonths: 4 };
+    expect(frozenPayments([amount, fresh, unknown], shown)).toEqual([amount, fresh, unknown]);
+    // Nothing read yet (no spending): there is no figure to keep, so it is left as months.
+    expect(frozenPayments([{ id: 'e1', targetMinor: null, targetMonths: 7 }], new Map([['e1', { months: 7, todayMinor: 0 }]]))).toEqual([{ id: 'e1', targetMinor: null, targetMonths: 7 }]);
   });
 });

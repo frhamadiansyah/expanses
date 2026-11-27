@@ -42,3 +42,15 @@ export function askAboutMoves(buys: readonly Servable[], ticked: readonly string
   }
   return { count, goals };
 }
+
+/** A buy on no goal at all: not this one (those are not listed), not another, not split across several. */
+export const isFree = (buy: Pick<Servable, 'goalId' | 'goalParts'>) => buy.goalId == null && !buy.goalParts?.length;
+
+/**
+ * Tag a purchase's holdings, each with how many of its listed buys are free: the ones with a free buy first, then the
+ * ones whose buys are all on goals, each group in the order it came (owner, 28 Nov).
+ */
+export function freeFirst<H extends { buys: readonly Pick<Servable, 'goalId' | 'goalParts'>[] }>(holdings: readonly H[]): (H & { free: number })[] {
+  const counted = holdings.map((holding) => ({ ...holding, free: holding.buys.filter(isFree).length }));
+  return [...counted.filter((holding) => holding.free > 0), ...counted.filter((holding) => holding.free === 0)];
+}

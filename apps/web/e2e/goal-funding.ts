@@ -55,8 +55,8 @@ export async function fundingSheetWalk(page: Page) {
   // Tag a purchase lists the earlier buys with their date, size and goal.
   await sheet.getByRole('button', { name: 'Tag a purchase' }).click();
   const list = page.getByRole('dialog', { name: 'Tag a purchase' });
-  await expect(list.getByRole('tab')).toHaveText(['All', 'Gold']);
-  await expect(list.getByTestId('taggable-holding')).toContainText('1 buy');
+  await expect(list.getByRole('radiogroup', { name: 'Kind' }).getByRole('radio')).toHaveText(['All', 'Gold']);
+  await expect(list.getByTestId('taggable-holding')).toContainText('1 of 1 free');
   await list.getByRole('searchbox').fill('zzz');
   await expect(list.getByTestId('taggable-holding')).toHaveCount(0);
   await list.getByRole('searchbox').fill('antam');

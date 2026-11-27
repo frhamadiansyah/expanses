@@ -21,6 +21,7 @@ import { Answer } from '../calculators/parts';
 import { EducationEditor } from './EducationEditor';
 import { educationDraftFrom, educationInputsOf } from './education-model';
 import { useEmergencyFields } from '../calculators/emergency-fields';
+import { emergencyOpening } from './emergency-form';
 import { useGoalCalculators, useGoalPlans } from './queries';
 
 /** The kinds a calculator exists for. Everything else is typed in, because only you know the figure. */
@@ -196,19 +197,22 @@ function EmergencyWorking({ goal, saved, onDone, onCancel }: { goal: GoalRow; sa
   const plans = useGoalPlans(isoDate());
   if (!plans.isSuccess) return null;
   const plan = plans.data.plans.find((row) => row.goalId === goal.id);
-  return <EmergencyWorkingForm goal={goal} saved={saved} targetMinor={plan?.totalTargetMinor ?? 0} onDone={onDone} onCancel={onCancel} />;
+  // What the payment counted in months comes to today: the figure the goal shows, before any growth.
+  const stage = goal.stages.find((row) => row.paidOn === null) ?? goal.stages[0];
+  const todayMinor = plan?.stages.find((row) => row.stageId === stage?.id)?.todayMinor ?? 0;
+  return <EmergencyWorkingForm goal={goal} saved={saved} todayMinor={todayMinor} onDone={onDone} onCancel={onCancel} />;
 }
 
 function EmergencyWorkingForm({
   goal,
   saved,
-  targetMinor,
+  todayMinor,
   onDone,
   onCancel,
 }: {
   goal: GoalRow;
   saved: GoalCalculatorRow | undefined;
-  targetMinor: number;
+  todayMinor: number;
   onDone: () => void;
   onCancel?: () => void;
 }) {
@@ -217,15 +221,15 @@ function EmergencyWorkingForm({
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const working = saved?.kind === 'emergency' ? (saved.inputs as EmergencyInputs) : undefined;
-  // The figure the goal reads today: what the working typed, else the goal's target spread over its months.
-  const months = goal.stages.find((stage) => stage.targetMonths !== null)?.targetMonths ?? 0;
-  const derived = months > 0 && targetMinor > 0 ? Math.round(targetMinor / months) : 0;
+  // Opens on what the goal says now — its months, the monthly figure it reads today, the months left to Due by — so a
+  // Save with nothing changed keeps the target and the date (16a), with or without a working behind it.
+  const opening = emergencyOpening(goal, working, todayMinor, isoDate());
   const { fields, inputs, answer, targetRow } = useEmergencyFields({
-    inputs: working,
-    outgoing: working?.monthlyOutgoingMinor || derived === 0 ? undefined : groupedMajorString(derived, ws.baseCurrency),
-    // A goal worked out before the horizon was asked fell due two years on.
-    horizon: 24,
-    returnPercent: goal.returnBps / 100,
+    inputs: opening.inputs,
+    outgoing: opening.outgoingMinor === undefined ? undefined : groupedMajorString(opening.outgoingMinor, ws.baseCurrency),
+    horizon: opening.horizon,
+    returnPercent: opening.returnPercent,
+    monthsFollow: opening.monthsFollow,
   });
 
   async function save() {

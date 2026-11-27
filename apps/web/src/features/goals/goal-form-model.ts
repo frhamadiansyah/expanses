@@ -1,4 +1,4 @@
-import { formatMinor } from '@expanses/core';
+import { formatMinor, monthsUntil } from '@expanses/core';
 import type { GoalEditBase, GoalRow, SaveGoalInput } from '@expanses/db';
 
 /**
@@ -83,25 +83,71 @@ export function editBaseOf(goal: GoalRow): GoalEditBase {
 }
 
 /**
- * Whether a save of a goal worked out by a calculator leaves it linked: only which payments are paid changed. Judged
- * against the goal as the form opened on it, not as it is now, so a partner's re-working or edit arriving meanwhile
- * is never this phone's hand edit — a hand-typed save drops the working and the stage terms on every phone. An own
- * target carried into the working (`ownTargetCarried`) is no reason to unlink either.
+ * Whether a save of a goal worked out by a calculator leaves it linked. Judged against the goal as the form opened on
+ * it, not as it is now, so a partner's re-working or edit arriving meanwhile is never this phone's hand edit — a
+ * hand-typed save drops the working and the stage terms on every phone.
+ *
+ * Only an edit that contradicts what the working worked out lets it go. Which payments are paid never does, nor an own
+ * target carried into the working (`ownTargetCarried`). An emergency fund's working is a number of months, a horizon
+ * and a return, all of which the form carries into the working (`emergencyWorkingAfter`): its months, its Due by
+ * (the horizon), its return and its name (the payment is named after the goal) are kept in step rather than dropped.
+ * Its growth, currency and payments themselves are still the working's: changing those lets it go.
  */
 export function keepsCalculatorWorking(
   opened: GoalEditBase,
   edit: Pick<SaveGoalInput, 'growthBps' | 'returnBps' | 'currency' | 'stages'>,
   ownTargetCarried: boolean,
 ): boolean {
+  // The form carries these into an emergency working only while the goal is its one payment (`ownable` in GoalForm).
+  const emergency = opened.kind === 'emergency' && opened.stages.length === 1;
   return (
     opened.growthBps === edit.growthBps &&
-    opened.returnBps === edit.returnBps &&
+    (emergency || opened.returnBps === edit.returnBps) &&
     opened.currency === edit.currency &&
     opened.stages.length === edit.stages.length &&
     edit.stages.every((payment) => {
       const was = opened.stages.find((stage) => stage.id === payment.id);
-      const sameAmount = ownTargetCarried || (was?.targetMinor === payment.targetMinor && was?.targetMonths === payment.targetMonths);
-      return !!was && was.name === payment.name && sameAmount && was.dueOn === payment.dueOn;
+      if (!was) return false;
+      if (emergency) return true;
+      const sameAmount = ownTargetCarried || (was.targetMinor === payment.targetMinor && was.targetMonths === payment.targetMonths);
+      return was.name === payment.name && sameAmount && was.dueOn === payment.dueOn;
     })
   );
+}
+
+/**
+ * The emergency working after an edit it was kept through: the months (or the own target) the form now says, the
+ * horizon to the Due by it now says when that moved, and the return when it changed. What the working computed from
+ * stays as it was, so the target is the same figure the page showed — only a field that was edited moves.
+ */
+export function emergencyWorkingAfter(
+  opened: { dueOn: string; returnBps: number },
+  now: { months: number; targetMinor: number | undefined; dueOn: string; returnBps: number },
+  today: string,
+): { months: number; targetMinor: number | undefined; horizonMonths?: number; returnBps?: number } {
+  return {
+    months: now.months,
+    targetMinor: now.targetMinor,
+    ...(now.dueOn !== opened.dueOn ? { horizonMonths: monthsUntil(today, now.dueOn) } : {}),
+    ...(now.returnBps !== opened.returnBps ? { returnBps: now.returnBps } : {}),
+  };
+}
+
+/**
+ * A working let go would leave a payment counted in months following spending from then on: months times a monthly
+ * figure read again with every purchase, so the target moved by itself. Such a payment is saved as the amount the
+ * goal showed instead (`shown`, by stage id: the months it was counted over and what that came to in today's money),
+ * scaled when the months were changed in the same edit. Anything else is saved as typed.
+ */
+export function frozenPayments<T extends { id?: string; targetMinor: number | null; targetMonths: number | null }>(
+  payments: readonly T[],
+  shown: ReadonlyMap<string, { months: number; todayMinor: number }>,
+): T[] {
+  return payments.map((payment) => {
+    if (payment.targetMonths === null || payment.targetMinor !== null || !payment.id) return payment;
+    const was = shown.get(payment.id);
+    if (!was || !(was.months > 0) || !(was.todayMinor > 0) || !(payment.targetMonths > 0)) return payment;
+    const minor = payment.targetMonths === was.months ? was.todayMinor : (was.todayMinor / was.months) * payment.targetMonths;
+    return { ...payment, targetMinor: Math.round(minor), targetMonths: null };
+  });
 }
