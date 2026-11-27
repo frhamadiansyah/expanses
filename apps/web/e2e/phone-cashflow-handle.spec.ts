@@ -34,7 +34,7 @@ async function setUp(page: Page) {
   // A budget, so the card has its Against budget page.
   await page.goto('/budget');
   await setBudget(page, 'Food & beverage', '300000');
-  await expect(page.getByTestId('line-Food & beverage')).toContainText(/\d over/);
+  await expect(page.getByTestId('line-Food & beverage')).toHaveAttribute('aria-label', /\d over/);
   await page.goto('/transactions');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   // The card opens on Overview; these are Expense's pages.

@@ -104,6 +104,17 @@ function Row({
 }
 
 /** The ring, its legend and its rows — used for the month as a whole and for one category inside it. */
+/**
+ * The rows of Against budget: the budgeted top-level categories, most spent first as the ring orders them, then the
+ * budgets that spent nothing this month. A category with no budget anywhere under it has none (owner, 27 Nov 2026).
+ */
+function againstBudget(ordered: readonly CategoryTreeNode[], budgeted: readonly { id: string; name: string }[], caps: Record<string, CapReading>): CategoryTreeNode[] {
+  const spent = ordered.filter((node) => caps[node.id]);
+  const seen = new Set(spent.map((node) => node.id));
+  const idle = budgeted.filter((line) => caps[line.id] && !seen.has(line.id)).map((line) => ({ id: line.id, name: line.name, ownMinor: 0, totalMinor: 0, children: [] }));
+  return [...spent, ...idle];
+}
+
 function Ring({
   nodes,
   totalMinor,
@@ -113,6 +124,7 @@ function Ring({
   colourOf,
   transactions,
   caps,
+  budgeted,
   showRows,
   header,
   extra = [],
@@ -138,6 +150,12 @@ function Ring({
   transactions: number;
   /** What each category was budgeted this month, and the spending those budgets cover, by category id. */
   caps?: Record<string, CapReading>;
+  /**
+   * Against budget lists budgets only (owner, 27 Nov 2026): a category with no budget anywhere under it has no row there,
+   * and a budget that spent nothing this month still has one. These are the budgeted top-level categories, so the
+   * ones with no spending can be drawn too; read only while `caps` is given.
+   */
+  budgeted?: readonly { id: string; name: string }[];
   /** Rows under the ring. The month folds them away until asked; a category always shows its own. */
   showRows?: boolean;
   /** Drawn inside the card above the ring, so the month and the kind travel with the chart. */
@@ -231,7 +249,7 @@ function Ring({
       {chart}
       {onThird ? showRows && under : showRows && (
         <div className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
-          {ordered.map((node, index) => (
+          {(caps ? againstBudget(ordered, budgeted ?? [], caps) : ordered).map((node, index) => (
             <Row
               key={node.id}
               node={node}
@@ -540,6 +558,7 @@ export function SpendingReport({
               currency={currency}
               transactions={transactions}
               caps={onBudgets ? caps : undefined}
+              budgeted={budgets.data?.lines ?? []}
               header={header}
               second={hasBudgets ? <BudgetGauge progress={progress} currency={gaugeCurrency} month={month} today={isoDate()} monthStart={monthStart} /> : undefined}
               thirdLabel={kind === 'income' ? 'Essential, lifestyle, debts and savings' : undefined}
@@ -568,7 +587,7 @@ export function SpendingReport({
               <div data-testid={`set-group-${group.set.name}`}>
                 <h2 className="mb-1 text-sm font-semibold">{group.set.name}</h2>
                 <div className="divide-y divide-slate-100">
-                  {group.tree.map((node) => (
+                  {(onBudgets ? group.tree.filter((node) => caps[node.id]) : group.tree).map((node) => (
                     <Row key={node.id} node={node} colour={colourFor(node.id)} totalMinor={total} month={month} currency={currency} capMinor={onBudgets ? caps[node.id]?.capMinor : undefined} spentMinor={onBudgets ? caps[node.id]?.spentMinor : undefined} against={onBudgets ? 'budget' : 'month'} />
                   ))}
                 </div>

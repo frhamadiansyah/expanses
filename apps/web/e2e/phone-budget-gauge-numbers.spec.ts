@@ -82,6 +82,22 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   await expect(row('Food & beverage')).toContainText(/Spent Rp\s?850\.000/);
   await expect(row('Food & beverage')).toContainText(/Rp\s?1\.150\.000 left/);
   await expect(row('Food & beverage')).toContainText(/43% of Rp\s?2\.000\.000/);
+  // Budgets only (owner, 27 Nov 2026): the three budgeted categories, and no row for spending that no budget covers.
+  await expect(page.getByTestId('report-row')).toHaveCount(3);
+
+  // A budget that has spent nothing yet still has its row; spending in a category with no budget anywhere has none.
+  await page.goto('/transactions');
+  await spend(page, 'New shoes', 'Clothing', '450000');
+  await page.goto('/budget');
+  await setBudget(page, 'Personal care', '400000');
+  await page.goto('/transactions');
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
+  await page.getByRole('button', { name: 'Against budget' }).click();
+  await page.getByTestId('see-categories').click();
+  await expect(page.getByTestId('report-row')).toHaveCount(4);
+  await expect(row('Personal care')).toContainText(/Rp\s?400\.000 left/);
+  await expect(row('Personal care')).toContainText(/Spent Rp\s?0/);
+  if (process.env.MOCK_SHOTS) return;
 
   // MOCK_SHOTS set: the page after the fix, for docs/mockups beside the 27 Nov captures.
   if (process.env.MOCK_SHOTS) {
