@@ -1,7 +1,7 @@
 import { formatMinor } from '@expanses/core';
 import type { AssetValueRow, GoalPlanRow, GoalRow, IdleCashRow, NetWorthPoint, PersonDebtRow, PersonLoanRow, TradeTemplateRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { attentionItems, type LoanAttention } from './overview-rows';
+import { attentionItems, type LoanAttention, shownSections } from './overview-rows';
 
 const value = (partial: Partial<AssetValueRow> & Pick<AssetValueRow, 'accountId' | 'name' | 'mode'>): AssetValueRow => ({
   subtype: 'bank',
@@ -316,5 +316,28 @@ describe('pockets on the overview', () => {
       { accountId: 'bca', name: 'BCA', amountMinor: 1_000, note: null },
       { accountId: 'wise', name: 'Wise', amountMinor: 2_800_000, note: null, approx: true },
     ]);
+  });
+});
+
+describe('shownSections', () => {
+  const group = (key: string, amounts: number[]) => ({
+    key,
+    label: key,
+    totalMinor: amounts.reduce((sum, amount) => sum + amount, 0),
+    rows: amounts.map((amountMinor, index) => ({ accountId: `${key}-${index}`, name: `${key} ${index}`, amountMinor, note: null })),
+  });
+
+  it('leaves Receivables out when every row in it is 0', () => {
+    const groups = [group('liquid', [2_500_000]), group('receivable', [0, 0]), group('invest', [0])];
+    expect(shownSections(groups).map((g) => g.key)).toEqual(['liquid', 'invest']);
+  });
+
+  it('keeps Receivables, every row of it, while one row is owed', () => {
+    const groups = [group('receivable', [0, 750_000])];
+    expect(shownSections(groups)).toEqual(groups);
+  });
+
+  it('keeps Receivables when a row is only waiting for a rate', () => {
+    expect(shownSections([group('receivable', [0])], new Set(['receivable-0'])).map((g) => g.key)).toEqual(['receivable']);
   });
 });

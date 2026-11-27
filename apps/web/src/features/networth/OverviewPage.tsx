@@ -21,7 +21,7 @@ import { isMoneyAccount, useAccounts } from '../../lib/queries';
 import { useActiveNetWorthGroup } from '../sharing/net-worth-queries';
 import { keepLastFigures, lastFigures } from './last-figures';
 import { accountDestination, type AccountDestination } from '../accounts/destination';
-import { foldPockets, type ShownSheetRow } from './overview-rows';
+import { foldPockets, shownSections, type ShownSheetRow } from './overview-rows';
 
 const MONTH_LABEL = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short' });
 
@@ -712,7 +712,7 @@ export function OverviewPage() {
         <div className="grid gap-x-[18px] md:grid-cols-2">
           <SheetColumn
             title="Assets"
-            groups={foldPockets(sheet.assetGroups, accounts.data ?? [], ws.baseCurrency, theirPockets.pockets)}
+            groups={shownSections(foldPockets(sheet.assetGroups, accounts.data ?? [], ws.baseCurrency, theirPockets.pockets), unrated)}
             currency={ws.baseCurrency}
             kindOf={assetKind}
             tileOf={(section, kind) => (kind === null ? assetSectionTile(section) : assetKindTile(section, kind))}

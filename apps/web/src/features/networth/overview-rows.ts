@@ -174,3 +174,13 @@ export function foldPockets(
     return { ...group, rows };
   });
 }
+
+/**
+ * The sections the overview draws: Receivables only while something in it is owed (owner, 27 Nov). A lend paid back
+ * or a trip balance settled to 0 leaves a row at 0, and a section of nothing but zeros reads as money that is not
+ * there. A row with no base figure yet (`unrated`, a partner's item with no rate) still counts as something owed.
+ * Every other section, and every row of a Receivables section that stays, is as it was.
+ */
+export function shownSections<G extends SheetGroup>(groups: readonly G[], unrated: ReadonlySet<string> = new Set()): G[] {
+  return groups.filter((group) => group.key !== 'receivable' || group.rows.some((row) => row.amountMinor !== 0 || unrated.has(row.accountId)));
+}
