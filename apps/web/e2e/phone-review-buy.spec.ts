@@ -215,7 +215,8 @@ test('New investment, a listed share: the charge goes along to Add a holding, an
   await page.getByLabel(/^(Lots|Shares)$/).pressSequentially('10');
   await page.getByLabel(/^Price per share/).pressSequentially('12.000');
   await page.getByRole('button', { name: 'Add holding' }).click();
-  await expect(page).toHaveURL(/\/net-worth\/investments\/security\//);
+  // A share held at one broker opens on its holding's page (SecurityPage hands over to it), otherwise on the security.
+  await expect(page).toHaveURL(/\/net-worth\/(investments\/security|assets)\//);
   await page.goto('/review');
   await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible();
   await expect(page.getByTestId('draft-row').filter({ hasText: 'TOKOPEDIA' })).toHaveCount(0);
