@@ -118,9 +118,9 @@ export function typedMinor(text: string, currency: string): number | null {
  * the decimal keyboard of an English phone has a dot where an Indonesian one has a comma — as every other dot is a
  * thousands mark this puts in itself.
  */
-export function typedText(raw: string, currency: string): string {
+export function typedText(raw: string, currency: string, previous?: string): string {
   const text = currencyInfo(currency).exponent > 0 && raw.endsWith('.') && !raw.includes(',') ? `${raw.slice(0, -1)},` : raw;
-  return groupTypedAmount(text, currency);
+  return groupTypedAmount(text, currency, previous);
 }
 
 /** What a row puts in its field when a slot of the bar is tapped. */

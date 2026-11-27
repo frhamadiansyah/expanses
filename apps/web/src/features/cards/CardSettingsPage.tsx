@@ -200,14 +200,14 @@ export function CardSettingsPage() {
               <TextRow label="Due date"value={dueDay} onChange={(e) => setDueDay(e.target.value)} inputMode="numeric" placeholder="Day" required />,
             ],
             [
-              <TextRow label="Credit limit" prefix={currency} value={limit} onChange={(e) => setLimit(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />,
+              <TextRow label="Credit limit" prefix={currency} value={limit} onChange={(e) => setLimit(groupTypedAmount(e.target.value, currency, limit))} inputMode="decimal" placeholder="Amount" />,
             ],
           ]}
         />
         <AnnualFeeColumns
           page={page}
           rows={[
-            <TextRow label="Annual fee" prefix={currency} value={fee} onChange={(e) => setFee(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />,
+            <TextRow label="Annual fee" prefix={currency} value={fee} onChange={(e) => setFee(groupTypedAmount(e.target.value, currency, fee))} inputMode="decimal" placeholder="Amount" />,
             <FeeDayMonthRow value={feeOn} today={page.today} onChange={setFeeOn} />,
             <FeeWaiverRow key="fee-waiver" page={page} />,
           ]}

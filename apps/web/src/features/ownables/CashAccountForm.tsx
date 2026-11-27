@@ -306,7 +306,7 @@ export function MoneyRow({
                 id={amountId}
                 aria-label={amountLabel}
                 value={balance}
-                onChange={(e) => onBalance(groupTypedAmount(e.target.value, currency))}
+                onChange={(e) => onBalance(groupTypedAmount(e.target.value, currency, balance))}
                 inputMode="decimal"
                 placeholder="Amount"
                 // One character wide on its own, so the unseen copy alone decides the width (an input is 20 by default).

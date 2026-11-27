@@ -90,7 +90,7 @@ export function TakeHomeSheet({
             selectFigure(e.currentTarget);
           }}
           onBlur={() => setFocused(false)}
-          onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))}
+          onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))}
         />
         <SwitchRow label="Just this month" checked={thisMonthOnly} onChange={setThisMonthOnly} />
       </InsetGroup>

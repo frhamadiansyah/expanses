@@ -297,7 +297,7 @@ export function SheetTradeDetails({
     );
   const grouped = (field: 'fee' | 'tax') => ({
     value: draft[field],
-    onChange: (text: string) => change({ [field]: groupTypedAmount(text, currency) }),
+    onChange: (text: string) => change({ [field]: groupTypedAmount(text, currency, draft[field]) }),
   });
   return (
     <>

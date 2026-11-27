@@ -285,7 +285,7 @@ export function CoverPage() {
                 name={row.name}
                 elsewhere={answeredElsewhere(row, transactionId)}
                 share={shares[row.id] ?? ''}
-                onShare={(typed) => setShares((was) => ({ ...was, [row.id]: groupTypedAmount(typed, currency) }))}
+                onShare={(typed) => setShares((was) => ({ ...was, [row.id]: groupTypedAmount(typed, currency, was[row.id]) }))}
                 estimate={formatMinor(row.estimateMinor, currency)}
                 symbol={symbol}
               />

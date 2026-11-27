@@ -26,7 +26,7 @@ export function RetirementFundPage() {
   const retirementAnswer = retirementWorking(retirement, ws.baseCurrency);
   const setRetirementBox = (key: keyof RetirementDraft) => (event: { target: { value: string } }) => setRetirement((draft) => ({ ...draft, [key]: event.target.value }));
   const setMoneyBox = (key: 'annualSpend' | 'alreadySaved') => (event: { target: { value: string } }) =>
-    setRetirement((draft) => ({ ...draft, [key]: groupTypedAmount(event.target.value, ws.baseCurrency) }));
+    setRetirement((draft) => ({ ...draft, [key]: groupTypedAmount(event.target.value, ws.baseCurrency, draft[key]) }));
   const retirementHint = (key: keyof RetirementDraft) => refusal(retirementAnswer.problems[key]);
 
   async function save() {

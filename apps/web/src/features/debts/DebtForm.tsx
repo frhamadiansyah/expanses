@@ -203,7 +203,7 @@ export function DebtForm({
           prefix={codeShown}
           value={draft.amount}
           inputMode="decimal"
-          onChange={(e) => set({ amount: groupTypedAmount(e.target.value, currency) })}
+          onChange={(e) => set({ amount: groupTypedAmount(e.target.value, currency, draft.amount) })}
           placeholder="Amount"
           required
         />
@@ -288,7 +288,7 @@ export function DebtForm({
             }
             value={draft.fee}
             inputMode="decimal"
-            onChange={(e) => set({ fee: groupTypedAmount(e.target.value, currency) })}
+            onChange={(e) => set({ fee: groupTypedAmount(e.target.value, currency, draft.fee) })}
             placeholder="Amount"
           />
         ) : null}

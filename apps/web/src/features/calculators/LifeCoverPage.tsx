@@ -97,7 +97,7 @@ function LifeCoverForm({ initial, prefill, keep }: { initial: LifeCoverDraft; pr
   // A box never typed in shows its prefill; one with no figure to show (no rate yet) stays empty and says why.
   const shown = (typed: string | undefined, prefilled: number | null) => typed ?? (prefilled === null ? '' : groupedMajorString(prefilled, ws.baseCurrency));
   const moneyBox = (key: keyof LifeCoverDraft) => (event: { target: { value: string } }) =>
-    setCover((draft) => ({ ...draft, [key]: groupTypedAmount(event.target.value, ws.baseCurrency) }));
+    setCover((draft) => ({ ...draft, [key]: groupTypedAmount(event.target.value, ws.baseCurrency, draft[key]) }));
   const box = (key: keyof LifeCoverDraft) => (event: { target: { value: string } }) => setCover((draft) => ({ ...draft, [key]: event.target.value }));
   return (
     <>

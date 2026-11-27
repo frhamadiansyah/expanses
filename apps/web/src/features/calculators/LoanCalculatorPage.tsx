@@ -228,7 +228,7 @@ function ShareRow({
       suffix={as === 'percent' ? '%' : undefined}
       placeholder={as === 'percent' ? 'Percent' : 'Amount'}
       hint={refusal(problem, other)}
-      onChange={(e) => onChange(as === 'amount' ? groupTypedAmount(e.target.value, currency) : e.target.value, as)}
+      onChange={(e) => onChange(as === 'amount' ? groupTypedAmount(e.target.value, currency, value) : e.target.value, as)}
       trailing={
         <button
           type="button"
@@ -261,7 +261,7 @@ function LoanInputs({
   const currency = ws.baseCurrency;
   const [stageOpen, setStageOpen] = useState<number | null>(null);
   const [costsOpen, setCostsOpen] = useState(false);
-  const money = (key: 'price' | 'amount' | 'income') => (e: { target: { value: string } }) => set({ [key]: groupTypedAmount(e.target.value, currency) });
+  const money = (key: 'price' | 'amount' | 'income') => (e: { target: { value: string } }) => set({ [key]: groupTypedAmount(e.target.value, currency, draft[key]) });
   const priceMinor = (() => {
     try {
       return draft.price.trim() ? parseGroupedMajor(draft.price, currency) : null;
@@ -478,7 +478,7 @@ function CostsSheet({ title, costs, onChange, onClose }: { title: string; costs:
             label="Amount"
             prefix={ws.baseCurrency}
             value={cost.amount}
-            onChange={(e) => edit(index, { amount: groupTypedAmount(e.target.value, ws.baseCurrency) })}
+            onChange={(e) => edit(index, { amount: groupTypedAmount(e.target.value, ws.baseCurrency, cost.amount) })}
             inputMode="decimal"
             placeholder="Amount"
           />

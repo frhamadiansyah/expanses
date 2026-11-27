@@ -339,7 +339,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
                   suffix={item.behaviour.opens === 'holding' && item.behaviour.unitKind === 'grams' ? 'g' : undefined}
                   info={byPar ? 'Usually the same as the purchase value; it differs when bought on the secondary market.' : undefined}
                   // Par value is money: grouped as typed, like the Purchase value under it (owner, 27 Nov 2026).
-                  onChange={(e) => setPurchase(index, { units: byPar ? groupTypedAmount(e.target.value, draft.currency) : e.target.value })}
+                  onChange={(e) => setPurchase(index, { units: byPar ? groupTypedAmount(e.target.value, draft.currency, purchase.units) : e.target.value })}
                 />
                 {/* Before fees, as Trade asks it: the fee has a row of its own. One currency per holding: the first
                     purchase sets it, the rest only say it. */}

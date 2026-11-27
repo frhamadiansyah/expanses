@@ -1,4 +1,4 @@
-import { CARD_CASHBACK, CASH_ITEMS, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
+import { CARD_CASHBACK, CASH_ITEMS, fitTypedCents, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
 import {
   type AccountRow,
   type CardRow,
@@ -564,10 +564,30 @@ function CardBody({
   const purchaseMoney = byId.get(purchase.moneyId);
   // Buy is paid with what a purchase may be paid with, cards included; Sell's money lands in a bank or cash account.
   const tradeMoneyOptions: PaymentOption[] = tradeMoneyChoices(accounts, purchase.mode, purchase.moneyId, listedIds);
-  const purchaseCurrency = byId.get(purchase.accountId)?.currency ?? ws.baseCurrency;
+  /*
+   * The holding's currency once one is chosen. Before that, the paying or receiving account's (owner, 28 Nov 2026: a USD
+   * account Paid with still showed rupiah), so a USD payer reads in USD alone and no "Charged in" row is asked for.
+   */
+  const purchaseHolding = byId.get(purchase.accountId);
+  const purchaseCurrency = purchaseHolding ? (purchaseHolding.currency ?? ws.baseCurrency) : (purchaseMoney?.currency ?? ws.baseCurrency);
   // The paying or receiving account's currency; with none chosen yet, the holding's own (nothing crosses).
   const purchaseCashCurrency = purchaseMoney ? (purchaseMoney.currency ?? ws.baseCurrency) : purchaseCurrency;
   const purchaseNeeds = tradeRateNeeds(purchaseCurrency, purchaseCashCurrency, ws.baseCurrency);
+  /*
+   * A holding picked (or changed, or Paid with changed before one is picked) after the amount or the fee was typed: the
+   * cents the currency they now read in cannot hold are cut, not kept for Save to refuse in rupiah ("998,37" becomes
+   * 998). The digits otherwise stay as typed; nothing is converted.
+   */
+  const tradeCurrencyWas = useRef(purchaseCurrency);
+  useEffect(() => {
+    if (tradeCurrencyWas.current === purchaseCurrency) return;
+    tradeCurrencyWas.current = purchaseCurrency;
+    setDraft((d) => {
+      const amount = fitTypedCents(d.purchase.amount, purchaseCurrency);
+      const fee = fitTypedCents(d.purchase.fee, purchaseCurrency);
+      return amount === d.purchase.amount && fee === d.purchase.fee ? d : { ...d, purchase: { ...d.purchase, amount, fee } };
+    });
+  }, [purchaseCurrency]);
   const toAccount = byId.get(draft.toId);
   // The Received row reads the same record the save reads (`receivedField`), so the two cannot disagree on its currency.
   const received = receivedField(draft, accounts);

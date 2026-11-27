@@ -92,7 +92,7 @@ export function ExtraControls({ model, saved, save, baseCurrency }: { model: Deb
         placeholder="Amount"
         inputMode="decimal"
         value={shown}
-        onChange={(event) => setTyped(groupTypedAmount(event.target.value, baseCurrency))}
+        onChange={(event) => setTyped(groupTypedAmount(event.target.value, baseCurrency, shown))}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {

@@ -90,7 +90,7 @@ export function EducationEditor({
             fee={fee}
             currency={currency}
             onName={(next) => setFee(level, fee.id, { name: next })}
-            onAmount={(typed) => setFee(level, fee.id, { amount: groupTypedAmount(typed, currency) })}
+            onAmount={(typed) => setFee(level, fee.id, { amount: groupTypedAmount(typed, currency, fee.amount) })}
             onCharged={(next) => setFee(level, fee.id, { charged: next })}
             onDelete={() => setLevel(level.id, { ...level, fees: level.fees.filter((each) => each.id !== fee.id) })}
           />

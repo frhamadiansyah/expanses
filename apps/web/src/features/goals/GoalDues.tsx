@@ -280,7 +280,7 @@ export function GoalMonthSheet({ goal, month, onClose, onDone }: { goal: DueGoal
           prefix={goal.currency}
           inputMode="decimal"
           value={amount}
-          onChange={(e) => setAmount(groupTypedAmount(e.target.value, goal.currency))}
+          onChange={(e) => setAmount(groupTypedAmount(e.target.value, goal.currency, amount))}
           placeholder="Amount"
           id="due-amount"
           hint={over?.warn ? <span className="text-[var(--ph-warn)]" data-testid="due-over">{over.text}</span> : undefined}
@@ -368,7 +368,7 @@ export function DoneMonthSheet({ goal, month, onClose }: { goal: DueGoal; month:
         {month.state === 'skipped' ? (
           <ReadOnlyRow label={name} value="Skipped" />
         ) : setAside ? (
-          <TextRow label="Amount" prefix={goal.currency} inputMode="decimal" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, goal.currency))} placeholder="Amount" />
+          <TextRow label="Amount" prefix={goal.currency} inputMode="decimal" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, goal.currency, amount))} placeholder="Amount" />
         ) : (
           <ReadOnlyRow label="Amount" value={formatMinor(month.amountMinor, goal.currency)} />
         )}

@@ -319,7 +319,7 @@ export function SharedCostFormPage({ eventId, itemId }: { eventId: string; itemI
           <TextRow
             label="Price each"
             value={price}
-            onChange={(e) => setPrice(groupTypedAmount(e.target.value, currency))}
+            onChange={(e) => setPrice(groupTypedAmount(e.target.value, currency, price))}
             inputMode="decimal"
             placeholder="Amount"
             prefix={CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency}

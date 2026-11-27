@@ -188,8 +188,8 @@ function PaySheet({
     <Sheet grouped tall title="Pay" onClose={onClose} confirm={{ label: 'Save payment', disabled: saving.busy || !setAside.ready, run: () => void save() }}>
       <InsetGroup>
         <TextRow label="Date" type="date" value={filled.occurredOn} onFocus={touch('occurredOn')} max={today} onChange={(e) => set({ occurredOn: e.target.value })} />
-        <TextRow label="Principal" prefix={currency} value={filled.principal} inputMode="decimal" placeholder="Amount" onFocus={touch('principal')} onChange={(e) => set({ principal: groupTypedAmount(e.target.value, currency) })} />
-        <TextRow label="Interest" prefix={currency} value={filled.interest} inputMode="decimal" placeholder="Amount" onFocus={touch('interest')} onChange={(e) => set({ interest: groupTypedAmount(e.target.value, currency) })} />
+        <TextRow label="Principal" prefix={currency} value={filled.principal} inputMode="decimal" placeholder="Amount" onFocus={touch('principal')} onChange={(e) => set({ principal: groupTypedAmount(e.target.value, currency, filled.principal) })} />
+        <TextRow label="Interest" prefix={currency} value={filled.interest} inputMode="decimal" placeholder="Amount" onFocus={touch('interest')} onChange={(e) => set({ interest: groupTypedAmount(e.target.value, currency, filled.interest) })} />
         <SelectRow label="Paid from" value={filled.moneyId} onFocus={touch('moneyId')} onChange={(e) => set({ moneyId: e.target.value })}>
           {money.map((account) => (
             <option key={account.id} value={account.id}>
@@ -220,7 +220,7 @@ function PaySheet({
             value={extra.amount}
             inputMode="decimal"
             placeholder="Amount"
-            onChange={(e) => set({ extras: filled.extras.map((row, i) => (i === index ? { ...row, amount: groupTypedAmount(e.target.value, currency) } : row)) })}
+            onChange={(e) => set({ extras: filled.extras.map((row, i) => (i === index ? { ...row, amount: groupTypedAmount(e.target.value, currency, extra.amount) } : row)) })}
           />,
         ])}
         <InsetRow
@@ -280,7 +280,7 @@ function RateChangeSheet({ accountId, currency, per, onClose }: { accountId: str
           info="Left empty, it is worked out from the new rate."
           value={payment}
           inputMode="decimal"
-          onChange={(e) => setPayment(groupTypedAmount(e.target.value, currency))}
+          onChange={(e) => setPayment(groupTypedAmount(e.target.value, currency, payment))}
           placeholder="Amount"
         />
       </InsetGroup>
@@ -368,7 +368,7 @@ function PayExtraSheet({
   return (
     <Sheet grouped tall title="Pay extra" onClose={onClose} confirm={{ label: 'Save extra payment', disabled: saving.busy || !setAside.ready, run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="How much" prefix={currency} value={amount} inputMode="decimal" onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} placeholder="Amount" />
+        <TextRow label="How much" prefix={currency} value={amount} inputMode="decimal" onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} placeholder="Amount" />
         <SelectRow label="How often" value={repeat} onChange={(e) => setRepeat(e.target.value as 'once' | 'yearly' | 'monthly')}>
           <option value="once">Once</option>
           <option value="yearly">Every year</option>
@@ -407,7 +407,7 @@ function PayExtraSheet({
           info="What the bank charges for paying early, booked as a fee and never as principal. Left empty when there is none."
           value={penalty}
           inputMode="decimal"
-          onChange={(e) => setPenalty(groupTypedAmount(e.target.value, currency))}
+          onChange={(e) => setPenalty(groupTypedAmount(e.target.value, currency, penalty))}
           placeholder="Amount"
         />
         {/* The rate, and only while the day has none: a loan in the base currency draws nothing here. */}

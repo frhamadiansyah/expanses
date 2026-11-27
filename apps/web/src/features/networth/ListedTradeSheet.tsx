@@ -201,7 +201,7 @@ export function ListedTradeSheet({
             <AmountRow
               label="Fee"
               value={details.draft.fee}
-              onChange={(e) => details.change({ fee: groupTypedAmount(e.target.value, holding.currency) })}
+              onChange={(e) => details.change({ fee: groupTypedAmount(e.target.value, holding.currency, details.draft.fee) })}
               inputMode="numeric"
               placeholder={amountWord}
             />
@@ -210,7 +210,7 @@ export function ListedTradeSheet({
             <AmountRow
               label="Tax withheld"
               value={details.draft.tax}
-              onChange={(e) => details.change({ tax: groupTypedAmount(e.target.value, holding.currency) })}
+              onChange={(e) => details.change({ tax: groupTypedAmount(e.target.value, holding.currency, details.draft.tax) })}
               inputMode="numeric"
               placeholder={amountWord}
             />

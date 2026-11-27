@@ -266,7 +266,7 @@ export function PaySeveralSheet({
                   aria-label={`What ${bill.name} came to`}
                   placeholder="Amount"
                   value={amounts[bill.id] ?? ''}
-                  onChange={(e) => setAmounts((current) => ({ ...current, [bill.id]: groupTypedAmount(e.target.value, billCurrency(bill)) }))}
+                  onChange={(e) => setAmounts((current) => ({ ...current, [bill.id]: groupTypedAmount(e.target.value, billCurrency(bill), amounts[bill.id] ?? '') }))}
                 />
               )
             }
@@ -305,7 +305,7 @@ export function PaySeveralSheet({
               inputMode="decimal"
               aria-label={`Charged in ${payerCurrencyOf(bill)} for ${bill.name}`}
               value={chargeShown(bill)}
-              onChange={(e) => setCharges((current) => ({ ...current, [bill.id]: groupTypedAmount(e.target.value, payerCurrencyOf(bill)) }))}
+              onChange={(e) => setCharges((current) => ({ ...current, [bill.id]: groupTypedAmount(e.target.value, payerCurrencyOf(bill), chargeShown(bill)) }))}
               placeholder="Charged"
             />
           ))}
