@@ -104,7 +104,7 @@ test('Plan: ＋ Add budget is the list’s last row, alone while there is no bud
   const group = page.getByText(/^Budgets · \d+$/);
   await expect(group).toHaveText('Budgets · 0');
   const add = page.getByTestId('add-budget-open');
-  await expect(add).toHaveText('＋ Add budget');
+  await expect(add).toHaveText('Add budget');
   await expect(page.locator('[data-testid^="plan-budget-"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 
@@ -120,7 +120,7 @@ test('Plan: ＋ Add budget is the list’s last row, alone while there is no bud
   expect(box.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
   expect(Math.abs(box.height - last.height)).toBeLessThanOrEqual(1);
   expect(box.height).toBeLessThanOrEqual(45);
-  const colour = await add.getByText('＋ Add budget').evaluate((node) => getComputedStyle(node).color);
+  const colour = await add.getByText('Add budget').evaluate((node) => getComputedStyle(node).color);
   const tint = await page.evaluate(() => {
     const probe = document.createElement('span');
     probe.style.color = 'var(--ph-tint)';

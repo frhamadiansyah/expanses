@@ -1,5 +1,5 @@
 import type { BudgetLine } from '@expanses/core';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
 import { type GroupChild, iconTint, RowIcon, type TreePlace, TreeLines, TreeStem } from '../../ui/native';
@@ -68,14 +68,17 @@ function Figure({ text }: { text: TreeRowText }) {
   );
 }
 
-/** A row on one line (the Plan tab, owner 27 Nov 2026, 5.2iii): the name, the figure, the column. */
-function OneLine({ text, trail, testId }: { text: TreeRowText; trail: ReactNode; testId?: string }) {
+/**
+ * A row on one line (the Plan tab, owner 27 Nov 2026, 5.2iii): the name, the figure, the column. `value` stands in for
+ * the figure where a list says something else at the right end (＋ Add a budget's budget / last month / —).
+ */
+function OneLine({ text, trail, testId, value }: { text: TreeRowText; trail: ReactNode; testId?: string; value?: ReactNode }) {
   return (
     <span className={cx(LINES, LINE_1, 'min-w-0 flex-1')} style={LINE_COLUMNS}>
       <span className="truncate" data-testid={testId ? `${testId}-name` : undefined}>
         {text.title}
       </span>
-      <Figure text={text} />
+      {value ?? <Figure text={text} />}
       <Column>{trail}</Column>
     </span>
   );
@@ -135,7 +138,8 @@ export interface RowFold {
  * 44 px wide at the row's edge. It sits beside the row's button, never inside it, so the name and figures still open
  * the sheet as on any row. Open, the tree line starts under its icon.
  *
- * With `tree` it is a sub-category under an open parent: the tree line turns into it at its name.
+ * With `tree` it is a sub-category under an open parent: the tree line turns into it at its name. With `stem` a
+ * top-level row with sub-category rows under it that do not fold (＋ Add a budget's tree) starts that line too.
  */
 export function BudgetTreeRow({
   text,
@@ -146,13 +150,27 @@ export function BudgetTreeRow({
   position,
   oneLine = false,
   tree,
-}: GroupChild & { text: TreeRowText; mark?: Mark | null; onOpen: () => void; testId: string; fold?: RowFold; oneLine?: boolean; tree?: TreePlace }) {
+  stem = false,
+  value,
+}: GroupChild & {
+  text: TreeRowText;
+  mark?: Mark | null;
+  onOpen: () => void;
+  testId: string;
+  fold?: RowFold;
+  oneLine?: boolean;
+  tree?: TreePlace;
+  stem?: boolean;
+  /** A one-line row's right end in place of its figure. */
+  value?: ReactNode;
+}) {
   const trail = fold ? fold.open ? <ChevronDown size={15} strokeWidth={2.4} /> : '›' : '›';
   const row = (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={text.label}
+      // No label: the row's own words are its name (＋ Add a budget's rows, whose right end says what it is).
+      aria-label={text.label || undefined}
       data-testid={testId}
       className={ROW_SHELL}
       style={{
@@ -163,13 +181,13 @@ export function BudgetTreeRow({
     >
       {!fold && <Separator position={position} />}
       {tree && <TreeLines depth={1} tree={tree} elbowTop={oneLine ? undefined : NAME_LINE_MIDDLE} />}
-      {fold?.open && mark && <TreeStem depth={0} iconSize={ROW_ICON} />}
+      {(fold?.open || stem) && mark && <TreeStem depth={0} iconSize={ROW_ICON} />}
       {mark && (
         <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
           {mark.icon}
         </RowIcon>
       )}
-      {oneLine ? <OneLine text={text} trail={trail} testId={testId} /> : <TwoLines text={text} trail={trail} testId={testId} />}
+      {oneLine ? <OneLine text={text} trail={trail} testId={testId} value={value} /> : <TwoLines text={text} trail={trail} testId={testId} />}
     </button>
   );
   if (!fold) return row;
@@ -340,11 +358,18 @@ export function PlanNoteRow({ text, testId, position }: GroupChild & { text: str
   );
 }
 
-/** The list's last row, "＋ Add budget": the one-line type in the tint, the whole row a button. */
+/**
+ * The list's last row, "＋ Add budget": the ＋ in the tint inside a row's grey 28 px circle, where a category's icon
+ * stands (owner, 28 Nov 2026), and the words in the one-line type in the tint on the names' edge; the whole row a
+ * button, no tree line.
+ */
 export function PlanAddRow({ text, label, testId, onClick, position }: GroupChild & { text: string; label: string; testId: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} data-testid={testId} className={ROW_SHELL} style={{ minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }}>
+    <button type="button" onClick={onClick} aria-label={label} data-testid={testId} className={ROW_SHELL} style={{ gap: ROW_ICON_GAP, minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }}>
       <Separator position={position} />
+      <RowIcon tint={{ background: 'var(--ph-fill)', foreground: 'var(--ph-tint)' }} size={ROW_ICON}>
+        <Plus size={17} strokeWidth={2.4} aria-hidden />
+      </RowIcon>
       <span className="truncate text-[14px] leading-[20px] font-medium text-[var(--ph-tint)]">{text}</span>
     </button>
   );

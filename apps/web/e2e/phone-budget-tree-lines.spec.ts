@@ -1,3 +1,4 @@
+import { addMonths, isoDate, monthOf } from '@expanses/core';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +21,8 @@ test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
 });
 
-async function spend(page: Page, what: string, category: string, amount: string) {
-  await addTransaction(page, { description: what, paidWith: 'Bank Sample', category, amount });
+async function spend(page: Page, what: string, category: string, amount: string, date?: string) {
+  await addTransaction(page, { description: what, paidWith: 'Bank Sample', category, amount, date });
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -82,6 +83,8 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   // No budget on Transportation: its sub-categories wait under No budget yet.
   await spend(page, 'Ride home', 'Ride hailing', '64000');
   await spend(page, 'Full tank', 'Fuel cost', '480000');
+  // Last month only: ＋ Add a budget shows it lighter after its mark.
+  await spend(page, 'Noodle place', 'Restaurants', '420000', `${addMonths(monthOf(isoDate()), -1)}-10`);
 
   await page.goto('/budget');
   await setBudget(page, 'Groceries', '5000000');
@@ -162,5 +165,45 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   await expect(verticals(page.getByTestId('plan-budget-Food & beverage'))).toHaveCount(1);
   await expect(page.getByTestId('add-budget-open').locator('span.absolute.w-px, span.absolute.h-px')).toHaveCount(0);
   expect(Math.abs((await box(page.getByTestId('plan-budget-Groceries-name'))).x - (await box(page.getByTestId('budget-group-Household-name'))).x)).toBeLessThanOrEqual(1);
+  // ＋ Add budget (owner, 28 Nov 2026): the ＋ in a 28 px circle where a category's icon stands, the words on the names' edge.
+  const addRow = page.getByTestId('add-budget-open');
+  const plus = await box(addRow.locator('.rounded-full').first());
+  const householdIcon = await box(planHousehold.locator('.rounded-full').first());
+  expect(Math.abs(plus.x - householdIcon.x)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(plus.width - householdIcon.width)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((await box(addRow.getByText('Add budget', { exact: true }))).x - (await box(page.getByTestId('budget-group-Household-name'))).x)).toBeLessThanOrEqual(1);
   await shot(page, '3-plan-all-open', 1500);
+
+  // ＋ Add a budget's tree, drawn as Plan's (owner, 28 Nov 2026): parent with its icon and the stem under it, its
+  // sub-categories with no icon on its name's edge, the line turning in at each row's middle.
+  await addRow.click();
+  const sheet = page.getByRole('dialog', { name: 'Add a budget' });
+  await expect(sheet).toBeVisible();
+  const sheetHousehold = sheet.getByTestId('add-row-Household');
+  await expect(verticals(sheetHousehold)).toHaveCount(1);
+  await expect(elbow(sheetHousehold)).toHaveCount(0);
+  const sheetIconX = await iconCentreX(sheetHousehold);
+  const sheetGroceries = sheet.getByTestId('add-row-Groceries');
+  await expect(sheetGroceries.locator('.rounded-full')).toHaveCount(0);
+  await expectTurn(sheetGroceries, sheet.getByTestId('add-row-Groceries-name'), sheetIconX, middle(await box(sheetGroceries)), false);
+  expect(Math.abs((await box(sheet.getByTestId('add-row-Groceries-name'))).x - (await box(sheet.getByTestId('add-row-Household-name'))).x)).toBeLessThanOrEqual(1);
+  // The same type as Plan's rows: name 14 px medium; the right end as before (budget in ink, last month with its mark).
+  const font = (locator: Locator) => locator.evaluate((node) => `${getComputedStyle(node).fontSize} ${getComputedStyle(node).fontWeight}`);
+  expect(await font(sheet.getByTestId('add-row-Household-name'))).toBe(await font(page.getByTestId('budget-group-Household-name')));
+  expect(await font(sheet.getByTestId('add-row-Groceries-name'))).toBe(await font(page.getByTestId('plan-budget-Groceries-name')));
+  await expect(sheetGroceries).toContainText('5.000.000');
+  await expect(sheet.getByTestId('add-row-Restaurants').getByLabel('Last month')).toBeVisible();
+  // A search keeps the parent's card with only the rows that match, in the same look.
+  await sheet.getByRole('searchbox', { name: 'Search categories' }).or(sheet.getByLabel('Search categories')).first().fill('Groc');
+  await expect(sheet.getByTestId('add-row-Supplies')).toHaveCount(0);
+  await expectTurn(sheetGroceries, sheet.getByTestId('add-row-Groceries-name'), sheetIconX, middle(await box(sheetGroceries)), true);
+  await sheet.getByRole('searchbox', { name: 'Search categories' }).or(sheet.getByLabel('Search categories')).first().fill('');
+  await expect(sheet.getByTestId('add-row-Supplies')).toBeVisible();
+  if (process.env.MOCK_SHOTS) {
+    await page.setViewportSize({ width: 390, height: 1300 });
+    await sheet.getByTestId('add-row-Food & beverage').evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${out}4-add-budget-sheet.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
 });
