@@ -54,6 +54,8 @@
   .mini { width:360px; background:#f2f2f7; border-radius:20px; padding:14px 13px 6px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
   /* 5 · marks instead of "left" / "over". */
   .mk { display:flex; align-items:center; gap:6px; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; } .mk.over { color:var(--warn); } .mk svg { flex-shrink:0; display:block; }
+  #marks1 .chev, #marks2 .chev { width:14px; text-align:center; flex-shrink:0; } /* same width as a heading's ›, so figures and marks line up */
+  .mk .slot { width:18px; display:flex; justify-content:center; flex-shrink:0; } /* the mark's own column, right of the figure */
   .ub { display:block; height:4px; border-radius:2px; background:var(--track); overflow:hidden; margin-top:5px; max-width:150px; } .ub i { display:block; height:100%; border-radius:2px; }
   .newm { outline:2px solid var(--o); outline-offset:1px; border-radius:6px; }
   .note.tall { min-height:100px; } .note b { color:#222; }
@@ -112,7 +114,7 @@
 <template id="markTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
   <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 4.450.000</div><div class="bar"><i style="width:57%;background:var(--up)"></i></div><div class="p"><span>Spent 5.900.000 of 10.350.000</span><span>4 days left</span></div></div><div class="gh"><span>Budgeted</span></div></template>
 
-<div class="place"><h2>5 · Instead of the words "left" and "over"</h2><p class="q">Owner: "do you have alternative icon to replace left and over?" Each phone is the same Spending list: tree B, the new alignment, the same eight budgets. Here School catering is exactly used up (800.000 of 800.000), so Left to spend reads 4.450.000. Cafe &amp; dessert and Fuel are over. Household and Transport are folded, to show a folded heading with each mark. Only the mark on the right changes; it is outlined in orange. Every row keeps its accessible label as today ("Groceries, 3.750.000 left, 1.250.000 of 5.000.000"), so a screen reader still hears "left" or "over". A drawn mark also gets its own aria label: "left", "used up" or "over".</p>
+<div class="place"><h2>5 · Instead of the words "left" and "over"</h2><p class="q">Owner: "do you have alternative icon to replace left and over?" Each phone is the same Spending list: tree B, the new alignment, the same eight budgets. Here School catering is exactly used up (800.000 of 800.000), so Left to spend reads 4.450.000. Cafe &amp; dessert and Fuel are over. Household and Transport are folded, to show a folded heading with each mark. Only the mark on the right changes; it is outlined in orange. Updated after the owner's note ("the tiny icon will be on the right side of the amount, and all amount even is minus, is same color"): in 5b to 5e every figure is in the same ink, "−" kept for over, and the icon or ring sits after the figure in its own column, just before the ›. Only the mark carries orange. 5a stays as today, for comparison. Every row keeps its accessible label as today ("Groceries, 3.750.000 left, 1.250.000 of 5.000.000"), so a screen reader still hears "left" or "over". A drawn mark also gets its own aria label: "left", "used up" or "over".</p>
   <div class="row" id="marks1"></div>
   <div class="row" style="margin-top:22px" id="marks2"></div>
 </div>
@@ -209,10 +211,10 @@ document.getElementById('pMix').innerHTML = list(planRow, shutPlan, onlyFood);
     const cls = `mk${over ? ' over' : ''}`;
     switch (style) {
       case 'a': return { right: `<span class="${cls}">${f(Math.abs(left))} ${over ? 'over' : 'left'}</span>` };
-      case 'b': return { right: `<span class="${cls}">${fig}</span>` };
-      case 'c': return { right: `<span class="${cls}">${over ? G.alert('var(--warn)') : left === 0 ? G.check('var(--up)') : G.circle('var(--up)')}${fig}</span>` };
-      case 'd': return { right: `<span class="${cls}">${ring(used, over)}${fig}</span>` };
-      default: return { right: `<span class="${cls}">${fig}</span>`, under: `<span class="ub"><i style="width:${Math.min(1, used) * 100}%;background:${over ? 'var(--warn)' : 'var(--up)'}"></i></span>` };
+      case 'b': return { right: `<span class="mk">${fig}</span>` };
+      case 'c': return { right: `<span class="mk">${fig}<span class="slot">${over ? G.alert('var(--warn)') : left === 0 ? G.check('var(--up)') : G.circle('var(--up)')}</span></span>` };
+      case 'd': return { right: `<span class="mk">${fig}<span class="slot">${ring(used, over)}</span></span>` };
+      default: return { right: `<span class="mk">${fig}</span>`, under: `<span class="ub"><i style="width:${Math.min(1, used) * 100}%;background:${over ? 'var(--warn)' : 'var(--up)'}"></i></span>` };
     }
   }
   const list5 = (style) => tree5.map((p) => {
@@ -231,11 +233,11 @@ document.getElementById('pMix').innerHTML = list(planRow, shutPlan, onlyFood);
   const col = (cap, note, style) => `<div><p class="cap">${cap}</p><p class="note tall">${note}</p><div class="phone" style="padding-bottom:18px"><slot data-t="markTop"></slot><div class="group">${list5(style)}</div></div>${key(style)}</div>`;
   document.getElementById('marks1').innerHTML = [
     col('<span class="n">5a</span>Today: the words', '<b>Clear without learning:</b> yes, the clearest. <b>Cost:</b> the word takes about 40 px, so a long figure crowds the name. <b>Accessible:</b> already is.', 'a'),
-    col('<span class="n">5b</span>No word, the figure alone', '<b>Clear without the word:</b> partly. "3.750.000" alone can read as spent, not left; over rests on orange and the "−". <b>Accessible:</b> the "−" helps colour-blind eyes; a screen reader relies on the row label.', 'b'),
-    col('<span class="n">5c</span>A small icon before the figure', '<b>Clear without the word:</b> the warning triangle is. The open circle (left) and the check circle (used up) have to be learned, and they say nothing about how much is used. <b>Accessible:</b> each icon labelled "left", "used up", "over".', 'c'),
+    col('<span class="n">5b</span>No word, the figure alone', '<b>Clear without the word:</b> partly. "3.750.000" alone can read as spent, not left; with no mark and every figure in ink, over rests on the "−" alone. <b>Accessible:</b> the "−" does not depend on colour; a screen reader relies on the row label.', 'b'),
+    col('<span class="n">5c</span>A small icon after the figure', '<b>Clear without the word:</b> the warning triangle is. The open circle (left) and the check circle (used up) have to be learned, and they say nothing about how much is used. <b>Accessible:</b> each icon labelled "left", "used up", "over".', 'c'),
   ].join('');
   document.getElementById('marks2').innerHTML = [
-    col('<span class="n">5d</span>A tiny ring showing how much is used <span class="pick">(my pick)</span>', '<b>Clear without the word:</b> yes. The ring shows the share used at a glance, so the figure reads as what remains. Full green = used up; full orange with "!" and a "−" figure = over. The Cashflow gauge\'s shape, made small. <b>Accessible:</b> the ring is labelled "left", "used up" or "over", on top of the row label.', 'd'),
+    col('<span class="n">5d</span>A tiny ring showing how much is used <span class="pick">(my pick)</span>', '<b>Clear without the word:</b> yes. The ring shows the share used at a glance, so the figure reads as what remains. Full green = used up; full orange with "!", and a "−" before the figure = over. The Cashflow gauge\'s shape, made small. <b>Accessible:</b> the ring is labelled "left", "used up" or "over", on top of the row label.', 'd'),
     col('<span class="n">5e</span>A thin bar under the name', '<b>Clear without the word:</b> yes, the clearest picture of use, as Cashflow\'s Against budget rows draw it. But every row grows a bar, so the list gets taller and busier. <b>Accessible:</b> the bar is decorative; the row label carries the words.', 'e'),
   ].join('');
 })();
