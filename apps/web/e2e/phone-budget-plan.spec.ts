@@ -151,14 +151,14 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
 
   await tab(page, 'Spending').tap();
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText('1.250.000 of 6.000.000');
-  await expect(page.getByTestId('line-Groceries')).toContainText('4.750.000 left');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', 'Groceries, 4.750.000 left, 1.250.000 of 6.000.000');
+  await expect(page.getByTestId('line-Groceries').getByTestId('budget-figure')).toHaveText('4.750.000');
   await page.getByRole('button', { name: 'Previous month' }).tap();
   await expect(page.getByTestId('budget-month')).toHaveText('October 2026');
   // October keeps the 5.000.000 it had: 4.800.000 spent, 200.000 left.
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText('4.800.000 of 5.000.000');
-  await expect(page.getByTestId('line-Groceries')).toContainText('200.000 left');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', 'Groceries, 200.000 left, 4.800.000 of 5.000.000');
+  await expect(page.getByTestId('line-Groceries').getByTestId('budget-figure')).toHaveText('200.000');
 
   // Nothing on the page says "you".
   await expect(page.getByTestId('budget-page')).not.toContainText(/\byour?\b/i);

@@ -9,8 +9,12 @@ import { type CornerAction, InsetGroup, InsetRow, LargeTitle, Panel, SCREEN, Seg
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
 import { Unconverted } from '../workspaces/Unconverted';
 import { NeedsBox } from '../essential-split/NeedsBox';
-import { BudgetedRow, UseBar, useCategoryMarks } from './budget-rows';
-import { budgetedLines, daysLeft, findLine, noBudgetRows, spendingView } from './budget-view';
+import { bareFigure } from '../networth/debt-rows';
+import { UseBar, useCategoryMarks } from './budget-rows';
+import { useBudgetFold } from './budget-fold';
+import { budgetGroups, type BudgetSums, categoryRank, leftFigure, sumsOf } from './budget-tree';
+import { daysLeft, findLine, noBudgetRows, spendingView } from './budget-view';
+import { budgetTreeRows, type TreeRowText } from './BudgetTree';
 import { MonthSheet, SplitSheet, TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { repeatLine } from './frequency-form';
@@ -108,7 +112,20 @@ export function BudgetPage() {
   // ⋯ holds the month's two sheets; budgets are set on the Plan tab now (no Edit budgets any more).
   const actions: CornerAction[] = [{ key: 'more', label: 'More', glyph: <MoreHorizontal size={20} aria-hidden />, menu }];
   const unbudgeted = view ? noBudgetRows(view.noBudget) : [];
-  const budgeted = sheet ? budgetedLines(sheet.lines) : [];
+  // Budget tree B (owner, 27 Nov 2026): the budgets in the category list's order, under their parents, on both tabs.
+  const rank = categoryRank(accounts);
+  const groups = sheet ? budgetGroups(sheet.lines, (line) => line.capMinor !== null, rank) : [];
+  const folded = useBudgetFold();
+  const bare = (minor: number) => bareFigure(minor, currency);
+  // A row, or a folded parent: the figure alone (no "left" or "over" on screen, a "−" when over), then spent and its share.
+  const spendingText = (name: string, sums: BudgetSums, extra?: string | null): TreeRowText => ({
+    title: name,
+    figure: leftFigure(sums.leftMinor, bare),
+    extra,
+    under: `Spent ${bare(sums.spentMinor)}`,
+    aside: `${sums.percent}% of ${bare(sums.capMinor)}`,
+    label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(sums.spentMinor)} of ${bare(sums.capMinor)}`,
+  });
 
   const left = sheet && view ? sheet.capsTotalMinor - view.spentMinor : 0;
   const days = daysLeft(month, today, monthStart);
@@ -148,13 +165,21 @@ export function BudgetPage() {
           {/* Essential · Lifestyle · Debts & savings: the month's split against what the caps plan for each. */}
           <NeedsBox sheet={sheet} month={month} />
 
-          {/* Every budget on its own row, its own category (owner, 26 Nov 2026): spent of budget in grey under the name,
-              what is left — or over, in the warn colour — on the right. */}
+          {/* Every budget on its own row under its parent, in the category list's order (tree B, owner 27 Nov 2026): a
+              parent heading folds its budgets away into their sum, and the fold is Plan's too. */}
           <InsetGroup header="Budgeted">
-            {budgeted.length === 0 ? (
+            {groups.length === 0 ? (
               <InsetRow title="Set budgets" action onClick={() => setOpen({ kind: 'add' })} label="Set budgets" />
             ) : (
-              budgeted.map((line) => <BudgetedRow key={line.id} line={line} mark={markOf(line.id)} currency={currency} repeat={repeatOf(line.id)} onOpen={() => openCap(line.id)} />)
+              budgetTreeRows({
+                groups,
+                folded,
+                markOf,
+                rowTestId: (line) => `line-${line.name}`,
+                onOpen: openCap,
+                rowText: (line) => spendingText(line.name, sumsOf([line]), repeatOf(line.id)),
+                foldedText: (group) => spendingText(group.root.name, sumsOf(group.outer)),
+              })
             )}
           </InsetGroup>
 
@@ -204,6 +229,7 @@ export function BudgetPage() {
           month={month}
           currency={currency}
           markOf={markOf}
+          rank={rank}
           onTakeHome={() => setOpen({ kind: 'take-home' })}
           onBudget={openCap}
           onAdd={() => setOpen({ kind: 'add' })}

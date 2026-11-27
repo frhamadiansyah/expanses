@@ -1,0 +1,64 @@
+import { useSyncExternalStore } from 'react';
+
+/**
+ * Which parents of the Budget page's tree are folded, on this device (owner, 27 Nov 2026): one fold for Spending and
+ * Plan alike, everything open until a heading is tapped. A way of looking at the list, not a fact about the money, so
+ * one device's choice and never synced — as Wallet's view is. Kept as the folded categories' ids.
+ */
+export const BUDGET_FOLD_KEY = 'expanses.budget.folded';
+
+/** The folded ids this device keeps. Storage that cannot be read, or holds something else, reads as all open. */
+export function readFolded(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): ReadonlySet<string> {
+  try {
+    const raw = storage?.getItem(BUDGET_FOLD_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Remembers the fold; all open is remembered as nothing. Storage that refuses leaves it for this visit. */
+export function writeFolded(folded: ReadonlySet<string>, storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = globalThis.localStorage): void {
+  try {
+    if (folded.size === 0) storage?.removeItem(BUDGET_FOLD_KEY);
+    else storage?.setItem(BUDGET_FOLD_KEY, JSON.stringify([...folded].sort()));
+  } catch {
+    /* Nothing to do: the list is folded the new way, it is only not remembered. */
+  }
+}
+
+// One copy for both tabs, so a fold made on Spending is the fold Plan opens with, without a reload.
+let current: ReadonlySet<string> | null = null;
+const listeners = new Set<() => void>();
+const snapshot = () => (current ??= readFolded());
+const notify = () => {
+  for (const listen of listeners) listen();
+};
+const onStorage = (event: StorageEvent) => {
+  if (event.key !== BUDGET_FOLD_KEY && event.key !== null) return;
+  current = readFolded();
+  notify();
+};
+const subscribe = (listen: () => void) => {
+  if (listeners.size === 0 && typeof window !== 'undefined') window.addEventListener('storage', onStorage);
+  listeners.add(listen);
+  return () => {
+    listeners.delete(listen);
+    if (listeners.size === 0 && typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
+  };
+};
+
+export function useBudgetFold(): ReadonlySet<string> {
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+/** Folds an open parent, or opens a folded one. */
+export function toggleBudgetFold(id: string): void {
+  const next = new Set(snapshot());
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  current = next;
+  writeFolded(next);
+  notify();
+}

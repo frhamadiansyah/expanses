@@ -1,6 +1,7 @@
 import { type BudgetLine, formatBp } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
+import { inTreeOrder } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { FREQUENCY_WORDS } from './frequency-form';
 
@@ -82,8 +83,9 @@ export function unitPhrase(row: Pick<BudgetRow, 'frequency' | 'everyWeeks'>): st
 }
 
 /**
- * The Budgets group: only the categories with a budget, in the tree's order. A month's own figure reads "<Month> only"
- * with "this month" under it; a % reads as its share and what it is of; every other plan as typed, in its unit.
+ * The Budgets group: only the categories with a budget, in the tree's order — the category list's (`categoryRank`),
+ * A–Z where it says nothing. A month's own figure reads "<Month> only" with "this month" under it; a % reads as its
+ * share and what it is of; every other plan as typed, in its unit.
  */
 export function planBudgetRows(
   lines: readonly BudgetLine[],
@@ -91,9 +93,10 @@ export function planBudgetRows(
   history: ReadonlyMap<string, SpendHistory> | null,
   month: string,
   currency: string,
+  rank: ReadonlyMap<string, number> = new Map(),
 ): PlanBudgetRow[] {
   const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
-  return treeOrder(lines).flatMap(({ line, parent }) => {
+  return inTreeOrder(lines, rank).flatMap(({ line, parent }) => {
     const row = byCategory.get(line.id);
     if (!row) return [];
     const last = history?.get(line.id)?.lastMinor ?? 0;

@@ -43,12 +43,14 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   await expect(card).toContainText(rp('4.700.000'));
   await expect(page.getByTestId('spent-of-budget')).toContainText(rp('3.800.000'));
   await expect(page.getByTestId('spent-of-budget')).toContainText(rp('8.500.000'));
-  await expect(page.getByTestId('line-Groceries')).toContainText('1.250.000 of 5.000.000');
-  await expect(page.getByTestId('line-Groceries')).toContainText('3.750.000 left');
-  await expect(page.getByTestId('line-Fuel cost')).toContainText('1.700.000 of 1.500.000');
-  await expect(page.getByTestId('line-Fuel cost')).toContainText('200.000 over');
-  await expect(page.getByTestId('line-Food & beverage')).toContainText('850.000 of 2.000.000');
-  await expect(page.getByTestId('line-Food & beverage')).toContainText('1.150.000 left');
+  // Each row: the figure alone ("−" when over), spent and its share under it; the label says left or over in words.
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', 'Groceries, 3.750.000 left, 1.250.000 of 5.000.000');
+  await expect(page.getByTestId('line-Groceries').getByTestId('budget-figure')).toHaveText('3.750.000');
+  await expect(page.getByTestId('line-Groceries').getByTestId('budget-under')).toHaveText(/^Spent 1\.250\.000\s*25% of 5\.000\.000$/);
+  await expect(page.getByTestId('line-Fuel cost')).toHaveAttribute('aria-label', 'Fuel cost, 200.000 over, 1.700.000 of 1.500.000');
+  await expect(page.getByTestId('line-Fuel cost').getByTestId('budget-figure')).toHaveText('\u2212200.000');
+  await expect(page.getByTestId('line-Food & beverage')).toHaveAttribute('aria-label', 'Food & beverage, 1.150.000 left, 850.000 of 2.000.000');
+  await expect(page.getByTestId('line-Food & beverage').getByTestId('budget-figure')).toHaveText('1.150.000');
   const budgetDays = Number((await card.textContent())?.match(/(\d+) days? left/)?.[1]);
   // Today counted: the month's last day reads 1, its first all of them.
   const now = await page.evaluate(() => {

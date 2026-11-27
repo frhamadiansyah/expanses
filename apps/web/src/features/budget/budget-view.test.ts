@@ -1,6 +1,6 @@
 import type { BudgetLine } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { budgetedLines, daysLeft, historyOf, noBudgetRows, planSplit, spendingView, splitSheetView, uncoveredMinor } from './budget-view';
+import { daysLeft, historyOf, noBudgetRows, planSplit, spendingView, splitSheetView, uncoveredMinor } from './budget-view';
 
 function line(id: string, ownMinor: number, capMinor: number | null, children: BudgetLine[] = []): BudgetLine {
   const totalMinor = children.reduce((total, child) => total + child.totalMinor, ownMinor);
@@ -193,14 +193,5 @@ describe('the Essential and lifestyle sheet', () => {
     const view = splitSheetView({ spendingActualMinor: 200_000, essentialActualMinor: 250_000, lifestyleActualMinor: -50_000, debtsSavingsActualMinor: 0, cashbackActualMinor: 0 });
     expect(view.rows.map((row) => row.percent)).toEqual(['125%', '-25%', '0%']);
     expect(view.bar).toEqual({ essential: 100, lifestyle: 0, debtsSavings: 0 });
-  });
-});
-
-describe('the Budgeted rows', () => {
-  it('lists every budgeted category on its own row, whatever its depth, the most used first', () => {
-    const food = line('Food', 0, 3_000_000, [line('Groceries', 1_000_000, 800_000), line('Restaurants', 500_000, null)]);
-    const transport = line('Transport', 200_000, 1_000_000);
-    const care = line('Care', 0, null, [line('Hair', 100_000, null), line('Gym', 300_000, 250_000)]);
-    expect(budgetedLines([food, transport, care]).map((row) => row.id)).toEqual(['Groceries', 'Gym', 'Food', 'Transport']);
   });
 });

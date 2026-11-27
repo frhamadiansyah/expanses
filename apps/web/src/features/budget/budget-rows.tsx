@@ -1,12 +1,10 @@
-import type { BudgetLine } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { Info } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useCategoryColours } from '../../lib/queries';
-import { cx, Money } from '../../ui';
-import { type GroupChild, InsetRow, ROW_PAD_X, ROW_PAD_Y, rowHeight } from '../../ui/native';
+import { cx } from '../../ui';
+import { type GroupChild, ROW_PAD_X, ROW_PAD_Y, rowHeight } from '../../ui/native';
 import { categoryMark } from '../categories/CategoryIcon';
-import { bareFigure } from '../networth/debt-rows';
 
 /**
  * A thin bar of what is used: the tint, or the warn colour once it is full and past (or when `warn` says so).
@@ -62,8 +60,6 @@ export function useCategoryMarks(accounts: readonly AccountRow[]) {
     return { icon: <Glyph size={15} strokeWidth={2.2} aria-hidden />, colour };
   };
 }
-
-type Mark = ReturnType<ReturnType<typeof useCategoryMarks>>;
 
 /** The ⓘ beside a label, which shows its explanation under the row. */
 export function InfoButton({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
@@ -123,54 +119,5 @@ export function FigureRow({
       </div>
       {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
-  );
-}
-
-/**
- * A budgeted category on the Spending tab (owner, 26 Nov 2026): its own icon and name, what was spent of its budget in
- * grey under the name (after how it repeats, for a budget by days or weeks), and on the right what is left — or how far
- * over, in the warn colour.
- */
-export function BudgetedRow({
-  line,
-  mark,
-  currency,
-  repeat,
-  onOpen,
-  position,
-}: GroupChild & { line: BudgetLine; mark: Mark; currency: string; repeat?: string | null; onOpen: () => void }) {
-  const cap = line.capMinor ?? 0;
-  const left = cap - line.totalMinor;
-  const spentOf = `${bareFigure(line.totalMinor, currency)} of ${bareFigure(cap, currency)}`;
-  return (
-    <InsetRow
-      position={position}
-      testId={`line-${line.name}`}
-      icon={mark.icon}
-      iconColour={mark.colour}
-      title={line.name}
-      subtitle={
-        <>
-          {repeat && (
-            <span className="block truncate" data-testid="budget-repeat">
-              {repeat}
-            </span>
-          )}
-          <span className="block truncate" data-testid="spent-of">
-            {spentOf}
-          </span>
-        </>
-      }
-      value={
-        left < 0 ? (
-          <span className="text-[var(--ph-warn)]">{bareFigure(-left, currency)} over</span>
-        ) : (
-          <span className="text-[var(--ph-ink)]">{bareFigure(left, currency)} left</span>
-        )
-      }
-      valueTone="ink"
-      onClick={onOpen}
-      label={`${line.name}, ${bareFigure(Math.abs(left), currency)} ${left < 0 ? 'over' : 'left'}, ${spentOf}`}
-    />
   );
 }
