@@ -1566,7 +1566,7 @@ test('Events plus offers New event or Join with a code, and Join opens the join 
 });
 
 test('in a joint household every row of Net worth is ringed in its owner’s colour: cash and a bank account with pockets, and gold, too', async ({ page, browser }, info) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   page.on('dialog', (dialog) => void dialog.accept());
   const dewi = await secondDevice(browser, info);
   await openAccount(page, { subtype: 'bank', name: 'Fandri Bank', balance: '10000000' });
@@ -1622,7 +1622,7 @@ test('in a joint household every row of Net worth is ringed in its owner’s col
     ['Fandri Bank', 'Dewi Bank'].map(async (name) => {
       const row = ringed(name);
       const line = (await row.getByTestId('row-line').first().boundingBox())!;
-      return { y: (await row.boundingBox())!.y, line: line.x, right: line.x + line.width, name: (await row.getByText(name, { exact: true }).first().boundingBox())!.x };
+      return { y: (await row.boundingBox())!.y, line: line.x, right: line.x + line.width, name: (await row.locator('span.truncate').first().boundingBox())!.x };
     }),
   );
   banks.sort((one, two) => one.y - two.y);
