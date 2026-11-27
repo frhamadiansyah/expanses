@@ -91,4 +91,17 @@ describe('sentence-case category names', () => {
     await migrate(database);
     expect(await nameOf(database, 'food_beverage')).toEqual(['Makan']);
   });
+  it('write Courses or lessons with "or" (0139): new workspaces have it, an untouched old copy is renamed, an own name stays', async () => {
+    const { database } = await setup();
+    expect(await nameOf(database, 'education.courses_lessons')).toEqual(['Courses or lessons']);
+    await database.db.run(sql`UPDATE accounts SET name = 'Courses/lessons' WHERE system_key = 'education.courses_lessons'`);
+    await database.execScript('DELETE FROM schema_migrations WHERE version = 139;');
+    await migrate(database);
+    expect(await nameOf(database, 'education.courses_lessons')).toEqual(['Courses or lessons']);
+
+    await database.db.run(sql`UPDATE accounts SET name = 'Les privat' WHERE system_key = 'education.courses_lessons'`);
+    await database.execScript('DELETE FROM schema_migrations WHERE version = 139;');
+    await migrate(database);
+    expect(await nameOf(database, 'education.courses_lessons')).toEqual(['Les privat']);
+  });
 });

@@ -57,6 +57,7 @@ describe('default categories', () => {
       'income.other': ['Other Income'],
       'income.side_business': ['Side business and selling'],
       food_beverage: ['Food and beverage'],
+      'education.courses_lessons': ['Courses/lessons'],
     });
     for (const [key, former] of Object.entries(FORMER_DEFAULT_NAMES)) {
       expect(DEFAULT_CATEGORY_KEYS.has(key), key).toBe(true);
