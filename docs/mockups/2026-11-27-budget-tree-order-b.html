@@ -125,6 +125,21 @@
   <div class="row" id="six1"></div>
 </div>
 
+<template id="s3Top"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+  <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 4.950.000</div><div class="bar"><i style="width:44%;background:var(--up)"></i></div><div class="p"><span>Spent Rp 3.950.000 of Rp 8.900.000</span><span>4 days left</span></div></div><div class="gh"><span>Budgeted</span></div></template>
+<template id="s3Plan"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div>Spending</div><div class="on">Plan</div></div><p style="margin:0 6px 10px;font-size:12px;color:#8e8e93">Take-home, Debt payments and Goals above, as built.</p><div class="gh"><span>Budgets · 5</span><span class="act" style="text-transform:none;letter-spacing:0;color:var(--tint);font-size:14px">＋ Add</span></div></template>
+
+<div class="place" id="s3"><h2>3 · A parent with its own budget</h2><p class="q">As built (branch feat/budget-tree-b, commit bb47538d): Food &amp; beverage has its own budget, 2.000.000, which covers everything under it, and a sub-budget, Cafe &amp; dessert 300.000. Open, the list draws the grey heading "Food &amp; beverage ⌄", then a row "Food &amp; beverage", then Cafe &amp; dessert: <b>the name appears twice</b>. Three ways, side by side on the Spending tab, with the built figures. Personal care (its own 400.000, no sub-budgets) is the same in all three: one row, nothing to fold.</p>
+<div class="rule" style="margin-bottom:16px"><b>(b), my pick, in one line:</b> a parent that has its own budget is drawn as its own budget row, with its icon and figures, and the right-hand column of that row folds what is under it. A parent without its own budget keeps the plain grey heading.
+<ul>
+  <li><b>Two taps, told apart by place:</b> the name and figures open the budget sheet, as on any row; the right-hand column (⌄ open, › folded) is the fold button (dashed in 3b and 3e); its tap area is 44 px wide, the column and the row's edge together.</li>
+  <li>A parent with its own budget and no sub-budgets (Personal care) has no fold: its › opens the sheet like any row.</li>
+  <li>Folded, all three look the same: the parent's own figure (1.000.000, 50% of 2.000.000).</li>
+</ul></div>
+  <div class="row" id="s3open"></div>
+  <div class="row" style="margin-top:22px" id="s3fold"></div>
+</div>
+
 <script>
 const f = (n) => n.toLocaleString('id-ID');
 (() => {
@@ -219,6 +234,45 @@ const f = (n) => n.toLocaleString('id-ID');
     col('<span class="n">2a</span>All open <span class="pick">(the proposal)</span>', 'Every budget row reads as one line: name, figure, ring. Spent and its share under it in one grey style. Headings: grey name and ⌄ in the same column.', phone(() => true)),
     col('<span class="n">2b</span>All folded', 'Each heading: the parent\'s own two lines and its ›, nothing else. Transport is over as a whole: "−200.000", same ink.', phone(() => false)),
     col('<span class="n">2c</span>Food &amp; beverage open, three folded', 'The open heading is a plain name and ⌄; its three rows carry the rings. The folded headings carry no ring. Folded and open figures end on the same edge.', phone((p) => p.name === 'Food & beverage')),
+  ].join('');
+})();
+(() => {
+  const IC = { home:['🏠','#e3f4e8'], food:['🍴','#fdeee6'], car:['🚗','#e8f0fe'], care:['✨','#f6e6fb'] };
+  const ic = (k) => `<span class="ic" style="background:${IC[k][1]}">${IC[k][0]}</span>`;
+  const figOf = (spent, cap) => (cap - spent < 0 ? `−${f(spent - cap)}` : f(cap - spent));
+  const pct = (spent, cap) => Math.round((spent / cap) * 100);
+  const sl = (inner = '', tog = false) => `<span class="sl${tog ? ' tog6' : ''}">${inner}</span>`;
+  const chev = '<span style="color:#c6c6c8;font-size:17px">›</span>';
+  const heading = (k, name, open = true) => `<div class="r6 hd open"><div class="body">${ic(k)}<div class="txt"><div class="l1"><span class="nm hn6">${name}</span><span></span>${sl(open ? '⌄' : '›', true)}</div></div></div></div>`;
+  const lines = (name, spent, cap, mark, cls = '') => `<div class="l1"><span class="nm ${cls}">${name}</span><span class="fg">${figOf(spent, cap)}</span>${mark}</div><div class="l2"><span>Spent ${f(spent)}</span><span>${pct(spent, cap)}% of ${f(cap)}</span>${sl()}</div>`;
+  const kid = (name, spent, cap, extra = '') => `<div class="r6 kid ${extra}"><div class="body"><div class="txt">${lines(name, spent, cap, sl(chev))}</div></div></div>`;
+  // A row with the parent's icon: a parent with its own budget, a folded parent, or a budget with nothing under it.
+  const own = (k, name, spent, cap, mark, extra = '', fold = false) => `<div class="r6 ${extra}" style="position:relative"><div class="body">${ic(k)}<div class="txt">${lines(name, spent, cap, mark)}</div></div>${fold ? '<span style="position:absolute;right:2px;top:4px;bottom:4px;width:36px;border:2px dashed #ff9500;border-radius:8px"></span>' : ''}</div>`;
+  const household = heading('home', 'Household') + kid('Groceries', 1250000, 5000000);
+  const transport = heading('car', 'Transportation') + kid('Fuel cost', 1700000, 1500000);
+  const care = own('care', 'Personal care', 0, 400000, sl(chev));
+  const phone = (rows, top = 's3Top') => `<div class="phone" style="padding-bottom:18px"><slot data-t="${top}"></slot><div class="g6">${rows}</div></div>`;
+  const col = (cap, note, body) => `<div><p class="cap">${cap}</p><p class="note">${note}</p>${body}</div>`;
+  const shot = (src) => `<div class="shot" style="width:360px;height:905px;border-radius:30px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.14)"><img src="${src}" alt="As built" style="display:block;width:360px"></div>`;
+  // (a) the own row renamed; (b) the parent's row is the heading.
+  const foodA = heading('food', 'Food &amp; beverage') + `<div class="r6 kid newr"><div class="body"><div class="txt">${lines('All of Food &amp; beverage', 1000000, 2000000, sl(chev))}</div></div></div>` + kid('Cafe &amp; dessert', 350000, 300000);
+  const foodB = own('food', 'Food &amp; beverage', 1000000, 2000000, sl('⌄', true), 'newr', true) + kid('Cafe &amp; dessert', 350000, 300000);
+  const foodFolded = own('food', 'Food &amp; beverage', 1000000, 2000000, sl('›', true));
+  const transportFolded = own('car', 'Transportation', 1700000, 1500000, sl('›', true));
+  document.getElementById('s3open').innerHTML = [
+    col('<span class="n">3c</span>As built: the name twice (real capture)', 'A grey heading "Food &amp; beverage", then a row "Food &amp; beverage" with the parent\'s own budget, then Cafe &amp; dessert. (The Essential box above the list is as built.)', shot('2026-11-27-budget-tree-b-shots/c-as-built-all-open.png')),
+    col('<span class="n">3a</span>Rename the own row', 'The heading stays; the parent\'s own row reads "All of Food &amp; beverage". Still two lines for one parent before its sub-budget.', phone(household + foodA + transport + care)),
+    col('<span class="n">3b</span>The parent\'s row is the heading <span class="pick">(my pick)</span>', 'No grey heading for Food &amp; beverage: its own budget row, with its icon, is the heading. The name and figures open its budget sheet; the column on the right (dashed; a 44 px tap area) folds Cafe &amp; dessert away. Household and Transportation have no budget of their own, so they keep the grey heading.', phone(household + foodB + transport + care)),
+  ].join('');
+  document.getElementById('s3fold').innerHTML = [
+    col('<span class="n">3c</span>As built, Food &amp; beverage and Transportation folded (real capture)', 'Folded, the parent shows its own figure only.', shot('2026-11-27-budget-tree-b-shots/c-as-built-folded.png')),
+    col('<span class="n">3a / 3b</span>Folded: the same in all three', 'Food &amp; beverage folded reads its own budget: 1.000.000, 50% of 2.000.000. Transportation (no own budget) reads its sub-budgets: −200.000. A tap on the › opens the fold again.', phone(household + foodFolded + transportFolded + care)),
+    col('<span class="n">3e</span>(b) on the Plan tab', 'The same shape: Food &amp; beverage is its own row, "2.000.000 a month · Covers everything under it", with the fold column on its right; Cafe &amp; dessert under it.', phone(
+      heading('home', 'Household') + `<div class="r6 kid"><div class="body"><div class="txt"><div class="l1"><span class="nm">Groceries</span><span class="fg">5.000.000</span>${sl(chev)}</div><div class="l2"><span></span><span>a month</span>${sl()}</div></div></div></div>`
+      + `<div class="r6 newr" style="position:relative"><div class="body">${ic('food')}<div class="txt"><div class="l1"><span class="nm">Food &amp; beverage</span><span class="fg">2.000.000</span>${sl('⌄', true)}</div><div class="l2"><span>Covers everything under it</span><span>a month</span>${sl()}</div></div></div><span style="position:absolute;right:2px;top:4px;bottom:4px;width:36px;border:2px dashed #ff9500;border-radius:8px"></span></div>`
+      + `<div class="r6 kid"><div class="body"><div class="txt"><div class="l1"><span class="nm">Cafe &amp; dessert</span><span class="fg">300.000</span>${sl(chev)}</div><div class="l2"><span></span><span>a month</span>${sl()}</div></div></div></div>`
+      + heading('car', 'Transportation') + `<div class="r6 kid"><div class="body"><div class="txt"><div class="l1"><span class="nm">Fuel cost</span><span class="fg">1.500.000</span>${sl(chev)}</div><div class="l2"><span></span><span>a month</span>${sl()}</div></div></div></div>`
+      + `<div class="r6"><div class="body">${ic('care')}<div class="txt"><div class="l1"><span class="nm">Personal care</span><span class="fg">400.000</span>${sl(chev)}</div><div class="l2"><span></span><span>a month</span>${sl()}</div></div></div></div>`, 's3Plan')),
   ].join('');
 })();
 for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
