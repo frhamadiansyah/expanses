@@ -2,15 +2,18 @@ import type { BudgetLine } from '@expanses/core';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
-import { type GroupChild, iconTint, RowIcon } from '../../ui/native';
+import { type GroupChild, iconTint, RowIcon, type TreePlace, TreeLines, TreeStem } from '../../ui/native';
 import { ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, ROW_PAD_Y, rowHeight, TAP } from '../../ui/native/metrics';
 import { type BudgetGroup } from './budget-tree';
 import { toggleBudgetFold } from './budget-fold';
 
 /*
  * Budget tree B's rows (owner, 27 Nov 2026; mockup section 2): one list, each parent a small grey heading with its
- * icon, its budgeted sub-categories under it with their names on the parent name's edge — no elbow, no indent past
- * it. Every row is two lines in the Cashflow "Against budget" style: the name and the figure in the row title's style,
+ * icon, its budgeted sub-categories under it with their names on the parent name's edge, no indent past it. Tree lines
+ * join them (owner, 28 Nov 2026, mockup section 20, option b — the "no elbow" of 27 Nov is gone): the Assets page's
+ * thin line drops from under an open parent's icon and turns into each sub-category at its name — on a two-line row
+ * (Spending) the middle of the name's line, on a one-line row (Plan) the row's middle — ending short of the name;
+ * nothing else moves. Every row is two lines in the Cashflow "Against budget" style: the name and the figure in the row title's style,
  * then two grey parts in the subtitle's style. The › or ⌄ stands in one column at the right, so every figure ends on
  * the same edge, open or folded.
  */
@@ -31,6 +34,9 @@ const LINE_COLUMNS = { gridTemplateColumns: `minmax(0,1fr) auto ${COLUMN}px`, co
 const LINE_1 = 'text-[14px] leading-[20px] font-medium text-[var(--ph-ink)]';
 /** Line 2: both parts in the gauge rows' grey: 12 px. */
 const LINE_2 = 'text-[12px] leading-[16px] text-[var(--ph-ink-3)]';
+/** Line 1's height, and where a two-line row's tree line turns in: the middle of its name's line (option b). */
+const LINE_1_HEIGHT = 20;
+const NAME_LINE_MIDDLE = ROW_PAD_Y + LINE_1_HEIGHT / 2;
 
 /** What one two-line row says. */
 export interface TreeRowText {
@@ -127,7 +133,9 @@ export interface RowFold {
  * With `fold` it is a parent with a budget of its own and budgets under it (owner, 3b, 27 Nov 2026): the row is the
  * group's head, and its right-hand column — ⌄ open, › folded — is a button of its own that folds what is under it,
  * 44 px wide at the row's edge. It sits beside the row's button, never inside it, so the name and figures still open
- * the sheet as on any row.
+ * the sheet as on any row. Open, the tree line starts under its icon.
+ *
+ * With `tree` it is a sub-category under an open parent: the tree line turns into it at its name.
  */
 export function BudgetTreeRow({
   text,
@@ -137,7 +145,8 @@ export function BudgetTreeRow({
   fold,
   position,
   oneLine = false,
-}: GroupChild & { text: TreeRowText; mark?: Mark | null; onOpen: () => void; testId: string; fold?: RowFold; oneLine?: boolean }) {
+  tree,
+}: GroupChild & { text: TreeRowText; mark?: Mark | null; onOpen: () => void; testId: string; fold?: RowFold; oneLine?: boolean; tree?: TreePlace }) {
   const trail = fold ? fold.open ? <ChevronDown size={15} strokeWidth={2.4} /> : '›' : '›';
   const row = (
     <button
@@ -153,6 +162,8 @@ export function BudgetTreeRow({
       }}
     >
       {!fold && <Separator position={position} />}
+      {tree && <TreeLines depth={1} tree={tree} elbowTop={oneLine ? undefined : NAME_LINE_MIDDLE} />}
+      {fold?.open && mark && <TreeStem depth={0} iconSize={ROW_ICON} />}
       {mark && (
         <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
           {mark.icon}
@@ -180,8 +191,8 @@ export function BudgetTreeRow({
 }
 
 /**
- * A parent's heading, a button that folds or opens it. Open: the grey name and ⌄, nothing else. Folded: the parent's
- * own two lines, its › on line 1 in the column.
+ * A parent's heading, a button that folds or opens it. Open: the grey name and ⌄, nothing else, and the tree line
+ * starting under its icon. Folded: the parent's own two lines, its › on line 1 in the column.
  */
 export function BudgetHeading({
   root,
@@ -206,6 +217,7 @@ export function BudgetHeading({
         style={{ gap: ROW_ICON_GAP, minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }}
       >
         <Separator position={position} />
+        {!folded && <TreeStem depth={0} iconSize={ROW_ICON} />}
         <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
           {mark.icon}
         </RowIcon>
@@ -236,6 +248,7 @@ export function BudgetHeading({
       }}
     >
       <Separator position={position} />
+      {!folded && <TreeStem depth={0} iconSize={ROW_ICON} />}
       <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
         {mark.icon}
       </RowIcon>
@@ -290,7 +303,11 @@ export function budgetTreeRows({
     const mark = markOf(root.id);
     const shut = folded.has(root.id);
     const under = (lines: readonly BudgetLine[]) =>
-      shut ? [] : lines.map((line) => <BudgetTreeRow key={line.id} text={rowText(line)} onOpen={() => onOpen(line.id)} testId={rowTestId(line)} oneLine={oneLineRows} />);
+      shut
+        ? []
+        : lines.map((line, index) => (
+            <BudgetTreeRow key={line.id} text={rowText(line)} onOpen={() => onOpen(line.id)} testId={rowTestId(line)} oneLine={oneLineRows} tree={{ last: index === lines.length - 1 }} />
+          ));
     if (group.single) {
       return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} oneLine={oneLineRows} />];
     }

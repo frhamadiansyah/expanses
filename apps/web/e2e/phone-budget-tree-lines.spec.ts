@@ -1,0 +1,166 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { openAccount } from './accounts';
+import { addTransaction } from './add-transaction';
+import { budgetTab, setBudget } from './budget';
+
+/*
+ * Budget tree lines (owner, 28 Nov 2026; mockup 2026-11-28-goals-batch.html section 20, option b "turn at the name"):
+ * the Assets page's thin line drops from under an open parent's icon and turns into each budgeted sub-category — on
+ * Spending's two-line rows at the middle of the name's line, on Plan's one-line rows at the row's middle — stopping
+ * at the last child's turn. A folded parent draws no stem. Names stay on the parent name's edge; nothing moves.
+ *
+ * With MOCK_SHOTS set it also writes the screenshots in docs/mockups/2026-11-28-budget-tree-lines-built/. Invented
+ * figures.
+ */
+const out = fileURLToPath(new URL('../../../docs/mockups/2026-11-28-budget-tree-lines-built/', import.meta.url));
+
+test.beforeEach(({ page }) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+});
+
+async function spend(page: Page, what: string, category: string, amount: string) {
+  await addTransaction(page, { description: what, paidWith: 'Bank Sample', category, amount });
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+const box = async (locator: Locator): Promise<Box> => (await locator.boundingBox())!;
+const middle = (b: Box) => b.y + b.height / 2;
+/** A row's tree lines: the vertical one (and rails), the elbow, and an open parent's stem — all 1 px spans. */
+const verticals = (row: Locator) => row.locator('span.absolute.w-px');
+const elbow = (row: Locator) => row.locator('span.absolute.h-px');
+
+/** A sub-category's line: down from the parent icon's centre, turning in level with `turnY`, ending short of the name. */
+async function expectTurn(row: Locator, name: Locator, iconX: number, turnY: number, last: boolean) {
+  const rowBox = await box(row);
+  const turn = await box(elbow(row));
+  const down = await box(verticals(row).first());
+  expect(Math.abs(turn.y + turn.height / 2 - turnY)).toBeLessThanOrEqual(1);
+  expect(Math.abs(down.x + 0.5 - iconX)).toBeLessThanOrEqual(1);
+  expect(Math.abs(turn.x + 0.5 - iconX)).toBeLessThanOrEqual(1);
+  expect(Math.abs(down.y - rowBox.y)).toBeLessThanOrEqual(0.5);
+  // The last child's line stops at its turn; the others' run to the row's foot for the next one.
+  if (last) expect(Math.abs(down.y + down.height - turn.y)).toBeLessThanOrEqual(1);
+  else expect(Math.abs(down.y + down.height - (rowBox.y + rowBox.height))).toBeLessThanOrEqual(0.5);
+  // Ends before the name: 6 px of air.
+  const nameBox = await box(name);
+  expect(nameBox.x - (turn.x + turn.width)).toBeGreaterThanOrEqual(5);
+  expect(nameBox.x - (turn.x + turn.width)).toBeLessThanOrEqual(7);
+}
+
+async function iconCentreX(row: Locator) {
+  // The row's tinted circle: the first rounded-full child.
+  const icon = await box(row.locator('.rounded-full').first());
+  return icon.x + icon.width / 2;
+}
+
+async function shot(page: Page, name: string, tall = 1100) {
+  if (!process.env.MOCK_SHOTS) return;
+  for (const notice of ['Install Expanses', 'Not backed up']) {
+    const dismiss = page.getByRole('status').filter({ hasText: notice }).getByRole('button', { name: 'Dismiss' });
+    if (await dismiss.isVisible()) await dismiss.tap();
+  }
+  await page.setViewportSize({ width: 390, height: tall });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${out}${name}.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
+test('budget tree lines turn into a sub-category at its name on Spending, at its middle on Plan, and nothing moves', async ({ page }) => {
+  test.setTimeout(300_000);
+  if (process.env.MOCK_SHOTS) mkdirSync(out, { recursive: true });
+  await openAccount(page, { subtype: 'bank', name: 'Bank Sample', balance: '30000000' });
+
+  await page.goto('/transactions');
+  await spend(page, 'Weekly shop', 'Groceries', '1250000');
+  await spend(page, 'Cleaning things', 'Supplies', '300000');
+  await spend(page, 'Dinner out', 'Restaurants', '650000');
+  await spend(page, 'Coffee', 'Cafe & dessert', '350000');
+  await spend(page, 'Barber', 'Personal care', '120000');
+  // No budget on Transportation: its sub-categories wait under No budget yet.
+  await spend(page, 'Ride home', 'Ride hailing', '64000');
+  await spend(page, 'Full tank', 'Fuel cost', '480000');
+
+  await page.goto('/budget');
+  await setBudget(page, 'Groceries', '5000000');
+  await setBudget(page, 'Supplies', '1750000');
+  await setBudget(page, 'Food & beverage', '2000000');
+  await setBudget(page, 'Cafe & dessert', '300000');
+  await setBudget(page, 'Personal care', '400000');
+  await page.reload();
+  await budgetTab(page, 'Spending');
+
+  // Spending, all open.
+  const household = page.getByTestId('budget-group-Household');
+  await expect(household).toHaveAttribute('aria-expanded', 'true');
+  const iconX = await iconCentreX(household);
+  // Names where they were: on the heading name's edge, 51 px in.
+  const headingName = page.getByTestId('budget-group-Household-name');
+  const groceries = page.getByTestId('line-Groceries');
+  const supplies = page.getByTestId('line-Supplies');
+  for (const name of [page.getByTestId('line-Groceries-name'), page.getByTestId('line-Supplies-name'), page.getByTestId('line-Cafe & dessert-name')]) {
+    expect(Math.abs((await box(name)).x - (await box(headingName)).x)).toBeLessThanOrEqual(1);
+  }
+  // Option b: the turn at the middle of the name's line, well above the row's middle.
+  const groceriesName = page.getByTestId('line-Groceries-name');
+  await expectTurn(groceries, groceriesName, iconX, middle(await box(groceriesName)), false);
+  expect(middle(await box(groceries)) - middle(await box(groceriesName))).toBeGreaterThan(5);
+  await expectTurn(supplies, page.getByTestId('line-Supplies-name'), iconX, middle(await box(page.getByTestId('line-Supplies-name'))), true);
+  // The open heading's stem starts under its icon and runs to its foot.
+  const stem = await box(verticals(household));
+  const headingBox = await box(household);
+  const icon = await box(household.locator('.rounded-full').first());
+  expect(Math.abs(stem.x + 0.5 - iconX)).toBeLessThanOrEqual(1);
+  expect(stem.y).toBeGreaterThan(icon.y + icon.height);
+  expect(Math.abs(stem.y + stem.height - (headingBox.y + headingBox.height))).toBeLessThanOrEqual(0.5);
+  // A parent with its own budget (two lines): the stem under its icon, its child's turn at the child's name.
+  const food = page.getByTestId('line-Food & beverage');
+  await expect(verticals(food)).toHaveCount(1);
+  await expect(elbow(food)).toHaveCount(0);
+  const cafeName = page.getByTestId('line-Cafe & dessert-name');
+  await expectTurn(page.getByTestId('line-Cafe & dessert'), cafeName, await iconCentreX(food), middle(await box(cafeName)), true);
+  // A row with nothing under it draws no line.
+  await expect(page.getByTestId('line-Personal care').locator('span.absolute.w-px, span.absolute.h-px')).toHaveCount(0);
+
+  // No budget yet: opened, its sub-categories one line, turned at the row's middle.
+  const transport = page.getByTestId('no-budget-group-Transportation');
+  await expect(verticals(transport)).toHaveCount(0);
+  await transport.tap();
+  await expect(transport).toHaveAttribute('aria-expanded', 'true');
+  await expect(verticals(transport)).toHaveCount(1);
+  const ride = page.getByTestId('uncapped-Ride hailing');
+  const fuel = page.getByTestId('uncapped-Fuel cost');
+  const [first, second] = (await ride.boundingBox())!.y < (await fuel.boundingBox())!.y ? [ride, fuel] : [fuel, ride];
+  await expectTurn(first, first.getByTestId(/-name$/), await iconCentreX(transport), middle(await box(first)), false);
+  await expectTurn(second, second.getByTestId(/-name$/), await iconCentreX(transport), middle(await box(second)), true);
+  await shot(page, '1-spending-all-open', 1300);
+
+  // Folding: no stem, and the rows below keep their names' edge; the heading keeps its place.
+  const before = { box: await box(household), name: await box(headingName) };
+  await household.click();
+  await expect(household).toHaveAttribute('aria-expanded', 'false');
+  await expect(verticals(household)).toHaveCount(0);
+  const after = { box: await box(household), name: await box(headingName) };
+  expect(Math.abs(after.box.height - before.box.height)).toBeLessThan(1);
+  expect(Math.abs(after.name.x - before.name.x)).toBeLessThan(1);
+  await shot(page, '2-spending-household-folded', 1300);
+  await household.click();
+  await expect(household).toHaveAttribute('aria-expanded', 'true');
+
+  // Plan: one-line rows, the turn at the row's middle (a and b alike); ＋ Add budget has no line.
+  await budgetTab(page, 'Plan');
+  const planGroceries = page.getByTestId('plan-budget-Groceries');
+  await expect(planGroceries).toBeVisible();
+  const planHousehold = page.getByTestId('budget-group-Household');
+  const planIconX = await iconCentreX(planHousehold);
+  await expectTurn(planGroceries, page.getByTestId('plan-budget-Groceries-name'), planIconX, middle(await box(planGroceries)), false);
+  await expectTurn(page.getByTestId('plan-budget-Supplies'), page.getByTestId('plan-budget-Supplies-name'), planIconX, middle(await box(page.getByTestId('plan-budget-Supplies'))), true);
+  const planCafe = page.getByTestId('plan-budget-Cafe & dessert');
+  await expectTurn(planCafe, page.getByTestId('plan-budget-Cafe & dessert-name'), await iconCentreX(page.getByTestId('plan-budget-Food & beverage')), middle(await box(planCafe)), true);
+  await expect(verticals(page.getByTestId('plan-budget-Food & beverage'))).toHaveCount(1);
+  await expect(page.getByTestId('add-budget-open').locator('span.absolute.w-px, span.absolute.h-px')).toHaveCount(0);
+  expect(Math.abs((await box(page.getByTestId('plan-budget-Groceries-name'))).x - (await box(page.getByTestId('budget-group-Household-name'))).x)).toBeLessThanOrEqual(1);
+  await shot(page, '3-plan-all-open', 1500);
+});
