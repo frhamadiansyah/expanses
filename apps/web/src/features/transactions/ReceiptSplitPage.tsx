@@ -288,7 +288,7 @@ export function ReceiptSplitPage() {
                 placeholder="Amount"
                 onChange={(e) => {
                   setAmountError('');
-                  setSheet({ ...sheet, amount: groupTypedAmount(e.target.value, currency) });
+                  setSheet({ ...sheet, amount: groupTypedAmount(e.target.value, currency, sheet.amount) });
                 }}
               />
               <TextRow label="Quantity" value={sheet.quantity} inputMode="numeric" placeholder="Quantity" onChange={(e) => setSheet({ ...sheet, quantity: e.target.value.replace(/\D/g, '') })} />

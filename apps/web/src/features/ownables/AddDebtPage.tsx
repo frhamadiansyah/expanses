@@ -481,7 +481,7 @@ export function NewCardForm({
               ownRate={false}
             />
           )}
-          <TextRow label="Credit limit" prefix={cardCurrency} value={limit} onChange={(e) => setLimit(groupTypedAmount(e.target.value, cardCurrency))} inputMode="decimal" placeholder="Amount" />
+          <TextRow label="Credit limit" prefix={cardCurrency} value={limit} onChange={(e) => setLimit(groupTypedAmount(e.target.value, cardCurrency, limit))} inputMode="decimal" placeholder="Amount" />
           {household.row}
         </InsetGroup>
         {/* The card's own page calls these the billing and due dates; the same words here, so nothing is renamed halfway. */}

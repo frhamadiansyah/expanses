@@ -197,7 +197,7 @@ function AmountFields({
             }}
             onBlur={() => setCapFocused(false)}
             onChange={(e) => {
-              const typed = groupTypedAmount(e.target.value, currency);
+              const typed = groupTypedAmount(e.target.value, currency, amount);
               setForm((was) => typeFigure(was, typed));
             }}
           />
@@ -648,7 +648,7 @@ export function CapSheet({
               placeholder="Amount"
               inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
               onFocus={(e) => selectFigure(e.currentTarget)}
-              onChange={(e) => setMonthFigure(groupTypedAmount(e.target.value, currency))}
+              onChange={(e) => setMonthFigure(groupTypedAmount(e.target.value, currency, monthFigure))}
             />
           )}
         </InsetGroup>

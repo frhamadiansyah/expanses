@@ -121,7 +121,7 @@ function CalculatorForm({ goal, saved, onDone, onCancel }: { goal: GoalRow; save
             prefix={ws.baseCurrency}
             hint="At today's prices. Inflation is applied automatically."
             value={annualSpend}
-            onChange={(e) => setAnnualSpend(groupTypedAmount(e.target.value, ws.baseCurrency))}
+            onChange={(e) => setAnnualSpend(groupTypedAmount(e.target.value, ws.baseCurrency, annualSpend))}
             inputMode="decimal"
             placeholder="Amount"
             required

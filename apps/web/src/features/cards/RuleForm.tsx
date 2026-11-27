@@ -96,7 +96,7 @@ export function RuleForm({
           <InsetGroup header={initial ? `Edit rule · ${initial.name}` : 'New rule'}>
             <TextRow label="Rule name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" required />
             <TextRow label="Points" value={points} onChange={(e) => setPoints(e.target.value)} inputMode="decimal" required />
-            <TextRow label="Per spend" prefix={currency} value={per} onChange={(e) => setPer(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" required />
+            <TextRow label="Per spend" prefix={currency} value={per} onChange={(e) => setPer(groupTypedAmount(e.target.value, currency, per))} inputMode="decimal" placeholder="Amount" required />
           </InsetGroup>
 
           <InsetGroup header="Where it applies">
@@ -109,9 +109,9 @@ export function RuleForm({
         <div className="min-w-0">
           <InsetGroup header="Limits and validity">
             <TextRow label="Priority" hint="Higher runs first. Put bonus rules above the base rule." value={priority} onChange={(e) => setPriority(e.target.value)} inputMode="numeric" />
-            <TextRow label="Bonus cap: spend per cycle" prefix={currency} hint="Spend beyond this falls through to lower rules." value={capSpend} onChange={(e) => setCapSpend(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+            <TextRow label="Bonus cap: spend per cycle" prefix={currency} hint="Spend beyond this falls through to lower rules." value={capSpend} onChange={(e) => setCapSpend(groupTypedAmount(e.target.value, currency, capSpend))} inputMode="decimal" placeholder="Amount" />
             <TextRow label="Cap: points per cycle" value={capPoints} onChange={(e) => setCapPoints(e.target.value)} inputMode="numeric" />
-            <TextRow label="Minimum transaction" prefix={currency} value={minTx} onChange={(e) => setMinTx(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+            <TextRow label="Minimum transaction" prefix={currency} value={minTx} onChange={(e) => setMinTx(groupTypedAmount(e.target.value, currency, minTx))} inputMode="decimal" placeholder="Amount" />
             <SelectRow label="Rounding" hint="Check the card terms: most floor each transaction." value={rounding} onChange={(e) => setRounding(e.target.value as EarnRule['rounding'])}>
               <option value="per_transaction_floor">Round down each transaction</option>
               <option value="per_cycle_sum">Sum the cycle, then round down</option>

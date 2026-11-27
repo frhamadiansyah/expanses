@@ -101,6 +101,20 @@ export function groupTypedAmount(raw: string, currency: string, previous?: strin
   return `${grouped || '0'},${cents}`;
 }
 
+/**
+ * A plain figure already in an amount field, kept for another currency the field has moved to (a trade's holding
+ * picked after the figure was typed): its digits stay as typed, grouping and all, and only cents the new currency
+ * cannot hold are cut — "998,37" in rupiah is "998", "5,125" in dollars is "5,12". In a currency without cents a
+ * last group of one or two digits after a dot or a comma is cents, as `parseMajor` reads it. Text that is not a plain
+ * figure (a sum still being typed, "85+15") is left as it is for the field to work out.
+ */
+export function fitTypedCents(text: string, currency: string): string {
+  if (!/^\s*-?[\d.,]*\s*$/.test(text)) return text;
+  const { exponent } = currencyInfo(currency);
+  if (exponent === 0) return text.replace(/[.,]\d{0,2}(\s*)$/, '$1');
+  return text.replace(/,(\d*)(\s*)$/, (_, cents: string, tail: string) => `,${cents.slice(0, exponent)}${tail}`);
+}
+
 /** Where the decimal mark of a typed amount in a currency with cents stands, or -1 for none (`groupTypedAmount`). */
 function decimalMarkAt(typed: string, exponent: number, deleting: boolean): number {
   const comma = typed.lastIndexOf(',');

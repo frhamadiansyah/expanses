@@ -128,7 +128,7 @@ export function useSetAside(goal: GoalRow | undefined, earmarks: readonly Earmar
     neededWithout,
     setText: (id: string, raw: string) => {
       const account = byId(id);
-      setTyped((was) => ({ ...was, [id]: account ? typedText(raw, currencyOf(account)) : raw }));
+      setTyped((was) => ({ ...was, [id]: account ? typedText(raw, currencyOf(account), was[id]) : raw }));
     },
     typedText: (id: string) => typed[id],
     focus,

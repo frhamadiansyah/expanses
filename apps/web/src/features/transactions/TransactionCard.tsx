@@ -1,4 +1,4 @@
-import { CARD_CASHBACK, CASH_ITEMS, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
+import { CARD_CASHBACK, CASH_ITEMS, fitTypedCents, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
 import {
   type AccountRow,
   type CardRow,
@@ -573,6 +573,21 @@ function CardBody({
   // The paying or receiving account's currency; with none chosen yet, the holding's own (nothing crosses).
   const purchaseCashCurrency = purchaseMoney ? (purchaseMoney.currency ?? ws.baseCurrency) : purchaseCurrency;
   const purchaseNeeds = tradeRateNeeds(purchaseCurrency, purchaseCashCurrency, ws.baseCurrency);
+  /*
+   * A holding picked (or changed, or Paid with changed before one is picked) after the amount or the fee was typed: the
+   * cents the currency they now read in cannot hold are cut, not kept for Save to refuse in rupiah ("998,37" becomes
+   * 998). The digits otherwise stay as typed; nothing is converted.
+   */
+  const tradeCurrencyWas = useRef(purchaseCurrency);
+  useEffect(() => {
+    if (tradeCurrencyWas.current === purchaseCurrency) return;
+    tradeCurrencyWas.current = purchaseCurrency;
+    setDraft((d) => {
+      const amount = fitTypedCents(d.purchase.amount, purchaseCurrency);
+      const fee = fitTypedCents(d.purchase.fee, purchaseCurrency);
+      return amount === d.purchase.amount && fee === d.purchase.fee ? d : { ...d, purchase: { ...d.purchase, amount, fee } };
+    });
+  }, [purchaseCurrency]);
   const toAccount = byId.get(draft.toId);
   // The Received row reads the same record the save reads (`receivedField`), so the two cannot disagree on its currency.
   const received = receivedField(draft, accounts);

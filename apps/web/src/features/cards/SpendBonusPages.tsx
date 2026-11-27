@@ -309,7 +309,7 @@ function WaiverForm({ page }: { page: CardPage }) {
       </InsetGroup>
       {(shownKind === 'automatic' || shownKind === 'challenge') && (
         <InsetGroup header={shownKind === 'automatic' ? 'Target' : 'From the bank'}>
-          <TextRow label="Spend" prefix={currency} value={shownAmount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+          <TextRow label="Spend" prefix={currency} value={shownAmount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, shownAmount))} inputMode="decimal" placeholder="Amount" />
           {shownKind === 'automatic' && <ReadOnlyRow label="Within" value="12 months before the fee date" />}
           {shownKind === 'challenge' && <TextRow label="Counted from" type="date" value={shownFrom} onChange={(e) => setFrom(e.target.value)} />}
           {shownKind === 'challenge' && <TextRow label="Spend by" type="date" value={shownBy} onChange={(e) => setBy(e.target.value)} />}

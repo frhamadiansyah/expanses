@@ -65,7 +65,7 @@ export function CostRow({
         onPrefix={funded ? undefined : () => setPicking(true)}
         prefixLabel={`Currency: ${currency}`}
         value={stage.amount}
-        onChange={(e) => onAmount(groupTypedAmount(e.target.value, currency))}
+        onChange={(e) => onAmount(groupTypedAmount(e.target.value, currency, stage.amount))}
         inputMode="decimal"
         placeholder="Amount"
         required

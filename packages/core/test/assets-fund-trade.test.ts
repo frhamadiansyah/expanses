@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, groupTypedAmount, parsePriceMicro, parseUnits, sellBasisMinor } from '../src/index';
+import { fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, parsePriceMicro, parseUnits, sellBasisMinor } from '../src/index';
 
 const NAV = parsePriceMicro('1.843,2715', 'IDR');
 
@@ -106,6 +106,25 @@ describe('what else a fund’s sheet needs', () => {
     // A currency without cents is as it was: a dot only groups.
     expect(groupTypedAmount('612.48', 'IDR')).toBe('61.248');
     expect(groupTypedAmount('612.', 'IDR')).toBe('612');
+  });
+
+  it('cuts the cents a figure cannot keep in the currency its field moved to', () => {
+    // To a currency without cents: the whole units stay as typed, the cents go.
+    expect(fitTypedCents('612,48', 'IDR')).toBe('612');
+    expect(fitTypedCents('4.321,7', 'IDR')).toBe('4.321');
+    expect(fitTypedCents('612,', 'IDR')).toBe('612');
+    expect(fitTypedCents('612.48', 'IDR')).toBe('612');
+    expect(fitTypedCents('-612,48', 'IDR')).toBe('-612');
+    // A thousands group is not cents.
+    expect(fitTypedCents('4.321', 'IDR')).toBe('4.321');
+    expect(fitTypedCents('4321', 'IDR')).toBe('4321');
+    // To one with cents: as typed, cut to its cents.
+    expect(fitTypedCents('4.321', 'USD')).toBe('4.321');
+    expect(fitTypedCents('5,125', 'USD')).toBe('5,12');
+    expect(fitTypedCents('5,125', 'KWD')).toBe('5,125');
+    expect(fitTypedCents('', 'IDR')).toBe('');
+    // A sum still being typed is the field's to work out.
+    expect(fitTypedCents('85+15,5', 'IDR')).toBe('85+15,5');
   });
 
   it('never makes a decimal out of a dot when characters were only taken away', () => {

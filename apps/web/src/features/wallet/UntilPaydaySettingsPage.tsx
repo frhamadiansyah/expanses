@@ -137,7 +137,7 @@ export function UntilPaydaySettingsPage() {
             prefix={currency}
             value={shown.potText}
             disabled={off}
-            onChange={(event) => set({ potText: groupTypedAmount(event.target.value, currency) })}
+            onChange={(event) => set({ potText: groupTypedAmount(event.target.value, currency, shown.potText) })}
             data-testid="payday-pot"
           />
         )}

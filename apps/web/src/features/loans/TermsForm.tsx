@@ -98,7 +98,7 @@ export function TermsForm({
           info={formId ? 'Changing what was agreed moves no money: the balance and its payments are as they are.' : undefined}
           value={draft.originalAmount}
           inputMode="decimal"
-          onChange={(e) => set({ originalAmount: groupTypedAmount(e.target.value, currency) })}
+          onChange={(e) => set({ originalAmount: groupTypedAmount(e.target.value, currency, draft.originalAmount) })}
           placeholder="Amount"
           required
         />
@@ -159,7 +159,7 @@ export function TermsForm({
           hint="Leave empty to work it out from the rate."
           value={draft.payment}
           inputMode="decimal"
-          onChange={(e) => set({ payment: groupTypedAmount(e.target.value, currency) })}
+          onChange={(e) => set({ payment: groupTypedAmount(e.target.value, currency, draft.payment) })}
         />
       </InsetGroup>
 

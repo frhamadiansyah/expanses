@@ -235,7 +235,7 @@ export function usePlanEditor(cardAccountId: string, currency: string, opts: { o
           <form ref={formEl} onSubmit={save}>
             <InsetGroup>
               <TextRow label="What it was" value={form.description} onChange={(e) => patch({ description: e.target.value })} placeholder="Name" />
-              <TextRow label="Total" prefix={currency} value={form.total} inputMode="decimal" onChange={(e) => patch({ total: groupTypedAmount(e.target.value, currency) })} placeholder="Amount" required />
+              <TextRow label="Total" prefix={currency} value={form.total} inputMode="decimal" onChange={(e) => patch({ total: groupTypedAmount(e.target.value, currency, form.total) })} placeholder="Amount" required />
               <TextRow label="Months" value={form.months} inputMode="numeric" onChange={(e) => patch({ months: e.target.value })} />
               <FirstBilledRow month={form.firstBilledMonth} shown={firstBilledDate(typedSchedule)} onChange={(firstBilledMonth) => patch({ firstBilledMonth })} />
               <SwitchRow label="Earns points" checked={form.earnsPoints} onChange={(earnsPoints) => patch({ earnsPoints })} />

@@ -46,7 +46,7 @@ export function useOwnTarget(calculatedMinor: number | null, savedMinor?: number
       key={key}
       value={shown}
       differs={minor !== undefined}
-      onChange={(value) => setTyped(groupTypedAmount(value, ws.baseCurrency))}
+      onChange={(value) => setTyped(groupTypedAmount(value, ws.baseCurrency, shown))}
       onReset={() => setTyped(null)}
     />
   );
@@ -172,7 +172,7 @@ export function useEmergencyFields(start: EmergencyStart = {}) {
           label="What goes out a month"
           prefix={ws.baseCurrency}
           value={monthlyOutgoing}
-          onChange={(e) => setMonthlyOutgoing(groupTypedAmount(e.target.value, ws.baseCurrency))}
+          onChange={(e) => setMonthlyOutgoing(groupTypedAmount(e.target.value, ws.baseCurrency, monthlyOutgoing))}
           onFocus={() => setOutgoingFocused(true)}
           onBlur={() => setOutgoingFocused(false)}
           inputMode="decimal"

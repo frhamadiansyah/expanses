@@ -159,7 +159,7 @@ export function PaySheet({
             aria-label="What it came to"
             inputMode="decimal"
             value={amount}
-            onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))}
+            onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))}
             placeholder={bill.amountMinor === null ? 'Amount' : undefined}
             info={
               bill.amountMinor === null ? (
@@ -205,7 +205,7 @@ export function PaySheet({
               id="pay-charged"
               inputMode="decimal"
               value={chargedShown}
-              onChange={(e) => setCharged(groupTypedAmount(e.target.value, payerCurrency))}
+              onChange={(e) => setCharged(groupTypedAmount(e.target.value, payerCurrency, chargedShown))}
               placeholder={`Charged in ${payerCurrency}`}
               info={`What the account was charged, as its statement shows. It starts as an estimate at the latest rate known, and can be changed to the real figure.`}
             />

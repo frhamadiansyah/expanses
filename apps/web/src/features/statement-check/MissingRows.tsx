@@ -282,7 +282,7 @@ function TopUpSheet({
             </option>
           ))}
         </SelectRow>
-        <TextRow label="Fee" prefix={currency} value={fee} onChange={(event) => setFee(groupTypedAmount(event.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Fee" prefix={currency} value={fee} onChange={(event) => setFee(groupTypedAmount(event.target.value, currency, fee))} inputMode="decimal" placeholder="Amount" />
       </InsetGroup>
       <div data-testid="top-up-summary" className="mb-[12px] rounded-[12px] bg-[var(--ph-surface)] px-[12px] py-[10px] text-[13px] leading-[20px]">
         <div className="flex justify-between gap-2">
@@ -371,7 +371,7 @@ function CorrectSheet({
       }}
     >
       <InsetGroup header={row.description} footer="As the statement prints it. The screenshot is not kept.">
-        <TextRow label="Amount" prefix={currency} value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Amount" prefix={currency} value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} inputMode="decimal" placeholder="Amount" />
         <TextRow label="Date" type="date" value={on} onChange={(e) => setOn(e.target.value)} />
       </InsetGroup>
     </Sheet>

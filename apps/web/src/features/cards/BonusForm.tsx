@@ -114,7 +114,7 @@ export function BonusForm({
                 prefix={currency}
                 aria-label={`Tier ${index + 1} spend`}
                 value={tier.spend}
-                onChange={(e) => setTier(index, { spend: groupTypedAmount(e.target.value, currency) })}
+                onChange={(e) => setTier(index, { spend: groupTypedAmount(e.target.value, currency, tier.spend) })}
                 inputMode="decimal"
                 placeholder="Amount"
               />

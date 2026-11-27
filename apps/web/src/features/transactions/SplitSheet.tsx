@@ -395,7 +395,7 @@ export function SplitSheet({
                   // A worked-out figure is typed over whole, not added to.
                   onFocus={(e) => workedOut(current, part) === 'amount' && e.currentTarget.select()}
                   onChange={(e) => {
-                    const edit = editAmount(splits, part, groupTypedAmount(e.target.value, currency), total, currency, foreign);
+                    const edit = editAmount(splits, part, groupTypedAmount(e.target.value, currency, current.amount), total, currency, foreign);
                     if ('refusal' in edit) return setOver(edit.refusal);
                     setOver(null);
                     setSplits(edit.splits);
@@ -411,7 +411,7 @@ export function SplitSheet({
                     className={workedOut(current, part) === 'original' ? '!text-[var(--ph-ink-3)]' : undefined}
                     onFocus={(e) => workedOut(current, part) === 'original' && e.currentTarget.select()}
                     onChange={(e) => {
-                      const edit = editOriginal(splits, part, groupTypedAmount(e.target.value, foreign.currency), total, currency, foreign);
+                      const edit = editOriginal(splits, part, groupTypedAmount(e.target.value, foreign.currency, current.originalIn === foreign.currency ? (current.original ?? '') : ''), total, currency, foreign);
                       if ('refusal' in edit) return setOver(edit.refusal);
                       setOver(null);
                       setSplits(edit.splits);

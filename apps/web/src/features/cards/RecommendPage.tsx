@@ -90,7 +90,7 @@ export function RecommendPage() {
             prefix={ws.baseCurrency}
             hint={spentIn ? `The ${ws.baseCurrency} amount billed after conversion.` : undefined}
             value={amount}
-            onChange={(e) => setAmount(groupTypedAmount(e.target.value, ws.baseCurrency))}
+            onChange={(e) => setAmount(groupTypedAmount(e.target.value, ws.baseCurrency, amount))}
             inputMode="decimal"
             placeholder="Amount"
             required

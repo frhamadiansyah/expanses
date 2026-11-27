@@ -147,7 +147,7 @@ export function RepaymentForm({
           prefix={currency}
           value={draft.amount}
           inputMode="decimal"
-          onChange={(e) => set({ amount: groupTypedAmount(e.target.value, currency) })}
+          onChange={(e) => set({ amount: groupTypedAmount(e.target.value, currency, draft.amount) })}
           placeholder="Amount"
         />
         <TextRow
@@ -156,7 +156,7 @@ export function RepaymentForm({
           info="Optional. Interest is income on money lent and spending on money borrowed; the loan itself is neither."
           value={draft.interest}
           inputMode="decimal"
-          onChange={(e) => set({ interest: groupTypedAmount(e.target.value, currency) })}
+          onChange={(e) => set({ interest: groupTypedAmount(e.target.value, currency, draft.interest) })}
           placeholder="Amount"
         />
         <TextRow label="Date" type="date" value={draft.occurredOn} max={today} onChange={(e) => set({ occurredOn: e.target.value })} />
