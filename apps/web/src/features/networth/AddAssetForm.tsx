@@ -65,7 +65,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
     if (!first || !(payWith || payCost || payOn)) return start;
     return {
       ...start,
-      purchases: [{ ...first, ...(payWith ? { moneyId: payWith } : {}), ...(payCost ? { cost: payCost } : {}), ...(payOn ? { on: partsOf(payOn, 'day') } : {}) }],
+      purchases: [{ ...first, ...(payWith ? { moneyId: payWith } : {}), ...(payCost ? { cost: groupTypedAmount(payCost, start.currency) } : {}), ...(payOn ? { on: partsOf(payOn, 'day') } : {}) }],
     };
   });
   const [error, setError] = useState<unknown>(null);
