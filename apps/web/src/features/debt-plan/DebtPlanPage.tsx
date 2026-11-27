@@ -50,7 +50,7 @@ export function DebtPlanPage() {
 
   return (
     <div className={SCREEN}>
-      <PushedTitle title="Debt-free plan" back="Net worth" backTo="/net-worth" />
+      <PushedTitle title="Debt-free" back="Net worth" backTo="/net-worth" />
       <ErrorBox error={error} />
       {model && model.debts.length === 0 && (
         <>

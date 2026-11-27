@@ -2,6 +2,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { ChevronLeft } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackStep } from '../../lib/back-trail';
 import { cx } from '../index';
 import type { CornerAction } from './title';
 
@@ -85,6 +86,7 @@ export function CompactBar({
   overflow: CornerAction[];
 }) {
   const [menu, setMenu] = useState<CornerAction[] | null>(null);
+  const stepBack = useBackStep(backTo, backParams, backSearch);
   const plain = 'flex h-[44px] min-w-[36px] items-center justify-center text-[var(--ph-ink)] disabled:opacity-40';
   const glyph = (action: CornerAction): ReactNode => action.glyph;
   const tap = (action: CornerAction) => {
@@ -115,7 +117,7 @@ export function CompactBar({
         <div className="flex flex-1 items-center">
           {back &&
             (backTo ? (
-              <Link to={backTo} params={backParams} search={backSearch} replace={backReplace} tabIndex={-1} className={plain}>
+              <Link to={backTo} params={backParams} search={backSearch} replace={backReplace} onClick={stepBack} tabIndex={-1} className={plain}>
                 <ChevronLeft size={24} aria-hidden />
               </Link>
             ) : (

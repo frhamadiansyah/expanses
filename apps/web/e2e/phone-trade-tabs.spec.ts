@@ -46,6 +46,9 @@ test('phone: Trade keeps Net worth on the bar, has Buy and Sell tabs, and the + 
   await expect(form.getByLabel('Payment method')).toBeVisible();
   await chooseInvestment(form, { index: 0 });
   await expect(form.getByLabel('Payment method')).toBeVisible();
+  // The units row asks for a Quantity, not "How many" (owner, 27 Nov).
+  await expect(form.getByPlaceholder('Quantity', { exact: true })).toBeVisible();
+  await expect(form.getByPlaceholder('How many')).toHaveCount(0);
   await expect(form.getByText('A credit card works')).toHaveCount(0);
   await expect(form.getByText('Units are recorded')).toHaveCount(0);
   await expect(form.getByLabel('Deposit method')).toHaveCount(0);

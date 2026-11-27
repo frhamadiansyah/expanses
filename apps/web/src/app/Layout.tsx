@@ -60,7 +60,7 @@ function PlanLink() {
       className="flex items-center justify-between rounded-lg py-2 pr-3 pl-6 text-sm text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
       activeProps={{ className: 'bg-[var(--ph-fill)] font-medium text-[var(--ph-ink)]' }}
     >
-      Debt-free plan
+      Debt-free
       {late > 0 && <span className="rounded-full bg-[var(--ph-alarm)] px-2 py-0.5 text-[11px] font-medium text-white">{lateNote(late)}</span>}
     </Link>
   );

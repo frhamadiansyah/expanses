@@ -76,7 +76,7 @@ describe('linesByStock', () => {
       ]),
     });
     expect(lines).toHaveLength(1);
-    expect(lines[0]!.stock).toMatchObject({ subtitle: '5 shares · 2 holdings · Update price', stale: true });
+    expect(lines[0]!.stock).toMatchObject({ subtitle: '5 shares · 2 holdings', stale: true });
   });
 
   it('leaves sold holdings, unlinked or ticker-less holdings and other drawers as they are', () => {
@@ -130,7 +130,7 @@ describe('linesByStock, mutual funds', () => {
     const rows = [fund('mm-app'), fund('mm-bank', { stale: true }), fund('mm-third')];
     const lines = linesByStock('fund', rows, { links: [link('mm-app', 'mm'), link('mm-bank', 'mm'), link('mm-third', 'mm')], securities: tied, units: new Map(), places });
     expect(lines).toHaveLength(1);
-    expect(lines[0]!.stock).toMatchObject({ subtitle: '3 places · Update price', valueMinor: 3000, stale: true });
+    expect(lines[0]!.stock).toMatchObject({ subtitle: '3 places', valueMinor: 3000, stale: true });
   });
 
   it('counts holdings, not places, when every place is the same institution or none is named', () => {

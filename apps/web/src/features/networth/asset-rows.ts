@@ -243,12 +243,13 @@ export function totalOf(groups: readonly { totalMinor: number | null; missing: r
 }
 export const staleRows = (groups: AssetGroup[]): AssetRow[] => groups.flatMap((group) => group.rows.filter((row) => row.stale && !row.sold));
 
-/** What the row says under its name: how it is valued, its tax code, and whether it needs attention. */
+/** What the row says under its name: what tells it apart, and whether it is sold or due. */
 export function rowSubtitle(row: AssetRow): string {
   // Only what asks for attention. How a figure is worked out and the Indonesian tax code belong to the asset's own
   // page and the tax report, not to every row of a list read in any country.
   // And the one thing that tells two rows of the same name apart, when another row shares it.
-  return [row.kindLine ?? null, row.stale && !row.sold ? 'Update price' : null, row.sold ? 'Sold' : null, row.due ? 'Due' : null]
+  // A price out of date is a ↻ before the figure (`StaleMark`), not a second line (owner, 27 Nov).
+  return [row.kindLine ?? null, row.sold ? 'Sold' : null, row.due ? 'Due' : null]
     .filter(Boolean)
     .join(' · ');
 }

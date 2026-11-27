@@ -171,7 +171,8 @@ describe('a deposit with something due', () => {
     const rows = groupAssets(values, profiles, idrOnly).flatMap((group) => group.rows);
     expect(rowSubtitle(rows.find((row) => row.accountId === 'tlkm')!)).toBe('Sold');
     const stale = groupAssets(values.map((row) => (row.accountId === 'gold' ? { ...row, stale: true } : row)), profiles, idrOnly).flatMap((group) => group.rows);
-    expect(rowSubtitle(stale.find((row) => row.accountId === 'gold')!)).toBe('Update price');
+    // A price out of date is the ↻ before the figure now, not words under the name.
+    expect(rowSubtitle(stale.find((row) => row.accountId === 'gold')!)).toBe('');
     // No valuation method and no tax code on a list row.
     expect(rowSubtitle(rows.find((row) => row.accountId === 'bca')!)).toBe('');
   });

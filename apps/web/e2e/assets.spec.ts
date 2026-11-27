@@ -84,8 +84,8 @@ test('updates a price from the assets list and shows the new value', async ({ pa
   await addBank(page);
   await addGold(page);
 
-  // The corner beside + opens Income; Update prices is reached from a holding's Settings. Gold is there too.
-  await expect(page.getByRole('link', { name: 'Income', exact: true })).toBeVisible();
+  // The corner beside + opens Passive income; Update prices is reached from a holding's Settings. Gold is there too.
+  await expect(page.getByRole('link', { name: 'Passive income', exact: true })).toBeVisible();
   await page.goto('/net-worth/prices');
   await expect(page.getByRole('heading', { name: 'Update prices' })).toBeVisible();
   await page.getByLabel(/Antam gold bars/).fill('1842000');
@@ -203,7 +203,8 @@ test('a section picked on the chart divides where it stands: the other boxes sta
   await open.getByRole('button', { name: /^Corporate bonds, / }).click();
   await expect(page.getByRole('link', { name: /^ORI026/ })).toBeVisible();
 
-  // Show all puts the chart back as it was.
-  await page.getByTestId('show-all').click();
+  // The ✕ in the picked box's corner puts the chart back as it was, a kind picked inside it too.
+  await open.getByRole('button', { name: /^Corporate bonds, / }).click();
+  await boxes.getByRole('button', { name: 'Show all' }).click();
   await expect(boxes.getByRole('button', { name: /^Investments, / })).toHaveAttribute('aria-pressed', 'false');
 });

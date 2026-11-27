@@ -1,7 +1,7 @@
 import { formatMinor, isoDate } from '@expanses/core';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { Plus, Target } from 'lucide-react';
-import { useState } from 'react';
+import { useRemembered, useScrollMemory } from '../../lib/page-memory';
 import { useApp } from '../../app/context';
 import { useAccounts, useBalances } from '../../lib/queries';
 import { Empty, ErrorBox, Money } from '../../ui';
@@ -11,9 +11,9 @@ import { usePeopleDebts } from '../debts/queries';
 import { debtKindTile } from '../ownables/catalogue-view';
 import { bareFigure, type DebtDrawer, type DebtRow, type DebtSheet, groupDebts } from '../networth/debt-rows';
 import { useJointSheet, useOwnerRings, useOwnSentIds, useSharedNetWorth, useSheet } from '../networth/queries';
-import { householdCaption, householdDebtPage, householdFrom, type OwnerMark, ownerMark } from '../networth/household-lists';
+import { householdDebtPage, householdFrom, type OwnerMark, ownerMark } from '../networth/household-lists';
 import { debtKind } from '../networth/sheet-drawers';
-import { ShareBoxes, ShowAll } from '../networth/ShareBoxes';
+import { ShareBoxes } from '../networth/ShareBoxes';
 import { debtSegments } from '../networth/share-segments';
 import { monthlyInstalments } from './instalments';
 import { useCardFacts, useLoanItems, useLoans, useScheduledPayments } from './queries';
@@ -133,7 +133,7 @@ export function DebtsPage() {
   const cards = useCardFacts(cardIds, today);
   const owedTo = people.data?.youOwe ?? [];
   const held = useHeldRates([...all.filter((a) => a.kind === 'liability').map((a) => a.currency ?? baseCurrency), ...owedTo.map((p) => p.currency)]);
-  const [showCleared, setShowCleared] = useState(false);
+  const [showCleared, setShowCleared] = useRemembered('debts:cleared', () => false);
   /*
    * With one tax ID this is the household's page, as Assets is: the total, the squares and the list count what the group
    * holds — this phone's own debts that were sent and what the other shares — one list per kind, each row ringed in its
@@ -152,6 +152,8 @@ export function DebtsPage() {
 
   const rates = { ...(household?.ratesToBase ?? {}), ...(held.data?.rates ?? {}) };
   const ready = accounts.data && balances.data && loans.data && people.data && cards.data && held.data && items.data;
+  // Back from a debt's own page puts the list where it was left: its drawers, its pick and its place (`page-memory`).
+  useScrollMemory('debts', Boolean(ready));
   const inputs = ready
     ? { accounts: all, balances: balances.data!, loans: loans.data!, cards: cards.data!, people: owedTo, sheet: sheet.data ?? null, baseCurrency, ratesToBase: rates, items: items.data! }
     : null;
@@ -171,7 +173,7 @@ export function DebtsPage() {
       </>
     ) : null;
 
-  const actions: CornerAction[] = [{ key: 'plan', label: 'Debt-free plan', glyph: <Target size={20} aria-hidden />, to: '/net-worth/plan' }, { key: 'add', label: 'Add a debt', glyph: <Plus size={22} aria-hidden />, to: '/debts/new' }];
+  const actions: CornerAction[] = [{ key: 'plan', label: 'Debt-free', glyph: <Target size={20} aria-hidden />, to: '/net-worth/plan' }, { key: 'add', label: 'Add a debt', glyph: <Plus size={22} aria-hidden />, to: '/debts/new' }];
 
   const due = debts?.due;
   // A summary carries no schedule, so the split is this phone's own reading: not drawn under the household's total.
@@ -207,9 +209,9 @@ export function DebtsPage() {
   const drawers = (debts?.groups ?? []).flatMap((group) => group.drawers.map((drawer) => ({ key: `${group.kind}:${drawer.key}`, drawer })));
 
   const nothing = debts !== null && debts.groups.length === 0 && onlyHere.length === 0;
-  const drawersState = useDrawers();
+  const drawersState = useDrawers([], 'debts:drawers');
   // The kind of debt picked on the chart, if one is: the box narrows to its drawer, opened.
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useRemembered<string | null>('debts:picked', () => null);
   const pick = (key: string | null) => {
     setPicked(key);
     if (key !== null && !drawersState.open.has(key)) drawersState.toggle(key);
@@ -273,11 +275,6 @@ export function DebtsPage() {
                 {/* Owed money is a figure like any other on this page: the box, the drawer and the row all draw it in
                     the page's own ink, and a red hero was the one place the same number wore a warning. */}
                 <Hero minor={debts.total.totalMinor} currency={baseCurrency} align="center" />
-                {household && (
-                  <p data-testid="debts-household" className="mt-[2px] text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
-                    {householdCaption(household)}
-                  </p>
-                )}
               </div>
               {segments.length > 0 && (
                 <ShareBoxes
@@ -291,7 +288,6 @@ export function DebtsPage() {
               )}
             </Panel>
           )}
-          {active !== null && <ShowAll onClick={() => setPicked(null)} />}
           {(drawers.length > 0 || debts.cleared.length > 0) && (
             <InsetGroup footer={instalmentLine}>
               {listed.flatMap(({ key, drawer }, index) => {

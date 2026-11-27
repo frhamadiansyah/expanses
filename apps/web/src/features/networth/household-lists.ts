@@ -59,13 +59,6 @@ export function ownerMark(owners: { names: Record<string, string>; rings: Readon
   return { name: memberName(owners.names, member), ring: ownerRing(owners.rings, member) };
 }
 
-/** The line under the household's total: "Household · Rina and Budi", in the group's order on both phones. */
-export function householdCaption(household: Pick<Household, 'members' | 'names'>): string {
-  const names = household.members.map((member) => memberName(household.names, member));
-  const listed = names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `Household · ${listed}`;
-}
-
 /** A total of two parts, or null with every missing rate named, as `totalOf` adds a page's groups. */
 function plus(a: { totalMinor: number | null; missing: readonly string[] }, b: { totalMinor: number | null; missing: readonly string[] }): { totalMinor: number | null; missing: string[] } {
   return totalOf([a, b]);

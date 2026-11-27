@@ -11,7 +11,7 @@ import { useActiveNetWorthGroup, useShareSetting } from './net-worth-queries';
 import { JOINT_SHARED_LINE, namesOf, sayNetWorthError, settingOnAdd } from './net-worth-state';
 
 /*
- * Each item's own say in household net worth (spec §8.1, D7, D9; simplified 2026-11-13): one "Shared with Andi" switch,
+ * Each item's own say in household net worth (spec §8.1, D7, D9; simplified 2026-11-13): one "Shared with partner" switch,
  * and for a money account or a card, "Owned together" under it once it is shared. The first item switched on starts the
  * household's net worth, filed separately (`switchItemShared`). Nothing at all is drawn while there is no household —
  * no shared workspace someone joined — so a person who never shared sees no trace of it.
@@ -19,7 +19,8 @@ import { JOINT_SHARED_LINE, namesOf, sayNetWorthError, settingOnAdd } from './ne
 
 /** The words both switches use, on every page that has them. */
 export const ITEM_SHARE_COPY = {
-  shared: (others: readonly string[]) => `Shared with ${namesOf(others) || 'the household'}`,
+  // "Shared with partner" rather than the partner's name (owner, 27 Nov); the hint under it still names them.
+  shared: (others: readonly string[]) => `Shared with ${others.length === 1 ? 'partner' : 'the household'}`,
   sharedHint: (others: readonly string[]) => `${namesOf(others) || 'The household'} sees its balance in Net worth.`,
   together: 'Owned together',
   togetherHint: (others: readonly string[]) => `${namesOf(others) || 'The household'} also sees its rows and can pay from it.`,

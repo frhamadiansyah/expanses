@@ -165,7 +165,7 @@ export function AllDebtsPage() {
 
   return (
     <div className={SCREEN}>
-      <PushedTitle title="All debts" back="Debt-free plan" backTo="/net-worth/plan" />
+      <PushedTitle title="All debts" back="Debt-free" backTo="/net-worth/plan" />
       <ErrorBox error={error} />
       {model && (
         <>

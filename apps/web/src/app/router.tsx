@@ -99,6 +99,7 @@ import { OneLinePage } from '../features/transactions/OneLinePage';
 import { newTransactionSearch } from '../features/transactions/new-search';
 import { statementSearch } from '../features/cards/statement-dates';
 import { trackOpeners } from './opened-from';
+import { watchTrail } from '../lib/back-trail';
 import { PasteListPage } from '../features/transactions/PasteListPage';
 import { ReceiptSplitPage } from '../features/transactions/ReceiptSplitPage';
 import { ReceiptSplitStartPage } from '../features/transactions/ReceiptSplitStartPage';
@@ -621,6 +622,7 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({ routeTree });
 trackOrigin(router);
 trackOpeners(router);
+watchTrail(router.history);
 
 declare module '@tanstack/react-router' {
   interface Register {

@@ -15,7 +15,7 @@ test('by thumb: Income and All trades fit the screen, and a trade’s line opens
   await addPriced(page, 'Gold bullion', 'Antam gold bars', [['2026-03-09', '10', '18000000']]);
 
   await page.goto('/net-worth/assets');
-  await page.getByRole('link', { name: 'Income', exact: true }).tap();
+  await page.getByRole('link', { name: 'Passive income', exact: true }).tap();
   await expect(page).toHaveURL(new RegExp(`${INCOME}$`));
   // Gold pays nothing, so there is no year to draw, and no trade figure here any more.
   await expect(page.getByText(/No listed shares or bonds with a coupon yet/)).toBeVisible();
