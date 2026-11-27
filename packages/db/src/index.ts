@@ -83,6 +83,7 @@ export * from './repos/loans';
 export * from './repos/installments';
 export * from './repos/instalment-spending';
 export * from './repos/instalment-autolink';
+export * from './repos/buy-from-charge';
 export * from './repos/plan-spreads';
 export * from './repos/plan-owed';
 export * as taxSchema from './schema-tax';
