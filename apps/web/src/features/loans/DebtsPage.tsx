@@ -11,7 +11,7 @@ import { usePeopleDebts } from '../debts/queries';
 import { debtKindTile } from '../ownables/catalogue-view';
 import { bareFigure, type DebtDrawer, type DebtRow, type DebtSheet, groupDebts } from '../networth/debt-rows';
 import { useJointSheet, useOwnerRings, useOwnSentIds, useSharedNetWorth, useSheet } from '../networth/queries';
-import { householdCaption, householdDebtPage, householdFrom, type OwnerMark, ownerMark } from '../networth/household-lists';
+import { householdDebtPage, householdFrom, type OwnerMark, ownerMark } from '../networth/household-lists';
 import { debtKind } from '../networth/sheet-drawers';
 import { ShareBoxes, ShowAll } from '../networth/ShareBoxes';
 import { debtSegments } from '../networth/share-segments';
@@ -273,11 +273,6 @@ export function DebtsPage() {
                 {/* Owed money is a figure like any other on this page: the box, the drawer and the row all draw it in
                     the page's own ink, and a red hero was the one place the same number wore a warning. */}
                 <Hero minor={debts.total.totalMinor} currency={baseCurrency} align="center" />
-                {household && (
-                  <p data-testid="debts-household" className="mt-[2px] text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
-                    {householdCaption(household)}
-                  </p>
-                )}
               </div>
               {segments.length > 0 && (
                 <ShareBoxes

@@ -751,10 +751,9 @@ test('two people share their net worth: one tax ID, pay with the other’s card,
     await eventually(phone, async () => {
       await phone.goto('/net-worth/assets');
       await expect(phone.getByTestId('assets-total')).toContainText('15.000.000', { timeout: 2_000 });
-      await expect(phone.getByTestId('assets-household')).toContainText('Household · ', { timeout: 2_000 });
     });
-    await expect(phone.getByTestId('assets-household')).toContainText('Fandri');
-    await expect(phone.getByTestId('assets-household')).toContainText('Dewi');
+    // The total says nothing of whose it is under it: the page is the household's, and its rows wear the rings.
+    await expect(phone.getByTestId('assets-household')).toHaveCount(0);
     await expect(phone.getByText('Shared by Fandri', { exact: true })).toHaveCount(0);
     await openDrawers(phone);
   }
@@ -839,7 +838,7 @@ test('two people share their net worth: one tax ID, pay with the other’s card,
       await phone.goto('/net-worth/loans');
       await expect(phone.getByTestId('debts-total')).toContainText('200.000', { timeout: 2_000 });
     });
-    await expect(phone.getByTestId('debts-household')).toContainText('Household · ');
+    await expect(phone.getByTestId('debts-household')).toHaveCount(0);
     await openDrawers(phone);
     await expect(ringOf(phone.locator('[data-testid^="debt-row-"]').filter({ hasText: 'Fandri Card' }))).toHaveAttribute('data-ring', BLUE);
   }

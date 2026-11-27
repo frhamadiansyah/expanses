@@ -15,7 +15,7 @@ import { ShareBoxes, ShowAll } from './ShareBoxes';
 import { assetSegments, heldShares, kindSegments } from './share-segments';
 import { type AssetDrawer, type AssetGroup, type AssetRow, groupAssets, liveGroups, rowSubtitle, soldRows, staleRows, totalOf } from './asset-rows';
 import { useAssetProfiles, useAssetValues, useDueDeposits, useGoneAssets, useJointSheet, useOwnedTogether, useOwnerRings, useOwnSentIds, useSharedNetWorth, useTrades } from './queries';
-import { householdAssetPage, householdCaption, householdFrom, type OwnerMark, ownerMark } from './household-lists';
+import { householdAssetPage, householdFrom, type OwnerMark, ownerMark } from './household-lists';
 import { sharedAssetGroups } from './shared-assets';
 import { type ByStockInputs, linesByStock, type StockLine } from './stock-rows';
 
@@ -348,11 +348,6 @@ export function AssetsPage() {
           <div data-testid="assets-total">
             {/* What the list below comes to, in the page's ink: a red total warned about rows that warn about nothing. */}
             <Hero minor={total.totalMinor} currency={baseCurrency} plain align="center" />
-            {household && (
-              <p data-testid="assets-household" className="mt-[2px] text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
-                {householdCaption(household)}
-              </p>
-            )}
           </div>
           {shares.shown.length > 0 && (
             <ShareBoxes
