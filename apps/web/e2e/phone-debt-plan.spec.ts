@@ -10,7 +10,7 @@ test.beforeEach(({ page }) => {
 test('the plan’s header: left to pay, the counts, the order and what to pay next', async ({ page }) => {
   await seedPlan(page);
   await page.goto('/net-worth/plan');
-  await expect(page.getByRole('heading', { name: 'Debt-free plan' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Debt-free', exact: true })).toBeVisible();
   await expect(page.getByTestId('plan-left')).toHaveText('Rp 35.464.300');
   await expect(page.getByTestId('plan-count-active')).toHaveText('3 active');
   await expect(page.getByTestId('plan-count-late')).toHaveText('0 late');
@@ -42,7 +42,7 @@ test('extra a month: the month it brings forward and the interest it saves, kept
 
   await page.reload();
   await expect(page.getByLabel('Extra a month')).toHaveValue('3.000.000');
-  await page.getByRole('link', { name: 'Debt-free plan' }).first().click();
+  await page.getByRole('link', { name: 'Debt-free' }).first().click();
   // The header's month is the plan without the extra (spec §7.5).
   await expect(page.getByTestId('plan-debt-free')).toHaveText('April 2027');
 });
@@ -110,7 +110,7 @@ test('late on top: the count, Pay next pays the late instalment and comes back t
   await expect(page.getByTestId('plan-pay-next')).toContainText('3 days late');
 
   await page.goto('/account');
-  await expect(page.getByRole('link', { name: /^Debt-free plan/ })).toContainText('1 late');
+  await expect(page.getByRole('link', { name: /^Debt-free/ })).toContainText('1 late');
 
   await page.goto('/net-worth/plan/pay-first');
   const first = page.getByTestId('pay-first-row').first();
@@ -134,14 +134,14 @@ test('ways in: the corner of Liabilities and Account → Money, never Net worth'
   // Owner, 13 Nov 2026: the plan opens from Liabilities, not from the main Net worth page.
   await page.goto('/net-worth');
   await expect(page.getByRole('heading', { name: 'Net worth' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Debt-free plan' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Debt-free' })).toHaveCount(0);
 
   await page.goto('/net-worth/loans');
   await expect(page.getByRole('link', { name: 'Add a debt' })).toBeVisible();
-  await page.getByRole('link', { name: 'Debt-free plan' }).click();
+  await page.getByRole('link', { name: 'Debt-free' }).click();
   await expect(page).toHaveURL(/\/net-worth\/plan$/);
 
   await page.goto('/account');
-  await page.getByRole('link', { name: /^Debt-free plan/ }).click();
+  await page.getByRole('link', { name: /^Debt-free/ }).click();
   await expect(page).toHaveURL(/\/net-worth\/plan$/);
 });

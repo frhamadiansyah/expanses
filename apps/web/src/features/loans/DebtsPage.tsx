@@ -171,7 +171,7 @@ export function DebtsPage() {
       </>
     ) : null;
 
-  const actions: CornerAction[] = [{ key: 'plan', label: 'Debt-free plan', glyph: <Target size={20} aria-hidden />, to: '/net-worth/plan' }, { key: 'add', label: 'Add a debt', glyph: <Plus size={22} aria-hidden />, to: '/debts/new' }];
+  const actions: CornerAction[] = [{ key: 'plan', label: 'Debt-free', glyph: <Target size={20} aria-hidden />, to: '/net-worth/plan' }, { key: 'add', label: 'Add a debt', glyph: <Plus size={22} aria-hidden />, to: '/debts/new' }];
 
   const due = debts?.due;
   // A summary carries no schedule, so the split is this phone's own reading: not drawn under the household's total.
