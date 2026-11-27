@@ -1,0 +1,132 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Budget vs Cashflow gauge</title><style>
+  :root { --ink:#1c1c1e; --ink3:#8e8e93; --hair:#e0e0e4; --o:#ff9500; --bug:#c6301f; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 16px; max-width:1400px; line-height:1.5; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1400px; line-height:1.45; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  .row { display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .cap .n { display:inline-block; min-width:22px; height:22px; border-radius:6px; background:#1c1c1e; color:#fff; text-align:center; line-height:22px; font-size:12px; margin-right:6px; padding:0 5px; }
+  .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:360px; min-height:52px; }
+  .shot { position:relative; width:360px; border-radius:30px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.14); background:#f2f2f7; }
+  .shot img { display:block; width:360px; }
+  .c { position:absolute; width:22px; height:22px; border-radius:50%; background:var(--o); color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px #fff; transform:translate(-50%,-50%); }
+  .c.bug { background:var(--bug); }
+  .box { position:absolute; border:2px solid var(--o); border-radius:10px; }
+  .box.bug { border-color:var(--bug); }
+  .alarm { background:#fdecea; border:2px solid var(--bug); border-radius:14px; padding:12px 16px; margin:0 0 20px; max-width:1400px; font-size:14px; line-height:1.5; }
+  .alarm h3 { margin:0 0 4px; font-size:15px; color:var(--bug); }
+  .alarm ol { margin:4px 0 0; padding-left:20px; }
+  table { border-collapse:collapse; background:#fff; border-radius:14px; overflow:hidden; font-size:13px; line-height:1.45; max-width:1400px; width:100%; }
+  th, td { text-align:left; vertical-align:top; padding:8px 12px; border-top:.5px solid var(--hair); }
+  th { background:#f2f2f7; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#555; border-top:none; }
+  td:first-child { font-weight:600; white-space:nowrap; width:150px; }
+  td .k { display:inline-block; min-width:20px; height:20px; line-height:20px; border-radius:50%; background:var(--o); color:#fff; text-align:center; font-size:11px; font-weight:700; margin-right:6px; }
+  td .k.bug { background:var(--bug); }
+  .same { color:#1f7a3d; font-weight:600; } .diff { color:var(--bug); font-weight:600; }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px; margin-right:3px; }
+  .twin { display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+  .lines { background:#fff; border-radius:14px; padding:12px 16px; font-size:13.5px; line-height:1.5; max-width:1400px; margin:16px 0 14px; }
+  .lines ol, .lines ul { margin:0; padding-left:20px; } .lines li + li { margin-top:4px; } .arrow { color:#a05a00; font-weight:600; }
+  .plain { background:#fff6e8; border:1.5px solid var(--o); border-radius:12px; padding:9px 13px; font-size:14px; margin:0 0 14px; max-width:1400px; }
+</style></head><body>
+<h1>Budget page vs Cashflow's budget gauge, from real captures</h1>
+<p class="sub">Owner, 27 Nov 2026: "budget in spending tab own page vs budget in cashflow page (with gauge), show side by side in mock up what's the difference from real capture". Both screens below are the real app (production build, phone size), captured on 27 Nov 2026 with the same invented data by <code>apps/web/e2e/phone-zz-budget-vs-gauge-shots.spec.ts</code>.<br>
+Data: budgets Groceries 5.000.000 (under Household), Food &amp; beverage 2.000.000 (a parent), Fuel cost 1.500.000 (under Transportation). Spent: Groceries 1.250.000, Restaurants 650.000, Cafe &amp; dessert 200.000, Fuel cost 1.700.000, and two with no budget: Supplies 300.000 (Household) and Ride hailing 120.000 (Transportation). No take-home set.</p>
+
+<div class="alarm"><h3>The two disagree on the same data: three figures to report as bugs</h3><ol>
+  <li><b>Days left: Budget says "4 days left", the gauge says "3 days".</b> Same day (27 Nov), same month. Budget counts today (<code>daysLeft</code> in budget-view.ts adds 1); the gauge does not (<code>daysLeft</code> in BudgetGauge.tsx).</li>
+  <li><b>Household: Budget's Groceries row says 3.750.000 left; Cashflow's Household row says 3.450.000 left.</b> Cashflow measures the whole parent (Groceries + Supplies = 1.550.000) against Groceries' budget alone, so 300.000 of Supplies, which has no budget, eats into the Groceries budget. The Budget page lists the same 300.000 under "No budget yet".</li>
+  <li><b>Transportation: Budget's Fuel cost row says 200.000 over; Cashflow's Transportation row says 320.000 over (121%).</b> Same cause: Ride hailing (120.000, no budget) is counted against Fuel cost's budget.</li>
+</ol>
+The headline figures agree: left 4.700.000, budgeted 8.500.000, spent 3.800.000, one budget over. Cause of 2 and 3: <code>readCaps</code> in SpendingReport.tsx gives a parent with no budget the sum of its children's budgets, while the row's spent is everything under the parent.</div>
+
+<div class="place"><h2>1 · The month: Budget › Spending next to Cashflow › Expense › Against budget</h2><p class="q">Orange circles: what each screen shows at that spot (numbers match the table below). Red: a figure that disagrees.</p><div class="row">
+  <div><p class="cap"><span class="n">a</span>Budget › Spending (real)</p><p class="note">Its own tab. One row per budgeted category, at any depth, most used first. Categories that spent with no budget are listed under No budget yet.</p>
+    <div class="shot" style="height:930px"><img src="2026-11-27-budget-vs-gauge-shots/a-budget-spending.png" alt="Budget page, Spending tab">
+      <span class="box" style="left:12px;top:168px;width:336px;height:110px"></span><span class="c" style="left:340px;top:178px">1</span>
+      <span class="box bug" style="left:268px;top:252px;width:70px;height:22px"></span><span class="c bug" style="left:346px;top:240px">2</span>
+      <span class="c" style="left:16px;top:262px">3</span>
+      <span class="box" style="left:16px;top:487px;width:330px;height:168px"></span><span class="c" style="left:340px;top:497px">5</span>
+      <span class="c" style="left:255px;top:488px">4</span>
+      <span class="box bug" style="left:16px;top:600px;width:330px;height:52px"></span><span class="c bug" style="left:16px;top:626px">6</span>
+      <span class="box bug" style="left:16px;top:484px;width:330px;height:54px;border-style:dashed"></span><span class="c bug" style="left:16px;top:512px">7</span>
+      <span class="box bug" style="left:16px;top:690px;width:330px;height:225px;border-style:dashed"></span><span class="c bug" style="left:340px;top:700px">8</span>
+      <span class="box" style="left:12px;top:318px;width:336px;height:130px;border-style:dashed"></span><span class="c" style="left:340px;top:330px">14</span>
+    </div></div>
+  <div><p class="cap"><span class="n">c</span>Cashflow › Expense, Against budget page (real)</p><p class="note">The second page of Cashflow's chart card (swipe or tap its dot), categories opened with the bar under it. Rows are top-level categories only.</p>
+    <div class="shot" style="height:630px"><img src="2026-11-27-budget-vs-gauge-shots/c2-cashflow-gauge-rows.png" alt="Cashflow, Against budget">
+      <span class="box" style="left:88px;top:256px;width:184px;height:40px"></span><span class="c" style="left:272px;top:258px">1</span>
+      <span class="box bug" style="left:238px;top:322px;width:86px;height:46px"></span><span class="c bug" style="left:330px;top:330px">2</span>
+      <span class="box" style="left:30px;top:322px;width:200px;height:46px"></span><span class="c" style="left:30px;top:330px">3</span>
+      <span class="c" style="left:232px;top:302px">4</span>
+      <span class="box" style="left:20px;top:418px;width:320px;height:200px"></span><span class="c" style="left:20px;top:425px">5</span>
+      <span class="box bug" style="left:24px;top:488px;width:312px;height:58px"></span><span class="c bug" style="left:340px;top:515px">6</span>
+      <span class="box bug" style="left:24px;top:425px;width:312px;height:58px"></span><span class="c bug" style="left:340px;top:448px">7</span>
+    </div>
+    <p class="note" style="margin-top:10px">The page before it (the ring, "Total spent 4.220.000") counts the unbudgeted 420.000 too; the gauge does not.</p>
+    <div class="shot" style="height:440px"><img src="2026-11-27-budget-vs-gauge-shots/c0-cashflow-expense-ring.png" alt="Cashflow, Expense ring"></div></div>
+</div></div>
+
+<div class="place"><h2>2 · What a tap does</h2><p class="q">Neither has a page of its own for one budget.</p><div class="row">
+  <div><p class="cap"><span class="n">b</span>Tap a row on Budget › Spending (real)</p><p class="note">Opens the budget sheet: Cap, Every, Just this month, Remove budget, and "Spent so far" over the keyboard. There is no budget page.</p>
+    <div class="shot" style="height:779px"><img src="2026-11-27-budget-vs-gauge-shots/b-budget-row-tap.png" alt="Budget sheet">
+      <span class="box" style="left:12px;top:470px;width:336px;height:300px"></span><span class="c" style="left:340px;top:480px">10</span></div></div>
+  <div><p class="cap"><span class="n">d</span>Tap Household on Cashflow's Against budget (real)</p><p class="note">Opens Household's own ring: what it spent split by sub-category, as shares. No gauge, no budget, no left/over: the budget view is gone once a category is opened. A row with no sub-categories opens its transactions instead.</p>
+    <div class="shot" style="height:650px"><img src="2026-11-27-budget-vs-gauge-shots/d-cashflow-category-open.png" alt="Cashflow, Household opened">
+      <span class="box" style="left:20px;top:250px;width:320px;height:390px"></span><span class="c" style="left:340px;top:260px">11</span></div></div>
+</div></div>
+
+<div class="place"><h2>3 · Every difference, plainly</h2><p class="q">Read from the captures above and the code (BudgetPage.tsx, budget-view.ts, budget-rows.tsx; SpendingReport.tsx, BudgetGauge.tsx, budget-progress.ts, CategoryLines.tsx).</p>
+<table>
+  <tr><th>What</th><th>Budget › Spending (a)</th><th>Cashflow gauge (c)</th><th>Same?</th></tr>
+  <tr><td><span class="k">1</span>Left</td><td>"LEFT TO SPEND Rp 4.700.000", black, with a thin green bar</td><td>"Left to spend Rp 4.700.000" in the bow of a half-circle arc, green</td><td class="same">Same figure</td></tr>
+  <tr><td><span class="k bug">2</span>Days left</td><td>"4 days left" (today counted)</td><td>"3 days · Left in month" (today not counted)</td><td class="diff">Disagree</td></tr>
+  <tr><td><span class="k">3</span>Budgeted / spent</td><td>One grey line: "Spent Rp 3.800.000 of Rp 8.500.000"</td><td>Two columns: "Rp 8.500.000 Budgeted", "Rp 3.800.000 Spent"</td><td class="same">Same figures</td></tr>
+  <tr><td><span class="k">4</span>Over</td><td>No count. The over row (Fuel cost) leads the list, "200.000 over" in orange</td><td>"1 budget over" in red under the figure</td><td class="same">Same count, said differently</td></tr>
+  <tr><td><span class="k">5</span>Rows</td><td>Each budgeted category on its own row, any depth (Fuel cost, Food &amp; beverage, Groceries). "1.250.000 of 5.000.000" in grey, "3.750.000 left" on the right. No bar per row. Order: most used first</td><td>Top-level categories only (Transportation, Household, Food &amp; beverage), folded until the bar under the chart is tapped. "Rp 3.450.000 left", "Spent Rp 1.550.000", "31% of Rp 5.000.000", a bar per row. Order: most spent first</td><td class="diff">Different rows</td></tr>
+  <tr><td><span class="k bug">6</span>Household / Groceries</td><td>Groceries: 1.250.000 of 5.000.000, <b>3.750.000 left</b></td><td>Household: spent 1.550.000 of 5.000.000, <b>3.450.000 left</b> (Supplies counted)</td><td class="diff">Disagree</td></tr>
+  <tr><td><span class="k bug">7</span>Transportation / Fuel</td><td>Fuel cost: 1.700.000 of 1.500.000, <b>200.000 over</b></td><td>Transportation: spent 1.820.000, 121% of 1.500.000, <b>320.000 over</b> (Ride hailing counted)</td><td class="diff">Disagree</td></tr>
+  <tr><td><span class="k bug">8</span>Spending with no budget</td><td>Listed under "No budget yet · Rp 420.000 spent" with a Set button each (Household 300.000, Supplies, Transportation 120.000, Ride hailing)</td><td>Not on the gauge. In the rows it is mixed into the parent's row and measured against the child's budget (6, 7). A top-level category with no budget anywhere reads "no budget"</td><td class="diff">Disagree</td></tr>
+  <tr><td>Food &amp; beverage</td><td>850.000 of 2.000.000, 1.150.000 left</td><td>Spent 850.000, 43% of 2.000.000, 1.150.000 left</td><td class="same">Same (the parent has its own budget)</td></tr>
+  <tr><td>Period</td><td>One month, ‹ › arrows, the workspace's month (Month starts on)</td><td>Only when a single month is shown; a week, quarter, year or date range hides the Against budget page. Same month start</td><td class="same">Same month</td></tr>
+  <tr><td>What is counted</td><td colspan="2">Both read the same budget sheet for the headline: a bill paid in another month counts in its bill's month; events left out unless the workspace counts them; only the outermost budget in each branch adds to "budgeted". <b>But</b> Cashflow's rows (not its gauge) follow the list's Paid with filter and ⋯ Not monthly hidden, so with either on, the rows shrink while the gauge above them does not (from the code; not in these captures)</td><td class="diff">Rows can drift under a filter</td></tr>
+  <tr><td>Pace</td><td>None (no "a day" figure, no expected-by-today mark)</td><td>None</td><td class="same">Neither</td></tr>
+  <tr><td>Colours</td><td><span class="sw" style="background:#1f9d55"></span>app green for the bar; over in the app's warn <span class="sw" style="background:#b25000"></span>orange; no colour per category</td><td>Arc <span class="sw" style="background:#16a34a"></span>green, or <span class="sw" style="background:#b91c1c"></span>red only when the whole month is over; each row's bar in its category's colour, red when over; over text red</td><td class="diff">Different greens, orange vs red for over</td></tr>
+  <tr><td><span class="k">10</span><span class="k">11</span>Tap</td><td>A row opens its budget sheet (b). A No budget yet row opens the same sheet, empty</td><td>The gauge is not tappable. A parent row opens its own ring with no budget figures (d); a row without sub-categories opens its transactions</td><td class="diff">Different</td></tr>
+  <tr><td><span class="k">14</span>Also seen</td><td colspan="3">With no take-home set, Budget's Essential · Lifestyle · Debts &amp; savings box reads "Debts &amp; savings −Rp 4.220.000 of −Rp 8.500.000" in orange (a). Not part of the gauge question, but a negative plan and actual look wrong on screen; worth its own look.</td></tr>
+</table></div>
+
+
+<div class="place"><h2>4 · After: the numbers fixed (built, main 22c361e6)</h2><p class="q">Real captures of Cashflow › Expense › Against budget, the same invented data, the same day (27 Nov 2026): before the fix on the left, after it on the right. Orange: the three figures that changed.</p>
+<p class="plain"><b>Only the numbers changed; the layout, colours and text are as before (owner, 27 Nov 2026).</b> No grey "+ … with no budget" lines and no change of over colour: those were in the proposal and were not chosen.</p>
+<div class="twin">
+  <div><p class="cap"><span class="n">c</span>Before the fix (real)</p><p class="note">As in section 1: 3 days, Household 3.450.000 left, Transportation 320.000 over.</p>
+    <div class="shot" style="height:630px"><img src="2026-11-27-budget-vs-gauge-shots/c2-cashflow-gauge-rows.png" alt="Cashflow before the fix"><span class="box" style="left:238px;top:322px;width:86px;height:46px"></span><span class="c" style="left:330px;top:330px">A</span><span class="box" style="left:24px;top:488px;width:312px;height:58px"></span><span class="c" style="left:340px;top:515px">B</span><span class="box" style="left:24px;top:425px;width:312px;height:58px"></span><span class="c" style="left:340px;top:448px">C</span></div></div>
+  <div><p class="cap"><span class="n">c″</span>After the fix (real, main 22c361e6)</p><p class="note">The same card: 4 days, Household 3.750.000 left, Transportation 200.000 over. Now the same as the Budget page.</p>
+    <div class="shot" style="height:630px"><img src="2026-11-27-budget-vs-gauge-shots/c2-after.png" alt="Cashflow after the fix"><span class="box" style="left:238px;top:322px;width:86px;height:46px"></span><span class="c" style="left:330px;top:330px">A</span><span class="box" style="left:24px;top:488px;width:312px;height:58px"></span><span class="c" style="left:340px;top:515px">B</span><span class="box" style="left:24px;top:425px;width:312px;height:58px"></span><span class="c" style="left:340px;top:448px">C</span></div></div>
+</div>
+<div class="lines"><ol type="A">
+  <li><b>Days left:</b> "3 days" <span class="arrow">→</span> "4 days". Today counts, as on the Budget page ("4 days left").</li>
+  <li><b>Household:</b> "Spent Rp 1.550.000 · Rp 3.450.000 left · 31%" <span class="arrow">→</span> "Spent Rp 1.250.000 · Rp 3.750.000 left · 25% of Rp 5.000.000", the same as Budget's Groceries row. Supplies (300.000, no budget) no longer counts against Groceries' budget.</li>
+  <li><b>Transportation:</b> "Spent Rp 1.820.000 · Rp 320.000 over · 121%" <span class="arrow">→</span> "Spent Rp 1.700.000 · Rp 200.000 over · 113% of Rp 1.500.000", the same as Budget's Fuel cost row. Ride hailing (120.000, no budget) no longer counts against Fuel cost's budget.</li>
+</ol></div>
+<div class="lines" style="margin-top:0"><b>What else the fix changes:</b><ul>
+  <li>A budgeted row's spent now follows the Budget page. It ignores Cashflow's Paid with filter and ⋯ Not monthly hidden, as the gauge's headline always did, so the rows and the gauge above them can no longer drift apart.</li>
+  <li>A month still to come now shows all of its days in "Left in month", instead of 0.</li>
+</ul></div>
+<table>
+  <tr><th>Figure</th><th>Budget page</th><th>Cashflow before</th><th>Cashflow after (built)</th><th>Same?</th></tr>
+  <tr><td>Left</td><td>Rp 4.700.000</td><td>Rp 4.700.000</td><td>Rp 4.700.000</td><td class="same">Same</td></tr>
+  <tr><td>Days left</td><td>4 days left</td><td class="diff">3 days</td><td>4 days</td><td class="same">Same</td></tr>
+  <tr><td>Budgeted / spent</td><td>3.800.000 of 8.500.000</td><td>8.500.000 / 3.800.000</td><td>8.500.000 / 3.800.000</td><td class="same">Same</td></tr>
+  <tr><td>Over count</td><td>1 row over (Fuel cost)</td><td>1 budget over</td><td>1 budget over</td><td class="same">Same</td></tr>
+  <tr><td>Groceries / Household</td><td>1.250.000 of 5.000.000 · 3.750.000 left</td><td class="diff">1.550.000 · 3.450.000 left · 31%</td><td>1.250.000 · 3.750.000 left · 25%</td><td class="same">Same</td></tr>
+  <tr><td>Fuel cost / Transportation</td><td>1.700.000 of 1.500.000 · 200.000 over</td><td class="diff">1.820.000 · 320.000 over · 121%</td><td>1.700.000 · 200.000 over · 113%</td><td class="same">Same</td></tr>
+  <tr><td>Food &amp; beverage</td><td>850.000 of 2.000.000 · 1.150.000 left</td><td>850.000 · 1.150.000 left · 43%</td><td>850.000 · 1.150.000 left · 43%</td><td class="same">Same</td></tr>
+  <tr><td>Spending with no budget</td><td>Listed under No budget yet (420.000)</td><td class="diff">Counted against Groceries and Fuel cost</td><td>Not counted against any budget</td><td class="same">Same</td></tr>
+  <tr><td>Over colour</td><td>Orange</td><td>Red</td><td>Red</td><td>Unchanged (red), not part of the fix</td></tr>
+</table>
+</div>
+
+</body></html>
