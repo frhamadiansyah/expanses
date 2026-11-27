@@ -2,6 +2,7 @@ import { addMonths, isoDate, monthOf } from '@expanses/core';
 import { expect, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
+import { expectClearOfStrip } from './budget';
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -34,7 +35,8 @@ test('by thumb: ＋ Add shows what a sub-category spent last month, and its shee
   await expect(add.getByTestId('add-row-Ride hailing').getByLabel('Last month')).toBeVisible();
   await add.getByTestId('add-row-Ride hailing').tap();
   const sheet = page.getByRole('dialog', { name: 'Ride hailing' });
-  // The figures ride over the keyboard while the Cap field has it.
+  // The figures ride over the keyboard while the Cap field has it, and the Every row stands above them.
+  await expectClearOfStrip(page, [sheet.getByLabel('Every')]);
   await page.getByRole('listbox', { name: 'Figures to use' }).getByRole('option', { name: 'Last month, 64.000' }).tap();
   await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('64.000');
   await sheet.getByRole('button', { name: 'Save budget' }).tap();

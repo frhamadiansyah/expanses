@@ -148,3 +148,21 @@ export async function addShare(page: Page, option: string, percent: string) {
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
+
+/**
+ * Each row stands wholly above the figures riding on the keyboard, once scrolled to as a thumb would: the strip never
+ * hides a row of the sheet under it (the Every row did, owner 27 Nov 2026).
+ */
+export async function expectClearOfStrip(page: Page, rows: readonly Locator[]) {
+  const strip = page.getByRole('listbox', { name: 'Figures to use' });
+  await expect(strip).toBeVisible();
+  for (const row of rows) {
+    // Retried: the sheet makes its room a moment after the strip comes.
+    await expect(async () => {
+      await row.scrollIntoViewIfNeeded();
+      const top = (await strip.boundingBox())!.y;
+      const box = (await row.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(top);
+    }).toPass({ timeout: 3000 });
+  }
+}

@@ -1,7 +1,7 @@
 import { Check, ChevronLeft, Plus, Search, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { type PointerEvent, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useKeyboardInset } from '../ui/native/KeyboardStrip';
+import { type PointerEvent, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StripRoom, useKeyboardInset } from '../ui/native/KeyboardStrip';
 import { KEYPAD_TYPING_ATTR, useKeypadDock } from './keypad-dock';
 import { type Detent, landing } from './sheet-detents';
 import { usePhone } from './use-phone';
@@ -197,18 +197,66 @@ export function Sheet({
   const keyboard = useKeyboardInset();
   const view = typeof window === 'undefined' ? null : window.visualViewport;
   const riding = !detents && keyboard > 0 && view !== null && window.innerWidth < 768;
+
+  /*
+   * A strip of figures riding on the keyboard (KeyboardStrip) covers the sheet's foot too, above the keys: the budget
+   * sheet's Every row sat under it (owner, 27 Nov 2026). Each strip drawn in this sheet reports its height, and the rows
+   * make that much more room under them, so the sheet grows above the strip, or scrolls clear of it once it is as tall
+   * as it can be.
+   */
+  const strips = useRef(new Map<object, number>());
+  const [strip, setStrip] = useState(0);
+  /*
+   * The room changes only between taps. A strip comes and goes with a field's focus, which moves in the middle of a
+   * tap (on its mouse-down): the sheet changing height there moved ✓ out from under the finger before the tap's click,
+   * and Save budget did nothing. So a change waits until no press is held, and then until the tap has landed.
+   */
+  const pressed = useRef(false);
+  const settling = useRef<number | undefined>(undefined);
+  const settleStrip = useCallback(() => {
+    if (pressed.current) return;
+    window.clearTimeout(settling.current);
+    settling.current = window.setTimeout(() => setStrip(Math.max(0, ...strips.current.values())), 0);
+  }, []);
+  const stripRoom = useCallback(
+    (key: object, px: number) => {
+      if (px > 0) strips.current.set(key, px);
+      else strips.current.delete(key);
+      settleStrip();
+    },
+    [settleStrip],
+  );
+  useEffect(() => {
+    const down = () => {
+      pressed.current = true;
+    };
+    const up = () => {
+      pressed.current = false;
+      settleStrip();
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+      window.clearTimeout(settling.current);
+    };
+  }, [settleStrip]);
+
   const reveal = (field: Element | null) => {
-    if (keyboard === 0 || !(field instanceof HTMLElement) || field === panel.current || !panel.current?.contains(field)) return;
-    // `nearest` moves the sheet's list only as far as the field needs; the stylesheet's scroll margin keeps it clear
-    // of a strip of suggestions riding on the keyboard too.
+    if ((keyboard === 0 && strip === 0) || !(field instanceof HTMLElement) || field === panel.current || !panel.current?.contains(field)) return;
+    // `nearest` moves the sheet's list only as far as the field needs. The panel's scroll padding is what the keyboard and
+    // its strip cover, and the stylesheet's scroll margin keeps the row after the field in view as well.
     field.scrollIntoView({ block: 'nearest' });
   };
   useEffect(() => {
     // The keyboard arriving (or changing height) after the field took the focus: reveal the field once it has.
     reveal(document.activeElement);
-    // Only the keyboard's height decides this: the field is read fresh from the document each time.
+    // Only the keyboard's height, and the strip's over it, decide this: the field is read fresh from the document each time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keyboard]);
+  }, [keyboard, strip]);
 
   /*
    * The phone's keypad is the app's own keyboard, and the browser does not count it as one: the visual viewport stays
@@ -243,6 +291,8 @@ export function Sheet({
   }, [dock]);
   /** What covers the foot of the screen: the keyboard, or the keypad in its place. */
   const covered = Math.max(keyboard, dock);
+  /** How far up from the panel's foot its rows are hidden: under the keyboard (or past it) and under a strip on it. */
+  const hidden = (riding ? BELOW_KEYBOARD : covered) + strip;
 
   useEscape(onClose);
 
@@ -348,7 +398,13 @@ export function Sheet({
            * scrolled above it. Lifting the whole sheet onto the keyboard instead left a band of the page behind showing
            * between the two whenever the measured keyboard ran taller than the one drawn.
            */
-          paddingBottom: riding ? `calc(1rem + ${BELOW_KEYBOARD}px)` : covered > 0 ? `calc(1rem + ${covered}px)` : 'calc(1rem + env(safe-area-inset-bottom))',
+          // A strip at the foot with no keyboard under it already counts the home indicator's room in its own height.
+          paddingBottom: hidden > 0 ? `calc(1rem + ${hidden}px)` : 'calc(1rem + env(safe-area-inset-bottom))',
+          // What a field is scrolled clear of when it is revealed: the part of the panel the keyboard and the strip cover.
+          scrollPaddingBottom: hidden > 0 ? `${hidden}px` : undefined,
+          // Riding the keyboard, the sheet is never taller than the part of the window above it (and the room it runs on
+          // below): a taller one went off the top of the screen, ✕ and ✓ with it, rather than scrolling.
+          ...(riding ? { maxHeight: `min(85dvh, ${view!.height + BELOW_KEYBOARD - 8}px)` } : {}),
           // With the keyboard (or the keypad) up a sheet with detents stands at large, so what it holds has room above the keys.
           ...(detents ? { height: dragged ?? (detent === 'large' || covered > 0 ? '92dvh' : '50dvh') } : {}),
         }}
@@ -416,7 +472,7 @@ export function Sheet({
           </div>
         )}
         </div>
-        {children}
+        <StripRoom.Provider value={stripRoom}>{children}</StripRoom.Provider>
       </div>
     </div>,
     document.body,

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
-import { setBudget } from './budget';
+import { expectClearOfStrip, setBudget } from './budget';
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -36,6 +36,8 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
   // The figures to use ride over the keyboard while the Cap field has it.
   await expect(page.getByRole('listbox', { name: 'Figures to use' }).getByRole('option', { name: 'Spent so far, 120.000' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Remove budget' })).toBeVisible();
+  // Nothing in the sheet sits under the strip: Every and Remove budget stand above it.
+  await expectClearOfStrip(page, [sheet.getByLabel('Every'), sheet.getByRole('button', { name: 'Remove budget' })]);
   await sheet.getByRole('button', { name: 'Close' }).tap();
 
   // What no cap covers is listed on the page, each row a Set away from its cap.
@@ -48,6 +50,8 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
   await expect(fresh.getByLabel('Cap', { exact: true })).toHaveValue('');
   await expect(fresh.getByRole('button', { name: 'Remove budget' })).toHaveCount(0);
   await expect(fresh.getByLabel('Just this month')).toHaveCount(0);
+  // Opened from Set, the Every row stands above the strip too.
+  await expectClearOfStrip(page, [fresh.getByLabel('Every')]);
   await fresh.getByRole('button', { name: 'Close' }).tap();
 
   // Plan: the take-home card, the rows that divide it, the ⓘ behind Debt payments.

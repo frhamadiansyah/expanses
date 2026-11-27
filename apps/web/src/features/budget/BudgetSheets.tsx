@@ -1,4 +1,4 @@
-import { formatMinor, groupTypedAmount, parseMajor, roundUpToMajor } from '@expanses/core';
+import { groupTypedAmount, parseMajor, roundUpToMajor } from '@expanses/core';
 import { clearIncomeOverride, saveExpectedIncome, setIncomeOverride } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
@@ -36,13 +36,18 @@ export function TakeHomeSheet({
   // Last month's income stands in until a take-home is typed (option A): the field starts empty then, to be typed.
   const [amount, setAmount] = useState(sheet.incomePlanMinor > 0 && !sheet.incomeFromLastMonth ? bareFigure(sheet.incomePlanMinor, currency) : '');
   const [focused, setFocused] = useState(false);
-  // Figures to start from, over the keyboard as the budget sheet offers them: last month's income, the 3-month average.
-  const chips = history
-    ? [
-        { key: 'last', label: "Last month's income", minor: roundUpToMajor(history.lastMinor, currency) },
-        { key: 'average', label: '3-month average', minor: history.averageMinor },
-      ].filter((chip) => chip.minor > 0)
-    : [];
+  // Figures to start from, over the keyboard as the budget sheet offers them: last month's income, the 3-month average,
+  // and what has come in this month so far (a row of its own under the form until 27 Nov 2026). One that comes to
+  // nothing is not offered.
+  const chips = [
+    ...(history
+      ? [
+          { key: 'last', label: "Last month's income", minor: roundUpToMajor(history.lastMinor, currency) },
+          { key: 'average', label: '3-month average', minor: history.averageMinor },
+        ]
+      : []),
+    { key: 'received', label: 'Received so far', minor: sheet.incomeActualMinor },
+  ].filter((chip) => chip.minor > 0);
   const [thisMonthOnly, setThisMonthOnly] = useState(sheet.incomeOverridden);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -119,9 +124,6 @@ export function TakeHomeSheet({
           </div>
         </section>
       )}
-      <InsetGroup>
-        <FigureRow label="Received so far" value={formatMinor(sheet.incomeActualMinor, currency)} dim testId="income-received" />
-      </InsetGroup>
       <ErrorBox error={error} />
       {sheet.incomeOverridden && (
         <InsetGroup>

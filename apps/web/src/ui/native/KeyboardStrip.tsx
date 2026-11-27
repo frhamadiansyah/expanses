@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { createContext, Fragment, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -69,6 +69,13 @@ export function useKeyboardDock(): KeyboardDock {
   return dock;
 }
 
+/**
+ * How a sheet hears how much of its foot a strip over the keyboard covers: each strip drawn inside the sheet reports its
+ * height (and its lift) under a key of its own, and 0 as it goes. The sheet's rows then make that much more room under
+ * them, so a strip never hides the row below the field it serves (the budget sheet's Every, owner 27 Nov 2026).
+ */
+export const StripRoom = createContext<((strip: object, px: number) => void) | null>(null);
+
 export type StripCell = { key: string; label: string; title: ReactNode; detail?: string; /** A small grey line above the title, which then reads bold: the figure under its name. */ caption?: string; onPick: () => void };
 
 /**
@@ -90,9 +97,27 @@ export function KeyboardStrip({
   lift?: number;
 }) {
   const inset = useKeyboardInset();
-  if (cells.length === 0) return null;
+  const room = useContext(StripRoom);
+  const bar = useRef<HTMLDivElement>(null);
+  const showing = cells.length > 0;
+  useLayoutEffect(() => {
+    const here = bar.current;
+    if (!room || !here) return;
+    const strip = {};
+    // Read from the strip as drawn, so a desktop (where it is hidden) reports nothing and a phone its real height.
+    const measure = () => room(strip, here.offsetHeight > 0 ? here.offsetHeight + lift : 0);
+    measure();
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    watch?.observe(here);
+    return () => {
+      watch?.disconnect();
+      room(strip, 0);
+    };
+  }, [room, lift, showing]);
+  if (!showing) return null;
   return createPortal(
     <div
+      ref={bar}
       role="listbox"
       aria-label={label}
       className={`fixed inset-x-0 z-50 flex border-t-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-bar)] md:hidden${scroll ? ' overflow-x-auto overscroll-x-contain' : ''}`}
