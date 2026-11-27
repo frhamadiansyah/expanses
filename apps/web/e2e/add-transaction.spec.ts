@@ -1165,8 +1165,9 @@ test('the category picker is a tree, it searches, and a new category is made wit
   await form.getByRole('button', { name: /^Category/ }).click();
   const picker = page.getByRole('dialog', { name: 'Select category' });
 
-  // A parent is a row like any other, and its children are drawn beneath it in the Budget tree's look (owner, 28 Nov
-  // 2026): the parent's icon at the row's padding, a child's name on the parent name's edge, the tree line between.
+  // A parent is a row like any other, and its children are drawn beneath it as the Assets page's tree (owner, 28 Nov
+  // 2026): the parent's icon at the row's padding, a child's own smaller icon on the parent name's edge, the tree line
+  // between.
   const parent = picker.getByRole('button', { name: 'Food & beverage', exact: true });
   const child = picker.getByRole('button', { name: 'Restaurants', exact: true });
   await expect(parent).toHaveCSS('padding-left', '13px');
@@ -1215,13 +1216,11 @@ test('the category picker is a tree, it searches, and a new category is made wit
 
   await form.getByRole('button', { name: /^Category/ }).click();
   const boba = picker.getByRole('button', { name: 'Boba', exact: true });
-  // Filed under Food & beverage: on its parent's name edge like its siblings, and the whole path is its title.
+  // Filed under Food & beverage: its icon on its parent's name edge like its siblings', and the whole path is its title.
   await expect(boba).toHaveCSS('padding-left', '51px');
   await expect(boba).toHaveAttribute('title', 'Food & beverage › Boba');
-  // A sub-category's row has no icon in the picker (owner, 28 Nov 2026); the form's Category row draws the one picked
-  // for it, rather than inheriting its parent's.
-  await expect(boba.locator('svg.lucide-coffee')).toHaveCount(0);
-  await expect(form.getByRole('button', { name: /^Category/ }).locator('svg.lucide-coffee')).toHaveCount(1);
+  // And it draws the icon that was picked for it, rather than inheriting its parent's.
+  await expect(boba.locator('svg.lucide-coffee')).toHaveCount(1);
   await boba.click();
 
   await form.getByRole('button', { name: /^(Payment method|Deposit method)/ }).click();

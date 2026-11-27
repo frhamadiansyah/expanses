@@ -7,10 +7,11 @@ import { addTransaction } from './add-transaction';
 import { budgetTab, setBudget } from './budget';
 
 /*
- * Budget tree lines (owner, 28 Nov 2026; mockup 2026-11-28-goals-batch.html section 20, option b "turn at the name"):
- * the Assets page's thin line drops from under an open parent's icon and turns into each budgeted sub-category — on
- * Spending's two-line rows at the middle of the name's line, on Plan's one-line rows at the row's middle — stopping
- * at the last child's turn. A folded parent draws no stem. Names stay on the parent name's edge; nothing moves.
+ * Budget tree lines (owner, 28 Nov 2026; mockup 2026-11-28-goals-batch.html section 20, then subcategory-icons 2b):
+ * the Assets page's thin line drops from under an open parent's icon and turns into each budgeted sub-category,
+ * stopping at the last child's turn. A folded parent draws no stem. Sub-categories show their own icons (owner, 28 Nov
+ * 2026, 2b), laid out as the Assets page's tree children: icon on the parent name's edge, centred on the row (a
+ * two-line Spending row too), the line turning in at its centre.
  *
  * With MOCK_SHOTS set it also writes the screenshots in docs/mockups/2026-11-28-budget-tree-lines-built/. Invented
  * figures.
@@ -32,22 +33,31 @@ const middle = (b: Box) => b.y + b.height / 2;
 const verticals = (row: Locator) => row.locator('span.absolute.w-px');
 const elbow = (row: Locator) => row.locator('span.absolute.h-px');
 
-/** A sub-category's line: down from the parent icon's centre, turning in level with `turnY`, ending short of the name. */
-async function expectTurn(row: Locator, name: Locator, iconX: number, turnY: number, last: boolean) {
+/**
+ * A sub-category under an open parent (owner, 28 Nov 2026: sub-categories show their icons): its own 24 px icon on the
+ * parent's name edge, centred on the row, its name 34 px past it; the line down from the parent icon's centre, turning
+ * in at the child icon's centre and ending 6 px before it, stopping there on the last child; the hairline above the
+ * first child from the parent's name, above the others from their own.
+ */
+async function expectChild(row: Locator, name: Locator, parentIconX: number, parentNameX: number, place: { first: boolean; last: boolean }) {
   const rowBox = await box(row);
+  const icon = await box(row.locator('.rounded-full').first());
+  const nameBox = await box(name);
   const turn = await box(elbow(row));
   const down = await box(verticals(row).first());
-  expect(Math.abs(turn.y + turn.height / 2 - turnY)).toBeLessThanOrEqual(1);
-  expect(Math.abs(down.x + 0.5 - iconX)).toBeLessThanOrEqual(1);
-  expect(Math.abs(turn.x + 0.5 - iconX)).toBeLessThanOrEqual(1);
+  expect(icon.width).toBeCloseTo(24, 0);
+  expect(Math.abs(icon.x - parentNameX)).toBeLessThanOrEqual(1);
+  expect(nameBox.x - icon.x).toBeCloseTo(34, 0);
+  expect(Math.abs(middle(icon) - middle(rowBox))).toBeLessThanOrEqual(1);
+  expect(Math.abs(turn.y + turn.height / 2 - middle(icon))).toBeLessThanOrEqual(1);
+  expect(icon.x - (turn.x + turn.width)).toBeCloseTo(6, 0);
+  expect(Math.abs(down.x + 0.5 - parentIconX)).toBeLessThanOrEqual(1);
+  expect(Math.abs(turn.x + 0.5 - parentIconX)).toBeLessThanOrEqual(1);
   expect(Math.abs(down.y - rowBox.y)).toBeLessThanOrEqual(0.5);
-  // The last child's line stops at its turn; the others' run to the row's foot for the next one.
-  if (last) expect(Math.abs(down.y + down.height - turn.y)).toBeLessThanOrEqual(1);
+  if (place.last) expect(Math.abs(down.y + down.height - turn.y)).toBeLessThanOrEqual(1);
   else expect(Math.abs(down.y + down.height - (rowBox.y + rowBox.height))).toBeLessThanOrEqual(0.5);
-  // Ends before the name: 6 px of air.
-  const nameBox = await box(name);
-  expect(nameBox.x - (turn.x + turn.width)).toBeGreaterThanOrEqual(5);
-  expect(nameBox.x - (turn.x + turn.width)).toBeLessThanOrEqual(7);
+  const hairline = row.locator('span.absolute.top-0[class*="ph-hair"]');
+  if ((await hairline.count()) > 0) expect(Math.abs((await box(hairline.first())).x - (place.first ? parentNameX : nameBox.x))).toBeLessThanOrEqual(1);
 }
 
 async function iconCentreX(row: Locator) {
@@ -69,7 +79,7 @@ async function shot(page: Page, name: string, tall = 1100) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-test('budget tree lines turn into a sub-category at its name on Spending, at its middle on Plan, and nothing moves', async ({ page }) => {
+test('budget tree lines turn into each sub-category at its own icon, on Spending, Plan, No budget yet and Add a budget', async ({ page }) => {
   test.setTimeout(300_000);
   if (process.env.MOCK_SHOTS) mkdirSync(out, { recursive: true });
   await openAccount(page, { subtype: 'bank', name: 'Bank Sample', balance: '30000000' });
@@ -99,18 +109,13 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   const household = page.getByTestId('budget-group-Household');
   await expect(household).toHaveAttribute('aria-expanded', 'true');
   const iconX = await iconCentreX(household);
-  // Names where they were: on the heading name's edge, 51 px in.
   const headingName = page.getByTestId('budget-group-Household-name');
+  const headingNameX = (await box(headingName)).x;
   const groceries = page.getByTestId('line-Groceries');
   const supplies = page.getByTestId('line-Supplies');
-  for (const name of [page.getByTestId('line-Groceries-name'), page.getByTestId('line-Supplies-name'), page.getByTestId('line-Cafe & dessert-name')]) {
-    expect(Math.abs((await box(name)).x - (await box(headingName)).x)).toBeLessThanOrEqual(1);
-  }
-  // Option b: the turn at the middle of the name's line, well above the row's middle.
-  const groceriesName = page.getByTestId('line-Groceries-name');
-  await expectTurn(groceries, groceriesName, iconX, middle(await box(groceriesName)), false);
-  expect(middle(await box(groceries)) - middle(await box(groceriesName))).toBeGreaterThan(5);
-  await expectTurn(supplies, page.getByTestId('line-Supplies-name'), iconX, middle(await box(page.getByTestId('line-Supplies-name'))), true);
+  // Two-line rows as on Assets: the icon centred on the row, the line turning in at its centre.
+  await expectChild(groceries, page.getByTestId('line-Groceries-name'), iconX, headingNameX, { first: true, last: false });
+  await expectChild(supplies, page.getByTestId('line-Supplies-name'), iconX, headingNameX, { first: false, last: true });
   // The open heading's stem starts under its icon and runs to its foot.
   const stem = await box(verticals(household));
   const headingBox = await box(household);
@@ -118,16 +123,15 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   expect(Math.abs(stem.x + 0.5 - iconX)).toBeLessThanOrEqual(1);
   expect(stem.y).toBeGreaterThan(icon.y + icon.height);
   expect(Math.abs(stem.y + stem.height - (headingBox.y + headingBox.height))).toBeLessThanOrEqual(0.5);
-  // A parent with its own budget (two lines): the stem under its icon, its child's turn at the child's name.
+  // A parent with its own budget (two lines): the stem under its icon, its child laid out the same.
   const food = page.getByTestId('line-Food & beverage');
   await expect(verticals(food)).toHaveCount(1);
   await expect(elbow(food)).toHaveCount(0);
-  const cafeName = page.getByTestId('line-Cafe & dessert-name');
-  await expectTurn(page.getByTestId('line-Cafe & dessert'), cafeName, await iconCentreX(food), middle(await box(cafeName)), true);
+  await expectChild(page.getByTestId('line-Cafe & dessert'), page.getByTestId('line-Cafe & dessert-name'), await iconCentreX(food), (await box(page.getByTestId('line-Food & beverage-name'))).x, { first: true, last: true });
   // A row with nothing under it draws no line.
   await expect(page.getByTestId('line-Personal care').locator('span.absolute.w-px, span.absolute.h-px')).toHaveCount(0);
 
-  // No budget yet: opened, its sub-categories one line, turned at the row's middle.
+  // No budget yet: opened, its sub-categories one line, laid out the same.
   const transport = page.getByTestId('no-budget-group-Transportation');
   await expect(verticals(transport)).toHaveCount(0);
   await transport.tap();
@@ -136,8 +140,9 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   const ride = page.getByTestId('uncapped-Ride hailing');
   const fuel = page.getByTestId('uncapped-Fuel cost');
   const [first, second] = (await ride.boundingBox())!.y < (await fuel.boundingBox())!.y ? [ride, fuel] : [fuel, ride];
-  await expectTurn(first, first.getByTestId(/-name$/), await iconCentreX(transport), middle(await box(first)), false);
-  await expectTurn(second, second.getByTestId(/-name$/), await iconCentreX(transport), middle(await box(second)), true);
+  const transportName = (await box(page.getByTestId('no-budget-group-Transportation-name'))).x;
+  await expectChild(first, first.getByTestId(/-name$/), await iconCentreX(transport), transportName, { first: true, last: false });
+  await expectChild(second, second.getByTestId(/-name$/), await iconCentreX(transport), transportName, { first: false, last: true });
   await shot(page, '1-spending-all-open', 1300);
 
   // Folding: no stem, and the rows below keep their names' edge; the heading keeps its place.
@@ -152,19 +157,24 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   await household.click();
   await expect(household).toHaveAttribute('aria-expanded', 'true');
 
-  // Plan: one-line rows, the turn at the row's middle (a and b alike); ＋ Add budget has no line.
+  // Plan: one-line rows, laid out the same; ＋ Add budget has no line.
   await budgetTab(page, 'Plan');
   const planGroceries = page.getByTestId('plan-budget-Groceries');
   await expect(planGroceries).toBeVisible();
   const planHousehold = page.getByTestId('budget-group-Household');
   const planIconX = await iconCentreX(planHousehold);
-  await expectTurn(planGroceries, page.getByTestId('plan-budget-Groceries-name'), planIconX, middle(await box(planGroceries)), false);
-  await expectTurn(page.getByTestId('plan-budget-Supplies'), page.getByTestId('plan-budget-Supplies-name'), planIconX, middle(await box(page.getByTestId('plan-budget-Supplies'))), true);
-  const planCafe = page.getByTestId('plan-budget-Cafe & dessert');
-  await expectTurn(planCafe, page.getByTestId('plan-budget-Cafe & dessert-name'), await iconCentreX(page.getByTestId('plan-budget-Food & beverage')), middle(await box(planCafe)), true);
+  const planHouseholdName = (await box(page.getByTestId('budget-group-Household-name'))).x;
+  await expectChild(planGroceries, page.getByTestId('plan-budget-Groceries-name'), planIconX, planHouseholdName, { first: true, last: false });
+  await expectChild(page.getByTestId('plan-budget-Supplies'), page.getByTestId('plan-budget-Supplies-name'), planIconX, planHouseholdName, { first: false, last: true });
+  await expectChild(
+    page.getByTestId('plan-budget-Cafe & dessert'),
+    page.getByTestId('plan-budget-Cafe & dessert-name'),
+    await iconCentreX(page.getByTestId('plan-budget-Food & beverage')),
+    (await box(page.getByTestId('plan-budget-Food & beverage-name'))).x,
+    { first: true, last: true },
+  );
   await expect(verticals(page.getByTestId('plan-budget-Food & beverage'))).toHaveCount(1);
   await expect(page.getByTestId('add-budget-open').locator('span.absolute.w-px, span.absolute.h-px')).toHaveCount(0);
-  expect(Math.abs((await box(page.getByTestId('plan-budget-Groceries-name'))).x - (await box(page.getByTestId('budget-group-Household-name'))).x)).toBeLessThanOrEqual(1);
   // ＋ Add budget (owner, 28 Nov 2026): the ＋ in a 28 px circle where a category's icon stands, the words on the names' edge.
   const addRow = page.getByTestId('add-budget-open');
   const plus = await box(addRow.locator('.rounded-full').first());
@@ -175,7 +185,7 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   await shot(page, '3-plan-all-open', 1500);
 
   // ＋ Add a budget's tree, drawn as Plan's (owner, 28 Nov 2026): parent with its icon and the stem under it, its
-  // sub-categories with no icon on its name's edge, the line turning in at each row's middle.
+  // sub-categories with their own smaller icons, laid out the same.
   await addRow.click();
   const sheet = page.getByRole('dialog', { name: 'Add a budget' });
   await expect(sheet).toBeVisible();
@@ -184,9 +194,8 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   await expect(elbow(sheetHousehold)).toHaveCount(0);
   const sheetIconX = await iconCentreX(sheetHousehold);
   const sheetGroceries = sheet.getByTestId('add-row-Groceries');
-  await expect(sheetGroceries.locator('.rounded-full')).toHaveCount(0);
-  await expectTurn(sheetGroceries, sheet.getByTestId('add-row-Groceries-name'), sheetIconX, middle(await box(sheetGroceries)), false);
-  expect(Math.abs((await box(sheet.getByTestId('add-row-Groceries-name'))).x - (await box(sheet.getByTestId('add-row-Household-name'))).x)).toBeLessThanOrEqual(1);
+  const sheetHouseholdName = (await box(sheet.getByTestId('add-row-Household-name'))).x;
+  await expectChild(sheetGroceries, sheet.getByTestId('add-row-Groceries-name'), sheetIconX, sheetHouseholdName, { first: true, last: false });
   // The same type as Plan's rows: name 14 px medium; the right end as before (budget in ink, last month with its mark).
   const font = (locator: Locator) => locator.evaluate((node) => `${getComputedStyle(node).fontSize} ${getComputedStyle(node).fontWeight}`);
   expect(await font(sheet.getByTestId('add-row-Household-name'))).toBe(await font(page.getByTestId('budget-group-Household-name')));
@@ -196,7 +205,7 @@ test('budget tree lines turn into a sub-category at its name on Spending, at its
   // A search keeps the parent's card with only the rows that match, in the same look.
   await sheet.getByRole('searchbox', { name: 'Search categories' }).or(sheet.getByLabel('Search categories')).first().fill('Groc');
   await expect(sheet.getByTestId('add-row-Supplies')).toHaveCount(0);
-  await expectTurn(sheetGroceries, sheet.getByTestId('add-row-Groceries-name'), sheetIconX, middle(await box(sheetGroceries)), true);
+  await expectChild(sheetGroceries, sheet.getByTestId('add-row-Groceries-name'), sheetIconX, sheetHouseholdName, { first: true, last: true });
   await sheet.getByRole('searchbox', { name: 'Search categories' }).or(sheet.getByLabel('Search categories')).first().fill('');
   await expect(sheet.getByTestId('add-row-Supplies')).toBeVisible();
   if (process.env.MOCK_SHOTS) {

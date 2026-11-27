@@ -20,20 +20,16 @@ const LINE = 'pointer-events-none absolute bg-[var(--ph-chevron)]';
 /**
  * The outline view's tree line in a row's left gutter, where the indent used to be empty: down from the parent's icon,
  * turning into this row at its middle, and stopping there on the last child. Drawn inside a positioned row.
- *
- * `elbowTop` turns it in that many px from the row's top instead of at its middle — for a two-line row whose line
- * should turn into its first line, the name (Budget's Spending tab, owner 28 Nov 2026, option b).
  */
-export function TreeLines({ depth, tree, elbowTop }: { depth: number; tree: TreePlace; elbowTop?: number }) {
+export function TreeLines({ depth, tree }: { depth: number; tree: TreePlace }) {
   const x = iconCentre(depth - 1);
-  const at = elbowTop ?? '50%';
   return (
     <>
       {(tree.rails ?? []).map((rail) => (
         <span key={rail} aria-hidden className={`${LINE} inset-y-0 w-px`} style={{ left: rail }} />
       ))}
-      <span aria-hidden className={`${LINE} top-0 w-px`} style={tree.last ? { left: x, height: at } : { left: x, bottom: 0 }} />
-      <span aria-hidden className={`${LINE} h-px`} style={{ left: x, top: at, width: nestedPad(depth) - x - 6 }} />
+      <span aria-hidden className={`${LINE} top-0 w-px`} style={{ left: x, bottom: tree.last ? '50%' : 0 }} />
+      <span aria-hidden className={`${LINE} top-1/2 h-px`} style={{ left: x, width: nestedPad(depth) - x - 6 }} />
     </>
   );
 }

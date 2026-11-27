@@ -36,8 +36,8 @@ const words = (row: AddRow): TreeRowText => ({ title: row.name, figure: '', unde
 
 /**
  * ＋ Add a budget, from the Plan tab: a search, then every spending category with the whole tree open, drawn as the
- * Plan tab's Budgets tree (owner, 28 Nov 2026): a parent with its icon, its sub-categories on its name's edge with no
- * icon, the tree line between them, one line each. Each row says its budget, or what it spent last month, or nothing;
+ * Plan tab's Budgets tree (owner, 28 Nov 2026): a parent with its icon, its sub-categories with their own smaller
+ * icons on its name's edge, the tree line between them, one line each. Each row says its budget, or what it spent last month, or nothing;
  * a tap opens the category's budget sheet — empty for one with no budget yet. A search keeps a parent's card with only
  * the sub-categories that match, the same rows.
  */
@@ -82,8 +82,9 @@ export function AddBudgetSheet({
                   key={child.id}
                   oneLine
                   text={words(child)}
+                  mark={markOf(child.id)}
                   value={<RowValue row={child} />}
-                  tree={{ last: index === group.children.length - 1 }}
+                  tree={{ first: index === 0, last: index === group.children.length - 1 }}
                   onOpen={() => onPick(child.id)}
                   testId={`add-row-${child.name}`}
                 />

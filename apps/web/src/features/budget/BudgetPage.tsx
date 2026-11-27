@@ -252,9 +252,10 @@ export function BudgetPage() {
                           key={row.line.id}
                           oneLine
                           text={spentText(row.line.name, row.spentMinor)}
+                          mark={markOf(row.line.id)}
                           onOpen={() => openCap(row.line.id)}
                           testId={`uncapped-${row.line.name}`}
-                          tree={{ last: index === group.rows.length - 1 }}
+                          tree={{ first: index === 0, last: index === group.rows.length - 1 }}
                         />
                       ))),
                 ];

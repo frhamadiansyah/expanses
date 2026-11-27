@@ -7,7 +7,7 @@ import { Sheet, SheetAddButton, SheetSearchButton } from '../../app/Sheet';
 import { useAccounts, useInOpenBook } from '../../lib/queries';
 import { cx } from '../../ui';
 import { SearchPill, SegmentedControl, type TreePlace, TreeLines, TreeStem } from '../../ui/native';
-import { nestedPad, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, TAP } from '../../ui/native/metrics';
+import { NESTED_ICON, nestedPad, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, TAP } from '../../ui/native/metrics';
 import { CategoryIcon, ICONS, MarkChip } from '../categories/CategoryIcon';
 import { categoryGroups, offeredCategories, setCategoriesElsewhere } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
@@ -99,14 +99,18 @@ function EventCategoryList({ categories, value, onPick }: { categories: readonly
   );
 }
 
-/** Where a row's name starts: past the row's padding, the 28 px icon and its gap — a sub-category's too. */
+/** Where a top-level row's name starts: past the row's padding, the 28 px icon and its gap; a sub-category starts here. */
 const NAME_EDGE = nestedPad(1);
+/** Where a sub-category's name starts: past its own 24 px icon and the gap, as on the Assets page's tree. */
+const CHILD_NAME_EDGE = nestedPad(1) + NESTED_ICON + ROW_ICON_GAP;
 
 /**
  * One row of the picker, in the Budget tree's look (owner, 28 Nov 2026): a 28 px icon at the row's padding, the name
- * in 14 px medium on the names' edge, the ✓ at the right; a hairline from the names' edge over every row but a card's
- * first. A sub-category has no icon and its name on its parent's name's edge, the tree line turning into it at its
- * middle (`tree`); a parent with sub-categories under it starts that line under its icon (`stem`).
+ * in 14 px medium past it, the ✓ at the right; a hairline over every row but a card's first. A sub-category (`tree`)
+ * is laid out as the Assets page's tree children (owner, 28 Nov 2026: "I want to see sub-category icons too"): its own
+ * 24 px icon on its parent's name's edge, its name past it, the tree line turning in at its middle and ending before
+ * the icon; the hairline between sub-categories from their names, the one under the parent from the parent's name. A
+ * parent with sub-categories under it starts the line under its icon (`stem`).
  */
 function PickerRow({
   icon,
@@ -137,9 +141,15 @@ function PickerRow({
       title={title}
       data-testid={testId}
       className="ph-focus-inset relative flex w-full items-center text-left active:bg-[var(--ph-fill)]"
-      style={{ gap: ROW_ICON_GAP, minHeight: TAP, padding: `8px ${ROW_PAD_X}px 8px ${icon ? ROW_PAD_X : NAME_EDGE}px` }}
+      style={{ gap: ROW_ICON_GAP, minHeight: TAP, padding: `8px ${ROW_PAD_X}px 8px ${tree || !icon ? NAME_EDGE : ROW_PAD_X}px` }}
     >
-      {separator && <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: NAME_EDGE, right: ROW_PAD_X }} />}
+      {separator && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]"
+          style={{ height: 0.5, left: tree && icon && !tree.first ? CHILD_NAME_EDGE : NAME_EDGE, right: ROW_PAD_X }}
+        />
+      )}
       {tree && <TreeLines depth={1} tree={tree} />}
       {stem && icon && <TreeStem depth={0} iconSize={ROW_ICON} />}
       {icon}
@@ -149,7 +159,7 @@ function PickerRow({
   );
 }
 
-/** One card of the tree: the root with its icon, then what hangs off it on its name's edge; the whole path as `title`. */
+/** One card of the tree: the root with its icon, then what hangs off it with its own; the whole path as `title`. */
 function CategoryCard({ group, accounts, value, onPick }: { group: PickerGroup; accounts: AccountRow[]; value?: string; onPick: (id: string) => void }) {
   const { root, children } = group;
   return (
@@ -166,10 +176,11 @@ function CategoryCard({ group, accounts, value, onPick }: { group: PickerGroup; 
       {children.map((child, index) => (
         <PickerRow
           key={child.id}
+          icon={<CategoryIcon categoryId={child.id} accounts={accounts} size="sm" />}
           name={child.name}
           chosen={child.id === value}
           separator
-          tree={{ last: index === children.length - 1 }}
+          tree={{ first: index === 0, last: index === children.length - 1 }}
           title={categoryPath(accounts, child.id)}
           onClick={() => onPick(child.id)}
         />
