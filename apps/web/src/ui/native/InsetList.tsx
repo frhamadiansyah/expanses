@@ -210,7 +210,7 @@ export interface InsetRowProps extends GroupChild {
    * Set aside on that account, the › its page; owner C1, 14 Nov). The row's own chevron gives way to it. Not for a
    * row that slides.
    */
-  detail?: { label: string; to: LinkProps['to']; params?: LinkProps['params'] };
+  detail?: { label: string; to: LinkProps['to']; params?: LinkProps['params']; /** False: no hairline before the › (Funded by, owner 27 Nov 2026). */ divider?: boolean };
   /**
    * The route's own parameters and search, handed to the link.
    *
@@ -358,6 +358,7 @@ export function InsetRow({
   const separator = position?.separator ? (
     <span
       aria-hidden
+      data-testid="row-line"
       className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]"
       style={{ height: 0.5, left: destructive || action ? 0 : depth === 0 ? plan.separatorInset : nestedPad(depth) + (icon ? NESTED_ICON + ROW_ICON_GAP : 0), right: ROW_PAD_X }}
     />
@@ -432,7 +433,7 @@ export function InsetRow({
           className="ph-focus-inset relative flex shrink-0 items-center justify-center"
           style={{ width: TAP, minHeight: TAP }}
         >
-          <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-[var(--ph-hair)]" style={{ width: 0.5 }} />
+          {detail.divider !== false && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-[var(--ph-hair)]" style={{ width: 0.5 }} />}
           <Chevron />
         </Link>
       </div>

@@ -153,7 +153,7 @@ export async function addCap(page: Page, input: CapInput) {
   }
   const sheet = await openCapFromAdd(page, input.option);
   // A budget set as a % opens on %; the figure here is an amount.
-  if ((await sheet.getByLabel('Share', { exact: true }).count()) > 0) await sheet.getByRole('radio', { name: 'Rp' }).click();
+  if ((await sheet.getByRole('textbox', { name: /^Share(,|$)/ }).count()) > 0) await sheet.getByRole('radio', { name: 'Rp' }).click();
   const field = sheet.getByLabel('Amount', { exact: true });
   if (input.typed) {
     await field.click();
@@ -228,7 +228,7 @@ export async function openCapOf(page: Page, option: string): Promise<Locator> {
 export async function addShare(page: Page, option: string, percent: string) {
   const sheet = await openCapFromAdd(page, option);
   await sheet.getByRole('radio', { name: '%' }).click();
-  await sheet.getByLabel('Share', { exact: true }).fill(percent);
+  await sheet.getByRole('textbox', { name: /^Share(,|$)/ }).fill(percent);
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }

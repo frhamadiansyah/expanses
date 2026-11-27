@@ -126,7 +126,7 @@ test('turns the answer into a goal, which reaches the budget sheet', async ({ pa
 
   await page.goto('/budget');
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('savings-Retirement fund')).toContainText('a month');
+  await expect(page.getByTestId('savings-Retirement fund')).toHaveAttribute('aria-label', /^Retirement fund, [\d.]+ a month$/);
 });
 
 test('says what the levels will cost when the time comes, and saves them as a goal', async ({ page }) => {

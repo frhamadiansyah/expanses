@@ -19,7 +19,7 @@ function PhoneReportPage() {
   const { period } = useSearch({ from: '/net-worth/plan/report' });
   return (
     <div className={SCREEN}>
-      <PushedTitle title="Report" back="Debt-free plan" backTo="/net-worth/plan" />
+      <PushedTitle title="Report" back="Debt-free" backTo="/net-worth/plan" />
       <ReportPanel period={period ?? '3m'} onPeriod={(next) => void navigate({ to: '/net-worth/plan/report', search: { period: next }, replace: true })} />
     </div>
   );

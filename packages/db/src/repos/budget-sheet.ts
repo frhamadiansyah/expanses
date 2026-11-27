@@ -27,6 +27,11 @@ export interface BudgetSheetResult extends BudgetSheet {
   currency: string;
   /** Amounts left out of the figures above: no rate reaches `currency` for that date or earlier. */
   unconverted: Unconverted[];
+  /**
+   * What the sinking funds (0140) change in the category totals the sheet read: per funded category, the month's mark
+   * less what the fund paid. Inside every figure above; named so a reader of the plain totals can read the same month.
+   */
+  fundRows: { accountId: string; amountBaseMinor: number }[];
 }
 
 /** One list of currencies, each with the earliest day a rate was wanted for and not found. */
@@ -116,10 +121,19 @@ export async function budgetSheetFor(
   // Exchange gain and Exchange loss count nowhere (owner, 17 Nov 2026): no line, no cap, nothing in the month's figures.
   const exchange = new Set(categories.filter((category) => isExchangeResultKey(category.systemKey)).map((category) => category.id));
   const lined = (id: string) => !unfiled.has(id) && !cashback.has(id) && !exchange.has(id);
+  // A budget with a sinking fund (0140) is monthly: the month's mark counts as spent — its budget, used — and what the
+  // fund paid out of the category's spending is not counted again. Cashflow still lists the payment.
+  const setAside: Record<string, number> = {};
+  const fundRows = budgets.flatMap((row) => {
+    if (row.setAsideMinor === 0 && row.fundPaidMinor === 0) return [];
+    if (row.setAsideMinor > 0) setAside[row.categoryAccountId] = row.setAsideMinor;
+    return [{ accountId: row.categoryAccountId, amountBaseMinor: row.setAsideMinor - row.fundPaidMinor }];
+  });
   const sheet = budgetSheet({
     month,
     categories: categories.filter((category) => lined(category.id)),
-    amounts: amounts.rows.filter((row) => lined(row.accountId)),
+    amounts: [...amounts.rows.filter((row) => lined(row.accountId)), ...fundRows],
+    setAside,
     unfiledMinor: amounts.rows.filter((row) => unfiled.has(row.accountId)).reduce((sum, row) => sum + row.amountBaseMinor, 0),
     cashbackMinor: amounts.rows.filter((row) => cashback.has(row.accountId)).reduce((sum, row) => sum + row.amountBaseMinor, 0),
     caps: budgets.map((row) => ({ categoryId: row.categoryAccountId, amountMinor: row.amountMinor })),
@@ -143,6 +157,7 @@ export async function budgetSheetFor(
     incomeOverridden: income.overridden,
     incomeFromLastMonth: income.fromLastMonth,
     currency: amounts.currency,
+    fundRows,
     unconverted: mergeMissing(amounts.missing, eventSpending.missing, flows.missing, committed.missing, money.missing()),
   };
 }

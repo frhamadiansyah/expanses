@@ -43,7 +43,7 @@ import {
 import { instalmentLines, type InstalmentLine } from './instalment-rows';
 import { MonthlyBuys } from './MonthlyBuys';
 import { PaySeveralSheet } from './PaySeveralSheet';
-import { useBillMoney, useBillsInMonths, useMonthlyBills, useSinkingFunds } from './queries';
+import { useBillMoney, useBillsInMonths, useBudgetFundClaims, useMonthlyBills, useSinkingFunds, useYearlyBills } from './queries';
 import { setAsideOf } from './set-aside';
 import { CARD, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, type IconColour, PILL, PILL_BLUE, Seg, StatTile, Tag, TileRow, tileMoney, type Tone } from '../../ui/desk';
 import { macV2 } from '../../ui/mac-detail';
@@ -151,7 +151,18 @@ export function DesktopBills() {
     return list ? [monthBarOf(m, inRead(list).rows, current, today, monthStart)] : [];
   });
 
-  const funds = useSinkingFunds(today).data ?? [];
+  // A bill's fund, whichever holds it (one fund per cost): its own, or the budget's copied from it.
+  const ownFunds = useSinkingFunds(today).data ?? [];
+  const claims = useBudgetFundClaims(today).data ?? [];
+  const yearlyNames = new Map((useYearlyBills(today).data ?? []).map((bill) => [bill.id, bill.name]));
+  const funds = [
+    ...ownFunds,
+    ...claims.flatMap((claim) =>
+      claim.billId && !ownFunds.some((fund) => fund.billId === claim.billId)
+        ? [{ billId: claim.billId, name: yearlyNames.get(claim.billId) ?? claim.name, dueMonth: claim.paidInMonth, savedMinor: claim.heldMinor, targetMinor: claim.targetMinor, currency: claim.currency, monthlyMinor: claim.monthlyMinor }]
+        : [],
+    ),
+  ];
   const convertFund = money?.converts ? money.convert : money?.convertForeign;
   const setAside = setAsideOf(funds, readCurrency, convertFund && ((minor, from) => convertFund(minor, from, today)));
   const fees = useUpcomingFees(today);

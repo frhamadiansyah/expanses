@@ -1,4 +1,5 @@
 import { addMonths, formatMinor, isoDate, monthOf, sinkingExtraPreview, sinkingHistory, type SinkingHistoryRow, sinkingRecalc } from '@expanses/core';
+import { stableId } from '../self/stable-id';
 import { eq, and } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -6,8 +7,8 @@ import { accounts } from '../schema';
 import { RecurringError } from './expense-templates';
 import { nativeBalances } from './ledger';
 import { setAsideView } from './set-aside';
-import { addSinkingExtra, setSinkingSkip, writeSinkingPlan } from './sinking-funds';
-import { sinkingFactsOf, sinkingFundOf } from './sinking-views';
+import { addSinkingExtra, dropSinkingFund, moveSinkingFund, setSinkingCustom, setSinkingSkip, writeSinkingPlan } from './sinking-funds';
+import { sinkingFactsOf, sinkingFundOf, sinkingFundViews } from './sinking-views';
 
 /*
  * What a sinking fund does when something changes: money put in, a month skipped or added back. Each recalculates the
@@ -94,4 +95,47 @@ export async function sinkingHistoryOf(database: Database, ws: WorkspaceContext,
   if (!fund) return null;
   const rows = sinkingHistory(sinkingFactsOf(fund), fund.targetMinor, fund.dueMonth, today);
   return { rows, savedMinor: fund.savedMinor, targetMinor: fund.targetMinor, currency: fund.currency, name: fund.name };
+}
+
+/**
+ * A bill's fund is worked out only now (owner, 27 Nov 2026, mockup "Sinking funds"): Each month can no longer be typed
+ * over. A fund that still keeps a typed figure goes to the worked-out one — what is left ÷ the months left, from this
+ * month — and is marked worked out, so a skip or an extra recalculates it from then on. Run on open; a fund already
+ * worked out is left alone, so asking again changes nothing. The plan entry's id is the same on every linked device that
+ * runs this for the same month. Answers how many funds changed.
+ */
+export async function retireTypedFundMonthlies(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<number> {
+  let changed = 0;
+  for (const fund of await sinkingFundViews(database, ws, today)) {
+    if (!fund.custom) continue;
+    const r = sinkingRecalc(sinkingFactsOf(fund), fund.targetMinor, fund.dueMonth, today, fund.currency, 'now');
+    const id = await stableId(fund.billId, `sinking-plan-worked-out:${r.effectiveFrom}`);
+    await database.transaction(async (tx) => {
+      if (r.monthlyMinor > 0) await writeSinkingPlan(tx, ws, fund.billId, r.effectiveFrom, r.monthlyMinor, false, today, id);
+      else await setSinkingCustom(tx, ws, fund.billId, false);
+    });
+    changed += 1;
+  }
+  return changed;
+}
+
+/**
+ * A bill's fund set from a budget copied from that bill (owner, 27 Nov 2026): one fund, so the budget's Sinking fund row
+ * is the bill's — another account moves it there, its start and entries kept; null (None) lets its money go. The bill
+ * must already have a fund: a budget only ever shows a bill's fund that exists.
+ */
+export async function setBillFundAccount(database: Database, ws: WorkspaceContext, billId: string, accountId: string | null, today: string = isoDate()): Promise<void> {
+  const fund = await sinkingFundOf(database, ws, billId, today);
+  if (!fund) throw new RecurringError('NO_FUND', 'This bill has no sinking fund');
+  if (accountId === fund.accountId) return;
+  if (accountId !== null) {
+    const room = await fundRoom(database, ws, accountId, today);
+    if (!room) throw new RecurringError('FUND_ACCOUNT', 'Choose an account to set the money aside in');
+    if (room.currency !== fund.currency) throw new RecurringError('FUND_CURRENCY', `Set the money aside in an account in ${fund.currency}`);
+    if (fund.savedMinor > room.freeMinor) throw new RecurringError('FUND_SHORT', fundShortMessage(room, fund.savedMinor));
+  }
+  await database.transaction(async (tx) => {
+    if (accountId === null) await dropSinkingFund(tx, ws, billId);
+    else await moveSinkingFund(tx, ws, billId, accountId);
+  });
 }

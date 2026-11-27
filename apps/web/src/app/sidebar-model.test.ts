@@ -25,13 +25,13 @@ describe('the sidebar groups (option A)', () => {
     expect(SIDEBAR_GROUPS.map((group) => [group.title, group.items.map((item) => item.label)])).toEqual([
       [null, ['Overview', 'Cashflow', 'Budget', 'Bills', 'Review']],
       ['Money', ['Wallet', 'Net worth', 'Points']],
-      ['Plans', ['Goals', 'Events', 'Debt-free plan']],
+      ['Plans', ['Goals', 'Events', 'Debt-free']],
     ]);
   });
 
   it('carries the counts where the mockup draws them', () => {
     const badges = Object.fromEntries(SIDEBAR_GROUPS.flatMap((group) => group.items.map((item) => [item.label, item.badge ?? null])));
-    expect(badges).toMatchObject({ Bills: 'bills', Review: 'review', 'Debt-free plan': 'late', Wallet: null });
+    expect(badges).toMatchObject({ Bills: 'bills', Review: 'review', 'Debt-free': 'late', Wallet: null });
   });
 
   it('strands nothing the old sidebar had: each old place is a row, a tool or Settings', () => {

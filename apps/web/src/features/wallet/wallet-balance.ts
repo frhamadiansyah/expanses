@@ -88,7 +88,7 @@ export interface AccountSetAsideInput {
   accountId: string;
   setAsideMinor: number;
   currency: string;
-  funds: readonly { billId: string; promisedMinor: number }[];
+  funds: readonly { billId: string | null; promisedMinor: number }[];
 }
 
 export interface WalletBoxInput {
@@ -167,7 +167,7 @@ export function walletBox({ book, balances, credit, baseCurrency, rates, setAsid
     return owes > 0 ? [{ minor: owes, currency: card.currency ?? baseCurrency }] : [];
   }).concat(joint.flatMap((item) => (item.side === 'credit' && item.minor > 0 ? [{ minor: item.minor, currency: item.currency }] : [])));
   const asked = sumToBase({ amounts: askedAmounts, baseCurrency, ratesToBase: rates });
-  const funds = kept.flatMap((row) => row.funds.map((fund) => ({ billId: fund.billId, minor: fund.promisedMinor, currency: row.currency })));
+  const funds = kept.flatMap((row) => row.funds.flatMap((fund) => (fund.billId === null ? [] : [{ billId: fund.billId, minor: fund.promisedMinor, currency: row.currency }])));
   const owed = billsToPay(bills, month, funds);
   const billAmounts = owed.map((bill) => ({ minor: bill.minor, currency: bill.currency }));
   const billed = sumToBase({ amounts: billAmounts, baseCurrency, ratesToBase: rates });

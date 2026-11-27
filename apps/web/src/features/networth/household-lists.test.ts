@@ -3,7 +3,7 @@ import type { AssetValueRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { groupAssets, liveGroups, totalOf } from './asset-rows';
 import { type DebtAccount, groupDebts } from './debt-rows';
-import { type Household, householdAssetGroups, householdAssetPage, householdCaption, householdDebtPage, householdDebtSheet, householdFrom, ownerMark } from './household-lists';
+import { type Household, householdAssetGroups, householdAssetPage, householdDebtPage, householdDebtSheet, householdFrom, ownerMark } from './household-lists';
 import { jointStatus, type ReceivedItem } from './joint-rows';
 import { assetSegments, debtSegments } from './share-segments';
 
@@ -183,11 +183,6 @@ describe('householdAssetGroups (one square per kind, the same on both phones giv
   it('leaves out an item of someone no longer in the group', () => {
     const household: Household = { me: RINA, members, names, received: [summary('m-gone', { itemId: 'x', name: 'Old', balanceMinor: 5 })], ratesToBase: {} };
     expect(householdAssetGroups([], household, 'IDR')).toEqual([]);
-  });
-
-  it('says whose the figure is under the total, in the group’s order on both phones', () => {
-    expect(householdCaption({ members, names })).toBe('Household · Rina and Budi');
-    expect(householdCaption({ members: [...members, 'm-sari'], names: { ...names, 'm-sari': 'Sari' } })).toBe('Household · Rina, Budi and Sari');
   });
 });
 

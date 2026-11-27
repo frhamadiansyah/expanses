@@ -12,10 +12,12 @@ import {
   openLine,
   repeatWords,
   savedOf,
+  setFund,
   setStartsIn,
   setUnit,
   switchMode,
   switchMonth,
+  takesFund,
   takeBill,
   typeFigure,
 } from './cap-sheet-state';
@@ -129,14 +131,14 @@ describe('an amount every few months (owner, 27 Nov 2026)', () => {
     const form = setUnit(typeFigure(openLine(undefined, 'IDR', '2026-11', '2026-11-25'), '1.500.000'), 'months-6');
     expect(form.startsIn).toBe('2026-11');
     const jan = setStartsIn(form, '2026-01');
-    expect(savedOf(jan, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: null, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' } });
+    expect(savedOf(jan, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: null, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01', fund: null } });
     expect(lineFigures(jan, base, 'IDR', at('2026-11'))).toEqual({ monthMinor: 0, averageMinor: 250_000 });
     expect(lineFigures(jan, base, 'IDR', at('2027-01'))).toEqual({ monthMinor: 1_500_000, averageMinor: 250_000 });
     expect(savedOf(setUnit(jan, 'yearly'), base, 'IDR')).toMatchObject({ amount: { frequency: 'months', every: 12, startsIn: '2026-01' } });
   });
 
   it('keeps a Year from before amounts spread over the months until a month is chosen', () => {
-    const kept = openLine({ id: 'a1', amountMinor: 1_200_000, share: null, frequency: 'months', every: 12, startsOn: null, startsIn: null, copiedFromTemplateId: null }, 'IDR', '2026-11');
+    const kept = openLine({ id: 'a1', amountMinor: 1_200_000, share: null, frequency: 'months', every: 12, startsOn: null, startsIn: null, copiedFromTemplateId: null, fund: null }, 'IDR', '2026-11');
     expect(kept).toMatchObject({ frequency: 'yearly', spread: true });
     expect(savedOf(kept, base, 'IDR')).toMatchObject({ amount: { id: 'a1', every: 12, startsIn: null } });
     expect(lineFigures(kept, base, 'IDR', at('2026-11')).monthMinor).toBe(100_000);
@@ -186,7 +188,25 @@ describe('the category’s bills over the keyboard', () => {
     const futsal = billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(), '2026-11')[1]!;
     const form = takeBill(openLine(undefined, 'IDR', '2026-11'), futsal, 'IDR');
     expect(form).toMatchObject({ amount: '1.500.000', frequency: 'months-6', startsIn: '2026-01', copiedFrom: 'futsal' });
-    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: 'futsal', amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' } });
+    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: 'futsal', amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01', fund: null } });
     expect(billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(['futsal']), '2026-11').map((s) => s.templateId)).toEqual(['swim', 'power', 'fees']);
+  });
+});
+
+describe('a sinking fund on the sheet (owner, 27 Nov 2026, mockup "Sinking funds")', () => {
+  it('is offered only for an amount every few months, and saved with it; None saves none', () => {
+    const monthly = openLine(undefined, 'IDR', '2026-11');
+    expect(takesFund(monthly)).toBe(false);
+    const club = setStartsIn(setUnit(typeFigure(monthly, '1.500.000'), 'months-6'), '2027-01');
+    expect(takesFund(club)).toBe(true);
+    expect(savedOf(setFund(club, 'tagihan'), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: { accountId: 'tagihan' } } });
+    expect(savedOf(setFund(setFund(club, 'tagihan'), null), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: null } });
+    // Back to a month: no fund, whatever was picked.
+    expect(takesFund(setUnit(setFund(club, 'tagihan'), 'monthly'))).toBe(false);
+    expect(savedOf(setUnit(setFund(club, 'tagihan'), 'monthly'), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { frequency: 'monthly' } });
+  });
+  it('opens on the stored fund', () => {
+    const form = openLine({ id: 'a1', amountMinor: 1_500_000, share: null, frequency: 'months', every: 6, startsOn: null, startsIn: '2027-01', copiedFromTemplateId: null, fund: { accountId: 'tagihan', startedMonth: '2026-11', openingMinor: 0 } }, 'IDR', '2026-11');
+    expect(form.fundAccountId).toBe('tagihan');
   });
 });

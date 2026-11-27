@@ -42,7 +42,8 @@ function Rows({ rows, currency }: GroupChild & { rows: readonly NeedsBoxRow[]; c
 export function NeedsBox({ sheet, month }: { sheet: BudgetSheetResult; month: string }) {
   // The budget's own month: the workspace's ("Month starts on"), so the box and the caps above it count the same days.
   const range = monthPeriod(month, useMonthStart());
-  const split = useEssentialSplit(range);
+  // Each sinking fund's month as the caps read it (owner, 27 Nov 2026): its mark spent, its payment not counted again.
+  const split = useEssentialSplit(range, { fundRows: sheet.fundRows });
   const needs = useResolvedNeeds();
   if (!split.data || !needs.data) return null;
   const rows = needsBoxRows(needsPlan(split.data.split, capsByNeed(sheet.lines, needs.data), sheet.incomePlanMinor));

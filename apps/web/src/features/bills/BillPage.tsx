@@ -45,8 +45,8 @@ import {
 import { usePaidFromLabels } from './PaidFromSheet';
 import { PauseSheet } from './PauseSheet';
 import { PaySheet } from './PaySheet';
-import { SinkingFundGroup } from './SinkingFundGroup';
-import { useBillDetail, useBillMonthsBefore, useSinkingFunds } from './queries';
+import { BudgetFundGroup, SinkingFundGroup } from './SinkingFundGroup';
+import { useBillDetail, useBillMonthsBefore, useBudgetFundClaims, useSinkingFunds } from './queries';
 import { useOpenFromSearch } from '../../lib/open-once';
 
 /** How many months the history shows before See all. */
@@ -93,6 +93,8 @@ export function BillPage({ billId }: { billId: string }) {
   const today = isoDate();
   const detail = useBillDetail(billId, today);
   const fund = (useSinkingFunds(today).data ?? []).find((f) => f.billId === billId);
+  // One fund per cost: a budget copied from this bill owns its fund.
+  const budgetFund = (useBudgetFundClaims(today).data ?? []).find((claim) => claim.billId === billId);
   // Whether any purchase before the bill started could be linked: the History's last row is offered only then.
   const earlier = useBillMonthsBefore(billId, 1).data;
 
@@ -335,6 +337,9 @@ export function BillPage({ billId }: { billId: string }) {
       </InsetGroup>
 
       {bill.repeat !== 'monthly' && fund && <SinkingFundGroup fund={fund} />}
+      {bill.repeat !== 'monthly' && !fund && budgetFund && (
+        <BudgetFundGroup claim={budgetFund} accountName={accounts.find((each) => each.id === budgetFund.accountId)?.name ?? 'Another account'} />
+      )}
 
       {weeks && (
         <WeeklyDates

@@ -146,5 +146,6 @@ test('a goal is listed on the plan with what it needs a month', async ({ page })
 
   await page.goto('/budget');
   await budgetTab(page, 'Plan');
+  // Mac Plan's Goals box (BudgetBoxes): the goal's figure a month as words, not the phone's Plan row label.
   await expect(page.getByTestId('savings-School fees')).toContainText('a month');
 });

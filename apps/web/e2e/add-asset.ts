@@ -32,19 +32,26 @@ export async function pickNewAsset(page: Page, pick: string) {
 }
 
 /**
- * A holding's purchase part opens on New purchase, which records a buy made now from an account; a walk that types
- * what was owned before picks Past purchase first, whose rows move no account.
+ * Paid with, set to "Not recorded" (owner, 27 Nov 2026), on Add asset or Add a holding: a purchase no account paid for
+ * — owned long ago, a gift — which moves no account, as Past purchase did before the forms lost their tabs. `nth`
+ * picks the purchase.
  */
-export async function pastPurchase(page: Page) {
-  await page.getByRole('radio', { name: 'Past purchase' }).click();
-  await expect(page.getByRole('radio', { name: 'Past purchase' })).toBeChecked();
+export async function notRecorded(page: Page, nth = 0) {
+  await page.getByTestId(`paid-with-${nth}`).getByRole('button').click();
+  const sheet = page.getByRole('dialog', { name: 'Paid with' });
+  await sheet.getByRole('button', { name: 'Not recorded', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByTestId(`paid-with-${nth}`)).toContainText('Not recorded');
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** A whole day as a date row reads it: "27 Nov 2026". */
+export const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
 /**
  * A day picked on an Acquired-style row — the row opens three wheels, Year, Month and Day — as the add form and an
- * asset's Edit screen draw it. `label` is the row's ("Acquired", or "Bought" on a purchase); `nth` picks among several.
+ * asset's Edit screen draw it. `label` is the row's ("Acquired", or "Date" on a purchase); `nth` picks among several.
  * Leave out the day, or the month and day, by passing "2021-03" or "2021".
  */
 export async function fillDay(page: Page, label: string, iso: string, nth = 0) {
@@ -53,7 +60,9 @@ export async function fillDay(page: Page, label: string, iso: string, nth = 0) {
   const pick = (wheel: string, option: string) => sheet.getByRole('listbox', { name: wheel }).getByRole('option', { name: option, exact: true }).click();
   await pick('Year', iso.slice(0, 4));
   await pick('Month', iso.length >= 7 ? MONTHS[Number(iso.slice(5, 7)) - 1]! : '—');
+  // A row that opens on a whole day (Add asset's purchase starts on today) is cleared back to the month alone.
   if (iso.length >= 10) await pick('Day', String(Number(iso.slice(8, 10))));
+  else if (iso.length >= 7) await pick('Day', '—');
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toHaveCount(0);
 }

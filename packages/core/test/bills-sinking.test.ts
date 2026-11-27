@@ -28,15 +28,15 @@ describe('the monthly figure', () => {
 describe('funds in an account', () => {
   it('two funds in one account reduce what is free, together', () => {
     const view = setAsideOn(10_000_000, [], [], [
-      { billId: 'a', name: 'Car insurance', promisedMinor: 1_406_250 },
-      { billId: 'b', name: 'Property tax', promisedMinor: 250_000 },
+      { key: 'a', billId: 'a', name: 'Car insurance', promisedMinor: 1_406_250 },
+      { key: 'b', billId: 'b', name: 'Property tax', promisedMinor: 250_000 },
     ]);
     expect(view).toMatchObject({ setAsideMinor: 1_656_250, freeMinor: 8_343_750, shortMinor: 0, state: 'covered' });
     expect(view.funds.map((fund) => fund.coveredMinor)).toEqual([1_406_250, 250_000]);
   });
   it('a shortage lands on the funds before any goal', () => {
     const goal = { goalId: 'g', name: 'Umrah', rank: 0, promisedMinor: 800_000 };
-    const view = setAsideOn(1_000_000, [goal], [], [{ billId: 'a', name: 'Car', promisedMinor: 500_000 }]);
+    const view = setAsideOn(1_000_000, [goal], [], [{ key: 'a', billId: 'a', name: 'Car', promisedMinor: 500_000 }]);
     expect(view.shortMinor).toBe(300_000);
     expect(view.funds[0]).toMatchObject({ shortMinor: 300_000, coveredMinor: 200_000 });
     expect(view.goals[0]).toMatchObject({ shortMinor: 0, coveredMinor: 800_000 });

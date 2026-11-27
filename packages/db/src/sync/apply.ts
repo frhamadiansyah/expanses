@@ -314,6 +314,11 @@ async function columnValues(tx: Db, ctx: BookContext, entity: RowEntity, fields:
     const column = entity.fields[field];
     if (column) out.push([column, value]);
     else if (entity.entity === 'bill' && field === 'payer') out.push(['money_account_id', await payerAccountTx(tx, ctx, where, exists, value as { memberId: string })]);
+    // A budget amount's sinking fund (0140): all four columns from the one field, so they always come from one word.
+    else if (entity.entity === 'budget_amount' && field === 'fund') {
+      const fund = value as { accountId: string | null; startedMonth: string | null; openingMinor: number; marks: string | null } | null;
+      out.push(['fund_account_id', fund?.accountId ?? null], ['fund_started_month', fund?.startedMonth ?? null], ['fund_opening_minor', fund?.openingMinor ?? 0], ['fund_marks', fund?.marks ?? null]);
+    }
   }
   return out;
 }

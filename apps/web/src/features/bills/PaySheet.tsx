@@ -9,7 +9,7 @@ import { ErrorBox, Money } from '../../ui';
 import { InsetGroup, InsetRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { billCurrencyOf } from './bill-view';
 import { chargedEstimateText, useChargedRates } from './charged';
-import { useSinkingFunds } from './queries';
+import { useBillFunds } from './queries';
 import { spendingDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 
@@ -39,7 +39,8 @@ export function PaySheet({
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const accounts = useAccounts().data ?? [];
-  const fund = (useSinkingFunds(today).data ?? []).find((f) => f.billId === bill.id) ?? null;
+  // The bill's own fund, or its budget's (one fund per cost).
+  const fund = useBillFunds(today).find((f) => f.billId === bill.id) ?? null;
   // The fund's own account always pays, whatever else is kept for spending.
   const wallets = moneyHolders(accounts).filter((account) => canPayWith(account, bill.moneyAccountId) || account.id === fund?.accountId);
   const currencyOf = (id: string) => accounts.find((account) => account.id === id)?.currency ?? ws.baseCurrency;

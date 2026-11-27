@@ -1,6 +1,5 @@
 import { groupedMajorString, groupTypedAmount, PAYDAY_POT_SOURCES, type PaydayPotSource, PAYDAY_WEEKENDS, type PaydayWeekend, parseGroupedMajor } from '@expanses/core';
-import { phonesBehindPayday, phonesBehindPaydayPot, saveUntilPayday, UntilPaydayError } from '@expanses/db';
-import { useQuery } from '@tanstack/react-query';
+import { saveUntilPayday, UntilPaydayError } from '@expanses/db';
 import { useSearch } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
@@ -51,8 +50,6 @@ export function UntilPaydaySettingsPage() {
   const goBack = useBack(fromWallet ? '/wallet' : '/wallet/payday');
   const readOnly = useOpenBookReadOnly();
   const saved = useUntilPaydaySettings();
-  const behind = useQuery({ queryKey: ['payday-behind', ws.bookId ?? null], enabled: !!ws.bookId, queryFn: () => phonesBehindPayday(database, ws.bookId!) });
-  const behindPot = useQuery({ queryKey: ['payday-pot-behind', ws.bookId ?? null], enabled: !!ws.bookId, queryFn: () => phonesBehindPaydayPot(database, ws.bookId!) });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -95,9 +92,7 @@ export function UntilPaydaySettingsPage() {
     }
   };
 
-  const names = behind.data ?? [];
   // Automatic only: the phones that read Until payday but not yet the pot's source, so still count the typed pot.
-  const potNames = automatic ? (behindPot.data ?? []).filter((name) => !names.includes(name)) : [];
   const off = readOnly || busy || !saved.isSuccess;
   return (
     <div className={SCREEN}>
@@ -108,7 +103,7 @@ export function UntilPaydaySettingsPage() {
         actions={[{ key: 'save', label: 'Save', glyph: <Check size={20} aria-hidden />, disabled: off || !complete, run: () => void save() }]}
       />
       <ErrorBox error={error} />
-      <InsetGroup footer="A month shorter than the payday pays on its last day.">
+      <InsetGroup>
         <SelectRow label="Payday" value={shown.day === null ? '' : String(shown.day)} disabled={off} onChange={(event) => set({ day: Number(event.target.value) })} data-testid="payday-day">
           {shown.day === null && <option value="">Choose</option>}
           {DAYS.map((day) => (
@@ -125,7 +120,7 @@ export function UntilPaydaySettingsPage() {
           ))}
         </SelectRow>
       </InsetGroup>
-      <InsetGroup footer={automatic ? undefined : 'Money for flexible spending from one payday to the next.'}>
+      <InsetGroup>
         <SelectRow label="Pot" value={shown.potSource} disabled={off} onChange={(event) => set({ potSource: event.target.value as PaydayPotSource })} data-testid="payday-pot-source">
           {PAYDAY_POT_SOURCES.map((source) => (
             <option key={source} value={source}>
@@ -148,7 +143,7 @@ export function UntilPaydaySettingsPage() {
         )}
       </InsetGroup>
       {automatic && (
-        <InsetGroup header="Made of" footer="The figures come from the Budget page's Plan tab.">
+        <InsetGroup header="Made of">
           {shown.day === null ? (
             <InsetRow title={<span className="text-[var(--ph-ink-3)]">Choose a payday first</span>} chevron={false} testId="payday-pot-no-day" />
           ) : madeOf.data ? (
@@ -159,23 +154,7 @@ export function UntilPaydaySettingsPage() {
         </InsetGroup>
       )}
       <ErrorBox error={madeOf.error} />
-      <InsetGroup
-        footer={
-          <>
-            {automatic ? 'Bills are taken off the pot up front. Spending on what is excluded is not taken from it.' : 'The pot stays as typed. Spending on what is excluded is not taken from it.'}
-            {names.length > 0 && (
-              <span className="mt-[6px] block" data-testid="payday-behind">
-                {names.join(', ')} {names.length === 1 ? 'shows' : 'show'} no Until payday until updated.
-              </span>
-            )}
-            {potNames.length > 0 && (
-              <span className="mt-[6px] block" data-testid="payday-pot-behind">
-                {potNames.join(', ')} {potNames.length === 1 ? 'keeps' : 'keep'} the Manual pot until updated.
-              </span>
-            )}
-          </>
-        }
-      >
+      <InsetGroup>
         {!automatic && <SwitchRow label="Exclude bills" checked={shown.leaveOutBills} disabled={off} onChange={(leaveOutBills) => set({ leaveOutBills })} testId="payday-leave-out-bills" />}
         <SwitchRow label="Exclude events" checked={shown.leaveOutEvents} disabled={off} onChange={(leaveOutEvents) => set({ leaveOutEvents })} testId="payday-leave-out-events" />
       </InsetGroup>

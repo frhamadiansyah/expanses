@@ -126,7 +126,7 @@ test('three steps, one list: a shared account marked owned together from its ico
   await rina.goto('/wallet');
   await openFace(walletCard(rina, 'BCA 0917'));
   await rina.getByRole('link', { name: 'Settings', exact: true }).click();
-  await expect(rina.getByRole('checkbox', { name: 'Shared with Andi' })).toBeChecked();
+  await expect(rina.getByRole('checkbox', { name: 'Shared with partner', exact: true })).toBeChecked();
   await expect(rina.getByRole('checkbox', { name: 'Owned together' })).toBeChecked();
   await rina.getByRole('checkbox', { name: 'Owned together' }).scrollIntoViewIfNeeded();
   await shot(rina, info, '8-account-settings');

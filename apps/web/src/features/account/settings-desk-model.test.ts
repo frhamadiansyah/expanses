@@ -13,7 +13,7 @@ describe('the sections (Mac Settings A)', () => {
 
   it('repeats none of the sidebar’s places', () => {
     const words = SETTINGS_SECTIONS.flatMap((section) => [section.name, ...section.rows]);
-    for (const place of ['Budget', 'Recurring', 'Bills', 'Events', 'Goals', 'Debt-free plan', 'Review', 'Calculators', 'Tax report', 'Import']) expect(words).not.toContain(place);
+    for (const place of ['Budget', 'Recurring', 'Bills', 'Events', 'Goals', 'Debt-free', 'Review', 'Calculators', 'Tax report', 'Import']) expect(words).not.toContain(place);
   });
 });
 

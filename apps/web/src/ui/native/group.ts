@@ -15,6 +15,13 @@ export interface RowPosition {
   separator: boolean;
 }
 
+/**
+ * A child's place under an open parent in a tree (a kind under its section, an account under its kind): a hairline
+ * above it, the first child's included, so the parent is set off from its first row as each row is from the next. The
+ * line starts where the child's name does and runs as far right as every other line (owner, 27 Nov).
+ */
+export const CHILD_ROW: RowPosition = { first: false, last: false, separator: true };
+
 /** Where each of `count` rows sits in its group. */
 export function rowPositions(count: number): RowPosition[] {
   return Array.from({ length: count }, (_, index) => ({

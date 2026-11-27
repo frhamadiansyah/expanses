@@ -64,7 +64,7 @@ export function feeRowText(currency: string): BuyRowText {
 export function unitsRowText({ useLots, lotSize, unitLabel }: { useLots: boolean; lotSize: number | null; unitLabel: string }): BuyRowText {
   const label = useLots ? 'Lots' : unitLabel;
   // A lot's size rides on the right of the row, on its one line, with the word.
-  return { label, caption: useLots ? `${label} · ${lotSize ?? 1} shares` : label, placeholder: 'How many' };
+  return { label, caption: useLots ? `${label} · ${lotSize ?? 1} shares` : label, placeholder: 'Quantity' };
 }
 
 /** Where the money came from, or where it landed: the Expense and Income forms' own words. */

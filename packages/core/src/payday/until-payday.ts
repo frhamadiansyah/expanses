@@ -225,6 +225,8 @@ export interface PeriodBill {
   minor: number;
   /** A skipped or paused occurrence counts for nothing. */
   settled?: 'skipped' | 'paused' | null;
+  /** The bill's category: a budget's sinking fund on it (or above it) pays it in the month it is due. */
+  categoryId?: string;
 }
 
 /** The bills due inside the period (skipped and paused ones left out), soonest first, and what they come to. */

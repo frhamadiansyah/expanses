@@ -1,21 +1,21 @@
 import { CASH_ITEMS, isoDate } from '@expanses/core';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeftRight, Percent, Plus } from 'lucide-react';
+import { ArrowLeftRight, Percent, Plus, RotateCw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useRemembered, useScrollMemory } from '../../lib/page-memory';
 import { useAccounts } from '../../lib/queries';
 import { Empty, ErrorBox, Money } from '../../ui';
-import { type CornerAction, Drawer, Figure, groupedFigure, GroupedRow, Hero, InsetGroup, InsetRow, Panel, PushedTitle, SCREEN, useDrawers, type TreePlace } from '../../ui/native';
+import { CHILD_ROW, type CornerAction, Drawer, Figure, groupedFigure, GroupedRow, Hero, InsetGroup, InsetRow, Panel, PushedTitle, SCREEN, useDrawers, type TreePlace } from '../../ui/native';
 import { assetKindTile, assetSectionTile } from '../ownables/catalogue-view';
 import { pocketCount } from '../accounts/pockets';
 import { useHeldRates } from '../accounts/queries';
 import { useHoldingLinks, useSecurities } from '../investments/queries';
-import { ShareBoxes, ShowAll } from './ShareBoxes';
+import { ShareBoxes } from './ShareBoxes';
 import { assetSegments, heldShares, kindSegments } from './share-segments';
 import { type AssetDrawer, type AssetGroup, type AssetRow, groupAssets, liveGroups, rowSubtitle, soldRows, staleRows, totalOf } from './asset-rows';
 import { useAssetProfiles, useAssetValues, useDueDeposits, useGoneAssets, useJointSheet, useOwnedTogether, useOwnerRings, useOwnSentIds, useSharedNetWorth, useTrades } from './queries';
-import { householdAssetPage, householdCaption, householdFrom, type OwnerMark, ownerMark } from './household-lists';
+import { householdAssetPage, householdFrom, type OwnerMark, ownerMark } from './household-lists';
 import { sharedAssetGroups } from './shared-assets';
 import { type ByStockInputs, linesByStock, type StockLine } from './stock-rows';
 
@@ -38,6 +38,8 @@ function KindIcon({ section, kind }: { section: string; kind: string }) {
  * the name then sits level with the kind's.
  */
 function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: AssetRow; baseCurrency: string; money: Set<string>; nested?: boolean; tree?: TreePlace; mark?: OwnerMark }) {
+  // Under its open kind a row is a child: a line above it, the first one's under the kind, from where its name starts.
+  const position = nested ? CHILD_ROW : undefined;
   // While the household files jointly every row keeps its circle, because the ring round it says whose it is.
   const icon = nested && !mark ? undefined : <KindIcon section={row.section} kind={row.kind.key} />;
   const iconRing = mark?.ring ?? undefined;
@@ -64,6 +66,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         iconRing={iconRing}
         iconMark={iconMark}
         depth={depth}
+        position={position}
         tree={tree}
         title={title}
         figure={groupedFigure({ totalMinor: row.missing.length ? null : row.valueMinor, missing: row.missing }, baseCurrency, row.converted)}
@@ -80,6 +83,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         iconRing={iconRing}
         iconMark={iconMark}
         depth={depth}
+        position={position}
         tree={tree}
         title={title}
         value={<Money minor={row.valueMinor} currency={row.currency} />}
@@ -97,6 +101,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         iconRing={iconRing}
         iconMark={iconMark}
         depth={depth}
+        position={position}
         tree={tree}
         title={title}
         figure={groupedFigure({ totalMinor: row.missing.length ? null : row.valueMinor, missing: row.missing }, baseCurrency, row.converted)}
@@ -116,6 +121,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         iconRing={iconRing}
         iconMark={iconMark}
         depth={depth}
+        position={position}
         tree={tree}
         title={title}
         subtitle={rowSubtitle(row)}
@@ -137,12 +143,30 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
       iconRing={iconRing}
       iconMark={iconMark}
       depth={depth}
+      position={position}
       tree={tree}
       title={title}
       subtitle={rowSubtitle(row)}
-      value={<Money minor={row.valueMinor} currency={row.currency} />}
-      valueTone={row.stale && !row.sold ? 'warn' : 'ink'}
+      value={<StaleMark stale={row.stale && !row.sold}><Money minor={row.valueMinor} currency={row.currency} /></StaleMark>}
+      valueTone="ink"
     />
+  );
+}
+
+/**
+ * A figure whose price is out of date: a small ↻ in the warning colour just before it, the figure itself in the ink
+ * (owner, 27 Nov). It used to be "Update price" on a second line and the figure in orange; the row stays one line now,
+ * and "Needs a fresh figure" under the list still says which ones.
+ */
+function StaleMark({ stale, children }: { stale: boolean; children: ReactNode }) {
+  if (!stale) return <>{children}</>;
+  return (
+    <span className="inline-flex items-center gap-[4px]">
+      <span role="img" aria-label="Price out of date" data-testid="stale-mark" className="inline-flex text-[var(--ph-warn)]">
+        <RotateCw size={13} strokeWidth={2.25} aria-hidden />
+      </span>
+      {children}
+    </span>
   );
 }
 
@@ -160,12 +184,13 @@ function StockRowAcross({ stock, tree, mark, section, kind }: { stock: StockLine
       testId={`assets-${stock.kind}-row`}
       depth={1}
       tree={tree}
+      position={CHILD_ROW}
       icon={mark ? <KindIcon section={section} kind={kind} /> : undefined}
       iconRing={mark?.ring ?? undefined}
       title={stock.title}
       subtitle={stock.subtitle}
-      value={<Money minor={stock.valueMinor} currency={stock.currency} />}
-      valueTone={stock.stale ? 'warn' : 'ink'}
+      value={<StaleMark stale={stock.stale}><Money minor={stock.valueMinor} currency={stock.currency} /></StaleMark>}
+      valueTone="ink"
     />
   );
 }
@@ -320,11 +345,11 @@ export function AssetsPage() {
    */
   const estimatesStale = stale.filter((row) => row.method !== 'Units × price');
   /*
-   * The corner beside + opens Income: what the shares and bonds held pay in dividends and coupons, a year at a glance and
+   * The corner beside + opens Passive income: what the shares and bonds held pay in dividends and coupons, a year at a glance and
    * month by month (owner, 23 Oct). It used to hold the price tag; Update prices is now in each priced holding's
    * Settings, under Prices. The glyph is a yield's sign, chosen over coins, a hand of them and a sprout (owner, 23 Oct).
    */
-  const income: CornerAction = { key: 'income', label: 'Income', glyph: <Percent size={19} aria-hidden />, to: '/net-worth/investments/dividends' };
+  const income: CornerAction = { key: 'income', label: 'Passive income', glyph: <Percent size={19} aria-hidden />, to: '/net-worth/investments/dividends' };
   const actions: CornerAction[] = [income, { key: 'add', label: 'Add asset', glyph: <Plus size={22} aria-hidden />, to: '/net-worth/assets/new' }];
 
   return (
@@ -348,11 +373,6 @@ export function AssetsPage() {
           <div data-testid="assets-total">
             {/* What the list below comes to, in the page's ink: a red total warned about rows that warn about nothing. */}
             <Hero minor={total.totalMinor} currency={baseCurrency} plain align="center" />
-            {household && (
-              <p data-testid="assets-household" className="mt-[2px] text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
-                {householdCaption(household)}
-              </p>
-            )}
           </div>
           {shares.shown.length > 0 && (
             <ShareBoxes
@@ -390,7 +410,6 @@ export function AssetsPage() {
       {live.length === 0 && onlyHere.length === 0 && sharedGroups.length === 0 && !values.isPending && !profiles.isPending && !accounts.isPending && !sharedNw.isPending && (
         <Empty>No assets yet. Add a bank account, fund, gold or property to see it here.</Empty>
       )}
-      {active !== null && <ShowAll onClick={() => pick(null)} />}
       {live
         .filter((group) => active === null || group.group === active)
         .map((group) => (

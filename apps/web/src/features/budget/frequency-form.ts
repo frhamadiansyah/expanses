@@ -143,14 +143,6 @@ export function dueMonthsWords(every: number, startsIn: string): string {
   return months.map((m) => MONTH_NAMES[m - 1]!.slice(0, 3)).join(', ');
 }
 
-/** "Due in January and July.", under Starts in. */
-export function dueSentence(every: number, startsIn: string): string {
-  const months = dueMonthsOfYear(every, startsIn).map((m) => MONTH_NAMES[m - 1]!);
-  if (every === 12) return `Due in ${months[0]} each year.`;
-  const list = months.length === 2 ? months.join(' and ') : `${months.slice(0, -1).join(', ')} and ${months.at(-1)}`;
-  return `Due in ${list}.`;
-}
-
 /**
  * "Every month", "Every 3 weeks", "Every 6 months · Jan, Jul", "Every year · March": an amount's line on the budget
  * sheet. A Quarter or a Year kept from before amounts reads "spread over the months".

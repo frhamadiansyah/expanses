@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
-import { fillDay, openNewAsset, pastPurchase } from './add-asset';
+import { fillDay, openNewAsset, notRecorded } from './add-asset';
 import { chooseInvestment } from './add-transaction';
 import { openDrawers } from './drawers';
 import { bbcaAt, openBroker, RDN_BANK } from './listed-trade';
@@ -13,10 +13,10 @@ async function seed(page: Page) {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '50000000' });
   await openNewAsset(page, 'Gold bullion');
   await page.getByLabel('Name', { exact: true }).fill('Antam gold bars');
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2026-03-09');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2026-03-09');
   await page.getByLabel('How much').fill('10');
-  await page.getByLabel('Total cost', { exact: true }).fill('18600000');
+  await page.getByLabel('Cost', { exact: true }).fill('18600000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await openDrawers(page);
   await expect(page.getByRole('link', { name: /Antam gold bars/ })).toBeVisible();
@@ -46,6 +46,9 @@ test('phone: Trade keeps Net worth on the bar, has Buy and Sell tabs, and the + 
   await expect(form.getByLabel('Payment method')).toBeVisible();
   await chooseInvestment(form, { index: 0 });
   await expect(form.getByLabel('Payment method')).toBeVisible();
+  // The units row asks for a Quantity, not "How many" (owner, 27 Nov).
+  await expect(form.getByPlaceholder('Quantity', { exact: true })).toBeVisible();
+  await expect(form.getByPlaceholder('How many')).toHaveCount(0);
   await expect(form.getByText('A credit card works')).toHaveCount(0);
   await expect(form.getByText('Units are recorded')).toHaveCount(0);
   await expect(form.getByLabel('Deposit method')).toHaveCount(0);

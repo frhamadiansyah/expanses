@@ -98,10 +98,19 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   await expect(page.getByTestId('caps-total')).toContainText('5.000.000');
   await expect(page.getByTestId('left-over-plan')).toContainText(/Unplanned|Over by/);
   await expect(page.getByRole('heading', { name: /Debt payments/i })).toBeVisible();
-  await expect(page.getByTestId('plan-debt-Rumah Contoh')).toContainText('Bank Contoh');
-  await expect(page.getByTestId('plan-debt-Rumah Contoh')).toContainText('a month');
-  await expect(page.getByTestId('savings-School fees')).toContainText('a month');
-  await expect(page.getByTestId('savings-School fees')).toContainText('by Jul 2029');
+  // Debt payments and goals in the budget rows' shape (owner, 27 Nov 2026): one line, the figure alone; "a month" is
+  // in the row's label only.
+  for (const id of ['plan-debt-Rumah Contoh', 'savings-School fees']) {
+    const row = page.getByTestId(id);
+    await expect(row).not.toContainText('a month');
+    await expect(row).toHaveAttribute('aria-label', /, [\d.]+ a month$/);
+    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(45);
+  }
+  await expect(page.getByTestId('plan-debt-Rumah Contoh')).not.toContainText('Bank Contoh');
+  await expect(page.getByTestId('savings-School fees')).not.toContainText('by Jul 2029');
+  const nameFont = (id: string) => page.getByTestId(`${id}-name`).evaluate((node) => `${getComputedStyle(node).fontSize} ${getComputedStyle(node).fontWeight}`);
+  expect(await nameFont('savings-School fees')).toBe(await nameFont('plan-budget-Groceries'));
+  expect(await nameFont('plan-debt-Rumah Contoh')).toBe(await nameFont('plan-budget-Groceries'));
   await expect(page.getByRole('heading', { name: /Budgets · 1/i })).toBeVisible();
   // One line (owner, 27 Nov 2026, 5.2iii): the name and the figure, no last month, no unit, no mark for a month.
   await expect(page.getByTestId('plan-budget-Groceries')).not.toContainText('Last month');

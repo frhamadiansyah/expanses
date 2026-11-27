@@ -32,7 +32,7 @@ export { approxLine, groupedFigure, rateLine } from './approx';
 
 /* The decisions, exported so a screen can ask the same questions the components ask. */
 export { CHEVRON, GROUP_GAP, GROUP_RADIUS, MIN_TEXT, PHONE_WIDTH, ROW_ICON, ROW_PAD_X, ROW_PAD_Y, TAP, rowHeight, tapReach, textWidth } from './metrics';
-export { groupHeader, rowPositions, type GroupHeader, type HeaderProgress, type RowPosition } from './group';
+export { CHILD_ROW, groupHeader, rowPositions, type GroupHeader, type HeaderProgress, type RowPosition } from './group';
 export { iconTint, moneyTone, planRow, type Direction, type RowLayout, type RowShape, type Tone } from './row';
 export { activeSegment, PHONE_MAX, SEGMENT_HEIGHT, SEGMENT_MORE, fitSegments, segmentRoute, type PlacedSegment, type Segment, type SegmentPlan, type SegmentRoute } from './segments';
 export { CORNER_MAX, LARGE_TITLE_FITS, planCornerActions, titleSteps, type CornerAction, type CornerPlan } from './title';

@@ -1,5 +1,6 @@
 import { formatMinor } from '@expanses/core';
-import type { LucideIcon } from 'lucide-react';
+import { type LucideIcon, X } from 'lucide-react';
+import { Fragment } from 'react';
 import { cx } from '../../ui';
 import type { ShareSegment } from './ShareBar';
 import { squarify, type TreemapBox } from './treemap';
@@ -30,6 +31,7 @@ function BoxFace({
   h,
   faded,
   within,
+  room = false,
 }: {
   segment: ShareSegment;
   currency: string;
@@ -44,6 +46,8 @@ function BoxFace({
    * section beside it. `parent` decides the words' colour, as the section's colour is what they sit on.
    */
   within?: { shade: number; parent: ShareSegment };
+  /** The box's top right corner holds the picked box's ✕: its share steps left of it. */
+  room?: boolean;
 }) {
   // Measured against the space, not the screen: a box under a quarter of the width has no room for a name.
   const words = w >= 24 && h >= 22;
@@ -64,7 +68,7 @@ function BoxFace({
       {marks && (
         <span className="flex items-start justify-between gap-1 text-[12px] leading-[14px] font-semibold">
           <Glyph size={16} strokeWidth={2.2} aria-hidden className="shrink-0" />
-          {words && <span className="tabular">{share}</span>}
+          {words && <span className={cx('tabular', room && 'mr-[18px]')}>{share}</span>}
         </span>
       )}
       {words && (
@@ -96,7 +100,8 @@ export interface InnerBoxes {
  * Each box names itself — its drawing and share at the top, its name and amount at the bottom — so the colour key a
  * thin bar needed has nothing left to explain. A box too small for words keeps its colour and drawing, and a box too
  * small for those still answers a tap. A tap picks the segment, for the list below to narrow to; the boxes not picked
- * step back, and the picked one tapped again lets go. A picked box with parts of its own (`inner`) is divided into
+ * step back, and the picked one — tapped again, or its ✕ in the corner — lets go (owner, 27 Nov: no "Show all" above
+ * the list). A picked box with parts of its own (`inner`) is divided into
  * them where it stands, each part a box to pick in turn, its share still a share of the whole — so every box on the
  * chart adds up to a hundred, divided or not.
  */
@@ -127,6 +132,23 @@ export function ShareBoxes({
   // A pick whose box is gone (paid off, moved below nought) picks nothing, rather than fading every box there is.
   const active = shown.some((segment) => segment.key === picked) ? picked : null;
   const place = (box: TreemapBox, w: number, h: number) => ({ left: `${(box.x / w) * 100}%`, top: `${(box.y / h) * 100}%`, width: `${(box.w / w) * 100}%`, height: `${(box.h / h) * 100}%` });
+  /*
+   * The picked box's way out: an 18 px grey ✕ in its top right corner, a button of its own beside the box (a button in a
+   * button is not one), over the box's own corner. It lets go of the whole pick, a part picked inside it too.
+   */
+  const clear = (box: TreemapBox, segment: ShareSegment) => (
+    <button
+      type="button"
+      aria-label="Show all"
+      title={`Show all, not only ${segment.label}`}
+      onClick={() => onPick(null)}
+      data-testid="share-box-clear"
+      className="ph-focus absolute z-[1] flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#e4e4e9] text-[#3c3c43]"
+      style={{ top: `calc(${(box.y / TALL) * 100}% + 8px)`, right: `calc(${100 - ((box.x + box.w) / WIDE) * 100}% + 8px)` }}
+    >
+      <X size={11} strokeWidth={2.75} aria-hidden />
+    </button>
+  );
   return (
     <div role="group" aria-label="What the total is made of. Tap a part to show only it below." className="relative w-full" style={{ aspectRatio: `${WIDE} / ${TALL}` }} data-testid="share-boxes">
       {shown.map((segment, index) => {
@@ -140,78 +162,74 @@ export function ShareBoxes({
           // The largest part in the section's own colour, each smaller one a step paler: shades of one colour.
           const rank = new Map([...parts].sort((a, b) => b.minor - a.minor).map((part, at) => [part.key, at]));
           const SHADES = [0, 0.18, 0.32, 0.44, 0.54, 0.62, 0.68, 0.74];
+          // The part in the section's top right corner is the one the ✕ sits over.
+          const corner = partBoxes.findIndex((part) => part.y < 1e-6 && Math.abs(part.x + part.w - box.w) < 1e-6);
           return (
-            <div
-              key={segment.key}
-              role="group"
-              aria-label={`${segment.label}, ${formatMinor(segment.minor, code)}, ${share}, by kind`}
-              data-testid={`share-box-${segment.key}`}
-              data-open="true"
-              className="absolute p-[1.5px]"
-              style={place(box, WIDE, TALL)}
-            >
-              {/* The section's own box, whole: its colour and corners, the parts divided inside it. */}
-              <div className={cx('relative h-full w-full overflow-hidden rounded-[10px] bg-linear-to-b from-[#ffffff33] to-[#ffffff00]', segment.className)}>
-              {parts.map((part, at) => {
-                const partBox = partBoxes[at]!;
-                const partOn = partActive === part.key;
-                const partShare = percent(part.minor, totalMinor);
-                return (
-                  <button
-                    key={part.key}
-                    type="button"
-                    aria-pressed={partOn}
-                    aria-label={`${part.label}, ${formatMinor(part.minor, code)}, ${partShare}`}
-                    title={`${part.label}: ${formatMinor(part.minor, code)}`}
-                    onClick={() => inner!.onPick(partOn ? null : part.key)}
-                    data-testid={`share-box-${part.key}`}
-                    className="ph-focus-inset absolute"
-                    style={place(partBox, box.w, box.h)}
-                  >
-                    <BoxFace
-                      segment={part}
-                      currency={code}
-                      share={partShare}
-                      Glyph={inner!.iconOf(part.key)}
-                      w={partBox.w}
-                      h={partBox.h}
-                      faded={partActive !== null && !partOn}
-                      within={{ shade: SHADES[Math.min(rank.get(part.key) ?? 0, SHADES.length - 1)]!, parent: segment }}
-                    />
-                  </button>
-                );
-              })}
+            <Fragment key={segment.key}>
+              <div
+                role="group"
+                aria-label={`${segment.label}, ${formatMinor(segment.minor, code)}, ${share}, by kind`}
+                data-testid={`share-box-${segment.key}`}
+                data-open="true"
+                className="absolute p-[1.5px]"
+                style={place(box, WIDE, TALL)}
+              >
+                {/* The section's own box, whole: its colour and corners, the parts divided inside it. */}
+                <div className={cx('relative h-full w-full overflow-hidden rounded-[10px] bg-linear-to-b from-[#ffffff33] to-[#ffffff00]', segment.className)}>
+                {parts.map((part, at) => {
+                  const partBox = partBoxes[at]!;
+                  const partOn = partActive === part.key;
+                  const partShare = percent(part.minor, totalMinor);
+                  return (
+                    <button
+                      key={part.key}
+                      type="button"
+                      aria-pressed={partOn}
+                      aria-label={`${part.label}, ${formatMinor(part.minor, code)}, ${partShare}`}
+                      title={`${part.label}: ${formatMinor(part.minor, code)}`}
+                      onClick={() => inner!.onPick(partOn ? null : part.key)}
+                      data-testid={`share-box-${part.key}`}
+                      className="ph-focus-inset absolute"
+                      style={place(partBox, box.w, box.h)}
+                    >
+                      <BoxFace
+                        segment={part}
+                        currency={code}
+                        share={partShare}
+                        Glyph={inner!.iconOf(part.key)}
+                        w={partBox.w}
+                        h={partBox.h}
+                        faded={partActive !== null && !partOn}
+                        within={{ shade: SHADES[Math.min(rank.get(part.key) ?? 0, SHADES.length - 1)]!, parent: segment }}
+                        room={at === corner}
+                      />
+                    </button>
+                  );
+                })}
+                </div>
               </div>
-            </div>
+              {clear(box, segment)}
+            </Fragment>
           );
         }
         return (
-          <button
-            key={segment.key}
-            type="button"
-            aria-pressed={on}
-            aria-label={`${segment.label}, ${formatMinor(segment.minor, code)}, ${share}`}
-            title={`${segment.label}: ${formatMinor(segment.minor, code)}`}
-            onClick={() => onPick(on ? null : segment.key)}
-            data-testid={`share-box-${segment.key}`}
-            className="ph-focus absolute p-[1.5px]"
-            style={place(box, WIDE, TALL)}
-          >
-            <BoxFace segment={segment} currency={code} share={share} Glyph={iconOf(segment.key)} w={box.w} h={box.h} faded={active !== null && !on} />
-          </button>
+          <Fragment key={segment.key}>
+            <button
+              type="button"
+              aria-pressed={on}
+              aria-label={`${segment.label}, ${formatMinor(segment.minor, code)}, ${share}`}
+              title={`${segment.label}: ${formatMinor(segment.minor, code)}`}
+              onClick={() => onPick(on ? null : segment.key)}
+              data-testid={`share-box-${segment.key}`}
+              className="ph-focus absolute p-[1.5px]"
+              style={place(box, WIDE, TALL)}
+            >
+              <BoxFace segment={segment} currency={code} share={share} Glyph={iconOf(segment.key)} w={box.w} h={box.h} faded={active !== null && !on} room={on} />
+            </button>
+            {on && clear(box, segment)}
+          </Fragment>
         );
       })}
-    </div>
-  );
-}
-
-/** The way back from one picked part to the whole list, where the list would otherwise start. */
-export function ShowAll({ onClick }: { onClick: () => void }) {
-  return (
-    <div className="-mt-[8px] mb-[6px] flex justify-end px-[4px]">
-      <button type="button" onClick={onClick} className="ph-focus min-h-[44px] rounded px-[4px] text-[15px] font-semibold text-[var(--ph-tint)]" data-testid="show-all">
-        Show all
-      </button>
     </div>
   );
 }

@@ -37,15 +37,28 @@ async function tableExists(db: Db, name: string, cache: WeakSet<object>): Promis
 }
 
 export const sinkingTableExists = (db: Db): Promise<boolean> => tableExists(db, 'sinking_funds', seen);
+
+const archiveSeen = new WeakSet<object>();
+/** Whether 0141 has run here: a fund a budget took over is put aside (archived), never deleted. */
+export async function sinkingArchiveExists(db: Db): Promise<boolean> {
+  if (archiveSeen.has(db)) return true;
+  if (!(await sinkingTableExists(db))) return false;
+  const rows = await db.values(sql`SELECT 1 FROM pragma_table_info('sinking_funds') WHERE name = 'archived_at'`);
+  if (rows.length === 0) return false;
+  archiveSeen.add(db);
+  return true;
+}
 export const sinkingEntriesTableExists = (db: Db): Promise<boolean> => tableExists(db, 'sinking_fund_entries', seenEntries);
 
 export async function listSinkingFunds(db: Db, ws: WorkspaceContext): Promise<SinkingFundRow[]> {
   if (!(await sinkingTableExists(db))) return [];
   const hasEntries = await sinkingEntriesTableExists(db);
+  // A fund put aside (a budget took it over) is no bill's running fund: every reader passes it over.
+  const running = (await sinkingArchiveExists(db)) ? sql`AND archived_at IS NULL` : sql``;
   const rows = await db.values<[string, string, number, string, number, string, number]>(
     hasEntries
-      ? sql`SELECT bill_id, account_id, monthly_minor, started_month, extra_minor, created_at, monthly_custom FROM sinking_funds WHERE workspace_id = ${ws.workspaceId} ORDER BY created_at, bill_id`
-      : sql`SELECT bill_id, account_id, monthly_minor, started_month, extra_minor, created_at, 0 FROM sinking_funds WHERE workspace_id = ${ws.workspaceId} ORDER BY created_at, bill_id`,
+      ? sql`SELECT bill_id, account_id, monthly_minor, started_month, extra_minor, created_at, monthly_custom FROM sinking_funds WHERE workspace_id = ${ws.workspaceId} ${running} ORDER BY created_at, bill_id`
+      : sql`SELECT bill_id, account_id, monthly_minor, started_month, extra_minor, created_at, 0 FROM sinking_funds WHERE workspace_id = ${ws.workspaceId} ${running} ORDER BY created_at, bill_id`,
   );
   const entries = new Map<string, SinkingEntry[]>();
   if (hasEntries) {
@@ -98,11 +111,17 @@ export async function writeSinkingFund(
   );
 }
 
-async function insertEntry(db: Db, ws: WorkspaceContext, billId: string, entry: { kind: SinkingEntry['kind']; month: string | null; amountMinor: number; occurredOn: string }): Promise<void> {
+async function insertEntry(
+  db: Db,
+  ws: WorkspaceContext,
+  billId: string,
+  entry: { kind: SinkingEntry['kind']; month: string | null; amountMinor: number; occurredOn: string },
+  id: string = uuidv7(),
+): Promise<void> {
   if (!(await sinkingEntriesTableExists(db))) return;
   await db.run(
-    sql`INSERT INTO sinking_fund_entries (id, bill_id, workspace_id, kind, month, amount_minor, occurred_on, created_at)
-        VALUES (${uuidv7()}, ${billId}, ${ws.workspaceId}, ${entry.kind}, ${entry.month}, ${entry.amountMinor}, ${entry.occurredOn}, ${new Date().toISOString()})`,
+    sql`INSERT OR REPLACE INTO sinking_fund_entries (id, bill_id, workspace_id, kind, month, amount_minor, occurred_on, created_at)
+        VALUES (${id}, ${billId}, ${ws.workspaceId}, ${entry.kind}, ${entry.month}, ${entry.amountMinor}, ${entry.occurredOn}, ${new Date().toISOString()})`,
   );
 }
 
@@ -129,11 +148,14 @@ export async function writeSinkingOpening(db: Db, ws: WorkspaceContext, billId: 
   if (amountMinor && amountMinor > 0) await insertEntry(db, ws, billId, { kind: 'opening', month: null, amountMinor, occurredOn });
 }
 
-/** The monthly figure from `from` on. Plans from that month or later are replaced; earlier months keep what they added. */
-export async function writeSinkingPlan(db: Db, ws: WorkspaceContext, billId: string, from: string, monthlyMinor: number, custom: boolean | null, today: string): Promise<void> {
+/**
+ * The monthly figure from `from` on. Plans from that month or later are replaced; earlier months keep what they added.
+ * `id` names the entry when the app writes it by itself (an upkeep every linked device runs makes the same row).
+ */
+export async function writeSinkingPlan(db: Db, ws: WorkspaceContext, billId: string, from: string, monthlyMinor: number, custom: boolean | null, today: string, id?: string): Promise<void> {
   if (!(await sinkingEntriesTableExists(db))) return;
   await db.run(sql`DELETE FROM sinking_fund_entries WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId} AND kind = 'plan' AND month >= ${from}`);
-  await insertEntry(db, ws, billId, { kind: 'plan', month: from, amountMinor: monthlyMinor, occurredOn: today });
+  await insertEntry(db, ws, billId, { kind: 'plan', month: from, amountMinor: monthlyMinor, occurredOn: today }, id);
   if (custom !== null) await setSinkingCustom(db, ws, billId, custom);
 }
 
@@ -158,4 +180,33 @@ export async function dropSinkingFund(db: Db, ws: WorkspaceContext, billId: stri
 
 export async function getSinkingFund(db: Db, ws: WorkspaceContext, billId: string): Promise<SinkingFundRow | null> {
   return (await listSinkingFunds(db, ws)).find((fund) => fund.billId === billId) ?? null;
+}
+
+/**
+ * Puts a bill's fund aside, never deleting it (data safety, owner 27 Nov 2026): its row and entries move to a key of
+ * their own ('<bill id>~<when>'), marked with why and, once taken over, the budget amount that did. Every reader passes
+ * it over and the bill's key is free again. Nothing when the bill has no running fund, or before 0141 (it is kept).
+ */
+export async function archiveSinkingFund(db: Db, ws: WorkspaceContext, billId: string, reason: 'adopted' | 'awaiting-budget' | 'ended', budgetAmountId: string | null, at: string = new Date().toISOString()): Promise<void> {
+  if (!(await sinkingArchiveExists(db))) return;
+  const key = `${billId}~${at}`;
+  const [row] = await db.values(sql`SELECT 1 FROM sinking_funds WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId} AND archived_at IS NULL`);
+  if (!row) return;
+  await db.run(sql`UPDATE sinking_funds SET bill_id = ${key}, archived_at = ${at}, archived_reason = ${reason}, archived_bill_id = ${billId}, budget_amount_id = ${budgetAmountId}
+    WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`);
+  if (await sinkingEntriesTableExists(db)) await db.run(sql`UPDATE sinking_fund_entries SET bill_id = ${key} WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`);
+}
+
+/** A bill's funds put aside while its budget waits to take it over (paid in the meantime): their accounts, newest first. */
+export async function awaitingBudgetFunds(db: Db, ws: WorkspaceContext): Promise<{ key: string; billId: string; accountId: string }[]> {
+  if (!(await sinkingArchiveExists(db))) return [];
+  const rows = await db.values<[string, string, string]>(sql`
+    SELECT bill_id, archived_bill_id, account_id FROM sinking_funds WHERE workspace_id = ${ws.workspaceId} AND archived_reason = 'awaiting-budget' ORDER BY archived_at DESC`);
+  return rows.map(([key, billId, accountId]) => ({ key, billId, accountId }));
+}
+
+/** Marks a fund put aside while its budget waited as taken over by that budget amount. */
+export async function markAdopted(db: Db, ws: WorkspaceContext, key: string, budgetAmountId: string): Promise<void> {
+  if (!(await sinkingArchiveExists(db))) return;
+  await db.run(sql`UPDATE sinking_funds SET archived_reason = 'adopted', budget_amount_id = ${budgetAmountId} WHERE bill_id = ${key} AND workspace_id = ${ws.workspaceId}`);
 }

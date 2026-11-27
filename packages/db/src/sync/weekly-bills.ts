@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../database';
 import { localDeviceId } from './capture';
-import { BUDGET_REPEAT_MIN_APP_VERSION, meetsVersion, WEEKLY_BILLS_MIN_APP_VERSION, WEEKLY_STOPS_MIN_APP_VERSION } from './events/version';
+import { BUDGET_FUNDS_MIN_APP_VERSION, BUDGET_REPEAT_MIN_APP_VERSION, meetsVersion, WEEKLY_BILLS_MIN_APP_VERSION, WEEKLY_STOPS_MIN_APP_VERSION } from './events/version';
 
 /**
  * The other phones in a shared workspace on a build before `version`, by name. Empty for a workspace that is not
@@ -36,4 +36,9 @@ export function phonesBehindBudgetRepeat(db: Db, bookId: string): Promise<string
 /** The other phones that cannot read a bill by weeks skipped or paused yet (see `WEEKLY_STOPS_MIN_APP_VERSION`). */
 export function phonesBehindWeeklyStops(db: Db, bookId: string): Promise<string[]> {
   return phonesBehind(db, bookId, WEEKLY_STOPS_MIN_APP_VERSION);
+}
+
+/** The other phones that cannot read a budget's sinking fund yet (see `BUDGET_FUNDS_MIN_APP_VERSION`). */
+export function phonesBehindBudgetFunds(db: Db, bookId: string): Promise<string[]> {
+  return phonesBehind(db, bookId, BUDGET_FUNDS_MIN_APP_VERSION);
 }

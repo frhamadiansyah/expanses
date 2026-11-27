@@ -1,0 +1,146 @@
+import type { AccountRow } from '@expanses/db';
+import { Check } from 'lucide-react';
+import { Sheet } from '../../app/Sheet';
+import { useBalances } from '../../lib/queries';
+import { InsetGroup, InsetRow, PickerRow, RowIcon } from '../../ui/native';
+import { useSetAsideViews } from '../goals/queries';
+import { bareFigure } from '../networth/debt-rows';
+import { accountLetters, fundBarParts } from './fund-words';
+
+/*
+ * A sinking fund, drawn the same on a budget's sheet, a bill's settings, a bill's page and an account's page (owner,
+ * 27 Nov 2026, mockup "Sinking funds").
+ */
+
+/** The account's mark: its letters in a small circle, as the mockup's list draws BCA, TT and J. */
+export function AccountLetters({ name }: { name: string }) {
+  return (
+    <RowIcon size={28}>
+      <span aria-hidden className="text-[10.5px] leading-none font-semibold tracking-[-0.01em]">
+        {accountLetters(name)}
+      </span>
+    </RowIcon>
+  );
+}
+
+/**
+ * The one form row: "Sinking fund · None or an account ›", and under it the grey line saying what each month marks.
+ * `accountName` null is None.
+ */
+export function SinkingFundRow({ accountName, line, onOpen, disabled = false }: { accountName: string | null; line: string | null; onOpen: () => void; disabled?: boolean }) {
+  return (
+    <InsetGroup footer={line ? <span data-testid="fund-line">{line}</span> : undefined}>
+      <PickerRow label="Sinking fund" value={accountName ?? 'None'} onOpen={onOpen} disabled={disabled} testId="sinking-fund-row" />
+    </InsetGroup>
+  );
+}
+
+/**
+ * The picker: None at the top (✓ when chosen), then "Set aside in" — the accounts that can hold money, each with its mark
+ * and what is free in it now. Picking closes it. Inside a sheet it is a step (‹ goes back); on a page, a sheet of its own.
+ */
+export function FundPickerSheet({
+  accounts,
+  value,
+  what,
+  onPick,
+  onClose,
+  step = false,
+}: {
+  accounts: readonly AccountRow[];
+  /** The account chosen, or null for None. */
+  value: string | null;
+  /** What the money is marked for, for the note under the list: "budget" or "bill". */
+  what: 'budget' | 'bill';
+  onPick: (accountId: string | null) => void;
+  onClose: () => void;
+  step?: boolean;
+}) {
+  const views = useSetAsideViews().data;
+  const balances = useBalances().data;
+  const freeOf = (account: AccountRow) => views?.[account.id]?.freeMinor ?? balances?.[account.id] ?? 0;
+  const pick = (accountId: string | null) => {
+    onPick(accountId);
+    onClose();
+  };
+  const tick = <Check size={18} aria-hidden className="text-[var(--ph-tint)]" />;
+  return (
+    <Sheet grouped title="Sinking fund" onClose={onClose} back={step ? { label: 'Back', run: onClose } : undefined}>
+      <InsetGroup>
+        <InsetRow title="None" plain chevron={false} value={value === null ? tick : undefined} onClick={() => pick(null)} label={value === null ? 'None, chosen' : 'None'} testId="fund-none" />
+      </InsetGroup>
+      <InsetGroup header="Set aside in" footer={`The money stays where it is. Each month part of the account's money is marked for this ${what}.`}>
+        {accounts.map((account) => {
+          const free = `Free ${bareFigure(freeOf(account), account.currency ?? 'IDR')}`;
+          return (
+            <InsetRow
+              key={account.id}
+              icon={<AccountLetters name={account.name} />}
+              title={account.name}
+              subtitle={<span className="tabular">{free}</span>}
+              chevron={false}
+              value={value === account.id ? tick : undefined}
+              onClick={() => pick(account.id)}
+              label={`${account.name}, ${free}${value === account.id ? ', chosen' : ''}`}
+              testId={`fund-account-${account.name}`}
+            />
+          );
+        })}
+      </InsetGroup>
+    </Sheet>
+  );
+}
+
+/** A fund's bar: green what is saved and held, red beside it what the account is missing, grey the rest. */
+export function FundBar({ coveredMinor, shortMinor, targetMinor }: { coveredMinor: number; shortMinor: number; targetMinor: number }) {
+  const { saved, missing } = fundBarParts(coveredMinor, shortMinor, targetMinor);
+  return (
+    <span aria-hidden className="mt-[4px] flex h-[4px] w-full overflow-hidden rounded-full bg-[var(--ph-track)]" data-testid="fund-bar">
+      <span className="block h-full" style={{ width: `${saved * 100}%`, background: 'var(--ph-up)' }} data-testid="fund-bar-saved" />
+      {missing > 0 && <span className="block h-full" style={{ width: `${missing * 100}%`, background: 'var(--ph-alarm)' }} data-testid="fund-bar-missing" />}
+    </span>
+  );
+}
+
+/**
+ * A fund's own row: its name (or the account's, on a bill's page), the bar, and the grey "X of Y · paid in Month".
+ * Opens where `to` points.
+ */
+export function FundProgressRow({
+  title,
+  words,
+  coveredMinor,
+  shortMinor,
+  targetMinor,
+  onClick,
+  testId,
+  label,
+}: {
+  title: string;
+  words: string;
+  coveredMinor: number;
+  shortMinor: number;
+  targetMinor: number;
+  onClick?: () => void;
+  testId?: string;
+  label?: string;
+}) {
+  return (
+    <InsetRow
+      title={title}
+      plain
+      subtitle={
+        <span className="block">
+          <FundBar coveredMinor={coveredMinor} shortMinor={shortMinor} targetMinor={targetMinor} />
+          {/* Wraps rather than cuts off (the row's subtitle truncates): the month it is paid in is the line's point. */}
+          <span className="tabular mt-[3px] block text-[12px] leading-[16px] whitespace-normal text-[var(--ph-ink-3)]" data-testid="fund-words">
+            {words}
+          </span>
+        </span>
+      }
+      onClick={onClick}
+      testId={testId}
+      label={label ?? `${title}, ${words}`}
+    />
+  );
+}

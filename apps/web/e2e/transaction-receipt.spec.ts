@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount, openAccountHistory, openCard } from './accounts';
 import BetterSqlite3 from 'better-sqlite3';
-import { openNewAsset, fillDay, pastPurchase } from './add-asset';
+import { openNewAsset, fillDay, notRecorded } from './add-asset';
 import { addTransaction, closeDetails, shareWith, choosePayment, chooseTradeMoney, openBuyOrSell, saveButton } from './add-transaction';
 import { openDrawers } from './drawers';
 import { openAsset } from './asset-page';
@@ -84,10 +84,10 @@ test('the receipt refuses what every other screen refuses: a trade, and an openi
 
   await openNewAsset(page, 'Gold bullion');
   await page.getByLabel('Name', { exact: true }).fill('Antam gold bars');
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2026-03-09');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2026-03-09');
   await page.getByLabel('How much').fill('10');
-  await page.getByLabel('Total cost', { exact: true }).fill('18600000');
+  await page.getByLabel('Cost', { exact: true }).fill('18600000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   // The row is inside its kind's drawer, which the list opens shut.
   await openDrawers(page);
@@ -194,10 +194,10 @@ test('the receipt does not offer This was a purchase', async ({ page }) => {
 
   await openNewAsset(page, 'Gold bullion');
   await page.getByLabel('Name', { exact: true }).fill('Antam gold bars');
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2026-03-09');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2026-03-09');
   await page.getByLabel('How much').fill('10');
-  await page.getByLabel('Total cost', { exact: true }).fill('18600000');
+  await page.getByLabel('Cost', { exact: true }).fill('18600000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await openDrawers(page);
   await expect(page.getByRole('link', { name: /Antam gold bars/ })).toBeVisible();

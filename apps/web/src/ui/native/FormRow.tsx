@@ -58,10 +58,13 @@ export function PickerRow({
   info,
   testId,
   chevron,
+  lead,
 }: GroupChild & {
   label: string;
   value: string | null | undefined;
   placeholder?: string;
+  /** A small drawing just before the answer, such as the icon of the account an answer names. */
+  lead?: ReactNode;
   /** Whether the › is drawn; by default it is, with an answer or without. False for a row that does something rather than opens something. */
   chevron?: boolean;
   /**
@@ -87,6 +90,7 @@ export function PickerRow({
   const [explained, setExplained] = useState(false);
   const right = (
     <span className="flex min-w-0 flex-1 items-center justify-end gap-[6px]">
+      {lead && !plan.placeholder ? <span className="flex shrink-0 items-center">{lead}</span> : null}
       {twoLines ? (
         <span className="flex min-w-0 flex-col items-end">
           {answer}
@@ -168,7 +172,10 @@ export function TextRow({
   prefixLabel?: string;
   /** Shows the prefix as a plain grey code even before anything is typed (a button with `onPrefix`, plain text without): a currency that is a property of the row. */
   prefixAlways?: boolean;
-  /** Something between the label and the field, on the same line — a foreign balance's "@ rate". */
+  /**
+   * Something between the label and the field, on the same line — a foreign balance's "@ rate", or what a share comes
+   * to. The field then keeps its own width and the middle has the rest: give it `min-w-0 flex-1 truncate` to cut itself short.
+   */
   middle?: ReactNode;
   /** A line always shown under the row: something the reader needs every time, such as what the row just decided. */
   hint?: ReactNode;
@@ -236,7 +243,9 @@ export function TextRow({
           // An empty field is then exactly as wide as its placeholder and reads left to right, so the caret stands before
           // the first letter of the placeholder rather than trailing after it, as it would in a field that is
           // right-aligned across the whole row. The whole stretch to its right still focuses it.
-          <span className="flex min-w-0 flex-1 cursor-text items-baseline justify-end gap-[6px]" onClick={(event) => event.target === event.currentTarget && field.current?.focus()}>
+          // Beside a `middle`, the field is as wide as its figure and the middle takes the rest (cutting itself short), so a
+          // long middle can never squeeze the figure out of its row.
+          <span className={cx('flex cursor-text items-baseline justify-end gap-[6px]', middle ? 'flex-none' : 'min-w-0 flex-1')} onClick={(event) => event.target === event.currentTarget && field.current?.focus()}>
             {prefix && prefixAlways && (
               onPrefix ? (
                 <button type="button" aria-label={prefixLabel} onClick={onPrefix} className={cx('ph-focus shrink-0 rounded text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', filled ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>

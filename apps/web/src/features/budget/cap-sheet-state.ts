@@ -39,6 +39,13 @@ export interface CapForm extends Shown {
   spread: boolean;
   /** The bill its amount and repeat were copied from, for the "Copied from the … bill" note; never a link. */
   copiedFrom: string | null;
+  /**
+   * Its sinking fund's account (0140), or null for None. Only an amount every few months with a Starts in keeps one; any
+   * other saves None.
+   */
+  fundAccountId: string | null;
+  /** The Sinking fund row was answered on the sheet: until then an amount copied from a bill that saves up shows that fund. */
+  fundPicked: boolean;
   /** Something was typed, picked or switched since the sheet opened. */
   touched: boolean;
   /** What was shown before the last switch, while nothing has been typed since: switching back gives it back exactly. */
@@ -46,7 +53,7 @@ export interface CapForm extends Shown {
 }
 
 /** One amount as it opens: a stored one as saved, or an empty one typed per month. */
-export function openLine(amount: Omit<BudgetAmountRow, 'monthMinor'> | undefined, currency: string, month: string, today: string = isoDate()): CapForm {
+export function openLine(amount: Omit<BudgetAmountRow, 'monthMinor' | 'fund' | 'fundRead' | 'fundPins'> & Partial<Pick<BudgetAmountRow, 'fund'>> | undefined, currency: string, month: string, today: string = isoDate()): CapForm {
   return {
     mode: amount?.share ? 'share' : 'amount',
     amount: !amount ? '' : amount.share ? formatBp(amount.share.bp) : bareFigure(amount.amountMinor, currency),
@@ -57,6 +64,8 @@ export function openLine(amount: Omit<BudgetAmountRow, 'monthMinor'> | undefined
     startsIn: amount?.startsIn ?? month,
     spread: amount?.frequency === 'months' && amount.startsIn === null,
     copiedFrom: amount?.copiedFromTemplateId ?? null,
+    fundAccountId: amount?.fund?.accountId ?? null,
+    fundPicked: false,
     touched: false,
     before: null,
   };
@@ -206,7 +215,10 @@ export function amountInputOf(form: CapForm, base: ShareBase, currency: string):
   const minor = parseMajor(form.amount, currency);
   const { frequency, every } = amountRepeatOf(form.frequency);
   if (frequency === 'weekly') return { ...kept, amountMinor: minor, frequency, every, ...(every !== null && every > 1 ? { startsOn: form.startsOn } : {}) };
-  if (frequency === 'months') return { ...kept, amountMinor: minor, frequency, every, startsIn: form.spread ? null : form.startsIn };
+  if (frequency === 'months') {
+    const fund = form.spread || !form.fundAccountId ? null : { accountId: form.fundAccountId };
+    return { ...kept, amountMinor: minor, frequency, every, startsIn: form.spread ? null : form.startsIn, fund };
+  }
   return { ...kept, amountMinor: minor, frequency };
 }
 
@@ -317,4 +329,12 @@ export function repeatWords(unit: AmountUnit): string {
   if (frequency === 'monthly') return 'every month';
   if (frequency === 'weekly') return every && every > 1 ? `every ${every} weeks` : 'every week';
   return every === 12 ? 'every year' : `every ${every} months`;
+}
+
+/** Whether the form's amount can take a sinking fund: an amount (not a %) every few months with its Starts in. */
+export const takesFund = (form: CapForm): boolean => !form.thisMonthOnly && form.mode === 'amount' && isMonthsUnit(form.frequency) && !form.spread;
+
+/** The fund chosen on the sheet: an account, or null for None. */
+export function setFund(form: CapForm, accountId: string | null): CapForm {
+  return { ...form, fundAccountId: accountId, fundPicked: true, touched: true };
 }

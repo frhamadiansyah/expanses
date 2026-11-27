@@ -2,7 +2,7 @@ import { closePurchase, openPurchase, purchaseRowOf } from './purchases';
 import { expect, type Page, test } from '@playwright/test';
 import { openRowPeek } from './receipt-peek';
 import { expectWalletFigure, openAccount, openSettings, openAccountHistory, openFace } from './accounts';
-import { openNewAsset, fillDay, pastPurchase } from './add-asset';
+import { openNewAsset, fillDay, notRecorded } from './add-asset';
 import { addPurchase, addTransaction, attachPhoto, chooseTo, chooseGoal, chooseInvestment, chooseTradeMoney, openBuyOrSell, openTradeMore, saveButton } from './add-transaction';
 import { cardPage, cardPointsPage, saveCardTerms, chooseCatalogueCard } from './card-section';
 import { openAssets, openDrawers } from './drawers';
@@ -23,10 +23,10 @@ async function addAccount(page: Page, name: string, type: string, balanceLabel: 
 async function addGold(page: Page) {
   await openNewAsset(page, 'Gold bullion');
   await page.getByLabel('Name', { exact: true }).fill('Antam gold bars');
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2026-03-09');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2026-03-09');
   await page.getByLabel('How much').fill('10');
-  await page.getByLabel('Total cost', { exact: true }).fill('18600000');
+  await page.getByLabel('Cost', { exact: true }).fill('18600000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   // The row is inside its kind's drawer, which the list opens shut.
   await openDrawers(page);

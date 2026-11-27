@@ -43,7 +43,7 @@ function PhoneSchedulePage() {
     <div className={SCREEN}>
       <PushedTitle
         title="Schedule"
-        back="Debt-free plan"
+        back="Debt-free"
         backTo="/net-worth/plan"
         actions={[{ key: 'show', label: 'Show', glyph: <SlidersHorizontal size={18} aria-hidden />, run: () => setChoosing(true), expanded: choosing }]}
       />

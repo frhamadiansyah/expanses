@@ -377,6 +377,8 @@ export interface AddHoldingInput {
    * buys are recorded on it after.
    */
   buy: Omit<RecordTradeInput, 'accountId' | 'kind'> | null;
+  /** Further purchases typed on the same form ("Add another purchase"), each recorded on the holding after `buy`. */
+  moreBuys?: readonly Omit<RecordTradeInput, 'accountId' | 'kind'>[];
 }
 
 export interface AddHoldingResult {
@@ -489,6 +491,7 @@ export function addHolding(database: Database, ws: WorkspaceContext, input: AddH
       accountId = holding.id;
     }
     const trade = input.buy ? await writeTradeTx(tx, ws, { ...input.buy, accountId, kind: 'buy' }, null) : null;
+    for (const more of input.moreBuys ?? []) await writeTradeTx(tx, ws, { ...more, accountId, kind: 'buy' }, null);
     return { accountId, securityId: security.id, brokerAccountId, created: existing === null, trade };
   });
 }

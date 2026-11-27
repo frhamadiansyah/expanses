@@ -233,7 +233,8 @@ test('Automatic works the pot out from the plan, hides Exclude bills, and lists 
   await expect(page.getByLabel('Pot each payday')).toHaveCount(0);
   await expect(page.getByTestId('payday-leave-out-bills')).toHaveCount(0);
   await expect(page.getByTestId('payday-leave-out-events')).toBeChecked();
-  await expect(page.getByText('Bills are taken off the pot up front.', { exact: false })).toBeVisible();
+  // No text outside the boxes (owner, 27 Nov 2026).
+  await expect(page.getByText('Bills are taken off the pot up front.', { exact: false })).toHaveCount(0);
   const takeHome = page.getByTestId('payday-pot-take-home');
   await expect(takeHome).toContainText(grouped(8_000_000));
   await expect(takeHome).toContainText("From last pay period's income");

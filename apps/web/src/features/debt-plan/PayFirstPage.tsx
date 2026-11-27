@@ -44,7 +44,7 @@ function PhonePayFirstPage() {
 
   return (
     <div className={SCREEN}>
-      <PushedTitle title="Pay first" back="Debt-free plan" backTo="/net-worth/plan" />
+      <PushedTitle title="Pay first" back="Debt-free" backTo="/net-worth/plan" />
       <ErrorBox error={error ?? saveError} />
       {model && (
         <>

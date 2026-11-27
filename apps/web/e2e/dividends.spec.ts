@@ -30,9 +30,9 @@ test('Dividends shows a year at today’s holdings, both yields and who pays it,
   await page.getByRole('button', { name: 'Add holding' }).click();
   await expect(page.getByRole('heading', { name: 'BBCA' })).toBeVisible();
 
-  // The Assets corner opens Income, where the dividends are read.
+  // The Assets corner opens Passive income, where the dividends are read.
   await page.goto('/net-worth/assets');
-  await page.getByRole('link', { name: 'Income', exact: true }).click();
+  await page.getByRole('link', { name: 'Passive income', exact: true }).click();
   const hero = page.getByTestId('dividends-year');
   await expect(hero).toContainText('50.000');
   await expect(hero).toContainText('a month');

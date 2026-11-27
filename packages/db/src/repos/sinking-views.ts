@@ -13,6 +13,8 @@ export function sinkingFactsOf(fund: Pick<SinkingFundRow, 'baseMonthlyMinor' | '
 
 export interface SinkingFundView extends SinkingFundRow {
   name: string;
+  /** The bill's category. */
+  categoryAccountId: string;
   /** The bill's amount, in the fund account's money (a fund is refused where the two differ). */
   targetMinor: number;
   currency: string;
@@ -23,6 +25,8 @@ export interface SinkingFundView extends SinkingFundRow {
   dueOn: string;
   /** What is set aside today. */
   savedMinor: number;
+  /** What was settled before this month: opening, extras and the months before it (core `SinkingProgress`). */
+  closedMinor: number;
   monthsDone: number;
   monthsTotal: number;
   /** Every begun month, oldest first. */
@@ -52,6 +56,7 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
     views.push({
       ...fund,
       name: bill.name,
+      categoryAccountId: bill.categoryAccountId,
       targetMinor: bill.amountMinor,
       currency: account.currency ?? ws.baseCurrency,
       accountName: account.name,

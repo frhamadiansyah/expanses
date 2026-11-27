@@ -1,3 +1,5 @@
+import { budgetFundColumnsExist } from './share-tables';
+import { parsePins, pinsText } from './budget-funds';
 import { amountOfLegacy, averageMonthlyMinor, type BudgetAmount, convertMinor, legacyOf, sameLegacy, isMonthStartDay, isoDate, isSupportedCurrency, monthPeriod, type MonthStartDay, periodMonthOf, uuidv7 } from '@expanses/core';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { inBook, type WorkspaceContext } from '../context';
@@ -396,6 +398,16 @@ export async function setBookBaseCurrency(database: Database, ws: WorkspaceConte
   const book = await bookOf(database, ws, bookId);
   const today = isoDate();
   if (book.baseCurrency === currency) return { rate: 1, onDate: today };
+  // A budget's sinking fund marks money in an account of the workspace's money (0140): never compared across two.
+  if (await budgetFundColumnsExist(database.db)) {
+    const [held] = await database.db.values<[string]>(sql`
+      SELECT c.name FROM budget_amounts a JOIN budgets b ON b.id = a.budget_id JOIN accounts c ON c.id = b.category_account_id
+      JOIN book_categories bc ON bc.category_account_id = b.category_account_id AND bc.book_id = ${bookId}
+      LEFT JOIN accounts f ON f.id = a.fund_account_id
+      WHERE a.fund_account_id IS NOT NULL AND a.fund_started_month IS NOT NULL AND coalesce(f.currency, ${ws.baseCurrency}) <> ${currency}
+      ORDER BY c.name LIMIT 1`);
+    if (held) throw new BookError('FUND_CURRENCY', `${held[0]} has a sinking fund in ${book.baseCurrency}: set it to None, or to an account in ${currency}, first`);
+  }
   const found = await findRate(database, book.baseCurrency, currency, today);
   if (!found) throw new BookError('NO_RATE', `No ${book.baseCurrency}→${currency} rate yet. Record one first.`);
   // Through convertMinor, so a currency with a different number of minor units lands on a whole figure.
@@ -506,6 +518,17 @@ export async function setBookBaseCurrency(database: Database, ws: WorkspaceConte
             converted.push(amountOf(row, amountMinor));
           }
           await tx.update(budgets).set({ amountMinor: Math.max(1, legacyOf(converted).amountMinor), updatedAt: now }).where(eq(budgets.id, cap.id));
+        }
+        // A budget's sinking fund (0140) is in the budget's money too: what it carried over and the months it kept move
+        // with the amounts, at the same rate, so a month already read reads the same in the new money.
+        if (await budgetFundColumnsExist(tx)) {
+          const funds = await tx.values<[string, number | null, string | null]>(sql`SELECT id, fund_opening_minor, fund_marks FROM budget_amounts WHERE budget_id = ${cap.id}`);
+          for (const [amountId, opening, marks] of funds) {
+            const pins = parsePins(marks);
+            if (!Number(opening ?? 0) && Object.keys(pins).length === 0) continue;
+            const moved = Object.fromEntries(Object.entries(pins).map(([month, pin]) => [month, { ...pin, markMinor: Math.max(0, into(pin.markMinor)) }]));
+            await tx.run(sql`UPDATE budget_amounts SET fund_opening_minor = ${Math.max(0, into(Number(opening ?? 0)))}, fund_marks = ${pinsText(moved)}, updated_at = ${now} WHERE id = ${amountId}`);
+          }
         }
       }
     }

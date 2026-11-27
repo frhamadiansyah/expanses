@@ -26,7 +26,7 @@ test('the sidebar’s Settings opens Settings, and each section shows its own ro
   await expect(page.getByTestId('desk-crumb')).toHaveText('Settings');
   await expect(sections(page).getByRole('button')).toHaveText(['Workspaces & sharing', 'Devices', 'Backup', 'Defaults', 'Categories', 'Activity', 'About']);
   // The places the sidebar holds are not repeated in Settings.
-  for (const place of ['Budget', 'Recurring', 'Events', 'Goals', 'Debt-free plan', 'Review', 'Calculators', 'Tax report', 'Import', 'Which card?']) {
+  for (const place of ['Budget', 'Recurring', 'Events', 'Goals', 'Debt-free', 'Review', 'Calculators', 'Tax report', 'Import', 'Which card?']) {
     await expect(page.getByTestId('settings-page').getByRole('link', { name: place, exact: true })).toHaveCount(0);
   }
 

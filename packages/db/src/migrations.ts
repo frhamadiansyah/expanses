@@ -136,6 +136,9 @@ import billWeekStops from '../migrations/0135_bill_week_stops.sql?raw';
 import untilPayday from '../migrations/0136_until_payday.sql?raw';
 import paydayPotSource from '../migrations/0137_payday_pot_source.sql?raw';
 import budgetAmounts from '../migrations/0138_budget_amounts.sql?raw';
+import coursesLessonsName from '../migrations/0139_courses_lessons_name.sql?raw';
+import budgetFunds from '../migrations/0140_budget_funds.sql?raw';
+import sinkingFundArchive from '../migrations/0141_sinking_fund_archive.sql?raw';
 import type { Database } from './database';
 import { dropSelfTriggers, installSelfCapture, selfCaptureOn } from './self/triggers';
 
@@ -283,6 +286,9 @@ export const MIGRATIONS: Migration[] = [
   { version: 136, name: 'until_payday', sql: untilPayday },
   { version: 137, name: 'payday_pot_source', sql: paydayPotSource },
   { version: 138, name: 'budget_amounts', sql: budgetAmounts },
+  { version: 139, name: 'courses_lessons_name', sql: coursesLessonsName },
+  { version: 140, name: 'budget_funds', sql: budgetFunds },
+  { version: 141, name: 'sinking_fund_archive', sql: sinkingFundArchive },
 ];
 
 /** The highest version this build of the app knows how to produce. */

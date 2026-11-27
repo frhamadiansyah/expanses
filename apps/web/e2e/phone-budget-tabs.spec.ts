@@ -44,7 +44,7 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
   const uncapped = page.getByTestId('uncapped-Personal care');
   await expect(uncapped.getByTestId('budget-figure')).toHaveText('80.000');
   await expect(uncapped).not.toContainText('Set');
-  await expect(page.getByText('Tap a category to set its budget.')).toBeVisible();
+  await expect(page.getByText('Tap a category to set its budget.')).toHaveCount(0);
   await uncapped.tap();
   // An uncapped category has nothing to remove and nothing to change for one month.
   const fresh = page.getByRole('dialog', { name: 'Personal care' });

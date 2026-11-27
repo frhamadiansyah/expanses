@@ -25,7 +25,7 @@ import { nextDateOf } from './YearlyBillsPage';
 import { repeatingNeeds } from './repeating-needs';
 import { PaySeveralSheet } from './PaySeveralSheet';
 import { PaySheet } from './PaySheet';
-import { useBillMoney, useMonthlyBills, useSinkingFunds, useYearlyBills } from './queries';
+import { useBillMoney, useMonthlyBills, useBillFunds, useYearlyBills } from './queries';
 import { type DueFee, useAnnualFees, useUpcomingFees } from '../cards/fee-due';
 import { FeeRow } from './FeeRow';
 import { Unconverted } from '../workspaces/Unconverted';
@@ -137,7 +137,7 @@ function PhoneRecurringPage() {
   // "Month starts on": which of a bill's months is this month's, and the month the summary names.
   const monthStart = useMonthStart();
   const yearly = useYearlyBills(today);
-  const funds = useSinkingFunds(today);
+  const funds = useBillFunds(today);
   const fees = useUpcomingFees(today);
   const annualFees = useAnnualFees(today);
   const plans = useInstallments();
@@ -235,7 +235,7 @@ function PhoneRecurringPage() {
   const convertFund = money?.converts ? money.convert : money?.convertForeign;
   const needs = repeatingNeeds(
     (yearly.data ?? []).map((bill) => ({ id: bill.id, amountMinor: bill.amountMinor, estimateMinor: bill.estimateMinor, currency: currencyOf(bill), dueOn: nextDateOf(bill) })),
-    (funds.data ?? []).map((fund) => ({ billId: fund.billId, monthlyMinor: fund.monthlyMinor })),
+    funds.map((fund) => ({ billId: fund.billId, monthlyMinor: fund.monthlyMinor })),
     today,
     readCurrency,
     convertFund && ((minor, from) => convertFund(minor, from, today)),

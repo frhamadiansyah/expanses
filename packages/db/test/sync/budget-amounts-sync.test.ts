@@ -19,11 +19,12 @@ const club = [
 ];
 
 async function asOlderSchema(d: Device) {
-  await d.database.execScript(`DROP TABLE budget_amounts; DELETE FROM schema_migrations WHERE version = 138;`);
+  await d.database.execScript(`DROP TABLE budget_amounts; DELETE FROM schema_migrations WHERE version IN (138, 140);`);
 }
 
 async function update(d: Device) {
-  expect(await migrate(d.database)).toEqual([138]);
+  // 0140 adds a fund's columns to the table 0138 makes, so the two run again together.
+  expect(await migrate(d.database)).toEqual([138, 140]);
   d.engine = new SyncEngine(d.database, d.transport, d.keys, undefined, { appVersion: BUILD, shareRecords: d.records });
 }
 

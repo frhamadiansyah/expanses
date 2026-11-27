@@ -29,3 +29,18 @@ export async function budgetAmountsExist(db: Db): Promise<boolean> {
   if (exists) amounts.set(db, true);
   return exists;
 }
+
+const funds = new WeakMap<Db, boolean>();
+
+/**
+ * Whether migration 0140 has run here: a budget amount's sinking fund (budget_amounts.fund_account_id and
+ * fund_started_month). Without it no budget has a fund. A yes is remembered per handle, as above.
+ */
+export async function budgetFundColumnsExist(db: Db): Promise<boolean> {
+  if (funds.get(db)) return true;
+  if (!(await budgetAmountsExist(db))) return false;
+  const rows = await db.values<[number]>(sql`SELECT 1 FROM pragma_table_info('budget_amounts') WHERE name = 'fund_account_id'`);
+  const exists = rows.length > 0;
+  if (exists) funds.set(db, true);
+  return exists;
+}

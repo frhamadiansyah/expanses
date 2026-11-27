@@ -91,7 +91,7 @@ export function DesktopDebtPlan({ view, month, period, debt }: { view: DeskView;
 
   return (
     <div className="min-h-dvh bg-[var(--ov-ground)]" data-testid="debt-plan-page" data-desk="true">
-      <DeskBar crumb="Debt-free plan" barRef={bar}>
+      <DeskBar crumb="Debt-free" barRef={bar}>
         {!none && <Seg label="View" value={view} onChange={(next) => void navigate({ to: VIEWS.find((v) => v.value === next)!.to })} options={VIEWS} />}
         {view === 'schedule' && !none && (
           <button type="button" className={PILL} aria-label="Show" aria-expanded={choosing} title="Which kinds the Schedule shows" onClick={() => setChoosing(true)}>
@@ -109,7 +109,7 @@ export function DesktopDebtPlan({ view, month, period, debt }: { view: DeskView;
         )}
       </DeskBar>
       <DeskNotices />
-      <DeskTitle title="Debt-free plan" line={model && !none ? <TitleLine model={model} /> : undefined} />
+      <DeskTitle title="Debt-free" line={model && !none ? <TitleLine model={model} /> : undefined} />
       <ErrorBox error={error ?? facts.error} />
       {none && (
         <div className="px-[32px] pt-[2px] pb-[32px]">

@@ -171,6 +171,9 @@ describe('the Categories table', () => {
       share: null,
       copiedFromTemplateId: null,
       monthMinor: amountMinor,
+      fund: null,
+      fundPins: {},
+      fundRead: null,
     });
     const several = stored('Health', 500_000, { amounts: [amount('a1', 250_000, 'monthly', null, null), amount('a2', 1_500_000, 'months', 6, '2026-01')] });
     const sixMonthly = stored('Gifts', 250_000, { amounts: [amount('a3', 1_500_000, 'months', 6, '2026-01')] });

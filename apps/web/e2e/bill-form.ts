@@ -40,3 +40,15 @@ export async function showMonthly(page: Page) {
   // The Monthly box keeps its shape with no bills too (owner, 22 Nov 2026): "No monthly bills yet" is inside it.
   await expect(page.getByTestId('bills-summary')).toBeVisible();
 }
+
+/**
+ * A sinking fund, chosen as a person does (owner, 27 Nov 2026): the Sinking fund row, then the account in its list —
+ * or None. The same row on a budget's sheet and a bill's settings; `scope` is the sheet when it is one.
+ */
+export async function pickSinkingFund(page: Page, account: string | null, scope: Page | import('@playwright/test').Locator = page) {
+  await scope.getByTestId('sinking-fund-row').getByRole('button').first().click();
+  const list = page.getByRole('dialog', { name: 'Sinking fund', exact: true });
+  await expect(list).toBeVisible();
+  await (account === null ? list.getByTestId('fund-none') : list.getByTestId(`fund-account-${account}`)).click();
+  await expect(list).toHaveCount(0);
+}

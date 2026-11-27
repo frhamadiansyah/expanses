@@ -31,7 +31,17 @@ export async function essentialSplitIn(
   from: string,
   to: string,
   /** `leaveOutNotMonthly`: Cashflow's own month, which leaves not-monthly bills out of its rings (see `categoryTotalsIn`). */
-  opts: { excludeEvents: boolean; paidAccountId?: string; leaveOutNotMonthly?: boolean; eventsApart?: boolean },
+  opts: {
+    excludeEvents: boolean;
+    paidAccountId?: string;
+    leaveOutNotMonthly?: boolean;
+    eventsApart?: boolean;
+    /**
+     * Rows added to the spending as they are (the Budget page's box): each sinking fund's month — its mark counted as
+     * spent, what it paid left out (`BudgetSheetResult.fundRows`) — so the box reads the month as the caps above it do.
+     */
+    fundRows?: readonly { accountId: string; amountBaseMinor: number }[];
+  },
 ): Promise<EssentialSplitResult> {
   const read = { excludeEvents: opts.excludeEvents, billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly };
   const apart = opts.eventsApart === true && opts.excludeEvents;
@@ -49,7 +59,7 @@ export async function essentialSplitIn(
   return {
     split: essentialSplit({
       incomeMinor: income.rows.reduce((sum, row) => sum + row.amountBaseMinor, 0),
-      spending: spending.rows,
+      spending: opts.fundRows?.length ? [...spending.rows, ...opts.fundRows] : spending.rows,
       needs,
       apartMinor: (events?.events ?? []).reduce((sum, event) => sum + event.amountMinor, 0),
     }),

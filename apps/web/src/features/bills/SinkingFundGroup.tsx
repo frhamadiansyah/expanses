@@ -1,45 +1,70 @@
 import { formatMinor, groupTypedAmount, isoDate, parseGroupedMajor, sinkingExtraPreview, sinkingHistory } from '@expanses/core';
-import { fundRoom, fundShortMessage, putInSinkingExtra, type SinkingFundView, sinkingFactsOf } from '@expanses/db';
+import { type BudgetFundClaim, fundRoom, fundShortMessage, putInSinkingExtra, type SinkingFundView, sinkingFactsOf } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { useInvalidateAll } from '../../lib/queries';
-import { ErrorBox, Money } from '../../ui';
-import { InsetGroup, InsetRow, ProgressBar, ReadOnlyRow, SwitchRow, TextRow } from '../../ui/native';
+import { ErrorBox } from '../../ui';
+import { InsetGroup, InsetRow, ReadOnlyRow, TextRow } from '../../ui/native';
+import { FundProgressRow } from '../funds/FundRows';
+import { fundProgressWords } from '../funds/fund-words';
+import { useSetAsideView } from '../goals/queries';
 
 /**
- * A yearly bill's sinking fund on its page: what is saved, the monthly figure, where it is set aside, the history of
- * every month and every amount put in, and a way to put in more.
+ * A bill's sinking fund on its page (owner, 27 Nov 2026, mockup "Sinking funds"): three rows. The fund — the account it is
+ * set aside in, its bar (green what is saved, red what the account is missing) and "X of Y · Z a month · paid in Month",
+ * opening the account — then History, then Put in extra.
  */
 export function SinkingFundGroup({ fund }: { fund: SinkingFundView }) {
   const [adding, setAdding] = useState(false);
+  const navigate = useNavigate();
   const { currency } = fund;
   const entries = sinkingHistory(sinkingFactsOf(fund), fund.targetMinor, fund.dueMonth, isoDate()).length;
+  const share = useSetAsideView(fund.accountId).data?.funds.find((each) => each.billId === fund.billId);
+  const covered = share?.coveredMinor ?? fund.savedMinor;
+  const short = share?.shortMinor ?? 0;
   return (
     <>
       <InsetGroup header="Sinking fund">
-        <InsetRow
+        <FundProgressRow
           testId="sinking-saved"
-          title="Saved"
-          subtitle={
-            <>
-              <ProgressBar currentMinor={fund.savedMinor} targetMinor={fund.targetMinor} label="Saved so far" className="mt-[6px] mb-[6px]" />
-              <span className="tabular">
-                <Money minor={fund.savedMinor} currency={currency} tone="none" /> of <Money minor={fund.targetMinor} currency={currency} tone="none" /> · {fund.monthsDone} of{' '}
-                {fund.monthsTotal} months
-              </span>
-            </>
-          }
-          chevron={false}
+          title={fund.accountName}
+          words={fundProgressWords(fund.savedMinor, fund.targetMinor, fund.dueMonth, currency, fund.monthlyMinor)}
+          coveredMinor={covered}
+          shortMinor={short}
+          targetMinor={fund.targetMinor}
+          onClick={() => void navigate({ to: '/accounts/$accountId', params: { accountId: fund.accountId } })}
         />
-        <ReadOnlyRow label="Each month" value={formatMinor(fund.monthlyMinor, currency)} testId="sinking-monthly" />
-        <ReadOnlyRow label="Set aside in" value={fund.accountName} />
         <InsetRow testId="sinking-history" title="History" value={`${entries} ${entries === 1 ? 'entry' : 'entries'}`} to="/bills/$billId/fund-history" params={{ billId: fund.billId }} />
         <InsetRow action title={<span className="text-[var(--ph-ink)]">Put in extra</span>} label="Put in extra" onClick={() => setAdding(true)} />
       </InsetGroup>
       {adding && <PutInExtraSheet fund={fund} onClose={() => setAdding(false)} />}
     </>
+  );
+}
+
+/**
+ * A bill whose fund its budget owns (one fund per cost, owner 27 Nov 2026): the same fund row — the account, its bar and
+ * "X of Y · Z a month · paid in Month", opening the account. A budget's fund keeps no History or extras of its own: what
+ * it marks is worked out each month, and it shows on Budget.
+ */
+export function BudgetFundGroup({ claim, accountName }: { claim: BudgetFundClaim; accountName: string }) {
+  const navigate = useNavigate();
+  const share = useSetAsideView(claim.accountId).data?.funds.find((each) => each.key === claim.amountId);
+  return (
+    <InsetGroup header="Sinking fund">
+      <FundProgressRow
+        testId="sinking-saved"
+        title={accountName}
+        words={fundProgressWords(claim.heldMinor, claim.targetMinor, claim.paidInMonth, claim.currency, claim.monthlyMinor)}
+        coveredMinor={share?.coveredMinor ?? claim.heldMinor}
+        shortMinor={share?.shortMinor ?? 0}
+        targetMinor={claim.targetMinor}
+        onClick={() => void navigate({ to: '/accounts/$accountId', params: { accountId: claim.accountId } })}
+      />
+    </InsetGroup>
   );
 }
 
@@ -49,7 +74,8 @@ function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: ()
   const today = isoDate();
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(today);
-  const [keep, setKeep] = useState(false);
+  // Each month is worked out only (owner, 27 Nov 2026): an extra always works it out again.
+  const keep = false;
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -107,9 +133,6 @@ function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: ()
             valueTone="ink"
             chevron={false}
           />
-        </InsetGroup>
-        <InsetGroup>
-          <SwitchRow label={`Keep each month at ${formatMinor(after.wasMonthlyMinor, fund.currency)}`} checked={keep} onChange={setKeep} />
         </InsetGroup>
         {short && (
           <p className="rounded-lg bg-[var(--ph-alarm-panel)] px-3 py-2 text-sm text-[var(--ph-alarm-ink)]" role="alert" data-testid="extra-short">

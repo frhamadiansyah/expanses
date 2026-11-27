@@ -7,7 +7,7 @@ import { useApp } from '../../app/context';
 import { usePhone, useSideways } from '../../app/use-phone';
 import { DesktopNetWorth } from './DesktopNetWorth';
 import { Empty, ErrorBox, Money, cx } from '../../ui';
-import { type CornerAction, Drawer, Hero, InsetGroup, InsetRow, LargeTitle, Panel, PanelHeader, PHONE_WIDTH, SCREEN, SegmentedControl, useDrawers, iconCentre, type TreePlace } from '../../ui/native';
+import { CHILD_ROW, type CornerAction, Drawer, Hero, InsetGroup, InsetRow, LargeTitle, Panel, PanelHeader, PHONE_WIDTH, SCREEN, SegmentedControl, useDrawers, iconCentre, type TreePlace } from '../../ui/native';
 import { assetKindTile, assetSectionTile, debtKindTile } from '../ownables/catalogue-view';
 import type { BarMonth } from './bar-chart';
 import { NetWorthBars } from './NetWorthBars';
@@ -19,11 +19,12 @@ import { memberName, useAssetProfiles, useAssetValues, useJointSheet, useNetWort
 import { buyChoices } from '../transactions/buy-in-form';
 import { figureOf, jointSeries, ownerRing, receivedPocketAccounts, sheetOwnerOf } from './joint-rows';
 import { withCustodianNames } from '../../lib/account-name';
+import { useScrollMemory } from '../../lib/page-memory';
 import { isMoneyAccount, useAccounts } from '../../lib/queries';
 import { useActiveNetWorthGroup } from '../sharing/net-worth-queries';
 import { keepLastFigures, lastFigures } from './last-figures';
 import { accountDestination, type AccountDestination } from '../accounts/destination';
-import { foldPockets, type ShownSheetRow } from './overview-rows';
+import { foldPockets, shownSections, type ShownSheetRow } from './overview-rows';
 
 const MONTH_LABEL = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short' });
 
@@ -265,6 +266,8 @@ function sheetLine(row: SheetRow, currency: string, icon: ReactNode, owner: RowO
       subtitle={row.note ?? undefined}
       depth={depth}
       tree={tree}
+      // An account under its open kind: a line above it, the first one's under the kind, from where its name starts.
+      position={CHILD_ROW}
       value={
         (row as ShownSheetRow).approx ? (
           <>
@@ -317,7 +320,9 @@ function fold(
         label={drawer.label}
         figure={<SheetFigure minor={figureOf(drawer.totalMinor, drawer.rows.map((row) => row.accountId), unrated)} currency={currency} />}
         open={shown}
-        separator={index > 0}
+        // A kind under an open section is its child: a line above each, the first too, from where its name starts.
+        // A kind at the top (what is owed) is a parent itself, its line between it and the one before it as wide as ever.
+        separator={depth > 0 ? 'name' : index > 0}
         depth={depth}
         testId={`type-drawer-${key}`}
         onToggle={() => onToggle(key)}
@@ -504,7 +509,9 @@ function PhoneNetWorth() {
    * Which drawers are open, by `group:kind`, and shut to begin with: the point of folding a page of account names away
    * is that what you have reads as a handful of types, and a drawer that opens itself is that answer hidden again.
    */
-  const drawers = useDrawers();
+  const drawers = useDrawers([], 'networth:drawers');
+  // Back from a row's own page puts the sheet where it was left: the drawers above, and the place on the page.
+  useScrollMemory('networth', !holding && Boolean(accounts.data));
   const openDrawers = drawers.open;
   const toggleDrawer = drawers.toggle;
   /*
@@ -725,7 +732,7 @@ function PhoneNetWorth() {
         <div className="grid gap-x-[18px] md:grid-cols-2">
           <SheetColumn
             title="Assets"
-            groups={foldPockets(sheet.assetGroups, accounts.data ?? [], ws.baseCurrency, theirPockets.pockets)}
+            groups={shownSections(foldPockets(sheet.assetGroups, accounts.data ?? [], ws.baseCurrency, theirPockets.pockets), unrated)}
             currency={ws.baseCurrency}
             kindOf={assetKind}
             tileOf={(section, kind) => (kind === null ? assetSectionTile(section) : assetKindTile(section, kind))}

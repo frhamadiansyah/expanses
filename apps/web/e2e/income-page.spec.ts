@@ -32,7 +32,7 @@ test('Income keeps to dividends; All trades, off Assets, reads the year’s real
 
   // Income: no trade figures and no trades — gold and a bond without coupon terms pay nothing it can read.
   await page.goto(INCOME);
-  await expect(page.getByRole('heading', { name: 'Income' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Passive income' })).toBeVisible();
   await expect(page.getByText('Realized this year')).toHaveCount(0);
   await expect(page.getByText('Income this year')).toHaveCount(0);
   await expect(page.getByTestId('trade-history')).toHaveCount(0);

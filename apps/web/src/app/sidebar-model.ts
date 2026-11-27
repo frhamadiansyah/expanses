@@ -67,7 +67,7 @@ export const SIDEBAR_GROUPS: readonly SidebarGroup[] = [
     items: [
       { to: '/goals', label: 'Goals', icon: Flag },
       { to: '/events', label: 'Events', icon: CalendarRange },
-      { to: '/net-worth/plan', label: 'Debt-free plan', icon: Target, badge: 'late' },
+      { to: '/net-worth/plan', label: 'Debt-free', icon: Target, badge: 'late' },
     ],
   },
 ];
@@ -105,7 +105,7 @@ export const MOVED: Readonly<Record<string, string>> = {
   '/goals': 'Goals',
   '/categories': 'Settings',
   '/net-worth': 'Net worth',
-  '/net-worth/plan': 'Debt-free plan',
+  '/net-worth/plan': 'Debt-free',
   '/review': 'Review',
   '/calculators': 'Tools',
   '/tax-report': 'Tools',

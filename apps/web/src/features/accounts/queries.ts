@@ -40,6 +40,24 @@ export function useOpeningDay(account: { id: string; createdAt?: string | null }
   return counted.data[account.id] ?? (account.createdAt ? account.createdAt.slice(0, 10) : null);
 }
 
+/**
+ * `useOpeningDay` for several accounts at once — Add asset's purchases each name their own. `ready` is false until
+ * every day can be read, so a screen does not decide a purchase is not past while the days are still loading.
+ */
+export function useOpeningDays(list: readonly ({ id: string; createdAt?: string | null } | undefined)[]): {
+  ready: boolean;
+  of: (account: { id: string; createdAt?: string | null }) => string | null;
+} {
+  const ids = [...new Set(list.flatMap((account) => (account ? [account.id] : [])))];
+  const openings = useOpenings(ids);
+  const counted = useCountedFrom();
+  const ready = openings.isSuccess && counted.isSuccess;
+  return {
+    ready,
+    of: (account) => openings.data?.[account.id]?.occurredOn ?? (ready ? (counted.data[account.id] ?? (account.createdAt ? account.createdAt.slice(0, 10) : null)) : null),
+  };
+}
+
 /** How many rows an account's page lists under Recent; See all opens the rest in the ledger. */
 export const RECENT_LIMIT = 5;
 
