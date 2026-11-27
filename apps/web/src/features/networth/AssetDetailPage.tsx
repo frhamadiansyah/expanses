@@ -248,7 +248,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
     : [];
   const tiles: Tile[] = priced
     ? pricedTileList.map((tile) =>
-        tile.label === priceLabel
+        tile.label === priceLabel && saidPrice
           ? { ...tile, info: tile.info ? `${saidPrice}. ${tile.info}` : saidPrice }
           : tile,
       )
@@ -529,11 +529,14 @@ function AssetBody({ value }: { value: AssetValueRow }) {
       <ActionButtons actions={actions} />
 
       {/* With a price, its source and day are behind the price figure's ⓘ; with none yet there is no figure to hang it on. */}
-      {priced && !latestPrice && (
+      {/* With no price and nothing failed there are no words (owner, 28 Nov 2026): only ↻, for a holding that fetches. */}
+      {priced && !latestPrice && (saidPrice || fetcher) && (
         <div className="-mt-[6px] mb-[18px] flex items-center justify-between gap-2 px-[6px] md:max-w-2xl">
-          <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="price-line">
-            {saidPrice}
-          </p>
+          {saidPrice && (
+            <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="price-line">
+              {saidPrice}
+            </p>
+          )}
           {/* Only a holding that follows a fetched price can fetch one; a typed-only holding has nothing to refresh. */}
           {fetcher && (
             <button
@@ -541,7 +544,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
               aria-label={fetcher.label}
               disabled={fetcher.state === 'fetching'}
               onClick={fetcher.run}
-              className="ph-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ph-surface)] text-[var(--ph-tint)] disabled:opacity-40"
+              className="ph-focus ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ph-surface)] text-[var(--ph-tint)] disabled:opacity-40"
             >
               <RotateCw size={14} aria-hidden className={fetcher.state === 'fetching' ? 'animate-spin' : undefined} />
             </button>

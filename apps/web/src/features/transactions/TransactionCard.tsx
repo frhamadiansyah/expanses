@@ -564,7 +564,12 @@ function CardBody({
   const purchaseMoney = byId.get(purchase.moneyId);
   // Buy is paid with what a purchase may be paid with, cards included; Sell's money lands in a bank or cash account.
   const tradeMoneyOptions: PaymentOption[] = tradeMoneyChoices(accounts, purchase.mode, purchase.moneyId, listedIds);
-  const purchaseCurrency = byId.get(purchase.accountId)?.currency ?? ws.baseCurrency;
+  /*
+   * The holding's currency once one is chosen. Before that, the paying or receiving account's (owner, 28 Nov 2026: a USD
+   * account Paid with still showed rupiah), so a USD payer reads in USD alone and no "Charged in" row is asked for.
+   */
+  const purchaseHolding = byId.get(purchase.accountId);
+  const purchaseCurrency = purchaseHolding ? (purchaseHolding.currency ?? ws.baseCurrency) : (purchaseMoney?.currency ?? ws.baseCurrency);
   // The paying or receiving account's currency; with none chosen yet, the holding's own (nothing crosses).
   const purchaseCashCurrency = purchaseMoney ? (purchaseMoney.currency ?? ws.baseCurrency) : purchaseCurrency;
   const purchaseNeeds = tradeRateNeeds(purchaseCurrency, purchaseCashCurrency, ws.baseCurrency);

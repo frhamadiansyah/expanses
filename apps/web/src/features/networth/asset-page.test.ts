@@ -125,7 +125,10 @@ describe('the price line', () => {
     expect(priceLine({ latest: { onDate: '2026-09-28', source: 'world' }, fetches: true, failed: true, today })).toBe('World price (XAU) · 28 Sep 2026 · ↻ to try again');
     // A holding that takes only typed prices never fetches, so it never offers to try again.
     expect(priceLine({ latest: { onDate: '2026-09-28', source: 'manual' }, fetches: false, failed: true, today })).toBe('Typed · 28 Sep 2026');
-    expect(priceLine({ latest: null, fetches: false, failed: false, today })).toBe('No price yet, so it is valued at what was paid');
+    // No price and nothing failed: no line at all.
+    expect(priceLine({ latest: null, fetches: false, failed: false, today })).toBe('');
+    expect(priceLine({ latest: null, fetches: true, failed: false, today })).toBe('');
+    expect(priceLine({ latest: null, fetches: true, failed: true, today })).toBe('No price yet · ↻ to try again');
   });
 });
 

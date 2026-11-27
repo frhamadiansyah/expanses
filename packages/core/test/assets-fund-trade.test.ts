@@ -79,4 +79,45 @@ describe('what else a fund’s sheet needs', () => {
     expect(groupTypedAmount('50.000,00', 'USD')).toBe('50.000,00');
     expect(groupTypedAmount('50.000,5', 'USD')).toBe('50.000,5');
   });
+
+  it('reads a typed dot as the decimal mark in a currency with cents, unless three digits follow it', () => {
+    // An English keypad offers only a dot: typed one key at a time, the dot turns into the comma at once.
+    expect(groupTypedAmount('612.', 'USD')).toBe('612,');
+    expect(groupTypedAmount('612,4', 'USD')).toBe('612,4');
+    expect(groupTypedAmount('612,48', 'USD')).toBe('612,48');
+    // Pasted whole.
+    expect(groupTypedAmount('612.48', 'USD')).toBe('612,48');
+    expect(groupTypedAmount('612.4', 'USD')).toBe('612,4');
+    expect(groupTypedAmount('4321.7', 'USD')).toBe('4.321,7');
+    expect(groupTypedAmount('4.321.7', 'USD')).toBe('4.321,7');
+    expect(groupTypedAmount('4,321.75', 'USD')).toBe('4.321,75');
+    expect(groupTypedAmount('$ 73.06', 'USD')).toBe('73,06');
+    // Three digits after a dot are a thousands group, as the field writes them.
+    expect(groupTypedAmount('4.321', 'USD')).toBe('4.321');
+    expect(groupTypedAmount('4.3217', 'USD')).toBe('43.217');
+    expect(groupTypedAmount('4.321.', 'USD')).toBe('4.321,');
+    // No more cents than the currency has.
+    expect(groupTypedAmount('612,489', 'USD')).toBe('612,48');
+    // A dot typed after the comma adds nothing.
+    expect(groupTypedAmount('612,4.', 'USD')).toBe('612,4');
+    // A three-decimal currency: three digits after a dot still group.
+    expect(groupTypedAmount('5.25', 'KWD')).toBe('5,25');
+    expect(groupTypedAmount('5.250', 'KWD')).toBe('5.250');
+    // A currency without cents is as it was: a dot only groups.
+    expect(groupTypedAmount('612.48', 'IDR')).toBe('61.248');
+    expect(groupTypedAmount('612.', 'IDR')).toBe('612');
+  });
+
+  it('never makes a decimal out of a dot when characters were only taken away', () => {
+    // The last 1 of "7.531" deleted: 753, not 7,53.
+    expect(groupTypedAmount('7.53', 'USD', '7.531')).toBe('753');
+    expect(groupTypedAmount('17.531.46', 'USD', '17.531.462')).toBe('1.753.146');
+    // A digit taken from the middle.
+    expect(groupTypedAmount('7.31', 'USD', '7.531')).toBe('731');
+    // Cents deleted keep their comma.
+    expect(groupTypedAmount('7.531,4', 'USD', '7.531,46')).toBe('7.531,4');
+    // Typing more is not deleting: the dot just typed is still the decimal mark.
+    expect(groupTypedAmount('753.', 'USD', '753')).toBe('753,');
+    expect(groupTypedAmount('7.53', 'USD', '7.5')).toBe('7,53');
+  });
 });

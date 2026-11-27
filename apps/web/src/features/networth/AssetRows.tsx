@@ -208,7 +208,7 @@ export function MoneyRow({
               value={value}
               onChange={(e) => {
                 const typed = e.target.value;
-                const grouped = groupTypedAmount(typed, currency);
+                const grouped = groupTypedAmount(typed, currency, value);
                 onChange(typed.trim().startsWith('-') ? `-${grouped}` : grouped);
               }}
               inputMode="decimal"

@@ -74,20 +74,48 @@ export function fundNavText(priceMicro: number, currency: string): string {
 }
 
 /**
- * A money amount as it is being typed, grouped in id-ID as it goes: digits, a dot every three, and — for a currency
+ * A money amount as it is being typed, grouped in id-ID as it goes: digits, a dot every three and — for a currency
  * with cents — one decimal comma with no more digits after it than the currency has. "1000000" is "1.000.000".
  * In a currency without cents, a trailing ",00" or ",0" is zero cents and is dropped.
+ *
+ * In a currency with cents the decimal mark is the last comma or dot typed (owner, 28 Nov 2026: an English keypad
+ * offers only a dot, so "998.37" became 998). A comma always is one. A dot is one when no more digits follow it than
+ * the currency has — but never exactly three, which is what follows a thousands dot: "1.234" stays one thousand two
+ * hundred and thirty-four, while "998.", "998.37" and "1.234.5" are decimals. The text given back always writes the
+ * decimal with a comma, as every amount field does, so "1234.5" is "1.234,5".
+ *
+ * `previous` is the field's text before this change. A change that only took characters away never turns a dot into
+ * the decimal mark: deleting the 4 of "1.234" is 123, not 1,23.
  */
-export function groupTypedAmount(raw: string, currency: string): string {
+export function groupTypedAmount(raw: string, currency: string, previous?: string): string {
   const { exponent } = currencyInfo(currency);
   // A currency with no cents: a figure pasted with its zero cents ("50.000,00") keeps its whole units, rather than
   // the noughts joining them (5.000.000). Only noughts, one or two of them, after the last comma: "50,000" pasted
   // with an English thousands comma is still fifty thousand.
   const typed = exponent === 0 ? raw.replace(/,0{1,2}$/, '') : raw;
-  const comma = exponent > 0 ? typed.indexOf(',') : -1;
-  const whole = (comma >= 0 ? typed.slice(0, comma) : typed).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const mark = exponent > 0 ? decimalMarkAt(typed, exponent, previous !== undefined && onlyDeleted(previous, typed)) : -1;
+  const whole = (mark >= 0 ? typed.slice(0, mark) : typed).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  if (comma < 0) return grouped;
-  const cents = typed.slice(comma + 1).replace(/\D/g, '').slice(0, exponent);
+  if (mark < 0) return grouped;
+  const cents = typed.slice(mark + 1).replace(/\D/g, '').slice(0, exponent);
   return `${grouped || '0'},${cents}`;
+}
+
+/** Where the decimal mark of a typed amount in a currency with cents stands, or -1 for none (`groupTypedAmount`). */
+function decimalMarkAt(typed: string, exponent: number, deleting: boolean): number {
+  const comma = typed.lastIndexOf(',');
+  const dot = typed.lastIndexOf('.');
+  if (dot < comma || deleting) return comma;
+  const after = typed.slice(dot + 1).replace(/\D/g, '').length;
+  // A dot typed just now, with nothing after it yet: the decimal mark, unless a comma already is one ("12,5." is 12,5).
+  if (after === 0) return comma >= 0 ? comma : dot;
+  return after <= exponent && after !== 3 ? dot : comma;
+}
+
+/** Whether `next` is `previous` with some characters taken out of one place and nothing put in. */
+function onlyDeleted(previous: string, next: string): boolean {
+  if (next.length >= previous.length) return false;
+  let same = 0;
+  while (same < next.length && next[same] === previous[same]) same += 1;
+  return previous.endsWith(next.slice(same));
 }

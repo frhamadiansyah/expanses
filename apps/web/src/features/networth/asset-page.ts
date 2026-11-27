@@ -215,7 +215,8 @@ export function tradeLine(
 /**
  * Where the price came from and the day it is for, behind the price figure's ⓘ: a world price, a Yahoo Finance close
  * and an IDX closing price say so by name; a price typed on the page, or a security's, is "Typed". A holding that
- * fetches its price (`fetches`) and failed today adds the quiet way to try again.
+ * fetches its price (`fetches`) and failed today adds the quiet way to try again. With no price yet and nothing that
+ * failed there is no line at all, '' (owner, 28 Nov 2026).
  */
 export function priceLine(o: {
   latest: { onDate: string; source: PriceSource } | null;
@@ -223,7 +224,7 @@ export function priceLine(o: {
   failed: boolean;
   today: string;
 }): string {
-  if (!o.latest) return o.fetches && o.failed ? 'No price yet · ↻ to try again' : 'No price yet, so it is valued at what was paid';
+  if (!o.latest) return o.fetches && o.failed ? 'No price yet · ↻ to try again' : '';
   const said = `${SOURCE_LABELS[o.latest.source]} · ${dayLabel(o.latest.onDate)}`;
   return o.fetches && o.failed && o.latest.onDate < o.today ? `${said} · ↻ to try again` : said;
 }

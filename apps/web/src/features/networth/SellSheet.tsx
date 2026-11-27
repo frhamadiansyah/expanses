@@ -91,7 +91,7 @@ export function SellSheet({
         <TextRow
           label="Sold for"
           value={draft.soldFor}
-          onChange={(e) => set({ soldFor: groupTypedAmount(e.target.value, currency) })}
+          onChange={(e) => set({ soldFor: groupTypedAmount(e.target.value, currency, draft.soldFor) })}
           inputMode="numeric"
           placeholder="Amount"
         />
@@ -118,7 +118,7 @@ export function SellSheet({
           info="Agent commission, notary and tax, taken off what is received"
         />
         {costsOpen ? (
-          <AmountRow label="Costs" value={draft.costs} onChange={(e) => set({ costs: groupTypedAmount(e.target.value, currency) })} inputMode="numeric" placeholder="None" />
+          <AmountRow label="Costs" value={draft.costs} onChange={(e) => set({ costs: groupTypedAmount(e.target.value, currency, draft.costs) })} inputMode="numeric" placeholder="None" />
         ) : null}
         {(goals.data ?? []).length > 0 ? <PickerRow label="Goal" value={goalName} onOpen={() => setChoosingGoal(true)} /> : null}
       </InsetGroup>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupedMajorString, groupTypedAmount, minorToMajorString, parseGroupedMajor } from '../src';
+import { groupedMajorString, groupTypedAmount, minorToMajorString, parseGroupedMajor, parseMajor } from '../src';
 
 describe('groupedMajorString', () => {
   it('groups a currency without cents', () => {
@@ -43,6 +43,12 @@ describe('parseGroupedMajor', () => {
     expect(parseGroupedMajor(groupTypedAmount('25000000', 'IDR'), 'IDR')).toBe(25000000);
     expect(parseGroupedMajor(groupTypedAmount('1234,5', 'USD'), 'USD')).toBe(123450);
     expect(parseGroupedMajor(groupTypedAmount('1234', 'KWD'), 'KWD')).toBe(1234000);
+    // A dot typed as the decimal mark on an English keypad.
+    expect(parseGroupedMajor(groupTypedAmount('612.48', 'USD'), 'USD')).toBe(61248);
+    expect(parseGroupedMajor(groupTypedAmount('4321.7', 'USD'), 'USD')).toBe(432170);
+    expect(parseGroupedMajor(groupTypedAmount('612.', 'USD'), 'USD')).toBe(61200);
+    expect(parseMajor(groupTypedAmount('612.48', 'USD'), 'USD')).toBe(61248);
+    expect(parseMajor(groupTypedAmount('4321.7', 'USD'), 'USD')).toBe(432170);
   });
   it('keeps a minus sign for the caller to refuse', () => {
     expect(parseGroupedMajor('-1.500', 'IDR')).toBe(-1500);
