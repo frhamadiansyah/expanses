@@ -46,6 +46,11 @@ export interface BudgetGroup {
    * and nothing to fold.
    */
   single: boolean;
+  /**
+   * The root has a budget of its own: its row is the group's head, with a fold column when budgets sit under it (3b,
+   * owner 27 Nov 2026). Without one the group is headed by the plain grey heading.
+   */
+  own: boolean;
   /** Every budgeted line under the root, in the tree's order — the root's own budget first, when it has one. */
   lines: BudgetLine[];
   /**
@@ -71,7 +76,8 @@ export function budgetGroups(lines: readonly BudgetLine[], budgeted: (line: Budg
     };
     walk(root, false);
     if (inside.length === 0) return [];
-    return [{ root, single: inside.length === 1 && inside[0]!.id === root.id, lines: inside, outer }];
+    const own = inside[0]!.id === root.id;
+    return [{ root, single: own && inside.length === 1, own, lines: inside, outer }];
   });
 }
 

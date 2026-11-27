@@ -49,6 +49,8 @@ describe('the budget tree order', () => {
     expect(ids(group!.lines)).toEqual(['Utilities', 'Electricity token']);
     // Electricity token's budget is inside Utilities': only Utilities is added up.
     expect(ids(group!.outer)).toEqual(['Utilities']);
+    // Household has no budget of its own: it keeps the grey heading.
+    expect(group!.own).toBe(false);
   });
 });
 
@@ -57,13 +59,16 @@ describe('a parent with a budget of its own', () => {
     const own = line('Food & beverage', 0, 2_000_000, [line('Groceries', 850_000, null)]);
     const [group] = budgetGroups([own], capped, new Map());
     expect(group!.single).toBe(true);
+    expect(group!.own).toBe(true);
     expect(ids(group!.lines)).toEqual(['Food & beverage']);
   });
 
-  it('with budgets under it, leads its group and is the only one added up when folded', () => {
+  it('with budgets under it, is the head of its group (3b), its name once, and the only one added up when folded', () => {
     const own = line('Food & beverage', 0, 2_000_000, [line('Groceries', 1_250_000, 1_500_000), line('Restaurants', 300_000, null)]);
     const [group] = budgetGroups([own], capped, new Map());
     expect(group!.single).toBe(false);
+    // Its own row heads the group; no grey heading draws the name a second time.
+    expect(group!.own).toBe(true);
     expect(ids(group!.lines)).toEqual(['Food & beverage', 'Groceries']);
     expect(ids(group!.outer)).toEqual(['Food & beverage']);
     // The parent's own figure once: 2.000.000 budgeted, 1.550.000 spent (Groceries and Restaurants both inside it).
