@@ -33,20 +33,34 @@ export interface GoalShare {
   borrowedShortMinor: number;
 }
 
-/** A yearly bill's sinking fund promised on an account (0101). Not a goal: it cannot be borrowed from or drawn on. */
+/**
+ * A sinking fund promised on an account: a bill's (0101) or a budget's (0140). Not a goal: it cannot be borrowed from or
+ * drawn on.
+ */
 export interface FundClaim {
-  /** The bill's id. */
-  billId: string;
+  /** What the fund belongs to, unique on the account: the bill's id, or the budget amount's id. */
+  key: string;
+  /** The bill's id, for a bill's fund; null for a budget's. */
+  billId: string | null;
+  /** The budget's category, for a budget's fund. */
+  categoryId?: string | null;
   name: string;
   promisedMinor: number;
+  /** What the fund saves for, and the month it is paid in (YYYY-MM): the account page's "X of Y · paid in Month". */
+  targetMinor?: number;
+  dueMonth?: string;
 }
 
 export interface FundShare {
-  billId: string;
+  key: string;
+  billId: string | null;
+  categoryId: string | null;
   name: string;
   promisedMinor: number;
   coveredMinor: number;
   shortMinor: number;
+  targetMinor: number;
+  dueMonth: string | null;
 }
 
 export type SetAsideState = 'none' | 'covered' | 'short';
@@ -89,7 +103,7 @@ export function setAsideOn(
   let fundsLeft = Math.min(shortMinor, fundsMinor);
   for (const claim of [...liveFunds].reverse()) {
     const take = Math.min(fundsLeft, claim.promisedMinor);
-    fundShort.set(claim.billId, take);
+    fundShort.set(claim.key, take);
     fundsLeft -= take;
   }
   const byPriority = [...live].sort((a, b) => a.rank - b.rank || a.goalId.localeCompare(b.goalId));
@@ -137,12 +151,17 @@ export function setAsideOn(
       shortMinor: short.get(claim.goalId) ?? 0,
       borrowedShortMinor: borrowed.get(claim.goalId) ?? 0,
     })),
-    funds: liveFunds.map((claim) => ({
+    // Every fund on the account is listed, one holding nothing at the moment too (it promises nothing).
+    funds: fundClaims.map((claim) => ({
+      key: claim.key,
       billId: claim.billId,
+      categoryId: claim.categoryId ?? null,
       name: claim.name,
       promisedMinor: claim.promisedMinor,
-      coveredMinor: claim.promisedMinor - (fundShort.get(claim.billId) ?? 0),
-      shortMinor: fundShort.get(claim.billId) ?? 0,
+      coveredMinor: Math.max(0, claim.promisedMinor) - (fundShort.get(claim.key) ?? 0),
+      shortMinor: fundShort.get(claim.key) ?? 0,
+      targetMinor: claim.targetMinor ?? claim.promisedMinor,
+      dueMonth: claim.dueMonth ?? null,
     })),
   };
 }
@@ -167,7 +186,7 @@ export function checkOutflow(view: AccountSetAside, outflowMinor: number, ownGoa
   // A yearly bill paid out of its own sinking fund (named by the bill's id) uses what the fund set aside for it.
   const own =
     view.goals.filter((goal) => owns.has(goal.goalId)).reduce((sum, goal) => sum + goal.coveredMinor, 0) +
-    view.funds.filter((fund) => owns.has(fund.billId)).reduce((sum, fund) => sum + fund.coveredMinor, 0);
+    view.funds.filter((fund) => fund.billId !== null && owns.has(fund.billId)).reduce((sum, fund) => sum + fund.coveredMinor, 0);
   const free = Math.max(0, view.freeMinor);
   if (outflowMinor <= free + own) return { kind: 'silent' };
   const goals = view.goals.filter((goal) => !owns.has(goal.goalId));

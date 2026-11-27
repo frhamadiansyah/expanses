@@ -538,6 +538,17 @@ export {
   readsAsAverage,
   sameLegacy,
 } from './budget/amounts';
+export {
+  type BudgetFundFacts,
+  type BudgetFundMonth,
+  budgetFundLine,
+  budgetFundMonth,
+  budgetFundWalk,
+  fundDueFrom,
+  type FundLine,
+  fundPaidInMonth,
+  steadyMonthlyMinor,
+} from './budget/funds';
 export { type BudgetShare, bpOf, type CapToResolve, formatBp, parsePercentBp, resolveCaps, ShareError, type ShareBasis, shareOfMinor } from './budget/shares';
 export { CATEGORY_NEEDS, type CategoryNeed, DEFAULT_CATEGORY_NEEDS, defaultNeedOfKey, type NeedNode, needOf, readNeed, type ResolvedNeed, resolveNeeds } from './budget/needs';
 export {

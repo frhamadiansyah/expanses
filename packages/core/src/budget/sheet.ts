@@ -31,6 +31,11 @@ export interface BudgetLine {
   capMinor: number | null;
   /** How far past the cap this line is, or 0. */
   overMinor: number;
+  /**
+   * What this category's sinking funds marked this month (0140): inside `totalMinor` as spent — the month's budget,
+   * used — in place of what the funds paid. Absent or 0 with none.
+   */
+  setAsideMinor?: number;
   children: BudgetLine[];
 }
 
@@ -71,6 +76,11 @@ export interface BudgetSheetInput {
    * essential and lifestyle keep their full amounts and the three still add back to what was spent.
    */
   cashbackMinor?: number;
+  /**
+   * Each category's sinking funds' marks this month (0140), by category id. `amounts` already counts them as spent and
+   * leaves out what the funds paid; the line only names the figure, for its "Set aside" line.
+   */
+  setAside?: Readonly<Record<string, number>>;
 }
 
 export interface BudgetSheet {
@@ -161,6 +171,7 @@ export function budgetSheet(input: BudgetSheetInput): BudgetSheet {
       totalMinor,
       capMinor,
       overMinor: capMinor !== null && totalMinor > capMinor ? totalMinor - capMinor : 0,
+      ...(input.setAside?.[category.id] ? { setAsideMinor: input.setAside[category.id] } : {}),
       children,
     };
   };
