@@ -55,12 +55,12 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await expect(line(page, 'Pocket money')).toContainText(' of 500.000');
-  await expect(line(page, 'Pocket money').getByTestId('budget-repeat')).toHaveText('100.000 a week');
+  // Two lines always (owner, 27 Nov 2026): how a budget repeats is on Plan and in its sheet, not on Spending.
+  await expect(line(page, 'Pocket money').getByTestId('budget-repeat')).toHaveCount(0);
   await expect(line(page, 'Cafe & dessert')).toContainText(' of 1.500.000');
-  await expect(line(page, 'Cafe & dessert').getByTestId('budget-repeat')).toHaveText('50.000 a day');
+  await expect(line(page, 'Cafe & dessert').getByTestId('budget-repeat')).toHaveCount(0);
   await expect(line(page, 'Electricity')).toContainText(' of 2.000.000');
-  await expect(line(page, 'Electricity').getByTestId('budget-repeat')).toHaveText('1.000.000 every 3 weeks');
-  // A monthly budget is exactly as it was: no second line.
+  await expect(line(page, 'Electricity').getByTestId('budget-repeat')).toHaveCount(0);
   await expect(line(page, 'Restaurants')).toContainText(' of 2.000.000');
   await expect(line(page, 'Restaurants').getByTestId('budget-repeat')).toHaveCount(0);
   await shot(page, 'budget-november');

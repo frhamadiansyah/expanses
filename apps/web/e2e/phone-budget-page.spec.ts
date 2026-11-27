@@ -36,10 +36,8 @@ test('a budget row leads with what is left or over, then what was spent and its 
   await expect(food).toContainText(/Spent Rp\s?500\.000/);
   await expect(food).toContainText(/167% of Rp\s?300\.000/);
 
-  // A category with no budget keeps the shape: its spend, and no share of a budget that does not exist.
-  const transport = page.getByTestId('report-row').filter({ hasText: 'Transportation' });
-  await expect(transport).toContainText('no budget');
-  await expect(transport).not.toContainText('%');
+  // Against budget lists budgets only (owner, 27 Nov 2026): a category with no budget anywhere under it has no row.
+  await expect(page.getByTestId('report-row').filter({ hasText: 'Transportation' })).toHaveCount(0);
 });
 
 test('by thumb: a ✓ takes the tap it is given, even as the page opens', async ({ page }) => {
