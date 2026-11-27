@@ -44,6 +44,35 @@ export interface TreeRowText {
   aside: string;
   /** The words a screen reader hears for the row. */
   label: string;
+  /** On the Plan tab: the figure is the average month of a budget that is not plain monthly, marked ≈ before it. */
+  approx?: boolean;
+}
+
+/** Line 1's figure, with a small grey ≈ just before it for an average month; the figure keeps the one right edge. */
+function Figure({ text }: { text: TreeRowText }) {
+  return (
+    <span className="tabular whitespace-nowrap" data-testid="budget-figure">
+      {text.approx && (
+        <span aria-hidden className="mr-[4px] text-[12px] font-normal text-[var(--ph-ink-3)]" data-testid="budget-approx">
+          ≈
+        </span>
+      )}
+      {text.figure}
+    </span>
+  );
+}
+
+/** A row on one line (the Plan tab, owner 27 Nov 2026, 5.2iii): the name, the figure, the column. */
+function OneLine({ text, trail, testId }: { text: TreeRowText; trail: ReactNode; testId?: string }) {
+  return (
+    <span className={cx(LINES, LINE_1, 'min-w-0 flex-1')} style={LINE_COLUMNS}>
+      <span className="truncate" data-testid={testId ? `${testId}-name` : undefined}>
+        {text.title}
+      </span>
+      <Figure text={text} />
+      <Column>{trail}</Column>
+    </span>
+  );
 }
 
 function Separator({ position }: GroupChild) {
@@ -66,9 +95,7 @@ function TwoLines({ text, trail, testId }: { text: TreeRowText; trail: ReactNode
         <span className="truncate" data-testid={testId ? `${testId}-name` : undefined}>
           {text.title}
         </span>
-        <span className="tabular whitespace-nowrap" data-testid="budget-figure">
-          {text.figure}
-        </span>
+        <Figure text={text} />
         <Column>{trail}</Column>
       </span>
       {text.extra && (
@@ -109,7 +136,9 @@ export function BudgetTreeRow({
   testId,
   fold,
   position,
-}: GroupChild & { text: TreeRowText; mark?: Mark | null; onOpen: () => void; testId: string; fold?: RowFold }) {
+  oneLine = false,
+}: GroupChild & { text: TreeRowText; mark?: Mark | null; onOpen: () => void; testId: string; fold?: RowFold; oneLine?: boolean }) {
+  const trail = fold ? fold.open ? <ChevronDown size={15} strokeWidth={2.4} /> : '›' : '›';
   const row = (
     <button
       type="button"
@@ -117,7 +146,11 @@ export function BudgetTreeRow({
       aria-label={text.label}
       data-testid={testId}
       className={ROW_SHELL}
-      style={{ gap: ROW_ICON_GAP, minHeight: rowHeight(true), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px ${ROW_PAD_Y}px ${mark ? ROW_PAD_X : NAME_EDGE}px` }}
+      style={{
+        gap: ROW_ICON_GAP,
+        minHeight: oneLine ? TAP : rowHeight(true),
+        padding: oneLine ? `8px ${ROW_PAD_X}px 8px ${mark ? ROW_PAD_X : NAME_EDGE}px` : `${ROW_PAD_Y}px ${ROW_PAD_X}px ${ROW_PAD_Y}px ${mark ? ROW_PAD_X : NAME_EDGE}px`,
+      }}
     >
       {!fold && <Separator position={position} />}
       {mark && (
@@ -125,7 +158,7 @@ export function BudgetTreeRow({
           {mark.icon}
         </RowIcon>
       )}
-      <TwoLines text={text} trail={fold ? fold.open ? <ChevronDown size={15} strokeWidth={2.4} /> : '›' : '›'} testId={testId} />
+      {oneLine ? <OneLine text={text} trail={trail} testId={testId} /> : <TwoLines text={text} trail={trail} testId={testId} />}
     </button>
   );
   if (!fold) return row;
@@ -237,9 +270,12 @@ export function budgetTreeRows({
   rowTestId,
   onOpen,
   oneLineHeadings = false,
+  oneLineRows = false,
 }: {
-  /** Parent headings on one line, open or folded (Spending). */
+  /** Parent headings on one line, open or folded (Spending, Plan). */
   oneLineHeadings?: boolean;
+  /** Every budget row on one line too (Plan, owner 27 Nov 2026, 5.2iii). */
+  oneLineRows?: boolean;
   groups: readonly BudgetGroup[];
   folded: ReadonlySet<string>;
   markOf: (id: string) => Mark;
@@ -253,14 +289,14 @@ export function budgetTreeRows({
     const mark = markOf(root.id);
     const shut = folded.has(root.id);
     const under = (lines: readonly BudgetLine[]) =>
-      shut ? [] : lines.map((line) => <BudgetTreeRow key={line.id} text={rowText(line)} onOpen={() => onOpen(line.id)} testId={rowTestId(line)} />);
+      shut ? [] : lines.map((line) => <BudgetTreeRow key={line.id} text={rowText(line)} onOpen={() => onOpen(line.id)} testId={rowTestId(line)} oneLine={oneLineRows} />);
     if (group.single) {
-      return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} />];
+      return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} oneLine={oneLineRows} />];
     }
     if (group.own) {
       // Its own figure, open or folded: the budgets under it are inside it, never added to it.
       const fold: RowFold = { open: !shut, onToggle: () => toggleBudgetFold(root.id), testId: `budget-group-${root.name}` };
-      return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} fold={fold} />, ...under(group.lines.slice(1))];
+      return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} fold={fold} oneLine={oneLineRows} />, ...under(group.lines.slice(1))];
     }
     const heading = <BudgetHeading key={`group-${root.id}`} root={root} mark={mark} folded={shut} text={foldedText(group)} testId={`budget-group-${root.name}`} oneLine={oneLineHeadings} />;
     return [heading, ...under(group.lines)];

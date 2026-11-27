@@ -139,7 +139,8 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await page.goto('/budget');
   await cap(page, '— Groceries', 'weekly', '500000');
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('2.500.000');
+  // Plan reads the week's average month, rounded: 500.000 × 52 ÷ 12 → 2.167.000 (owner, 27 Nov 2026).
+  await expect(page.getByTestId('caps-total')).toContainText('2.167.000');
 
   let sheet = await openCapOf(page, '— Groceries');
   await sheet.getByLabel('Just this month').check();
@@ -149,7 +150,8 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('3.000.000');
+  // The month's own figure is Spending's: the Plan plans every month alike.
+  await expect(page.getByTestId('caps-total')).toContainText('2.167.000');
 
   // The month's own figure, and the week it was planned in still behind it.
   sheet = await openCapOf(page, '— Groceries');
@@ -184,9 +186,9 @@ test('row 8 — five units, and the total is the sum of the converted lines', as
   await expect(page.getByTestId('line-Groceries')).toContainText(' of 1.500.000');
   await expect(page.getByTestId('line-Education')).toContainText(' of 15.386.000');
   await expect(page.getByTestId('line-Personal care')).toContainText(' of 2.400.000');
-  // The Plan adds their average months: 1.500.000 + 2.500.000 + 900.000 + 5.128.667 + 200.000.
+  // The Plan adds their average months as the rows show them, rounded: 1.521.000 + 2.167.000 + 900.000 + 5.129.000 + 200.000.
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('10.228.667');
+  await expect(page.getByTestId('caps-total')).toContainText('9.917.000');
 
   // Each cap keeps what was typed and the unit it was typed in.
   for (const [option, figure, every] of [['— Groceries', '50.000', 'daily'], ['Education', '15.386.000', 'months-3'], ['Personal care', '2.400.000', 'yearly']] as const) {
@@ -213,7 +215,8 @@ test('row 9 — a workspace that reads in dollars types and converts in cents', 
   await page.goto('/budget');
   await addCap(page, { option: '— Groceries', amount: '10,00', every: 'weekly', typed: true });
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('50,00');
+  // Its average month, 43,33, to the whole dollar on Plan.
+  await expect(page.getByTestId('caps-total')).toContainText('43,00');
   const again = await openCapOf(page, '— Groceries');
   await expect(again.getByLabel('Cap', { exact: true })).toHaveValue('10,00');
   await expect(again.getByLabel('Every')).toHaveValue('weekly');

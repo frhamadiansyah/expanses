@@ -1,4 +1,4 @@
-import { type BudgetLine, formatBp, readsAsAverage } from '@expanses/core';
+import { type BudgetAmount, type BudgetLine, currencyInfo, formatBp } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { inTreeOrder } from './budget-tree';
@@ -50,16 +50,46 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
   };
 }
 
-/** One row of the Plan tab's Budgets group. */
+/** One row of the Plan tab's Budgets group: one line (owner, 27 Nov 2026, 5.2iii). */
 export interface PlanBudgetRow {
   id: string;
   name: string;
-  /** The grey line: "<Month> only", "Covers everything under it", "Last month 4.800.000", or nothing. */
-  line: string | null;
-  /** The figure on the right: an amount as typed, or a %. */
+  /** The budget's average month, rounded to the nearest 1.000 (`roundPlanMinor`). */
+  minor: number;
   figure: string;
-  /** Under the figure: "a month", "every 3 weeks", "this month", "of take-home". */
-  unit: string;
+  /** Not a plain monthly budget: a small grey ≈ goes before the figure. */
+  approx: boolean;
+  /** What a screen reader hears: the real setting, and about how much a month when it is not monthly. */
+  label: string;
+}
+
+/**
+ * A figure as the Plan tab shows it: to the nearest 1.000 in a currency with no cents (the last digits are noise from
+ * dividing a week or a year into months), to the whole unit in one with cents. The sheet keeps the exact figure.
+ */
+export function roundPlanMinor(minor: number, currency: string): number {
+  const exponent = currencyInfo(currency).exponent;
+  const step = exponent === 0 ? 1000 : 10 ** exponent;
+  return Math.round(minor / step) * step;
+}
+
+/** Whether a budget is one amount each month (a % of take-home or of the parent is one): no ≈ on the Plan tab. */
+export const isPlainMonthly = (row: Pick<BudgetRow, 'amounts'>): boolean => row.amounts.length === 1 && row.amounts[0]!.frequency === 'monthly';
+
+/** "350.000 a week", "1.500.000 every 6 months", "30% of take-home": one amount as it was set. */
+function amountWords(amount: BudgetAmount, currency: string, parentName: string | null): string {
+  if (amount.share) return `${formatBp(amount.share.bp)}% of ${amount.share.basis === 'parent' && parentName ? parentName : 'take-home'}`;
+  const figure = bareFigure(amount.amountMinor, currency);
+  if (amount.frequency === 'daily') return `${figure} a day`;
+  if (amount.frequency === 'weekly') return amount.every && amount.every > 1 ? `${figure} every ${amount.every} weeks` : `${figure} a week`;
+  if (amount.frequency === 'monthly') return `${figure} a month`;
+  return amount.every === 12 ? `${figure} a year` : `${figure} every ${amount.every} months`;
+}
+
+/** "350.000 a week" or "250.000 a month and 1.500.000 every 6 months": a budget as it was set, for a screen reader. */
+export function settingWords(row: Pick<BudgetRow, 'amounts'>, currency: string, parentName: string | null = null): string {
+  const parts = row.amounts.map((amount) => amountWords(amount, currency, parentName));
+  return parts.length <= 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 
 /** Every line of the tree, roots by name and each one's children by name under it. */
@@ -83,15 +113,16 @@ export function unitPhrase(row: Pick<BudgetRow, 'frequency' | 'everyWeeks'>): st
 }
 
 /**
- * The Budgets group: only the categories with a budget, in the tree's order — the category list's (`categoryRank`),
- * A–Z where it says nothing. A month's own figure reads "<Month> only" with "this month" under it; a % reads as its
- * share and what it is of; every other plan as typed, in its unit.
+ * The Budgets group (owner, 27 Nov 2026, 5.2iii): only the categories with a budget, in the tree's order — the category
+ * list's (`categoryRank`), A–Z where it says nothing. Every row is one line: the name, then the budget's average month
+ * rounded (`roundPlanMinor`), with ≈ before it when the budget is not a plain monthly one. A month's own figure is the
+ * Spending tab's business: the Plan plans every month.
  */
 export function planBudgetRows(
   lines: readonly BudgetLine[],
   budgets: readonly BudgetRow[],
-  history: ReadonlyMap<string, SpendHistory> | null,
-  month: string,
+  _history: ReadonlyMap<string, SpendHistory> | null,
+  _month: string,
   currency: string,
   rank: ReadonlyMap<string, number> = new Map(),
 ): PlanBudgetRow[] {
@@ -99,48 +130,53 @@ export function planBudgetRows(
   return inTreeOrder(lines, rank).flatMap(({ line, parent }) => {
     const row = byCategory.get(line.id);
     if (!row) return [];
-    const last = history?.get(line.id)?.lastMinor ?? 0;
-    const grey = row.overridden
-      ? `${monthName(month)} only`
-      : line.children.length > 0
-        ? 'Covers everything under it'
-        : last > 0
-          ? `Last month ${bareFigure(last, currency)}`
-          : null;
-    if (row.overridden) return [{ id: line.id, name: line.name, line: grey, figure: bareFigure(row.amountMinor, currency), unit: 'this month' }];
-    // Several amounts, or one due only in some months (owner, 27 Nov 2026): the average month the plan counts.
-    if (readsAsAverage(row.amounts)) return [{ id: line.id, name: line.name, line: grey, figure: bareFigure(row.averageMinor, currency), unit: 'a month on average' }];
-    if (row.share) {
-      const of = row.share.basis === 'parent' && parent ? `of ${parent.name}` : 'of take-home';
-      return [{ id: line.id, name: line.name, line: grey, figure: `${formatBp(row.share.bp)}%`, unit: of }];
-    }
-    return [{ id: line.id, name: line.name, line: grey, figure: bareFigure(row.amountAsSetMinor, currency), unit: unitPhrase(row) }];
+    const minor = roundPlanMinor(row.averageMinor, currency);
+    const figure = bareFigure(minor, currency);
+    const approx = !isPlainMonthly(row);
+    const setting = settingWords(row, currency, parent?.name ?? null);
+    const share = row.amounts.length === 1 && row.amounts[0]!.share !== null;
+    const label = approx ? `${line.name}, ${setting}, about ${figure} a month` : share ? `${line.name}, ${setting}, ${figure} a month` : `${line.name}, ${setting}`;
+    return [{ id: line.id, name: line.name, minor, figure, approx, label }];
   });
 }
 
-/**
- * A budget's figure on the Plan tab, what its Budgets total adds: a month's own figure when it has one; the average month
- * for a budget of several amounts or one due only in some months; else this month's, as it always was.
- */
-export function planFigureMinor(row: Pick<BudgetRow, 'overridden' | 'amountMinor' | 'averageMinor' | 'amounts'>): number {
-  if (row.overridden) return row.amountMinor;
-  return readsAsAverage(row.amounts) ? row.averageMinor : row.amountMinor;
+/** A budget's figure on the Plan tab, exact: its average month. */
+export function planFigureMinor(row: Pick<BudgetRow, 'averageMinor'>): number {
+  return row.averageMinor;
 }
 
-/** The Plan tab's Budgets total: each outermost budget's plan figure (`planFigureMinor`), what is under it already in it. */
-export function planBudgetsMinor(lines: readonly BudgetLine[], budgets: readonly BudgetRow[]): number {
+/**
+ * What a group of budgets comes to on the Plan tab: the figures shown, each rounded, added — so the screen adds up. A
+ * budget that covers the ones under it stands for them; they are never added again (`outer`).
+ */
+export function planSumMinor(outer: readonly BudgetLine[], budgets: readonly BudgetRow[], currency: string): number {
+  const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
+  return outer.reduce((total, line) => {
+    const row = byCategory.get(line.id);
+    return total + (row ? roundPlanMinor(row.averageMinor, currency) : 0);
+  }, 0);
+}
+
+/**
+ * The Plan tab's Budgets total: each outermost budget's figure as the rows show it, rounded, so the take-home box, the
+ * headings and the rows add up on one screen.
+ */
+export function planBudgetsMinor(lines: readonly BudgetLine[], budgets: readonly BudgetRow[], currency: string): number {
   const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
   let total = 0;
   const walk = (rows: readonly BudgetLine[]) => {
     for (const row of rows) {
       const budget = byCategory.get(row.id);
-      if (budget) total += planFigureMinor(budget);
+      if (budget) total += roundPlanMinor(budget.averageMinor, currency);
       else walk(row.children);
     }
   };
   walk(lines);
   return total;
 }
+
+/** The grey line under the Plan's budgets when a row carries ≈. */
+export const APPROX_HINT = '≈ before a figure: the average month of a weekly, yearly or other budget.';
 
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */
 export type AddRowValue = { kind: 'budget'; figure: string } | { kind: 'last'; figure: string } | { kind: 'none' };

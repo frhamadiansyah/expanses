@@ -23,7 +23,7 @@ test('a yearly line is typed at phone width, counted whole in its month and as a
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('caps-total')).toContainText('200.000');
   await expect(page.getByTestId('plan-budget-Groceries')).toContainText('200.000');
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('a month on average');
+  await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-approx')).toBeVisible();
 
   await openDrawer(page, 'Household');
   await expect(page.getByTestId('line-Groceries')).toContainText(' of 2.400.000');

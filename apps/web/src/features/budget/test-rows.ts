@@ -1,4 +1,4 @@
-import { amountOfLegacy, legacyOf } from '@expanses/core';
+import { amountOfLegacy, amountsAverageMinor } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 
 /**
@@ -9,5 +9,5 @@ export function withAmounts(row: Omit<BudgetRow, 'amounts' | 'averageMinor'> & P
   const unit = row.frequency === 'monthly' || row.share ? null : { frequency: row.frequency, amountAsSetMinor: row.amountAsSetMinor, everyWeeks: row.everyWeeks && row.everyWeeks > 1 ? row.everyWeeks : null, startsOn: row.startsOn };
   const one = amountOfLegacy({ amountMinor: row.share ? row.planMinor : row.amountAsSetMinor, unit, share: row.share });
   const amounts = row.amounts ?? [{ ...one, id: row.id, copiedFromTemplateId: null, monthMinor: row.planMinor }];
-  return { ...row, amounts, averageMinor: row.averageMinor ?? (row.amounts ? legacyOf(amounts).amountMinor : row.planMinor) };
+  return { ...row, amounts, averageMinor: row.averageMinor ?? amountsAverageMinor(amounts) };
 }

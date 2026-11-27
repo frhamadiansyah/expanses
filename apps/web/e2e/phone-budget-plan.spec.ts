@@ -102,9 +102,11 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   await expect(page.getByTestId('savings-School fees')).toContainText('a month');
   await expect(page.getByTestId('savings-School fees')).toContainText('by Jul 2029');
   await expect(page.getByRole('heading', { name: /Budgets · 1/i })).toBeVisible();
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('Last month 4.800.000');
+  // One line (owner, 27 Nov 2026, 5.2iii): the name and the figure, no last month, no unit, no mark for a month.
+  await expect(page.getByTestId('plan-budget-Groceries')).not.toContainText('Last month');
   await expect(page.getByTestId('plan-budget-Groceries')).toContainText('5.000.000');
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('a month');
+  await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-approx')).toHaveCount(0);
+  await expect(page.getByTestId('plan-budget-Groceries')).toHaveAttribute('aria-label', 'Groceries, 5.000.000 a month');
   await expect(page.getByRole('button', { name: /Fill/ })).toHaveCount(0);
   await shot(page, 'plan-tab', true);
 

@@ -176,15 +176,16 @@ test('budgets read as the category tree on both tabs, fold together, and show th
   await expect(page.getByTestId('budget-group-Transportation')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('plan-budget-Fuel cost')).toHaveCount(0);
   await expect(page.getByTestId('budget-group-Transportation').getByTestId('budget-figure')).toHaveText('1.500.000');
-  await expect(page.getByTestId('budget-group-Transportation').getByTestId('budget-under')).toHaveText(/^1 budget\s*a month$/);
+  // One line, open or folded (owner, 27 Nov 2026, 5.2iii): no count, no unit.
+  await expect(page.getByTestId('budget-group-Transportation').getByTestId('budget-under')).toHaveCount(0);
   // 3e: Food & beverage is its own row with the fold column, folded here as on Spending.
   await expect(page.getByTestId('budget-group-Food & beverage')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('plan-budget-Cafe & dessert')).toHaveCount(0);
   await expect(page.getByTestId('plan-budget-Food & beverage').getByTestId('budget-figure')).toHaveText('2.000.000');
-  await expect(page.getByTestId('plan-budget-Food & beverage').getByTestId('budget-under')).toHaveText(/^Covers everything under it\s*a month$/);
+  await expect(page.getByTestId('plan-budget-Food & beverage').getByTestId('budget-under')).toHaveCount(0);
   await expect(plan(page).getByText('Food & beverage', { exact: true })).toHaveCount(1);
   await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-figure')).toHaveText('5.000.000');
-  await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-under')).toContainText('a month');
+  await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-under')).toHaveCount(0);
   expect(Math.abs((await left(page.getByTestId('plan-budget-Groceries-name'))) - (await left(page.getByTestId('budget-group-Household-name'))))).toBeLessThanOrEqual(1);
   await shot(page, '3-plan-folded', 1400);
   // Opened on Plan, open on Spending; the plan's own order.

@@ -24,8 +24,9 @@ test('a budget set as 30% of take-home follows the take-home when it changes', a
   await sheet.getByLabel('Share', { exact: true }).fill('30');
   await expect(sheet).toContainText(/= Rp\s3\.000\.000 of take-home/);
   await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(page.getByTestId('plan-budget-Food & beverage')).toContainText('30%');
-  await expect(page.getByTestId('plan-budget-Food & beverage')).toContainText('of take-home');
+  // One line on Plan: the month it comes to; the share is in the row's label.
+  await expect(page.getByTestId('plan-budget-Food & beverage')).toContainText('3.000.000');
+  await expect(page.getByTestId('plan-budget-Food & beverage')).toHaveAttribute('aria-label', /30% of take-home/);
   await expect(page.getByTestId('caps-total')).toContainText('3.000.000');
   await budgetTab(page, 'Spending');
   await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 3.000.000');
@@ -55,7 +56,7 @@ test('a % of a parent: removing the parent asks first, and the child keeps its f
   await page.goto('/budget');
   await addCap(page, { option: 'Household', amount: '2000000' });
   await addShare(page, 'Groceries', '40');
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('of Household');
+  await expect(page.getByTestId('plan-budget-Groceries')).toHaveAttribute('aria-label', /40% of Household/);
 
   page.removeAllListeners('dialog');
   let asked = '';
@@ -76,8 +77,8 @@ test('the Plan tab lists a %-child as its share of the parent, and removing the 
   await page.goto('/budget');
   await addCap(page, { option: 'Household', amount: '2000000' });
   await addShare(page, 'Groceries', '40');
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('40%');
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('of Household');
+  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('800.000');
+  await expect(page.getByTestId('plan-budget-Groceries')).toHaveAttribute('aria-label', /40% of Household/);
 
   page.removeAllListeners('dialog');
   let asked = '';
@@ -91,7 +92,7 @@ test('the Plan tab lists a %-child as its share of the parent, and removing the 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('plan-budget-Household')).toHaveCount(0);
   await expect(page.getByTestId('plan-budget-Groceries')).toContainText('800.000');
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('a month');
+  await expect(page.getByTestId('plan-budget-Groceries')).toHaveAttribute('aria-label', 'Groceries, 800.000 a month');
 
   const groceries = await openCapOf(page, 'Groceries');
   await expect(groceries.getByRole('radio', { name: 'Amount' })).toHaveAttribute('aria-checked', 'true');

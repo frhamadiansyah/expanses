@@ -41,7 +41,8 @@ test('Plan › ＋ Add sets caps one by one, counts a yearly one whole in its mo
   await expect(page.getByTestId('line-Transportation')).toContainText(' of 1.200.000');
   await openPlan(page);
   await expect(page.getByTestId('caps-total')).toContainText('400.000');
-  await expect(page.getByTestId('plan-budget-Transportation')).toContainText('a month on average');
+  await expect(page.getByTestId('plan-budget-Transportation').getByTestId('budget-approx')).toBeVisible();
+  await expect(page.getByTestId('plan-budget-Transportation')).toHaveAttribute('aria-label', 'Transportation, 1.200.000 a year, about 100.000 a month');
 });
 
 test('a cap of nothing keeps the budget sheet open with the refusal, and saves nothing', async ({ page }) => {

@@ -122,11 +122,13 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
-  // Plan: the average month, "a month on average".
+  // Plan: one line, the average month with ≈ before it.
   await page.goto('/budget?tab=plan');
   const plan = page.getByTestId(`plan-budget-${CLUB}`);
   await expect(plan).toContainText('500.000');
-  await expect(plan).toContainText('a month on average');
+  await expect(plan.getByTestId('budget-approx')).toBeVisible();
+  await expect(plan).toHaveAttribute('aria-label', 'After school club, 250.000 a month and 1.500.000 every 6 months, about 500.000 a month');
+  await expect(page.getByTestId('caps-total')).toContainText('500.000');
   await plan.scrollIntoViewIfNeeded();
   await shot(page, '6-plan');
 
@@ -143,4 +145,50 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(await clubRow(page, '2026-11')).toContainText('of 300.000');
   await expect(await clubRow(page, '2027-01')).toContainText('of 1.800.000');
   await budgetTab(page, 'Spending');
+});
+
+/*
+ * The Plan tab, one line a row (owner, 27 Nov 2026, mockup 5.2iii and 5.3): each budget's average month rounded to the
+ * nearest 1.000, ≈ before it when the budget is not a plain monthly one; a parent heading adds the figures shown.
+ */
+test('Plan rows are one line: the average month rounded, ≈ when not monthly, headings that add up', async ({ page }) => {
+  await page.clock.setSystemTime(at('2026-11-25'));
+  await page.goto('/budget');
+  await addCap(page, { option: 'Groceries', amount: '5000000' });
+  await addCap(page, { option: 'Supplies', amount: '350000', every: 'weekly' });
+  await addCap(page, { option: 'Food & beverage', amount: '2000000' });
+  await addCap(page, { option: 'Cafe & dessert', amount: '300000' });
+  await addCap(page, { option: 'Fuel cost', amount: '1500000' });
+  await addCap(page, { option: CLUB, amount: '1500000', every: 'months-6' });
+
+  await page.goto('/budget?tab=plan');
+  for (const parent of ['Household', 'Transportation', 'Education', 'Food & beverage']) {
+    const heading = page.getByTestId(`budget-group-${parent}`);
+    if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
+  }
+  const row = (name: string) => page.getByTestId(`plan-budget-${name}`);
+  await expect(row('Groceries').getByTestId('budget-figure')).toHaveText('5.000.000');
+  await expect(row('Groceries').getByTestId('budget-approx')).toHaveCount(0);
+  await expect(row('Supplies').getByTestId('budget-figure')).toHaveText('≈1.517.000');
+  await expect(row('Supplies')).toHaveAttribute('aria-label', 'Supplies, 350.000 a week, about 1.517.000 a month');
+  await expect(row(CLUB).getByTestId('budget-figure')).toHaveText('≈250.000');
+  // One line each: no second line on a row or a heading.
+  await expect(page.getByTestId('budget-under')).toHaveCount(0);
+  // A heading adds the rounded figures shown under it.
+  await expect(page.getByTestId('budget-group-Household').getByTestId('budget-figure')).toHaveText('6.517.000');
+  await expect(page.getByTestId('plan-approx-hint')).toBeVisible();
+  // Every figure ends on one right edge, marked or not.
+  const right = async (name: string) => {
+    const box = (await row(name).getByTestId('budget-figure').boundingBox())!;
+    return box.x + box.width;
+  };
+  expect(Math.abs((await right('Supplies')) - (await right('Groceries')))).toBeLessThanOrEqual(1);
+  await page.getByTestId('plan-budget-Groceries').scrollIntoViewIfNeeded();
+  await shot(page, '7a-plan-open');
+
+  for (const parent of ['Household', 'Transportation', 'Education', 'Food & beverage']) await page.getByTestId(`budget-group-${parent}`).click();
+  await expect(row('Supplies')).toHaveCount(0);
+  await expect(page.getByTestId('budget-group-Education').getByTestId('budget-figure')).toHaveText('250.000');
+  await page.getByTestId('budget-group-Household').scrollIntoViewIfNeeded();
+  await shot(page, '7b-plan-folded');
 });

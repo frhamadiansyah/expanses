@@ -84,10 +84,14 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
 
   // The Plan tab lists each budget in its own unit, and every 3 weeks shows as such.
   await page.goto('/budget?tab=plan');
-  await expect(page.getByTestId('plan-budget-Electricity')).toContainText('every 3 weeks');
-  await expect(page.getByTestId('plan-budget-Pocket money')).toContainText('a week');
-  await expect(page.getByTestId('plan-budget-Cafe & dessert')).toContainText('a day');
-  await expect(page.getByTestId('plan-budget-Restaurants')).toContainText('a month');
+  // Each reads its average month, ≈ before it, and says how it repeats to a screen reader (owner, 27 Nov 2026).
+  await expect(page.getByTestId('plan-budget-Electricity')).toHaveAttribute('aria-label', 'Electricity, 1.000.000 every 3 weeks, about 1.444.000 a month');
+  await expect(page.getByTestId('plan-budget-Pocket money')).toHaveAttribute('aria-label', 'Pocket money, 100.000 a week, about 433.000 a month');
+  await expect(page.getByTestId('plan-budget-Cafe & dessert')).toHaveAttribute('aria-label', 'Cafe & dessert, 50.000 a day, about 1.521.000 a month');
+  await expect(page.getByTestId('plan-budget-Electricity').getByTestId('budget-approx')).toBeVisible();
+  await expect(page.getByTestId('plan-budget-Restaurants')).toHaveAttribute('aria-label', 'Restaurants, 2.000.000 a month');
+  await expect(page.getByTestId('plan-budget-Restaurants').getByTestId('budget-approx')).toHaveCount(0);
+  await expect(page.getByTestId('plan-approx-hint')).toHaveText('≈ before a figure: the average month of a weekly, yearly or other budget.');
   await page.getByTestId('plan-budget-Electricity').scrollIntoViewIfNeeded();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-budgets.png` });
 });
