@@ -1,6 +1,8 @@
 import { formatUnits, parseMajor, parsePriceMicro, parseUnits, unitsFromLots, unitsValueMinor, UNITS_SCALE } from '@expanses/core';
 import type { ListedSecurity } from '@expanses/catalog';
-import type { AccountRow, AddHoldingInput, NewSecurity, SecurityRow } from '@expanses/db';
+import type { AccountRow, AddHoldingInput, NewSecurity, RecordTradeInput, SecurityRow } from '@expanses/db';
+import { type AcquiredParts, acquiredOn, partsOf } from '../networth/acquired';
+import { type BuyPayment, movesAccount } from '../networth/add-asset';
 import { withCharged } from '../networth/trade-money';
 import { asBroker } from '../../lib/account-name';
 
@@ -16,40 +18,53 @@ export interface NameDraft {
 
 export const NEW_BROKER = 'new';
 export const NO_BROKER_CHOICE = 'none';
-/** "Owned before this app": paid from Opening Balances, so no bank balance moves. */
-export const OPENING = 'opening';
+
+/**
+ * One purchase on Add a holding, as Add asset asks one (owner, 27 Nov 2026): one form, no New / Past purchase tabs.
+ * Paid with decides — an account pays; dated before it was added, or "Not recorded", no balance moves.
+ */
+export interface HoldingPurchase {
+  /** When it was bought: a year, and a month and day if known; today unless changed. */
+  on: AcquiredParts;
+  /** Lots on a lot-sized security, shares otherwise. */
+  quantity: string;
+  price: string;
+  fee: string;
+  /** What Paid with says: an account id, `NOT_RECORDED`, or '' for the broker's cash (nothing, with no broker yet). */
+  moneyId: string;
+  /** What left the paying account in its own currency, when it is not the security's. */
+  charged: string;
+  /** The goal this buy is for, or ''. */
+  goalId: string;
+  /** Bought on a credit card: the category it counts under for points, and its merchant code. */
+  spendCategoryId: string;
+  mcc: string;
+}
 
 export interface HoldingDraft {
   /** A broker account id, NEW_BROKER or NO_BROKER_CHOICE. */
   brokerChoice: string;
   brokerName: string;
   brokerCurrency: string;
-  /** Lots on a lot-sized security, shares otherwise. */
-  quantity: string;
-  price: string;
-  fee: string;
-  occurredOn: string;
-  /** A money account id, or OPENING. */
-  paidFrom: string;
-  /** What left the paying account in its own currency, when it is not the security's. */
-  charged: string;
-  /** The goal this buy is for, or ''. */
-  goalId: string;
-  /** Bought now on a credit card: the category it counts under for points, and its merchant code. */
-  spendCategoryId: string;
-  mcc: string;
+  /** Each purchase, the first always there. */
+  purchases: HoldingPurchase[];
 }
 
+/** A purchase as first drawn: bought today, paid with what the one above it was (the broker's cash for the first). */
+export const emptyHoldingPurchase = (today: string, moneyId = ''): HoldingPurchase => ({
+  on: partsOf(today, 'day'), quantity: '', price: '', fee: '', moneyId, charged: '', goalId: '', spendCategoryId: '', mcc: '',
+});
+
 export const emptyHoldingDraft = (today: string, currency: string): HoldingDraft => ({
-  brokerChoice: NO_BROKER_CHOICE, brokerName: '', brokerCurrency: currency, quantity: '', price: '', fee: '', occurredOn: today, paidFrom: OPENING, charged: '', goalId: '', spendCategoryId: '', mcc: '',
+  brokerChoice: NO_BROKER_CHOICE, brokerName: '', brokerCurrency: currency, purchases: [emptyHoldingPurchase(today)],
 });
 
 /**
- * What pays for a share bought now: the account picked by hand, else the broker's cash — a broker is its cash account
- * — as Trade's Buy chooses a broker's share. A broker not opened yet, or none, has nothing to pay from yet.
+ * What pays for a purchase: what Paid with says, else the broker's cash — a broker is its cash account — as Trade's Buy
+ * chooses a broker's share. A broker not opened yet, or none, has nothing to pay from until one is chosen.
  */
-export function newPurchaseMoney(brokerChoice: string, brokers: readonly { id: string }[], picked: string): string {
-  if (picked) return picked;
+export function holdingPayer(moneyId: string, brokerChoice: string, brokers: readonly { id: string }[]): string {
+  if (moneyId) return moneyId;
   return brokers.some((broker) => broker.id === brokerChoice) ? brokerChoice : '';
 }
 
@@ -84,9 +99,9 @@ export function unitsOf(quantity: string, lotSize: number | null): number {
   return micro;
 }
 
-export function totalOf(draft: Pick<HoldingDraft, 'quantity' | 'price'>, lotSize: number | null, currency: string): number | null {
+export function totalOf(purchase: Pick<HoldingPurchase, 'quantity' | 'price'>, lotSize: number | null, currency: string): number | null {
   try {
-    return unitsValueMinor(unitsOf(draft.quantity, lotSize), parsePriceMicro(draft.price, currency));
+    return unitsValueMinor(unitsOf(purchase.quantity, lotSize), parsePriceMicro(purchase.price, currency));
   } catch {
     return null;
   }
@@ -110,11 +125,60 @@ export function asHeld(picked: Picked, held: readonly SecurityRow[]): Picked {
   return found ? { kind: 'held', security: found } : picked;
 }
 
+/** A purchase as it will be recorded, which of the form's purchases it came from, and what its cash side posts in. */
+export interface PlannedHoldingBuy {
+  index: number;
+  buy: Omit<RecordTradeInput, 'accountId' | 'kind'>;
+  cashCurrency: string;
+}
+
 /**
- * What `addHolding` is handed, before `tradeRatesForSave` adds the rates — with the charged amount already on the buy
- * (`withCharged`), so the set-aside door reads what really left the account. Throws with words meant for the screen.
+ * One purchase, with the charged amount already on the buy (`withCharged`), so the set-aside door reads what really
+ * left the account. `payer` is what pays it (`holdingPayer`); `pay` says that account's currency, whether it is a card
+ * and whether the purchase is dated before it was added. Null for a purchase that records nothing: a later one left as
+ * drawn, or one no account paid for with nothing typed. Throws with words meant for the screen.
  */
-export function planAddHolding(picked: Picked, draft: HoldingDraft, today: string, cashCurrency: string, card = false): AddHoldingInput {
+export function planHoldingBuy(picked: Picked, draft: HoldingDraft, index: number, today: string, payer: string, pay: BuyPayment | undefined): PlannedHoldingBuy | null {
+  const purchase = draft.purchases[index];
+  if (!purchase) return null;
+  const security = securityOf(picked);
+  const blank = [purchase.quantity, purchase.price, purchase.fee].every((typed) => typed.trim() === '');
+  if (blank && index > 0 && purchase.moneyId === '') return null;
+  if (payer === '') throw new Error('Choose what paid for it');
+  const moves = movesAccount({ moneyId: payer }, pay);
+  // Nothing typed and no account paying: the holding alone, its buys recorded on it after.
+  if (blank && !moves) return null;
+  const occurredOn = acquiredOn(purchase.on, today).on;
+  const unitsMicro = unitsOf(purchase.quantity, security.lotSize);
+  if (purchase.price.trim() === '') throw new Error('Enter the price per share');
+  const grossMinor = unitsValueMinor(unitsMicro, parsePriceMicro(purchase.price, security.currency));
+  if (!(grossMinor > 0)) throw new Error('Enter a price greater than zero');
+  const feeMinor = purchase.fee.trim() === '' ? 0 : parseMajor(purchase.fee, security.currency);
+  if (feeMinor < 0) throw new Error('A fee cannot be negative');
+  const cashAccountId = moves ? payer : null;
+  // What the points engine needs of a card purchase, as Trade's Buy sends it.
+  const cardFacts = moves && pay?.isCard ? { spendCategoryId: purchase.spendCategoryId || null, mcc: purchase.mcc.trim() || null } : {};
+  const cashCurrency = moves ? (pay?.cashCurrency ?? security.currency) : security.currency;
+  const { accountId: _account, kind: _kind, ...buy } = withCharged(
+    { accountId: '', kind: 'buy', occurredOn, unitsMicro, grossMinor, feeMinor, taxMinor: 0, cashAccountId, goalId: purchase.goalId || null, ...cardFacts },
+    purchase.charged,
+    security.currency,
+    cashCurrency,
+  );
+  return { index, buy, cashCurrency };
+}
+
+/**
+ * What `addHolding` is handed, before `tradeRatesForSave` adds each buy's rates: the security, the broker, and each
+ * purchase planned by `planHoldingBuy`. `payers` and `pays` are per purchase. Throws with words meant for the screen.
+ */
+export function planAddHolding(
+  picked: Picked,
+  draft: HoldingDraft,
+  today: string,
+  payers: readonly string[],
+  pays: readonly (BuyPayment | undefined)[],
+): { security: AddHoldingInput['security']; broker: AddHoldingInput['broker']; buys: PlannedHoldingBuy[] } {
   const security = securityOf(picked);
   let broker: AddHoldingInput['broker'] = null;
   if (draft.brokerChoice === NEW_BROKER) {
@@ -122,29 +186,12 @@ export function planAddHolding(picked: Picked, draft: HoldingDraft, today: strin
     broker = { name: draft.brokerName.trim(), currency: draft.brokerCurrency };
   } else if (draft.brokerChoice !== NO_BROKER_CHOICE) broker = { accountId: draft.brokerChoice };
   const what = picked.kind === 'held' ? { id: picked.security.id } : security;
-  // Past purchase with nothing typed: the holding alone, its buys recorded on it after (as Add asset adds a fund). A
-  // new purchase always records its buy, so it asks for what is missing instead of saving the holding empty.
-  const past = draft.paidFrom === OPENING;
-  if (past && draft.quantity.trim() === '' && draft.price.trim() === '' && draft.fee.trim() === '') return { security: what, broker, buy: null };
-  if (draft.paidFrom === '') throw new Error('Choose what paid for it');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.occurredOn)) throw new Error('Choose when it was bought');
-  if (draft.occurredOn > today) throw new Error('A purchase cannot be dated after today');
-  const unitsMicro = unitsOf(draft.quantity, security.lotSize);
-  if (draft.price.trim() === '') throw new Error('Enter the price per share');
-  const grossMinor = unitsValueMinor(unitsMicro, parsePriceMicro(draft.price, security.currency));
-  if (!(grossMinor > 0)) throw new Error('Enter a price greater than zero');
-  const feeMinor = draft.fee.trim() === '' ? 0 : parseMajor(draft.fee, security.currency);
-  if (feeMinor < 0) throw new Error('A fee cannot be negative');
-  const cashAccountId = draft.paidFrom === OPENING ? null : draft.paidFrom;
-  // What the points engine needs of a card purchase, as Trade's Buy sends it.
-  const cardFacts = card && cashAccountId ? { spendCategoryId: draft.spendCategoryId || null, mcc: draft.mcc.trim() || null } : {};
-  const { accountId: _account, kind: _kind, ...buy } = withCharged(
-    { accountId: '', kind: 'buy', occurredOn: draft.occurredOn, unitsMicro, grossMinor, feeMinor, taxMinor: 0, cashAccountId, goalId: draft.goalId || null, ...cardFacts },
-    draft.charged,
-    security.currency,
-    cashAccountId === null ? security.currency : cashCurrency,
-  );
-  return { security: what, broker, buy };
+  const buys: PlannedHoldingBuy[] = [];
+  draft.purchases.forEach((_, index) => {
+    const planned = planHoldingBuy(picked, draft, index, today, payers[index] ?? '', pays[index]);
+    if (planned) buys.push(planned);
+  });
+  return { security: what, broker, buys };
 }
 
 /**

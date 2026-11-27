@@ -1,24 +1,17 @@
 import { ASSET_FAMILIES, ASSET_ITEMS, goldBrandMatches, groupTypedAmount, isoDate, tradeRateNeeds } from '@expanses/core';
-import { type AccountRow, isPastDefault, type OpenAssetInput, openAsset, openDebtBalance, type SetAsideChoice } from '@expanses/db';
-import { CircleDashed, CreditCard } from 'lucide-react';
+import { type OpenAssetInput, openAsset, openDebtBalance } from '@expanses/db';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
 import { openingRateFor, ratePreview } from '../../lib/rates';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, PickerRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
-import { useOpeningDays } from '../accounts/queries';
-import { type Door, tradeDoor } from '../goals/set-aside-question';
-import { useSetAside } from '../goals/SetAsideQuestion';
-import { assetKindTile } from '../ownables/catalogue-view';
-import { tradeMoneyChoices } from '../transactions/buy-in-form';
-import { PastBadge } from '../transactions/PastBadge';
-import { PaymentSheet } from '../transactions/PaymentSheet';
+import { tradeDoor } from '../goals/set-aside-question';
 import {
-  byMoneyItem, type BuyPayment, chosenItem, emptyDraft, emptyPurchase, followPayer, movesAccount, type NewAssetDraft, needsEstimate, needsPurchases, NOT_RECORDED,
-  paidByAccount, planNewAsset, planPurchase, type PlannedPurchase, type PurchaseDraft,
+  byMoneyItem, chosenItem, emptyDraft, emptyPurchase, followPayer, movesAccount, type NewAssetDraft, needsEstimate, needsPurchases, planNewAsset, planPurchase,
+  type PlannedPurchase, type PurchaseDraft,
 } from './add-asset';
-import { acquiredOn } from './acquired';
+import { type AsideState, PaidWithRow, PaidWithSheet, PurchaseSetAside, usePurchasePays } from './purchase-parts';
 import { AcquiredRow, MoneyRow } from './AssetRows';
 import { CardPointsBox } from './trade-sheet-parts';
 import { tradeRatesForSave } from './trade-money';
@@ -46,35 +39,6 @@ const LEGACY_ITEMS = ASSET_ITEMS.filter((item) => !IN_A_FAMILY.has(item.id));
 export interface FormConfirm {
   disabled: boolean;
   run: () => void;
-}
-
-/** What a purchase's set-aside question has answered so far. */
-interface AsideState {
-  ready: boolean;
-  choice: SetAsideChoice | null;
-}
-
-/**
- * One purchase's set-aside question, as on Trade: a buy taking more than is free asks which goal paid. A component of
- * its own so each purchase paid from an account asks its own; what it has answered goes up to the form's save.
- */
-function PurchaseSetAside({ door, onState }: { door: Door | null; onState: (state: AsideState) => void }) {
-  const setAside = useSetAside(door);
-  const said = JSON.stringify([setAside.ready, setAside.choice]);
-  useEffect(() => onState({ ready: setAside.ready, choice: setAside.choice }), [said]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <>{setAside.node}</>;
-}
-
-/** The icon of what Paid with names, in a small circle, with the ✓ badge when the purchase leaves its balance alone. */
-function PayerGlyph({ account, past }: { account: AccountRow | undefined; past: boolean }) {
-  const Glyph = !account ? CircleDashed : account.subtype === 'credit_card' ? CreditCard : assetKindTile('liquid', account.subtype);
-  return (
-    <span className="relative flex size-[24px] items-center justify-center rounded-full bg-[var(--ph-fill)] text-[var(--ph-ink-2)]">
-      <Glyph size={13} aria-hidden />
-      {/* Dated before this account was added: the ✓ past purchases wear elsewhere, and no words (owner, 22 Nov 2026). */}
-      {past ? <PastBadge label={account?.subtype === 'credit_card' ? 'Paid off' : 'Balance stays'} testId="past-purchase-badge" /> : null}
-    </span>
-  );
 }
 
 export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
@@ -134,19 +98,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
    * Trade's Buy would; dated before the day that account is counted from (`isPastDefault`, the rule every past purchase
    * follows), it was bought before the account was added and its balance stays; "Not recorded", no account paid.
    */
-  const payers = draft.purchases.map((purchase) => (paidByAccount(purchase) ? accounts.find((account) => account.id === purchase.moneyId) : undefined));
-  const openingDays = useOpeningDays(payers);
-  const pays: (BuyPayment | undefined)[] = draft.purchases.map((purchase, index) => {
-    const account = payers[index];
-    if (!account) return undefined;
-    let on: string | null = null;
-    try {
-      on = acquiredOn(purchase.on, today).on;
-    } catch {
-      on = null;
-    }
-    return { cashCurrency: account.currency ?? draft.currency, isCard: account.subtype === 'credit_card', past: on !== null && isPastDefault(openingDays.of(account), on) };
-  });
+  const { payers, pays, ready: daysReady } = usePurchasePays(draft.purchases, accounts, today, draft.currency);
   // The holding takes the first purchase's account's currency unless it was set by hand, including an account carried
   // in from Trade, which is only known once the accounts have loaded (`followPayer`).
   const leadCurrency = buying ? (payers[0]?.currency ?? undefined) : undefined;
@@ -184,7 +136,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
     setError(null);
     setBusy(true);
     try {
-      if (!asidesReady || !openingDays.ready) return;
+      if (!asidesReady || !daysReady) return;
       const plan = planNewAsset(draft, today, pays);
       // One rate for the whole opening, as before: typed (parseRate, checked, stored for that day) or resolved for the day.
       // A holding opens nothing against Opening Balances, so it asks none here: its purchases' rates come below.
@@ -253,7 +205,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
   const byPar = chosenBehaviour.opens === 'holding' && chosenBehaviour.valuedBy === 'face';
   // Ready once it has a name and, where a year is asked, a year: the rest is optional or checked on save.
   // A purchase paid from an account also waits on its set-aside question, and every purchase on its account's start day.
-  const ready = draft.name.trim() !== '' && (!(estimated || legacyCash) || draft.acquired.year.trim() !== '') && (!buying || (asidesReady && openingDays.ready));
+  const ready = draft.name.trim() !== '' && (!(estimated || legacyCash) || draft.acquired.year.trim() !== '') && (!buying || (asidesReady && daysReady));
   useEffect(() => {
     // `requestSubmit` rather than calling `submit` straight: the browser still checks `required` first.
     onConfirm?.({ disabled: busy || !ready, run: () => form.current?.requestSubmit() });
@@ -377,14 +329,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
               <InsetGroup header={index === 0 ? 'Purchase' : `Purchase ${index + 1}`} footer={card ? 'Paid with a card: the card owes it now; paying the card later is a transfer.' : undefined}>
                 <AcquiredRow label="Date" value={purchase.on} onChange={(on) => setPurchase(index, { on })} />
                 {/* What pays comes before the figures: its currency is the one they are typed in. */}
-                <PickerRow
-                  label="Paid with"
-                  value={purchase.moneyId === NOT_RECORDED ? 'Not recorded' : (payer?.name ?? null)}
-                  placeholder="Account"
-                  lead={purchase.moneyId === NOT_RECORDED || payer ? <PayerGlyph account={payer} past={pay?.past === true} /> : undefined}
-                  onOpen={() => setPaying(index)}
-                  testId={`paid-with-${index}`}
-                />
+                <PaidWithRow moneyId={purchase.moneyId} payer={payer} past={pay?.past === true} index={index} onOpen={() => setPaying(index)} />
                 {/* A fund tracked by money is bought by amount: its units only if the fund app shows them. */}
                 <TextRow
                   label={byMoney ? 'Units' : byPar ? 'Par value' : 'How much'}
@@ -484,22 +429,15 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
         />
       )}
       {paying !== null && draft.purchases[paying] && (
-        <PaymentSheet
-          title="Paid with"
-          options={tradeMoneyChoices(accounts, 'buy', draft.purchases[paying].moneyId)}
+        <PaidWithSheet
+          moneyId={draft.purchases[paying].moneyId}
           accounts={accounts}
-          chosenAccountId={draft.purchases[paying].moneyId}
-          // Another account starts its charged figure and its card facts over, as Trade's Paid with does.
-          // A new answer clears what the last save said was missing ("Choose what paid for it").
-          onPick={(option) => {
+          // Another account starts its charged figure and its card facts over, as Trade's Paid with does; a new answer
+          // clears what the last save said was missing ("Choose what paid for it").
+          onPick={(moneyId, isCard) => {
             setError(null);
-            setPurchase(paying, { moneyId: option.accountId, charged: '', ...(accounts.find((a) => a.id === option.accountId)?.subtype === 'credit_card' ? {} : { spendCategoryId: '', mcc: '' }) });
+            setPurchase(paying, { moneyId, charged: '', ...(isCard ? {} : { spendCategoryId: '', mcc: '' }) });
           }}
-          // No account paid: owned long ago, a gift, an inheritance.
-          notRecorded={{ chosen: draft.purchases[paying].moneyId === NOT_RECORDED, onPick: () => {
-            setError(null);
-            setPurchase(paying, { moneyId: NOT_RECORDED, charged: '', spendCategoryId: '', mcc: '' });
-          } }}
           onClose={() => setPaying(null)}
         />
       )}

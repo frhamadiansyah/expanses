@@ -1,6 +1,10 @@
 import type { AccountRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { asHeld, brokerChoices, brokerlessNames, brokerlessNote, emptyHoldingDraft, landsOnNote, NEW_BROKER, NO_BROKER_CHOICE, namedSecurity, newPurchaseMoney, OPENING, planAddHolding, totalOf, unitsOf } from './add-holding';
+import { NOT_RECORDED } from '../networth/add-asset';
+import {
+  asHeld, brokerChoices, brokerlessNames, brokerlessNote, emptyHoldingDraft, emptyHoldingPurchase, type HoldingDraft, holdingPayer, type HoldingPurchase, landsOnNote, NEW_BROKER,
+  NO_BROKER_CHOICE, namedSecurity, planAddHolding, totalOf, unitsOf,
+} from './add-holding';
 
 const bbca = { ticker: 'BBCA', name: 'BBCA name', market: 'IDX', currency: 'IDR', lotSize: 100, kind: 'share' as const };
 const aapl = { ticker: 'AAPL', name: 'AAPL name', market: 'NASDAQ', currency: 'USD', lotSize: null, kind: 'share' as const };
@@ -50,32 +54,70 @@ describe('brokerChoices', () => {
   });
 });
 
+/** A whole day, typed to the day. */
+const day = (iso: string) => ({ year: iso.slice(0, 4), month: String(Number(iso.slice(5, 7))), day: String(Number(iso.slice(8, 10))) });
+/** A draft with one purchase, as typed; the broker unchosen unless said. */
+const oneBuy = (today: string, currency: string, purchase: Partial<HoldingPurchase>, draft: Partial<HoldingDraft> = {}): HoldingDraft => ({
+  ...emptyHoldingDraft(today, currency), ...draft, purchases: [{ ...emptyHoldingPurchase(today), ...purchase }],
+});
+const idr = { cashCurrency: 'IDR', isCard: false };
+const plan1 = (security: typeof bbca | typeof aapl, draft: HoldingDraft, today: string, payer: string, pay?: { cashCurrency: string; isCard: boolean; past?: boolean }) =>
+  planAddHolding({ kind: 'listed', security }, draft, today, [payer], [pay]);
+
 describe('planAddHolding', () => {
-  it('builds the security, the new broker and an opening buy', () => {
-    const draft = { ...emptyHoldingDraft('2026-09-21', 'IDR'), brokerChoice: NEW_BROKER, brokerName: 'Stockbit', quantity: '10', price: '8.750', fee: '13.125', paidFrom: OPENING };
-    expect(planAddHolding({ kind: 'listed', security: bbca }, draft, '2026-09-21', 'IDR')).toEqual({
+  it('builds the security, the new broker and a purchase no account paid for', () => {
+    const draft = oneBuy('2026-09-21', 'IDR', { quantity: '10', price: '8.750', fee: '13.125', moneyId: NOT_RECORDED }, { brokerChoice: NEW_BROKER, brokerName: 'Stockbit' });
+    expect(plan1(bbca, draft, '2026-09-21', NOT_RECORDED)).toEqual({
       security: { ...bbca, source: 'catalogue' },
       broker: { name: 'Stockbit', currency: 'IDR' },
-      buy: { occurredOn: '2026-09-21', unitsMicro: 1_000_000_000, grossMinor: 8_750_000, feeMinor: 13_125, taxMinor: 0, cashAccountId: null, goalId: null },
+      buys: [{ index: 0, cashCurrency: 'IDR', buy: { occurredOn: '2026-09-21', unitsMicro: 1_000_000_000, grossMinor: 8_750_000, feeMinor: 13_125, taxMinor: 0, cashAccountId: null, goalId: null } }],
     });
   });
   it('carries what left a rupiah account for a dollar buy, and the goal it is for', () => {
-    const draft = { ...emptyHoldingDraft('2026-09-21', 'USD'), quantity: '10', price: '123,457', paidFrom: 'bca', charged: '20.000.001', goalId: 'pension' };
-    const plan = planAddHolding({ kind: 'listed', security: aapl }, draft, '2026-09-21', 'IDR');
-    expect(plan.buy).toMatchObject({ grossMinor: 123_457, cashAccountId: 'bca', cashMinor: 20_000_001, goalId: 'pension' });
-    expect(() => planAddHolding({ kind: 'listed', security: aapl }, { ...draft, charged: '' }, '2026-09-21', 'IDR')).toThrow(/Charged in IDR/);
+    const draft = oneBuy('2026-09-21', 'USD', { quantity: '10', price: '123,457', moneyId: 'bca', charged: '20.000.001', goalId: 'pension' });
+    expect(plan1(aapl, draft, '2026-09-21', 'bca', idr).buys[0]!.buy).toMatchObject({ grossMinor: 123_457, cashAccountId: 'bca', cashMinor: 20_000_001, goalId: 'pension' });
+    expect(() => plan1(aapl, { ...draft, purchases: [{ ...draft.purchases[0]!, charged: '' }] }, '2026-09-21', 'bca', idr)).toThrow(/Charged in IDR/);
   });
-  it('asks no charged amount for a foreign stock owned before this app, whatever the cash currency reads (m5)', () => {
-    // "Owned before this app" moves no money, so nothing was charged in rupiah: the buy is its own currency throughout.
-    const draft = { ...emptyHoldingDraft('2026-09-21', 'USD'), quantity: '10', price: '123,457', paidFrom: OPENING, charged: '' };
-    const plan = planAddHolding({ kind: 'listed', security: aapl }, draft, '2026-09-21', 'IDR');
-    expect(plan.buy).toMatchObject({ grossMinor: 123_457, cashAccountId: null });
-    expect(plan.buy!.cashMinor).toBeUndefined();
+  it('asks no charged amount for a foreign stock no account paid for (m5)', () => {
+    // Not recorded moves no money, so nothing was charged in rupiah: the buy is its own currency throughout.
+    const draft = oneBuy('2026-09-21', 'USD', { quantity: '10', price: '123,457', moneyId: NOT_RECORDED });
+    const [planned] = plan1(aapl, draft, '2026-09-21', NOT_RECORDED).buys;
+    expect(planned!.buy).toMatchObject({ grossMinor: 123_457, cashAccountId: null });
+    expect(planned!.buy.cashMinor).toBeUndefined();
+    expect(planned!.cashCurrency).toBe('USD');
   });
   it('refuses a date after today and a nameless new broker', () => {
-    const draft = { ...emptyHoldingDraft('2026-09-21', 'IDR'), quantity: '1', price: '1', paidFrom: OPENING };
-    expect(() => planAddHolding({ kind: 'listed', security: bbca }, { ...draft, occurredOn: '2026-09-22' }, '2026-09-21', 'IDR')).toThrow(/after today/);
-    expect(() => planAddHolding({ kind: 'listed', security: bbca }, { ...draft, brokerChoice: NEW_BROKER, brokerName: ' ' }, '2026-09-21', 'IDR')).toThrow(/broker/);
+    const draft = oneBuy('2026-09-21', 'IDR', { quantity: '1', price: '1', moneyId: NOT_RECORDED, on: day('2026-09-22') });
+    expect(() => plan1(bbca, draft, '2026-09-21', NOT_RECORDED)).toThrow(/after today/);
+    expect(() => plan1(bbca, { ...draft, brokerChoice: NEW_BROKER, brokerName: ' ' }, '2026-09-21', NOT_RECORDED)).toThrow(/broker/);
+  });
+});
+
+describe('a purchase dated before the account that paid it', () => {
+  /* Invented figures: lots bought in 2019 from a broker's cash added this year. */
+  const draft = oneBuy('2026-11-13', 'IDR', { quantity: '5', price: '6.200', on: day('2019-05-02') }, { brokerChoice: 'rdn' });
+  it('moves no balance: it is recorded against Opening Balances', () => {
+    expect(plan1(bbca, draft, '2026-11-13', 'rdn', { ...idr, past: true }).buys[0]!.buy).toMatchObject({ occurredOn: '2019-05-02', cashAccountId: null });
+  });
+  it('pays from the account once dated on or after its start', () => {
+    expect(plan1(bbca, draft, '2026-11-13', 'rdn', { ...idr, past: false }).buys[0]!.buy.cashAccountId).toBe('rdn');
+  });
+});
+
+describe('several purchases on one form', () => {
+  it('records each by what paid it, and skips a later one left as drawn', () => {
+    const draft: HoldingDraft = {
+      ...emptyHoldingDraft('2026-11-13', 'IDR'),
+      brokerChoice: 'rdn',
+      purchases: [
+        { ...emptyHoldingPurchase('2026-11-13'), quantity: '2', price: '9.000' },
+        { ...emptyHoldingPurchase('2026-11-13', NOT_RECORDED), on: { year: '2018', month: '', day: '' }, quantity: '5', price: '6.000' },
+        emptyHoldingPurchase('2026-11-13'),
+      ],
+    };
+    const payers = draft.purchases.map((p) => holdingPayer(p.moneyId, draft.brokerChoice, [{ id: 'rdn' }]));
+    const plan = planAddHolding({ kind: 'listed', security: bbca }, draft, '2026-11-13', payers, [idr, undefined, idr]);
+    expect(plan.buys.map((b) => [b.index, b.buy.cashAccountId, b.buy.occurredOn])).toEqual([[0, 'rdn', '2026-11-13'], [1, null, '2018-01-01']]);
   });
 });
 
@@ -155,46 +197,45 @@ describe('landsOnNote (m6, m8)', () => {
 });
 
 describe('planAddHolding with nothing bought yet', () => {
-  it('adds the holding alone when no purchase is typed, and asks the day of one that is', () => {
-    const empty = { ...emptyHoldingDraft('', 'IDR'), brokerChoice: NO_BROKER_CHOICE };
-    expect(planAddHolding({ kind: 'listed', security: bbca }, empty, '2026-09-21', 'IDR')).toMatchObject({ broker: null, buy: null });
-    expect(() => planAddHolding({ kind: 'listed', security: bbca }, { ...empty, quantity: '10', price: '8.750' }, '2026-09-21', 'IDR')).toThrow('Choose when it was bought');
+  it('adds the holding alone when Not recorded has nothing typed, and asks for figures once something is', () => {
+    const empty = oneBuy('2026-09-21', 'IDR', { moneyId: NOT_RECORDED }, { brokerChoice: NO_BROKER_CHOICE });
+    expect(plan1(bbca, empty, '2026-09-21', NOT_RECORDED)).toMatchObject({ broker: null, buys: [] });
+    expect(() => plan1(bbca, { ...empty, purchases: [{ ...empty.purchases[0]!, quantity: '10' }] }, '2026-09-21', NOT_RECORDED)).toThrow('Enter the price per share');
   });
 });
 
 describe('a share bought now', () => {
   /* Invented figures: ten lots on a card, or from the broker's own cash. */
-  const draft = { ...emptyHoldingDraft('2026-11-13', 'IDR'), brokerChoice: 'rdn', quantity: '10', price: '4.120', paidFrom: 'visa' };
+  const draft = oneBuy('2026-11-13', 'IDR', { quantity: '10', price: '4.120', moneyId: 'visa' }, { brokerChoice: 'rdn' });
+  const card = { cashCurrency: 'IDR', isCard: true };
+  const withPurchase = (patch: Partial<HoldingPurchase>) => ({ ...draft, purchases: [{ ...draft.purchases[0]!, ...patch }] });
 
   it('carries the category for points and the MCC when a card pays, as Trade does', () => {
-    const plan = planAddHolding({ kind: 'listed', security: bbca }, { ...draft, spendCategoryId: 'investments', mcc: ' 6211 ' }, '2026-11-13', 'IDR', true);
-    expect(plan.buy).toMatchObject({ cashAccountId: 'visa', grossMinor: 4_120_000, spendCategoryId: 'investments', mcc: '6211' });
+    expect(plan1(bbca, withPurchase({ spendCategoryId: 'investments', mcc: ' 6211 ' }), '2026-11-13', 'visa', card).buys[0]!.buy).toMatchObject({
+      cashAccountId: 'visa', grossMinor: 4_120_000, spendCategoryId: 'investments', mcc: '6211',
+    });
   });
 
   it('leaves the card facts off a buy from an account', () => {
-    const plan = planAddHolding({ kind: 'listed', security: bbca }, { ...draft, paidFrom: 'rdn', spendCategoryId: 'investments', mcc: '6211' }, '2026-11-13', 'IDR');
-    expect(plan.buy).not.toHaveProperty('spendCategoryId');
-    expect(plan.buy).not.toHaveProperty('mcc');
+    const buy = plan1(bbca, withPurchase({ moneyId: 'rdn', spendCategoryId: 'investments', mcc: '6211' }), '2026-11-13', 'rdn', idr).buys[0]!.buy;
+    expect(buy).not.toHaveProperty('spendCategoryId');
+    expect(buy).not.toHaveProperty('mcc');
   });
 
-  it('asks what paid, once something is typed', () => {
-    expect(() => planAddHolding({ kind: 'listed', security: bbca }, { ...draft, paidFrom: '' }, '2026-11-13', 'IDR')).toThrow('Choose what paid for it');
-  });
-
-  it('refuses a new purchase with nothing typed rather than saving the holding empty, as Add asset does', () => {
-    const blank = { ...emptyHoldingDraft('2026-11-13', 'IDR'), brokerChoice: 'rdn' };
-    expect(() => planAddHolding({ kind: 'listed', security: bbca }, { ...blank, paidFrom: '' }, '2026-11-13', 'IDR')).toThrow('Choose what paid for it');
-    expect(() => planAddHolding({ kind: 'listed', security: bbca }, { ...blank, paidFrom: 'rdn' }, '2026-11-13', 'IDR')).toThrow('Enter how many lots');
-    // Past purchase with nothing typed still adds the holding alone.
-    expect(planAddHolding({ kind: 'listed', security: bbca }, { ...blank, paidFrom: OPENING }, '2026-11-13', 'IDR').buy).toBeNull();
+  it('asks what paid, even before anything is typed, and refuses an account-paid purchase with nothing typed', () => {
+    expect(() => plan1(bbca, withPurchase({ moneyId: '' }), '2026-11-13', '')).toThrow('Choose what paid for it');
+    const blank = oneBuy('2026-11-13', 'IDR', {}, { brokerChoice: 'rdn' });
+    expect(() => plan1(bbca, blank, '2026-11-13', '')).toThrow('Choose what paid for it');
+    expect(() => plan1(bbca, blank, '2026-11-13', 'rdn', idr)).toThrow('Enter how many lots');
   });
 
   it('pays from the broker’s cash unless another account is picked, as Trade does', () => {
     const brokers = [{ id: 'rdn' }];
-    expect(newPurchaseMoney('rdn', brokers, '')).toBe('rdn');
-    expect(newPurchaseMoney('rdn', brokers, 'visa')).toBe('visa');
+    expect(holdingPayer('', 'rdn', brokers)).toBe('rdn');
+    expect(holdingPayer('visa', 'rdn', brokers)).toBe('visa');
+    expect(holdingPayer(NOT_RECORDED, 'rdn', brokers)).toBe(NOT_RECORDED);
     // A broker not opened yet has no cash to pay from; nor does no broker at all.
-    expect(newPurchaseMoney(NEW_BROKER, brokers, '')).toBe('');
-    expect(newPurchaseMoney(NO_BROKER_CHOICE, brokers, '')).toBe('');
+    expect(holdingPayer('', NEW_BROKER, brokers)).toBe('');
+    expect(holdingPayer('', NO_BROKER_CHOICE, brokers)).toBe('');
   });
 });

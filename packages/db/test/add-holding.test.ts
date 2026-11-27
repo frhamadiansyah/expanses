@@ -49,7 +49,21 @@ describe('addHolding', () => {
     expect((await positionsFor(database, ws))[first.accountId]!.unitsMicro).toBe(shares(1_500));
   });
 
-  it('keeps the same security at two brokers apart (I2)', async () => {
+  it('records further purchases typed on the same form on the same holding, one from an account and one not recorded', async () => {
+    const result = await addHolding(database, ws, {
+      security: bbca,
+      broker: { name: 'Stockbit', currency: 'IDR' },
+      buy: { occurredOn: '2019-05-02', unitsMicro: shares(500), grossMinor: 3_100_000, feeMinor: 0, taxMinor: 0, cashAccountId: null },
+      moreBuys: [{ occurredOn: '2026-03-02', unitsMicro: shares(200), grossMinor: 1_760_000, feeMinor: 2_640, taxMinor: 0, cashAccountId: bca.id }],
+    });
+    expect((await positionsFor(database, ws))[result.accountId]!.unitsMicro).toBe(shares(700));
+    const balances = await nativeBalances(database, ws);
+    // Only the purchase paid from BCA moves it.
+    expect(balances[bca.id]).toBe(50_000_000 - 1_762_640);
+    await expect(checkLedgerIntegrity(database, ws)).resolves.toEqual([]);
+  });
+
+    it('keeps the same security at two brokers apart (I2)', async () => {
     const stockbit = await addHolding(database, ws, { security: bbca, broker: { name: 'Stockbit', currency: 'IDR' }, buy: { occurredOn: '2026-03-02', unitsMicro: shares(1_000), grossMinor: 8_750_000, feeMinor: 0, taxMinor: 0, cashAccountId: null } });
     const mandiri = await addHolding(database, ws, { security: { id: stockbit.securityId }, broker: { name: 'Mandiri Sekuritas', currency: 'IDR' }, buy: { occurredOn: '2026-03-05', unitsMicro: shares(500), grossMinor: 4_700_000, feeMinor: 0, taxMinor: 0, cashAccountId: null } });
     expect(stockbit.created).toBe(true);

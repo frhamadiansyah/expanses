@@ -13,9 +13,6 @@ import { type AcquiredParts, acquiredOn, type DatePrecision, NO_DATE, partsOf } 
 import { draftToInput } from './trade-form';
 import { withCharged } from './trade-money';
 
-/** Add a holding's (the ticker finder's) New purchase or Past purchase. Add asset itself has no such tabs now. */
-export type PurchaseWhen = 'new' | 'past';
-
 /** Paid with's choice for a purchase no account paid for: owned long ago, a gift, an inheritance. */
 export const NOT_RECORDED = 'not-recorded';
 

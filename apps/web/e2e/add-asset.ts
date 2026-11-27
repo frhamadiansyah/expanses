@@ -31,8 +31,9 @@ export async function pickNewAsset(page: Page, pick: string) {
 }
 
 /**
- * Add asset's Paid with, set to "Not recorded" (owner, 27 Nov 2026): a purchase no account paid for — owned long ago,
- * a gift — which moves no account, as Past purchase did before the form lost its tabs. `nth` picks the purchase.
+ * Paid with, set to "Not recorded" (owner, 27 Nov 2026), on Add asset or Add a holding: a purchase no account paid for
+ * — owned long ago, a gift — which moves no account, as Past purchase did before the forms lost their tabs. `nth`
+ * picks the purchase.
  */
 export async function notRecorded(page: Page, nth = 0) {
   await page.getByTestId(`paid-with-${nth}`).getByRole('button').click();
@@ -42,15 +43,6 @@ export async function notRecorded(page: Page, nth = 0) {
   await expect(page.getByTestId(`paid-with-${nth}`)).toContainText('Not recorded');
 }
 
-/**
- * Add a holding (the ticker finder) still opens on New purchase, which records a buy made now from an account; a walk
- * that types what was owned before picks Past purchase first, whose rows move no account.
- */
-export async function pastPurchase(page: Page) {
-  await page.getByRole('radio', { name: 'Past purchase' }).click();
-  await expect(page.getByRole('radio', { name: 'Past purchase' })).toBeChecked();
-}
-
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** A whole day as a date row reads it: "27 Nov 2026". */
@@ -58,7 +50,7 @@ export const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[N
 
 /**
  * A day picked on an Acquired-style row — the row opens three wheels, Year, Month and Day — as the add form and an
- * asset's Edit screen draw it. `label` is the row's ("Acquired", "Date" on Add asset's purchase, "Bought" on Add a holding's); `nth` picks among several.
+ * asset's Edit screen draw it. `label` is the row's ("Acquired", or "Date" on a purchase); `nth` picks among several.
  * Leave out the day, or the month and day, by passing "2021-03" or "2021".
  */
 export async function fillDay(page: Page, label: string, iso: string, nth = 0) {

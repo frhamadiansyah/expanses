@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { fillDay, pastPurchase } from './add-asset';
+import { fillDay, notRecorded } from './add-asset';
 import { currencyRow, setCurrency } from './currency-field';
 
 /** The owner's preview switch (developer settings, linked from nowhere): the US list, granted on this device. */
@@ -31,7 +31,7 @@ export async function addHoldingFlow(
     price: string;
     /** Ignored: a purchase from before the app is added without its fee. */
     fee?: string;
-    /** Ignored: Add a holding is past-only (Opening Balances). Kept so callers read as they did. */
+    /** Ignored: the walk always types what was owned before, Paid with "Not recorded". Kept so callers read as they did. */
     paidFrom?: string;
     charged?: string;
     /** The day it was bought, when it was not today. */
@@ -61,12 +61,12 @@ export async function addHoldingFlow(
     await page.getByLabel('Broker name').pressSequentially(o.broker.new);
     if (o.broker.currency) await setCurrency(currencyRow(page, 'Its currency'), o.broker.currency);
   }
-  // Add a holding opens on New purchase; what this walk types was owned before, which moves no account.
-  await pastPurchase(page);
+  // What this walk types was owned before: Paid with "Not recorded", which moves no account.
+  await notRecorded(page);
   await page.getByLabel(/^(Lots|Shares)$/).pressSequentially(o.quantity);
   await page.getByLabel(/^Price per share/).pressSequentially(o.price);
-  // Add a holding is past-only: what was bought before the app, on a day picked as Add asset's Bought is.
-  await fillDay(page, 'Bought', o.date ?? new Date().toISOString().slice(0, 10));
+  // On a day picked as Add asset's purchase Date is.
+  await fillDay(page, 'Date', o.date ?? new Date().toISOString().slice(0, 10));
   if (o.rate) {
     // A day the device holds no rate for is only asked once the form has looked: the first save says what is
     // missing and turns the read-only line into a field. The caller's own "Add holding" then saves it.
