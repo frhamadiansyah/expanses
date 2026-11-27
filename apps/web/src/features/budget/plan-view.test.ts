@@ -3,7 +3,7 @@ import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { incomeHistoryOf } from './budget-view';
 import { addBudgetGroups, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor } from './plan-view';
-import { shareBaseOf, shareHint } from './share-form';
+import { shareBaseOf, shareRowLabel } from './share-form';
 import { withAmounts } from './test-rows';
 
 // Invented figures throughout.
@@ -197,17 +197,22 @@ describe('the take-home sheet figures', () => {
 });
 
 describe('a % of last month income (take-home option A)', () => {
-  it('names the figure it is of when the take-home is last month income', () => {
+  it('names what it is of when the take-home is last month income', () => {
     const base = shareBaseOf([line('Groceries')], 'Groceries', 26_500_000, null, true);
     expect(base).toEqual({ basis: 'take-home', label: 'take-home', minor: 26_500_000, fromLastMonth: true });
-    expect(shareHint(5_300_000, base, 'IDR')).toMatch(/^= Rp\s5\.300\.000 of Rp\s26\.500\.000, last month's income$/);
+    expect(shareRowLabel('20', 5_300_000, base, 'IDR')).toBe("Share, 20% of last month's income, 5.300.000");
   });
 
   it('reads as before with a typed take-home, and under a budgeted parent', () => {
-    expect(shareHint(5_300_000, shareBaseOf([line('Groceries')], 'Groceries', 26_500_000, null), 'IDR')).toMatch(/^= Rp\s5\.300\.000 of take-home$/);
+    expect(shareRowLabel('20', 5_300_000, shareBaseOf([line('Groceries')], 'Groceries', 26_500_000, null), 'IDR')).toBe('Share, 20% of take-home, 5.300.000');
     const parent = shareBaseOf([line('Food', [line('Cafe')], 2_000_000)], 'Cafe', 26_500_000, null, true);
     expect(parent).toEqual({ basis: 'parent', label: 'Food', minor: 2_000_000 });
-    expect(shareHint(500_000, parent, 'IDR')).toMatch(/of Food$/);
+    expect(shareRowLabel('25', 500_000, parent, 'IDR')).toBe('Share, 25% of Food, 500.000');
+  });
+
+  it('is just Share with no take-home, and has no figure until one is typed', () => {
+    expect(shareRowLabel('10', 0, shareBaseOf([line('Groceries')], 'Groceries', 0, null), 'IDR')).toBe('Share');
+    expect(shareRowLabel('', 0, shareBaseOf([line('Groceries')], 'Groceries', 30_000_000, null), 'IDR')).toBe('Share, % of take-home');
   });
 });
 

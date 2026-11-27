@@ -43,6 +43,28 @@ async function addBill(page: Page, o: { name: string; amount: string; everySix?:
 const strip = (page: Page) => page.getByRole('listbox', { name: 'Figures to use' });
 const suggestion = (page: Page, name: string) => strip(page).getByTestId('strip-suggestions').getByRole('option', { name: new RegExp(`^${name},`) });
 
+/** The amount row is one line, the repeat left of the figure, as tall as the sheet's other one-line rows (44). */
+async function expectOneLine(sheet: Locator, testId: string, every: string, figure: string) {
+  const row = sheet.getByTestId(testId);
+  const box = (await row.boundingBox())!;
+  const left = (await row.getByText(every, { exact: true }).boundingBox())!;
+  const right = (await row.getByText(figure, { exact: true }).boundingBox())!;
+  expect(Math.abs(left.y + left.height / 2 - (right.y + right.height / 2))).toBeLessThanOrEqual(2);
+  expect(left.x + left.width).toBeLessThan(right.x);
+  expect(box.height).toBeLessThanOrEqual(45);
+}
+
+/** Add an amount is a white rounded button with its words centred, as Remove budget is. */
+async function expectButtonLikeRemove(sheet: Locator) {
+  const add = sheet.getByRole('button', { name: 'Add an amount' });
+  const remove = sheet.getByRole('button', { name: 'Remove budget' });
+  const [a, r] = [(await add.boundingBox())!, (await remove.boundingBox())!];
+  expect(Math.abs(a.width - r.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(a.height - r.height)).toBeLessThanOrEqual(1);
+  const centre = await add.getByText('Add an amount', { exact: true }).evaluate((node) => getComputedStyle(node).textAlign);
+  expect(centre).toBe('center');
+}
+
 /** The club's row on the Spending tab of `month`. */
 async function clubRow(page: Page, month: string): Promise<Locator> {
   await page.goto(`/budget?month=${month}`);
@@ -56,14 +78,15 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await addBill(page, { name: 'Swimming lessons', amount: '250000' });
   await addBill(page, { name: 'Futsal', amount: '1500000', everySix: true });
 
-  // In October: one amount, the sheet as it always was, with a small ＋ Add an amount under it.
+  // In October: one amount, the sheet as it always was, with an Add an amount button under it, drawn as Remove budget is.
   await page.goto('/budget');
   await addCap(page, { option: CLUB, amount: '250000' });
   const one = await openCapOf(page, CLUB);
   await expect(one.getByLabel('Amount', { exact: true })).toHaveValue('250.000');
   await expect(one.getByLabel('Every', { exact: true })).toHaveValue('monthly');
   await expect(one.getByLabel('Just this month')).toBeVisible();
-  await expect(one.getByTestId('add-amount')).toHaveText('＋ Add an amount');
+  await expect(one.getByRole('button', { name: 'Add an amount' })).toHaveText('Add an amount');
+  await expectButtonLikeRemove(one);
   await expect(one.getByText('Amounts', { exact: true })).toHaveCount(0);
   await shot(page, '3-one-amount-sheet');
   await page.keyboard.press('Escape');
@@ -84,8 +107,9 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.500.000');
   await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('months-6');
   await expect(sheet.getByLabel('Starts in')).toHaveValue('2026-01');
-  await expect(sheet.getByTestId('copied-from')).toHaveText('Copied from the Futsal bill');
-  await expect(sheet.getByTestId('amount-foot')).toContainText('Due in January and July.');
+  // No line under the fields: Every and Starts in say when it is due, and the copied bill is not named.
+  await expect(sheet.getByText(/Copied from/)).toHaveCount(0);
+  await expect(sheet.getByText(/Due in/)).toHaveCount(0);
   // Copied, Futsal is not offered again.
   await expect(suggestion(page, 'Futsal')).toHaveCount(0);
   await expect(suggestion(page, 'Swimming lessons')).toBeVisible();
@@ -97,6 +121,11 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(sheet.getByTestId('amount-line-0')).toContainText('Every month');
   await expect(sheet.getByTestId('amount-line-1')).toContainText('1.500.000');
   await expect(sheet.getByTestId('amount-line-1')).toContainText('Every 6 months · Jan, Jul');
+  // Each amount is one line: the repeat at the left, the figure at the right, as tall as Just this month.
+  await expectOneLine(sheet, 'amount-line-0', 'Every month', '250.000');
+  await expectOneLine(sheet, 'amount-line-1', 'Every 6 months · Jan, Jul', '1.500.000');
+  await expectButtonLikeRemove(sheet);
+  await expect(sheet.getByText(/older version/)).toHaveCount(0);
   await expect(sheet.getByTestId('this-month-figure')).toHaveText('250.000');
   await expect(sheet.getByTestId('average-figure')).toHaveText('On average 500.000 a month');
   await shot(page, '1a-sheet-two-amounts-november');

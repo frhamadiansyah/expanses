@@ -1,6 +1,5 @@
 import { type BudgetLine, formatMinor, groupTypedAmount, isoDate, parseMajor, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
-import { type BudgetRow, clearBudgetOverride, phonesBehindBudgetAmounts, removeBudget, saveBudgetAmounts, setBudgetOverride } from '@expanses/db';
-import { useQuery } from '@tanstack/react-query';
+import { type BudgetRow, clearBudgetOverride, removeBudget, saveBudgetAmounts, setBudgetOverride } from '@expanses/db';
 import { ReceiptText } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { selectFigure } from '../../lib/caret';
@@ -17,7 +16,6 @@ import {
   type AmountUnit,
   amountRepeatOf,
   amountUnitWord,
-  dueSentence,
   everyLine,
   isAmountWeeksUnit,
   isMonthsUnit,
@@ -46,7 +44,7 @@ import {
   typeFigure,
 } from './cap-sheet-state';
 import { useBudgetMonth } from './queries';
-import { type Dependant, keptWarning, type ShareBase, shareHint } from './share-form';
+import { type Dependant, keptWarning, type ShareBase, shareRowLabel } from './share-form';
 
 /** The figures to start from, over the keyboard (owner, 26 Nov 2026): last month, the 3-month average, the month so far. */
 function figureChips(history: SpendHistory | null, line: BudgetLine | undefined, currency: string) {
@@ -100,7 +98,6 @@ function AmountFields({
   month,
   chips,
   bills,
-  billName,
   children,
 }: {
   form: CapForm;
@@ -111,7 +108,6 @@ function AmountFields({
   chips: ReturnType<typeof figureChips>;
   /** The bills to offer, already without those copied into another amount. */
   bills: readonly BillSuggestion[];
-  billName: (templateId: string) => string | null;
   children?: ReactNode;
 }) {
   // The figures ride the keyboard only while the Cap field has it.
@@ -138,7 +134,6 @@ function AmountFields({
       return null;
     }
   })() : null;
-  const copied = form.copiedFrom ? billName(form.copiedFrom) : null;
   // Bills are offered for the plan's amounts only: this month's own figure is no bill's.
   const offered = thisMonthOnly ? [] : bills;
   const suggestions: StripSuggestion[] = offered.map((bill) => ({
@@ -159,13 +154,22 @@ function AmountFields({
     <>
       <InsetGroup>
         {sharing ? (
+          // What the share comes to sits on the row itself, grey after "Share" (owner, 27 Nov 2026: no line under it);
+          // cut short rather than wrapped on a narrow phone. The screen reader hears all of it in the field's name.
           <TextRow
             key="share"
             label="Share"
+            aria-label={shareRowLabel(amount, shareMinor, base, currency)}
+            middle={
+              base.minor > 0 && shareMinor > 0 ? (
+                <span aria-hidden className="tabular min-w-0 flex-1 truncate text-[17px] leading-[22px] text-[var(--ph-ink-3)] md:text-[15px] md:leading-[20px]" data-testid="share-figure">
+                  · {bareFigure(shareMinor, currency)}
+                </span>
+              ) : undefined
+            }
             value={amount}
             placeholder="%"
             inputMode="decimal"
-            hint={shareHint(shareMinor, base, currency)}
             trailing={pill}
             autoFocus
             onFocus={(e) => selectFigure(e.currentTarget)}
@@ -220,12 +224,8 @@ function AmountFields({
         {spreadMonth !== null && <ReadOnlyRow label="Per month" value={spreadMonth} />}
         {children}
       </InsetGroup>
-      {(months && !form.spread) || copied ? (
-        <div className="-mt-[10px] mb-[14px] space-y-[2px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="amount-foot">
-          {months && !form.spread && <p>{dueSentence(repeat.every ?? 1, form.startsIn)}</p>}
-          {copied && <p data-testid="copied-from">Copied from the {copied} bill</p>}
-        </div>
-      ) : null}
+      {/* No line under the group (owner, 27 Nov 2026): Every and Starts in already say when it is due, and a copied
+          bill is kept in the data only. */}
 
       {capFocused && !sharing && (
         <KeyboardStrip
@@ -288,8 +288,8 @@ type Editing = { index: number; draft: CapForm; fromOne: boolean } | null;
 /**
  * The budget of one category: ✕ · its name · ✓. Budget amounts (owner, 27 Nov 2026, mockup D): a budget is a list of
  * amounts, each with its own Every. One amount is the sheet it always was — the figure with its Rp | % switch, Every,
- * Just this month — with a small "＋ Add an amount" under it. Several are a list, each line "amount · Every …" opening
- * its own fields, then ＋ Add an amount, Just this month (one switch for the whole budget: this month's own total), and
+ * Just this month — with an Add an amount button under it. Several are a list, each one line "Every … · amount ›"
+ * opening its own fields, then the Add an amount button, Just this month (one switch for the whole budget: this month's own total), and
  * This month with its average month under it.
  *
  * Always opened for a known category, from its row. The Cap row has focus with its figure selected, so typing replaces
@@ -349,12 +349,6 @@ export function CapSheet({
   const accounts = useAccounts().data ?? [];
   const allBills = useBillTemplates().data ?? [];
   const currencyOf = (id: string) => accounts.find((account) => account.id === id)?.currency ?? null;
-  const billName = (templateId: string) => allBills.find((bill) => bill.id === templateId)?.name ?? null;
-  // A workspace shared with a phone on an older build: it reads a budget of several amounts as its average month.
-  const behind = useQuery({
-    queryKey: ['phones-behind-budget-amounts', ws.bookId ?? null],
-    queryFn: () => (ws.bookId ? phonesBehindBudgetAmounts(database.db, ws.bookId) : Promise.resolve([] as string[])),
-  }).data ?? [];
   const chips = figureChips(history, line, currency);
   const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' });
   const monthLong = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -410,7 +404,7 @@ export function CapSheet({
     });
   }
 
-  /** ＋ Add an amount from the sheet of one: that amount becomes the list's first, and a new one opens. */
+  /** Add an amount from the sheet of one: that amount becomes the list's first, and a new one opens. */
   function addFromOne() {
     const first = lines[0]!;
     if (first.thisMonthOnly) {
@@ -439,7 +433,7 @@ export function CapSheet({
       next[editing.index] = editing.draft;
       setLines(next);
     } else if (editing.fromOne && lines.length === 1) {
-      // Back on the sheet of one amount, as it was before ＋ Add an amount.
+      // Back on the sheet of one amount, as it was before Add an amount.
       setList(false);
       setLines([monthOnly ? switchMonth(lines[0]!, true, row, base, currency) : lines[0]!]);
     }
@@ -474,7 +468,6 @@ export function CapSheet({
           month={month}
           chips={chips}
           bills={billsFor(editing.draft, others)}
-          billName={billName}
         />
         <ErrorBox error={error} />
         {stored && lines.length > 1 && (
@@ -513,20 +506,25 @@ export function CapSheet({
             })();
             const figure = form.mode === 'share' ? `${form.amount}%` : form.amount;
             const every = input ? everyLine({ frequency: input.frequency, every: input.every ?? null, startsIn: input.startsIn ?? null, share: input.share ?? null }, shareOf) : '';
+            // One line (owner, 27 Nov 2026): the repeat at the left, the figure at the right, then ›.
             return (
               <InsetRow
                 key={`${form.id ?? 'new'}-${index}`}
                 testId={`amount-line-${index}`}
-                title={<span className="tabular">{figure}</span>}
-                subtitle={every}
+                title={every}
+                plain
+                value={figure}
+                valueTone="ink"
                 onClick={() => setEditing({ index, draft: form, fromOne: false })}
                 label={`${figure}, ${every}`}
               />
             );
           })}
+        </InsetGroup>
+        <InsetGroup>
           <InsetRow
-            title={<span className="text-[var(--ph-tint)]">＋ Add an amount</span>}
-            chevron={false}
+            title="Add an amount"
+            action
             testId="add-amount"
             onClick={() => setEditing({ index: lines.length, draft: openLine(undefined, currency, month, today), fromOne: false })}
             label="Add an amount"
@@ -572,11 +570,6 @@ export function CapSheet({
             }
           />
         </InsetGroup>
-        {behind.length > 0 && (
-          <p className="-mt-[10px] mb-[14px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="amounts-phones-behind">
-            {behind.join(' and ')} on an older version of cicis {behind.length > 1 ? 'read' : 'reads'} this budget as {bareFigure(average, currency)} every month until updated.
-          </p>
-        )}
 
         <ErrorBox error={error} />
         {row && (
@@ -588,7 +581,7 @@ export function CapSheet({
     );
   }
 
-  // One amount (or a budget not set yet): the sheet it always was, with ＋ Add an amount under it.
+  // One amount (or a budget not set yet): the sheet it always was, with an Add an amount button under it.
   const form = lines[0]!;
   return (
     <Sheet grouped title={name} onClose={onClose} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveOne() }}>
@@ -600,17 +593,15 @@ export function CapSheet({
         month={month}
         chips={chips}
         bills={billsFor(form, [])}
-        billName={billName}
       >
         {/* Only a cap that exists can be changed for one month: there is nothing to override before it. */}
         {row && <SwitchRow label="Just this month" checked={form.thisMonthOnly} onChange={(on) => setLines((was) => [switchMonth(was[0]!, on, row, base, currency)])} />}
       </AmountFields>
+      {/* A button like Remove budget (owner, 27 Nov 2026), not a line of tint text. */}
       {!form.thisMonthOnly && (
-        <div className="-mt-[8px] mb-[14px] px-[16px]">
-          <button type="button" className="ph-focus text-[14px] leading-[20px] text-[var(--ph-tint)]" onClick={addFromOne} data-testid="add-amount">
-            ＋ Add an amount
-          </button>
-        </div>
+        <InsetGroup>
+          <InsetRow title="Add an amount" action testId="add-amount" onClick={addFromOne} label="Add an amount" />
+        </InsetGroup>
       )}
 
       <ErrorBox error={error} />
