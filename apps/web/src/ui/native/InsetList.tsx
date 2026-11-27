@@ -358,6 +358,7 @@ export function InsetRow({
   const separator = position?.separator ? (
     <span
       aria-hidden
+      data-testid="row-line"
       className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]"
       style={{ height: 0.5, left: destructive || action ? 0 : depth === 0 ? plan.separatorInset : nestedPad(depth) + (icon ? NESTED_ICON + ROW_ICON_GAP : 0), right: ROW_PAD_X }}
     />

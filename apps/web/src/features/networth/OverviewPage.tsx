@@ -5,7 +5,7 @@ import { ChartCandlestick, ChartColumn, ChartLine, ChevronRight, Gauge, type Luc
 import { type ReactNode, useEffect, useState } from 'react';
 import { useApp } from '../../app/context';
 import { Empty, ErrorBox, Money, cx } from '../../ui';
-import { type CornerAction, Drawer, Hero, InsetGroup, InsetRow, LargeTitle, Panel, PanelHeader, PHONE_WIDTH, SCREEN, SegmentedControl, useDrawers, iconCentre, type TreePlace } from '../../ui/native';
+import { CHILD_ROW, type CornerAction, Drawer, Hero, InsetGroup, InsetRow, LargeTitle, Panel, PanelHeader, PHONE_WIDTH, SCREEN, SegmentedControl, useDrawers, iconCentre, type TreePlace } from '../../ui/native';
 import { assetKindTile, assetSectionTile, debtKindTile } from '../ownables/catalogue-view';
 import type { BarMonth } from './bar-chart';
 import { NetWorthBars } from './NetWorthBars';
@@ -264,6 +264,8 @@ function sheetLine(row: SheetRow, currency: string, icon: ReactNode, owner: RowO
       subtitle={row.note ?? undefined}
       depth={depth}
       tree={tree}
+      // An account under its open kind: a line above it, the first one's under the kind, from where its name starts.
+      position={CHILD_ROW}
       value={
         (row as ShownSheetRow).approx ? (
           <>
@@ -316,7 +318,9 @@ function fold(
         label={drawer.label}
         figure={<SheetFigure minor={figureOf(drawer.totalMinor, drawer.rows.map((row) => row.accountId), unrated)} currency={currency} />}
         open={shown}
-        separator={index > 0}
+        // A kind under an open section is its child: a line above each, the first too, from where its name starts.
+        // A kind at the top (what is owed) is a parent itself, its line between it and the one before it as wide as ever.
+        separator={depth > 0 ? 'name' : index > 0}
         depth={depth}
         testId={`type-drawer-${key}`}
         onToggle={() => onToggle(key)}

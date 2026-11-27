@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useRemembered } from '../../lib/page-memory';
 import { cx } from '../index';
 import { RowIcon } from './InsetList';
-import { NESTED_ICON, nestedPad, ROW_ICON, ROW_PAD_X, ROW_PAD_Y, rowHeight } from './metrics';
+import { NESTED_ICON, nestedPad, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, ROW_PAD_Y, rowHeight } from './metrics';
 import { type TreePlace, TreeLines, TreeStem } from './TreeLines';
 
 /**
@@ -64,8 +64,11 @@ export function Drawer({
   /** What the rows inside come to. The figure's own shape, drawn by the caller who knows what it is made of. */
   figure?: ReactNode;
   open: boolean;
-  /** Whether a hairline belongs above this line, which only a caller with siblings knows. */
-  separator?: boolean;
+  /**
+   * Whether a hairline belongs above this line, which only a caller with siblings knows. `'name'`: a child under an open
+   * parent, whose line starts where its name does, as the rows' lines under a parent do (`CHILD_ROW`).
+   */
+  separator?: boolean | 'name';
   /** How many levels down a tree the drawer sits: a section's kinds are one, under the section's name. */
   depth?: number;
   testId?: string;
@@ -77,7 +80,14 @@ export function Drawer({
 }) {
   return (
     <div className="relative">
-      {separator && <span aria-hidden className="pointer-events-none absolute top-0 z-10 bg-[var(--ph-hair)]" style={{ height: 0.5, left: nestedPad(depth), right: ROW_PAD_X }} />}
+      {separator && (
+        <span
+          aria-hidden
+          data-testid="row-line"
+          className="pointer-events-none absolute top-0 z-10 bg-[var(--ph-hair)]"
+          style={{ height: 0.5, left: nestedPad(depth) + (separator === 'name' && icon ? (depth > 0 ? NESTED_ICON : ROW_ICON) + ROW_ICON_GAP : 0), right: ROW_PAD_X }}
+        />
+      )}
       <button
         type="button"
         onClick={onToggle}

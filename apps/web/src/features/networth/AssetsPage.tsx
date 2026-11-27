@@ -6,7 +6,7 @@ import { useApp } from '../../app/context';
 import { useRemembered, useScrollMemory } from '../../lib/page-memory';
 import { useAccounts } from '../../lib/queries';
 import { Empty, ErrorBox, Money } from '../../ui';
-import { type CornerAction, Drawer, Figure, groupedFigure, GroupedRow, Hero, InsetGroup, InsetRow, Panel, PushedTitle, SCREEN, useDrawers, type TreePlace } from '../../ui/native';
+import { CHILD_ROW, type CornerAction, Drawer, Figure, groupedFigure, GroupedRow, Hero, InsetGroup, InsetRow, Panel, PushedTitle, SCREEN, useDrawers, type TreePlace } from '../../ui/native';
 import { assetKindTile, assetSectionTile } from '../ownables/catalogue-view';
 import { pocketCount } from '../accounts/pockets';
 import { useHeldRates } from '../accounts/queries';
@@ -38,6 +38,8 @@ function KindIcon({ section, kind }: { section: string; kind: string }) {
  * the name then sits level with the kind's.
  */
 function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: AssetRow; baseCurrency: string; money: Set<string>; nested?: boolean; tree?: TreePlace; mark?: OwnerMark }) {
+  // Under its open kind a row is a child: a line above it, the first one's under the kind, from where its name starts.
+  const position = nested ? CHILD_ROW : undefined;
   // While the household files jointly every row keeps its circle, because the ring round it says whose it is.
   const icon = nested && !mark ? undefined : <KindIcon section={row.section} kind={row.kind.key} />;
   const iconRing = mark?.ring ?? undefined;
@@ -64,6 +66,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         iconRing={iconRing}
         iconMark={iconMark}
         depth={depth}
+        position={position}
         tree={tree}
         title={title}
         figure={groupedFigure({ totalMinor: row.missing.length ? null : row.valueMinor, missing: row.missing }, baseCurrency, row.converted)}
@@ -80,6 +83,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         iconRing={iconRing}
         iconMark={iconMark}
         depth={depth}
+        position={position}
         tree={tree}
         title={title}
         value={<Money minor={row.valueMinor} currency={row.currency} />}
@@ -97,6 +101,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         iconRing={iconRing}
         iconMark={iconMark}
         depth={depth}
+        position={position}
         tree={tree}
         title={title}
         figure={groupedFigure({ totalMinor: row.missing.length ? null : row.valueMinor, missing: row.missing }, baseCurrency, row.converted)}
@@ -116,6 +121,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         iconRing={iconRing}
         iconMark={iconMark}
         depth={depth}
+        position={position}
         tree={tree}
         title={title}
         subtitle={rowSubtitle(row)}
@@ -137,6 +143,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
       iconRing={iconRing}
       iconMark={iconMark}
       depth={depth}
+      position={position}
       tree={tree}
       title={title}
       subtitle={rowSubtitle(row)}
@@ -177,6 +184,7 @@ function StockRowAcross({ stock, tree, mark, section, kind }: { stock: StockLine
       testId={`assets-${stock.kind}-row`}
       depth={1}
       tree={tree}
+      position={CHILD_ROW}
       icon={mark ? <KindIcon section={section} kind={kind} /> : undefined}
       iconRing={mark?.ring ?? undefined}
       title={stock.title}
