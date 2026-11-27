@@ -244,3 +244,26 @@ describe('a budget of several amounts on the Plan tab (owner, 27 Nov 2026)', () 
     expect(planSumMinor([line('club'), line('catering')], [club, odd], 'IDR')).toBe(2_017_000);
   });
 });
+
+describe('a plain monthly budget on the Plan tab shows exactly what was typed (owner, 27 Nov 2026)', () => {
+  const lines = [line('Household', [line('Groceries'), line('Supplies')])];
+  const groceries = budget('Groceries', { amountAsSetMinor: 450_016 });
+  const supplies = budget('Supplies', { frequency: 'weekly', everyWeeks: 1, amountAsSetMinor: 350_000 });
+
+  it('450.016 a month stays 450.016; 350.000 a week is ≈1.517.000', () => {
+    const rows = planBudgetRows(lines, [groceries, supplies], null, '2026-11', 'IDR');
+    expect(rows.map((row) => [row.id, row.minor, row.figure, row.approx])).toEqual([
+      ['Groceries', 450_016, '450.016', false],
+      ['Supplies', 1_517_000, '1.517.000', true],
+    ]);
+    expect(rows[0]!.label).toBe('Groceries, 450.016 a month');
+  });
+
+  it('the heading, the Budgets total and Unplanned add the figures shown', () => {
+    expect(planSumMinor([line('Groceries'), line('Supplies')], [groceries, supplies], 'IDR')).toBe(1_967_016);
+    const total = planBudgetsMinor(lines, [groceries, supplies], 'IDR');
+    expect(total).toBe(1_967_016);
+    const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 0, goalsMinor: 0, budgetsMinor: total });
+    expect(box.rows.find((row) => row.key === 'unplanned')!.minor).toBe(8_032_984);
+  });
+});
