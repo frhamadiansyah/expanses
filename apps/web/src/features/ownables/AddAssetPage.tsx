@@ -42,6 +42,7 @@ export function AddAssetPage() {
         <AddAssetForm
           key={chosen}
           itemId={chosen}
+          payWith={start.pay}
           onDone={(accountId) =>
             void (start.from === 'trade' && accountId
               ? navigate({ to: '/net-worth/assets/$accountId', params: { accountId }, replace: true })

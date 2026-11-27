@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openAccount, openCard } from './accounts';
-import { openNewAsset, fillDay, pastPurchase } from './add-asset';
+import { openNewAsset, fillDay, notRecorded } from './add-asset';
 import { addTransaction, attachPhoto, closeDetails, addForm, EMPTY_CATEGORY, saveButton, choosePayment } from './add-transaction';
 import { openDrawers } from './drawers';
 import { todayIn } from './today';
@@ -195,10 +195,10 @@ test('Edit — from the receipt or from the swipe — opens the Add screen on th
   // Something to convert into, so the receipt would once have offered "This was a purchase": it no longer does.
   await openNewAsset(page, 'Gold bullion');
   await page.getByLabel('Name', { exact: true }).fill('Antam gold bars');
-  await pastPurchase(page);
-  await fillDay(page, 'Bought', '2026-03-09');
+  await notRecorded(page);
+  await fillDay(page, 'Date', '2026-03-09');
   await page.getByLabel('How much').fill('10');
-  await page.getByLabel('Total cost', { exact: true }).fill('18600000');
+  await page.getByLabel('Cost', { exact: true }).fill('18600000');
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   // The row is inside its kind's drawer, which the list opens shut.
   await openDrawers(page);

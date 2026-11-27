@@ -4,38 +4,35 @@ import {
   type CoretaxSection,
   type OwnableItem,
   parseMajor,
-  parseUnits,
   type PlanGroup,
   presetFor,
   type UnitKind,
 } from '@expanses/core';
 import type { RecordTradeInput } from '@expanses/db';
-import { type AcquiredParts, acquiredOn, type DatePrecision, NO_DATE } from './acquired';
+import { type AcquiredParts, acquiredOn, type DatePrecision, NO_DATE, partsOf } from './acquired';
 import { draftToInput } from './trade-form';
 import { withCharged } from './trade-money';
 
-export interface PurchaseDraft {
-  /** When it was bought: a year, and a month and day if known. */
-  on: AcquiredParts;
-  /** Units, shares or grams, as typed. */
-  units: string;
-  /** What the purchase cost in total, as typed. */
-  cost: string;
-}
-
-/** A holding's purchase: one made now, paid from an account (New purchase), or ones made before (Past purchase). */
+/** Add a holding's (the ticker finder's) New purchase or Past purchase. Add asset itself has no such tabs now. */
 export type PurchaseWhen = 'new' | 'past';
 
-/** New purchase: the one buy, as Trade's Buy asks it — the day, how much, what it cost, a fee, and what paid. */
-export interface NewBuyDraft {
-  /** YYYY-MM-DD; today unless changed. */
-  on: string;
+/** Paid with's choice for a purchase no account paid for: owned long ago, a gift, an inheritance. */
+export const NOT_RECORDED = 'not-recorded';
+
+/**
+ * One purchase of a holding, as the one Add asset form asks it (owner, 27 Nov 2026): the day, what paid, how much,
+ * what it cost and a fee. Paid with decides the rest — an account pays as Trade's Buy would; dated before that account
+ * was added, or "Not recorded", no account's balance moves.
+ */
+export interface PurchaseDraft {
+  /** When it was bought: a year, and a month and day if known; today unless changed. */
+  on: AcquiredParts;
   /** Units, grams or par value, as typed; optional for a fund tracked by money. */
   units: string;
   /** What it cost before fees, in the holding's currency. */
   cost: string;
   fee: string;
-  /** The account or card that paid. */
+  /** The account or card that paid, `NOT_RECORDED`, or '' while nothing is chosen. */
   moneyId: string;
   /** A card purchase: the category it counts under for points, and its merchant code. */
   spendCategoryId: string;
@@ -44,17 +41,25 @@ export interface NewBuyDraft {
   charged: string;
 }
 
-export const emptyBuy = (today: string): NewBuyDraft => ({ on: today, units: '', cost: '', fee: '', moneyId: '', spendCategoryId: '', mcc: '', charged: '' });
+/** A purchase row as first drawn: bought today, paid with what the one above it was paid with (or nothing yet). */
+export const emptyPurchase = (today: string, moneyId = ''): PurchaseDraft => ({
+  on: partsOf(today, 'day'), units: '', cost: '', fee: '', moneyId, spendCategoryId: '', mcc: '', charged: '',
+});
+
+/** Whether Paid with names an account (not "Not recorded", not nothing yet). */
+export const paidByAccount = (purchase: Pick<PurchaseDraft, 'moneyId'>): boolean => purchase.moneyId !== '' && purchase.moneyId !== NOT_RECORDED;
 
 export interface NewAssetDraft {
   /** An id from the catalogue — a named item, or an `else:NNNN` code out of "Something else". */
   itemId: string;
   name: string;
   currency: string;
-  /** Holdings: bought now (`buy`) or owned before (`purchases`). Ignored by everything else. */
-  when: PurchaseWhen;
-  buy: NewBuyDraft;
-  /** Holdings: what the owner already has, entered as opening positions. */
+  /**
+   * The currency was set by hand, by tapping its symbol: it stays whatever account pays. Left false, a holding's
+   * currency follows the account that pays for it (`followPayer`), so a USD account buys a USD holding.
+   */
+  currencyByHand: boolean;
+  /** Holdings: each purchase, the first one always there. Ignored by everything else. */
   purchases: PurchaseDraft[];
   /** Property, vehicles and other assets: when it was acquired and what it cost. */
   acquired: AcquiredParts;
@@ -67,6 +72,14 @@ export interface NewAssetDraft {
   typedInstead: boolean;
   /** A receivable: who owes the money. Empty means "whatever this is called". */
   personName: string;
+}
+
+/** A purchase as it will be recorded, and which of the form's purchases it came from. */
+export interface PlannedPurchase {
+  index: number;
+  input: Omit<RecordTradeInput, 'accountId'>;
+  /** What the cash side posts in: the paying account's currency when one pays, else the holding's own. */
+  cashCurrency: string;
 }
 
 export interface NewAssetPlan {
@@ -91,22 +104,21 @@ export interface NewAssetPlan {
   acquired: { on: string; precision: DatePrecision } | null;
   /** Set instead of `profile` when the thing chosen is money owed: what to open in the ledger. */
   person: { direction: 'lent' | 'borrowed'; personName: string; coretaxCode: string; balanceMinor: number } | null;
-  /** Opening positions, paid from Opening Balances so bank balances do not move. */
-  trades: { occurredOn: string; unitsMicro: number; grossMinor: number }[];
   /**
-   * New purchase: the buy to record with the holding, read by Trade's own rules (`draftToInput`, `withCharged`) — so
-   * adding it this way is the same as adding it empty and buying it from Trade. Null for Past purchase and the rest.
+   * A holding's purchases, each the buy Trade would record (`draftToInput`, `withCharged`) — so adding it this way is
+   * the same as adding it empty and buying it from Trade. One no account paid for (Not recorded, or dated before the
+   * paying account was added) is against Opening Balances (`cashAccountId: null`), so no balance moves.
    */
-  buy: Omit<RecordTradeInput, 'accountId'> | null;
+  trades: PlannedPurchase[];
   valuation: { asOf: string; valueMinor: number; basis: 'estimate' } | null;
   /**
-   * What will post in the asset's own currency and so needs a rate to base: the purchases' total cost when there
-   * are purchases, else the opening balance; 0 when nothing posts. The rate itself is not read here — the form
+   * What opens in the asset's own currency and so needs a rate to base: the opening balance; 0 when nothing opens
+   * (a holding's purchases take their rates as Trade's buys do, `tradeRatesForSave`). The rate itself is not read here — the form
    * hands `draft.openingRate` to `openingRateFor`, the one reader every form that opens money uses. (This is not
    * the tax report's rate: that one is the KMK figure, entered per year.)
    */
   rateNeededMinor: number;
-  /** The day that rate is for: the earliest purchase, else the day the balance opens. */
+  /** The day that rate is for: the day the balance opens. */
   rateDate: string;
 }
 
@@ -145,18 +157,13 @@ export const needsEstimate = (itemId: string, typedInstead = false): boolean => 
   return behaviour.opens === 'holding' && behaviour.valuedBy === 'value';
 };
 
-/** A purchase row as first drawn: no date picked, nothing bought yet. */
-export const emptyPurchase = (): PurchaseDraft => ({ on: NO_DATE, units: '', cost: '' });
-
 export function emptyDraft(itemId: string, currency: string, today: string, typedInstead = false): NewAssetDraft {
   return {
     itemId,
     name: '',
     currency,
-    // A holding being added is most often one just bought: New purchase first (owner, 13 Nov 2026).
-    when: needsPurchases(itemId, typedInstead) ? 'new' : 'past',
-    buy: emptyBuy(today),
-    purchases: needsPurchases(itemId, typedInstead) ? [emptyPurchase()] : [],
+    currencyByHand: false,
+    purchases: needsPurchases(itemId, typedInstead) ? [emptyPurchase(today)] : [],
     acquired: NO_DATE,
     cost: '',
     estimate: '',
@@ -166,47 +173,81 @@ export function emptyDraft(itemId: string, currency: string, today: string, type
   };
 }
 
-/** What New purchase needs to know about what paid: its currency, and whether it is a credit card. */
+/**
+ * A holding's currency follows the account that pays for it (owner, 27 Nov 2026): a USD account buys a USD holding,
+ * its par value, purchase value and fee all in USD, with no "Charged in" row. A currency set by hand stays, and then
+ * "Charged in" asks what left the account when the two differ. A draft that already agrees is returned as it came.
+ */
+export function followPayer(draft: NewAssetDraft, payerCurrency: string | null | undefined): NewAssetDraft {
+  if (draft.currencyByHand || !payerCurrency || draft.currency === payerCurrency) return draft;
+  return { ...draft, currency: payerCurrency, purchases: draft.purchases.map((purchase) => ({ ...purchase, charged: '' })) };
+}
+
+/** What a purchase needs to know about the account that paid: its currency, whether it is a card, and whether it is past. */
 export interface BuyPayment {
   cashCurrency: string;
   isCard: boolean;
+  /**
+   * Dated before the day the paying account is counted from (`isPastDefault`, the rule past purchases follow
+   * everywhere): it was bought before the account was added, so its balance does not move.
+   */
+  past?: boolean;
 }
 
-/** New purchase's buy, by Trade's rules: `draftToInput` for the figures and the card's facts, `withCharged` for another currency. */
-function planBuy(draft: NewAssetDraft, today: string, pay: BuyPayment | undefined): Omit<RecordTradeInput, 'accountId'> {
-  const { buy } = draft;
-  if (!buy.moneyId) throw new Error('Choose what paid for it');
+/** Whether a purchase takes its money from the account it names: an account, and not dated before it was added. */
+export const movesAccount = (purchase: Pick<PurchaseDraft, 'moneyId'>, pay: BuyPayment | undefined): boolean => paidByAccount(purchase) && !pay?.past;
+
+const isBlank = (purchase: PurchaseDraft) => [purchase.units, purchase.cost, purchase.fee].every((typed) => typed.trim() === '');
+
+/**
+ * One purchase, by Trade's rules: `draftToInput` for the figures and the card's facts, `withCharged` for another
+ * currency. Null for a purchase that records nothing: a later one left as it was drawn, or one no account paid for
+ * with nothing typed. Throws with a message meant for the screen.
+ */
+export function planPurchase(draft: NewAssetDraft, index: number, today: string, pay: BuyPayment | undefined): PlannedPurchase | null {
+  const purchase = draft.purchases[index];
+  if (!purchase) return null;
+  const blank = isBlank(purchase);
+  // A purchase added and left untouched is not one; the first always asks what paid, so a save says where it came from.
+  if (blank && index > 0 && purchase.moneyId === '') return null;
+  if (purchase.moneyId === '') throw new Error('Choose what paid for it');
+  const moves = movesAccount(purchase, pay);
+  // A holding with nothing bought yet: owned, but no purchase to record.
+  if (blank && !moves) return null;
+  const bought = acquiredOn(purchase.on, today);
   const byMoney = byMoneyItem(draft.itemId, draft.typedInstead);
+  const card = moves && (pay?.isCard ?? false);
   const input = draftToInput(
     {
       kind: 'buy',
       // Not opened yet: the save puts the new holding's id on it.
       accountId: 'new',
-      occurredOn: buy.on,
-      units: buy.units,
-      gross: buy.cost,
-      fee: buy.fee,
+      occurredOn: bought.on,
+      units: purchase.units,
+      gross: purchase.cost,
+      fee: purchase.fee,
       tax: '',
-      cashAccountId: buy.moneyId,
+      cashAccountId: moves ? purchase.moneyId : '',
       goalId: '',
       parts: [],
-      spendCategoryId: buy.spendCategoryId,
-      mcc: buy.mcc,
+      spendCategoryId: purchase.spendCategoryId,
+      mcc: purchase.mcc,
     },
     draft.currency,
     today,
     byMoney,
-    pay?.isCard ?? false,
+    card,
   );
-  const { accountId: _new, ...rest } = withCharged(input, buy.charged, draft.currency, pay?.cashCurrency ?? draft.currency);
-  return rest;
+  const cashCurrency = moves ? (pay?.cashCurrency ?? draft.currency) : draft.currency;
+  const { accountId: _new, ...rest } = moves ? withCharged(input, purchase.charged, draft.currency, cashCurrency) : input;
+  return { index, input: rest, cashCurrency };
 }
 
 /**
- * Turns what the owner typed into the account, profile, opening positions (or the buy made now) and first estimate to
- * write. `pay` is what paid for a new purchase. Throws with a message meant for the screen.
+ * Turns what the owner typed into the account, profile, purchases and first estimate to write. `pays` says, purchase
+ * by purchase, what the account that paid is (`BuyPayment`). Throws with a message meant for the screen.
  */
-export function planNewAsset(draft: NewAssetDraft, today: string, pay?: BuyPayment): NewAssetPlan {
+export function planNewAsset(draft: NewAssetDraft, today: string, pays: readonly (BuyPayment | undefined)[] = []): NewAssetPlan {
   const item = chosenItem(draft.itemId, draft.typedInstead);
   const { behaviour } = item;
   const holding = behaviour.opens === 'holding' ? behaviour : null;
@@ -217,27 +258,14 @@ export function planNewAsset(draft: NewAssetDraft, today: string, pay?: BuyPayme
   let openingBalanceMinor = 0;
   let openedOn = today;
   let acquired: NewAssetPlan['acquired'] = null;
-  let buy: NewAssetPlan['buy'] = null;
 
-  if (needsPurchases(draft.itemId, draft.typedInstead) && draft.when === 'new') {
-    buy = planBuy(draft, today, pay);
-    acquired = { on: buy.occurredOn, precision: 'day' };
-  } else if (needsPurchases(draft.itemId, draft.typedInstead)) {
-    for (const purchase of draft.purchases) {
-      const hasUnits = purchase.units.trim() !== '';
-      const hasCost = purchase.cost.trim() !== '';
-      if (!hasUnits && !hasCost) continue;
-      const bought = acquiredOn(purchase.on, today);
-      const byMoney = byMoneyItem(draft.itemId, draft.typedInstead);
-      if (byMoney ? !hasCost : !hasUnits || !hasCost) {
-        throw new Error(byMoney ? 'Each purchase needs the amount put in' : 'Each purchase needs both how much was bought and what it cost');
-      }
-      const unitsMicro = hasUnits ? parseUnits(purchase.units) : 0;
-      const grossMinor = parseMajor(purchase.cost, draft.currency);
-      if (hasUnits && unitsMicro <= 0) throw new Error('A purchase needs more than zero units');
-      if (grossMinor <= 0) throw new Error('A purchase needs a cost greater than zero');
-      trades.push({ occurredOn: bought.on, unitsMicro, grossMinor });
+  if (needsPurchases(draft.itemId, draft.typedInstead)) {
+    for (let index = 0; index < draft.purchases.length; index += 1) {
+      const planned = planPurchase(draft, index, today, pays[index]);
+      if (!planned) continue;
+      trades.push(planned);
       // The holding was acquired with its earliest purchase, at the precision that purchase was typed.
+      const bought = acquiredOn(draft.purchases[index]!.on, today);
       if (!acquired || bought.on < acquired.on) acquired = bought;
     }
   } else if (behaviour.opens === 'person') {
@@ -280,9 +308,8 @@ export function planNewAsset(draft: NewAssetDraft, today: string, pay?: BuyPayme
     acquired: holding ? acquired : null,
     person: behaviour.opens === 'person' ? { direction: behaviour.direction, personName, coretaxCode: item.code, balanceMinor: openingBalanceMinor } : null,
     trades,
-    buy,
     valuation,
-    rateNeededMinor: trades.length ? trades.reduce((sum, trade) => sum + trade.grossMinor, 0) : openingBalanceMinor,
-    rateDate: trades.length ? trades.reduce((earliest, trade) => (trade.occurredOn < earliest ? trade.occurredOn : earliest), trades[0]!.occurredOn) : openedOn,
+    rateNeededMinor: openingBalanceMinor,
+    rateDate: openedOn,
   };
 }
