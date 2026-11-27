@@ -589,7 +589,12 @@ export function CapSheet({
 
   // Several amounts: the list, Just this month, and This month with its average.
   if (list) {
-    const figures = lines.map((form) => lineFigures(form, base, currency, at));
+    // An amount with a sinking fund, as stored, reads as Budget reads it: the month's mark, and its Plan figure.
+    const figures = lines.map((form) => {
+      const stored = form.id ? row?.amounts.find((amount) => amount.id === form.id) : undefined;
+      if (stored?.fundRead && form.fundAccountId === stored.fund?.accountId && !form.touched) return { monthMinor: stored.monthMinor, averageMinor: stored.fundRead.planMinor };
+      return lineFigures(form, base, currency, at);
+    });
     const planMonth = figures.reduce((sum, figure) => sum + figure.monthMinor, 0);
     const average = figures.reduce((sum, figure) => sum + figure.averageMinor, 0);
     const shown = (() => {

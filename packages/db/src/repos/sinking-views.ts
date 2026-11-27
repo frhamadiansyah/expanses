@@ -25,6 +25,8 @@ export interface SinkingFundView extends SinkingFundRow {
   dueOn: string;
   /** What is set aside today. */
   savedMinor: number;
+  /** What was settled before this month: opening, extras and the months before it (core `SinkingProgress`). */
+  closedMinor: number;
   monthsDone: number;
   monthsTotal: number;
   /** Every begun month, oldest first. */
