@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byMoneyItem, emptyBuy, emptyDraft, emptyPurchase, needsEstimate, needsPurchases, type NewAssetDraft, planNewAsset } from './add-asset';
+import { byMoneyItem, emptyBuy, emptyDraft, emptyPurchase, followPayer, needsEstimate, needsPurchases, type NewAssetDraft, planNewAsset } from './add-asset';
 
 /** A whole day, typed to the day. */
 const day = (iso: string) => ({ year: iso.slice(0, 4), month: String(Number(iso.slice(5, 7))), day: String(Number(iso.slice(8, 10))) });
@@ -306,5 +306,44 @@ describe('a new purchase, paid now', () => {
 
   it('leaves the buy off anything that is not a holding', () => {
     expect(planNewAsset(houseDraft(), TODAY, bank).buy).toBeNull();
+  });
+});
+
+describe('the holding’s currency follows the account that pays', () => {
+  /* Invented figures: a dollar bond paid from a dollar account. */
+  const draft = (): NewAssetDraft => ({ ...emptyDraft('bond', 'IDR', TODAY), name: 'INDON 2034' });
+
+  it('takes a USD account’s currency, so par value, purchase value and fee are in USD and nothing is charged apart', () => {
+    const followed = followPayer({ ...draft(), buy: { ...draft().buy, charged: '9.900' } }, 'USD');
+    expect(followed.currency).toBe('USD');
+    expect(followed.buy.charged).toBe('');
+    const plan = planNewAsset({ ...followed, buy: { ...followed.buy, units: '10.000', cost: '9.900', fee: '5', moneyId: 'jenius-usd' } }, TODAY, { cashCurrency: 'USD', isCard: false });
+    expect(plan.account.currency).toBe('USD');
+    // One currency on both sides: no charged figure is asked or put on the buy.
+    expect(plan.buy).toMatchObject({ grossMinor: 990_000, feeMinor: 500, unitsMicro: 10_000_000_000 });
+    expect(plan.buy).not.toHaveProperty('cashMinor');
+  });
+
+  it('follows the next account picked too', () => {
+    const usd = followPayer(draft(), 'USD');
+    expect(followPayer(usd, 'IDR').currency).toBe('IDR');
+  });
+
+  it('keeps a currency set by hand, and then asks what was charged in the account’s own', () => {
+    const byHand = { ...draft(), currency: 'IDR', currencyByHand: true };
+    expect(followPayer(byHand, 'USD')).toBe(byHand);
+    expect(() =>
+      planNewAsset({ ...byHand, buy: { ...byHand.buy, units: '160.000.000', cost: '158.400.000', moneyId: 'jenius-usd' } }, TODAY, { cashCurrency: 'USD', isCard: false }),
+    ).toThrow('Charged in USD');
+  });
+
+  it('leaves a draft alone when no account is picked or it already agrees', () => {
+    const start = draft();
+    expect(followPayer(start, undefined)).toBe(start);
+    expect(followPayer(start, 'IDR')).toBe(start);
+  });
+
+  it('starts not set by hand', () => {
+    expect(emptyDraft('bond', 'IDR', TODAY).currencyByHand).toBe(false);
   });
 });

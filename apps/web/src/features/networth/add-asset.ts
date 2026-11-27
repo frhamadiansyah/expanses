@@ -51,6 +51,11 @@ export interface NewAssetDraft {
   itemId: string;
   name: string;
   currency: string;
+  /**
+   * The currency was set by hand, by tapping its symbol: it stays whatever account pays. Left false, a holding's
+   * currency follows the account that pays for it (`followPayer`), so a USD account buys a USD holding.
+   */
+  currencyByHand: boolean;
   /** Holdings: bought now (`buy`) or owned before (`purchases`). Ignored by everything else. */
   when: PurchaseWhen;
   buy: NewBuyDraft;
@@ -153,6 +158,7 @@ export function emptyDraft(itemId: string, currency: string, today: string, type
     itemId,
     name: '',
     currency,
+    currencyByHand: false,
     // A holding being added is most often one just bought: New purchase first (owner, 13 Nov 2026).
     when: needsPurchases(itemId, typedInstead) ? 'new' : 'past',
     buy: emptyBuy(today),
@@ -164,6 +170,16 @@ export function emptyDraft(itemId: string, currency: string, today: string, type
     typedInstead,
     personName: '',
   };
+}
+
+/**
+ * A holding's currency follows the account that pays for it (owner, 27 Nov 2026): a USD account buys a USD holding,
+ * its par value, purchase value and fee all in USD, with no "Charged in" row. A currency set by hand stays, and then
+ * "Charged in" asks what left the account when the two differ. A draft that already agrees is returned as it came.
+ */
+export function followPayer(draft: NewAssetDraft, payerCurrency: string | null | undefined): NewAssetDraft {
+  if (draft.currencyByHand || !payerCurrency || draft.currency === payerCurrency) return draft;
+  return { ...draft, currency: payerCurrency, buy: { ...draft.buy, charged: '' } };
 }
 
 /** What New purchase needs to know about what paid: its currency, and whether it is a credit card. */

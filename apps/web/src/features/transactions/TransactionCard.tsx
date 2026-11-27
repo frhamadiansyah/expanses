@@ -1813,7 +1813,8 @@ function CardBody({
           /* Buying one not held yet: Add asset, on New purchase, records the holding and this buy together, then opens
              the holding's page — so there is no second trade to make here (owner's mockup, panel 4). */
           // Never while editing a saved buy: that trade is already of a holding, and leaving would drop the edit.
-          onNew={purchase.mode === 'buy' && !initial ? () => void navigate({ to: '/net-worth/assets/new', search: { from: 'trade' } }) : undefined}
+          // The account Paid with already names goes with it, so the new holding's purchase starts paid with it.
+          onNew={purchase.mode === 'buy' && !initial ? () => void navigate({ to: '/net-worth/assets/new', search: { from: 'trade', ...(purchase.moneyId ? { pay: purchase.moneyId } : {}) } }) : undefined}
           onClose={() => setSheet(null)}
         />
       )}

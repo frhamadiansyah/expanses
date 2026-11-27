@@ -11,7 +11,7 @@ import { useSetAside } from '../goals/SetAsideQuestion';
 import { tradeMoneyChoices } from '../transactions/buy-in-form';
 import { PaymentSheet } from '../transactions/PaymentSheet';
 import {
-  byMoneyItem, type BuyPayment, chosenItem, emptyDraft, emptyPurchase, type NewAssetDraft, type NewAssetPlan, type NewBuyDraft, needsEstimate, needsPurchases, planNewAsset,
+  byMoneyItem, type BuyPayment, chosenItem, emptyDraft, emptyPurchase, followPayer, type NewAssetDraft, type NewAssetPlan, type NewBuyDraft, needsEstimate, needsPurchases, planNewAsset,
   type PurchaseDraft, type PurchaseWhen,
 } from './add-asset';
 import { AcquiredRow, MoneyRow } from './AssetRows';
@@ -49,10 +49,12 @@ const WHEN_SEGMENTS: readonly { key: PurchaseWhen; label: string }[] = [
   { key: 'past', label: 'Past purchase' },
 ];
 
-export function AddAssetForm({ onDone, itemId, onConfirm }: {
+export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
   /** Saved: handed the new asset's account, so a screen may open it. */
   onDone: (accountId: string | null) => void;
   itemId?: string;
+  /** The account Trade's Paid with had chosen: the purchase starts paid with it (owner, 27 Nov 2026). */
+  payWith?: string;
   onConfirm?: (confirm: FormConfirm | null) => void;
 }) {
   const { database, ws } = useApp();
@@ -61,12 +63,17 @@ export function AddAssetForm({ onDone, itemId, onConfirm }: {
   const invalidate = useInvalidateAll();
   const resolveRates = useResolveRates();
   const today = isoDate();
-  const [draft, setDraft] = useState<NewAssetDraft>(() => emptyDraft(itemId ?? 'fund', ws.baseCurrency, today));
+  const [draft, setDraft] = useState<NewAssetDraft>(() => {
+    const start = emptyDraft(itemId ?? 'fund', ws.baseCurrency, today);
+    return payWith ? { ...start, buy: { ...start.buy, moneyId: payWith } } : start;
+  });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   // New purchase's Paid with sheet, and the day rates typed for its buy — each kept under its own currency.
   const [paying, setPaying] = useState(false);
   const [dayRates, setDayRates] = useState<Record<string, string>>({});
+  // A day rate the save could not find: its row is drawn to type it in, as Trade's own form asks one only then.
+  const [missingRates, setMissingRates] = useState<readonly string[]>([]);
   const form = useRef<HTMLFormElement>(null);
   // A fund's or bond's Institution, picked as on its page (owner, 25 Nov 2026): a broker's cash it links to, a place
   // typed by name, or none — and the sheet it is picked in.
@@ -81,7 +88,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm }: {
   const change = (patch: Partial<NewAssetDraft>) => setDraft((current) => ({ ...current, ...patch }));
   /** A different thing, or the same thing valued the other way: either one starts its own fields over. */
   const retarget = (id: string, typedInstead: boolean) =>
-    setDraft((current) => ({ ...emptyDraft(id, current.currency, today, typedInstead), name: current.name }));
+    setDraft((current) => ({ ...emptyDraft(id, current.currency, today, typedInstead), name: current.name, currencyByHand: current.currencyByHand }));
 
   const item = chosenItem(draft.itemId, draft.typedInstead);
   const owed = item.behaviour.opens === 'person';
@@ -98,6 +105,11 @@ export function AddAssetForm({ onDone, itemId, onConfirm }: {
   const paidWith = accounts.find((account) => account.id === draft.buy.moneyId);
   const pay: BuyPayment = { cashCurrency: paidWith?.currency ?? draft.currency, isCard: paidWith?.subtype === 'credit_card' };
   const needs = tradeRateNeeds(draft.currency, pay.cashCurrency, ws.baseCurrency);
+  // The holding takes the paying account's currency unless it was set by hand, including an account carried in from
+  // Trade, which is only known once the accounts have loaded (`followPayer`).
+  useEffect(() => {
+    if (buyingNow && paidWith) setDraft((current) => followPayer(current, paidWith.currency));
+  }, [buyingNow, paidWith?.currency]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
    * A new purchase asks one row per day rate its buy needs — two when neither the holding nor what paid is in the base
    * — each typed under its own currency, so a rate typed for one is never filed as another's (fix round 1). Left
@@ -149,7 +161,8 @@ export function AddAssetForm({ onDone, itemId, onConfirm }: {
                 ...plan.buy,
                 ratesToBase: await tradeRatesForSave({
                   database, ws, input: { ...plan.buy, accountId: '' }, holdingCurrency: plan.account.currency, cashCurrency: pay.cashCurrency,
-                  needsRate: null, manualRate: '', typedRates: dayRates, resolveRates, onMissing: () => undefined, where: rateLabel,
+                  needsRate: null, manualRate: '', typedRates: dayRates, resolveRates, where: rateLabel,
+                  onMissing: (currency) => setMissingRates((was) => (was.includes(currency) ? was : [...was, currency])),
                 }),
                 setAside: setAside.choice,
               },
@@ -209,7 +222,8 @@ export function AddAssetForm({ onDone, itemId, onConfirm }: {
   useEffect(() => () => onConfirm?.(null), [onConfirm]);
   const setPurchase = (index: number, patch: Partial<PurchaseDraft>) =>
     change({ purchases: draft.purchases.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
-  const setCurrency = (currency: string) => change({ currency });
+  /** The currency's symbol tapped: set by hand, so it no longer follows the account that pays. */
+  const setCurrency = (currency: string) => change({ currency, currencyByHand: true });
 
   // A currency other than the workspace's asks what it was worth when this was got, under the row that set it.
   const rateRow =
@@ -228,8 +242,13 @@ export function AddAssetForm({ onDone, itemId, onConfirm }: {
       />
     ) : null;
 
+  /*
+   * Paid in the holding's own currency, its day rate is looked up and no row is drawn (owner, 27 Nov 2026), as Trade
+   * asks one only when none is found; a row then shows for it. Paid in another, each rate it needs is asked, as before.
+   */
+  const shownRates = needs.charged ? needs.dayRates : needs.dayRates.filter((currency) => missingRates.includes(currency) || (dayRates[currency] ?? '') !== '');
   const newRateRows = buyingNow
-    ? needs.dayRates.map((currency) => (
+    ? shownRates.map((currency) => (
         <TextRow
           key={currency}
           label={rateLabel(currency)}
@@ -326,6 +345,8 @@ export function AddAssetForm({ onDone, itemId, onConfirm }: {
         <>
           <InsetGroup header="Purchase" footer={pay.isCard ? 'Paid with a card: the card owes it now; paying the card later is a transfer.' : undefined}>
             <TextRow label="Date" type="date" value={draft.buy.on} max={today} onChange={(e) => setBuy({ on: e.target.value })} />
+            {/* What pays comes before the figures: its currency is the one they are typed in. */}
+            <PickerRow label="Payment method" value={paidWith?.name ?? null} placeholder="Account" onOpen={() => setPaying(true)} />
             <TextRow
               label={byMoney ? 'Units' : byPar ? 'Par value' : 'How much'}
               value={draft.buy.units}
@@ -348,7 +369,6 @@ export function AddAssetForm({ onDone, itemId, onConfirm }: {
               }}
             />
             <MoneyRow label="Fee" value={draft.buy.fee} onChange={(fee) => setBuy({ fee })} currency={draft.currency} placeholder="None" />
-            <PickerRow label="Payment method" value={paidWith?.name ?? null} placeholder="Account" onOpen={() => setPaying(true)} />
             {needs.charged && paidWith ? (
               <MoneyRow
                 label={`Charged in ${pay.cashCurrency}`}
