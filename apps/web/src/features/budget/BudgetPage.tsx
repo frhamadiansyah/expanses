@@ -199,7 +199,6 @@ export function BudgetPage() {
                   {bare(noBudget.reduce((total, group) => total + group.spentMinor, 0))} spent
                 </span>
               }
-              footer="Tap a category to set its budget."
             >
               {/* The budgeted list's tree, type and one-line headings (owner, 27 Nov 2026, mockup section 6), each row one
                   line: what it spent, then ›. Folded until a heading is tapped, a fold of its own. */}
