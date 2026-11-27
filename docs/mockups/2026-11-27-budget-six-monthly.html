@@ -128,7 +128,8 @@
   #billsD .q2 { background:#fdecea; border:2px solid #c6301f; border-radius:14px; padding:10px 14px; font-size:14px; line-height:1.5; margin:0 0 14px; max-width:1400px; }
 </style></head><body>
 <h1>A budget for something paid twice a year</h1>
-<p class="sub">Owner, 27 Nov 2026: "for the yearly budget, for instance, 1500000 (every 6 months) for after school categories, already paid by july 2026, next pay is january 2027. but now in budget nov 2026, it still say we have 250000 left (like the budget not used), how do you deal with it". Invented figures. After school club: 1.500.000 paid 8 Jul 2026, next due January 2027. The other budgets (Groceries 5.000.000, Restaurants 1.000.000, School catering 800.000 a month) are only there so the month's totals read true. Section D, at the end, is the owner's real case (Futsal every 6 months and Swimming lessons every month) with a different answer: the bills decide the budget.</p>
+<p class="rule" style="margin:0 0 12px"><b>Current proposal: section D</b> (at the end of the page). Options A to C below stay as history.</p>
+<p class="sub">Owner, 27 Nov 2026: "for the yearly budget, for instance, 1500000 (every 6 months) for after school categories, already paid by july 2026, next pay is january 2027. but now in budget nov 2026, it still say we have 250000 left (like the budget not used), how do you deal with it". Invented figures. After school club: 1.500.000 paid 8 Jul 2026, next due January 2027. The other budgets (Groceries 5.000.000, Restaurants 1.000.000, School catering 800.000 a month) are only there so the month's totals read true. Section D, at the end, is the owner's real case (Futsal every 6 months and Swimming lessons every month) with the current answer: several amounts, each with its own Every.</p>
 
 <div class="today"><b>How the app handles it today (read from the code):</b>
 <ul>
@@ -226,13 +227,14 @@ document.getElementById('optC').innerHTML = [
 for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
 </script>
 <div id="billsD">
-<h2 style="font-size:19px;margin:6px 0 6px">D · The bills decide (real case)</h2>
-<p class="sub">Owner, 27 Nov 2026, on Education › After school club: "what is your solution?" Invented figures. The category has two recurring bills: <b>Futsal</b>, 1.500.000 every 6 months, out in January and July (paid 8 Jul 2026, next January 2027), and <b>Swimming lessons</b>, 250.000 every month. Other budgets on the page (School catering 800.000, Groceries 5.000.000, Restaurants 1.000.000 a month) are there so the month's totals read true. Tree order B with the new alignment.</p>
+<h2 style="font-size:19px;margin:6px 0 6px">D · Several amounts, each with its own Every (current proposal)</h2>
+<p class="sub">Owner, 27 Nov 2026, on Education › After school club: "is it need to link the bill? like too complicated. can just use add + every 6 months, add new every month? simpler." Invented figures. After school club has two amounts: <b>250.000 every month</b> (swimming lessons) and <b>1.500.000 every 6 months, January and July</b> (futsal; paid 8 Jul 2026, next January 2027). Other budgets on the page (School catering 800.000, Groceries 5.000.000, Restaurants 1.000.000 a month) are there so the month's totals read true. Rows in the decided style (tree B).</p>
 
-<div class="rule"><b>One rule:</b> a category's budget for a month is the bills that come out that month, plus the amount typed for spending there that is not a bill.
+<div class="rule"><b>One rule: a month's budget is every amount due that month; the Plan tab shows the average month.</b>
 <ul>
-  <li>After school club: November 2026 = 250.000 (Swimming). July 2026 and January 2027 = 1.750.000 (Swimming 250.000 + Futsal 1.500.000).</li>
-  <li>With no amount typed, the budget is exactly the bills. Nothing is averaged and nothing is spread over months. A month where no bill comes out adds nothing to Left to spend.</li>
+  <li>After school club: November 2026 = 250.000. July 2026 and January 2027 = 1.750.000 (250.000 + 1.500.000).</li>
+  <li>On the Plan tab it reads its average month: 250.000 + 1.500.000 ÷ 6 = <b>500.000 a month</b>.</li>
+  <li>Bills stay on the Bills page, as today, and are not linked to budgets.</li>
 </ul></div>
 
 <template id="sTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div></template>
@@ -240,28 +242,24 @@ for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(documen
 
 <div class="place"><h2>D · Today, as built: 500.000 a month, the nearest the owner could set</h2><p class="q">Drawn in the decided row style, so it compares with the phones below. No budget unit fits "250.000 every month plus 1.500.000 in January and July". 500.000 a month is the closest (250.000 + 1.500.000 ÷ 6). It is wrong in every month.</p><div class="row" id="dToday"></div></div>
 
-<div class="place"><h2>D · The bills decide: Spending tab</h2><p class="q">Rows in the decided style (tree B): line 1 the name and the figure, line 2 Spent and its share, no "left"/"over", no Rp, the › kept. After school club's row (orange) reads like every other row. <b>The row shows only figures; tap it and the sheet shows what they are made of</b> (6 and 7 below).</p><div class="row" id="spend"></div></div>
+<div class="place"><h2>D · Spending tab</h2><p class="q">After school club's row (orange) reads like every other row: the month's budget is the amounts due that month. The row shows only figures; tap it and the sheet shows the amounts.</p><div class="row" id="dSpend"></div></div>
 
-<div class="place"><h2>D · The bills decide: Plan tab and the budget sheet</h2><p class="q">The Plan tab is the plan for every month, read as this month reads it. The budget sheet (one page, no tabs) shows what the budget is made of.</p><div class="row" id="plan"></div></div>
-
-<div class="place"><h2>D · Setting it up: one sheet, no tabs</h2><p class="q">Owner: "how to add new budget like that?" and "rather than new tabs … what if bills / amount / % is just merged, so it's simpler". <b>One rule: a budget is its bills that month plus the amount typed.</b> The budget sheet is one page: "Bills in this category" (only when the category has bills), then one amount for everything that is not a bill (called Extra beside bills, Amount without them) with an Rp / % switch, Every and Just this month, and This month at the foot. Same invented bills: Futsal 1.500.000 every 6 months (January and July, first due 10 Jan) and Swimming lessons 250.000 every month (due the 28th).</p><div class="row" id="setup1"></div><div class="row" style="margin-top:22px" id="setup2"></div></div>
-
-<div class="place"><h2>D · The one migration question: budgets typed before, on a category with bills</h2>
-<div class="q2"><b>For the owner to decide.</b> Under the old rule a typed budget covered everything, bills included: After school club's 500.000 a month was meant to cover Swimming and Futsal. Under the new rule (bills + the amount typed) the 500.000 would be counted on top of the bills. Both ways below change it once, from next month; past months and the current one keep their figures (Way 2), so November stays 500.000.</div>
-<div class="row" id="migrate"></div></div>
+<div class="place"><h2>D · Plan tab and the budget sheet</h2><p class="q">The Plan tab plans a month, so each budget shows its average month. The budget sheet is one page: a list of amounts, each with its own Every, ＋ Add an amount, Just this month, and This month at the foot.</p>
+<div class="rule" style="margin-bottom:14px"><b>Kept simple:</b> the Rp / % switch belongs to each amount (it sits beside the figure when an amount is edited, as today). <b>Just this month</b> is one switch for the whole budget: it sets this month's total, as it does today.</div>
+<div class="row" id="dPlan"></div><div class="row" style="margin-top:22px" id="dEdit"></div></div>
 
 <div class="place"><h2>D · Edge cases, in plain words</h2>
 <dl class="edges">
-  <dt>Futsal paid late (3 Aug instead of in July)</dt>
-  <dd>The payment is linked to its bill, so it counts in July, the bill's month, as the Bills page already does. July reads 1.750.000 of 1.750.000. August stays at 250.000 and does not show 1.500.000 spent.</dd>
-  <dt>Swimming skipped one month (the bill is skipped)</dt>
-  <dd>That month's budget drops to the extra only: 0 with no extra typed. Nothing is "left" for lessons that did not happen.</dd>
-  <dt>A bill's amount changes (Swimming goes to 300.000)</dt>
-  <dd>The budget follows from the next month on. Past months keep the figure they had (Way 2), so last month's "0 left" does not turn into "50.000 over".</dd>
-  <dt>A category with no bills</dt>
-  <dd>Keeps a typed budget as today: an amount, every day / week / month / quarter / year. It could later get "every 6 months" (option A above).</dd>
-  <dt>A bill with no fixed amount</dt>
-  <dd>Adds nothing until an amount is known, as "… of it is bills" already treats it. The extra covers it meanwhile.</dd>
+  <dt>Futsal paid a little late (3 Aug instead of in July)</dt>
+  <dd>Kept as a bill on the Bills page, its payment already counts in the bill's month, July, as Cashflow and the Budget page count every bill payment; no link is needed. Recorded as a plain expense, it counts in August, the month it was paid.</dd>
+  <dt>No lesson one month</dt>
+  <dd>Just this month on the sheet sets that month's total (to 0, say). Other months are untouched.</dd>
+  <dt>An amount changes (swimming goes to 300.000)</dt>
+  <dd>Edit that line. It counts from this month on; past months keep the figure they had (Way 2).</dd>
+  <dt>A budget made before this change</dt>
+  <dd>It is simply its one line: the same amount and the same Every. Nothing to migrate.</dd>
+  <dt>A budget with one amount</dt>
+  <dd>Looks exactly like today's sheet, plus the small "＋ Add an amount" link (School catering, s4).</dd>
 </dl></div>
 
 </div>
@@ -278,92 +276,69 @@ const M = {
 // The decided row style (tree B): two lines, one style per line, no "left"/"over", no Rp, the › kept.
 const pctOf = (spent, cap) => Math.round((spent / cap) * 100);
 const figOf = (spent, cap) => (cap - spent < 0 ? `−${fmt(spent - cap)}` : fmt(cap - spent));
-const row2 = (name, spent, cap, bills, cls = '') => `<div class="r r2 ${cls}"><div><div class="l1"><span>${name}</span><span class="fg">${figOf(spent, cap)}</span></div><div class="l2"><span>Spent ${fmt(spent)}</span><span>${pctOf(spent, cap)}% of ${fmt(cap)}</span></div>${bills ? `<div class="l3">${bills.split(' · ').map((part) => part.replace(/ /g, '&nbsp;')).join(' · ')}</div>` : ''}</div><span class="sl">›</span></div>`;
-const kid = (name, spent, cap) => row2(name, spent, cap, null);
-// The row shows only figures (owner: no third line); the bills behind them are in the budget sheet.
-const asc = (spent, cap, grey, isNew = true) => row2('After school club', spent, cap, null, isNew ? 'newr' : '');
-function spending(m, ascSpent, ascCap, grey, isNew = true) {
+const row2 = (name, spent, cap, cls = '') => `<div class="r r2 ${cls}"><div><div class="l1"><span>${name}</span><span class="fg">${figOf(spent, cap)}</span></div><div class="l2"><span>Spent ${fmt(spent)}</span><span>${pctOf(spent, cap)}% of ${fmt(cap)}</span></div></div><span class="sl">›</span></div>`;
+function spending(m, ascSpent, ascCap, isNew = true) {
   const o = M[m];
   const budget = 6800000 + ascCap, spent = o.g + o.r + o.sc + ascSpent, left = budget - spent;
-  return `<div class="phone" style="height:690px"><slot data-t="sTop"></slot><div class="month"><span>‹</span><b>${o.label}</b><span>›</span></div>
+  return `<div class="phone" style="height:660px"><slot data-t="sTop"></slot><div class="month"><span>‹</span><b>${o.label}</b><span>›</span></div>
     <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig${left < 0 ? ' over' : ''}">${left < 0 ? 'Over by Rp ' + fmt(-left) : 'Rp ' + fmt(left)}</div>
       <div class="bar"><i style="width:${Math.min(100, spent / budget * 100)}%;background:${left < 0 ? 'var(--warn)' : 'var(--up)'}"></i></div>
       <div class="p"><span>Spent ${fmt(spent)} of ${fmt(budget)}</span><span>${o.days}</span></div></div>
     <div class="gh"><span>Budgeted</span></div>
-    <div class="group"><div class="r hd">${icon('edu')}<span class="n hn">Education</span><span class="tog">⌄</span></div>${asc(ascSpent, ascCap, grey, isNew)}${kid('School catering', o.sc, 800000)}
-      <div class="r hd">${icon('food')}<span class="n hn">Food &amp; beverage</span><span class="tog">⌄</span></div>${kid('Groceries', o.g, 5000000)}${kid('Restaurants', o.r, 1000000)}</div></div>`;
+    <div class="group"><div class="r hd">${icon('edu')}<span class="n hn">Education</span><span class="tog">⌄</span></div>${row2('After school club', ascSpent, ascCap, isNew ? 'newr' : '')}${row2('School catering', o.sc, 800000)}
+      <div class="r hd">${icon('food')}<span class="n hn">Food &amp; beverage</span><span class="tog">⌄</span></div>${row2('Groceries', o.g, 5000000)}${row2('Restaurants', o.r, 1000000)}</div></div>`;
 }
 const col = (cap, note, body) => `<div><p class="cap">${cap}</p><p class="note">${note}</p>${body}</div>`;
 
 document.getElementById('dToday').innerHTML = [
-  col('<span class="n">T1</span>July 2026 today', 'Swimming 250.000 and Futsal 1.500.000 against 500.000: "−1.250.000" (350% of 500.000), and the whole month reads over budget, though both bills were expected.', spending('jul', 1750000, 500000, null, false)),
-  col('<span class="n">T2</span>November 2026 today, swimming not yet paid', '500.000 shown as left: a false "left". Once swimming is paid it still shows 250.000 left, money that is really Futsal\'s, due in January.', spending('nov', 0, 500000, null, false)),
+  col('<span class="n">T1</span>July 2026 today', 'Swimming 250.000 and Futsal 1.500.000 against 500.000: "−1.250.000" (350% of 500.000), and the whole month reads over budget, though both were expected.', spending('jul', 1750000, 500000, false)),
+  col('<span class="n">T2</span>November 2026 today, swimming not yet paid', '500.000 shown as left: a false "left". Once swimming is paid it still shows 250.000 left, money that is really Futsal\'s, due in January.', spending('nov', 0, 500000, false)),
 ].join('');
 
-document.getElementById('spend').innerHTML = [
-  col('<span class="n">1</span>July 2026', 'Both bills came out: budget 1.750.000, all of it paid. The figure reads 0, and the month is not pushed over.', spending('jul', 1750000, 1750000, 'Swimming 250.000 · Futsal 1.500.000')),
-  col('<span class="n">2</span>November 2026, before swimming is paid', 'Only swimming comes out in November: budget 250.000, still to pay, so 250.000 is truly left.', spending('nov', 0, 250000, 'Swimming due 28 Nov · Futsal next Jan 2027')),
-  col('<span class="n">3</span>November 2026, swimming paid', 'The figure reads 0. Nothing pretends to be spare. Left to spend drops by exactly the 250.000 paid.', spending('nov', 250000, 250000, 'Swimming 250.000 · Futsal next Jan 2027')),
-  col('<span class="n">4</span>January 2027 (as on 5 Jan), Futsal not yet paid', 'Swimming paid on 2 Jan. Futsal is still to come, so 1.500.000 is left and counted in Left to spend, as it should be.', spending('jan', 250000, 1750000, 'Futsal due 10 Jan')),
+document.getElementById('dSpend').innerHTML = [
+  col('<span class="n">d1</span>July 2026', 'Both amounts are due in July: budget 1.750.000, all of it spent. The figure reads 0, and the month is not pushed over.', spending('jul', 1750000, 1750000)),
+  col('<span class="n">d2</span>November 2026, before swimming is paid', 'Only the every-month amount is due in November: budget 250.000, still to spend, so 250.000 is truly left.', spending('nov', 0, 250000)),
+  col('<span class="n">d3</span>November 2026, swimming paid', 'The figure reads 0, "100% of 250.000". Nothing pretends to be spare.', spending('nov', 250000, 250000)),
+  col('<span class="n">d4</span>January 2027 (as on 5 Jan), futsal not yet paid', 'Both amounts are due: budget 1.750.000. Swimming paid on 2 Jan, so 1.500.000 is left, and counted in Left to spend.', spending('jan', 250000, 1750000)),
 ].join('');
 
-const planRow = (name, fig, unit, grey, cls = '') => `<div class="r kid ${cls}"><span class="n">${name}${grey ? `<small class="wrap">${grey}</small>` : ''}</span><span class="v">${fig}<small>${unit}</small></span><span class="chev">›</span></div>`;
+// Plan: each budget's average month. After school club: 250.000 + 1.500.000 ÷ 6 = 500.000.
+const planRow = (name, fig, left, right, cls = '') => `<div class="r r2 ${cls}"><div><div class="l1"><span>${name}</span><span class="fg">${fig}</span></div><div class="l2"><span>${left}</span><span>${right}</span></div></div><span class="sl">›</span></div>`;
 const planPhone = `<div class="phone" style="height:720px"><slot data-t="pTop"></slot>
-  <div class="panel"><div class="k">TAKE-HOME</div><div class="fig">Rp 26.500.000 <span class="chev">›</span></div><div class="sbar"><i style="width:8%;background:#3c3c43"></i><i style="width:11%;background:var(--ess)"></i><i style="width:27%;background:var(--up)"></i></div>
-    <div class="lg"><span class="dot" style="background:#3c3c43"></span><span class="n">Debt payments</span><span>2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--ess)"></span><span class="n">Goals</span><span>3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgets</span><span>7.050.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span>14.350.000</span></div>
-    <p class="newb" style="font-size:12px;color:var(--ink3);margin:6px 0 0;padding:4px 6px;line-height:1.4">Budgets as November reads them. January and July: 8.550.000 (Futsal 1.500.000 more).</p></div>
-  <div class="gh"><span>Budgets · 5</span><span class="act">＋ Add</span></div>
+  <div class="panel"><div class="k">TAKE-HOME</div><div class="fig">Rp 26.500.000 <span class="chev">›</span></div><div class="sbar"><i style="width:8%;background:#3c3c43"></i><i style="width:11%;background:var(--ess)"></i><i style="width:28%;background:var(--up)"></i></div>
+    <div class="lg"><span class="dot" style="background:#3c3c43"></span><span class="n">Debt payments</span><span>2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--ess)"></span><span class="n">Goals</span><span>3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgets</span><span>7.300.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span>14.100.000</span></div></div>
+  <div class="gh"><span>Budgets · 4</span><span class="act">＋ Add</span></div>
   <div class="group"><div class="r hd">${icon('edu')}<span class="n hn">Education</span><span class="tog">⌄</span></div>
-    ${planRow('After school club', '250.000', 'a month', '+ 1.500.000 in Jan and Jul (Futsal)', 'newr')}${planRow('School catering', '800.000', 'a month', 'Last month 760.000')}
-    <div class="r hd">${icon('food')}<span class="n hn">Food &amp; beverage</span><span class="tog">⌄</span></div>${planRow('Groceries', '5.000.000', 'a month', 'Last month 4.800.000')}${planRow('Restaurants', '1.000.000', 'a month', 'Last month 950.000')}</div></div>`;
-// The merged budget sheet: no tabs. Bills in this category (when it has any), then one Amount (Extra, beside bills) with Rp / %,
-// Every and Just this month, then This month = bills that month + the amount.
-const billsGroup = `<div class="gh"><span>Bills in this category</span></div>
-    <div class="group newb"><div class="r"><span class="n">Swimming lessons<small>Every month · due the 28th</small></span><span class="v">250.000</span><span class="chev">›</span></div><div class="r"><span class="n">Futsal<small>Every 6 months · Jan, Jul</small></span><span class="v">1.500.000</span><span class="chev">›</span></div><div class="r"><span class="n link">＋ Add a bill</span></div></div>`;
-const amountGroup = (label, value, unit = 'Rp', sub = '') => `<div class="gh"><span>${label}</span></div>
-    <div class="group newb"><div class="r"><span class="n">${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="v${value === '' ? ' ph' : ''}">${value === '' ? 'Amount' : value}</span><span class="unit"><b class="${unit === 'Rp' ? 'on' : ''}">Rp</b><b class="${unit === '%' ? 'on' : ''}">%</b></span></div><div class="r"><span class="n">Every</span><span class="v dim">Month ›</span></div><div class="r"><span class="n">Just this month</span><span class="swt"></span></div></div>`;
-const monthGroup = (month, sum, total) => `<div class="group newb"><div class="r"><span class="n"><b>This month</b><small>${month}</small></span><span class="v"><b>${total}</b><small>${sum}</small></span></div></div>`;
-const mergedSheet = (top, title, inner, height = 760) => `<div class="phone" style="height:${height}px"><slot data-t="pTop"></slot><div class="scrim"></div><div class="sheet" style="top:${top}px"><div class="sh"><span class="x">✕</span><b>${title}</b><span class="ok">✓</span></div>${inner}</div></div>`;
-const sheetNov = mergedSheet(70, 'After school club', `${billsGroup}${amountGroup('Extra', '')}<p class="foot" style="margin-top:2px">For spending here that is not a bill.</p>${monthGroup('November 2026', 'Bills 250.000 + extra 0', '250.000')}`);
-const sheetJan = mergedSheet(70, 'After school club', `${billsGroup}${amountGroup('Extra', '')}<p class="foot" style="margin-top:2px">For spending here that is not a bill.</p>${monthGroup('January 2027', 'Bills 1.750.000 + extra 0', '1.750.000')}`);
-document.getElementById('plan').innerHTML = [
-  col('<span class="n">5</span>Plan tab', 'After school club reads as its every-month part, "250.000 a month", with Futsal on the second line. The Budgets total adds the figure for this month (November: 7.050.000). January\'s would read 8.550.000.', planPhone),
-  col('<span class="n">6</span>The budget sheet, November', 'One page, no tabs. Bills in this category (each opens its bill, ＋ Add a bill), then Extra with Rp / %, Every and Just this month, then This month: bills 250.000 + extra 0 = 250.000.', sheetNov),
-  col('<span class="n">7</span>The same sheet in January', 'Futsal comes out too: bills 1.750.000 + extra 0 = 1.750.000. Only This month changes.', sheetJan),
-].join('');
-// D · Setting it up.
-const hist = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:-1px;margin-right:3px"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>';
-const sheetOn = (top, inner, height = 720) => `<div class="phone" style="height:${height}px"><slot data-t="pTop"></slot><div class="scrim"></div><div class="sheet" style="top:${top}px">${inner}</div></div>`;
-const addRow = (name, val, kidRow = true, hintText = '') => `<div class="r${kidRow ? ' kid' : ''}${hintText ? ' newr' : ''}" style="min-height:44px"><span class="n" style="${kidRow ? 'font-size:14.5px' : 'font-weight:600'}">${name}${hintText ? `<span class="hint">${hintText}</span>` : ''}</span><span class="v" style="font-size:13px;${val.startsWith('~') ? 'color:#aeaeb2' : val === '—' ? 'color:#c7c7cc' : ''}">${val.startsWith('~') ? hist + val.slice(1) : val}</span><span class="chev">›</span></div>`;
-const addSheet = sheetOn(70, `<div class="sh"><span class="x">✕</span><b>Add a budget</b><span></span></div><div class="srch">⌕ Search categories</div>
-  <div class="group"><div class="r">${icon('edu')}<span class="n" style="font-weight:600">Education</span><span class="v" style="font-size:13px;color:#c7c7cc">—</span><span class="chev">›</span></div>
-    ${addRow('Administration', '—')}${addRow('After school club', '~250.000', true, '2 bills · 250.000 a month + 1.500.000 Jan, Jul')}${addRow('School catering', '800.000')}${addRow('Tuition fees', '~1.200.000')}</div>
-  <div class="group"><div class="r">${icon('food')}<span class="n" style="font-weight:600">Food &amp; beverage</span><span class="v" style="font-size:13px;color:#c7c7cc">—</span><span class="chev">›</span></div>
-    ${addRow('Cafe &amp; dessert', '~410.000')}${addRow('Groceries', '5.000.000')}${addRow('Restaurants', '1.000.000')}</div>`, 760);
-const billForm = sheetOn(70, `<div class="sh"><span class="x">✕</span><b>New bill</b><span class="ok">✓</span></div>
-    <div class="group"><div class="r"><span class="n">Name</span><span class="v ph">Bill name</span></div><div class="r"><span class="n">Amount</span><span class="v ph">Amount</span></div></div>
-    <div class="group"><div class="r newr"><span class="n">Category</span><span class="v">After school club</span><span class="chev">›</span></div><div class="r"><span class="n">Paid from</span><span class="v ph">Choose an account</span><span class="chev">›</span></div></div>
-    <div class="group"><div class="r"><span class="n">Repeats</span><span class="v dim">Monthly</span><span class="chev">›</span></div><div class="r"><span class="n">Bill date</span><span class="v ph">Day</span><span class="chev">›</span></div><div class="r"><span class="n">Due by</span><span class="v ph">Day</span><span class="chev">›</span></div></div>
-    <p class="foot" style="margin-top:2px">The bill form as it is today, opened from "＋ Add a bill" with the category filled in. Saved, it is listed under Bills in this category.</p>`, 760);
+    ${planRow('After school club', '500.000', 'Last month 250.000', 'a month on average', 'newr')}${planRow('School catering', '800.000', 'Last month 760.000', 'a month')}
+    <div class="r hd">${icon('food')}<span class="n hn">Food &amp; beverage</span><span class="tog">⌄</span></div>${planRow('Groceries', '5.000.000', 'Last month 4.800.000', 'a month')}${planRow('Restaurants', '1.000.000', 'Last month 950.000', 'a month')}</div></div>`;
+
+// The budget sheet: a list of amounts, each with its own Every; Just this month for the whole budget; This month at the foot.
+const sheet = (top, title, inner, height = 760) => `<div class="phone" style="height:${height}px"><slot data-t="pTop"></slot><div class="scrim"></div><div class="sheet" style="top:${top}px"><div class="sh"><span class="x">✕</span><b>${title}</b><span class="ok">✓</span></div>${inner}</div></div>`;
+const amounts = `<div class="gh"><span>Amounts</span></div>
+    <div class="group newb"><div class="r"><span class="n">250.000<small>Every month</small></span><span class="chev">›</span></div><div class="r"><span class="n">1.500.000<small>Every 6 months · Jan, Jul</small></span><span class="chev">›</span></div><div class="r"><span class="n link">＋ Add an amount</span></div></div>`;
+const justThis = `<div class="group"><div class="r"><span class="n">Just this month</span><span class="swt"></span></div></div>`;
+const thisMonth = (month, total) => `<div class="group newb"><div class="r"><span class="n"><b>This month</b><small>${month}</small></span><span class="v"><b>${total}</b><small>On average 500.000 a month</small></span></div></div>`;
+const sheetNov = sheet(110, 'After school club', `${amounts}${justThis}${thisMonth('November 2026', '250.000')}<p class="foot" style="margin-top:2px">Only the every-month amount is due in November.</p>`);
+const sheetJan = sheet(110, 'After school club', `${amounts}${justThis}${thisMonth('January 2027', '1.750.000')}<p class="foot" style="margin-top:2px">Both amounts are due in January: 250.000 + 1.500.000.</p>`);
 const strip = (a, b, c) => `<div class="strip6"><div><small>Last month</small>${a}</div><div><small>3-month average</small>${b}</div><div><small>Spent so far</small>${c}</div></div><div class="kb6"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`;
-const noBills = mergedSheet(170, 'School catering', `${amountGroup('Amount', '800.000')}<p class="foot newb" style="margin:4px 8px 12px;padding:3px 6px"><span class="link" style="font-size:13.5px">＋ Add a bill</span> for this category</p>${strip('760.000', '780.000', '600.000')}`);
-const pctSheet = mergedSheet(70, 'After school club', `${billsGroup}${amountGroup('Extra', '1', '%', 'Of take-home · 265.000')}${monthGroup('November 2026', 'Bills 250.000 + extra 265.000', '515.000')}`);
-document.getElementById('setup1').innerHTML = [
-  col('<span class="n">a</span>Plan › ＋ Add', 'The ＋ Add tree as built (style i). After school club has bills, so a small grey hint says so under its name: "2 bills · 250.000 a month + 1.500.000 Jan, Jul". Tapping it opens sheet 6.', addSheet),
-  col('<span class="n">b</span>A category with no bills: School catering', 'As today, minus the tabs: Amount with its Rp / % switch, Every, Just this month, and the same strip over the keyboard (Last month · 3-month average · Spent so far). A small "＋ Add a bill" link; once a bill is added, "Bills in this category" appears above and Amount becomes Extra.', noBills),
+const lineEdit = sheet(110, 'After school club', `<div class="gh"><span>Amount</span></div>
+    <div class="group newb"><div class="r"><span class="n">Amount</span><span class="v">1.500.000</span><span class="unit"><b class="on">Rp</b><b>%</b></span></div><div class="r"><span class="n">Every</span><span class="v dim">6 months ›</span></div><div class="r"><span class="n">Starts in</span><span class="v dim">January 2026 ›</span></div></div>
+    <p class="foot" style="margin-top:2px">January to June, then July to December: due in January and July.</p>
+    <div class="group"><div class="r"><span class="n" style="color:#c6301f">Remove this amount</span></div></div>${strip('250.000', '250.000', '250.000')}`);
+const oneLine = sheet(170, 'School catering', `<div class="group"><div class="r"><span class="n">Amount</span><span class="v">800.000</span><span class="unit"><b class="on">Rp</b><b>%</b></span></div><div class="r"><span class="n">Every</span><span class="v dim">Month ›</span></div><div class="r"><span class="n">Just this month</span><span class="swt"></span></div></div>
+    <p class="foot newb" style="margin:4px 8px 12px;padding:3px 6px"><span class="link" style="font-size:13.5px">＋ Add an amount</span></p>
+    <div class="group"><div class="r"><span class="n" style="color:#c6301f;text-align:center">Remove budget</span></div></div>${strip('760.000', '780.000', '600.000')}`);
+document.getElementById('dPlan').innerHTML = [
+  col('<span class="n">p1</span>Plan tab', 'After school club reads its average month, 500.000 (250.000 + 1.500.000 ÷ 6). The Budgets total adds 500.000 for it: 7.300.000 in every month.', planPhone),
+  col('<span class="n">s1</span>The budget sheet, November', 'Amounts: 250.000 every month, 1.500.000 every 6 months (Jan, Jul), and ＋ Add an amount. This month: 250.000; under it, "On average 500.000 a month".', sheetNov),
+  col('<span class="n">s2</span>The same sheet in January', 'Both amounts are due: This month 1.750.000. Only This month changes.', sheetJan),
 ].join('');
-document.getElementById('setup2').innerHTML = [
-  col('<span class="n">c</span>"%" chosen for the extra', 'The extra as 1% of take-home: 265.000 of 26.500.000, said under the label. This month: bills 250.000 + extra 265.000 = 515.000.', pctSheet),
-  col('<span class="n">d</span>＋ Add a bill', 'Opens the bill form as it is today, with Category already After school club.', billForm),
-].join('');
-// The one migration question: a budget typed before, on a category that has bills.
-const migA = mergedSheet(70, 'After school club', `<div class="note2 newb">The 500.000 a month covered the bills. From December the extra is 250.000: 500.000 less Swimming's 250.000. November keeps 500.000.</div>${billsGroup}${amountGroup('Extra', '250.000')}${monthGroup('December 2026', 'Bills 250.000 + extra 250.000', '500.000')}`);
-const migB = mergedSheet(70, 'After school club', `<div class="note2 newb">Was 500.000 a month. From December the budget is the bills, with no extra; type one if spending here is more than the bills. November keeps 500.000.</div>${billsGroup}${amountGroup('Extra', '')}${monthGroup('December 2026', 'Bills 250.000 + extra 0', '250.000')}`);
-document.getElementById('migrate').innerHTML = [
-  col('<span class="n">g1</span>Keep the old total: extra = old figure less that month\'s bills', 'December reads 500.000 again (250.000 + 250.000). But January becomes 2.000.000 (1.750.000 + 250.000), and the 250.000 extra in quiet months is the same false "left" the owner asked to get rid of: it was Futsal\'s money, averaged.', migA),
-  col('<span class="n">g2</span>Start the extra at 0, say what it was <span class="pick">(my pick)</span>', 'The old figure was set to cover these bills, so the budget simply becomes the bills: 250.000 in December, 1.750.000 in January. The note keeps the old figure in view, and an extra is one tap away if needed. Nothing is counted twice.', migB),
+document.getElementById('dEdit').innerHTML = [
+  col('<span class="n">s3</span>Tap an amount: editing one line', 'The amount with its Rp / % switch and the keyboard strip as today; Every (Day, Week, every 2–8 weeks, Month, 2, 3 or 6 months, Year); for a few months, Starts in.', lineEdit),
+  col('<span class="n">s4</span>A budget with one amount: School catering', 'Exactly today\'s sheet (Amount, Every, Just this month), plus a small "＋ Add an amount" link.', oneLine),
 ].join('');
 for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
 })();
 </script>
+
 </body></html>
