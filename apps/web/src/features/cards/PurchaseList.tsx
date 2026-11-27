@@ -11,7 +11,7 @@ import { InsetGroup, InsetRow, SegmentedControl } from '../../ui/native';
 import { categoryMark } from '../categories/CategoryIcon';
 import { Capsule, Line, SUBTITLE } from './rows';
 import { suggestPattern } from '../merchants/mcc-search';
-import { WorkspaceBadge } from '../workspaces/WorkspaceBadge';
+import { NameWithMarks, WorkspaceBadge } from '../workspaces/WorkspaceBadge';
 import { useWorkspaceBadges } from '../workspaces/queries';
 import { checkedTotals, describeSuggestion, earnedNothing, purchasesOf } from './hint-text';
 import { type CardPoints, formatPoints, shortDate } from './useCardPoints';
@@ -151,12 +151,7 @@ export function PurchaseList({ cp, run, currency, onlyNothing = false, onShowAll
         testId="purchase"
         icon={<mark.Glyph size={16} strokeWidth={2.2} />}
         iconColour={mark.colour}
-        title={
-          <>
-            {mark.name || purchase.description || 'Purchase'}
-            <WorkspaceBadge book={badgeOf(purchase.transactionId)} />
-          </>
-        }
+        title={<NameWithMarks marks={<WorkspaceBadge book={badgeOf(purchase.transactionId)} />}>{mark.name || purchase.description || 'Purchase'}</NameWithMarks>}
         subtitle={[purchase.description, shortDate(purchase.occurredOn)].filter(Boolean).join(' · ')}
         value={
           <span className="flex flex-col items-end">
