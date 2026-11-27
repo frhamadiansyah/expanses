@@ -80,6 +80,15 @@ describe('the pot’s rows', () => {
   });
 });
 
+describe('a budget\'s sinking fund paying this month (owner, 27 Nov 2026)', () => {
+  it('leaves that category\'s spending out as a bill\'s is: the fund pays it, not the pot', () => {
+    const rows = potRowsOf(buildRows(txs, [], accounts, []), salaryCategoryIds(accounts), (id) => id, new Set(['groceries']));
+    expect(rows.filter((row) => row.row.description === 'Pasar' || row.row.description === 'Supermarket').every((row) => row.bill)).toBe(true);
+    const read = untilPayday({ today: '2026-11-26', settings: { day: 25, weekend: 'before', potMinor: 3_000_000, potSource: 'automatic', leaveOutBills: true, leaveOutEvents: true }, rows, added: [] });
+    expect(read.spentMinor).toBe(0);
+  });
+});
+
 describe('the words', () => {
   it('say days, or one day', () => {
     expect(daysLeftLine(11)).toBe('11 days left until payday');
