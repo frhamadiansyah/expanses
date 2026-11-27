@@ -320,11 +320,11 @@ export function AssetsPage() {
    */
   const estimatesStale = stale.filter((row) => row.method !== 'Units × price');
   /*
-   * The corner beside + opens Income: what the shares and bonds held pay in dividends and coupons, a year at a glance and
+   * The corner beside + opens Passive income: what the shares and bonds held pay in dividends and coupons, a year at a glance and
    * month by month (owner, 23 Oct). It used to hold the price tag; Update prices is now in each priced holding's
    * Settings, under Prices. The glyph is a yield's sign, chosen over coins, a hand of them and a sprout (owner, 23 Oct).
    */
-  const income: CornerAction = { key: 'income', label: 'Income', glyph: <Percent size={19} aria-hidden />, to: '/net-worth/investments/dividends' };
+  const income: CornerAction = { key: 'income', label: 'Passive income', glyph: <Percent size={19} aria-hidden />, to: '/net-worth/investments/dividends' };
   const actions: CornerAction[] = [income, { key: 'add', label: 'Add asset', glyph: <Plus size={22} aria-hidden />, to: '/net-worth/assets/new' }];
 
   return (

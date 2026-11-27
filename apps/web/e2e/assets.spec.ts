@@ -84,8 +84,8 @@ test('updates a price from the assets list and shows the new value', async ({ pa
   await addBank(page);
   await addGold(page);
 
-  // The corner beside + opens Income; Update prices is reached from a holding's Settings. Gold is there too.
-  await expect(page.getByRole('link', { name: 'Income', exact: true })).toBeVisible();
+  // The corner beside + opens Passive income; Update prices is reached from a holding's Settings. Gold is there too.
+  await expect(page.getByRole('link', { name: 'Passive income', exact: true })).toBeVisible();
   await page.goto('/net-worth/prices');
   await expect(page.getByRole('heading', { name: 'Update prices' })).toBeVisible();
   await page.getByLabel(/Antam gold bars/).fill('1842000');

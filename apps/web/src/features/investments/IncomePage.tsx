@@ -168,7 +168,7 @@ export function IncomePage() {
 
   return (
     <div className={SCREEN}>
-      <PushedTitle title="Income" {...BACK} />
+      <PushedTitle title="Passive income" {...BACK} />
       <ErrorBox error={error ?? trades.error ?? book.values.error} />
       {portfolio && couponTerms.data && listed.length === 0 && bonds.length === 0 && (
         <Empty>No listed shares or bonds with a coupon yet. Dividends show here once a share with a ticker is held, and coupons once a bond's terms are set.</Empty>
