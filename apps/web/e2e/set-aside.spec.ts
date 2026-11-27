@@ -178,7 +178,7 @@ test('an account that promised more than it holds shows it on its page, and Net 
   await page.goto('/net-worth/attention');
   const jeniusRows = page.getByRole('link', { name: /Jenius/ });
   await expect(jeniusRows).toHaveCount(1);
-  await expect(jeniusRows).toHaveAccessibleName(/^Jenius: Rp.37\.500\.000 set aside, Rp.21\.000\.000 here/);
+  await expect(jeniusRows).toHaveAccessibleName(/^Jenius: Rp.37\.500\.000 reserved, Rp.21\.000\.000 here/);
   await jeniusRows.click();
   await expect(page).toHaveURL(/\/net-worth\/assets\/[^/]+$/);
   await expect(page.getByText(/^Short \d+%$/)).toBeVisible();
@@ -207,7 +207,7 @@ test('the goal form offers the most a row can hold, and a bigger figure turns wa
   const umrah = await goalCard(page, 'Umrah 2027');
   await editGoal(umrah);
   await addSetAsideRow(page, 'Jenius');
-  const sheet = page.getByRole('dialog', { name: 'Funding' });
+  const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
   const box = sheet.getByLabel('Jenius', { exact: true });
   // Jenius is in the goal: its 7.500.000 reads in ink. 5.000.000 free on Jenius plus Umrah's own 7.500.000 there,
   // which the save replaces: 12.500.000 the most possible, and Rp 0 takes it back.
@@ -280,8 +280,9 @@ test('the goal form\'s free figure reads today\'s balance, as the question does:
   const umrah = await goalCard(page, 'Umrah 2027');
   await editGoal(umrah);
   await page.getByRole('button', { name: /^Funding/ }).click();
+  await page.getByRole('dialog', { name: 'Funding' }).getByTestId('funding-reserve-row').click();
   // BCA holds nothing for the goal, so its line shows what it has free in grey: today's balance, as the question reads it.
-  const bca = page.getByRole('dialog', { name: 'Funding' }).getByLabel('BCA', { exact: true });
+  const bca = page.getByRole('dialog', { name: 'Reserve', exact: true }).getByLabel('BCA', { exact: true });
   await expect(bca).toHaveAttribute('placeholder', /^Rp.10\.000\.000$/);
   await expect(bca).toHaveValue('');
 });

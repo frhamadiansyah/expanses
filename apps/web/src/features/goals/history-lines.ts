@@ -2,7 +2,7 @@ import type { GoalHistoryEntry } from '@expanses/db';
 import { historyDay } from './goal-cards';
 
 const TITLES: Record<GoalHistoryEntry['kind'], string> = {
-  'set-aside': 'Set aside',
+  'set-aside': 'Reserved',
   'taken-back': 'Taken back',
   borrowed: 'Borrowed',
   spent: 'Spent',

@@ -51,6 +51,15 @@ export function setAsideFirst<T extends { id: string }>(accounts: readonly T[], 
 }
 
 /**
+ * Use's answer to the ledger: the whole payment out of the goal's money in that account, with no stage named — the
+ * same answer as the payment question's "Yes — this is what I saved for", so the ledger marks the earliest unpaid
+ * stage paid (none for an emergency fund). Null when the account holds nothing for the goal: it pays as ordinary money.
+ */
+export function spendAnswer(goalId: string, accountId: string, promisedMinor: number, amountMinor: number): { accountId: string; goalId: string; intent: 'spend'; overMinor: number } | null {
+  return promisedMinor > 0 && amountMinor > 0 ? { accountId, goalId, intent: 'spend', overMinor: amountMinor } : null;
+}
+
+/**
  * Everything set aside for the goal once one account's set-aside is lowered, added up per currency (a dollar
  * set-aside is never added to a rupiah one). Currencies come in the order their first account does.
  */

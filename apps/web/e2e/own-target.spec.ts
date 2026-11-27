@@ -49,11 +49,10 @@ test('a Target amount typed over the calculated one is the goal total, and Edit 
   await page.getByRole('alertdialog', { name: 'Added to Goals' }).getByRole('button', { name: 'Open goal' }).click();
   await expect(page.getByTestId('goal-target')).toContainText('250.000.000');
 
-  // Edit goal: the same setting, months greyed.
+  // Edit goal: the same setting, and no months row while the target is the goal's own (15e).
   await editGoal(page);
   await expect(page.getByLabel('Target amount')).toHaveValue('250.000.000');
-  await expect(page.getByLabel('Months of outgoings')).toBeDisabled();
-  await expect(page.getByLabel('Months of outgoings')).toHaveValue('not used');
+  await expect(page.getByLabel('Months of outgoings')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Use the calculated amount' })).toBeVisible();
   await page.getByLabel('Target amount').fill('300000000');
   await page.getByRole('button', { name: 'Save goal' }).last().click();

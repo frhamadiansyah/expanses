@@ -44,7 +44,7 @@ async function setUpClub(page: Page, account: string, look = false) {
     await sheet.getByTestId('sinking-fund-row').getByRole('button').first().click();
     const list = page.getByRole('dialog', { name: 'Sinking fund', exact: true });
     await expect(list.getByTestId('fund-none')).toContainText('None');
-    await expect(list.getByText('Set aside in', { exact: true })).toBeVisible();
+    await expect(list.getByText('Reserved in', { exact: true })).toBeVisible();
     await expect(list.getByTestId(`fund-account-${TAGIHAN}`)).toContainText('Free 6.400.000');
     await expect(list.getByTestId('fund-account-BCA Tahapan')).toContainText('Free 12.400.000');
     await shot(page, '2-picker');
@@ -89,7 +89,7 @@ test('a budget with a sinking fund: set up, marked on the 1st, monthly on Budget
   // 1 December: 750.000 marked. Budget reads it as the month's budget, used: 0 left.
   await page.clock.setSystemTime(at('2026-12-01'));
   const december = await clubRow(page, '2026-12');
-  await expect(december.getByTestId('budget-under')).toContainText('Set aside 750.000');
+  await expect(december.getByTestId('budget-under')).toContainText('Reserved 750.000');
   await expect(december.getByTestId('budget-figure')).toHaveText('0');
   await shot(page, '4-spending-december');
 
@@ -109,7 +109,7 @@ test('a budget with a sinking fund: set up, marked on the 1st, monthly on Budget
   await page.goto('/wallet');
   await addTransaction(page, { description: 'After school club', paidWith: TAGIHAN, category: CLUB, amount: '1500000' });
   const january = await clubRow(page, '2027-01');
-  await expect(january.getByTestId('budget-under')).toHaveText(/Set aside 750\.000/);
+  await expect(january.getByTestId('budget-under')).toHaveText(/Reserved 750\.000/);
   await expect(january.getByTestId('budget-figure')).toHaveText('0');
   await expect(page.getByTestId('budget-page').getByText(/Over by/)).toHaveCount(0);
   await shot(page, '5-spending-january');
@@ -128,7 +128,7 @@ test('a budget with a sinking fund: set up, marked on the 1st, monthly on Budget
   await shot(page, '6-plan');
   await budgetTab(page, 'Spending');
   const february = await clubRow(page, '2027-02');
-  await expect(february.getByTestId('budget-under')).toContainText('Set aside 250.000');
+  await expect(february.getByTestId('budget-under')).toContainText('Reserved 250.000');
 });
 
 test('set back to None, the marked money is let go and the budget reads every 6 months again', async ({ page }) => {
@@ -236,7 +236,7 @@ test('a budget copied from a bill that saves up takes its fund over and reads mo
   // Budget reads it monthly.
   await page.clock.setSystemTime(at('2026-12-02'));
   const december = await clubRow(page, '2026-12');
-  await expect(december.getByTestId('budget-under')).toContainText('Set aside 375.000');
+  await expect(december.getByTestId('budget-under')).toContainText('Reserved 375.000');
   await expect(december.getByTestId('budget-figure')).toHaveText('0');
 
   // The bill's page shows the same fund: its account, bar and words. Its own History is gone with its own fund.

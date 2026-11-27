@@ -218,13 +218,13 @@ async function planFund(
     .select({ kind: accounts.kind, currency: accounts.currency })
     .from(accounts)
     .where(and(eq(accounts.id, fund.accountId), eq(accounts.workspaceId, ws.workspaceId)));
-  if (!fundAccount || fundAccount.kind !== 'asset') throw new RecurringError('FUND_ACCOUNT', 'Choose an account to set the money aside in');
+  if (!fundAccount || fundAccount.kind !== 'asset') throw new RecurringError('FUND_ACCOUNT', 'Choose an account to reserve the money in');
   const fundCurrency = fundAccount.currency ?? ws.baseCurrency;
   const own = input.currency !== undefined ? input.currency : ((await billCurrencies(db, ws)).get(ctx.id) ?? null);
   const billCurrency = own ?? (await accountCurrency(db, ws, input.moneyAccountId)) ?? ws.baseCurrency;
-  if (fundCurrency !== billCurrency) throw new RecurringError('FUND_CURRENCY', `Set the money aside in an account in ${billCurrency}`);
+  if (fundCurrency !== billCurrency) throw new RecurringError('FUND_CURRENCY', `Reserve the money in an account in ${billCurrency}`);
   if (fund.monthlyMinor != null && !(Number.isSafeInteger(fund.monthlyMinor) && fund.monthlyMinor > 0)) {
-    throw new RecurringError('FUND_MONTHLY', 'Enter the amount to set aside each month');
+    throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
   }
   if (fund.alreadySavedMinor != null && !(Number.isSafeInteger(fund.alreadySavedMinor) && fund.alreadySavedMinor >= 0)) {
     throw new RecurringError('FUND_OPENING', 'Enter the amount already saved');
@@ -251,7 +251,7 @@ async function planFund(
     openingMinor: fund.alreadySavedMinor,
   });
   const monthly = result.plan?.monthlyMinor ?? result.facts.monthlyMinor;
-  if (!(Number.isSafeInteger(monthly) && monthly > 0)) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to set aside each month');
+  if (!(Number.isSafeInteger(monthly) && monthly > 0)) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
 
   const promisedNow = sinkingProgress(result.facts, amountMinor, dueMonth, today).savedMinor;
   const heldNow = existing && existing.accountId === fund.accountId ? sinkingProgress(sinkingFactsOf(existing), amountMinor, dueMonth, today).savedMinor : 0;

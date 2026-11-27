@@ -679,8 +679,8 @@ async function assertFundAccounts(database: Database, ws: WorkspaceContext, cate
       .select({ kind: accounts.kind, currency: accounts.currency })
       .from(accounts)
       .where(and(eq(accounts.id, accountId), eq(accounts.workspaceId, ws.workspaceId)));
-    if (!account || account.kind !== 'asset') throw new BudgetError('FUND_ACCOUNT', 'Choose an account to set the money aside in', categoryAccountId);
-    if ((account.currency ?? ws.baseCurrency) !== money.currency) throw new BudgetError('FUND_CURRENCY', `Set the money aside in an account in ${money.currency}`, categoryAccountId);
+    if (!account || account.kind !== 'asset') throw new BudgetError('FUND_ACCOUNT', 'Choose an account to reserve the money in', categoryAccountId);
+    if ((account.currency ?? ws.baseCurrency) !== money.currency) throw new BudgetError('FUND_CURRENCY', `Reserve the money in an account in ${money.currency}`, categoryAccountId);
   }
 }
 

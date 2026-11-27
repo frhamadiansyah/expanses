@@ -62,7 +62,7 @@ export function attentionItems(
     items.push({
       key: `short-${account.accountId}`,
       tone: 'warn',
-      text: `${account.name}: ${formatMinor(account.setAsideMinor, account.currency)} set aside, ${formatMinor(Math.max(0, account.balanceMinor), account.currency)} here`,
+      text: `${account.name}: ${formatMinor(account.setAsideMinor, account.currency)} reserved, ${formatMinor(Math.max(0, account.balanceMinor), account.currency)} here`,
       action: 'Review',
       to: '/net-worth/assets/$accountId',
       params: { accountId: account.accountId },

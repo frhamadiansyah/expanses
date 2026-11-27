@@ -51,8 +51,8 @@ export function RepeatingHero({ needs, currency }: { needs: RepeatingNeeds; curr
       </span>
       <ul className="flex min-h-[78px] flex-col text-[12.5px] leading-[26px] text-[var(--ph-ink-3)]" data-testid="repeating-legend">
         {/* Both parts always named, at Rp 0 when there is none (owner, 25 Nov 2026), so the box never looks empty. */}
-        <KeyItem colour="var(--ph-up)" label="Set aside" minor={fundedMinor} currency={currency} />
-        <KeyItem colour="var(--ph-warn)" label="Not set aside" minor={unfundedMinor} currency={currency} />
+        <KeyItem colour="var(--ph-up)" label="Reserved" minor={fundedMinor} currency={currency} />
+        <KeyItem colour="var(--ph-warn)" label="Not reserved" minor={unfundedMinor} currency={currency} />
       </ul>
     </Panel>
   );

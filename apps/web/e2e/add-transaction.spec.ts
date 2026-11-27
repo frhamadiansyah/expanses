@@ -650,7 +650,7 @@ test('a transfer that crosses currencies can be tagged to a goal', async ({ page
   await expect(page).toHaveURL(/\/goals\/[^/]+$/);
   const fundedBy = page.getByTestId('goal-link').filter({ hasText: 'Wise USD' }).first();
   await expect(fundedBy).toBeVisible();
-  await expect(fundedBy).toContainText('set aside');
+  await expect(fundedBy).toContainText('reserved');
   await expect(fundedBy).toContainText('US$100,03');
   await expect(fundedBy).not.toContainText(/Rp\s10\.003/);
   await expect(fundedBy).toContainText(/Rp\s1\.600\.480/);

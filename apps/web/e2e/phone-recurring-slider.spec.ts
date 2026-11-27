@@ -11,7 +11,7 @@ test('on a phone, Recurring slides to Repeating by its dot, and a repeating row 
 
   await showRepeating(page);
   await expect(page.getByTestId('repeating-summary')).toContainText('Needed · per month');
-  await expect(page.getByTestId('repeating-summary')).toContainText('Not set aside');
+  await expect(page.getByTestId('repeating-summary')).toContainText('Not reserved');
   const domain = page.getByTestId('yearly-bill-row').filter({ hasText: 'Domain' });
   await expect(domain).toContainText('3.000.000');
   await expect(page.getByTestId('bill-row')).toHaveCount(0);

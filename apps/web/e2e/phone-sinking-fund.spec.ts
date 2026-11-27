@@ -42,7 +42,7 @@ test('on a phone, a fund shows its account, bar and grey line, History, and Put 
   await expect(fund.getByTestId('fund-words')).toContainText(/^[\d.]+ of 600\.000 · [\d.]+ a month · paid in \w+$/);
   await expect(fund.getByTestId('fund-bar-missing')).toHaveCount(0);
   await expect(page.getByTestId('sinking-monthly')).toHaveCount(0);
-  await expect(page.getByText('Set aside in', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Reserved in', { exact: true })).toHaveCount(0);
   await expect(page.getByTestId('sinking-history')).toContainText('1 entry');
   const before = await fund.getByTestId('fund-words').innerText();
 

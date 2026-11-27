@@ -48,8 +48,10 @@ export async function fundingSheetWalk(page: Page) {
   await expect(funding).toContainText('None');
   await funding.click();
   const sheet = page.getByRole('dialog', { name: 'Funding' });
-  // A new goal holds no cash yet: the accounts are listed under Can add, with what each has free.
-  await expect(sheet.getByText('Can add', { exact: true })).toBeVisible();
+  // Two boxes: cash reserved (none yet on a new goal, only the Reserve row), and the purchases tagged.
+  await expect(sheet.getByText('Cash and cash equivalents')).toBeVisible();
+  await expect(sheet.getByTestId('funding-reserved-row')).toHaveCount(0);
+  await expect(sheet.getByTestId('funding-reserve-row')).toHaveText('Reserve');
   await expect(sheet.getByText('Bonds, shares and funds')).toBeVisible();
 
   // Tag a purchase lists the earlier buys with their date, size and goal.
@@ -70,7 +72,12 @@ export async function fundingSheetWalk(page: Page) {
   await expect(sheet.getByTestId('tagged-row')).toContainText('Antam gold bars');
 
   await addSetAsideRow(page, 'BCA Tahapan');
+  // The Reserve sheet over the form lists the accounts under Can add, with what each has free.
+  await expect(page.getByRole('dialog', { name: 'Reserve', exact: true }).getByText('Can add', { exact: true })).toBeVisible();
   await page.getByLabel('BCA Tahapan', { exact: true }).fill('1500000');
+  await page.getByRole('dialog', { name: 'Reserve', exact: true }).getByRole('button', { name: 'Done' }).click();
+  // Back on Funding: the account is a row of its own, with its figure; nothing is written yet.
+  await expect(sheet.getByTestId('funding-reserved-row').filter({ hasText: 'BCA Tahapan' })).toContainText('1.500.000');
   await closeSetAsideRows(page);
   await expect(funding).toContainText('1.500.000 + 1 purchase');
 

@@ -23,21 +23,21 @@ export const GOAL_SHARING_COPY = {
     const rest = others.filter((name) => !withMoney.includes(name));
     const parts = [`Stop sharing ${goalName}?`];
     if (rest.length > 0) parts.push(`${listed(rest)} will no longer see it.`);
-    if (withMoney.length === 1) parts.push(`${withMoney[0]} keeps a copy with the money set aside from ${withMoney[0]}'s phone.`);
-    else if (withMoney.length > 1) parts.push(`${listed(withMoney)} each keep a copy with the money set aside from their phones.`);
+    if (withMoney.length === 1) parts.push(`${withMoney[0]} keeps a copy with the money reserved on ${withMoney[0]}'s phone.`);
+    else if (withMoney.length > 1) parts.push(`${listed(withMoney)} each keep a copy with the money reserved on their phones.`);
     return parts.join(' ');
   },
-  leaveConfirm: (goalName: string) => `Leave ${goalName}? A copy with the money set aside from this phone stays here.`,
+  leaveConfirm: (goalName: string) => `Leave ${goalName}? A copy with the money reserved on this phone stays here.`,
   leaveRow: 'Leave goal',
   sharedBy: (name: string) => `Shared by ${name}`,
   pickerLabel: 'Share with',
   pickerNone: 'Not shared',
   partnerAccount: (name: string) => `${name}'s account`,
   /** A line of this member's own that another of their devices sent (§11): counted under Me, opened on that device. */
-  syncedOwn: 'Set aside on another device',
+  syncedOwn: 'Reserved on another device',
   noLongerShared: 'No longer shared',
   openCopy: 'Open the copy',
-  setAsideRow: 'Set aside',
+  setAsideRow: 'Reserve',
 } as const;
 
 /** Spec C31: who sees the goal, by name up to three, then the workspace and a head count. */

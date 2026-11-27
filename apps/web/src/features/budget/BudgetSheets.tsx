@@ -207,12 +207,12 @@ export function MonthSheet({ sheet, currency, onClose }: { sheet: BudgetSheetRes
           <FigureRow label="Events" value={<Money minor={sheet.eventSpendingMinor} currency={currency} />} testId="event-line" />
         )}
         <FigureRow label="Debt payments" value={<Money minor={sheet.debtPaymentsActualMinor} currency={currency} />} />
-        <FigureRow label="Set aside for goals" value={<Money minor={sheet.savingsActualMinor} currency={currency} />} />
+        <FigureRow label="Reserved for goals" value={<Money minor={sheet.savingsActualMinor} currency={currency} />} />
       </InsetGroup>
       <InsetGroup>
         <FigureRow
           label="Left over"
-          info="Take-home received, less spending, events, debt payments and what was set aside for goals."
+          info="Take-home received, less spending, events, debt payments and what was reserved for goals."
           value={<Money minor={sheet.leftOverActualMinor} currency={currency} />}
           testId="left-over-actual"
         />

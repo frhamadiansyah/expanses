@@ -10,10 +10,10 @@ import { addGoal, addMoneyAccount, goalCard, openAccountPage, setAside } from '.
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const thisMonth = () => MONTHS[new Date().getMonth()]!;
 
-/** The account page's Set aside row, whole. */
+/** The account page's Reserved row, whole. */
 async function expectSetAside(page: Page, account: string, figure: string) {
   await openAccountPage(page, account);
-  await expect(page.getByText('Set aside', { exact: true }).first().locator('xpath=ancestor::div[@style][1]')).toHaveText(new RegExp(`^Set aside\\s*${figure}$`));
+  await expect(page.getByText('Reserved', { exact: true }).first().locator('xpath=ancestor::div[@style][1]')).toHaveText(new RegExp(`^Reserved\\s*${figure}$`));
 }
 
 async function turnOnDue(page: Page, goal: string, monthly: string) {
@@ -24,11 +24,11 @@ async function turnOnDue(page: Page, goal: string, monthly: string) {
   await sheet.getByTestId('due-each-month').check();
   await expect(sheet.getByLabel('On the', { exact: true })).toHaveValue('1');
   await sheet.getByLabel('On the', { exact: true }).selectOption({ label: '25th' });
-  await expect(sheet.getByRole('radio', { name: 'Set aside' })).toHaveAttribute('aria-checked', 'true');
-  await expect(sheet.getByText(/^Comes due on the 25th, like a bill\. Set aside keeps the money in Bank Mandala, promised to Umrah 2027/)).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'Reserve' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByText(/^Comes due on the 25th, like a bill\. Reserve keeps the money in Bank Mandala, promised to Umrah 2027/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(card.getByTestId('goal-monthly-row')).toContainText('Due on the 25th · Set aside in Bank Mandala');
+  await expect(card.getByTestId('goal-monthly-row')).toContainText('Due on the 25th · Reserve in Bank Mandala');
 }
 
 test('Due each month: Recurring shows the goal, Set aside grows the account’s Set aside, Undo restores it, Skip shows Skipped', async ({ page }) => {
@@ -45,7 +45,7 @@ test('Due each month: Recurring shows the goal, Set aside grows the account’s 
   const row = group.getByTestId('goal-due-row').filter({ hasText: 'Umrah 2027' });
   await expect(row).toContainText(/25 \w{3} · Rp\s1\.500\.000/);
 
-  await row.getByRole('button', { name: 'Set aside for Umrah 2027' }).click();
+  await row.getByRole('button', { name: 'Reserve for Umrah 2027' }).click();
   const sheet = page.getByRole('dialog', { name: `Umrah 2027 · ${thisMonth()}` });
   await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.500.000');
   await expect(sheet.getByText('Free to spend there')).toBeVisible();
@@ -55,28 +55,28 @@ test('Due each month: Recurring shows the goal, Set aside grows the account’s 
   await sheet.getByLabel('Amount', { exact: true }).fill('1500000');
   await expect(sheet.getByTestId('due-over')).toHaveCount(0);
   await expect(sheet.getByText(`Skip ${thisMonth()}`)).toBeVisible();
-  await sheet.getByRole('button', { name: 'Set aside', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Reserve', exact: true }).click();
   await expect(sheet).toHaveCount(0);
 
-  await expect(page.getByText(`Set aside for Umrah 2027 · ${thisMonth()}`)).toBeVisible();
-  await expect(row.getByTestId('goal-due-status')).toHaveText('✓ Set aside');
+  await expect(page.getByText(`Reserved for Umrah 2027 · ${thisMonth()}`)).toBeVisible();
+  await expect(row.getByTestId('goal-due-status')).toHaveText('✓ Reserved');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(row.getByRole('button', { name: 'Set aside for Umrah 2027' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Reserve for Umrah 2027' })).toBeVisible();
   await expectSetAside(page, 'Bank Mandala', 'Rp\\s1\\.000\\.000');
 
   // Set aside again, and it stays: the account's Set aside grows by exactly the amount.
   await page.goto('/bills');
-  await page.getByTestId('goal-due-row').filter({ hasText: 'Umrah 2027' }).getByRole('button', { name: 'Set aside for Umrah 2027' }).click();
-  await page.getByRole('dialog', { name: `Umrah 2027 · ${thisMonth()}` }).getByRole('button', { name: 'Set aside', exact: true }).click();
-  await expect(page.getByTestId('goal-due-row').filter({ hasText: 'Umrah 2027' }).getByTestId('goal-due-status')).toHaveText('✓ Set aside');
+  await page.getByTestId('goal-due-row').filter({ hasText: 'Umrah 2027' }).getByRole('button', { name: 'Reserve for Umrah 2027' }).click();
+  await page.getByRole('dialog', { name: `Umrah 2027 · ${thisMonth()}` }).getByRole('button', { name: 'Reserve', exact: true }).click();
+  await expect(page.getByTestId('goal-due-row').filter({ hasText: 'Umrah 2027' }).getByTestId('goal-due-status')).toHaveText('✓ Reserved');
   await expectSetAside(page, 'Bank Mandala', 'Rp\\s2\\.500\\.000');
 
   // The goal page's Month history: the month done, and undone from there.
   const card = await goalCard(page, 'Umrah 2027');
   const month = card.getByTestId('due-month').first();
   await expect(month).toContainText(thisMonth());
-  await expect(month).toContainText(/Set aside \d+ \w{3} · Bank Mandala/);
-  await expect(card.getByText('Tap a month to undo it or change what was set aside.')).toBeVisible();
+  await expect(month).toContainText(/Reserved \d+ \w{3} · Bank Mandala/);
+  await expect(card.getByText('Tap a month to undo it or change what was reserved.')).toBeVisible();
   await month.click();
   await page.getByRole('dialog', { name: `Umrah 2027 · ${thisMonth()}` }).getByTestId('due-undo').click();
   await expect(card.getByTestId('due-month').first()).toContainText('Open');
@@ -85,7 +85,7 @@ test('Due each month: Recurring shows the goal, Set aside grows the account’s 
   // Skip, from the month's sheet: the row says Skipped, nothing moves.
   await page.goto('/bills');
   const again = page.getByTestId('goal-due-row').filter({ hasText: 'Umrah 2027' });
-  await again.getByRole('button', { name: 'Set aside for Umrah 2027' }).click();
+  await again.getByRole('button', { name: 'Reserve for Umrah 2027' }).click();
   await page.getByRole('dialog', { name: `Umrah 2027 · ${thisMonth()}` }).getByTestId('due-skip').click();
   await expect(again.getByTestId('goal-due-status')).toHaveText('Skipped');
   await expect(page.getByText(`Skipped Umrah 2027 · ${thisMonth()}`)).toBeVisible();

@@ -102,8 +102,8 @@ export function JointItemPage() {
       <ActionButtons actions={actions} />
       {money && card.setAsideMinor > 0 ? (
         // What its holder's account page shows of its set-aside, read-only: one figure, never which goals or bills.
-        <InsetGroup footer={`Set aside for goals and bills on ${card.ownerName}’s phone.`}>
-          <InsetRow title="Set aside" value={<Money minor={card.setAsideMinor} currency={card.currency} />} valueTone="ink" chevron={false} testId="joint-item-set-aside" />
+        <InsetGroup footer={`Reserved for goals and bills on ${card.ownerName}’s phone.`}>
+          <InsetRow title="Reserved" value={<Money minor={card.setAsideMinor} currency={card.currency} />} valueTone="ink" chevron={false} testId="joint-item-set-aside" />
           <InsetRow
             title="Free to spend"
             value={<Money minor={card.minor - card.setAsideMinor} currency={card.currency} />}

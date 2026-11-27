@@ -133,9 +133,9 @@ export function BudgetPage() {
         title: name,
         figure: leftFigure(sums.leftMinor, bare),
         extra,
-        under: other !== 0 ? `Spent ${bare(other)} · Set aside ${bare(setAsideMinor)}` : `Set aside ${bare(setAsideMinor)}`,
+        under: other !== 0 ? `Spent ${bare(other)} · Reserved ${bare(setAsideMinor)}` : `Reserved ${bare(setAsideMinor)}`,
         aside: onlyFund ? '' : `${sums.percent}% of ${bare(sums.capMinor)}`,
-        label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(setAsideMinor)} set aside${other !== 0 ? `, ${bare(other)} spent` : ''}, of ${bare(sums.capMinor)}`,
+        label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(setAsideMinor)} reserved${other !== 0 ? `, ${bare(other)} spent` : ''}, of ${bare(sums.capMinor)}`,
       };
     }
     return {

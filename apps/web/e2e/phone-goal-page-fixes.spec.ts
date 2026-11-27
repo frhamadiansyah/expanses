@@ -65,8 +65,8 @@ test('an emergency fund keeps its working and its target when Due by moves; its 
 
   // Set aside from the page's round button opens a full-height sheet, as Tag a purchase does.
   const again = await goalCard(page, 'Emergency fund');
-  await again.getByRole('button', { name: 'Set aside', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Set aside' });
+  await again.getByRole('button', { name: 'Reserve', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
   await expect(sheet).toBeVisible();
   // Its rows by kind of account, as Tag a purchase has by kind of holding: All, then the kinds there are.
   await expect(sheet.getByRole('radiogroup', { name: 'Kind of account' }).getByRole('radio')).toHaveText(['All', 'Current']);
@@ -122,7 +122,7 @@ test('two stages: each bar ends at the same place, whatever its figures; Tag a p
   await shot(page, 'hajj-stages');
 
   // Tag a purchase: the kinds as a segmented control; the free holding first, in green words; the one on a goal last.
-  await page.getByRole('button', { name: 'Tag a purchase', exact: true }).click();
+  await page.getByRole('button', { name: 'Tag', exact: true }).click();
   const tag = page.getByRole('dialog', { name: 'Tag a purchase' });
   await expect(tag.getByRole('radiogroup', { name: 'Kind' }).getByRole('radio')).toHaveText(['All', 'Gold']);
   const holdings = tag.getByTestId('taggable-holding');

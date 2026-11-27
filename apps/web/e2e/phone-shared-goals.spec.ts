@@ -98,7 +98,7 @@ test('a goal shared by two phones: both fund it, each sees the other by name, a 
 
   await setAside(rina, 'Trip Fund', 'Partner Savings', '10000000');
   const mine = await goalCard(rina, 'Trip Fund');
-  await mine.getByRole('button', { name: 'Tag a purchase', exact: true }).click();
+  await mine.getByRole('button', { name: 'Tag', exact: true }).click();
   await (await openHolding(rina, 'Cash Fund')).getByRole('button', { name: 'Tag 1', exact: true }).click();
 
   // Both phones read the same sums: their own money as Me, the other's by name.
@@ -130,7 +130,7 @@ test('a goal shared by two phones: both fund it, each sees the other by name, a 
   // No Funded by header over the groups (owner, 28 Nov); Me's group ends on its Set aside row, a ＋ in a circle.
   await expect(onBima.getByRole('heading', { name: 'Funded by' })).toHaveCount(0);
   const setAsideRow = onBima.getByTestId('goal-set-aside-row');
-  await expect(setAsideRow).toHaveText('Set aside');
+  await expect(setAsideRow).toHaveText('Reserve');
   await expect(setAsideRow.locator('svg')).toHaveCount(1);
   if (process.env.SHOTS_DIR) await bima.screenshot({ path: `${process.env.SHOTS_DIR}/goal-page-shared-set-aside-row.png`, fullPage: true });
 

@@ -14,7 +14,7 @@ test('on a phone, the Monthly and Repeating hero cards are the same height, ever
   await showRepeating(page);
   const repeating = (await page.getByTestId('repeating-summary').boundingBox())!;
   await expect(page.getByTestId('repeating-legend').locator('li')).toHaveCount(2);
-  await expect(page.getByTestId('repeating-legend')).toContainText('Set aside');
+  await expect(page.getByTestId('repeating-legend')).toContainText('Reserved');
   expect(Math.abs(monthly.height - repeating.height)).toBeLessThanOrEqual(1);
   // Each legend keeps three 26 px lines.
   expect((await page.getByTestId('repeating-legend').boundingBox())!.height).toBeGreaterThanOrEqual(78);

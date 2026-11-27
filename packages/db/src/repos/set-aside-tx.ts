@@ -344,7 +344,7 @@ export async function applySetAsideTx(
     .from(goalEarmarks)
     .where(and(eq(goalEarmarks.goalId, choice.goalId), eq(goalEarmarks.accountId, choice.accountId), eq(goalEarmarks.workspaceId, ws.workspaceId)));
   // A borrow an edit carries stands even when the promise was spent to nought since: it records a debt, not a promise.
-  if (!earmark && !(choice.intent === 'borrow' && choice.carried)) throw new SetAsideError('Nothing is set aside for that goal in this account');
+  if (!earmark && !(choice.intent === 'borrow' && choice.carried)) throw new SetAsideError('Nothing is reserved for that goal in this account');
 
   const row = {
     id: uuidv7(),
@@ -405,7 +405,7 @@ export async function applySetAsideTx(
   const toAccountId = choice.toAccountId ?? '';
   const inflow = toAccountId ? inflowTo(lines, toAccountId) : 0;
   if (inflow <= 0) throw new SetAsideError('A promise can only follow the money to where it went');
-  if (!(await canHoldSetAside(tx, ws, toAccountId))) throw new SetAsideError('That account cannot hold money set aside');
+  if (!(await canHoldSetAside(tx, ws, toAccountId))) throw new SetAsideError('That account cannot hold reserved money');
   const moved = Math.min(choice.overMinor, outflow, earmark!.amountMinor);
   const landed = movedAmount(moved, outflow, inflow);
   await adjustSetAsideTx(tx, ws, choice.goalId, choice.accountId, -moved);

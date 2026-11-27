@@ -458,7 +458,7 @@ async function typeRow(page: Page, description: string, amount: string) {
 test('a quick row that takes promised money asks in a sheet, and saves from it', async ({ page }) => {
   await jeniusWithTwoGoals(page);
   await typeRow(page, 'Laptop', '6800000');
-  const sheet = page.getByRole('dialog', { name: 'Money set aside' });
+  const sheet = page.getByRole('dialog', { name: 'Reserved money' });
   await expect(sheet.getByText(/1\.800\.000 more than is free/)).toBeVisible();
   const save = sheet.getByRole('button', { name: 'Save', exact: true });
   await expect(save).toBeDisabled();
@@ -476,13 +476,13 @@ test('a quick row within what is free saves in place, with no sheet', async ({ p
   await jeniusWithTwoGoals(page);
   await typeRow(page, 'Groceries', '3000000');
   await expect(tableRow(page, 'Groceries')).toHaveCount(1);
-  await expect(page.getByRole('dialog', { name: 'Money set aside' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Reserved money' })).toHaveCount(0);
 });
 
 test('closing the sheet records nothing, and the typed row keeps what was typed', async ({ page }) => {
   await jeniusWithTwoGoals(page);
   const typing = await typeRow(page, 'Laptop', '6800000');
-  const sheet = page.getByRole('dialog', { name: 'Money set aside' });
+  const sheet = page.getByRole('dialog', { name: 'Reserved money' });
   await expect(sheet.getByText(/1\.800\.000 more than is free/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toHaveCount(0);
@@ -494,7 +494,7 @@ test('closing the sheet records nothing, and the typed row keeps what was typed'
 test('re-filing a borrowed row\'s category asks nothing and keeps the answer', async ({ page }) => {
   await jeniusWithTwoGoals(page);
   await typeRow(page, 'Laptop', '6800000');
-  const sheet = page.getByRole('dialog', { name: 'Money set aside' });
+  const sheet = page.getByRole('dialog', { name: 'Reserved money' });
   await borrowFromEmergencyFund(sheet);
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet).toHaveCount(0);
@@ -503,7 +503,7 @@ test('re-filing a borrowed row\'s category asks nothing and keeps the answer', a
   await page.getByRole('button', { name: 'Category for Laptop' }).click();
   await page.getByRole('dialog', { name: 'Category for Laptop' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
   await expect(page.getByText('Moved to Restaurants')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Money set aside' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Reserved money' })).toHaveCount(0);
 
   // Carried by the ledger: the borrow is still there, the same 1.800.000.
   await expectShort(page, 'Emergency fund', /short by Rp.1\.800\.000/i);
@@ -521,7 +521,7 @@ test('confirming a draft that takes promised money asks in the same sheet', asyn
   await page.goto('/review');
   await page.getByLabel('Category for LAPTOP STORE').selectOption({ label: 'Groceries' });
   await page.getByRole('button', { name: 'Record LAPTOP STORE' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Money set aside' });
+  const sheet = page.getByRole('dialog', { name: 'Reserved money' });
   await expect(sheet.getByText(/1\.800\.000 more than is free/)).toBeVisible();
   // Closing it records nothing: the draft still waits.
   await sheet.getByRole('button', { name: 'Close' }).click();

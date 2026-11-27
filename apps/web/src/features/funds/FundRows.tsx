@@ -69,7 +69,7 @@ export function FundPickerSheet({
       <InsetGroup>
         <InsetRow title="None" plain chevron={false} value={value === null ? tick : undefined} onClick={() => pick(null)} label={value === null ? 'None, chosen' : 'None'} testId="fund-none" />
       </InsetGroup>
-      <InsetGroup header="Set aside in" footer={`The money stays where it is. Each month part of the account's money is marked for this ${what}.`}>
+      <InsetGroup header="Reserved in" footer={`The money stays where it is. Each month part of the account's money is marked for this ${what}.`}>
         {accounts.map((account) => {
           const free = `Free ${bareFigure(freeOf(account), account.currency ?? 'IDR')}`;
           return (
