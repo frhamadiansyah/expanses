@@ -184,10 +184,12 @@ export async function getSinkingFund(db: Db, ws: WorkspaceContext, billId: strin
 
 /**
  * Puts a bill's fund aside, never deleting it (data safety, owner 27 Nov 2026): its row and entries move to a key of
- * their own ('<bill id>~<when>'), marked with why and, once taken over, the budget amount that did. Every reader passes
+ * their own ('<bill id>~<when>'), marked with why and, once taken over, the budget amount that did. Why: 'adopted',
+ * 'awaiting-budget' and 'ended' as 0141 says, and 'paid' — its bill was paid and let it go (28 Nov 2026), kept so what
+ * it reserved in each month can still be read (`savedAndInvestedIn`). Every reader passes
  * it over and the bill's key is free again. Nothing when the bill has no running fund, or before 0141 (it is kept).
  */
-export async function archiveSinkingFund(db: Db, ws: WorkspaceContext, billId: string, reason: 'adopted' | 'awaiting-budget' | 'ended', budgetAmountId: string | null, at: string = new Date().toISOString()): Promise<void> {
+export async function archiveSinkingFund(db: Db, ws: WorkspaceContext, billId: string, reason: 'adopted' | 'awaiting-budget' | 'ended' | 'paid', budgetAmountId: string | null, at: string = new Date().toISOString()): Promise<void> {
   if (!(await sinkingArchiveExists(db))) return;
   const key = `${billId}~${at}`;
   const [row] = await db.values(sql`SELECT 1 FROM sinking_funds WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId} AND archived_at IS NULL`);

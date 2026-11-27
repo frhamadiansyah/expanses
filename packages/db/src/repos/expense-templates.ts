@@ -59,7 +59,7 @@ import { fundRoom, fundShortMessage } from './sinking-actions';
 import { budgetAmountCopiedFrom } from './budget-funds';
 import { assertBudgetAmountFund, billFundDueNow, setBudgetAmountFund } from './budgets';
 import { sinkingFundOf } from './sinking-views';
-import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
+import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, sinkingArchiveExists, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
 import { BILL_MONTH, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
 import { monthStartFor } from './month-start';
@@ -1638,12 +1638,15 @@ export function recordBillsAsOnePayment(
 
 /**
  * A bill paid out of its own fund lets the fund go, as it always did — unless a budget copied from the bill waits to take
- * the fund over (its round was due when the budget came): then the fund is put aside, never deleted, and the budget takes
- * it over from nothing at the next open (`adoptBillFundsOnOpen`).
+ * the fund over (its round was due when the budget came): then the fund is put aside and the budget takes it over from
+ * nothing at the next open (`adoptBillFundsOnOpen`). Either way it is put aside, never deleted (0141): what it reserved
+ * month by month stays readable — Cashflow's money flow counts it as Savings in those months, and the payment as what
+ * it gave back (owner, 28 Nov 2026). Before 0141 there is nowhere to put it, so it is deleted as it always was.
  */
 async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<void> {
   const waiting = await budgetAmountCopiedFrom(tx, ws, billId);
   if (waiting && !waiting.stored.fund) await archiveSinkingFund(tx, ws, billId, 'awaiting-budget', null);
+  else if (await sinkingArchiveExists(tx)) await archiveSinkingFund(tx, ws, billId, 'paid', null);
   else await dropSinkingFund(tx, ws, billId);
 }
 

@@ -180,7 +180,7 @@ it('editing the form: the monthly figure typed changes from this month, the mont
   expect(await sinkingFundOf(h.database, h.ws, id)).toMatchObject({ monthlyMinor: 102_064, custom: false });
 });
 
-it('turning the fund off, deleting the bill or paying it releases the fund and its entries', async () => {
+it('turning the fund off or deleting the bill releases the fund and its entries; paying it puts them aside', async () => {
   const h = await house();
   const id = await h.land({ accountId: h.jenius.id, alreadySavedMinor: 100_000 });
   await putInSinkingExtra(h.database, h.ws, id, { amountMinor: 10_000 });
@@ -197,7 +197,11 @@ it('turning the fund off, deleting the bill or paying it releases the fund and i
   vi.setSystemTime(new Date('2027-04-10T12:00:00'));
   await recordBillPayments(h.database, h.ws, { paidOn: '2027-04-10', payments: [{ templateId: third, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
   expect((await listSinkingFunds(h.database.db, h.ws)).map((f) => f.billId)).not.toContain(third);
-  expect(await entryCount(h)).toBe(0);
+  // Paid, it is put aside rather than deleted (28 Nov 2026): its entries leave the bill's key with it, kept so the months
+  // it reserved can still be read (Cashflow's money flow), and the bill's key is free for a fund of its own later.
+  expect(Number((await h.database.db.values<[number]>(sql`SELECT COUNT(*) FROM sinking_fund_entries WHERE bill_id = ${third}`))[0]![0])).toBe(0);
+  expect(await h.database.db.values(sql`SELECT archived_reason, archived_bill_id FROM sinking_funds WHERE archived_bill_id = ${third}`)).toEqual([['paid', third]]);
+  expect(await entryCount(h)).toBeGreaterThan(0);
 });
 
 it('a typed Each month goes to the worked-out figure on open, once (owner, 27 Nov 2026: worked out only)', async () => {

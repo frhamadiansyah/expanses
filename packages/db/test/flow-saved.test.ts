@@ -1,19 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sql } from 'drizzle-orm';
 import {
   type AccountRow,
+  adoptBillFundsOnOpen,
   categoryIdsByKey,
   categoryTotalsIn,
   createAccount,
   type Database,
   inBook,
   listBudgets,
+  listSinkingFunds,
   personalBook,
+  recordBillPayments,
   postTransaction,
   recordTaggedTransfer,
   recordTrade,
   saveAssetProfile,
   saveBudgetAmounts,
   saveEarmark,
+  saveExpenseTemplate,
   saveGoal,
   savedAndInvestedIn,
   type WorkspaceContext,
@@ -218,5 +223,65 @@ describe('Investments: each trade in its own period, whatever paid it', () => {
     const card = await createAccount(database, ws, { name: 'Kartu Empat', kind: 'liability', subtype: 'credit_card', currency: 'IDR' });
     await buyBond('2026-09-18', 2_500_000, card.id);
     expect((await read()).investmentsMinor).toBe(2_500_000);
+  });
+});
+
+describe('Savings: a bill\'s own sinking fund (0101)', () => {
+  /** School fee: 4.500.000 every April, its fund set up on 10 October — 750.000 a month over six months. */
+  const schoolFee = async (fundAccountId: string, scope: WorkspaceContext = ws) => {
+    vi.setSystemTime(new Date('2026-10-10T12:00:00'));
+    const fee = await createAccount(database, scope, { name: 'School fee', kind: 'expense', subtype: 'category', currency: null });
+    const billId = await saveExpenseTemplate(database, scope, { name: 'School fee', categoryAccountId: fee.id, moneyAccountId: bca.id, amountMinor: 4_500_000, dayOfMonth: 10, repeat: 'yearly', repeatMonth: 4, fund: { accountId: fundAccountId } });
+    return { billId, fee };
+  };
+  const month = (scope: WorkspaceContext, from: string, to: string, today = to) => savedAndInvestedIn(database, scope, { from, to }, { today });
+
+  it('mockup case 3: a bill\'s fund on an everyday account reserving 750.000 is Savings 750.000', async () => {
+    await schoolFee(bca.id);
+    const october = await month(ws, '2026-10-01', '2026-10-31');
+    expect(october.savingsParts.billFundReservesMinor).toBe(750_000);
+    expect(october.savingsMinor).toBe(750_000);
+    // Nothing before it began, and November its own 750.000.
+    expect((await month(ws, '2026-09-01', '2026-09-30', '2026-11-30')).savingsParts.billFundReservesMinor).toBe(0);
+    expect((await month(ws, '2026-11-01', '2026-11-30')).savingsParts.billFundReservesMinor).toBe(750_000);
+  });
+
+  it('leaves out a bill\'s fund kept in a savings account: the money moved there is the saving', async () => {
+    await schoolFee(tagihan.id);
+    expect((await month(ws, '2026-10-01', '2026-10-31')).savingsParts.billFundReservesMinor).toBe(0);
+  });
+
+  it('paid: the payment gives back what the fund held, on its own day, and the months before keep their reserve', async () => {
+    const { billId, fee } = await schoolFee(bca.id);
+    vi.setSystemTime(new Date('2026-11-20T12:00:00'));
+    await recordBillPayments(database, ws, { paidOn: '2026-11-20', payments: [{ templateId: billId, billMonth: '2027-04', amountMinor: 4_500_000 }] });
+    // Let go, but put aside rather than deleted, so October can still be read.
+    expect(await listSinkingFunds(database.db, ws)).toEqual([]);
+    expect(await database.db.values(sql`SELECT archived_reason, archived_bill_id FROM sinking_funds`)).toEqual([['paid', billId]]);
+    expect((await month(ws, '2026-10-01', '2026-10-31', '2026-11-30')).savingsParts.billFundReservesMinor).toBe(750_000);
+    // November: its 750.000, then the 1.500.000 held given back by the payment; the fee is spending in its category.
+    const november = await month(ws, '2026-11-01', '2026-11-30');
+    expect(november.savingsParts.billFundReservesMinor).toBe(-750_000);
+    const totals = await categoryTotalsIn(database, ws, 'expense', '2026-11-01', '2026-11-30');
+    expect(totals.rows.find((row) => row.accountId === fee.id)?.amountBaseMinor).toBe(4_500_000);
+    // Over both months it nets to nought: reserved, then paid out.
+    expect((await month(ws, '2026-10-01', '2026-11-30')).savingsParts.billFundReservesMinor).toBe(0);
+    // December reserves nothing more.
+    expect((await month(ws, '2026-12-01', '2026-12-31')).savingsParts.billFundReservesMinor).toBe(0);
+  });
+
+  it('taken over by a budget: counted once — the bill\'s fund up to the takeover, the budget\'s fund after', async () => {
+    const book = inBook(ws, (await personalBook(database, ws)).id);
+    vi.setSystemTime(new Date('2026-11-27T12:00:00'));
+    const club = await createAccount(database, book, { name: 'After school club', kind: 'expense', subtype: 'category', currency: null });
+    const billId = await saveExpenseTemplate(database, book, { name: 'After school club', categoryAccountId: club.id, moneyAccountId: bca.id, amountMinor: 1_500_000, dayOfMonth: 8, repeat: 'months', repeatMonth: 1, repeatEvery: 6, fund: { accountId: bca.id } });
+    expect((await month(book, '2026-11-01', '2026-11-30')).savingsParts).toMatchObject({ billFundReservesMinor: 750_000, fundReservesMinor: 0 });
+    await saveBudgetAmounts(database, book, { categoryAccountId: club.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: billId }] }, '2026-11-27');
+    expect(await adoptBillFundsOnOpen(database, book, '2026-11-27')).toBe(1);
+    expect(await database.db.values(sql`SELECT archived_reason FROM sinking_funds`)).toEqual([['adopted']]);
+    // November: the bill's 750.000 (the budget's fund marks nothing in the month it was set up in). December: the
+    // budget's 375.000 only — the bill's fund stopped at the takeover and gave nothing back: the budget carries it.
+    expect((await month(book, '2026-11-01', '2026-11-30')).savingsParts).toMatchObject({ billFundReservesMinor: 750_000, fundReservesMinor: 0 });
+    expect((await month(book, '2026-12-01', '2026-12-31')).savingsParts).toMatchObject({ billFundReservesMinor: 0, fundReservesMinor: 375_000 });
   });
 });
