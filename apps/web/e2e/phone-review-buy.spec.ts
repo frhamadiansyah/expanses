@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount, openCard } from './accounts';
-import { pickNewAsset } from './add-asset';
-import { addTransaction } from './add-transaction';
+import { openNewAsset, pickNewAsset } from './add-asset';
+import { addTransaction, chooseInvestment, choosePayment, saveButton } from './add-transaction';
 import { cardPage, payCard } from './card-section';
 import { inject, notice } from './capture';
 
@@ -124,4 +124,38 @@ test('a card notification that was a bond: Buy in Review, Instalments from the b
   await expect(page.getByRole('main')).toContainText('8.000.000');
   await quiet(page);
   await shot(page, '6-card-month-1', true);
+});
+
+test('an expense already recorded from the charge, edited into a buy of a bond held: one record, never spending', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2026-11-04T12:00:00+07:00'));
+  await openAccount(page, { subtype: 'bank', name: 'Bank Sentosa', balance: '50000000', opened: '2026-10-01' });
+  await openCard(page, { name: 'Visa Signature', bank: 'Mandiri', last4: '4417', statementDay: '18', dueDay: '5' });
+  // A bond already held, bought from the bank.
+  await openNewAsset(page, 'Government bonds');
+  await page.getByLabel('Name', { exact: true }).fill('ORI025');
+  await page.getByLabel('Par value', { exact: true }).fill('5000000');
+  await page.getByLabel('Purchase value', { exact: true }).fill('5000000');
+  await page.getByRole('button', { name: /^Paid with/ }).click();
+  await choosePayment(page, 'Bank Sentosa', 'Paid with');
+  await page.getByRole('button', { name: 'Add asset' }).last().click();
+  await expect(page).toHaveURL(/\/net-worth\/assets$/);
+
+  // The charge recorded as shopping, then corrected: Edit offers Buy, and the expense becomes the buy.
+  await page.goto('/transactions');
+  await addTransaction(page, { description: 'TOKOPEDIA', paidWith: CARD, category: 'Groceries', amount: '12000000', date: '2026-11-04' });
+  await page.getByTestId('transaction-row').filter({ hasText: 'TOKOPEDIA' }).getByRole('button', { name: /^Groceries/ }).click();
+  await page.getByRole('button', { name: 'Edit this transaction' }).click();
+  const form = page.getByRole('form', { name: 'Edit a transaction' });
+  await form.getByRole('radiogroup', { name: 'What this is' }).getByRole('radio', { name: 'Buy', exact: true }).click();
+  await chooseInvestment(form, 'ORI025');
+  await form.getByPlaceholder('Quantity', { exact: true }).fill('12000000');
+  await saveButton(form).click();
+  await expect(form).toHaveCount(0);
+
+  // No spending left in Cashflow; the bond holds both buys, the card owes the charge once.
+  await page.goto('/transactions');
+  await expect(page.getByTestId('transaction-row').filter({ hasText: 'TOKOPEDIA' })).toHaveCount(0);
+  await page.goto('/net-worth');
+  await expect(page.getByRole('main')).toContainText(/InvestmentsRp\s17\.000\.000/);
+  await expect(page.getByRole('main')).toContainText(/Credit cardRp\s12\.000\.000/);
 });
