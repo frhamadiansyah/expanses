@@ -21,7 +21,7 @@ test('a budget set as 30% of take-home follows the take-home when it changes', a
 
   const sheet = await openCapFromAdd(page, 'Food & beverage');
   await sheet.getByRole('radio', { name: '%' }).click();
-  await sheet.getByLabel('Share', { exact: true }).fill('30');
+  await sheet.getByRole('textbox', { name: /^Share(,|$)/ }).fill('30');
   // What the share comes to sits on the Share row, grey, and the screen reader hears all of it.
   await expect(sheet.getByTestId('share-figure')).toHaveText('· 3.000.000');
   await expect(sheet.getByRole('textbox', { name: 'Share, 30% of take-home, 3.000.000' })).toBeVisible();
@@ -45,14 +45,14 @@ test('the sheet turns a figure into its % and back, and keeps the budget a % aft
 
   const sheet = await openCapOf(page, 'Household');
   await sheet.getByRole('radio', { name: '%' }).click();
-  await expect(sheet.getByLabel('Share', { exact: true })).toHaveValue('15,5');
+  await expect(sheet.getByRole('textbox', { name: /^Share(,|$)/ })).toHaveValue('15,5');
   await expect(sheet.getByTestId('share-figure')).toHaveText('· 1.860.000');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   const again = await openCapOf(page, 'Household');
   await expect(again.getByRole('radio', { name: '%' })).toHaveAttribute('aria-checked', 'true');
-  await expect(again.getByLabel('Share', { exact: true })).toHaveValue('15,5');
+  await expect(again.getByRole('textbox', { name: /^Share(,|$)/ })).toHaveValue('15,5');
 });
 
 test('a % of a parent: removing the parent asks first, and the child keeps its figure as an amount', async ({ page }) => {

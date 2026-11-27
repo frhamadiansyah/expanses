@@ -28,10 +28,17 @@ async function setTakeHome(page: Page, figure: string) {
 
 /** The Share row: one line, the label, the grey figure, the field and the Rp | % switch all inside it. */
 async function expectShareRowOneLine(sheet: Locator) {
-  const field = sheet.getByLabel('Share', { exact: true });
-  const row = sheet.locator('[data-text-row]').filter({ has: field });
+  const field = sheet.getByRole('textbox', { name: /^Share(,|$)/ });
+  const row = field.locator('xpath=ancestor::*[@data-text-row][1]');
   const box = (await row.boundingBox())!;
-  expect(box.height).toBeLessThanOrEqual(45);
+  // As tall as the Amount row it replaces: the Rp | % switch sets it (54), one line, no line under it.
+  expect(box.height).toBeLessThanOrEqual(56);
+  const centre = async (part: Locator) => {
+    const b = (await part.boundingBox())!;
+    return b.y + b.height / 2;
+  };
+  expect(Math.abs((await centre(sheet.getByText('Share', { exact: true }))) - (await centre(sheet.getByTestId('share-figure'))))).toBeLessThanOrEqual(2);
+  expect(Math.abs((await centre(sheet.getByText('Share', { exact: true }))) - (await centre(field)))).toBeLessThanOrEqual(2);
   for (const part of [sheet.getByText('Share', { exact: true }), sheet.getByTestId('share-figure'), field, sheet.getByTestId('unit-pill')]) {
     const inner = (await part.boundingBox())!;
     expect(inner.x).toBeGreaterThanOrEqual(box.x);
@@ -67,17 +74,17 @@ test('one amount: no lines under it, Add an amount a button, the % row one line 
   await rp.getByLabel('Amount', { exact: true }).blur();
   await shot(page, '1-one-amount-rp');
   await rp.getByRole('radio', { name: '%' }).click();
-  await expect(rp.getByLabel('Share', { exact: true })).toHaveValue('30');
+  await expect(rp.getByRole('textbox', { name: /^Share(,|$)/ })).toHaveValue('30');
   await expect(rp.getByTestId('share-figure')).toHaveText('· 3.000.000');
   await expect(rp.getByRole('textbox', { name: 'Share, 30% of take-home, 3.000.000' })).toBeVisible();
   await expect(rp.getByText(/= Rp/)).toHaveCount(0);
   await expectShareRowOneLine(rp);
-  await rp.getByLabel('Share', { exact: true }).blur();
+  await rp.getByRole('textbox', { name: /^Share(,|$)/ }).blur();
   await shot(page, '2-one-amount-percent');
 
   // A narrow phone and a long figure: the grey figure is cut short, never wrapped, and the field stays whole.
   await page.setViewportSize({ width: 360, height: 780 });
-  await rp.getByLabel('Share', { exact: true }).fill('100');
+  await rp.getByRole('textbox', { name: /^Share(,|$)/ }).fill('100');
   await expect(rp.getByTestId('share-figure')).toHaveText('· 10.000.000');
   await expectShareRowOneLine(rp);
   await page.keyboard.press('Escape');
@@ -87,7 +94,7 @@ test('no take-home: the Share row is just Share', async ({ page }) => {
   await page.goto('/budget');
   const sheet = await openCapFromAdd(page, 'Restaurants');
   await sheet.getByRole('radio', { name: '%' }).click();
-  await sheet.getByLabel('Share', { exact: true }).fill('20');
+  await sheet.getByRole('textbox', { name: /^Share(,|$)/ }).fill('20');
   await expect(sheet.getByTestId('share-figure')).toHaveCount(0);
   await expect(sheet.getByRole('textbox', { name: 'Share', exact: true })).toBeVisible();
 });
@@ -106,8 +113,9 @@ test('Plan: ＋ Add budget is the list’s last row, alone while there is no bud
   await budgetTab(page, 'Plan');
   await expect(group).toHaveText('Budgets · 2');
   // Under the last row, one line, as tall as a budget row; the whole row opens the sheet.
-  const rows = page.locator('[data-testid^="plan-budget-"], [data-testid^="budget-group-"]');
-  const last = (await rows.last().boundingBox())!;
+  const rows = page.locator('[data-testid^="plan-budget-"], [data-testid^="budget-group-"][aria-expanded]');
+  // A row's test id sits on its text; the row is the button around it.
+  const last = (await rows.last().locator('xpath=ancestor-or-self::button[1]').boundingBox())!;
   const box = (await add.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
   expect(Math.abs(box.height - last.height)).toBeLessThanOrEqual(1);
