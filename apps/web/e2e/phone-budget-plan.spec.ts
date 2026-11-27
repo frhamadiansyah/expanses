@@ -115,9 +115,9 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   const figures = page.getByRole('listbox', { name: 'Figures to use' });
   await expect(figures.getByRole('option', { name: "Last month's income, 26.500.000" })).toBeVisible();
   await expect(figures.getByRole('option', { name: '3-month average, 26.500.000' })).toBeVisible();
-  // Nothing has come in this month, so Received so far is not offered; it is no row of the sheet either.
+  // Nothing has come in this month, so this month's income is not offered; it is no row of the sheet either.
   await expect(figures.getByRole('option')).toHaveCount(2);
-  await expect(takeHome.getByText('Received so far').filter({ visible: true })).toHaveCount(0);
+  await expect(takeHome.getByText("This month's income").filter({ visible: true })).toHaveCount(0);
   await expectClearOfStrip(page, [takeHome.getByLabel('Just this month')]);
   await shot(page, 'take-home-sheet-nothing-received');
   await takeHome.getByRole('button', { name: 'Close' }).tap();
@@ -178,14 +178,14 @@ test('by thumb: the take-home strip offers last month, the average and what has 
   const field = takeHome.getByLabel('Take-home', { exact: true });
   await expect(field).toBeFocused();
 
-  // Three figures over the keyboard, in this order; Received so far is no longer a row of the sheet.
+  // Three figures over the keyboard, in this order; this month's income comes first and is no row of the sheet.
   const figures = page.getByRole('listbox', { name: 'Figures to use' });
   await expect(figures.getByRole('option')).toHaveCount(3);
   const names = await figures.getByRole('option').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('aria-label')));
-  expect(names[0]).toBe("Last month's income, 18.400.000");
-  expect(names[1]).toMatch(/^3-month average, /);
-  expect(names[2]).toBe('Received so far, 7.350.000');
-  await expect(takeHome.getByText('Received so far').filter({ visible: true })).toHaveCount(0);
+  expect(names[0]).toBe("This month's income, 7.350.000");
+  expect(names[1]).toBe("Last month's income, 18.400.000");
+  expect(names[2]).toMatch(/^3-month average, /);
+  await expect(takeHome.getByText("This month's income").filter({ visible: true })).toHaveCount(0);
   // Each label fits its third of the strip whole.
   for (const caption of await figures.getByRole('option').all()) {
     const label = caption.locator('span').first();
@@ -195,12 +195,12 @@ test('by thumb: the take-home strip offers last month, the average and what has 
   await shot(page, 'take-home-sheet');
 
   // A tap takes the figure, and the field keeps the keyboard.
-  await figures.getByRole('option', { name: 'Received so far, 7.350.000' }).tap();
+  await figures.getByRole('option', { name: "This month's income, 7.350.000" }).tap();
   await expect(field).toHaveValue('7.350.000');
   await expect(field).toBeFocused();
   await figures.getByRole('option', { name: "Last month's income, 18.400.000" }).tap();
   await expect(field).toHaveValue('18.400.000');
-  await figures.getByRole('option', { name: 'Received so far, 7.350.000' }).tap();
+  await figures.getByRole('option', { name: "This month's income, 7.350.000" }).tap();
   await takeHome.getByRole('button', { name: 'Save take-home' }).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('income-line')).toContainText('7.350.000');
