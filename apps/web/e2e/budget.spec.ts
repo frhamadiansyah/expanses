@@ -135,5 +135,5 @@ test('a goal is listed on the plan with what it needs a month', async ({ page })
 
   await page.goto('/budget');
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('savings-School fees')).toContainText('a month');
+  await expect(page.getByTestId('savings-School fees')).toHaveAttribute('aria-label', /^School fees, [\d.]+ a month$/);
 });

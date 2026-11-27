@@ -1,27 +1,18 @@
 import { formatMinor } from '@expanses/core';
 import type { BudgetRow, BudgetSheetResult, PlanDebtPayment } from '@expanses/db';
 import { CreditCard, Landmark, Target } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
-import { InsetGroup, InsetRow, Panel } from '../../ui/native';
+import { InsetGroup, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
 import { useBudgetFold } from './budget-fold';
 import { budgetGroups } from './budget-tree';
 import type { SpendHistory } from './budget-view';
-import { budgetTreeRows } from './BudgetTree';
+import { budgetTreeRows, PlanAddRow, PlanLineRow, PlanNoteRow } from './BudgetTree';
 import { type PlanGoalRow, planBox, planBudgetRows, planBudgetsMinor, type PlanPartKey, planSumMinor } from './plan-view';
 
 const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', budgets: 'var(--ph-up)', unplanned: 'var(--ph-track)' };
-
-/** A row's figure with its unit under it: "5.000.000 / a month". */
-function FigureWithUnit({ figure, unit }: { figure: ReactNode; unit: string }) {
-  return (
-    <span className="block text-right">
-      <span className="block text-[var(--ph-ink)]">{figure}</span>
-      <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{unit}</span>
-    </span>
-  );
-}
 
 type Mark = { icon: ReactNode; colour: string };
 
@@ -76,6 +67,7 @@ export function PlanTab({
   // Budget tree B (owner, 27 Nov 2026): the Spending tab's tree, its order and its fold, each row the plan's figure.
   const groups = budgetGroups(sheet.lines, (line) => rowOf.has(line.id), rank);
   const folded = useBudgetFold();
+  const navigate = useNavigate();
   return (
     <>
       <Panel className="space-y-3" testId="take-home-card">
@@ -119,22 +111,22 @@ export function PlanTab({
       </Panel>
 
       <InsetGroup header="Debt payments" info="Loans and instalments are paid first, before anything else." trailing={bareFigure(sheet.debtPaymentsPlanMinor, currency)}>
+        {/* Debt payments and goals in the budget rows' shape (owner, 27 Nov 2026): one line, the figure alone, ›. */}
         {debts.length === 0 ? (
-          <InsetRow title="None this month" chevron={false} testId="plan-debt-none" />
+          <PlanNoteRow text="None this month" testId="plan-debt-none" />
         ) : (
           debts.map((debt) => {
             const Glyph = DEBT_GLYPH[debt.opens.to];
+            const figure = bareFigure(debt.minor, currency);
             return (
-              <InsetRow
+              <PlanLineRow
                 key={debt.key}
                 testId={`plan-debt-${debt.name}`}
-                icon={<Glyph size={15} strokeWidth={2.2} aria-hidden />}
-                iconColour="var(--ph-ink-2)"
+                mark={{ icon: <Glyph size={15} strokeWidth={2.2} aria-hidden />, colour: 'var(--ph-ink-2)' }}
                 title={debt.name}
-                subtitle={debt.line ?? undefined}
-                value={<FigureWithUnit figure={bareFigure(debt.minor, currency)} unit="a month" />}
-                valueTone="ink"
-                {...debtLink(debt.opens)}
+                figure={figure}
+                label={`${debt.name}, ${figure} a month`}
+                onOpen={() => void navigate(debtLink(debt.opens))}
               />
             );
           })
@@ -143,20 +135,20 @@ export function PlanTab({
 
       {goals.length > 0 && (
         <InsetGroup header="Goals" trailing={bareFigure(sheet.savingsPlanMinor, currency)}>
-          {goals.map((goal) => (
-            <InsetRow
-              key={goal.goalId}
-              testId={`savings-${goal.name}`}
-              icon={<Target size={15} strokeWidth={2.2} aria-hidden />}
-              iconColour="var(--ph-tint)"
-              title={goal.name}
-              subtitle={goal.line ?? undefined}
-              value={<FigureWithUnit figure={bareFigure(goal.monthlyMinor, currency)} unit="a month" />}
-              valueTone="ink"
-              to="/goals/$goalId"
-              params={{ goalId: goal.goalId }}
-            />
-          ))}
+          {goals.map((goal) => {
+            const figure = bareFigure(goal.monthlyMinor, currency);
+            return (
+              <PlanLineRow
+                key={goal.goalId}
+                testId={`savings-${goal.name}`}
+                mark={{ icon: <Target size={15} strokeWidth={2.2} aria-hidden />, colour: 'var(--ph-tint)' }}
+                title={goal.name}
+                figure={figure}
+                label={`${goal.name}, ${figure} a month`}
+                onOpen={() => void navigate({ to: '/goals/$goalId', params: { goalId: goal.goalId } })}
+              />
+            );
+          })}
         </InsetGroup>
       )}
 
@@ -182,14 +174,7 @@ export function PlanTab({
             },
           })}
         {/* The list's last row, not a word in its header (owner, 27 Nov 2026): alone while there is no budget yet. */}
-        <InsetRow
-          title={<span className="text-[var(--ph-tint)]">＋ Add budget</span>}
-          plain
-          chevron={false}
-          onClick={onAdd}
-          label="Add budget"
-          testId="add-budget-open"
-        />
+        <PlanAddRow text="＋ Add budget" label="Add budget" testId="add-budget-open" onClick={onAdd} />
       </InsetGroup>
     </>
   );
