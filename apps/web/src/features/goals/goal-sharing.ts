@@ -48,21 +48,6 @@ export function sharedWithLabel(others: readonly { name: string }[], bookName: s
   return `Shared with ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-export function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => [...word][0]!.toUpperCase())
-    .join('');
-}
-
-/** At most three initials, then how many more. */
-export function initialsLine(names: readonly string[]): string[] {
-  const shown = names.slice(0, 3).map(initialsOf);
-  return names.length > 3 ? [...shown, `+${names.length - 3}`] : shown;
-}
-
 export interface FundingGroup {
   memberId: string | null;
   label: string;

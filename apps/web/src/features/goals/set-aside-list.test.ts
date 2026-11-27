@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountNow, canSaveSetAside, currencySign, isOver, type ListAccount, setAsideBar as bar, setAsideLists, stillNeeded, typedMinor, typedText } from './set-aside-list';
+import { amountNow, canSaveSetAside, currencySign, isOver, linesOfKind, type ListAccount, type ListLine, setAsideBar as bar, setAsideKindOf, setAsideLists, setAsideSegments, stillNeeded, typedMinor, typedText } from './set-aside-list';
 
 // Invented figures: a goal in rupiah, a dollar rate of 15.900.
 const RATE = 15_900;
@@ -228,5 +228,33 @@ describe('currencySign', () => {
   it('is what a figure carries before its digits, its space included', () => {
     expect(currencySign('IDR')).toBe('Rp\u00a0');
     expect(currencySign('USD')).toBe('US$');
+  });
+});
+
+describe('Set aside by kind (owner, 28 Nov)', () => {
+  it('offers All and only the kinds the accounts have, in order, short names for the phone', () => {
+    expect(setAsideSegments(['cash', 'savings', 'emoney', 'savings'])).toEqual([
+      { key: 'all', label: 'All' },
+      { key: 'savings', label: 'Saving accounts', short: 'Savings' },
+      { key: 'wallets', label: 'Digital wallets', short: 'E-wallets' },
+      { key: 'cash', label: 'Cash', short: 'Cash' },
+    ]);
+    expect(setAsideKindOf('ewallet')).toBe('wallets');
+    expect(setAsideKindOf(undefined)).toBe('other');
+  });
+
+  it('narrows the lines, a multicurrency account kept whole with its currencies', () => {
+    const acc = (id: string, subtype: string, parentId: string | null = null) => ({ id, name: id, currency: 'IDR', parentId, parentName: null, subtype });
+    const lines: ListLine<ReturnType<typeof acc>>[] = [
+      { type: 'account', key: 'a', account: acc('Tabungan', 'savings') },
+      { type: 'parent', key: 'p', parentId: 'Valas', name: 'Valas' },
+      { type: 'pocket', key: 'u', account: acc('Valas USD', 'savings', 'Valas'), code: 'USD', last: false },
+      { type: 'pocket', key: 's', account: acc('Valas SGD', 'savings', 'Valas'), code: 'SGD', last: true },
+      { type: 'account', key: 'g', account: acc('Dompet', 'ewallet') },
+    ];
+    const subtypes: Record<string, string> = { Valas: 'savings' };
+    expect(linesOfKind(lines, 'all', (id) => subtypes[id]).map((line) => line.key)).toEqual(['a', 'p', 'u', 's', 'g']);
+    expect(linesOfKind(lines, 'savings', (id) => subtypes[id]).map((line) => line.key)).toEqual(['a', 'p', 'u', 's']);
+    expect(linesOfKind(lines, 'wallets', (id) => subtypes[id]).map((line) => line.key)).toEqual(['g']);
   });
 });

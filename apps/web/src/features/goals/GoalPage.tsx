@@ -21,7 +21,7 @@ import { SetAsideSheet } from './SetAside';
 import { MonthlySheet, MoveSheet, TakeBackSheet, useHasTaggedPurchase, UseSheet } from './GoalSheets';
 import { setAsideOf } from './goal-actions';
 import { cardHistory, dayMonth, fundedWindow, type GoalCard, goalCard, historyDay, monthsLeftLabel, stageShares } from './goal-cards';
-import { fundingGroups, type FundingGroup, GOAL_SHARING_COPY, heroSegments, initialsLine, sharedWithLabel } from './goal-sharing';
+import { fundingGroups, type FundingGroup, GOAL_SHARING_COPY, heroSegments } from './goal-sharing';
 import { useDraws, useEarmarks, useGoalDues, useGoalHistory, useGoalPlans, useGoalShare, usePrivateCopy } from './queries';
 import { type DueToast, MonthHistoryGroup } from './GoalDues';
 import { monthlySubtitle } from './goal-due';
@@ -263,18 +263,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
             {card.statusLabel}
           </span>
         </div>
-        {shared && share && (
-          <div className="flex items-center justify-between gap-3 text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="goal-shared-with">
-            <span className="min-w-0 truncate">{sharedWithLabel(otherMembers, share.bookName)}</span>
-            <span className="flex shrink-0 -space-x-1" aria-hidden>
-              {initialsLine(share.members.map((member) => member.name)).map((initials, index) => (
-                <span key={index} className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[var(--ph-fill)] px-[4px] text-[10.5px] font-semibold text-[var(--ph-ink-2)] ring-2 ring-[var(--ph-surface)]">
-                  {initials}
-                </span>
-              ))}
-            </span>
-          </div>
-        )}
+        {/* Who shares it is said by the key under the bar, one line a person (owner, 28 Nov): no line of names here. */}
         <div>
           <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="goal-target">
             {formatMinor(card.targetMinor > 0 ? card.targetMinor : card.currentMinor, currency)}
@@ -329,7 +318,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
               testId="stage-line"
               title={`${line.when} · ${line.name}`}
               // Under the whole row, so every stage's bar ends at the same place whatever its figures' width (owner, 28 Nov).
-              below={<UseBar share={shares[index]!} />}
+              below={<UseBar share={shares[index]!} label={`${line.name} progress`} />}
               value={
                 <span className="block text-right">
                   <Money minor={line.targetMinor} currency={currency} />
