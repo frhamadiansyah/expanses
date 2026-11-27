@@ -191,13 +191,14 @@ export function BudgetHeading({
   testId,
   position,
   oneLine = false,
-}: GroupChild & { root: BudgetLine; mark: Mark; folded: boolean; text: TreeRowText; testId: string; oneLine?: boolean }) {
+  onToggle = () => toggleBudgetFold(root.id),
+}: GroupChild & { root: BudgetLine; mark: Mark; folded: boolean; text: TreeRowText; testId: string; oneLine?: boolean; /** Another fold than the budgeted list's ("No budget yet"). */ onToggle?: () => void }) {
   // Spending (owner, 27 Nov 2026): one line, open or folded — the name, the sum left, ⌄ or ›; nothing moves on a fold.
   if (oneLine) {
     return (
       <button
         type="button"
-        onClick={() => toggleBudgetFold(root.id)}
+        onClick={onToggle}
         aria-expanded={!folded}
         aria-label={text.label}
         data-testid={testId}
@@ -223,7 +224,7 @@ export function BudgetHeading({
   return (
     <button
       type="button"
-      onClick={() => toggleBudgetFold(root.id)}
+      onClick={onToggle}
       aria-expanded={!folded}
       aria-label={folded ? text.label : root.name}
       data-testid={testId}

@@ -12,10 +12,10 @@ import { Unconverted } from '../workspaces/Unconverted';
 import { NeedsBox } from '../essential-split/NeedsBox';
 import { bareFigure } from '../networth/debt-rows';
 import { UseBar, useCategoryMarks } from './budget-rows';
-import { useBudgetFold } from './budget-fold';
-import { budgetGroups, type BudgetSums, categoryRank, leftFigure, sumsOf } from './budget-tree';
-import { daysLeft, findLine, noBudgetRows, spendingView } from './budget-view';
-import { budgetTreeRows, type TreeRowText } from './BudgetTree';
+import { toggleNoBudgetOpen, useBudgetFold, useNoBudgetOpen } from './budget-fold';
+import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups, sumsOf } from './budget-tree';
+import { daysLeft, findLine, spendingView } from './budget-view';
+import { BudgetHeading, BudgetTreeRow, budgetTreeRows, type TreeRowText } from './BudgetTree';
 import { MonthSheet, SplitSheet, TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { dependantsOf, shareBaseOf } from './share-form';
@@ -115,11 +115,13 @@ export function BudgetPage() {
   ];
   // ⋯ holds the month's two sheets; budgets are set on the Plan tab now (no Edit budgets any more).
   const actions: CornerAction[] = [{ key: 'more', label: 'More', glyph: <MoreHorizontal size={20} aria-hidden />, menu }];
-  const unbudgeted = view ? noBudgetRows(view.noBudget) : [];
+
   // Budget tree B (owner, 27 Nov 2026): the budgets in the category list's order, under their parents, on both tabs.
   const rank = categoryRank(accounts);
   const groups = sheet ? budgetGroups(sheet.lines, (line) => line.capMinor !== null, rank) : [];
   const folded = useBudgetFold();
+  const noBudgetOpen = useNoBudgetOpen();
+  const noBudget = sheet ? noBudgetGroups(sheet.lines, rank) : [];
   const bare = (minor: number) => bareFigure(minor, currency);
   // A row, or a folded parent: the figure alone (no "left" or "over" on screen, a "−" when over), then spent and its share.
   const spendingText = (name: string, sums: BudgetSums, extra?: string | null): TreeRowText => ({
@@ -189,36 +191,51 @@ export function BudgetPage() {
             )}
           </InsetGroup>
 
-          {unbudgeted.length > 0 && (
+          {noBudget.length > 0 && (
             <InsetGroup
               header="No budget yet"
               trailing={
-                <span className="tabular text-[13px] text-[var(--ph-ink-3)]">
-                  <Money minor={view.noBudgetMinor} currency={currency} /> spent
+                <span className="tabular text-[13px] text-[var(--ph-ink-3)]" data-testid="no-budget-total">
+                  {bare(noBudget.reduce((total, group) => total + group.spentMinor, 0))} spent
                 </span>
               }
+              footer="Tap a category to set its budget."
             >
-              {unbudgeted.map((row) => {
-                const mark = row.depth === 0 ? markOf(row.line.id) : null;
-                return (
-                  <InsetRow
-                    key={row.line.id}
-                    testId={`uncapped-${row.line.name}`}
-                    depth={row.depth}
-                    icon={mark?.icon}
-                    iconColour={mark?.colour}
-                    title={row.line.name}
-                    subtitle={<>{formatMinor(row.spentMinor, currency)} spent this month</>}
-                    value={
-                      <span className="inline-flex h-[30px] items-center rounded-full bg-[var(--ph-tint-panel)] px-[14px] text-[14px] font-semibold text-[var(--ph-tint)]">
-                        Set
-                      </span>
-                    }
-                    chevron={false}
-                    onClick={() => openCap(row.line.id)}
-                    label={`Set a budget for ${row.line.name}`}
-                  />
-                );
+              {/* The budgeted list's tree, type and one-line headings (owner, 27 Nov 2026, mockup section 6), each row one
+                  line: what it spent, then ›. Folded until a heading is tapped, a fold of its own. */}
+              {noBudget.flatMap((group) => {
+                const mark = markOf(group.root.id);
+                const figure = bare(group.spentMinor);
+                const spentText = (name: string, minor: number): TreeRowText => ({
+                  title: name,
+                  figure: bare(minor),
+                  under: '',
+                  aside: '',
+                  label: `${name}, ${bare(minor)} spent, no budget yet. Set its budget`,
+                });
+                if (group.rows.length === 0) {
+                  return [
+                    <BudgetTreeRow key={group.root.id} oneLine mark={mark} text={spentText(group.root.name, group.spentMinor)} onOpen={() => openCap(group.root.id)} testId={`uncapped-${group.root.name}`} />,
+                  ];
+                }
+                const shut = !noBudgetOpen.has(group.root.id);
+                return [
+                  <BudgetHeading
+                    key={`no-budget-${group.root.id}`}
+                    oneLine
+                    root={group.root}
+                    mark={mark}
+                    folded={shut}
+                    text={{ title: group.root.name, figure, under: '', aside: '', label: `${group.root.name}, ${figure} spent with no budget` }}
+                    testId={`no-budget-group-${group.root.name}`}
+                    onToggle={() => toggleNoBudgetOpen(group.root.id)}
+                  />,
+                  ...(shut
+                    ? []
+                    : group.rows.map((row) => (
+                        <BudgetTreeRow key={row.line.id} oneLine text={spentText(row.line.name, row.spentMinor)} onOpen={() => openCap(row.line.id)} testId={`uncapped-${row.line.name}`} />
+                      ))),
+                ];
               })}
             </InsetGroup>
           )}

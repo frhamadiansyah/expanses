@@ -129,9 +129,11 @@ export async function openCapOf(page: Page, option: string): Promise<Locator> {
   const capped = page.getByTestId(`line-${name}`).first();
   const uncapped = page.getByTestId(`uncapped-${name}`);
   // isVisible does not wait: the rows (or a folded parent holding them) must be on the page before it is asked.
-  await expect(capped.or(uncapped).or(page.locator('[data-testid^="budget-group-"][aria-expanded="false"]')).first()).toBeVisible();
+  // A folded heading of either list: the budgeted one's, or No budget yet's (folded until tapped, owner 27 Nov 2026).
+  const folded = page.locator('[data-testid^="budget-group-"][aria-expanded="false"], [data-testid^="no-budget-group-"][aria-expanded="false"]');
+  await expect(capped.or(uncapped).or(folded).first()).toBeVisible();
   if (!(await capped.isVisible()) && !(await uncapped.isVisible())) {
-    for (const heading of await page.locator('[data-testid^="budget-group-"][aria-expanded="false"]').all()) await heading.click();
+    for (const heading of await folded.all()) await heading.click();
   }
   await ((await capped.isVisible()) ? capped : uncapped).click();
   const sheet = page.getByRole('dialog', { name });

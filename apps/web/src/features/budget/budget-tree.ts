@@ -103,3 +103,40 @@ export const MINUS = '−';
 export function leftFigure(leftMinor: number, format: (minor: number) => string): string {
   return leftMinor < 0 ? `${MINUS}${format(-leftMinor)}` : format(leftMinor);
 }
+
+/** One parent of the "No budget yet" list (owner, 27 Nov 2026, mockup section 6). */
+export interface NoBudgetGroup {
+  root: BudgetLine;
+  /** What the parent's categories with no budget spent this month, its own spending in it: the heading's figure. */
+  spentMinor: number;
+  /**
+   * Its sub-categories with no budget that spent something, in the category list's order, each with what it and those
+   * under it spent outside any budget. Empty for a parent whose only such spending is its own: one plain row then.
+   * Spending booked on the parent itself has no row of its own; it is counted in the heading, never twice.
+   */
+  rows: { line: BudgetLine; spentMinor: number }[];
+}
+
+/** What no budget covers in a line and everything under it, stopping at each budget (a budget's spending is its own). */
+function uncovered(line: BudgetLine): number {
+  if (line.capMinor !== null) return 0;
+  return line.children.reduce((total, child) => total + uncovered(child), line.ownMinor);
+}
+
+/**
+ * The "No budget yet" list in the budgeted list's tree: each top-level category with no budget that spent something
+ * outside every budget, in the category list's order, with its spending sub-categories under it in the same order.
+ */
+export function noBudgetGroups(lines: readonly BudgetLine[], rank: ReadonlyMap<string, number>): NoBudgetGroup[] {
+  const order = bySpot(rank);
+  return [...lines].sort(order).flatMap((root) => {
+    if (root.capMinor !== null) return [];
+    const spentMinor = uncovered(root);
+    if (spentMinor <= 0) return [];
+    const rows = [...root.children]
+      .sort(order)
+      .map((line) => ({ line, spentMinor: uncovered(line) }))
+      .filter((row) => row.spentMinor > 0);
+    return [{ root, spentMinor, rows }];
+  });
+}

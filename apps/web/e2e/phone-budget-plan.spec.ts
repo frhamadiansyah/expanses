@@ -79,7 +79,8 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   expect(tabsBox.y).toBeLessThan(monthBox.y);
   await expect(page.getByRole('button', { name: 'Edit budgets' })).toHaveCount(0);
   await expect(page.getByTestId('left-to-spend')).toContainText('days left');
-  await expect(page.getByTestId('uncapped-Food & beverage')).toBeVisible();
+  // Restaurants spent with no budget: under Food & beverage's heading in No budget yet, folded until tapped.
+  await expect(page.getByTestId('no-budget-group-Food & beverage')).toBeVisible();
   // Nothing has come in yet this November: Debts & savings reads from the take-home the plan uses, not below nought.
   await expect(page.getByTestId('needs-debtsSavings-figure')).not.toContainText('-');
   await page.getByRole('button', { name: 'More', exact: true }).tap();

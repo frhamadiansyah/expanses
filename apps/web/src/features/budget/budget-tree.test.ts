@@ -1,7 +1,7 @@
 import type { BudgetLine } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
 import { readFolded, writeFolded } from './budget-fold';
-import { budgetGroups, categoryRank, inTreeOrder, leftFigure, MINUS, sumsOf } from './budget-tree';
+import { budgetGroups, categoryRank, inTreeOrder, leftFigure, MINUS, noBudgetGroups, sumsOf } from './budget-tree';
 
 function line(id: string, ownMinor: number, capMinor: number | null, children: BudgetLine[] = []): BudgetLine {
   const totalMinor = children.reduce((total, child) => total + child.totalMinor, ownMinor);
@@ -115,5 +115,35 @@ describe('the fold on this device', () => {
   it('reads something it does not know as all open', () => {
     expect(readFolded({ getItem: () => '{nope' }).size).toBe(0);
     expect(readFolded({ getItem: () => '"one"' }).size).toBe(0);
+  });
+});
+
+describe('No budget yet in the budgeted list\'s tree (owner, 27 Nov 2026, mockup section 6)', () => {
+  // Household: Supplies 300.000 with no budget, Groceries budgeted, 120.000 booked on Household itself. Shopping:
+  // Clothing 450.000 and Electronics 200.000. Health care: 170.000 on itself only. Transportation: all budgeted.
+  const shop = line('Shopping', 0, null, [line('Electronics', 200_000, null), line('Clothing', 450_000, null), line('Gifts', 0, null)]);
+  const home = line('Household', 120_000, null, [line('Groceries', 1_250_000, 5_000_000), line('Supplies', 300_000, null)]);
+  const health = line('Health care', 170_000, null, [line('Medicine', 0, null)]);
+  const fuel = line('Transportation', 0, null, [line('Fuel cost', 1_700_000, 1_500_000)]);
+  const rank = categoryRank(['Household', 'Groceries', 'Supplies', 'Transportation', 'Fuel cost', 'Health care', 'Medicine', 'Shopping', 'Clothing', 'Electronics', 'Gifts'].map((id) => ({ id })));
+  const groups = noBudgetGroups([shop, health, fuel, home], rank);
+
+  it('lists the parents in the category list\'s order, a budget\'s spending left to it', () => {
+    expect(groups.map((group) => group.root.id)).toEqual(['Household', 'Health care', 'Shopping']);
+  });
+
+  it('adds a parent\'s own spending to its heading, never as a row of its own', () => {
+    const household = groups[0]!;
+    expect(household.spentMinor).toBe(420_000);
+    expect(household.rows.map((row) => [row.line.id, row.spentMinor])).toEqual([['Supplies', 300_000]]);
+  });
+
+  it('gives a parent whose only spending is its own no rows: one plain row', () => {
+    expect(groups[1]).toMatchObject({ spentMinor: 170_000, rows: [] });
+  });
+
+  it('lists the sub-categories that spent, in the category list\'s order, their sum the heading', () => {
+    expect(groups[2]!.rows.map((row) => row.line.id)).toEqual(['Clothing', 'Electronics']);
+    expect(groups[2]!.spentMinor).toBe(650_000);
   });
 });

@@ -62,3 +62,48 @@ export function toggleBudgetFold(id: string): void {
   writeFolded(next);
   notify();
 }
+
+/*
+ * The "No budget yet" list's own fold (owner, 27 Nov 2026, mockup section 6): kept apart from the budgeted list's, since
+ * it starts the other way — every parent folded until a heading is tapped. Kept as the opened categories' ids, on this
+ * device, under its own key.
+ */
+export const NO_BUDGET_OPEN_KEY = 'expanses.budget.no-budget-open';
+
+function readIds(key: string, storage: Pick<Storage, 'getItem'> | undefined): ReadonlySet<string> {
+  try {
+    const raw = storage?.getItem(key);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+let opened: ReadonlySet<string> | null = null;
+const openListeners = new Set<() => void>();
+const openSnapshot = () => (opened ??= readIds(NO_BUDGET_OPEN_KEY, globalThis.localStorage));
+const subscribeOpen = (listen: () => void) => {
+  openListeners.add(listen);
+  return () => void openListeners.delete(listen);
+};
+
+/** The "No budget yet" parents opened on this device; every other one is folded. */
+export function useNoBudgetOpen(): ReadonlySet<string> {
+  return useSyncExternalStore(subscribeOpen, openSnapshot, openSnapshot);
+}
+
+/** Opens a folded "No budget yet" parent, or folds an open one, and remembers it. */
+export function toggleNoBudgetOpen(id: string): void {
+  const next = new Set(openSnapshot());
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  opened = next;
+  try {
+    if (next.size === 0) globalThis.localStorage?.removeItem(NO_BUDGET_OPEN_KEY);
+    else globalThis.localStorage?.setItem(NO_BUDGET_OPEN_KEY, JSON.stringify([...next].sort()));
+  } catch {
+    /* Opened for this visit, only not remembered. */
+  }
+  for (const listen of openListeners) listen();
+}

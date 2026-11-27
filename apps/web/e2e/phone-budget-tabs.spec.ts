@@ -40,10 +40,11 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
   await expectClearOfStrip(page, [sheet.getByLabel('Every'), sheet.getByRole('button', { name: 'Remove budget' })]);
   await sheet.getByRole('button', { name: 'Close' }).tap();
 
-  // What no cap covers is listed on the page, each row a Set away from its cap.
+  // What no cap covers is listed on the page, one line a row: what it spent, then ›; a tap sets its budget.
   const uncapped = page.getByTestId('uncapped-Personal care');
-  await expect(uncapped).toContainText('80.000 spent this month');
-  await expect(uncapped).toContainText('Set');
+  await expect(uncapped.getByTestId('budget-figure')).toHaveText('80.000');
+  await expect(uncapped).not.toContainText('Set');
+  await expect(page.getByText('Tap a category to set its budget.')).toBeVisible();
   await uncapped.tap();
   // An uncapped category has nothing to remove and nothing to change for one month.
   const fresh = page.getByRole('dialog', { name: 'Personal care' });
