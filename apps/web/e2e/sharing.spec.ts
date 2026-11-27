@@ -558,15 +558,17 @@ async function setSwitch(page: Page, label: string, on: boolean) {
 }
 
 /**
- * An account's "Shared with <partner>" switch, on its Settings (2026-11-13). The first item shared starts the
+ * An account's "Shared with partner" switch, on its Settings (2026-11-13). The first item shared starts the
  * household's net worth, filed separately; the other phone confirms by itself.
  */
 async function shareAccount(page: Page, name: string, partner: string) {
   await page.goto('/wallet');
   await walletCard(page, name).click();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await setSwitch(page, `Shared with ${partner}`, true);
-  await expect(page.getByRole('checkbox', { name: `Shared with ${partner}`, exact: true })).toBeChecked();
+  await setSwitch(page, 'Shared with partner', true);
+  await expect(page.getByRole('checkbox', { name: 'Shared with partner', exact: true })).toBeChecked();
+  // The hint under it is the one place the switch names who: "Dewi sees its balance in Net worth."
+  await expect(page.getByText(`${partner} sees its balance in Net worth.`)).toBeVisible();
 }
 
 /** The Tax report's Household group, once this phone is in a net-worth group (or asked to be). */
@@ -869,8 +871,8 @@ test('two people share their net worth: one tax ID, pay with the other’s card,
   await walletCard(page, 'Fandri Bank').click();
   // Household sharing sits in the account's Settings.
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await setSwitch(page, 'Shared with Dewi', false);
-  await expect(page.getByRole('checkbox', { name: 'Shared with Dewi', exact: true })).not.toBeChecked();
+  await setSwitch(page, 'Shared with partner', false);
+  await expect(page.getByRole('checkbox', { name: 'Shared with partner', exact: true })).not.toBeChecked();
   await eventually(dewi, async () => {
     await dewi.goto('/wallet');
     await expect(sharedRows.filter({ hasText: 'Fandri Card' })).toHaveCount(1, { timeout: 2_000 });
@@ -956,12 +958,12 @@ test('a joint account: the partner pays from it, both list the same rows with wh
 
   await filesTogether(page, dewi, info, 'j1');
 
-  // Fandri's account Settings: Owned together sits under Shared with Dewi, off.
+  // Fandri's account Settings: Owned together sits under Shared with partner, off.
   await page.goto('/wallet');
   await walletCard(page, 'Fandri Bank').click();
   await expect(page.getByTestId('joint-row')).toHaveCount(0);
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: 'Shared with Dewi', exact: true })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Shared with partner', exact: true })).toBeChecked();
   const joint = page.getByRole('checkbox', { name: 'Owned together' });
   await expect(joint).not.toBeChecked();
   await joint.scrollIntoViewIfNeeded();
@@ -1290,6 +1292,8 @@ test('net worth sharing from the one list: the first account starts it, a new as
     await openNewAsset(page, 'Gold bullion');
     await expect(page.getByTestId('asset-shared-switch')).not.toBeChecked({ timeout: 1_000 });
   });
+  // One partner: the switch says "partner", not his partner's name (owner, 27 Nov).
+  await expect(page.getByRole('checkbox', { name: 'Shared with partner', exact: true })).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Shared gold');
   await page.getByTestId('asset-shared-switch').click({ force: true });
   await expect(page.getByTestId('asset-shared-switch')).toBeChecked();
