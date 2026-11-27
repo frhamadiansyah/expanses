@@ -98,8 +98,8 @@ test('budgets read as the category tree on both tabs, fold together, and show th
   expect(Math.abs((await left(page.getByTestId('line-Personal care-name'))) - (await left(headingName)))).toBeLessThanOrEqual(1);
   await expect(page.getByTestId('line-Personal care')).not.toHaveAttribute('aria-expanded');
   await expect(page.getByTestId('budget-group-Household')).toHaveAttribute('aria-expanded', 'true');
-  // An open heading is the name and ⌄ alone.
-  await expect(page.getByTestId('budget-group-Household')).toHaveText('Household');
+  // A Spending heading is one line, open or folded (owner, 27 Nov 2026): the name and the sum left.
+  await expect(page.getByTestId('budget-group-Household').getByTestId('budget-figure')).toHaveText('3.750.000');
 
   // The figure alone: no word, no Rp, "−" when over, the same ink; spent and its share under it.
   const groceries = page.getByTestId('line-Groceries');
@@ -140,12 +140,22 @@ test('budgets read as the category tree on both tabs, fold together, and show th
 
   // Folding: a heading folds into its sum, and the figure keeps the rows' right edge.
   const groceriesEdge = await right(groceries.getByTestId('budget-figure'));
-  await page.getByTestId('budget-group-Transportation').click();
   const transport = page.getByTestId('budget-group-Transportation');
+  // Nothing moves on a fold: the heading, its icon, its name and the line under it keep their place (read against the
+  // heading above, as the tap may scroll the page).
+  const top = async () => (await page.getByTestId('budget-group-Household').boundingBox())!.y;
+  const before = { box: (await transport.boundingBox())!, name: (await page.getByTestId('budget-group-Transportation-name').boundingBox())!, top: await top() };
+  await transport.click();
+  const after = { box: (await transport.boundingBox())!, name: (await page.getByTestId('budget-group-Transportation-name').boundingBox())!, top: await top() };
+  expect(Math.abs(after.box.y - after.top - (before.box.y - before.top))).toBeLessThan(1);
+  expect(Math.abs(after.box.height - before.box.height)).toBeLessThan(1);
+  expect(Math.abs(after.name.y - after.top - (before.name.y - before.top))).toBeLessThan(1);
+  expect(Math.abs(after.name.x - before.name.x)).toBeLessThan(1);
   await expect(transport).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('line-Fuel cost')).toHaveCount(0);
   await expect(transport.getByTestId('budget-figure')).toHaveText(`${MINUS}200.000`);
-  await expect(transport.getByTestId('budget-under')).toHaveText(/^Spent 1\.700\.000\s*113% of 1\.500\.000$/);
+  // One line: no Spent / share under a Spending heading.
+  await expect(transport.getByTestId('budget-under')).toHaveCount(0);
   expect(Math.abs((await right(transport.getByTestId('budget-figure'))) - groceriesEdge)).toBeLessThanOrEqual(1);
   // The fold column folds Cafe & dessert away; the row keeps its own figure, never added to Cafe & dessert's inside it.
   await foodFold.click();
