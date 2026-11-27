@@ -73,7 +73,8 @@ export interface Dependant {
 export function dependantsOf(lines: readonly BudgetLine[], budgets: readonly BudgetRow[], categoryId: string): Dependant[] {
   return (findLine(lines, categoryId)?.children ?? []).flatMap((child) => {
     const row = budgets.find((stored) => stored.categoryAccountId === child.id);
-    return row?.share?.basis === 'parent' ? [{ name: child.name, minor: row.planMinor }] : [];
+    // A % of this budget in any of the child's amounts (0138); the child keeps its whole plan for the month.
+    return row?.amounts.some((amount) => amount.share?.basis === 'parent') ? [{ name: child.name, minor: row.planMinor }] : [];
   });
 }
 

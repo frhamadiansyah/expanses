@@ -1,4 +1,4 @@
-import { averageMonthlyMinor, type BudgetFrequency, budgetMonthMinor, isCountedRepeat, parseMajor, perMonthMinor } from '@expanses/core';
+import { addMonths, type AmountFrequency, averageMonthlyMinor, type BudgetAmount, type BudgetFrequency, budgetMonthMinor, dueMonthsOfYear, isCountedRepeat, parseMajor, perMonthMinor } from '@expanses/core';
 import { type BudgetMonth, type BudgetRow, followedBill } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 
@@ -81,4 +81,93 @@ export function repeatLine(row: BudgetRow | undefined, currency: string): string
   const figure = bareFigure(row.amountAsSetMinor, currency);
   if (row.frequency === 'weekly' && row.everyWeeks !== null && row.everyWeeks > 1) return `${figure} every ${row.everyWeeks} weeks`;
   return `${figure} ${FREQUENCY_WORDS[row.frequency].per}`;
+}
+
+/*
+ * Budget amounts (owner, 27 Nov 2026, mockup D): each amount of a budget has its own Every — a day, a week, every 2 to 8
+ * weeks, a month, every 2, 3 or 6 months, or a year — and every few months and a year are due in their own months,
+ * counted from a Starts in. The units above stay as they were for the screens that set a budget of one amount the way
+ * it was set before.
+ */
+
+/** What an amount is typed per, as one choice of the Every list: "weeks-3" is every 3 weeks, "months-6" every 6 months. */
+export type AmountUnit = 'daily' | 'weekly' | `weeks-${number}` | 'monthly' | `months-${number}` | 'yearly';
+
+/** The Every list of an amount, in its order. */
+export const AMOUNT_UNITS: readonly AmountUnit[] = ['daily', 'weekly', ...GAPS.map((n) => `weeks-${n}` as const), 'monthly', 'months-2', 'months-3', 'months-6', 'yearly'];
+
+/** A unit as an amount keeps it: its frequency, and its weeks or months apart. A year is every 12 months. */
+export function amountRepeatOf(unit: AmountUnit): { frequency: AmountFrequency; every: number | null } {
+  const weeks = /^weeks-(\d+)$/.exec(unit);
+  if (weeks) return { frequency: 'weekly', every: Number(weeks[1]) };
+  const months = /^months-(\d+)$/.exec(unit);
+  if (months) return { frequency: 'months', every: Number(months[1]) };
+  if (unit === 'weekly') return { frequency: 'weekly', every: 1 };
+  if (unit === 'yearly') return { frequency: 'months', every: 12 };
+  return { frequency: unit as 'daily' | 'monthly', every: null };
+}
+
+/** The unit a stored amount is typed per. */
+export function amountUnitOf(amount: Pick<BudgetAmount, 'frequency' | 'every'>): AmountUnit {
+  if (amount.frequency === 'weekly') return amount.every && amount.every > 1 ? `weeks-${amount.every}` : 'weekly';
+  if (amount.frequency === 'months') return amount.every === 12 ? 'yearly' : `months-${amount.every ?? 1}`;
+  return amount.frequency;
+}
+
+/** "Day", "Week", "3 weeks", "Month", "6 months", "Year": the Every list's words. */
+export function amountUnitWord(unit: AmountUnit): string {
+  const { frequency, every } = amountRepeatOf(unit);
+  if (frequency === 'weekly' && every !== null && every > 1) return `${every} weeks`;
+  if (frequency === 'months' && every !== 12) return `${every} months`;
+  return unit === 'yearly' ? 'Year' : FREQUENCY_WORDS[frequency as BudgetFrequency].every;
+}
+
+/** Whether the unit is every few months or a year, which is due in its own months from a Starts in. */
+export const isMonthsUnit = (unit: AmountUnit) => amountRepeatOf(unit).frequency === 'months';
+
+/** Whether the unit is every 2 weeks or more, which is counted from a start date. */
+export const isAmountWeeksUnit = (unit: AmountUnit) => {
+  const { frequency, every } = amountRepeatOf(unit);
+  return frequency === 'weekly' && every !== null && every > 1;
+};
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "January 2026", for a Starts in. */
+export const monthWords = (month: string) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+
+/** "Jan, Jul" or "March": the months of the year every few months falls in — short names for more than one. */
+export function dueMonthsWords(every: number, startsIn: string): string {
+  const months = dueMonthsOfYear(every, startsIn);
+  if (months.length === 1) return MONTH_NAMES[months[0]! - 1]!;
+  return months.map((m) => MONTH_NAMES[m - 1]!.slice(0, 3)).join(', ');
+}
+
+/** "Due in January and July.", under Starts in. */
+export function dueSentence(every: number, startsIn: string): string {
+  const months = dueMonthsOfYear(every, startsIn).map((m) => MONTH_NAMES[m - 1]!);
+  if (every === 12) return `Due in ${months[0]} each year.`;
+  const list = months.length === 2 ? months.join(' and ') : `${months.slice(0, -1).join(', ')} and ${months.at(-1)}`;
+  return `Due in ${list}.`;
+}
+
+/**
+ * "Every month", "Every 3 weeks", "Every 6 months · Jan, Jul", "Every year · March": an amount's line on the budget
+ * sheet. A Quarter or a Year kept from before amounts reads "spread over the months".
+ */
+export function everyLine(amount: Pick<BudgetAmount, 'frequency' | 'every' | 'startsIn' | 'share'>, shareOf?: string): string {
+  if (amount.share) return shareOf ? `Every month · ${shareOf}` : 'Every month';
+  const unit = amountUnitOf(amount);
+  if (amount.frequency === 'months') {
+    const head = unit === 'yearly' ? 'Every year' : `Every ${amount.every} months`;
+    return amount.startsIn ? `${head} · ${dueMonthsWords(amount.every ?? 1, amount.startsIn)}` : `${head}, spread over the months`;
+  }
+  return `Every ${amountUnitWord(unit).toLowerCase()}`;
+}
+
+/** The months a Starts in offers: a year back and a year ahead of `month`, and the one already chosen if outside them. */
+export function startsInChoices(month: string, chosen: string | null): string[] {
+  const out = Array.from({ length: 25 }, (_, i) => addMonths(month, i - 12));
+  if (chosen && !out.includes(chosen)) out.push(chosen);
+  return out.sort();
 }

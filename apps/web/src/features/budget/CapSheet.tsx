@@ -1,81 +1,94 @@
-import { type BudgetLine, formatMinor, groupTypedAmount, isCountedRepeat, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
-import { type BudgetRow, clearBudgetOverride, followedBill, removeBudget, saveBudget, setBudgetOverride } from '@expanses/db';
-import { useState } from 'react';
+import { type BudgetLine, formatMinor, groupTypedAmount, isoDate, parseMajor, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
+import { type BudgetRow, clearBudgetOverride, phonesBehindBudgetAmounts, removeBudget, saveBudgetAmounts, setBudgetOverride } from '@expanses/db';
+import { useQuery } from '@tanstack/react-query';
+import { ReceiptText } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { selectFigure } from '../../lib/caret';
-import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
+import { KeyboardStrip, type StripSuggestion } from '../../ui/native/KeyboardStrip';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
-import { useInvalidateAll } from '../../lib/queries';
+import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SegmentedControl, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { useBillTemplates } from '../bills/queries';
 import { bareFigure } from '../networth/debt-rows';
-import { BUDGET_UNITS, type BudgetUnit, isWeeksUnit, perMonthPreview, repeatOfUnit, unitWord } from './frequency-form';
+import {
+  AMOUNT_UNITS,
+  type AmountUnit,
+  amountRepeatOf,
+  amountUnitWord,
+  dueSentence,
+  everyLine,
+  isAmountWeeksUnit,
+  isMonthsUnit,
+  monthWords,
+  startsInChoices,
+} from './frequency-form';
 import type { SpendHistory } from './budget-view';
-import { openForm, savedOf, setStart, setUnit, switchMode, switchMonth, takeFigure, typeFigure } from './cap-sheet-state';
+import {
+  amountInputOf,
+  type BillSuggestion,
+  billSuggestionsOf,
+  type CapForm,
+  lineFigures,
+  type LineMonth,
+  openForm,
+  openLine,
+  repeatWords,
+  savedOf,
+  setStart,
+  setStartsIn,
+  setUnit,
+  switchMode,
+  switchMonth,
+  takeBill,
+  takeFigure,
+  typeFigure,
+} from './cap-sheet-state';
 import { useBudgetMonth } from './queries';
 import { type Dependant, keptWarning, type ShareBase, shareHint } from './share-form';
 
+/** The figures to start from, over the keyboard (owner, 26 Nov 2026): last month, the 3-month average, the month so far. */
+function figureChips(history: SpendHistory | null, line: BudgetLine | undefined, currency: string) {
+  return [
+    { key: 'last', label: 'Last month', minor: roundUpToMajor(history?.lastMinor ?? 0, currency) },
+    { key: 'average', label: '3-month average', minor: history?.averageMinor ?? 0 },
+    { key: 'spent', label: 'Spent so far', minor: roundUpToMajor(line?.totalMinor ?? 0, currency) },
+  ].filter((chip) => chip.minor > 0);
+}
+
 /**
- * The cap of one category: ✕ · its name · ✓. The cap, the unit it was typed in, and whether it is this month's alone;
- * then a way to take it off.
- *
- * Always opened for a known category, from its row. The Cap row has focus with its figure selected, so typing replaces it; figures to
- * start from — last month, the average, the month so far — ride over the keyboard on a phone (as Paid with's banks do)
- * and sit under the form on a desktop, a tap each (owner, 26 Nov 2026).
+ * One amount's fields: Amount or %, the figure, Every and its start, and anything the sheet adds under them (Just this
+ * month). Over the keyboard while the figure has it: the category's bills to copy from (each a full line), then the
+ * three figures; on a desktop the same sit under the form.
  */
-export function CapSheet({
-  categoryId,
-  name,
-  history,
+function AmountFields({
+  form,
+  setForm,
   base,
-  dependants,
-  month,
   currency,
-  ready,
-  lineOf,
-  rowOf,
-  onClose,
+  month,
+  chips,
+  bills,
+  billName,
+  children,
 }: {
-  categoryId: string;
-  /** The category's name, for the sheet's title. */
-  name: string;
-  /** What it spent in the months before; null while those are still being read. */
-  history: SpendHistory | null;
-  /** What a % typed here is of: the parent's budget, or this month's take-home. */
+  form: CapForm;
+  setForm: (next: (was: CapForm) => CapForm) => void;
   base: ShareBase;
-  /** Children that are a % of this budget: removing it keeps each at its figure, as an amount. */
-  dependants: readonly Dependant[];
-  month: string;
-  /** The open workspace's own currency, which a cap is typed and parsed in. */
   currency: string;
-  /** False until the workspace's currency is known: nothing is parsed in a guess. */
-  ready: boolean;
-  lineOf: (id: string) => BudgetLine | undefined;
-  rowOf: (id: string) => BudgetRow | undefined;
-  onClose: () => void;
+  month: string;
+  chips: ReturnType<typeof figureChips>;
+  /** The bills to offer, already without those copied into another amount. */
+  bills: readonly BillSuggestion[];
+  billName: (templateId: string) => string | null;
+  children?: ReactNode;
 }) {
-  const { database, ws } = useApp();
-  const invalidate = useInvalidateAll();
-  const row = rowOf(categoryId);
-  const line = lineOf(categoryId);
-  const [form, setForm] = useState(() => openForm(row, currency));
-  const { mode, amount, frequency, thisMonthOnly } = form;
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
   // The figures ride the keyboard only while the Cap field has it.
   const [capFocused, setCapFocused] = useState(false);
-
+  const { thisMonthOnly, mode, amount, frequency } = form;
   // An override is always a month's figure; only the plan is typed in the unit it is thought of in.
-  const unit: BudgetUnit = thisMonthOnly ? 'monthly' : frequency;
-  // A day or a week is counted in the month on screen (Budget C): its days, Mondays or dates — a week on the dates of
-  // the category's bill by the same weeks, when it has one, and then no start of its own is asked for.
-  const calendar = useBudgetMonth(month).data ?? null;
-  const repeat = repeatOfUnit(unit);
-  const counted = isCountedRepeat(repeat);
-  const bill = calendar ? followedBill(calendar, categoryId, repeat) : undefined;
-  const preview = perMonthPreview(amount, unit, currency, calendar ? { month: calendar, categoryId, startsOn: form.startsOn } : null);
-  const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' });
-
+  const unit: AmountUnit = thisMonthOnly ? 'monthly' : frequency;
   // A % is always the plan's: this month's own figure is an amount.
   const sharing = mode === 'share' && !thisMonthOnly;
   const shareMinor = (() => {
@@ -85,52 +98,31 @@ export function CapSheet({
       return 0;
     }
   })();
-
-  // Figures to start from, each rounded up to a whole unit; one that comes to nothing is not offered.
-  const chips = [
-    { key: 'last', label: 'Last month', minor: roundUpToMajor(history?.lastMinor ?? 0, currency) },
-    { key: 'average', label: '3-month average', minor: history?.averageMinor ?? 0 },
-    { key: 'spent', label: 'Spent so far', minor: roundUpToMajor(line?.totalMinor ?? 0, currency) },
-  ].filter((chip) => chip.minor > 0);
-
-  async function save() {
-    setError(null);
-    if (!ready || busy) return;
+  const repeat = amountRepeatOf(unit);
+  const months = !thisMonthOnly && !sharing && isMonthsUnit(unit);
+  // A Quarter or a Year kept from before amounts reads its month; every other few months says the months it falls in.
+  const spreadMonth = months && form.spread ? (() => {
     try {
-      const saving = savedOf(form, base, currency);
-      setBusy(true);
-      if (saving.kind === 'month') await setBudgetOverride(database, ws, { categoryAccountId: categoryId, month, amountMinor: saving.amountMinor });
-      else await saveBudget(database, ws, { categoryAccountId: categoryId, ...saving.plan });
-      await invalidate();
-      onClose();
-    } catch (e) {
-      setError(e);
-      setBusy(false);
+      return formatMinor(Math.round(parseMajor(amount, currency) / (repeat.every ?? 1)), currency);
+    } catch {
+      return null;
     }
-  }
-
-  async function remove() {
-    if (busy) return;
-    setError(null);
-    // A child that is a % of this budget has nothing to be a share of once it goes: it keeps its figure, as an amount.
-    if (dependants.length > 0 && !(thisMonthOnly && row?.overridden)) {
-      if (!window.confirm(keptWarning(dependants, currency))) return;
-    }
-    try {
-      setBusy(true);
-      // With Just this month on, only this month's own figure goes, and the plan stands.
-      if (thisMonthOnly && row?.overridden) await clearBudgetOverride(database, ws, categoryId, month);
-      else await removeBudget(database, ws, categoryId, month);
-      await invalidate();
-      onClose();
-    } catch (e) {
-      setError(e);
-      setBusy(false);
-    }
-  }
+  })() : null;
+  const copied = form.copiedFrom ? billName(form.copiedFrom) : null;
+  // Bills are offered for the plan's amounts only: this month's own figure is no bill's.
+  const offered = thisMonthOnly ? [] : bills;
+  const suggestions: StripSuggestion[] = offered.map((bill) => ({
+    key: bill.templateId,
+    label: `${bill.name}, ${bareFigure(bill.amountMinor, currency)} ${repeatWords(bill.unit)}`,
+    mark: <ReceiptText size={16} strokeWidth={2} aria-hidden />,
+    title: bill.name,
+    detail: repeatWords(bill.unit),
+    figure: bareFigure(bill.amountMinor, currency),
+    onPick: () => setForm((was) => takeBill(was, bill, currency)),
+  }));
 
   return (
-    <Sheet grouped title={name} onClose={onClose} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void save() }}>
+    <>
       {!thisMonthOnly && (
         <div className="mb-[12px] w-full">
           <SegmentedControl
@@ -144,7 +136,6 @@ export function CapSheet({
           />
         </div>
       )}
-      {/* A week budget still counts on its bill's dates when it has one; the sheet no longer says so (owner, 26 Nov 2026). */}
       <InsetGroup>
         {sharing ? (
           <TextRow
@@ -181,27 +172,42 @@ export function CapSheet({
           />
         )}
         {!thisMonthOnly && !sharing && (
-          <SelectRow label="Every" value={frequency} onChange={(e) => setForm(setUnit(form, e.target.value as BudgetUnit))}>
-            {BUDGET_UNITS.map((key) => (
+          <SelectRow label="Every" value={frequency} onChange={(e) => setForm((was) => setUnit(was, e.target.value as AmountUnit))}>
+            {AMOUNT_UNITS.map((key) => (
               <option key={key} value={key}>
-                {unitWord(key)}
+                {amountUnitWord(key)}
               </option>
             ))}
           </SelectRow>
         )}
-        {!thisMonthOnly && !sharing && isWeeksUnit(unit) && !bill && (
+        {/* A week budget still counts on its bill's dates when it has one; the sheet does not say so (owner, 26 Nov 2026). */}
+        {!thisMonthOnly && !sharing && isAmountWeeksUnit(unit) && (
           <TextRow label="Starts on" type="date" value={form.startsOn} onChange={(e) => setForm((was) => setStart(was, e.target.value))} />
         )}
-        {/* A counted budget (day, week, every few weeks) shows no month figure here: the owner reads the month's count as
-            misleading beside the repeat (26 Nov 2026). Quarterly and yearly still show what they come to a month. */}
-        {unit !== 'monthly' && !counted && <ReadOnlyRow label="Per month" value={preview === null ? null : formatMinor(preview, currency)} />}
-        {/* Only a cap that exists can be changed for one month: there is nothing to override before it. */}
-        {row && <SwitchRow label="Just this month" checked={thisMonthOnly} onChange={(on) => setForm((was) => switchMonth(was, on, row, base, currency))} />}
+        {months && (
+          <SelectRow label="Starts in" value={form.spread ? '' : form.startsIn} onChange={(e) => setForm((was) => setStartsIn(was, e.target.value))}>
+            {form.spread && <option value="">Spread over the months</option>}
+            {startsInChoices(month, form.spread ? null : form.startsIn).map((choice) => (
+              <option key={choice} value={choice}>
+                {monthWords(choice)}
+              </option>
+            ))}
+          </SelectRow>
+        )}
+        {spreadMonth !== null && <ReadOnlyRow label="Per month" value={spreadMonth} />}
+        {children}
       </InsetGroup>
+      {(months && !form.spread) || copied ? (
+        <div className="-mt-[10px] mb-[14px] space-y-[2px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="amount-foot">
+          {months && !form.spread && <p>{dueSentence(repeat.every ?? 1, form.startsIn)}</p>}
+          {copied && <p data-testid="copied-from">Copied from the {copied} bill</p>}
+        </div>
+      ) : null}
 
       {capFocused && !sharing && (
         <KeyboardStrip
           label="Figures to use"
+          suggestions={suggestions}
           cells={chips.map((chip) => ({
             key: chip.key,
             label: `${chip.label}, ${bareFigure(chip.minor, currency)}`,
@@ -212,11 +218,28 @@ export function CapSheet({
         />
       )}
 
-      {/* On a desktop, with no keyboard to ride, the same figures sit under the form. */}
-      {chips.length > 0 && (
+      {/* On a desktop, with no keyboard to ride, the same bills and figures sit under the form. */}
+      {(chips.length > 0 || suggestions.length > 0) && (
         <section className="mb-[18px] hidden w-full md:block" data-testid="cap-chips">
           <p className="mb-[6px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)] uppercase">Use a figure</p>
           <div className="flex flex-wrap gap-2">
+            {suggestions.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={item.onPick}
+                aria-label={item.label}
+                className="ph-focus ph-tap flex min-h-[44px] items-center gap-[8px] rounded-[12px] bg-[var(--ph-surface)] px-[14px] py-[4px] text-left ring-1 ring-[var(--ph-hair)] ring-inset"
+              >
+                <span className="text-[var(--ph-ink-3)]">{item.mark}</span>
+                <span className="flex flex-col">
+                  <span className="text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+                    {item.title} · {item.detail}
+                  </span>
+                  <span className="tabular text-[15px] leading-[20px] font-semibold text-[var(--ph-tint)]">{item.figure}</span>
+                </span>
+              </button>
+            ))}
             {chips.map((chip) => (
               <button
                 key={chip.key}
@@ -232,6 +255,340 @@ export function CapSheet({
           </div>
         </section>
       )}
+    </>
+  );
+}
+
+/** The line being edited inside a budget of several amounts: its place in the list (the list's length for a new one). */
+type Editing = { index: number; draft: CapForm; fromOne: boolean } | null;
+
+/**
+ * The budget of one category: ✕ · its name · ✓. Budget amounts (owner, 27 Nov 2026, mockup D): a budget is a list of
+ * amounts, each with its own Every. One amount is exactly the sheet it always was — Amount or %, the figure, Every,
+ * Just this month — with a small "＋ Add an amount" under it. Several are a list, each line "amount · Every …" opening
+ * its own fields, then ＋ Add an amount, Just this month (one switch for the whole budget: this month's own total), and
+ * This month with its average month under it.
+ *
+ * Always opened for a known category, from its row. The Cap row has focus with its figure selected, so typing replaces
+ * it; over the keyboard ride the category's recurring bills, a tap copying one's amount and repeat, then the figures
+ * to start from (last month, the average, the month so far), a tap each.
+ */
+export function CapSheet({
+  categoryId,
+  name,
+  history,
+  base,
+  dependants,
+  month,
+  currency,
+  ready,
+  lineOf,
+  rowOf,
+  onClose,
+}: {
+  categoryId: string;
+  /** The category's name, for the sheet's title. */
+  name: string;
+  /** What it spent in the months before; null while those are still being read. */
+  history: SpendHistory | null;
+  /** What a % typed here is of: the parent's budget, or this month's take-home. */
+  base: ShareBase;
+  /** Children that are a % of this budget: removing it keeps each at its figure, as an amount. */
+  dependants: readonly Dependant[];
+  month: string;
+  /** The open workspace's own currency, which a cap is typed and parsed in. */
+  currency: string;
+  /** False until the workspace's currency is known: nothing is parsed in a guess. */
+  ready: boolean;
+  lineOf: (id: string) => BudgetLine | undefined;
+  rowOf: (id: string) => BudgetRow | undefined;
+  onClose: () => void;
+}) {
+  const { database, ws } = useApp();
+  const invalidate = useInvalidateAll();
+  const row = rowOf(categoryId);
+  const line = lineOf(categoryId);
+  const today = isoDate();
+  // Several amounts open on their list; one (or none) on the sheet it always was.
+  const [lines, setLines] = useState<CapForm[]>(() =>
+    row && row.amounts.length > 1 ? row.amounts.map((amount) => openLine(amount, currency, month, today)) : [openForm(row, currency, today, month)],
+  );
+  const [list, setList] = useState(() => Boolean(row && row.amounts.length > 1));
+  const [editing, setEditing] = useState<Editing>(null);
+  // The list's Just this month: one switch for the whole budget, and this month's own total while it is on.
+  const [monthOnly, setMonthOnly] = useState(Boolean(row?.overridden));
+  const [monthFigure, setMonthFigure] = useState(row?.overridden ? bareFigure(row.amountMinor, currency) : '');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  const calendar = useBudgetMonth(month).data ?? null;
+  const at: LineMonth = { month, calendar, categoryId };
+  const accounts = useAccounts().data ?? [];
+  const allBills = useBillTemplates().data ?? [];
+  const currencyOf = (id: string) => accounts.find((account) => account.id === id)?.currency ?? null;
+  const billName = (templateId: string) => allBills.find((bill) => bill.id === templateId)?.name ?? null;
+  // A workspace shared with a phone on an older build: it reads a budget of several amounts as its average month.
+  const behind = useQuery({
+    queryKey: ['phones-behind-budget-amounts', ws.bookId ?? null],
+    queryFn: () => (ws.bookId ? phonesBehindBudgetAmounts(database.db, ws.bookId) : Promise.resolve([] as string[])),
+  }).data ?? [];
+  const chips = figureChips(history, line, currency);
+  const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' });
+  const monthLong = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+  /** The bills to offer while `form` is typed: none already copied into another amount of the budget, nor into it. */
+  const billsFor = (form: CapForm, others: readonly CapForm[]) =>
+    billSuggestionsOf(allBills, categoryId, currency, currencyOf, new Set([...others, form].map((other) => other.copiedFrom).filter((id): id is string => id !== null)), month);
+
+  async function run(write: () => Promise<void>) {
+    setError(null);
+    if (!ready || busy) return;
+    try {
+      setBusy(true);
+      await write();
+      await invalidate();
+      onClose();
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  }
+
+  /** The sheet of one amount saves as it always did: this month's own figure, or the plan of its one amount. */
+  const saveOne = () =>
+    run(async () => {
+      const saving = savedOf(lines[0]!, base, currency);
+      if (saving.kind === 'month') await setBudgetOverride(database, ws, { categoryAccountId: categoryId, month, amountMinor: saving.amountMinor });
+      else await saveBudgetAmounts(database, ws, { categoryAccountId: categoryId, amounts: [saving.amount] });
+    });
+
+  /** The list saves every amount (from this month on, Way 2), then this month's own total or none. */
+  const saveList = () =>
+    run(async () => {
+      const amounts = lines.map((form) => amountInputOf(form, base, currency));
+      if (monthOnly && !monthFigure.trim()) throw new Error("This month's figure is empty — type a figure");
+      const own = monthOnly ? parseMajor(monthFigure, currency) : null;
+      await saveBudgetAmounts(database, ws, { categoryAccountId: categoryId, amounts });
+      if (own !== null) await setBudgetOverride(database, ws, { categoryAccountId: categoryId, month, amountMinor: own });
+      else if (row?.overridden) await clearBudgetOverride(database, ws, categoryId, month);
+    });
+
+  async function remove() {
+    if (busy) return;
+    const thisMonthOnly = list ? monthOnly : lines[0]!.thisMonthOnly;
+    // A child that is a % of this budget has nothing to be a share of once it goes: it keeps its figure, as an amount.
+    if (dependants.length > 0 && !(thisMonthOnly && row?.overridden && !list)) {
+      if (!window.confirm(keptWarning(dependants, currency))) return;
+    }
+    await run(async () => {
+      // With Just this month on, the sheet of one amount takes away only this month's own figure, and the plan stands.
+      if (!list && thisMonthOnly && row?.overridden) await clearBudgetOverride(database, ws, categoryId, month);
+      else await removeBudget(database, ws, categoryId, month);
+    });
+  }
+
+  /** ＋ Add an amount from the sheet of one: that amount becomes the list's first, and a new one opens. */
+  function addFromOne() {
+    const first = lines[0]!;
+    if (first.thisMonthOnly) {
+      setMonthOnly(true);
+      setMonthFigure(first.amount);
+    } else {
+      setMonthOnly(false);
+    }
+    const plan = first.thisMonthOnly ? switchMonth(first, false, row, base, currency) : first;
+    setLines([{ ...plan, thisMonthOnly: false }]);
+    setList(true);
+    setEditing({ index: 1, draft: openLine(undefined, currency, month, today), fromOne: true });
+  }
+
+  /** Back to the list from one amount's fields: kept, or left as it was. */
+  function leaveLine(keep: boolean) {
+    if (!editing) return;
+    if (keep) {
+      try {
+        amountInputOf(editing.draft, base, currency);
+      } catch (e) {
+        setError(e);
+        return;
+      }
+      const next = [...lines];
+      next[editing.index] = editing.draft;
+      setLines(next);
+    } else if (editing.fromOne && lines.length === 1) {
+      // Back on the sheet of one amount, as it was before ＋ Add an amount.
+      setList(false);
+      setLines([monthOnly ? switchMonth(lines[0]!, true, row, base, currency) : lines[0]!]);
+    }
+    setError(null);
+    setEditing(null);
+  }
+
+  function removeLine() {
+    if (!editing) return;
+    setLines(lines.filter((_, i) => i !== editing.index));
+    setEditing(null);
+  }
+
+  // One amount's fields, inside a budget of several.
+  if (editing) {
+    const others = lines.filter((_, i) => i !== editing.index);
+    const stored = editing.index < lines.length;
+    return (
+      <Sheet
+        grouped
+        title={name}
+        onClose={() => leaveLine(false)}
+        back={{ label: 'Back to the amounts', run: () => leaveLine(false) }}
+        confirm={{ label: 'Keep this amount', disabled: !ready, run: () => leaveLine(true) }}
+      >
+        <p className="mb-[6px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)] uppercase">Amount</p>
+        <AmountFields
+          form={editing.draft}
+          setForm={(next) => setEditing((was) => (was ? { ...was, draft: next(was.draft) } : was))}
+          base={base}
+          currency={currency}
+          month={month}
+          chips={chips}
+          bills={billsFor(editing.draft, others)}
+          billName={billName}
+        />
+        <ErrorBox error={error} />
+        {stored && lines.length > 1 && (
+          <InsetGroup>
+            <InsetRow title="Remove this amount" destructive action onClick={removeLine} label="Remove this amount" />
+          </InsetGroup>
+        )}
+      </Sheet>
+    );
+  }
+
+  // Several amounts: the list, Just this month, and This month with its average.
+  if (list) {
+    const figures = lines.map((form) => lineFigures(form, base, currency, at));
+    const planMonth = figures.reduce((sum, figure) => sum + figure.monthMinor, 0);
+    const average = figures.reduce((sum, figure) => sum + figure.averageMinor, 0);
+    const shown = (() => {
+      if (!monthOnly) return planMonth;
+      try {
+        return parseMajor(monthFigure, currency);
+      } catch {
+        return planMonth;
+      }
+    })();
+    const shareOf = base.basis === 'parent' ? `of ${base.label}` : 'of take-home';
+    return (
+      <Sheet grouped title={name} onClose={onClose} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveList() }}>
+        <InsetGroup header="Amounts">
+          {lines.map((form, index) => {
+            const input = (() => {
+              try {
+                return amountInputOf(form, base, currency);
+              } catch {
+                return null;
+              }
+            })();
+            const figure = form.mode === 'share' ? `${form.amount}%` : form.amount;
+            const every = input ? everyLine({ frequency: input.frequency, every: input.every ?? null, startsIn: input.startsIn ?? null, share: input.share ?? null }, shareOf) : '';
+            return (
+              <InsetRow
+                key={`${form.id ?? 'new'}-${index}`}
+                testId={`amount-line-${index}`}
+                title={<span className="tabular">{figure}</span>}
+                subtitle={every}
+                onClick={() => setEditing({ index, draft: form, fromOne: false })}
+                label={`${figure}, ${every}`}
+              />
+            );
+          })}
+          <InsetRow
+            title={<span className="text-[var(--ph-tint)]">＋ Add an amount</span>}
+            chevron={false}
+            testId="add-amount"
+            onClick={() => setEditing({ index: lines.length, draft: openLine(undefined, currency, month, today), fromOne: false })}
+            label="Add an amount"
+          />
+        </InsetGroup>
+
+        <InsetGroup>
+          <SwitchRow
+            label="Just this month"
+            checked={monthOnly}
+            onChange={(on) => {
+              setMonthOnly(on);
+              if (on && !monthFigure.trim()) setMonthFigure(bareFigure(planMonth, currency));
+            }}
+          />
+          {monthOnly && (
+            <TextRow
+              label={monthName}
+              value={monthFigure}
+              placeholder="Amount"
+              inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
+              onFocus={(e) => selectFigure(e.currentTarget)}
+              onChange={(e) => setMonthFigure(groupTypedAmount(e.target.value, currency))}
+            />
+          )}
+        </InsetGroup>
+
+        <InsetGroup>
+          <InsetRow
+            testId="this-month-total"
+            title={<span className="font-semibold">This month</span>}
+            subtitle={monthLong}
+            chevron={false}
+            value={
+              <span className="block text-right">
+                <span className="tabular block font-semibold text-[var(--ph-ink)]" data-testid="this-month-figure">
+                  {bareFigure(shown, currency)}
+                </span>
+                <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="average-figure">
+                  On average {bareFigure(average, currency)} a month
+                </span>
+              </span>
+            }
+          />
+        </InsetGroup>
+        {behind.length > 0 && (
+          <p className="-mt-[10px] mb-[14px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="amounts-phones-behind">
+            {behind.join(' and ')} on an older version of cicis {behind.length > 1 ? 'read' : 'reads'} this budget as {bareFigure(average, currency)} every month until updated.
+          </p>
+        )}
+
+        <ErrorBox error={error} />
+        {row && (
+          <InsetGroup>
+            <InsetRow title="Remove budget" action onClick={() => void remove()} label="Remove budget" />
+          </InsetGroup>
+        )}
+      </Sheet>
+    );
+  }
+
+  // One amount (or a budget not set yet): the sheet it always was, with ＋ Add an amount under it.
+  const form = lines[0]!;
+  return (
+    <Sheet grouped title={name} onClose={onClose} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveOne() }}>
+      <AmountFields
+        form={form}
+        setForm={(next) => setLines((was) => [next(was[0]!)])}
+        base={base}
+        currency={currency}
+        month={month}
+        chips={chips}
+        bills={billsFor(form, [])}
+        billName={billName}
+      >
+        {/* Only a cap that exists can be changed for one month: there is nothing to override before it. */}
+        {row && <SwitchRow label="Just this month" checked={form.thisMonthOnly} onChange={(on) => setLines((was) => [switchMonth(was[0]!, on, row, base, currency)])} />}
+      </AmountFields>
+      {!form.thisMonthOnly && (
+        <div className="-mt-[8px] mb-[14px] px-[16px]">
+          <button type="button" className="ph-focus text-[14px] leading-[20px] text-[var(--ph-tint)]" onClick={addFromOne} data-testid="add-amount">
+            ＋ Add an amount
+          </button>
+        </div>
+      )}
 
       <ErrorBox error={error} />
 
@@ -243,3 +600,4 @@ export function CapSheet({
     </Sheet>
   );
 }
+

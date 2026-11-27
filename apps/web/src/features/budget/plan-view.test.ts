@@ -2,8 +2,9 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { incomeHistoryOf } from './budget-view';
-import { addBudgetGroups, planBox, planBudgetRows, planGoalRows } from './plan-view';
+import { addBudgetGroups, planBox, planBudgetRows, planBudgetsMinor, planFigureMinor, planGoalRows } from './plan-view';
 import { shareBaseOf, shareHint } from './share-form';
+import { withAmounts } from './test-rows';
 
 // Invented figures throughout.
 function line(id: string, children: BudgetLine[] = [], capMinor: number | null = null): BudgetLine {
@@ -12,7 +13,7 @@ function line(id: string, children: BudgetLine[] = [], capMinor: number | null =
 
 function budget(categoryAccountId: string, patch: Partial<BudgetRow> = {}): BudgetRow {
   const amount = patch.amountAsSetMinor ?? 1_000_000;
-  return {
+  return withAmounts({
     id: `b-${categoryAccountId}`,
     categoryAccountId,
     planMinor: amount,
@@ -24,7 +25,7 @@ function budget(categoryAccountId: string, patch: Partial<BudgetRow> = {}): Budg
     startsOn: null,
     share: null,
     ...patch,
-  };
+  });
 }
 
 describe('the take-home box', () => {
@@ -191,5 +192,32 @@ describe('a % of last month income (take-home option A)', () => {
     const parent = shareBaseOf([line('Food', [line('Cafe')], 2_000_000)], 'Cafe', 26_500_000, null, true);
     expect(parent).toEqual({ basis: 'parent', label: 'Food', minor: 2_000_000 });
     expect(shareHint(500_000, parent, 'IDR')).toMatch(/of Food$/);
+  });
+});
+
+describe('a budget of several amounts on the Plan tab (owner, 27 Nov 2026)', () => {
+  // After school club: 250.000 every month and 1.500.000 every 6 months from January; November reads 250.000.
+  const club = budget('club', {
+    planMinor: 250_000,
+    amountMinor: 250_000,
+    amountAsSetMinor: 500_000,
+    averageMinor: 500_000,
+    amounts: [
+      { id: 'a1', amountMinor: 250_000, share: null, frequency: 'monthly', every: null, startsOn: null, startsIn: null, copiedFromTemplateId: null, monthMinor: 250_000 },
+      { id: 'a2', amountMinor: 1_500_000, share: null, frequency: 'months', every: 6, startsOn: null, startsIn: '2026-01', copiedFromTemplateId: 'futsal', monthMinor: 0 },
+    ],
+  });
+  const catering = budget('catering', { amountAsSetMinor: 800_000 });
+  const lines = [line('edu', [line('club', [], 250_000), line('catering', [], 800_000)])];
+
+  it('reads its average month, "a month on average"; a budget of one monthly amount reads as before', () => {
+    const rows = planBudgetRows(lines, [club, catering], null, '2026-11', 'IDR');
+    expect(rows.find((r) => r.id === 'club')).toMatchObject({ figure: '500.000', unit: 'a month on average' });
+    expect(rows.find((r) => r.id === 'catering')).toMatchObject({ figure: '800.000', unit: 'a month' });
+  });
+
+  it('adds the averages into the Budgets total', () => {
+    expect(planBudgetsMinor(lines, [club, catering])).toBe(1_300_000);
+    expect(planFigureMinor({ ...club, overridden: true, amountMinor: 0 })).toBe(0);
   });
 });

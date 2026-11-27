@@ -76,6 +76,12 @@ export function useKeyboardDock(): KeyboardDock {
  */
 export const StripRoom = createContext<((strip: object, px: number) => void) | null>(null);
 
+/**
+ * One suggestion stacked above a strip's cells, a full-width line each: a mark, a name with a small grey line under it,
+ * and a figure at the right (the budget sheet's recurring bills, owner 27 Nov 2026).
+ */
+export type StripSuggestion = { key: string; label: string; mark?: ReactNode; title: string; detail: string; figure: string; onPick: () => void };
+
 export type StripCell = { key: string; label: string; title: ReactNode; detail?: string; /** A small grey line above the title, which then reads bold: the figure under its name. */ caption?: string; onPick: () => void };
 
 /**
@@ -88,9 +94,12 @@ export function KeyboardStrip({
   cells,
   scroll = false,
   lift = 0,
+  suggestions = [],
 }: {
   label: string;
   cells: readonly StripCell[];
+  /** Lines stacked above the cells, read whole one under another; past three they scroll up and down. */
+  suggestions?: readonly StripSuggestion[];
   /** Many short cells (a brand's bar sizes) in one row that scrolls sideways, rather than up to three sharing the width. */
   scroll?: boolean;
   /** How far above the keyboard it stands: a field docked on the keyboard (Cashflow's One line) keeps it over itself. */
@@ -99,7 +108,7 @@ export function KeyboardStrip({
   const inset = useKeyboardInset();
   const room = useContext(StripRoom);
   const bar = useRef<HTMLDivElement>(null);
-  const showing = cells.length > 0;
+  const showing = cells.length > 0 || suggestions.length > 0;
   useLayoutEffect(() => {
     const here = bar.current;
     if (!room || !here) return;
@@ -115,21 +124,9 @@ export function KeyboardStrip({
     };
   }, [room, lift, showing]);
   if (!showing) return null;
-  return createPortal(
-    <div
-      ref={bar}
-      role="listbox"
-      aria-label={label}
-      className={`fixed inset-x-0 z-50 flex border-t-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-bar)] md:hidden${scroll ? ' overflow-x-auto overscroll-x-contain' : ''}`}
-      style={{
-        bottom: inset + lift,
-        backdropFilter: 'saturate(180%) blur(20px)',
-        WebkitBackdropFilter: 'saturate(180%) blur(20px)',
-        paddingLeft: 'env(safe-area-inset-left)',
-        paddingRight: 'env(safe-area-inset-right)',
-        paddingBottom: inset === 0 && lift === 0 ? 'env(safe-area-inset-bottom)' : undefined,
-      }}
-    >
+  const hold = { onPointerDown: (e: { preventDefault: () => void }) => e.preventDefault(), onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() };
+  const row = (
+    <div className={`flex${scroll ? ' overflow-x-auto overscroll-x-contain' : ''}`}>
       {cells.map((cell, i) => (
         <Fragment key={cell.key}>
           {i > 0 && <span aria-hidden className="my-[10px] w-[0.5px] shrink-0 bg-[var(--ph-hair)]" />}
@@ -141,8 +138,7 @@ export function KeyboardStrip({
             // Down, not click: a click would take the focus off the field first and fold the keyboard away under the tap.
             // iOS moves the focus on the mouse-down it makes up from a touch, not on the pointer-down, so both are held:
             // with the field blurred, the strip left with it and the tap fell on nothing (Stockbit picked, "sto" kept).
-            onPointerDown={(e) => e.preventDefault()}
-            onMouseDown={(e) => e.preventDefault()}
+            {...hold}
             onClick={cell.onPick}
             className={`ph-focus-inset flex min-h-[48px] flex-col items-center justify-center px-2 py-1 text-center active:bg-[var(--ph-fill)] ${scroll ? 'min-w-[56px] shrink-0' : 'min-w-0 flex-1'}`}
           >
@@ -152,6 +148,48 @@ export function KeyboardStrip({
           </button>
         </Fragment>
       ))}
+    </div>
+  );
+  return createPortal(
+    <div
+      ref={bar}
+      role="listbox"
+      aria-label={label}
+      className="fixed inset-x-0 z-50 flex flex-col border-t-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-bar)] md:hidden"
+      style={{
+        bottom: inset + lift,
+        backdropFilter: 'saturate(180%) blur(20px)',
+        WebkitBackdropFilter: 'saturate(180%) blur(20px)',
+        paddingLeft: 'env(safe-area-inset-left)',
+        paddingRight: 'env(safe-area-inset-right)',
+        paddingBottom: inset === 0 && lift === 0 ? 'env(safe-area-inset-bottom)' : undefined,
+      }}
+    >
+      {suggestions.length > 0 && (
+        // Past three lines the list scrolls up and down, so nothing hides past the edge of the phone.
+        <div className="flex max-h-[148px] flex-col gap-[5px] overflow-y-auto overscroll-y-contain px-[6px] pt-[6px] pb-[5px]" data-testid="strip-suggestions">
+          {suggestions.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="option"
+              aria-selected={false}
+              aria-label={item.label}
+              {...hold}
+              onClick={item.onPick}
+              className="ph-focus-inset flex min-h-[44px] w-full shrink-0 items-center gap-[8px] rounded-[9px] bg-[var(--ph-surface)] px-[10px] py-[5px] text-left active:bg-[var(--ph-fill)]"
+            >
+              {item.mark && <span className="shrink-0 text-[var(--ph-ink-3)]">{item.mark}</span>}
+              <span className="min-w-0 flex-1 leading-[1.25]">
+                <span className="block truncate text-[13.5px] font-medium text-[var(--ph-ink)]">{item.title}</span>
+                <span className="block truncate text-[11.5px] text-[var(--ph-ink-3)]">{item.detail}</span>
+              </span>
+              <span className="tabular shrink-0 text-[14px] font-semibold text-[var(--ph-ink)]">{item.figure}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {cells.length > 0 && <div className={suggestions.length > 0 ? 'border-t-[0.5px] border-[var(--ph-hair)]' : undefined}>{row}</div>}
     </div>,
     document.body,
   );

@@ -1,4 +1,4 @@
-import { type BudgetLine, formatBp } from '@expanses/core';
+import { type BudgetLine, formatBp, readsAsAverage } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { inTreeOrder } from './budget-tree';
@@ -108,12 +108,38 @@ export function planBudgetRows(
           ? `Last month ${bareFigure(last, currency)}`
           : null;
     if (row.overridden) return [{ id: line.id, name: line.name, line: grey, figure: bareFigure(row.amountMinor, currency), unit: 'this month' }];
+    // Several amounts, or one due only in some months (owner, 27 Nov 2026): the average month the plan counts.
+    if (readsAsAverage(row.amounts)) return [{ id: line.id, name: line.name, line: grey, figure: bareFigure(row.averageMinor, currency), unit: 'a month on average' }];
     if (row.share) {
       const of = row.share.basis === 'parent' && parent ? `of ${parent.name}` : 'of take-home';
       return [{ id: line.id, name: line.name, line: grey, figure: `${formatBp(row.share.bp)}%`, unit: of }];
     }
     return [{ id: line.id, name: line.name, line: grey, figure: bareFigure(row.amountAsSetMinor, currency), unit: unitPhrase(row) }];
   });
+}
+
+/**
+ * A budget's figure on the Plan tab, what its Budgets total adds: a month's own figure when it has one; the average month
+ * for a budget of several amounts or one due only in some months; else this month's, as it always was.
+ */
+export function planFigureMinor(row: Pick<BudgetRow, 'overridden' | 'amountMinor' | 'averageMinor' | 'amounts'>): number {
+  if (row.overridden) return row.amountMinor;
+  return readsAsAverage(row.amounts) ? row.averageMinor : row.amountMinor;
+}
+
+/** The Plan tab's Budgets total: each outermost budget's plan figure (`planFigureMinor`), what is under it already in it. */
+export function planBudgetsMinor(lines: readonly BudgetLine[], budgets: readonly BudgetRow[]): number {
+  const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
+  let total = 0;
+  const walk = (rows: readonly BudgetLine[]) => {
+    for (const row of rows) {
+      const budget = byCategory.get(row.id);
+      if (budget) total += planFigureMinor(budget);
+      else walk(row.children);
+    }
+  };
+  walk(lines);
+  return total;
 }
 
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */

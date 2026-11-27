@@ -1,7 +1,8 @@
 import { monthPeriod } from '@expanses/core';
 import type { BudgetMonth, BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { BUDGET_UNITS, monthFigureOf, perMonthPreview, repeatLine, repeatOfUnit, unitOf, unitWord } from './frequency-form';
+import { withAmounts } from './test-rows';
+import { AMOUNT_UNITS, amountRepeatOf, amountUnitOf, amountUnitWord, BUDGET_UNITS, dueSentence, everyLine, monthFigureOf, monthWords, startsInChoices, perMonthPreview, repeatLine, repeatOfUnit, unitOf, unitWord } from './frequency-form';
 
 const NOV: BudgetMonth = { period: monthPeriod('2026-11'), bills: {} };
 const DEC: BudgetMonth = { period: monthPeriod('2026-12'), bills: {} };
@@ -54,7 +55,7 @@ describe('the Every list', () => {
 });
 
 describe('the second line on the Budget page', () => {
-  const row = (patch: Partial<BudgetRow>): BudgetRow => ({
+  const row = (patch: Partial<BudgetRow>): BudgetRow => withAmounts({
     id: 'b',
     categoryAccountId: 'c',
     planMinor: 0,
@@ -80,5 +81,29 @@ describe('the second line on the Budget page', () => {
     expect(repeatLine(row({ frequency: 'yearly' }), 'IDR')).toBeNull();
     expect(repeatLine(row({ share: { basis: 'take-home', bp: 1000 } }), 'IDR')).toBeNull();
     expect(repeatLine(undefined, 'IDR')).toBeNull();
+  });
+});
+
+describe('an amount’s Every (budget amounts, 27 Nov 2026)', () => {
+  it('lists day, week, every 2–8 weeks, month, every 2, 3 or 6 months and year', () => {
+    expect(AMOUNT_UNITS.map(amountUnitWord)).toEqual(['Day', 'Week', '2 weeks', '3 weeks', '4 weeks', '5 weeks', '6 weeks', '7 weeks', '8 weeks', 'Month', '2 months', '3 months', '6 months', 'Year']);
+    for (const unit of AMOUNT_UNITS) expect(amountUnitOf(amountRepeatOf(unit))).toBe(unit);
+    expect(amountRepeatOf('yearly')).toEqual({ frequency: 'months', every: 12 });
+  });
+
+  it('says each amount’s line and the months it falls in', () => {
+    const base = { share: null, startsOn: null } as const;
+    expect(everyLine({ ...base, frequency: 'monthly', every: null, startsIn: null })).toBe('Every month');
+    expect(everyLine({ ...base, frequency: 'months', every: 6, startsIn: '2026-01' })).toBe('Every 6 months · Jan, Jul');
+    expect(everyLine({ ...base, frequency: 'months', every: 12, startsIn: '2026-03' })).toBe('Every year · March');
+    expect(everyLine({ ...base, frequency: 'months', every: 3, startsIn: null })).toBe('Every 3 months, spread over the months');
+    expect(everyLine({ ...base, frequency: 'weekly', every: 3, startsIn: null })).toBe('Every 3 weeks');
+    expect(dueSentence(6, '2026-01')).toBe('Due in January and July.');
+    expect(dueSentence(3, '2026-02')).toBe('Due in February, May, August and November.');
+    expect(dueSentence(12, '2026-03')).toBe('Due in March each year.');
+    expect(monthWords('2026-01')).toBe('January 2026');
+    expect(startsInChoices('2026-11', null)).toHaveLength(25);
+    expect(startsInChoices('2026-11', null)[0]).toBe('2025-11');
+    expect(startsInChoices('2026-11', '2020-01')[0]).toBe('2020-01');
   });
 });

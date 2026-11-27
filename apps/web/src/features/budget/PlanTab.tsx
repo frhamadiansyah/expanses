@@ -6,10 +6,10 @@ import { cx } from '../../ui';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
 import { useBudgetFold } from './budget-fold';
-import { budgetGroups, sumsOf } from './budget-tree';
+import { budgetGroups } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { budgetTreeRows } from './BudgetTree';
-import { type PlanGoalRow, planBox, planBudgetRows, type PlanPartKey } from './plan-view';
+import { type PlanGoalRow, planBox, planBudgetRows, planBudgetsMinor, planFigureMinor, type PlanPartKey } from './plan-view';
 
 const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', budgets: 'var(--ph-up)', unplanned: 'var(--ph-track)' };
 
@@ -70,7 +70,7 @@ export function PlanTab({
   onBudget: (categoryId: string) => void;
   onAdd: () => void;
 }) {
-  const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, budgetsMinor: sheet.capsTotalMinor });
+  const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, budgetsMinor: planBudgetsMinor(sheet.lines, budgets) });
   const rows = planBudgetRows(sheet.lines, budgets, history, month, currency, rank);
   const rowOf = new Map(rows.map((row) => [row.id, row]));
   // Budget tree B (owner, 27 Nov 2026): the Spending tab's tree, its order and its fold, each row the plan's figure.
@@ -184,7 +184,14 @@ export function PlanTab({
             },
             // Folded: what its outermost budgets come to in a month, and how many budgets it holds.
             foldedText: (group) => {
-              const figure = bareFigure(sumsOf(group.outer).capMinor, currency);
+              const byCategory = new Map(budgets.map((budget) => [budget.categoryAccountId, budget]));
+              const figure = bareFigure(
+                group.outer.reduce((total, line) => {
+                  const budget = byCategory.get(line.id);
+                  return total + (budget ? planFigureMinor(budget) : (line.capMinor ?? 0));
+                }, 0),
+                currency,
+              );
               const count = group.lines.length === 1 ? '1 budget' : `${group.lines.length} budgets`;
               return { title: group.root.name, figure, under: count, aside: 'a month', label: `${group.root.name}, ${figure} a month, ${count}` };
             },
