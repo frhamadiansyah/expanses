@@ -56,3 +56,21 @@ export const budgetShares = sqliteTable('budget_shares', {
   basis: text('basis', { enum: ['take-home', 'parent'] }).notNull(),
   shareBp: integer('share_bp').notNull(),
 });
+
+/** One amount of a budget, each with its own repeat (0138). No rows: the budget is read from the columns before. */
+export const budgetAmounts = sqliteTable('budget_amounts', {
+  id: text('id').primaryKey(),
+  workspaceId: text('workspace_id').notNull(),
+  budgetId: text('budget_id').notNull(),
+  sortOrder: integer('sort_order').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  shareBasis: text('share_basis', { enum: ['take-home', 'parent'] }),
+  shareBp: integer('share_bp'),
+  frequency: text('frequency', { enum: ['daily', 'weekly', 'monthly', 'months'] }).notNull(),
+  everyN: integer('every_n'),
+  startsOn: text('starts_on'),
+  startsIn: text('starts_in'),
+  copiedFromTemplateId: text('copied_from_template_id'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});

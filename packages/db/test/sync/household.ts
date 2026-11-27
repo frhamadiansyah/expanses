@@ -1,3 +1,5 @@
+import { amountOfLegacy, type BudgetAmount, legacyOf, sameLegacy } from '@expanses/core';
+import { legacyColumnsTx } from '../../src/sync/budget-amounts';
 import { uuidv7 } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { vi } from 'vitest';
@@ -223,7 +225,38 @@ export async function projectBook(database: Database, bookId: string): Promise<R
       out.purchase = purchases;
       continue;
     }
+    // A budget's amounts (0138) are held from the log while a phone in the book is on an older build, which reads the
+    // columns before instead: compared as each phone reads them, budget by budget, rather than row by row.
+    if (entity.entity === 'budget_amount') {
+      out.budget_amount = await projectAmounts(database, bookId);
+      continue;
+    }
     out[entity.entity] = await projectRows(database, bookId, entity);
+  }
+  return out;
+}
+
+/** Each budget of the book's amounts as listBudgets reads them: stored ones in step with the columns before, else those columns' one. */
+async function projectAmounts(database: Database, bookId: string): Promise<Record<string, unknown>> {
+  const budgets = await database.db.values<[string]>(
+    sql`SELECT b.id FROM budgets b JOIN book_categories bc ON bc.category_account_id = b.category_account_id WHERE bc.book_id = ${bookId} ORDER BY b.id`,
+  );
+  const out: Record<string, unknown> = {};
+  for (const [budgetId] of budgets) {
+    const columns = await legacyColumnsTx(database.db, budgetId);
+    if (!columns) continue;
+    const rows = await database.db.values<[number, string | null, number | null, string, number | null, string | null, string | null]>(
+      sql`SELECT amount_minor, share_basis, share_bp, frequency, every_n, starts_on, starts_in FROM budget_amounts WHERE budget_id = ${budgetId} ORDER BY sort_order, id`,
+    );
+    const stored: BudgetAmount[] = rows.map(([amountMinor, basis, bp, frequency, every, startsOn, startsIn]) => ({
+      amountMinor: Number(amountMinor),
+      share: basis && bp ? { basis: basis as 'take-home' | 'parent', bp: Number(bp) } : null,
+      frequency: frequency as BudgetAmount['frequency'],
+      every: every === null ? null : Number(every),
+      startsOn,
+      startsIn,
+    }));
+    out[budgetId] = stored.length > 0 && sameLegacy(legacyOf(stored), columns) ? stored : [amountOfLegacy(columns)];
   }
   return out;
 }

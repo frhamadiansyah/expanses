@@ -8,6 +8,7 @@ import { createAccountTx } from './accounts';
 import { inputOfTx } from './activity';
 import { BookError, personalBookIdTx, type BookKind } from './books';
 import { healthTablesExist } from './health-tables';
+import { budgetAmountsExist } from './share-tables';
 import { eraseVoidTransactionsTx, LedgerError, refileInPlaceTx, rekeyTransactionTx, replaceTransactionTx, voidTransactionTx } from './ledger';
 import { categoryInBookTx } from './move-group';
 import { deleteGoalRowsTx } from './goals';
@@ -496,6 +497,7 @@ export async function deleteBookPlanTx(tx: Db, ws: WorkspaceContext, bookId: str
     if (capIds.length) {
       await tx.run(sql`DELETE FROM budget_overrides WHERE budget_id IN ${capIds}`);
       await tx.run(sql`DELETE FROM budget_shares WHERE budget_id IN ${capIds}`);
+      if (await budgetAmountsExist(tx)) await tx.run(sql`DELETE FROM budget_amounts WHERE budget_id IN ${capIds}`);
       if (await healthTablesExist(tx)) await tx.run(sql`DELETE FROM budget_frequencies WHERE budget_id IN ${capIds}`);
       await tx.run(sql`DELETE FROM budgets WHERE id IN ${capIds}`);
     }

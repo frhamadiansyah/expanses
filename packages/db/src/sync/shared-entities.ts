@@ -252,6 +252,30 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
   },
   {
     kind: 'row',
+    entity: 'budget_amount',
+    table: 'budget_amounts',
+    scopeRule: 'its budget_id is a budget of the book',
+    scope: (bookId) => sql`t.budget_id IN (${budgetsOfBook(bookId)})`,
+    // One amount of a budget, each with its own repeat (0138), keyed by its own id. An entity a build before
+    // BUDGET_AMOUNTS_MIN_APP_VERSION does not know: held back from the book's log until every other phone reads it, and
+    // sent then by repair R13. Such a build reads the budget from budget/budget_frequency/budget_share, kept in step.
+    keyColumns: ['id'],
+    fields: {
+      budgetId: 'budget_id',
+      sortOrder: 'sort_order',
+      amountMinor: 'amount_minor',
+      shareBasis: 'share_basis',
+      shareBp: 'share_bp',
+      frequency: 'frequency',
+      every: 'every_n',
+      startsOn: 'starts_on',
+      startsIn: 'starts_in',
+      copiedFromTemplateId: 'copied_from_template_id',
+    },
+    localOnInsert: ['created_at', 'updated_at'],
+  },
+  {
+    kind: 'row',
     entity: 'book_income',
     table: 'book_budget_settings',
     scopeRule: 'book_id = bookId',
@@ -749,6 +773,7 @@ export const NEVER_SYNCED_COLUMNS: Readonly<Record<string, readonly string[]>> =
   budget_overrides: ['workspace_id'],
   budget_frequencies: ['workspace_id'],
   budget_shares: ['workspace_id'],
+  budget_amounts: ['workspace_id', 'created_at', 'updated_at'],
   book_budget_settings: ['workspace_id', 'updated_at'],
   book_income_overrides: ['workspace_id'],
   expense_templates: ['workspace_id', 'created_at'],

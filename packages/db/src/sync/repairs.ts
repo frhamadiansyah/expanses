@@ -7,7 +7,7 @@ import { eventBookOfEventTx } from '../repos/shared-event-records';
 import { moveIntoSharedEvent, refundMatchedByName } from '../repos/shared-event-moves';
 import { TRIP_TRANSFERS_MIN_APP_VERSION } from '../repos/shared-event-transfers';
 import { partnerPurchaseRefusalTx, sharedRowTx, untagSharedRowsTx } from '../repos/shared-workspace-rows';
-import { captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
+import { budgetAmountsCrossedKey, budgetAmountsWaitTx, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
 import { purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { memberOfDeviceTx } from './apply';
 import { itemsWithStaleFaceTx, sendSummariesTx } from './net-worth/summaries';
@@ -16,6 +16,7 @@ import type { Op } from './types';
 import { uuidv5 } from './uuidv5';
 import { meetsVersion, TRIP_SWITCHES_MIN_APP_VERSION } from './events/version';
 import { MONTH_START_MIN_APP_VERSION, monthStartColumnTx, resendMonthStartTx } from './month-start';
+import { resendBudgetAmountsTx } from './budget-amounts';
 import { PAYDAY_MIN_APP_VERSION, PAYDAY_POT_MIN_APP_VERSION, paydayColumnsTx, paydayPotColumnTx, resendPaydayPotTx, resendPaydayTx } from './until-payday';
 
 /** Where a repair move's expense id is named from. Fixed for ever: an id worked out under it may already be on a phone. */
@@ -63,6 +64,13 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  *
  * R12 pot source (0137): Until payday's Manual or Automatic, a book field as R11's are, sent again the same way once a
  * device in the book is first seen at `PAYDAY_POT_MIN_APP_VERSION` or later.
+ *
+ * R13 budget amounts (0138): a budget's amounts, each with its own repeat, are budget_amount rows, an entity an older
+ * build does not know, held back from the book's log while any other phone in it says a build before
+ * `BUDGET_AMOUNTS_MIN_APP_VERSION` (`budgetAmountsWaitTx`), their clocks kept as if sent. As R9 does for plan spreads,
+ * each time every other phone is first seen at that version or later — and again for each phone that joins at it — this
+ * phone sends every amount it holds a clock for, at those clocks, and a delete for every amount it removed
+ * (`resendBudgetAmountsTx`). The amounts 0138 backfilled are the same rows on every phone and are not sent.
  *
  * R7 Debts & savings marks (0119): a category marked Debts & savings is held back from the book's log while any other
  * phone in it is on a build whose table refuses the value (`thirdMarkWaitsTx`), its clocks kept here as if sent. Each
@@ -216,6 +224,8 @@ export interface RepairReport {
   severalBills?: number | null;
   /** R9: plan spreads sent; null while a phone in the book cannot read one, or none had newly crossed. */
   planSpreads?: number | null;
+  /** R13: budget amounts sent (upserts and deletes); null while a phone in the book cannot read one, or none had newly crossed. */
+  budgetAmounts?: number | null;
 }
 
 /** The shared book here, active and with its members known; null for anything else. */
@@ -741,6 +751,25 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       const sent = await resendPlanSpreadsTx(tx, database, book);
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${planSpreadsCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+      return sent;
+    });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    report.budgetAmounts = await database.transaction(async (tx) => {
+      const book = await activeBookTx(tx, bookId);
+      if (!book) return null;
+      if ((await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'budget_amounts'`)).length === 0) return null;
+      // As R9: only once every other phone reads an amount, then once per phone newly seen there.
+      const self = await localDeviceId(tx);
+      if (await budgetAmountsWaitTx(tx, bookId, self)) return null;
+      const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
+      const crossed = await crossedTx(tx, bookId, budgetAmountsCrossedKey(bookId));
+      if (others.every((id) => crossed.has(id))) return null;
+      const sent = await resendBudgetAmountsTx(tx, database, book);
+      const all = [...new Set([...crossed, ...others])].sort();
+      await tx.run(sql`INSERT INTO settings (key, value) VALUES (${budgetAmountsCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
       return sent;
     });
   } catch (error) {
