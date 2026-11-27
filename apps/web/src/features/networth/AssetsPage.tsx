@@ -1,6 +1,6 @@
 import { CASH_ITEMS, isoDate } from '@expanses/core';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeftRight, Percent, Plus } from 'lucide-react';
+import { ArrowLeftRight, Percent, Plus, RotateCw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useRemembered, useScrollMemory } from '../../lib/page-memory';
@@ -140,9 +140,26 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
       tree={tree}
       title={title}
       subtitle={rowSubtitle(row)}
-      value={<Money minor={row.valueMinor} currency={row.currency} />}
-      valueTone={row.stale && !row.sold ? 'warn' : 'ink'}
+      value={<StaleMark stale={row.stale && !row.sold}><Money minor={row.valueMinor} currency={row.currency} /></StaleMark>}
+      valueTone="ink"
     />
+  );
+}
+
+/**
+ * A figure whose price is out of date: a small ↻ in the warning colour just before it, the figure itself in the ink
+ * (owner, 27 Nov). It used to be "Update price" on a second line and the figure in orange; the row stays one line now,
+ * and "Needs a fresh figure" under the list still says which ones.
+ */
+function StaleMark({ stale, children }: { stale: boolean; children: ReactNode }) {
+  if (!stale) return <>{children}</>;
+  return (
+    <span className="inline-flex items-center gap-[4px]">
+      <span role="img" aria-label="Price out of date" data-testid="stale-mark" className="inline-flex text-[var(--ph-warn)]">
+        <RotateCw size={13} strokeWidth={2.25} aria-hidden />
+      </span>
+      {children}
+    </span>
   );
 }
 
@@ -164,8 +181,8 @@ function StockRowAcross({ stock, tree, mark, section, kind }: { stock: StockLine
       iconRing={mark?.ring ?? undefined}
       title={stock.title}
       subtitle={stock.subtitle}
-      value={<Money minor={stock.valueMinor} currency={stock.currency} />}
-      valueTone={stock.stale ? 'warn' : 'ink'}
+      value={<StaleMark stale={stock.stale}><Money minor={stock.valueMinor} currency={stock.currency} /></StaleMark>}
+      valueTone="ink"
     />
   );
 }

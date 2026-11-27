@@ -18,7 +18,7 @@ export interface StockLine {
   /** A stock's ticker, as each of its holdings is named before " · {broker}"; a fund's own name. */
   title: string;
   /**
-   * "15 lots · 2 brokers", or a fund's "2 places" — short enough for a phone row, with "Update price" after it when any
+   * "15 lots · 2 brokers", or a fund's "2 places" — short enough for a phone row, with a ↻ before the figure when any
    * holding asks for one.
    */
   subtitle: string;
@@ -99,7 +99,7 @@ export function linesByStock(drawerKey: string, rows: readonly AssetRow[], { lin
         securityId: securityId!,
         title: fund ? (security?.name ?? together[0]!.name) : security!.ticker!,
         // A fund's row says no units: a place tracked by money has none, so a sum of them would be a part.
-        subtitle: [fund ? null : quantityLabel(unitsMicro, 'shares', security!.lotSize), keptAt(kept, fund ? 'places' : 'brokers'), stale ? 'Update price' : null]
+        subtitle: [fund ? null : quantityLabel(unitsMicro, 'shares', security!.lotSize), keptAt(kept, fund ? 'places' : 'brokers')]
           .filter(Boolean)
           .join(' · '),
         valueMinor: together.reduce((sum, one) => sum + one.valueMinor, 0),
