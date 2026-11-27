@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type Browser, expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
@@ -1612,4 +1613,34 @@ test('in a joint household every row of Net worth is ringed in its owner’s col
       await expect(rows.first().locator('[data-ring]').first()).toHaveAttribute('data-ring', BLUE, { timeout: 1_000 });
     }
   });
+  if (info.project.name !== 'phone') return;
+  // Under an open kind each ringed row keeps its smaller circle, so its name sits further in. The hairline directly under
+  // the kind — the first row's — starts at the kind's name; the one between the rows at the row's own name (owner, 28
+  // Nov 2026: "the line under parent Cash should be wider, up until the parent Cash 'C'").
+  const ringed = (name: string) => page.locator('a, button').filter({ hasText: name }).filter({ has: page.locator('[data-ring]') }).first();
+  const banks = await Promise.all(
+    ['Fandri Bank', 'Dewi Bank'].map(async (name) => {
+      const row = ringed(name);
+      const line = (await row.getByTestId('row-line').first().boundingBox())!;
+      return { y: (await row.boundingBox())!.y, line: line.x, right: line.x + line.width, name: (await row.getByText(name, { exact: true }).first().boundingBox())!.x };
+    }),
+  );
+  banks.sort((one, two) => one.y - two.y);
+  const kind = page.locator('[data-testid^="type-drawer-"]').filter({ has: page.locator('span.line-clamp-2') });
+  let kindName = -1;
+  for (let index = 0; index < (await kind.count()); index += 1) {
+    const box = (await kind.nth(index).boundingBox())!;
+    if (box.y < banks[0]!.y && box.y + box.height >= banks[0]!.y - 1) kindName = (await kind.nth(index).locator('span.line-clamp-2').boundingBox())!.x;
+  }
+  expect(Math.abs(banks[0]!.line - kindName)).toBeLessThan(1.5);
+  expect(Math.abs(banks[1]!.line - banks[1]!.name)).toBeLessThan(1.5);
+  expect(banks[1]!.line).toBeGreaterThan(banks[0]!.line + 20);
+  expect(Math.abs(banks[0]!.right - banks[1]!.right)).toBeLessThan(1);
+  if (process.env.MOCK_SHOTS) {
+    await page.setViewportSize({ width: 390, height: 1100 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: fileURLToPath(new URL('../../../docs/mockups/2026-11-28-budget-tree-lines-built/6-assets-parent-line.png', import.meta.url)) });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
 });

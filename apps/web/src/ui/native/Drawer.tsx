@@ -85,7 +85,7 @@ export function Drawer({
           aria-hidden
           data-testid="row-line"
           className="pointer-events-none absolute top-0 z-10 bg-[var(--ph-hair)]"
-          style={{ height: 0.5, left: nestedPad(depth) + (separator === 'name' && icon ? (depth > 0 ? NESTED_ICON : ROW_ICON) + ROW_ICON_GAP : 0), right: ROW_PAD_X }}
+          style={{ height: 0.5, left: nestedPad(depth) + (separator === 'name' && icon && !tree?.first ? (depth > 0 ? NESTED_ICON : ROW_ICON) + ROW_ICON_GAP : 0), right: ROW_PAD_X }}
         />
       )}
       <button

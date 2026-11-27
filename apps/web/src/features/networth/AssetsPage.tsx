@@ -236,7 +236,7 @@ function Group({ group, baseCurrency, money, stocks, opened = false, kindKey, af
             onToggle={() => drawers.toggle(key)}
           />,
           ...lines.map((line, at) => {
-            const tree = { last: at === lines.length - 1 };
+            const tree = { first: at === 0, last: at === lines.length - 1 };
             return line.stock ? (
               // A stock across brokers is this phone's own: a received item is never tied to a holding here.
               <StockRowAcross key={`security:${line.stock.securityId}`} stock={line.stock} tree={tree} mark={markOf?.(group.rows.find((row) => !row.received)?.owner)} section={group.group} kind={drawer.key} />

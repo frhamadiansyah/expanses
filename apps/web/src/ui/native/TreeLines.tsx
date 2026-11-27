@@ -7,6 +7,11 @@ import { iconCentre, nestedPad } from './metrics';
  */
 export interface TreePlace {
   last: boolean;
+  /**
+   * The first child under its parent: the hairline above it — the one under the parent's row — starts at the parent's
+   * name rather than its own (owner, 28 Nov 2026: "the line under parent Cash should be wider, up until the 'C'").
+   */
+  first?: boolean;
   rails?: readonly number[];
 }
 

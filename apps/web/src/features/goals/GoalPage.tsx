@@ -246,7 +246,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
       return (
         <Fragment key={line.key}>
           <FundingAccountRow line={line} goalCurrency={plan.currency} icon={glyph(line.accountId, 'account')} open={isOpen} onToggle={() => toggleAccount(key)} />
-          {isOpen && line.children.map((child, index) => <FundingCurrencyRow key={child.key} child={child} tree={{ last: index === line.children.length - 1 }} onSetAside={setAsideFrom(child.link)} />)}
+          {isOpen && line.children.map((child, index) => <FundingCurrencyRow key={child.key} child={child} tree={{ first: index === 0, last: index === line.children.length - 1 }} onSetAside={setAsideFrom(child.link)} />)}
         </Fragment>
       );
     });
