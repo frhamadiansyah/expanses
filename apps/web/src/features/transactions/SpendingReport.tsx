@@ -1,4 +1,4 @@
-import { type BudgetLine, categoryTree, type CategoryTreeNode, formatMinor, isoDate, parsePeriod, periodLabel, stepPeriod } from '@expanses/core';
+import { categoryTree, type CategoryTreeNode, formatMinor, isoDate, parsePeriod, periodLabel, stepPeriod } from '@expanses/core';
 import { budgetSheetFor, categoryTotalsIn, firstTransactionDate } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -10,7 +10,7 @@ import { Button, Card, Empty, Money } from '../../ui';
 import { SegmentedControl } from '../../ui/native';
 import { useCategoryMarkColour } from '../categories/CategoryIcon';
 import { useCategorySetMembership, useCategorySets } from '../categories/set-queries';
-import { budgetProgress } from './budget-progress';
+import { budgetProgress, type CapReading, capReadings } from './budget-progress';
 import { BudgetGauge } from './BudgetGauge';
 import { OTHER_COLOUR, ringSlices, shade } from './category-colours';
 import { CapLine, ShareLine } from './CategoryLines';
@@ -57,6 +57,7 @@ function Row({
   month,
   currency,
   capMinor,
+  spentMinor,
   against = 'month',
   onOpen,
 }: {
@@ -68,13 +69,15 @@ function Row({
   currency: string;
   /** What this category was budgeted this month, if anything. The bar measures the month against it. */
   capMinor?: number | null;
+  /** What the cap is measured by, when it is not the whole category: only the spending its budgets cover. */
+  spentMinor?: number;
   /** What the row is being read against, which is whichever chart the card is showing. */
   against?: 'month' | 'budget';
   onOpen?: () => void;
 }) {
   const inside =
     against === 'budget' ? (
-      <CapLine colour={colour} name={node.name} amountMinor={node.totalMinor} capMinor={capMinor} currency={currency} />
+      <CapLine colour={colour} name={node.name} amountMinor={spentMinor ?? node.totalMinor} capMinor={capMinor} currency={currency} />
     ) : (
       <ShareLine colour={colour} name={node.name} amountMinor={node.totalMinor} wholeMinor={totalMinor} currency={currency} />
     );
@@ -133,8 +136,8 @@ function Ring({
   /** How a child ring tints its slices. The month's own ring takes the palette, clashes resolved. */
   colourOf?: (node: CategoryTreeNode, index: number) => string;
   transactions: number;
-  /** What each category was budgeted this month, by category id. */
-  caps?: Record<string, number>;
+  /** What each category was budgeted this month, and the spending those budgets cover, by category id. */
+  caps?: Record<string, CapReading>;
   /** Rows under the ring. The month folds them away until asked; a category always shows its own. */
   showRows?: boolean;
   /** Drawn inside the card above the ring, so the month and the kind travel with the chart. */
@@ -236,7 +239,8 @@ function Ring({
               totalMinor={sharedOf}
               month={month}
               currency={currency}
-              capMinor={caps?.[node.id]}
+              capMinor={caps?.[node.id]?.capMinor}
+              spentMinor={caps?.[node.id]?.spentMinor}
               against={caps ? 'budget' : 'month'}
               onOpen={onOpen && node.children.length > 0 ? () => onOpen(node) : undefined}
             />
@@ -363,15 +367,8 @@ export function SpendingReport({
   // The Overview keeps events apart exactly as this page does, so it reads the same split for them.
   const split = useEssentialSplit({ from, to }, { paidAccountId, enabled: kind === 'income' || overview, leaveOutNotMonthly, eventsApart: true });
   const incomeSplit = split.data ? splitView(split.data.split, guide, split.data.events) : null;
-  const caps: Record<string, number> = {};
-  /** A category's budget, or what its children were budgeted between them: a parent row measures the lot. */
-  const readCaps = (line: BudgetLine): number => {
-    const under = line.children.reduce((sum, child) => sum + readCaps(child), 0);
-    const own = line.capMinor ?? under;
-    if (own > 0) caps[line.id] = own;
-    return own;
-  };
-  if (budgets.data) for (const line of budgets.data.lines) readCaps(line);
+  /** A category's budget, or what its children were budgeted between them, each against only the spending they cover. */
+  const caps = capReadings(budgets.data?.lines ?? []);
   const membership = useCategorySetMembership().data ?? {};
   const sets = useCategorySets().data ?? [];
   /** One side's categories as the ring draws them: the open book's tree, and each set as a group of its own. */
@@ -572,7 +569,7 @@ export function SpendingReport({
                 <h2 className="mb-1 text-sm font-semibold">{group.set.name}</h2>
                 <div className="divide-y divide-slate-100">
                   {group.tree.map((node) => (
-                    <Row key={node.id} node={node} colour={colourFor(node.id)} totalMinor={total} month={month} currency={currency} capMinor={onBudgets ? caps[node.id] : undefined} against={onBudgets ? 'budget' : 'month'} />
+                    <Row key={node.id} node={node} colour={colourFor(node.id)} totalMinor={total} month={month} currency={currency} capMinor={onBudgets ? caps[node.id]?.capMinor : undefined} spentMinor={onBudgets ? caps[node.id]?.spentMinor : undefined} against={onBudgets ? 'budget' : 'month'} />
                   ))}
                 </div>
               </div>
