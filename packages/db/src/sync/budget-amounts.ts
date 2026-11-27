@@ -87,8 +87,10 @@ export async function authorReadsAmountsTx(tx: Db, bookId: string, deviceId: str
 
 /**
  * R13's sending: every budget amount of the book this phone has a clock for, its clocked fields at the clocks held (none
- * `changed`, so a later word still wins), a delete for every amount it removed, and one for the row 0138 backfills under
- * a budget's own id wherever this phone has none. Returns how many ops.
+ * `changed`, so a later word still wins), and a delete for every amount it removed itself — only those: a delete of an
+ * id-keyed row is for good, so an amount this phone merely has no row for (another phone's backfill, under the budget's
+ * own id) is never ended from here. A first amount is made under the budget's own id (`writeBudget`), so it meets that
+ * backfill as one row. Returns how many ops.
  */
 export async function resendBudgetAmountsTx(tx: Tx, database: Database, book: SharedBook): Promise<number> {
   const ops: Op[] = [];
@@ -111,12 +113,6 @@ export async function resendBudgetAmountsTx(tx: Tx, database: Database, book: Sh
   const removed = new Set(
     (await tx.values<[string]>(sql`SELECT id FROM sync_tombstones WHERE book_id = ${book.bookId} AND entity = 'budget_amount' ORDER BY id`)).map(([id]) => id),
   );
-  // The row 0138 would backfill on the phone that just updated, under the budget's own id, for a budget this phone holds
-  // no such row for: made or remade here while the hold was on. Left, it would sit beside the amounts sent above.
-  const backfills = await tx.values<[string]>(sql`
-    SELECT b.id FROM budgets b JOIN book_categories bc ON bc.category_account_id = b.category_account_id
-    WHERE bc.book_id = ${book.bookId} AND NOT EXISTS (SELECT 1 FROM budget_amounts a WHERE a.id = b.id) ORDER BY b.id`);
-  for (const [id] of backfills) removed.add(id);
   for (const id of [...removed].sort()) ops.push({ entity: 'budget_amount', id, op: 'delete' });
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
   return ops.length;

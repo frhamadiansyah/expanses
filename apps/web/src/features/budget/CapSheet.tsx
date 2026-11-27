@@ -9,7 +9,7 @@ import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
-import { InsetGroup, InsetRow, ReadOnlyRow, SegmentedControl, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { useBillTemplates } from '../bills/queries';
 import { bareFigure } from '../networth/debt-rows';
 import {
@@ -57,8 +57,38 @@ function figureChips(history: SpendHistory | null, line: BudgetLine | undefined,
   ].filter((chip) => chip.minor > 0);
 }
 
+/** The small Rp | % switch beside the figure: a two-option radio group, "Amount or share". */
+function UnitPill({ currency, mode, onChange }: { currency: string; mode: 'amount' | 'share'; onChange: (mode: 'amount' | 'share') => void }) {
+  const options = [
+    { key: 'amount' as const, label: currency === 'IDR' ? 'Rp' : currency },
+    { key: 'share' as const, label: '%' },
+  ];
+  return (
+    <span role="radiogroup" aria-label="Amount or share" className="ml-[8px] inline-flex shrink-0 rounded-[8px] bg-[var(--ph-fill)] p-[2px]" data-testid="unit-pill">
+      {options.map((option) => {
+        const on = option.key === mode;
+        return (
+          <button
+            key={option.key}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={option.label}
+            // Down, not click: the figure keeps the keyboard while the switch is made.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onChange(option.key)}
+            className={`ph-focus min-h-[28px] min-w-[34px] rounded-[6px] px-[9px] text-[12.5px] leading-[16px] font-semibold ${on ? 'bg-[var(--ph-surface)] text-[var(--ph-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.1)]' : 'text-[var(--ph-ink-3)]'}`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
 /**
- * One amount's fields: Amount or %, the figure, Every and its start, and anything the sheet adds under them (Just this
+ * One amount's fields: the figure with its Rp | % switch, Every and its start, and anything the sheet adds under them (Just this
  * month). Over the keyboard while the figure has it: the category's bills to copy from (each a full line), then the
  * three figures; on a desktop the same sit under the form.
  */
@@ -121,21 +151,12 @@ function AmountFields({
     onPick: () => setForm((was) => takeBill(was, bill, currency)),
   }));
 
+  // Rp | %, beside the figure (owner, 27 Nov 2026, mockup D s3/s4): the plan as an amount or a share. This month's own
+  // figure is always an amount, so it has none.
+  const pill = <UnitPill currency={currency} mode={mode} onChange={(next) => setForm((was) => switchMode(was, next, base, currency))} />;
+
   return (
     <>
-      {!thisMonthOnly && (
-        <div className="mb-[12px] w-full">
-          <SegmentedControl
-            label="Set as"
-            segments={[
-              { key: 'amount', label: 'Amount' },
-              { key: 'share', label: '%' },
-            ]}
-            value={mode}
-            onChange={(key) => setForm((was) => switchMode(was, key as 'amount' | 'share', base, currency))}
-          />
-        </div>
-      )}
       <InsetGroup>
         {sharing ? (
           <TextRow
@@ -145,6 +166,7 @@ function AmountFields({
             placeholder="%"
             inputMode="decimal"
             hint={shareHint(shareMinor, base, currency)}
+            trailing={pill}
             autoFocus
             onFocus={(e) => selectFigure(e.currentTarget)}
             onChange={(e) => {
@@ -155,9 +177,10 @@ function AmountFields({
         ) : (
           <TextRow
             key="cap"
-            label="Cap"
+            label="Amount"
             value={amount}
             placeholder="Amount"
+            trailing={thisMonthOnly ? undefined : pill}
             inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
             autoFocus
             onFocus={(e) => {
@@ -264,7 +287,7 @@ type Editing = { index: number; draft: CapForm; fromOne: boolean } | null;
 
 /**
  * The budget of one category: ✕ · its name · ✓. Budget amounts (owner, 27 Nov 2026, mockup D): a budget is a list of
- * amounts, each with its own Every. One amount is exactly the sheet it always was — Amount or %, the figure, Every,
+ * amounts, each with its own Every. One amount is the sheet it always was — the figure with its Rp | % switch, Every,
  * Just this month — with a small "＋ Add an amount" under it. Several are a list, each line "amount · Every …" opening
  * its own fields, then ＋ Add an amount, Just this month (one switch for the whole budget: this month's own total), and
  * This month with its average month under it.

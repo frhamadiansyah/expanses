@@ -93,11 +93,13 @@ describe('while her phone is on 0.5.12', () => {
 
     await update(h.dewi);
     await h.home.settle();
-    // R13: the two amounts, and the backfill under the budget's own id that her migration made, taken away.
-    expect((await runSharedBookRepairs(h.fandri.database, h.family)).budgetAmounts).toBe(3);
+    // R13: the two amounts. The first was made under the budget's own id, the id her migration backfilled it under: the
+    // two meet as one row, and nothing is deleted.
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).budgetAmounts).toBe(2);
     await h.home.settle();
     expect(await h.figures(h.dewi)).toEqual(await h.figures(h.fandri));
     expect((await h.figures(h.dewi))['2027-01']).toEqual({ month: 1_750_000, average: 500_000 });
+    expect(await h.dewi.database.db.values(sql`SELECT count(*), sum(id = budget_id) FROM budget_amounts`)).toEqual([[2, 1]]);
     expect(await skipsOf(h.dewi.database)).toEqual([]);
     expect(await projectBook(h.dewi.database, h.family)).toEqual(await projectBook(h.fandri.database, h.family));
     // Once per crossing; a later change goes at once.
@@ -136,5 +138,21 @@ describe('while her phone is on 0.5.12', () => {
     expect(await h.figures(h.fandri)).toEqual({ '2026-11': { month: 600_000, average: 600_000 }, '2027-01': { month: 600_000, average: 600_000 } });
     expect(await h.fandri.database.db.values(sql`SELECT count(*) FROM budget_amounts`)).toEqual([[0]]);
     expect(await skipsOf(h.fandri.database)).toEqual([]);
+
+    // She updates: her migration backfills her budget as its one amount, under the budget's own id. His phone holds no
+    // row for it and removed none itself, so R13 ends nothing: a delete of that id would be for good.
+    await update(h.dewi);
+    await h.home.settle();
+    const sent = (await runSharedBookRepairs(h.fandri.database, h.family)).budgetAmounts;
+    await h.home.settle();
+    expect(await h.fandri.database.db.values<[string]>(sql`SELECT entry_json FROM temp.seen_outbox`).then((rows) => rows.flatMap(([json]) => (JSON.parse(json) as { ops: { entity: string; op: string }[] }).ops).filter((op) => op.entity === 'budget_amount' && op.op === 'delete'))).toEqual([]);
+    expect(sent).not.toBeNull();
+    expect(await h.dewi.database.db.values(sql`SELECT count(*), sum(id = budget_id) FROM budget_amounts`)).toEqual([[1, 1]]);
+    expect(await h.figures(h.dewi)).toEqual(await h.figures(h.fandri));
+    // His next edit makes its first amount under the budget's own id: the very row she holds.
+    await saveBudgetAmounts(h.fandri.database, h.fam(h.fandri), { categoryAccountId: h.groceries, amounts: club }, '2026-11-15');
+    await h.home.settle();
+    expect(await h.dewi.database.db.values(sql`SELECT count(*), sum(id = budget_id) FROM budget_amounts`)).toEqual([[2, 1]]);
+    expect((await h.figures(h.dewi))['2027-01']).toEqual({ month: 1_750_000, average: 500_000 });
   });
 });

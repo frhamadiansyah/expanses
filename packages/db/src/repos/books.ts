@@ -477,7 +477,15 @@ export async function setBookBaseCurrency(database: Database, ws: WorkspaceConte
           startsOn: row.startsOn,
           startsIn: row.startsIn,
         });
-        if (rows.length === 1) {
+        const single = rows.length === 1 ? rows[0]! : null;
+        // One amount with no unit before it (a month, or every 2 or 6 months from a month): converted as typed, its
+        // schedule kept, and the columns before given its average month — never read back from them, which would take
+        // every 6 months for a month of its average.
+        if (single && !single.shareBasis && single.frequency !== 'daily' && single.frequency !== 'weekly' && !(single.frequency === 'months' && (single.everyN === 3 || single.everyN === 12))) {
+          const amountMinor = Math.max(1, into(single.amountMinor));
+          await tx.update(budgetAmounts).set({ amountMinor, updatedAt: now }).where(eq(budgetAmounts.id, single.id));
+          await tx.update(budgets).set({ amountMinor: Math.max(1, legacyOf([amountOf(single, amountMinor)]).amountMinor), updatedAt: now }).where(eq(budgets.id, cap.id));
+        } else if (rows.length === 1) {
           const row = rows[0]!;
           const columns = await legacyColumnsTx(tx, cap.id);
           const typed = columns ? (columns.unit?.amountAsSetMinor ?? columns.amountMinor) : 0;

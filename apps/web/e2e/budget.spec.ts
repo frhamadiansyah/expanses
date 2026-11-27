@@ -34,14 +34,14 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   // The row opens its cap: what was spent against it is a figure to use.
   await line.click();
   const sheet = page.getByRole('dialog', { name: 'Food & beverage' });
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('300.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('300.000');
   await expect(sheet.getByRole('button', { name: 'Spent so far, 500.000' })).toBeVisible();
 });
 
 test('every spending category can be budgeted from Plan › ＋ Add, capped or not', async ({ page }) => {
   await page.goto('/budget');
   const sheet = await openCapFromAdd(page, 'Personal care');
-  const field = sheet.getByLabel('Cap', { exact: true });
+  const field = sheet.getByLabel('Amount', { exact: true });
   await expect(field).toHaveValue('');
   await field.fill('400000');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
@@ -65,7 +65,7 @@ test('an override changes one month and leaves the next alone', async ({ page })
   await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 1.000.000');
   sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('1.000.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.000.000');
 });
 
 test('Remove budget takes the cap off, and the category is uncapped again', async ({ page }) => {
@@ -81,7 +81,7 @@ test('Remove budget takes the cap off, and the category is uncapped again', asyn
   const add = await openAddBudget(page);
   await expect(addRow(add, 'Transportation')).toContainText('—');
   await addRow(add, 'Transportation').click();
-  await expect(page.getByRole('dialog', { name: 'Transportation' }).getByLabel('Cap', { exact: true })).toHaveValue('');
+  await expect(page.getByRole('dialog', { name: 'Transportation' }).getByLabel('Amount', { exact: true })).toHaveValue('');
 });
 
 test('the plan divides a typed take-home, and a bonus month is that month alone', async ({ page }) => {

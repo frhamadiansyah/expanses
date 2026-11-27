@@ -15,7 +15,7 @@ test('a category that spent is a Set away from its cap, and the sheet opens read
   await page.goto('/budget');
   await page.getByTestId('uncapped-Personal care').click();
   const sheet = page.getByRole('dialog', { name: 'Personal care' });
-  const cap = sheet.getByLabel('Cap', { exact: true });
+  const cap = sheet.getByLabel('Amount', { exact: true });
   await expect(cap).toBeFocused();
   // Spent so far is offered; taking it fills the Cap row, monthly.
   await sheet.getByRole('button', { name: 'Spent so far, 85.000' }).click();
@@ -26,7 +26,7 @@ test('a category that spent is a Set away from its cap, and the sheet opens read
 
   // Opened again, the figure is selected: typing replaces it.
   await page.getByTestId('line-Personal care').click();
-  const again = page.getByRole('dialog', { name: 'Personal care' }).getByLabel('Cap', { exact: true });
+  const again = page.getByRole('dialog', { name: 'Personal care' }).getByLabel('Amount', { exact: true });
   await expect(again).toBeFocused();
   await page.keyboard.type('120000');
   await expect(again).toHaveValue('120.000');
@@ -48,7 +48,7 @@ test('Plan › ＋ Add sets caps one by one, counts a yearly one whole in its mo
 test('a cap of nothing keeps the budget sheet open with the refusal, and saves nothing', async ({ page }) => {
   await page.goto('/budget');
   const sheet = await openCapFromAdd(page, 'Transportation');
-  await sheet.getByLabel('Cap', { exact: true }).fill('0');
+  await sheet.getByLabel('Amount', { exact: true }).fill('0');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(sheet.getByRole('alert')).toContainText('A budget must be above zero');
   await expect(sheet).toBeVisible();

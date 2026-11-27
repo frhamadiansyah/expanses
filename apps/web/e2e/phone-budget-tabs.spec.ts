@@ -29,8 +29,8 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
   await expect(row).toContainText(' of 1.000.000');
   await row.tap();
   const sheet = page.getByRole('dialog', { name: 'Transportation' });
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('1.000.000');
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveAttribute('placeholder', 'Amount');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.000.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveAttribute('placeholder', 'Amount');
   await expect(sheet.getByLabel('Every')).toHaveValue('monthly');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
   // The figures to use ride over the keyboard while the Cap field has it.
@@ -47,7 +47,7 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
   await uncapped.tap();
   // An uncapped category has nothing to remove and nothing to change for one month.
   const fresh = page.getByRole('dialog', { name: 'Personal care' });
-  await expect(fresh.getByLabel('Cap', { exact: true })).toHaveValue('');
+  await expect(fresh.getByLabel('Amount', { exact: true })).toHaveValue('');
   await expect(fresh.getByRole('button', { name: 'Remove budget' })).toHaveCount(0);
   await expect(fresh.getByLabel('Just this month')).toHaveCount(0);
   // Opened from Set, the Every row stands above the strip too.

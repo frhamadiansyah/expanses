@@ -67,7 +67,7 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
 
   // The sheet opens on what was typed, the way it repeats.
   const again = await openCapOf(page, 'Pocket money');
-  await expect(again.getByLabel('Cap', { exact: true })).toHaveValue('100.000');
+  await expect(again.getByLabel('Amount', { exact: true })).toHaveValue('100.000');
   await expect(again.getByLabel('Every', { exact: true })).toHaveValue('weekly');
   await expect(again.getByLabel('Starts on')).toHaveCount(0);
   await shot(page, 'edit-sheet-weekly');

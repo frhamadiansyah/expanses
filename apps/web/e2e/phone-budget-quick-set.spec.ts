@@ -18,7 +18,7 @@ test('by thumb: an uncapped sub-category sits under its parent with Set, and its
   const child = page.getByTestId('uncapped-Ride hailing');
   await expect(child).toContainText('64.000 spent this month');
   await child.tap();
-  await expect(page.getByRole('dialog', { name: 'Ride hailing' }).getByLabel('Cap', { exact: true })).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Ride hailing' }).getByLabel('Amount', { exact: true })).toBeFocused();
 });
 
 test('by thumb: ＋ Add shows what a sub-category spent last month, and its sheet offers that figure', async ({ page }) => {
@@ -38,7 +38,7 @@ test('by thumb: ＋ Add shows what a sub-category spent last month, and its shee
   // The figures ride over the keyboard while the Cap field has it, and the Every row stands above them.
   await expectClearOfStrip(page, [sheet.getByLabel('Every')]);
   await page.getByRole('listbox', { name: 'Figures to use' }).getByRole('option', { name: 'Last month, 64.000' }).tap();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('64.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('64.000');
   await sheet.getByRole('button', { name: 'Save budget' }).tap();
   await expect(page.getByTestId('plan-budget-Ride hailing')).toContainText('64.000');
   await expect(page.getByTestId('plan-budget-Transportation')).toHaveCount(0);

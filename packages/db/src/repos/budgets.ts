@@ -338,7 +338,19 @@ async function writeLegacyTx(tx: Tx, ws: WorkspaceContext, id: string, legacy: L
   }
 }
 
-/** Writes one checked budget inside a transaction already open; its id back. */
+/** Whether this phone ended an amount under `id` in a shared book: an id that can never be made again there. */
+async function amountTombstonedTx(tx: Db, id: string): Promise<boolean> {
+  const rows = await tx.values(sql`SELECT 1 FROM sync_tombstones WHERE entity = 'budget_amount' AND id = ${id}`).catch(() => [] as unknown[][]);
+  return rows.length > 0;
+}
+
+/**
+ * Writes one checked budget inside a transaction already open; its id back.
+ *
+ * Accepted by design: two phones of a shared workspace editing the same budget's amounts at once each send their own
+ * rows, and the result is both phones' edits merged row by row (each field's later word wins; an amount one removed
+ * stays removed). Nothing is lost silently, but the budget may hold an amount from each until one of them tidies it.
+ */
 async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: string): Promise<string> {
   const { legacy } = checked;
   await assertPhonesCount(tx, ws, checked);
@@ -352,8 +364,16 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
   const stored = existing ? await storedAmountIds(tx, id) : [];
   // Only an id already stored for this budget is kept; any other (a budget read from the columns before) is a new row.
   const kept = new Set<string>();
+  // A budget with no amount stored here (a new one, or one read from the columns before) takes its own id for its
+  // first amount: the id listBudgets shows for it, and the one 0138 backfills on every other phone, so the two meet as
+  // one row rather than sitting side by side. Never an id a removal here has ended for good (a tombstone wins for ever).
+  const ownFree = stored.length === 0 && amountsTable && !(await amountTombstonedTx(tx, id));
   const ids = checked.amounts.map((amount, index) => {
     if (checked.fromLegacy && index === 0 && stored[0] !== undefined) return stored[0];
+    if (index === 0 && ownFree) {
+      kept.add(id);
+      return id;
+    }
     if (amount.id === null || !stored.includes(amount.id) || kept.has(amount.id)) return uuidv7();
     kept.add(amount.id);
     return amount.id;

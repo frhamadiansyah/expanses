@@ -162,7 +162,8 @@ export function amountOfLegacy(legacy: LegacyBudget): BudgetAmount {
 
 /** Whether two sets of the columns from before amounts are the same, field by field. */
 export function sameLegacy(a: LegacyBudget, b: LegacyBudget): boolean {
-  const unit = (u: LegacyBudget['unit']) => (u ? `${u.frequency}|${u.amountAsSetMinor}|${u.everyWeeks ?? ''}|${u.startsOn ?? ''}` : '');
+  // Every week is kept as no gap (NULL) by every build, but a gap of 1 says the same: the two are one setting.
+  const unit = (u: LegacyBudget['unit']) => (u ? `${u.frequency}|${u.amountAsSetMinor}|${u.everyWeeks && u.everyWeeks > 1 ? u.everyWeeks : ''}|${u.startsOn ?? ''}` : '');
   const share = (s: BudgetShare | null) => (s ? `${s.basis}|${s.bp}` : '');
   return a.amountMinor === b.amountMinor && unit(a.unit) === unit(b.unit) && share(a.share) === share(b.share);
 }

@@ -394,6 +394,26 @@ const MERGE_CHILDREN: ReadonlyMap<string, readonly { column: string; parent: str
   return out;
 })();
 
+/** The rows a merge drops with the other row (clashes.ts `drop`), by table: the column naming the parent, and its table. */
+const MERGE_DROPS: ReadonlyMap<string, readonly { column: string; parent: string }[]> = (() => {
+  const out = new Map<string, { column: string; parent: string }[]>();
+  for (const [name, rule] of Object.entries(CLASH_RULES)) {
+    if (rule.answer !== 'merge') continue;
+    const parent = name.slice(0, name.indexOf(':'));
+    for (const [table, column] of rule.drop ?? []) out.set(table, [...(out.get(table) ?? []), { column, parent }]);
+  }
+  return out;
+})();
+
+/** Whether a row of a dropped table names a parent that was merged into another: it went with that parent. */
+async function droppedWithParent(db: Db, table: string, values: Record<string, unknown>): Promise<boolean> {
+  for (const { column, parent } of MERGE_DROPS.get(table) ?? []) {
+    const value = values[column];
+    if (typeof value === 'string' && (await aliasOf(db, parent, pkText([value]))) !== pkText([value])) return true;
+  }
+  return false;
+}
+
 async function parentAlias(db: Db, parent: string, value: unknown): Promise<unknown> {
   if (typeof value !== 'string') return value;
   const target = await aliasOf(db, parent, pkText([value]));
@@ -458,6 +478,8 @@ async function applyOpNow(run: Run, op: SelfOp): Promise<void> {
   await throughAliases(run.tx, meta, values);
   for (const { column, parent } of MERGE_CHILDREN.get(op.t) ?? []) if (column in values) values[column] = await parentAlias(run.tx, parent, values[column]);
   const row = await readRow(run.tx, meta, key);
+  // A budget's amount whose budget was merged into another went with it (clashes.ts `drop`).
+  if (!row && (await droppedWithParent(run.tx, op.t, values))) return;
   if (!row) {
     const tomb = await tombstoneOf(run.tx, op.t, pk);
     if (tomb && !(op.i && later(run.hlc, tomb))) return; // rule 2
@@ -612,6 +634,7 @@ async function placeRow(run: Run, meta: TableMeta, key: unknown[], values: Recor
       await run.tx.run(sql`UPDATE self_aliases SET to_pk = ${pk} WHERE tbl = ${meta.table} AND to_pk = ${otherPk}`);
       const placed = await placeRow(run, meta, key, values, clocks);
       for (const [childTable, column] of clash.rule.children ?? []) await moveChildren(run, childTable, column, clash.other[0], key[0]);
+      for (const [childTable, column] of clash.rule.drop ?? []) await dropChildren(run, childTable, column, clash.other[0]);
       return placed;
     }
   }
@@ -629,6 +652,17 @@ async function noteDuplicateTx(db: Db, table: string, laterId: unknown, earlierI
   const payload = JSON.stringify({ table, other: earlierId });
   await db.run(sql`INSERT OR IGNORE INTO audit_log (id, workspace_id, action, entity, entity_id, payload_json, created_at)
     VALUES (${await stableId(laterId, 'linked:maybe-duplicate')}, ${workspaceId}, 'maybe_duplicate', 'linked', ${laterId}, ${payload}, ${at})`);
+}
+
+/** A merged row's rows that go with it (clashes.ts `drop`): removed here, their clocks with them, never sent. */
+async function dropChildren(run: Run, table: string, column: string, from: unknown): Promise<void> {
+  const meta = await tableMeta(run.tx, table);
+  if (!meta) return;
+  const children = await run.tx.values<unknown[]>(sql`SELECT ${sql.join(meta.keys.map(id), sql`, `)} FROM ${id(table)} WHERE ${id(column)} = ${from as string}`);
+  for (const childKey of children) {
+    await run.tx.run(sql`DELETE FROM ${id(table)} WHERE ${whereKey(meta, childKey)}`);
+    await run.tx.run(sql`DELETE FROM self_clocks WHERE tbl = ${table} AND pk = ${pkText(childKey)}`);
+  }
 }
 
 /** A merged row's children, moved onto the row it went into. Each lands as a row of its own, by the same rules. */

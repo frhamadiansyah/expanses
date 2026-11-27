@@ -74,15 +74,15 @@ export async function addCap(page: Page, input: CapInput) {
   if (input.thisMonthOnly) {
     const sheet = await openCapOf(page, input.option);
     await sheet.getByLabel('Just this month').check();
-    await sheet.getByLabel('Cap', { exact: true }).fill(input.amount);
+    await sheet.getByLabel('Amount', { exact: true }).fill(input.amount);
     await sheet.getByRole('button', { name: 'Save budget' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     return;
   }
   const sheet = await openCapFromAdd(page, input.option);
   // A budget set as a % opens on %; the figure here is an amount.
-  if ((await sheet.getByLabel('Share', { exact: true }).count()) > 0) await sheet.getByRole('radio', { name: 'Amount' }).click();
-  const field = sheet.getByLabel('Cap', { exact: true });
+  if ((await sheet.getByLabel('Share', { exact: true }).count()) > 0) await sheet.getByRole('radio', { name: 'Rp' }).click();
+  const field = sheet.getByLabel('Amount', { exact: true });
   if (input.typed) {
     await field.click();
     await field.clear();
@@ -108,11 +108,11 @@ export async function setBudget(page: Page, category: string, amount: string, th
   const figure = amount.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const sheet = await openCapOf(page, category);
   try {
-    await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue(figure, { timeout: 2500 });
+    await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue(figure, { timeout: 2500 });
   } catch {
     await page.keyboard.press('Escape');
     await page.reload();
-    await expect((await openCapOf(page, category)).getByLabel('Cap', { exact: true })).toHaveValue(figure);
+    await expect((await openCapOf(page, category)).getByLabel('Amount', { exact: true })).toHaveValue(figure);
   }
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

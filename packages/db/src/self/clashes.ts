@@ -18,7 +18,15 @@ import type { Db } from '../database';
  */
 
 export type ClashRule =
-  | { answer: 'merge'; children?: readonly (readonly [table: string, column: string])[] }
+  | {
+      answer: 'merge';
+      children?: readonly (readonly [table: string, column: string])[];
+      /**
+       * Rows that hang off the other row and go with it rather than move: a budget's amounts (0138). Moved, the kept
+       * budget would hold two sets of amounts and count both; the kept one's own amounts stand, as its other columns do.
+       */
+      drop?: readonly (readonly [table: string, column: string])[];
+    }
   | { answer: 'keep-both'; clear: string }
   | { answer: 'hold'; why: string };
 
@@ -30,6 +38,7 @@ export const CLASH_RULES: Readonly<Record<string, ClashRule>> = {
       ['budget_frequencies', 'budget_id'],
       ['budget_shares', 'budget_id'],
     ],
+    drop: [['budget_amounts', 'budget_id']],
   },
   'budget_overrides:budget_id,month': { answer: 'merge' },
   'merchant_mccs:workspace_id,pattern': { answer: 'merge' },

@@ -146,7 +146,7 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await sheet.getByLabel('Just this month').check();
   // An override is a month's figure: no Every, and the amount is monthly.
   await expect(sheet.getByLabel('Every')).toHaveCount(0);
-  await type(sheet.getByLabel('Cap', { exact: true }), '3000000');
+  await type(sheet.getByLabel('Amount', { exact: true }), '3000000');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await budgetTab(page, 'Plan');
@@ -156,9 +156,9 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   // The month's own figure, and the week it was planned in still behind it.
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).toBeChecked();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('3.000.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('3.000.000');
   await sheet.getByLabel('Just this month').uncheck();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('500.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('500.000');
   await expect(sheet.getByLabel('Every')).toHaveValue('weekly');
   await sheet.getByRole('button', { name: 'Close' }).click();
 
@@ -193,7 +193,7 @@ test('row 8 — five units, and the total is the sum of the converted lines', as
   // Each cap keeps what was typed and the unit it was typed in.
   for (const [option, figure, every] of [['— Groceries', '50.000', 'daily'], ['Education', '15.386.000', 'months-3'], ['Personal care', '2.400.000', 'yearly']] as const) {
     const sheet = await openCapOf(page, option);
-    await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue(figure);
+    await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue(figure);
     await expect(sheet.getByLabel('Every')).toHaveValue(every);
     await sheet.getByRole('button', { name: 'Close' }).click();
   }
@@ -218,7 +218,7 @@ test('row 9 — a workspace that reads in dollars types and converts in cents', 
   // Its average month, 43,33, to the whole dollar on Plan.
   await expect(page.getByTestId('caps-total')).toContainText('43,00');
   const again = await openCapOf(page, '— Groceries');
-  await expect(again.getByLabel('Cap', { exact: true })).toHaveValue('10,00');
+  await expect(again.getByLabel('Amount', { exact: true })).toHaveValue('10,00');
   await expect(again.getByLabel('Every')).toHaveValue('weekly');
 });
 test('row 10 — the month split into essential and lifestyle on the Budget page', async ({ page }) => {

@@ -34,7 +34,7 @@ async function setFromAdd(page: Page, category: string, amount: string) {
   await page.getByTestId('add-budget-open').tap();
   await page.getByRole('dialog', { name: 'Add a budget' }).getByTestId(`add-row-${category}`).tap();
   const sheet = page.getByRole('dialog', { name: category });
-  await sheet.getByLabel('Cap', { exact: true }).fill(amount);
+  await sheet.getByLabel('Amount', { exact: true }).fill(amount);
   await sheet.getByRole('button', { name: 'Save budget' }).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
@@ -140,8 +140,8 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   // A tap opens the budget sheet; the change counts from November on.
   await add.getByTestId('add-row-Groceries').tap();
   const sheet = page.getByRole('dialog', { name: 'Groceries' });
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('5.000.000');
-  await sheet.getByLabel('Cap', { exact: true }).fill('6000000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('5.000.000');
+  await sheet.getByLabel('Amount', { exact: true }).fill('6000000');
   // The figures over the keyboard hide no row: Every and Remove budget stand above them (owner, 27 Nov 2026).
   await expectClearOfStrip(page, [sheet.getByLabel('Every'), sheet.getByLabel('Just this month'), sheet.getByRole('button', { name: 'Remove budget' })]);
   await shot(page, 'cap-sheet-from-add');

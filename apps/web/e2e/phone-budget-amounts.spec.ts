@@ -60,7 +60,7 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await page.goto('/budget');
   await addCap(page, { option: CLUB, amount: '250000' });
   const one = await openCapOf(page, CLUB);
-  await expect(one.getByLabel('Cap', { exact: true })).toHaveValue('250.000');
+  await expect(one.getByLabel('Amount', { exact: true })).toHaveValue('250.000');
   await expect(one.getByLabel('Every', { exact: true })).toHaveValue('monthly');
   await expect(one.getByLabel('Just this month')).toBeVisible();
   await expect(one.getByTestId('add-amount')).toHaveText('＋ Add an amount');
@@ -74,14 +74,14 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await page.goto('/budget');
   const sheet = await openCapOf(page, CLUB);
   await sheet.getByTestId('add-amount').click();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('');
-  await sheet.getByLabel('Cap', { exact: true }).click();
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('');
+  await sheet.getByLabel('Amount', { exact: true }).click();
   await expect(suggestion(page, 'Swimming lessons')).toBeVisible();
   await expect(suggestion(page, 'Futsal')).toContainText('every 6 months');
   await expect(suggestion(page, 'Futsal')).toContainText('1.500.000');
   await shot(page, '4a-line-editor-bills');
   await suggestion(page, 'Futsal').click();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('1.500.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.500.000');
   await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('months-6');
   await expect(sheet.getByLabel('Starts in')).toHaveValue('2026-01');
   await expect(sheet.getByTestId('copied-from')).toHaveText('Copied from the Futsal bill');
@@ -116,7 +116,7 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await shot(page, '1b-sheet-two-amounts-january');
   // Adding another amount, Futsal is not offered: it is in a line already.
   await jan.getByTestId('add-amount').click();
-  await jan.getByLabel('Cap', { exact: true }).click();
+  await jan.getByLabel('Amount', { exact: true }).click();
   await expect(suggestion(page, 'Swimming lessons')).toBeVisible();
   await expect(suggestion(page, 'Futsal')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -136,7 +136,7 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await page.goto('/budget');
   const edit = await openCapOf(page, CLUB);
   await edit.getByTestId('amount-line-0').click();
-  await edit.getByLabel('Cap', { exact: true }).fill('300000');
+  await edit.getByLabel('Amount', { exact: true }).fill('300000');
   await edit.getByRole('button', { name: 'Keep this amount' }).click();
   await expect(edit.getByTestId('average-figure')).toHaveText('On average 550.000 a month');
   await edit.getByRole('button', { name: 'Save budget' }).click();

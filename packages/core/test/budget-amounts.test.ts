@@ -195,6 +195,10 @@ describe('the columns from before amounts, kept in step', () => {
       expect(sameLegacy(legacyOf([amountOfLegacy(legacyOf([shape]))]), legacyOf([shape]))).toBe(true);
     }
     expect(sameLegacy(legacyOf(club), legacyOf([monthly(500_000)]))).toBe(true);
+    // Every week is kept as no gap, and a gap of 1 says the same.
+    const week = { amountMinor: 433_333, unit: { frequency: 'weekly' as const, amountAsSetMinor: 100_000, everyWeeks: null, startsOn: null }, share: null };
+    expect(sameLegacy(week, { ...week, unit: { ...week.unit, everyWeeks: 1 } })).toBe(true);
+    expect(sameLegacy(week, { ...week, unit: { ...week.unit, everyWeeks: 2 } })).toBe(false);
     expect(sameLegacy(legacyOf(club), legacyOf([monthly(600_000)]))).toBe(false);
   });
 });

@@ -1,8 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isoDate } from '@expanses/core';
 import {
   type BudgetAmountInput,
   BudgetError,
+  createAccount,
+  createBook,
+  setBookBaseCurrency,
+  upsertRate,
   createDatabase,
   createWorkspace,
   inBook,
@@ -33,6 +38,11 @@ afterEach(() => {
   executor = undefined;
 });
 
+async function setupDbBook() {
+  current = await setupDb();
+  return current;
+}
+
 async function setup() {
   current = await setupDb();
   const { database } = current;
@@ -47,6 +57,25 @@ const club: [BudgetAmountInput, BudgetAmountInput] = [
   { amountMinor: 250_000, frequency: 'monthly' },
   { amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' },
 ];
+
+describe('a currency change', () => {
+  it('keeps an amount every 6 months on its months, converted as typed', async () => {
+    const { database, ws } = await setupDbBook();
+    const biz = await createBook(database, ws, { name: 'Business', kind: 'business', baseCurrency: 'IDR' });
+    const book = inBook(ws, biz);
+    const course = await createAccount(database, book, { name: 'Course', kind: 'expense', subtype: 'category', currency: null });
+    await saveBudgetAmounts(database, book, { categoryAccountId: course.id, amounts: [club[1]] }, '2026-11-15');
+    await upsertRate(database, { fromCurrency: 'IDR', toCurrency: 'SGD', onDate: isoDate(), rate: 0.000083, source: 'manual', sourceDate: isoDate() });
+    await setBookBaseCurrency(database, ws, biz, 'SGD');
+    const row = (await listBudgets(database, book, '2027-01')).find((r) => r.categoryAccountId === course.id)!;
+    // Rp 1.500.000 is S$124,50; due in January and July still, S$20,75 a month on average.
+    expect(row.amounts).toEqual([expect.objectContaining({ amountMinor: 12_450, frequency: 'months', every: 6, startsIn: '2026-01' })]);
+    expect(row.planMinor).toBe(12_450);
+    expect((await listBudgets(database, book, '2026-11')).find((r) => r.categoryAccountId === course.id)!.planMinor).toBe(0);
+    expect(row.averageMinor).toBe(2_075);
+    expect(await database.db.values(sql`SELECT amount_minor FROM budgets WHERE category_account_id = ${course.id}`)).toEqual([[2_075]]);
+  });
+});
 
 describe('a budget of several amounts', () => {
   it('reads each month as the amounts due in it, and its average month', async () => {
@@ -63,6 +92,12 @@ describe('a budget of several amounts', () => {
     expect(nov.frequency).toBe('monthly');
     expect(await database.db.values(sql`SELECT amount_minor FROM budgets`)).toEqual([[500_000]]);
     expect(await database.db.values(sql`SELECT count(*) FROM budget_frequencies`)).toEqual([[0]]);
+  });
+
+  it('makes a new budget’s first amount under the budget’s own id, as 0138 backfills it on every other phone', async () => {
+    const { database, ws, groceries } = await setup();
+    const budgetId = await saveBudgetAmounts(database, ws, { categoryAccountId: groceries, amounts: club }, '2026-11-15');
+    expect((await listBudgets(database, ws, '2026-11'))[0]!.amounts[0]!.id).toBe(budgetId);
   });
 
   it('keeps an amount’s id when it is edited, and drops the ones left out', async () => {

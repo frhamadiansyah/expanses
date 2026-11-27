@@ -12,7 +12,7 @@ test('a yearly line is typed at phone width, counted whole in its month and as a
   await page.getByTestId('add-budget-open').tap();
   await page.getByTestId('add-row-Groceries').tap();
   const sheet = page.getByRole('dialog', { name: 'Groceries' });
-  const field = sheet.getByLabel('Cap', { exact: true });
+  const field = sheet.getByLabel('Amount', { exact: true });
   await sheet.getByLabel('Every', { exact: true }).selectOption('yearly');
   await field.tap();
   await field.pressSequentially('2400000', { delay: 30 });
@@ -28,7 +28,7 @@ test('a yearly line is typed at phone width, counted whole in its month and as a
   await openDrawer(page, 'Household');
   await expect(page.getByTestId('line-Groceries')).toContainText(' of 2.400.000');
   await page.getByTestId('line-Groceries').tap();
-  await expect(page.getByRole('dialog', { name: 'Groceries' }).getByLabel('Cap', { exact: true })).toHaveValue('2.400.000');
+  await expect(page.getByRole('dialog', { name: 'Groceries' }).getByLabel('Amount', { exact: true })).toHaveValue('2.400.000');
   await expect(page.getByRole('dialog', { name: 'Groceries' }).getByLabel('Every')).toHaveValue('yearly');
   await page.keyboard.press('Escape');
 
