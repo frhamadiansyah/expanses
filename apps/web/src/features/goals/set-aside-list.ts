@@ -262,9 +262,10 @@ const SET_ASIDE_KINDS: readonly { key: string; label: string; short: string; sub
 export const setAsideKindOf = (subtype: string | undefined): string => SET_ASIDE_KINDS.find((kind) => subtype !== undefined && kind.subtypes.includes(subtype))?.key ?? 'other';
 
 /** The control's segments: All, then each kind the listed accounts have, in the kinds' order. */
-export function setAsideSegments(subtypes: readonly (string | undefined)[]): { key: string; label: string; short?: string }[] {
+export function setAsideSegments(subtypes: readonly (string | undefined)[]): { key: string; label: string }[] {
   const present = new Set(subtypes.map(setAsideKindOf));
-  return [{ key: 'all', label: 'All' }, ...SET_ASIDE_KINDS.filter((kind) => present.has(kind.key)).map(({ key, label, short }) => ({ key, label, short }))];
+  // The short names always, so a kind reads the same however many sit beside it (owner's mockup, 28 Nov).
+  return [{ key: 'all', label: 'All' }, ...SET_ASIDE_KINDS.filter((kind) => present.has(kind.key)).map(({ key, short }) => ({ key, label: short }))];
 }
 
 /**

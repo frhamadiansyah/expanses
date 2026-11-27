@@ -232,12 +232,12 @@ describe('currencySign', () => {
 });
 
 describe('Set aside by kind (owner, 28 Nov)', () => {
-  it('offers All and only the kinds the accounts have, in order, short names for the phone', () => {
+  it('offers All and only the kinds the accounts have, in order, by their short names', () => {
     expect(setAsideSegments(['cash', 'savings', 'emoney', 'savings'])).toEqual([
       { key: 'all', label: 'All' },
-      { key: 'savings', label: 'Saving accounts', short: 'Savings' },
-      { key: 'wallets', label: 'Digital wallets', short: 'E-wallets' },
-      { key: 'cash', label: 'Cash', short: 'Cash' },
+      { key: 'savings', label: 'Savings' },
+      { key: 'wallets', label: 'E-wallets' },
+      { key: 'cash', label: 'Cash' },
     ]);
     expect(setAsideKindOf('ewallet')).toBe('wallets');
     expect(setAsideKindOf(undefined)).toBe('other');
