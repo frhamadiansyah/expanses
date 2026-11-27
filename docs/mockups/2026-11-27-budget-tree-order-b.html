@@ -85,14 +85,15 @@
   .edge6 { position:absolute; top:0; bottom:0; width:0; border-left:2px dashed var(--o); z-index:2; }
   .mini6 { width:360px; background:#f2f2f7; border-radius:20px; padding:12px 13px 2px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
 </style></head><body>
-<h1>Budget tree B: parents fold, sub-categories line up with the parent's name</h1>
-<p class="sub">Follows the owner's pick of B (one list, parents as small grey headings), 27 Nov 2026. Two asks: "if close what does it look like?" and "i want the sub categories left align with the categories, now the sub categories is far too left". Same invented data and figures as the first tree mockup: November 2026, 4 days left, eight budgets across four parents.</p>
+<h1>Budget tree B: what is still open</h1>
+<p class="sub">Owner's decisions, 27 Nov 2026. What is decided is in the box below; the two sections under it are still open. Invented figures: November 2026, 4 days left, eight budgets across four parents.</p>
 
-<div class="rule"><b>Folding, one rule:</b> tap a parent's heading to fold its budgets away, tap again to open it. Folded, the heading carries the parent's own figures, worked from its budgets.
+<div class="rule"><b>Decided:</b>
 <ul>
-  <li><b>Spending:</b> "2.500.000 of 6.300.000" under the name, "3.800.000 left" on the right. Any budget inside that is over shows as an orange "1 over" under it. If the whole parent is over, the right side itself turns orange ("200.000 over").</li>
-  <li><b>Plan:</b> the sum, "6.300.000 a month", with "3 budgets" under the name. A year or a quarter counts as its average month, as the Budgets total already does. A budget inside another budget (Electricity token inside Utilities) is not added twice.</li>
-  <li><b>Remembered once, shared by both tabs (my pick):</b> Spending and Plan are the same tree in the same order. If Food &amp; beverage is folded on one tab, it is folded on the other, so the two lists still line up row for row when switching tabs. That is one thing to remember, not two. It stays as left on this phone until changed. Everything starts open.</li>
+  <li>Tree B: one list, with the parents as small grey headings.</li>
+  <li>Sub-category names line up with the parent's name (1b), with no elbow lines.</li>
+  <li>A tap on a parent folds or opens it. The fold is shared by Spending and Plan, and everything starts open.</li>
+  <li>The order is the category list's.</li>
 </ul></div>
 
 <template id="tabs"><div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></template>
@@ -103,124 +104,29 @@
   <div class="lg"><span class="dot" style="background:#3c3c43"></span><span class="n">Debt payments</span><span>2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--ess)"></span><span class="n">Goals</span><span>3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgets</span><span>10.350.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span>11.050.000</span></div></div>
   <div class="gh"><span>Budgets · 8</span><span class="act">＋ Add</span></div></template>
 
-<div class="place"><h2>1 · Alignment: before and after (one group)</h2><p class="q">Dashed orange: the edge where the parent's name starts, 48 px in (the row's 14 + the 24 px icon + a 10 px gap). Before, the sub-category names start 8 px left of it, behind an elbow. After, they start on it, with no elbow and no extra indent.</p><div class="row">
-  <div><p class="cap"><span class="n">1a</span>Before (B as first drawn)</p><p class="note">Sub-category names at 40 px with an elbow; Electricity token at 66 px, behind a second elbow.</p>
-    <div class="mini"><p class="legend"><i></i>parent name, 48 px in &nbsp; <i class="red"></i>sub-category names, 40 px in</p><div class="group" id="before"><span class="edge" style="left:48px"></span><span class="edge grey" style="left:40px"></span></div></div></div>
-  <div><p class="cap"><span class="n">1b</span>After <span class="pick">(my pick)</span></p><p class="note">Every sub-category name sits on the parent name's edge. Electricity token sits on the same edge too, with "Utilities ›" in grey just before its name (see 2).</p>
-    <div class="mini"><p class="legend"><i></i>one edge, 48 px in, for the parent and every sub-category</p><div class="group" id="after"><span class="edge" style="left:48px"></span></div></div></div>
-</div></div>
-
-<div class="place"><h2>2 · The deeper one: Electricity token under Utilities</h2><p class="q">With no deeper indent, a sub-category of a sub-category needs another cue. Two ways, same edge.</p><div class="row">
-  <div><p class="cap"><span class="n">2a</span>"Utilities ›" in grey, just before the name <span class="pick">(my pick)</span></p><p class="note">Reads as a path, top to bottom: "Utilities › Electricity token". The figures stay right under the name, as on every other row. (Put on the same line as the name, "Utilities › Electricity token" does not fit beside "100.000 left" and breaks mid-name, so the grey path sits just above it.)</p>
-    <div class="mini"><div class="group" id="deepA"></div></div></div>
-  <div><p class="cap"><span class="n">2b</span>"in Utilities" as a grey line under the name</p><p class="note">Also a third line, but between the name and its figures, so "500.000 of 600.000" is no longer right under the name as on every other row.</p>
-    <div class="mini"><div class="group" id="deepB"></div></div></div>
-</div></div>
-
-<div class="place"><h2>3 · Spending: all open, all folded, a mix</h2><p class="q">The chevron on a heading: ⌄ open, › folded. A folded heading is as tall as a budget row and holds the parent's figures. The Left to spend card does not change when parents fold.</p><div class="row">
-  <div><p class="cap"><span class="n">3a</span>All open</p><p class="note">As B, with the new alignment and a ⌄ on each heading.</p>
-    <div class="phone" style="height:1000px"><slot data-t="spendingTop"></slot><div class="group" id="sOpen"></div><slot data-t="tabs"></slot></div></div>
-  <div><p class="cap"><span class="n">3b</span>All folded</p><p class="note">Four rows, one per parent. Food &amp; beverage has room left but one budget inside is over: orange "1 over". Transport is over as a whole: its figure turns orange.</p>
-    <div class="phone" style="height:1000px"><slot data-t="spendingTop"></slot><div class="group new" id="sShut"></div><slot data-t="tabs"></slot></div></div>
-  <div><p class="cap"><span class="n">3c</span>A mix: Food &amp; beverage open, three folded</p><p class="note">Folding is kept per parent, so the list can hold just the budgets being watched this week.</p>
-    <div class="phone" style="height:1000px"><slot data-t="spendingTop"></slot><div class="group new" id="sMix"></div><slot data-t="tabs"></slot></div></div>
-</div></div>
-
-<div class="place"><h2>4 · Plan: the same three states</h2><p class="q">Folded is shared with Spending: 4c is what Plan shows after 3c's folding. A folded Plan heading sums its budgets as a month.</p><div class="row">
-  <div><p class="cap"><span class="n">4a</span>All open</p><p class="note">Figures as approved: "5.000.000 a month", "Last month 4.800.000".</p>
-    <div class="phone" style="height:1140px"><slot data-t="planTop"></slot><div class="group" id="pOpen"></div><slot data-t="tabs"></slot></div></div>
-  <div><p class="cap"><span class="n">4b</span>All folded</p><p class="note">Education: 3.000.000 a year counts as 250.000 a month, plus School catering's 800.000. Household: only Utilities' 1.500.000, since Electricity token is inside it.</p>
-    <div class="phone" style="height:1140px"><slot data-t="planTop"></slot><div class="group new" id="pShut"></div><slot data-t="tabs"></slot></div></div>
-  <div><p class="cap"><span class="n">4c</span>A mix: Food &amp; beverage open, three folded</p><p class="note">Same folding as 3c, so switching tabs keeps the same rows in the same places.</p>
-    <div class="phone" style="height:1140px"><slot data-t="planTop"></slot><div class="group new" id="pMix"></div><slot data-t="tabs"></slot></div></div>
-</div></div>
-
 <template id="markTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
   <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 4.450.000</div><div class="bar"><i style="width:57%;background:var(--up)"></i></div><div class="p"><span>Spent 5.900.000 of 10.350.000</span><span>4 days left</span></div></div><div class="gh"><span>Budgeted</span></div></template>
 
-<div class="place"><h2>5 · Instead of the words "left" and "over"</h2><p class="q">Owner: "do you have alternative icon to replace left and over?" Each phone is the same Spending list: tree B, the new alignment, the same eight budgets. Here School catering is exactly used up (800.000 of 800.000), so Left to spend reads 4.450.000. Cafe &amp; dessert and Fuel are over. Household and Transport are folded, to show a folded heading with each mark. Only the mark on the right changes; it is outlined in orange. Updated after the owner's note ("the tiny icon will be on the right side of the amount, and all amount even is minus, is same color"): in 5b to 5e every figure is in the same ink, "−" kept for over, and the icon or ring sits after the figure in its own column, just before the ›. Only the mark carries orange. 5a stays as today, for comparison. Every row keeps its accessible label as today ("Groceries, 3.750.000 left, 1.250.000 of 5.000.000"), so a screen reader still hears "left" or "over". A drawn mark also gets its own aria label: "left", "used up" or "over".</p>
+<div class="place"><h2>1 · Instead of the words "left" and "over"</h2><p class="q">Owner: "do you have alternative icon to replace left and over?" Each phone is the same Spending list: tree B, the new alignment, the same eight budgets. Here School catering is exactly used up (800.000 of 800.000), so Left to spend reads 4.450.000. Cafe &amp; dessert and Fuel are over. Household and Transport are folded, to show a folded heading with each mark (section 2 now drops the mark on folded headings). Only the mark on the right changes; it is outlined in orange. Updated after the owner's note ("the tiny icon will be on the right side of the amount, and all amount even is minus, is same color"): in 5b to 5e every figure is in the same ink, "−" kept for over, and the icon or ring sits after the figure in its own column, just before the ›. Only the mark carries orange. 5a stays as today, for comparison. Every row keeps its accessible label as today ("Groceries, 3.750.000 left, 1.250.000 of 5.000.000"), so a screen reader still hears "left" or "over". A drawn mark also gets its own aria label: "left", "used up" or "over".</p>
   <div class="row" id="marks1"></div>
   <div class="row" style="margin-top:22px" id="marks2"></div>
 </div>
 
-<div class="place" id="s6"><h2>6 · The proposal: two-line rows, the ring on line 1 after the figure</h2><p class="q">Owner's notes: "i like 5d tiny ring because it's one line with the amount"; each line in one font size and style ("line 1 the font size and style should be the same"); "in the sub categories &gt; replaced with the 5d ring, but keep it in the categories. so the amount still aligned"; and rows in the style of Cashflow's Against budget row. Sections 1 to 5 above stay as history; this section is the proposal. Same eight invented budgets as section 5 (School catering exactly used up; Cafe &amp; dessert over inside Food &amp; beverage; Transport over as a whole).</p>
+<div class="place" id="s6"><h2>2 · The proposal: two-line rows, the ring on line 1 after the figure</h2><p class="q">Owner's notes: "i like 5d tiny ring because it's one line with the amount"; each line in one font size and style ("line 1 the font size and style should be the same"); "in the sub categories &gt; replaced with the 5d ring, but keep it in the categories. so the amount still aligned"; and rows in the style of Cashflow's Against budget row. Same eight invented budgets as section 1 (School catering exactly used up; Cafe &amp; dessert over inside Food &amp; beverage; Transport over as a whole).</p>
 <div class="rule" style="margin-bottom:16px"><b>The row, as Cashflow draws it, without "left" / "over":</b>
 <ul>
   <li><b>Line 1:</b> the name, the figure, then the ring, all on one line: "Groceries … 3.750.000 ◔". Name and figure in one style: the row title's size, regular weight, ink. "−" for over (−50.000), same ink.</li>
   <li><b>Line 2:</b> "Spent 1.250.000" on the left, "25% of 5.000.000" on the right, both in one style: the grey subtitle. No bar under the row: the ring replaces it.</li>
   <li><b>One column on the far right</b>, 22 px wide, on line 1: a budget row's ring sits there (where the › was), level with the figure; a heading's › or ⌄ sits there too. So every figure ends on the same edge, open or folded (dashed orange line).</li>
   <li><b>No "Rp"</b> in the rows: it fits a phone better and matches the Budget page's rows today. Left to spend above keeps its "Rp".</li>
-  <li><b>Folded heading (my pick, b):</b> the parent's own two lines in the same two styles. Its ring sits on line 1 in the column, like every budget row; its › moves down to line 2 in the same column (see 6d). A budget over inside an under-budget parent gets one short orange line, "1 over: Cafe &amp; dessert".</li>
+  <li><b>Folded heading:</b> the parent's own two lines in the same two styles, name and figure, then Spent and its share, with its › on line 1 in the column. No ring and no "1 over" line (owner: "when All folded, no need '1 over: Cafe &amp; dessert' and tiny ring"). Over as a whole keeps its "−" (Transport −200.000), in the same ink.</li>
   <li><b>Open heading:</b> the plain grey name and ⌄, nothing else.</li>
 </ul></div>
   <div class="row" id="six1"></div>
-  <h3 style="font-size:15px;margin:26px 0 8px">6d · Where a folded heading's ring goes</h3>
-  <div class="row" id="six2"></div>
 </div>
 
 <script>
-const ICON = { edu:['🎓','#ede8fd'], food:['🍴','#fdeee6'], home:['🏠','#e3f4e8'], car:['🚗','#e8f0fe'] };
-const tree = [
-  { name:'Education', ic:'edu', kids:[
-    { name:'After school club', spent:0, cap:250000, plan:'3.000.000', unit:'a year', month:250000, grey:null },
-    { name:'School catering', spent:600000, cap:800000, plan:'800.000', unit:'a month', month:800000, grey:'Last month 760.000' } ] },
-  { name:'Food & beverage', ic:'food', kids:[
-    { name:'Cafe & dessert', spent:350000, cap:300000, plan:'300.000', unit:'a month', month:300000, grey:'Last month 410.000' },
-    { name:'Groceries', spent:1250000, cap:5000000, plan:'5.000.000', unit:'a month', month:5000000, grey:'Last month 4.800.000' },
-    { name:'Restaurants', spent:900000, cap:1000000, plan:'1.000.000', unit:'a month', month:1000000, grey:'Last month 950.000' } ] },
-  { name:'Household', ic:'home', kids:[
-    { name:'Utilities', spent:900000, cap:1500000, plan:'1.500.000', unit:'a month', month:1500000, grey:'Covers everything under it', kids:[
-      { name:'Electricity token', parent:'Utilities', spent:500000, cap:600000, plan:'600.000', unit:'a month', month:600000, grey:'Last month 580.000' } ] } ] },
-  { name:'Transport', ic:'car', kids:[
-    { name:'Fuel', spent:1700000, cap:1500000, plan:'1.500.000', unit:'a month', month:1500000, grey:'Last month 1.620.000' } ] },
-];
 const f = (n) => n.toLocaleString('id-ID');
-const icon = (ic) => `<span class="ic" style="background:${ICON[ic][1]}">${ICON[ic][0]}</span>`;
-const spendV = (b) => { const left = b.cap - b.spent; return left < 0 ? `<span class="v over">${f(-left)} over</span>` : `<span class="v">${f(left)} left</span>`; };
-const label = (b, deep) => deep === 'prefix' && b.parent ? `<span class="pre">${b.parent} ›</span>${b.name}` : b.name;
-const spendRow = (b, cls, deep) => `<div class="r ${cls}"><span class="n">${label(b, deep)}${deep === 'under' && b.parent ? `<span class="under">in ${b.parent}</span>` : ''}<small>${f(b.spent)} of ${f(b.cap)}</small></span>${spendV(b)}<span class="chev">›</span></div>`;
-const planRow = (b, cls, deep) => `<div class="r ${cls}"><span class="n">${label(b, deep)}${b.grey ? `<small>${b.grey}</small>` : ''}</span><span class="v">${b.plan}<small>${b.unit}</small></span><span class="chev">›</span></div>`;
-const heading = (p, open) => `<div class="r hd">${icon(p.ic)}<span class="n hn">${p.name}</span><span class="tog">${open ? '⌄' : '›'}</span></div>`;
-// A parent's budgets with nothing budgeted above them inside it: what its folded heading adds up.
-const outer = (p) => p.kids;
-const all = (list) => list.flatMap((k) => [k, ...(k.kids ? all(k.kids) : [])]);
-function shutSpend(p) {
-  const top = outer(p);
-  const spent = top.reduce((s, k) => s + k.spent, 0), cap = top.reduce((s, k) => s + k.cap, 0), left = cap - spent;
-  const overs = all(p.kids).filter((k) => k.spent > k.cap).length;
-  const right = left < 0 ? `<span class="v over">${f(-left)} over</span>` : `<span class="v">${f(left)} left${overs ? `<small class="over">${overs} over</small>` : ''}</span>`;
-  return `<div class="r hd shut newr">${icon(p.ic)}<span class="n hn">${p.name}<small>${f(spent)} of ${f(cap)}</small></span>${right}<span class="tog">›</span></div>`;
-}
-function shutPlan(p) {
-  const sum = outer(p).reduce((s, k) => s + k.month, 0);
-  const n = all(p.kids).length;
-  return `<div class="r hd shut newr">${icon(p.ic)}<span class="n hn">${p.name}<small>${n} budget${n === 1 ? '' : 's'}</small></span><span class="v">${f(sum)}<small>a month</small></span><span class="tog">›</span></div>`;
-}
-// Draws the list; `open` says which parents are open; `cls` is the child row's class (kid = aligned, old = B as first drawn).
-function list(row, shut, open, style = 'kid', deep = 'prefix') {
-  return tree.map((p) => {
-    if (!open(p)) return shut(p);
-    let html = heading(p, true);
-    const walk = (l, d) => l.forEach((k) => { html += row({ ...k, ...(d > 1 ? {} : { parent: undefined }) }, style === 'old' ? `old${d}` : 'kid', deep); if (k.kids) walk(k.kids.map((c) => ({ ...c, parent: k.name })), d + 1); });
-    walk(p.kids, 1);
-    return html;
-  }).join('');
-}
-const allOpen = () => true, noneOpen = () => false, onlyFood = (p) => p.name === 'Food & beverage';
-const one = (names) => ({ ...tree.find((p) => p.name === 'Household') });
-// 1: before / after, Household + Food & beverage open.
-const sample = [tree[1], tree[2]];
-const listOf = (parents, row, style, deep) => { const keep = tree; return parents.map((p) => { let h = heading(p, true); const walk = (l, d) => l.forEach((k) => { h += row(k, style === 'old' ? `old${d}` : 'kid', deep); if (k.kids) walk(k.kids.map((c) => ({ ...c, parent: k.name })), d + 1); }); walk(p.kids, 1); return h; }).join(''); };
-document.getElementById('before').insertAdjacentHTML('beforeend', listOf(sample, spendRow, 'old', 'none'));
-document.getElementById('after').insertAdjacentHTML('beforeend', listOf(sample, spendRow, 'kid', 'prefix'));
-document.getElementById('deepA').innerHTML = listOf([tree[2]], spendRow, 'kid', 'prefix');
-document.getElementById('deepB').innerHTML = listOf([tree[2]], spendRow, 'kid', 'under');
-document.getElementById('sOpen').innerHTML = list(spendRow, shutSpend, allOpen);
-document.getElementById('sShut').innerHTML = list(spendRow, shutSpend, noneOpen);
-document.getElementById('sMix').innerHTML = list(spendRow, shutSpend, onlyFood);
-document.getElementById('pOpen').innerHTML = list(planRow, shutPlan, allOpen);
-document.getElementById('pShut').innerHTML = list(planRow, shutPlan, noneOpen);
-document.getElementById('pMix').innerHTML = list(planRow, shutPlan, onlyFood);
 (() => {
   const ICON5 = { edu:['🎓','#ede8fd'], food:['🍴','#fdeee6'], home:['🏠','#e3f4e8'], car:['🚗','#e8f0fe'] };
   const ic5 = (k) => `<span class="ic" style="background:${ICON5[k][1]}">${ICON5[k][0]}</span>`;
@@ -271,13 +177,13 @@ document.getElementById('pMix').innerHTML = list(planRow, shutPlan, onlyFood);
   const key = (style) => `<p class="key">${[['left', 1250000, 5000000], ['used up', 800000, 800000], ['over', 350000, 300000]].map(([w, s, c]) => `${mark(style, s, c).right} = ${w}`).join(' &nbsp;·&nbsp; ')}</p>`;
   const col = (cap, note, style) => `<div><p class="cap">${cap}</p><p class="note tall">${note}</p><div class="phone" style="padding-bottom:18px"><slot data-t="markTop"></slot><div class="group">${list5(style)}</div></div>${key(style)}</div>`;
   document.getElementById('marks1').innerHTML = [
-    col('<span class="n">5a</span>Today: the words', '<b>Clear without learning:</b> yes, the clearest. <b>Cost:</b> the word takes about 40 px, so a long figure crowds the name. <b>Accessible:</b> already is.', 'a'),
-    col('<span class="n">5b</span>No word, the figure alone', '<b>Clear without the word:</b> partly. "3.750.000" alone can read as spent, not left; with no mark and every figure in ink, over rests on the "−" alone. <b>Accessible:</b> the "−" does not depend on colour; a screen reader relies on the row label.', 'b'),
-    col('<span class="n">5c</span>A small icon after the figure', '<b>Clear without the word:</b> the warning triangle is. The open circle (left) and the check circle (used up) have to be learned, and they say nothing about how much is used. <b>Accessible:</b> each icon labelled "left", "used up", "over".', 'c'),
+    col('<span class="n">1a</span>Today: the words', '<b>Clear without learning:</b> yes, the clearest. <b>Cost:</b> the word takes about 40 px, so a long figure crowds the name. <b>Accessible:</b> already is.', 'a'),
+    col('<span class="n">1b</span>No word, the figure alone', '<b>Clear without the word:</b> partly. "3.750.000" alone can read as spent, not left; with no mark and every figure in ink, over rests on the "−" alone. <b>Accessible:</b> the "−" does not depend on colour; a screen reader relies on the row label.', 'b'),
+    col('<span class="n">1c</span>A small icon after the figure', '<b>Clear without the word:</b> the warning triangle is. The open circle (left) and the check circle (used up) have to be learned, and they say nothing about how much is used. <b>Accessible:</b> each icon labelled "left", "used up", "over".', 'c'),
   ].join('');
   document.getElementById('marks2').innerHTML = [
-    col('<span class="n">5d</span>A tiny ring showing how much is used <span class="pick">(my pick)</span>', '<b>Clear without the word:</b> yes. The ring shows the share used at a glance, so the figure reads as what remains. Full green = used up; full orange with "!", and a "−" before the figure = over. The Cashflow gauge\'s shape, made small. <b>Accessible:</b> the ring is labelled "left", "used up" or "over", on top of the row label.', 'd'),
-    col('<span class="n">5e</span>A thin bar under the name', '<b>Clear without the word:</b> yes, the clearest picture of use, as Cashflow\'s Against budget rows draw it. But every row grows a bar, so the list gets taller and busier. <b>Accessible:</b> the bar is decorative; the row label carries the words.', 'e'),
+    col('<span class="n">1d</span>A tiny ring showing how much is used <span class="pick">(my pick)</span>', '<b>Clear without the word:</b> yes. The ring shows the share used at a glance, so the figure reads as what remains. Full green = used up; full orange with "!", and a "−" before the figure = over. The Cashflow gauge\'s shape, made small. <b>Accessible:</b> the ring is labelled "left", "used up" or "over", on top of the row label.', 'd'),
+    col('<span class="n">1e</span>A thin bar under the name', '<b>Clear without the word:</b> yes, the clearest picture of use, as Cashflow\'s Against budget rows draw it. But every row grows a bar, so the list gets taller and busier. <b>Accessible:</b> the bar is decorative; the row label carries the words.', 'e'),
   ].join('');
 })();
 (() => {
@@ -298,16 +204,11 @@ document.getElementById('pMix').innerHTML = list(planRow, shutPlan, onlyFood);
   const sl = (inner = '', tog = false) => `<span class="sl${tog ? ' tog6' : ''}">${inner}</span>`;
   const kid = (k) => `<div class="r6 kid"><div class="body"><div class="txt">${k.parent ? `<div class="pre6">${k.parent} ›</div>` : ''}<div class="l1"><span class="nm">${k.name}</span><span class="fg">${figOf(k.spent, k.cap)}</span>${sl(ring(k.spent / k.cap, k.spent > k.cap))}</div><div class="l2"><span>Spent ${f(k.spent)}</span><span>${pct(k.spent, k.cap)}% of ${f(k.cap)}</span>${sl()}</div></div></div></div>`;
   const openHead = (p) => `<div class="r6 hd open"><div class="body">${ic(p.ic)}<div class="txt"><div class="l1"><span class="nm hn6">${p.name}</span><span></span>${sl('⌄', true)}</div></div></div></div>`;
-  // (a): ring on line 2 before the share, › on line 1. (b): ring on line 1 in the column, › on line 2 in the same column.
-  function folded(p, way = 'b') {
+  // A folded heading: the parent's two lines, its › on line 1 in the column; no ring, no "1 over" (owner, 27 Nov 2026).
+  function folded(p) {
     const top = p.outer ? p.kids.slice(0, p.outer) : p.kids;
     const spent = top.reduce((t, k) => t + k.spent, 0), cap = top.reduce((t, k) => t + k.cap, 0);
-    const overs = p.kids.filter((k) => k.spent > k.cap), whole = spent > cap;
-    const r = (size) => ring(spent / cap, whole, size);
-    const l1 = `<div class="l1"><span class="nm">${p.name}</span><span class="fg">${figOf(spent, cap)}</span>${way === 'b' ? sl(r(18)) : sl('›', true)}</div>`;
-    const l2 = `<div class="l2"><span>Spent ${f(spent)}</span>${way === 'a' ? `<span class="pc">${r(14)}${pct(spent, cap)}% of ${f(cap)}</span>${sl()}` : `<span>${pct(spent, cap)}% of ${f(cap)}</span>${sl('›', true)}`}</div>`;
-    const l3 = overs.length && !whole ? `<div class="l3 o1">${overs.length} over: ${overs.map((k) => k.name).join(', ')}</div>` : '';
-    return `<div class="r6 hd"><div class="body">${ic(p.ic)}<div class="txt">${l1}${l2}${l3}</div></div></div>`;
+    return `<div class="r6 hd"><div class="body">${ic(p.ic)}<div class="txt"><div class="l1"><span class="nm">${p.name}</span><span class="fg">${figOf(spent, cap)}</span>${sl('›', true)}</div><div class="l2"><span>Spent ${f(spent)}</span><span>${pct(spent, cap)}% of ${f(cap)}</span>${sl()}</div></div></div></div>`;
   }
   // The figures' right edge: group width 334 − 12 padding − 22 column − 8 gap.
   const edge = '<span class="edge6" style="left:292px"></span>';
@@ -315,14 +216,9 @@ document.getElementById('pMix').innerHTML = list(planRow, shutPlan, onlyFood);
   const phone = (open) => `<div class="phone" style="padding-bottom:18px"><slot data-t="markTop"></slot><div class="g6">${edge}${list(open)}</div></div>`;
   const col = (cap, note, body) => `<div><p class="cap">${cap}</p><p class="note">${note}</p>${body}</div>`;
   document.getElementById('six1').innerHTML = [
-    col('<span class="n">6a</span>All open <span class="pick">(the proposal)</span>', 'Every budget row reads as one line: name, figure, ring. Spent and its share under it in one grey style. Headings: grey name and ⌄ in the same column.', phone(() => true)),
-    col('<span class="n">6b</span>All folded', 'Each heading: the parent\'s own two lines, its ring on line 1 like a budget row, › on line 2. Food &amp; beverage: "1 over: Cafe &amp; dessert" in orange. Transport: "−200.000" and an orange ring with "!".', phone(() => false)),
-    col('<span class="n">6c</span>Food &amp; beverage open, three folded', 'The open heading is a plain name and ⌄; its three rows carry the rings. Folded and open figures end on the same edge, and every ring sits level with its figure.', phone((p) => p.name === 'Food & beverage')),
-  ].join('');
-  const mini = (way) => `<div class="mini6"><div class="g6">${edge}${folded(tree[0], way)}${folded(tree[3], way)}${openHead(tree[1])}${kid(tree[1].kids[1])}</div></div>`;
-  document.getElementById('six2').innerHTML = [
-    col('(a) Ring on line 2, before the share; › on line 1', 'The figure stays on the edge and › stays on line 1, but the heading\'s ring is small and on another line than its figure, unlike every budget row.', mini('a')),
-    col('(b) Ring on line 1 in the column; › on line 2 <span class="pick">(my pick)</span>', 'Line 1 reads the same on every row, figure then ring, as the owner likes in 5d. The figure stays on the edge. The › below, with the parent\'s icon, still says it opens.', mini('b')),
+    col('<span class="n">2a</span>All open <span class="pick">(the proposal)</span>', 'Every budget row reads as one line: name, figure, ring. Spent and its share under it in one grey style. Headings: grey name and ⌄ in the same column.', phone(() => true)),
+    col('<span class="n">2b</span>All folded', 'Each heading: the parent\'s own two lines and its ›, nothing else. Transport is over as a whole: "−200.000", same ink.', phone(() => false)),
+    col('<span class="n">2c</span>Food &amp; beverage open, three folded', 'The open heading is a plain name and ⌄; its three rows carry the rings. The folded headings carry no ring. Folded and open figures end on the same edge.', phone((p) => p.name === 'Food & beverage')),
   ].join('');
 })();
 for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
