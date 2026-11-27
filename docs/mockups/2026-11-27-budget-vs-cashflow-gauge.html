@@ -29,6 +29,8 @@
   .lines { background:#fff; border-radius:14px; padding:12px 16px; font-size:13.5px; line-height:1.5; max-width:1400px; margin:16px 0 14px; }
   .lines ol, .lines ul { margin:0; padding-left:20px; } .lines li + li { margin-top:4px; } .arrow { color:#a05a00; font-weight:600; }
   .plain { background:#fff6e8; border:1.5px solid var(--o); border-radius:12px; padding:9px 13px; font-size:14px; margin:0 0 14px; max-width:1400px; }
+  .crop2x { display:block; width:727px; max-width:100%; border-radius:14px; box-shadow:0 6px 18px rgba(0,0,0,.12); background:#fff; }
+  .cropwrap { position:relative; display:inline-block; }
 </style></head><body>
 <h1>Budget page vs Cashflow's budget gauge, from real captures</h1>
 <p class="sub">Owner, 27 Nov 2026: "budget in spending tab own page vs budget in cashflow page (with gauge), show side by side in mock up what's the difference from real capture". Both screens below are the real app (production build, phone size), captured on 27 Nov 2026 with the same invented data by <code>apps/web/e2e/phone-zz-budget-vs-gauge-shots.spec.ts</code>.<br>
@@ -129,4 +131,24 @@ The headline figures agree: left 4.700.000, budgeted 8.500.000, spent 3.800.000,
 </table>
 </div>
 
+
+<div class="place"><h2>5 · Row style, before and after (proposal)</h2><p class="q">The Against budget rows on Cashflow, as the owner asks. Both are real captures from the app with the same invented data, after the numbers fix. "After" was taken with a temporary change to CategoryLines.tsx that was undone right after; nothing is built. Orange: the three changes.</p>
+<div class="twin">
+  <div><p class="cap"><span class="n">c″</span>Before: today, after the numbers fix (real)</p><p class="note">The figure is bold, and the whole of "Rp 200.000 over" and "113% of Rp 1.500.000" turn red when over. A coloured square leads each row.</p>
+    <div class="shot" style="height:630px"><img src="2026-11-27-budget-vs-gauge-shots/c2-after.png" alt="Cashflow rows before"><span class="box" style="left:194px;top:426px;width:116px;height:22px"></span><span class="box" style="left:194px;top:493px;width:116px;height:22px"></span><span class="c" style="left:318px;top:437px">1</span><span class="box" style="left:172px;top:449px;width:138px;height:20px"></span><span class="c" style="left:318px;top:470px">2</span><span class="box" style="left:22px;top:426px;width:26px;height:170px"></span><span class="c" style="left:18px;top:610px">3</span></div></div>
+  <div><p class="cap"><span class="n">c‴</span>After: the proposed row style (real capture of a trial)</p><p class="note">"Rp 200.000 over" and "Rp 3.750.000 left" are in the name's own style. "113% of Rp 1.500.000" stays grey. No square: line 2 and the bar start at the name's edge.</p>
+    <div class="shot" style="height:630px"><img src="2026-11-27-budget-vs-gauge-shots/c2-row-style-after.png" alt="Cashflow rows after"><span class="box" style="left:194px;top:426px;width:116px;height:22px"></span><span class="box" style="left:194px;top:493px;width:116px;height:22px"></span><span class="c" style="left:318px;top:437px">1</span><span class="box" style="left:172px;top:449px;width:138px;height:20px"></span><span class="c" style="left:318px;top:470px">2</span><span class="box" style="left:29px;top:426px;width:0;height:180px;border-width:0 0 0 2px;border-style:dashed;border-radius:0"></span><span class="c" style="left:29px;top:616px">3</span></div></div>
+</div>
+<h3 style="font-size:15px;margin:22px 0 8px">Two rows at 2×: Transportation (over) and Household (under)</h3>
+<p class="cap" style="margin-top:6px">Before</p>
+<div class="cropwrap"><img class="crop2x" src="2026-11-27-budget-vs-gauge-shots/c2-rows-before-2x.png" alt="Two rows before, 2x"><span class="box" style="left:375px;top:26px;width:252px;height:36px"></span><span class="box" style="left:375px;top:171px;width:252px;height:36px"></span><span class="c" style="left:640px;top:14px">1</span><span class="box" style="left:340px;top:70px;width:287px;height:34px"></span><span class="c" style="left:640px;top:87px">2</span><span class="box" style="left:14px;top:26px;width:40px;height:240px"></span><span class="c" style="left:34px;top:280px">3</span></div>
+<p class="cap" style="margin-top:16px">After</p>
+<div class="cropwrap"><img class="crop2x" src="2026-11-27-budget-vs-gauge-shots/c2-rows-after-2x.png" alt="Two rows after, 2x"><span class="box" style="left:375px;top:26px;width:252px;height:36px"></span><span class="box" style="left:375px;top:171px;width:252px;height:36px"></span><span class="c" style="left:640px;top:14px">1</span><span class="box" style="left:340px;top:70px;width:287px;height:34px"></span><span class="c" style="left:640px;top:87px">2</span><span class="box" style="left:23px;top:20px;width:0;height:255px;border-width:0 0 0 2px;border-style:dashed;border-radius:0"></span><span class="c" style="left:23px;top:282px">3</span></div>
+<div class="lines"><ol>
+  <li><b>Line 1, figure and word:</b> "<b>Rp 200.000</b> over" in red, the figure bold <span class="arrow">→</span> "Rp 200.000 over" in the name's style (the same size and weight, ink). The same for "Rp 3.750.000 left". The words "left" and "over" stay.</li>
+  <li><b>Line 2, the share:</b> "113% of Rp 1.500.000" in bold red when over <span class="arrow">→</span> grey, in the same subtitle style as "Spent Rp 1.700.000".</li>
+  <li><b>The coloured square:</b> removed. Line 2 and the bar lose their 22 px indent and start at the name's left edge.</li>
+</ol></div>
+<div class="lines" style="margin-top:0"><b>Unchanged:</b> the bar under each row and its colours (red when over), the gauge and its figures, the ›, the order of the rows, and every figure.</div>
+</div>
 </body></html>

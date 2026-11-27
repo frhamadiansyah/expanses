@@ -12,7 +12,8 @@ import { setBudget } from './budget';
  */
 test.skip(!process.env.MOCK_SHOTS, 'screenshots for a mockup, run by hand');
 
-const out = fileURLToPath(new URL('../../../docs/mockups/2026-11-27-budget-vs-gauge-shots/', import.meta.url));
+// MOCK_SHOTS_OUT (a folder, ending in /) sends the shots elsewhere, so a later run does not overwrite the study's captures.
+const out = process.env.MOCK_SHOTS_OUT ?? fileURLToPath(new URL('../../../docs/mockups/2026-11-27-budget-vs-gauge-shots/', import.meta.url));
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
