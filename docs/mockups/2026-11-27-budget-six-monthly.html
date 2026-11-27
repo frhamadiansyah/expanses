@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Six-monthly budget</title><style>
   :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --tint:#007aff; --track:#e5e5ea; --aside:#2f6fdb; }
   * { box-sizing:border-box; }
-  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  body { margin:0; padding:20px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
   h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 14px; max-width:1450px; line-height:1.5; }
   h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1450px; line-height:1.45; }
   .today { background:#fff; border-radius:14px; padding:12px 16px; margin:0 0 20px; max-width:1450px; font-size:13.5px; line-height:1.5; }
@@ -39,9 +39,77 @@
   .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; } .sh b { font-size:17px; } .sh .x, .sh .ok { width:30px; height:30px; border-radius:50%; background:#e4e4e9; display:flex; align-items:center; justify-content:center; font-size:13px; } .sh .ok { background:#1c1c1e; color:#fff; }
   .list { background:#fff; border-radius:12px; overflow:hidden; } .list div { padding:9px 14px; font-size:14.5px; display:flex; justify-content:space-between; } .list div + div { border-top:.5px solid var(--hair); } .list .on { color:var(--tint); font-weight:600; }
   .foot { font-size:12px; color:var(--ink3); margin:-4px 8px 12px; line-height:1.4; }
+
+  /* D · the bills decide: the rules of that mockup, kept to its own section. */
+  :root { --o:#ff9500; --ess:#2f6fdb; }
+  #billsD h2 { font-size:17px; margin:0 0 4px; }
+  #billsD .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1400px; line-height:1.45; }
+  #billsD .rule { background:#fff6e8; border:1.5px solid var(--o); border-radius:14px; padding:12px 16px; max-width:1400px; font-size:14px; line-height:1.5; margin:0 0 20px; }
+  #billsD .rule ul { margin:4px 0 0; padding-left:18px; font-size:13.5px; }
+  #billsD .place { background:#dcdce2; border-radius:22px; padding:14px; margin-bottom:24px; }
+  #billsD .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  #billsD .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; }
+  #billsD .cap .n { display:inline-block; min-width:22px; height:22px; border-radius:6px; background:#1c1c1e; color:#fff; text-align:center; line-height:22px; font-size:12px; margin-right:6px; padding:0 5px; }
+  #billsD .pick { color:#a05a00; font-weight:600; }
+  #billsD .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:340px; min-height:70px; }
+  #billsD .phone { position:relative; width:340px; background:#f2f2f7; border-radius:32px; padding:16px 13px 20px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  #billsD .head { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 10px; }
+  #billsD .head h3 { font-size:27px; margin:0; }
+  #billsD .icons i { width:34px; height:34px; border-radius:50%; background:#fff; display:inline-flex; align-items:center; justify-content:center; font-style:normal; }
+  #billsD .month { display:flex; justify-content:space-between; align-items:center; margin:0 4px 12px; }
+  #billsD .month b { background:#e9e9ee; border-radius:16px; padding:6px 14px; font-weight:500; font-size:14.5px; }
+  #billsD .month span { font-size:18px; color:var(--ink2); }
+  #billsD .seg { display:flex; background:#e4e4e9; border-radius:10px; padding:2px; margin-bottom:12px; }
+  #billsD .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:600; color:#6e6e73; border-radius:8px; }
+  #billsD .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  #billsD .panel { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:12px; }
+  #billsD .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); }
+  #billsD .fig { font-size:26px; font-weight:700; letter-spacing:-.02em; margin:2px 0 8px; }
+  #billsD .fig.over { color:var(--warn); }
+  #billsD .fig .chev { color:#c6c6c8; font-size:18px; font-weight:400; }
+  #billsD .bar { height:6px; border-radius:3px; background:var(--track); overflow:hidden; margin:6px 0 4px; }
+  #billsD .bar i { display:block; height:100%; }
+  #billsD .sbar { height:8px; border-radius:4px; background:var(--track); display:flex; gap:2px; overflow:hidden; margin-bottom:8px; }
+  #billsD .sbar i { display:block; height:100%; }
+  #billsD .p { font-size:13px; color:var(--ink3); display:flex; justify-content:space-between; gap:8px; }
+  #billsD .lg { display:flex; align-items:center; gap:8px; font-size:14px; padding:5px 0; }
+  #billsD .lg + .lg { border-top:.5px solid var(--hair); }
+  #billsD .lg .n { flex:1; }
+  #billsD .dot { width:8px; height:8px; border-radius:50%; }
+  #billsD .gh { font-size:12px; color:var(--ink3); text-transform:uppercase; letter-spacing:.04em; margin:6px 6px 6px; display:flex; justify-content:space-between; align-items:center; }
+  #billsD .gh .act { text-transform:none; letter-spacing:0; color:var(--tint); font-size:14px; }
+  #billsD .group { position:relative; background:#fff; border-radius:16px; overflow:hidden; margin-bottom:10px; }
+  #billsD .r { position:relative; display:flex; align-items:center; gap:8px; padding:8px 12px; min-height:50px; font-size:15px; }
+  #billsD .r + .r { border-top:.5px solid var(--hair); }
+  #billsD .r.kid { padding-left:44px; }
+  #billsD .r.hd { min-height:38px; padding-top:7px; padding-bottom:6px; }
+  #billsD .r.hd .hn { font-weight:600; font-size:13px; color:var(--ink3); }
+  #billsD .tog { color:#aeaeb2; font-size:13px; width:14px; text-align:center; flex-shrink:0; }
+  #billsD .ic { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; }
+  #billsD .r .n { flex:1; min-width:0; }
+  #billsD .r .n small { display:block; font-size:12px; color:var(--ink3); line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #billsD .r .n small.wrap { white-space:normal; }
+  #billsD .r .v { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; font-size:14.5px; }
+  #billsD .r .v small { display:block; font-size:12px; color:var(--ink3); }
+  #billsD .chev { color:#c6c6c8; font-size:17px; }
+  #billsD .over { color:var(--warn); }
+  #billsD .dim { color:var(--ink3); }
+  #billsD .newr { outline:2px solid var(--o); outline-offset:-2px; border-radius:10px; }
+  #billsD .newb { outline:2px solid var(--o); outline-offset:2px; border-radius:12px; }
+  #billsD .scrim { position:absolute; inset:0; background:rgba(0,0,0,.3); }
+  #billsD .sheet { position:absolute; left:0; right:0; bottom:0; background:#f2f2f7; border-radius:22px 22px 0 0; padding:10px 13px 20px; box-shadow:0 -6px 20px rgba(0,0,0,.14); }
+  #billsD .sh { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  #billsD .sh b { font-size:17px; }
+  #billsD .sh .x, #billsD .sh .ok { width:30px; height:30px; border-radius:50%; background:#e4e4e9; display:flex; align-items:center; justify-content:center; font-size:13px; }
+  #billsD .sh .ok { background:#1c1c1e; color:#fff; }
+  #billsD .foot { font-size:12px; color:var(--ink3); margin:-4px 8px 12px; line-height:1.4; }
+  #billsD .edges { background:#fff; border-radius:14px; padding:12px 16px; font-size:13.5px; line-height:1.5; max-width:1400px; }
+  #billsD .edges dt { font-weight:700; margin-top:8px; }
+  #billsD .edges dt:first-child { margin-top:0; }
+  #billsD .edges dd { margin:2px 0 0; color:#333; }
 </style></head><body>
 <h1>A budget for something paid twice a year</h1>
-<p class="sub">Owner, 27 Nov 2026: "for the yearly budget, for instance, 1500000 (every 6 months) for after school categories, already paid by july 2026, next pay is january 2027. but now in budget nov 2026, it still say we have 250000 left (like the budget not used), how do you deal with it". Invented figures. After school club: 1.500.000 paid 8 Jul 2026, next due January 2027. The other budgets (Groceries 5.000.000, Restaurants 1.000.000, School catering 800.000 a month) are only there so the month's totals read true.</p>
+<p class="sub">Owner, 27 Nov 2026: "for the yearly budget, for instance, 1500000 (every 6 months) for after school categories, already paid by july 2026, next pay is january 2027. but now in budget nov 2026, it still say we have 250000 left (like the budget not used), how do you deal with it". Invented figures. After school club: 1.500.000 paid 8 Jul 2026, next due January 2027. The other budgets (Groceries 5.000.000, Restaurants 1.000.000, School catering 800.000 a month) are only there so the month's totals read true. Section D, at the end, is the owner's real case (Futsal every 6 months and Swimming lessons every month) with a different answer: the bills decide the budget.</p>
 
 <div class="today"><b>How the app handles it today (read from the code):</b>
 <ul>
@@ -137,5 +205,103 @@ document.getElementById('optC').innerHTML = [
   col('<span class="n">C3</span>January 2027 (as on 15 Jan)', 'Paid on 8 Jan from the 1.500.000 set aside; the bar starts again towards July.', phone({ m:'jan', asc: ascC('Paid 8 Jan · next Jul 2027', '250.000', 'of 1.500.000 set aside', 17), budget: 6800000, spent: base('jan'), extra: aside() })),
 ].join('');
 for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
+</script>
+<div id="billsD">
+<h2 style="font-size:19px;margin:6px 0 6px">D · The bills decide (real case)</h2>
+<p class="sub">Owner, 27 Nov 2026, on Education › After school club: "what is your solution?" Invented figures. The category has two recurring bills: <b>Futsal</b>, 1.500.000 every 6 months, out in January and July (paid 8 Jul 2026, next January 2027), and <b>Swimming lessons</b>, 250.000 every month. Other budgets on the page (School catering 800.000, Groceries 5.000.000, Restaurants 1.000.000 a month) are there so the month's totals read true. Tree order B with the new alignment.</p>
+
+<div class="rule"><b>One rule:</b> a category's budget for a month is the bills that come out that month, plus an extra, if one is typed, for spending there that is not a bill.
+<ul>
+  <li>After school club: November 2026 = 250.000 (Swimming). July 2026 and January 2027 = 1.750.000 (Swimming 250.000 + Futsal 1.500.000).</li>
+  <li>With no extra typed, the budget is exactly the bills. Nothing is averaged and nothing is spread over months. A month where no bill comes out adds nothing to Left to spend.</li>
+</ul></div>
+
+<template id="sTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div></template>
+<template id="pTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div>Spending</div><div class="on">Plan</div></div></template>
+
+<div class="place"><h2>D · Today, as built: 500.000 a month, the nearest the owner could set</h2><p class="q">No budget unit fits "250.000 every month plus 1.500.000 in January and July". 500.000 a month is the closest (250.000 + 1.500.000 ÷ 6). It is wrong in every month.</p><div class="row" id="dToday"></div></div>
+
+<div class="place"><h2>D · The bills decide: Spending tab</h2><p class="q">After school club's row, in orange, is the only thing that changes. The grey line names the bills that make up this month's figure, or the next one due.</p><div class="row" id="spend"></div></div>
+
+<div class="place"><h2>D · The bills decide: Plan tab and the budget sheet</h2><p class="q">The Plan tab is the plan for every month, read as this month reads it. The budget sheet shows what the budget is made of.</p><div class="row" id="plan"></div></div>
+
+<div class="place"><h2>D · Edge cases, in plain words</h2>
+<dl class="edges">
+  <dt>Futsal paid late (3 Aug instead of in July)</dt>
+  <dd>The payment is linked to its bill, so it counts in July, the bill's month, as the Bills page already does. July reads 1.750.000 of 1.750.000. August stays at 250.000 and does not show 1.500.000 spent.</dd>
+  <dt>Swimming skipped one month (the bill is skipped)</dt>
+  <dd>That month's budget drops to the extra only: 0 with no extra typed. Nothing is "left" for lessons that did not happen.</dd>
+  <dt>A bill's amount changes (Swimming goes to 300.000)</dt>
+  <dd>The budget follows from the next month on. Past months keep the figure they had (Way 2), so last month's "0 left" does not turn into "50.000 over".</dd>
+  <dt>A category with no bills</dt>
+  <dd>Keeps a typed budget as today: an amount, every day / week / month / quarter / year. It could later get "every 6 months" (option A above).</dd>
+  <dt>A bill with no fixed amount</dt>
+  <dd>Adds nothing until an amount is known, as "… of it is bills" already treats it. The extra covers it meanwhile.</dd>
+</dl></div>
+
+</div>
+<script>
+(() => {
+const fmt = (n) => n.toLocaleString('id-ID');
+const ICON = { edu:['🎓','#ede8fd'], food:['🍴','#fdeee6'] };
+const icon = (k) => `<span class="ic" style="background:${ICON[k][1]}">${ICON[k][0]}</span>`;
+const M = {
+  jul: { label:'July 2026', days:'Month ended', g:4600000, r:900000, sc:750000 },
+  nov: { label:'November 2026', days:'4 days left', g:3900000, r:700000, sc:600000 },
+  jan: { label:'January 2027', days:'27 days left', g:600000, r:150000, sc:200000 },
+};
+const kid = (name, spent, cap) => { const left = cap - spent; return `<div class="r kid"><span class="n">${name}<small>${fmt(spent)} of ${fmt(cap)}</small></span><span class="v${left < 0 ? ' over' : ''}">${fmt(Math.abs(left))} ${left < 0 ? 'over' : 'left'}</span><span class="chev">›</span></div>`; };
+// After school club's row: spent of budget, a grey line of its bills, and what is left.
+const asc = (spent, cap, grey, isNew = true) => { const left = cap - spent; return `<div class="r kid${isNew ? ' newr' : ''}"><span class="n">After school club<small>${fmt(spent)} of ${fmt(cap)}</small>${grey ? `<small class="wrap">${grey.split(' · ').map((part) => part.replace(/ /g, '&nbsp;')).join(' · ')}</small>` : ''}</span><span class="v${left < 0 ? ' over' : ''}">${fmt(Math.abs(left))} ${left < 0 ? 'over' : 'left'}</span><span class="chev">›</span></div>`; };
+function spending(m, ascSpent, ascCap, grey, isNew = true) {
+  const o = M[m];
+  const budget = 6800000 + ascCap, spent = o.g + o.r + o.sc + ascSpent, left = budget - spent;
+  return `<div class="phone" style="height:640px"><slot data-t="sTop"></slot><div class="month"><span>‹</span><b>${o.label}</b><span>›</span></div>
+    <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig${left < 0 ? ' over' : ''}">${left < 0 ? 'Over by Rp ' + fmt(-left) : 'Rp ' + fmt(left)}</div>
+      <div class="bar"><i style="width:${Math.min(100, spent / budget * 100)}%;background:${left < 0 ? 'var(--warn)' : 'var(--up)'}"></i></div>
+      <div class="p"><span>Spent ${fmt(spent)} of ${fmt(budget)}</span><span>${o.days}</span></div></div>
+    <div class="gh"><span>Budgeted</span></div>
+    <div class="group"><div class="r hd">${icon('edu')}<span class="n hn">Education</span><span class="tog">⌄</span></div>${asc(ascSpent, ascCap, grey, isNew)}${kid('School catering', o.sc, 800000)}
+      <div class="r hd">${icon('food')}<span class="n hn">Food &amp; beverage</span><span class="tog">⌄</span></div>${kid('Groceries', o.g, 5000000)}${kid('Restaurants', o.r, 1000000)}</div></div>`;
+}
+const col = (cap, note, body) => `<div><p class="cap">${cap}</p><p class="note">${note}</p>${body}</div>`;
+
+document.getElementById('dToday').innerHTML = [
+  col('<span class="n">T1</span>July 2026 today', 'Swimming 250.000 and Futsal 1.500.000 against 500.000: "1.250.000 over", and the whole month reads over budget, though both bills were expected.', spending('jul', 1750000, 500000, null, false)),
+  col('<span class="n">T2</span>November 2026 today, swimming not yet paid', '"500.000 left": a false "left". Once swimming is paid it still says "250.000 left", money that is really Futsal\'s, due in January.', spending('nov', 0, 500000, null, false)),
+].join('');
+
+document.getElementById('spend').innerHTML = [
+  col('<span class="n">1</span>July 2026', 'Both bills came out: budget 1.750.000, all of it paid. "0 left", and the month is not pushed over.', spending('jul', 1750000, 1750000, 'Swimming 250.000 · Futsal 1.500.000')),
+  col('<span class="n">2</span>November 2026, before swimming is paid', 'Only swimming comes out in November: budget 250.000, still to pay, so "250.000 left" is true. The grey line says when Futsal is next.', spending('nov', 0, 250000, 'Swimming due 28 Nov · Futsal next Jan 2027')),
+  col('<span class="n">3</span>November 2026, swimming paid', '"0 left". Nothing pretends to be spare. Left to spend drops by exactly the 250.000 paid.', spending('nov', 250000, 250000, 'Swimming 250.000 · Futsal next Jan 2027')),
+  col('<span class="n">4</span>January 2027 (as on 5 Jan), Futsal not yet paid', 'Swimming paid on 2 Jan. Futsal is still to come, so 1.500.000 is left and counted in Left to spend, as it should be.', spending('jan', 250000, 1750000, 'Futsal due 10 Jan')),
+].join('');
+
+const planRow = (name, fig, unit, grey, cls = '') => `<div class="r kid ${cls}"><span class="n">${name}${grey ? `<small class="wrap">${grey}</small>` : ''}</span><span class="v">${fig}<small>${unit}</small></span><span class="chev">›</span></div>`;
+const planPhone = `<div class="phone" style="height:720px"><slot data-t="pTop"></slot>
+  <div class="panel"><div class="k">TAKE-HOME</div><div class="fig">Rp 26.500.000 <span class="chev">›</span></div><div class="sbar"><i style="width:8%;background:#3c3c43"></i><i style="width:11%;background:var(--ess)"></i><i style="width:27%;background:var(--up)"></i></div>
+    <div class="lg"><span class="dot" style="background:#3c3c43"></span><span class="n">Debt payments</span><span>2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--ess)"></span><span class="n">Goals</span><span>3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgets</span><span>7.050.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span>14.350.000</span></div>
+    <p class="newb" style="font-size:12px;color:var(--ink3);margin:6px 0 0;padding:4px 6px;line-height:1.4">Budgets as November reads them. January and July: 8.550.000 (Futsal 1.500.000 more).</p></div>
+  <div class="gh"><span>Budgets · 5</span><span class="act">＋ Add</span></div>
+  <div class="group"><div class="r hd">${icon('edu')}<span class="n hn">Education</span><span class="tog">⌄</span></div>
+    ${planRow('After school club', '250.000', 'a month', '+ 1.500.000 in Jan and Jul (Futsal)', 'newr')}${planRow('School catering', '800.000', 'a month', 'Last month 760.000')}
+    <div class="r hd">${icon('food')}<span class="n hn">Food &amp; beverage</span><span class="tog">⌄</span></div>${planRow('Groceries', '5.000.000', 'a month', 'Last month 4.800.000')}${planRow('Restaurants', '1.000.000', 'a month', 'Last month 950.000')}</div></div>`;
+const sheetPhone = `<div class="phone" style="height:720px"><slot data-t="pTop"></slot><div class="scrim"></div>
+  <div class="sheet" style="top:96px"><div class="sh"><span class="x">✕</span><b>After school club</b><span class="ok">✓</span></div>
+    <div class="gh"><span>Made of</span></div>
+    <div class="group newb"><div class="r"><span class="n">Swimming lessons<small>Every month</small></span><span class="v">250.000</span><span class="chev">›</span></div><div class="r"><span class="n">Futsal<small>Every 6 months · Jan, Jul</small></span><span class="v">1.500.000</span><span class="chev">›</span></div></div>
+    <p class="foot" style="margin-top:2px">Bills, read only here. Each opens its bill to change it.</p>
+    <div class="group newb"><div class="r"><span class="n">Extra each month</span><span class="v dim">0</span></div></div>
+    <p class="foot" style="margin-top:2px">For spending here that is not a bill: a field trip, a new kit.</p>
+    <div class="group newb"><div class="r"><span class="n"><b>This month</b><small>November 2026</small></span><span class="v"><b>250.000</b></span></div></div>
+    <p class="foot" style="margin-top:2px">January and July: 1.750.000.</p>
+    <p class="foot" style="margin:8px 8px 0">Every and Just this month are not shown: the bills already say how often, and a bill can be skipped for one month on its own page.</p></div></div>`;
+document.getElementById('plan').innerHTML = [
+  col('<span class="n">5</span>Plan tab', 'After school club reads as its every-month part, "250.000 a month", with Futsal on the second line. The Budgets total adds the figure for this month (November: 7.050.000). January\'s would read 8.550.000.', planPhone),
+  col('<span class="n">6</span>After school club\'s budget sheet', 'From either tab. "Made of" lists the two bills, each opening its bill. One amount to type, the extra (empty here). The month\'s total at the foot.', sheetPhone),
+].join('');
+for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
+})();
 </script>
 </body></html>
