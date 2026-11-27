@@ -39,14 +39,15 @@ export function TakeHomeSheet({
   // Figures to start from, over the keyboard as the budget sheet offers them: last month's income, the 3-month average,
   // and what has come in this month so far (a row of its own under the form until 27 Nov 2026). One that comes to
   // nothing is not offered.
+  // This month's first (owner, 27 Nov 2026), then last month's and the average.
   const chips = [
+    { key: 'received', label: "This month's income", minor: sheet.incomeActualMinor },
     ...(history
       ? [
           { key: 'last', label: "Last month's income", minor: roundUpToMajor(history.lastMinor, currency) },
           { key: 'average', label: '3-month average', minor: history.averageMinor },
         ]
       : []),
-    { key: 'received', label: 'Received so far', minor: sheet.incomeActualMinor },
   ].filter((chip) => chip.minor > 0);
   const [thisMonthOnly, setThisMonthOnly] = useState(sheet.incomeOverridden);
   const [error, setError] = useState<unknown>(null);
