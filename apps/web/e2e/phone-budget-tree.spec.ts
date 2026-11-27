@@ -94,7 +94,8 @@ test('budgets read as the category tree on both tabs, fold together, and show th
 
   // Alignment 1b: a sub-category's name starts where the heading's name does; a lone parent's too.
   const headingName = page.getByTestId('budget-group-Household-name');
-  expect(Math.abs((await left(page.getByTestId('line-Groceries-name'))) - (await left(headingName)))).toBeLessThanOrEqual(1);
+  // Since 28 Nov 2026 (sub-categories show their icons) a sub-category's 24 px icon stands on that edge, its name 34 px past.
+  expect(Math.abs((await left(page.getByTestId('line-Groceries-name'))) - (await left(headingName)) - 34)).toBeLessThanOrEqual(1);
   expect(Math.abs((await left(page.getByTestId('line-Personal care-name'))) - (await left(headingName)))).toBeLessThanOrEqual(1);
   await expect(page.getByTestId('line-Personal care')).not.toHaveAttribute('aria-expanded');
   await expect(page.getByTestId('budget-group-Household')).toHaveAttribute('aria-expanded', 'true');
@@ -126,7 +127,7 @@ test('budgets read as the category tree on both tabs, fold together, and show th
   await expect(foodFold).toHaveAttribute('aria-label', 'Fold Food & beverage');
   expect((await foodFold.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   // Cafe & dessert sits under it on the same edge.
-  expect(Math.abs((await left(page.getByTestId('line-Cafe & dessert-name'))) - (await left(headingName)))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await left(page.getByTestId('line-Cafe & dessert-name'))) - (await left(headingName)) - 34)).toBeLessThanOrEqual(1);
   // A tap on the name opens the budget sheet, not the fold.
   await page.getByTestId('line-Food & beverage-name').click();
   await expect(page.getByRole('dialog', { name: 'Food & beverage' })).toBeVisible();
@@ -186,7 +187,7 @@ test('budgets read as the category tree on both tabs, fold together, and show th
   await expect(plan(page).getByText('Food & beverage', { exact: true })).toHaveCount(1);
   await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-figure')).toHaveText('5.000.000');
   await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-under')).toHaveCount(0);
-  expect(Math.abs((await left(page.getByTestId('plan-budget-Groceries-name'))) - (await left(page.getByTestId('budget-group-Household-name'))))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await left(page.getByTestId('plan-budget-Groceries-name'))) - (await left(page.getByTestId('budget-group-Household-name'))) - 34)).toBeLessThanOrEqual(1);
   await shot(page, '3-plan-folded', 1400);
   // Opened on Plan, open on Spending; the plan's own order.
   await page.getByTestId('budget-group-Food & beverage').click();

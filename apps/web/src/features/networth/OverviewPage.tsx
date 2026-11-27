@@ -326,7 +326,7 @@ function fold(
         onToggle={() => onToggle(key)}
         // Inside a section's drawer, the kinds hang from the section on the tree line, and their accounts from them. A
         // kind with no section above it (what is owed) starts the line itself.
-        {...(depth > 0 ? { tree: { last: index === drawers.length - 1 } } : {})}
+        {...(depth > 0 ? { tree: { first: index === 0, last: index === drawers.length - 1 } } : {})}
         stem={shown && drawer.rows.length > 0}
       />,
       ...(shown
@@ -341,7 +341,7 @@ function fold(
               // The section's own line carries on past these to its next kind, unless this kind is its last; a kind
               // with no section above it has no line to carry on (the liabilities' cards hang from Credit cards alone,
               // drawn and sized as the assets' accounts are — owner, 23 Oct).
-              { last: at === drawer.rows.length - 1, rails: depth > 0 && index !== drawers.length - 1 ? [iconCentre(depth - 1)] : [] },
+              { first: at === 0, last: at === drawer.rows.length - 1, rails: depth > 0 && index !== drawers.length - 1 ? [iconCentre(depth - 1)] : [] },
               together(row.accountId),
             ),
           )

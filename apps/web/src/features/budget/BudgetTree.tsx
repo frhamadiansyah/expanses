@@ -1,24 +1,31 @@
 import type { BudgetLine } from '@expanses/core';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
-import { type GroupChild, iconTint, RowIcon } from '../../ui/native';
-import { ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, ROW_PAD_Y, rowHeight, TAP } from '../../ui/native/metrics';
+import { type GroupChild, iconTint, RowIcon, type TreePlace, TreeLines, TreeStem } from '../../ui/native';
+import { NESTED_ICON, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, ROW_PAD_Y, rowHeight, TAP } from '../../ui/native/metrics';
 import { type BudgetGroup } from './budget-tree';
 import { toggleBudgetFold } from './budget-fold';
 
 /*
  * Budget tree B's rows (owner, 27 Nov 2026; mockup section 2): one list, each parent a small grey heading with its
- * icon, its budgeted sub-categories under it with their names on the parent name's edge — no elbow, no indent past
- * it. Every row is two lines in the Cashflow "Against budget" style: the name and the figure in the row title's style,
+ * icon, its budgeted sub-categories under it. Tree lines join them (owner, 28 Nov 2026, mockup section 20 — the "no
+ * elbow" of 27 Nov is gone): the Assets page's thin line drops from under an open parent's icon and turns into each
+ * sub-category. Sub-categories show their own icons (owner, 28 Nov 2026, 2026-11-28-subcategory-icons.html 2b), laid out
+ * as the Assets page's tree children and the category picker's: a 24 px icon on the parent name's edge, the name past
+ * it, the line turning in at the row's middle — the icon's centre, a two-line Spending row's too, as on Assets — and
+ * ending before the icon; the hairline under an open parent from the parent's name, those between sub-categories from
+ * theirs. Every row is two lines in the Cashflow "Against budget" style: the name and the figure in the row title's style,
  * then two grey parts in the subtitle's style. The › or ⌄ stands in one column at the right, so every figure ends on
  * the same edge, open or folded.
  */
 
 type Mark = { icon: ReactNode; colour: string };
 
-/** Where a name starts: past the row's padding, the icon and its gap. A sub-category's row starts its name here too (1b). */
+/** Where a name starts: past the row's padding, the icon and its gap. A sub-category's icon stands here. */
 const NAME_EDGE = ROW_PAD_X + ROW_ICON + ROW_ICON_GAP;
+/** Where a sub-category's name starts: past its own 24 px icon and the gap. */
+const CHILD_NAME_EDGE = NAME_EDGE + NESTED_ICON + ROW_ICON_GAP;
 /** The right-hand column the › and ⌄ stand in, and the gap before it. */
 const COLUMN = 14;
 const COLUMN_GAP = 8;
@@ -62,22 +69,26 @@ function Figure({ text }: { text: TreeRowText }) {
   );
 }
 
-/** A row on one line (the Plan tab, owner 27 Nov 2026, 5.2iii): the name, the figure, the column. */
-function OneLine({ text, trail, testId }: { text: TreeRowText; trail: ReactNode; testId?: string }) {
+/**
+ * A row on one line (the Plan tab, owner 27 Nov 2026, 5.2iii): the name, the figure, the column. `value` stands in for
+ * the figure where a list says something else at the right end (＋ Add a budget's budget / last month / —).
+ */
+function OneLine({ text, trail, testId, value }: { text: TreeRowText; trail: ReactNode; testId?: string; value?: ReactNode }) {
   return (
     <span className={cx(LINES, LINE_1, 'min-w-0 flex-1')} style={LINE_COLUMNS}>
       <span className="truncate" data-testid={testId ? `${testId}-name` : undefined}>
         {text.title}
       </span>
-      <Figure text={text} />
+      {value ?? <Figure text={text} />}
       <Column>{trail}</Column>
     </span>
   );
 }
 
-function Separator({ position }: GroupChild) {
+/** A row's hairline: from the names' edge, or `left` (a sub-category's own name, past its icon). */
+function Separator({ position, left = NAME_EDGE }: GroupChild & { left?: number }) {
   if (!position?.separator) return null;
-  return <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: NAME_EDGE, right: ROW_PAD_X }} />;
+  return <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left, right: ROW_PAD_X }} />;
 }
 
 function Column({ children }: { children?: ReactNode }) {
@@ -127,7 +138,12 @@ export interface RowFold {
  * With `fold` it is a parent with a budget of its own and budgets under it (owner, 3b, 27 Nov 2026): the row is the
  * group's head, and its right-hand column — ⌄ open, › folded — is a button of its own that folds what is under it,
  * 44 px wide at the row's edge. It sits beside the row's button, never inside it, so the name and figures still open
- * the sheet as on any row.
+ * the sheet as on any row. Open, the tree line starts under its icon.
+ *
+ * With `tree` it is a sub-category under an open parent, its `mark` the smaller icon on the parent name's edge: the tree
+ * line turns into it at its middle, ending before the icon; its hairline starts at its own name, or — the first one,
+ * under the parent — at the parent's. With `stem` a
+ * top-level row with sub-category rows under it that do not fold (＋ Add a budget's tree) starts that line too.
  */
 export function BudgetTreeRow({
   text,
@@ -137,28 +153,48 @@ export function BudgetTreeRow({
   fold,
   position,
   oneLine = false,
-}: GroupChild & { text: TreeRowText; mark?: Mark | null; onOpen: () => void; testId: string; fold?: RowFold; oneLine?: boolean }) {
+  tree,
+  stem = false,
+  value,
+}: GroupChild & {
+  text: TreeRowText;
+  mark?: Mark | null;
+  onOpen: () => void;
+  testId: string;
+  fold?: RowFold;
+  oneLine?: boolean;
+  tree?: TreePlace;
+  stem?: boolean;
+  /** A one-line row's right end in place of its figure. */
+  value?: ReactNode;
+}) {
   const trail = fold ? fold.open ? <ChevronDown size={15} strokeWidth={2.4} /> : '›' : '›';
+  // A top-level row's icon stands at the row's padding; a sub-category's, or a sub-category's name without one, at the
+  // parent's name edge.
+  const start = mark && !tree ? ROW_PAD_X : NAME_EDGE;
   const row = (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={text.label}
+      // No label: the row's own words are its name (＋ Add a budget's rows, whose right end says what it is).
+      aria-label={text.label || undefined}
       data-testid={testId}
       className={ROW_SHELL}
       style={{
         gap: ROW_ICON_GAP,
         minHeight: oneLine ? TAP : rowHeight(true),
-        padding: oneLine ? `8px ${ROW_PAD_X}px 8px ${mark ? ROW_PAD_X : NAME_EDGE}px` : `${ROW_PAD_Y}px ${ROW_PAD_X}px ${ROW_PAD_Y}px ${mark ? ROW_PAD_X : NAME_EDGE}px`,
+        padding: oneLine ? `8px ${ROW_PAD_X}px 8px ${start}px` : `${ROW_PAD_Y}px ${ROW_PAD_X}px ${ROW_PAD_Y}px ${start}px`,
       }}
     >
-      {!fold && <Separator position={position} />}
+      {!fold && <Separator position={position} left={tree && mark && !tree.first ? CHILD_NAME_EDGE : NAME_EDGE} />}
+      {tree && <TreeLines depth={1} tree={tree} />}
+      {(fold?.open || stem) && mark && <TreeStem depth={0} iconSize={ROW_ICON} />}
       {mark && (
-        <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
+        <RowIcon tint={iconTint(mark.colour)} size={tree ? NESTED_ICON : ROW_ICON}>
           {mark.icon}
         </RowIcon>
       )}
-      {oneLine ? <OneLine text={text} trail={trail} testId={testId} /> : <TwoLines text={text} trail={trail} testId={testId} />}
+      {oneLine ? <OneLine text={text} trail={trail} testId={testId} value={value} /> : <TwoLines text={text} trail={trail} testId={testId} />}
     </button>
   );
   if (!fold) return row;
@@ -180,8 +216,8 @@ export function BudgetTreeRow({
 }
 
 /**
- * A parent's heading, a button that folds or opens it. Open: the grey name and ⌄, nothing else. Folded: the parent's
- * own two lines, its › on line 1 in the column.
+ * A parent's heading, a button that folds or opens it. Open: the grey name and ⌄, nothing else, and the tree line
+ * starting under its icon. Folded: the parent's own two lines, its › on line 1 in the column.
  */
 export function BudgetHeading({
   root,
@@ -206,6 +242,7 @@ export function BudgetHeading({
         style={{ gap: ROW_ICON_GAP, minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }}
       >
         <Separator position={position} />
+        {!folded && <TreeStem depth={0} iconSize={ROW_ICON} />}
         <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
           {mark.icon}
         </RowIcon>
@@ -236,6 +273,7 @@ export function BudgetHeading({
       }}
     >
       <Separator position={position} />
+      {!folded && <TreeStem depth={0} iconSize={ROW_ICON} />}
       <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
         {mark.icon}
       </RowIcon>
@@ -290,7 +328,19 @@ export function budgetTreeRows({
     const mark = markOf(root.id);
     const shut = folded.has(root.id);
     const under = (lines: readonly BudgetLine[]) =>
-      shut ? [] : lines.map((line) => <BudgetTreeRow key={line.id} text={rowText(line)} onOpen={() => onOpen(line.id)} testId={rowTestId(line)} oneLine={oneLineRows} />);
+      shut
+        ? []
+        : lines.map((line, index) => (
+            <BudgetTreeRow
+              key={line.id}
+              text={rowText(line)}
+              mark={markOf(line.id)}
+              onOpen={() => onOpen(line.id)}
+              testId={rowTestId(line)}
+              oneLine={oneLineRows}
+              tree={{ first: index === 0, last: index === lines.length - 1 }}
+            />
+          ));
     if (group.single) {
       return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} oneLine={oneLineRows} />];
     }
@@ -323,11 +373,18 @@ export function PlanNoteRow({ text, testId, position }: GroupChild & { text: str
   );
 }
 
-/** The list's last row, "＋ Add budget": the one-line type in the tint, the whole row a button. */
+/**
+ * The list's last row, "＋ Add budget": the ＋ in the tint inside a row's grey 28 px circle, where a category's icon
+ * stands (owner, 28 Nov 2026), and the words in the one-line type in the tint on the names' edge; the whole row a
+ * button, no tree line.
+ */
 export function PlanAddRow({ text, label, testId, onClick, position }: GroupChild & { text: string; label: string; testId: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} data-testid={testId} className={ROW_SHELL} style={{ minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }}>
+    <button type="button" onClick={onClick} aria-label={label} data-testid={testId} className={ROW_SHELL} style={{ gap: ROW_ICON_GAP, minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }}>
       <Separator position={position} />
+      <RowIcon tint={{ background: 'var(--ph-fill)', foreground: 'var(--ph-tint)' }} size={ROW_ICON}>
+        <Plus size={17} strokeWidth={2.4} aria-hidden />
+      </RowIcon>
       <span className="truncate text-[14px] leading-[20px] font-medium text-[var(--ph-tint)]">{text}</span>
     </button>
   );

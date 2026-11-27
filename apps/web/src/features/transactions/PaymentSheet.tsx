@@ -267,6 +267,9 @@ export function PaymentSheet({
     onClose();
   };
 
+  /** Where an account row's name starts: its 10 px padding, the 34 px lead and the 10 px gap. */
+  const PARENT_NAME_EDGE = 10 + 34 + 10;
+
   /** The row's lead: the kind of account it is, or a card; in a filled circle when it is the one chosen now. */
   const lead = (Glyph: typeof CreditCard, isPicked: boolean, stem = false) => (
     <span aria-hidden className="flex w-[34px] shrink-0 items-center justify-center text-[var(--ph-ink-2)]">
@@ -361,7 +364,9 @@ export function PaymentSheet({
               onClick={() => choose(option)}
               className="ph-focus-inset relative flex w-full items-center gap-[10px] pl-[44px] text-left active:bg-[var(--ph-fill)]"
             >
-              <TreeLines depth={1} tree={{ last: index === row.pockets.length - 1 }} />
+              <TreeLines depth={1} tree={{ first: index === 0, last: index === row.pockets.length - 1 }} />
+              {/* The line under the open account starts at its name, not the pocket's (owner, 28 Nov 2026). */}
+              {index === 0 && <span aria-hidden className="pointer-events-none absolute top-0 right-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: PARENT_NAME_EDGE }} />}
               <span aria-hidden className="flex w-[24px] shrink-0 items-center justify-center text-[14px] leading-none">
                 {isPicked ? (
                   <span className="flex size-[24px] items-center justify-center rounded-full bg-[var(--ph-ink)]">{currency ? currencyInfo(currency).flag : null}</span>
@@ -369,7 +374,7 @@ export function PaymentSheet({
                   currencyInfo(currency).flag
                 ) : null}
               </span>
-              <span className="ph-row-body flex min-h-11 min-w-0 flex-1 items-center gap-2 pr-[13px]">
+              <span className="ph-row-body flex min-h-11 min-w-0 flex-1 items-center gap-2 pr-[13px]" style={index === 0 ? { borderTopWidth: 0 } : undefined}>
                 <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{currency}</span>
                 {held !== undefined && currency ? (
                   <span aria-hidden className="tabular shrink-0 text-[12.5px] text-[var(--ph-ink-3)]">

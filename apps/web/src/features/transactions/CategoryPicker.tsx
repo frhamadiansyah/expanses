@@ -6,7 +6,8 @@ import { type ReactNode, useState } from 'react';
 import { Sheet, SheetAddButton, SheetSearchButton } from '../../app/Sheet';
 import { useAccounts, useInOpenBook } from '../../lib/queries';
 import { cx } from '../../ui';
-import { SearchPill, SegmentedControl } from '../../ui/native';
+import { SearchPill, SegmentedControl, type TreePlace, TreeLines, TreeStem } from '../../ui/native';
+import { NESTED_ICON, nestedPad, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, TAP } from '../../ui/native/metrics';
 import { CategoryIcon, ICONS, MarkChip } from '../categories/CategoryIcon';
 import { categoryGroups, offeredCategories, setCategoriesElsewhere } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
@@ -98,41 +99,93 @@ function EventCategoryList({ categories, value, onPick }: { categories: readonly
   );
 }
 
-/** One row of the tree: the icon, the name, and the whole path as its `title`. */
-function CategoryButton({
-  category,
-  accounts,
+/** Where a top-level row's name starts: past the row's padding, the 28 px icon and its gap; a sub-category starts here. */
+const NAME_EDGE = nestedPad(1);
+/** Where a sub-category's name starts: past its own 24 px icon and the gap, as on the Assets page's tree. */
+const CHILD_NAME_EDGE = nestedPad(1) + NESTED_ICON + ROW_ICON_GAP;
+
+/**
+ * One row of the picker, in the Budget tree's look (owner, 28 Nov 2026): a 28 px icon at the row's padding, the name
+ * in 14 px medium past it, the ✓ at the right; a hairline over every row but a card's first. A sub-category (`tree`)
+ * is laid out as the Assets page's tree children (owner, 28 Nov 2026: "I want to see sub-category icons too"): its own
+ * 24 px icon on its parent's name's edge, its name past it, the tree line turning in at its middle and ending before
+ * the icon; the hairline between sub-categories from their names, the one under the parent from the parent's name. A
+ * parent with sub-categories under it starts the line under its icon (`stem`).
+ */
+function PickerRow({
+  icon,
+  name,
   chosen,
-  child,
-  onPick,
+  separator,
+  tree,
+  stem = false,
+  title,
+  testId,
+  onClick,
 }: {
-  category: AccountRow;
-  accounts: AccountRow[];
+  icon?: ReactNode;
+  name: string;
   chosen: boolean;
-  /** Indented, with the elbow line the mockup draws, when it hangs off the root above it. */
-  child: boolean;
-  onPick: () => void;
+  separator: boolean;
+  tree?: TreePlace;
+  stem?: boolean;
+  title?: string;
+  testId?: string;
+  onClick: () => void;
 }) {
   return (
     <button
       type="button"
       aria-current={chosen ? 'true' : undefined}
-      onClick={onPick}
-      title={categoryPath(accounts, category.id)}
-      className={cx(
-        'ph-focus-inset relative flex w-full items-center gap-3 text-left active:bg-[var(--ph-fill)]',
-        // B7's elbow: a child hangs off the root above it by a line that turns into the row.
-        child
-          ? 'pl-[34px] before:absolute before:top-0 before:bottom-1/2 before:left-5 before:w-[10px] before:rounded-bl-lg before:border-b-[1.5px] before:border-l-[1.5px] before:border-[var(--ph-hair)]'
-          : 'pl-[14px]',
-      )}
+      onClick={onClick}
+      title={title}
+      data-testid={testId}
+      className="ph-focus-inset relative flex w-full items-center text-left active:bg-[var(--ph-fill)]"
+      style={{ gap: ROW_ICON_GAP, minHeight: TAP, padding: `8px ${ROW_PAD_X}px 8px ${tree || !icon ? NAME_EDGE : ROW_PAD_X}px` }}
     >
-      <CategoryIcon categoryId={category.id} accounts={accounts} size={child ? 'sm' : 'md'} />
-      <span className="ph-row-body flex min-h-[46px] min-w-0 flex-1 items-center gap-2 pr-[14px]">
-        <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{category.name}</span>
-        {chosen && <Check size={18} aria-hidden className="shrink-0 text-[var(--ph-tint)]" />}
-      </span>
+      {separator && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]"
+          style={{ height: 0.5, left: tree && icon && !tree.first ? CHILD_NAME_EDGE : NAME_EDGE, right: ROW_PAD_X }}
+        />
+      )}
+      {tree && <TreeLines depth={1} tree={tree} />}
+      {stem && icon && <TreeStem depth={0} iconSize={ROW_ICON} />}
+      {icon}
+      <span className="min-w-0 flex-1 truncate text-[14px] leading-[20px] font-medium text-[var(--ph-ink)]">{name}</span>
+      {chosen && <Check size={18} aria-hidden className="shrink-0 text-[var(--ph-tint)]" />}
     </button>
+  );
+}
+
+/** One card of the tree: the root with its icon, then what hangs off it with its own; the whole path as `title`. */
+function CategoryCard({ group, accounts, value, onPick }: { group: PickerGroup; accounts: AccountRow[]; value?: string; onPick: (id: string) => void }) {
+  const { root, children } = group;
+  return (
+    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)]">
+      <PickerRow
+        icon={<CategoryIcon categoryId={root.id} accounts={accounts} size="row" />}
+        name={root.name}
+        chosen={root.id === value}
+        separator={false}
+        stem={children.length > 0}
+        title={categoryPath(accounts, root.id)}
+        onClick={() => onPick(root.id)}
+      />
+      {children.map((child, index) => (
+        <PickerRow
+          key={child.id}
+          icon={<CategoryIcon categoryId={child.id} accounts={accounts} size="sm" />}
+          name={child.name}
+          chosen={child.id === value}
+          separator
+          tree={{ first: index === 0, last: index === children.length - 1 }}
+          title={categoryPath(accounts, child.id)}
+          onClick={() => onPick(child.id)}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -145,7 +198,8 @@ export function CardCashbackMark({ size = 'md' }: { size?: 'md' | 'sm' | 'row' }
 /**
  * Choosing a category, for every screen that files one: the form's Category row and the list's category gesture.
  *
- * B7's tree — one card per top-level category, its children indented under it, ⌕ in the header for a search and
+ * B7's tree — one card per top-level category, its children under it in the Budget tree's look (owner, 28 Nov 2026:
+ * tree lines, names on the parent name's edge), ⌕ in the header for a search and
  * **＋** in the header makes a new category. Tapping a parent picks the parent: "Food and beverage" is a real answer, not
  * a heading, and a tree that only let leaves be chosen would take that answer away.
  *
@@ -342,54 +396,36 @@ export function CategoryPicker({
 
 
         {onNone && !search.trim() && (
-          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1">
-            <button
-              type="button"
-              data-testid="category-none"
-              aria-current={noneChosen ? 'true' : undefined}
+          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)]">
+            <PickerRow
+              testId="category-none"
+              icon={<EventCategoryGlyph icon={null} />}
+              name="No category"
+              chosen={noneChosen}
+              separator={false}
               onClick={() => {
                 onNone();
                 onClose();
               }}
-              className="ph-focus-inset relative flex w-full items-center gap-3 pl-[14px] text-left active:bg-[var(--ph-fill)]"
-            >
-              <EventCategoryGlyph icon={null} />
-              <span className="ph-row-body flex min-h-[46px] min-w-0 flex-1 items-center gap-2 pr-[14px]">
-                <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">No category</span>
-                {noneChosen && <Check size={18} aria-hidden className="shrink-0 text-[var(--ph-tint)]" />}
-              </span>
-            </button>
+            />
           </div>
         )}
 
         {cashbackShown && (
-          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1">
-            <button
-              type="button"
-              data-testid="category-card-cashback"
-              aria-current={value && isCardCashbackChoice(value, accounts) ? 'true' : undefined}
+          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)]">
+            <PickerRow
+              testId="category-card-cashback"
+              icon={<CardCashbackMark size="row" />}
+              name={CARD_CASHBACK.name}
+              chosen={!!value && isCardCashbackChoice(value, accounts)}
+              separator={false}
               onClick={() => choose(CARD_CASHBACK_CHOICE)}
-              className="ph-focus-inset relative flex w-full items-center gap-3 pl-[14px] text-left active:bg-[var(--ph-fill)]"
-            >
-              <CardCashbackMark />
-              <span className="ph-row-body flex min-h-[46px] min-w-0 flex-1 items-center gap-2 pr-[14px]">
-                <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{CARD_CASHBACK.name}</span>
-                {value && isCardCashbackChoice(value, accounts) && <Check size={18} aria-hidden className="shrink-0 text-[var(--ph-tint)]" />}
-              </span>
-            </button>
+            />
           </div>
         )}
 
         {groups.map((group) => (
-          <div
-            key={group.root.id}
-            className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]"
-          >
-            <CategoryButton category={group.root} accounts={accounts} chosen={group.root.id === value} child={false} onPick={() => choose(group.root.id)} />
-            {group.children.map((child) => (
-              <CategoryButton key={child.id} category={child} accounts={accounts} chosen={child.id === value} child onPick={() => choose(child.id)} />
-            ))}
-          </div>
+          <CategoryCard key={group.root.id} group={group} accounts={accounts} value={value} onPick={choose} />
         ))}
         {groups.length === 0 && !cashbackShown && (
           <p className="px-1 py-3 text-[15px] text-[var(--ph-ink-3)]">

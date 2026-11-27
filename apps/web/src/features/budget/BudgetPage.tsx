@@ -215,8 +215,9 @@ export function BudgetPage() {
                 </span>
               }
             >
-              {/* The budgeted list's tree, type and one-line headings (owner, 27 Nov 2026, mockup section 6), each row one
-                  line: what it spent, then ›. Folded until a heading is tapped, a fold of its own. */}
+              {/* The budgeted list's tree, type, one-line headings and tree lines (owner, 27 Nov 2026, mockup section 6; lines
+                  28 Nov, section 20), each row one line: what it spent, then ›. Folded until a heading is tapped, a fold
+                  of its own. */}
               {noBudget.flatMap((group) => {
                 const mark = markOf(group.root.id);
                 const figure = bare(group.spentMinor);
@@ -246,8 +247,16 @@ export function BudgetPage() {
                   />,
                   ...(shut
                     ? []
-                    : group.rows.map((row) => (
-                        <BudgetTreeRow key={row.line.id} oneLine text={spentText(row.line.name, row.spentMinor)} onOpen={() => openCap(row.line.id)} testId={`uncapped-${row.line.name}`} />
+                    : group.rows.map((row, index) => (
+                        <BudgetTreeRow
+                          key={row.line.id}
+                          oneLine
+                          text={spentText(row.line.name, row.spentMinor)}
+                          mark={markOf(row.line.id)}
+                          onOpen={() => openCap(row.line.id)}
+                          testId={`uncapped-${row.line.name}`}
+                          tree={{ first: index === 0, last: index === group.rows.length - 1 }}
+                        />
                       ))),
                 ];
               })}
