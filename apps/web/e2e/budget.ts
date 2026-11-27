@@ -45,14 +45,13 @@ export async function openCapFromAdd(page: Page, option: string): Promise<Locato
   return cap;
 }
 
-/** Opens a parent's drawer on the Spending tab, if one is drawn and not open already. */
+/** Opens a parent's folded heading on the Spending tab (budget tree B, owner 27 Nov 2026), if it is folded. */
 export async function openDrawer(page: Page, parent: string) {
   await budgetTab(page, 'Spending');
-  // Every budget has its own row now (owner, 26 Nov 2026): a drawer is opened only where one is still drawn.
   await expect(page.getByTestId('left-to-spend')).toBeVisible();
-  const drawer = page.getByTestId(`drawer-${parent}`);
-  if ((await drawer.count()) === 0) return;
-  if ((await drawer.getAttribute('aria-expanded')) !== 'true') await drawer.click();
+  const heading = page.getByTestId(`budget-group-${parent}`);
+  if ((await heading.count()) === 0) return;
+  if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
 }
 
 export interface CapInput {
@@ -120,7 +119,7 @@ export async function setBudget(page: Page, category: string, amount: string, th
 }
 
 /**
- * The cap sheet of a category, opened from its own row on the Spending tab: its capped row (a folded drawer opened
+ * The cap sheet of a category, opened from its own row on the Spending tab: its capped row (a folded parent opened
  * first), or its row under No budget yet.
  */
 export async function openCapOf(page: Page, option: string): Promise<Locator> {
@@ -129,10 +128,10 @@ export async function openCapOf(page: Page, option: string): Promise<Locator> {
   await budgetTab(page, 'Spending');
   const capped = page.getByTestId(`line-${name}`).first();
   const uncapped = page.getByTestId(`uncapped-${name}`);
-  // isVisible does not wait: the rows (or a folded drawer holding them) must be on the page before it is asked.
-  await expect(capped.or(uncapped).or(page.locator('[data-testid^="drawer-"]')).first()).toBeVisible();
+  // isVisible does not wait: the rows (or a folded parent holding them) must be on the page before it is asked.
+  await expect(capped.or(uncapped).or(page.locator('[data-testid^="budget-group-"][aria-expanded="false"]')).first()).toBeVisible();
   if (!(await capped.isVisible()) && !(await uncapped.isVisible())) {
-    for (const drawer of await page.locator('[data-testid^="drawer-"][aria-expanded="false"]').all()) await drawer.click();
+    for (const heading of await page.locator('[data-testid^="budget-group-"][aria-expanded="false"]').all()) await heading.click();
   }
   await ((await capped.isVisible()) ? capped : uncapped).click();
   const sheet = page.getByRole('dialog', { name });

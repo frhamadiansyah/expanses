@@ -1,0 +1,232 @@
+import type { BudgetLine } from '@expanses/core';
+import { ChevronDown } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { cx } from '../../ui';
+import { type GroupChild, iconTint, RowIcon } from '../../ui/native';
+import { ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, ROW_PAD_Y, rowHeight, TAP } from '../../ui/native/metrics';
+import { type BudgetGroup } from './budget-tree';
+import { toggleBudgetFold } from './budget-fold';
+
+/*
+ * Budget tree B's rows (owner, 27 Nov 2026; mockup section 2): one list, each parent a small grey heading with its
+ * icon, its budgeted sub-categories under it with their names on the parent name's edge — no elbow, no indent past
+ * it. Every row is two lines in the Cashflow "Against budget" style: the name and the figure in the row title's style,
+ * then two grey parts in the subtitle's style. The › or ⌄ stands in one column at the right, so every figure ends on
+ * the same edge, open or folded.
+ */
+
+type Mark = { icon: ReactNode; colour: string };
+
+/** Where a name starts: past the row's padding, the icon and its gap. A sub-category's row starts its name here too (1b). */
+const NAME_EDGE = ROW_PAD_X + ROW_ICON + ROW_ICON_GAP;
+/** The right-hand column the › and ⌄ stand in, and the gap before it. */
+const COLUMN = 14;
+const COLUMN_GAP = 8;
+const LINES = 'grid items-baseline';
+const LINE_COLUMNS = { gridTemplateColumns: `minmax(0,1fr) auto ${COLUMN}px`, columnGap: COLUMN_GAP } as const;
+/** Line 1: the row title's size, regular weight, ink — the name and the figure alike. */
+const LINE_1 = 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] font-normal text-[var(--ph-ink)]';
+/** Line 2: the grey subtitle, both parts. */
+const LINE_2 = 'text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]';
+
+/** What one two-line row says. */
+export interface TreeRowText {
+  title: string;
+  /** Line 1's right: the figure alone. */
+  figure: string;
+  /** A grey line under the name before line 2, for a budget by days or weeks: how it repeats. */
+  extra?: string | null;
+  /** Line 2, left and right. */
+  under: string;
+  aside: string;
+  /** The words a screen reader hears for the row. */
+  label: string;
+}
+
+function Separator({ position }: GroupChild) {
+  if (!position?.separator) return null;
+  return <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: NAME_EDGE, right: ROW_PAD_X }} />;
+}
+
+function Column({ children }: { children?: ReactNode }) {
+  return (
+    <span aria-hidden className="flex items-center justify-center self-center text-[17px] leading-none text-[var(--ph-chevron)]">
+      {children}
+    </span>
+  );
+}
+
+function TwoLines({ text, trail, testId }: { text: TreeRowText; trail: ReactNode; testId?: string }) {
+  return (
+    <span className="block min-w-0 flex-1 text-left">
+      <span className={cx(LINES, LINE_1)} style={LINE_COLUMNS}>
+        <span className="truncate" data-testid={testId ? `${testId}-name` : undefined}>
+          {text.title}
+        </span>
+        <span className="tabular whitespace-nowrap" data-testid="budget-figure">
+          {text.figure}
+        </span>
+        <Column>{trail}</Column>
+      </span>
+      {text.extra && (
+        <span className={cx('mt-[2px] block truncate', LINE_2)} style={{ paddingRight: COLUMN + COLUMN_GAP }} data-testid="budget-repeat">
+          {text.extra}
+        </span>
+      )}
+      <span className={cx(LINES, LINE_2, 'mt-[2px]')} style={LINE_COLUMNS} data-testid="budget-under">
+        <span className="tabular truncate">{text.under}</span>
+        <span className="tabular whitespace-nowrap">{text.aside}</span>
+        <span />
+      </span>
+    </span>
+  );
+}
+
+const ROW_SHELL = 'ph-focus-inset relative flex w-full items-center bg-transparent text-left';
+
+/** The fold column of a parent's own budget row: whether what is under it is open, and the button's words. */
+export interface RowFold {
+  open: boolean;
+  onToggle: () => void;
+  testId: string;
+}
+
+/**
+ * A budget row: two lines and a ›, opening the budget's sheet. A top-level one leads with its icon.
+ *
+ * With `fold` it is a parent with a budget of its own and budgets under it (owner, 3b, 27 Nov 2026): the row is the
+ * group's head, and its right-hand column — ⌄ open, › folded — is a button of its own that folds what is under it,
+ * 44 px wide at the row's edge. It sits beside the row's button, never inside it, so the name and figures still open
+ * the sheet as on any row.
+ */
+export function BudgetTreeRow({
+  text,
+  mark,
+  onOpen,
+  testId,
+  fold,
+  position,
+}: GroupChild & { text: TreeRowText; mark?: Mark | null; onOpen: () => void; testId: string; fold?: RowFold }) {
+  const row = (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={text.label}
+      data-testid={testId}
+      className={ROW_SHELL}
+      style={{ gap: ROW_ICON_GAP, minHeight: rowHeight(true), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px ${ROW_PAD_Y}px ${mark ? ROW_PAD_X : NAME_EDGE}px` }}
+    >
+      {!fold && <Separator position={position} />}
+      {mark && (
+        <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
+          {mark.icon}
+        </RowIcon>
+      )}
+      <TwoLines text={text} trail={fold ? fold.open ? <ChevronDown size={15} strokeWidth={2.4} /> : '›' : '›'} testId={testId} />
+    </button>
+  );
+  if (!fold) return row;
+  return (
+    <div className="relative">
+      <Separator position={position} />
+      {row}
+      <button
+        type="button"
+        onClick={fold.onToggle}
+        aria-expanded={fold.open}
+        aria-label={`${fold.open ? 'Fold' : 'Open'} ${text.title}`}
+        data-testid={fold.testId}
+        className="ph-focus-inset absolute top-0 right-0 bottom-0 bg-transparent"
+        style={{ width: TAP }}
+      />
+    </div>
+  );
+}
+
+/**
+ * A parent's heading, a button that folds or opens it. Open: the grey name and ⌄, nothing else. Folded: the parent's
+ * own two lines, its › on line 1 in the column.
+ */
+export function BudgetHeading({
+  root,
+  mark,
+  folded,
+  text,
+  testId,
+  position,
+}: GroupChild & { root: BudgetLine; mark: Mark; folded: boolean; text: TreeRowText; testId: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => toggleBudgetFold(root.id)}
+      aria-expanded={!folded}
+      aria-label={folded ? text.label : root.name}
+      data-testid={testId}
+      className={ROW_SHELL}
+      style={{
+        gap: ROW_ICON_GAP,
+        minHeight: folded ? rowHeight(true) : TAP,
+        padding: folded ? `${ROW_PAD_Y}px ${ROW_PAD_X}px` : `8px ${ROW_PAD_X}px`,
+      }}
+    >
+      <Separator position={position} />
+      <RowIcon tint={iconTint(mark.colour)} size={ROW_ICON}>
+        {mark.icon}
+      </RowIcon>
+      {folded ? (
+        <TwoLines text={text} trail={'›'} testId={testId} />
+      ) : (
+        <span className={cx(LINES, 'min-w-0 flex-1')} style={LINE_COLUMNS}>
+          <span className="truncate text-[13px] leading-[18px] font-semibold text-[var(--ph-ink-3)]" data-testid={`${testId}-name`}>
+            {root.name}
+          </span>
+          <span />
+          <Column>
+            <ChevronDown size={15} strokeWidth={2.4} className="text-[var(--ph-chevron)]" />
+          </Column>
+        </span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * The tree as a group's rows. A parent with no budget of its own is a grey heading over its budgets; one with its own
+ * budget is that budget's row, its fold column folding the budgets under it (3b); one whose only budget is its own is
+ * that one row, nothing to fold. `rowText` says what a budget row reads, `foldedText` what a folded grey heading does.
+ */
+export function budgetTreeRows({
+  groups,
+  folded,
+  markOf,
+  rowText,
+  foldedText,
+  rowTestId,
+  onOpen,
+}: {
+  groups: readonly BudgetGroup[];
+  folded: ReadonlySet<string>;
+  markOf: (id: string) => Mark;
+  rowText: (line: BudgetLine) => TreeRowText;
+  foldedText: (group: BudgetGroup) => TreeRowText;
+  rowTestId: (line: BudgetLine) => string;
+  onOpen: (id: string) => void;
+}): ReactNode[] {
+  return groups.flatMap((group) => {
+    const { root } = group;
+    const mark = markOf(root.id);
+    const shut = folded.has(root.id);
+    const under = (lines: readonly BudgetLine[]) =>
+      shut ? [] : lines.map((line) => <BudgetTreeRow key={line.id} text={rowText(line)} onOpen={() => onOpen(line.id)} testId={rowTestId(line)} />);
+    if (group.single) {
+      return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} />];
+    }
+    if (group.own) {
+      // Its own figure, open or folded: the budgets under it are inside it, never added to it.
+      const fold: RowFold = { open: !shut, onToggle: () => toggleBudgetFold(root.id), testId: `budget-group-${root.name}` };
+      return [<BudgetTreeRow key={root.id} text={rowText(root)} mark={mark} onOpen={() => onOpen(root.id)} testId={rowTestId(root)} fold={fold} />, ...under(group.lines.slice(1))];
+    }
+    const heading = <BudgetHeading key={`group-${root.id}`} root={root} mark={mark} folded={shut} text={foldedText(group)} testId={`budget-group-${root.name}`} />;
+    return [heading, ...under(group.lines)];
+  });
+}

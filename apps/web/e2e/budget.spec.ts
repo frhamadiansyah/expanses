@@ -24,8 +24,10 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
 
   // 500.000 spent under Restaurants against a 300.000 cap on the parent: its row says so, in the Budgeted group.
   const line = page.getByTestId('line-Food & beverage');
-  await expect(line).toContainText('500.000 of 300.000');
-  await expect(line).toContainText('200.000 over');
+  // The figure alone, "−" when over (tree B, owner 27 Nov 2026); the label still says it in words.
+  await expect(line.getByTestId('budget-figure')).toHaveText('\u2212200.000');
+  await expect(line.getByTestId('budget-under')).toHaveText(/^Spent 500\.000\s*167% of 300\.000$/);
+  await expect(line).toHaveAttribute('aria-label', 'Food & beverage, 200.000 over, 500.000 of 300.000');
   // The card says the month is over, and by how much.
   await expect(page.getByTestId('left-to-spend')).toContainText('Over by Rp 200.000');
 

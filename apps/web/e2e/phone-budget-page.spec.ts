@@ -21,7 +21,8 @@ test('a budget row leads with what is left or over, then what was spent and its 
   await page.goto('/budget');
   await setBudget(page, 'Food & beverage', '300000');
   // Saved before leaving: the budget screen already shows the month past it.
-  await expect(page.getByTestId('line-Food & beverage')).toContainText(/\d over/);
+  // The row shows the figure alone with a "−" when over (tree B, 27 Nov 2026); its label still says "over".
+  await expect(page.getByTestId('line-Food & beverage')).toHaveAttribute('aria-label', /\d over/);
 
   await page.goto('/transactions');
   // The card opens on Overview; Against budget is Expense's page.

@@ -65,28 +65,31 @@ export function CapLine({
   const over = capped && amountMinor > capMinor;
   return (
     <>
+      {/*
+        One style a line (owner, 27 Nov 2026): the figure and its "left"/"over" read as the name does, and the share as
+        "Spent" does; only the bar turns red when over. No colour square: the gauge has no slices for it to name.
+      */}
       <span className="flex w-full items-center gap-3">
-        <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colour }} aria-hidden />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
         {capped ? (
-          <span className={cx('tabular shrink-0 text-sm', over && 'text-red-700')}>
-            <span className="font-semibold">{formatMinor(Math.abs(capMinor - amountMinor), currency)}</span> {over ? 'over' : 'left'}
+          <span className="tabular shrink-0 text-sm font-medium">
+            {formatMinor(Math.abs(capMinor - amountMinor), currency)} {over ? 'over' : 'left'}
           </span>
         ) : (
           <span className="shrink-0 text-xs text-slate-500">{noCap}</span>
         )}
         {chevron && <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-300" />}
       </span>
-      <span className={cx('tabular mt-1 ml-[22px] flex items-baseline gap-2 text-xs text-slate-500', chevron ? 'mr-7' : 'mr-0')}>
+      <span className={cx('tabular mt-1 flex items-baseline gap-2 text-xs text-slate-500', chevron ? 'mr-7' : 'mr-0')}>
         <span>Spent {formatMinor(amountMinor, currency)}</span>
         {capped && (
-          <span className={cx('ml-auto', over && 'font-semibold text-red-700')}>
+          <span className="ml-auto">
             {share(amountMinor, capMinor)}% of {formatMinor(capMinor, currency)}
           </span>
         )}
       </span>
       {capped && (
-        <span className={cx('mt-2 ml-[22px] block h-1 overflow-hidden rounded-full bg-slate-100', chevron ? 'mr-7' : 'mr-0')}>
+        <span className={cx('mt-2 block h-1 overflow-hidden rounded-full bg-slate-100', chevron ? 'mr-7' : 'mr-0')}>
           <span className="block h-1 rounded-full" style={{ width: `${Math.min(1, amountMinor / capMinor) * 100}%`, background: over ? '#b91c1c' : colour }} />
         </span>
       )}

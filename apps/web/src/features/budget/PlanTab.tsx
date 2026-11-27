@@ -5,7 +5,10 @@ import type { ReactNode } from 'react';
 import { cx } from '../../ui';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
+import { useBudgetFold } from './budget-fold';
+import { budgetGroups, sumsOf } from './budget-tree';
 import type { SpendHistory } from './budget-view';
+import { budgetTreeRows } from './BudgetTree';
 import { type PlanGoalRow, planBox, planBudgetRows, type PlanPartKey } from './plan-view';
 
 const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', budgets: 'var(--ph-up)', unplanned: 'var(--ph-track)' };
@@ -47,6 +50,7 @@ export function PlanTab({
   month,
   currency,
   markOf,
+  rank,
   onTakeHome,
   onBudget,
   onAdd,
@@ -60,12 +64,18 @@ export function PlanTab({
   month: string;
   currency: string;
   markOf: (id: string) => Mark;
+  /** Where each category stands in the category list: the Budgets tree's order. */
+  rank: ReadonlyMap<string, number>;
   onTakeHome: () => void;
   onBudget: (categoryId: string) => void;
   onAdd: () => void;
 }) {
   const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, budgetsMinor: sheet.capsTotalMinor });
-  const rows = planBudgetRows(sheet.lines, budgets, history, month, currency);
+  const rows = planBudgetRows(sheet.lines, budgets, history, month, currency, rank);
+  const rowOf = new Map(rows.map((row) => [row.id, row]));
+  // Budget tree B (owner, 27 Nov 2026): the Spending tab's tree, its order and its fold, each row the plan's figure.
+  const groups = budgetGroups(sheet.lines, (line) => rowOf.has(line.id), rank);
+  const folded = useBudgetFold();
   return (
     <>
       <Panel className="space-y-3" testId="take-home-card">
@@ -162,22 +172,22 @@ export function PlanTab({
         {rows.length === 0 ? (
           <InsetRow title="Add a budget" action onClick={onAdd} label="Add a budget" />
         ) : (
-          rows.map((row) => {
-            const mark = markOf(row.id);
-            return (
-              <InsetRow
-                key={row.id}
-                testId={`plan-budget-${row.name}`}
-                icon={mark.icon}
-                iconColour={mark.colour}
-                title={row.name}
-                subtitle={row.line ?? undefined}
-                value={<FigureWithUnit figure={row.figure} unit={row.unit} />}
-                valueTone="ink"
-                onClick={() => onBudget(row.id)}
-                label={`${row.name}, ${row.figure} ${row.unit}`}
-              />
-            );
+          budgetTreeRows({
+            groups,
+            folded,
+            markOf,
+            rowTestId: (line) => `plan-budget-${line.name}`,
+            onOpen: onBudget,
+            rowText: (line) => {
+              const row = rowOf.get(line.id)!;
+              return { title: row.name, figure: row.figure, under: row.line ?? '', aside: row.unit, label: `${row.name}, ${row.figure} ${row.unit}` };
+            },
+            // Folded: what its outermost budgets come to in a month, and how many budgets it holds.
+            foldedText: (group) => {
+              const figure = bareFigure(sumsOf(group.outer).capMinor, currency);
+              const count = group.lines.length === 1 ? '1 budget' : `${group.lines.length} budgets`;
+              return { title: group.root.name, figure, under: count, aside: 'a month', label: `${group.root.name}, ${figure} a month, ${count}` };
+            },
           })
         )}
       </InsetGroup>

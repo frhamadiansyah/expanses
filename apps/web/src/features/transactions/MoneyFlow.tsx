@@ -84,6 +84,8 @@ function spreadLabels(centres: readonly number[], step: number, top: number, bot
 interface Label {
   lines: string[];
   y: number;
+  /** Its font size, when not the chart's own. */
+  size?: number;
 }
 
 /**
@@ -116,6 +118,13 @@ export function FlowChart({
   const font = 10.5;
   const measure = textWidth(font, 500);
   const step = font + 2;
+  /*
+   * The categories' names (the right-hand column) at the size the Expense donut draws its category names (owner, 27 Nov
+   * 2026): the donut draws 9.5 on a 400-wide picture scaled to the card, so on the same card it is 9.5 × width ÷ 400.
+   */
+  const endFont = Math.round(((9.5 * width) / 400) * 10) / 10;
+  const endMeasure = textWidth(endFont, 500);
+  const endStep = endFont + 2;
   const bar = 10;
   // Room for the top and bottom names to reach half a line past their bars; the space around the chart is the card's.
   const top = 2;
@@ -199,15 +208,17 @@ export function FlowChart({
   };
 
   /** A column's names, each in one line or two (when its bar has the height), spread so none sits on another. */
-  const labelsOf = (column: number, room: number): Label[] => {
+  const labelsOf = (column: number, room: number, size = font): Label[] => {
     const nodes = flow.columns[column]!.map((node) => placed.get(node.key)!);
+    const gap = size + 2;
+    const width = size === font ? measure : textWidth(size, 500);
     const ys = spreadLabels(
       nodes.map((p) => p.y + p.h / 2),
-      step,
-      top + font * 0.5,
-      height - bottom - font * 0.5,
+      gap,
+      top + size * 0.5,
+      height - bottom - size * 0.5,
     );
-    return nodes.map((p, i) => ({ lines: wrap(p.node.name, room, p.h >= step * 2 + 2, measure), y: ys[i]! }));
+    return nodes.map((p, i) => ({ lines: wrap(p.node.name, room, p.h >= gap * 2 + 2, width), y: ys[i]!, size }));
   };
   const between = xs[2]! - xs[1]! - bar - 10;
   const sourceX = xs[0]! + bar + 5;
@@ -216,18 +227,18 @@ export function FlowChart({
   const partX = xs[1]! + bar + 5;
   const partLabels = labelsOf(1, between * 0.6);
   const endX = xs[2]! - 5;
-  const endLabels = labelsOf(2, between).map((label, index): Label => {
+  const endLabels = labelsOf(2, between, endFont).map((label, index): Label => {
     /*
      * An end's name that would run into a part's name beside it is cut to the room left, in one line; with too little
      * room for a word it is left out rather than laid over the other (its bar still says it to a screen reader).
      */
     const node = flow.columns[2]![index]!;
-    const clash = partLabels.filter((part) => Math.abs(part.y - label.y) < ((part.lines.length + label.lines.length) * step) / 2);
+    const clash = partLabels.filter((part) => Math.abs(part.y - label.y) < (part.lines.length * step + label.lines.length * endStep) / 2);
     if (clash.length === 0) return label;
     const partEnd = partX + Math.max(...clash.flatMap((part) => part.lines.map((line) => measure(line))));
-    const shown = fit(node.name, endX - partEnd - 10, measure);
+    const shown = fit(node.name, endX - partEnd - 10, endMeasure);
     // A cut that leaves less than three letters says nothing: left out.
-    return { lines: shown.replace('…', '').length >= 3 ? [shown] : [], y: label.y };
+    return { lines: shown.replace('…', '').length >= 3 ? [shown] : [], y: label.y, size: endFont };
   });
 
   /*
@@ -235,7 +246,10 @@ export function FlowChart({
    * money goes straight to Not spent ("Freelance & consulting" under the parts) runs on across the empty middle, up to
    * the end's name beside it or the ends' bars, rather than being cut short at a column with nothing in it there.
    */
-  const spanOf = (label: Label) => [label.y - (Math.max(1, label.lines.length) * step) / 2, label.y + (Math.max(1, label.lines.length) * step) / 2] as const;
+  const spanOf = (label: Label) => {
+    const gap = (label.size ?? font) + 2;
+    return [label.y - (Math.max(1, label.lines.length) * gap) / 2, label.y + (Math.max(1, label.lines.length) * gap) / 2] as const;
+  };
   const meets = (a: readonly [number, number], b: readonly [number, number]) => a[0] < b[1] && b[0] < a[1];
   const partBars = flow.columns[1]!.map((node) => placed.get(node.key)!);
   const sourceLabels = narrowSources.map((label, index): Label => {
@@ -246,7 +260,7 @@ export function FlowChart({
       partBars.some((part) => meets(line, [part.y - 2, part.y + part.h + 2])) || partLabels.some((part) => part.lines.length > 0 && meets(line, spanOf(part)));
     if (blocked) return label;
     const beside = endLabels.filter((end) => end.lines.length > 0 && meets(line, spanOf(end)));
-    const reach = beside.length > 0 ? endX - Math.max(...beside.flatMap((end) => end.lines.map((l) => measure(l)))) - 10 : xs[2]! - 5;
+    const reach = beside.length > 0 ? endX - Math.max(...beside.flatMap((end) => end.lines.map((l) => endMeasure(l)))) - 10 : xs[2]! - 5;
     const shown = fit(node.name, reach - sourceX, measure);
     return shown ? { lines: [shown], y: label.y } : label;
   });
@@ -254,9 +268,9 @@ export function FlowChart({
   const text = (label: Label, x: number, anchor: 'start' | 'end') =>
     label.lines.length > 0 && (
       // Plain words, no outline (owner, 26 Nov 2026): the bands' pale fill reads through.
-      <text fontSize={font} fontWeight={500} fill="var(--ph-ink)" textAnchor={anchor}>
+      <text fontSize={label.size ?? font} fontWeight={500} fill="var(--ph-ink)" textAnchor={anchor}>
         {label.lines.map((line, i) => (
-          <tspan key={i} x={x} y={label.y + font * 0.35 + (i - (label.lines.length - 1) / 2) * step}>
+          <tspan key={i} x={x} y={label.y + (label.size ?? font) * 0.35 + (i - (label.lines.length - 1) / 2) * ((label.size ?? font) + 2)}>
             {line}
           </tspan>
         ))}
