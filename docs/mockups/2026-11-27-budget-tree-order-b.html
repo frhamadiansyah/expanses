@@ -86,7 +86,7 @@
   .mini6 { width:360px; background:#f2f2f7; border-radius:20px; padding:12px 13px 2px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
 </style></head><body>
 <h1>Budget tree B: what is still open</h1>
-<p class="sub">Owner's decisions, 27 Nov 2026. What is decided is in the box below; the two sections under it are still open. Invented figures: November 2026, 4 days left, eight budgets across four parents.</p>
+<p class="sub">Owner's decisions, 27 Nov 2026. What is decided is in the box below; the two sections under it are still open. Invented figures: November 2026, 4 days left, seven budgets across four parents.</p>
 
 <div class="rule"><b>Decided:</b>
 <ul>
@@ -107,12 +107,12 @@
 <template id="markTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
   <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 4.450.000</div><div class="bar"><i style="width:57%;background:var(--up)"></i></div><div class="p"><span>Spent 5.900.000 of 10.350.000</span><span>4 days left</span></div></div><div class="gh"><span>Budgeted</span></div></template>
 
-<div class="place"><h2>1 · Instead of the words "left" and "over"</h2><p class="q">Owner: "do you have alternative icon to replace left and over?" Each phone is the same Spending list: tree B, the new alignment, the same eight budgets. Here School catering is exactly used up (800.000 of 800.000), so Left to spend reads 4.450.000. Cafe &amp; dessert and Fuel are over. Household and Transport are folded, to show a folded heading with each mark (section 2 now drops the mark on folded headings). Only the mark on the right changes; it is outlined in orange. Updated after the owner's note ("the tiny icon will be on the right side of the amount, and all amount even is minus, is same color"): in 5b to 5e every figure is in the same ink, "−" kept for over, and the icon or ring sits after the figure in its own column, just before the ›. Only the mark carries orange. 5a stays as today, for comparison. Every row keeps its accessible label as today ("Groceries, 3.750.000 left, 1.250.000 of 5.000.000"), so a screen reader still hears "left" or "over". A drawn mark also gets its own aria label: "left", "used up" or "over".</p>
+<div class="place"><h2>1 · Instead of the words "left" and "over"</h2><p class="q">Owner: "do you have alternative icon to replace left and over?" Each phone is the same Spending list: tree B, the new alignment, the same seven budgets. Here School catering is exactly used up (800.000 of 800.000), so Left to spend reads 4.450.000. Cafe &amp; dessert and Fuel are over. Household and Transport are folded, to show a folded heading with each mark (section 2 now drops the mark on folded headings). Only the mark on the right changes; it is outlined in orange. Updated after the owner's note ("the tiny icon will be on the right side of the amount, and all amount even is minus, is same color"): in 5b to 5e every figure is in the same ink, "−" kept for over, and the icon or ring sits after the figure in its own column, just before the ›. Only the mark carries orange. 5a stays as today, for comparison. Every row keeps its accessible label as today ("Groceries, 3.750.000 left, 1.250.000 of 5.000.000"), so a screen reader still hears "left" or "over". A drawn mark also gets its own aria label: "left", "used up" or "over".</p>
   <div class="row" id="marks1"></div>
   <div class="row" style="margin-top:22px" id="marks2"></div>
 </div>
 
-<div class="place" id="s6"><h2>2 · The proposal: two-line rows, the ring on line 1 after the figure</h2><p class="q">Owner's notes: "i like 5d tiny ring because it's one line with the amount"; each line in one font size and style ("line 1 the font size and style should be the same"); "in the sub categories &gt; replaced with the 5d ring, but keep it in the categories. so the amount still aligned"; and rows in the style of Cashflow's Against budget row. Same eight invented budgets as section 1 (School catering exactly used up; Cafe &amp; dessert over inside Food &amp; beverage; Transport over as a whole).</p>
+<div class="place" id="s6"><h2>2 · The proposal: two-line rows, the ring on line 1 after the figure</h2><p class="q">Owner's notes: "i like 5d tiny ring because it's one line with the amount"; each line in one font size and style ("line 1 the font size and style should be the same"); "in the sub categories &gt; replaced with the 5d ring, but keep it in the categories. so the amount still aligned"; and rows in the style of Cashflow's Against budget row. Same seven invented budgets as section 1 (School catering exactly used up; Cafe &amp; dessert over inside Food &amp; beverage; Transport over as a whole).</p>
 <div class="rule" style="margin-bottom:16px"><b>The row, as Cashflow draws it, without "left" / "over":</b>
 <ul>
   <li><b>Line 1:</b> the name, the figure, then the ring, all on one line: "Groceries … 3.750.000 ◔". Name and figure in one style: the row title's size, regular weight, ink. "−" for over (−50.000), same ink.</li>
@@ -133,7 +133,7 @@ const f = (n) => n.toLocaleString('id-ID');
   const tree5 = [
     { name:'Education', ic:'edu', open:true, kids:[ { name:'After school club', spent:0, cap:250000 }, { name:'School catering', spent:800000, cap:800000 } ] },
     { name:'Food & beverage', ic:'food', open:true, kids:[ { name:'Cafe & dessert', spent:350000, cap:300000 }, { name:'Groceries', spent:1250000, cap:5000000 }, { name:'Restaurants', spent:900000, cap:1000000 } ] },
-    { name:'Household', ic:'home', open:false, kids:[ { name:'Utilities', spent:900000, cap:1500000 }, { name:'Electricity token', parent:'Utilities', spent:500000, cap:600000 } ], outer:1 },
+    { name:'Household', ic:'home', open:false, kids:[ { name:'Utilities', spent:900000, cap:1500000 } ] },
     { name:'Transport', ic:'car', open:false, kids:[ { name:'Fuel', spent:1700000, cap:1500000 } ] },
   ];
   // lucide-style glyphs, 16 px, drawn inline.
@@ -192,7 +192,7 @@ const f = (n) => n.toLocaleString('id-ID');
   const tree = [
     { name:'Education', ic:'edu', kids:[ { name:'After school club', spent:0, cap:250000 }, { name:'School catering', spent:800000, cap:800000 } ] },
     { name:'Food & beverage', ic:'food', kids:[ { name:'Cafe & dessert', spent:350000, cap:300000 }, { name:'Groceries', spent:1250000, cap:5000000 }, { name:'Restaurants', spent:900000, cap:1000000 } ] },
-    { name:'Household', ic:'home', kids:[ { name:'Utilities', spent:900000, cap:1500000 }, { name:'Electricity token', parent:'Utilities', spent:500000, cap:600000 } ], outer:1 },
+    { name:'Household', ic:'home', kids:[ { name:'Utilities', spent:900000, cap:1500000 } ] },
     { name:'Transport', ic:'car', kids:[ { name:'Fuel', spent:1700000, cap:1500000 } ] },
   ];
   function ring(used, over, size = 18) {
