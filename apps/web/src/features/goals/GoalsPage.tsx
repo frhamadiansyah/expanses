@@ -9,7 +9,7 @@ import { FigureRow, InfoButton, UseBar } from '../budget/budget-rows';
 import { bareFigure } from '../networth/debt-rows';
 import { InfoHeader } from './InfoHeader';
 import { type GoalCard, goalCard, GOAL_KIND_MARKS, goalsTotals, onTrackLine } from './goal-cards';
-import { useGoalPlans, useGoalShares } from './queries';
+import { useGoalPlans, useGoalShares, useReserveGoalMonths } from './queries';
 
 /** The page's two sections, in funding order: what is saved reaches the compulsory goals first. */
 const SECTIONS: { key: GoalClass; title: string }[] = [
@@ -67,6 +67,8 @@ function GoalListRow({ card, currency, members, position }: GroupChild & { card:
 }
 
 export function GoalsPage() {
+  // A goal's months come due while the app stayed open are reserved as the list opens (owner, 28 Nov 2026).
+  useReserveGoalMonths();
   const { ws } = useApp();
   const today = isoDate();
   const summary = useGoalPlans(today);

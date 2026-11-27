@@ -189,6 +189,11 @@ export interface BuyPayment {
    * everywhere): it was bought before the account was added, so its balance does not move.
    */
   past?: boolean;
+  /**
+   * The goal whose money waits in the paying account (its Kept in, or reserved there for it alone): the buy is tagged
+   * to it, so the reserved money becomes the holding (owner, 28 Nov 2026). Paid with says so under the row.
+   */
+  goalId?: string | null;
 }
 
 /** Whether a purchase takes its money from the account it names: an account, and not dated before it was added. */
@@ -225,7 +230,7 @@ export function planPurchase(draft: NewAssetDraft, index: number, today: string,
       fee: purchase.fee,
       tax: '',
       cashAccountId: moves ? purchase.moneyId : '',
-      goalId: '',
+      goalId: moves ? (pay?.goalId ?? '') : '',
       parts: [],
       spendCategoryId: purchase.spendCategoryId,
       mcc: purchase.mcc,

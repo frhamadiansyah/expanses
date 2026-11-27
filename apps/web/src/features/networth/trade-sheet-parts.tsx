@@ -8,7 +8,7 @@ import { moneyHolders, useAccounts, useInvalidateAll, useResolveRates } from '..
 import { ratePreview } from '../../lib/rates';
 import { cx, RowHint } from '../../ui';
 import { type GroupChild, InsetGroup, InsetRow, PickerRow, ROW_PAD_X, ROW_PAD_Y, rowHeight, SelectRow, TextRow } from '../../ui/native';
-import { useGoals } from '../goals/queries';
+import { useGoals, useKeptGoalPrefill } from '../goals/queries';
 import { tradeDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 import { CategoryOptions } from '../cards/options';
@@ -206,11 +206,30 @@ export function HoldingRow({ icon, name, subtitle, position }: GroupChild & { ic
  * find. Folding it away keeps every value, and the save still sends them. Picking an account in another currency
  * opens it, since its Rate that day is then needed before the trade can be recorded.
  */
-export function useTradeDetails(o: { holdingCurrency: string; cashCurrency: string | undefined; byMoney?: boolean; card?: boolean }) {
+export function useTradeDetails(o: {
+  holdingCurrency: string;
+  cashCurrency: string | undefined;
+  byMoney?: boolean;
+  card?: boolean;
+  /** A buy's paying account: its Goal row starts on the goal whose money waits there (`useKeptGoalPrefill`). */
+  buyFrom?: string;
+}) {
   const { ws } = useApp();
   const goals = useGoals();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<TradeDetailsDraft>(emptyTradeDetails);
+  const goalOptions = (goals.data ?? []).map((goal) => ({ id: goal.id, name: goal.name }));
+  useKeptGoalPrefill({
+    cashAccountId: o.buyFrom ?? '',
+    current: draft.goalId,
+    buy: o.buyFrom !== undefined,
+    goalIds: goalOptions.map((goal) => goal.id),
+    set: (goalId) => {
+      setDraft((was) => ({ ...was, goalId }));
+      // The Goal row waits under Add more details: a goal filled in by itself is shown.
+      if (goalId) setOpen(true);
+    },
+  });
   const [needsRate, setNeedsRate] = useState<string | null>(null);
   const cashCurrency = o.cashCurrency ?? ws.baseCurrency;
   const pair = pairRate(o.holdingCurrency, cashCurrency, ws.baseCurrency);
@@ -234,7 +253,7 @@ export function useTradeDetails(o: { holdingCurrency: string; cashCurrency: stri
     toggle: () => setOpen((was) => !was),
     draft,
     change: (patch: Partial<TradeDetailsDraft>) => setDraft((was) => ({ ...was, ...patch })),
-    goals: (goals.data ?? []).map((goal) => ({ id: goal.id, name: goal.name })),
+    goals: goalOptions,
     pair,
     needsRate,
     /** The save found no day rate for `currency`: ask for it here, in view. */

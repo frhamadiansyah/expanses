@@ -3,7 +3,6 @@ import {
   type AccountRow,
   goalDueOf,
   goalHistory,
-  listGoalDues,
   goalShareOf,
   goalSharesOf,
   privateCopyOf,
@@ -20,10 +19,13 @@ import {
   setAsideView,
   setAsideViews,
 } from '@expanses/db';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { useApp } from '../../app/context';
 import { moneyHolders, useAccounts } from '../../lib/queries';
 import { useAssetProfiles } from '../networth/queries';
+import { keptGoalFor } from './goal-monthly';
+import { upkeepEverywhere, upkeepWaitsForPull } from '../../lib/goal-upkeep';
 
 export function useGoals() {
   const { database, ws } = useApp();
@@ -133,11 +135,53 @@ export function usePrivateCopy(goalId: string, enabled: boolean) {
   return useQuery({ queryKey: ['goal-private-copy', goalId], queryFn: () => privateCopyOf(database, goalId), enabled });
 }
 
-/** Every goal's Monthly due and its months up to today's (goal dues, 0111). */
-export function useGoalDues() {
-  const { database, ws } = useApp();
-  const today = isoDate();
-  return useQuery({ queryKey: ['goal-dues', ws.workspaceId, today], queryFn: () => listGoalDues(database, ws, today) });
+/**
+ * Reserves the goals' months come due while the app stayed open (a new day, back from the background): the goal
+ * screens read it as they open. Reads again only when a month was reserved.
+ */
+export function useReserveGoalMonths() {
+  const { database } = useApp();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    let live = true;
+    // Linked to the owner's other devices, coming back syncs first and the run follows the pull (App, `whenSynced`).
+    const run = () =>
+      void upkeepWaitsForPull(database).then(async (waits) => {
+        if (waits) return;
+        const done = await upkeepEverywhere(database);
+        if (live && done && done.reserved + done.switched > 0) void queryClient.invalidateQueries();
+      });
+    run();
+    const look = () => {
+      if (document.visibilityState === 'visible') run();
+    };
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [database, queryClient]);
+}
+
+/**
+ * A buy's Goal row, started on the one goal with money reserved in the paying account (`keptGoalFor`): filled while the row is
+ * empty or still holds what this filled, so a goal picked by hand is never replaced. Returns the goal it fills.
+ */
+export function useKeptGoalPrefill(o: { cashAccountId: string; current: string; buy: boolean; goalIds: readonly string[]; set: (goalId: string) => void; off?: boolean }): string | null {
+  const earmarks = useEarmarks().data;
+  const suggestion = !o.buy || o.off || !earmarks ? null : keptGoalFor(o.cashAccountId, earmarks, o.goalIds);
+  const filled = useRef<string | null>(null);
+  const { current, set } = o;
+  useEffect(() => {
+    if (current !== '' && current !== filled.current) return;
+    const next = suggestion ?? '';
+    if (next === current) return;
+    filled.current = suggestion;
+    set(next);
+    // Only when the account or what it suggests changes: a goal picked by hand stays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestion, o.cashAccountId]);
+  return suggestion;
 }
 
 /** One goal's Due each month as stored, or null when it was never set. */

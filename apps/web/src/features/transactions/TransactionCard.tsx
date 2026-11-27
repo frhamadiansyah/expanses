@@ -59,7 +59,8 @@ import { moveAfterSave } from './shared-move';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { fitsEventSet } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
-import { useCanHold, useGoals, useSetAsideChoiceOf } from '../goals/queries';
+import { useCanHold, useGoals, useKeptGoalPrefill, useSetAsideChoiceOf } from '../goals/queries';
+import { upkeepAfterSave } from '../../lib/goal-upkeep';
 import { doorOfForm, postForDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 import { useAssetProfiles, useAssetValues } from '../networth/queries';
@@ -329,7 +330,7 @@ function CardBody({
   eventChip?: { eventId: string; name: string; sharedWith?: readonly string[] };
   sharedSeed?: SharedSeed;
 }) {
-  const { database, ws } = useApp();
+  const { database, ws, self } = useApp();
   const navigate = useNavigate();
   const invalidate = useInvalidateAll();
   const resolveRates = useResolveRates();
@@ -572,6 +573,19 @@ function CardBody({
   const sharedSummaries = useSharedEventSummaries().data ?? {};
   const chosen = [...choices.buys, ...choices.sells].find((option) => option.value === `${purchase.mode}:${purchase.accountId}`);
   const purchaseMoney = byId.get(purchase.moneyId);
+  // A buy paid from an account whose money waits for one goal (its Kept in, or reserved there) starts on that goal, so
+  // the reserved money becomes the tagged holding (owner, 28 Nov 2026). An edit keeps the goal it was saved with.
+  useKeptGoalPrefill({
+    cashAccountId: purchase.moneyId,
+    current: purchase.goalId,
+    buy: draft.mode === 'trade' && purchase.mode === 'buy' && purchaseMoney?.subtype !== 'credit_card',
+    goalIds: goals.map((goal) => goal.id),
+    off: !!initial,
+    set: (goalId) => {
+      setPurchase({ goalId });
+      if (goalId) setDetailsOpen(true);
+    },
+  });
   // Buy is paid with what a purchase may be paid with, cards included; Sell's money lands in a bank or cash account.
   const tradeMoneyOptions: PaymentOption[] = tradeMoneyChoices(accounts, purchase.mode, purchase.moneyId, listedIds);
   /*
@@ -956,6 +970,9 @@ function CardBody({
         }
         return;
       }
+      // A transfer into a goal's Kept in account can give its month the transfer's rate (code review item 4: only then,
+      // and for the goals kept there).
+      if (filed.mode === 'transfer' && filed.toId) await upkeepAfterSave({ database, ws, syncNow: self ? () => self.syncNow() : null }, { accountIds: [filed.toId] });
       await invalidate();
       if (notMoved) showToast(notMoved);
       onDone();

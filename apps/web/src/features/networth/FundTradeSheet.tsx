@@ -82,7 +82,7 @@ export function FundTradeSheet({
       ? { accountId: holding.accountId, kind, occurredOn, unitsMicro: trade.unitsMicro, grossMinor: trade.grossMinor, feeMinor: 0, taxMinor: 0, cashAccountId: side.cashAccountId, goalId: null }
       : null;
   const cashCurrency = side.cashAccount?.currency ?? undefined;
-  const details = useTradeDetails({ holdingCurrency: currency, card: side.isCard && kind === 'buy', cashCurrency, byMoney: byMoney !== null });
+  const details = useTradeDetails({ holdingCurrency: currency, card: side.isCard && kind === 'buy', cashCurrency, byMoney: byMoney !== null, ...(kind === 'buy' ? { buyFrom: side.cashAccountId } : {}) });
   const { input, problem } = details.apply(typedInput);
   const saving = useTradeSave({ input, holdingCurrency: currency, cashCurrency, details, onDone: onClose });
   // The fee comes off the gain, as the ledger books it; tax withheld is filed as tax, not taken from the gain.

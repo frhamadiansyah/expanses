@@ -24,8 +24,13 @@ export async function planTotal(page: Page): Promise<number> {
   return figure(/Rp\s?([\d.]+)/.exec(text ?? '')![1]!);
 }
 
+/** What the goal needs a month, read where the goal page keeps it since 28 Nov 2026: its Monthly sheet. */
 export async function neededAMonth(page: Page): Promise<number> {
-  const text = await page.locator('section').filter({ has: page.getByText('Needed a month', { exact: true }) }).first().textContent();
+  await page.getByTestId('goal-monthly-row').first().click();
+  const sheet = page.getByRole('dialog', { name: 'Monthly' });
+  const text = await sheet.textContent();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
   return figure(/Needed a month\s*Rp\s?([\d.]+)/.exec(text ?? '')![1]!);
 }
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useApp } from '../../app/context';
 import { Money } from '../../ui';
 import { type GroupChild, InsetRow, type TreePlace } from '../../ui/native';
-import { type FundingCurrencyLine, type FundingLine, linkShort } from './funding-lines';
+import type { FundingCurrencyLine, FundingLine } from './funding-lines';
 
 /**
  * What one link is worth, in the money it actually is.
@@ -34,16 +34,6 @@ export function LinkAmount({ link, goalCurrency }: { link: GoalLinkRow; goalCurr
   );
 }
 
-/** A shortfall said on the row's own line, before its figure: every Funded-by row is one line (owner, 14 Nov). */
-function ShortBefore({ link }: { link: GoalLinkRow }) {
-  if (!linkShort(link)) return null;
-  return (
-    <span className="mr-[6px] text-[12.5px]">
-      short <Money minor={link.shortMinor} currency={link.currency} />
-    </span>
-  );
-}
-
 /** The page of an account or holding on Funded by: a money account's page is reached through the same address. */
 const ACCOUNT_PAGE = '/net-worth/assets/$accountId';
 
@@ -62,14 +52,11 @@ export function FundingRow({ link, goalCurrency, icon, position }: GroupChild & 
         position={position}
         icon={icon}
         title={link.name}
-        // One line: whose a line is, the member group's header says; a shortfall is said beside the figure.
-        value={
-          <>
-            <ShortBefore link={link} />
-            <LinkAmount link={link} goalCurrency={goalCurrency} />
-          </>
-        }
-        valueTone={linkShort(link) ? 'warn' : 'ink'}
+        // One line, in the account's or holding's own money only, in plain ink (owner, 28 Nov 2026): the goal's money in
+        // brackets left the name no room. What an account is missing is the red part of the goal's bar and its
+        // "Not in … yet" key line, never a colour or words here.
+        value={<Money minor={link.valueMinor} currency={link.currency} />}
+        valueTone="ink"
         {...(theirs ? {} : { to: ACCOUNT_PAGE, params: { accountId: link.accountId } })}
       />
     </div>
@@ -107,7 +94,6 @@ export function FundingAccountRow({
         // A currency with no rate is missing from the sum, so the figure turns warn; with none converting, there is no figure.
         value={
           <>
-            {line.short && !open && <span className="text-[12.5px]">short · </span>}
             {line.unconverted === line.children.length ? (
               'No rate yet'
             ) : (
@@ -118,7 +104,7 @@ export function FundingAccountRow({
             )}
           </>
         }
-        valueTone={line.short || line.unconverted > 0 ? 'warn' : 'ink'}
+        valueTone={line.unconverted > 0 ? 'warn' : 'ink'}
         onClick={onToggle}
         chevron={false}
       />
@@ -136,13 +122,8 @@ export function FundingCurrencyRow({ child, tree, position }: GroupChild & { chi
         depth={1}
         tree={tree}
         title={child.code}
-        value={
-          <>
-            <ShortBefore link={link} />
-            <Money minor={link.valueMinor} currency={link.currency} />
-          </>
-        }
-        valueTone={child.short ? 'warn' : 'ink'}
+        value={<Money minor={link.valueMinor} currency={link.currency} />}
+        valueTone="ink"
         to={ACCOUNT_PAGE}
         params={{ accountId: link.accountId }}
       />

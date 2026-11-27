@@ -71,9 +71,10 @@ test('Monthly opens on what the goal needs and sets it up', async ({ page }) => 
   await expect(goal.getByRole('button', { name: 'Use', exact: true })).toHaveCount(0);
 
   await goal.getByRole('button', { name: 'Monthly', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Monthly for Umrah 2027' });
+  const sheet = page.getByRole('dialog', { name: 'Monthly' });
   await expect(sheet.getByLabel('Each month', { exact: true })).not.toHaveValue('');
-  await expect(sheet.getByText(/On track$/)).toBeVisible();
+  // Four rows (owner, 28 Nov 2026): Each month, Kept in (None until an account is picked), On the, Needed a month.
+  await expect(sheet.getByTestId('monthly-kept-in')).toContainText('None');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(goal.getByTestId('goal-status')).toHaveText('On track');

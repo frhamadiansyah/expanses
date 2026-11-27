@@ -7,6 +7,8 @@ import { openingRateFor, ratePreview } from '../../lib/rates';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, PickerRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { tradeDoor } from '../goals/set-aside-question';
+import { forGoal } from '../goals/goal-monthly';
+import { useGoals } from '../goals/queries';
 import {
   byMoneyItem, chosenItem, emptyDraft, emptyPurchase, followPayer, movesAccount, type NewAssetDraft, needsEstimate, needsPurchases, planNewAsset, planPurchase,
   type PlannedPurchase, type PurchaseDraft,
@@ -140,6 +142,13 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
     setDraft((current) => ({ ...current, purchases: current.purchases.map((row, i) => (i === index ? { ...row, ...patch } : row)) }));
   // Only the purchases an account pays now ask the set-aside question; they wait on its answer.
   const moving = draft.purchases.map((purchase, index) => movesAccount(purchase, pays[index]));
+  const goalNames = useGoals().data ?? [];
+  // "For Hajj fund" under Paid with: the buy goes to the goal whose money waits in the account (owner, 28 Nov 2026).
+  const goalHints = draft.purchases.map((_, index) => {
+    const goalId = moving[index] ? pays[index]?.goalId : null;
+    const name = goalId ? goalNames.find((goal) => goal.id === goalId)?.name : undefined;
+    return name ? forGoal(name) : undefined;
+  });
   const asidesReady = moving.every((moves, index) => !moves || asides[index]?.ready === true);
 
   async function submit(event?: FormEvent) {
@@ -341,7 +350,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
               <InsetGroup header={index === 0 ? 'Purchase' : `Purchase ${index + 1}`} footer={card ? 'Paid with a card: the card owes it now; paying the card later is a transfer.' : undefined}>
                 <AcquiredRow label="Date" value={purchase.on} onChange={(on) => setPurchase(index, { on })} />
                 {/* What pays comes before the figures: its currency is the one they are typed in. */}
-                <PaidWithRow moneyId={purchase.moneyId} payer={payer} past={pay?.past === true} index={index} onOpen={() => setPaying(index)} />
+                <PaidWithRow moneyId={purchase.moneyId} payer={payer} past={pay?.past === true} index={index} hint={goalHints[index]} onOpen={() => setPaying(index)} />
                 {/* A fund tracked by money is bought by amount: its units only if the fund app shows them. */}
                 <TextRow
                   label={byMoney ? 'Units' : byPar ? 'Par value' : 'How much'}

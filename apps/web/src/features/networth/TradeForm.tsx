@@ -6,7 +6,7 @@ import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/querie
 import { ratePreview } from '../../lib/rates';
 import { ErrorBox, Money, RowHint } from '../../ui';
 import { InsetGroup } from '../../ui/native';
-import { useSetAsideChoiceOf } from '../goals/queries';
+import { useKeptGoalPrefill, useSetAsideChoiceOf } from '../goals/queries';
 import { tradeDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 import { FigureRow } from '../transactions/AmountRow';
@@ -81,6 +81,19 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   // A fund tracked by money gives up a share of its money in by value, worked out when saved: no unit-cost preview.
   const sell = holding?.byMoney ? null : sellPreview(draft, position, currency);
   const change = (patch: Partial<TradeDraft>) => setDraft((current) => ({ ...current, ...patch }));
+  // A buy paid from an account whose money waits for one goal (its Kept in, or reserved there) starts on that goal, so
+  // the reserved money becomes the tagged holding (owner, 28 Nov 2026). An edit keeps the goal it was saved with.
+  useKeptGoalPrefill({
+    cashAccountId: draft.cashAccountId,
+    current: draft.goalId,
+    buy: draft.kind === 'buy',
+    goalIds: goals.map((goal) => goal.id),
+    off: !!editing,
+    set: (goalId) => {
+      setDraft((current) => ({ ...current, goalId }));
+      if (goalId) setDetailsOpen(true);
+    },
+  });
   const cashAccount = cashAccounts.find((account) => account.id === draft.cashAccountId);
   // A credit card pays for a buy only; a sale, a payment or a change of units never names one.
   const cardPaid = draft.kind === 'buy' && cashAccount?.subtype === 'credit_card';

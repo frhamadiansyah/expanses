@@ -238,6 +238,12 @@ describe('done and short', () => {
     expect(card.shortLines).toEqual([{ accountName: 'Wise USD', shortMinor: 5_003, currency: 'USD' }]);
   });
 
+  it('says what the Kept in account is missing in the goal’s money: the red part, "Not in … yet"', () => {
+    const card = goalCard(plan({ links: [{ goalId: 'g', accountId: 'kirana', name: 'Bank Kirana USD', kind: 'earmark', unitsMicro: null, valueMinor: 0, currency: 'USD', baseMinor: 0, goalMinor: 0, risk: null, promisedMinor: 14_286, shortMinor: 14_286, shortGoalMinor: 2_300_000, overBalance: true }] }));
+    expect(card.missingLines).toEqual([{ accountId: 'kirana', accountName: 'Bank Kirana USD', missingMinor: 2_300_000 }]);
+    expect(card.missingMinor).toBe(2_300_000);
+  });
+
   it('leaves a covered link off the short lines', () => {
     const card = goalCard(plan({ links: [{ goalId: 'g', accountId: 'bca', name: 'BCA', kind: 'earmark', unitsMicro: null, valueMinor: 5_000, currency: 'IDR', baseMinor: 5_000, goalMinor: 5_000, risk: null, promisedMinor: 5_000, shortMinor: 0, overBalance: false }] }));
     expect(card.shortLines).toEqual([]);

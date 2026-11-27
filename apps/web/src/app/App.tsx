@@ -13,6 +13,7 @@ import { listenForAddLinks, listenForJoinLinks, listenForReviewLinks, listenForS
 import type { SyncService } from '../sync/sync-service';
 import { type AppState, AppContext } from './context';
 import { hydratePrefs } from '../lib/synced-prefs';
+import { upkeepEverywhere } from '../lib/goal-upkeep';
 import { createAppQueryClient } from './query-client';
 import { router } from './router';
 
@@ -50,9 +51,17 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
     const off = app.self.whenApplied(() => {
       void hydratePrefs(app.database).finally(() => void queryClient.invalidateQueries());
     });
+    // A goal's Monthly reserves by itself only once a pull has brought what the other devices did (code review of
+    // 22cb56de, item 2): after every run, and the screens re-read when it reserved something.
+    const offUpkeep = app.self.whenSynced(() => {
+      void upkeepEverywhere(app.database).then((done) => {
+        if (done && done.reserved + done.switched > 0) void queryClient.invalidateQueries();
+      });
+    });
     void app.self.start().catch((error: unknown) => console.warn('Linked devices did not start', error));
     return () => {
       off();
+      offUpkeep();
       app.self.stop();
     };
   }, [app.self, app.database, queryClient]);

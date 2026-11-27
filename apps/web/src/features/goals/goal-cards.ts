@@ -83,6 +83,10 @@ export interface GoalCard {
   doneOn: string | null;
   /** Each account that holds less of this goal's promise than it was promised, in that account's money. */
   shortLines: { accountName: string; shortMinor: number; currency: string }[];
+  /** The same, in the goal's money at the day's rate: the red part of the bar, "Not in <account> yet" (owner, 28 Nov). */
+  missingLines: { accountId: string; accountName: string; missingMinor: number }[];
+  /** Every missing line added up, in the goal's money. */
+  missingMinor: number;
 }
 
 /** Each kind's glyph and colour on the list, drawn in the kit's tinted circle. */
@@ -205,6 +209,9 @@ export function goalCard(plan: GoalPlanRow, { me, baseCurrency }: { me?: string 
         : baseCurrency === undefined || baseCurrency === plan.currency
           ? ownMinor
           : convertMinor(ownMinor, plan.currency, baseCurrency, plan.rateToBase);
+  const missingLines = plan.links
+    .filter((link) => link.shortMinor > 0 && link.owner === undefined && (link.shortGoalMinor ?? 0) > 0)
+    .map((link) => ({ accountId: link.accountId, accountName: link.name, missingMinor: link.shortGoalMinor ?? 0 }));
   return {
     goalId: plan.goalId,
     name: plan.goal.name,
@@ -241,6 +248,8 @@ export function goalCard(plan: GoalPlanRow, { me, baseCurrency }: { me?: string 
     done,
     doneOn: done ? (paidDays.at(-1) ?? null) : null,
     shortLines: plan.links.filter((link) => link.shortMinor > 0 && link.owner === undefined).map((link) => ({ accountName: link.name, shortMinor: link.shortMinor, currency: link.currency })),
+    missingLines,
+    missingMinor: missingLines.reduce((total, line) => total + line.missingMinor, 0),
   };
 }
 
