@@ -111,7 +111,7 @@ test('by thumb: the boxes over the total divide it, and a tapped box narrows the
   // Nothing picked: every drawer, shut.
   const drawers = page.locator('[data-testid^="type-drawer-"]');
   await expect(drawers).toHaveCount(4);
-  await expect(page.getByTestId('show-all')).toHaveCount(0);
+  await expect(page.getByTestId('share-box-clear')).toHaveCount(0);
 
   // A box picked: its drawer alone, open on its debts.
   await page.getByTestId('share-box-card:credit_card').tap();
@@ -120,12 +120,12 @@ test('by thumb: the boxes over the total divide it, and a tapped box narrows the
   await expect(page.getByRole('link', { name: /BCA Visa/ })).toBeVisible();
   await expect(page.getByTestId('share-box-card:credit_card')).toHaveAttribute('aria-pressed', 'true');
 
-  // The same box again lets go; so does Show all.
+  // The same box again lets go; so does the ✕ in the picked box's corner.
   await page.getByTestId('share-box-card:credit_card').tap();
   await expect(drawers).toHaveCount(4);
   await page.getByTestId('share-box-person:payable').tap();
   await expect(drawers).toHaveCount(1);
-  await page.getByTestId('show-all').tap();
+  await page.getByTestId('share-boxes').getByRole('button', { name: 'Show all' }).tap();
   await expect(drawers).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

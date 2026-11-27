@@ -203,7 +203,8 @@ test('a section picked on the chart divides where it stands: the other boxes sta
   await open.getByRole('button', { name: /^Corporate bonds, / }).click();
   await expect(page.getByRole('link', { name: /^ORI026/ })).toBeVisible();
 
-  // Show all puts the chart back as it was.
-  await page.getByTestId('show-all').click();
+  // The ✕ in the picked box's corner puts the chart back as it was, a kind picked inside it too.
+  await open.getByRole('button', { name: /^Corporate bonds, / }).click();
+  await boxes.getByRole('button', { name: 'Show all' }).click();
   await expect(boxes.getByRole('button', { name: /^Investments, / })).toHaveAttribute('aria-pressed', 'false');
 });

@@ -11,7 +11,7 @@ import { assetKindTile, assetSectionTile } from '../ownables/catalogue-view';
 import { pocketCount } from '../accounts/pockets';
 import { useHeldRates } from '../accounts/queries';
 import { useHoldingLinks, useSecurities } from '../investments/queries';
-import { ShareBoxes, ShowAll } from './ShareBoxes';
+import { ShareBoxes } from './ShareBoxes';
 import { assetSegments, heldShares, kindSegments } from './share-segments';
 import { type AssetDrawer, type AssetGroup, type AssetRow, groupAssets, liveGroups, rowSubtitle, soldRows, staleRows, totalOf } from './asset-rows';
 import { useAssetProfiles, useAssetValues, useDueDeposits, useGoneAssets, useJointSheet, useOwnedTogether, useOwnerRings, useOwnSentIds, useSharedNetWorth, useTrades } from './queries';
@@ -402,7 +402,6 @@ export function AssetsPage() {
       {live.length === 0 && onlyHere.length === 0 && sharedGroups.length === 0 && !values.isPending && !profiles.isPending && !accounts.isPending && !sharedNw.isPending && (
         <Empty>No assets yet. Add a bank account, fund, gold or property to see it here.</Empty>
       )}
-      {active !== null && <ShowAll onClick={() => pick(null)} />}
       {live
         .filter((group) => active === null || group.group === active)
         .map((group) => (

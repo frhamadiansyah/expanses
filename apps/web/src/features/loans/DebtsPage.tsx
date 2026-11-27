@@ -13,7 +13,7 @@ import { bareFigure, type DebtDrawer, type DebtRow, type DebtSheet, groupDebts }
 import { useJointSheet, useOwnerRings, useOwnSentIds, useSharedNetWorth, useSheet } from '../networth/queries';
 import { householdDebtPage, householdFrom, type OwnerMark, ownerMark } from '../networth/household-lists';
 import { debtKind } from '../networth/sheet-drawers';
-import { ShareBoxes, ShowAll } from '../networth/ShareBoxes';
+import { ShareBoxes } from '../networth/ShareBoxes';
 import { debtSegments } from '../networth/share-segments';
 import { monthlyInstalments } from './instalments';
 import { useCardFacts, useLoanItems, useLoans, useScheduledPayments } from './queries';
@@ -288,7 +288,6 @@ export function DebtsPage() {
               )}
             </Panel>
           )}
-          {active !== null && <ShowAll onClick={() => setPicked(null)} />}
           {(drawers.length > 0 || debts.cleared.length > 0) && (
             <InsetGroup footer={instalmentLine}>
               {listed.flatMap(({ key, drawer }, index) => {

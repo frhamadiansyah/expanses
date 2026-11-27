@@ -43,10 +43,20 @@ test('by thumb: Assets divides its total into boxes, and a tapped box shows that
   await expect(page.getByRole('link', { name: /Laptop/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /BCA Tahapan/ })).toHaveCount(0);
 
-  await page.getByTestId('show-all').tap();
+  // No "Show all" above the list: the picked box carries a ✕ in its corner, and the box tapped again lets go too.
+  await expect(page.getByTestId('show-all')).toHaveCount(0);
+  await expect(page.getByTestId('share-boxes').getByRole('button', { name: 'Show all' })).toBeVisible();
+  await page.getByTestId('share-box-other').tap();
   await expect(groups).toHaveCount(2);
+  await expect(page.getByTestId('share-box-clear')).toHaveCount(0);
   // Let go, the drawers are shut again: the whole list is a handful of kinds.
   await expect(page.getByRole('link', { name: /Laptop/ })).toHaveCount(0);
+
+  await page.getByTestId('share-box-other').tap();
+  await expect(groups).toHaveCount(1);
+  await page.getByTestId('share-boxes').getByRole('button', { name: 'Show all' }).tap();
+  await expect(groups).toHaveCount(2);
+  await expect(page.getByTestId('share-box-other')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('by thumb: an estimated asset’s original cost and estimates are changed', async ({ page }) => {
