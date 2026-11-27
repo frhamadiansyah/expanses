@@ -97,6 +97,7 @@ export * from './repos/budget-funds';
 export * from './repos/budget-settings';
 export * from './repos/budget-sheet';
 export * from './repos/goal-contributions';
+export * from './repos/flow-saved';
 export * from './repos/goal-calculators';
 export * from './repos/calculator-inputs';
 export * from './repos/debt-plan';

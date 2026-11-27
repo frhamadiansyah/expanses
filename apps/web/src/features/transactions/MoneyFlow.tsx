@@ -110,7 +110,10 @@ export function FlowChart({
   currency: string;
   width: number;
   height: number;
-  /** A tap on a category's bar, name or band, on either side. Others, Not spent and the events are nobody's category. */
+  /**
+   * A tap on a category's bar, name or band, on either side. Others, Savings, Investments, Not spent, Rollover and the
+   * events are nobody's category: they open nothing.
+   */
   onCategory?: (categoryId: string) => void;
 }) {
   const ids = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -169,7 +172,13 @@ export function FlowChart({
                 ? CATEGORY_COLOURS[categoryIndex++ % CATEGORY_COLOURS.length]!
                 : node.kind === 'notSpent'
                   ? 'var(--flow-not-spent)'
-                  : 'var(--flow-others)';
+                  : node.kind === 'savings'
+                    ? 'var(--flow-savings)'
+                    : node.kind === 'investments'
+                      ? 'var(--flow-investments)'
+                      : node.kind === 'rollover'
+                        ? 'var(--flow-rollover)'
+                        : 'var(--flow-others)';
   }
 
   // The bands, laid down each side of a bar in the order the flow gives them: top down, so none crosses another needlessly.

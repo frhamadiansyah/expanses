@@ -1,7 +1,9 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
-import { addTransaction } from './add-transaction';
+import { notRecorded, openNewAsset } from './add-asset';
+import { addTransaction, addTransfer } from './add-transaction';
 import { addEvent, recordIntoEvent } from './event-plan';
+import { addGoal, setAside } from './set-aside';
 
 /*
  * Cashflow's chart card opens on Overview: the switch reads Overview · Expense · Income, and Overview's one page is the
@@ -187,6 +189,52 @@ test('by thumb: a month that spent more than it earned, a trip kept apart, still
   await dismissBanners(page);
   await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/overview-over-trip.png` });
+});
+
+/*
+ * Savings and Investments out of Not spent (owner, 28 Nov 2026, mockup c). The month above, plus Rp 1.500.000 moved into
+ * a savings account, Rp 1.000.000 set aside on Bank Satu for an emergency fund, and a Rp 2.000.000 retail bond bought.
+ * Of the Rp 7.000.000 left, Savings is Rp 2.500.000 and Investments Rp 2.000.000: Not spent is Rp 2.500.000.
+ */
+test('by thumb: a savings transfer, a goal reserve and a bond buy leave Not spent as Savings and Investments', async ({ page }) => {
+  test.setTimeout(240_000);
+  await seedMonth(page);
+  await openAccount(page, { subtype: 'savings', name: 'Tabungan Dua', balance: '5000000' });
+  await page.goto('/transactions');
+  await addTransfer(page, { from: 'Bank Satu', to: 'Tabungan Dua', amount: '1500000', note: 'Put away' });
+  await addGoal(page, 'Emergency fund', '30000000');
+  await setAside(page, 'Emergency fund', 'Bank Satu (IDR)', '1000000');
+  await openNewAsset(page, 'Government bonds');
+  await page.getByLabel('Name', { exact: true }).fill('Retail bond');
+  await notRecorded(page);
+  await page.getByLabel('Par value', { exact: true }).fill('2000000');
+  await page.getByLabel('Purchase value', { exact: true }).fill('2000000');
+  await page.getByRole('button', { name: 'Add asset' }).last().click();
+  await expect(page).not.toHaveURL(/\/new$/);
+  await page.goto('/transactions');
+  await dismissBanners(page);
+
+  const flow = page.getByTestId('overview-flow');
+  await expect(flow.getByTestId('flow-chart')).toBeVisible();
+  // Debts & savings carries what was spent under the mark and what was put away: Rp 5.500.000, 25% of the Rp 22.000.000.
+  await expect(flow.getByTestId('flow-part-part:debtsSavings')).toHaveAttribute('aria-label', new RegExp(`^Debts & savings: ${money('5.500.000')}, 25%$`));
+  const targets = flow.locator('[data-testid^="flow-target-"]');
+  await expect(targets).toHaveCount(6);
+  await expect(targets.nth(3)).toHaveAttribute('aria-label', new RegExp(`^Savings: ${money('2.500.000')}, 11%$`));
+  await expect(targets.nth(4)).toHaveAttribute('aria-label', new RegExp(`^Investments: ${money('2.000.000')}, 9%$`));
+  await expect(targets.nth(5)).toHaveAttribute('aria-label', new RegExp(`^Not spent: ${money('2.500.000')}, 11%$`));
+  await expect(flow.getByTestId('flow-target-savings')).toHaveText('Savings');
+  await expect(flow.getByTestId('flow-target-investments')).toHaveText('Investments');
+  // Both fed from Debts & savings; neither opens anything (nobody's category), as Not spent does not.
+  await expect(flow.getByTestId('flow-band-part:debtsSavings|savings')).toHaveCount(1);
+  await expect(flow.getByTestId('flow-band-part:debtsSavings|investments')).toHaveCount(1);
+  await expect(flow.getByTestId('flow-target-savings')).not.toHaveAttribute('role', 'button');
+  await expect(flow.getByTestId('flow-source-rollover')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await dismissBanners(page);
+  await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
+  await card(page).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: '../../docs/mockups/2026-11-28-money-flow-built/flow.png' });
 });
 
 test.describe('in the dark', () => {
