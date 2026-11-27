@@ -41,6 +41,8 @@ import { budgetAmountsExist, budgetSharesExist } from './share-tables';
 import { budgetTakeHome } from './budget-settings';
 import { bookMoneyFor } from './book-currency';
 import { withCapture } from '../sync/capture';
+import { phonesBehindBudgetFunds } from '../sync/weekly-bills';
+import { type BudgetAmountFund, type BudgetFundRead, fundFactsOf, fundSpendingReader, readBudgetFund, storedBudgetFunds, writeBudgetFundTx } from './budget-funds';
 
 export class BudgetError extends Error {
   constructor(
@@ -84,6 +86,11 @@ export interface BudgetAmountInput {
   share?: BudgetShare | null;
   /** The bill its amount and repeat were copied from, for the sheet's note; never a link. */
   copiedFromTemplateId?: string | null;
+  /**
+   * Its sinking fund (0140): the account part of the money is marked in each month. Only an amount every few months with
+   * a Starts in takes one. Null: none. Absent: as stored (a new amount has none).
+   */
+  fund?: { accountId: string } | null;
 }
 
 /** A whole budget as a list of amounts, each with its own repeat (0138). */
@@ -96,8 +103,15 @@ export interface SaveBudgetAmountsInput {
 export interface BudgetAmountRow extends BudgetAmount {
   id: string;
   copiedFromTemplateId: string | null;
-  /** What it comes to in the month listed: due or not, counted by days or weeks, a % resolved. */
+  /**
+   * What it comes to in the month listed: due or not, counted by days or weeks, a % resolved. With a sinking fund that has
+   * begun, the month's mark (the budget is monthly then).
+   */
   monthMinor: number;
+  /** Its sinking fund as stored (0140), or null. */
+  fund: BudgetAmountFund | null;
+  /** That fund as the month listed reads it; null with no fund. */
+  fundRead: BudgetFundRead | null;
 }
 
 export interface SetOverrideInput {
@@ -132,8 +146,15 @@ export interface BudgetRow {
    * (core `legacyOf`) — for several amounts, one monthly figure, their average month.
    */
   amounts: BudgetAmountRow[];
-  /** Its average month, the Plan tab's figure: each amount's own average, a % as resolved this month. */
+  /**
+   * Its average month, the Plan tab's figure: each amount's own average, a % as resolved this month. An amount with a
+   * sinking fund adds its month's mark (or its first one, before it begins): exact, not an average.
+   */
   averageMinor: number;
+  /** What its sinking funds marked in the month listed: the part of `amountMinor` that is set aside, used. */
+  setAsideMinor: number;
+  /** What its sinking funds paid in the month listed: spending in the category that is not counted against it again. */
+  fundPaidMinor: number;
 }
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -197,6 +218,8 @@ async function assertCategory(database: Database, ws: WorkspaceContext, accountI
 interface CheckedAmount extends BudgetAmount {
   id: string | null;
   copiedFromTemplateId: string | null;
+  /** Its fund: an account, none (null), or as stored (undefined). */
+  fund: { accountId: string } | null | undefined;
 }
 
 /** A budget as it is written: its amounts, and what the columns before hold for them (core `legacyOf`). */
@@ -206,6 +229,8 @@ interface Checked {
   legacy: LegacyBudget;
   /** Saved the way it was before amounts (`saveBudget`): its one amount takes the place of the budget's first. */
   fromLegacy?: true;
+  /** YYYY-MM: the workspace's month today, which a fund set up now starts from. */
+  fundMonth?: string;
 }
 
 const realDay = (date: string) => BILL_DAY_KEY.test(date) && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
@@ -230,7 +255,7 @@ function checkedAmount(input: BudgetAmountInput): CheckedAmount {
   }
   if (input.amountMinor <= 0) throw new BudgetError('AMOUNT_RANGE', 'A budget must be above zero; remove it instead');
   if (!AMOUNT_FREQUENCIES.includes(frequency)) throw new BudgetError('BAD_FREQUENCY', `${String(frequency)} is not a unit a budget can be set in`);
-  const base = { id: input.id ?? null, amountMinor: input.amountMinor, share: input.share ?? null, frequency, copiedFromTemplateId: input.copiedFromTemplateId ?? null };
+  const base = { id: input.id ?? null, amountMinor: input.amountMinor, share: input.share ?? null, frequency, copiedFromTemplateId: input.copiedFromTemplateId ?? null, fund: input.fund };
   let amount: CheckedAmount;
   if (frequency === 'weekly') {
     const every = input.every ?? 1;
@@ -247,6 +272,10 @@ function checkedAmount(input: BudgetAmountInput): CheckedAmount {
   } else {
     if ((input.every ?? 1) !== 1) throw new BudgetError('BAD_REPEAT', 'Only a week repeats every few weeks');
     amount = { ...base, every: null, startsOn: null, startsIn: null };
+  }
+  // A sinking fund saves for an amount due every few months: a month, a day or a week is spent every month anyway.
+  if (amount.fund && (amount.frequency !== 'months' || amount.startsIn === null || amount.share)) {
+    throw new BudgetError('FUND_REPEAT', 'A sinking fund is for an amount every few months');
   }
   // Every reader of budgets.amount_minor that does not count a month's days (an older build, a book changing its money)
   // goes on reading the average month, so it must come to something.
@@ -384,6 +413,31 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
     { entity: 'budget_share', id },
     ...(amountsTable ? [...new Set([...stored, ...ids])].map((amountId) => ({ entity: 'budget_amount', id: amountId })) : []),
   ];
+  // Each amount's sinking fund after the save: as stored when not given, moved to another account with its start kept,
+  // set up from this month, or ended. Only an amount every few months keeps one.
+  const storedFunds = amountsTable ? await storedBudgetFunds(tx, ws) : new Map<string, BudgetAmountFund>();
+  const fundMonth = checked.fundMonth ?? now.slice(0, 7);
+  const funds = checked.amounts.map((amount, index): BudgetAmountFund | null => {
+    const was = stored.includes(ids[index]!) ? (storedFunds.get(ids[index]!) ?? null) : null;
+    if (amount.frequency !== 'months' || amount.startsIn === null || amount.share) return null;
+    if (amount.fund === undefined) return was;
+    if (amount.fund === null) return null;
+    return { accountId: amount.fund.accountId, startedMonth: was?.startedMonth ?? fundMonth };
+  });
+  const fundChanged = checked.amounts.some((_, index) => {
+    const was = stored.includes(ids[index]!) ? (storedFunds.get(ids[index]!) ?? null) : null;
+    const next = funds[index]!;
+    return (was?.accountId ?? null) !== (next?.accountId ?? null) || (was?.startedMonth ?? null) !== (next?.startedMonth ?? null);
+  });
+  // A fund is read by every phone sharing the workspace (BUDGET_FUNDS_MIN_APP_VERSION): set, moved or ended there only
+  // while none of them is on an older build.
+  if (fundChanged) {
+    const owner = (await hasBooks(tx)) ? await bookOfCategory(tx, checked.categoryAccountId) : null;
+    const behind = owner ? await phonesBehindBudgetFunds(tx, owner) : [];
+    if (behind.length > 0) {
+      throw new BudgetError('FUND_PHONES_BEHIND', `Update cicis on ${behind.join(' and ')} first: an older version cannot read a sinking fund on a budget.`, checked.categoryAccountId);
+    }
+  }
   await withCapture(tx, targets, async () => {
     if (existing) {
       await tx.update(budgets).set({ amountMinor: legacy.amountMinor, updatedAt: now }).where(eq(budgets.id, id));
@@ -417,6 +471,9 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
       const amountId = ids[index]!;
       if (stored.includes(amountId)) await tx.update(budgetAmounts).set(values).where(eq(budgetAmounts.id, amountId));
       else await tx.insert(budgetAmounts).values({ id: amountId, workspaceId: ws.workspaceId, budgetId: id, createdAt: now, ...values });
+      const fund = funds[index]!;
+      const was = stored.includes(amountId) ? (storedFunds.get(amountId) ?? null) : null;
+      if (fund || was) await writeBudgetFundTx(tx, amountId, fund);
     }
   });
   return id;
@@ -456,6 +513,7 @@ const inputOf = (amount: BudgetAmountRow): BudgetAmountInput => ({
   startsIn: amount.startsIn,
   share: amount.share,
   copiedFromTemplateId: amount.copiedFromTemplateId,
+  fund: amount.fund ? { accountId: amount.fund.accountId } : null,
 });
 
 /**
@@ -594,9 +652,32 @@ async function keepPastMonths(tx: Tx, ws: WorkspaceContext, kept: readonly KeptM
   });
 }
 
+/**
+ * A sinking fund marks money in an account that holds it: one of this workspace's own accounts with money in it (not a
+ * card or a loan), in the budget's money. An account the amount's fund is already in (a partner's, read from a shared
+ * workspace) is kept as it is.
+ */
+async function assertFundAccounts(database: Database, ws: WorkspaceContext, checked: Checked): Promise<void> {
+  const asked = checked.amounts.filter((amount) => amount.fund).map((amount) => amount.fund!.accountId);
+  if (asked.length === 0) return;
+  const stored = new Set([...(await storedBudgetFunds(database.db, ws)).values()].map((fund) => fund.accountId));
+  const money = await bookMoneyFor(database, ws);
+  for (const accountId of new Set(asked)) {
+    if (stored.has(accountId)) continue;
+    const [account] = await database.db
+      .select({ kind: accounts.kind, currency: accounts.currency })
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), eq(accounts.workspaceId, ws.workspaceId)));
+    if (!account || account.kind !== 'asset') throw new BudgetError('FUND_ACCOUNT', 'Choose an account to set the money aside in', checked.categoryAccountId);
+    if ((account.currency ?? ws.baseCurrency) !== money.currency) throw new BudgetError('FUND_CURRENCY', `Set the money aside in an account in ${money.currency}`, checked.categoryAccountId);
+  }
+}
+
 /** Saves one checked budget: past months keep their figures (Way 2), then it is written. */
 async function saveChecked(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<string> {
   await assertCategory(database, ws, checked.categoryAccountId);
+  await assertFundAccounts(database, ws, checked);
+  checked = { ...checked, fundMonth: periodMonthOf(today, await monthStartFor(database, ws)) };
   const now = new Date().toISOString();
   // A change counts from this month on (Way 2, owner 26 Nov 2026): the months already over keep the figure they had.
   const kept = await pastMonthsKept(database, ws, await changedPlans(database, ws, [checked], today), today);
@@ -749,10 +830,27 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
   const counted = [...amountsOf.values()].flat().filter((amount) => !amount.share && (amount.frequency === 'daily' || amount.frequency === 'weekly'));
   const calendar = counted.length > 0 ? await budgetMonthOf(database, ws, month, counted.some((amount) => amount.frequency === 'weekly')) : null;
   const period = calendar?.period ?? monthPeriod(month);
+
+  // Each sinking fund as this month reads it (0140): a fund that has begun makes its amount the month's mark.
+  const fundReads = new Map<string, BudgetFundRead>();
+  if ([...amountsOf.values()].some((list) => list.some((amount) => amount.fund))) {
+    const [money, monthStart] = await Promise.all([bookMoneyFor(database, ws), monthStartFor(database, ws)]);
+    const currentMonth = periodMonthOf(isoDate(), monthStart);
+    const spent = fundSpendingReader(database, ws);
+    for (const row of rows) {
+      for (const amount of amountsOf.get(row.id)!) {
+        const facts = amount.fund ? fundFactsOf(amount, amount.fund, money.currency) : null;
+        if (facts) fundReads.set(amount.id, await readBudgetFund(facts, row.categoryAccountId, month, currentMonth, spent));
+      }
+    }
+  }
+
   const fixedOf = new Map(
     rows.map((row) => {
       const amounts = amountsOf.get(row.id)!;
       const figure = amounts.filter((amount) => !amount.share).map((amount) => {
+        const fundMonth = fundReads.get(amount.id)?.month;
+        if (fundMonth) return fundMonth.markMinor;
         const bill = calendar && amount.frequency === 'weekly' ? followedBill(calendar, row.categoryAccountId, { frequency: 'weekly', everyWeeks: amount.every ?? 1 }) : undefined;
         return amountMonthMinor(amount, month, period, bill?.dates ?? null);
       });
@@ -801,9 +899,10 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
     const fixed = fixedOf.get(row.id)!;
     let next = 0;
     const listed: BudgetAmountRow[] = amounts.map((amount) => {
-      if (!amount.share) return { ...amount, monthMinor: fixed[next++]! };
+      const fundRead = fundReads.get(amount.id) ?? null;
+      if (!amount.share) return { ...amount, monthMinor: fixed[next++]!, fundRead };
       const figure = shareFigure(row, amount.share);
-      return { ...amount, monthMinor: figure < 0 ? amount.amountMinor : figure };
+      return { ...amount, monthMinor: figure < 0 ? amount.amountMinor : figure, fundRead };
     });
     const plan = listed.reduce((total, amount) => total + amount.monthMinor, 0);
     const figure = resolved?.get(row.categoryAccountId);
@@ -822,7 +921,9 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
       startsOn: unit?.frequency === 'weekly' && (unit.everyWeeks ?? 1) > 1 ? unit.startsOn : null,
       share: legacy.share,
       amounts: listed,
-      averageMinor: listed.reduce((total, amount) => total + (amount.share ? amount.monthMinor : amountAverageMinor(amount)), 0),
+      averageMinor: listed.reduce((total, amount) => total + (amount.share ? amount.monthMinor : amount.fundRead ? amount.fundRead.planMinor : amountAverageMinor(amount)), 0),
+      setAsideMinor: listed.reduce((total, amount) => total + (amount.fundRead?.month?.markMinor ?? 0), 0),
+      fundPaidMinor: listed.reduce((total, amount) => total + (amount.fundRead?.month?.paidMinor ?? 0), 0),
     };
   });
 }
@@ -895,11 +996,12 @@ async function amountsByBudget(
   database: Database,
   ws: WorkspaceContext,
   rows: readonly { id: string; amountMinor: number }[],
-): Promise<Map<string, Omit<BudgetAmountRow, 'monthMinor'>[]>> {
+): Promise<Map<string, Omit<BudgetAmountRow, 'monthMinor' | 'fundRead'>[]>> {
+  const funds = await storedBudgetFunds(database.db, ws);
   const stored = (await budgetAmountsExist(database.db))
     ? await database.db.select().from(budgetAmounts).where(eq(budgetAmounts.workspaceId, ws.workspaceId)).orderBy(budgetAmounts.sortOrder, budgetAmounts.id)
     : [];
-  const byBudget = new Map<string, Omit<BudgetAmountRow, 'monthMinor'>[]>();
+  const byBudget = new Map<string, Omit<BudgetAmountRow, 'monthMinor' | 'fundRead'>[]>();
   for (const row of stored) {
     const list = byBudget.get(row.budgetId) ?? [];
     list.push({
@@ -911,6 +1013,7 @@ async function amountsByBudget(
       startsOn: row.startsOn,
       startsIn: row.startsIn,
       copiedFromTemplateId: row.copiedFromTemplateId,
+      fund: funds.get(row.id) ?? null,
     });
     byBudget.set(row.budgetId, list);
   }
@@ -921,7 +1024,7 @@ async function amountsByBudget(
     const held = byBudget.get(row.id);
     const columns = legacy.get(row.id)!;
     if (held && sameLegacy(legacyOf(held), columns)) continue;
-    byBudget.set(row.id, [{ ...amountOfLegacy(columns), id: row.id, copiedFromTemplateId: null }]);
+    byBudget.set(row.id, [{ ...amountOfLegacy(columns), id: row.id, copiedFromTemplateId: null, fund: null }]);
   }
   return byBudget;
 }

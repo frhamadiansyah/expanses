@@ -218,7 +218,7 @@ async function backfilled() {
   await saveBudget(database, ws, { categoryAccountId: year!, amountMinor: 1_200_000, frequency: 'yearly' }, '2026-11-15');
   const before = new Map((await listBudgets(database, ws, '2026-11')).map((r) => [r.categoryAccountId, r]));
   expect(await database.db.values(sql`SELECT 1 FROM sqlite_master WHERE name = 'budget_amounts'`)).toEqual([]);
-  expect(await migrate(database)).toEqual([138]);
+  expect(await migrate(database)).toEqual(MIGRATIONS.filter((m) => m.version > 137).map((m) => m.version));
   return { database, ws, before, ids: { plain: plain!, weekly: weekly!, everyThree: everyThree!, share: share!, quarter: quarter!, year: year! } };
 }
 

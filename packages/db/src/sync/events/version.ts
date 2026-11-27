@@ -143,3 +143,20 @@ export const WEEKLY_STOPS_MIN_APP_VERSION = '0.5.10';
  * Ship order: every build that says 0.5.13 must contain migration 0138.
  */
 export const BUDGET_AMOUNTS_MIN_APP_VERSION = '0.5.13';
+
+/**
+ * The first app version that reads a budget's sinking fund (0140): two more fields of the budget_amount entity
+ * (`fundAccountId`, `fundStartedMonth`). With one, the Budget page reads the amount as monthly — each month its mark,
+ * used — and the month it is due in leaves the payment out. An older build would not refuse the fields — it takes their
+ * clocks and passes them over — but it would read the same budget every few months, so the two phones would judge the
+ * month differently. So a fund is set, moved or ended in a shared workspace only while every other phone there says this
+ * version or later (`saveBudgetAmounts`, refused with FUND_PHONES_BEHIND, naming them), and a linked device on an older
+ * build holds every change of this data version (migration 0140) until it updates. No repair is needed: nothing is held
+ * back, it is refused.
+ *
+ * Ship order: every build that says 0.5.14 must contain migration 0140.
+ *
+ * Left open, as for bills by weeks: a phone on an older build that joins a shared workspace after one of its budgets got
+ * a fund reads that budget every few months until it updates. Shared books hold two phones today.
+ */
+export const BUDGET_FUNDS_MIN_APP_VERSION = '0.5.14';

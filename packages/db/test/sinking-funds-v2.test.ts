@@ -13,6 +13,8 @@ import {
   saveExpenseTemplate,
   saveGoal,
   setAsideView,
+  retireTypedFundMonthlies,
+  setBillFundAccount,
   setSinkingMonthSkipped,
   sinkingFundOf,
   sinkingHistoryOf,
@@ -196,4 +198,29 @@ it('turning the fund off, deleting the bill or paying it releases the fund and i
   await recordBillPayments(h.database, h.ws, { paidOn: '2027-04-10', payments: [{ templateId: third, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
   expect((await listSinkingFunds(h.database.db, h.ws)).map((f) => f.billId)).not.toContain(third);
   expect(await entryCount(h)).toBe(0);
+});
+
+it('a typed Each month goes to the worked-out figure on open, once (owner, 27 Nov 2026: worked out only)', async () => {
+  const h = await house();
+  // 612.385 for April, set up in October with 50.000 typed: kept as typed until the upkeep runs.
+  const id = await h.land({ accountId: h.jenius.id, monthlyMinor: 50_000 });
+  expect(await sinkingFundOf(h.database, h.ws, id)).toMatchObject({ monthlyMinor: 50_000, custom: true });
+  vi.setSystemTime(new Date('2026-11-05T12:00:00'));
+  expect(await retireTypedFundMonthlies(h.database, h.ws, '2026-11-05')).toBe(1);
+  // October kept its 50.000; from November what is left (562.385) over the 5 months to March: 112.477.
+  const view = (await sinkingFundOf(h.database, h.ws, id, '2026-11-05'))!;
+  expect(view).toMatchObject({ custom: false, monthlyMinor: 112_477 });
+  expect(view.months.map((m) => m.amountMinor)).toEqual([50_000, 112_477]);
+  // Asking again changes nothing.
+  expect(await retireTypedFundMonthlies(h.database, h.ws, '2026-11-05')).toBe(0);
+  expect(await entryCount(h)).toBe(1);
+});
+
+it('a budget copied from a bill sets the bill\'s own fund: moved with its start kept, or let go', async () => {
+  const h = await house();
+  const fund = (await sinkingFundOf(h.database, h.ws, h.insurance))!;
+  await setBillFundAccount(h.database, h.ws, h.insurance, h.bank.id, '2026-10-10');
+  expect(await sinkingFundOf(h.database, h.ws, h.insurance)).toMatchObject({ accountId: h.bank.id, startedMonth: fund.startedMonth, savedMinor: fund.savedMinor });
+  await setBillFundAccount(h.database, h.ws, h.insurance, null, '2026-10-10');
+  expect(await sinkingFundOf(h.database, h.ws, h.insurance)).toBeNull();
 });

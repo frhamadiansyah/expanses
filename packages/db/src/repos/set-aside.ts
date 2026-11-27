@@ -6,6 +6,7 @@ import { accounts, entries, transactions } from '../schema';
 import { goalDraws } from '../schema-goals';
 import { listEarmarks, listGoals } from './goals';
 import { sinkingFundViews } from './sinking-views';
+import { budgetFundClaims } from './budget-funds';
 import { nativeBalances } from './ledger';
 import { type SetAsideChoice, setAsideChoiceOfTx, type SetAsideIntent, setAsideTablesExist } from './set-aside-tx';
 
@@ -68,14 +69,30 @@ export async function listDraws(database: Database, ws: WorkspaceContext, upTo?:
   }));
 }
 
+/**
+ * Every sinking fund holding money on `date`, bills' and budgets' alike, each with the account it is in, soonest paid
+ * first: a bill's what it has saved, a budget's what it holds.
+ */
+export async function fundClaimsOn(database: Database, ws: WorkspaceContext, date: string): Promise<(FundClaim & { accountId: string })[]> {
+  const claims: (FundClaim & { accountId: string; order: string })[] = [];
+  for (const fund of await sinkingFundViews(database, ws, date)) {
+    claims.push({ key: fund.billId, billId: fund.billId, categoryId: fund.categoryAccountId, name: fund.name, promisedMinor: fund.savedMinor, targetMinor: fund.targetMinor, dueMonth: fund.dueMonth, accountId: fund.accountId, order: fund.dueMonth });
+  }
+  for (const fund of await budgetFundClaims(database, ws, date)) {
+    claims.push({ key: fund.amountId, billId: null, categoryId: fund.categoryId, name: fund.name, promisedMinor: fund.heldMinor, targetMinor: fund.targetMinor, dueMonth: fund.paidInMonth, accountId: fund.accountId, order: fund.paidInMonth });
+  }
+  return claims.sort((a, b) => a.order.localeCompare(b.order) || a.name.localeCompare(b.name)).map(({ order: _order, ...claim }) => claim);
+}
+
 /** Every account something is promised on, shared out (`setAsideOn`). Archived goals promise nothing. */
 export async function setAsideViews(database: Database, ws: WorkspaceContext, opts: SetAsideViewOptions = {}): Promise<Record<string, AccountSetAsideRow>> {
   const goals = await listGoals(database, ws);
   // Yearly bills saving up (0101) promise money on an account exactly as a goal does, worked out from the day.
   const fundClaims = new Map<string, FundClaim[]>();
-  for (const fund of await sinkingFundViews(database, ws, opts.date ?? isoDate())) {
-    if (fund.savedMinor <= 0) continue;
-    fundClaims.set(fund.accountId, [...(fundClaims.get(fund.accountId) ?? []), { billId: fund.billId, name: fund.name, promisedMinor: fund.savedMinor }]);
+  // A budget's (0140) the same way, from what it holds that day. Both are listed together on the account, soonest first;
+  // one holding nothing yet (or nothing any more, just after it paid) is listed too, and promises nothing.
+  for (const claim of await fundClaimsOn(database, ws, opts.date ?? isoDate())) {
+    fundClaims.set(claim.accountId, [...(fundClaims.get(claim.accountId) ?? []), claim]);
   }
   if (goals.length === 0 && fundClaims.size === 0) return {};
   const active = new Map(goals.map((goal) => [goal.id, goal]));
@@ -168,7 +185,7 @@ export async function setAsideTotals(database: Database, ws: WorkspaceContext, d
     JOIN accounts a ON a.id = e.account_id AND a.workspace_id = ${ws.workspaceId}
     WHERE e.workspace_id = ${ws.workspaceId} AND g.status <> 'archived'`);
   for (const [accountId, minor] of earmarks) add(accountId, Number(minor));
-  for (const fund of await sinkingFundViews(database, ws, date)) add(fund.accountId, fund.savedMinor);
+  for (const claim of await fundClaimsOn(database, ws, date)) add(claim.accountId, claim.promisedMinor);
   return totals;
 }
 

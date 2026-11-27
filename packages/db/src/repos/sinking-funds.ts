@@ -98,11 +98,17 @@ export async function writeSinkingFund(
   );
 }
 
-async function insertEntry(db: Db, ws: WorkspaceContext, billId: string, entry: { kind: SinkingEntry['kind']; month: string | null; amountMinor: number; occurredOn: string }): Promise<void> {
+async function insertEntry(
+  db: Db,
+  ws: WorkspaceContext,
+  billId: string,
+  entry: { kind: SinkingEntry['kind']; month: string | null; amountMinor: number; occurredOn: string },
+  id: string = uuidv7(),
+): Promise<void> {
   if (!(await sinkingEntriesTableExists(db))) return;
   await db.run(
-    sql`INSERT INTO sinking_fund_entries (id, bill_id, workspace_id, kind, month, amount_minor, occurred_on, created_at)
-        VALUES (${uuidv7()}, ${billId}, ${ws.workspaceId}, ${entry.kind}, ${entry.month}, ${entry.amountMinor}, ${entry.occurredOn}, ${new Date().toISOString()})`,
+    sql`INSERT OR REPLACE INTO sinking_fund_entries (id, bill_id, workspace_id, kind, month, amount_minor, occurred_on, created_at)
+        VALUES (${id}, ${billId}, ${ws.workspaceId}, ${entry.kind}, ${entry.month}, ${entry.amountMinor}, ${entry.occurredOn}, ${new Date().toISOString()})`,
   );
 }
 
@@ -129,11 +135,14 @@ export async function writeSinkingOpening(db: Db, ws: WorkspaceContext, billId: 
   if (amountMinor && amountMinor > 0) await insertEntry(db, ws, billId, { kind: 'opening', month: null, amountMinor, occurredOn });
 }
 
-/** The monthly figure from `from` on. Plans from that month or later are replaced; earlier months keep what they added. */
-export async function writeSinkingPlan(db: Db, ws: WorkspaceContext, billId: string, from: string, monthlyMinor: number, custom: boolean | null, today: string): Promise<void> {
+/**
+ * The monthly figure from `from` on. Plans from that month or later are replaced; earlier months keep what they added.
+ * `id` names the entry when the app writes it by itself (an upkeep every linked device runs makes the same row).
+ */
+export async function writeSinkingPlan(db: Db, ws: WorkspaceContext, billId: string, from: string, monthlyMinor: number, custom: boolean | null, today: string, id?: string): Promise<void> {
   if (!(await sinkingEntriesTableExists(db))) return;
   await db.run(sql`DELETE FROM sinking_fund_entries WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId} AND kind = 'plan' AND month >= ${from}`);
-  await insertEntry(db, ws, billId, { kind: 'plan', month: from, amountMinor: monthlyMinor, occurredOn: today });
+  await insertEntry(db, ws, billId, { kind: 'plan', month: from, amountMinor: monthlyMinor, occurredOn: today }, id);
   if (custom !== null) await setSinkingCustom(db, ws, billId, custom);
 }
 
