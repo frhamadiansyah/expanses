@@ -66,7 +66,11 @@ export async function fillFigure(form: Locator, label: string | RegExp, amount: 
 /** Opens Add more details, when it is not open already: a trade's Goal, points rows and Fee, and a transfer's Goal, are there. */
 export async function openTradeMore(form: Locator) {
   const more = form.getByRole('button', { name: 'Add more details' });
-  if ((await more.count()) > 0 && (await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+  // A buy from an account whose money waits for a goal opens the details by itself to show that goal (owner, 28 Nov
+  // 2026): the button may turn into "Fewer details" between the look and the tap, and then there is nothing to tap.
+  if ((await more.count()) > 0 && (await more.getAttribute('aria-expanded', { timeout: 2_000 }).catch(() => 'true')) !== 'true') {
+    await more.click({ timeout: 2_000 }).catch(() => undefined);
+  }
 }
 
 /** A card buy's Category for points: the row, then the category in the Select category sheet Expense opens. */

@@ -22,11 +22,10 @@ import { MonthlySheet, MoveSheet, TakeBackSheet, useHasTaggedPurchase, UseSheet 
 import { setAsideOf } from './goal-actions';
 import { cardHistory, dayMonth, fundedWindow, type GoalCard, goalCard, historyDay, monthsLeftLabel, stageShares } from './goal-cards';
 import { fundingGroups, type FundingGroup, GOAL_SHARING_COPY, heroSegments } from './goal-sharing';
-import { useDraws, useEarmarks, useGoalDues, useGoalHistory, useGoalPlans, useGoalShare, usePrivateCopy } from './queries';
-import { type DueToast, MonthHistoryGroup } from './GoalDues';
-import { monthlySubtitle } from './goal-due';
-import { UndoToast } from '../../ui/UndoToast';
+import { useDraws, useEarmarks, useGoalDue, useGoalHistory, useGoalPlans, useGoalShare, usePrivateCopy, useReserveGoalMonths } from './queries';
+import { keptInRow, notInYet } from './goal-monthly';
 import { useAccounts } from '../../lib/queries';
+import { bareFigure } from '../networth/debt-rows';
 
 export function GoalRoute() {
   const { goalId } = useParams({ from: '/goals/$goalId' });
@@ -34,20 +33,14 @@ export function GoalRoute() {
 }
 
 /**
- * Under the figure, what the goal is short and — when it was whole before it lent money — the days it stood whole,
+ * Under the figure, when the goal was whole before it lent money — when it was whole before it lent money — the days it stood whole,
  * said as a fact rather than a failure (spec §7.2). The figures are the readers' own; nothing is worked out here.
  */
 function ShortNote({ card, stood }: { card: GoalCard; stood: ReturnType<typeof fundedWindow> }) {
+  // What an account is missing is the red part of the bar and its key line, never words here (owner, 28 Nov 2026).
   if (card.shortLines.length === 0) return null;
-  const many = card.shortLines.length > 1;
   return (
     <>
-      {card.shortLines.map((line) => (
-        <span key={line.accountName} className="mt-[2px] block text-[var(--ph-warn)]">
-          Short by <Money minor={line.shortMinor} currency={line.currency} />
-          {many && ` in ${line.accountName}`}
-        </span>
-      ))}
       {stood && (
         <span className="mt-[2px] block text-[var(--ph-ink-3)]">
           <span className="block">
@@ -89,12 +82,12 @@ export function GoalPage({ goalId }: { goalId: string }) {
   const hasPurchase = useHasTaggedPurchase(goalId);
   const [error, setError] = useState<unknown>(null);
   const share = useGoalShare(goalId).data ?? null;
-  const goalDue = (useGoalDues().data ?? []).find((row) => row.settings.goalId === goalId) ?? null;
+  useReserveGoalMonths();
+  const goalDue = useGoalDue(goalId).data ?? null;
   const accountRows = useAccounts().data ?? [];
   const assetValues = useAssetValues(today).data ?? [];
   // The multicurrency accounts opened on Funded by, by row key: shut to begin with.
   const [openAccounts, setOpenAccounts] = useState<ReadonlySet<string>>(new Set());
-  const [toast, setToast] = useState<DueToast | null>(null);
 
   const plans = summary.data?.plans ?? [];
   const plan = plans.find((row) => row.goalId === goalId);
@@ -186,7 +179,16 @@ export function GoalPage({ goalId }: { goalId: string }) {
   // The three parts of the bar: what is marked paid, what is held, what is left. Held money never pushes past the whole.
   const paidShare = card.targetMinor > 0 ? Math.min(1, card.paidMinor / card.targetMinor) : 0;
   const savedShare = card.targetMinor > 0 ? Math.min(1 - paidShare, card.currentMinor / card.targetMinor) : 0;
-  const toGoMinor = card.targetMinor > 0 ? Math.max(0, card.targetMinor - card.paidMinor - card.currentMinor) : 0;
+  // What the Kept in account is missing of what is reserved there: red after the saved part, out of To go.
+  const missingShare = card.targetMinor > 0 ? Math.min(1 - paidShare - savedShare, card.missingMinor / card.targetMinor) : 0;
+  const toGoMinor = card.targetMinor > 0 ? Math.max(0, card.targetMinor - card.paidMinor - card.currentMinor - card.missingMinor) : 0;
+  const missingSegment = missingShare > 0 ? [{ share: missingShare, colour: 'var(--ph-alarm)' }] : [];
+  const missingKeys = card.missingLines.map((line) => (
+    <KeyItem key={`missing-${line.accountId}`} colour="var(--ph-alarm)" label={notInYet(line.accountName)} minor={line.missingMinor} currency={currency} testId="goal-missing" />
+  ));
+  // A Monthly kept in an account: its figure stands where the months left would, "2.300.000 a month" (mockup §14).
+  const keptIn = goalDue?.active && goalDue.keptInAccountId ? goalDue : null;
+  const keptInName = keptIn ? (accountRows.find((account) => account.id === keptIn.keptInAccountId)?.name ?? 'Account') : null;
   // A shared goal: one bar segment and one Funded-by group per member with money (C33); a private goal keeps its three parts.
   const otherMembers = share?.members.filter((member) => member.memberId !== share.me) ?? [];
   const groups: FundingGroup[] = shared ? fundingGroups(plan.links, otherMembers, share.me) : [];
@@ -195,7 +197,9 @@ export function GoalPage({ goalId }: { goalId: string }) {
   const MEMBER_COLOURS = ['var(--ph-tint)', '#af52de', '#ff9500', '#30b0c7'];
   const colourOf = (key: string, index: number) => (key === 'paid' ? 'var(--ph-ink-3)' : key === 'to-go' ? 'color-mix(in srgb, var(--ph-ink-3) 35%, transparent)' : key === 'me' ? (warn ? 'var(--ph-warn)' : 'var(--ph-up)') : MEMBER_COLOURS[index % MEMBER_COLOURS.length]!);
   const segments = shared ? heroSegments(card.paidMinor, groups, card.targetMinor).filter((segment) => segment.minor > 0) : [];
-  const right = card.coverLabel ?? (card.monthsLeft !== null ? monthsLeftLabel(card.monthsLeft) : null);
+  const right =
+    card.coverLabel ??
+    (keptIn && plan.goal.standingMonthlyMinor > 0 ? `${bareFigure(plan.goal.standingMonthlyMinor, currency)} a month` : card.monthsLeft !== null ? monthsLeftLabel(card.monthsLeft) : null);
 
   // A Funded-by row's circle: the drawing Net worth gives the account or holding, read off its kind. Another member's
   // line names an account this phone does not have, so it wears the plain drawing of a money account or a holding.
@@ -284,11 +288,12 @@ export function GoalPage({ goalId }: { goalId: string }) {
           label={`${card.name} progress`}
           segments={
             shared && card.targetMinor > 0
-              ? segments.filter((segment) => segment.key !== 'to-go').map((segment, index) => ({ share: Math.min(1, segment.minor / card.targetMinor), colour: colourOf(segment.key, index) }))
+              ? [...segments.filter((segment) => segment.key !== 'to-go').map((segment, index) => ({ share: Math.min(1, segment.minor / card.targetMinor), colour: colourOf(segment.key, index) })), ...missingSegment]
               : card.targetMinor > 0
               ? [
                   { share: paidShare, colour: 'var(--ph-ink-3)' },
                   { share: savedShare, colour: warn ? 'var(--ph-warn)' : 'var(--ph-up)' },
+                  ...missingSegment,
                 ]
               : undefined
           }
@@ -298,9 +303,10 @@ export function GoalPage({ goalId }: { goalId: string }) {
             segments.map((segment, index) => <KeyItem key={segment.key} colour={colourOf(segment.key, index)} label={segment.label} minor={segment.minor} currency={currency} testId={`goal-seg-${segment.key}`} />)}
           {!shared && card.paidMinor > 0 && <KeyItem colour="var(--ph-ink-3)" label="Paid" minor={card.paidMinor} currency={currency} testId="goal-paid" />}
           {!shared && <KeyItem colour={warn ? 'var(--ph-warn)' : 'var(--ph-up)'} label="Saved" minor={card.currentMinor} currency={currency} testId="goal-saved" />}
+          {missingKeys}
           {!shared && toGoMinor > 0 && <KeyItem colour="color-mix(in srgb, var(--ph-ink-3) 35%, transparent)" label="To go" minor={toGoMinor} currency={currency} testId="goal-togo" />}
         </ul>
-        {card.shortLines.length > 0 && (
+        {card.shortLines.length > 0 && stood && (
           <p className="text-[13px] leading-[18px]">
             <ShortNote card={card} stood={stood} />
           </p>
@@ -348,12 +354,12 @@ export function GoalPage({ goalId }: { goalId: string }) {
       </InsetGroup>
       )}
 
-      {/* Due each month (screen 4): the Monthly row says when and where, and the months so far, newest first. */}
-      {goalDue?.settings.active && (
+      {/* The Monthly kept in an account (mockup §14): how much, where it waits, which day. Reserved by itself; nothing to tap. */}
+      {keptIn && keptInName && (
         <InsetGroup wide>
           <InsetRow
-            title="Monthly"
-            subtitle={monthlySubtitle(goalDue.settings, (id) => accountRows.find((account) => account.id === id)?.name ?? 'Account') ?? undefined}
+            title={keptInRow(keptInName, keptIn.day).title}
+            subtitle={keptInRow(keptInName, keptIn.day).subtitle}
             value={<Money minor={plan.goal.standingMonthlyMinor} currency={currency} />}
             valueTone="ink"
             onClick={() => setOpen('monthly')}
@@ -361,7 +367,6 @@ export function GoalPage({ goalId }: { goalId: string }) {
           />
         </InsetGroup>
       )}
-      {goalDue && <MonthHistoryGroup goal={{ goalId, name: card.name, currency }} months={goalDue.months} onToast={setToast} />}
 
       {/* What funds the goal, with no header of its own (owner, 28 Nov): a shared goal's groups are headed by whose they are. */}
       <section className="w-full" data-testid="goal-funding">
@@ -407,18 +412,6 @@ export function GoalPage({ goalId }: { goalId: string }) {
         </InsetGroup>
       )}
 
-      {toast && (
-        <UndoToast
-          icon={toast.icon}
-          text={toast.text}
-          onUndo={() => {
-            const t = toast;
-            setToast(null);
-            void t.undo().catch(setError).finally(() => void invalidate());
-          }}
-          onDone={() => setToast(null)}
-        />
-      )}
     </div>
   );
 }

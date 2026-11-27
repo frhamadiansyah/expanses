@@ -27,8 +27,9 @@ const TODAY = local(now);
 const LAST_MONTH = local(new Date(now.getFullYear(), now.getMonth() - 1, 15));
 
 async function expectShort(page: Page, goal: string, figure: RegExp) {
-  // The goal's own page says it twice since Task 13 — under the figure and on the Funded-by row — and both carry the same figure.
-  await expect((await goalCard(page, goal)).getByText(figure).first()).toBeVisible();
+  // The goal's own page says it as the red part of its bar, the key line naming the account (owner, 28 Nov 2026).
+  const amount = new RegExp(figure.source.replace(/^short by /i, ''), figure.flags);
+  await expect((await goalCard(page, goal)).getByTestId('goal-missing').first()).toContainText(amount);
 }
 
 /** Answers the question in `scope`: the Emergency fund, borrowing. */

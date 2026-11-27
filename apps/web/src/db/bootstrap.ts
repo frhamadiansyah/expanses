@@ -11,6 +11,7 @@ import {
   fixBillFirstMonthsOnce,
   retireTypedFundMonthlies,
   adoptBillFundsOnOpen,
+  reserveGoalMonths,
   retireDefaultSetCategories,
   linkFundInstitutionsOnce,
   moveHeldAtToInstitutions,
@@ -205,6 +206,13 @@ export async function openAppDb(
       await adoptBillFundsOnOpen(database, contextOf(each), isoDate());
     } catch (error) {
       console.warn(`Moving bills' funds to their budgets in ${each.name} failed`, error);
+    }
+    // A goal's Monthly reserves by itself on its day (owner, 28 Nov 2026): the months come since the last open are
+    // reserved now, each once (one row a goal-month). A failure leaves them for the next save or open.
+    try {
+      await reserveGoalMonths(database, contextOf(each), isoDate());
+    } catch (error) {
+      console.warn(`Reserving goals' months in ${each.name} failed`, error);
     }
   }
   // Shared goals' daily resend waits for the first screen, and the open does not wait for it.

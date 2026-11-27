@@ -1,3 +1,4 @@
+import { formatMinor } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { Check } from 'lucide-react';
 import { Sheet } from '../../app/Sheet';
@@ -46,12 +47,21 @@ export function FundPickerSheet({
   onPick,
   onClose,
   step = false,
+  title = 'Sinking fund',
+  footer,
+  showCurrency = false,
 }: {
   accounts: readonly AccountRow[];
   /** The account chosen, or null for None. */
   value: string | null;
-  /** What the money is marked for, for the note under the list: "budget" or "bill". */
-  what: 'budget' | 'bill';
+  /** What the money is marked for, for the note under the list: "budget", "bill" or "goal". */
+  what: 'budget' | 'bill' | 'goal';
+  /** The sheet's title: a goal's Monthly asks "Kept in". */
+  title?: string;
+  /** The note under the list, when another one is wanted. */
+  footer?: string;
+  /** Each account's free money with its currency: a list of accounts in several currencies. */
+  showCurrency?: boolean;
   onPick: (accountId: string | null) => void;
   onClose: () => void;
   step?: boolean;
@@ -65,13 +75,13 @@ export function FundPickerSheet({
   };
   const tick = <Check size={18} aria-hidden className="text-[var(--ph-tint)]" />;
   return (
-    <Sheet grouped title="Sinking fund" onClose={onClose} back={step ? { label: 'Back', run: onClose } : undefined}>
+    <Sheet grouped title={title} onClose={onClose} back={step ? { label: 'Back', run: onClose } : undefined}>
       <InsetGroup>
         <InsetRow title="None" plain chevron={false} value={value === null ? tick : undefined} onClick={() => pick(null)} label={value === null ? 'None, chosen' : 'None'} testId="fund-none" />
       </InsetGroup>
-      <InsetGroup header="Reserved in" footer={`The money stays where it is. Each month part of the account's money is marked for this ${what}.`}>
+      <InsetGroup header="Reserved in" footer={footer ?? `The money stays where it is. Each month part of the account's money is marked for this ${what}.`}>
         {accounts.map((account) => {
-          const free = `Free ${bareFigure(freeOf(account), account.currency ?? 'IDR')}`;
+          const free = `Free ${showCurrency ? formatMinor(freeOf(account), account.currency ?? 'IDR') : bareFigure(freeOf(account), account.currency ?? 'IDR')}`;
           return (
             <InsetRow
               key={account.id}

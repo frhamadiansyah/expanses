@@ -42,15 +42,16 @@ test('the laptop: pick a goal, say it is borrowing, and the goal and the account
   const ef = await goalCard(page, 'Emergency fund');
   // The borrow shares the shortfall onto the goal it was taken from: covered 28.200.000, short 1.800.000 — and
   // Umrah, ranked below it, untouched (a rank-order share-out would have put the shortfall on Umrah).
-  // Under the figure, the shortfall (the Funded-by row repeats it below).
-  await expect(ef.getByText(/^Short by Rp.1\.800\.000$/)).toBeVisible();
+  // In the bar, the shortfall: red, its key line naming the account (owner, 28 Nov 2026: no "Short by" words).
+  await expect(ef.getByTestId('goal-missing')).toContainText(/Not in Jenius yet\s*Rp.1\.800\.000/);
+  await expect(ef.getByTestId('goal-card').getByText(/Short by/)).toHaveCount(0);
   await expect(ef.getByText(/28\.200\.000/).first()).toBeVisible();
   // The fund's target has grown past the 30.000.000 set aside (a holiday goal grows 3% a year), so it was never whole:
   // it must not claim it "stood whole" before the laptop. The next test borrows from a goal that was.
   await expect(ef.getByText(/Fully funded/)).toHaveCount(0);
   await expect(ef.getByText(/went to/)).toHaveCount(0);
-  // The Funded-by row says it in the account's own terms.
-  await expect(ef.getByTestId('goal-link').filter({ hasText: 'Jenius' })).toContainText(/short Rp.1\.800\.000/);
+  // The Funded-by row names the account and its figure, with no words about the shortfall.
+  await expect(ef.getByTestId('goal-link').filter({ hasText: 'Jenius' })).not.toContainText(/short/i);
   // And the history keeps the borrow, signed, with what it was for.
   await openGoalHistory(page);
   const borrowed = page.getByTestId('goal-history').filter({ hasText: 'Borrowed' });
@@ -246,12 +247,13 @@ test('a goal that was whole says when it stood whole and where the money went', 
 
   await page.goto('/goals');
   const umrah = await goalCard(page, 'Umrah 2027');
-  await expect(umrah.getByText(/^Short by Rp.4\.500\.000$/)).toBeVisible();
+  await expect(umrah.getByTestId('goal-missing')).toContainText(/Rp.4\.500\.000/);
   // Its start is the day it became whole when the records say so, else "until" (ruling Q4); either way it ends today.
   await expect(umrah.getByText(/^Fully funded (on \d+ \w+|until \d+ \w+|\d+ \w+ – \d+ \w+)$/)).toBeVisible();
   // The borrow is the part over what was free, 4.500.000 — not the whole 38.000.000 payment.
   await expect(umrah.getByText(/^Rp.4\.500\.000 went to Laptop\. Put it back and the fund is complete again\.$/)).toBeVisible();
-  await expect(umrah.getByTestId('goal-link').filter({ hasText: 'Jenius' })).toContainText(/short Rp.4\.500\.000/);
+  // The Funded-by row has no words about it (owner, 28 Nov 2026): the red key line above names the account.
+  await expect(umrah.getByTestId('goal-missing')).toContainText('Not in Jenius yet');
   // A borrow is not a spend: still open.
   await expect(umrah.getByText('Done', { exact: true })).toHaveCount(0);
 });

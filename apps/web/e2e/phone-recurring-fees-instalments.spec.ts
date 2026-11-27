@@ -34,6 +34,8 @@ test('Repeating lists each card’s annual fee, read-only and outside the need; 
 
   await page.goto('/bills');
   await showMonthly(page);
+  // Read once the bills have loaded: a summary read on the first paint still says "No monthly bills yet".
+  await expect(page.getByTestId('bills-summary')).toContainText('150.000');
   const summaryBefore = await page.getByTestId('bills-summary').innerText();
   // Not 30 days away: no fee under Due soon; the plan has its own group, after the bills.
   await expect(page.getByTestId('annual-fee-row')).toHaveCount(0);

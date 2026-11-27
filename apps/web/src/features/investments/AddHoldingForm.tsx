@@ -10,6 +10,8 @@ import { InsetGroup, InsetRow, rateLine, PickerRow, ReadOnlyRow, SelectRow, Text
 import { CurrencySheet } from '../currency/CurrencySheet';
 import { useHeldRates } from '../accounts/queries';
 import { tradeDoor } from '../goals/set-aside-question';
+import { forGoal } from '../goals/goal-monthly';
+import { useGoals } from '../goals/queries';
 import { baseCostPreview, tradeRatesForSave } from '../networth/trade-money';
 import type { FormConfirm } from '../networth/AddAssetForm';
 import { acquiredOn } from '../networth/acquired';
@@ -97,6 +99,13 @@ export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker, c
     security.currency,
   );
   const moving = payerIds.map((payer, index) => movesAccount({ moneyId: payer }, pays[index]));
+  const goalNames = useGoals().data ?? [];
+  // "For Hajj fund" under Paid with: the buy goes to the goal whose money waits in the account (owner, 28 Nov 2026).
+  const goalHints = payerIds.map((_, index) => {
+    const goalId = moving[index] ? pays[index]?.goalId : null;
+    const name = goalId ? goalNames.find((goal) => goal.id === goalId)?.name : undefined;
+    return name ? forGoal(name) : undefined;
+  });
   const lotted = (security.lotSize ?? 1) > 1;
   const foreign = security.currency !== ws.baseCurrency;
 
@@ -220,7 +229,7 @@ export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker, c
                 payer={payer}
                 past={pay?.past === true}
                 index={index}
-                hint={payerIds[index] === '' && index === 0 ? (draft.brokerChoice === NEW_BROKER ? 'A broker not opened yet has no cash to pay from: choose what paid for it.' : 'Choose what paid for it.') : undefined}
+                hint={payerIds[index] === '' && index === 0 ? (draft.brokerChoice === NEW_BROKER ? 'A broker not opened yet has no cash to pay from: choose what paid for it.' : 'Choose what paid for it.') : goalHints[index]}
                 onOpen={() => setPaying(index)}
               />
               <TextRow

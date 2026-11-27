@@ -77,7 +77,7 @@ test('an emergency fund keeps its working and its target when Due by moves; its 
 
   // Monthly: the figure is grouped as it is typed.
   await again.getByRole('button', { name: 'Monthly', exact: true }).click();
-  const monthly = page.getByRole('dialog', { name: /^Monthly for/ });
+  const monthly = page.getByRole('dialog', { name: 'Monthly' });
   const each = monthly.getByLabel('Each month', { exact: true });
   await each.fill('');
   await each.pressSequentially('1250000');

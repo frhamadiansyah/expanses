@@ -109,6 +109,8 @@ async function expenseBorrowingEf(page: Page, amount: string, over: RegExp, note
  */
 async function expectNotShort(scope: Locator) {
   await expect(scope.getByText(/^Short by (Rp|US\$)/)).toHaveCount(0);
+  // Since 28 Nov 2026 a shortfall is the red part of the goal's bar, its key line "Not in … yet".
+  await expect(scope.getByTestId('goal-missing')).toHaveCount(0);
   await expect(scope.locator('[data-testid^="goal-link"]').getByText(/^short /)).toHaveCount(0);
 }
 
@@ -133,7 +135,8 @@ export const JOURNEYS: Journey[] = [
 
       await page.goto('/goals');
       const ef = await goalCard(page, 'Emergency fund');
-      await expect(ef.getByText(/^Short by Rp\s1\.000\.000$/)).toBeVisible();
+      // The red part of the bar, its key line naming the account (owner, 28 Nov 2026: no "Short by" words).
+      await expect(ef.getByTestId('goal-missing')).toContainText(/Not in Jenius yet\s*Rp\s1\.000\.000/);
       await expectNotShort(await goalCard(page, 'Umrah 2027'));
       await expectFree(page, 'Jenius', '-Rp.1\\.000\\.000');
       await expect(promiseRow(page, 'Emergency fund', 'Short by Rp.1\\.000\\.000')).toBeVisible();
@@ -309,7 +312,7 @@ export const JOURNEYS: Journey[] = [
       await expect(sheet).toHaveCount(0);
 
       await page.goto('/goals');
-      await expect((await goalCard(page, 'Emergency fund')).getByText(/^Short by Rp\s2\.000\.000$/)).toBeVisible();
+      await expect((await goalCard(page, 'Emergency fund')).getByTestId('goal-missing')).toContainText(/Not in Jenius yet\s*Rp\s2\.000\.000/);
       await expectFree(page, 'Jenius', '-Rp.2\\.000\\.000');
     },
   },
@@ -360,7 +363,8 @@ export const JOURNEYS: Journey[] = [
       await saveForm(form);
 
       await page.goto('/goals');
-      await expect((await goalCard(page, 'Education')).getByText(phone ? /^Short by US\$.?1,00$/ : /^Short by US\$.?0,01$/)).toBeVisible();
+      // Red in the bar, in the goal's own money; the account page below says it in cents.
+      await expect((await goalCard(page, 'Education')).getByTestId('goal-missing')).toContainText('Not in Wise USD yet');
       await expectFree(page, 'Wise USD', phone ? '-US\\$.?1,00' : '-US\\$.?0,01');
 
       const edit = await openEdit(page, 'Books');

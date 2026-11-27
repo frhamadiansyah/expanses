@@ -61,6 +61,8 @@ export interface GoalLinkRow extends GoalLink {
   promisedMinor: number | null;
   /** What of that promise the account does not hold (`setAsideOn`). 0 for tagged units. */
   shortMinor: number;
+  /** `shortMinor` in the goal's own currency, at the day's rate: the red part of the goal's bar. Null with no rate. */
+  shortGoalMinor?: number | null;
   /** The member id of another member's line on a shared goal (§9.1); absent for this phone's own. */
   owner?: string;
 }
@@ -409,7 +411,8 @@ async function withBaseAmounts(
   const own = links.map((link) => {
     const baseMinor = viaBaseMinor(link.valueMinor, link.currency, ws.baseCurrency, ws.baseCurrency, rates);
     const goalMinor = viaBaseMinor(link.valueMinor, link.currency, goalCurrency.get(link.goalId) ?? ws.baseCurrency, ws.baseCurrency, rates);
-    return { ...link, baseMinor, goalMinor };
+    const shortGoalMinor = link.shortMinor > 0 ? viaBaseMinor(link.shortMinor, link.currency, goalCurrency.get(link.goalId) ?? ws.baseCurrency, ws.baseCurrency, rates) : 0;
+    return { ...link, baseMinor, goalMinor, shortGoalMinor };
   });
   // Another member's line already is in the goal's money (C16): added as it is, so both phones' totals agree to the
   // unit. Only the base figure uses this phone's rate. No amount means no rate on the partner's phone: left out.
