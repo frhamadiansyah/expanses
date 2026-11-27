@@ -37,7 +37,7 @@ export const GOAL_SHARING_COPY = {
   syncedOwn: 'Set aside on another device',
   noLongerShared: 'No longer shared',
   openCopy: 'Open the copy',
-  setAsideRow: '＋ Set aside',
+  setAsideRow: 'Set aside',
 } as const;
 
 /** Spec C31: who sees the goal, by name up to three, then the workspace and a head count. */

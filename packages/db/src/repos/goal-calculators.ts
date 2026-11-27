@@ -420,23 +420,33 @@ export async function getGoalCalculator(database: Database, ws: WorkspaceContext
 }
 
 /**
- * Writes an emergency working's own target (and, when given, its months) without re-working the goal: Edit goal saves
- * the stage itself, dates and all, and this keeps the working in step so the goal stays linked. `targetMinor`
+ * Writes an emergency working's own target (and, when given, its months, its horizon and its return) without re-working
+ * the goal: Edit goal saves the stage itself, dates and all, and this keeps the working in step so the goal stays
+ * linked — a Due by moved in Edit goal is the horizon moved, not a reason to let the working go. `targetMinor`
  * undefined clears the own target. A goal with no emergency working is left alone.
  */
 export async function setEmergencyOwnTarget(
   database: Database,
   ws: WorkspaceContext,
   goalId: string,
-  change: { targetMinor?: number; months?: number },
+  change: { targetMinor?: number; months?: number; horizonMonths?: number; returnBps?: number },
 ): Promise<void> {
-  const { targetMinor, months } = change;
+  const { targetMinor, months, horizonMonths, returnBps } = change;
   if (targetMinor !== undefined && (!Number.isSafeInteger(targetMinor) || targetMinor <= 0)) throw new GoalDbError('The target amount needs an amount above zero');
   if (months !== undefined && (!Number.isFinite(months) || months <= 0)) throw new GoalDbError('An emergency fund needs a number of months above zero');
+  if (horizonMonths !== undefined && (!Number.isSafeInteger(horizonMonths) || horizonMonths < 1)) throw new GoalDbError('Save it over a whole number of months, one or more');
+  if (returnBps !== undefined && (!Number.isSafeInteger(returnBps) || returnBps < 0)) throw new GoalDbError('The return cannot be negative');
   const row = await getGoalCalculator(database, ws, goalId);
   if (!row || row.kind !== 'emergency') return;
   const { targetMinor: _was, ...rest } = row.inputs as EmergencyInputs;
-  const inputs: EmergencyInputs = { ...rest, version: 2, ...(months === undefined ? {} : { months }), ...(targetMinor === undefined ? {} : { targetMinor }) };
+  const inputs: EmergencyInputs = {
+    ...rest,
+    version: 2,
+    ...(months === undefined ? {} : { months }),
+    ...(targetMinor === undefined ? {} : { targetMinor }),
+    ...(horizonMonths === undefined ? {} : { horizonMonths }),
+    ...(returnBps === undefined ? {} : { returnBps }),
+  };
   // A shared goal's working is a row of the household book: the change goes to the other phones.
   await database.transaction((tx) =>
     withGoalCapture(tx, { entity: 'goal_calculator', id: goalId }, () =>

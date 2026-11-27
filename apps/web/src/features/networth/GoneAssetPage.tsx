@@ -1,6 +1,7 @@
 import { assetItemOfCode, formatMinor } from '@expanses/core';
 import { restoreAsset, undoSale } from '@expanses/db';
 import { useState } from 'react';
+import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { SUBTYPE_LABELS } from '../../lib/account-types';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
@@ -29,6 +30,7 @@ export function GoneAssetPage({ accountId, pending, error: loadError }: { accoun
   const openings = useOpenings([accountId]);
   const acquiredDates = useAcquiredDates();
   const [error, setError] = useState<unknown>(null);
+  const goBack = useBack('/net-worth/assets');
   const account = (accounts.data ?? []).find((row) => row.id === accountId);
   const row = (gone.data ?? []).find((item) => item.accountId === accountId);
   const name = account?.name ?? row?.name ?? 'Asset';
@@ -36,14 +38,14 @@ export function GoneAssetPage({ accountId, pending, error: loadError }: { accoun
   if (pending || sale.isPending || gone.isPending || accounts.isPending) {
     return (
       <div className={SCREEN}>
-        <PushedTitle title="Asset" back="Assets" backTo="/net-worth/assets" />
+        <PushedTitle title="Asset" back="Back" onBack={goBack} />
       </div>
     );
   }
   if (!row) {
     return (
       <div className={SCREEN}>
-        <PushedTitle title="Asset" back="Assets" backTo="/net-worth/assets" />
+        <PushedTitle title="Asset" back="Back" onBack={goBack} />
         <ErrorBox error={loadError} />
         <Empty>That asset is not in this workspace.</Empty>
       </div>
@@ -75,7 +77,7 @@ export function GoneAssetPage({ accountId, pending, error: loadError }: { accoun
     const gain = sold.gainMinor;
     return (
       <div className={SCREEN}>
-        <PushedTitle title={name} back="Assets" backTo="/net-worth/assets" />
+        <PushedTitle title={name} back="Back" onBack={goBack} />
         <Panel className="space-y-1 text-center">
           <div data-testid="sold-word" className="text-[34px] leading-[40px] font-semibold text-[var(--ph-ink)]">
             Sold
@@ -114,7 +116,7 @@ export function GoneAssetPage({ accountId, pending, error: loadError }: { accoun
 
   return (
     <div className={SCREEN}>
-      <PushedTitle title={name} back="Assets" backTo="/net-worth/assets" />
+      <PushedTitle title={name} back="Back" onBack={goBack} />
       <Panel className="space-y-1 text-center">
         <div data-testid="archived-word" className="text-[34px] leading-[40px] font-semibold text-[var(--ph-ink)]">
           Archived

@@ -1,6 +1,6 @@
 import { savingPlanFor } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { createGoalFromCalculator, getGoalCalculator, goalPlansFor, listGoals, saveGoalCalculator, setEmergencyOwnTarget } from '../src/index';
+import { createGoalFromCalculator, getGoalCalculator, goalPlansFor, listGoals, saveGoal, saveGoalCalculator, setEmergencyOwnTarget } from '../src/index';
 import { setupDb } from './helpers';
 
 const TODAY = '2026-09-13';
@@ -54,5 +54,47 @@ describe('an emergency working with a target of its own', () => {
     expect(cleared!.inputs).toMatchObject({ months: 6 });
     expect((await listGoals(database, ws)).find((g) => g.id === goalId)!.stages[0]!.dueOn).toBe(due);
     await expect(setEmergencyOwnTarget(database, ws, goalId, { targetMinor: 0 })).rejects.toThrow(/above zero/);
+  });
+
+  it('a Due by moved in Edit goal keeps the working: the horizon follows and the target stays where it was (16a)', async () => {
+    const { database, ws } = await setupDb();
+    const goalId = await createGoalFromCalculator(database, ws, { name: 'Emergency fund', kind: 'emergency', inputs: working, today: TODAY });
+    const goal = (await listGoals(database, ws)).find((g) => g.id === goalId)!;
+    const stage = goal.stages[0]!;
+    // What Edit goal now writes for a moved Due by: the goal still derived, then the horizon carried into the working.
+    await saveGoal(database, ws, {
+      id: goalId,
+      name: goal.name,
+      kind: goal.kind,
+      growthBps: goal.growthBps,
+      returnBps: goal.returnBps,
+      stages: [{ id: stage.id, name: stage.name, targetMinor: null, targetMonths: 12, dueOn: '2028-03-13' }],
+      derived: true,
+    });
+    await setEmergencyOwnTarget(database, ws, goalId, { months: 12, horizonMonths: 18, returnBps: 400 });
+    expect(await getGoalCalculator(database, ws, goalId)).toMatchObject({ inputs: { months: 12, household: 'children', monthlyOutgoingMinor: 17_000_000, horizonMonths: 18, returnBps: 400 } });
+    expect((await listGoals(database, ws)).find((g) => g.id === goalId)!.stages[0]!.dueOn).toBe('2028-03-13');
+    expect((await goalPlansFor(database, ws, TODAY)).plans.find((p) => p.goalId === goalId)!.totalTargetMinor).toBe(204_000_000);
+    await expect(setEmergencyOwnTarget(database, ws, goalId, { horizonMonths: 0 })).rejects.toThrow(/whole number of months/);
+    await expect(setEmergencyOwnTarget(database, ws, goalId, { returnBps: -1 })).rejects.toThrow(/negative/);
+  });
+
+  it('a hand save that lets the working go keeps the amount it was given, not months of spending (16a)', async () => {
+    const { database, ws } = await setupDb();
+    const goalId = await createGoalFromCalculator(database, ws, { name: 'Emergency fund', kind: 'emergency', inputs: working, today: TODAY });
+    const goal = (await listGoals(database, ws)).find((g) => g.id === goalId)!;
+    const stage = goal.stages[0]!;
+    // Edit goal freezes the months into the figure shown (frozenPayments) before a save that drops the working.
+    await saveGoal(database, ws, {
+      id: goalId,
+      name: goal.name,
+      kind: goal.kind,
+      growthBps: 200,
+      returnBps: goal.returnBps,
+      stages: [{ id: stage.id, name: stage.name, targetMinor: 204_000_000, targetMonths: null, dueOn: stage.dueOn }],
+    });
+    expect(await getGoalCalculator(database, ws, goalId)).toBeNull();
+    const plan = (await goalPlansFor(database, ws, TODAY)).plans.find((p) => p.goalId === goalId)!;
+    expect(plan.stages[0]!.todayMinor).toBe(204_000_000);
   });
 });

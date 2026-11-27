@@ -1,4 +1,4 @@
-import { expenseLines, formatMinor, formatUnits, isoDate, minorToMajorString, parseMajor } from '@expanses/core';
+import { expenseLines, formatMinor, formatUnits, groupedMajorString, groupTypedAmount, isoDate, parseGroupedMajor } from '@expanses/core';
 import { type AccountRow, type GoalDueSettings, type GoalPlanRow, moveSetAside, postTransaction, removeEarmark, retagTrade, saveEarmark, saveGoalMonthly } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
@@ -17,11 +17,11 @@ import { DueGroup, useDueForm } from './GoalDues';
 import { useGoalDue } from './queries';
 
 
-/** A typed figure in a currency, or null while it is not one yet. */
+/** A typed figure in a currency, with its thousand dots, or null while it is not one yet. */
 function parsed(text: string, currency: string): number | null {
   if (text.trim() === '') return null;
   try {
-    return parseMajor(text, currency);
+    return parseGroupedMajor(text, currency);
   } catch {
     return null;
   }
@@ -126,7 +126,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
       confirm={{ label: 'Save', disabled: saving.busy || !(typed !== null && typed > 0) || !categoryId || !from, run: () => void save() }}
     >
       <InsetGroup>
-        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
         <TextRow label="What for" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" />
         <SelectRow label="From" value={fromId} onChange={(e) => setFromId(e.target.value)}>
           {payable.map((account) => (
@@ -178,7 +178,7 @@ function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: 
   const standing = plan.goal.standingMonthlyMinor;
   const [amount, setAmount] = useState(() => {
     const opening = monthlyPrefill(plan.requiredMonthlyMinor, plan.plannedMonthlyMinor, standing);
-    return opening > 0 ? minorToMajorString(opening, currency) : '';
+    return opening > 0 ? groupedMajorString(opening, currency) : '';
   });
   const due = useDueForm(plan.goalId, currency, saved);
   const saving = useSave(onClose);
@@ -199,7 +199,7 @@ function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: 
   return (
     <Sheet grouped title={`Monthly for ${plan.goal.name}`} onClose={onClose} confirm={{ label: 'Save', disabled: saving.busy || !valid, run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="Each month" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Each month" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
       </InsetGroup>
       <DueGroup due={due} goalName={plan.goal.name} />
       <InsetGroup>
@@ -234,7 +234,7 @@ export function TakeBackSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; 
   return (
     <Sheet grouped title={`Take back from ${plan.goal.name}`} onClose={onClose} confirm={{ label: 'Save', disabled: saving.busy || !(takenMinor > 0), run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
         {setAsides.length > 1 && (
           <SelectRow label="From" value={fromId} onChange={(e) => setFromId(e.target.value)}>
             {setAsides.map((row) => (
@@ -341,7 +341,7 @@ export function MoveSheet({ plan, others, earmarks, onClose }: { plan: GoalPlanR
           </SelectRow>
         )}
         {source?.kind === 'set-aside' && (
-          <TextRow label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
+          <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
         )}
         <SelectRow label="To goal" value={toId} onChange={(e) => setToId(e.target.value)}>
           {others.map((row) => (

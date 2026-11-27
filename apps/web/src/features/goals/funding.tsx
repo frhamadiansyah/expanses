@@ -50,21 +50,12 @@ const ACCOUNT_PAGE = '/net-worth/assets/$accountId';
 /**
  * What funds a goal, as one row of its group. Named so the group can hand it its place and a test can name it.
  *
- * This phone's own set-aside (owner C1, 14 Nov) is two targets on one line: the body opens Set aside with the caret in
- * that account's figure (`onSetAside`), and a › of its own at the right edge opens the account. A tagged purchase or
- * holding wears the same › so the rows line up, and both its body and its › open its page.
+ * One tap area (owner, 28 Nov): the row opens its account or holding's page, with the ordinary › beside the figure.
+ * Setting money aside has a row of its own under the list, so no row doubles as a way into Set aside.
  */
-export function FundingRow({
-  link,
-  goalCurrency,
-  icon,
-  onSetAside,
-  position,
-}: GroupChild & { link: GoalLinkRow; goalCurrency?: string; icon?: ReactNode; /** This phone's own set-aside line, in an account Set aside lists. */ onSetAside?: () => void }) {
+export function FundingRow({ link, goalCurrency, icon, position }: GroupChild & { link: GoalLinkRow; goalCurrency?: string; icon?: ReactNode }) {
   // Another member's line is read-only here: its account is on their phone, so the row opens nothing.
   const theirs = link.owner !== undefined;
-  const twoTaps = !theirs && link.kind === 'earmark' && onSetAside !== undefined;
-  const page = { to: ACCOUNT_PAGE, params: { accountId: link.accountId } } as const;
   return (
     <div data-testid="goal-link">
       <InsetRow
@@ -79,9 +70,7 @@ export function FundingRow({
           </>
         }
         valueTone={linkShort(link) ? 'warn' : 'ink'}
-        // Every own row wears the same › at its right edge, so Funded by lines up (owner, 14 Nov); on a purchase or
-        // holding, the body and the › both open its page. Another member's line opens nothing and has none.
-        {...(theirs ? {} : { ...(twoTaps ? { onClick: onSetAside } : page), detail: { label: `Open ${link.name}`, ...page, divider: false } })}
+        {...(theirs ? {} : { to: ACCOUNT_PAGE, params: { accountId: link.accountId } })}
       />
     </div>
   );
@@ -99,7 +88,7 @@ export function FundingAccountRow({
   onToggle,
   position,
 }: GroupChild & { line: Extract<FundingLine, { type: 'account' }>; goalCurrency: string; icon?: ReactNode; open: boolean; onToggle: () => void }) {
-  // The body opens and shuts the currencies, as before; the account's own page is its › (owner C1, 14 Nov).
+  // One tap area: the row opens and shuts its currencies (the ▾ says so); each currency's row opens its page.
   return (
     <div data-testid="goal-link-account" data-open={open ? 'true' : 'false'}>
       <InsetRow
@@ -131,20 +120,15 @@ export function FundingAccountRow({
         }
         valueTone={line.short || line.unconverted > 0 ? 'warn' : 'ink'}
         onClick={onToggle}
-        detail={{ label: `Open ${line.name}`, to: ACCOUNT_PAGE, params: { accountId: line.accountId }, divider: false }}
+        chevron={false}
       />
     </div>
   );
 }
 
-/**
- * One currency under its open account: the code, and the amount in its own money. A set-aside currency is two targets,
- * as an account's line is: the body opens Set aside on that pocket, its › the pocket's page.
- */
-export function FundingCurrencyRow({ child, tree, onSetAside, position }: GroupChild & { child: FundingCurrencyLine; tree: TreePlace; onSetAside?: () => void }) {
+/** One currency under its open account: the code, and the amount in its own money. The row opens the pocket's page. */
+export function FundingCurrencyRow({ child, tree, position }: GroupChild & { child: FundingCurrencyLine; tree: TreePlace }) {
   const { link } = child;
-  const page = { to: ACCOUNT_PAGE, params: { accountId: link.accountId } } as const;
-  const twoTaps = link.kind === 'earmark' && link.owner === undefined && onSetAside !== undefined;
   return (
     <div data-testid="goal-link-currency">
       <InsetRow
@@ -159,7 +143,8 @@ export function FundingCurrencyRow({ child, tree, onSetAside, position }: GroupC
           </>
         }
         valueTone={child.short ? 'warn' : 'ink'}
-        {...(twoTaps ? { onClick: onSetAside, detail: { label: `Open ${link.name}`, ...page, divider: false } } : page)}
+        to={ACCOUNT_PAGE}
+        params={{ accountId: link.accountId }}
       />
     </div>
   );

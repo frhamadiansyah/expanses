@@ -3,7 +3,7 @@ import type { EmergencyInputs } from '@expanses/db';
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useApp } from '../../app/context';
-import { InsetGroup, SelectRow, TextRow } from '../../ui/native';
+import { type GroupChild, InsetGroup, SelectRow, TextRow } from '../../ui/native';
 import { emergencyDraftFrom, emergencyInputsOf, HOUSEHOLD_LABELS, INCOME_LABELS, monthsNote, typedMonths, withAnswers } from '../goals/emergency-form';
 import { readPercent, readWhole } from './fields';
 import { SpendBar, useSpendSuggestions } from './SpendBar';
@@ -54,10 +54,12 @@ export function useOwnTarget(calculatedMinor: number | null, savedMinor?: number
 }
 
 /** The Target amount row, the same on the calculators and in Edit goal; the reset icon shows only while the figure differs from the calculated one. */
-export function TargetAmountRow({ value, differs, onChange, onReset }: { value: string; differs: boolean; onChange: (value: string) => void; onReset: () => void }) {
+export function TargetAmountRow({ value, differs, onChange, onReset, position }: GroupChild & { value: string; differs: boolean; onChange: (value: string) => void; onReset: () => void }) {
   const { ws } = useApp();
   return (
     <TextRow
+      // The group hands this row its place; passed on, so the hairline above it is drawn as on every other row.
+      position={position}
       label="Target amount"
       prefix={ws.baseCurrency}
       value={value}
