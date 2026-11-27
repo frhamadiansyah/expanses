@@ -36,6 +36,12 @@ export interface StatementLine {
   statementOn: string;
   description: string;
   cardId: string | null;
+  /**
+   * The category the row is drawn by: its largest category line (a purchase's, a refund's, cashback's), else the
+   * category a purchase of something not spending carries for the points engine (0009). Null for money moved onto the
+   * card, an opening balance, a correction. An instalment row's is its plan's (`instalment.categoryId`).
+   */
+  categoryId?: string | null;
   /** What it added to the card's ledger balance: positive for a charge, negative for a payment or refund. */
   owedMinor: number;
   /**
@@ -151,7 +157,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const BEFORE_APP = 'before-app:';
 
 async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): Promise<StatementLine[]> {
-  const rows = await db.values<[string, string, string | null, string, string | null, number, number, string | null, string | null, string | null, number | null, number, string | null, number]>(sql`
+  const rows = await db.values<[string, string, string | null, string, string | null, number, number, string | null, string | null, string | null, number | null, number, string | null, number, string | null]>(sql`
     SELECT t.id, t.occurred_on, p.posted_on, t.description, t.card_id,
       -SUM(e.amount_minor),
       EXISTS (SELECT 1 FROM entries x JOIN accounts xa ON xa.id = x.account_id WHERE x.transaction_id = t.id AND xa.kind IN ('expense', 'income'))
@@ -159,7 +165,11 @@ async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): P
       pay.id, pay.occurred_on, t.original_currency, t.original_amount_minor,
       (SELECT COUNT(*) FROM card_settlements cs WHERE cs.payment_transaction_id = t.id),
       t.external_ref,
-      EXISTS (SELECT 1 FROM investment_trades it WHERE it.transaction_id = t.id)
+      EXISTS (SELECT 1 FROM investment_trades it WHERE it.transaction_id = t.id),
+      COALESCE(
+        (SELECT c.account_id FROM entries c JOIN accounts ca ON ca.id = c.account_id
+          WHERE c.transaction_id = t.id AND ca.kind IN ('expense', 'income') ORDER BY ABS(c.amount_minor) DESC, c.rowid LIMIT 1),
+        (SELECT c.spend_category_id FROM entries c WHERE c.transaction_id = t.id AND c.spend_category_id IS NOT NULL ORDER BY ABS(c.amount_minor) DESC, c.rowid LIMIT 1))
     FROM transactions t
     JOIN entries e ON e.transaction_id = t.id AND e.account_id = ${cardAccountId}
     LEFT JOIN card_postings p ON p.transaction_id = t.id
@@ -191,13 +201,14 @@ async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): P
   const feePairs = new Set(rows.flatMap((row) => (row[12]?.startsWith(FEE_BEFORE_APP_REF) ? [row[0]] : [])));
   const netsNothing = (id: string, ref: string | null) => feePairs.has(id) || (ref?.startsWith(BEFORE_APP) === true && feePairs.has(ref.slice(BEFORE_APP.length)));
   return rows
-    .map(([transactionId, occurredOn, postedOn, description, cardId, owed, spending, paymentId, paidOn, originalCurrency, originalAmount, settles, ref, trade]) => ({
+    .map(([transactionId, occurredOn, postedOn, description, cardId, owed, spending, paymentId, paidOn, originalCurrency, originalAmount, settles, ref, trade, categoryId]) => ({
       transactionId,
       occurredOn,
       postedOn,
       statementOn: postedOn ?? occurredOn,
       description,
       cardId,
+      categoryId,
       key: transactionId,
       owedMinor: Number(owed),
       countedMinor: netsNothing(transactionId, ref) ? 0 : Number(owed),

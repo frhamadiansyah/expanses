@@ -16,9 +16,9 @@ import { GROUP_GAP, GROUP_RADIUS, type GroupChild, InsetGroup, InsetRow, type In
  */
 
 // Drawn over the row (z-10): a row with a swipe action paints its own face, which would otherwise hide the line above it.
-function Separator({ show }: { show: boolean | undefined }) {
+function Separator({ show, left = ROW_PAD_X }: { show: boolean | undefined; left?: number }) {
   if (!show) return null;
-  return <span aria-hidden className="pointer-events-none absolute top-0 z-10 bg-[var(--ph-hair)]" style={{ height: 0.5, left: ROW_PAD_X, right: ROW_PAD_X }} />;
+  return <span aria-hidden className="pointer-events-none absolute top-0 z-10 bg-[var(--ph-hair)]" style={{ height: 0.5, left, right: ROW_PAD_X }} />;
 }
 
 const ROW_BOX = (subtitle: boolean): CSSProperties => ({ minHeight: rowHeight(subtitle), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` });
@@ -41,8 +41,13 @@ export function Line({
   tight = false,
   pad,
   leftActions,
+  separatorLeft,
 }: GroupChild & {
-  children: ReactNode;
+  /**
+   * The row's inside. As a function it is handed the swipe's `suppressClick`: a row whose face is a tap target asks it
+   * first, so the drag that ends on the row never also taps it.
+   */
+  children: ReactNode | ((suppressClick: () => boolean) => ReactNode);
   testId?: string;
   className?: string;
   label?: string;
@@ -52,21 +57,23 @@ export function Line({
   pad?: string;
   /** The actions a left swipe reveals behind the row, as the bills list offers Skip. */
   leftActions?: readonly SwipeAction[];
+  /** Where the hairline above the row starts: under the text, for a row that leads with an icon. */
+  separatorLeft?: number;
 }) {
-  const face = (
-    <div className={cx('min-w-0', className)} style={tight ? { minHeight: TAP, padding: '0 2px 0 6px' } : pad ? { minHeight: TAP, padding: pad } : ROW_BOX(false)}>
-      {children}
+  const face = (suppressClick: () => boolean) => (
+    <div className={cx('min-w-0', className)} style={pad ? { minHeight: TAP, padding: pad } : tight ? { minHeight: TAP, padding: '0 2px 0 6px' } : ROW_BOX(false)}>
+      {typeof children === 'function' ? children(suppressClick) : children}
     </div>
   );
   return (
     <div className="relative" data-testid={testId} aria-label={label}>
-      <Separator show={position?.separator} />
+      <Separator show={position?.separator} left={separatorLeft} />
       {leftActions?.length ? (
         <SwipeRow enabled actions={leftActions}>
-          {() => face}
+          {(suppressClick) => face(suppressClick)}
         </SwipeRow>
       ) : (
-        face
+        face(() => false)
       )}
     </div>
   );
