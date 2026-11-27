@@ -81,7 +81,7 @@ export function FundingRow({
         valueTone={linkShort(link) ? 'warn' : 'ink'}
         // Every own row wears the same › at its right edge, so Funded by lines up (owner, 14 Nov); on a purchase or
         // holding, the body and the › both open its page. Another member's line opens nothing and has none.
-        {...(theirs ? {} : { ...(twoTaps ? { onClick: onSetAside } : page), detail: { label: `Open ${link.name}`, ...page } })}
+        {...(theirs ? {} : { ...(twoTaps ? { onClick: onSetAside } : page), detail: { label: `Open ${link.name}`, ...page, divider: false } })}
       />
     </div>
   );
@@ -131,7 +131,7 @@ export function FundingAccountRow({
         }
         valueTone={line.short || line.unconverted > 0 ? 'warn' : 'ink'}
         onClick={onToggle}
-        detail={{ label: `Open ${line.name}`, to: ACCOUNT_PAGE, params: { accountId: line.accountId } }}
+        detail={{ label: `Open ${line.name}`, to: ACCOUNT_PAGE, params: { accountId: line.accountId }, divider: false }}
       />
     </div>
   );
@@ -159,7 +159,7 @@ export function FundingCurrencyRow({ child, tree, onSetAside, position }: GroupC
           </>
         }
         valueTone={child.short ? 'warn' : 'ink'}
-        {...(twoTaps ? { onClick: onSetAside, detail: { label: `Open ${link.name}`, ...page } } : page)}
+        {...(twoTaps ? { onClick: onSetAside, detail: { label: `Open ${link.name}`, ...page, divider: false } } : page)}
       />
     </div>
   );
