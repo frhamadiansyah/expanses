@@ -180,7 +180,8 @@ export function BudgetHeading({
         <TwoLines text={text} trail={'›'} testId={testId} />
       ) : (
         <span className={cx(LINES, 'min-w-0 flex-1')} style={LINE_COLUMNS}>
-          <span className="truncate text-[13px] leading-[18px] font-semibold text-[var(--ph-ink-3)]" data-testid={`${testId}-name`}>
+          {/* One heading style, open or folded (owner, 27 Nov 2026): the name in line 1's type; only the figures come and go. */}
+          <span className={cx('truncate', LINE_1)} data-testid={`${testId}-name`}>
             {root.name}
           </span>
           <span />

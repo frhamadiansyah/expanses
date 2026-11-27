@@ -13,7 +13,8 @@ test('a weekly line is shown and counted by the Mondays of the month', async ({ 
   // Folded under its parent, and read a month at a time.
   await openDrawer(page, 'Household');
   await expect(page.getByTestId('line-Groceries')).toContainText(' of 2.500.000');
-  await expect(page.getByTestId('line-Groceries').getByTestId('budget-repeat')).toHaveText('500.000 a week');
+  // How it repeats is said on Plan, not on Spending (owner, 27 Nov 2026).
+  await expect(page.getByTestId('line-Groceries').getByTestId('budget-repeat')).toHaveCount(0);
   await budgetTab(page, 'Plan');
   await expect(page.getByTestId('caps-total')).toContainText('2.500.000');
   await expect(page.getByTestId('plan-budget-Groceries')).toContainText('a week');

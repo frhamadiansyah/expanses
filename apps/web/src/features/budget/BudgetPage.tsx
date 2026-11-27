@@ -17,7 +17,6 @@ import { daysLeft, findLine, noBudgetRows, spendingView } from './budget-view';
 import { budgetTreeRows, type TreeRowText } from './BudgetTree';
 import { MonthSheet, SplitSheet, TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
-import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { useBudgets, useBudgetSheet, useIncomeHistory, usePlanDebtPayments, useSpendingHistory } from './queries';
 import { AddBudgetSheet } from './AddBudgetSheet';
@@ -101,8 +100,6 @@ export function BudgetPage() {
   const debts = usePlanDebtPayments(thisMonth).data ?? [];
   const goalPlans = useGoalPlans().data?.plans ?? [];
   const openCap = (id: string) => setOpen({ kind: 'cap', id });
-  // A budget by days or weeks says how it repeats under its name (Budget C); every other row is as it was.
-  const repeatOf = (id: string) => repeatLine(budgets.find((row) => row.categoryAccountId === id), planCurrency);
   const close = () => setOpen(null);
 
   const menu: CornerAction[] = [
@@ -177,7 +174,8 @@ export function BudgetPage() {
                 markOf,
                 rowTestId: (line) => `line-${line.name}`,
                 onOpen: openCap,
-                rowText: (line) => spendingText(line.name, sumsOf([line]), repeatOf(line.id)),
+                // Two lines always (owner, 27 Nov 2026): how a budget repeats is on Plan and in its sheet, not here.
+                rowText: (line) => spendingText(line.name, sumsOf([line])),
                 foldedText: (group) => spendingText(group.root.name, sumsOf(group.outer)),
               })
             )}
