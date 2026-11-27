@@ -256,7 +256,8 @@ export function usePlanEditor(cardAccountId: string, currency: string, opts: { o
                   </option>
                 ))}
               </SelectRow>
-              {/* With no purchase there is no category to take: the plan's own (0122, 0123), or Investment (not spending). */}
+              {/* With no purchase there is no category to take: the plan's own (0122, 0123). A bond's plan starts from its buy
+                  (owner, 28 Nov 2026), so Investment (not spending) is offered only to a plan that already has it. */}
               {!purchase && (
                 <SelectRow
                   label="Category"
@@ -265,7 +266,7 @@ export function usePlanEditor(cardAccountId: string, currency: string, opts: { o
                     patch(e.target.value === INVESTMENT_CHOICE ? { investment: true, categoryAccountId: null } : { investment: false, categoryAccountId: e.target.value || null })
                   }
                 >
-                  <option value={INVESTMENT_CHOICE}>Investment (not spending)</option>
+                  {form.investment && <option value={INVESTMENT_CHOICE}>Investment (not spending)</option>}
                   <option value="">Personal · Uncategorised</option>
                   {categories
                     .map((category) => ({ id: category.id, label: categoryLabel(category.id, categories) }))

@@ -53,10 +53,10 @@ export async function isTradeTx(db: Db, transactionId: string): Promise<boolean>
   return rows.length > 0;
 }
 
-/** A plan tied to an investment cannot count Each month: its instalments are repayments, never spending. */
+/** A plan tied to an investment cannot count Each month: its instalments pay back the card, never spending. */
 async function refuseEachMonthOnTradeTx(db: Db, transactionId: string | null, countMode: InstalmentCountMode): Promise<void> {
   if (countMode === 'each_month' && transactionId && (await isTradeTx(db, transactionId))) {
-    throw new InstallmentDbError('An investment is not spending: its plan counts At purchase, each instalment a card repayment');
+    throw new InstallmentDbError('An investment is not spending: each instalment pays back the card');
   }
 }
 

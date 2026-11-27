@@ -258,12 +258,10 @@ test('a card purchase turned into instalments splits into billed and unbilled', 
   await expect(planPage.getByTestId('instalment-progress')).toContainText(/Rp\s1\.500\.000 a month/);
   await page.getByRole('button', { name: 'Edit plan' }).click();
   expect((await edit.textContent())!.match(/Ends\s*([A-Z][a-z]+ \d{4})/)![1]).not.toBe(endsBefore);
-  // Investment (not spending), the Category row's first choice: saving, never spending.
-  await edit.getByLabel('Category').selectOption({ label: 'Investment (not spending)' });
-  await expect(edit.getByTestId('plan-counting')).toContainText('counts as saving, not spending');
+  // A bond's plan starts from its buy (owner, 28 Nov 2026): Investment (not spending) is no Category choice here.
+  await expect(edit.getByLabel('Category').locator('option', { hasText: 'Investment (not spending)' })).toHaveCount(0);
   await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(edit).toHaveCount(0);
-  await expect(planPage.getByTestId('plan-counting')).toContainText(/Investment: Rp\s1\.500\.000 a month counts as saving, not spending\./);
 
   // Removing asks first, in an alert; Not now keeps it, Remove plan takes it away and leaves the purchase alone.
   await page.getByRole('button', { name: 'Edit plan' }).click();

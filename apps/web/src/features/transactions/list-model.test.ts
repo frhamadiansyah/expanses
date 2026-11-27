@@ -934,10 +934,10 @@ describe('card instalments (option C)', () => {
     expect(filterRows([row!], { ...EMPTY_FILTERS, type: 'expense' }, accounts)).toHaveLength(1);
   });
 
-  it('reads an investment’s instalment as Saving, never spending, and Cashflow leaves it to the card’s statement', () => {
+  it('reads an investment’s instalment as a Repayment of the card, never spending, and Cashflow leaves it to the card’s statement', () => {
     const { categoryId: _c, amountBaseMinor: amountMinor, ...rest } = line;
     const [row] = instalmentRows({ lines: [], repayments: [{ ...rest, amountMinor, investment: true }] }, accounts, 'IDR');
-    expect(row).toMatchObject({ type: 'transfer', spentMinor: 0, amountMinor: 1_000_000, transferName: 'Saving' });
+    expect(row).toMatchObject({ type: 'transfer', spentMinor: 0, amountMinor: 1_000_000, transferName: 'Repayment' });
     expect(row!.instalment).toMatchObject({ investment: true });
     expect(filterRows([row!], EMPTY_FILTERS, accounts, true)).toEqual([]);
     expect(dayTotal([row!])).toBe(0);
