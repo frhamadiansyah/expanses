@@ -1,0 +1,171 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Budget tree B, folding</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --tint:#007aff; --track:#e5e5ea; --ess:#2f6fdb; --o:#ff9500; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 14px; max-width:1400px; line-height:1.5; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1400px; line-height:1.45; }
+  .rule { background:#fff6e8; border:1.5px solid var(--o); border-radius:14px; padding:12px 16px; max-width:1400px; font-size:13.5px; line-height:1.5; margin:0 0 20px; }
+  .rule ul { margin:4px 0 0; padding-left:18px; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .cap .n { display:inline-block; min-width:22px; height:22px; border-radius:6px; background:#1c1c1e; color:#fff; text-align:center; line-height:22px; font-size:12px; margin-right:6px; padding:0 5px; }
+  .pick { color:#a05a00; font-weight:600; }
+  .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:360px; min-height:52px; }
+  .phone { position:relative; width:360px; background:#f2f2f7; border-radius:32px; padding:16px 13px 90px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 10px; } .head h3 { font-size:27px; margin:0; } .icons i { width:34px; height:34px; border-radius:50%; background:#fff; display:inline-flex; align-items:center; justify-content:center; font-style:normal; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin:0 4px 12px; } .month b { background:#e9e9ee; border-radius:16px; padding:6px 14px; font-weight:500; font-size:14.5px; } .month span { font-size:18px; color:var(--ink2); }
+  .seg { display:flex; background:#e4e4e9; border-radius:10px; padding:2px; margin-bottom:12px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:600; color:#6e6e73; border-radius:8px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .panel { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:12px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); }
+  .fig { font-size:26px; font-weight:700; letter-spacing:-.02em; margin:2px 0 8px; } .fig .chev { color:#c6c6c8; font-size:18px; font-weight:400; }
+  .bar { height:6px; border-radius:3px; background:var(--track); overflow:hidden; margin:6px 0 4px; } .bar i { display:block; height:100%; }
+  .sbar { height:8px; border-radius:4px; background:var(--track); display:flex; gap:2px; overflow:hidden; margin-bottom:8px; } .sbar i { display:block; height:100%; }
+  .p { font-size:13px; color:var(--ink3); display:flex; justify-content:space-between; }
+  .lg { display:flex; align-items:center; gap:8px; font-size:14px; padding:5px 0; } .lg + .lg { border-top:.5px solid var(--hair); } .lg .n { flex:1; } .dot { width:8px; height:8px; border-radius:50%; }
+  .gh { font-size:12px; color:var(--ink3); text-transform:uppercase; letter-spacing:.04em; margin:6px 6px 6px; display:flex; justify-content:space-between; align-items:center; } .gh .act { text-transform:none; letter-spacing:0; color:var(--tint); font-size:14px; }
+  .group { position:relative; background:#fff; border-radius:16px; overflow:hidden; margin-bottom:10px; }
+  .r { position:relative; display:flex; align-items:center; gap:10px; padding:8px 14px; min-height:50px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  /* B as built: a child 40 px in, with an elbow; a grandchild 66 px in. */
+  .r.old1 { padding-left:40px; } .r.old2 { padding-left:66px; }
+  .r.old1::before, .r.old2::before { content:''; position:absolute; top:0; height:50%; width:11px; border-left:1.5px solid #d1d1d6; border-bottom:1.5px solid #d1d1d6; border-bottom-left-radius:7px; }
+  .r.old1::before { left:24px; } .r.old2::before { left:50px; }
+  /* After: every sub-category's name on the parent name's edge (14 + 24 icon + 10 gap = 48 px). No elbow. */
+  .r.kid { padding-left:48px; }
+  .r.hd { min-height:38px; padding-top:7px; padding-bottom:6px; }
+  .r.hd .hn { font-weight:600; font-size:13px; color:var(--ink3); }
+  .r.hd.shut { min-height:50px; }
+  .r.hd.shut .hn small { font-weight:400; font-size:12px; }
+  .tog { color:#aeaeb2; font-size:13px; width:14px; text-align:center; flex-shrink:0; }
+  .ic { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; }
+  .r .n { flex:1; min-width:0; } .r .n small { display:block; font-size:12.5px; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r .v { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; } .r .v small { display:block; font-size:12px; color:var(--ink3); }
+  .r .v small.over { color:var(--warn); }
+  .pre { display:block; color:var(--ink3); font-size:12px; line-height:1.3; }
+  .legend { font-size:11.5px; color:#555; margin:0 4px 8px; line-height:1.5; } .legend i { display:inline-block; width:0; height:12px; border-left:2px dashed var(--o); margin:0 5px -2px 0; } .legend i.red { border-left-color:#c6301f; }
+  .under { display:block; font-size:12px; color:var(--ink3); }
+  .chev { color:#c6c6c8; font-size:17px; } .over { color:var(--warn); }
+  .tabbar { position:absolute; left:13px; right:13px; bottom:16px; height:58px; background:rgba(255,255,255,.95); border-radius:29px; box-shadow:0 4px 16px rgba(0,0,0,.1); display:flex; justify-content:space-around; align-items:center; font-size:18px; color:#8e8e93; } .tabbar .plus { width:40px; height:40px; border-radius:50%; background:#1c1c1e; color:#fff; display:flex; align-items:center; justify-content:center; }
+  .new { outline:2px solid var(--o); outline-offset:2px; border-radius:16px; }
+  .newr { outline:2px solid var(--o); outline-offset:-2px; border-radius:10px; }
+  .edge { position:absolute; top:0; bottom:0; width:0; border-left:2px dashed var(--o); z-index:2; }
+  .edge.grey { border-left-color:#c6301f; }
+  .tag { position:absolute; z-index:3; font-size:11px; font-weight:600; color:#fff; background:var(--o); border-radius:8px; padding:2px 7px; white-space:nowrap; }
+  .tag.red { background:#c6301f; }
+  .mini { width:360px; background:#f2f2f7; border-radius:20px; padding:14px 13px 6px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+</style></head><body>
+<h1>Budget tree B: parents fold, sub-categories line up with the parent's name</h1>
+<p class="sub">Follows the owner's pick of B (one list, parents as small grey headings), 27 Nov 2026. Two asks: "if close what does it look like?" and "i want the sub categories left align with the categories, now the sub categories is far too left". Same invented data and figures as the first tree mockup: November 2026, 4 days left, eight budgets across four parents.</p>
+
+<div class="rule"><b>Folding, one rule:</b> tap a parent's heading to fold its budgets away, tap again to open it. Folded, the heading carries the parent's own figures, worked from its budgets.
+<ul>
+  <li><b>Spending:</b> "2.500.000 of 6.300.000" under the name, "3.800.000 left" on the right. Any budget inside that is over shows as an orange "1 over" under it. If the whole parent is over, the right side itself turns orange ("200.000 over").</li>
+  <li><b>Plan:</b> the sum, "6.300.000 a month", with "3 budgets" under the name. A year or a quarter counts as its average month, as the Budgets total already does. A budget inside another budget (Electricity token inside Utilities) is not added twice.</li>
+  <li><b>Remembered once, shared by both tabs (my pick):</b> Spending and Plan are the same tree in the same order. If Food &amp; beverage is folded on one tab, it is folded on the other, so the two lists still line up row for row when switching tabs. That is one thing to remember, not two. It stays as left on this phone until changed. Everything starts open.</li>
+</ul></div>
+
+<template id="tabs"><div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></template>
+<template id="spendingTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+  <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 4.650.000</div><div class="bar"><i style="width:55%;background:var(--up)"></i></div><div class="p"><span>Spent 5.700.000 of 10.350.000</span><span>4 days left</span></div></div><div class="gh"><span>Budgeted</span></div></template>
+<template id="planTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div>Spending</div><div class="on">Plan</div></div>
+  <div class="panel"><div class="k">TAKE-HOME</div><div class="fig">Rp 26.500.000 <span class="chev">›</span></div><div class="sbar"><i style="width:8%;background:#3c3c43"></i><i style="width:11%;background:var(--ess)"></i><i style="width:39%;background:var(--up)"></i></div>
+  <div class="lg"><span class="dot" style="background:#3c3c43"></span><span class="n">Debt payments</span><span>2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--ess)"></span><span class="n">Goals</span><span>3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgets</span><span>10.350.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span>11.050.000</span></div></div>
+  <div class="gh"><span>Budgets · 8</span><span class="act">＋ Add</span></div></template>
+
+<div class="place"><h2>1 · Alignment: before and after (one group)</h2><p class="q">Dashed orange: the edge where the parent's name starts, 48 px in (the row's 14 + the 24 px icon + a 10 px gap). Before, the sub-category names start 8 px left of it, behind an elbow. After, they start on it, with no elbow and no extra indent.</p><div class="row">
+  <div><p class="cap"><span class="n">1a</span>Before (B as first drawn)</p><p class="note">Sub-category names at 40 px with an elbow; Electricity token at 66 px, behind a second elbow.</p>
+    <div class="mini"><p class="legend"><i></i>parent name, 48 px in &nbsp; <i class="red"></i>sub-category names, 40 px in</p><div class="group" id="before"><span class="edge" style="left:48px"></span><span class="edge grey" style="left:40px"></span></div></div></div>
+  <div><p class="cap"><span class="n">1b</span>After <span class="pick">(my pick)</span></p><p class="note">Every sub-category name sits on the parent name's edge. Electricity token sits on the same edge too, with "Utilities ›" in grey just before its name (see 2).</p>
+    <div class="mini"><p class="legend"><i></i>one edge, 48 px in, for the parent and every sub-category</p><div class="group" id="after"><span class="edge" style="left:48px"></span></div></div></div>
+</div></div>
+
+<div class="place"><h2>2 · The deeper one: Electricity token under Utilities</h2><p class="q">With no deeper indent, a sub-category of a sub-category needs another cue. Two ways, same edge.</p><div class="row">
+  <div><p class="cap"><span class="n">2a</span>"Utilities ›" in grey, just before the name <span class="pick">(my pick)</span></p><p class="note">Reads as a path, top to bottom: "Utilities › Electricity token". The figures stay right under the name, as on every other row. (Put on the same line as the name, "Utilities › Electricity token" does not fit beside "100.000 left" and breaks mid-name, so the grey path sits just above it.)</p>
+    <div class="mini"><div class="group" id="deepA"></div></div></div>
+  <div><p class="cap"><span class="n">2b</span>"in Utilities" as a grey line under the name</p><p class="note">Also a third line, but between the name and its figures, so "500.000 of 600.000" is no longer right under the name as on every other row.</p>
+    <div class="mini"><div class="group" id="deepB"></div></div></div>
+</div></div>
+
+<div class="place"><h2>3 · Spending: all open, all folded, a mix</h2><p class="q">The chevron on a heading: ⌄ open, › folded. A folded heading is as tall as a budget row and holds the parent's figures. The Left to spend card does not change when parents fold.</p><div class="row">
+  <div><p class="cap"><span class="n">3a</span>All open</p><p class="note">As B, with the new alignment and a ⌄ on each heading.</p>
+    <div class="phone" style="height:1000px"><slot data-t="spendingTop"></slot><div class="group" id="sOpen"></div><slot data-t="tabs"></slot></div></div>
+  <div><p class="cap"><span class="n">3b</span>All folded</p><p class="note">Four rows, one per parent. Food &amp; beverage has room left but one budget inside is over: orange "1 over". Transport is over as a whole: its figure turns orange.</p>
+    <div class="phone" style="height:1000px"><slot data-t="spendingTop"></slot><div class="group new" id="sShut"></div><slot data-t="tabs"></slot></div></div>
+  <div><p class="cap"><span class="n">3c</span>A mix: Food &amp; beverage open, three folded</p><p class="note">Folding is kept per parent, so the list can hold just the budgets being watched this week.</p>
+    <div class="phone" style="height:1000px"><slot data-t="spendingTop"></slot><div class="group new" id="sMix"></div><slot data-t="tabs"></slot></div></div>
+</div></div>
+
+<div class="place"><h2>4 · Plan: the same three states</h2><p class="q">Folded is shared with Spending: 4c is what Plan shows after 3c's folding. A folded Plan heading sums its budgets as a month.</p><div class="row">
+  <div><p class="cap"><span class="n">4a</span>All open</p><p class="note">Figures as approved: "5.000.000 a month", "Last month 4.800.000".</p>
+    <div class="phone" style="height:1140px"><slot data-t="planTop"></slot><div class="group" id="pOpen"></div><slot data-t="tabs"></slot></div></div>
+  <div><p class="cap"><span class="n">4b</span>All folded</p><p class="note">Education: 3.000.000 a year counts as 250.000 a month, plus School catering's 800.000. Household: only Utilities' 1.500.000, since Electricity token is inside it.</p>
+    <div class="phone" style="height:1140px"><slot data-t="planTop"></slot><div class="group new" id="pShut"></div><slot data-t="tabs"></slot></div></div>
+  <div><p class="cap"><span class="n">4c</span>A mix: Food &amp; beverage open, three folded</p><p class="note">Same folding as 3c, so switching tabs keeps the same rows in the same places.</p>
+    <div class="phone" style="height:1140px"><slot data-t="planTop"></slot><div class="group new" id="pMix"></div><slot data-t="tabs"></slot></div></div>
+</div></div>
+
+<script>
+const ICON = { edu:['🎓','#ede8fd'], food:['🍴','#fdeee6'], home:['🏠','#e3f4e8'], car:['🚗','#e8f0fe'] };
+const tree = [
+  { name:'Education', ic:'edu', kids:[
+    { name:'After school club', spent:0, cap:250000, plan:'3.000.000', unit:'a year', month:250000, grey:null },
+    { name:'School catering', spent:600000, cap:800000, plan:'800.000', unit:'a month', month:800000, grey:'Last month 760.000' } ] },
+  { name:'Food & beverage', ic:'food', kids:[
+    { name:'Cafe & dessert', spent:350000, cap:300000, plan:'300.000', unit:'a month', month:300000, grey:'Last month 410.000' },
+    { name:'Groceries', spent:1250000, cap:5000000, plan:'5.000.000', unit:'a month', month:5000000, grey:'Last month 4.800.000' },
+    { name:'Restaurants', spent:900000, cap:1000000, plan:'1.000.000', unit:'a month', month:1000000, grey:'Last month 950.000' } ] },
+  { name:'Household', ic:'home', kids:[
+    { name:'Utilities', spent:900000, cap:1500000, plan:'1.500.000', unit:'a month', month:1500000, grey:'Covers everything under it', kids:[
+      { name:'Electricity token', parent:'Utilities', spent:500000, cap:600000, plan:'600.000', unit:'a month', month:600000, grey:'Last month 580.000' } ] } ] },
+  { name:'Transport', ic:'car', kids:[
+    { name:'Fuel', spent:1700000, cap:1500000, plan:'1.500.000', unit:'a month', month:1500000, grey:'Last month 1.620.000' } ] },
+];
+const f = (n) => n.toLocaleString('id-ID');
+const icon = (ic) => `<span class="ic" style="background:${ICON[ic][1]}">${ICON[ic][0]}</span>`;
+const spendV = (b) => { const left = b.cap - b.spent; return left < 0 ? `<span class="v over">${f(-left)} over</span>` : `<span class="v">${f(left)} left</span>`; };
+const label = (b, deep) => deep === 'prefix' && b.parent ? `<span class="pre">${b.parent} ›</span>${b.name}` : b.name;
+const spendRow = (b, cls, deep) => `<div class="r ${cls}"><span class="n">${label(b, deep)}${deep === 'under' && b.parent ? `<span class="under">in ${b.parent}</span>` : ''}<small>${f(b.spent)} of ${f(b.cap)}</small></span>${spendV(b)}<span class="chev">›</span></div>`;
+const planRow = (b, cls, deep) => `<div class="r ${cls}"><span class="n">${label(b, deep)}${b.grey ? `<small>${b.grey}</small>` : ''}</span><span class="v">${b.plan}<small>${b.unit}</small></span><span class="chev">›</span></div>`;
+const heading = (p, open) => `<div class="r hd">${icon(p.ic)}<span class="n hn">${p.name}</span><span class="tog">${open ? '⌄' : '›'}</span></div>`;
+// A parent's budgets with nothing budgeted above them inside it: what its folded heading adds up.
+const outer = (p) => p.kids;
+const all = (list) => list.flatMap((k) => [k, ...(k.kids ? all(k.kids) : [])]);
+function shutSpend(p) {
+  const top = outer(p);
+  const spent = top.reduce((s, k) => s + k.spent, 0), cap = top.reduce((s, k) => s + k.cap, 0), left = cap - spent;
+  const overs = all(p.kids).filter((k) => k.spent > k.cap).length;
+  const right = left < 0 ? `<span class="v over">${f(-left)} over</span>` : `<span class="v">${f(left)} left${overs ? `<small class="over">${overs} over</small>` : ''}</span>`;
+  return `<div class="r hd shut newr">${icon(p.ic)}<span class="n hn">${p.name}<small>${f(spent)} of ${f(cap)}</small></span>${right}<span class="tog">›</span></div>`;
+}
+function shutPlan(p) {
+  const sum = outer(p).reduce((s, k) => s + k.month, 0);
+  const n = all(p.kids).length;
+  return `<div class="r hd shut newr">${icon(p.ic)}<span class="n hn">${p.name}<small>${n} budget${n === 1 ? '' : 's'}</small></span><span class="v">${f(sum)}<small>a month</small></span><span class="tog">›</span></div>`;
+}
+// Draws the list; `open` says which parents are open; `cls` is the child row's class (kid = aligned, old = B as first drawn).
+function list(row, shut, open, style = 'kid', deep = 'prefix') {
+  return tree.map((p) => {
+    if (!open(p)) return shut(p);
+    let html = heading(p, true);
+    const walk = (l, d) => l.forEach((k) => { html += row({ ...k, ...(d > 1 ? {} : { parent: undefined }) }, style === 'old' ? `old${d}` : 'kid', deep); if (k.kids) walk(k.kids.map((c) => ({ ...c, parent: k.name })), d + 1); });
+    walk(p.kids, 1);
+    return html;
+  }).join('');
+}
+const allOpen = () => true, noneOpen = () => false, onlyFood = (p) => p.name === 'Food & beverage';
+const one = (names) => ({ ...tree.find((p) => p.name === 'Household') });
+// 1: before / after, Household + Food & beverage open.
+const sample = [tree[1], tree[2]];
+const listOf = (parents, row, style, deep) => { const keep = tree; return parents.map((p) => { let h = heading(p, true); const walk = (l, d) => l.forEach((k) => { h += row(k, style === 'old' ? `old${d}` : 'kid', deep); if (k.kids) walk(k.kids.map((c) => ({ ...c, parent: k.name })), d + 1); }); walk(p.kids, 1); return h; }).join(''); };
+document.getElementById('before').insertAdjacentHTML('beforeend', listOf(sample, spendRow, 'old', 'none'));
+document.getElementById('after').insertAdjacentHTML('beforeend', listOf(sample, spendRow, 'kid', 'prefix'));
+document.getElementById('deepA').innerHTML = listOf([tree[2]], spendRow, 'kid', 'prefix');
+document.getElementById('deepB').innerHTML = listOf([tree[2]], spendRow, 'kid', 'under');
+document.getElementById('sOpen').innerHTML = list(spendRow, shutSpend, allOpen);
+document.getElementById('sShut').innerHTML = list(spendRow, shutSpend, noneOpen);
+document.getElementById('sMix').innerHTML = list(spendRow, shutSpend, onlyFood);
+document.getElementById('pOpen').innerHTML = list(planRow, shutPlan, allOpen);
+document.getElementById('pShut').innerHTML = list(planRow, shutPlan, noneOpen);
+document.getElementById('pMix').innerHTML = list(planRow, shutPlan, onlyFood);
+for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
+</script>
+</body></html>
