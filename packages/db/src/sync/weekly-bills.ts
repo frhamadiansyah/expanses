@@ -18,6 +18,11 @@ async function phonesBehind(db: Db, bookId: string, version: string): Promise<st
   return rows.filter(([id, , have]) => id !== self && !meetsVersion(have, version)).map(([, name]) => name || 'another phone');
 }
 
+/** `phonesBehind`, for a version gate kept elsewhere. */
+export function phonesBehindOf(db: Db, bookId: string, version: string): Promise<string[]> {
+  return phonesBehind(db, bookId, version);
+}
+
 /** The other phones that cannot read a bill that repeats every few weeks yet (see `WEEKLY_BILLS_MIN_APP_VERSION`). */
 export function phonesBehindWeeklyBills(db: Db, bookId: string): Promise<string[]> {
   return phonesBehind(db, bookId, WEEKLY_BILLS_MIN_APP_VERSION);

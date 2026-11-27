@@ -130,3 +130,16 @@ export const BUDGET_REPEAT_MIN_APP_VERSION = '0.5.9';
  * going on until the next top-up is recorded (a top-up ends a pause by itself). Shared books hold two phones today.
  */
 export const WEEKLY_STOPS_MIN_APP_VERSION = '0.5.10';
+
+/**
+ * The first app version that reads a budget made of several amounts, each with its own repeat (0138): the
+ * budget_amount entity. A build before it has no such entity and would stop its pull on one (`entityOf` throws), so, as
+ * a plan_spread is, a budget_amount op is kept out of a shared book's log until every other phone there says this
+ * version or later (capture.ts, `writeChangeSetsTx`), its clocks kept as if sent; repair R13 sends them once they do
+ * (sync/budget-amounts.ts). Meanwhile such a build reads each budget from the columns before, kept in step (core
+ * `legacyOf`): one amount exactly as before, several as one monthly figure, their average month. And a budget such a build
+ * changes is read here from the columns it wrote (apply, `reconcileBudgetAmountsTx`).
+ *
+ * Ship order: every build that says 0.5.13 must contain migration 0138.
+ */
+export const BUDGET_AMOUNTS_MIN_APP_VERSION = '0.5.13';

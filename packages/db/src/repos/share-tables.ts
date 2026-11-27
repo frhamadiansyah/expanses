@@ -15,3 +15,17 @@ export async function budgetSharesExist(db: Db): Promise<boolean> {
   if (exists) known.set(db, true);
   return exists;
 }
+
+const amounts = new WeakMap<Db, boolean>();
+
+/**
+ * Whether migration 0138 has run here: budget_amounts. Without it every budget is the one amount the columns before
+ * hold, read and written as they always were. A yes is remembered per handle, as above.
+ */
+export async function budgetAmountsExist(db: Db): Promise<boolean> {
+  if (amounts.get(db)) return true;
+  const rows = await db.values<[number]>(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'budget_amounts'`);
+  const exists = rows.length > 0;
+  if (exists) amounts.set(db, true);
+  return exists;
+}

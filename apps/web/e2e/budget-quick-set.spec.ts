@@ -34,7 +34,7 @@ test('a category that spent is a Set… away from its budget, typed in its own c
 
   // Its sheet, from the side peek, opens on the figure selected: typing replaces it.
   const sheet = await openCapOf(page, 'Personal care');
-  const again = sheet.getByLabel('Cap', { exact: true });
+  const again = sheet.getByLabel('Amount', { exact: true });
   await expect(again).toBeFocused();
   await page.keyboard.type('120000');
   await expect(again).toHaveValue('120.000');

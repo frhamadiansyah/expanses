@@ -1,10 +1,12 @@
-import { averageMonthlyMinor, convertMinor, isMonthStartDay, isoDate, isSupportedCurrency, monthPeriod, type MonthStartDay, periodMonthOf, uuidv7 } from '@expanses/core';
+import { amountOfLegacy, averageMonthlyMinor, type BudgetAmount, convertMinor, legacyOf, sameLegacy, isMonthStartDay, isoDate, isSupportedCurrency, monthPeriod, type MonthStartDay, periodMonthOf, uuidv7 } from '@expanses/core';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { inBook, type WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
 import { accounts, auditLog, settings } from '../schema';
 import { bookBudgetSettings, bookCategories, bookIncomeOverrides, books, bookTransactions } from '../schema-books';
-import { budgetIncomeOverrides, budgetOverrides, budgets, budgetSettings } from '../schema-budget';
+import { budgetAmounts, budgetIncomeOverrides, budgetOverrides, budgets, budgetSettings } from '../schema-budget';
+import { budgetAmountsExist } from './share-tables';
+import { legacyColumnsTx } from '../sync/budget-amounts';
 import { NOT_IN_A_SET } from '../schema-category-sets';
 import { categoryMccs } from '../schema-points';
 import { budgetFrequencies, categoryNeeds } from '../schema-health';
@@ -406,6 +408,7 @@ export async function setBookBaseCurrency(database: Database, ws: WorkspaceConte
     { entity: 'budget', bookId },
     { entity: 'budget_frequency', bookId },
     { entity: 'budget_override', bookId },
+    { entity: 'budget_amount', bookId },
     { entity: 'book_income', id: bookId },
     { entity: 'book_income_override', bookId },
   ];
@@ -460,6 +463,50 @@ export async function setBookBaseCurrency(database: Database, ws: WorkspaceConte
       const overrides = await tx.select({ id: budgetOverrides.id, amountMinor: budgetOverrides.amountMinor }).from(budgetOverrides).where(eq(budgetOverrides.budgetId, cap.id));
       for (const override of overrides) {
         await tx.update(budgetOverrides).set({ amountMinor: into(override.amountMinor) }).where(eq(budgetOverrides.id, override.id));
+      }
+      // Its amounts (0138), converted as typed. One amount follows the columns just written, so the two never disagree
+      // (a day too small for the new money is a month, as above); several are each converted, at least the smallest
+      // figure the table holds, and the columns before keep their average month in step.
+      if (await budgetAmountsExist(tx)) {
+        const rows = await tx.select().from(budgetAmounts).where(eq(budgetAmounts.budgetId, cap.id)).orderBy(budgetAmounts.sortOrder, budgetAmounts.id);
+        const amountOf = (row: (typeof rows)[number], amountMinor: number): BudgetAmount => ({
+          amountMinor,
+          share: row.shareBasis && row.shareBp ? { basis: row.shareBasis, bp: row.shareBp } : null,
+          frequency: row.frequency,
+          every: row.everyN,
+          startsOn: row.startsOn,
+          startsIn: row.startsIn,
+        });
+        const single = rows.length === 1 ? rows[0]! : null;
+        // One amount with no unit before it (a month, or every 2 or 6 months from a month): converted as typed, its
+        // schedule kept, and the columns before given its average month — never read back from them, which would take
+        // every 6 months for a month of its average.
+        if (single && !single.shareBasis && single.frequency !== 'daily' && single.frequency !== 'weekly' && !(single.frequency === 'months' && (single.everyN === 3 || single.everyN === 12))) {
+          const amountMinor = Math.max(1, into(single.amountMinor));
+          await tx.update(budgetAmounts).set({ amountMinor, updatedAt: now }).where(eq(budgetAmounts.id, single.id));
+          await tx.update(budgets).set({ amountMinor: Math.max(1, legacyOf([amountOf(single, amountMinor)]).amountMinor), updatedAt: now }).where(eq(budgets.id, cap.id));
+        } else if (rows.length === 1) {
+          const row = rows[0]!;
+          const columns = await legacyColumnsTx(tx, cap.id);
+          const typed = columns ? (columns.unit?.amountAsSetMinor ?? columns.amountMinor) : 0;
+          if (columns && sameLegacy(legacyOf([amountOf(row, typed)]), columns)) {
+            await tx.update(budgetAmounts).set({ amountMinor: typed, updatedAt: now }).where(eq(budgetAmounts.id, row.id));
+          } else if (columns) {
+            const one = amountOfLegacy(columns);
+            await tx
+              .update(budgetAmounts)
+              .set({ amountMinor: one.amountMinor, shareBasis: one.share?.basis ?? null, shareBp: one.share?.bp ?? null, frequency: one.frequency, everyN: one.every, startsOn: one.startsOn, startsIn: one.startsIn, updatedAt: now })
+              .where(eq(budgetAmounts.id, row.id));
+          }
+        } else if (rows.length > 1) {
+          const converted: BudgetAmount[] = [];
+          for (const row of rows) {
+            const amountMinor = Math.max(1, into(row.amountMinor));
+            await tx.update(budgetAmounts).set({ amountMinor, updatedAt: now }).where(eq(budgetAmounts.id, row.id));
+            converted.push(amountOf(row, amountMinor));
+          }
+          await tx.update(budgets).set({ amountMinor: Math.max(1, legacyOf(converted).amountMinor), updatedAt: now }).where(eq(budgets.id, cap.id));
+        }
       }
     }
 

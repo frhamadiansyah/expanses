@@ -1,4 +1,4 @@
-import { formatMinor, groupTypedAmount, isoDate, periodMonthOf } from '@expanses/core';
+import { formatMinor, groupTypedAmount, isoDate, periodMonthOf, readsAsAverage } from '@expanses/core';
 import { BudgetError, type BudgetRow, saveBudgets } from '@expanses/db';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Check, RotateCcw } from 'lucide-react';
@@ -21,6 +21,9 @@ import { useBudgetMonth, useBudgets, useBudgetSheet, useIncomeHistory, useSpendi
 import { keptWarning, type ShareBase } from './share-form';
 import { selectFigure } from '../../lib/caret';
 import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
+
+/** Under a budget of several amounts (or one due only in some months), which Edit budgets cannot keep. */
+const LOCKED_CAPTION = 'Several amounts: set on its budget sheet';
 
 const UNIT_SHORT: Record<string, string> = { daily: '/day', weekly: '/wk', monthly: '/mo', quarterly: '/qtr', yearly: '/yr' };
 
@@ -63,6 +66,9 @@ export function EditBudgetsPage() {
   const [takeHomeOpen, setTakeHomeOpen] = useState(false);
   // This month's take-home, as the sheet reads it: what a % of take-home is of.
   const takeHome = sheet?.incomePlanMinor ?? 0;
+  // Several amounts, or one due only in some months (budget amounts, 0138): a box here saves one amount and would
+  // collapse it, so these are set on the budget's own sheet and are read-only here.
+  const locked = new Set((budgets ?? []).filter((row) => readsAsAverage(row.amounts)).map((row) => row.categoryAccountId));
 
   // The stored figures are read once, when both have arrived; a later re-read must not wipe what is being typed.
   useEffect(() => {
@@ -92,7 +98,8 @@ export function EditBudgetsPage() {
   async function save() {
     setError(null);
     if (!ready || busy || !budgets || !initial) return;
-    const changes = changesOf(groups, state, initial, budgets, takeHome, currency);
+    const all = changesOf(groups, state, initial, budgets, takeHome, currency);
+    const changes = { ...all, save: all.save.filter((change) => !locked.has(change.categoryAccountId)), remove: all.remove.filter((id) => !locked.has(id)) };
     if (changes.unreadable.length > 0) {
       setError(new Error(`${labelOf(changes.unreadable[0]!)}: that figure cannot be read`));
       showRow(changes.unreadable[0]!);
@@ -193,13 +200,15 @@ export function EditBudgetsPage() {
                       // What the box stands for, when it is more than the figure typed: a share's amount, a figure kept as an
                       // amount once its parent goes, or Fill's.
                       const keptMinor = kept.get(row.id) ?? null;
-                      const caption = value.filled
-                        ? 'Filled from last month'
-                        : keptMinor !== null
-                          ? `Kept as ${formatMinor(keptMinor, currency)} a month`
-                          : share
-                            ? `= ${formatMinor(figures.get(row.id) ?? 0, currency)} of ${base.label}`
-                            : null;
+                      const caption = locked.has(row.id)
+                        ? LOCKED_CAPTION
+                        : value.filled
+                          ? 'Filled from last month'
+                          : keptMinor !== null
+                            ? `Kept as ${formatMinor(keptMinor, currency)} a month`
+                            : share
+                              ? `= ${formatMinor(figures.get(row.id) ?? 0, currency)} of ${base.label}`
+                              : null;
                       return (
                         <label htmlFor={`cap-${row.id}`} className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate text-[14px] text-[var(--mk-ink)]">{row.label}</span>
@@ -214,6 +223,7 @@ export function EditBudgetsPage() {
                         else fields.current.delete(row.id);
                       }}
                       aria-label={row.label}
+                      disabled={locked.has(row.id)}
                       value={share && value.amount !== '' ? `${value.amount}%` : value.amount}
                       placeholder="Set…"
                       inputMode="decimal"
@@ -243,6 +253,7 @@ export function EditBudgetsPage() {
                     {/* The unit, as on the phone: a month by default, or a day, a week…, or a % of its parent. */}
                     <select
                       aria-label={`${row.label} every`}
+                      disabled={locked.has(row.id)}
                       value={share ? 'share' : value.frequency}
                       onChange={(e) => change(row.id, switchRow(value, e.target.value as 'share' | BudgetUnit, base, currency))}
                       className="h-[32px] w-[38px] shrink-0 appearance-none bg-transparent text-right text-[12px] text-[var(--mk-ink-2)] outline-none focus-visible:outline-2 focus-visible:outline-[var(--mk-blue)]"
@@ -331,6 +342,7 @@ export function EditBudgetsPage() {
                     row={row}
                     base={base}
                     shareDisabled={base.minor <= 0}
+                    locked={locked.has(row.id)}
                     shareMinor={figures.get(row.id) ?? 0}
                     kept={kept.get(row.id) ?? null}
                     icon={row.depth === 0 ? mark.icon : null}
@@ -373,6 +385,7 @@ function BudgetField({
   row,
   base,
   shareDisabled,
+  locked,
   shareMinor,
   kept,
   icon,
@@ -394,6 +407,8 @@ function BudgetField({
   base: ShareBase;
   /** No basis to take a % of: no take-home, and no figure above it. */
   shareDisabled: boolean;
+  /** Several amounts, or one due only in some months: set on its own sheet, read-only here. */
+  locked: boolean;
   /** What the % typed here comes to. */
   shareMinor: number;
   /** The amount this row is left at when its cleared parent goes, or null when it is not. */
@@ -419,13 +434,15 @@ function BudgetField({
     : [];
   const inset = 16 + row.depth * 16;
   const share = value.mode === 'share';
-  const caption = value.filled
-    ? 'Filled from last month'
-    : kept !== null
-      ? `Kept as ${formatMinor(kept, currency)} a month`
-      : share
-        ? `= ${formatMinor(shareMinor, currency)} of ${base.label}`
-        : hint;
+  const caption = locked
+    ? LOCKED_CAPTION
+    : value.filled
+      ? 'Filled from last month'
+      : kept !== null
+        ? `Kept as ${formatMinor(kept, currency)} a month`
+        : share
+          ? `= ${formatMinor(shareMinor, currency)} of ${base.label}`
+          : hint;
   return (
     <div className={cx('relative', focused && 'bg-[var(--ph-tint-panel)]')} data-testid={`edit-row-${row.label}`}>
       {position?.separator && <span aria-hidden className="pointer-events-none absolute top-0 right-[16px] h-[0.5px] bg-[var(--ph-hair)]" style={{ left: inset }} />}
@@ -443,6 +460,7 @@ function BudgetField({
           id={`cap-${row.id}`}
           ref={register}
           aria-label={row.label}
+          disabled={locked}
           value={value.amount}
           placeholder={share ? '%' : 'Amount'}
           inputMode={share || currency !== 'IDR' ? 'decimal' : 'numeric'}
@@ -465,6 +483,7 @@ function BudgetField({
         />
         <select
           aria-label={`${row.label} every`}
+          disabled={locked}
           value={share ? 'share' : value.frequency}
           onChange={(e) => onChange(switchRow(value, e.target.value as 'share' | BudgetUnit, base, currency))}
           className="ph-focus h-[36px] w-[44px] shrink-0 appearance-none bg-transparent text-[13px] text-[var(--ph-ink-3)]"

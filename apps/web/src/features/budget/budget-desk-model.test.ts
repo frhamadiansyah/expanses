@@ -1,6 +1,7 @@
 import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
+import { withAmounts } from './test-rows';
 import { cellText, deskTable, gaugeOf, needsALook, planCell, shownRows, toneOf, typedRow } from './budget-desk-model';
 
 /** A line of the month's sheet: what it spent itself, its cap, and the lines under it. Invented figures. */
@@ -9,7 +10,8 @@ function line(id: string, ownMinor: number, capMinor: number | null, children: B
   return { id, name: id, ownMinor, totalMinor, capMinor, overMinor: capMinor !== null && totalMinor > capMinor ? totalMinor - capMinor : 0, children };
 }
 
-const stored = (categoryAccountId: string, amountMinor: number, extra: Partial<BudgetRow> = {}): BudgetRow => ({
+const stored = (categoryAccountId: string, amountMinor: number, extra: Partial<BudgetRow> = {}): BudgetRow =>
+  withAmounts({
   id: `b-${categoryAccountId}`,
   categoryAccountId,
   planMinor: amountMinor,
@@ -21,7 +23,7 @@ const stored = (categoryAccountId: string, amountMinor: number, extra: Partial<B
   amountAsSetMinor: amountMinor,
   share: null,
   ...extra,
-});
+  });
 
 // Household: its own 300.000 and two budgeted children. Food: no budget of its own, Restaurants over, Takeaways a 20%.
 const household = line('Household', 120_000, 300_000, [line('Groceries', 3_412_000, 4_000_000), line('Supplies', 229_000, 500_000)]);
@@ -156,6 +158,28 @@ describe('the Categories table', () => {
     expect(odd.rows.find((each) => each.categoryId === 'Health')).toMatchObject({ edit: 'editor', frequency: 'weekly' });
     // An override makes Gifts budgeted this month, whatever its plan.
     expect(odd.rows.find((each) => each.categoryId === 'Gifts')).toMatchObject({ edit: 'sheet', overridden: true });
+  });
+
+  it('sends a budget of several amounts, or one due only in some months, to its cap sheet: a cell would save one amount', () => {
+    const amount = (id: string, amountMinor: number, frequency: 'monthly' | 'months', every: number | null, startsIn: string | null) => ({
+      id,
+      amountMinor,
+      frequency,
+      every,
+      startsIn,
+      startsOn: null,
+      share: null,
+      copiedFromTemplateId: null,
+      monthMinor: amountMinor,
+    });
+    const several = stored('Health', 500_000, { amounts: [amount('a1', 250_000, 'monthly', null, null), amount('a2', 1_500_000, 'months', 6, '2026-01')] });
+    const sixMonthly = stored('Gifts', 250_000, { amounts: [amount('a3', 1_500_000, 'months', 6, '2026-01')] });
+    // A quarter kept from before amounts (no Starts in) reads as it always did: Edit budgets keeps its unit.
+    const quarter = stored('Health', 300_000, { frequency: 'quarterly', amountAsSetMinor: 900_000 });
+    const odd = deskTable([health, gifts], [several, sixMonthly]);
+    expect(odd.rows.find((each) => each.categoryId === 'Health')).toMatchObject({ edit: 'sheet' });
+    expect(odd.rows.find((each) => each.categoryId === 'Gifts')).toMatchObject({ edit: 'sheet' });
+    expect(deskTable([health], [quarter]).rows.find((each) => each.categoryId === 'Health')).toMatchObject({ edit: 'editor' });
   });
 
   it('folds a group to its own row', () => {

@@ -12,7 +12,8 @@ import { exactExists, exactForLinesTx, exactForTransactionTx } from '../repos/ex
 import { markForeignDirtyTx } from '../repos/fx-pending';
 import { bookSplitsExist, excludedLinesTx } from '../repos/book-splits';
 import { ensureUncategorisedRowTx } from '../repos/uncategorised';
-import { budgetSharesExist } from '../repos/share-tables';
+import { budgetAmountsExist, budgetSharesExist } from '../repos/share-tables';
+import { authorReadsAmountsTx, reconcileBudgetAmountsTx } from './budget-amounts';
 import { purchaseSpreadsExist, readPurchaseSpread } from '../repos/instalment-spending';
 import { addPendingSummaryGoalsTx, isRevivable, paidFromOf, projectPurchase, rememberLastHeadTx, ROW_CLOCK, withCapturePaused, type PaidFrom, type PurchaseFields, type PurchaseMoney } from './capture';
 import { decodeHlc, driftBlocks, receiveHlc } from './hlc';
@@ -260,6 +261,7 @@ const PARENTS: Record<string, { table: string; from: 'field' | 'key'; name: stri
   budget_override: { table: 'budgets', from: 'field', name: 'budgetId' },
   budget_frequency: { table: 'budgets', from: 'key', name: 'budget_id' },
   budget_share: { table: 'budgets', from: 'key', name: 'budget_id' },
+  budget_amount: { table: 'budgets', from: 'field', name: 'budgetId' },
   bill: { table: 'accounts', from: 'field', name: 'categoryAccountId' },
   bill_window: { table: 'expense_templates', from: 'key', name: 'template_id' },
   bill_skip: { table: 'expense_templates', from: 'key', name: 'template_id' },
@@ -289,6 +291,7 @@ async function deleteRow(tx: Db, entity: RowEntity, where: SQL, key: Record<stri
   if (entity.entity === 'budget') {
     await tx.run(sql`DELETE FROM budget_frequencies WHERE budget_id = ${key.id}`);
     if (await budgetSharesExist(tx)) await tx.run(sql`DELETE FROM budget_shares WHERE budget_id = ${key.id}`);
+    if (await budgetAmountsExist(tx)) await tx.run(sql`DELETE FROM budget_amounts WHERE budget_id = ${key.id}`);
     await tx.run(sql`DELETE FROM budget_overrides WHERE budget_id = ${key.id}`);
   }
   if (entity.entity === 'category') await removeCategorySettingsTx(tx, key.id!);
@@ -1478,6 +1481,9 @@ async function categoriesKeptTx(tx: Db, ctx: BookContext, ops: readonly Op[]): P
   return kept;
 }
 
+/** The entities a build before amounts (0138) writes a budget's figure through; each keyed by the budget's id. */
+const LEGACY_BUDGET_ENTITIES: ReadonlySet<string> = new Set(['budget', 'budget_frequency', 'budget_share']);
+
 /** §7.2, inside the caller's transaction, capture already off. Held purchase ops go into `held`. */
 export async function applyChangeSetTx(tx: Tx, ctx: BookContext, changeSet: ChangeSet, held: HeldOps = new Map(), run: ApplyRun = { seq: 0, skipped: [] }): Promise<void> {
   await receiveHlc(tx, changeSet.hlc);
@@ -1534,6 +1540,9 @@ export async function applyChangeSetTx(tx: Tx, ctx: BookContext, changeSet: Chan
     }
   }
   if (eventTouched) await takeLogCurrencyTx(tx, ctx.bookId);
+  // A budget an older build changed (0138): it wrote only the columns before amounts, which every phone then reads.
+  const budgetsTouched = changeSet.ops.filter((op) => LEGACY_BUDGET_ENTITIES.has(op.entity)).map((op) => op.id);
+  if (budgetsTouched.length > 0 && !(await authorReadsAmountsTx(tx, ctx.bookId, author))) await reconcileBudgetAmountsTx(tx, budgetsTouched);
   // A held op whose lineage this change-set started is applied now, its clocks deciding as for any op.
   for (const [lineageId, ops] of [...held]) {
     if ((await tx.values(sql`SELECT 1 FROM sync_lineage WHERE lineage_id = ${lineageId} AND book_id = ${ctx.bookId}`)).length === 0) continue;

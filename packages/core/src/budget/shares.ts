@@ -60,6 +60,12 @@ export interface CapToResolve {
   planMinor: number;
   overrideMinor: number | null;
   share: BudgetShare | null;
+  /**
+   * A budget of several amounts (0138) with some set as a %: `planMinor` is then the sum of its other amounts this
+   * month, and each part adds its share to it — of take-home, or of the parent's figure this month; a % of a parent that
+   * has no cap here adds the figure it was saved at. `share` is not read when this is given.
+   */
+  shareParts?: readonly { share: BudgetShare; savedMinor: number }[];
 }
 
 /**
@@ -83,6 +89,20 @@ export function resolveCaps(
     if (resolving.has(cap.categoryId)) return { planMinor: cap.planMinor, amountMinor: cap.overrideMinor ?? cap.planMinor };
     resolving.add(cap.categoryId);
     let planMinor = cap.planMinor;
+    if (cap.shareParts) {
+      for (const part of cap.shareParts) {
+        if (part.share.basis === 'take-home') {
+          planMinor += shareOfMinor(takeHomeMinor, part.share.bp, currency);
+          continue;
+        }
+        const parentId = parentOf(cap.categoryId);
+        const parent = parentId ? byCategory.get(parentId) : undefined;
+        planMinor += parent ? shareOfMinor(resolve(parent).amountMinor, part.share.bp, currency) : part.savedMinor;
+      }
+      const figure = { planMinor, amountMinor: cap.overrideMinor ?? planMinor };
+      out.set(cap.categoryId, figure);
+      return figure;
+    }
     if (cap.share?.basis === 'take-home') planMinor = shareOfMinor(takeHomeMinor, cap.share.bp, currency);
     if (cap.share?.basis === 'parent') {
       const parentId = parentOf(cap.categoryId);

@@ -1,4 +1,5 @@
-import { daysFrom, formatMinor, monthPeriod } from '@expanses/core';
+import { formatMinor } from '@expanses/core';
+import { daysLeft } from '../budget/budget-view';
 import type { BudgetProgress } from './budget-progress';
 
 /** Where a point sits on a circle, measured clockwise from twelve. */
@@ -12,11 +13,13 @@ function arc(cx: number, cy: number, r: number, from: number, to: number): strin
   return `M ${x1} ${y1} A ${r} ${r} 0 ${to - from > Math.PI ? 1 : 0} 1 ${x2} ${y2}`;
 }
 
-/** Days left in the month the page is showing, after today, when today is in it: the workspace's month ("Month starts on"). */
-function daysLeft(month: string, today: string, monthStart = 1): number {
-  const { from, to } = monthPeriod(month, monthStart);
-  if (today < from || today > to) return 0;
-  return Math.max(0, daysFrom(today, to));
+/**
+ * "Left in month": the Budget page's own days left, today counted (owner, 27 Nov 2026: the two read 4 and 3 days on the
+ * same day), so the two cannot drift apart. A month already past has none.
+ */
+export function leftInMonth(month: string, today: string, monthStart = 1): string {
+  const days = daysLeft(month, today, monthStart) ?? 0;
+  return days === 1 ? '1 day' : `${days} days`;
 }
 
 export interface GaugeWords {
@@ -85,7 +88,6 @@ export function BudgetGauge({
   // Red is for the month as a whole being over, not for one category: a single overspend is said in its own row.
   const tone = plain ? (left < 0 ? 'var(--ph-alarm)' : 'var(--ph-up)') : left < 0 ? '#b91c1c' : '#16a34a';
   const [knobX, knobY] = point(centre, middle, radius, from + used * span);
-  const days = daysLeft(month, today, monthStart);
 
   return (
     <div>
@@ -111,7 +113,7 @@ export function BudgetGauge({
         {[
           [words.set, formatMinor(progress.capsMinor, currency)],
           [words.spent, formatMinor(progress.spentMinor, currency)],
-          last ? [last.label, last.value] : ['Left in month', days === 1 ? '1 day' : `${days} days`],
+          last ? [last.label, last.value] : ['Left in month', leftInMonth(month, today, monthStart)],
         ].map(([label, value]) => (
           <div key={label} className="flex-1 px-1 not-first:border-l not-first:border-slate-200">
             <b className="tabular block text-[13.5px] font-semibold">{value}</b>

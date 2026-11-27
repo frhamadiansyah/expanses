@@ -56,7 +56,7 @@ async function addFromTemplate(page: Page, template: string, amount?: string) {
 }
 
 /** Caps a category in a unit, the amount typed a key at a time, and waits for the sheet to close on it. */
-async function cap(page: Page, option: string, every: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly', figure: string) {
+async function cap(page: Page, option: string, every: 'daily' | 'weekly' | 'monthly' | 'months-3' | 'yearly', figure: string) {
   await addCap(page, { option, every, amount: figure, typed: true });
 }
 
@@ -75,31 +75,34 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await page.goto('/budget');
   await cap(page, '— Groceries', 'weekly', '500000');
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('2.500.000');
+  // Plan reads the week's average month, rounded: 500.000 × 52 ÷ 12 → 2.167.000 (owner, 27 Nov 2026).
+  await expect(page.getByTestId('caps-total')).toContainText('2.167.000');
 
   let sheet = await openCapOf(page, '— Groceries');
   await sheet.getByLabel('Just this month').check();
   // An override is a month's figure: no Every, and the amount is monthly.
   await expect(sheet.getByLabel('Every')).toHaveCount(0);
-  await type(sheet.getByLabel('Cap', { exact: true }), '3000000');
+  await type(sheet.getByLabel('Amount', { exact: true }), '3000000');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('3.000.000');
+  // The month's own figure is Spending's: the Plan plans every month alike.
+  await expect(page.getByTestId('caps-total')).toContainText('2.167.000');
 
   // The month's own figure, and the week it was planned in still behind it.
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).toBeChecked();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('3.000.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('3.000.000');
   await sheet.getByLabel('Just this month').uncheck();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('500.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('500.000');
   await expect(sheet.getByLabel('Every')).toHaveValue('weekly');
   await sheet.getByRole('button', { name: 'Close' }).click();
 
   // Next month on Spending (the Plan tab has no month): the week again, not this month's own figure.
   await page.getByRole('button', { name: 'Next month' }).click();
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText('500.000 a week');
+  // December holds four Mondays; Spending rows are two lines always, the repeat said only on Plan and in the sheet.
+  await expect(page.getByTestId('line-Groceries')).toContainText('of 2.000.000');
   await expect(page.getByTestId('line-Groceries')).not.toContainText('3.000.000');
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
@@ -122,9 +125,10 @@ test('row 9 — a workspace that reads in dollars types and converts in cents', 
   await page.goto('/budget');
   await addCap(page, { option: '— Groceries', amount: '10,00', every: 'weekly', typed: true });
   await budgetTab(page, 'Plan');
-  await expect(page.getByTestId('caps-total')).toContainText('50,00');
+  // Its average month, 43,33, to the whole dollar on Plan.
+  await expect(page.getByTestId('caps-total')).toContainText('43,00');
   const again = await openCapOf(page, '— Groceries');
-  await expect(again.getByLabel('Cap', { exact: true })).toHaveValue('10,00');
+  await expect(again.getByLabel('Amount', { exact: true })).toHaveValue('10,00');
   await expect(again.getByLabel('Every')).toHaveValue('weekly');
 });
 test('row 11 — the sections hold: a holiday never lists under compulsory', async ({ page }) => {

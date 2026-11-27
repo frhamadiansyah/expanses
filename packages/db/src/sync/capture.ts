@@ -13,7 +13,7 @@ import { activeNetWorthGroup, NetWorthError } from '../repos/net-worth-sharing';
 import { localDate, sendSummariesTx } from './net-worth/summaries';
 import { sendGoalSummariesTx } from './goals/summaries';
 import { reserveAndSplit } from './split';
-import { INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION } from './events/version';
+import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION } from './events/version';
 import { type PurchaseSpread, purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { holderLineageId } from './held';
 import type { ChangeSet, Op } from './types';
@@ -638,6 +638,9 @@ export async function writeChangeSetsTx(
   // A plan_spread (0123) is an entity an older build does not know at all: held back whole, as the marks are.
   const holdPlans = ops.some(isPlanSpreadOp) && (await planSpreadWaitsTx(tx, book.bookId, deviceId));
   if (holdPlans) await tx.run(sql`DELETE FROM settings WHERE key = ${planSpreadsCrossedKey(book.bookId)}`);
+  // A budget_amount (0138), held back whole as a plan_spread is; R13 sends the amounts once every phone reads them.
+  const holdAmounts = ops.some(isBudgetAmountOp) && (await budgetAmountsWaitTx(tx, book.bookId, deviceId));
+  if (holdAmounts) await tx.run(sql`DELETE FROM settings WHERE key = ${budgetAmountsCrossedKey(book.bookId)}`);
   // A mark held now was sent to nobody, whoever R7 has sent to before — a phone that left and comes back under the
   // same device id among them: the record of who was sent the marks goes, so the next all-clear sends every one again.
   if (hold) await tx.run(sql`DELETE FROM settings WHERE key = ${thirdMarksCrossedKey(book.bookId)}`);
@@ -646,7 +649,8 @@ export async function writeChangeSetsTx(
     const marksOut = hold ? { ...changeSet, ops: changeSet.ops.filter((op) => !isThirdMark(op)) } : changeSet;
     const spreadsOut = holdSpread ? { ...marksOut, ops: marksOut.ops.flatMap(withoutSpread) } : marksOut;
     const billsOut = holdBills ? { ...spreadsOut, ops: spreadsOut.ops.flatMap(withoutSeveralBills) } : spreadsOut;
-    const sent = holdPlans ? { ...billsOut, ops: billsOut.ops.filter((op) => !isPlanSpreadOp(op)) } : billsOut;
+    const plansOut = holdPlans ? { ...billsOut, ops: billsOut.ops.filter((op) => !isPlanSpreadOp(op)) } : billsOut;
+    const sent = holdAmounts ? { ...plansOut, ops: plansOut.ops.filter((op) => !isBudgetAmountOp(op)) } : plansOut;
     if (sent.ops.length > 0 || sent.invite) {
       // Plaintext: the engine seals it when it drains (§6.3, §6.6).
       await tx.run(
@@ -677,6 +681,23 @@ export async function planSpreadWaitsTx(tx: Db, bookId: string, selfDeviceId: st
     .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
     .catch(() => [] as [string, string | null][]);
   return others.length === 0 || others.some(([, version]) => !meetsVersion(version, PLAN_SPREAD_MIN_APP_VERSION));
+}
+
+/** Where repair R13 keeps the devices it has sent the book's budget amounts to; cleared whenever one is held. */
+export const budgetAmountsCrossedKey = (bookId: string) => `repair.budget-amounts-crossed.v1.${bookId}`;
+
+/** One amount of a budget as it travels (0138): an entity a build before `BUDGET_AMOUNTS_MIN_APP_VERSION` does not know. */
+export const isBudgetAmountOp = (op: Op): boolean => op.entity === 'budget_amount';
+
+/**
+ * Whether a budget_amount must wait before going into this book's log: some other phone says a build before
+ * `BUDGET_AMOUNTS_MIN_APP_VERSION` (or none), or no other phone is in the book yet — as `planSpreadWaitsTx`.
+ */
+export async function budgetAmountsWaitTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
+  const others = await tx
+    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
+    .catch(() => [] as [string, string | null][]);
+  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, BUDGET_AMOUNTS_MIN_APP_VERSION));
 }
 
 /** Where repair R10 keeps the devices it has sent the book's several-bill lists to; cleared whenever one is held. */

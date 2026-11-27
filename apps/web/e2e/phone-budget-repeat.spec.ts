@@ -55,19 +55,19 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await expect(line(page, 'Pocket money')).toContainText(' of 500.000');
-  await expect(line(page, 'Pocket money').getByTestId('budget-repeat')).toHaveText('100.000 a week');
+  // Two lines always (owner, 27 Nov 2026): how a budget repeats is on Plan and in its sheet, not on Spending.
+  await expect(line(page, 'Pocket money').getByTestId('budget-repeat')).toHaveCount(0);
   await expect(line(page, 'Cafe & dessert')).toContainText(' of 1.500.000');
-  await expect(line(page, 'Cafe & dessert').getByTestId('budget-repeat')).toHaveText('50.000 a day');
+  await expect(line(page, 'Cafe & dessert').getByTestId('budget-repeat')).toHaveCount(0);
   await expect(line(page, 'Electricity')).toContainText(' of 2.000.000');
-  await expect(line(page, 'Electricity').getByTestId('budget-repeat')).toHaveText('1.000.000 every 3 weeks');
-  // A monthly budget is exactly as it was: no second line.
+  await expect(line(page, 'Electricity').getByTestId('budget-repeat')).toHaveCount(0);
   await expect(line(page, 'Restaurants')).toContainText(' of 2.000.000');
   await expect(line(page, 'Restaurants').getByTestId('budget-repeat')).toHaveCount(0);
   await shot(page, 'budget-november');
 
   // The sheet opens on what was typed, the way it repeats.
   const again = await openCapOf(page, 'Pocket money');
-  await expect(again.getByLabel('Cap', { exact: true })).toHaveValue('100.000');
+  await expect(again.getByLabel('Amount', { exact: true })).toHaveValue('100.000');
   await expect(again.getByLabel('Every', { exact: true })).toHaveValue('weekly');
   await expect(again.getByLabel('Starts on')).toHaveCount(0);
   await shot(page, 'edit-sheet-weekly');
@@ -84,10 +84,14 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
 
   // The Plan tab lists each budget in its own unit, and every 3 weeks shows as such.
   await page.goto('/budget?tab=plan');
-  await expect(page.getByTestId('plan-budget-Electricity')).toContainText('every 3 weeks');
-  await expect(page.getByTestId('plan-budget-Pocket money')).toContainText('a week');
-  await expect(page.getByTestId('plan-budget-Cafe & dessert')).toContainText('a day');
-  await expect(page.getByTestId('plan-budget-Restaurants')).toContainText('a month');
+  // Each reads its average month, ≈ before it, and says how it repeats to a screen reader (owner, 27 Nov 2026).
+  await expect(page.getByTestId('plan-budget-Electricity')).toHaveAttribute('aria-label', 'Electricity, 1.000.000 every 3 weeks, about 1.444.000 a month');
+  await expect(page.getByTestId('plan-budget-Pocket money')).toHaveAttribute('aria-label', 'Pocket money, 100.000 a week, about 433.000 a month');
+  await expect(page.getByTestId('plan-budget-Cafe & dessert')).toHaveAttribute('aria-label', 'Cafe & dessert, 50.000 a day, about 1.521.000 a month');
+  await expect(page.getByTestId('plan-budget-Electricity').getByTestId('budget-approx')).toBeVisible();
+  await expect(page.getByTestId('plan-budget-Restaurants')).toHaveAttribute('aria-label', 'Restaurants, 2.000.000 a month');
+  await expect(page.getByTestId('plan-budget-Restaurants').getByTestId('budget-approx')).toHaveCount(0);
+  await expect(page.getByTestId('plan-approx-hint')).toHaveText('≈ before a figure: the average month of a weekly, yearly or other budget.');
   await page.getByTestId('plan-budget-Electricity').scrollIntoViewIfNeeded();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-budgets.png` });
 });

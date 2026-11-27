@@ -13,7 +13,7 @@ import { useOpenBookReadOnly } from '../sharing/queries';
 import { PaydayHero, PaydayPrompt } from './UntilPaydayBox';
 import { SPENT_SHOWN, spentByCategory } from './until-payday-model';
 import { useUntilPayday } from './until-payday-queries';
-import { walletBoxHeight } from './wallet-deck';
+import { walletBoxSize } from './wallet-deck';
 import { potFigure, potMadeOfRows } from './UntilPaydayPot';
 
 /** A group header's figure, in the case it is written in rather than the header's capitals (mockup v3). */
@@ -40,7 +40,7 @@ export function UntilPaydayPage() {
   const { ready, setUp, view } = useUntilPayday();
   const [more, setMore] = useState(false);
   // Read once on arrival: the box this page was opened from, so the hero keeps its size.
-  const [boxHeight] = useState(walletBoxHeight);
+  const [boxSize] = useState(walletBoxSize);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [undo, setUndo] = useState<{ transactionId: string; on: string; name: string } | null>(null);
@@ -83,11 +83,12 @@ export function UntilPaydayPage() {
       {view && (
         <>
           {/*
-           * The same size as Wallet's box it was opened from (owner, 26 Nov 2026): the box there is as tall as its
-           * Balance page plus the page bars, and here the strip takes that height instead, so nothing jumps on the way in.
+           * The same size as Wallet's box it was opened from (owner, 26–27 Nov 2026), and the day blocks the same size too:
+           * the hero keeps its height there, and the page bars' strip under it is kept as empty room.
            */}
           <Panel testId="payday-box">
-            <div className="flex flex-col" style={boxHeight ? { height: boxHeight - 2 * ROW_PAD_X } : undefined}>
+            {/* The hero as tall as it was there, and under it the room the page bars took there, left empty. */}
+            <div className="flex flex-col" style={boxSize ? { height: boxSize.hero, marginBottom: Math.max(0, boxSize.box - boxSize.hero - 2 * ROW_PAD_X) } : undefined}>
               <PaydayHero view={view} />
             </div>
           </Panel>

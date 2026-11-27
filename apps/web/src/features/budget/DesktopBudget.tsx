@@ -20,6 +20,7 @@ import { cellText, type DeskRow, type DeskView, deskTable, gaugeOf, needsALook, 
 import { daysLeft, findLine } from './budget-view';
 import { TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
+import { budgetSignature } from './cap-sheet-state';
 import { CategoryPeek, TONE_COLOUR } from './CategoryPeek';
 import { useBudgets, useBudgetSheet, useIncomeHistory, useSpendingHistory } from './queries';
 import { repeatLine } from './frequency-form';
@@ -475,7 +476,9 @@ export function DesktopBudget() {
       )}
       {open?.kind === 'cap' && sheet && (
         <CapSheet
-          key={open.id}
+          // Opened again on the budget as stored: a read that lands after the sheet opened (a save just made, a sync)
+          // starts it over rather than leaving it on the figures before.
+          key={`${open.id}|${budgetSignature(storedOf(open.id))}`}
           categoryId={open.id}
           name={findLine(sheet.lines, open.id)?.name ?? 'Budget'}
           history={history?.get(open.id) ?? null}
@@ -659,7 +662,7 @@ function BudgetTableRow({
         type="button"
         data-budget-cell="true"
         aria-label={`Budget for ${row.label}`}
-        title={row.edit === 'editor' ? `Set ${repeat ?? row.frequency}: opens Edit budgets` : row.edit === 'sheet' ? 'This month has its own figure' : 'Type a budget (an amount, or a %)'}
+        title={row.edit === 'editor' ? `Set ${repeat ?? row.frequency}: opens Edit budgets` : row.edit === 'sheet' ? (row.overridden ? 'This month has its own figure' : 'Opens its budget sheet') : 'Type a budget (an amount, or a %)'}
         onClick={onBegin}
         onKeyDown={(event) => {
           if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {

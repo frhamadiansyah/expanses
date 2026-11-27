@@ -91,7 +91,10 @@ export async function openCapFromAdd(page: Page, option: string): Promise<Locato
   return cap;
 }
 
-/** Opens a parent's drawer on the Spending tab, if one is drawn and not open already; on a wide screen, unfolds its group. */
+/**
+ * Opens a parent's folded heading on the Spending tab (budget tree B, owner 27 Nov 2026), if it is folded; on a wide
+ * screen, unfolds its group.
+ */
 export async function openDrawer(page: Page, parent: string) {
   if (await deskBudget(page)) {
     const fold = page.getByRole('button', { name: `Unfold ${parent}`, exact: true });
@@ -99,19 +102,21 @@ export async function openDrawer(page: Page, parent: string) {
     return;
   }
   await budgetTab(page, 'Spending');
-  // Every budget has its own row now (owner, 26 Nov 2026): a drawer is opened only where one is still drawn.
   await expect(page.getByTestId('left-to-spend')).toBeVisible();
-  const drawer = page.getByTestId(`drawer-${parent}`);
-  if ((await drawer.count()) === 0) return;
-  if ((await drawer.getAttribute('aria-expanded')) !== 'true') await drawer.click();
+  const heading = page.getByTestId(`budget-group-${parent}`);
+  if ((await heading.count()) === 0) return;
+  if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
 }
 
 export interface CapInput {
   /** The option as the picker lists it: a parent by name, a child as "— Groceries". */
   option: string;
   amount: string;
-  /** A unit, or every few weeks as 'weeks-3' (Budget C). */
-  every?: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly' | `weeks-${number}`;
+  /**
+   * A unit, every few weeks as 'weeks-3' (Budget C), or every few months as 'months-6' (budget amounts). The Mac's Edit
+   * plan panel keeps the units from before amounts, a quarter among them; the phone's sheet has every 3 months instead.
+   */
+  every?: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly' | `weeks-${number}` | `months-${number}`;
   thisMonthOnly?: boolean;
   /** Typed a key at a time, as a thumb types, rather than filled at once. */
   typed?: boolean;
@@ -126,7 +131,7 @@ export async function addCap(page: Page, input: CapInput) {
   if (input.thisMonthOnly) {
     const sheet = await openCapOf(page, input.option);
     await sheet.getByLabel('Just this month').check();
-    await sheet.getByLabel('Cap', { exact: true }).fill(input.amount);
+    await sheet.getByLabel('Amount', { exact: true }).fill(input.amount);
     await sheet.getByRole('button', { name: 'Save budget' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     return;
@@ -148,8 +153,8 @@ export async function addCap(page: Page, input: CapInput) {
   }
   const sheet = await openCapFromAdd(page, input.option);
   // A budget set as a % opens on %; the figure here is an amount.
-  if ((await sheet.getByLabel('Share', { exact: true }).count()) > 0) await sheet.getByRole('radio', { name: 'Amount' }).click();
-  const field = sheet.getByLabel('Cap', { exact: true });
+  if ((await sheet.getByLabel('Share', { exact: true }).count()) > 0) await sheet.getByRole('radio', { name: 'Rp' }).click();
+  const field = sheet.getByLabel('Amount', { exact: true });
   if (input.typed) {
     await field.click();
     await field.clear();
@@ -175,18 +180,18 @@ export async function setBudget(page: Page, category: string, amount: string, th
   const figure = amount.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const sheet = await openCapOf(page, category);
   try {
-    await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue(figure, { timeout: 2500 });
+    await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue(figure, { timeout: 2500 });
   } catch {
     await page.keyboard.press('Escape');
     await page.reload();
-    await expect((await openCapOf(page, category)).getByLabel('Cap', { exact: true })).toHaveValue(figure);
+    await expect((await openCapOf(page, category)).getByLabel('Amount', { exact: true })).toHaveValue(figure);
   }
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 /**
- * The cap sheet of a category, opened from its own row on the Spending tab: its capped row (a folded drawer opened
+ * The cap sheet of a category, opened from its own row on the Spending tab: its capped row (a folded parent opened
  * first), or its row under No budget yet. On a wide screen: its name in the Categories table opens its side peek, and
  * the peek's Edit budget the same sheet.
  */
@@ -206,10 +211,12 @@ export async function openCapOf(page: Page, option: string): Promise<Locator> {
   }
   const capped = page.getByTestId(`line-${name}`).first();
   const uncapped = page.getByTestId(`uncapped-${name}`);
-  // isVisible does not wait: the rows (or a folded drawer holding them) must be on the page before it is asked.
-  await expect(capped.or(uncapped).or(page.locator('[data-testid^="drawer-"]')).first()).toBeVisible();
+  // isVisible does not wait: the rows (or a folded parent holding them) must be on the page before it is asked.
+  // A folded heading of either list: the budgeted one's, or No budget yet's (folded until tapped, owner 27 Nov 2026).
+  const folded = page.locator('[data-testid^="budget-group-"][aria-expanded="false"], [data-testid^="no-budget-group-"][aria-expanded="false"]');
+  await expect(capped.or(uncapped).or(folded).first()).toBeVisible();
   if (!(await capped.isVisible()) && !(await uncapped.isVisible())) {
-    for (const drawer of await page.locator('[data-testid^="drawer-"][aria-expanded="false"]').all()) await drawer.click();
+    for (const heading of await folded.all()) await heading.click();
   }
   await ((await capped.isVisible()) ? capped : uncapped).click();
   const sheet = page.getByRole('dialog', { name });
@@ -224,4 +231,22 @@ export async function addShare(page: Page, option: string, percent: string) {
   await sheet.getByLabel('Share', { exact: true }).fill(percent);
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/**
+ * Each row stands wholly above the figures riding on the keyboard, once scrolled to as a thumb would: the strip never
+ * hides a row of the sheet under it (the Every row did, owner 27 Nov 2026).
+ */
+export async function expectClearOfStrip(page: Page, rows: readonly Locator[]) {
+  const strip = page.getByRole('listbox', { name: 'Figures to use' });
+  await expect(strip).toBeVisible();
+  for (const row of rows) {
+    // Retried: the sheet makes its room a moment after the strip comes.
+    await expect(async () => {
+      await row.scrollIntoViewIfNeeded();
+      const top = (await strip.boundingBox())!.y;
+      const box = (await row.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(top);
+    }).toPass({ timeout: 3000 });
+  }
 }

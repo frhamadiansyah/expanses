@@ -84,8 +84,8 @@ test('a % of a parent: removing the parent asks first, and the child keeps its f
   await expect.poll(() => asked).toMatch(/Groceries keeps Rp\s800\.000 a month/);
 
   const groceries = await openCapOf(page, 'Groceries');
-  await expect(groceries.getByRole('radio', { name: 'Amount' })).toHaveAttribute('aria-checked', 'true');
-  await expect(groceries.getByLabel('Cap', { exact: true })).toHaveValue('800.000');
+  await expect(groceries.getByRole('radio', { name: 'Rp' })).toHaveAttribute('aria-checked', 'true');
+  await expect(groceries.getByLabel('Amount', { exact: true })).toHaveValue('800.000');
 });
 
 test('Edit budgets shows a cleared parent’s %-child at the amount it keeps, and asks before saving', async ({ page }) => {
@@ -114,6 +114,6 @@ test('Edit budgets shows a cleared parent’s %-child at the amount it keeps, an
   await expect(page.getByTestId('budget-page')).toBeVisible();
 
   const groceries = await openCapOf(page, 'Groceries');
-  await expect(groceries.getByRole('radio', { name: 'Amount' })).toHaveAttribute('aria-checked', 'true');
-  await expect(groceries.getByLabel('Cap', { exact: true })).toHaveValue('800.000');
+  await expect(groceries.getByRole('radio', { name: 'Rp' })).toHaveAttribute('aria-checked', 'true');
+  await expect(groceries.getByLabel('Amount', { exact: true })).toHaveValue('800.000');
 });

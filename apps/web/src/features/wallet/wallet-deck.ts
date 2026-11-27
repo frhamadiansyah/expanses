@@ -7,22 +7,30 @@ export const WALLET_BOX_PAGES = ['Balance', 'Until payday'] as const;
 
 let comingBack: number | null = null;
 
-/** How tall Wallet's box was when Until payday's page was opened from it, so the page's own box is drawn the same. */
-let boxHeight: number | null = null;
-
 /**
- * Until payday's page or its settings were opened from the box's second page. Given the tap, the box's height is kept
- * too (owner, 26 Nov 2026: the hero must not change size between the Wallet and its own page).
+ * Wallet's box as it was when Until payday's page was opened from it: its whole height, and the hero's inside it (the
+ * box is also the page bars' strip under the hero). The page draws both the same (owner, 26–27 Nov 2026), so neither
+ * the box nor the day blocks change size on the way in.
  */
+export interface WalletBoxSize {
+  box: number;
+  hero: number;
+}
+let size: WalletBoxSize | null = null;
+
+/** Until payday's page or its settings were opened from the box's second page. Given the tap, the sizes are kept too. */
 export function openedFromPayday(from?: { currentTarget: EventTarget | null }): void {
   comingBack = 1;
   const box = from?.currentTarget instanceof Element ? from.currentTarget.closest('[data-testid="wallet-box"]') : null;
-  if (box instanceof HTMLElement && box.offsetHeight > 0) boxHeight = box.offsetHeight;
+  const hero = box?.querySelector('[data-testid="payday-hero"]');
+  if (box instanceof HTMLElement && hero instanceof HTMLElement && box.offsetHeight > 0 && hero.offsetHeight > 0) {
+    size = { box: box.offsetHeight, hero: hero.offsetHeight };
+  }
 }
 
-/** The height Wallet's box last had when Until payday was opened from it, or null when it never was this session. */
-export function walletBoxHeight(): number | null {
-  return boxHeight;
+/** Wallet's box and hero heights from the last time Until payday was opened from it, or null when it never was. */
+export function walletBoxSize(): WalletBoxSize | null {
+  return size;
 }
 
 /** The page the box opens on now: the second once after `openedFromPayday`, else Balance. */

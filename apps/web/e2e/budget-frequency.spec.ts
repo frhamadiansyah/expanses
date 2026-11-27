@@ -34,6 +34,6 @@ test('a weekly line is shown and counted by the Mondays of the month', async ({ 
 
   // The cap keeps the unit it was typed in.
   const again = await openCapOf(page, '— Groceries');
-  await expect(again.getByLabel('Cap', { exact: true })).toHaveValue('500.000');
+  await expect(again.getByLabel('Amount', { exact: true })).toHaveValue('500.000');
   await expect(again.getByLabel('Every')).toHaveValue('weekly');
 });

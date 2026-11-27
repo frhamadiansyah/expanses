@@ -134,14 +134,6 @@ export function spendingView(lines: readonly BudgetLine[]): SpendingView {
   };
 }
 
-/**
- * The Spending tab's Budgeted rows (owner, 26 Nov 2026): every category with a budget, each on its own row whatever
- * its depth, the most used first — so one over its budget leads.
- */
-export function budgetedLines(lines: readonly BudgetLine[]): BudgetLine[] {
-  return flatten(lines).filter(capped).sort(byUse);
-}
-
 /** Whether a capped line sits between `root` and the line with this id — its spending is then that cap's. */
 function hasCappedAncestor(root: BudgetLine, id: string): boolean {
   const walk = (line: BudgetLine, above: boolean): boolean | null => {

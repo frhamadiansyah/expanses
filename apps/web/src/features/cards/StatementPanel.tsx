@@ -12,7 +12,7 @@ import { cx, ErrorBox } from '../../ui';
 import { ToastCard, UndoToast } from '../../ui/UndoToast';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
 import { ActionRow, EARLIER, GlyphButton, Line, StepperRow, SUBTITLE, TITLE } from './rows';
-import { WorkspaceBadge } from '../workspaces/WorkspaceBadge';
+import { NameWithMarks, WorkspaceBadge } from '../workspaces/WorkspaceBadge';
 import { useWorkspaceBadges } from '../workspaces/queries';
 import { StatementBand } from './StatementBand';
 import { cycleBack } from './statement-dates';
@@ -468,11 +468,18 @@ export function StatementPanel({
             ? { role: 'link', tabIndex: 0, 'aria-label': `Open the plan for ${line.description}`, onClick: () => openPlan(line), onKeyDown: (e: { key: string }) => e.key === 'Enter' && openPlan(line) }
             : {})}
         >
-          <span className={cx('block truncate', TITLE)}>
-            {line.description}
-            {pill(line)}
-            {/* Whose spending this is, when the card has been used from more than one workspace. */}
-            <WorkspaceBadge book={badgeOf(line.transactionId)} />
+          <span className={cx('block', TITLE)}>
+            {/* Whose spending this is, when the card has been used from more than one workspace: kept when the name is cut. */}
+            <NameWithMarks
+              marks={
+                <>
+                  {pill(line)}
+                  <WorkspaceBadge book={badgeOf(line.transactionId)} />
+                </>
+              }
+            >
+              {line.description}
+            </NameWithMarks>
           </span>
           <span className={cx('mt-[2px] block truncate', SUBTITLE)}>
             <span className="tabular">{day(line.occurredOn)}</span>
@@ -714,12 +721,7 @@ export function StatementPanel({
                   key={line.key}
                   // A payment is not drawn on its statement: its hit opens the payment itself.
                   onClick={() => (isPaymentLine(line) ? openTransaction(line.transactionId) : openStatementOf(line))}
-                  title={
-                    <>
-                      {line.description}
-                      <WorkspaceBadge book={badgeOf(line.transactionId)} />
-                    </>
-                  }
+                  title={<NameWithMarks marks={<WorkspaceBadge book={badgeOf(line.transactionId)} />}>{line.description}</NameWithMarks>}
                   subtitle={[
                     line.occurredOn.slice(0, 4) === today.slice(0, 4) ? day(line.occurredOn) : dayYear(line.occurredOn),
                     line.instalment ? `instalment ${line.instalment.number} of ${line.instalment.of}` : null,

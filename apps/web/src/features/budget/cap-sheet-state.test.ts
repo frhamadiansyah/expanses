@@ -1,12 +1,29 @@
 import { parseMajor, parsePercentBp } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { type CapForm, openForm, savedOf, switchMode, switchMonth, typeFigure } from './cap-sheet-state';
+import { withAmounts } from './test-rows';
+import { monthPeriod } from '@expanses/core';
+import {
+  type BillForSuggestion,
+  billSuggestionsOf,
+  type CapForm,
+  lineFigures,
+  openForm,
+  openLine,
+  repeatWords,
+  savedOf,
+  setStartsIn,
+  setUnit,
+  switchMode,
+  switchMonth,
+  takeBill,
+  typeFigure,
+} from './cap-sheet-state';
 
 const base = { basis: 'take-home' as const, label: 'take-home', minor: 10_000_000 };
 
 // Food: 30% of a Rp 10.000.000 take-home, Rp 3.000.000 a month; with `month`, this month asks for that instead.
-const shareRow = (month?: number): BudgetRow => ({
+const shareRow = (month?: number): BudgetRow => withAmounts({
   id: 'b-food',
   categoryAccountId: 'food',
   planMinor: 3_000_000,
@@ -33,7 +50,7 @@ describe('Just this month on a % budget', () => {
     const off = switchMonth(opened, false, row, base, 'IDR');
     expect(off).toMatchObject({ thisMonthOnly: false, amount: '30', mode: 'share' });
     fieldMatchesMode(off);
-    expect(savedOf(off, base, 'IDR')).toEqual({ kind: 'plan', plan: { amountMinor: 3_000_000, frequency: 'monthly', share: { basis: 'take-home', bp: 3000 } } });
+    expect(savedOf(off, base, 'IDR')).toEqual({ kind: 'plan', amount: { id: 'b-food', copiedFromTemplateId: null, amountMinor: 3_000_000, frequency: 'monthly', share: { basis: 'take-home', bp: 3000 } } });
   });
 
   it('shows the month’s figure when turned on and the plan’s % when turned off again, so ✓ saves what was stored', () => {
@@ -44,7 +61,7 @@ describe('Just this month on a % budget', () => {
     expect(savedOf(on, base, 'IDR')).toEqual({ kind: 'month', amountMinor: 3_000_000 });
     const off = switchMonth(on, false, row, base, 'IDR');
     expect(off).toMatchObject({ thisMonthOnly: false, amount: '30', mode: 'share' });
-    expect(savedOf(off, base, 'IDR')).toEqual({ kind: 'plan', plan: { amountMinor: 3_000_000, frequency: 'monthly', share: { basis: 'take-home', bp: 3000 } } });
+    expect(savedOf(off, base, 'IDR')).toEqual({ kind: 'plan', amount: { id: 'b-food', copiedFromTemplateId: null, amountMinor: 3_000_000, frequency: 'monthly', share: { basis: 'take-home', bp: 3000 } } });
   });
 
   it('turns a typed % into its month’s figure, and back to that % when the month’s figure was not changed', () => {
@@ -73,8 +90,8 @@ describe('Amount ↔ % on the sheet', () => {
   });
 
   it('gives back the figure in its unit, and a % exactly too', () => {
-    const quarterly = { ...typeFigure(openForm(undefined, 'IDR'), '3.600.000'), frequency: 'quarterly' as const };
-    expect(switchMode(switchMode(quarterly, 'share', base, 'IDR'), 'amount', base, 'IDR')).toMatchObject({ amount: '3.600.000', frequency: 'quarterly' });
+    const quarterly = { ...typeFigure(openForm(undefined, 'IDR'), '3.600.000'), frequency: 'months-3' as const };
+    expect(switchMode(switchMode(quarterly, 'share', base, 'IDR'), 'amount', base, 'IDR')).toMatchObject({ amount: '3.600.000', frequency: 'months-3' });
     const share = openForm(shareRow(), 'IDR');
     const odd = typeFigure(share, '12,34');
     expect(switchMode(switchMode(odd, 'amount', base, 'IDR'), 'share', base, 'IDR').amount).toBe('12,34');
@@ -87,18 +104,89 @@ describe('Amount ↔ % on the sheet', () => {
 });
 
 describe('a budget by days or weeks on the sheet (Budget C)', () => {
-  const weeks: BudgetRow = { ...shareRow(), share: null, frequency: 'weekly', everyWeeks: 3, startsOn: '2026-11-03', amountAsSetMinor: 1_000_000, planMinor: 2_000_000, amountMinor: 2_000_000, overridden: false };
+  const { amounts: _amounts, averageMinor: _average, ...plain } = shareRow();
+  const weeks: BudgetRow = withAmounts({ ...plain, share: null, frequency: 'weekly', everyWeeks: 3, startsOn: '2026-11-03', amountAsSetMinor: 1_000_000, planMinor: 2_000_000, amountMinor: 2_000_000, overridden: false });
 
   it('opens on its gap and start, and saves them back', () => {
     const form = openForm(weeks, 'IDR', '2026-11-25');
     expect(form).toMatchObject({ amount: '1.000.000', frequency: 'weeks-3', startsOn: '2026-11-03' });
-    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', plan: { amountMinor: 1_000_000, frequency: 'weekly', everyWeeks: 3, startsOn: '2026-11-03' } });
+    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { id: 'b-food', copiedFromTemplateId: null, amountMinor: 1_000_000, frequency: 'weekly', every: 3, startsOn: '2026-11-03' } });
   });
 
   it('a new budget every few weeks starts on the day the sheet opened; every week and a day keep no start', () => {
     const form = { ...typeFigure(openForm(undefined, 'IDR', '2026-11-25'), '100.000'), frequency: 'weeks-2' as const };
-    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', plan: { amountMinor: 100_000, frequency: 'weekly', everyWeeks: 2, startsOn: '2026-11-25' } });
-    expect(savedOf({ ...form, frequency: 'weekly' }, base, 'IDR')).toEqual({ kind: 'plan', plan: { amountMinor: 100_000, frequency: 'weekly' } });
-    expect(savedOf({ ...form, frequency: 'daily' }, base, 'IDR')).toEqual({ kind: 'plan', plan: { amountMinor: 100_000, frequency: 'daily' } });
+    const plain = { copiedFromTemplateId: null, amountMinor: 100_000 };
+    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { ...plain, frequency: 'weekly', every: 2, startsOn: '2026-11-25' } });
+    expect(savedOf({ ...form, frequency: 'weekly' }, base, 'IDR')).toEqual({ kind: 'plan', amount: { ...plain, frequency: 'weekly', every: 1 } });
+    expect(savedOf({ ...form, frequency: 'daily' }, base, 'IDR')).toEqual({ kind: 'plan', amount: { ...plain, frequency: 'daily' } });
+  });
+});
+
+describe('an amount every few months (owner, 27 Nov 2026)', () => {
+  const at = (month: string) => ({ month, calendar: { period: monthPeriod(month), bills: {} }, categoryId: 'club' });
+
+  it('starts in the month on screen, is due in its months, and saves its Starts in', () => {
+    const form = setUnit(typeFigure(openLine(undefined, 'IDR', '2026-11', '2026-11-25'), '1.500.000'), 'months-6');
+    expect(form.startsIn).toBe('2026-11');
+    const jan = setStartsIn(form, '2026-01');
+    expect(savedOf(jan, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: null, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' } });
+    expect(lineFigures(jan, base, 'IDR', at('2026-11'))).toEqual({ monthMinor: 0, averageMinor: 250_000 });
+    expect(lineFigures(jan, base, 'IDR', at('2027-01'))).toEqual({ monthMinor: 1_500_000, averageMinor: 250_000 });
+    expect(savedOf(setUnit(jan, 'yearly'), base, 'IDR')).toMatchObject({ amount: { frequency: 'months', every: 12, startsIn: '2026-01' } });
+  });
+
+  it('keeps a Year from before amounts spread over the months until a month is chosen', () => {
+    const kept = openLine({ id: 'a1', amountMinor: 1_200_000, share: null, frequency: 'months', every: 12, startsOn: null, startsIn: null, copiedFromTemplateId: null }, 'IDR', '2026-11');
+    expect(kept).toMatchObject({ frequency: 'yearly', spread: true });
+    expect(savedOf(kept, base, 'IDR')).toMatchObject({ amount: { id: 'a1', every: 12, startsIn: null } });
+    expect(lineFigures(kept, base, 'IDR', at('2026-11')).monthMinor).toBe(100_000);
+    expect(savedOf(setStartsIn(kept, '2027-03'), base, 'IDR')).toMatchObject({ amount: { startsIn: '2027-03' } });
+  });
+});
+
+describe('the category’s bills over the keyboard', () => {
+  const bill = (patch: Partial<BillForSuggestion>): BillForSuggestion => ({
+    id: 'futsal',
+    name: 'Futsal',
+    categoryAccountId: 'club',
+    moneyAccountId: 'bank',
+    amountMinor: 1_500_000,
+    active: true,
+    dayOfMonth: 8,
+    startsMonth: '2026-01',
+    currency: null,
+    repeat: 'months',
+    repeatMonth: 1,
+    repeatEvery: 6,
+    ...patch,
+  });
+  const bills = [
+    bill({ id: 'swim', name: 'Swimming lessons', amountMinor: 250_000, repeat: 'monthly', repeatMonth: null, repeatEvery: null }),
+    bill({}),
+    bill({ id: 'power', name: 'Token', repeat: 'weeks', repeatEvery: 3, repeatMonth: null, startsMonth: '2026-11', dayOfMonth: 3 }),
+    bill({ id: 'odd', name: 'Every 4 months', repeatEvery: 4 }),
+    bill({ id: 'fees', name: 'Club fees', repeat: 'months', repeatEvery: 6, repeatMonth: 3, startsMonth: '2027-03' }),
+    bill({ id: 'loose', name: 'Electricity', amountMinor: null }),
+    bill({ id: 'usd', name: 'Online course', currency: 'USD' }),
+    bill({ id: 'other', name: 'Groceries run', categoryAccountId: 'food' }),
+  ];
+  const currencyOf = () => 'IDR';
+
+  it('offers each fixed bill of the category in the budget’s money with a repeat the Every list has', () => {
+    const offered = billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(), '2026-11');
+    expect(offered.map((s) => s.templateId)).toEqual(['swim', 'futsal', 'power', 'fees']);
+    // Counted in the year on screen: March and September 2026, the months the bill falls in.
+    expect(offered[3]).toMatchObject({ unit: 'months-6', startsIn: '2026-03' });
+    expect(offered[1]).toMatchObject({ unit: 'months-6', startsIn: '2026-01' });
+    expect(offered[2]).toMatchObject({ unit: 'weeks-3', startsOn: '2026-11-03' });
+    expect(offered.map((s) => repeatWords(s.unit))).toEqual(['every month', 'every 6 months', 'every 3 weeks', 'every 6 months']);
+  });
+
+  it('copies the amount and the repeat, and is not offered again once copied', () => {
+    const futsal = billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(), '2026-11')[1]!;
+    const form = takeBill(openLine(undefined, 'IDR', '2026-11'), futsal, 'IDR');
+    expect(form).toMatchObject({ amount: '1.500.000', frequency: 'months-6', startsIn: '2026-01', copiedFrom: 'futsal' });
+    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: 'futsal', amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' } });
+    expect(billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(['futsal']), '2026-11').map((s) => s.templateId)).toEqual(['swim', 'power', 'fees']);
   });
 });

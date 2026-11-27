@@ -1,4 +1,4 @@
-import { type BudgetFrequency, type BudgetLine, formatBp } from '@expanses/core';
+import { type BudgetFrequency, type BudgetLine, formatBp, readsAsAverage } from '@expanses/core';
 import type { BudgetChanges, BudgetRow } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { flatten } from './budget-view';
@@ -29,7 +29,11 @@ export type CellEdit =
   | 'cell'
   /** A budget set a week, a quarter or a year at a time: the full editor, which keeps its unit. */
   | 'editor'
-  /** This month carries its own figure (Just this month): the category's own cap sheet, which says so. */
+  /**
+   * This month carries its own figure (Just this month), or the budget is several amounts or one due only in some
+   * months (budget amounts, 0138): the category's own cap sheet, which keeps them. A typed cell or Edit budgets saves
+   * one amount and would collapse it.
+   */
   | 'sheet';
 
 export interface DeskRow {
@@ -86,6 +90,7 @@ export function coveredOf(line: BudgetLine): { budgetMinor: number; spentMinor: 
 
 function editOf(stored: BudgetRow | undefined): CellEdit {
   if (stored?.overridden) return 'sheet';
+  if (stored && readsAsAverage(stored.amounts)) return 'sheet';
   if (stored && stored.frequency !== 'monthly') return 'editor';
   return 'cell';
 }

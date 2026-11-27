@@ -1,12 +1,14 @@
 import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
+import { withAmounts } from './test-rows';
 import { basisOfRow, changesOf, editGroups, fillFromLastMonth, initialState, isDirty, keptOf, liveCapsTotal, rowStateOf, switchRow, typedCaps } from './edit-budgets-model';
 
 function line(id: string, name: string, children: BudgetLine[] = []): BudgetLine {
   return { id, name, ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children };
 }
-const budget = (categoryAccountId: string, amountAsSetMinor: number, frequency: BudgetRow['frequency'] = 'monthly'): BudgetRow => ({
+const budget = (categoryAccountId: string, amountAsSetMinor: number, frequency: BudgetRow['frequency'] = 'monthly'): BudgetRow =>
+  withAmounts({
   id: `b-${categoryAccountId}`,
   categoryAccountId,
   planMinor: amountAsSetMinor,
@@ -17,7 +19,7 @@ const budget = (categoryAccountId: string, amountAsSetMinor: number, frequency: 
   everyWeeks: frequency === 'weekly' ? 1 : null,
   startsOn: null,
   share: null,
-});
+  });
 
 const lines = [line('t', 'Transport', [line('fuel', 'Fuel'), line('ride', 'Ride hailing')]), line('fun', 'Entertainment')];
 // Nothing stored, and nothing on screen to compare with: every share is new.

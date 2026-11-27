@@ -88,6 +88,7 @@ const REPLICATE: readonly string[] = [
   'book_transactions',
   'books',
   'broker_fees',
+  'budget_amounts',
   'budget_frequencies',
   'budget_income_overrides',
   'budget_overrides',

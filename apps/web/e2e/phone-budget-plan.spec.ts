@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { openAccount, openLoan } from './accounts';
 import { openGoalForm } from './goals';
 import { addTransaction } from './add-transaction';
-import { openDrawer } from './budget';
+import { expectClearOfStrip, openDrawer } from './budget';
 
 /*
  * The Budget redesign (owner, 26 Nov 2026): Spending · Plan above the month, the month on Spending alone; the Plan tab
@@ -34,7 +34,7 @@ async function setFromAdd(page: Page, category: string, amount: string) {
   await page.getByTestId('add-budget-open').tap();
   await page.getByRole('dialog', { name: 'Add a budget' }).getByTestId(`add-row-${category}`).tap();
   const sheet = page.getByRole('dialog', { name: category });
-  await sheet.getByLabel('Cap', { exact: true }).fill(amount);
+  await sheet.getByLabel('Amount', { exact: true }).fill(amount);
   await sheet.getByRole('button', { name: 'Save budget' }).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
@@ -79,7 +79,8 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   expect(tabsBox.y).toBeLessThan(monthBox.y);
   await expect(page.getByRole('button', { name: 'Edit budgets' })).toHaveCount(0);
   await expect(page.getByTestId('left-to-spend')).toContainText('days left');
-  await expect(page.getByTestId('uncapped-Food & beverage')).toBeVisible();
+  // Restaurants spent with no budget: under Food & beverage's heading in No budget yet, folded until tapped.
+  await expect(page.getByTestId('no-budget-group-Food & beverage')).toBeVisible();
   // Nothing has come in yet this November: Debts & savings reads from the take-home the plan uses, not below nought.
   await expect(page.getByTestId('needs-debtsSavings-figure')).not.toContainText('-');
   await page.getByRole('button', { name: 'More', exact: true }).tap();
@@ -102,9 +103,11 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   await expect(page.getByTestId('savings-School fees')).toContainText('a month');
   await expect(page.getByTestId('savings-School fees')).toContainText('by Jul 2029');
   await expect(page.getByRole('heading', { name: /Budgets · 1/i })).toBeVisible();
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('Last month 4.800.000');
+  // One line (owner, 27 Nov 2026, 5.2iii): the name and the figure, no last month, no unit, no mark for a month.
+  await expect(page.getByTestId('plan-budget-Groceries')).not.toContainText('Last month');
   await expect(page.getByTestId('plan-budget-Groceries')).toContainText('5.000.000');
-  await expect(page.getByTestId('plan-budget-Groceries')).toContainText('a month');
+  await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-approx')).toHaveCount(0);
+  await expect(page.getByTestId('plan-budget-Groceries')).toHaveAttribute('aria-label', 'Groceries, 5.000.000 a month');
   await expect(page.getByRole('button', { name: /Fill/ })).toHaveCount(0);
   await shot(page, 'plan-tab', true);
 
@@ -115,7 +118,11 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   const figures = page.getByRole('listbox', { name: 'Figures to use' });
   await expect(figures.getByRole('option', { name: "Last month's income, 26.500.000" })).toBeVisible();
   await expect(figures.getByRole('option', { name: '3-month average, 26.500.000' })).toBeVisible();
-  await shot(page, 'take-home-sheet');
+  // Nothing has come in this month, so this month's income is not offered; it is no row of the sheet either.
+  await expect(figures.getByRole('option')).toHaveCount(2);
+  await expect(takeHome.getByText("This month's income").filter({ visible: true })).toHaveCount(0);
+  await expectClearOfStrip(page, [takeHome.getByLabel('Just this month')]);
+  await shot(page, 'take-home-sheet-nothing-received');
   await takeHome.getByRole('button', { name: 'Close' }).tap();
 
   // ＋ Add: the whole tree open, style "i".
@@ -134,8 +141,10 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   // A tap opens the budget sheet; the change counts from November on.
   await add.getByTestId('add-row-Groceries').tap();
   const sheet = page.getByRole('dialog', { name: 'Groceries' });
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('5.000.000');
-  await sheet.getByLabel('Cap', { exact: true }).fill('6000000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('5.000.000');
+  await sheet.getByLabel('Amount', { exact: true }).fill('6000000');
+  // The figures over the keyboard hide no row: Every and Remove budget stand above them (owner, 27 Nov 2026).
+  await expectClearOfStrip(page, [sheet.getByLabel('Every'), sheet.getByLabel('Just this month'), sheet.getByRole('button', { name: 'Remove budget' })]);
   await shot(page, 'cap-sheet-from-add');
   await sheet.getByRole('button', { name: 'Save budget' }).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -145,15 +154,57 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
 
   await tab(page, 'Spending').tap();
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText('1.250.000 of 6.000.000');
-  await expect(page.getByTestId('line-Groceries')).toContainText('4.750.000 left');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', 'Groceries, 4.750.000 left, 1.250.000 of 6.000.000');
+  await expect(page.getByTestId('line-Groceries').getByTestId('budget-figure')).toHaveText('4.750.000');
   await page.getByRole('button', { name: 'Previous month' }).tap();
   await expect(page.getByTestId('budget-month')).toHaveText('October 2026');
   // October keeps the 5.000.000 it had: 4.800.000 spent, 200.000 left.
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText('4.800.000 of 5.000.000');
-  await expect(page.getByTestId('line-Groceries')).toContainText('200.000 left');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', 'Groceries, 200.000 left, 4.800.000 of 5.000.000');
+  await expect(page.getByTestId('line-Groceries').getByTestId('budget-figure')).toHaveText('200.000');
 
   // Nothing on the page says "you".
   await expect(page.getByTestId('budget-page')).not.toContainText(/\byour?\b/i);
+});
+
+test('by thumb: the take-home strip offers last month, the average and what has come in so far, a tap each', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2026-11-21T10:00:00'));
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '15000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Contoh', category: 'Salary, wage, or pay', amount: '18400000', date: '2026-10-01' });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Contoh', category: 'Salary, wage, or pay', amount: '7350000', date: '2026-11-03' });
+  await page.goto('/budget');
+  await quiet(page);
+  await tab(page, 'Plan').tap();
+  await page.getByTestId('income-line').tap();
+  const takeHome = page.getByRole('dialog', { name: 'Take-home' });
+  const field = takeHome.getByLabel('Take-home', { exact: true });
+  await expect(field).toBeFocused();
+
+  // Three figures over the keyboard, in this order; this month's income comes first and is no row of the sheet.
+  const figures = page.getByRole('listbox', { name: 'Figures to use' });
+  await expect(figures.getByRole('option')).toHaveCount(3);
+  const names = await figures.getByRole('option').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('aria-label')));
+  expect(names[0]).toBe("This month's income, 7.350.000");
+  expect(names[1]).toBe("Last month's income, 18.400.000");
+  expect(names[2]).toMatch(/^3-month average, /);
+  await expect(takeHome.getByText("This month's income").filter({ visible: true })).toHaveCount(0);
+  // Each label fits its third of the strip whole.
+  for (const caption of await figures.getByRole('option').all()) {
+    const label = caption.locator('span').first();
+    expect(await label.evaluate((span) => span.scrollWidth <= span.clientWidth)).toBe(true);
+  }
+  await expectClearOfStrip(page, [takeHome.getByLabel('Just this month')]);
+  await shot(page, 'take-home-sheet');
+
+  // A tap takes the figure, and the field keeps the keyboard.
+  await figures.getByRole('option', { name: "This month's income, 7.350.000" }).tap();
+  await expect(field).toHaveValue('7.350.000');
+  await expect(field).toBeFocused();
+  await figures.getByRole('option', { name: "Last month's income, 18.400.000" }).tap();
+  await expect(field).toHaveValue('18.400.000');
+  await figures.getByRole('option', { name: "This month's income, 7.350.000" }).tap();
+  await takeHome.getByRole('button', { name: 'Save take-home' }).tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('income-line')).toContainText('7.350.000');
 });

@@ -5,8 +5,11 @@ import type { ReactNode } from 'react';
 import { cx } from '../../ui';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
+import { useBudgetFold } from './budget-fold';
+import { budgetGroups } from './budget-tree';
 import type { SpendHistory } from './budget-view';
-import { type PlanGoalRow, planBox, planBudgetRows, type PlanPartKey } from './plan-view';
+import { budgetTreeRows } from './BudgetTree';
+import { APPROX_HINT, type PlanGoalRow, planBox, planBudgetRows, planBudgetsMinor, type PlanPartKey, planSumMinor } from './plan-view';
 
 const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', budgets: 'var(--ph-up)', unplanned: 'var(--ph-track)' };
 
@@ -47,6 +50,7 @@ export function PlanTab({
   month,
   currency,
   markOf,
+  rank,
   onTakeHome,
   onBudget,
   onAdd,
@@ -60,12 +64,18 @@ export function PlanTab({
   month: string;
   currency: string;
   markOf: (id: string) => Mark;
+  /** Where each category stands in the category list: the Budgets tree's order. */
+  rank: ReadonlyMap<string, number>;
   onTakeHome: () => void;
   onBudget: (categoryId: string) => void;
   onAdd: () => void;
 }) {
-  const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, budgetsMinor: sheet.capsTotalMinor });
-  const rows = planBudgetRows(sheet.lines, budgets, history, month, currency);
+  const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, budgetsMinor: planBudgetsMinor(sheet.lines, budgets, currency) });
+  const rows = planBudgetRows(sheet.lines, budgets, history, month, currency, rank);
+  const rowOf = new Map(rows.map((row) => [row.id, row]));
+  // Budget tree B (owner, 27 Nov 2026): the Spending tab's tree, its order and its fold, each row the plan's figure.
+  const groups = budgetGroups(sheet.lines, (line) => rowOf.has(line.id), rank);
+  const folded = useBudgetFold();
   return (
     <>
       <Panel className="space-y-3" testId="take-home-card">
@@ -152,6 +162,7 @@ export function PlanTab({
 
       <InsetGroup
         header={`Budgets · ${rows.length}`}
+        footer={rows.some((row) => row.approx) ? <span data-testid="plan-approx-hint">{APPROX_HINT}</span> : undefined}
         trailing={
           <button type="button" onClick={onAdd} className="ph-focus inline-flex items-center gap-[3px] text-[15px] font-normal tracking-normal text-[var(--ph-tint)] normal-case" data-testid="add-budget-open">
             <Plus size={15} aria-hidden />
@@ -162,22 +173,24 @@ export function PlanTab({
         {rows.length === 0 ? (
           <InsetRow title="Add a budget" action onClick={onAdd} label="Add a budget" />
         ) : (
-          rows.map((row) => {
-            const mark = markOf(row.id);
-            return (
-              <InsetRow
-                key={row.id}
-                testId={`plan-budget-${row.name}`}
-                icon={mark.icon}
-                iconColour={mark.colour}
-                title={row.name}
-                subtitle={row.line ?? undefined}
-                value={<FigureWithUnit figure={row.figure} unit={row.unit} />}
-                valueTone="ink"
-                onClick={() => onBudget(row.id)}
-                label={`${row.name}, ${row.figure} ${row.unit}`}
-              />
-            );
+          budgetTreeRows({
+            groups,
+            folded,
+            markOf,
+            rowTestId: (line) => `plan-budget-${line.name}`,
+            onOpen: onBudget,
+            // One line each (owner, 27 Nov 2026, 5.2iii): the name, ≈ for an average month, the figure rounded, ›.
+            oneLineHeadings: true,
+            oneLineRows: true,
+            rowText: (line) => {
+              const row = rowOf.get(line.id)!;
+              return { title: row.name, figure: row.figure, under: '', aside: '', label: row.label, approx: row.approx };
+            },
+            // A heading adds the figures shown under it, rounded, so the screen adds up; it carries no mark.
+            foldedText: (group) => {
+              const figure = bareFigure(planSumMinor(group.outer, budgets, currency), currency);
+              return { title: group.root.name, figure, under: '', aside: '', label: `${group.root.name}, ${figure} a month` };
+            },
           })
         )}
       </InsetGroup>

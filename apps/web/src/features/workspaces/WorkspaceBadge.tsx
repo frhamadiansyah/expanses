@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { cx } from '../../ui';
 
 /**
@@ -29,7 +30,7 @@ export function WorkspaceBadge({ book, corner = false }: { book: { name: string;
       title={book.name}
       className={cx(
         'inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] leading-none font-bold before:content-[attr(data-letter)]',
-        corner ? 'absolute -right-1 -bottom-1 ring-2 ring-[var(--ph-surface)]' : 'ml-1.5 align-[1px]',
+        corner ? 'absolute -right-1 -bottom-1 ring-2 ring-[var(--ph-surface)]' : 'ml-1.5 shrink-0 align-[1px]',
         TINT[book.kind] ?? TINT.shared,
       )}
     >
@@ -50,6 +51,20 @@ export function WorkspaceDot({ book, size = 22 }: { book: { name: string; kind: 
       style={{ width: size, height: size, fontSize: size >= 30 ? 15 : size >= 26 ? 13 : 11 }}
     >
       {book?.name.trim().charAt(0) ?? '·'}
+    </span>
+  );
+}
+
+/**
+ * A name in one line with its marks after it (a workspace's letter, an instalment's "1 of 12"): the name is what is cut
+ * short with an ellipsis, never the marks. Inline after a truncated name, a long name pushed the letter out of the line
+ * and some of a card's rows read as filed nowhere (owner, 27 Nov 2026).
+ */
+export function NameWithMarks({ children, marks }: { children: ReactNode; marks: ReactNode }) {
+  return (
+    <span className="flex min-w-0 items-center">
+      <span className="min-w-0 truncate">{children}</span>
+      <span className="flex shrink-0 items-center">{marks}</span>
     </span>
   );
 }

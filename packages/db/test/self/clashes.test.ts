@@ -79,6 +79,27 @@ describe('merge', () => {
     expect(await sameRows(phone, mac)).toEqual([]);
   });
 
+  it('budgets (workspace, category): the other budget’s amounts go with it, never beside the kept one’s (0138)', async () => {
+    const { phone, mac, groceries, wsId } = await setting();
+    await bothMake(phone, mac, async (d, n) => {
+      await d.database.db.run(sql`INSERT INTO budgets (id, workspace_id, category_account_id, amount_minor, created_at, updated_at)
+        VALUES (${`budget-${n}`}, ${wsId}, ${groceries}, ${n * 1_000_000}, '2026-11-20', '2026-11-20')`);
+      for (const part of [1, 2]) {
+        await d.database.db.run(sql`INSERT INTO budget_amounts (id, workspace_id, budget_id, sort_order, amount_minor, frequency, created_at, updated_at)
+          VALUES (${`amount-${n}-${part}`}, ${wsId}, ${`budget-${n}`}, ${part}, ${n * 500_000}, 'monthly', '2026-11-20', '2026-11-20')`);
+      }
+    });
+    await exchange(phone, mac);
+    for (const d of [phone, mac]) {
+      expect(await rows(d, sql`SELECT id FROM budgets WHERE category_account_id = ${groceries}`)).toEqual([['budget-1']]);
+      expect(await rows(d, sql`SELECT id, budget_id FROM budget_amounts ORDER BY id`)).toEqual([
+        ['amount-1-1', 'budget-1'],
+        ['amount-1-2', 'budget-1'],
+      ]);
+    }
+    expect(await sameRows(phone, mac)).toEqual([]);
+  });
+
   it('budget_overrides (budget, month): one override, the later amount', async () => {
     const { phone, mac, groceries, wsId } = await setting();
     await phone.database.db.run(sql`INSERT INTO budgets (id, workspace_id, category_account_id, amount_minor, created_at, updated_at) VALUES ('budget-0', ${wsId}, ${groceries}, 500, '2026-11-20', '2026-11-20')`);

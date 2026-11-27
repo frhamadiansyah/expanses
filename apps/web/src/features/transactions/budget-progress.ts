@@ -38,3 +38,30 @@ export function budgetProgress(lines: readonly BudgetLine[]): BudgetProgress {
 
   return { capsMinor, spentMinor, overCount, any: capsMinor > 0 };
 }
+
+/** A row on Against budget: what its budgets set aside, and what of the month's spending those budgets cover. */
+export interface CapReading {
+  capMinor: number;
+  spentMinor: number;
+}
+
+/**
+ * Each category's budget as Against budget reads it, by category id: its own cap, or what the budgets under it were set
+ * between them. Either way it is measured by exactly the spending those budgets cover, as the Budget page counts it — a
+ * budgeted line covers everything under it; a sub-category with no budget, under a parent with none, is covered by
+ * nothing and counted on no row (owner, 27 Nov 2026: Household read 1.550.000 of Groceries' 5.000.000, Supplies and all).
+ */
+export function capReadings(lines: readonly BudgetLine[]): Record<string, CapReading> {
+  const readings: Record<string, CapReading> = {};
+  const read = (line: BudgetLine): CapReading => {
+    const under = line.children.map(read);
+    const reading =
+      line.capMinor !== null
+        ? { capMinor: line.capMinor, spentMinor: line.totalMinor }
+        : under.reduce((sum, child) => ({ capMinor: sum.capMinor + child.capMinor, spentMinor: sum.spentMinor + child.spentMinor }), { capMinor: 0, spentMinor: 0 });
+    if (reading.capMinor > 0) readings[line.id] = reading;
+    return reading;
+  };
+  for (const line of lines) read(line);
+  return readings;
+}

@@ -47,7 +47,7 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
 
   // Its name opens the side peek, and Edit budget its cap: what was spent against it is a figure to use.
   const sheet = await openCapOf(page, 'Food & beverage');
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('300.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('300.000');
   await expect(sheet.getByRole('button', { name: 'Spent so far, 500.000' })).toBeVisible();
 });
 
@@ -80,7 +80,7 @@ test('an override changes one month and leaves the next alone', async ({ page })
   await expect(budgetCells(page, 'All Food & beverage').budget).toHaveText('1.000.000');
   sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
-  await expect(sheet.getByLabel('Cap', { exact: true })).toHaveValue('1.000.000');
+  await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.000.000');
 });
 
 test('Remove budget takes the cap off, and the category is uncapped again', async ({ page }) => {

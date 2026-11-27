@@ -1,0 +1,280 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Budget tree B, folding</title><style>
+  :root { --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --hair:#e0e0e4; --up:#1f9d55; --warn:#b25000; --tint:#007aff; --track:#e5e5ea; --ess:#2f6fdb; --o:#ff9500; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:30px; font:15px -apple-system, system-ui, sans-serif; background:#e6e6eb; color:var(--ink); }
+  h1 { font-size:20px; margin:0 0 6px; } .sub { color:#555; margin:0 0 14px; max-width:1400px; line-height:1.5; }
+  h2 { font-size:17px; margin:0 0 4px; } .q { font-size:13px; color:#555; margin:0 0 14px; max-width:1400px; line-height:1.45; }
+  .rule { background:#fff6e8; border:1.5px solid var(--o); border-radius:14px; padding:12px 16px; max-width:1400px; font-size:13.5px; line-height:1.5; margin:0 0 20px; }
+  .rule ul { margin:4px 0 0; padding-left:18px; }
+  .place { background:#dcdce2; border-radius:22px; padding:18px; margin-bottom:24px; }
+  .row { display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; }
+  .cap { font-weight:700; font-size:13.5px; margin:0 0 4px; } .cap .n { display:inline-block; min-width:22px; height:22px; border-radius:6px; background:#1c1c1e; color:#fff; text-align:center; line-height:22px; font-size:12px; margin-right:6px; padding:0 5px; }
+  .pick { color:#a05a00; font-weight:600; }
+  .note { font-size:12px; color:#444; line-height:1.45; margin:0 0 8px; max-width:360px; min-height:52px; }
+  .phone { position:relative; width:360px; background:#f2f2f7; border-radius:32px; padding:16px 13px 90px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .head { display:flex; justify-content:space-between; align-items:center; margin:2px 2px 10px; } .head h3 { font-size:27px; margin:0; } .icons i { width:34px; height:34px; border-radius:50%; background:#fff; display:inline-flex; align-items:center; justify-content:center; font-style:normal; }
+  .month { display:flex; justify-content:space-between; align-items:center; margin:0 4px 12px; } .month b { background:#e9e9ee; border-radius:16px; padding:6px 14px; font-weight:500; font-size:14.5px; } .month span { font-size:18px; color:var(--ink2); }
+  .seg { display:flex; background:#e4e4e9; border-radius:10px; padding:2px; margin-bottom:12px; } .seg div { flex:1; text-align:center; padding:7px 0; font-size:14px; font-weight:600; color:#6e6e73; border-radius:8px; } .seg .on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .panel { background:#fff; border-radius:16px; padding:13px 14px; margin-bottom:12px; }
+  .k { font-size:12px; font-weight:600; letter-spacing:.08em; color:var(--ink3); }
+  .fig { font-size:26px; font-weight:700; letter-spacing:-.02em; margin:2px 0 8px; } .fig .chev { color:#c6c6c8; font-size:18px; font-weight:400; }
+  .bar { height:6px; border-radius:3px; background:var(--track); overflow:hidden; margin:6px 0 4px; } .bar i { display:block; height:100%; }
+  .sbar { height:8px; border-radius:4px; background:var(--track); display:flex; gap:2px; overflow:hidden; margin-bottom:8px; } .sbar i { display:block; height:100%; }
+  .p { font-size:13px; color:var(--ink3); display:flex; justify-content:space-between; }
+  .lg { display:flex; align-items:center; gap:8px; font-size:14px; padding:5px 0; } .lg + .lg { border-top:.5px solid var(--hair); } .lg .n { flex:1; } .dot { width:8px; height:8px; border-radius:50%; }
+  .gh { font-size:12px; color:var(--ink3); text-transform:uppercase; letter-spacing:.04em; margin:6px 6px 6px; display:flex; justify-content:space-between; align-items:center; } .gh .act { text-transform:none; letter-spacing:0; color:var(--tint); font-size:14px; }
+  .group { position:relative; background:#fff; border-radius:16px; overflow:hidden; margin-bottom:10px; }
+  .r { position:relative; display:flex; align-items:center; gap:10px; padding:8px 14px; min-height:50px; font-size:15px; } .r + .r { border-top:.5px solid var(--hair); }
+  /* B as built: a child 40 px in, with an elbow; a grandchild 66 px in. */
+  .r.old1 { padding-left:40px; } .r.old2 { padding-left:66px; }
+  .r.old1::before, .r.old2::before { content:''; position:absolute; top:0; height:50%; width:11px; border-left:1.5px solid #d1d1d6; border-bottom:1.5px solid #d1d1d6; border-bottom-left-radius:7px; }
+  .r.old1::before { left:24px; } .r.old2::before { left:50px; }
+  /* After: every sub-category's name on the parent name's edge (14 + 24 icon + 10 gap = 48 px). No elbow. */
+  .r.kid { padding-left:48px; }
+  .r.hd { min-height:38px; padding-top:7px; padding-bottom:6px; }
+  .r.hd .hn { font-weight:600; font-size:13px; color:var(--ink3); }
+  .r.hd.shut { min-height:50px; }
+  .r.hd.shut .hn small { font-weight:400; font-size:12px; }
+  .tog { color:#aeaeb2; font-size:13px; width:14px; text-align:center; flex-shrink:0; }
+  .ic { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; }
+  .r .n { flex:1; min-width:0; } .r .n small { display:block; font-size:12.5px; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r .v { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; } .r .v small { display:block; font-size:12px; color:var(--ink3); }
+  .r .v small.over { color:var(--warn); }
+  .pre { display:block; color:var(--ink3); font-size:12px; line-height:1.3; }
+  .legend { font-size:11.5px; color:#555; margin:0 4px 8px; line-height:1.5; } .legend i { display:inline-block; width:0; height:12px; border-left:2px dashed var(--o); margin:0 5px -2px 0; } .legend i.red { border-left-color:#c6301f; }
+  .under { display:block; font-size:12px; color:var(--ink3); }
+  .chev { color:#c6c6c8; font-size:17px; } .over { color:var(--warn); }
+  .tabbar { position:absolute; left:13px; right:13px; bottom:16px; height:58px; background:rgba(255,255,255,.95); border-radius:29px; box-shadow:0 4px 16px rgba(0,0,0,.1); display:flex; justify-content:space-around; align-items:center; font-size:18px; color:#8e8e93; } .tabbar .plus { width:40px; height:40px; border-radius:50%; background:#1c1c1e; color:#fff; display:flex; align-items:center; justify-content:center; }
+  .new { outline:2px solid var(--o); outline-offset:2px; border-radius:16px; }
+  .newr { outline:2px solid var(--o); outline-offset:-2px; border-radius:10px; }
+  .edge { position:absolute; top:0; bottom:0; width:0; border-left:2px dashed var(--o); z-index:2; }
+  .edge.grey { border-left-color:#c6301f; }
+  .tag { position:absolute; z-index:3; font-size:11px; font-weight:600; color:#fff; background:var(--o); border-radius:8px; padding:2px 7px; white-space:nowrap; }
+  .tag.red { background:#c6301f; }
+  .mini { width:360px; background:#f2f2f7; border-radius:20px; padding:14px 13px 6px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  /* 5 · marks instead of "left" / "over". */
+  .mk { display:flex; align-items:center; gap:6px; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; } .mk.over { color:var(--warn); } .mk svg { flex-shrink:0; display:block; }
+  #marks1 .chev, #marks2 .chev { width:14px; text-align:center; flex-shrink:0; } /* same width as a heading's ›, so figures and marks line up */
+  .mk .slot { width:18px; display:flex; justify-content:center; flex-shrink:0; } /* the mark's own column, right of the figure */
+  .ub { display:block; height:4px; border-radius:2px; background:var(--track); overflow:hidden; margin-top:5px; max-width:150px; } .ub i { display:block; height:100%; border-radius:2px; }
+  .newm { outline:2px solid var(--o); outline-offset:1px; border-radius:6px; }
+  .note.tall { min-height:100px; } .note b { color:#222; }
+  .key { font-size:12px; color:#444; background:#fff; border-radius:10px; padding:7px 10px; margin:8px 0 0; line-height:1.6; max-width:360px; } .key .mk { display:inline-flex; vertical-align:middle; }
+  /* 6 · the proposal: Cashflow-style two-line rows; the ring on line 1, right after the figure, in the right-hand column. */
+  .g6 { position:relative; background:#fff; border-radius:16px; overflow:hidden; margin-bottom:10px; }
+  .r6 { padding:9px 12px 9px 14px; min-height:50px; }
+  .r6 + .r6 { border-top:.5px solid var(--hair); }
+  .r6 .body { display:flex; align-items:flex-start; gap:10px; min-width:0; }
+  .r6 .body > .ic { margin-top:-2px; }
+  .r6.kid .body { padding-left:34px; }
+  .r6 .txt { flex:1; min-width:0; }
+  /* Each line: text, figure, then the 22 px column. Line 1's column holds the ring (or › / ⌄), so it sits level with the figure. */
+  .r6 .l1, .r6 .l2 { display:grid; grid-template-columns:1fr auto 22px; column-gap:8px; align-items:center; }
+  .r6 .l1 { font-size:15px; line-height:20px; }
+  .r6 .l2 { font-size:12.5px; line-height:17px; color:var(--ink3); margin-top:2px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .r6 .nm { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .r6 .fg { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .r6 .sl { display:flex; justify-content:center; align-items:center; height:100%; }
+  .r6 .sl svg { display:block; }
+  .r6 .tog6 { color:#aeaeb2; font-size:14px; }
+  .r6 .pc { display:inline-flex; align-items:center; gap:5px; }
+  .r6 .pre6 { font-size:12px; color:var(--ink3); line-height:15px; }
+  .r6.hd .hn6 { font-weight:600; font-size:13px; color:var(--ink3); }
+  .r6.hd.open { min-height:38px; padding-top:8px; padding-bottom:8px; }
+  .r6 .o1 { color:var(--warn); } .r6 .l3 { font-size:12.5px; line-height:17px; margin-top:1px; }
+  .edge6 { position:absolute; top:0; bottom:0; width:0; border-left:2px dashed var(--o); z-index:2; }
+  .mini6 { width:360px; background:#f2f2f7; border-radius:20px; padding:12px 13px 2px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+</style></head><body>
+<h1>Budget tree B: what is still open</h1>
+<p class="sub">Owner's decisions, 27 Nov 2026. What is decided is in the box below; the two sections under it are still open. Invented figures: November 2026, 4 days left, seven budgets across four parents.</p>
+
+<div class="rule"><b>Decided:</b>
+<ul>
+  <li>Tree B: one list, with the parents as small grey headings.</li>
+  <li>Sub-category names line up with the parent's name (1b), with no elbow lines.</li>
+  <li>A tap on a parent folds or opens it. The fold is shared by Spending and Plan, and everything starts open.</li>
+  <li>The order is the category list's.</li>
+</ul></div>
+
+<template id="tabs"><div class="tabbar"><span>↗</span><span>⇄</span><span class="plus">＋</span><span>▭</span><span>◯</span></div></template>
+<template id="spendingTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+  <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 4.650.000</div><div class="bar"><i style="width:55%;background:var(--up)"></i></div><div class="p"><span>Spent 5.700.000 of 10.350.000</span><span>4 days left</span></div></div><div class="gh"><span>Budgeted</span></div></template>
+<template id="planTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div>Spending</div><div class="on">Plan</div></div>
+  <div class="panel"><div class="k">TAKE-HOME</div><div class="fig">Rp 26.500.000 <span class="chev">›</span></div><div class="sbar"><i style="width:8%;background:#3c3c43"></i><i style="width:11%;background:var(--ess)"></i><i style="width:39%;background:var(--up)"></i></div>
+  <div class="lg"><span class="dot" style="background:#3c3c43"></span><span class="n">Debt payments</span><span>2.100.000</span></div><div class="lg"><span class="dot" style="background:var(--ess)"></span><span class="n">Goals</span><span>3.000.000</span></div><div class="lg"><span class="dot" style="background:var(--up)"></span><span class="n">Budgets</span><span>10.350.000</span></div><div class="lg"><span class="dot" style="background:var(--track)"></span><span class="n">Unplanned</span><span>11.050.000</span></div></div>
+  <div class="gh"><span>Budgets · 8</span><span class="act">＋ Add</span></div></template>
+
+<template id="markTop"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+  <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 4.450.000</div><div class="bar"><i style="width:57%;background:var(--up)"></i></div><div class="p"><span>Spent 5.900.000 of 10.350.000</span><span>4 days left</span></div></div><div class="gh"><span>Budgeted</span></div></template>
+
+<div class="place"><h2>1 · Instead of the words "left" and "over"</h2><p class="q">Owner: "do you have alternative icon to replace left and over?" Each phone is the same Spending list: tree B, the new alignment, the same seven budgets. Here School catering is exactly used up (800.000 of 800.000), so Left to spend reads 4.450.000. Cafe &amp; dessert and Fuel are over. Household and Transport are folded, to show a folded heading with each mark (section 2 now drops the mark on folded headings). Only the mark on the right changes; it is outlined in orange. Updated after the owner's note ("the tiny icon will be on the right side of the amount, and all amount even is minus, is same color"): in 5b to 5e every figure is in the same ink, "−" kept for over, and the icon or ring sits after the figure in its own column, just before the ›. Only the mark carries orange. 5a stays as today, for comparison. Every row keeps its accessible label as today ("Groceries, 3.750.000 left, 1.250.000 of 5.000.000"), so a screen reader still hears "left" or "over". A drawn mark also gets its own aria label: "left", "used up" or "over".</p>
+  <div class="row" id="marks1"></div>
+  <div class="row" style="margin-top:22px" id="marks2"></div>
+</div>
+
+<div class="place" id="s6"><h2>2 · The proposal: two-line rows, the ring on line 1 after the figure</h2><p class="q">Owner's notes: "i like 5d tiny ring because it's one line with the amount"; each line in one font size and style ("line 1 the font size and style should be the same"); "in the sub categories &gt; replaced with the 5d ring, but keep it in the categories. so the amount still aligned"; and rows in the style of Cashflow's Against budget row. Same seven invented budgets as section 1 (School catering exactly used up; Cafe &amp; dessert over inside Food &amp; beverage; Transport over as a whole).</p>
+<div class="rule" style="margin-bottom:16px"><b>The row, as Cashflow draws it, without "left" / "over":</b>
+<ul>
+  <li><b>Line 1:</b> the name, the figure, then the ring, all on one line: "Groceries … 3.750.000 ◔". Name and figure in one style: the row title's size, regular weight, ink. "−" for over (−50.000), same ink.</li>
+  <li><b>Line 2:</b> "Spent 1.250.000" on the left, "25% of 5.000.000" on the right, both in one style: the grey subtitle. No bar under the row: the ring replaces it.</li>
+  <li><b>One column on the far right</b>, 22 px wide, on line 1: a budget row's ring sits there (where the › was), level with the figure; a heading's › or ⌄ sits there too. So every figure ends on the same edge, open or folded (dashed orange line).</li>
+  <li><b>No "Rp"</b> in the rows: it fits a phone better and matches the Budget page's rows today. Left to spend above keeps its "Rp".</li>
+  <li><b>Folded heading:</b> the parent's own two lines in the same two styles, name and figure, then Spent and its share, with its › on line 1 in the column. No ring and no "1 over" line (owner: "when All folded, no need '1 over: Cafe &amp; dessert' and tiny ring"). Over as a whole keeps its "−" (Transport −200.000), in the same ink.</li>
+  <li><b>Open heading:</b> the plain grey name and ⌄, nothing else.</li>
+</ul></div>
+  <div class="row" id="six1"></div>
+</div>
+
+<template id="s3Top"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div class="on">Spending</div><div>Plan</div></div><div class="month"><span>‹</span><b>November 2026</b><span>›</span></div>
+  <div class="panel"><div class="k">LEFT TO SPEND</div><div class="fig">Rp 4.950.000</div><div class="bar"><i style="width:44%;background:var(--up)"></i></div><div class="p"><span>Spent Rp 3.950.000 of Rp 8.900.000</span><span>4 days left</span></div></div><div class="gh"><span>Budgeted</span></div></template>
+<template id="s3Plan"><div class="head"><h3>Budget</h3><span class="icons"><i>⋯</i></span></div><div class="seg"><div>Spending</div><div class="on">Plan</div></div><p style="margin:0 6px 10px;font-size:12px;color:#8e8e93">Take-home, Debt payments and Goals above, as built.</p><div class="gh"><span>Budgets · 5</span><span class="act" style="text-transform:none;letter-spacing:0;color:var(--tint);font-size:14px">＋ Add</span></div></template>
+
+<div class="place" id="s3"><h2>3 · A parent with its own budget</h2><p class="q">As built (branch feat/budget-tree-b, commit bb47538d): Food &amp; beverage has its own budget, 2.000.000, which covers everything under it, and a sub-budget, Cafe &amp; dessert 300.000. Open, the list draws the grey heading "Food &amp; beverage ⌄", then a row "Food &amp; beverage", then Cafe &amp; dessert: <b>the name appears twice</b>. Three ways, side by side on the Spending tab, with the built figures. Personal care (its own 400.000, no sub-budgets) is the same in all three: one row, nothing to fold.</p>
+<div class="rule" style="margin-bottom:16px"><b>(b), my pick, in one line:</b> a parent that has its own budget is drawn as its own budget row, with its icon and figures, and the right-hand column of that row folds what is under it. A parent without its own budget keeps the plain grey heading.
+<ul>
+  <li><b>Two taps, told apart by place:</b> the name and figures open the budget sheet, as on any row; the right-hand column (⌄ open, › folded) is the fold button (dashed in 3b and 3e); its tap area is 44 px wide, the column and the row's edge together.</li>
+  <li>A parent with its own budget and no sub-budgets (Personal care) has no fold: its › opens the sheet like any row.</li>
+  <li>Folded, all three look the same: the parent's own figure (1.000.000, 50% of 2.000.000).</li>
+</ul></div>
+  <div class="row" id="s3open"></div>
+  <div class="row" style="margin-top:22px" id="s3fold"></div>
+</div>
+
+<script>
+const f = (n) => n.toLocaleString('id-ID');
+(() => {
+  const ICON5 = { edu:['🎓','#ede8fd'], food:['🍴','#fdeee6'], home:['🏠','#e3f4e8'], car:['🚗','#e8f0fe'] };
+  const ic5 = (k) => `<span class="ic" style="background:${ICON5[k][1]}">${ICON5[k][0]}</span>`;
+  const tree5 = [
+    { name:'Education', ic:'edu', open:true, kids:[ { name:'After school club', spent:0, cap:250000 }, { name:'School catering', spent:800000, cap:800000 } ] },
+    { name:'Food & beverage', ic:'food', open:true, kids:[ { name:'Cafe & dessert', spent:350000, cap:300000 }, { name:'Groceries', spent:1250000, cap:5000000 }, { name:'Restaurants', spent:900000, cap:1000000 } ] },
+    { name:'Household', ic:'home', open:false, kids:[ { name:'Utilities', spent:900000, cap:1500000 } ] },
+    { name:'Transport', ic:'car', open:false, kids:[ { name:'Fuel', spent:1700000, cap:1500000 } ] },
+  ];
+  // lucide-style glyphs, 16 px, drawn inline.
+  const svg = (inner, colour, label) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${label}">${inner}</svg>`;
+  const G = {
+    circle: (c) => svg('<circle cx="12" cy="12" r="9.5"/>', c, 'left'),
+    check: (c) => svg('<circle cx="12" cy="12" r="9.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>', c, 'used up'),
+    alert: (c) => svg('<path d="M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/>', c, 'over'),
+  };
+  function ring(used, over) {
+    const C = 2 * Math.PI * 7;
+    const colour = over ? 'var(--warn)' : 'var(--up)';
+    const part = over ? C : Math.max(0, Math.min(1, used)) * C;
+    return `<svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label="${over ? 'over' : used >= 1 ? 'used up' : 'left'}"><circle cx="9" cy="9" r="7" fill="none" stroke="#e5e5ea" stroke-width="2.6"/>${part > 0 ? `<circle cx="9" cy="9" r="7" fill="none" stroke="${colour}" stroke-width="2.6" stroke-dasharray="${part.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 9 9)" stroke-linecap="${over || used >= 1 ? 'butt' : 'round'}"/>` : ''}${over ? '<text x="9" y="12.3" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--warn)">!</text>' : ''}</svg>`;
+  }
+  // The mark for spent of cap in each style: { right, under } (under = drawn below the name).
+  function mark(style, spent, cap) {
+    const left = cap - spent, over = left < 0, used = cap > 0 ? spent / cap : 1;
+    const fig = over ? `−${f(-left)}` : f(left);
+    const cls = `mk${over ? ' over' : ''}`;
+    switch (style) {
+      case 'a': return { right: `<span class="${cls}">${f(Math.abs(left))} ${over ? 'over' : 'left'}</span>` };
+      case 'b': return { right: `<span class="mk">${fig}</span>` };
+      case 'c': return { right: `<span class="mk">${fig}<span class="slot">${over ? G.alert('var(--warn)') : left === 0 ? G.check('var(--up)') : G.circle('var(--up)')}</span></span>` };
+      case 'd': return { right: `<span class="mk">${fig}<span class="slot">${ring(used, over)}</span></span>` };
+      default: return { right: `<span class="mk">${fig}</span>`, under: `<span class="ub"><i style="width:${Math.min(1, used) * 100}%;background:${over ? 'var(--warn)' : 'var(--up)'}"></i></span>` };
+    }
+  }
+  const list5 = (style) => tree5.map((p) => {
+    if (!p.open) {
+      const top = p.outer ? p.kids.slice(0, p.outer) : p.kids;
+      const spent = top.reduce((s, k) => s + k.spent, 0), cap = top.reduce((s, k) => s + k.cap, 0);
+      const m = mark(style, spent, cap);
+      return `<div class="r hd shut">${ic5(p.ic)}<span class="n hn">${p.name}<small>${f(spent)} of ${f(cap)}</small>${m.under ?? ''}</span><span class="newm">${m.right}</span><span class="tog">›</span></div>`;
+    }
+    return `<div class="r hd">${ic5(p.ic)}<span class="n hn">${p.name}</span><span class="tog">⌄</span></div>` + p.kids.map((k) => {
+      const m = mark(style, k.spent, k.cap);
+      return `<div class="r kid"><span class="n">${k.parent ? `<span class="pre">${k.parent} ›</span>` : ''}${k.name}<small>${f(k.spent)} of ${f(k.cap)}</small>${m.under ?? ''}</span><span class="newm">${m.right}</span><span class="chev">›</span></div>`;
+    }).join('');
+  }).join('');
+  const key = (style) => `<p class="key">${[['left', 1250000, 5000000], ['used up', 800000, 800000], ['over', 350000, 300000]].map(([w, s, c]) => `${mark(style, s, c).right} = ${w}`).join(' &nbsp;·&nbsp; ')}</p>`;
+  const col = (cap, note, style) => `<div><p class="cap">${cap}</p><p class="note tall">${note}</p><div class="phone" style="padding-bottom:18px"><slot data-t="markTop"></slot><div class="group">${list5(style)}</div></div>${key(style)}</div>`;
+  document.getElementById('marks1').innerHTML = [
+    col('<span class="n">1a</span>Today: the words', '<b>Clear without learning:</b> yes, the clearest. <b>Cost:</b> the word takes about 40 px, so a long figure crowds the name. <b>Accessible:</b> already is.', 'a'),
+    col('<span class="n">1b</span>No word, the figure alone', '<b>Clear without the word:</b> partly. "3.750.000" alone can read as spent, not left; with no mark and every figure in ink, over rests on the "−" alone. <b>Accessible:</b> the "−" does not depend on colour; a screen reader relies on the row label.', 'b'),
+    col('<span class="n">1c</span>A small icon after the figure', '<b>Clear without the word:</b> the warning triangle is. The open circle (left) and the check circle (used up) have to be learned, and they say nothing about how much is used. <b>Accessible:</b> each icon labelled "left", "used up", "over".', 'c'),
+  ].join('');
+  document.getElementById('marks2').innerHTML = [
+    col('<span class="n">1d</span>A tiny ring showing how much is used <span class="pick">(my pick)</span>', '<b>Clear without the word:</b> yes. The ring shows the share used at a glance, so the figure reads as what remains. Full green = used up; full orange with "!", and a "−" before the figure = over. The Cashflow gauge\'s shape, made small. <b>Accessible:</b> the ring is labelled "left", "used up" or "over", on top of the row label.', 'd'),
+    col('<span class="n">1e</span>A thin bar under the name', '<b>Clear without the word:</b> yes, the clearest picture of use, as Cashflow\'s Against budget rows draw it. But every row grows a bar, so the list gets taller and busier. <b>Accessible:</b> the bar is decorative; the row label carries the words.', 'e'),
+  ].join('');
+})();
+(() => {
+  const IC = { edu:['🎓','#ede8fd'], food:['🍴','#fdeee6'], home:['🏠','#e3f4e8'], car:['🚗','#e8f0fe'] };
+  const ic = (k) => `<span class="ic" style="background:${IC[k][1]}">${IC[k][0]}</span>`;
+  const tree = [
+    { name:'Education', ic:'edu', kids:[ { name:'After school club', spent:0, cap:250000 }, { name:'School catering', spent:800000, cap:800000 } ] },
+    { name:'Food & beverage', ic:'food', kids:[ { name:'Cafe & dessert', spent:350000, cap:300000 }, { name:'Groceries', spent:1250000, cap:5000000 }, { name:'Restaurants', spent:900000, cap:1000000 } ] },
+    { name:'Household', ic:'home', kids:[ { name:'Utilities', spent:900000, cap:1500000 } ] },
+    { name:'Transport', ic:'car', kids:[ { name:'Fuel', spent:1700000, cap:1500000 } ] },
+  ];
+  function ring(used, over, size = 18) {
+    const C = 2 * Math.PI * 7, part = over ? C : Math.max(0, Math.min(1, used)) * C, colour = over ? 'var(--warn)' : 'var(--up)';
+    return `<svg width="${size}" height="${size}" viewBox="0 0 18 18" role="img" aria-label="${over ? 'over' : used >= 1 ? 'used up' : 'left'}"><circle cx="9" cy="9" r="7" fill="none" stroke="#e5e5ea" stroke-width="2.6"/>${part > 0 ? `<circle cx="9" cy="9" r="7" fill="none" stroke="${colour}" stroke-width="2.6" stroke-dasharray="${part.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 9 9)" stroke-linecap="${over || used >= 1 ? 'butt' : 'round'}"/>` : ''}${over ? '<text x="9" y="12.3" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--warn)">!</text>' : ''}</svg>`;
+  }
+  const figOf = (spent, cap) => (cap - spent < 0 ? `−${f(spent - cap)}` : f(cap - spent));
+  const pct = (spent, cap) => Math.round((spent / cap) * 100);
+  const sl = (inner = '', tog = false) => `<span class="sl${tog ? ' tog6' : ''}">${inner}</span>`;
+  const kid = (k) => `<div class="r6 kid"><div class="body"><div class="txt">${k.parent ? `<div class="pre6">${k.parent} ›</div>` : ''}<div class="l1"><span class="nm">${k.name}</span><span class="fg">${figOf(k.spent, k.cap)}</span>${sl(ring(k.spent / k.cap, k.spent > k.cap))}</div><div class="l2"><span>Spent ${f(k.spent)}</span><span>${pct(k.spent, k.cap)}% of ${f(k.cap)}</span>${sl()}</div></div></div></div>`;
+  const openHead = (p) => `<div class="r6 hd open"><div class="body">${ic(p.ic)}<div class="txt"><div class="l1"><span class="nm hn6">${p.name}</span><span></span>${sl('⌄', true)}</div></div></div></div>`;
+  // A folded heading: the parent's two lines, its › on line 1 in the column; no ring, no "1 over" (owner, 27 Nov 2026).
+  function folded(p) {
+    const top = p.outer ? p.kids.slice(0, p.outer) : p.kids;
+    const spent = top.reduce((t, k) => t + k.spent, 0), cap = top.reduce((t, k) => t + k.cap, 0);
+    return `<div class="r6 hd"><div class="body">${ic(p.ic)}<div class="txt"><div class="l1"><span class="nm">${p.name}</span><span class="fg">${figOf(spent, cap)}</span>${sl('›', true)}</div><div class="l2"><span>Spent ${f(spent)}</span><span>${pct(spent, cap)}% of ${f(cap)}</span>${sl()}</div></div></div></div>`;
+  }
+  // The figures' right edge: group width 334 − 12 padding − 22 column − 8 gap.
+  const edge = '<span class="edge6" style="left:292px"></span>';
+  const list = (open) => tree.map((p) => (open(p) ? openHead(p) + p.kids.map(kid).join('') : folded(p))).join('');
+  const phone = (open) => `<div class="phone" style="padding-bottom:18px"><slot data-t="markTop"></slot><div class="g6">${edge}${list(open)}</div></div>`;
+  const col = (cap, note, body) => `<div><p class="cap">${cap}</p><p class="note">${note}</p>${body}</div>`;
+  document.getElementById('six1').innerHTML = [
+    col('<span class="n">2a</span>All open <span class="pick">(the proposal)</span>', 'Every budget row reads as one line: name, figure, ring. Spent and its share under it in one grey style. Headings: grey name and ⌄ in the same column.', phone(() => true)),
+    col('<span class="n">2b</span>All folded', 'Each heading: the parent\'s own two lines and its ›, nothing else. Transport is over as a whole: "−200.000", same ink.', phone(() => false)),
+    col('<span class="n">2c</span>Food &amp; beverage open, three folded', 'The open heading is a plain name and ⌄; its three rows carry the rings. The folded headings carry no ring. Folded and open figures end on the same edge.', phone((p) => p.name === 'Food & beverage')),
+  ].join('');
+})();
+(() => {
+  const IC = { home:['🏠','#e3f4e8'], food:['🍴','#fdeee6'], car:['🚗','#e8f0fe'], care:['✨','#f6e6fb'] };
+  const ic = (k) => `<span class="ic" style="background:${IC[k][1]}">${IC[k][0]}</span>`;
+  const figOf = (spent, cap) => (cap - spent < 0 ? `−${f(spent - cap)}` : f(cap - spent));
+  const pct = (spent, cap) => Math.round((spent / cap) * 100);
+  const sl = (inner = '', tog = false) => `<span class="sl${tog ? ' tog6' : ''}">${inner}</span>`;
+  const chev = '<span style="color:#c6c6c8;font-size:17px">›</span>';
+  const heading = (k, name, open = true) => `<div class="r6 hd open"><div class="body">${ic(k)}<div class="txt"><div class="l1"><span class="nm hn6">${name}</span><span></span>${sl(open ? '⌄' : '›', true)}</div></div></div></div>`;
+  const lines = (name, spent, cap, mark, cls = '') => `<div class="l1"><span class="nm ${cls}">${name}</span><span class="fg">${figOf(spent, cap)}</span>${mark}</div><div class="l2"><span>Spent ${f(spent)}</span><span>${pct(spent, cap)}% of ${f(cap)}</span>${sl()}</div>`;
+  const kid = (name, spent, cap, extra = '') => `<div class="r6 kid ${extra}"><div class="body"><div class="txt">${lines(name, spent, cap, sl(chev))}</div></div></div>`;
+  // A row with the parent's icon: a parent with its own budget, a folded parent, or a budget with nothing under it.
+  const own = (k, name, spent, cap, mark, extra = '', fold = false) => `<div class="r6 ${extra}" style="position:relative"><div class="body">${ic(k)}<div class="txt">${lines(name, spent, cap, mark)}</div></div>${fold ? '<span style="position:absolute;right:2px;top:4px;bottom:4px;width:36px;border:2px dashed #ff9500;border-radius:8px"></span>' : ''}</div>`;
+  const household = heading('home', 'Household') + kid('Groceries', 1250000, 5000000);
+  const transport = heading('car', 'Transportation') + kid('Fuel cost', 1700000, 1500000);
+  const care = own('care', 'Personal care', 0, 400000, sl(chev));
+  const phone = (rows, top = 's3Top') => `<div class="phone" style="padding-bottom:18px"><slot data-t="${top}"></slot><div class="g6">${rows}</div></div>`;
+  const col = (cap, note, body) => `<div><p class="cap">${cap}</p><p class="note">${note}</p>${body}</div>`;
+  const shot = (src) => `<div class="shot" style="width:360px;height:905px;border-radius:30px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.14)"><img src="${src}" alt="As built" style="display:block;width:360px"></div>`;
+  // (a) the own row renamed; (b) the parent's row is the heading.
+  const foodA = heading('food', 'Food &amp; beverage') + `<div class="r6 kid newr"><div class="body"><div class="txt">${lines('All of Food &amp; beverage', 1000000, 2000000, sl(chev))}</div></div></div>` + kid('Cafe &amp; dessert', 350000, 300000);
+  const foodB = own('food', 'Food &amp; beverage', 1000000, 2000000, sl('⌄', true), 'newr', true) + kid('Cafe &amp; dessert', 350000, 300000);
+  const foodFolded = own('food', 'Food &amp; beverage', 1000000, 2000000, sl('›', true));
+  const transportFolded = own('car', 'Transportation', 1700000, 1500000, sl('›', true));
+  document.getElementById('s3open').innerHTML = [
+    col('<span class="n">3c</span>As built: the name twice (real capture)', 'A grey heading "Food &amp; beverage", then a row "Food &amp; beverage" with the parent\'s own budget, then Cafe &amp; dessert. (The Essential box above the list is as built.)', shot('2026-11-27-budget-tree-b-shots/c-as-built-all-open.png')),
+    col('<span class="n">3a</span>Rename the own row', 'The heading stays; the parent\'s own row reads "All of Food &amp; beverage". Still two lines for one parent before its sub-budget.', phone(household + foodA + transport + care)),
+    col('<span class="n">3b</span>The parent\'s row is the heading <span class="pick">(my pick)</span>', 'No grey heading for Food &amp; beverage: its own budget row, with its icon, is the heading. The name and figures open its budget sheet; the column on the right (dashed; a 44 px tap area) folds Cafe &amp; dessert away. Household and Transportation have no budget of their own, so they keep the grey heading.', phone(household + foodB + transport + care)),
+  ].join('');
+  document.getElementById('s3fold').innerHTML = [
+    col('<span class="n">3c</span>As built, Food &amp; beverage and Transportation folded (real capture)', 'Folded, the parent shows its own figure only.', shot('2026-11-27-budget-tree-b-shots/c-as-built-folded.png')),
+    col('<span class="n">3a / 3b</span>Folded: the same in all three', 'Food &amp; beverage folded reads its own budget: 1.000.000, 50% of 2.000.000. Transportation (no own budget) reads its sub-budgets: −200.000. A tap on the › opens the fold again.', phone(household + foodFolded + transportFolded + care)),
+    col('<span class="n">3e</span>(b) on the Plan tab', 'The same shape: Food &amp; beverage is its own row, "2.000.000 a month · Covers everything under it", with the fold column on its right; Cafe &amp; dessert under it.', phone(
+      heading('home', 'Household') + `<div class="r6 kid"><div class="body"><div class="txt"><div class="l1"><span class="nm">Groceries</span><span class="fg">5.000.000</span>${sl(chev)}</div><div class="l2"><span></span><span>a month</span>${sl()}</div></div></div></div>`
+      + `<div class="r6 newr" style="position:relative"><div class="body">${ic('food')}<div class="txt"><div class="l1"><span class="nm">Food &amp; beverage</span><span class="fg">2.000.000</span>${sl('⌄', true)}</div><div class="l2"><span>Covers everything under it</span><span>a month</span>${sl()}</div></div></div><span style="position:absolute;right:2px;top:4px;bottom:4px;width:36px;border:2px dashed #ff9500;border-radius:8px"></span></div>`
+      + `<div class="r6 kid"><div class="body"><div class="txt"><div class="l1"><span class="nm">Cafe &amp; dessert</span><span class="fg">300.000</span>${sl(chev)}</div><div class="l2"><span></span><span>a month</span>${sl()}</div></div></div></div>`
+      + heading('car', 'Transportation') + `<div class="r6 kid"><div class="body"><div class="txt"><div class="l1"><span class="nm">Fuel cost</span><span class="fg">1.500.000</span>${sl(chev)}</div><div class="l2"><span></span><span>a month</span>${sl()}</div></div></div></div>`
+      + `<div class="r6"><div class="body">${ic('care')}<div class="txt"><div class="l1"><span class="nm">Personal care</span><span class="fg">400.000</span>${sl(chev)}</div><div class="l2"><span></span><span>a month</span>${sl()}</div></div></div></div>`, 's3Plan')),
+  ].join('');
+})();
+for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
+</script>
+</body></html>

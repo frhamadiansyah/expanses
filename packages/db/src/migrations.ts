@@ -135,6 +135,7 @@ import foodBeverageName from '../migrations/0134_food_beverage_name.sql?raw';
 import billWeekStops from '../migrations/0135_bill_week_stops.sql?raw';
 import untilPayday from '../migrations/0136_until_payday.sql?raw';
 import paydayPotSource from '../migrations/0137_payday_pot_source.sql?raw';
+import budgetAmounts from '../migrations/0138_budget_amounts.sql?raw';
 import type { Database } from './database';
 import { dropSelfTriggers, installSelfCapture, selfCaptureOn } from './self/triggers';
 
@@ -281,6 +282,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 135, name: 'bill_week_stops', sql: billWeekStops },
   { version: 136, name: 'until_payday', sql: untilPayday },
   { version: 137, name: 'payday_pot_source', sql: paydayPotSource },
+  { version: 138, name: 'budget_amounts', sql: budgetAmounts },
 ];
 
 /** The highest version this build of the app knows how to produce. */

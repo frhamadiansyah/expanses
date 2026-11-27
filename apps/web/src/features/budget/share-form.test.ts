@@ -1,10 +1,11 @@
 import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
+import { withAmounts } from './test-rows';
 import { dependantsOf, keptWarning, shareBaseOf, toAmount, toPercent } from './share-form';
 
 const line = (id: string, name: string, capMinor: number | null, children: BudgetLine[] = []): BudgetLine => ({ id, name, ownMinor: 0, totalMinor: 0, capMinor, overMinor: 0, children });
-const stored = (categoryAccountId: string, planMinor: number, amountMinor: number, share: BudgetRow['share']): BudgetRow => ({
+const stored = (categoryAccountId: string, planMinor: number, amountMinor: number, share: BudgetRow['share']): BudgetRow => withAmounts({
   id: `b-${categoryAccountId}`,
   categoryAccountId,
   planMinor,
