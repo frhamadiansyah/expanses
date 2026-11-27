@@ -256,7 +256,8 @@ export const countsEachMonth = (plan: { countMode: InstalmentCountMode }) => pla
 
 /**
  * An investment's plan (TF 139): tied to a buy (a bond, a stock, a fund bought with the card), or with no purchase and
- * Investment chosen — kept as At purchase. Its instalments are saving, never spending: money put away a month at a time.
+ * Investment chosen — kept as At purchase. Its instalments pay back the card: debt payments, never spending, never put
+ * away again — the buy was put away once, on its day (owner, 28 Nov 2026).
  */
 export const isInvestmentPlan = (plan: { countMode: InstalmentCountMode; transactionId: string | null; linkedToTrade?: boolean }) =>
   plan.countMode === 'at_purchase' && (plan.linkedToTrade === true || plan.transactionId === null);

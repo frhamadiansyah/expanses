@@ -33,6 +33,9 @@ import {
   type TransactionView,
   uncategorisedCategory,
   cardCashbackCategory,
+  type ChargeRef,
+  recordBuyFromDraft,
+  replaceExpenseWithBuy,
 } from '@expanses/db';
 import { ArrowDownLeft, ArrowUpRight, Check, CreditCard, Hash, Home, Landmark, Plane, Tag, Target, User } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -100,6 +103,7 @@ import { heldForm, releaseForm } from './receipt-split-hold';
 import { applyReceipt, filledLine, type ReceiptFilled, readReceiptPhoto, recognizeEach } from './receipt-fill';
 import { CARD_CASHBACK_CHOICE, cardCashbackOffered, withCardCashback, withoutStrayCashback, autoCategoryOutOfSet, categoryFromNote, categoryLater, type CategorySource, initialCategorySource, currencyChoosable, currencyFlag, isRefund, withCategoryLater, detailsToggleLabel, duplicateDraft, emptyForm, type CardSeed, type ExtraRow, type FormDraft, type FormMode, formFromTransaction, formToMemory, formToPost, isExpenseTopUp, eventForMode, memberTransferOf, topUpWallets, typedCurrency, ownTransferAccountId, rateDateFor, receivedField, sayPaidWithError, seeded, sharedPaymentOf, transferFigure } from './tx-form';
 import { ratesForSave, submitTrade } from './tx-save';
+import { backFromBuy, type BeforeBuy, buyableExpense, chargeParam } from './charge-buy';
 
 /** Stands in for Uncategorised while the ✓ asks whether the form would post; Save files under the real one. */
 const CATEGORY_LATER = '\u0000category-later';
@@ -115,9 +119,9 @@ export { dayLabel, stepDay } from './CardRows';
 /**
  * What a caller finishing something already half-read hands the card — Review, opening a captured draft. The card
  * stays an add: the fields start from `prefill` instead of empty, and Save is the caller's (`onSubmit`) because a
- * draft is confirmed rather than posted. A capture is recorded as an expense, income or a transfer only, so the
- * card offers nothing a draft cannot carry: no Buy / sell tab, no workspace switch, no split, no With, no partner's
- * items.
+ * draft is confirmed rather than posted. A capture is recorded as an expense, income or a transfer — or, money out,
+ * as a buy (`buyFrom`) — so the card offers nothing a draft cannot carry: no Sell, no workspace switch, no split, no
+ * With, no partner's items.
  */
 export interface CardFinish {
   /** The form's fields, spread over an empty form. */
@@ -144,6 +148,11 @@ export interface CardFinish {
    * no transfer fee, no set-aside question — so nothing is typed that the row would drop.
    */
   rowOnly?: boolean;
+  /**
+   * A captured charge still to review (owner, 28 Nov 2026): the tabs gain Buy, and a buy is recorded for the draft
+   * itself (`recordBuyFromDraft`) — the capture's record — rather than handed to `onSubmit`.
+   */
+  buyFrom?: { draftId: string };
   /** Drawn above the card's tabs: what the form was filled from. */
   header?: ReactNode;
   /** Drawn under Add more details. */
@@ -715,6 +724,15 @@ function CardBody({
   // the workspace it is moved to, its fee and a withdrawal's or top-up's other half going with it; a purchase split
   // across workspaces keeps its parts where they are (its Split changes a part's category instead). A transfer to a
   // goal or between partners keeps its own screen (`accountsLocked`, the goal's own door).
+  /*
+   * Buy in Review (owner, 28 Nov 2026): a captured charge, or an expense already recorded, that was a bond, a stock or a
+   * fund bought — recorded as the buy itself, once. Never on a new transaction: buying starts from Net worth.
+   */
+  const chargeRef: ChargeRef | null = finish?.buyFrom
+    ? { draftId: finish.buyFrom.draftId }
+    : initial && !finish && !fixedMode && !paysPurchases && !payCard && !followUp && buyableExpense(initial)
+      ? { transactionId: initial.id }
+      : null;
   const canMove = !!initial && !finish && !accountsLocked && (draft.mode === 'expense' || draft.mode === 'income' || (draft.mode === 'transfer' && !draft.goalId)) && allBooks.length > 1 && !initial.splitBooks;
 
   /*
@@ -764,6 +782,20 @@ function CardBody({
           await invalidate();
         }
         if (!followUp) onDone();
+        return;
+      }
+      if (chargeRef && draft.mode === 'trade') {
+        // The charge becomes the buy: one record, the capture's ref and its draft following it.
+        const post = formToPost(draft, accounts);
+        if (post.kind !== 'trade') return;
+        await submitTrade({
+          database, ws, input: post.input, holdingCurrency: purchaseCurrency, cashCurrency: purchaseCashCurrency,
+          needsRate, manualRate: draft.manualRate, resolveRates, onMissing: askRate, where: 'Add more details',
+          setAside: setAside.choice,
+          record: (input) => ('draftId' in chargeRef ? recordBuyFromDraft(database, ws, chargeRef.draftId, input) : replaceExpenseWithBuy(database, ws, chargeRef.transactionId, input)),
+        });
+        await invalidate();
+        onDone();
         return;
       }
       if (finish) {
@@ -1071,6 +1103,8 @@ function CardBody({
       if (draft.mode === 'transfer' && draft.partner) memberTransferOf(draft, accounts, '', '');
       // A category left for later is answered at Save (Uncategorised); a capture's draft still needs its own.
       else formToPost(withTopUps(finish && !finish.categoryLater ? draft : withCategoryLater(draft, CATEGORY_LATER)), accounts);
+      // A charge's buy is the trade's to check: the draft's own rules are for an expense, income or transfer.
+      if (chargeRef && draft.mode === 'trade') return true;
       return (finish?.canSubmit?.(draft) ?? true) && !finish?.refusal?.(draft);
     } catch {
       return false;
@@ -1130,7 +1164,11 @@ function CardBody({
     { key: 'income', label: 'Income' },
     { key: 'transfer', label: 'Transfer' },
     // Buy / sell is not a tab any more (owner, 24 Oct): it opens from Net worth's corner, as `mode: 'trade'` with its own Buy and Sell tabs.
+    // Buy is one again on a charge under review (owner, 28 Nov 2026): the charge was the buy.
+    ...(chargeRef ? [{ key: 'trade', label: 'Buy' }] : []),
   ];
+  // What the tab held when a charge's Buy was chosen, given back when the form leaves Buy for it.
+  const beforeBuy = useRef<BeforeBuy | null>(null);
   const chooseMode = (value: FormMode) => {
     if (value === draft.mode) return;
     if (value !== 'trade') {
@@ -1142,10 +1180,14 @@ function CardBody({
       // A new transaction starts its guessing again on another tab; one that already exists never guesses.
       if (!prefilled) categorySource.current = null;
       // A shared event holds spending only: another tab leaves it, and the form is the plain one again.
+      // Back from a charge's Buy to the tab it left: its category, split and event as they were.
+      const back = draft.mode === 'trade' ? backFromBuy(beforeBuy.current, value) : null;
+      if (back) return set({ mode: value, ...flag, ...back });
       const eventId = sharedView ? '' : eventForMode(draft.eventId, value, !!eventChip && !draft.editing && draft.eventId === eventChip.eventId);
       return set({ mode: value, categoryId: '', splits: [], ...flag, eventId });
     }
-    startTrade();
+    if (chargeRef) startBuyFromCharge();
+    else startTrade();
   };
   /*
    * The Event row's pick, from Add more details or from the shared event in the Workspace row's place. A shared event
@@ -1194,6 +1236,21 @@ function CardBody({
         : { mode: kind, accountId: '', lotSize: null, useLots: false },
     );
   };
+  /** A charge's Buy: paid with the charge's account, its figure and its day; the holding is chosen by hand. */
+  function startBuyFromCharge() {
+    if (draft.mode !== 'trade') beforeBuy.current = { mode: draft.mode, categoryId: draft.categoryId, splits: draft.splits, eventId: draft.eventId };
+    const moneyId = draft.mode === 'expense' ? draft.moneyId : purchase.moneyId || draft.moneyId;
+    set({
+      mode: 'trade',
+      purchase: {
+        ...emptyPurchaseDraft(purchase.accountId, moneyId, draft.occurredOn),
+        amount: draft.amount,
+        moneyIsCard: byId.get(moneyId)?.subtype === 'credit_card',
+        ...(purchase.accountId ? { lotSize: purchase.lotSize, useLots: purchase.useLots, units: purchase.units, lots: purchase.lots } : {}),
+      },
+      eventId: '',
+    });
+  }
   /** The trade rows, opened with no holding chosen: Buy or Sell first, then the holding, both by hand. */
   function startTrade() {
     if (!choices.buys[0]) return;
@@ -1834,7 +1891,18 @@ function CardBody({
              the holding's page — so there is no second trade to make here (owner's mockup, panel 4). */
           // Never while editing a saved buy: that trade is already of a holding, and leaving would drop the edit.
           // The account Paid with already names goes with it, so the new holding's purchase starts paid with it.
-          onNew={purchase.mode === 'buy' && !initial ? () => void navigate({ to: '/net-worth/assets/new', search: { from: 'trade', ...(purchase.moneyId ? { pay: purchase.moneyId } : {}) } }) : undefined}
+          // A charge's Buy takes the charge along: Add asset records the buy, and the charge takes it as its record.
+          onNew={
+            chargeRef && purchase.mode === 'buy'
+              ? () =>
+                  void navigate({
+                    to: '/net-worth/assets/new',
+                    search: { from: 'trade', ...(purchase.moneyId ? { pay: purchase.moneyId } : {}), charge: chargeParam(chargeRef), cost: purchase.amount, on: purchase.occurredOn },
+                  })
+              : purchase.mode === 'buy' && !initial
+                ? () => void navigate({ to: '/net-worth/assets/new', search: { from: 'trade', ...(purchase.moneyId ? { pay: purchase.moneyId } : {}) } })
+                : undefined
+          }
           onClose={() => setSheet(null)}
         />
       )}

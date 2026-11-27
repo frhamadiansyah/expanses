@@ -1,5 +1,5 @@
 import { formatMinor, formatUnits, isoDate, tradeRateNeeds } from '@expanses/core';
-import { type AccountRow, addHolding, type RecordTradeInput } from '@expanses/db';
+import { type AccountRow, addHolding, type ChargeRef, type RecordTradeInput } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
@@ -38,7 +38,7 @@ function CostInBase({ input, holdingCurrency, cashCurrency, occurredOn }: { inpu
   );
 }
 
-export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker }: {
+export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker, charge }: {
   /** The share chosen, or null before one is: every row is there from the start, and the ✓ waits for it. */
   picked: Picked | null;
   /** `brokerChoices(accounts)`: fund accounts that are not pockets. */
@@ -49,6 +49,8 @@ export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker }:
   onConfirm: (confirm: FormConfirm | null) => void;
   /** Its first row opens the search again, to pick another ticker. */
   onTicker: () => void;
+  /** A charge this buy is the record of: Paid with and the day start as the charge's, and the save writes both at once. */
+  charge?: { ref: ChargeRef; cashAccountId: string; on?: string };
 }) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
@@ -62,7 +64,11 @@ export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker }:
    * broker's cash unless another account or a card is picked, as Trade's Buy does; dated before that account was added,
    * its icon wears the ✓ and its balance stays; "Not recorded", no account pays.
    */
-  const [draft, setDraft] = useState<HoldingDraft>(() => ({ ...emptyHoldingDraft(today, security.currency), brokerChoice: brokers[0]?.id ?? NEW_BROKER }));
+  const [draft, setDraft] = useState<HoldingDraft>(() => {
+    const start = { ...emptyHoldingDraft(today, security.currency), brokerChoice: brokers[0]?.id ?? NEW_BROKER };
+    if (!charge?.cashAccountId) return start;
+    return { ...start, purchases: [{ ...emptyHoldingPurchase(charge.on ?? today, charge.cashAccountId) }] };
+  });
   // The first broker is the one chosen until the owner picks another — also when the accounts load after the form opens.
   const [brokerTouched, setBrokerTouched] = useState(false);
   const firstBroker = brokers[0]?.id;
@@ -140,7 +146,7 @@ export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker }:
       // Oldest first, as a holding's buys are kept.
       buys.sort((a, b) => (a.occurredOn < b.occurredOn ? -1 : a.occurredOn > b.occurredOn ? 1 : 0));
       const [first = null, ...more] = buys;
-      const result = await addHolding(database, ws, { security: planned.security, broker: planned.broker, buy: first, moreBuys: more });
+      const result = await addHolding(database, ws, { security: planned.security, broker: planned.broker, buy: first, moreBuys: more, charge: charge ? { ref: charge.ref, cashAccountId: charge.cashAccountId } : null });
       await invalidate();
       await navigate({ to: '/net-worth/investments/security/$securityId', params: { securityId: result.securityId } });
     } catch (e) {

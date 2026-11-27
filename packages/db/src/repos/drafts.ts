@@ -100,7 +100,7 @@ export interface NewDraft {
 }
 
 /** How long a captured payload is kept after the draft is resolved. */
-const RAW_RETENTION_DAYS = 90;
+export const RAW_RETENTION_DAYS = 90;
 
 const addDays = (isoDate: string, days: number) => {
   const date = new Date(`${isoDate}T00:00:00Z`);

@@ -18,7 +18,7 @@ const shortDate = (iso: string) => {
 /**
  * Turn into instalments (owner, 16 Nov 2026, option A): from the purchase itself, only what the bank decided — the months,
  * the month it is first billed, the interest. Everything else is the purchase's, and the plan always counts Each month,
- * tied to it (an investment buy At purchase: saving). Saved through the plans' own door, so a purchase in a
+ * tied to it (an investment buy At purchase: paying back the card). Saved through the plans' own door, so a purchase in a
  * shared workspace goes out with its spread.
  */
 export function TurnIntoSheet({
@@ -31,7 +31,7 @@ export function TurnIntoSheet({
   purchase: { transactionId: string; description: string; occurredOn: string; amountMinor: number };
   card: { accountId: string; name: string };
   currency: string;
-  /** An investment bought with the card (TF 139): its plan counts At purchase, each instalment a card repayment. */
+  /** An investment bought with the card: its plan counts At purchase, each instalment paying back the card. */
   investment?: boolean;
   onClose: () => void;
 }) {
@@ -64,11 +64,14 @@ export function TurnIntoSheet({
   }
 
   return (
-    <Sheet grouped title="Turn into instalments" onClose={onClose}>
+    // A buy's sheet asks only the months, the figure and the first month billed (owner, 28 Nov 2026): one buy, one plan.
+    <Sheet grouped title={investment ? 'Instalments' : 'Turn into instalments'} onClose={onClose}>
       <form ref={formEl} onSubmit={save} data-testid="turn-into-sheet">
-        <InsetGroup>
-          <InsetRow title={purchase.description} subtitle={`${card.name} · ${shortDate(purchase.occurredOn)}`} value={formatMinor(purchase.amountMinor, currency)} valueTone="ink" chevron={false} />
-        </InsetGroup>
+        {!investment && (
+          <InsetGroup>
+            <InsetRow title={purchase.description} subtitle={`${card.name} · ${shortDate(purchase.occurredOn)}`} value={formatMinor(purchase.amountMinor, currency)} valueTone="ink" chevron={false} />
+          </InsetGroup>
+        )}
         <InsetGroup header="Months" footer={turnFooter(purchase.amountMinor, months, shown.firstBilledMonth, statementDay, currency, investment)}>
           <div className="relative" style={{ padding: `8px ${ROW_PAD_X}px` }}>
             <SegmentedControl
@@ -82,7 +85,7 @@ export function TurnIntoSheet({
           {shown.months === 'other' && <TextRow label="How many" value={shown.other} inputMode="numeric" onChange={(e) => patch({ other: e.target.value })} placeholder="Months" />}
           <ReadOnlyRow label="Each month" value={months ? formatMinor(eachMonthOf(purchase.amountMinor, months), currency) : '—'} />
           <TextRow label="First billed" type="month" value={shown.firstBilledMonth} onChange={(e) => patch({ firstBilledMonth: e.target.value })} />
-          <TextRow label="Interest" suffix="%" value={shown.interest} inputMode="decimal" onChange={(e) => patch({ interest: e.target.value })} />
+          {!investment && <TextRow label="Interest" suffix="%" value={shown.interest} inputMode="decimal" onChange={(e) => patch({ interest: e.target.value })} />}
         </InsetGroup>
         <ErrorBox error={error} />
         <input type="submit" hidden disabled={busy || !input} />

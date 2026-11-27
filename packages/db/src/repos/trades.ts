@@ -29,7 +29,7 @@ import {
 } from '@expanses/core';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
-import type { Database, Db } from '../database';
+import type { Database, Db, Tx } from '../database';
 import { accounts, entries, transactions } from '../schema';
 import { investmentTrades } from '../schema-assets';
 import { goalDraws, goals } from '../schema-goals';
@@ -37,7 +37,7 @@ import { AssetError, assertAccountInWorkspace } from './assets';
 import { adjustSetAsideTx, carryable, lowerSetAsideTx, type SetAsideChoice, setAsideChoiceOfTx, setAsideTablesExist, stillPromisedTx, withSavedStage } from './set-aside-tx';
 import { categoryIdsByKeyTx } from './categories';
 import { systemAccountId } from './accounts';
-import { postTransactionTx, voidTransactionTx } from './ledger';
+import { postTransactionTx, replaceTransactionTx, type TransactionSource, voidTransactionTx } from './ledger';
 import { byMoneyHistoryTx, isByMoneyTx, setTradeBasisTx, tradeBasesTx } from './by-money';
 import { goalPartsByTradeTx, markTradeGoalsDirtyTx, writeGoalPartsTx } from './goal-parts';
 
@@ -369,6 +369,15 @@ export async function recalculateSells(
   return changed;
 }
 
+/** Where a trade's ledger transaction comes from, when it is not written afresh: see `writeTradeTx`. */
+export interface TradeFrom {
+  /** A captured draft's ref and channel, carried onto the trade's transaction. */
+  externalRef?: string | null;
+  source?: TransactionSource;
+  /** An expense the buy takes the place of: replaced, never posted beside it. */
+  replacesTransactionId?: string;
+}
+
 /** Writes a trade and its ledger transaction inside an open database transaction. */
 /**
  * `saved` is an edit's original answer (replaceTrade): kept when `input.setAside` is undefined and it still pays from the
@@ -381,6 +390,7 @@ export async function writeTradeTx(
   replacesTradeId: string | null,
   saved: SetAsideChoice | null = null,
   savedLowerings: readonly SavedLowering[] = [],
+  from: TradeFrom = {},
 ): Promise<TradeResult> {
   await assertAccountInWorkspace(tx, ws, input.accountId, 'Asset');
   if (input.cashAccountId) await assertAccountInWorkspace(tx, ws, input.cashAccountId, 'Cash account');
@@ -419,19 +429,27 @@ export async function writeTradeTx(
       ? { ...line, spendCategoryId: input.spendCategoryId }
       : line,
   );
-  const transactionId = lines.length
-    ? await postTransactionTx(tx, ws, {
-        occurredOn: input.occurredOn,
-        description: tradeDescription(tradeInput, holdingName),
-        lines,
-        ratesToBase: input.ratesToBase,
-        mcc: input.mcc ?? null,
-        // A trade carries the two facts §4 scopes to "always", the same way every other way in does.
-        excludedFromReport: input.excludedFromReport,
-        photoIds: input.photoIds,
-        setAside: withSavedStage(input.setAside !== undefined ? input.setAside : saved && carryable(saved, lines) ? saved : null, saved),
-      })
-    : null;
+  const posting = {
+    occurredOn: input.occurredOn,
+    description: tradeDescription(tradeInput, holdingName),
+    lines,
+    ratesToBase: input.ratesToBase,
+    mcc: input.mcc ?? null,
+    // A trade carries the two facts §4 scopes to "always", the same way every other way in does.
+    excludedFromReport: input.excludedFromReport,
+    photoIds: input.photoIds,
+    setAside: withSavedStage(input.setAside !== undefined ? input.setAside : saved && carryable(saved, lines) ? saved : null, saved),
+  };
+  /*
+   * A charge recorded as this buy (owner, 28 Nov 2026): a captured draft's posting keeps the capture's ref, so the same
+   * message is never offered again; an expense turned into the buy is replaced by it, so everything about the same money
+   * (its ref, card postings, pictures, its instalment plan) follows, as any edit carries it.
+   */
+  const transactionId = !lines.length
+    ? null
+    : from.replacesTransactionId
+      ? await replaceTransactionTx(tx as Tx, ws, from.replacesTransactionId, posting)
+      : await postTransactionTx(tx, ws, { ...posting, ...(from.externalRef ? { externalRef: from.externalRef } : {}), ...(from.source ? { source: from.source } : {}) });
   const id = uuidv7();
   await tx.insert(investmentTrades).values({
     id,

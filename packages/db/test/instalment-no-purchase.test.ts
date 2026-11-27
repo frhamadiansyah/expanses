@@ -102,12 +102,12 @@ describe('a plan with no purchase (owner’s case)', () => {
     ]);
   });
 
-  it('Investment (At purchase): no spending; each instalment owed is put away, never a debt payment', async () => {
+  it('Investment (At purchase): no spending; each instalment owed pays back the card — a debt payment, never put away', async () => {
     const o = await owner('at_purchase');
     expect((await categoryTotalsIn(o.database, o.ws, 'expense', '2026-10-01', '2027-02-28')).rows).toEqual([]);
     const flows = await periodFlows(o.database, o.ws, { from: '2025-03-01', to: '2027-02-28' });
-    expect(flows.putAwayMinor).toBe(4_000_000);
-    expect(flows.debtPaymentsMinor).toBe(0);
+    expect(flows.putAwayMinor).toBe(0);
+    expect(flows.debtPaymentsMinor).toBe(4_000_000);
   });
 
   it('Each month: spending from the first instalment owed, never before, never a debt payment', async () => {

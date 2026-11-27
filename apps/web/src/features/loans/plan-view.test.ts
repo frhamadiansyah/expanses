@@ -32,7 +32,7 @@ describe('countingLine (the app decides how a plan counts, TF 139)', () => {
   });
 
   it('an investment is saving, not spending', () => {
-    expect(rp(countingLine({ investment: true, monthlyMinor: 1_000_000, transactionId: 'buy' }, schedule, 'IDR'))).toBe('Investment: Rp 1.000.000 a month counts as saving, not spending.');
+    expect(rp(countingLine({ investment: true, monthlyMinor: 1_000_000, transactionId: 'buy' }, schedule, 'IDR'))).toBe('Rp 1.000.000 a month pays back the card.');
   });
 });
 

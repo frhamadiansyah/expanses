@@ -9,6 +9,7 @@ import { markAccountDirtyTx } from '../sync/capture';
 import { createAccountTx, renameAccountTx } from './accounts';
 import { AssetError, saveAssetProfileTx } from './assets';
 import { activeTrades, type RecordTradeInput, type TradeResult, writeTradeTx } from './trades';
+import { afterChargeBuy, type ChargeRef, chargedBuyIndex, chargeFactsOf, prepareChargeBuyTx } from './buy-from-charge';
 
 /**
  * Whether migration 0051 has run. Every read and write of the three tables asks first, so a database stopped at an
@@ -379,6 +380,8 @@ export interface AddHoldingInput {
   buy: Omit<RecordTradeInput, 'accountId' | 'kind'> | null;
   /** Further purchases typed on the same form ("Add another purchase"), each recorded on the holding after `buy`. */
   moreBuys?: readonly Omit<RecordTradeInput, 'accountId' | 'kind'>[];
+  /** A charge under review being this buy (Review's New investment): written as its record in the same transaction. */
+  charge?: { ref: ChargeRef; cashAccountId: string } | null;
 }
 
 export interface AddHoldingResult {
@@ -447,9 +450,14 @@ export function openBroker(database: Database, ws: WorkspaceContext, broker: { n
  * Record the security, open the broker, open and link the holding, record the buy — all or nothing (spec §7.5). The buy
  * goes through `writeTradeTx` untouched, so its `goalId` and `setAside` answer post exactly as `recordTrade`'s do.
  */
-export function addHolding(database: Database, ws: WorkspaceContext, input: AddHoldingInput): Promise<AddHoldingResult> {
-  return database.transaction(async (tx) => {
+export async function addHolding(database: Database, ws: WorkspaceContext, input: AddHoldingInput): Promise<AddHoldingResult> {
+  const buys = [...(input.buy ? [input.buy] : []), ...(input.moreBuys ?? [])];
+  const charged = input.charge ? chargedBuyIndex(buys, input.charge.cashAccountId) : -1;
+  const facts = input.charge ? await chargeFactsOf(database, input.charge.ref) : null;
+  const added = await database.transaction(async (tx) => {
     await requireTables(tx);
+    // Every refusal of the charge's is asked before anything is written.
+    const charge = input.charge ? await prepareChargeBuyTx(tx, ws, input.charge.ref, input.charge.cashAccountId) : null;
     const security = 'id' in input.security ? await securityByIdTx(tx, ws, input.security.id) : await ensureSecurityTx(tx, ws, input.security);
 
     let brokerAccountId: string | null = null;
@@ -490,10 +498,16 @@ export function addHolding(database: Database, ws: WorkspaceContext, input: AddH
       await linkHoldingTx(tx, ws, { accountId: holding.id, securityId: security.id, brokerAccountId });
       accountId = holding.id;
     }
-    const trade = input.buy ? await writeTradeTx(tx, ws, { ...input.buy, accountId, kind: 'buy' }, null) : null;
-    for (const more of input.moreBuys ?? []) await writeTradeTx(tx, ws, { ...more, accountId, kind: 'buy' }, null);
-    return { accountId, securityId: security.id, brokerAccountId, created: existing === null, trade };
+    const written: TradeResult[] = [];
+    for (const [index, buy] of buys.entries()) {
+      const result = await writeTradeTx(tx, ws, { ...buy, accountId: accountId!, kind: 'buy' }, null, null, [], index === charged && charge ? charge.from : {});
+      if (index === charged && charge) await charge.finish(result.transactionId);
+      written.push(result);
+    }
+    return { accountId: accountId!, securityId: security.id, brokerAccountId, created: existing === null, trade: input.buy ? written[0]! : null };
   });
+  if (facts && input.charge) await afterChargeBuy(database, ws, facts, { occurredOn: buys[charged]!.occurredOn, accountIds: [added.accountId, input.charge.cashAccountId] });
+  return added;
 }
 
 /**

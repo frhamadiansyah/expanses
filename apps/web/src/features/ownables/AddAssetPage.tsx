@@ -1,5 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
+import { chargeOfParam } from '../transactions/charge-buy';
 import type { FormConfirm } from '../networth/AddAssetForm';
 import { AddAssetForm } from '../networth/AddAssetForm';
 import { handOverRows } from './catalogue-view';
@@ -18,9 +19,16 @@ export function AddAssetPage() {
   const [chosen, setChosen] = useState<string | null>(null);
   // The form says when it can save and how; the bar draws it as ✓.
   const [confirm, setConfirm] = useState<FormConfirm | null>(null);
+  /*
+   * From a charge's Buy (owner, 28 Nov 2026): the save writes the holding, its buy and the charge's record in one
+   * transaction (`openAsset`'s `charge`), so a refusal leaves the charge as it was and nothing beside it.
+   */
+  const charge = chargeOfParam(start.charge);
+  const chargeSearch = charge ? { charge: start.charge, ...(start.pay ? { pay: start.pay } : {}), ...(start.on ? { on: start.on } : {}), ...(start.from ? { from: start.from } : {}) } : {};
   async function leaveFor(at: PickerPlace | undefined) {
-    await navigate({ to: '/net-worth/assets/new', search: at ?? {}, replace: true });
-    await navigate({ to: '/net-worth/investments/new' });
+    // A charge goes with a listed share too: Add a holding writes its buy as the charge's record.
+    await navigate({ to: '/net-worth/assets/new', search: { ...(at ?? {}), ...chargeSearch, ...(charge && start.cost ? { cost: start.cost } : {}) }, replace: true });
+    await navigate({ to: '/net-worth/investments/new', search: chargeSearch });
   }
   return (
     <OwnablePicker
@@ -43,6 +51,9 @@ export function AddAssetPage() {
           key={chosen}
           itemId={chosen}
           payWith={start.pay}
+          payCost={charge ? start.cost : undefined}
+          payOn={charge ? start.on : undefined}
+          charge={charge ? { ref: charge, cashAccountId: start.pay ?? '' } : undefined}
           onDone={(accountId) =>
             void (start.from === 'trade' && accountId
               ? navigate({ to: '/net-worth/assets/$accountId', params: { accountId }, replace: true })

@@ -135,14 +135,14 @@ describe('a plan with no purchase in a category of its own (0122)', () => {
 });
 
 describe('instalments paid before the plan was added count nowhere', () => {
-  it('an investment plan with no purchase is put away only for what is owed', async () => {
+  it('an investment plan with no purchase is a debt payment only for what is owed', async () => {
     const c = await card('2025-10-01');
     await c.plan('Phone', 24_000_000, 24, '2024-05');
     const flows = await periodFlows(c.database, c.ws, { from: '2024-05-01', to: '2026-04-30' });
-    // Only instalments 18–24, billed from 18 Oct 2025; saving, never a debt payment.
-    expect(flows.putAwayMinor).toBe(7_000_000);
-    expect(flows.debtPaymentsMinor).toBe(0);
-    expect((await periodFlows(c.database, c.ws, { from: '2024-05-01', to: '2025-09-30' })).putAwayMinor).toBe(0);
+    // Only instalments 18–24, billed from 18 Oct 2025; paying back the card, never put away (owner, 28 Nov 2026).
+    expect(flows.debtPaymentsMinor).toBe(7_000_000);
+    expect(flows.putAwayMinor).toBe(0);
+    expect((await periodFlows(c.database, c.ws, { from: '2024-05-01', to: '2025-09-30' })).debtPaymentsMinor).toBe(0);
   });
 });
 

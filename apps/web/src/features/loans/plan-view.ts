@@ -4,7 +4,8 @@ import type { PlanInstalmentStatus } from '@expanses/db';
 /*
  * The app decides how a plan counts (owner, 16 Nov 2026, TF 139) — no choice on any screen:
  * - tied to a spending purchase: its instalments are spending, a month at a time, in the purchase's category;
- * - tied to an investment buy, or with no purchase and Investment chosen: saving, never spending;
+ * - tied to an investment buy, or with no purchase and Investment chosen: paying back the card (a debt payment), never
+ *   spending — the buy counted once, on its day (owner, 28 Nov 2026);
  * - with no purchase and a spending category (Uncategorised when none is chosen): spending in that category.
  * Kept as count_mode: Each month for spending, At purchase for an investment.
  */
@@ -22,7 +23,7 @@ function spanOf(schedule: readonly { statementOn: string }[], monthStart: number
 /**
  * How a plan counts, said in one plain line (its page, and its sheet's footer):
  * "Counts Rp 1.000.000 a month as Electronics spending, in each month from December to November 2027." or
- * "Investment: Rp 1.000.000 a month counts as saving, not spending." With no purchase, only what is still owed counts:
+ * "Rp 1.000.000 a month pays back the card." for an investment. With no purchase, only what is still owed counts:
  * the instalments after those paid (0124).
  */
 export function countingLine(
@@ -33,7 +34,7 @@ export function countingLine(
   opts: { categoryName?: string | null; paidSoFar?: number } = {},
 ): string {
   const monthly = formatMinor(plan.monthlyMinor, currency);
-  if (plan.investment) return `Investment: ${monthly} a month counts as saving, not spending.`;
+  if (plan.investment) return `${monthly} a month pays back the card.`;
   const counted = plan.transactionId ? schedule : schedule.filter((bill) => bill.number > (opts.paidSoFar ?? 0));
   if (counted.length === 0) return 'Every instalment is paid: nothing more counts as spending.';
   const span = spanOf(counted, monthStart);

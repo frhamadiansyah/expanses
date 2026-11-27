@@ -65,6 +65,59 @@ export async function autoLinkInstalmentPlans(database: Database, given: Workspa
   return report;
 }
 
+/** The device-local key the bond pass is remembered by, per workspace: its own, so it runs where the first pass already ran. */
+export const instalmentBuyLinkKey = (workspaceId: string) => `instalment-buy-link.v1.${workspaceId}`;
+
+/*
+ * A bond bought with the card, then a plan for it made from the card's Instalments ＋ with "Investment (not spending)"
+ * (owner, 28 Nov 2026): the plan has no purchase, so it posted its owed line beside the recorded buy — the card owing
+ * the bond twice, its statements billing the buy and each instalment. Once per workspace on this device, each such plan
+ * (no purchase, At purchase) is tied to the one buy recorded on the same card for its total, in its window
+ * (`matchPlanPurchase`), that no plan has yet. Tied, its owed line goes and the statements bill the instalments, not the
+ * buy. Nothing is deleted; a plan with no such buy, or with several, or a buy two plans would both take, is left as it is.
+ * Known and accepted (review, 28 Nov 2026): a plan cannot say whether its None was chosen on purpose or never set, so a
+ * bond plan the owner untied by hand is tied once here when its buy is on the card — the owner's one rule is one buy, one
+ * plan, and untied it would hold the bond twice on the card.
+ */
+export async function linkInvestmentPlansToBuys(database: Database, given: WorkspaceContext): Promise<AutoLinkReport | null> {
+  const ws = ownerScope(given);
+  if (!(await countModeColumnExists(database.db))) return null;
+  const key = instalmentBuyLinkKey(ws.workspaceId);
+  const [done] = await database.db.values<[string]>(sql`SELECT value FROM settings WHERE key = ${key}`);
+  if (done) return null;
+
+  const plans = (await listInstallments(database, ws)).filter((plan) => !plan.transactionId && plan.countMode === 'at_purchase');
+  const report: AutoLinkReport = { linked: 0, left: 0 };
+  const matches: { plan: (typeof plans)[number]; transactionId: string | null }[] = [];
+  const buys = new Map<string, Awaited<ReturnType<typeof cardStatementLines>>>();
+  for (const plan of plans) {
+    if (!buys.has(plan.cardAccountId)) buys.set(plan.cardAccountId, (await cardStatementLines(database, ws, plan.cardAccountId)).filter((line) => line.trade === true));
+    matches.push({ plan, transactionId: matchPlanPurchase(buys.get(plan.cardAccountId)!, plan) });
+  }
+  const claims = new Map<string, number>();
+  for (const { transactionId } of matches) if (transactionId) claims.set(transactionId, (claims.get(transactionId) ?? 0) + 1);
+
+  for (const { plan, transactionId } of matches) {
+    if (transactionId && claims.get(transactionId) === 1) {
+      await updateInstallment(database, ws, {
+        id: plan.id,
+        description: plan.description,
+        totalMinor: plan.totalMinor,
+        months: plan.months,
+        firstBilledMonth: plan.firstBilledMonth,
+        earnsPoints: plan.earnsPoints,
+        transactionId,
+        countMode: 'at_purchase',
+      });
+      report.linked += 1;
+    } else {
+      report.left += 1;
+    }
+  }
+  await database.db.run(sql`INSERT INTO settings (key, value) VALUES (${key}, ${JSON.stringify(report)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+  return report;
+}
+
 /** The device-local key the counting repair is remembered by, per workspace. */
 export const instalmentCountingKey = (workspaceId: string) => `instalment-counting.v1.${workspaceId}`;
 

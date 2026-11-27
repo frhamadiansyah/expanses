@@ -224,11 +224,11 @@ describe('the owner’s case: a card with nothing else, the plan added 17 Nov 20
     expect(flows.incomeMinor).toBe(0);
   });
 
-  it('Investment (At purchase): what is owed is put away, a month at a time', async () => {
+  it('Investment (At purchase): what is owed is a debt payment, a month at a time — paying back the card', async () => {
     const o = await owner({ countMode: 'at_purchase' });
     const flows = await periodFlows(o.database, o.ws, { from: '2025-03-01', to: '2027-02-28' });
-    expect(flows.putAwayMinor).toBe(4_000_000);
-    expect(flows.debtPaymentsMinor).toBe(0);
+    expect(flows.putAwayMinor).toBe(0);
+    expect(flows.debtPaymentsMinor).toBe(4_000_000);
   });
 });
 
