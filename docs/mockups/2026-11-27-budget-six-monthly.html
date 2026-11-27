@@ -126,6 +126,11 @@
   #billsD .kb6 { height:190px; background:#d1d3d9; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:8px; margin:0 -13px -20px; } #billsD .kb6 i { background:#fff; border-radius:6px; }
   #billsD .sumline { font-size:12.5px; color:var(--ink3); }
   #billsD .q2 { background:#fdecea; border:2px solid #c6301f; border-radius:14px; padding:10px 14px; font-size:14px; line-height:1.5; margin:0 0 14px; max-width:1400px; }
+  #billsD .chips { display:flex; flex-direction:column; gap:5px; padding:6px; background:#d6d7dc; margin:14px -13px 0; border-top:.5px solid #c0c0c6; }
+  #billsD .chip { display:flex; align-items:center; gap:8px; background:#fff; border-radius:9px; padding:6px 10px; } #billsD .chip .amt { margin-left:auto; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+  #billsD .chip svg { flex-shrink:0; color:#6e6e73; }
+  #billsD .chip .t { min-width:0; line-height:1.25; } #billsD .chip .t b { display:block; font-size:13.5px; font-weight:500; } #billsD .chip .t span { display:block; font-size:11.5px; color:#6e6e73; }
+  #billsD .chips + .strip6 { margin-top:0; }
 </style></head><body>
 <h1>A budget for something paid twice a year</h1>
 <p class="rule" style="margin:0 0 12px"><b>Current proposal: section D</b> (at the end of the page). Options A to C below stay as history.</p>
@@ -248,6 +253,10 @@ for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(documen
 <div class="rule" style="margin-bottom:14px"><b>Kept simple:</b> the Rp / % switch belongs to each amount (it sits beside the figure when an amount is edited, as today). <b>Just this month</b> is one switch for the whole budget: it sets this month's total, as it does today.</div>
 <div class="row" id="dPlan"></div><div class="row" style="margin-top:22px" id="dEdit"></div></div>
 
+<div class="place"><h2>D · Bills as suggestions over the keyboard (copy, not link)</h2><p class="q">Bills are not linked to budgets, for any bill. To save typing, when an amount is added or edited in a budget whose category has bills, the strip over the keyboard offers those bills. A tap <b>copies</b> the bill's amount and its repeat (Every and Starts in) into the line. After that it is an ordinary amount: later changes to the bill do not touch it.</p>
+<div class="rule" style="margin-bottom:14px"><b>Stacked above the figures, not a sideways scroll:</b> each bill is one short line (receipt mark, name, repeat, amount) above the usual three figures, so every suggestion is read whole and nothing hides past the edge of the phone. A category rarely has more than two or three bills; past three, the bill list scrolls up and down. <b>A bill already copied into a line is not offered again</b> (k4): one less thing to read, and the line itself says where it came from.</div>
+<div class="row" id="dKeys"></div></div>
+
 <div class="place"><h2>D · Edge cases, in plain words</h2>
 <dl class="edges">
   <dt>Futsal paid a little late (3 Aug instead of in July)</dt>
@@ -336,6 +345,23 @@ document.getElementById('dPlan').innerHTML = [
 document.getElementById('dEdit').innerHTML = [
   col('<span class="n">s3</span>Tap an amount: editing one line', 'The amount with its Rp / % switch and the keyboard strip as today; Every (Day, Week, every 2–8 weeks, Month, 2, 3 or 6 months, Year); for a few months, Starts in.', lineEdit),
   col('<span class="n">s4</span>A budget with one amount: School catering', 'Exactly today\'s sheet (Amount, Every, Just this month), plus a small "＋ Add an amount" link.', oneLine),
+].join('');
+// D · bills as suggestions over the keyboard: a tap copies the bill's amount and repeat into the line; nothing is linked.
+const receipt = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>';
+const chip = (name, amount, every) => `<div class="chip">${receipt}<div class="t"><b>${name}</b><span>${every}</span></div><span class="amt">${amount}</span></div>`;
+const chips = (list) => `<div class="chips newb">${list.join('')}</div>`;
+const figures = (a, b, c) => `<div class="strip6"><div><small>Last month</small>${a}</div><div><small>3-month average</small>${b}</div><div><small>Spent so far</small>${c}</div></div><div class="kb6"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`;
+const swim = chip('Swimming lessons', '250.000', 'every month');
+const futsal = chip('Futsal', '1.500.000', 'every 6 months');
+const keysPhone = (title, inner) => `<div class="phone" style="height:760px"><slot data-t="pTop"></slot><div class="scrim"></div><div class="sheet"><div class="sh"><span class="x">✕</span><b>${title}</b><span class="ok">✓</span></div>${inner}</div></div>`;
+const editor = (title, amount, every, starts, note, below) => keysPhone(title, `<div class="gh"><span>Amount</span></div>
+    <div class="group"><div class="r"><span class="n">Amount</span><span class="v${amount ? '' : ' ph'}">${amount || 'Amount'}</span><span class="unit"><b class="on">Rp</b><b>%</b></span></div><div class="r"><span class="n">Every</span><span class="v dim">${every} ›</span></div>${starts ? `<div class="r"><span class="n">Starts in</span><span class="v dim">${starts} ›</span></div>` : ''}</div>
+    ${note ? `<p class="foot newb" style="margin:4px 6px 10px;padding:3px 6px">${note}</p>` : ''}${below}`);
+document.getElementById('dKeys').innerHTML = [
+  col('<span class="n">k1</span>After school club › ＋ Add an amount', 'The line opens empty. Over the keyboard: the category\'s bills first, each on one line with a receipt mark, its repeat under its name and its amount on the right; then the usual three figures.', editor('After school club', '', 'Month', '', '', chips([swim, futsal]) + figures('250.000', '250.000', '250.000'))),
+  col('<span class="n">k2</span>After a tap on Futsal', 'Amount 1.500.000, Every 6 months and Starts in January 2026 are filled in from the bill. A grey note says where it came from. Futsal is no longer offered.', editor('After school club', '1.500.000', '6 months', 'January 2026', 'Copied from the Futsal bill', chips([swim]) + figures('250.000', '250.000', '250.000'))),
+  col('<span class="n">k3</span>A category with no bills: School catering', 'The strip is as today: the three figures only.', editor('School catering', '800.000', 'Month', '', '', figures('760.000', '780.000', '600.000'))),
+  col('<span class="n">k4</span>A bill already copied is not offered again', 'Swimming lessons was copied into the first line ("Copied from the Swimming lessons bill" under it). Adding another amount, only Futsal is offered.', editor('After school club', '', 'Month', '', '', chips([futsal]) + figures('250.000', '250.000', '250.000'))),
 ].join('');
 for (const s of document.querySelectorAll('slot[data-t]')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
 })();
