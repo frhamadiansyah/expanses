@@ -13,6 +13,7 @@ import {
 } from './add-asset';
 import { type AsideState, PaidWithRow, PaidWithSheet, PurchaseSetAside, usePurchasePays } from './purchase-parts';
 import { AcquiredRow, MoneyRow } from './AssetRows';
+import { partsOf } from './acquired';
 import { CardPointsBox } from './trade-sheet-parts';
 import { tradeRatesForSave } from './trade-money';
 import { useShareOnAdd } from '../sharing/ShareWithHousehold';
@@ -41,12 +42,15 @@ export interface FormConfirm {
   run: () => void;
 }
 
-export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
+export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payOn }: {
   /** Saved: handed the new asset's account, so a screen may open it. */
   onDone: (accountId: string | null) => void;
   itemId?: string;
   /** The account Trade's Paid with had chosen: the purchase starts paid with it (owner, 27 Nov 2026). */
   payWith?: string;
+  /** A charge recorded as this buy (Review's Buy, owner 28 Nov 2026): what it cost and its day, as the charge said. */
+  payCost?: string;
+  payOn?: string;
   onConfirm?: (confirm: FormConfirm | null) => void;
 }) {
   const { database, ws } = useApp();
@@ -57,7 +61,12 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
   const today = isoDate();
   const [draft, setDraft] = useState<NewAssetDraft>(() => {
     const start = emptyDraft(itemId ?? 'fund', ws.baseCurrency, today);
-    return payWith && start.purchases[0] ? { ...start, purchases: [{ ...start.purchases[0], moneyId: payWith }] } : start;
+    const first = start.purchases[0];
+    if (!first || !(payWith || payCost || payOn)) return start;
+    return {
+      ...start,
+      purchases: [{ ...first, ...(payWith ? { moneyId: payWith } : {}), ...(payCost ? { cost: payCost } : {}), ...(payOn ? { on: partsOf(payOn, 'day') } : {}) }],
+    };
   });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);

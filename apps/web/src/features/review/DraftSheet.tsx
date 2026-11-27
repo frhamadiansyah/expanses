@@ -75,6 +75,8 @@ export function DraftSheet({
       finish={{
         prefill,
         saveLabel: 'Record',
+        // Money out may have been a bond, a stock or a fund bought: Buy records it as that, once (owner, 28 Nov 2026).
+        ...(draft.kind === 'expense' ? { buyFrom: { draftId: draft.id } } : {}),
         canSubmit: (form) => canRecord(form, draft, accounts),
         onSubmit: (form, setAside) => onRecord(form, { setAside }),
         accountAsk:

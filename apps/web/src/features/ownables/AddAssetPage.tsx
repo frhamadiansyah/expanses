@@ -1,5 +1,10 @@
+import { adoptBuyForCharge, listTrades } from '@expanses/db';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
+import { useApp } from '../../app/context';
+import { useInvalidateAll } from '../../lib/queries';
+import { showToast } from '../../ui/Toast';
+import { chargeOfParam } from '../transactions/charge-buy';
 import type { FormConfirm } from '../networth/AddAssetForm';
 import { AddAssetForm } from '../networth/AddAssetForm';
 import { handOverRows } from './catalogue-view';
@@ -18,6 +23,24 @@ export function AddAssetPage() {
   const [chosen, setChosen] = useState<string | null>(null);
   // The form says when it can save and how; the bar draws it as ✓.
   const [confirm, setConfirm] = useState<FormConfirm | null>(null);
+  const { database, ws } = useApp();
+  const invalidate = useInvalidateAll();
+  /*
+   * From a charge's Buy (owner, 28 Nov 2026): the holding's new buy, paid with the charge's account, becomes the charge's
+   * record — the draft confirmed to it, or the expense taken off. Refused, the charge stays as it was, and says why.
+   */
+  async function adoptCharge(accountId: string) {
+    const charge = chargeOfParam(start.charge);
+    if (!charge) return;
+    const buy = (await listTrades(database, ws, { accountId })).filter((trade) => trade.kind === 'buy' && trade.transactionId && trade.cashAccountId === start.pay).at(-1);
+    if (!buy?.transactionId) return;
+    try {
+      await adoptBuyForCharge(database, ws, charge, buy.transactionId);
+      await invalidate();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'The charge was not changed');
+    }
+  }
   async function leaveFor(at: PickerPlace | undefined) {
     await navigate({ to: '/net-worth/assets/new', search: at ?? {}, replace: true });
     await navigate({ to: '/net-worth/investments/new' });
@@ -43,10 +66,15 @@ export function AddAssetPage() {
           key={chosen}
           itemId={chosen}
           payWith={start.pay}
+          payCost={start.charge ? start.cost : undefined}
+          payOn={start.charge ? start.on : undefined}
           onDone={(accountId) =>
-            void (start.from === 'trade' && accountId
-              ? navigate({ to: '/net-worth/assets/$accountId', params: { accountId }, replace: true })
-              : navigate({ to: '/net-worth/assets' }))
+            void (async () => {
+              if (accountId && start.charge) await adoptCharge(accountId);
+              await (start.from === 'trade' && accountId
+                ? navigate({ to: '/net-worth/assets/$accountId', params: { accountId }, replace: true })
+                : navigate({ to: '/net-worth/assets' }));
+            })()
           }
           onConfirm={setConfirm}
         />
