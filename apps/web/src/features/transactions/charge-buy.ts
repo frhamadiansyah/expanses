@@ -1,5 +1,6 @@
 import type { ChargeRef, TransactionView } from '@expanses/db';
 import { classify } from './classify';
+import type { FormDraft, FormMode } from './tx-form';
 
 /*
  * Buy in Review (owner, 28 Nov 2026): a captured card or bank charge — or an expense already recorded from one — that
@@ -26,4 +27,12 @@ export function chargeOfParam(value: unknown): ChargeRef | null {
   if (kind === 'draft') return { draftId: id };
   if (kind === 'tx') return { transactionId: id };
   return null;
+}
+
+/** What a tab held when Buy was chosen: its category, its split and its event (review fix, 28 Nov 2026). */
+export type BeforeBuy = Pick<FormDraft, 'mode' | 'categoryId' | 'splits' | 'eventId'>;
+
+/** Leaving Buy for the tab it was chosen from gives that tab back as it was; any other tab starts empty (null). */
+export function backFromBuy(saved: BeforeBuy | null, to: FormMode): Pick<FormDraft, 'categoryId' | 'splits' | 'eventId'> | null {
+  return saved && saved.mode === to ? { categoryId: saved.categoryId, splits: saved.splits, eventId: saved.eventId } : null;
 }

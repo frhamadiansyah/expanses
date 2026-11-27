@@ -1,5 +1,5 @@
 import { ASSET_FAMILIES, ASSET_ITEMS, goldBrandMatches, groupTypedAmount, isoDate, tradeRateNeeds } from '@expanses/core';
-import { type OpenAssetInput, openAsset, openDebtBalance } from '@expanses/db';
+import { type ChargeRef, type OpenAssetInput, openAsset, openDebtBalance } from '@expanses/db';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
@@ -42,7 +42,7 @@ export interface FormConfirm {
   run: () => void;
 }
 
-export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payOn }: {
+export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payOn, charge }: {
   /** Saved: handed the new asset's account, so a screen may open it. */
   onDone: (accountId: string | null) => void;
   itemId?: string;
@@ -51,6 +51,8 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
   /** A charge recorded as this buy (Review's Buy, owner 28 Nov 2026): what it cost and its day, as the charge said. */
   payCost?: string;
   payOn?: string;
+  /** The charge this buy is the record of: written with it in one transaction, its account the one Paid with must keep. */
+  charge?: { ref: ChargeRef; cashAccountId: string };
   onConfirm?: (confirm: FormConfirm | null) => void;
 }) {
   const { database, ws } = useApp();
@@ -194,6 +196,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
           acquired: plan.acquired,
           trades,
           valuation: plan.valuation,
+          charge: charge ?? null,
         });
         await household.save([asset.accountId]);
         opened = asset.accountId;

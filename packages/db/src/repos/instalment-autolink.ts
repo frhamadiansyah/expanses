@@ -75,6 +75,9 @@ export const instalmentBuyLinkKey = (workspaceId: string) => `instalment-buy-lin
  * (no purchase, At purchase) is tied to the one buy recorded on the same card for its total, in its window
  * (`matchPlanPurchase`), that no plan has yet. Tied, its owed line goes and the statements bill the instalments, not the
  * buy. Nothing is deleted; a plan with no such buy, or with several, or a buy two plans would both take, is left as it is.
+ * Known and accepted (review, 28 Nov 2026): a plan cannot say whether its None was chosen on purpose or never set, so a
+ * bond plan the owner untied by hand is tied once here when its buy is on the card — the owner's one rule is one buy, one
+ * plan, and untied it would hold the bond twice on the card.
  */
 export async function linkInvestmentPlansToBuys(database: Database, given: WorkspaceContext): Promise<AutoLinkReport | null> {
   const ws = ownerScope(given);

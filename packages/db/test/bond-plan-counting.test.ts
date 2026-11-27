@@ -1,9 +1,10 @@
-import { healthRatios, incomeLines } from '@expanses/core';
+import { expenseLines, healthRatios, incomeLines } from '@expanses/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   budgetSheetFor,
   createAccount,
   inBook,
+  instalmentSpendingIn,
   listAccounts,
   listTrades,
   paydayPotFor,
@@ -84,5 +85,22 @@ describe('a bond bought with the card on 3 × 4.000.000', () => {
     // A month of three: 4.000.000 put away of 30.000.000, and 8.000.000 / 3 of debt payments.
     expect(value('savings_ratio')).toBeCloseTo((4_000_000 / 30_000_000) * 100, 6);
     expect(value('debt_payments')).toBeCloseTo((8_000_000 / 3 / 30_000_000) * 100, 6);
+  });
+});
+
+describe('a plan tied to a purchase made before the card’s records start', () => {
+  it('Cashflow’s repayments and the debt payments both leave out what was billed before (review fix, 28 Nov 2026)', async () => {
+    current = await setupDb();
+    const { database } = current;
+    const ws = inBook(current.ws, (await personalBook(database, current.ws)).id);
+    // Added on 1 Oct with what it owed then: the instalments billed in July to September are inside that balance.
+    const card = await createAccount(database, ws, { name: 'Visa Signature', kind: 'liability', subtype: 'credit_card', currency: 'IDR', openingBalanceMinor: 3_000_000, openedOn: '2026-10-01' });
+    await saveCardTerms(database, ws, { accountId: card.id, statementDay: 18, dueDay: 5, creditLimitMinor: null, annualFeeMinor: null });
+    const shop = (await listAccounts(database, ws)).find((a) => a.systemKey === 'shopping.electronics')!.id;
+    const laptop = await postTransaction(database, ws, { occurredOn: '2026-06-10', description: 'Laptop', lines: expenseLines({ categoryAccountId: shop, paymentAccountId: card.id, amountMinor: 6_000_000, currency: 'IDR' }) });
+    await saveInstallment(database, ws, { cardAccountId: card.id, description: 'Laptop', totalMinor: 6_000_000, months: 6, firstBilledMonth: '2026-07', transactionId: laptop, countMode: 'at_purchase' });
+    const read = await instalmentSpendingIn(database, ws, '2026-07-01', '2026-12-31');
+    expect(read.repayments.map((line) => line.statementOn)).toEqual(['2026-10-18', '2026-11-18', '2026-12-18']);
+    expect((await periodFlows(database, ws, { from: '2026-07-01', to: '2026-12-31' })).debtPaymentsMinor).toBe(3_000_000);
   });
 });

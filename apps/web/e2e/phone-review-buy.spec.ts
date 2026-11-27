@@ -3,6 +3,7 @@ import { openAccount, openCard } from './accounts';
 import { openNewAsset, pickNewAsset } from './add-asset';
 import { addTransaction, chooseInvestment, choosePayment, saveButton } from './add-transaction';
 import { cardPage, payCard } from './card-section';
+import { routeYahoo } from './listed-prices';
 import { inject, notice } from './capture';
 
 /*
@@ -146,7 +147,12 @@ test('an expense already recorded from the charge, edited into a buy of a bond h
   await page.getByTestId('transaction-row').filter({ hasText: 'TOKOPEDIA' }).getByRole('button', { name: /^Groceries/ }).click();
   await page.getByRole('button', { name: 'Edit this transaction' }).click();
   const form = page.getByRole('form', { name: 'Edit a transaction' });
-  await form.getByRole('radiogroup', { name: 'What this is' }).getByRole('radio', { name: 'Buy', exact: true }).click();
+  const tabs = form.getByRole('radiogroup', { name: 'What this is' });
+  // Buy and back: the expense keeps its category (review fix, 28 Nov 2026).
+  await tabs.getByRole('radio', { name: 'Buy', exact: true }).click();
+  await tabs.getByRole('radio', { name: 'Expense', exact: true }).click();
+  await expect(form.getByRole('button', { name: /^Category/ })).toContainText('Groceries');
+  await tabs.getByRole('radio', { name: 'Buy', exact: true }).click();
   await chooseInvestment(form, 'ORI025');
   await form.getByPlaceholder('Quantity', { exact: true }).fill('12000000');
   await saveButton(form).click();
@@ -158,4 +164,59 @@ test('an expense already recorded from the charge, edited into a buy of a bond h
   await page.goto('/net-worth');
   await expect(page.getByRole('main')).toContainText(/InvestmentsRp\s17\.000\.000/);
   await expect(page.getByRole('main')).toContainText(/Credit cardRp\s12\.000\.000/);
+});
+
+/** The notification in To review, opened and turned to Buy; returns the form. */
+async function reviewAsBuy(page: Page) {
+  await page.clock.setSystemTime(new Date('2026-11-04T12:00:00+07:00'));
+  await openAccount(page, { subtype: 'bank', name: 'Bank Sentosa', balance: '50000000', opened: '2026-10-01' });
+  await openCard(page, { name: 'Visa Signature', bank: 'Mandiri', last4: '4417', statementDay: '18', dueDay: '5' });
+  await page.goto('/review');
+  await inject(page, [notice({ id: 'sms-sbn', app: 'BANKCONTOH', title: 'BANKCONTOH', capturedAt: '2026-11-04T10:16:00+07:00', body: SMS })]);
+  await page.getByTestId('draft-row').filter({ hasText: 'TOKOPEDIA' }).click();
+  const form = page.getByRole('form', { name: 'Review TOKOPEDIA' });
+  await form.getByRole('radiogroup', { name: 'What this is' }).getByRole('radio', { name: 'Buy', exact: true }).click();
+  await form.getByRole('button', { name: /^Investment/ }).click();
+  await page.getByRole('button', { name: 'New investment' }).click();
+}
+
+const stillToReview = async (page: Page) => {
+  await page.goto('/review');
+  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible();
+  await expect(page.getByTestId('draft-row').filter({ hasText: 'TOKOPEDIA' })).toHaveCount(1);
+};
+
+test('New investment with Paid with moved off the card: refused, nothing written, the charge still to review', async ({ page }) => {
+  await reviewAsBuy(page);
+  await pickNewAsset(page, 'Government bonds');
+  await page.getByLabel('Name', { exact: true }).fill('SBN ST014');
+  await page.getByLabel('Par value', { exact: true }).fill('12000000');
+  await page.getByRole('button', { name: /^Paid with/ }).click();
+  await choosePayment(page, 'Bank Sentosa', 'Paid with');
+  await page.getByRole('button', { name: 'Add asset' }).last().click();
+  await expect(page.getByRole('alert')).toContainText('Paid with stays the account the charge was on');
+  await expect(page).toHaveURL(/\/net-worth\/assets\/new/);
+  await page.goto('/net-worth');
+  await expect(page.getByRole('main')).not.toContainText('Investments');
+  await stillToReview(page);
+});
+
+test('New investment, a listed share: the charge goes along to Add a holding, and the buy is its record', async ({ page }) => {
+  await routeYahoo(page, { close: 12_000 });
+  await reviewAsBuy(page);
+  await pickNewAsset(page, 'Listed shares');
+  await expect(page).toHaveURL(/\/net-worth\/investments\/new\?.*charge=/);
+  await page.getByRole('button', { name: /^Ticker/ }).click();
+  await page.getByLabel('Ticker or name').pressSequentially('BBCA');
+  await page.getByRole('button', { name: /^BBCA\b/ }).first().click();
+  // Paid with starts as the card, and its day as the charge's.
+  await expect(page.getByRole('button', { name: /^Paid with/ })).toContainText('Visa Signature');
+  await page.getByLabel('Broker name').pressSequentially('Stockbit');
+  await page.getByLabel(/^(Lots|Shares)$/).pressSequentially('10');
+  await page.getByLabel(/^Price per share/).pressSequentially('12.000');
+  await page.getByRole('button', { name: 'Add holding' }).click();
+  await expect(page).toHaveURL(/\/net-worth\/investments\/security\//);
+  await page.goto('/review');
+  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible();
+  await expect(page.getByTestId('draft-row').filter({ hasText: 'TOKOPEDIA' })).toHaveCount(0);
 });

@@ -3,8 +3,11 @@ import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findMatch } from '../src/capture/match';
 import {
-  adoptBuyForCharge,
+  addHolding,
   captureDrafts,
+  type ChargeRef,
+  openAsset,
+  payCardPurchases,
   categoryTotalsIn,
   confirmDraft,
   createAccount,
@@ -151,46 +154,108 @@ describe('an expense already recorded, turned into the buy', () => {
   });
 });
 
-describe('New investment from Review: Add asset records the buy, the charge takes it as its record', () => {
-  it('a draft is confirmed to the new buy, which takes the capture’s ref', async () => {
+/*
+ * New investment from Review or Edit (review fix, 28 Nov 2026): Add asset or Add a holding writes the holding, its buy
+ * and the charge's record in ONE transaction. A refusal leaves nothing written — never the buy beside the charge.
+ */
+const BOND = { assetKind: 'bond' as const, planGroup: 'invest' as const, unitKind: 'face' as const, lotSize: null, coretaxSection: 'investasi' as const, coretaxCode: '0305', acquiredYear: 2026 };
+const newBond = (s: Awaited<ReturnType<typeof setup>>, charge: ChargeRef, cashAccountId = s.card) =>
+  openAsset(s.database, s.ws, {
+    account: { name: 'SBN ST015', kind: 'asset', subtype: 'investment', currency: 'IDR' },
+    profile: BOND,
+    trades: [{ kind: 'buy', occurredOn: '2026-11-04', unitsMicro: 12_000_000 * 1_000_000, grossMinor: 12_000_000, feeMinor: 0, taxMinor: 0, cashAccountId }],
+    charge: { ref: charge, cashAccountId: s.card },
+  });
+const holdings = async (s: Awaited<ReturnType<typeof setup>>) => (await listAccounts(s.database, s.ws)).filter((a) => a.name === 'SBN ST015' || a.name.startsWith('BBCA'));
+
+describe('New investment from Review: the holding, its buy and the charge’s record in one transaction', () => {
+  it('a draft: confirmed to the new buy, which takes the capture’s ref', async () => {
     const s = await setup();
     await captureDrafts(s.database, s.ws, [s.draft]);
     const [pending] = await listDrafts(s.database, s.ws);
-    const { recordTrade } = await import('../src/index');
-    const { transactionId } = await recordTrade(s.database, s.ws, s.buy);
-    await adoptBuyForCharge(s.database, s.ws, { draftId: pending!.id }, transactionId!);
+    const opened = await newBond(s, { draftId: pending!.id });
+    const buy = opened.trades[0]!.transactionId;
     expect(await listDrafts(s.database, s.ws)).toEqual([]);
-    expect(await s.posted()).toEqual([[transactionId, 'notif:visa:tokopedia-1']]);
+    expect((await listDrafts(s.database, s.ws, 'confirmed'))[0]).toMatchObject({ transactionId: buy });
+    expect(await s.posted()).toEqual([[buy, 'notif:visa:tokopedia-1']]);
     expect(await captureDrafts(s.database, s.ws, [s.draft])).toEqual({ captured: 0, skipped: 1 });
   });
 
-  it('an expense is voided, never deleted; its ref, capture and plan follow the buy', async () => {
+  it('Paid with moved off the charge’s account: refused before anything is written', async () => {
     const s = await setup();
+    const bank = await createAccount(s.database, s.ws, { name: 'Bank Sentosa', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 50_000_000, openedOn: '2026-10-01' });
+    await captureDrafts(s.database, s.ws, [s.draft]);
+    const [pending] = await listDrafts(s.database, s.ws);
+    await expect(newBond(s, { draftId: pending!.id }, bank.id)).rejects.toThrow('Paid with stays the account the charge was on');
+    expect(await holdings(s)).toEqual([]);
+    expect(await listDrafts(s.database, s.ws)).toHaveLength(1);
+  });
+
+  it('an expense: replaced by the buy, so its settlement by a payment follows — still paid, never billed again', async () => {
+    const s = await setup();
+    const bank = await createAccount(s.database, s.ws, { name: 'Bank Sentosa', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 50_000_000, openedOn: '2026-10-01' });
     await captureDrafts(s.database, s.ws, [s.draft]);
     const [pending] = await listDrafts(s.database, s.ws);
     const { transactionId: expense } = await confirmDraft(s.database, s.ws, pending!.id);
-    const planId = await saveInstallment(s.database, s.ws, { cardAccountId: s.card, description: 'TOKOPEDIA', totalMinor: 12_000_000, months: 3, firstBilledMonth: '2026-12', transactionId: expense });
-    const { recordTrade } = await import('../src/index');
-    const { transactionId } = await recordTrade(s.database, s.ws, s.buy);
-    expect(await s.owed()).toBe(24_000_000);
-
-    await adoptBuyForCharge(s.database, s.ws, { transactionId: expense }, transactionId!);
-    expect(await s.owed()).toBe(12_000_000);
-    expect(await s.posted()).toEqual([[transactionId, 'notif:visa:tokopedia-1']]);
+    // Paid for exactly, by Pay selected purchases.
+    const payment = await payCardPurchases(s.database, s.ws, { cardAccountId: s.card, fromAccountId: bank.id, purchaseTransactionIds: [expense], occurredOn: '2026-11-10' });
+    const opened = await newBond(s, { transactionId: expense });
+    const buy = opened.trades[0]!.transactionId!;
+    expect(await s.posted()).toEqual(expect.arrayContaining([[buy, 'notif:visa:tokopedia-1']]));
     const [status] = await s.database.db.values<[string]>(sql`SELECT status FROM transactions WHERE id = ${expense}`);
     expect(status![0]).toBe('void');
-    expect((await listDrafts(s.database, s.ws, 'confirmed'))[0]).toMatchObject({ transactionId });
-    expect((await listInstallments(s.database, s.ws))[0]).toMatchObject({ id: planId, transactionId, countMode: 'at_purchase', linkedToTrade: true });
+    expect((await listDrafts(s.database, s.ws, 'confirmed'))[0]).toMatchObject({ transactionId: buy });
+    const [settled] = await s.database.db.values<[string, string]>(sql`SELECT purchase_transaction_id, payment_transaction_id FROM card_settlements WHERE purchase_transaction_id = ${buy}`);
+    expect(settled).toEqual([buy, expect.any(String)]);
+    expect(payment).toBeDefined();
+    expect(Math.abs(await s.owed())).toBe(0);
+    expect((await categoryTotalsIn(s.database, s.ws, 'expense', '2026-11-01', '2026-11-30')).rows).toEqual([]);
   });
 
-  it('refused, changes nothing', async () => {
+  it('an expense whose plan is on its card, bought from another card: refused before anything is written', async () => {
     const s = await setup();
     const other = await createAccount(s.database, s.ws, { name: 'Master Platinum', kind: 'liability', subtype: 'credit_card', currency: 'IDR' });
     const expense = await postTransaction(s.database, s.ws, { occurredOn: '2026-11-04', description: 'TOKOPEDIA', lines: expenseLines({ categoryAccountId: s.shopping, paymentAccountId: s.card, amountMinor: 12_000_000, currency: 'IDR' }) });
     await saveInstallment(s.database, s.ws, { cardAccountId: s.card, description: 'TOKOPEDIA', totalMinor: 12_000_000, months: 3, firstBilledMonth: '2026-12', transactionId: expense });
-    const { recordTrade } = await import('../src/index');
-    const { transactionId } = await recordTrade(s.database, s.ws, { ...s.buy, cashAccountId: other.id });
-    await expect(adoptBuyForCharge(s.database, s.ws, { transactionId: expense }, transactionId!)).rejects.toThrow('keep that card');
-    expect(await s.posted()).toHaveLength(2);
+    await expect(
+      openAsset(s.database, s.ws, {
+        account: { name: 'SBN ST015', kind: 'asset', subtype: 'investment', currency: 'IDR' },
+        profile: BOND,
+        trades: [{ kind: 'buy', occurredOn: '2026-11-04', unitsMicro: 12_000_000 * 1_000_000, grossMinor: 12_000_000, feeMinor: 0, taxMinor: 0, cashAccountId: other.id }],
+        charge: { ref: { transactionId: expense }, cashAccountId: other.id },
+      }),
+    ).rejects.toThrow('keep that card');
+    expect(await holdings(s)).toEqual([]);
+    expect(await s.posted()).toHaveLength(1);
+  });
+
+  it('a stock from Add a holding: the draft confirmed to its buy in the same transaction', async () => {
+    const s = await setup();
+    await captureDrafts(s.database, s.ws, [s.draft]);
+    const [pending] = await listDrafts(s.database, s.ws);
+    const added = await addHolding(s.database, s.ws, {
+      security: { ticker: 'BBCA', name: 'BBCA name', market: 'IDX', currency: 'IDR', lotSize: 100, kind: 'share', source: 'catalogue' },
+      broker: null,
+      buy: { occurredOn: '2026-11-04', unitsMicro: 1_000 * 1_000_000, grossMinor: 12_000_000, feeMinor: 0, taxMinor: 0, cashAccountId: s.card },
+      charge: { ref: { draftId: pending!.id }, cashAccountId: s.card },
+    });
+    expect(await listDrafts(s.database, s.ws)).toEqual([]);
+    expect(await s.posted()).toEqual([[added.trade!.transactionId, 'notif:visa:tokopedia-1']]);
+  });
+
+  it('a stock with Paid with moved off: refused, no holding', async () => {
+    const s = await setup();
+    await captureDrafts(s.database, s.ws, [s.draft]);
+    const [pending] = await listDrafts(s.database, s.ws);
+    await expect(
+      addHolding(s.database, s.ws, {
+        security: { ticker: 'BBCA', name: 'BBCA name', market: 'IDX', currency: 'IDR', lotSize: 100, kind: 'share', source: 'catalogue' },
+        broker: null,
+        buy: { occurredOn: '2026-11-04', unitsMicro: 1_000 * 1_000_000, grossMinor: 12_000_000, feeMinor: 0, taxMinor: 0, cashAccountId: null },
+        charge: { ref: { draftId: pending!.id }, cashAccountId: s.card },
+      }),
+    ).rejects.toThrow('Paid with stays');
+    expect(await holdings(s)).toEqual([]);
+    expect(await listDrafts(s.database, s.ws)).toHaveLength(1);
   });
 });

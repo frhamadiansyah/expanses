@@ -1,19 +1,15 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
-import { transactions } from '../schema';
-import { cardPostings } from '../schema-cards';
 import { draftTransactions } from '../schema-drafts';
 import { captureSpreadingTx } from '../sync/capture';
 import { recordActivityTx } from './activity-log';
 import { AssetError } from './assets';
 import { RAW_RETENTION_DAYS } from './drafts';
 import { countModeColumnExists, planCategoryColumnExists } from './installments';
-import { ledgerSourceOf, voidTransactionTx } from './ledger';
+import { ledgerSourceOf } from './ledger';
 import { rederiveCardCycles } from './point-ledger';
-import { refreshPlanOwedTx } from './plan-owed';
-import { extrasTablesExist, movePhotosTx } from './transaction-extras';
-import { type RecordTradeInput, type TradeResult, writeTradeTx } from './trades';
+import { type RecordTradeInput, type TradeFrom, type TradeResult, writeTradeTx } from './trades';
 
 /*
  * Buy in Review (owner, 28 Nov 2026): a card or bank charge that was a bond, a stock or a fund bought — "TOKOPEDIA
@@ -84,81 +80,91 @@ async function plansToBuyTx(tx: Db, ws: WorkspaceContext, buyTransactionId: stri
   await captureSpreadingTx(tx, buyTransactionId);
 }
 
+/**
+ * A buy written for a charge, inside the caller's database transaction: every refusal is asked first, before anything
+ * is written; `from` says how the buy's transaction is written (a draft's ref carried, an expense replaced through
+ * `replaceTransactionTx`, so its ref, card postings, settlements, part payments, points, pictures, bills, event and plan
+ * all follow); `finish` confirms the draft, or moves the capture and the plan, once the buy is written.
+ */
+export interface ChargeBuy {
+  from: TradeFrom;
+  finish: (buyTransactionId: string | null) => Promise<void>;
+  /** The expense replaced, for the card cycles read again after the transaction. */
+  replaces: string | null;
+}
+
+export async function prepareChargeBuyTx(tx: Db, ws: WorkspaceContext, charge: ChargeRef, cashAccountId: string): Promise<ChargeBuy> {
+  if ('draftId' in charge) {
+    const draft = await pendingExpenseDraftTx(tx, ws, charge.draftId);
+    return {
+      from: { externalRef: draft.externalRef, source: ledgerSourceOf(draft.source) },
+      finish: (buyTransactionId) => confirmToTx(tx, charge.draftId, buyTransactionId),
+      replaces: null,
+    };
+  }
+  const expenseId = charge.transactionId;
+  const { plans } = await expenseForBuyTx(tx, ws, expenseId, cashAccountId);
+  return {
+    from: { replacesTransactionId: expenseId },
+    finish: async (replacement) => {
+      if (!replacement) return;
+      if (plans.length > 0) await plansToBuyTx(tx, ws, replacement);
+      // The capture it was recorded from now points at the buy.
+      await tx.update(draftTransactions).set({ transactionId: replacement }).where(and(eq(draftTransactions.workspaceId, ws.workspaceId), eq(draftTransactions.transactionId, expenseId)));
+      await recordActivityTx(tx, ws, 'edit', replacement, { replaces: expenseId });
+    },
+    replaces: expenseId,
+  };
+}
+
+/** The charge's own day and accounts, read before it is replaced: the card cycles are worked out again after. */
+export async function chargeFactsOf(database: Database, charge: ChargeRef): Promise<{ on: string | null; accountIds: string[] }> {
+  if ('draftId' in charge) return { on: null, accountIds: [] };
+  const [row] = await database.db.values<[string]>(sql`SELECT occurred_on FROM transactions WHERE id = ${charge.transactionId}`);
+  const accountIds = (await database.db.values<[string]>(sql`SELECT DISTINCT account_id FROM entries WHERE transaction_id = ${charge.transactionId}`)).map(([id]) => id);
+  return { on: row?.[0] ?? null, accountIds };
+}
+
+/** After a charge's buy: the card cycles of the replaced expense and of the buy, read again (as `replaceTransaction` does). */
+export async function afterChargeBuy(database: Database, ws: WorkspaceContext, facts: { on: string | null; accountIds: string[] }, buy: { occurredOn: string; accountIds: string[] }): Promise<void> {
+  await rederiveCardCycles(database, ws, [...facts.accountIds, ...buy.accountIds], [...(facts.on ? [facts.on] : []), buy.occurredOn]);
+}
+
+/**
+ * Which of a new holding's buys a charge is (Add asset / Add a holding from Review's New investment): the first paid from
+ * the account the charge was on. None is refused before anything is written — the charge would stay beside the buy.
+ */
+export function chargedBuyIndex(trades: readonly { cashAccountId: string | null }[], cashAccountId: string): number {
+  const index = trades.findIndex((trade) => trade.cashAccountId === cashAccountId);
+  if (index < 0) throw new AssetError('Paid with stays the account the charge was on');
+  return index;
+}
+
 /** A pending captured draft recorded as a buy: the trade is written with the capture's ref, and the draft confirmed to it. */
 export async function recordBuyFromDraft(database: Database, ws: WorkspaceContext, draftId: string, input: RecordTradeInput): Promise<TradeResult> {
   assertBuy(input);
   return database.transaction(async (tx) => {
-    const draft = await pendingExpenseDraftTx(tx, ws, draftId);
-    const result = await writeTradeTx(tx, ws, input, null, null, [], { externalRef: draft.externalRef, source: ledgerSourceOf(draft.source) });
-    await confirmToTx(tx, draftId, result.transactionId);
+    const charge = await prepareChargeBuyTx(tx, ws, { draftId }, input.cashAccountId!);
+    const result = await writeTradeTx(tx, ws, input, null, null, [], charge.from);
+    await charge.finish(result.transactionId);
     return result;
   });
 }
 
 /**
- * An expense already recorded turned into the buy: its transaction is replaced by the trade's, so its ref, card postings,
- * pictures and the draft it came from follow. An instalment plan on it stays one plan, now paying back the card: its
- * card must stay the payment method.
+ * An expense already recorded turned into the buy: its transaction is replaced by the trade's, so everything about the
+ * same money follows. An instalment plan on it stays one plan, now paying back the card: its card must stay the payment
+ * method.
  */
 export async function replaceExpenseWithBuy(database: Database, ws: WorkspaceContext, transactionId: string, input: RecordTradeInput): Promise<TradeResult> {
   assertBuy(input);
-  const [before] = await database.db
-    .select({ occurredOn: transactions.occurredOn })
-    .from(transactions)
-    .where(and(eq(transactions.id, transactionId), eq(transactions.workspaceId, ws.workspaceId)));
-  const oldAccounts = (await database.db.values<[string]>(sql`SELECT DISTINCT account_id FROM entries WHERE transaction_id = ${transactionId}`)).map(([id]) => id);
+  const facts = await chargeFactsOf(database, { transactionId });
   const result = await database.transaction(async (tx) => {
-    const { plans } = await expenseForBuyTx(tx, ws, transactionId, input.cashAccountId!);
-    const written = await writeTradeTx(tx, ws, input, null, null, [], { replacesTransactionId: transactionId });
-    const replacement = written.transactionId;
-    if (replacement) {
-      if (plans.length > 0) await plansToBuyTx(tx, ws, replacement);
-      // The capture it was recorded from now points at the buy.
-      await tx.update(draftTransactions).set({ transactionId: replacement }).where(and(eq(draftTransactions.workspaceId, ws.workspaceId), eq(draftTransactions.transactionId, transactionId)));
-      await recordActivityTx(tx, ws, 'edit', replacement, { replaces: transactionId });
-    }
+    const charge = await prepareChargeBuyTx(tx, ws, { transactionId }, input.cashAccountId!);
+    const written = await writeTradeTx(tx, ws, input, null, null, [], charge.from);
+    await charge.finish(written.transactionId);
     return written;
   });
-  await rederiveCardCycles(database, ws, [...oldAccounts, input.accountId, input.cashAccountId!], [...(before ? [before.occurredOn] : []), input.occurredOn]);
+  await afterChargeBuy(database, ws, facts, { occurredOn: input.occurredOn, accountIds: [input.accountId, input.cashAccountId!] });
   return result;
-}
-
-/**
- * The buy Add asset just recorded for a new holding, from Review's New investment: the charge it came from takes it as
- * its record. A draft is confirmed to it; an expense is taken off — voided, never deleted — its ref, card postings,
- * pictures, capture and plan following the buy. Refused, nothing changes: the charge is still there to deal with.
- */
-export async function adoptBuyForCharge(database: Database, ws: WorkspaceContext, charge: ChargeRef, buyTransactionId: string): Promise<void> {
-  const [buy] = await database.db.values<[string]>(sql`
-    SELECT cash_account_id FROM investment_trades
-    WHERE transaction_id = ${buyTransactionId} AND workspace_id = ${ws.workspaceId} AND status = 'active' AND kind = 'buy' AND cash_account_id IS NOT NULL`);
-  if (!buy) throw new AssetError('That buy was changed or removed');
-  const cashAccountId = buy[0];
-  if ('draftId' in charge) {
-    await database.transaction(async (tx) => {
-      const draft = await pendingExpenseDraftTx(tx, ws, charge.draftId);
-      if (draft.externalRef) await tx.run(sql`UPDATE transactions SET external_ref = ${draft.externalRef} WHERE id = ${buyTransactionId} AND external_ref IS NULL`);
-      await confirmToTx(tx, charge.draftId, buyTransactionId);
-    });
-    return;
-  }
-  const expenseId = charge.transactionId;
-  const oldAccounts = (await database.db.values<[string]>(sql`SELECT DISTINCT account_id FROM entries WHERE transaction_id = ${expenseId}`)).map(([id]) => id);
-  const [on] = await database.db.values<[string]>(sql`SELECT occurred_on FROM transactions WHERE id = ${expenseId}`);
-  await database.transaction(async (tx) => {
-    const { plans } = await expenseForBuyTx(tx, ws, expenseId, cashAccountId);
-    const [ref] = await tx.values<[string | null]>(sql`SELECT external_ref FROM transactions WHERE id = ${expenseId}`);
-    await voidTransactionTx(tx, ws, expenseId);
-    if (ref?.[0]) await tx.run(sql`UPDATE transactions SET external_ref = ${ref[0]} WHERE id = ${buyTransactionId} AND external_ref IS NULL`);
-    await tx.update(cardPostings).set({ transactionId: buyTransactionId }).where(and(eq(cardPostings.transactionId, expenseId), eq(cardPostings.workspaceId, ws.workspaceId)));
-    if (await extrasTablesExist(tx)) await movePhotosTx(tx, ws, expenseId, buyTransactionId);
-    await tx.update(draftTransactions).set({ transactionId: buyTransactionId }).where(and(eq(draftTransactions.workspaceId, ws.workspaceId), eq(draftTransactions.transactionId, expenseId)));
-    if (plans.length > 0) {
-      await tx.run(sql`UPDATE card_installments SET transaction_id = ${buyTransactionId} WHERE transaction_id = ${expenseId} AND workspace_id = ${ws.workspaceId}`);
-      await plansToBuyTx(tx, ws, buyTransactionId);
-      for (const planId of plans) await refreshPlanOwedTx(tx, ws, planId);
-    }
-    await recordActivityTx(tx, ws, 'edit', buyTransactionId, { replaces: expenseId });
-  });
-  await rederiveCardCycles(database, ws, [...oldAccounts, cashAccountId], on ? [on[0]] : []);
 }

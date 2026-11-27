@@ -102,7 +102,7 @@ import { heldForm, releaseForm } from './receipt-split-hold';
 import { applyReceipt, filledLine, type ReceiptFilled, readReceiptPhoto, recognizeEach } from './receipt-fill';
 import { CARD_CASHBACK_CHOICE, cardCashbackOffered, withCardCashback, withoutStrayCashback, autoCategoryOutOfSet, categoryFromNote, categoryLater, type CategorySource, initialCategorySource, currencyChoosable, currencyFlag, isRefund, withCategoryLater, detailsToggleLabel, duplicateDraft, emptyForm, type CardSeed, type ExtraRow, type FormDraft, type FormMode, formFromTransaction, formToMemory, formToPost, isExpenseTopUp, eventForMode, memberTransferOf, topUpWallets, typedCurrency, ownTransferAccountId, rateDateFor, receivedField, sayPaidWithError, seeded, sharedPaymentOf, transferFigure } from './tx-form';
 import { ratesForSave, submitTrade } from './tx-save';
-import { buyableExpense, chargeParam } from './charge-buy';
+import { backFromBuy, type BeforeBuy, buyableExpense, chargeParam } from './charge-buy';
 
 /** Stands in for Uncategorised while the ✓ asks whether the form would post; Save files under the real one. */
 const CATEGORY_LATER = '\u0000category-later';
@@ -1140,6 +1140,8 @@ function CardBody({
     // Buy is one again on a charge under review (owner, 28 Nov 2026): the charge was the buy.
     ...(chargeRef ? [{ key: 'trade', label: 'Buy' }] : []),
   ];
+  // What the tab held when a charge's Buy was chosen, given back when the form leaves Buy for it.
+  const beforeBuy = useRef<BeforeBuy | null>(null);
   const chooseMode = (value: FormMode) => {
     if (value === draft.mode) return;
     if (value !== 'trade') {
@@ -1151,6 +1153,9 @@ function CardBody({
       // A new transaction starts its guessing again on another tab; one that already exists never guesses.
       if (!prefilled) categorySource.current = null;
       // A shared event holds spending only: another tab leaves it, and the form is the plain one again.
+      // Back from a charge's Buy to the tab it left: its category, split and event as they were.
+      const back = draft.mode === 'trade' ? backFromBuy(beforeBuy.current, value) : null;
+      if (back) return set({ mode: value, ...flag, ...back });
       const eventId = sharedView ? '' : eventForMode(draft.eventId, value, !!eventChip && !draft.editing && draft.eventId === eventChip.eventId);
       return set({ mode: value, categoryId: '', splits: [], ...flag, eventId });
     }
@@ -1206,6 +1211,7 @@ function CardBody({
   };
   /** A charge's Buy: paid with the charge's account, its figure and its day; the holding is chosen by hand. */
   function startBuyFromCharge() {
+    if (draft.mode !== 'trade') beforeBuy.current = { mode: draft.mode, categoryId: draft.categoryId, splits: draft.splits, eventId: draft.eventId };
     const moneyId = draft.mode === 'expense' ? draft.moneyId : purchase.moneyId || draft.moneyId;
     set({
       mode: 'trade',

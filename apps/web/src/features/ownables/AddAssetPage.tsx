@@ -1,9 +1,5 @@
-import { adoptBuyForCharge, listTrades } from '@expanses/db';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useApp } from '../../app/context';
-import { useInvalidateAll } from '../../lib/queries';
-import { showToast } from '../../ui/Toast';
 import { chargeOfParam } from '../transactions/charge-buy';
 import type { FormConfirm } from '../networth/AddAssetForm';
 import { AddAssetForm } from '../networth/AddAssetForm';
@@ -23,27 +19,16 @@ export function AddAssetPage() {
   const [chosen, setChosen] = useState<string | null>(null);
   // The form says when it can save and how; the bar draws it as ✓.
   const [confirm, setConfirm] = useState<FormConfirm | null>(null);
-  const { database, ws } = useApp();
-  const invalidate = useInvalidateAll();
   /*
-   * From a charge's Buy (owner, 28 Nov 2026): the holding's new buy, paid with the charge's account, becomes the charge's
-   * record — the draft confirmed to it, or the expense taken off. Refused, the charge stays as it was, and says why.
+   * From a charge's Buy (owner, 28 Nov 2026): the save writes the holding, its buy and the charge's record in one
+   * transaction (`openAsset`'s `charge`), so a refusal leaves the charge as it was and nothing beside it.
    */
-  async function adoptCharge(accountId: string) {
-    const charge = chargeOfParam(start.charge);
-    if (!charge) return;
-    const buy = (await listTrades(database, ws, { accountId })).filter((trade) => trade.kind === 'buy' && trade.transactionId && trade.cashAccountId === start.pay).at(-1);
-    if (!buy?.transactionId) return;
-    try {
-      await adoptBuyForCharge(database, ws, charge, buy.transactionId);
-      await invalidate();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'The charge was not changed');
-    }
-  }
+  const charge = chargeOfParam(start.charge);
+  const chargeSearch = charge ? { charge: start.charge, ...(start.pay ? { pay: start.pay } : {}), ...(start.on ? { on: start.on } : {}), ...(start.from ? { from: start.from } : {}) } : {};
   async function leaveFor(at: PickerPlace | undefined) {
-    await navigate({ to: '/net-worth/assets/new', search: at ?? {}, replace: true });
-    await navigate({ to: '/net-worth/investments/new' });
+    // A charge goes with a listed share too: Add a holding writes its buy as the charge's record.
+    await navigate({ to: '/net-worth/assets/new', search: { ...(at ?? {}), ...chargeSearch, ...(charge && start.cost ? { cost: start.cost } : {}) }, replace: true });
+    await navigate({ to: '/net-worth/investments/new', search: chargeSearch });
   }
   return (
     <OwnablePicker
@@ -66,15 +51,13 @@ export function AddAssetPage() {
           key={chosen}
           itemId={chosen}
           payWith={start.pay}
-          payCost={start.charge ? start.cost : undefined}
-          payOn={start.charge ? start.on : undefined}
+          payCost={charge ? start.cost : undefined}
+          payOn={charge ? start.on : undefined}
+          charge={charge ? { ref: charge, cashAccountId: start.pay ?? '' } : undefined}
           onDone={(accountId) =>
-            void (async () => {
-              if (accountId && start.charge) await adoptCharge(accountId);
-              await (start.from === 'trade' && accountId
-                ? navigate({ to: '/net-worth/assets/$accountId', params: { accountId }, replace: true })
-                : navigate({ to: '/net-worth/assets' }));
-            })()
+            void (start.from === 'trade' && accountId
+              ? navigate({ to: '/net-worth/assets/$accountId', params: { accountId }, replace: true })
+              : navigate({ to: '/net-worth/assets' }))
           }
           onConfirm={setConfirm}
         />

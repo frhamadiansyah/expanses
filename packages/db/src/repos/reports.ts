@@ -189,8 +189,9 @@ export async function instalmentSpendingIn(
   const repayments: InstalmentRepayment[] = [];
   for (const { plan, statementDay, recordsFrom } of spread.plans) {
     if (plan.countMode === 'each_month') continue;
-    // With no purchase, only what the card bills from its start in the app.
-    for (const bill of instalmentsFrom(installmentSchedule(plan, statementDay), plan.transactionId ? null : (recordsFrom ?? null))) {
+    // Only what the card bills from its start in the app — for a plan tied to a purchase too, as `periodFlows` counts it:
+    // one billed before is inside the card's opening balance.
+    for (const bill of instalmentsFrom(installmentSchedule(plan, statementDay), recordsFrom ?? null)) {
       if (bill.statementOn < from || bill.statementOn > to) continue;
       repayments.push({
         investment: isInvestmentPlan(plan),
