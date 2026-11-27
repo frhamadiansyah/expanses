@@ -310,7 +310,7 @@ export function DebtsPage() {
                   />,
                   ...(shown
                     ? drawer.rows.map((row, at) => (
-                        <DebtItem key={row.key} row={row} kind={drawer.key} baseCurrency={baseCurrency} rates={rates} nested tree={{ last: at === drawer.rows.length - 1 }} mark={markOf(row.owner)} />
+                        <DebtItem key={row.key} row={row} kind={drawer.key} baseCurrency={baseCurrency} rates={rates} nested tree={{ first: at === 0, last: at === drawer.rows.length - 1 }} mark={markOf(row.owner)} />
                       ))
                     : []),
                 ];

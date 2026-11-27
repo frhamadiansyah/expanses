@@ -94,10 +94,13 @@ export async function submitTrade({
   onMissing,
   where,
   setAside,
+  record = (trade) => recordTrade(database, ws, trade),
 }: {
   database: Database;
   ws: WorkspaceContext;
   input: RecordTradeInput;
+  /** Who writes it: `recordTrade` unless a charge becomes the buy (`recordBuyFromDraft`, `replaceExpenseWithBuy`). */
+  record?: (input: RecordTradeInput) => Promise<TradeResult>;
   holdingCurrency: string;
   /** The paying or receiving account's currency; the holding's own for an opening position. */
   cashCurrency: string;
@@ -109,5 +112,5 @@ export async function submitTrade({
   setAside: SetAsideChoice | null;
 }): Promise<TradeResult> {
   const ratesToBase = await tradeRatesForSave({ database, ws, input, holdingCurrency, cashCurrency, needsRate, manualRate, resolveRates, onMissing, where });
-  return recordTrade(database, ws, { ...input, ratesToBase, setAside });
+  return record({ ...input, ratesToBase, setAside });
 }

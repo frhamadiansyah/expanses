@@ -80,7 +80,8 @@ test('a goal shared by two phones: both fund it, each sees the other by name, a 
 
   // Rina's phone has the goal, and she funds it from her side: cash from her account, and a purchase tagged.
   const hers = await openGoalWhenItArrives(rina, 'Trip Fund');
-  await expect(hers.getByTestId('goal-shared-with')).toContainText('Shared with Bima');
+  // No Shared with line on the hero (owner, 28 Nov): the key under the bar names each person.
+  await expect(hers.getByTestId('goal-shared-with')).toHaveCount(0);
   await openNewAsset(rina, 'Gold bullion');
   await rina.getByLabel('Name', { exact: true }).fill('Cash Fund');
   await notRecorded(rina);
@@ -97,7 +98,7 @@ test('a goal shared by two phones: both fund it, each sees the other by name, a 
 
   await setAside(rina, 'Trip Fund', 'Partner Savings', '10000000');
   const mine = await goalCard(rina, 'Trip Fund');
-  await mine.getByRole('button', { name: 'Tag a purchase', exact: true }).click();
+  await mine.getByRole('button', { name: 'Tag', exact: true }).click();
   await (await openHolding(rina, 'Cash Fund')).getByRole('button', { name: 'Tag 1', exact: true }).click();
 
   // Both phones read the same sums: their own money as Me, the other's by name.
@@ -126,6 +127,12 @@ test('a goal shared by two phones: both fund it, each sees the other by name, a 
   await expect(rinaRows.filter({ hasText: 'Cash Fund' })).toContainText('4.000.000');
   await expect(rinaRows.locator('a')).toHaveCount(0);
   await expect(onBima.locator('a[href*="/net-worth/assets/"]').filter({ hasText: /Partner Savings|Cash Fund/ })).toHaveCount(0);
+  // No Funded by header over the groups (owner, 28 Nov); Me's group ends on its Set aside row, a ＋ in a circle.
+  await expect(onBima.getByRole('heading', { name: 'Funded by' })).toHaveCount(0);
+  const setAsideRow = onBima.getByTestId('goal-set-aside-row');
+  await expect(setAsideRow).toHaveText('Reserve');
+  await expect(setAsideRow.locator('svg')).toHaveCount(1);
+  if (process.env.SHOTS_DIR) await bima.screenshot({ path: `${process.env.SHOTS_DIR}/goal-page-shared-set-aside-row.png`, fullPage: true });
 
   // Rina marks the payment paid; Bima's phone reads it paid.
   // The goal has one payment, so Mark paid is on its page's ⋯.
@@ -147,7 +154,8 @@ test('a goal shared by two phones: both fund it, each sees the other by name, a 
   await expect(switchNow).not.toBeChecked();
   await bima.getByRole('button', { name: 'Save goal' }).last().click();
   const after = await goalCard(bima, 'Trip Fund');
-  await expect(after.getByTestId('goal-shared-with')).toHaveCount(0);
+  // Private again: the key under the bar names nobody else.
+  await expect(legend(after, 'Rina')).toHaveCount(0);
   await expect(after.getByTestId('goal-link').filter({ hasText: 'Rina' })).toHaveCount(0);
   await expect(after.getByTestId('goal-link').filter({ hasText: 'Main Savings' })).toBeVisible();
 
@@ -159,7 +167,7 @@ test('a goal shared by two phones: both fund it, each sees the other by name, a 
     await expect(goalRow(rina, 'Trip Fund')).toHaveCount(1, { timeout: 1_000 });
     await goalRow(rina, 'Trip Fund').click();
     await expect(copy).toBeVisible({ timeout: 1_000 });
-    await expect(rina.getByTestId('goal-shared-with')).toHaveCount(0, { timeout: 1_000 });
+    await expect(legend(copy, 'Bima')).toHaveCount(0, { timeout: 1_000 });
     await expect(copy.getByTestId('goal-link').filter({ hasText: 'Partner Savings' })).toContainText('10.000.000', { timeout: 1_000 });
   });
   await expect(copy.getByTestId('goal-link').filter({ hasText: 'Bima' })).toHaveCount(0);

@@ -235,7 +235,7 @@ export function usePlanEditor(cardAccountId: string, currency: string, opts: { o
           <form ref={formEl} onSubmit={save}>
             <InsetGroup>
               <TextRow label="What it was" value={form.description} onChange={(e) => patch({ description: e.target.value })} placeholder="Name" />
-              <TextRow label="Total" prefix={currency} value={form.total} inputMode="decimal" onChange={(e) => patch({ total: groupTypedAmount(e.target.value, currency) })} placeholder="Amount" required />
+              <TextRow label="Total" prefix={currency} value={form.total} inputMode="decimal" onChange={(e) => patch({ total: groupTypedAmount(e.target.value, currency, form.total) })} placeholder="Amount" required />
               <TextRow label="Months" value={form.months} inputMode="numeric" onChange={(e) => patch({ months: e.target.value })} />
               <FirstBilledRow month={form.firstBilledMonth} shown={firstBilledDate(typedSchedule)} onChange={(firstBilledMonth) => patch({ firstBilledMonth })} />
               <SwitchRow label="Earns points" checked={form.earnsPoints} onChange={(earnsPoints) => patch({ earnsPoints })} />
@@ -256,7 +256,8 @@ export function usePlanEditor(cardAccountId: string, currency: string, opts: { o
                   </option>
                 ))}
               </SelectRow>
-              {/* With no purchase there is no category to take: the plan's own (0122, 0123), or Investment (not spending). */}
+              {/* With no purchase there is no category to take: the plan's own (0122, 0123). A bond's plan starts from its buy
+                  (owner, 28 Nov 2026), so Investment (not spending) is offered only to a plan that already has it. */}
               {!purchase && (
                 <SelectRow
                   label="Category"
@@ -265,7 +266,7 @@ export function usePlanEditor(cardAccountId: string, currency: string, opts: { o
                     patch(e.target.value === INVESTMENT_CHOICE ? { investment: true, categoryAccountId: null } : { investment: false, categoryAccountId: e.target.value || null })
                   }
                 >
-                  <option value={INVESTMENT_CHOICE}>Investment (not spending)</option>
+                  {form.investment && <option value={INVESTMENT_CHOICE}>Investment (not spending)</option>}
                   <option value="">Personal · Uncategorised</option>
                   {categories
                     .map((category) => ({ id: category.id, label: categoryLabel(category.id, categories) }))

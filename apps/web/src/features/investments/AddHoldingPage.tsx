@@ -15,12 +15,16 @@ import { AddHoldingForm } from './AddHoldingForm';
 import { NameItForm } from './NameItForm';
 import { useHoldingLinks, useSecurities } from './queries';
 import { SecuritySearch } from './SecuritySearch';
+import { chargeOfParam } from '../transactions/charge-buy';
 
 export function AddHoldingPage() {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const navigate = useNavigate();
-  const { link } = useSearch({ strict: false }) as { link?: string };
+  const { link, charge: chargeParamValue, pay, on } = useSearch({ strict: false }) as { link?: string; charge?: string; pay?: string; on?: string };
+  // From a charge's Buy (owner, 28 Nov 2026): the buy is written as the charge's record, in the same transaction.
+  const chargeRef = chargeOfParam(chargeParamValue);
+  const charge = chargeRef ? { ref: chargeRef, cashAccountId: pay ?? '', on } : undefined;
   const accounts = useAccounts().data ?? [];
   const securities = useSecurities().data ?? [];
   const links = useHoldingLinks().data ?? [];
@@ -92,7 +96,7 @@ export function AddHoldingPage() {
       {link && step === 'name' && <NameItForm base={ws.baseCurrency} onDone={(p) => void choose(p)} onConfirm={onConfirm} />}
       {/* Adding: the whole form, Ticker its first row, which opens the sheet below. */}
       {!link && (
-        <AddHoldingForm picked={picked} brokers={brokerChoices(accounts)} heldAt={heldAt} onConfirm={onConfirm} onTicker={() => setSheet('search')} />
+        <AddHoldingForm picked={picked} brokers={brokerChoices(accounts)} heldAt={heldAt} onConfirm={onConfirm} onTicker={() => setSheet('search')} charge={charge} />
       )}
       {!link && sheet === 'search' && (
         <Sheet title="Choose a ticker" grouped tall onClose={() => setSheet(null)}>

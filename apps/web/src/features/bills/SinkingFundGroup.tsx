@@ -117,7 +117,7 @@ function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: ()
             id="extra-amount"
             inputMode="decimal"
             value={amount}
-            onChange={(e) => setAmount(groupTypedAmount(e.target.value, fund.currency))}
+            onChange={(e) => setAmount(groupTypedAmount(e.target.value, fund.currency, amount))}
             placeholder="Amount"
             autoFocus
           />

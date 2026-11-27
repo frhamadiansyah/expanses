@@ -242,7 +242,7 @@ test('Yearly bills in the title bar lists the repeating bills all year; one far 
   await addMonthlyBill(page, 'Water');
   await expect(deskRow(page, 'Water')).toBeVisible();
   await expect(deskRow(page, 'Domain')).toHaveCount(0);
-  await expect(page.getByTestId('bills-set-aside')).toContainText('Nothing set aside yet');
+  await expect(page.getByTestId('bills-set-aside')).toContainText('Nothing reserved yet');
 
   await showRepeating(page);
   const domain = page.getByTestId('yearly-bill-row').filter({ hasText: 'Domain' });

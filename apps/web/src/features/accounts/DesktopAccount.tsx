@@ -297,7 +297,7 @@ export function DesktopAccount({ account, parent }: { account: AccountRow; paren
                   data-testid="account-setaside"
                   className={cx('mt-[6px] text-[12.5px] tabular-nums', setAside.state === 'short' ? 'font-semibold text-[var(--mk-t-orange)]' : 'text-[var(--mk-ink-2)]')}
                 >
-                  {formatMinor(setAside.setAsideMinor, currency)} set aside for {setAsideFor} · {formatMinor(setAside.freeMinor, currency)} free
+                  {formatMinor(setAside.setAsideMinor, currency)} reserved for {setAsideFor} · {formatMinor(setAside.freeMinor, currency)} free
                 </p>
               )}
             </div>
@@ -374,7 +374,7 @@ export function DesktopAccount({ account, parent }: { account: AccountRow; paren
         </DeskBox>
         {/* What is promised out of the account, what is free, and which goals and bills claim it — as on the phone's page. */}
         {setAsideFor && (
-          <section aria-label="Set aside" data-testid="account-setaside-panel" className="max-w-[720px]">
+          <section aria-label="Reserved" data-testid="account-setaside-panel" className="max-w-[720px]">
             <SetAsidePanel accountId={account.id} />
           </section>
         )}

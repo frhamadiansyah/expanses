@@ -18,7 +18,6 @@ import { fundingLines } from './funding-lines';
 import { setAsideOf } from './goal-actions';
 import { type GoalCard, goalCard, GOAL_KIND_MARKS, goalsTotals, onTrackLine, shortfallWhy } from './goal-cards';
 import { movedOrder } from './goal-moves';
-import { initialsLine } from './goal-sharing';
 import { applyTagChanges } from './goal-tags';
 import { GoalPeek, type GoalSheetName, Initials, KindIcon } from './GoalPeek';
 import { MonthlySheet, UseSheet } from './GoalSheets';
@@ -44,6 +43,22 @@ import { goalsTitleLine } from './goals-title-line';
 import { macV2 } from '../../ui/mac-detail';
 import { Card, CARD, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, PILL, PILL_BLUE, Seg, StatTile, Tag, TileRow, Track } from '../../ui/desk';
 import { PEEK_ROOM } from '../../ui/native/panel-frame';
+
+/** A member's initials: the first letter of their first two words. */
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => [...word][0]!.toUpperCase())
+    .join('');
+}
+
+/** At most three initials, then how many more: the Mac list's shared mark (the phone's hero line went, main 28 Nov). */
+function initialsLine(names: readonly string[]): string[] {
+  const shown = names.slice(0, 3).map(initialsOf);
+  return names.length > 3 ? [...shown, `+${names.length - 3}`] : shown;
+}
 
 const GBTN = PILL;
 const PBTN = PILL_BLUE;
@@ -444,7 +459,6 @@ export function DesktopGoals() {
           goal={asideGoal.plan.goal}
           earmarks={earmarks.data ?? []}
           neededMinor={asideGoal.card.targetMinor > 0 ? asideGoal.card.targetMinor - asideGoal.card.paidMinor - asideGoal.card.currentMinor : null}
-          focusAccountId={aside?.focus}
           onDone={() => setAside(null)}
         />
       )}
@@ -919,11 +933,11 @@ function SetAsideButton({ goals, peeked, onPick }: { goals: readonly DeskGoal[];
         aria-expanded={peeked ? undefined : open}
         onClick={() => (peeked ? onPick(peeked) : setOpen((was) => !was))}
       >
-        Set aside
+        Reserve
       </button>
       {open && !peeked && (
-        <div role="menu" aria-label="Set aside for" className="absolute top-full right-0 z-30 mt-1 max-h-[60vh] min-w-[200px] overflow-y-auto rounded-[9px] border border-[var(--ph-hair)] bg-[var(--ph-surface)] p-[6px] shadow-[0_8px_24px_rgb(0_0_0/0.18)]">
-          <div className="px-[8px] pt-[2px] pb-[4px] text-[11px] font-semibold text-[var(--ph-ink-3)]">Set aside for</div>
+        <div role="menu" aria-label="Reserve for" className="absolute top-full right-0 z-30 mt-1 max-h-[60vh] min-w-[200px] overflow-y-auto rounded-[9px] border border-[var(--ph-hair)] bg-[var(--ph-surface)] p-[6px] shadow-[0_8px_24px_rgb(0_0_0/0.18)]">
+          <div className="px-[8px] pt-[2px] pb-[4px] text-[11px] font-semibold text-[var(--ph-ink-3)]">Reserve for</div>
           {goals.map((goal) => (
             <button
               key={goal.card.goalId}

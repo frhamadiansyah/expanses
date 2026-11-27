@@ -3,6 +3,7 @@ import { type AssetValueRow, couponOn, deleteTrade, deleteValuation, type Valuat
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { ArrowDownLeft, ArrowLeftRight, ChartLine, Info, Minus, MoreVertical, Plus, RotateCw, Settings, SquarePen } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
+import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { useAccounts, useBalances, useInvalidateAll } from '../../lib/queries';
 import { cx, Empty, ErrorBox, Money } from '../../ui';
@@ -118,6 +119,8 @@ function AssetBody({ value }: { value: AssetValueRow }) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const navigate = useNavigate();
+  // Back goes where the page was opened from (a goal's Funded by, Net worth, a search), as an account's page does.
+  const goBack = useBack('/net-worth/assets');
   const { accountId, currency } = value;
   const months = lastNMonths(monthOf(isoDate()), 12);
 
@@ -248,7 +251,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
     : [];
   const tiles: Tile[] = priced
     ? pricedTileList.map((tile) =>
-        tile.label === priceLabel
+        tile.label === priceLabel && saidPrice
           ? { ...tile, info: tile.info ? `${saidPrice}. ${tile.info}` : saidPrice }
           : tile,
       )
@@ -481,7 +484,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
 
   return (
     <div className={SCREEN}>
-      <PushedTitle title={value.name} back="Assets" backTo="/net-worth/assets" actions={menu} />
+      <PushedTitle title={value.name} back="Back" onBack={goBack} actions={menu} />
       <ErrorBox error={profile.error ?? error ?? stock.error} />
       {notice && (
         <Panel className="text-[13px] leading-[17px] text-[var(--ph-tint)]" testId="trade-notice">
@@ -529,11 +532,14 @@ function AssetBody({ value }: { value: AssetValueRow }) {
       <ActionButtons actions={actions} />
 
       {/* With a price, its source and day are behind the price figure's ⓘ; with none yet there is no figure to hang it on. */}
-      {priced && !latestPrice && (
+      {/* With no price and nothing failed there are no words (owner, 28 Nov 2026): only ↻, for a holding that fetches. */}
+      {priced && !latestPrice && (saidPrice || fetcher) && (
         <div className="-mt-[6px] mb-[18px] flex items-center justify-between gap-2 px-[6px] md:max-w-2xl">
-          <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="price-line">
-            {saidPrice}
-          </p>
+          {saidPrice && (
+            <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="price-line">
+              {saidPrice}
+            </p>
+          )}
           {/* Only a holding that follows a fetched price can fetch one; a typed-only holding has nothing to refresh. */}
           {fetcher && (
             <button
@@ -541,7 +547,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
               aria-label={fetcher.label}
               disabled={fetcher.state === 'fetching'}
               onClick={fetcher.run}
-              className="ph-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ph-surface)] text-[var(--ph-tint)] disabled:opacity-40"
+              className="ph-focus ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ph-surface)] text-[var(--ph-tint)] disabled:opacity-40"
             >
               <RotateCw size={14} aria-hidden className={fetcher.state === 'fetching' ? 'animate-spin' : undefined} />
             </button>

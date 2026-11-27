@@ -130,8 +130,8 @@ export async function setBillFundAccount(database: Database, ws: WorkspaceContex
   if (accountId === fund.accountId) return;
   if (accountId !== null) {
     const room = await fundRoom(database, ws, accountId, today);
-    if (!room) throw new RecurringError('FUND_ACCOUNT', 'Choose an account to set the money aside in');
-    if (room.currency !== fund.currency) throw new RecurringError('FUND_CURRENCY', `Set the money aside in an account in ${fund.currency}`);
+    if (!room) throw new RecurringError('FUND_ACCOUNT', 'Choose an account to reserve the money in');
+    if (room.currency !== fund.currency) throw new RecurringError('FUND_CURRENCY', `Reserve the money in an account in ${fund.currency}`);
     if (fund.savedMinor > room.freeMinor) throw new RecurringError('FUND_SHORT', fundShortMessage(room, fund.savedMinor));
   }
   await database.transaction(async (tx) => {

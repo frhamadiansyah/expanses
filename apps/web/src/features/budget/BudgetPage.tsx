@@ -139,9 +139,9 @@ function PhoneBudgetPage() {
         title: name,
         figure: leftFigure(sums.leftMinor, bare),
         extra,
-        under: other !== 0 ? `Spent ${bare(other)} · Set aside ${bare(setAsideMinor)}` : `Set aside ${bare(setAsideMinor)}`,
+        under: other !== 0 ? `Spent ${bare(other)} · Reserved ${bare(setAsideMinor)}` : `Reserved ${bare(setAsideMinor)}`,
         aside: onlyFund ? '' : `${sums.percent}% of ${bare(sums.capMinor)}`,
-        label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(setAsideMinor)} set aside${other !== 0 ? `, ${bare(other)} spent` : ''}, of ${bare(sums.capMinor)}`,
+        label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(setAsideMinor)} reserved${other !== 0 ? `, ${bare(other)} spent` : ''}, of ${bare(sums.capMinor)}`,
       };
     }
     return {
@@ -221,8 +221,9 @@ function PhoneBudgetPage() {
                 </span>
               }
             >
-              {/* The budgeted list's tree, type and one-line headings (owner, 27 Nov 2026, mockup section 6), each row one
-                  line: what it spent, then ›. Folded until a heading is tapped, a fold of its own. */}
+              {/* The budgeted list's tree, type, one-line headings and tree lines (owner, 27 Nov 2026, mockup section 6; lines
+                  28 Nov, section 20), each row one line: what it spent, then ›. Folded until a heading is tapped, a fold
+                  of its own. */}
               {noBudget.flatMap((group) => {
                 const mark = markOf(group.root.id);
                 const figure = bare(group.spentMinor);
@@ -252,8 +253,16 @@ function PhoneBudgetPage() {
                   />,
                   ...(shut
                     ? []
-                    : group.rows.map((row) => (
-                        <BudgetTreeRow key={row.line.id} oneLine text={spentText(row.line.name, row.spentMinor)} onOpen={() => openCap(row.line.id)} testId={`uncapped-${row.line.name}`} />
+                    : group.rows.map((row, index) => (
+                        <BudgetTreeRow
+                          key={row.line.id}
+                          oneLine
+                          text={spentText(row.line.name, row.spentMinor)}
+                          mark={markOf(row.line.id)}
+                          onOpen={() => openCap(row.line.id)}
+                          testId={`uncapped-${row.line.name}`}
+                          tree={{ first: index === 0, last: index === group.rows.length - 1 }}
+                        />
                       ))),
                 ];
               })}

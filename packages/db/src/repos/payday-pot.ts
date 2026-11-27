@@ -74,13 +74,13 @@ export async function paydayPotFor(database: Database, ws: WorkspaceContext, inp
     ...counted.flatMap((fund) => {
       // What this month adds, the fund never past its bill: nothing once it holds the whole amount.
       const minor = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
-      return minor > 0 ? [{ id: `fund|${fund.billId}`, name: `${fund.name} · set aside`, dueOn: markOn, minor, settled: null }] : [];
+      return minor > 0 ? [{ id: `fund|${fund.billId}`, name: `${fund.name} · reserved`, dueOn: markOn, minor, settled: null }] : [];
     }),
     ...budgets.flatMap((row) =>
       row.amounts.flatMap((amount) => {
         const minor = amount.fundRead?.month?.markMinor ?? 0;
         const name = findName(sheet.lines, row.categoryAccountId) ?? 'Budget';
-        return minor > 0 ? [{ id: `fund|${amount.id}`, name: `${name} · set aside`, dueOn: markOn, minor, settled: null }] : [];
+        return minor > 0 ? [{ id: `fund|${amount.id}`, name: `${name} · reserved`, dueOn: markOn, minor, settled: null }] : [];
       }),
     ),
   ];
@@ -88,7 +88,7 @@ export async function paydayPotFor(database: Database, ws: WorkspaceContext, inp
     const fund = funded.get(bill.id.split('|')[0]!);
     if (!fund) return [bill];
     const short = Math.max(0, bill.minor - coveredOf(fund.billId));
-    return short > 0 ? [{ ...bill, id: `${bill.id}|short`, name: `${bill.name} · not set aside`, minor: short }] : [];
+    return short > 0 ? [{ ...bill, id: `${bill.id}|short`, name: `${bill.name} · not reserved`, minor: short }] : [];
   });
   // A budget's fund paying this month pays the bills in its category (and under it) too, up to what it holds: they are
   // not taken off again.

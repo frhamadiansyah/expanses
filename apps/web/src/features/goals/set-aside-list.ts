@@ -118,9 +118,9 @@ export function typedMinor(text: string, currency: string): number | null {
  * the decimal keyboard of an English phone has a dot where an Indonesian one has a comma — as every other dot is a
  * thousands mark this puts in itself.
  */
-export function typedText(raw: string, currency: string): string {
+export function typedText(raw: string, currency: string, previous?: string): string {
   const text = currencyInfo(currency).exponent > 0 && raw.endsWith('.') && !raw.includes(',') ? `${raw.slice(0, -1)},` : raw;
-  return groupTypedAmount(text, currency);
+  return groupTypedAmount(text, currency, previous);
 }
 
 /** What a row puts in its field when a slot of the bar is tapped. */
@@ -246,4 +246,37 @@ export function currencySign(currency: string): string {
   } catch {
     return currency;
   }
+}
+
+/** The kinds Set aside's control files accounts under (owner, 28 Nov), in its order: the subtype labels, in short. */
+const SET_ASIDE_KINDS: readonly { key: string; label: string; short: string; subtypes: readonly string[] }[] = [
+  { key: 'savings', label: 'Saving accounts', short: 'Savings', subtypes: ['savings'] },
+  { key: 'current', label: 'Current accounts', short: 'Current', subtypes: ['bank'] },
+  { key: 'wallets', label: 'Digital wallets', short: 'E-wallets', subtypes: ['ewallet', 'emoney'] },
+  { key: 'cash', label: 'Cash', short: 'Cash', subtypes: ['cash'] },
+  { key: 'funds', label: 'Fund accounts', short: 'Funds', subtypes: ['fund'] },
+  { key: 'other', label: 'Other cash equivalents', short: 'Other', subtypes: ['other_cash'] },
+];
+
+/** The kind an account is filed under; a subtype not named is Other. */
+export const setAsideKindOf = (subtype: string | undefined): string => SET_ASIDE_KINDS.find((kind) => subtype !== undefined && kind.subtypes.includes(subtype))?.key ?? 'other';
+
+/** The control's segments: All, then each kind the listed accounts have, in the kinds' order. */
+export function setAsideSegments(subtypes: readonly (string | undefined)[]): { key: string; label: string }[] {
+  const present = new Set(subtypes.map(setAsideKindOf));
+  // The short names always, so a kind reads the same however many sit beside it (owner's mockup, 28 Nov).
+  return [{ key: 'all', label: 'All' }, ...SET_ASIDE_KINDS.filter((kind) => present.has(kind.key)).map(({ key, short }) => ({ key, label: short }))];
+}
+
+/**
+ * A group's lines narrowed to one kind ('all' keeps them all). A multicurrency account goes with its currencies, by the
+ * account's own kind, so its tree is never cut in two.
+ */
+export function linesOfKind<A extends ListAccount & { subtype?: string }>(lines: readonly ListLine<A>[], kind: string, subtypeOf: (accountId: string) => string | undefined): ListLine<A>[] {
+  if (kind === 'all') return [...lines];
+  return lines.filter((line) => {
+    if (line.type === 'parent') return setAsideKindOf(subtypeOf(line.parentId)) === kind;
+    if (line.type === 'pocket') return setAsideKindOf(subtypeOf(line.account.parentId ?? '')) === kind;
+    return setAsideKindOf(line.account.subtype ?? subtypeOf(line.account.id)) === kind;
+  });
 }

@@ -247,7 +247,13 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
         )}
         {turning && instalmentCard && (
           <TurnIntoSheet
-            purchase={{ transactionId: tx.id, description: tx.description, occurredOn: tx.occurredOn, amountMinor: instalmentCard.amountMinor }}
+            // A buy's plan is called by its holding ("SBN ST014"), as Budget › Plan's Debt payments lists it.
+            purchase={{
+              transactionId: tx.id,
+              description: (isTrade && holdingId ? accounts.find((a) => a.id === holdingId)?.name : null) ?? tx.description,
+              occurredOn: tx.occurredOn,
+              amountMinor: instalmentCard.amountMinor,
+            }}
             card={{ accountId: instalmentCard.cardAccountId, name: accounts.find((a) => a.id === instalmentCard.cardAccountId)?.name ?? '' }}
             currency={accounts.find((a) => a.id === instalmentCard.cardAccountId)?.currency ?? kind.currency}
             investment={isTrade}

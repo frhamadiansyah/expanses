@@ -160,7 +160,7 @@ export function planHoldingBuy(picked: Picked, draft: HoldingDraft, index: numbe
   const cardFacts = moves && pay?.isCard ? { spendCategoryId: purchase.spendCategoryId || null, mcc: purchase.mcc.trim() || null } : {};
   const cashCurrency = moves ? (pay?.cashCurrency ?? security.currency) : security.currency;
   const { accountId: _account, kind: _kind, ...buy } = withCharged(
-    { accountId: '', kind: 'buy', occurredOn, unitsMicro, grossMinor, feeMinor, taxMinor: 0, cashAccountId, goalId: purchase.goalId || null, ...cardFacts },
+    { accountId: '', kind: 'buy', occurredOn, unitsMicro, grossMinor, feeMinor, taxMinor: 0, cashAccountId, goalId: purchase.goalId || (moves ? pay?.goalId : null) || null, ...cardFacts },
     purchase.charged,
     security.currency,
     cashCurrency,

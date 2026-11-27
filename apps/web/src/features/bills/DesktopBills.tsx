@@ -13,7 +13,6 @@ import { type ToastIcon, UndoToast } from '../../ui/UndoToast';
 import { feeDateText } from '../cards/fee-line';
 import { type DueFee, useUpcomingFees } from '../cards/fee-due';
 import { CategoryIcon } from '../categories/CategoryIcon';
-import { GoalsThisMonth } from '../goals/GoalDues';
 import { useAllPlanInstalments, useInstallments } from '../loans/queries';
 import { bareFigure } from '../networth/debt-rows';
 import { usePurchasePayers } from '../sharing/queries';
@@ -470,10 +469,9 @@ export function DesktopBills() {
                 </div>
               )}
             </section>
-            {/* The phone's other parts of the month: goals whose monthly comes due like a bill, and the regular buys. */}
+            {/* The phone's other part of the month: the regular buys. */}
             {isCurrent && (
               <div className="max-w-2xl">
-                <GoalsThisMonth onToast={setToast} />
                 <MonthlyBuys />
               </div>
             )}
@@ -769,9 +767,9 @@ function SetAsideBox({
   onOpen: (billId: string) => void;
 }) {
   return (
-    <section className={BOX} aria-label="Set aside for yearly bills" data-testid="bills-set-aside">
+    <section className={BOX} aria-label="Reserved for yearly bills" data-testid="bills-set-aside">
       <h2 className={H2}>
-        Set aside for yearly bills
+        Reserved for yearly bills
         {funds.length > 0 && (
           <span className={NOTE}>
             {setAside.approximate && '~'}
@@ -779,7 +777,7 @@ function SetAsideBox({
           </span>
         )}
       </h2>
-      {funds.length === 0 && <p className="px-[14px] pb-[12px] text-[12.5px] text-[var(--ph-ink-3)]">Nothing set aside yet. A yearly bill can save up for itself each month (Edit bill).</p>}
+      {funds.length === 0 && <p className="px-[14px] pb-[12px] text-[12.5px] text-[var(--ph-ink-3)]">Nothing reserved yet. A yearly bill can save up for itself each month (Edit bill).</p>}
       <ul className="pb-[4px]">
         {funds.map((fund) => (
           <li key={fund.billId} className="border-t border-[var(--ph-hair)] first:border-t-0">

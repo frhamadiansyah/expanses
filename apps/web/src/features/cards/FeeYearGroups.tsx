@@ -123,7 +123,7 @@ function AddFeeSheet({ cardId, currency, today, adding, onClose }: { cardId: str
   return (
     <Sheet grouped title={adding.kind === 'charge' ? 'Add the charge' : 'Add reversal'} onClose={onClose} confirm={{ label: 'Save', disabled: busy || !(minor > 0) || on === '', run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="Amount" prefix={currency} value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Amount" prefix={currency} value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} inputMode="decimal" placeholder="Amount" />
         <DateRow on={on} onChange={setOn} max={today} />
       </InsetGroup>
       <ErrorBox error={error} />

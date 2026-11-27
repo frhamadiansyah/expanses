@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { type GroupChild, DestructiveRow, InsetGroup, InsetRow, TextRow } from '../../ui/native';
+import { CalculatorButton } from '../calculators/emergency-fields';
 import { CurrencySheet } from '../transactions/CurrencySheet';
 import { longDay } from './goal-cards';
 
@@ -45,6 +46,7 @@ export function CostRow({
   funded,
   onAmount,
   onCurrency,
+  onCalculator,
   position,
 }: GroupChild & {
   stage: StageDraft;
@@ -52,6 +54,8 @@ export function CostRow({
   funded: boolean;
   onAmount: (amount: string) => void;
   onCurrency: (code: string) => void;
+  /** The goal's Calculator, behind the icon at the row's end; only for a saved goal a calculator works out. */
+  onCalculator?: () => void;
 }) {
   const { ws } = useApp();
   const [picking, setPicking] = useState(false);
@@ -65,10 +69,11 @@ export function CostRow({
         onPrefix={funded ? undefined : () => setPicking(true)}
         prefixLabel={`Currency: ${currency}`}
         value={stage.amount}
-        onChange={(e) => onAmount(groupTypedAmount(e.target.value, currency))}
+        onChange={(e) => onAmount(groupTypedAmount(e.target.value, currency, stage.amount))}
         inputMode="decimal"
         placeholder="Amount"
         required
+        trailing={onCalculator ? <CalculatorButton onOpen={onCalculator} /> : undefined}
       />
       {picking && <CurrencySheet value={currency} accountCurrency={currency} baseCurrency={ws.baseCurrency} onPick={onCurrency} onClose={() => setPicking(false)} />}
     </>

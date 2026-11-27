@@ -39,7 +39,18 @@ export interface FlowApartInput {
   amountMinor: number;
 }
 
-export type FlowNodeKind = 'source' | 'over' | 'part' | 'apart' | 'category' | 'others' | 'notSpent';
+/**
+ * What was not spent but put away in the period, beside the categories (owner, 28 Nov 2026, mockup c): read by
+ * `savedAndInvestedIn` in packages/db, over the same period and workspace, in the same currency.
+ */
+export interface FlowPutAwayInput {
+  /** Moved into savings accounts and time deposits, net, plus reserved for goals and sinking funds, net. */
+  savingsMinor: number;
+  /** Bought (bonds, shares, funds, gold…) less sold. */
+  investmentsMinor: number;
+}
+
+export type FlowNodeKind = 'source' | 'over' | 'rollover' | 'part' | 'apart' | 'category' | 'others' | 'savings' | 'investments' | 'notSpent';
 
 export interface FlowNode {
   /** Unique across the three columns. */
@@ -77,8 +88,8 @@ export interface OverviewFlow {
    */
   links: FlowLink[];
   /**
-   * What every column adds up to: the income, or what went out when more went out than came in. The first and last
-   * columns are this tall; the middle one is this less Not spent, whose band passes straight through below its bars.
+   * What every column adds up to: the income, or what went out when more went out than came in, and Rollover. The first
+   * and last columns are this tall; the middle one is this less Not spent, whose band passes straight through below its bars.
    */
   totalMinor: number;
   incomeMinor: number;
@@ -88,6 +99,10 @@ export interface OverviewFlow {
   notSpentMinor: number;
   /** How much more went out (spending and events) than came in, or 0. */
   overMinor: number;
+  savingsMinor: number;
+  investmentsMinor: number;
+  /** What of Savings and Investments this period's income did not cover — money from earlier periods — or 0. */
+  rolloverMinor: number;
 }
 
 export const PART_ORDER: readonly SplitKey[] = ['essential', 'lifestyle', 'debtsSavings'];
@@ -95,6 +110,10 @@ const PART_NAMES: Record<SplitKey, string> = { essential: 'Essential', lifestyle
 
 /** What went out past the income: a source of its own, under the income categories. */
 export const OVER_KEY = 'over';
+/** Savings and Investments put away with money from earlier periods: the last source, into Debts & savings only. */
+export const ROLLOVER_KEY = 'rollover';
+export const SAVINGS_KEY = 'savings';
+export const INVESTMENTS_KEY = 'investments';
 /** What was not spent: one bar, on the right, reached straight from the sources. */
 export const NOT_SPENT_KEY = 'not-spent';
 export const APART_KEY = 'apart';
@@ -110,6 +129,8 @@ export interface OverviewFlowOptions {
   topCategories: number;
   /** How many income categories stand on their own before the rest fold into Other income. */
   topSources?: number;
+  /** What was put away rather than spent; left out, everything left is Not spent. */
+  putAway?: FlowPutAwayInput | null;
 }
 
 /** The biggest `top`, and the rest; a rest of one stands as itself rather than as a group of one. */
@@ -134,6 +155,12 @@ function keepTop<T>(items: readonly T[], top: number): { kept: T[]; rest: T[] } 
  * Money in is money out, so every column is the same height. When more went out than came in, an "Overspent" bar under
  * the income categories makes up the difference: the sources fill the parts from the top down, salary first, and what
  * they could not cover comes from it.
+ *
+ * What was left is told apart (owner, 28 Nov 2026, mockup c): Savings (moved into savings accounts and deposits, and
+ * reserved for goals and sinking funds) and Investments (bought less sold) are fed from Debts & savings, after its
+ * categories; Not spent is only what is left after them. Both are drawn whole: what the period's income could not
+ * cover (put away from money of earlier periods) comes from a grey "Rollover" source under the income, into Debts &
+ * savings only (owner, 28 Nov 2026). Rollover is there only when nothing is left, so it and Not spent never show together.
  */
 export function overviewFlow(
   sourcesIn: readonly FlowSourceInput[],
@@ -159,8 +186,16 @@ export function overviewFlow(
   for (const category of spending) for (const part of PART_ORDER) partTotals[part] += category.parts[part];
   const spentMinor = partTotals.essential + partTotals.lifestyle + partTotals.debtsSavings;
   const outMinor = spentMinor + apartMinor;
-  const notSpentMinor = Math.max(0, incomeMinor - outMinor);
+  const leftMinor = Math.max(0, incomeMinor - outMinor);
   const overMinor = Math.max(0, outMinor - incomeMinor);
+  // Savings and Investments whole; what the period left could not cover rolls over from earlier periods.
+  const investmentsMinor = Math.max(0, options.putAway?.investmentsMinor ?? 0);
+  const savingsMinor = Math.max(0, options.putAway?.savingsMinor ?? 0);
+  const putAwayMinor = savingsMinor + investmentsMinor;
+  const rolloverMinor = Math.max(0, putAwayMinor - leftMinor);
+  const notSpentMinor = Math.max(0, leftMinor - putAwayMinor);
+  // The Debts & savings bar: what was spent under that mark, and what was put away.
+  const partAmounts: Record<SplitKey, number> = { ...partTotals, debtsSavings: partTotals.debtsSavings + putAwayMinor };
 
   /*
    * The shares are Income page 2's own, read by the same function: Essential and Lifestyle as it rounds them, and its
@@ -178,12 +213,13 @@ export function overviewFlow(
   });
   const percents = split.percents;
   const ofBase = (minor: number) => Math.round((minor / split.baseMinor) * 100);
-  const debtsSpentPercent = percents ? (notSpentMinor > 0 ? Math.min(percents.debtsSavings, ofBase(partTotals.debtsSavings)) : ofBase(partTotals.debtsSavings)) : null;
+  // Put-away money from earlier months has no share of this period's income: the part is at most what was left of it.
+  const debtsSpentPercent = percents ? (notSpentMinor > 0 || rolloverMinor > 0 ? Math.min(percents.debtsSavings, ofBase(partAmounts.debtsSavings)) : ofBase(partAmounts.debtsSavings)) : null;
   // Spent more than earned: the parts are shares of what was spent (events apart left out), adding up to 100%, never
   // more; the overspend is told by the Overspent bar and the line under the flow (owner, 26 Nov 2026).
   const overspent = overMinor > 0 && spentMinor > 0;
   const percentOf: Record<SplitKey, number | null> = overspent
-    ? sharesOfSpent(partTotals, spentMinor)
+    ? sharesOfSpent(partAmounts, spentMinor + putAwayMinor)
     : {
         essential: percents?.essential ?? null,
         lifestyle: percents?.lifestyle ?? null,
@@ -198,19 +234,21 @@ export function overviewFlow(
   const otherIncome = sourcesRest.reduce((sum, source) => sum + source.amountMinor, 0);
   if (otherIncome > 0) sources.push({ key: OTHER_INCOME_KEY, name: 'Other income', amountMinor: otherIncome, kind: 'source', categoryId: null });
   if (overMinor > 0) sources.push({ key: OVER_KEY, name: 'Overspent', amountMinor: overMinor, kind: 'over' });
+  if (rolloverMinor > 0) sources.push({ key: ROLLOVER_KEY, name: 'Rollover', amountMinor: rolloverMinor, kind: 'rollover' });
 
   // Middle: the parts, then the events apart. Not spent has no bar here.
-  const parts: FlowNode[] = PART_ORDER.filter((part) => partTotals[part] > 0).map((part) => ({
+  const parts: FlowNode[] = PART_ORDER.filter((part) => partAmounts[part] > 0).map((part) => ({
     key: partKey(part),
     name: PART_NAMES[part],
-    amountMinor: partTotals[part],
+    amountMinor: partAmounts[part],
     kind: 'part',
     part,
     percent: shown(percentOf[part]),
   }));
   if (apartMinor > 0) parts.push({ key: APART_KEY, name: apartName, amountMinor: apartMinor, kind: 'apart' });
 
-  // Right: the biggest categories, grouped by the part each mostly counts under, then Others, the events and Not spent.
+  // Right: the biggest categories, grouped by the part each mostly counts under, then Others, Savings, Investments, the
+  // events and Not spent — Savings and Investments under Others, so Debts & savings' bands never cross the events'.
   const { kept, rest } = keepTop(spending, options.topCategories);
   const mainPart = (category: (typeof spending)[number]) => PART_ORDER.reduce((best, part) => (category.parts[part] > category.parts[best] ? part : best), 'essential' as SplitKey);
   const ordered = [...kept].sort((a, b) => PART_ORDER.indexOf(mainPart(a)) - PART_ORDER.indexOf(mainPart(b)) || b.totalMinor - a.totalMinor);
@@ -226,16 +264,21 @@ export function overviewFlow(
   for (const category of rest) for (const part of PART_ORDER) othersParts[part] += category.parts[part];
   const othersMinor = othersParts.essential + othersParts.lifestyle + othersParts.debtsSavings;
   if (othersMinor > 0) targets.push({ key: OTHERS_KEY, name: 'Others', amountMinor: othersMinor, kind: 'others' });
+  const shareOfIncome = (minor: number) => (percents ? `${Math.min(ofBase(minor), 100)}%` : null);
+  if (savingsMinor > 0) targets.push({ key: SAVINGS_KEY, name: 'Savings', amountMinor: savingsMinor, kind: 'savings', part: 'debtsSavings', percent: shareOfIncome(savingsMinor) });
+  if (investmentsMinor > 0) targets.push({ key: INVESTMENTS_KEY, name: 'Investments', amountMinor: investmentsMinor, kind: 'investments', part: 'debtsSavings', percent: shareOfIncome(investmentsMinor) });
   if (apartMinor > 0) targets.push({ key: APART_END_KEY, name: apartName, amountMinor: apartMinor, kind: 'apart' });
   const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
   if (notSpent) targets.push(notSpent);
 
   // The sources fill the parts, the events and then Not spent from the top down, each source used up before the next.
+  // Rollover feeds Debts & savings alone, after the income's own share of it.
   const links: FlowLink[] = [];
-  const givers = sources.map((node) => ({ key: node.key, left: node.amountMinor }));
+  const givers = sources.filter((node) => node.kind !== 'rollover').map((node) => ({ key: node.key, left: node.amountMinor }));
   let giver = 0;
   for (const taker of [...parts, ...(notSpent ? [notSpent] : [])]) {
-    let need = taker.amountMinor;
+    const rolled = taker.key === partKey('debtsSavings') ? rolloverMinor : 0;
+    let need = taker.amountMinor - rolled;
     while (need > 0 && giver < givers.length) {
       const from = givers[giver]!;
       const take = Math.min(need, from.left);
@@ -244,19 +287,34 @@ export function overviewFlow(
       need -= take;
       if (from.left <= 0) giver += 1;
     }
+    if (rolled > 0) links.push({ source: ROLLOVER_KEY, target: taker.key, amountMinor: rolled });
   }
 
   for (const part of PART_ORDER) {
     for (const category of ordered) if (category.parts[part] > 0) links.push({ source: partKey(part), target: categoryKey(category.key), amountMinor: category.parts[part] });
     if (othersParts[part] > 0) links.push({ source: partKey(part), target: OTHERS_KEY, amountMinor: othersParts[part] });
   }
+  if (savingsMinor > 0) links.push({ source: partKey('debtsSavings'), target: SAVINGS_KEY, amountMinor: savingsMinor });
+  if (investmentsMinor > 0) links.push({ source: partKey('debtsSavings'), target: INVESTMENTS_KEY, amountMinor: investmentsMinor });
   if (apartMinor > 0) links.push({ source: APART_KEY, target: APART_END_KEY, amountMinor: apartMinor });
 
-  return { columns: [sources, parts, targets], links, totalMinor: Math.max(incomeMinor, outMinor), incomeMinor, spentMinor, apartMinor, notSpentMinor, overMinor };
+  return {
+    columns: [sources, parts, targets],
+    links,
+    totalMinor: Math.max(incomeMinor, outMinor) + rolloverMinor,
+    incomeMinor,
+    spentMinor,
+    apartMinor,
+    notSpentMinor,
+    overMinor,
+    savingsMinor,
+    investmentsMinor,
+    rolloverMinor,
+  };
 }
 
 /** Nothing came in and nothing went out: no flow to draw. */
-export const isEmptyFlow = (flow: OverviewFlow) => flow.incomeMinor === 0 && flow.spentMinor === 0 && flow.apartMinor === 0;
+export const isEmptyFlow = (flow: OverviewFlow) => flow.incomeMinor === 0 && flow.spentMinor === 0 && flow.apartMinor === 0 && flow.savingsMinor === 0 && flow.investmentsMinor === 0;
 
 /** Each part's whole-number share of what was spent, the largest remainders rounded up so the three add up to 100. */
 function sharesOfSpent(totals: Record<SplitKey, number>, spentMinor: number): Record<SplitKey, number> {

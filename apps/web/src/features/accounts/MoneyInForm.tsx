@@ -130,9 +130,9 @@ export function MoneyInForm({
             : held.map(option)}
         </SelectRow>
         <ReadOnlyRow label="Into" value={into.name} />
-        <TextRow label={cross ? 'Received' : 'Amount'} prefix={currency} info={words.about} inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} />
-        {cross && <TextRow label="Charged" prefix={fromCurrency} inputMode="decimal" placeholder="Amount" value={charged} onChange={(e) => setCharged(groupTypedAmount(e.target.value, fromCurrency))} />}
-        <TextRow label={words.fee} prefix={fromCurrency} inputMode="decimal" placeholder="Amount" value={fee} onChange={(e) => setFee(groupTypedAmount(e.target.value, fromCurrency))} />
+        <TextRow label={cross ? 'Received' : 'Amount'} prefix={currency} info={words.about} inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} />
+        {cross && <TextRow label="Charged" prefix={fromCurrency} inputMode="decimal" placeholder="Amount" value={charged} onChange={(e) => setCharged(groupTypedAmount(e.target.value, fromCurrency, charged))} />}
+        <TextRow label={words.fee} prefix={fromCurrency} inputMode="decimal" placeholder="Amount" value={fee} onChange={(e) => setFee(groupTypedAmount(e.target.value, fromCurrency, fee))} />
         <TextRow label="Date" type="date" value={occurredOn} max={today} onChange={(e) => setOccurredOn(e.target.value)} />
       </InsetGroup>
     </form>

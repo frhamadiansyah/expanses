@@ -90,7 +90,7 @@ export function useExtraField(model: DebtPlanModel, saved: DebtPlanSettings, sav
     }
   };
 
-  return { shown, type: (text: string) => setTyped(groupTypedAmount(text, baseCurrency)), commit, error, reset: () => setTyped(null) };
+  return { shown, type: (text: string) => setTyped(groupTypedAmount(text, baseCurrency, shown)), commit, error, reset: () => setTyped(null) };
 }
 
 export function ExtraControls({ model, saved, save, baseCurrency }: { model: DebtPlanModel; saved: DebtPlanSettings; save: (next: DebtPlanSettings) => void; baseCurrency: string }) {

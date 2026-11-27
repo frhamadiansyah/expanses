@@ -205,7 +205,7 @@ export function TakeHomeBox({ sheet, currency, onTakeHome }: { sheet: BudgetShee
 export function GoalsBox({ sheet, currency }: { sheet: BudgetSheetResult; currency: string }) {
   return (
     <section className={BOX} aria-label="Goals">
-      <BoxHead title="Goals" note={sheet.savings.length > 0 ? 'set aside this month' : undefined} />
+      <BoxHead title="Goals" note={sheet.savings.length > 0 ? 'reserved this month' : undefined} />
       <div>
         {sheet.savings.length === 0 && <p className="px-[14px] pt-[2px] pb-[10px] text-[12.5px] text-[var(--ph-ink-3)]">No goals ask for money this month.</p>}
         {sheet.savings.map((row) => (
@@ -232,7 +232,7 @@ export function MonthSoFarBox({ sheet, currency }: { sheet: BudgetSheetResult; c
         <Line label="Spent" value={formatMinor(sheet.spendingActualMinor, currency)} testId="month-spent" />
         {sheet.eventSpendingMinor > 0 && !sheet.eventsInCaps && <Line label="Events" value={formatMinor(sheet.eventSpendingMinor, currency)} />}
         <Line label="Debt payments" value={formatMinor(sheet.debtPaymentsActualMinor, currency)} />
-        <Line label="Set aside for goals" value={formatMinor(sheet.savingsActualMinor, currency)} />
+        <Line label="Reserved for goals" value={formatMinor(sheet.savingsActualMinor, currency)} />
         <Line label="Left over" value={formatMinor(sheet.leftOverActualMinor, currency)} tone={sheet.leftOverActualMinor < 0 ? 'text-[var(--ph-alarm)]' : undefined} testId="left-over-actual" />
       </div>
     </section>

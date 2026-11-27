@@ -204,6 +204,11 @@
   --flow-cat-7: #c98a5a;
   --flow-cat-8: #b07cf0;
   --flow-others: #b0b4ba;
+  /* Savings · Investments · Rollover (28 Nov 2026): gold for money kept as cash, deep blue for money bought into
+     something, a darker grey than Not spent for money from earlier periods. */
+  --flow-savings: #d9a400;
+  --flow-investments: #1f5fa8;
+  --flow-rollover: #6b7178;
   --flow-band-opacity: 0.3;
 }
 
@@ -321,6 +326,9 @@
     --flow-cat-7: #d99d6e;
     --flow-cat-8: #c094ff;
     --flow-others: #8e949a;
+    --flow-savings: #f0bf2a;
+    --flow-investments: #4f8fd8;
+    --flow-rollover: #b6bcc2;
     --flow-band-opacity: 0.45;
   }
 }

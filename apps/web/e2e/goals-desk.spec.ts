@@ -119,7 +119,7 @@ test('the boxes and the table read the phone’s figures, Wallet’s set-aside l
   await expect(page.getByTestId('goals-saved-monthly')).toContainText(desk.capacity!);
 });
 
-test('a click opens the goal’s peek — ↑ ↓ and ⌃ ⌄ step, Esc closes, Set aside saves from it, room is made — a double-click its page, a drag reorders, and Done lists the finished', async ({ page }) => {
+test('a click opens the goal’s peek — ↑ ↓ and ⌃ ⌄ step, Esc closes, Reserve saves from it, room is made — a double-click its page, a drag reorders, and Done lists the finished', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await goalsHousehold(page);
@@ -133,7 +133,7 @@ test('a click opens the goal’s peek — ↑ ↓ and ⌃ ⌄ step, Esc closes, 
   await expect(peek(page).getByTestId('peek-funded-total')).toHaveText('Rp 10.000.000');
   await expect(peek(page).getByTestId('peek-funding-row')).toHaveText([/^BCA Tahapan\s*Rp\s10\.000\.000$/]);
   await expect(peek(page).getByTestId('peek-history-row')).toHaveCount(1);
-  await expect(peek(page).getByTestId('peek-history-row')).toContainText('Set aside');
+  await expect(peek(page).getByTestId('peek-history-row')).toContainText('Reserved');
   await expect(peek(page).getByTestId('peek-each-month')).toContainText('Set up a month');
   await expect(peek(page).getByRole('button', { name: 'Use', exact: true })).toBeVisible();
   // The page made room: the table ends left of the peek at 1280.
@@ -154,8 +154,8 @@ test('a click opens the goal’s peek — ↑ ↓ and ⌃ ⌄ step, Esc closes, 
   await expect(peek(page).getByTestId('peek-short-by')).toBeVisible();
 
   // Set aside from the peek: the goal page's own sheet, the figures moving on the peek, the row and the box.
-  await peek(page).getByRole('button', { name: 'Set aside', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Set aside' });
+  await peek(page).getByRole('button', { name: 'Reserve', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Reserve' });
   const jenius = sheet.getByLabel('Jenius', { exact: true });
   await jenius.clear();
   await jenius.pressSequentially('15000000');
@@ -170,9 +170,9 @@ test('a click opens the goal’s peek — ↑ ↓ and ⌃ ⌄ step, Esc closes, 
   await expect(peek(page)).toHaveCount(0);
 
   // The title bar's Set aside, with no goal open, asks which goal first.
-  await page.locator('header').getByRole('button', { name: 'Set aside', exact: true }).click();
-  await page.getByRole('menu', { name: 'Set aside for' }).getByRole('menuitem', { name: GOALS.car }).click();
-  const forCar = page.getByRole('dialog', { name: 'Set aside' });
+  await page.locator('header').getByRole('button', { name: 'Reserve', exact: true }).click();
+  await page.getByRole('menu', { name: 'Reserve for' }).getByRole('menuitem', { name: GOALS.car }).click();
+  const forCar = page.getByRole('dialog', { name: 'Reserve' });
   await forCar.getByLabel('BCA Tahapan', { exact: true }).pressSequentially('1000000');
   await forCar.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(forCar).toHaveCount(0);

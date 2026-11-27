@@ -653,7 +653,7 @@ test('a transfer that crosses currencies can be tagged to a goal', async ({ page
   await expect(page).toHaveURL(/\/goals\/[^/]+$/);
   const fundedBy = page.getByTestId('goal-link').filter({ hasText: 'Wise USD' }).first();
   await expect(fundedBy).toBeVisible();
-  await expect(fundedBy).toContainText('set aside');
+  await expect(fundedBy).toContainText('reserved');
   await expect(fundedBy).toContainText('US$100,03');
   await expect(fundedBy).not.toContainText(/Rp\s10\.003/);
   await expect(fundedBy).toContainText(/Rp\s1\.600\.480/);
@@ -713,7 +713,14 @@ test('every extra survives the save, and leaving it out of the report leaves onl
   await fillPart(page, 2, '45000');
   await expect(split.getByTestId('split-total')).toContainText('85.000');
   await split.getByRole('button', { name: 'Close' }).click();
-  await expect(splitRow(page)).toContainText('2 splits · Total Rp 85.000');
+  // The row counts the parts; each is listed under it with its own figure, and the total stays the Amount's.
+  await expect(splitRow(page)).toContainText('2');
+  await expect(splitRow(page)).not.toContainText('Total');
+  await expect(form.getByTestId('split-part-row')).toHaveCount(2);
+  await expect(form.getByTestId('split-part-row').nth(0)).toContainText('40.000');
+  await expect(form.getByTestId('split-part-row').nth(1)).toContainText('Restaurants');
+  await expect(form.getByTestId('split-part-row').nth(1)).toContainText('45.000');
+  await expect(form.getByLabel('Amount', { exact: true })).toHaveValue(/^85\.?000$/);
 
   await openMccSheet(page, more);
   await chooseMccCode(page, '5411');
@@ -807,12 +814,19 @@ test('a split is read in the paying account’s own currency, exponent and all',
   // card would be a hundred times what was typed. IDR cannot show that mistake at all — its exponent is 0.
   await expect(split.getByTestId('split-total')).toContainText('85,00');
   await split.getByRole('button', { name: 'Close' }).click();
-  await expect(splitRow(page)).toContainText('2 splits · Total US$85,00');
+  await expect(splitRow(page)).toContainText('2');
+  // No amount was typed: the Amount row reads the parts added up, never its placeholder, and opens the split.
+  await expect(form.getByLabel('Amount', { exact: true })).toContainText('85,00');
+  await expect(form.getByTestId('split-part-row').nth(0)).toContainText('40,50');
+  await expect(form.getByTestId('split-part-row').nth(1)).toContainText('44,50');
   // One row taken away leaves one row, counted as one: "1 splits" is what this used to say.
   await openSplit(page);
   await removePart(page, 2);
   await split.getByRole('button', { name: 'Close' }).click();
-  await expect(splitRow(page)).toContainText('1 split · Total US$40,50');
+  await expect(splitRow(page)).toContainText('1');
+  await expect(form.getByLabel('Amount', { exact: true })).toContainText('40,50');
+  await form.getByLabel('Amount', { exact: true }).click();
+  await expect(split).toBeVisible();
 });
 
 /**
@@ -1171,12 +1185,13 @@ test('the category picker is a tree, it searches, and a new category is made wit
   await form.getByRole('button', { name: /^Category/ }).click();
   const picker = page.getByRole('dialog', { name: 'Select category' });
 
-  // A parent is a row like any other, and its children are drawn indented beneath it — the elbow's own indent,
-  // which is what tells a card's children from the cards themselves.
+  // A parent is a row like any other, and its children are drawn beneath it as the Assets page's tree (owner, 28 Nov
+  // 2026): the parent's icon at the row's padding, a child's own smaller icon on the parent name's edge, the tree line
+  // between.
   const parent = picker.getByRole('button', { name: 'Food & beverage', exact: true });
   const child = picker.getByRole('button', { name: 'Restaurants', exact: true });
-  await expect(parent).toHaveCSS('padding-left', '14px');
-  await expect(child).toHaveCSS('padding-left', '34px');
+  await expect(parent).toHaveCSS('padding-left', '13px');
+  await expect(child).toHaveCSS('padding-left', '51px');
 
   // The search narrows on the whole path: a parent brings its children, and nothing else stays.
   await picker.getByRole('button', { name: 'Search', exact: true }).click();
@@ -1221,8 +1236,8 @@ test('the category picker is a tree, it searches, and a new category is made wit
 
   await form.getByRole('button', { name: /^Category/ }).click();
   const boba = picker.getByRole('button', { name: 'Boba', exact: true });
-  // Filed under Food & beverage: indented like its siblings, and the whole path is its title.
-  await expect(boba).toHaveCSS('padding-left', '34px');
+  // Filed under Food & beverage: its icon on its parent's name edge like its siblings', and the whole path is its title.
+  await expect(boba).toHaveCSS('padding-left', '51px');
   await expect(boba).toHaveAttribute('title', 'Food & beverage › Boba');
   // And it draws the icon that was picked for it, rather than inheriting its parent's.
   await expect(boba.locator('svg.lucide-coffee')).toHaveCount(1);

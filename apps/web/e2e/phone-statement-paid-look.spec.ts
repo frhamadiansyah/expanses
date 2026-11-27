@@ -99,7 +99,7 @@ test('every paid purchase wears one green ✓, and a tap on it says how it was p
     await expect(line(page, what)).toContainText(/\d+ \w+ · ···· 4417/);
     await expect(line(page, what)).not.toContainText(/Paid|Settled/);
   }
-  await expect(line(page, 'Kursi Contoh').getByTestId('instalment-pill')).toHaveText('1 of 12');
+  await expect(line(page, 'Kursi Contoh').getByTestId('instalment-count')).toHaveText('1 of 12');
   await expect(page.getByTestId('statement-legend')).toHaveCount(0);
   await expect(page.getByTestId('statement-group')).toContainText(/3 of 5 paid/i);
   // Not paid, and picked to pay: no paid ✓ to tap.

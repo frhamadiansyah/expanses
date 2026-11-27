@@ -246,7 +246,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
               label="Amount"
               prefix={billCurrency}
               value={amount}
-              onChange={(e) => setAmount(groupTypedAmount(e.target.value, billCurrency))}
+              onChange={(e) => setAmount(groupTypedAmount(e.target.value, billCurrency, amount))}
               inputMode="decimal"
               placeholder="Amount"
               info="Leave it empty when it changes every month, like electricity. It will be asked for each time."

@@ -2,7 +2,7 @@ import { formatMinor, matchesSearch, statementCycleFor } from '@expanses/core';
 import { type AccountRow, billOnNextStatement, cardPaymentSource, cardStatement, cardStatementLines, type CardRow, carriesPaidOffMark, setPlanPaidSoFar, setPostedOn, setSettledBeforeApp, setTransactionsCard, type StatementLine } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowDown, Banknote, CalendarArrowUp, CalendarRange, Check, CircleCheck, CircleX, CreditCard, EllipsisVertical, Receipt, RotateCcw, Undo2, X } from 'lucide-react';
+import { ArrowDown, Banknote, CalendarArrowUp, CalendarRange, Check, CircleCheck, CircleX, CreditCard, Receipt, RotateCcw, Undo2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
 import { usePhone } from '../../app/use-phone';
@@ -12,6 +12,7 @@ import { cx, ErrorBox } from '../../ui';
 import { ToastCard, UndoToast } from '../../ui/UndoToast';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
 import { ActionRow, EARLIER, GlyphButton, Line, StepperRow, SUBTITLE, TITLE } from './rows';
+import { CategoryIcon } from '../categories/CategoryIcon';
 import { NameWithMarks, WorkspaceBadge } from '../workspaces/WorkspaceBadge';
 import { useWorkspaceBadges } from '../workspaces/queries';
 import { StatementBand } from './StatementBand';
@@ -102,7 +103,7 @@ export function StatementPanel({
   const [unmarking, setUnmarking] = useState<StatementLine | null>(null);
   // The purchases under Card not recorded, while the sheet that sets their card is up.
   const [assigning, setAssigning] = useState<readonly StatementLine[] | null>(null);
-  // The line whose ⋯ was tapped on a phone: the sheet listing what can be done to it.
+  // The line tapped on a phone (anywhere but its pay circle): the sheet listing what can be done to it.
   const [acting, setActing] = useState<StatementLine | null>(null);
   // The paid line whose ✓ was tapped, and that ✓: the bubble saying how it was paid hangs from it. One at a time.
   const [bubble, setBubble] = useState<{ key: string; anchor: HTMLElement } | null>(null);
@@ -374,21 +375,31 @@ export function StatementPanel({
   const openPlan = (line: StatementLine) => {
     if (line.instalment) void navigate({ to: '/cards/$cardId/settings/instalments/$planId', params: { cardId: card.id, planId: line.instalment.planId } });
   };
-  /** "1 of 12" beside an instalment row's name. */
-  const pill = (line: StatementLine) =>
-    line.instalment ? (
-      <span data-testid="instalment-pill" className="tabular ml-[6px] rounded-full bg-[var(--ph-fill)] px-[6px] py-[1px] align-[1px] text-[12px] leading-[16px] font-medium text-[var(--ph-ink-2)]">
-        {line.instalment.number} of {line.instalment.of}
+  /**
+   * The row's category icon, Cashflow's look at the kit's 28 px, with the workspace's letter on its corner when the
+   * statement holds more than one workspace (owner, 28 Nov 2026: in place of the letter after the name). An instalment
+   * row is drawn by its purchase's category, as its name is; a row with no category (money moved onto the card, an
+   * opening balance) wears the arrows Cashflow draws a transfer with.
+   */
+  const rowIcon = (line: StatementLine, id?: string) => {
+    const categoryId = line.instalment ? (line.instalment.categoryId ?? null) : (line.categoryId ?? null);
+    const book = badgeOf(line.transactionId);
+    const icon = <CategoryIcon categoryId={categoryId} accounts={accounts} transfer={categoryId === null && !line.spending} size="row" />;
+    return (
+      <span id={id} className="relative inline-flex shrink-0">
+        {icon}
+        <WorkspaceBadge book={book} corner />
       </span>
-    ) : null;
+    );
+  };
 
   /** What else the statement says about a line, after its description: plan, conversion, payment, card, tag. */
   const notes = (line: StatementLine): ReactNode[] => {
     const out: ReactNode[] = [];
     // One purchase split across workspaces is one charge here, as the bank prints it: its line names every part.
     if (line.splitCategories) out.push(line.splitCategories.join(' · '));
-    // An instalment row names the purchase's category, as a purchase row on Cashflow does; its "1 of 12" is a pill.
-    if (line.instalment) out.push([categoryNameOf(line.instalment.categoryId), 'instalment'].filter(Boolean).join(' · '));
+    // An instalment row names the purchase's category, as a purchase row on Cashflow does; its "2 of 6" leads (below).
+    if (line.instalment) out.push(categoryNameOf(line.instalment.categoryId) ?? 'instalment');
     if (line.convertedTo) out.push(`converted to ${line.convertedTo.months} months, billed monthly`);
     // How a paid line was paid is in its ✓'s bubble; one paid in part (its half-filled ring) says what is left to pay,
     // first, so a phone's narrow row never cuts it off.
@@ -400,6 +411,14 @@ export function StatementPanel({
     if (!grouped && last4(line.cardId)) out.push(<span className="tabular font-semibold">···· {last4(line.cardId)}</span>);
     const tag = tagFor(line);
     if (tag) out.push(tag);
+    // Which of the plan's months this row bills, in plain grey words right after the date (owner, 28 Nov 2026: no pill),
+    // so a long category is what gets cut, never this.
+    if (line.instalment)
+      out.unshift(
+        <span data-testid="instalment-count" className="tabular">
+          {line.instalment.number} of {line.instalment.of}
+        </span>,
+      );
     return out;
   };
 
@@ -431,18 +450,21 @@ export function StatementPanel({
   );
 
   /**
-   * A line on a phone: a row. The tick and the two fixes are controls of their own beside the text, so this is
-   * drawn from the kit's parts rather than as an `InsetRow`, which holds one target and nothing inside it.
+   * A line on a phone: one tap target and its pay circle beside it, never inside it (owner, 28 Nov 2026). The row —
+   * icon, name, the grey line, the amount and the points under it — opens the sheet of what can be done to the line
+   * (the ⋮ that did it is gone); the circle at the far right picks it to pay, or says how it was paid.
    */
   const statementRow = (line: StatementLine) => {
     const extra = notes(line);
     const earned = points ? pointsOf(line) : '';
+    const said = `statement-${line.key}-said`;
     return (
       <Line
         key={line.key}
-        tight
         testId="statement-line"
-        className={cx('flex items-center gap-[6px]', line.convertedTo && 'opacity-60')}
+        pad="0 2px 0 0"
+        separatorLeft={50}
+        className={cx('flex items-stretch', line.convertedTo && 'opacity-60')}
         // A purchase there is still something to pay for can be marked paid off before the app with a left swipe;
         // a refund whose credit was used before the app is marked settled the same way.
         leftActions={
@@ -460,43 +482,44 @@ export function StatementPanel({
             : undefined
         }
       >
-        {tick(line)}
-        <span
-          className={cx('min-w-0 flex-1 py-[10px]', line.instalment && 'ph-focus-inset cursor-pointer')}
-          // An instalment row opens its plan, where its months, what is paid and how it counts are.
-          {...(line.instalment
-            ? { role: 'link', tabIndex: 0, 'aria-label': `Open the plan for ${line.description}`, onClick: () => openPlan(line), onKeyDown: (e: { key: string }) => e.key === 'Enter' && openPlan(line) }
-            : {})}
-        >
-          <span className={cx('block', TITLE)}>
-            {/* Whose spending this is, when the card has been used from more than one workspace: kept when the name is cut. */}
-            <NameWithMarks
-              marks={
-                <>
-                  {pill(line)}
-                  <WorkspaceBadge book={badgeOf(line.transactionId)} />
-                </>
-              }
+        {(suppressClick) => (
+          <>
+            <button
+              type="button"
+              aria-label={`Actions for ${line.description}`}
+              // What the row shows beyond its name, for a reader: the workspace, the grey line, the amount and points.
+              aria-describedby={`${said}-ws ${said} ${said}-amount`}
+              aria-haspopup="dialog"
+              disabled={busy}
+              onClick={() => {
+                if (suppressClick()) return;
+                setActing(line);
+              }}
+              className="ph-focus-inset flex min-h-[56px] min-w-0 flex-1 items-center gap-[10px] py-[9px] pr-[4px] pl-[12px] text-left active:bg-[var(--ph-fill)] disabled:cursor-default"
             >
-              {line.description}
-            </NameWithMarks>
-          </span>
-          <span className={cx('mt-[2px] block truncate', SUBTITLE)}>
-            <span className="tabular">{day(line.occurredOn)}</span>
-            {extra.map((note, index) => (
-              <span key={index}> · {note}</span>
-            ))}
-            {points && earned && (
-              <span className="tabular text-[var(--ph-up)]" data-testid="statement-points">
-                {' · '}
-                {earned}
+              {rowIcon(line, `${said}-ws`)}
+              <span className="min-w-0 flex-1">
+                <span className={cx('block truncate', TITLE)}>{line.description}</span>
+                <span id={said} className={cx('mt-[2px] block truncate', SUBTITLE)}>
+                  <span className="tabular">{day(line.occurredOn)}</span>
+                  {extra.map((note, index) => (
+                    <span key={index}> · {note}</span>
+                  ))}
+                </span>
               </span>
-            )}
-          </span>
-        </span>
-        <span className="shrink-0 text-right text-[15px] leading-[20px] text-[var(--ph-ink)]">{amount(line, done(line))}</span>
-        {/* The row's actions, found without a swipe: the ⋯ at its end lists what the swipe and the ✓ offer, and the receipt. */}
-        <GlyphButton label={`Actions for ${line.description}`} glyph={<EllipsisVertical size={17} aria-hidden />} disabled={busy} onClick={() => setActing(line)} />
+              <span id={`${said}-amount`} className="shrink-0 text-right text-[15px] leading-[20px] text-[var(--ph-ink)]">
+                {amount(line, done(line))}
+                {/* Under the amount, not at the end of the grey line, where they were the first thing cut. */}
+                {earned && (
+                  <span className={'tabular mt-[2px] block text-[12.5px] leading-[16px] whitespace-nowrap text-[var(--ph-up)]'} data-testid="statement-points">
+                    {earned}
+                  </span>
+                )}
+              </span>
+            </button>
+            <span className="flex shrink-0 items-center">{tick(line)}</span>
+          </>
+        )}
       </Line>
     );
   };
@@ -530,27 +553,31 @@ export function StatementPanel({
               <td className="pl-[6px] align-middle">{tick(line)}</td>
               <td className="tabular px-[8px] align-middle whitespace-nowrap text-[var(--ph-ink-3)]">{day(line.occurredOn)}</td>
               <td className="px-[8px] py-[8px] align-middle">
-                <span className="block text-[15px] leading-[20px] text-[var(--ph-ink)]">
-                  {line.instalment ? (
-                    <button type="button" className="ph-focus text-left text-[var(--ph-ink)] hover:underline" onClick={() => openPlan(line)}>
-                      {line.description}
-                    </button>
-                  ) : (
-                    line.description
-                  )}
-                  {pill(line)}
-                  <WorkspaceBadge book={badgeOf(line.transactionId)} />
-                </span>
-                {extra.length > 0 && (
-                  <span className={cx('block', SUBTITLE)}>
-                    {extra.map((note, index) => (
-                      <span key={index}>
-                        {index > 0 && ' · '}
-                        {note}
+                {/* The category icon with the workspace's letter on its corner, as the phone's row and Cashflow draw it. */}
+                <span className="flex items-center gap-[10px]">
+                  {rowIcon(line)}
+                  <span className="min-w-0">
+                    <span className="block text-[15px] leading-[20px] text-[var(--ph-ink)]">
+                      {line.instalment ? (
+                        <button type="button" className="ph-focus text-left text-[var(--ph-ink)] hover:underline" onClick={() => openPlan(line)}>
+                          {line.description}
+                        </button>
+                      ) : (
+                        line.description
+                      )}
+                    </span>
+                    {extra.length > 0 && (
+                      <span className={cx('block', SUBTITLE)}>
+                        {extra.map((note, index) => (
+                          <span key={index}>
+                            {index > 0 && ' · '}
+                            {note}
+                          </span>
+                        ))}
                       </span>
-                    ))}
+                    )}
                   </span>
-                )}
+                </span>
               </td>
               {points && (
                 <td className="tabular px-[8px] text-right align-middle text-[12.5px] whitespace-nowrap text-[var(--ph-up)]" data-testid="statement-points">
@@ -790,10 +817,34 @@ export function StatementPanel({
       )}
 
       {acting && (
-        // One line's actions, each only when it applies: the swipe's mark (or its taking back, as the ✓'s bubble does),
-        // the two fixes a glyph offers, and the receipt. A choice closes the sheet, then does its work.
+        // One line's actions, each only when it applies: what a tap on the row opened before (an instalment's plan, first),
+        // the receipt, the swipe's mark (or its taking back, as the ✓'s bubble does) and the two fixes a glyph offers. A
+        // choice closes the sheet, then does its work.
         <Sheet grouped title={acting.description} onClose={() => setActing(null)}>
           <InsetGroup wide>
+            {acting.instalment && (
+              <ActionRow
+                label="Open plan"
+                icon={<CalendarRange size={16} aria-hidden />}
+                onClick={() => {
+                  const line = acting;
+                  setActing(null);
+                  openPlan(line);
+                }}
+              />
+            )}
+            {/* A plan bought before the card's records has no purchase to open (TF 136). */}
+            {!acting.instalment?.noPurchase && (
+              <ActionRow
+                label={acting.instalment ? 'Open purchase' : 'Open receipt'}
+                icon={<Receipt size={16} aria-hidden />}
+                onClick={() => {
+                  const line = acting;
+                  setActing(null);
+                  void navigate({ to: '/transactions/$transactionId', params: { transactionId: line.transactionId } });
+                }}
+              />
+            )}
             {settleable(acting) && (
               <ActionRow
                 label={markWord(acting)}
@@ -851,29 +902,6 @@ export function StatementPanel({
                   const line = acting;
                   setActing(null);
                   setAssigning([line]);
-                }}
-              />
-            )}
-            {acting.instalment && (
-              <ActionRow
-                label="Open plan"
-                icon={<CalendarRange size={16} aria-hidden />}
-                onClick={() => {
-                  const line = acting;
-                  setActing(null);
-                  openPlan(line);
-                }}
-              />
-            )}
-            {/* A plan bought before the card's records has no purchase to open (TF 136). */}
-            {!acting.instalment?.noPurchase && (
-              <ActionRow
-                label={acting.instalment ? 'Open purchase' : 'Open receipt'}
-                icon={<Receipt size={16} aria-hidden />}
-                onClick={() => {
-                  const line = acting;
-                  setActing(null);
-                  void navigate({ to: '/transactions/$transactionId', params: { transactionId: line.transactionId } });
                 }}
               />
             )}

@@ -30,7 +30,6 @@ import { type DueFee, useAnnualFees, useUpcomingFees } from '../cards/fee-due';
 import { FeeRow } from './FeeRow';
 import { Unconverted } from '../workspaces/Unconverted';
 import { type ToastIcon, UndoToast } from '../../ui/UndoToast';
-import { GoalsThisMonth } from '../goals/GoalDues';
 
 const PAGE_KEY = 'recurring-page';
 
@@ -342,9 +341,6 @@ function PhoneRecurringPage() {
           </div>
         </section>
       )}
-
-      {/* Goals whose Monthly comes due like a bill: Set aside or Transfer this month, or Skip. Hidden when none is due. */}
-      <GoalsThisMonth onToast={setToast} />
 
       {/* Card instalment plans still running: read-only, after the last bill group, in no total (they go with the statement). */}
       <MonthlyInstalments lines={instalmentLines(plans.data ?? [], accounts, ws.baseCurrency, today, planStatuses.data ?? {})} />

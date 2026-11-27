@@ -100,6 +100,16 @@ describe('applying an answer', () => {
     expect(await draws()).toEqual([expect.objectContaining({ transactionId: id, intent: 'spend', amountMinor: 6_800_000, stageId: tickets!.id })]);
   });
 
+  it("pays the stages in turn when the goal page's Use spends twice (no stage named, as the payment question)", async () => {
+    await saveEarmark(database, ws, { goalId: umrahId, accountId: jenius.id, amountMinor: 12_500_000 });
+    await laptop(7_000_000, { accountId: jenius.id, goalId: umrahId, intent: 'spend', overMinor: 7_000_000 });
+    await laptop(4_500_000, { accountId: jenius.id, goalId: umrahId, intent: 'spend', overMinor: 4_500_000 });
+    const [tickets, hotel] = await stages(umrahId);
+    expect(tickets!.paidOn).toBe(DAY);
+    expect(hotel!.paidOn).toBe(DAY);
+    expect(await promised(umrahId, jenius.id)).toBe(1_000_000);
+  });
+
   it('empties a promise a spend is larger than', async () => {
     await laptop(9_000_000, { accountId: jenius.id, goalId: umrahId, intent: 'spend', overMinor: 4_000_000 });
     expect((await listEarmarks(database, ws)).some((row) => row.goalId === umrahId)).toBe(false);
@@ -168,7 +178,7 @@ describe('refusing an answer, with nothing written', () => {
     ['a goal that promises nothing there', async () => {
       const other = await saveGoal(database, ws, { name: 'Car', kind: 'vehicle', growthBps: 0, returnBps: 0, stages: [{ name: 'Car', targetMinor: 1, targetMonths: null, dueOn: '2030-01-01' }] });
       return laptop(6_800_000, { ...borrowEf(1_800_000), goalId: other });
-    }, /Nothing is set aside/],
+    }, /Nothing is reserved/],
     ['a move to an account the money did not reach', () =>
       postTransaction(database, ws, { occurredOn: DAY, description: 'x', lines: transferLines({ fromAccountId: jenius.id, toAccountId: bca.id, amountMinor: 20_000_000, currency: 'IDR' }), setAside: { accountId: jenius.id, goalId: efId, intent: 'move', overMinor: 1, toAccountId: wise.id } }), /only follow the money/],
     ['a move to a card', () =>

@@ -26,14 +26,14 @@ function SetAsideQuestion({ check, currency, accountName, door, answer, onAnswer
     <>
       <InsetGroup
         header={`${formatMinor(check.overMinor, currency)} more than is free`}
-        footer={`${accountName} has ${formatMinor(check.freeMinor, currency)} free. The rest has to come out of something set aside.`}
+        footer={`${accountName} has ${formatMinor(check.freeMinor, currency)} free. The rest has to come out of money reserved.`}
       >
         {check.goals.map((goal) => (
           <InsetRow
             key={goal.goalId}
             testId="set-aside-goal"
             title={goal.name}
-            subtitle={`${formatMinor(goal.coveredMinor, currency)} set aside`}
+            subtitle={`${formatMinor(goal.coveredMinor, currency)} reserved`}
             value={answer?.goalId === goal.goalId ? 'Taking it' : 'Take from here'}
             valueTone="tint"
             label={`Take from ${goal.name}`}
@@ -130,7 +130,7 @@ export function SetAsideSheet({ door, excludeTransactionId, onSave, onClose }: {
     }
   }
   return (
-    <Sheet title="Money set aside" onClose={onClose}>
+    <Sheet title="Reserved money" onClose={onClose}>
       {setAside.node}
       <ErrorBox error={error} />
       <Button className="w-full justify-center" disabled={busy || !setAside.ready} onClick={() => void save()}>

@@ -82,6 +82,8 @@ export const goalDues = sqliteTable('goal_dues', {
   startedMonth: text('started_month').notNull(),
   active: integer('active').notNull(),
   updatedAt: text('updated_at').notNull(),
+  /** 0142: the account the goal's monthly money waits in, reserved there by itself; null is None. */
+  keptInAccountId: text('kept_in_account_id'),
 });
 
 /** What was done with one due month of a goal (0111). No row is an open month. */
@@ -97,4 +99,8 @@ export const goalDueMonths = sqliteTable('goal_due_months', {
   toAccountId: text('to_account_id'),
   transactionId: text('transaction_id'),
   createdAt: text('created_at').notNull(),
+  /** 0142: the month's Each month in the goal's currency (amount_minor is the Kept in account's money). */
+  goalAmountMinor: integer('goal_amount_minor'),
+  /** 0142: 'same', 'transfer' or 'day' — how amount_minor was found. */
+  rateFrom: text('rate_from', { enum: ['same', 'transfer', 'day'] }),
 });

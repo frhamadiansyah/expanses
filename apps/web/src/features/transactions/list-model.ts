@@ -264,7 +264,8 @@ export function instalmentRows(
     categoryId: null,
     categoryName: null,
     parentName: null,
-    transferName: line.investment ? 'Saving' : 'Repayment',
+    // A bond's instalment too (owner, 28 Nov 2026): paying back the card, never money put away again.
+    transferName: 'Repayment',
     instalment: {
       planId: line.planId,
       cardAccountId: line.cardAccountId,

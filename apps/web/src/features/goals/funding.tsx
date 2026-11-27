@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useApp } from '../../app/context';
 import { Money } from '../../ui';
 import { type GroupChild, InsetRow, type TreePlace } from '../../ui/native';
-import { type FundingCurrencyLine, type FundingLine, linkShort } from './funding-lines';
+import type { FundingCurrencyLine, FundingLine } from './funding-lines';
 
 /**
  * What one link is worth, in the money it actually is.
@@ -34,54 +34,30 @@ export function LinkAmount({ link, goalCurrency }: { link: GoalLinkRow; goalCurr
   );
 }
 
-/** A shortfall said on the row's own line, before its figure: every Funded-by row is one line (owner, 14 Nov). */
-function ShortBefore({ link }: { link: GoalLinkRow }) {
-  if (!linkShort(link)) return null;
-  return (
-    <span className="mr-[6px] text-[12.5px]">
-      short <Money minor={link.shortMinor} currency={link.currency} />
-    </span>
-  );
-}
-
 /** The page of an account or holding on Funded by: a money account's page is reached through the same address. */
 const ACCOUNT_PAGE = '/net-worth/assets/$accountId';
 
 /**
  * What funds a goal, as one row of its group. Named so the group can hand it its place and a test can name it.
  *
- * This phone's own set-aside (owner C1, 14 Nov) is two targets on one line: the body opens Set aside with the caret in
- * that account's figure (`onSetAside`), and a › of its own at the right edge opens the account. A tagged purchase or
- * holding wears the same › so the rows line up, and both its body and its › open its page.
+ * One tap area (owner, 28 Nov): the row opens its account or holding's page, with the ordinary › beside the figure.
+ * Setting money aside has a row of its own under the list, so no row doubles as a way into Set aside.
  */
-export function FundingRow({
-  link,
-  goalCurrency,
-  icon,
-  onSetAside,
-  position,
-}: GroupChild & { link: GoalLinkRow; goalCurrency?: string; icon?: ReactNode; /** This phone's own set-aside line, in an account Set aside lists. */ onSetAside?: () => void }) {
+export function FundingRow({ link, goalCurrency, icon, position }: GroupChild & { link: GoalLinkRow; goalCurrency?: string; icon?: ReactNode }) {
   // Another member's line is read-only here: its account is on their phone, so the row opens nothing.
   const theirs = link.owner !== undefined;
-  const twoTaps = !theirs && link.kind === 'earmark' && onSetAside !== undefined;
-  const page = { to: ACCOUNT_PAGE, params: { accountId: link.accountId } } as const;
   return (
     <div data-testid="goal-link">
       <InsetRow
         position={position}
         icon={icon}
         title={link.name}
-        // One line: whose a line is, the member group's header says; a shortfall is said beside the figure.
-        value={
-          <>
-            <ShortBefore link={link} />
-            <LinkAmount link={link} goalCurrency={goalCurrency} />
-          </>
-        }
-        valueTone={linkShort(link) ? 'warn' : 'ink'}
-        // Every own row wears the same › at its right edge, so Funded by lines up (owner, 14 Nov); on a purchase or
-        // holding, the body and the › both open its page. Another member's line opens nothing and has none.
-        {...(theirs ? {} : { ...(twoTaps ? { onClick: onSetAside } : page), detail: { label: `Open ${link.name}`, ...page, divider: false } })}
+        // One line, in the account's or holding's own money only, in plain ink (owner, 28 Nov 2026): the goal's money in
+        // brackets left the name no room. What an account is missing is the red part of the goal's bar and its
+        // "Not in … yet" key line, never a colour or words here.
+        value={<Money minor={link.valueMinor} currency={link.currency} />}
+        valueTone="ink"
+        {...(theirs ? {} : { to: ACCOUNT_PAGE, params: { accountId: link.accountId } })}
       />
     </div>
   );
@@ -99,7 +75,7 @@ export function FundingAccountRow({
   onToggle,
   position,
 }: GroupChild & { line: Extract<FundingLine, { type: 'account' }>; goalCurrency: string; icon?: ReactNode; open: boolean; onToggle: () => void }) {
-  // The body opens and shuts the currencies, as before; the account's own page is its › (owner C1, 14 Nov).
+  // One tap area: the row opens and shuts its currencies (the ▾ says so); each currency's row opens its page.
   return (
     <div data-testid="goal-link-account" data-open={open ? 'true' : 'false'}>
       <InsetRow
@@ -118,7 +94,6 @@ export function FundingAccountRow({
         // A currency with no rate is missing from the sum, so the figure turns warn; with none converting, there is no figure.
         value={
           <>
-            {line.short && !open && <span className="text-[12.5px]">short · </span>}
             {line.unconverted === line.children.length ? (
               'No rate yet'
             ) : (
@@ -129,22 +104,17 @@ export function FundingAccountRow({
             )}
           </>
         }
-        valueTone={line.short || line.unconverted > 0 ? 'warn' : 'ink'}
+        valueTone={line.unconverted > 0 ? 'warn' : 'ink'}
         onClick={onToggle}
-        detail={{ label: `Open ${line.name}`, to: ACCOUNT_PAGE, params: { accountId: line.accountId }, divider: false }}
+        chevron={false}
       />
     </div>
   );
 }
 
-/**
- * One currency under its open account: the code, and the amount in its own money. A set-aside currency is two targets,
- * as an account's line is: the body opens Set aside on that pocket, its › the pocket's page.
- */
-export function FundingCurrencyRow({ child, tree, onSetAside, position }: GroupChild & { child: FundingCurrencyLine; tree: TreePlace; onSetAside?: () => void }) {
+/** One currency under its open account: the code, and the amount in its own money. The row opens the pocket's page. */
+export function FundingCurrencyRow({ child, tree, position }: GroupChild & { child: FundingCurrencyLine; tree: TreePlace }) {
   const { link } = child;
-  const page = { to: ACCOUNT_PAGE, params: { accountId: link.accountId } } as const;
-  const twoTaps = link.kind === 'earmark' && link.owner === undefined && onSetAside !== undefined;
   return (
     <div data-testid="goal-link-currency">
       <InsetRow
@@ -152,14 +122,10 @@ export function FundingCurrencyRow({ child, tree, onSetAside, position }: GroupC
         depth={1}
         tree={tree}
         title={child.code}
-        value={
-          <>
-            <ShortBefore link={link} />
-            <Money minor={link.valueMinor} currency={link.currency} />
-          </>
-        }
-        valueTone={child.short ? 'warn' : 'ink'}
-        {...(twoTaps ? { onClick: onSetAside, detail: { label: `Open ${link.name}`, ...page, divider: false } } : page)}
+        value={<Money minor={link.valueMinor} currency={link.currency} />}
+        valueTone="ink"
+        to={ACCOUNT_PAGE}
+        params={{ accountId: link.accountId }}
       />
     </div>
   );

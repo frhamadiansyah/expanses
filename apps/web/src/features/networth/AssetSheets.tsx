@@ -134,7 +134,7 @@ export function ValueSheet({ accountId, currency, editing, onClose }: { accountI
   return (
     <Sheet grouped title={editing ? 'Edit value' : 'Update value'} onClose={onClose} confirm={{ label: 'Save value', disabled: busy || value.trim() === '', run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="Value" prefix={currency} value={value} onChange={(e) => setValue(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Value" prefix={currency} value={value} onChange={(e) => setValue(groupTypedAmount(e.target.value, currency, value))} inputMode="decimal" placeholder="Amount" />
         <TextRow label="Date" type="date" value={asOf} max={isoDate()} onChange={(e) => setAsOf(e.target.value)} />
         <TextRow label="Note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
       </InsetGroup>

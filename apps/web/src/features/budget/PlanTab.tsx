@@ -174,7 +174,7 @@ export function PlanTab({
             },
           })}
         {/* The list's last row, not a word in its header (owner, 27 Nov 2026): alone while there is no budget yet. */}
-        <PlanAddRow text="＋ Add budget" label="Add budget" testId="add-budget-open" onClick={onAdd} />
+        <PlanAddRow text="Add budget" label="Add budget" testId="add-budget-open" onClick={onAdd} />
       </InsetGroup>
     </>
   );

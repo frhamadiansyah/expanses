@@ -26,31 +26,23 @@ const accounts = [
 const usd: FormDraft = { ...emptyForm('ws-1'), moneyId: 'acct-usd', currency: 'USD', amount: '100.03', categoryId: 'cat-restaurants' };
 const person = (name: string) => ({ debtAccountId: '', name, amount: '' });
 
-describe('what the Split row says', () => {
+describe('what the Split categories row says', () => {
   it('says nothing has been split until something has', () => {
-    expect(splitSummary([], 'USD')).toBe('None');
+    expect(splitSummary([])).toBe('None');
   });
 
-  it('counts the rows and totals them in the currency they are read in', () => {
+  it('counts the parts and leaves the total to the Amount row', () => {
     const rows = [
       { categoryId: 'cat-groceries', amount: '40.50' },
       { categoryId: 'cat-restaurants', amount: '44.50' },
     ];
-    // US$85,00 — not "85.00", which is what a figure written for a form input looks like and what this app
-    // reads as eighty-five thousand; and not US$0,85 either, which is the same figure read at IDR's exponent.
-    expect(splitSummary(rows, 'USD')).toBe('2 splits · Total US$85,00');
-    // The same rows in rupiah are a different figure and a different symbol: the currency is honoured, not assumed.
-    expect(splitSummary([{ categoryId: 'cat-groceries', amount: '40500' }], 'IDR')).toBe('1 split · Total Rp\u00a040.500');
+    expect(splitSummary(rows)).toBe('2');
+    expect(splitSummary([{ categoryId: 'cat-groceries', amount: '40500' }])).toBe('1');
   });
 
-  it('says "1 split", the way its two siblings count', () => {
-    // Reachable: **+ Split** makes two rows and ✕ takes one away, which used to leave "1 splits · Total …".
-    expect(splitSummary([{ categoryId: 'cat-groceries', amount: '40.50' }], 'USD')).toBe('1 split · Total US$40,50');
-  });
-
-  it('counts a row that cannot be read yet as nothing rather than throwing the total away', () => {
-    // A half-typed figure is the normal state of a row being typed into; the save is what refuses it.
-    expect(splitSummary([{ categoryId: 'cat-groceries', amount: '40.50' }, { categoryId: '', amount: '' }], 'USD')).toBe('2 splits · Total US$40,50');
+  it('counts a part that cannot be read yet', () => {
+    // A half-typed figure is the normal state of a part being typed into; the save is what refuses it.
+    expect(splitSummary([{ categoryId: 'cat-groceries', amount: '40.50' }, { categoryId: '', amount: '' }])).toBe('2');
   });
 });
 

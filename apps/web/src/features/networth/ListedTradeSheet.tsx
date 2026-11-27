@@ -108,7 +108,7 @@ export function ListedTradeSheet({
       : null;
   const cashCurrency = cashAccount?.currency ?? undefined;
   const onCard = kind === 'buy' && cashAccount?.subtype === 'credit_card';
-  const details = useTradeDetails({ holdingCurrency: holding.currency, cashCurrency, card: onCard });
+  const details = useTradeDetails({ holdingCurrency: holding.currency, cashCurrency, card: onCard, ...(kind === 'buy' ? { buyFrom: cashAccountId } : {}) });
   const { input, problem } = details.apply(typedInput);
   const saving = useTradeSave({ input, holdingCurrency: holding.currency, cashCurrency, details, onDone: onClose });
   const sold = kind === 'sell' && position && !tooMany && lots >= 1 ? { basis: sellBasisMinor(position, unitsMicro), average: averagePriceMicro(position) } : null;
@@ -201,7 +201,7 @@ export function ListedTradeSheet({
             <AmountRow
               label="Fee"
               value={details.draft.fee}
-              onChange={(e) => details.change({ fee: groupTypedAmount(e.target.value, holding.currency) })}
+              onChange={(e) => details.change({ fee: groupTypedAmount(e.target.value, holding.currency, details.draft.fee) })}
               inputMode="numeric"
               placeholder={amountWord}
             />
@@ -210,7 +210,7 @@ export function ListedTradeSheet({
             <AmountRow
               label="Tax withheld"
               value={details.draft.tax}
-              onChange={(e) => details.change({ tax: groupTypedAmount(e.target.value, holding.currency) })}
+              onChange={(e) => details.change({ tax: groupTypedAmount(e.target.value, holding.currency, details.draft.tax) })}
               inputMode="numeric"
               placeholder={amountWord}
             />

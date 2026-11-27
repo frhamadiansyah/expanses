@@ -46,7 +46,7 @@ test('a yearly bill saves up in a savings account, and is paid by card from the 
   await phoneBills(page);
   await showRepeating(page);
   await expect(page.getByTestId('repeating-summary')).toContainText('Needed · per month');
-  await expect(page.getByTestId('repeating-summary')).toContainText('Set aside');
+  await expect(page.getByTestId('repeating-summary')).toContainText('Reserved');
   await deskWindow(page);
   await page.goto('/bills');
   await showRepeating(page);
@@ -82,10 +82,10 @@ test('a yearly bill saves up in a savings account, and is paid by card from the 
   await page.goto('/wallet');
   await expectWalletFigure(page, 'BCA Savings', '17.000.000');
   await page.goto('/bills');
-  await expect(page.getByTestId('bills-set-aside')).toContainText('Nothing set aside yet');
+  await expect(page.getByTestId('bills-set-aside')).toContainText('Nothing reserved yet');
   await phoneBills(page);
   await showRepeating(page);
-  await expect(page.getByTestId('repeating-summary')).toContainText('Not set aside');
+  await expect(page.getByTestId('repeating-summary')).toContainText('Not reserved');
 });
 
 test('the Repeating hero adds up what each bill needs a month, with and without a fund', async ({ page }) => {
@@ -114,8 +114,8 @@ test('the Repeating hero adds up what each bill needs a month, with and without 
   await showRepeating(page);
   const hero = page.getByTestId('repeating-summary');
   await expect(hero).toContainText('Needed · per month');
-  await expect(hero).toContainText('Set aside');
-  await expect(hero).toContainText('Not set aside');
+  await expect(hero).toContainText('Reserved');
+  await expect(hero).toContainText('Not reserved');
   const share = async (name: string) => {
     const text = await page.getByTestId('yearly-bill-row').filter({ hasText: name }).innerText();
     return Number(/Rp\s([\d.]+)\sa month/.exec(text)![1]!.replace(/\./g, ''));

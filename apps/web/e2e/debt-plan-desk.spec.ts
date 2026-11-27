@@ -17,7 +17,7 @@ test.beforeEach(({ page }) => {
 
 const row = (page: Page, name: string) => page.getByTestId('plan-table-row').filter({ has: page.getByTestId('plan-table-name').getByText(name, { exact: true }) });
 const peek = (page: Page) => page.getByTestId('debt-peek');
-const sidebarPlan = (page: Page) => page.locator('aside').getByRole('link', { name: /^Debt-free plan/ });
+const sidebarPlan = (page: Page) => page.locator('aside').getByRole('link', { name: /^Debt-free/ });
 const ORDER = [DESK.paylater, DESK.kta, DESK.card, DESK.car, DESK.kpr, DESK.person];
 
 test('Plan: the debts in the phone’s pay order, late first; the late count is the sidebar’s, Overview’s and the phone’s', async ({ page }) => {

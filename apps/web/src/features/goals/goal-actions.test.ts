@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inGoalMoney, leftForGoal, lowered, monthlyAfter, monthlyPrefill, movablePurchases, moved, purchaseShare, setAsideFirst, setAsideOf, setAsideOn } from './goal-actions';
+import { inGoalMoney, leftForGoal, lowered, monthlyAfter, monthlyPrefill, movablePurchases, moved, purchaseShare, setAsideFirst, setAsideOf, setAsideOn, spendAnswer } from './goal-actions';
 
 describe('lowering a set-aside (Use, Take back)', () => {
   it('takes what is asked and leaves the rest', () => {
@@ -143,5 +143,19 @@ describe('inGoalMoney', () => {
 
   it('counts nothing where no rate is stored', () => {
     expect(inGoalMoney(1_800_000, { currency: 'EUR', rateToBase: null }, 'IDR')).toBe(0);
+  });
+});
+
+describe("Use's answer to the ledger", () => {
+  it('spends the whole payment out of the goal with no stage named, so the ledger pays the earliest unpaid one', () => {
+    const answer = spendAnswer('umrah', 'jenius', 7_500_000, 6_800_000);
+    expect(answer).toEqual({ accountId: 'jenius', goalId: 'umrah', intent: 'spend', overMinor: 6_800_000 });
+    // `stageId: null` would tell the ledger to mark no stage; left out, it picks the earliest unpaid one.
+    expect(answer && 'stageId' in answer).toBe(false);
+  });
+
+  it('gives no answer from an account holding nothing for the goal, or for no amount', () => {
+    expect(spendAnswer('umrah', 'bca', 0, 6_800_000)).toBeNull();
+    expect(spendAnswer('umrah', 'jenius', 7_500_000, 0)).toBeNull();
   });
 });

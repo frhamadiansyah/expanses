@@ -1,16 +1,16 @@
 import { formatMinor, formatUnits } from '@expanses/core';
 import type { TradeRow } from '@expanses/db';
-import { X } from 'lucide-react';
+import { Plus, Tag, X } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { useAccounts } from '../../lib/queries';
-import { type GroupChild, InsetGroup, InsetRow, SearchPill, SelectCircle } from '../../ui/native';
+import { type GroupChild, InsetGroup, InsetRow, SearchPill, SegmentedControl, SelectCircle } from '../../ui/native';
 import { useAssetProfiles, useTrades } from '../networth/queries';
 import { longDay } from './goal-cards';
 import { useGoals } from './queries';
-import { SetAsideGroup, type SetAsideState } from './SetAside';
-import { allTicked, askAboutMoves, toggleAll, toggleOne } from './tag-selection';
+import { AccountGlyph, FormReserveSheet, type SetAsideState } from './SetAside';
+import { allTicked, askAboutMoves, freeFirst, toggleAll, toggleOne } from './tag-selection';
 
 /** What the Funding sheet keeps while the goal form is open: the buys tagged to the goal, changed only when ✓ saves the goal. */
 export interface TagState {
@@ -86,6 +86,7 @@ function BuysSheet({
   serves,
   onTag,
   onClose,
+  busy = false,
 }: {
   name: string;
   buys: readonly TradeRow[];
@@ -94,13 +95,15 @@ function BuysSheet({
   serves: (trade: TradeRow) => string;
   onTag: (tradeIds: string[]) => void;
   onClose: () => void;
+  /** True while the tags are being written: Tag N waits. */
+  busy?: boolean;
 }) {
   const all = buys.map((trade) => trade.id);
   const [ticked, setTicked] = useState<string[]>(all);
   const every = allTicked(all, ticked);
   const count = ticked.length;
   return (
-    <Sheet title={name} onClose={onClose} grouped confirm={{ label: `Tag ${count}`, disabled: count === 0, run: () => onTag(all.filter((id) => ticked.includes(id))) }}>
+    <Sheet title={name} onClose={onClose} grouped confirm={{ label: `Tag ${count}`, disabled: count === 0 || busy, run: () => onTag(all.filter((id) => ticked.includes(id))) }}>
       <div className="overflow-hidden rounded-[11px] bg-[var(--ph-surface)] [&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]">
         <button
           type="button"
@@ -146,7 +149,20 @@ function BuysSheet({
  * opens its own sheet of buys, each with when and how much it was and which goal it already serves, all ticked. Unticking
  * leaves a buy out; "Tag N" tags the ticked ones together, and asks once, naming the goals, when some serve another goal.
  */
-export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = false, onClose }: { goalId: string | undefined; tagged: readonly string[]; onPickMany: (tradeIds: string[]) => void; /** True on the goal form, where the tags are written when the goal is saved. */ savedLater?: boolean; onClose: () => void }) {
+export function TagPurchaseSheet({
+  goalId,
+  tagged,
+  onPickMany,
+  savedLater = false,
+  onClose,
+}: {
+  goalId: string | undefined;
+  tagged: readonly string[];
+  /** Takes the ticked buys; a promise (the goal page, which tags them at once) keeps the sheet open until it settles. */
+  onPickMany: (tradeIds: string[]) => void | Promise<void>;
+  /** True on the goal form, where the tags are written when the goal is saved. */ savedLater?: boolean;
+  onClose: () => void;
+}) {
   const trades = taggable(useTrades().data ?? []).filter((trade) => !tagged.includes(trade.id));
   const goals = useGoals().data ?? [];
   const { nameOf, sizeOf, sizeOfAll, paidOf, kindOf } = useHoldingWords();
@@ -154,12 +170,29 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
   const [opened, setOpened] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [tab, setTab] = useState<HoldingKind | 'all'>('all');
+  const [picking, setPicking] = useState(false);
+  /*
+   * The sheet goes only once the pick is taken: on the goal page that is once the tags are written, so nothing that
+   * follows (leaving the page, a Use saved straight after) runs while they are still on their way, and the page under
+   * the sheet already shows them.
+   */
+  const pick = async (ids: string[]) => {
+    if (picking) return;
+    setPicking(true);
+    try {
+      await onPickMany(ids);
+    } finally {
+      setPicking(false);
+    }
+    onClose();
+  };
   const serves = (trade: TradeRow) => (trade.goalParts?.length ? 'Several goals' : (goals.find((goal) => goal.id === trade.goalId)?.name ?? 'No goal'));
 
   // One entry per holding, with its buys left to tag, oldest first as the ledger has them.
   const byAccount = new Map<string, TradeRow[]>();
   for (const trade of trades) byAccount.set(trade.accountId, [...(byAccount.get(trade.accountId) ?? []), trade]);
-  const holdings = [...byAccount].map(([accountId, buys]) => ({ accountId, buys, kind: kindOf(accountId), name: nameOf(accountId) }));
+  // Holdings with a buy on no goal first; the ones whose buys all serve goals after, still open to a move (owner, 28 Nov).
+  const holdings = freeFirst([...byAccount].map(([accountId, buys]) => ({ accountId, buys, kind: kindOf(accountId), name: nameOf(accountId) })));
   const kinds = KIND_ORDER.filter((kind) => holdings.some((holding) => holding.kind === kind));
   const wanted = typed.trim().toLowerCase();
   const shown = holdings.filter((holding) => holding.name.toLowerCase().includes(wanted) && (tab === 'all' || holding.kind === tab));
@@ -170,8 +203,15 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
     <InsetRow
       key={item.accountId}
       testId="taggable-holding"
-      title={item.name}
-      subtitle={`${item.buys.length} ${item.buys.length === 1 ? 'buy' : 'buys'} · ${sizeOfAll(item.buys)}`}
+      title={item.free > 0 ? item.name : <span className="text-[var(--ph-ink-3)]">{item.name}</span>}
+      // How many of its buys serve no goal yet, in the gain's ink; a holding with none left says so, greyed.
+      subtitle={
+        item.free > 0 ? (
+          <span className="text-[var(--ph-up-ink)]">{`${item.free} of ${item.buys.length} free · ${sizeOfAll(item.buys)}`}</span>
+        ) : (
+          `All on goals · ${sizeOfAll(item.buys)}`
+        )
+      }
       plain
       onClick={() => setOpened(item.accountId)}
     />
@@ -189,23 +229,14 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
             <div className="mb-3">
               <SearchPill value={typed} onChange={setTyped} onClose={() => setTyped('')} placeholder="Search holdings" label="Find a holding" />
             </div>
-            <div role="tablist" aria-label="Kind" className="mb-3 flex gap-5 border-b border-[var(--ph-track)] px-[4px]">
-              {(['all', ...kinds] as const).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === key}
-                  onClick={() => setTab(key)}
-                  className={
-                    '-mb-px min-h-11 border-b-2 text-[15px] leading-[20px] font-medium ' +
-                    (tab === key ? 'border-[var(--ph-tint)] text-[var(--ph-tint)]' : 'border-transparent text-[var(--ph-ink-3)]')
-                  }
-                >
-                  {key === 'all' ? 'All' : KIND_TITLES[key]}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              segments={[{ key: 'all', label: 'All' }, ...kinds.map((key) => ({ key, label: KIND_TITLES[key] }))]}
+              value={tab}
+              onChange={(key) => setTab(key as HoldingKind | 'all')}
+              max={kinds.length + 1}
+              label="Kind"
+              className="mb-3 w-full"
+            />
             {groups.map((group) => (
               <InsetGroup key={group.kind} header={tab === 'all' ? KIND_TITLES[group.kind] : undefined}>
                 {group.items.map(holdingRow)}
@@ -224,12 +255,11 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
           paidOf={paidOf}
           serves={serves}
           onClose={() => setOpened(null)}
+          busy={picking}
           onTag={(ids) => {
             const moves = askAboutMoves(holding.buys, ids, goalId, (id) => goals.find((goal) => goal.id === id)?.name ?? 'No goal');
-            if (moves.count === 0) {
-              onPickMany(ids);
-              onClose();
-            } else setAsking({ ids, ...moves });
+            if (moves.count === 0) void pick(ids);
+            else setAsking({ ids, ...moves });
           }}
         />
       )}
@@ -243,11 +273,8 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
               title="Move to this goal"
               label="Move to this goal"
               action
-              onClick={() => {
-                onPickMany(asking.ids);
-                setAsking(null);
-                onClose();
-              }}
+              disabled={picking}
+              onClick={() => void pick(asking.ids)}
             />
           </InsetGroup>
           <InsetGroup>
@@ -260,25 +287,66 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
 }
 
 /**
- * Funding: everything that counts toward the goal, in one sheet. Cash and cash equivalents are the accounts money is set
- * aside in; Bonds, shares and funds are the purchases tagged to the goal. Nothing is written until the goal itself is
- * saved with ✓, so the sheet's own ✓ only puts the sheet away.
+ * Funding: everything that counts toward the goal, in two boxes (owner, 28 Nov, 18). Cash and cash equivalents lists
+ * the accounts money is reserved in, each opening the Reserve sheet on its figure, then "Reserve" for the whole sheet;
+ * Bonds, shares and funds lists the purchases tagged to the goal, then "Tag a purchase". Nothing is written until the
+ * goal itself is saved with ✓, so the sheet's own ✓ only puts the sheet away.
  */
-export function FundingSheet({ goalId, setAside, tags, onClose }: { goalId: string | undefined; setAside: SetAsideState; tags: TagState; onClose: () => void }) {
+export function FundingSheet({ goalId, goalName, setAside, tags, onClose }: { goalId: string | undefined; goalName: string; setAside: SetAsideState; tags: TagState; onClose: () => void }) {
   const trades = useTrades().data ?? [];
+  const accounts = useAccounts().data ?? [];
   const [tagging, setTagging] = useState(false);
+  // The Reserve sheet, open on one account's figure or on none ('all').
+  const [reserving, setReserving] = useState<string | 'all' | null>(null);
   const rows = tags.ids.map((id) => trades.find((trade) => trade.id === id)).filter((trade): trade is TradeRow => !!trade);
+  const nameOf = (account: { name: string; parentId: string | null; currency: string | null }) => {
+    const parent = account.parentId ? accounts.find((row) => row.id === account.parentId) : undefined;
+    return parent ? `${parent.name} · ${setAside.currencyOf(account)}` : account.name;
+  };
+  const reserved = setAside.eligible.filter((account) => setAside.amountOf(account) > 0);
   return (
     <>
       <Sheet title="Funding" onClose={onClose} grouped confirm={{ label: 'Done', disabled: setAside.over, run: onClose }}>
-        <SetAsideGroup state={setAside} inHeader="Cash and cash equivalents" />
+        <InsetGroup header="Cash and cash equivalents">
+          {[
+            ...reserved.map((account) => (
+              <InsetRow
+                key={account.id}
+                testId="funding-reserved-row"
+                icon={<AccountGlyph subtype={account.subtype} />}
+                title={nameOf(account)}
+                value={formatMinor(setAside.amountOf(account), setAside.currencyOf(account))}
+                valueTone={setAside.overOf(account) ? 'warn' : 'ink'}
+                onClick={() => setReserving(account.id)}
+              />
+            )),
+            <InsetRow
+              key="reserve"
+              testId="funding-reserve-row"
+              label="Reserve"
+              icon={<Plus size={16} aria-hidden className="text-[var(--ph-tint)]" />}
+              title={<span className="text-[var(--ph-tint)]">Reserve</span>}
+              chevron={false}
+              onClick={() => setReserving('all')}
+            />,
+          ]}
+        </InsetGroup>
         <InsetGroup header="Bonds, shares and funds">
           {[
             ...rows.map((trade) => <TaggedRow key={trade.id} trade={trade} onRemove={() => tags.remove(trade.id)} />),
-            <InsetRow key="tag" label="Tag a purchase" title="＋ Tag a purchase" action onClick={() => setTagging(true)} />,
+            <InsetRow
+              key="tag"
+              testId="funding-tag-row"
+              label="Tag a purchase"
+              icon={<Tag size={16} aria-hidden className="text-[var(--ph-tint)]" />}
+              title={<span className="text-[var(--ph-tint)]">Tag a purchase</span>}
+              chevron={false}
+              onClick={() => setTagging(true)}
+            />,
           ]}
         </InsetGroup>
       </Sheet>
+      {reserving !== null && <FormReserveSheet state={setAside} goalName={goalName} focusId={reserving === 'all' ? null : reserving} onClose={() => setReserving(null)} />}
       {tagging && <TagPurchaseSheet goalId={goalId} tagged={tags.ids} onPickMany={(ids) => ids.forEach(tags.add)} savedLater onClose={() => setTagging(false)} />}
     </>
   );

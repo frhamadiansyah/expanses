@@ -167,7 +167,7 @@ export function GoalPeek({
       </div>
       <div className="flex flex-wrap gap-[6px] px-[14px] pb-[12px]">
         <button type="button" className={PEEK_BUTTON} onClick={() => onSetAside()}>
-          Set aside
+          Reserve
         </button>
         <button type="button" className={PEEK_BUTTON} onClick={() => onSheet('tag')}>
           Tag a purchase
@@ -215,7 +215,7 @@ export function GoalPeek({
         {plan.links.length > 0 && <span data-testid="peek-funded-total">{formatMinor(plan.currentMinor, currency)}</span>}
       </h3>
       <ul aria-label="Funded by" data-testid="peek-funded-by" className="pb-[4px]">
-        {plan.links.length === 0 && <li className="px-[14px] py-[5px] text-[12.5px] text-[var(--ph-warn)]">Nothing yet. Tag a purchase or set money aside.</li>}
+        {plan.links.length === 0 && <li className="px-[14px] py-[5px] text-[12.5px] text-[var(--ph-warn)]">Nothing yet. Tag a purchase or reserve money.</li>}
         {fundingLines(plan.links, accounts, currency).map((line) => {
           if (line.type === 'account')
             return (
@@ -243,7 +243,7 @@ export function GoalPeek({
           return (
             <li key={line.key}>
               {set ? (
-                <button type="button" data-testid="peek-funding-row" onClick={set} className={cx(LINE, 'hover:bg-[var(--ph-fill)]')} title="Set aside in this account">
+                <button type="button" data-testid="peek-funding-row" onClick={set} className={cx(LINE, 'hover:bg-[var(--ph-fill)]')} title="Reserve in this account">
                   {body}
                 </button>
               ) : (

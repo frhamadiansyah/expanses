@@ -59,7 +59,7 @@ import { fundRoom, fundShortMessage } from './sinking-actions';
 import { budgetAmountCopiedFrom } from './budget-funds';
 import { assertBudgetAmountFund, billFundDueNow, setBudgetAmountFund } from './budgets';
 import { sinkingFundOf } from './sinking-views';
-import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
+import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, sinkingArchiveExists, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
 import { BILL_MONTH, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
 import { monthStartFor } from './month-start';
@@ -218,13 +218,13 @@ async function planFund(
     .select({ kind: accounts.kind, currency: accounts.currency })
     .from(accounts)
     .where(and(eq(accounts.id, fund.accountId), eq(accounts.workspaceId, ws.workspaceId)));
-  if (!fundAccount || fundAccount.kind !== 'asset') throw new RecurringError('FUND_ACCOUNT', 'Choose an account to set the money aside in');
+  if (!fundAccount || fundAccount.kind !== 'asset') throw new RecurringError('FUND_ACCOUNT', 'Choose an account to reserve the money in');
   const fundCurrency = fundAccount.currency ?? ws.baseCurrency;
   const own = input.currency !== undefined ? input.currency : ((await billCurrencies(db, ws)).get(ctx.id) ?? null);
   const billCurrency = own ?? (await accountCurrency(db, ws, input.moneyAccountId)) ?? ws.baseCurrency;
-  if (fundCurrency !== billCurrency) throw new RecurringError('FUND_CURRENCY', `Set the money aside in an account in ${billCurrency}`);
+  if (fundCurrency !== billCurrency) throw new RecurringError('FUND_CURRENCY', `Reserve the money in an account in ${billCurrency}`);
   if (fund.monthlyMinor != null && !(Number.isSafeInteger(fund.monthlyMinor) && fund.monthlyMinor > 0)) {
-    throw new RecurringError('FUND_MONTHLY', 'Enter the amount to set aside each month');
+    throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
   }
   if (fund.alreadySavedMinor != null && !(Number.isSafeInteger(fund.alreadySavedMinor) && fund.alreadySavedMinor >= 0)) {
     throw new RecurringError('FUND_OPENING', 'Enter the amount already saved');
@@ -251,7 +251,7 @@ async function planFund(
     openingMinor: fund.alreadySavedMinor,
   });
   const monthly = result.plan?.monthlyMinor ?? result.facts.monthlyMinor;
-  if (!(Number.isSafeInteger(monthly) && monthly > 0)) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to set aside each month');
+  if (!(Number.isSafeInteger(monthly) && monthly > 0)) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
 
   const promisedNow = sinkingProgress(result.facts, amountMinor, dueMonth, today).savedMinor;
   const heldNow = existing && existing.accountId === fund.accountId ? sinkingProgress(sinkingFactsOf(existing), amountMinor, dueMonth, today).savedMinor : 0;
@@ -1640,12 +1640,15 @@ export function recordBillsAsOnePayment(
 
 /**
  * A bill paid out of its own fund lets the fund go, as it always did — unless a budget copied from the bill waits to take
- * the fund over (its round was due when the budget came): then the fund is put aside, never deleted, and the budget takes
- * it over from nothing at the next open (`adoptBillFundsOnOpen`).
+ * the fund over (its round was due when the budget came): then the fund is put aside and the budget takes it over from
+ * nothing at the next open (`adoptBillFundsOnOpen`). Either way it is put aside, never deleted (0141): what it reserved
+ * month by month stays readable — Cashflow's money flow counts it as Savings in those months, and the payment as what
+ * it gave back (owner, 28 Nov 2026). Before 0141 there is nowhere to put it, so it is deleted as it always was.
  */
 async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<void> {
   const waiting = await budgetAmountCopiedFrom(tx, ws, billId);
   if (waiting && !waiting.stored.fund) await archiveSinkingFund(tx, ws, billId, 'awaiting-budget', null);
+  else if (await sinkingArchiveExists(tx)) await archiveSinkingFund(tx, ws, billId, 'paid', null);
   else await dropSinkingFund(tx, ws, billId);
 }
 

@@ -108,7 +108,7 @@ export function SwitchSheet({
         <TypedRow
           label="Amount"
           value={amount}
-          onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))}
+          onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))}
           inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
           placeholder="Required"
           aria-invalid={tooMuch}
@@ -132,7 +132,7 @@ export function SwitchSheet({
         <TypedRow
           label="Fee"
           value={fee}
-          onChange={(e) => setFee(groupTypedAmount(e.target.value, currency))}
+          onChange={(e) => setFee(groupTypedAmount(e.target.value, currency, fee))}
           inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
           placeholder="None"
           aria-invalid={allFee}

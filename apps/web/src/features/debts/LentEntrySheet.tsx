@@ -92,7 +92,7 @@ export function LentEntrySheet({
       confirm={{ label: 'Save', disabled: busy || amount.trim() === '' || !moneyId, run: () => void save() }}
     >
       <InsetGroup>
-        <TextRow label={labels.given} prefix={currency} value={amount} inputMode="decimal" onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} placeholder="Amount" />
+        <TextRow label={labels.given} prefix={currency} value={amount} inputMode="decimal" onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} placeholder="Amount" />
         <SelectRow label={direction === 'lent' ? 'Paid from' : 'Received into'} value={moneyId} onChange={(e) => setMoneyId(e.target.value)}>
           {money.map((account) => (
             <option key={account.id} value={account.id}>
@@ -101,7 +101,7 @@ export function LentEntrySheet({
           ))}
         </SelectRow>
         <TextRow label="Date" type="date" value={occurredOn} max={today} onChange={(e) => setOccurredOn(e.target.value)} />
-        <TextRow label="Fee" prefix={currency} value={fee} inputMode="decimal" onChange={(e) => setFee(groupTypedAmount(e.target.value, currency))} placeholder="Amount" />
+        <TextRow label="Fee" prefix={currency} value={fee} inputMode="decimal" onChange={(e) => setFee(groupTypedAmount(e.target.value, currency, fee))} placeholder="Amount" />
         {hasFee ? (
           <SelectRow label="Fee category" value={feeCategoryId || feesCategoryId} onChange={(e) => setFeeCategoryId(e.target.value)}>
             <CategoryOptions accounts={accounts} kind="expense" parentSuffix="(general)" />

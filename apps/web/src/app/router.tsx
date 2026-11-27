@@ -471,7 +471,14 @@ const routeTree = rootRoute.addChildren([
     getParentRoute: () => rootRoute,
     path: '/net-worth/investments/new',
     component: AddHoldingPage,
-    validateSearch: (search: Record<string, unknown>): { link?: string } => ({ link: typeof search.link === 'string' ? search.link : undefined }),
+    // A charge under review (Review's New investment, a listed share): its buy is written as the charge's record.
+    validateSearch: (search: Record<string, unknown>): { link?: string; charge?: string; pay?: string; on?: string; from?: 'trade' } => ({
+      link: typeof search.link === 'string' ? search.link : undefined,
+      ...(typeof search.charge === 'string' && search.charge !== '' ? { charge: search.charge } : {}),
+      ...(typeof search.pay === 'string' && search.pay !== '' ? { pay: search.pay } : {}),
+      ...(typeof search.on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.on) ? { on: search.on } : {}),
+      ...(search.from === 'trade' ? { from: 'trade' as const } : {}),
+    }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/dividends', component: IncomePage }),
   // Every buy and sell of every holding, off the foot of Assets' Investments.

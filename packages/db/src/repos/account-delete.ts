@@ -43,7 +43,7 @@ export async function deleteUnusedAccount(database: Database, ws: WorkspaceConte
     // A promise on the account is a fact about the same money: it has to be answered before the account goes.
     if (await setAsideTablesExist(tx)) {
       const promised = await tx.select({ goalId: goalEarmarks.goalId }).from(goalEarmarks).where(eq(goalEarmarks.accountId, id)).limit(1);
-      if (promised.length > 0) throw new AccountError(`${account.name} has money set aside for a goal. Take it back first.`);
+      if (promised.length > 0) throw new AccountError(`${account.name} has money reserved for a goal. Take it back first.`);
     }
 
     if (posted.length === 1) await voidTransactionTx(tx, ws, posted[0]!.id);

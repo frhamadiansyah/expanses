@@ -1,6 +1,6 @@
 import type { GoalLinkRow, GoalShareTarget, GoalShareView } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { fundingCaption, fundingGroups, GOAL_SHARING_COPY, heroSegments, initialsLine, initialsOf, shareRowState, sharedWithLabel } from './goal-sharing';
+import { fundingCaption, fundingGroups, GOAL_SHARING_COPY, heroSegments, shareRowState, sharedWithLabel } from './goal-sharing';
 
 const link = (goalMinor: number | null, owner?: string) => ({ goalId: 'g1', goalMinor, ...(owner ? { owner } : {}) }) as unknown as GoalLinkRow;
 const target = (bookId: string, bookName: string, others: string[]): GoalShareTarget => ({
@@ -33,12 +33,6 @@ describe('shared goals model', () => {
     expect(sharedWithLabel([{ name: 'Rina' }, { name: 'Adi' }], 'Family')).toBe('Shared with Rina and Adi');
     expect(sharedWithLabel([{ name: 'Rina' }, { name: 'Adi' }, { name: 'Sari' }], 'Family')).toBe('Shared with Rina, Adi and Sari');
     expect(sharedWithLabel([{ name: 'Rina' }, { name: 'Adi' }, { name: 'Sari' }, { name: 'Tono' }], 'Family')).toBe('Shared with Family · 5 people');
-  });
-  it('initials', () => {
-    expect(initialsOf('Rina')).toBe('R');
-    expect(initialsOf('Adi Putra')).toBe('AP');
-    expect(initialsLine(['Fajar', 'Rina', 'Adi', 'Sari', 'Tono'])).toEqual(['F', 'R', 'A', '+2']);
-    expect(initialsLine(['Rina', 'Adi'])).toEqual(['R', 'A']);
   });
   it("the mock-up's groups and bar", () => {
     const mockLinks = [link(20_000_000), link(8_000_000), link(10_000_000, 'member-r'), link(4_000_000, 'member-r')];
@@ -86,15 +80,15 @@ describe('shared goals model', () => {
     for (const text of texts) expect(text).not.toMatch(/\byou(r)?\b/i);
   });
   it('the confirms', () => {
-    expect(GOAL_SHARING_COPY.leaveConfirm('Trip Fund')).toBe('Leave Trip Fund? A copy with the money set aside from this phone stays here.');
+    expect(GOAL_SHARING_COPY.leaveConfirm('Trip Fund')).toBe('Leave Trip Fund? A copy with the money reserved on this phone stays here.');
   });
   // Final review M1: a copy is promised only to a member with money in the goal; the others are told they stop seeing it.
   it('the stop confirm promises a copy only where there is money', () => {
-    expect(GOAL_SHARING_COPY.stopConfirm('Trip Fund', ['Rina'], ['Rina'])).toBe("Stop sharing Trip Fund? Rina keeps a copy with the money set aside from Rina's phone.");
-    expect(GOAL_SHARING_COPY.stopConfirm('Trip Fund', ['Rina', 'Adi'], ['Rina', 'Adi'])).toBe('Stop sharing Trip Fund? Rina and Adi each keep a copy with the money set aside from their phones.');
+    expect(GOAL_SHARING_COPY.stopConfirm('Trip Fund', ['Rina'], ['Rina'])).toBe("Stop sharing Trip Fund? Rina keeps a copy with the money reserved on Rina's phone.");
+    expect(GOAL_SHARING_COPY.stopConfirm('Trip Fund', ['Rina', 'Adi'], ['Rina', 'Adi'])).toBe('Stop sharing Trip Fund? Rina and Adi each keep a copy with the money reserved on their phones.');
     expect(GOAL_SHARING_COPY.stopConfirm('Trip Fund', ['Rina'], [])).toBe('Stop sharing Trip Fund? Rina will no longer see it.');
     expect(GOAL_SHARING_COPY.stopConfirm('Trip Fund', ['Rina', 'Adi', 'Sari'], ['Adi'])).toBe(
-      "Stop sharing Trip Fund? Rina and Sari will no longer see it. Adi keeps a copy with the money set aside from Adi's phone.",
+      "Stop sharing Trip Fund? Rina and Sari will no longer see it. Adi keeps a copy with the money reserved on Adi's phone.",
     );
   });
   // Final review I6: the consent line says what the others see, with names: never that balances or accounts stay private.

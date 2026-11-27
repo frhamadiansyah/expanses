@@ -74,8 +74,8 @@ test('a card purchase turned into 6 months: 1 of 6 in Cashflow the next month, R
 });
 
 /*
- * An investment bought with the card (TF 139): a bond bought today on the card, turned into 6 months. Its instalments are
- * card repayments: billed on the statement, never spending. First billed is set to this month, so its first instalment
+ * An investment bought with the card (TF 139): a bond bought today on the card, turned into 6 months. Its instalments
+ * pay back the card (owner, 28 Nov 2026): billed on the statement, never spending. First billed is set to this month, so its first instalment
  * is on the statement open now.
  */
 test('a bond bought with the card turned into 6: the statement bills 1 of 6, Cashflow spends nothing on it', async ({ page }) => {
@@ -106,29 +106,31 @@ test('a bond bought with the card turned into 6: the statement bills 1 of 6, Cas
   const row = page.getByTestId('receipt-instalments');
   await expect(row).toContainText('None');
   await row.click();
-  const sheet = page.getByRole('dialog', { name: 'Turn into instalments' });
+  // A buy's sheet: months, the figure each month and the first month billed — no interest, nothing else to choose.
+  const sheet = page.getByRole('dialog', { name: 'Instalments' });
   await sheet.getByRole('radio', { name: '6', exact: true }).click();
   const month = new Date().toISOString().slice(0, 7);
   await sheet.getByLabel('First billed').fill(month);
-  await expect(sheet).toContainText(/An investment: Rp\s1\.000\.000 a month counts as saving, not spending/);
+  await expect(sheet.getByLabel('Interest')).toHaveCount(0);
+  await expect(sheet).toContainText(/Rp\s1\.000\.000/);
   await sheet.getByTestId('turn-into-save').click();
   await expect(sheet).toHaveCount(0);
   await expect(row).toContainText(/6 × Rp\s1\.000\.000/);
   // Never spread: no "counts Rp 0" on it.
   await expect(page.getByTestId('spread-caption')).toHaveCount(0);
 
-  // The plan's page says it is saving: an investment is never spending.
+  // The plan's page: each instalment pays back the card, never spending.
   await row.click();
-  await expect(page.getByTestId('plan-counting')).toContainText(/Investment: Rp\s1\.000\.000 a month counts as saving, not spending\./);
+  await expect(page.getByTestId('plan-counting')).toContainText(/Rp\s1\.000\.000 a month pays back the card\./);
   await expect(page.getByRole('radiogroup', { name: 'Count spending' })).toHaveCount(0);
 
   // The statement bills it like any instalment.
   await page.goto('/wallet');
   await walletCard(page, 'Mitra Visa').click();
   await cardPage(page, 'Statement');
-  await expect(page.getByTestId('statement-line').filter({ hasText: 'ORI031' }).getByTestId('instalment-pill')).toContainText('1 of 6');
+  await expect(page.getByTestId('statement-line').filter({ hasText: 'ORI031' }).getByTestId('instalment-count')).toContainText('1 of 6');
 
-  // Cashflow: no row for it at all — saving is neither money in nor out (owner 2026-11-16); the statement lists it.
+  // Cashflow: no row for it at all — paying back the card is neither money in nor out (owner 2026-11-16); the statement lists it.
   await page.goto('/transactions');
   await expect(page.getByTestId('transaction-row').first().or(page.getByText('No transactions in this period.'))).toBeVisible();
   await expect(page.getByTestId('instalment-row')).toHaveCount(0);

@@ -161,3 +161,18 @@ export const BUDGET_AMOUNTS_MIN_APP_VERSION = '0.5.13';
  * a fund reads that budget every few months until it updates. Shared books hold two phones today.
  */
 export const BUDGET_FUNDS_MIN_APP_VERSION = '0.5.14';
+
+/**
+ * The first app version that reads a goal's Monthly kept in an account and reserved by itself (0142, owner 28 Nov
+ * 2026): `goal_dues.kept_in_account_id` and the month rows `reserveGoalMonths` writes. The owner's own linked devices
+ * share these rows (Link my devices), and an older build still has the Reserve | Transfer taps and its own write path:
+ * it holds every change of data version 0142 until it updates, so it would show a month the newer device reserved as
+ * still open, and a tap there would reserve it again under another id. So while any linked device of the owner says an
+ * older version (`self_devices.app_version`), nothing is reserved by itself and Kept in cannot be set
+ * (`saveGoalMonthly`, refused with KEPT_IN_DEVICES_BEHIND, naming them). Household sharing is not involved: goal dues
+ * never travel there.
+ *
+ * Ship order: every build that says 0.5.15 must contain migration 0142 and the Monthly kept in. The Mac ships at the
+ * same version.
+ */
+export const GOAL_KEPT_IN_MIN_APP_VERSION = '0.5.15';

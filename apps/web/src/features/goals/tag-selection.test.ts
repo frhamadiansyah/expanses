@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allTicked, askAboutMoves, toggleAll, toggleOne } from './tag-selection';
+import { allTicked, askAboutMoves, freeFirst, isFree, toggleAll, toggleOne } from './tag-selection';
 
 describe('toggleOne', () => {
   it('ticks an unticked buy and unticks a ticked one, keeping the list order of the rest', () => {
@@ -43,5 +43,29 @@ describe('askAboutMoves', () => {
   });
   it('treats a new goal (no id yet) as every tagged buy being elsewhere', () => {
     expect(askAboutMoves(buys, ['t1', 't2'], undefined, nameOf)).toEqual({ count: 1, goals: ['Umrah'] });
+  });
+});
+
+describe('free buys on Tag a purchase (owner, 28 Nov)', () => {
+  it('a buy is free only when it serves no goal, whole or split', () => {
+    expect(isFree({ goalId: null })).toBe(true);
+    expect(isFree({})).toBe(true);
+    expect(isFree({ goalId: 'umrah' })).toBe(false);
+    expect(isFree({ goalId: null, goalParts: [{ goalId: 'a' }, { goalId: 'b' }] })).toBe(false);
+  });
+
+  it('holdings with a free buy come first, the rest after, each keeping its order', () => {
+    const holdings = [
+      { name: 'Antam', buys: [{ goalId: 'umrah' }] },
+      { name: 'ORI025', buys: [{ goalId: null }, { goalId: 'house' }] },
+      { name: 'Sucor', buys: [{ goalId: null, goalParts: [{}] }] },
+      { name: 'BBCA', buys: [{ goalId: null }] },
+    ];
+    expect(freeFirst(holdings).map((row) => [row.name, row.free])).toEqual([
+      ['ORI025', 1],
+      ['BBCA', 1],
+      ['Antam', 0],
+      ['Sucor', 0],
+    ]);
   });
 });

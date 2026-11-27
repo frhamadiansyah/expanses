@@ -428,7 +428,8 @@ function PeekBody({ receipt, notMonthlyOut, keys }: { receipt: Receipt; notMonth
 
       {turning && instalmentCard && (
         <TurnIntoSheet
-          purchase={{ transactionId: tx.id, description: tx.description, occurredOn: tx.occurredOn, amountMinor: instalmentCard.amountMinor }}
+          // A buy's plan is called by its holding ("SBN ST014"), as Budget › Plan's Debt payments lists it (the phone's receipt).
+          purchase={{ transactionId: tx.id, description: (isTrade && holdingId ? accounts.find((a) => a.id === holdingId)?.name : null) ?? tx.description, occurredOn: tx.occurredOn, amountMinor: instalmentCard.amountMinor }}
           card={{ accountId: instalmentCard.cardAccountId, name: accounts.find((a) => a.id === instalmentCard.cardAccountId)?.name ?? '' }}
           currency={accounts.find((a) => a.id === instalmentCard.cardAccountId)?.currency ?? kind.currency}
           investment={isTrade}
@@ -820,7 +821,8 @@ function PanelBody({ receipt, notMonthlyOut, keys }: { receipt: Receipt; notMont
 
       {turning && instalmentCard && (
         <TurnIntoSheet
-          purchase={{ transactionId: tx.id, description: tx.description, occurredOn: tx.occurredOn, amountMinor: instalmentCard.amountMinor }}
+          // A buy's plan is called by its holding ("SBN ST014"), as Budget › Plan's Debt payments lists it (the phone's receipt).
+          purchase={{ transactionId: tx.id, description: (isTrade && holdingId ? accounts.find((a) => a.id === holdingId)?.name : null) ?? tx.description, occurredOn: tx.occurredOn, amountMinor: instalmentCard.amountMinor }}
           card={{ accountId: instalmentCard.cardAccountId, name: accounts.find((a) => a.id === instalmentCard.cardAccountId)?.name ?? '' }}
           currency={accounts.find((a) => a.id === instalmentCard.cardAccountId)?.currency ?? kind.currency}
           investment={isTrade}
@@ -850,12 +852,12 @@ export function ReceiptRowMenu({ transactionId, x, y, lead, onOpen, onClose }: {
   const readOnly = useOpenBookReadOnly();
   const receipt = useReceipt(transactionId, { onDeleted: () => undefined, onReplaced: () => undefined });
   const [turning, setTurning] = useState(false);
-  const { tx, view, accounts, isTrade } = receipt;
+  const { tx, view, accounts, isTrade, holdingId } = receipt;
   if (turning && tx && view?.instalmentCard) {
     const card = view.instalmentCard;
     return (
       <TurnIntoSheet
-        purchase={{ transactionId: tx.id, description: tx.description, occurredOn: tx.occurredOn, amountMinor: card.amountMinor }}
+        purchase={{ transactionId: tx.id, description: (isTrade && holdingId ? accounts.find((a) => a.id === holdingId)?.name : null) ?? tx.description, occurredOn: tx.occurredOn, amountMinor: card.amountMinor }}
         card={{ accountId: card.cardAccountId, name: accounts.find((a) => a.id === card.cardAccountId)?.name ?? '' }}
         currency={accounts.find((a) => a.id === card.cardAccountId)?.currency ?? view.kind.currency}
         investment={isTrade}

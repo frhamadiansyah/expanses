@@ -48,7 +48,7 @@ export function turnIntoInput(
   purchase: { transactionId: string; description: string; amountMinor: number },
   cardAccountId: string,
   form: TurnForm,
-  /** An investment bought with the card: never spending, so the plan counts At purchase (TF 139). */
+  /** An investment bought with the card: never spending, so the plan counts At purchase — paying back the card. */
   opts: { investment?: boolean } = {},
 ): SaveInstallmentInput | null {
   const months = turnMonths(form);
@@ -70,16 +70,15 @@ export function turnIntoInput(
 const monthYearWords = (month: string) => `${monthName(month, 'long')} ${month.slice(0, 4)}`;
 
 /**
- * "Rp 2.000.000 counts as spending in each month from December 2026 to May 2027." — or, for an investment, "An
- * investment: Rp 1.000.000 a month counts as saving, not spending, December 2026 to May 2027."
+ * "Rp 2.000.000 counts as spending in each month from December 2026 to May 2027." Nothing for an investment: its
+ * instalments only pay back the card (owner, 28 Nov 2026), which the sheet does not need to say.
  */
 export function turnFooter(amountMinor: number, months: number | null, firstBilledMonth: string, statementDay: number, currency: string, investment = false): string | undefined {
-  if (months === null || !(amountMinor > 0) || !/^\d{4}-\d{2}$/.test(firstBilledMonth)) return undefined;
+  if (investment || months === null || !(amountMinor > 0) || !/^\d{4}-\d{2}$/.test(firstBilledMonth)) return undefined;
   const plan = { totalMinor: amountMinor, months, monthlyMinor: eachMonthOf(amountMinor, months), firstBilledMonth, rateBps: 0, conversionFeeMinor: 0, earnsPoints: false };
   const schedule = installmentSchedule(plan, statementDay);
   const first = schedule[0]!.statementOn.slice(0, 7);
   const last = schedule.at(-1)!.statementOn.slice(0, 7);
-  if (investment) return `An investment: ${formatMinor(plan.monthlyMinor, currency)} a month counts as saving, not spending, ${first === last ? monthYearWords(first) : `${monthYearWords(first)} to ${monthYearWords(last)}`}.`;
   const span = first === last ? `in ${monthYearWords(first)}` : `in each month from ${monthYearWords(first)} to ${monthYearWords(last)}`;
   return `${formatMinor(plan.monthlyMinor, currency)} counts as spending ${span}.`;
 }

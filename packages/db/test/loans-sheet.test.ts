@@ -144,27 +144,28 @@ describe('which debts count against income', () => {
   });
 });
 
-// A plan with no purchase kept At purchase is an investment (TF 139): each instalment is money put away, never a debt
-// payment. A plan tied to a spending purchase counts Each month — spending, never also a debt payment
+// A plan with no purchase kept At purchase is an investment (TF 139): each instalment pays back the card — a debt payment,
+// never money put away (owner, 28 Nov 2026). A plan tied to a spending purchase counts Each month — spending, never also a debt payment
 // (instalment-spending.test.ts); only one still At purchase there is a debt payment (instalment-spending.test.ts too).
 describe('instalments of a plan with no purchase, At purchase', () => {
-  it('are put away as the card bills them, never a debt payment', async () => {
+  it('are debt payments as the card bills them, never put away', async () => {
     // Billed from February: eleven instalments fall inside 2026. Only the owed ones count (0124): with none paid when it
     // was added, all eleven do — set explicitly, since the day it is added decides what is paid.
     const planId = await saveInstallment(database, ws, { cardAccountId: card.id, description: 'iBox', totalMinor: 12_000_000, months: 12, firstBilledMonth: '2026-02', countMode: 'at_purchase' });
     await setPlanPaidSoFar(database, ws, planId, 0);
 
     const flows = await periodFlows(database, ws, YEAR);
-    expect(flows.debtPaymentsMinor).toBe(0);
-    expect(flows.putAwayMinor).toBe(11_000_000);
+    expect(flows.debtPaymentsMinor).toBe(11_000_000);
+    expect(flows.nonMortgageDebtPaymentsMinor).toBe(11_000_000);
+    expect(flows.putAwayMinor).toBe(0);
   });
 
-  it('puts away only the instalments still owed when the plan was added', async () => {
+  it('counts only the instalments still owed when the plan was added', async () => {
     const planId = await saveInstallment(database, ws, { cardAccountId: card.id, description: 'iBox', totalMinor: 12_000_000, months: 12, firstBilledMonth: '2026-02', countMode: 'at_purchase' });
     await setPlanPaidSoFar(database, ws, planId, 8);
 
     // Instalments 9–11 (October to December) fall inside 2026 and are owed.
-    expect((await periodFlows(database, ws, YEAR)).putAwayMinor).toBe(3_000_000);
+    expect((await periodFlows(database, ws, YEAR)).debtPaymentsMinor).toBe(3_000_000);
   });
 
   it('counts nothing for a plan that starts after the period', async () => {
@@ -174,12 +175,15 @@ describe('instalments of a plan with no purchase, At purchase', () => {
     expect(flows.debtPaymentsMinor).toBe(0);
   });
 
-  it('leave the loan payments as they are', async () => {
+  it('add to the loan payments, which stay as they are', async () => {
     await kprTerms();
     await recordLoanPayment(database, ws, { accountId: kpr.id, occurredOn: '2026-01-25', moneyAccountId: bca.id, principalMinor: 1_849_866, interestMinor: 5_250_000 });
-    await saveInstallment(database, ws, { cardAccountId: card.id, description: 'iBox', totalMinor: 12_000_000, months: 12, firstBilledMonth: '2026-02', countMode: 'at_purchase' });
+    const planId = await saveInstallment(database, ws, { cardAccountId: card.id, description: 'iBox', totalMinor: 12_000_000, months: 12, firstBilledMonth: '2026-02', countMode: 'at_purchase' });
+    await setPlanPaidSoFar(database, ws, planId, 10);
 
+    // January's loan payment, and instalments 11–12 (December 2026, January 2027): December's inside the year.
     const flows = await periodFlows(database, ws, YEAR);
-    expect(flows.debtPaymentsMinor).toBe(7_099_866);
+    expect(flows.debtPaymentsMinor).toBe(7_099_866 + 1_000_000);
+    expect(flows.debtPaymentLines).toEqual(expect.arrayContaining([{ kind: 'loan', accountId: kpr.id, minor: 7_099_866 }]));
   });
 });

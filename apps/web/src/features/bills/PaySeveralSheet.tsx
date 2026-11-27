@@ -222,7 +222,7 @@ export function PaySeveralSheet({
       if (asOne && overrideAccount) {
         // One transaction takes one answer: the paying account's. A fund's account answering too has no part to go on.
         if (payers.some((payer) => payer !== overrideAccount.id && answers[payer]?.choice)) {
-          setError('One payment takes money set aside from the Payment method only. Switch off One payment to pay these one by one.');
+          setError('One payment takes reserved money from the Payment method only. Switch off One payment to pay these one by one.');
           return;
         }
         const ids = await recordBillsAsOnePayment(database, ws, {
@@ -266,7 +266,7 @@ export function PaySeveralSheet({
                   aria-label={`What ${bill.name} came to`}
                   placeholder="Amount"
                   value={amounts[bill.id] ?? ''}
-                  onChange={(e) => setAmounts((current) => ({ ...current, [bill.id]: groupTypedAmount(e.target.value, billCurrency(bill)) }))}
+                  onChange={(e) => setAmounts((current) => ({ ...current, [bill.id]: groupTypedAmount(e.target.value, billCurrency(bill), amounts[bill.id] ?? '') }))}
                 />
               )
             }
@@ -305,7 +305,7 @@ export function PaySeveralSheet({
               inputMode="decimal"
               aria-label={`Charged in ${payerCurrencyOf(bill)} for ${bill.name}`}
               value={chargeShown(bill)}
-              onChange={(e) => setCharges((current) => ({ ...current, [bill.id]: groupTypedAmount(e.target.value, payerCurrencyOf(bill)) }))}
+              onChange={(e) => setCharges((current) => ({ ...current, [bill.id]: groupTypedAmount(e.target.value, payerCurrencyOf(bill), chargeShown(bill)) }))}
               placeholder="Charged"
             />
           ))}

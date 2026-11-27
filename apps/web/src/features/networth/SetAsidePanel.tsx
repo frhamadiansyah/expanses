@@ -29,7 +29,7 @@ export function SetAsidePanel({ accountId }: { accountId: string }) {
   return (
     <>
       <InsetGroup>
-        <InsetRow title="Set aside" value={<Money minor={view.setAsideMinor} currency={currency} />} valueTone="ink" chevron={false} />
+        <InsetRow title="Reserved" value={<Money minor={view.setAsideMinor} currency={currency} />} valueTone="ink" chevron={false} />
         <InsetRow title="Free to spend" value={<Money minor={view.freeMinor} currency={currency} />} valueTone={view.freeMinor < 0 ? 'alarm' : 'ink'} chevron={false} />
       </InsetGroup>
       <Panel className="space-y-2">

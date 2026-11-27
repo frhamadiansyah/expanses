@@ -6,7 +6,7 @@ import { accounts, transactions } from '../schema';
 import { goalDueMonths, goalDues, goals } from '../schema-goals';
 import { MONEY_SUBTYPES } from './accounts';
 import { recordContributionTx } from './goal-contributions';
-import { GoalDbError, setStandingMonthlyTx } from './goals';
+import { GoalDbError } from './goals';
 import { recordTaggedTransferTx } from './goal-transfers';
 import { voidTransactionTx } from './ledger';
 import { checkDueCapTx, dueCapFor } from './goal-due-link';
@@ -39,6 +39,8 @@ export interface GoalDueSettings {
   /** YYYY-MM: the first month due, the month the switch was last turned on. */
   startedMonth: string;
   active: boolean;
+  /** 0142: the account the monthly money waits in, reserved there by itself (`reserveGoalMonths`); null is None. */
+  keptInAccountId: string | null;
 }
 
 /** What was done with one month, as stored. `live` is whether a transfer month's transfer still stands. */
@@ -180,6 +182,7 @@ function settingsOf(row: typeof goalDues.$inferSelect): GoalDueSettings {
     toAccountId: row.toAccountId,
     startedMonth: row.startedMonth,
     active: row.active === 1,
+    keptInAccountId: row.keptInAccountId ?? null,
   };
 }
 
@@ -241,7 +244,7 @@ export interface SaveGoalDueInput {
   toAccountId: string | null;
 }
 
-async function assertGoalTx(tx: Db, ws: WorkspaceContext, goalId: string): Promise<{ name: string; standingMonthlyMinor: number }> {
+export async function assertGoalTx(tx: Db, ws: WorkspaceContext, goalId: string): Promise<{ name: string; standingMonthlyMinor: number }> {
   const [goal] = await tx
     .select({ name: goals.name, status: goals.status, standingMonthlyMinor: goals.standingMonthlyMinor })
     .from(goals)
@@ -251,14 +254,14 @@ async function assertGoalTx(tx: Db, ws: WorkspaceContext, goalId: string): Promi
 }
 
 /** The set-aside rule `saveEarmark` keeps: an account that holds money of its own, in this workspace. */
-async function assertSetAsideAccountTx(tx: Db, ws: WorkspaceContext, accountId: string): Promise<void> {
+export async function assertSetAsideAccountTx(tx: Db, ws: WorkspaceContext, accountId: string): Promise<void> {
   const [account] = await tx
     .select({ subtype: accounts.subtype })
     .from(accounts)
     .where(and(eq(accounts.id, accountId), eq(accounts.workspaceId, ws.workspaceId)));
   if (!account) throw new GoalDueError('Account not found in this workspace');
-  if (!MONEY_SUBTYPES.includes(account.subtype)) throw new GoalDueError('Only accounts that hold money can be set aside');
-  if (await isPocketParentTx(tx, ws, accountId)) throw new GoalDueError('That account holds no money of its own. Set aside on one of its pockets.');
+  if (!MONEY_SUBTYPES.includes(account.subtype)) throw new GoalDueError('Only accounts that hold money can hold a reserve');
+  if (await isPocketParentTx(tx, ws, accountId)) throw new GoalDueError('That account holds no money of its own. Reserve on one of its pockets.');
 }
 
 async function assertAccountTx(tx: Db, ws: WorkspaceContext, accountId: string): Promise<void> {
@@ -272,23 +275,6 @@ async function assertAccountTx(tx: Db, ws: WorkspaceContext, accountId: string):
  */
 export async function saveGoalDue(database: Database, ws: WorkspaceContext, input: SaveGoalDueInput, today: string): Promise<void> {
   await database.transaction((tx) => saveGoalDueTx(tx, ws, input, today));
-}
-
-/**
- * The Monthly sheet's save, as one: the goal's Monthly amount and its Due each month land together or not at all, so a
- * refused due leaves the amount as it was too. On needs an amount above nought to come due.
- */
-export async function saveGoalMonthly(
-  database: Database,
-  ws: WorkspaceContext,
-  input: { goalId: string; amountMinor: number; due: SaveGoalDueInput | null },
-  today: string,
-): Promise<void> {
-  if (input.due?.on && !(input.amountMinor > 0)) throw new GoalDueError('Enter an amount each month for it to come due');
-  await database.transaction(async (tx) => {
-    await setStandingMonthlyTx(tx, ws, input.goalId, input.amountMinor);
-    if (input.due) await saveGoalDueTx(tx, ws, input.due, today);
-  });
 }
 
 async function saveGoalDueTx(tx: Db, ws: WorkspaceContext, input: SaveGoalDueInput, today: string): Promise<void> {
@@ -514,7 +500,7 @@ export async function changeGoalMonthAmount(database: Database, ws: WorkspaceCon
   assertAmount(amountMinor);
   return database.transaction(async (tx) => {
     const record = (await recordsOfTx(tx, ws, goalId)).find((row) => row.month === month);
-    if (!record || record.state !== 'done') throw new GoalDueError(`Nothing was set aside for ${monthName(month, 'long')}`);
+    if (!record || record.state !== 'done') throw new GoalDueError(`Nothing was reserved for ${monthName(month, 'long')}`);
     if (record.mode !== 'set_aside' || !record.accountId) throw new GoalDueError('A transfer is changed on the transfer itself');
     const old = record.amountMinor ?? 0;
     const delta = amountMinor - old;

@@ -88,7 +88,7 @@ export function SettleUpSheet({ view, payment, onClose }: { view: SharedEventVie
       <form aria-label="Settle up" onSubmit={(event) => void save(event)} data-testid="settle-up">
         <InsetGroup>
           <ReadOnlyRow label="Payment" value={paymentLine(payment, view.currency)} />
-          <TextRow label="Amount" prefix={view.currency} inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, view.currency))} />
+          <TextRow label="Amount" prefix={view.currency} inputMode="decimal" placeholder="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, view.currency, amount))} />
           {party ? (
             <SelectRow label={payment.fromPersonId === view.me ? 'Paid from' : 'Received into'} value={accountId} onChange={(e) => void pick(e.target.value)}>
               <option value="">Choose…</option>
@@ -105,7 +105,7 @@ export function SettleUpSheet({ view, payment, onClose }: { view: SharedEventVie
               prefix={account!.currency!}
               inputMode="decimal"
               value={typed ?? suggestedFigure(amount, view.currency, account!.currency!, held)}
-              onChange={(e) => setTyped(groupTypedAmount(e.target.value, account!.currency!))}
+              onChange={(e) => setTyped(groupTypedAmount(e.target.value, account!.currency!, typed ?? suggestedFigure(amount, view.currency, account!.currency!, held)))}
               placeholder="Amount"
             />
           ) : null}

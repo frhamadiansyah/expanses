@@ -1,27 +1,29 @@
-import { expenseLines, formatMinor, formatUnits, isoDate, minorToMajorString, parseMajor } from '@expanses/core';
+import { expenseLines, formatMinor, formatUnits, groupedMajorString, groupTypedAmount, isoDate, parseGroupedMajor } from '@expanses/core';
 import { type AccountRow, type GoalDueSettings, type GoalPlanRow, moveSetAside, postTransaction, removeEarmark, retagTrade, saveEarmark, saveGoalMonthly } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
-import { SPENDABLE_SUBTYPES } from '../../lib/account-types';
+import { MONEY_SUBTYPES, SPENDABLE_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
 import { ratePreview, ratesForSave } from '../../lib/rates';
 import { ErrorBox } from '../../ui';
-import { InsetGroup, ReadOnlyRow, SelectRow, TextRow } from '../../ui/native';
+import { InsetGroup, PickerRow, ReadOnlyRow, SelectRow, TextRow } from '../../ui/native';
 import { useHeldRates } from '../accounts/queries';
 import { CategoryOptions } from '../cards/options';
 import { useAssetProfiles, useTrades } from '../networth/queries';
-import { type GoalEarmark, inGoalMoney, leftForGoal, lowered, monthlyAfter, monthlyPrefill, movablePurchases, moved, purchaseShare, setAsideFirst, setAsideOf, setAsideOn, STATUS_WORDS } from './goal-actions';
+import { type GoalEarmark, inGoalMoney, leftForGoal, lowered, monthlyPrefill, movablePurchases, moved, purchaseShare, setAsideFirst, setAsideOf, setAsideOn, spendAnswer } from './goal-actions';
 import { longDay } from './goal-cards';
-import { DueGroup, useDueForm } from './GoalDues';
+import { DUE_DAYS } from './goal-monthly';
+import { FundPickerSheet } from '../funds/FundRows';
+import { upkeepWaitsForPull } from '../../lib/goal-upkeep';
 import { useGoalDue } from './queries';
 
 
-/** A typed figure in a currency, or null while it is not one yet. */
+/** A typed figure in a currency, with its thousand dots, or null while it is not one yet. */
 function parsed(text: string, currency: string): number | null {
   if (text.trim() === '') return null;
   try {
-    return parseMajor(text, currency);
+    return parseGroupedMajor(text, currency);
   } catch {
     return null;
   }
@@ -65,15 +67,15 @@ function useGoalSetAsides(goalId: string, earmarks: readonly GoalEarmark[]) {
 
 /**
  * Use: the goal's money spent on what it was for — the flight, the fee. An ordinary expense from the account, and the
- * goal's set-aside there lowered by as much as it held (the ledger's own spend answer). No stage is marked paid: that
- * is Mark paid's, behind the ⋯.
+ * goal's set-aside there lowered by as much as it held: the ledger's own spend answer, given as the payment question's
+ * "Yes — this is what I saved for" gives it, so the earliest unpaid stage is marked paid (an emergency fund has none
+ * to mark; owner, 28 Nov).
  */
 export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earmarks: readonly GoalEarmark[]; onClose: () => void }) {
   const { database, ws } = useApp();
   const accounts = useAccounts().data ?? [];
   const resolveRates = useResolveRates();
   const goalId = plan.goalId;
-  const setAsides = useGoalSetAsides(goalId, earmarks);
   const payable = setAsideFirst(
     moneyHolders(accounts).filter((account) => SPENDABLE_SUBTYPES.includes(account.subtype) || setAsideOn(earmarks, goalId, account.id) > 0),
     earmarks,
@@ -82,7 +84,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
   const today = isoDate();
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [fromId, setFromId] = useState(setAsides[0]?.accountId ?? payable[0]?.id ?? '');
+  const [fromId, setFromId] = useState(setAsideOf(earmarks, goalId)[0]?.accountId ?? payable[0]?.id ?? '');
   const [categoryId, setCategoryId] = useState('');
   const [occurredOn, setOccurredOn] = useState(today);
   const [rateText, setRateText] = useState('');
@@ -98,8 +100,6 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
   const askingRate = foreign && (needsRate === currency || (heldRates.data?.missing ?? []).includes(currency));
   const typed = parsed(amount, currency);
   const promised = setAsideOn(earmarks, goalId, fromId);
-  const { takenMinor } = lowered(promised, typed);
-  const left = leftForGoal(setAsides, fromId, takenMinor);
 
   const save = () =>
     saving.run(async () => {
@@ -112,8 +112,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
         description: description.trim() || plan.goal.name,
         lines: expenseLines({ categoryAccountId: categoryId, paymentAccountId: from.id, amountMinor: typed, currency }),
         ratesToBase,
-        // Only an account holding money for the goal has a set-aside to lower; any other pays as ordinary money.
-        setAside: promised > 0 ? { accountId: from.id, goalId, intent: 'spend', overMinor: typed, stageId: null } : null,
+        setAside: spendAnswer(goalId, from.id, promised, typed),
       });
     });
 
@@ -126,7 +125,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
       confirm={{ label: 'Save', disabled: saving.busy || !(typed !== null && typed > 0) || !categoryId || !from, run: () => void save() }}
     >
       <InsetGroup>
-        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
         <TextRow label="What for" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" />
         <SelectRow label="From" value={fromId} onChange={(e) => setFromId(e.target.value)}>
           {payable.map((account) => (
@@ -150,61 +149,84 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
           />
         )}
       </InsetGroup>
-      <InsetGroup>
-        <ReadOnlyRow label="Left for the goal" value={figures(left, ws.baseCurrency)} />
-      </InsetGroup>
       <ErrorBox error={saving.error} />
     </Sheet>
   );
 }
 
 /**
- * Monthly: what goes to the goal each month by standing arrangement, and — when Due each month is on — the day it
- * comes due like a bill and what each month does: Set aside in an account, or Transfer between two. Off, the amount
- * is a plan figure only, as it always was.
+ * Monthly (owner, 28 Nov 2026, mockup goals batch §14): four rows. Each month, in the goal's currency; Kept in, the
+ * account the money waits in, where the app reserves it by itself on the day; On the, that day; and Needed a month.
+ * Kept in None leaves the figure a plan figure only. The transfers that bring the money there are recorded as usual.
  */
 export function MonthlySheet({ plan, onClose }: { plan: GoalPlanRow; onClose: () => void }) {
   const saved = useGoalDue(plan.goalId);
   const accounts = useAccounts();
-  // The switch opens as it was saved, and its accounts as they are: the sheet waits for both, so an account list still
-  // loading is never read as "no account left" (which would switch a due off).
+  // The sheet opens on what was saved, and its accounts as they are: it waits for both.
   if (!saved.isSuccess || !accounts.isSuccess) return null;
   return <MonthlySheetBody plan={plan} saved={saved.data} onClose={onClose} />;
 }
 
+/** The accounts the goal's money can wait in: every account that holds money of its own, in any currency. */
+export function keptInChoices(accounts: readonly AccountRow[], keep: string | null): AccountRow[] {
+  return moneyHolders(accounts).filter((account) => account.id === keep || (account.kind === 'asset' && !account.archivedAt && MONEY_SUBTYPES.includes(account.subtype)));
+}
+
 function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: GoalDueSettings | null; onClose: () => void }) {
-  const { database, ws } = useApp();
+  const { database, ws, self } = useApp();
+  const accounts = useAccounts().data ?? [];
   const currency = plan.currency;
   const standing = plan.goal.standingMonthlyMinor;
   const [amount, setAmount] = useState(() => {
     const opening = monthlyPrefill(plan.requiredMonthlyMinor, plan.plannedMonthlyMinor, standing);
-    return opening > 0 ? minorToMajorString(opening, currency) : '';
+    return opening > 0 ? groupedMajorString(opening, currency) : '';
   });
-  const due = useDueForm(plan.goalId, currency, saved);
+  const [keptIn, setKeptIn] = useState<string | null>(() => (saved?.active ? saved.keptInAccountId : null));
+  const [day, setDay] = useState(() => saved?.day ?? 1);
+  const [picking, setPicking] = useState(false);
   const saving = useSave(onClose);
   const typed = parsed(amount, currency);
-  const after = monthlyAfter(plan.requiredMonthlyMinor, plan.plannedMonthlyMinor, standing, typed);
   const valid = amount.trim() === '' || (typed !== null && typed >= 0);
+  const choices = keptInChoices(accounts, keptIn);
+  const keptName = choices.find((account) => account.id === keptIn)?.name ?? null;
 
   const save = () =>
     saving.run(async () => {
-      const { form } = due;
-      // No account left to use (none in the goal's currency, the list loaded): it can only be turned off.
-      const on = form.on && (!!form.accountId || !due.loaded);
-      // Off and never on: nothing but the amount is written, exactly as before. Both land together or not at all.
-      const dueInput = on || saved?.active ? { goalId: plan.goalId, on, day: form.day, mode: form.mode, accountId: form.accountId, toAccountId: form.toAccountId } : null;
-      await saveGoalMonthly(database, ws, { goalId: plan.goalId, amountMinor: typed ?? 0, due: dueInput }, isoDate());
+      // Linked to the owner's other devices, the months are reserved after the pull this asks for, not here.
+      const waits = await upkeepWaitsForPull(database);
+      await saveGoalMonthly(database, ws, { goalId: plan.goalId, amountMinor: typed ?? 0, keptInAccountId: keptName ? keptIn : null, day }, isoDate(), { reserveNow: !waits });
+      if (waits) void self?.syncNow().catch(() => undefined);
     });
 
+  if (picking) {
+    return (
+      <FundPickerSheet
+        step
+        title="Kept in"
+        what="goal"
+        showCurrency
+        accounts={choices}
+        value={keptName ? keptIn : null}
+        footer={`The money stays where it is. Each month ${plan.goal.name} reserves its amount there.`}
+        onPick={setKeptIn}
+        onClose={() => setPicking(false)}
+      />
+    );
+  }
+
   return (
-    <Sheet grouped title={`Monthly for ${plan.goal.name}`} onClose={onClose} confirm={{ label: 'Save', disabled: saving.busy || !valid, run: () => void save() }}>
+    <Sheet grouped title="Monthly" onClose={onClose} confirm={{ label: 'Save', disabled: saving.busy || !valid, run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="Each month" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
-      </InsetGroup>
-      <DueGroup due={due} goalName={plan.goal.name} />
-      <InsetGroup>
+        <TextRow label="Each month" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" id="monthly-amount" />
+        <PickerRow label="Kept in" value={keptName ?? 'None'} onOpen={() => setPicking(true)} testId="monthly-kept-in" />
+        <SelectRow label="On the" id="monthly-day" value={day} onChange={(e) => setDay(Number(e.target.value))}>
+          {DUE_DAYS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectRow>
         <ReadOnlyRow label="Needed a month" value={formatMinor(plan.requiredMonthlyMinor, currency)} />
-        <ReadOnlyRow label="After this" value={`${formatMinor(after.plannedMonthlyMinor, currency)} · ${STATUS_WORDS[after.status]}`} />
       </InsetGroup>
       <ErrorBox error={saving.error} />
     </Sheet>
@@ -234,12 +256,12 @@ export function TakeBackSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; 
   return (
     <Sheet grouped title={`Take back from ${plan.goal.name}`} onClose={onClose} confirm={{ label: 'Save', disabled: saving.busy || !(takenMinor > 0), run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
         {setAsides.length > 1 && (
           <SelectRow label="From" value={fromId} onChange={(e) => setFromId(e.target.value)}>
             {setAsides.map((row) => (
               <option key={row.accountId} value={row.accountId}>
-                {`${row.name} · set aside ${formatMinor(row.amountMinor, row.currency)}`}
+                {`${row.name} · reserved ${formatMinor(row.amountMinor, row.currency)}`}
               </option>
             ))}
           </SelectRow>
@@ -281,7 +303,7 @@ export function MoveSheet({ plan, others, earmarks, onClose }: { plan: GoalPlanR
         key: `set-aside-${row.accountId}`,
         kind: 'set-aside',
         accountId: row.accountId,
-        label: `${row.name} · set aside ${formatMinor(row.amountMinor, row.currency)}`,
+        label: `${row.name} · reserved ${formatMinor(row.amountMinor, row.currency)}`,
         amountMinor: row.amountMinor,
         currency: row.currency,
         baseRate,
@@ -341,7 +363,7 @@ export function MoveSheet({ plan, others, earmarks, onClose }: { plan: GoalPlanR
           </SelectRow>
         )}
         {source?.kind === 'set-aside' && (
-          <TextRow label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount" />
+          <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
         )}
         <SelectRow label="To goal" value={toId} onChange={(e) => setToId(e.target.value)}>
           {others.map((row) => (

@@ -244,7 +244,7 @@ export async function saveGoalTx(tx: Db, ws: WorkspaceContext, typed: SaveGoalIn
   }
   // Money already counted toward the goal is in the old currency: changing it would silently re-label that money.
   if (before !== null && before !== currency && (await goalHasFunding(tx, id))) {
-    throw new GoalDbError('Money is already set aside or tagged for this goal, so its currency cannot change.');
+    throw new GoalDbError('Money is already reserved or tagged for this goal, so its currency cannot change.');
   }
   const row = {
     id,
@@ -499,7 +499,7 @@ export async function listEarmarks(database: Database, ws: WorkspaceContext): Pr
 
 /** Sets money aside from a savings account for a goal, replacing any earlier amount. */
 export async function saveEarmark(database: Database, ws: WorkspaceContext, input: EarmarkRow): Promise<void> {
-  if (!(input.amountMinor > 0)) throw new GoalDbError('Set aside an amount greater than zero');
+  if (!(input.amountMinor > 0)) throw new GoalDbError('Reserve an amount greater than zero');
   await database.transaction(async (tx) => {
     const [account] = await tx
       .select({ subtype: accounts.subtype })
@@ -507,10 +507,10 @@ export async function saveEarmark(database: Database, ws: WorkspaceContext, inpu
       .where(and(eq(accounts.id, input.accountId), eq(accounts.workspaceId, ws.workspaceId)));
     if (!account) throw new GoalDbError('Account not found in this workspace');
     if (!MONEY_SUBTYPES.includes(account.subtype)) {
-      throw new GoalDbError('Only accounts that hold money can be set aside; a holding is tagged on each purchase instead');
+      throw new GoalDbError('Only accounts that hold money can hold a reserve; a holding is tagged on each purchase instead');
     }
     // A pocket parent holds no money of its own (currency pockets, ruling I5): set aside on one of its pockets.
-    if (await isPocketParentTx(tx, ws, input.accountId)) throw new GoalDbError('That account holds no money of its own. Set aside on one of its pockets.');
+    if (await isPocketParentTx(tx, ws, input.accountId)) throw new GoalDbError('That account holds no money of its own. Reserve on one of its pockets.');
     const [goal] = await tx.select({ id: goals.id }).from(goals).where(and(eq(goals.id, input.goalId), eq(goals.workspaceId, ws.workspaceId)));
     if (!goal) throw new GoalDbError('Goal not found in this workspace');
     const [before] = await tx
@@ -585,8 +585,8 @@ export async function moveSetAside(
       .select({ amountMinor: goalEarmarks.amountMinor })
       .from(goalEarmarks)
       .where(and(eq(goalEarmarks.goalId, input.fromGoalId), eq(goalEarmarks.accountId, input.accountId), eq(goalEarmarks.workspaceId, ws.workspaceId)));
-    if (!source) throw new GoalDbError('Nothing is set aside for that goal in this account');
-    if (input.amountMinor > source.amountMinor) throw new GoalDbError('That is more than is set aside there');
+    if (!source) throw new GoalDbError('Nothing is reserved for that goal in this account');
+    if (input.amountMinor > source.amountMinor) throw new GoalDbError('That is more than is reserved there');
     const left = source.amountMinor - input.amountMinor;
     const where = and(eq(goalEarmarks.goalId, input.fromGoalId), eq(goalEarmarks.accountId, input.accountId), eq(goalEarmarks.workspaceId, ws.workspaceId));
     if (left === 0) await tx.delete(goalEarmarks).where(where);

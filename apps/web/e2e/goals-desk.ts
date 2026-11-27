@@ -61,7 +61,7 @@ export async function goalsHousehold(page: Page) {
   await page.goto('/goals');
   await goalRow(page, GOALS.hajj).click();
   await page.getByTestId('goal-peek').getByRole('button', { name: 'Monthly', exact: true }).click();
-  const monthly = page.getByRole('dialog', { name: `Monthly for ${GOALS.hajj}` });
+  const monthly = page.getByRole('dialog', { name: 'Monthly' });
   await monthly.getByRole('textbox', { name: 'Each month' }).fill('1600000');
   await monthly.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(monthly).toHaveCount(0);

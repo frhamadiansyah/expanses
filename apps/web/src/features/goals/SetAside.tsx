@@ -1,13 +1,13 @@
 import { formatMinor, isoDate, parseGroupedMajor, sheetSectionOf } from '@expanses/core';
 import { type AccountRow, type EarmarkRow, type GoalRow, removeEarmark, saveEarmark, viaBaseMinor } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { MONEY_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useBalances, useInvalidateAll, useStoredRates } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
-import { type GroupChild, InsetGroup, ROW_PAD_X, ROW_PAD_Y, RowIcon, rowHeight, type TreePlace, TreeLines } from '../../ui/native';
+import { type GroupChild, InsetGroup, ROW_PAD_X, ROW_PAD_Y, RowIcon, rowHeight, SegmentedControl, type TreePlace, TreeLines } from '../../ui/native';
 import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
 import { NESTED_ICON, nestedPad } from '../../ui/native/metrics';
 import { assetKindTile } from '../ownables/catalogue-view';
@@ -21,7 +21,9 @@ import {
   currencySign,
   fillText,
   isOver,
+  linesOfKind,
   setAsideBar,
+  setAsideSegments,
   setAsideLists,
   stillNeeded,
   typedText,
@@ -128,9 +130,12 @@ export function useSetAside(goal: GoalRow | undefined, earmarks: readonly Earmar
     neededWithout,
     setText: (id: string, raw: string) => {
       const account = byId(id);
-      setTyped((was) => ({ ...was, [id]: account ? typedText(raw, currencyOf(account)) : raw }));
+      setTyped((was) => ({ ...was, [id]: account ? typedText(raw, currencyOf(account), was[id]) : raw }));
     },
     typedText: (id: string) => typed[id],
+    /** Everything typed so far, to put back when a sheet over the form is closed without Done. */
+    snapshot: () => typed,
+    restore: (was: Record<string, string>) => setTyped(was),
     focus,
     setFocus,
     write,
@@ -144,7 +149,7 @@ const rowId = (accountId: string) => `set-aside-${accountId}`;
 const TEXT = 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]';
 
 /** A money account's circle: the drawing Net worth gives its kind, as on Funded by. */
-function AccountGlyph({ subtype }: { subtype: AccountRow['subtype'] }) {
+export function AccountGlyph({ subtype }: { subtype: AccountRow['subtype'] }) {
   const Glyph = assetKindTile(sheetSectionOf({ code: null, subtype }), subtype);
   return <Glyph size={16} aria-hidden />;
 }
@@ -263,7 +268,7 @@ function AmountLine({
  */
 function WideBar({ slots, onFill }: { slots: readonly BarSlot[]; onFill: (text: string) => void }) {
   return (
-    <div role="listbox" aria-label="Set aside figures" className="hidden border-t-[0.5px] border-[var(--ph-hair)] md:flex" style={{ marginLeft: ROW_PAD_X, marginRight: ROW_PAD_X }}>
+    <div role="listbox" aria-label="Reserve figures" className="hidden border-t-[0.5px] border-[var(--ph-hair)] md:flex" style={{ marginLeft: ROW_PAD_X, marginRight: ROW_PAD_X }}>
       {slots.map((slot, i) => (
         <Fragment key={slot.key}>
           {i > 0 && <span aria-hidden className="my-[8px] w-[0.5px] shrink-0 bg-[var(--ph-hair)]" />}
@@ -295,8 +300,11 @@ export function SetAsideGroup({
   state,
   inHeader,
   neededMinor = null,
+  kind = 'all',
 }: {
   state: SetAsideState;
+  /** The kind of account the rows are narrowed to (`setAsideSegments`); 'all' shows every one. */
+  kind?: string;
   /** The first group's header: the goal's name ("In Hajj 2030"), or what the form calls cash. */
   inHeader: string;
   /** What the goal still needs as saved, in its money; null with no target (a goal being made), and the bar leaves it out. */
@@ -318,7 +326,7 @@ export function SetAsideGroup({
     : [];
 
   if (state.eligible.length === 0) {
-    return <InsetGroup header={inHeader} footer="No savings, cash or deposit account to set money aside in.">{[]}</InsetGroup>;
+    return <InsetGroup header={inHeader} footer="No savings, cash or deposit account to reserve money in.">{[]}</InsetGroup>;
   }
 
   const lines = (list: SetAsideState['lists']['inGoal']) =>
@@ -339,7 +347,10 @@ export function SetAsideGroup({
       );
     });
 
-  const { inGoal, canAdd } = state.lists;
+  const subtypeAt = (accountId: string) => subtypeOf.get(accountId);
+  const inGoal = linesOfKind(state.lists.inGoal, kind, subtypeAt);
+  const canAdd = linesOfKind(state.lists.canAdd, kind, subtypeAt);
+  const none = state.lists.inGoal.length === 0 && state.lists.canAdd.length === 0;
   return (
     <>
       {inGoal.length > 0 && <InsetGroup header={inHeader}>{lines(inGoal)}</InsetGroup>}
@@ -348,10 +359,10 @@ export function SetAsideGroup({
           {lines(canAdd)}
         </InsetGroup>
       )}
-      {inGoal.length === 0 && canAdd.length === 0 && <InsetGroup header={inHeader} footer="Nothing free to set aside in savings, cash or a deposit.">{[]}</InsetGroup>}
+      {none && <InsetGroup header={inHeader} footer="Nothing free to reserve in savings, cash or a deposit.">{[]}</InsetGroup>}
       {focused && (
         <KeyboardStrip
-          label="Set aside figures"
+          label="Reserve figures"
           cells={slots.map((slot) => ({
             key: slot.key,
             label: slot.label,
@@ -367,36 +378,33 @@ export function SetAsideGroup({
   );
 }
 
-/** A saved goal's Set aside: the list alone, in a sheet whose Save writes it. The goal itself is not written again. */
+/** The Reserve sheet's list: a control over the rows by kind of account, as Tag a purchase has by kind of holding (owner, 28 Nov), then the rows. */
+function ReserveList({ state, inHeader, neededMinor }: { state: SetAsideState; inHeader: string; neededMinor: number | null }) {
+  const [kind, setKind] = useState('all');
+  const segments = setAsideSegments(state.eligible.map((account) => account.subtype));
+  return (
+    <>
+      {state.eligible.length > 0 && (
+        <SegmentedControl segments={segments} value={kind} onChange={setKind} max={segments.length} label="Kind of account" className="mb-3 w-full" />
+      )}
+      <SetAsideGroup state={state} inHeader={inHeader} neededMinor={neededMinor} kind={kind} />
+    </>
+  );
+}
+
+/** A saved goal's Reserve: the list alone, in a sheet whose Save writes it. The goal itself is not written again. */
 export function SetAsideSheet({
   goal,
   earmarks,
   neededMinor = null,
-  focusAccountId,
   onDone,
 }: {
   goal: GoalRow;
   earmarks: readonly EarmarkRow[];
   neededMinor?: number | null;
-  /**
-   * Opened from an account's line on Funded by: the caret goes straight into that account's figure, so the keyboard and
-   * the bar come up with the sheet. Focused as the sheet is first drawn, which is inside the tap when the opener
-   * renders it at once (`flushSync`): iOS raises the keyboard only for a focus made while handling the tap itself.
-   */
-  focusAccountId?: string;
   onDone: () => void;
 }) {
   const state = useSetAside(goal, earmarks);
-  // Once: the line may not be drawn on the first pass while the accounts are still loading, so it is tried again as
-  // the sheet redraws, and left alone for good once the caret is in it.
-  const toFocus = useRef(focusAccountId ?? null);
-  useLayoutEffect(() => {
-    if (toFocus.current === null) return;
-    const field = document.getElementById(rowId(toFocus.current));
-    if (!(field instanceof HTMLInputElement)) return;
-    toFocus.current = null;
-    field.focus();
-  });
   const invalidate = useInvalidateAll();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -417,9 +425,37 @@ export function SetAsideSheet({
   }
 
   return (
-    <Sheet title="Set aside" onClose={onDone} grouped confirm={{ label: 'Save', disabled: busy || state.eligible.length === 0 || state.over, run: () => void save() }}>
+    // Full height, as Tag a purchase opens (owner, 28 Nov): the accounts list is the whole sheet.
+    <Sheet title="Reserve" onClose={onDone} grouped tall expanded confirm={{ label: 'Save', disabled: busy || state.eligible.length === 0 || state.over, run: () => void save() }}>
       <ErrorBox error={error} />
-      <SetAsideGroup state={state} inHeader={`In ${goal.name}`} neededMinor={neededMinor} />
+      <ReserveList state={state} inHeader={`In ${goal.name}`} neededMinor={neededMinor} />
+    </Sheet>
+  );
+}
+
+/**
+ * The same Reserve sheet over the goal form's Funding (owner, 28 Nov, 18): it types into the form's own list, so
+ * nothing is written until the form's ✓. Done keeps what was typed; ✕ puts back what the list held when it opened.
+ * Opened from an account's row, that account's figure has the caret.
+ */
+export function FormReserveSheet({ state, goalName, focusId = null, onClose }: { state: SetAsideState; goalName: string; focusId?: string | null; onClose: () => void }) {
+  const [was] = useState(() => state.snapshot());
+  useEffect(() => {
+    if (focusId) document.getElementById(rowId(focusId))?.focus();
+  }, [focusId]);
+  return (
+    <Sheet
+      title="Reserve"
+      onClose={() => {
+        state.restore(was);
+        onClose();
+      }}
+      grouped
+      tall
+      expanded
+      confirm={{ label: 'Done', disabled: state.over, run: onClose }}
+    >
+      <ReserveList state={state} inHeader={goalName.trim() ? `In ${goalName.trim()}` : 'In this goal'} neededMinor={null} />
     </Sheet>
   );
 }

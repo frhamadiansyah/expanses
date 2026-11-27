@@ -177,6 +177,11 @@ export interface InsetRowProps extends GroupChild {
   iconRing?: string;
   /** Owned together (2026-11-13): the two-person mark on the icon's lower right, in place of a "Joint" pill. */
   iconMark?: boolean;
+  /**
+   * Laid on the icon's corner, outside its hidden circle so a reader still hears it: a workspace's letter
+   * (`WorkspaceBadge corner`), on a list that holds more than one workspace, as Cashflow's rows wear it.
+   */
+  iconCorner?: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
   /**
@@ -274,6 +279,7 @@ export function InsetRow({
   iconColour,
   iconRing,
   iconMark = false,
+  iconCorner,
   title,
   subtitle,
   below,
@@ -309,11 +315,19 @@ export function InsetRow({
     <span className="w-full text-center text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] font-normal text-[var(--ph-ink)]">{title}</span>
   ) : (
     <>
-      {icon && (
-        <RowIcon tint={tint} ring={iconRing} mark={iconMark} size={depth > 0 ? NESTED_ICON : undefined}>
-          {icon}
-        </RowIcon>
-      )}
+      {icon &&
+        (iconCorner ? (
+          <span className="relative flex shrink-0">
+            <RowIcon tint={tint} ring={iconRing} mark={iconMark} size={depth > 0 ? NESTED_ICON : undefined}>
+              {icon}
+            </RowIcon>
+            {iconCorner}
+          </span>
+        ) : (
+          <RowIcon tint={tint} ring={iconRing} mark={iconMark} size={depth > 0 ? NESTED_ICON : undefined}>
+            {icon}
+          </RowIcon>
+        ))}
       <span className="min-w-0 flex-1 text-left">
         {/* A row down a tree is a size smaller than a row at the top, as a drawer's kinds are: a long name still fits. */}
         <span className={cx('block truncate text-[var(--ph-ink)]', depth > 0 ? 'text-[15px] leading-[20px] font-normal' : 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', plain ? 'font-normal' : 'font-medium')}>{title}</span>
@@ -360,7 +374,7 @@ export function InsetRow({
       aria-hidden
       data-testid="row-line"
       className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]"
-      style={{ height: 0.5, left: destructive || action ? 0 : depth === 0 ? plan.separatorInset : nestedPad(depth) + (icon ? NESTED_ICON + ROW_ICON_GAP : 0), right: ROW_PAD_X }}
+      style={{ height: 0.5, left: destructive || action ? 0 : depth === 0 ? plan.separatorInset : nestedPad(depth) + (icon && !tree?.first ? NESTED_ICON + ROW_ICON_GAP : 0), right: ROW_PAD_X }}
     />
   ) : null;
   const slides = !disabled && (onSwipeRight !== undefined || (leftActions?.length ?? 0) > 0);

@@ -85,7 +85,7 @@ describe('the day a month comes due', () => {
 });
 
 describe('due months, worked out', () => {
-  const settings: GoalDueSettings = { goalId: 'g', day: 31, mode: 'set_aside', accountId: 'a', toAccountId: null, startedMonth: '2026-09', active: true };
+  const settings: GoalDueSettings = { goalId: 'g', day: 31, mode: 'set_aside', accountId: 'a', toAccountId: null, startedMonth: '2026-09', active: true, keptInAccountId: null };
 
   it('runs from the month it was turned on to this month, newest first, all open', () => {
     const months = dueMonthsOf('g', settings, [], 500_000, '2026-11');
@@ -449,18 +449,16 @@ describe('review probes (fix round 1)', () => {
     await expect(undoGoalMonth(database, ws, umrahId, '2026-11')).rejects.toThrow('moved to another workspace');
   });
 
-  it('the Monthly and its due are saved as one: a refused due changes nothing', async () => {
-    await expect(
-      saveGoalMonthly(database, ws, { goalId: umrahId, amountMinor: 2_500_000, due: { goalId: umrahId, on: true, day: 5, mode: 'transfer', accountId: tahapan.id, toAccountId: tahapan.id } }, TODAY),
-    ).rejects.toThrow('Choose two different accounts');
-    await expect(saveGoalMonthly(database, ws, { goalId: umrahId, amountMinor: 0, due: { goalId: umrahId, on: true, day: 5, mode: 'set_aside', accountId: tahapan.id, toAccountId: null } }, TODAY)).rejects.toThrow(
-      'Enter an amount each month',
-    );
+  it('the Monthly and its Kept in are saved as one: a refused Kept in changes nothing', async () => {
+    const card = await createAccount(database, ws, { name: 'Kartu Uji', kind: 'liability', subtype: 'credit_card', currency: 'IDR' });
+    const [before] = await database.db.values<[number]>(sql`SELECT standing_monthly_minor FROM goals WHERE id = ${umrahId}`);
+    await expect(saveGoalMonthly(database, ws, { goalId: umrahId, amountMinor: 2_500_000, keptInAccountId: card.id, day: 5 }, TODAY)).rejects.toThrow('Only accounts that hold money');
+    await expect(saveGoalMonthly(database, ws, { goalId: umrahId, amountMinor: 0, keptInAccountId: tahapan.id, day: 5 }, TODAY)).rejects.toThrow('Enter an amount each month');
     const [standing] = await database.db.values<[number]>(sql`SELECT standing_monthly_minor FROM goals WHERE id = ${umrahId}`);
-    expect(standing).toEqual([1_000_000]);
+    expect(standing).toEqual(before);
     await expect(goalDueOf(database, ws, umrahId)).resolves.toBeNull();
-    await saveGoalMonthly(database, ws, { goalId: umrahId, amountMinor: 2_500_000, due: { goalId: umrahId, on: true, day: 5, mode: 'set_aside', accountId: tahapan.id, toAccountId: null } }, TODAY);
-    expect((await monthsOf())[0]).toMatchObject({ amountMinor: 2_500_000, dueOn: '2026-11-05' });
+    await saveGoalMonthly(database, ws, { goalId: umrahId, amountMinor: 2_500_000, keptInAccountId: tahapan.id, day: 5 }, TODAY);
+    expect((await monthsOf())[0]).toMatchObject({ amountMinor: 2_500_000, dueOn: '2026-11-05', state: 'done' });
   });
 });
 

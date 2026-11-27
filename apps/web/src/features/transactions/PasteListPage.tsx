@@ -387,7 +387,7 @@ export function PasteListPage() {
                 placeholder="Amount"
                 onChange={(e) => {
                   setAmountError('');
-                  setDraft({ ...draft, amount: groupTypedAmount(e.target.value, currency) });
+                  setDraft({ ...draft, amount: groupTypedAmount(e.target.value, currency, draft.amount) });
                 }}
               />
               <PickerRow label="Category" value={draft.categoryId ? nameOf(draft.categoryId) : ''} placeholder="Choose a category" onOpen={() => setPicking(true)} />

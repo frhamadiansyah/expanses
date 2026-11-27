@@ -243,7 +243,7 @@ export function EditBudgetsPage() {
                         // A % typed makes it a share of its parent (or of take-home); a share keeps being one while its figure is
                         // typed, and the unit menu beside it turns it back into an amount.
                         if ((typed.includes('%') || share) && base.minor > 0) change(row.id, { mode: 'share', amount: typed.replace(/[^\d.,]/g, '') });
-                        else change(row.id, { mode: 'amount', amount: groupTypedAmount(typed.replace('%', ''), currency) });
+                        else change(row.id, { mode: 'amount', amount: groupTypedAmount(typed.replace('%', ''), currency, share ? undefined : value.amount) });
                       }}
                       className={cx(
                         'tabular h-[32px] w-[132px] shrink-0 rounded-[9px] border px-[10px] text-right text-[14px] text-[var(--mk-ink)] outline-none placeholder:font-semibold placeholder:text-[var(--mk-blue)] focus:border-[var(--mk-blue)] focus:ring-2 focus:ring-[var(--mk-blue)]/25',
@@ -475,7 +475,7 @@ function BudgetField({
             if (last) e.currentTarget.blur();
             else onNext();
           }}
-          onChange={(e) => onChange({ amount: share ? e.target.value.replace(/[^\d.,]/g, '') : groupTypedAmount(e.target.value, currency) })}
+          onChange={(e) => onChange({ amount: share ? e.target.value.replace(/[^\d.,]/g, '') : groupTypedAmount(e.target.value, currency, value.amount) })}
           className={cx(
             'tabular h-[36px] w-[120px] shrink-0 rounded-[8px] px-[10px] text-right text-[16px] text-[var(--ph-ink)] outline-none',
             focused ? 'bg-[var(--ph-surface)] ring-2 ring-[var(--ph-tint)]' : 'bg-[var(--ph-fill)]',

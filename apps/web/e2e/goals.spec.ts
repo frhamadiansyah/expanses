@@ -72,7 +72,8 @@ test('a goal funded by a tagged gold buy shows progress and what it needs each m
   const hajj = await goalCard(page, 'Hajj for two');
   await expect(hajj.getByTestId('goal-link').filter({ hasText: 'Antam gold bars' })).toBeVisible();
   await expect(hajj.getByText(/9\.000\.000/).first()).toBeVisible();
-  await expect(hajj.getByText('Needed a month')).toBeVisible();
+  // What it needs a month is read in the Monthly sheet, opened from the Monthly row (owner, 28 Nov 2026).
+  await expect(hajj.getByTestId('goal-monthly-row')).toBeVisible();
 });
 
 test('one holding funds two goals, by the tag on each buy', async ({ page }) => {
@@ -309,7 +310,11 @@ test('money set aside on a foreign account is typed, saved and read back in that
   await editGoal(goal);
   await expect(page.getByRole('button', { name: /^Funding/ })).toContainText('US$100,03');
   await page.getByRole('button', { name: /^Funding/ }).click();
-  await expect(page.getByLabel('Wise USD', { exact: true })).toHaveValue('100,03');
+  // The Funding sheet lists it with its figure; a tap opens the Reserve sheet on it.
+  const reserved = page.getByRole('dialog', { name: 'Funding' }).getByTestId('funding-reserved-row').filter({ hasText: 'Wise USD' });
+  await expect(reserved).toContainText('US$100,03');
+  await reserved.click();
+  await expect(page.getByRole('dialog', { name: 'Reserve', exact: true }).getByLabel('Wise USD', { exact: true })).toHaveValue('100,03');
 });
 
 test('a Stages row only reads: marking paid is done in Edit goal, and a goal with every payment paid is Done', async ({ page }) => {

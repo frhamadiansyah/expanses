@@ -56,8 +56,8 @@ test('set aside from a saved goal: every account one line, typed in place, with 
   await page.getByRole('button', { name: 'Save goal' }).click();
   const card = await goalCard(page, 'Wedding');
 
-  await card.getByRole('button', { name: 'Set aside', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Set aside' });
+  await card.getByRole('button', { name: 'Reserve', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
   // Nothing in the goal yet: one group, Can add, most free first, each with what it has free in grey. No chooser,
   // and an account with nothing free is not listed.
   await expect(sheet.getByText('Can add', { exact: true })).toBeVisible();
@@ -100,8 +100,8 @@ test('set aside from a saved goal: every account one line, typed in place, with 
   await expect(card.getByTestId('goal-link').filter({ hasText: 'BCA' })).toHaveCount(0);
 
   // Opened again: Jenius is in the goal, in ink, and its bar offers the most possible and taking it back.
-  await card.getByRole('button', { name: 'Set aside', exact: true }).click();
-  const again = page.getByRole('dialog', { name: 'Set aside' });
+  await card.getByRole('button', { name: 'Reserve', exact: true }).click();
+  const again = page.getByRole('dialog', { name: 'Reserve', exact: true });
   await expect(again.getByText(/^In Wedding$/)).toBeVisible();
   await expect(again.getByLabel('Jenius', { exact: true })).toHaveValue('3.000.000');
   await again.getByLabel('Jenius', { exact: true }).click();

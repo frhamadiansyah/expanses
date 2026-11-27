@@ -1,5 +1,5 @@
 import { ASSET_FAMILIES, ASSET_ITEMS, goldBrandMatches, groupTypedAmount, isoDate, tradeRateNeeds } from '@expanses/core';
-import { type OpenAssetInput, openAsset, openDebtBalance } from '@expanses/db';
+import { type ChargeRef, type OpenAssetInput, openAsset, openDebtBalance } from '@expanses/db';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
@@ -7,12 +7,15 @@ import { openingRateFor, ratePreview } from '../../lib/rates';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, PickerRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { tradeDoor } from '../goals/set-aside-question';
+import { forGoal } from '../goals/goal-monthly';
+import { useGoals } from '../goals/queries';
 import {
   byMoneyItem, chosenItem, emptyDraft, emptyPurchase, followPayer, movesAccount, type NewAssetDraft, needsEstimate, needsPurchases, planNewAsset, planPurchase,
   type PlannedPurchase, type PurchaseDraft,
 } from './add-asset';
 import { type AsideState, PaidWithRow, PaidWithSheet, PurchaseSetAside, usePurchasePays } from './purchase-parts';
 import { AcquiredRow, MoneyRow } from './AssetRows';
+import { partsOf } from './acquired';
 import { CardPointsBox } from './trade-sheet-parts';
 import { tradeRatesForSave } from './trade-money';
 import { useShareOnAdd } from '../sharing/ShareWithHousehold';
@@ -41,12 +44,17 @@ export interface FormConfirm {
   run: () => void;
 }
 
-export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
+export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payOn, charge }: {
   /** Saved: handed the new asset's account, so a screen may open it. */
   onDone: (accountId: string | null) => void;
   itemId?: string;
   /** The account Trade's Paid with had chosen: the purchase starts paid with it (owner, 27 Nov 2026). */
   payWith?: string;
+  /** A charge recorded as this buy (Review's Buy, owner 28 Nov 2026): what it cost and its day, as the charge said. */
+  payCost?: string;
+  payOn?: string;
+  /** The charge this buy is the record of: written with it in one transaction, its account the one Paid with must keep. */
+  charge?: { ref: ChargeRef; cashAccountId: string };
   onConfirm?: (confirm: FormConfirm | null) => void;
 }) {
   const { database, ws } = useApp();
@@ -57,7 +65,12 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
   const today = isoDate();
   const [draft, setDraft] = useState<NewAssetDraft>(() => {
     const start = emptyDraft(itemId ?? 'fund', ws.baseCurrency, today);
-    return payWith && start.purchases[0] ? { ...start, purchases: [{ ...start.purchases[0], moneyId: payWith }] } : start;
+    const first = start.purchases[0];
+    if (!first || !(payWith || payCost || payOn)) return start;
+    return {
+      ...start,
+      purchases: [{ ...first, ...(payWith ? { moneyId: payWith } : {}), ...(payCost ? { cost: groupTypedAmount(payCost, start.currency) } : {}), ...(payOn ? { on: partsOf(payOn, 'day') } : {}) }],
+    };
   });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -129,6 +142,13 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
     setDraft((current) => ({ ...current, purchases: current.purchases.map((row, i) => (i === index ? { ...row, ...patch } : row)) }));
   // Only the purchases an account pays now ask the set-aside question; they wait on its answer.
   const moving = draft.purchases.map((purchase, index) => movesAccount(purchase, pays[index]));
+  const goalNames = useGoals().data ?? [];
+  // "For Hajj fund" under Paid with: the buy goes to the goal whose money waits in the account (owner, 28 Nov 2026).
+  const goalHints = draft.purchases.map((_, index) => {
+    const goalId = moving[index] ? pays[index]?.goalId : null;
+    const name = goalId ? goalNames.find((goal) => goal.id === goalId)?.name : undefined;
+    return name ? forGoal(name) : undefined;
+  });
   const asidesReady = moving.every((moves, index) => !moves || asides[index]?.ready === true);
 
   async function submit(event?: FormEvent) {
@@ -185,6 +205,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
           acquired: plan.acquired,
           trades,
           valuation: plan.valuation,
+          charge: charge ?? null,
         });
         await household.save([asset.accountId]);
         opened = asset.accountId;
@@ -329,7 +350,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
               <InsetGroup header={index === 0 ? 'Purchase' : `Purchase ${index + 1}`} footer={card ? 'Paid with a card: the card owes it now; paying the card later is a transfer.' : undefined}>
                 <AcquiredRow label="Date" value={purchase.on} onChange={(on) => setPurchase(index, { on })} />
                 {/* What pays comes before the figures: its currency is the one they are typed in. */}
-                <PaidWithRow moneyId={purchase.moneyId} payer={payer} past={pay?.past === true} index={index} onOpen={() => setPaying(index)} />
+                <PaidWithRow moneyId={purchase.moneyId} payer={payer} past={pay?.past === true} index={index} hint={goalHints[index]} onOpen={() => setPaying(index)} />
                 {/* A fund tracked by money is bought by amount: its units only if the fund app shows them. */}
                 <TextRow
                   label={byMoney ? 'Units' : byPar ? 'Par value' : 'How much'}
@@ -339,7 +360,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
                   suffix={item.behaviour.opens === 'holding' && item.behaviour.unitKind === 'grams' ? 'g' : undefined}
                   info={byPar ? 'Usually the same as the purchase value; it differs when bought on the secondary market.' : undefined}
                   // Par value is money: grouped as typed, like the Purchase value under it (owner, 27 Nov 2026).
-                  onChange={(e) => setPurchase(index, { units: byPar ? groupTypedAmount(e.target.value, draft.currency) : e.target.value })}
+                  onChange={(e) => setPurchase(index, { units: byPar ? groupTypedAmount(e.target.value, draft.currency, purchase.units) : e.target.value })}
                 />
                 {/* Before fees, as Trade asks it: the fee has a row of its own. One currency per holding: the first
                     purchase sets it, the rest only say it. */}

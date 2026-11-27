@@ -1,5 +1,5 @@
 import { categoryTree, type CategoryTreeNode, formatMinor, isoDate, parsePeriod, periodLabel, stepPeriod } from '@expanses/core';
-import { budgetSheetFor, categoryTotalsIn, firstTransactionDate } from '@expanses/db';
+import { budgetSheetFor, categoryTotalsIn, firstTransactionDate, savedAndInvestedIn } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -359,6 +359,16 @@ export function SpendingReport({
   const totals = useQuery(totalsQuery(side, true));
   // The Overview's income categories: the same totals Income's ring reads.
   const incomeTotals = useQuery(totalsQuery('income', overview));
+  /*
+   * What the Overview's flow tells apart from Not spent (owner, 28 Nov 2026): Savings and Investments over the same
+   * period, in the same workspace's currency. They are facts about accounts and trades, so the Paid with filter and
+   * Not monthly (which narrow spending) do not narrow them.
+   */
+  const putAway = useQuery({
+    queryKey: ['saved-and-invested', ws.workspaceId, ws.bookId ?? null, month, monthStart],
+    enabled: overview,
+    queryFn: () => savedAndInvestedIn(database, ws, { from, to }),
+  });
   const budgets = useQuery({
     queryKey: ['budget-sheet', ws.workspaceId, ws.bookId ?? null, month],
     enabled: side === 'expense' && isMonth,
@@ -366,7 +376,7 @@ export function SpendingReport({
   });
   // A workspace reads its chart in its own currency; the owner's is the answer until the first read arrives.
   const currency = totals.data?.currency ?? ws.baseCurrency;
-  const missing = mergeUnconverted([...(totals.data?.missing ?? []), ...(overview ? (incomeTotals.data?.missing ?? []) : [])], alsoMissing);
+  const missing = mergeUnconverted([...(totals.data?.missing ?? []), ...(overview ? [...(incomeTotals.data?.missing ?? []), ...(putAway.data?.missing ?? [])] : [])], alsoMissing);
   const progress = budgetProgress(budgets.data?.lines ?? []);
   // The gauge adds up the budget sheet's own figures, so it is labelled in the currency that sheet answered in.
   const gaugeCurrency = budgets.data?.currency ?? currency;
@@ -437,7 +447,7 @@ export function SpendingReport({
     return into;
   };
   const flow =
-    overview && totals.data && incomeTrees && incomeTotals.data && needs && split.data
+    overview && totals.data && incomeTrees && incomeTotals.data && needs && split.data && putAway.data
       ? overviewFlow(
           [
             ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor, rank: SOURCE_RANK[accounts.find((a) => a.id === node.id)?.systemKey ?? ''] })),
@@ -452,7 +462,7 @@ export function SpendingReport({
             }),
           ],
           incomeSplit?.apart ? { label: incomeSplit.apart.label, amountMinor: incomeSplit.apart.amountMinor } : null,
-          { topCategories: phone ? FLOW_TOP_ON_PHONE : FLOW_TOP_ON_WIDE },
+          { topCategories: phone ? FLOW_TOP_ON_PHONE : FLOW_TOP_ON_WIDE, putAway: putAway.data },
         )
       : null;
 

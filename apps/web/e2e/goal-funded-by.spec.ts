@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mockRates, openWithPockets } from './pockets';
-import { fundedByTwoTaps } from './funded-by-taps';
+import { fundedByOneTap } from './funded-by-taps';
 import { addGoal, addMoneyAccount, goalCard, setAside } from './set-aside';
 
 test.beforeEach(({ page }) => {
@@ -42,8 +42,8 @@ test('a multicurrency account is one Funded-by row that opens to its currencies'
   await expect(hajj.getByTestId('goal-link').filter({ hasText: 'Kas Valas' })).toHaveCount(0);
   await expect(hajj.getByTestId('goal-link-currency')).toHaveCount(0);
   await expect(hajj.getByTestId('goal-link').filter({ hasText: 'Tabungan Harian' })).toContainText(/Rp.3\.000\.000/);
-  // The header carries what funds the goal altogether.
-  await expect(hajj.getByRole('heading', { name: 'Funded by' }).locator('xpath=../..')).toContainText(/Rp.14\.950\.000/);
+  // No Funded by header with a total over the rows any more (owner, 28 Nov).
+  await expect(hajj.getByRole('heading', { name: 'Funded by' })).toHaveCount(0);
 
   // Opened: each currency in its own money, the dollars without a rupiah figure beside them.
   await valas.click();
@@ -54,8 +54,8 @@ test('a multicurrency account is one Funded-by row that opens to its currencies'
   await expect(usd).not.toContainText('Rp');
   await expect(currencies.filter({ hasText: 'IDR' })).toContainText(/Rp.4\.000\.000/);
 
-  // A currency's › opens that pocket's page (its body opens Set aside: funded-by-taps.ts).
-  await usd.getByRole('link', { name: 'Open Kas Valas · USD', exact: true }).click();
+  // A currency's row opens that pocket's page (funded-by-taps.ts).
+  await usd.getByRole('link').click();
   await expect(page).toHaveURL(/\/net-worth\/assets\/[^/]+$/);
   await page.goBack();
 
@@ -67,6 +67,6 @@ test('a multicurrency account is one Funded-by row that opens to its currencies'
   await expect(hajj.getByTestId('goal-link-currency')).toHaveCount(0);
 });
 
-test('a set-aside line opens Set aside from its body and the account from its own ›; the gold row is one target', async ({ page }) => {
-  await fundedByTwoTaps(page);
+test('every Funded-by row is one tap that opens its page, and ‹ comes back to the goal', async ({ page }) => {
+  await fundedByOneTap(page);
 });

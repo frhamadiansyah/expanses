@@ -158,7 +158,7 @@ function PlanForm({
           label={byUnits ? 'Units' : 'Amount'}
           prefix={byUnits ? undefined : holding.currency}
           value={amount}
-          onChange={(e) => setAmount(byUnits ? e.target.value : groupTypedAmount(e.target.value, holding.currency))}
+          onChange={(e) => setAmount(byUnits ? e.target.value : groupTypedAmount(e.target.value, holding.currency, amount))}
           inputMode="decimal"
           placeholder={byUnits ? 'Units' : 'Amount'}
         />
