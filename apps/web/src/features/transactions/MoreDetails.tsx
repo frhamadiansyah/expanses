@@ -169,7 +169,7 @@ export function MoreDetails({
           </p>
         ) : null}
         {rows.includes('split') && (
-          <FormRow icon={glyph(<Split size={15} />)} label="Split" value={splitSummary(draft.splits, currency)} disabled={!!splitRefusal} onClick={() => setSheet('split')} />
+          <FormRow icon={glyph(<Split size={15} />)} label="Split categories" value={splitSummary(draft.splits)} disabled={!!splitRefusal} onClick={() => setSheet('split')} />
         )}
         {rows.includes('with') && (
           <FormRow icon={glyph(<Users size={15} />)} label="With" value={withSummary(draft, accounts, currency)} disabled={!!withRefusal} onClick={() => setSheet('with')} />

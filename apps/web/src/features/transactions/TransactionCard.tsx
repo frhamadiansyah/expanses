@@ -1,4 +1,4 @@
-import { CARD_CASHBACK, CASH_ITEMS, fitTypedCents, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
+import { CARD_CASHBACK, CASH_ITEMS, fitTypedCents, groupedMajorString, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
 import {
   type AccountRow,
   type CardRow,
@@ -34,7 +34,7 @@ import {
   uncategorisedCategory,
   cardCashbackCategory,
 } from '@expanses/db';
-import { ArrowDownLeft, ArrowUpRight, Check, CreditCard, Hash, Home, Landmark, Plane, Tag, Split, Target, User } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, CreditCard, Hash, Home, Landmark, Plane, Tag, Target, User } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -85,8 +85,9 @@ import { PastBadge, PastBadgeOverRow } from './PastBadge';
 import { PaymentSheet, chosenPayment, removedCardPayment, sharedTitle, usePaymentDigits } from './PaymentSheet';
 import { useTransactionPhotoIds } from './queries';
 import { paymentOptions, placeholderLabel, withoutPlaceholders } from './quick-row';
-import { extraRowRefusal, extraRows, offersTransferFee, pastMarkOn, postingCurrency } from './tx-form';
-import { SplitSheet, splitSummary } from './SplitSheet';
+import { extraRowRefusal, extraRows, offersTransferFee, pastMarkOn, postingCurrency, splitTotalMinor } from './tx-form';
+import { SplitSheet } from './SplitSheet';
+import { SplitCategoriesRows } from './SplitCategoriesRows';
 import { freshSharedExtra, paidBySomeoneElse, type SharedExpenseDraft, type SharedExtra, sharedDraftOf, splitSummary as sharedSplitSummary } from './shared-expense-form';
 import { ShareSplitSheet } from './ShareSplitSheet';
 import { sharedDraftReady, useEventRate, useSaveSharedExpense } from './use-shared-expense';
@@ -968,6 +969,12 @@ function CardBody({
   // sell keep them under Add more details.
   const photosOnAmount = !sh && draft.mode === 'expense' && offered.includes('photos');
   const splitCurrency = postingCurrency(draft, accounts, ws.baseCurrency);
+  /*
+   * A split with no amount of its own — a saved split reopened, or parts typed before any total — reads its parts added
+   * up on the Amount row, which opens the split: the parts are the figure (owner, 28 Nov 2026). An amount typed before
+   * splitting stays the amount, typed as ever, and the Rest follows it.
+   */
+  const partsTotal = draft.mode === 'expense' && !sh && draft.splits.length > 0 && !draft.amount.trim() ? groupedMajorString(splitTotalMinor(draft.splits, splitCurrency), splitCurrency) : null;
 
   // B2 reads a card as its account's name with the digits as the caption — "BCA KrisFlyer · ···· 1467" — and
   // anything else as its name with what the row is for: "Cash · Deposit method".
@@ -1499,6 +1506,7 @@ function CardBody({
               selectOnOpen={!!duplicateOf}
               noRefund={!!finish || !!sh}
               fixed={paysPurchases?.fixed === true}
+              {...(partsTotal !== null ? { partsTotal: { value: partsTotal, open: () => setSheet('split') } } : {})}
               {...(photosOnAmount ? { photos: { count: draft.photoIds.length, open: () => (draft.photoIds.length === 0 ? receiptInput.current?.click() : setSheet('photos')) } } : {})}
               {...(transferSecond ? { second: transferSecond } : {})}
             />
@@ -1538,17 +1546,9 @@ function CardBody({
                 onClick={() => setSheet('category')}
               />
             ) : draft.splits.length > 0 ? (
-              // Split, the row reads the split and opens it; taking every line out of it gives the Category row back.
-              <FormRow
-                icon={
-                  <RowGlyph>
-                    <Split size={15} />
-                  </RowGlyph>
-                }
-                label="Split"
-                value={splitSummary(draft.splits, splitCurrency)}
-                onClick={() => setSheet('split')}
-              />
+              // Split, the row counts the parts, each listed under it, and opens the split; taking every part out of it
+              // gives the Category row back.
+              <SplitCategoriesRows splits={draft.splits} accounts={accounts} currency={splitCurrency} onOpen={() => setSheet('split')} />
             ) : (
               <FormRow
                 lead="value"

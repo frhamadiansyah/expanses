@@ -200,12 +200,12 @@ test('a split takes whole rupiah only, and its dock keeps 00', async ({ page }) 
   await expect(split.getByTestId('split-total')).toContainText('99.999');
   await split.getByRole('button', { name: 'Close' }).click();
 
-  // Spread over a split, the amount has no single line to round onto: the dock offers no comma.
+  // No amount typed: the Amount row reads the parts added up and opens the split, not the dock — the parts are the figure.
+  await expect(form.getByRole('button', { name: 'Amount', exact: true })).toContainText('99.999');
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
-  const keypad = page.getByTestId('keypad');
-  await expect(keypad.getByRole('button', { name: '00', exact: true })).toBeVisible();
-  await expect(keypad.getByRole('button', { name: ',', exact: true })).toHaveCount(0);
-  await keypad.getByRole('button', { name: 'Close keypad' }).click();
+  await expect(page.getByTestId('keypad')).toHaveCount(0);
+  await expect(split).toBeVisible();
+  await split.getByRole('button', { name: 'Close' }).click();
 
   // Whole rupiah in every part, the split saves whole.
   await openSplit(page);
