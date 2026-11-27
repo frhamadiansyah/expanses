@@ -1,8 +1,9 @@
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { Check, ChevronLeft, MoreHorizontal } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscape } from '../../app/use-escape';
+import { useBackStep } from '../../lib/back-trail';
 import { usePhone } from '../../app/use-phone';
 import { cx } from '../index';
 import { type CornerAction, planCornerActions, titleSteps } from './title';
@@ -35,6 +36,7 @@ export function CornerButton({
   params,
   search,
   replace,
+  onLinkClick,
   children,
   destructive = false,
   disabled = false,
@@ -56,6 +58,8 @@ export function CornerButton({
   search?: LinkProps['search'];
   /** The link takes this page's place in the history rather than adding a step after it. */
   replace?: boolean;
+  /** Heard before the link goes: a way back that steps back through the history prevents the link (`useBackStep`). */
+  onLinkClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   children: ReactNode;
   destructive?: boolean;
   /** An action that cannot work yet says so by being dimmed and refusing the tap, rather than by explaining after. */
@@ -75,7 +79,7 @@ export function CornerButton({
   );
   if (to && !disabled) {
     return (
-      <Link to={to} params={params} search={search} replace={replace} aria-label={label} data-testid={testId} className={shell} style={{ width: size, height: size }}>
+      <Link to={to} params={params} search={search} replace={replace} onClick={onLinkClick} aria-label={label} data-testid={testId} className={shell} style={{ width: size, height: size }}>
         {children}
       </Link>
     );
@@ -291,6 +295,7 @@ function SectionTitle({
   oneLine?: boolean;
 }) {
   const plan = planCornerActions(actions, max);
+  const stepBack = useBackStep(backTo, backParams, backSearch);
   const steps = oneLine && titleSteps(title);
   const head = useRef<HTMLElement>(null);
   const phone = usePhone();
@@ -379,7 +384,7 @@ function SectionTitle({
   ) : (
     <>
       <div className="flex items-center justify-between gap-3" style={{ paddingTop: 8 }}>
-        <CornerButton label={back ?? ''} to={backTo} params={backParams} search={backSearch} onClick={backTo ? undefined : onBack}>
+        <CornerButton label={back ?? ''} to={backTo} params={backParams} search={backSearch} onLinkClick={stepBack} onClick={backTo ? undefined : onBack}>
           <ChevronLeft size={22} aria-hidden />
         </CornerButton>
         {corners}
@@ -466,6 +471,7 @@ export function PushedTitle({
   field?: ReactNode;
 }) {
   const plan = planCornerActions(actions, max);
+  const stepBack = useBackStep(backTo, backParams, backSearch);
   const head = useRef<HTMLElement>(null);
   const folded = useScrolledPast(head, !field);
   const phone = usePhone();
@@ -499,7 +505,7 @@ export function PushedTitle({
         ) : (
           <>
             <div className="flex flex-1 items-center">
-              <CornerButton label={back} to={backTo} params={backParams} search={backSearch} replace={backReplace} onClick={backTo ? undefined : onBack}>
+              <CornerButton label={back} to={backTo} params={backParams} search={backSearch} replace={backReplace} onLinkClick={stepBack} onClick={backTo ? undefined : onBack}>
                 <ChevronLeft size={22} aria-hidden />
               </CornerButton>
             </div>

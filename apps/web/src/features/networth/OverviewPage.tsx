@@ -17,6 +17,7 @@ import { memberName, useAssetProfiles, useAssetValues, useJointSheet, useNetWort
 import { buyChoices } from '../transactions/buy-in-form';
 import { figureOf, jointSeries, ownerRing, receivedPocketAccounts, sheetOwnerOf } from './joint-rows';
 import { withCustodianNames } from '../../lib/account-name';
+import { useScrollMemory } from '../../lib/page-memory';
 import { isMoneyAccount, useAccounts } from '../../lib/queries';
 import { useActiveNetWorthGroup } from '../sharing/net-worth-queries';
 import { keepLastFigures, lastFigures } from './last-figures';
@@ -491,7 +492,9 @@ export function OverviewPage() {
    * Which drawers are open, by `group:kind`, and shut to begin with: the point of folding a page of account names away
    * is that what you have reads as a handful of types, and a drawer that opens itself is that answer hidden again.
    */
-  const drawers = useDrawers();
+  const drawers = useDrawers([], 'networth:drawers');
+  // Back from a row's own page puts the sheet where it was left: the drawers above, and the place on the page.
+  useScrollMemory('networth', !holding && Boolean(accounts.data));
   const openDrawers = drawers.open;
   const toggleDrawer = drawers.toggle;
   /*

@@ -1,7 +1,7 @@
 import { formatMinor, isoDate } from '@expanses/core';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { Plus, Target } from 'lucide-react';
-import { useState } from 'react';
+import { useRemembered, useScrollMemory } from '../../lib/page-memory';
 import { useApp } from '../../app/context';
 import { useAccounts, useBalances } from '../../lib/queries';
 import { Empty, ErrorBox, Money } from '../../ui';
@@ -133,7 +133,7 @@ export function DebtsPage() {
   const cards = useCardFacts(cardIds, today);
   const owedTo = people.data?.youOwe ?? [];
   const held = useHeldRates([...all.filter((a) => a.kind === 'liability').map((a) => a.currency ?? baseCurrency), ...owedTo.map((p) => p.currency)]);
-  const [showCleared, setShowCleared] = useState(false);
+  const [showCleared, setShowCleared] = useRemembered('debts:cleared', () => false);
   /*
    * With one tax ID this is the household's page, as Assets is: the total, the squares and the list count what the group
    * holds — this phone's own debts that were sent and what the other shares — one list per kind, each row ringed in its
@@ -152,6 +152,8 @@ export function DebtsPage() {
 
   const rates = { ...(household?.ratesToBase ?? {}), ...(held.data?.rates ?? {}) };
   const ready = accounts.data && balances.data && loans.data && people.data && cards.data && held.data && items.data;
+  // Back from a debt's own page puts the list where it was left: its drawers, its pick and its place (`page-memory`).
+  useScrollMemory('debts', Boolean(ready));
   const inputs = ready
     ? { accounts: all, balances: balances.data!, loans: loans.data!, cards: cards.data!, people: owedTo, sheet: sheet.data ?? null, baseCurrency, ratesToBase: rates, items: items.data! }
     : null;
@@ -207,9 +209,9 @@ export function DebtsPage() {
   const drawers = (debts?.groups ?? []).flatMap((group) => group.drawers.map((drawer) => ({ key: `${group.kind}:${drawer.key}`, drawer })));
 
   const nothing = debts !== null && debts.groups.length === 0 && onlyHere.length === 0;
-  const drawersState = useDrawers();
+  const drawersState = useDrawers([], 'debts:drawers');
   // The kind of debt picked on the chart, if one is: the box narrows to its drawer, opened.
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useRemembered<string | null>('debts:picked', () => null);
   const pick = (key: string | null) => {
     setPicked(key);
     if (key !== null && !drawersState.open.has(key)) drawersState.toggle(key);
