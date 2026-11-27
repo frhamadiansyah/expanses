@@ -205,7 +205,8 @@ test('Plan rows are one line: the average month rounded, ≈ when not monthly, h
   await expect(page.getByTestId('budget-under')).toHaveCount(0);
   // A heading adds the rounded figures shown under it.
   await expect(page.getByTestId('budget-group-Household').getByTestId('budget-figure')).toHaveText('6.517.000');
-  await expect(page.getByTestId('plan-approx-hint')).toBeVisible();
+  // No line under the list saying what ≈ means (owner, 27 Nov 2026); the mark and the row's label say it.
+  await expect(page.getByText(/≈ before a figure/)).toHaveCount(0);
   // Every figure ends on one right edge, marked or not.
   const right = async (name: string) => {
     const box = (await row(name).getByTestId('budget-figure').boundingBox())!;

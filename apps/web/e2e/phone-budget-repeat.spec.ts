@@ -91,7 +91,7 @@ test('a budget by the week, the day and every 3 weeks reads its month, and says 
   await expect(page.getByTestId('plan-budget-Electricity').getByTestId('budget-approx')).toBeVisible();
   await expect(page.getByTestId('plan-budget-Restaurants')).toHaveAttribute('aria-label', 'Restaurants, 2.000.000 a month');
   await expect(page.getByTestId('plan-budget-Restaurants').getByTestId('budget-approx')).toHaveCount(0);
-  await expect(page.getByTestId('plan-approx-hint')).toHaveText('≈ before a figure: the average month of a weekly, yearly or other budget.');
+  await expect(page.getByText(/≈ before a figure/)).toHaveCount(0);
   await page.getByTestId('plan-budget-Electricity').scrollIntoViewIfNeeded();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-budgets.png` });
 });

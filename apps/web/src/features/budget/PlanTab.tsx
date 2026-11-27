@@ -9,7 +9,7 @@ import { useBudgetFold } from './budget-fold';
 import { budgetGroups } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { budgetTreeRows } from './BudgetTree';
-import { APPROX_HINT, type PlanGoalRow, planBox, planBudgetRows, planBudgetsMinor, type PlanPartKey, planSumMinor } from './plan-view';
+import { type PlanGoalRow, planBox, planBudgetRows, planBudgetsMinor, type PlanPartKey, planSumMinor } from './plan-view';
 
 const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', budgets: 'var(--ph-up)', unplanned: 'var(--ph-track)' };
 
@@ -162,7 +162,6 @@ export function PlanTab({
 
       <InsetGroup
         header={`Budgets · ${rows.length}`}
-        footer={rows.some((row) => row.approx) ? <span data-testid="plan-approx-hint">{APPROX_HINT}</span> : undefined}
         trailing={
           <button type="button" onClick={onAdd} className="ph-focus inline-flex items-center gap-[3px] text-[15px] font-normal tracking-normal text-[var(--ph-tint)] normal-case" data-testid="add-budget-open">
             <Plus size={15} aria-hidden />

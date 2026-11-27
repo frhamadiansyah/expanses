@@ -175,9 +175,6 @@ export function planBudgetsMinor(lines: readonly BudgetLine[], budgets: readonly
   return total;
 }
 
-/** The grey line under the Plan's budgets when a row carries ≈. */
-export const APPROX_HINT = '≈ before a figure: the average month of a weekly, yearly or other budget.';
-
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */
 export type AddRowValue = { kind: 'budget'; figure: string } | { kind: 'last'; figure: string } | { kind: 'none' };
 
