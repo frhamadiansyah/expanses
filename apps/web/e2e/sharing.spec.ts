@@ -1297,6 +1297,8 @@ test('net worth sharing from the one list: the first account starts it, a new as
   await page.getByLabel('Name', { exact: true }).fill('Shared gold');
   await page.getByTestId('asset-shared-switch').click({ force: true });
   await expect(page.getByTestId('asset-shared-switch')).toBeChecked();
+  await page.getByTestId('asset-shared-switch').scrollIntoViewIfNeeded();
+  await shot(page, info, 'shared-with-partner');
   await pastPurchase(page);
   await fillDay(page, 'Bought', '2024-02-03');
   await page.getByLabel('How much').fill('10');
