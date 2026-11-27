@@ -132,7 +132,8 @@ export function FundProgressRow({
       subtitle={
         <span className="block">
           <FundBar coveredMinor={coveredMinor} shortMinor={shortMinor} targetMinor={targetMinor} />
-          <span className="tabular mt-[3px] block text-[12px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="fund-words">
+          {/* Wraps rather than cuts off (the row's subtitle truncates): the month it is paid in is the line's point. */}
+          <span className="tabular mt-[3px] block text-[12px] leading-[16px] whitespace-normal text-[var(--ph-ink-3)]" data-testid="fund-words">
             {words}
           </span>
         </span>
