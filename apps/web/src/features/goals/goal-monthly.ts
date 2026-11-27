@@ -23,12 +23,6 @@ export function keptInRow(accountName: string, day: number): { title: string; su
   return { title: `Monthly ${day > 28 ? 'on the last day' : `on the ${ordinal(day)}`}`, subtitle: `Kept in ${accountName}` };
 }
 
-/** The Monthly sheet's note under Kept in: what happens on the day, or — None — that nothing does. */
-export function keptInFooter(accountName: string | null, day: number): string {
-  if (!accountName) return 'None: the figure is a plan only. Nothing is reserved by itself.';
-  return `Reserved in ${accountName} by itself ${day > 28 ? 'on the last day' : `on the ${ordinal(day)}`} of every month. Money there beyond it stays free.`;
-}
-
 /** Under a purchase's Paid with, when the buy goes to the goal whose money waits there: "For Hajj fund". */
 export const forGoal = (goalName: string) => `For ${goalName}`;
 

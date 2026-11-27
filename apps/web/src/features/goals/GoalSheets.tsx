@@ -13,7 +13,7 @@ import { CategoryOptions } from '../cards/options';
 import { useAssetProfiles, useTrades } from '../networth/queries';
 import { type GoalEarmark, inGoalMoney, leftForGoal, lowered, monthlyPrefill, movablePurchases, moved, purchaseShare, setAsideFirst, setAsideOf, setAsideOn, spendAnswer } from './goal-actions';
 import { longDay } from './goal-cards';
-import { DUE_DAYS, keptInFooter } from './goal-monthly';
+import { DUE_DAYS } from './goal-monthly';
 import { FundPickerSheet } from '../funds/FundRows';
 import { useGoalDue } from './queries';
 
@@ -210,7 +210,7 @@ function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: 
 
   return (
     <Sheet grouped title="Monthly" onClose={onClose} confirm={{ label: 'Save', disabled: saving.busy || !valid, run: () => void save() }}>
-      <InsetGroup footer={keptInFooter(keptName, day)}>
+      <InsetGroup>
         <TextRow label="Each month" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" id="monthly-amount" />
         <PickerRow label="Kept in" value={keptName ?? 'None'} onOpen={() => setPicking(true)} testId="monthly-kept-in" />
         <SelectRow label="On the" id="monthly-day" value={day} onChange={(e) => setDay(Number(e.target.value))}>

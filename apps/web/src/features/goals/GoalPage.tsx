@@ -340,23 +340,10 @@ export function GoalPage({ goalId }: { goalId: string }) {
         </InsetGroup>
       )}
 
-      {/* A goal that needs nothing more a month has nothing to plan: the box is for the ones still short of it. */}
-      {plan.status !== 'funded' && !card.done && (
-      <InsetGroup wide header="Each month">
-        <InsetRow title="Needed a month" value={<Money minor={card.neededMonthlyMinor} currency={currency} />} valueTone="ink" chevron={false} />
-        <InsetRow title="Set up a month" value={<Money minor={card.plannedMonthlyMinor} currency={currency} />} valueTone="ink" chevron={false} />
-        <InsetRow
-          title={card.differenceMinor < 0 ? 'Short by' : 'Room'}
-          value={<Money minor={Math.abs(card.differenceMinor)} currency={currency} tone="none" />}
-          valueTone={card.differenceMinor < 0 ? 'warn' : 'ink'}
-          chevron={false}
-        />
-      </InsetGroup>
-      )}
-
-      {/* The Monthly kept in an account (mockup §14): how much, where it waits, which day. Reserved by itself; nothing to tap. */}
-      {keptIn && keptInName && (
-        <InsetGroup wide>
+      {/* Monthly (mockup §14): how much, where it waits, which day — reserved by itself, nothing to tap. With none set up
+          it says None, and the row still opens the sheet, where Needed a month is read (owner, 28 Nov 2026). */}
+      <InsetGroup wide>
+        {keptIn && keptInName ? (
           <InsetRow
             title={keptInRow(keptInName, keptIn.day).title}
             subtitle={keptInRow(keptInName, keptIn.day).subtitle}
@@ -365,8 +352,16 @@ export function GoalPage({ goalId }: { goalId: string }) {
             onClick={() => setOpen('monthly')}
             testId="goal-monthly-row"
           />
-        </InsetGroup>
-      )}
+        ) : (
+          <InsetRow
+            title="Monthly"
+            value={plan.goal.standingMonthlyMinor > 0 ? <Money minor={plan.goal.standingMonthlyMinor} currency={currency} /> : 'None'}
+            valueTone={plan.goal.standingMonthlyMinor > 0 ? 'ink' : 'ink-3'}
+            onClick={() => setOpen('monthly')}
+            testId="goal-monthly-row"
+          />
+        )}
+      </InsetGroup>
 
       {/* What funds the goal, with no header of its own (owner, 28 Nov): a shared goal's groups are headed by whose they are. */}
       <section className="w-full" data-testid="goal-funding">

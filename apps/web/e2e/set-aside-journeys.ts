@@ -210,11 +210,11 @@ export const JOURNEYS: Journey[] = [
       await expect(promiseRow(page, 'Emergency fund', 'Covered.*US\\$.?925,98')).toBeVisible();
       await openAccountPage(page, 'Jenius');
       await expect(promiseRow(page, 'Emergency fund', 'Covered.*15\\.000\\.000')).toBeVisible();
-      // The goal names the dollars in dollars, converted or said to have no rate — never added in as rupiah.
+      // The goal names the dollars in dollars only (owner, 28 Nov 2026) — never added in as rupiah.
       await page.goto('/goals');
       const wise = (await goalCard(page, 'Emergency fund')).getByTestId('goal-link').filter({ hasText: 'Wise USD' });
       await expect(wise).toContainText(/US\$.?925,98/);
-      await expect(wise).toContainText(/\(Rp.[\d.]+\)|no IDR rate yet/);
+      await expect(wise).not.toContainText(/\(Rp/);
     },
   },
   {

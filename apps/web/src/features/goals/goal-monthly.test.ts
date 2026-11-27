@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DUE_DAYS, dueDayLabel, keptGoalFor, keptInFooter, keptInRow, notInYet } from './goal-monthly';
+import { DUE_DAYS, dueDayLabel, forGoal, keptGoalFor, keptInRow, notInYet } from './goal-monthly';
 
 // Invented names and figures.
 describe('the day picker', () => {
@@ -16,10 +16,9 @@ describe('the words', () => {
   it('say where the money waits and on which day, with no “you”', () => {
     expect(keptInRow('Bank Kirana USD', 25)).toEqual({ title: 'Monthly on the 25th', subtitle: 'Kept in Bank Kirana USD' });
     expect(keptInRow('Bank Kirana USD', 31).title).toBe('Monthly on the last day');
-    expect(keptInFooter('Bank Kirana USD', 25)).toBe('Reserved in Bank Kirana USD by itself on the 25th of every month. Money there beyond it stays free.');
-    expect(keptInFooter(null, 25)).toBe('None: the figure is a plan only. Nothing is reserved by itself.');
+    expect(forGoal('Hajj fund')).toBe('For Hajj fund');
     expect(notInYet('Bank Kirana USD')).toBe('Not in Bank Kirana USD yet');
-    for (const text of [keptInRow('A', 1).title, keptInRow('A', 1).subtitle, keptInFooter('A', 1), keptInFooter(null, 1)]) expect(text).not.toMatch(/\byou(r)?\b/i);
+    for (const text of [keptInRow('A', 1).title, keptInRow('A', 1).subtitle, forGoal('A'), notInYet('A')]) expect(text).not.toMatch(/\byou(r)?\b/i);
   });
 });
 

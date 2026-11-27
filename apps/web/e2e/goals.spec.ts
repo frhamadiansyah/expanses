@@ -72,7 +72,8 @@ test('a goal funded by a tagged gold buy shows progress and what it needs each m
   const hajj = await goalCard(page, 'Hajj for two');
   await expect(hajj.getByTestId('goal-link').filter({ hasText: 'Antam gold bars' })).toBeVisible();
   await expect(hajj.getByText(/9\.000\.000/).first()).toBeVisible();
-  await expect(hajj.getByText('Needed a month')).toBeVisible();
+  // What it needs a month is read in the Monthly sheet, opened from the Monthly row (owner, 28 Nov 2026).
+  await expect(hajj.getByTestId('goal-monthly-row')).toBeVisible();
 });
 
 test('one holding funds two goals, by the tag on each buy', async ({ page }) => {

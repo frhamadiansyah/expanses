@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useApp } from '../../app/context';
 import { Money } from '../../ui';
 import { type GroupChild, InsetRow, type TreePlace } from '../../ui/native';
-import { type FundingCurrencyLine, type FundingLine, linkShort } from './funding-lines';
+import type { FundingCurrencyLine, FundingLine } from './funding-lines';
 
 /**
  * What one link is worth, in the money it actually is.
@@ -52,10 +52,11 @@ export function FundingRow({ link, goalCurrency, icon, position }: GroupChild & 
         position={position}
         icon={icon}
         title={link.name}
-        // One line: whose a line is, the member group's header says. What the account is missing is the red part of the
-        // goal's bar and its "Not in … yet" key line, never words here (owner, 28 Nov 2026): the figure only turns warning.
-        value={<LinkAmount link={link} goalCurrency={goalCurrency} />}
-        valueTone={linkShort(link) ? 'warn' : 'ink'}
+        // One line, in the account's or holding's own money only, in plain ink (owner, 28 Nov 2026): the goal's money in
+        // brackets left the name no room. What an account is missing is the red part of the goal's bar and its
+        // "Not in … yet" key line, never a colour or words here.
+        value={<Money minor={link.valueMinor} currency={link.currency} />}
+        valueTone="ink"
         {...(theirs ? {} : { to: ACCOUNT_PAGE, params: { accountId: link.accountId } })}
       />
     </div>
@@ -103,7 +104,7 @@ export function FundingAccountRow({
             )}
           </>
         }
-        valueTone={line.short || line.unconverted > 0 ? 'warn' : 'ink'}
+        valueTone={line.unconverted > 0 ? 'warn' : 'ink'}
         onClick={onToggle}
         chevron={false}
       />
@@ -122,7 +123,7 @@ export function FundingCurrencyRow({ child, tree, position }: GroupChild & { chi
         tree={tree}
         title={child.code}
         value={<Money minor={link.valueMinor} currency={link.currency} />}
-        valueTone={child.short ? 'warn' : 'ink'}
+        valueTone="ink"
         to={ACCOUNT_PAGE}
         params={{ accountId: link.accountId }}
       />

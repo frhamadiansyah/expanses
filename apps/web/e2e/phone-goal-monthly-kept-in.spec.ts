@@ -70,7 +70,8 @@ test('phone: Monthly kept in a USD account — reserved by itself, red until the
   const monthly = page.getByRole('dialog', { name: 'Monthly' });
   await expect(monthly.getByTestId('monthly-kept-in')).toContainText('Bank Kirana USD');
   await monthly.getByLabel('On the', { exact: true }).selectOption({ label: '1st' });
-  await expect(monthly.getByText('Reserved in Bank Kirana USD by itself on the 1st of every month. Money there beyond it stays free.')).toBeVisible();
+  // Four rows and nothing under the box (owner, 28 Nov 2026: no text outside boxes).
+  await expect(monthly.getByText(/by itself/)).toHaveCount(0);
   await shot(page, '1-monthly-sheet');
   await monthly.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(monthly).toHaveCount(0);
@@ -81,7 +82,11 @@ test('phone: Monthly kept in a USD account — reserved by itself, red until the
   const missing = goal.getByTestId('goal-missing');
   await expect(missing).toContainText('Not in Bank Kirana USD yet');
   // Missing money is red in the bar, never words under the figure.
-  await expect(goal.getByTestId('goal-card').getByText(/Short by/)).toHaveCount(0);
+  await expect(goal.getByText(/Short by/)).toHaveCount(0);
+  // The Funded-by row: the dollars only, in plain ink, so the name has room.
+  const kirana = goal.getByTestId('goal-link').filter({ hasText: 'Bank Kirana USD' });
+  await expect(kirana).toContainText(/US\$.?1,00/);
+  await expect(kirana).not.toContainText('(Rp');
   await shot(page, '3-goal-page-red');
 
   // 2 · Bank Cempaka IDR → Bank Kirana IDR, an ordinary transfer: still red, the goal watches only Bank Kirana USD.
