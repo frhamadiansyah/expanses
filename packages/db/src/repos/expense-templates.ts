@@ -56,6 +56,8 @@ import { billCurrencies, writeBillCurrency } from './bill-currency';
 import { type BillRepeatFacts, billRepeatEveryExists, billRepeats, writeBillRepeat } from './bill-repeat';
 import { phonesBehindWeeklyBills, phonesBehindWeeklyStops } from '../sync/weekly-bills';
 import { fundRoom, fundShortMessage } from './sinking-actions';
+import { budgetAmountCopiedFrom } from './budget-funds';
+import { setBudgetAmountFund } from './budgets';
 import { dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
 import { BILL_MONTH, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
@@ -328,8 +330,11 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
 
   // The sinking fund is worked out and checked BEFORE anything is written: a refusal leaves the bill as it was. (The
   // free-money check reads the whole book, which cannot be done from inside the transaction below.)
+  // One fund per cost (owner, 27 Nov 2026): a bill whose budget was copied from it has its fund on that budget, which
+  // both phones of a shared workspace read; the row here sets that one.
+  const budgetOwner = input.id && input.fund !== undefined && yearlyMonth !== null ? await budgetAmountCopiedFrom(database.db, ws, id) : null;
   const fundPlan =
-    input.fund && yearlyMonth !== null
+    input.fund && yearlyMonth !== null && !budgetOwner
       ? await planFund(database, ws, input, {
           id,
           yearlyMonth,
@@ -419,10 +424,17 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
       if (result.openingMinor !== undefined) await writeSinkingOpening(tx, ws, id, result.openingMinor, today);
       if (result.plan) await writeSinkingPlan(tx, ws, id, result.plan.from, result.plan.monthlyMinor, result.custom, today);
       else if (existing) await setSinkingCustom(tx, ws, id, result.custom);
-    } else if (input.fund === null || yearlyMonth === null) {
+    } else if ((input.fund === null && !budgetOwner) || yearlyMonth === null) {
       await dropSinkingFund(tx, ws, id);
     }
     return id;
+  }).then(async (saved) => {
+    // The budget's fund, set after the bill: its own checks and its shared workspace's gate (it ends the bill's own).
+    if (budgetOwner) {
+      const wanted = input.fund?.accountId ?? null;
+      if (wanted !== (budgetOwner.stored.fund?.accountId ?? null)) await setBudgetAmountFund(database, ws, budgetOwner.amountId, wanted, today);
+    }
+    return saved;
   });
 }
 
@@ -1142,7 +1154,7 @@ export async function billsDueBetween(
     const minor = convert(row.estimateMinor, row.bill.currency ?? payers.get(row.bill.moneyAccountId) ?? ws.baseCurrency, dueOn);
     if (minor === null) continue;
     const settled = row.state === 'skipped' || row.state === 'paused' ? row.state : null;
-    bills.push({ id: `${row.bill.id}|${row.month}`, name: row.bill.name, dueOn, minor, settled });
+    bills.push({ id: `${row.bill.id}|${row.month}`, name: row.bill.name, dueOn, minor, settled, categoryId: row.bill.categoryAccountId });
   }
   return { bills, currency: money.currency, missing: money.missing() };
 }
@@ -1481,9 +1493,12 @@ export function recordBillPayments(
       }
       // Checked before anything is posted: the fund's account and the card must hold the same money.
       const fund = await getSinkingFund(tx, ws, template.id);
+      // A bill whose budget owns its fund (one fund per cost) pays the card from that fund's account; the budget's fund
+      // lets go of the payment by itself (its category's spending in the month it is due), so nothing is released here.
+      const fundAccountId = fund?.accountId ?? (await budgetAmountCopiedFrom(tx, ws, template.id))?.stored.fund?.accountId ?? null;
       let cardFromFund = false;
-      if (fund && payment.payCardFromFund && wallet.kind === 'liability' && wallet.id !== fund.accountId) {
-        if (((await accountCurrency(tx, ws, fund.accountId)) ?? ws.baseCurrency) !== currency) throw new RecurringError('FUND_CURRENCY', `The card is in ${currency}, the fund's account is not`);
+      if (fundAccountId && payment.payCardFromFund && wallet.kind === 'liability' && wallet.id !== fundAccountId) {
+        if (((await accountCurrency(tx, ws, fundAccountId)) ?? ws.baseCurrency) !== currency) throw new RecurringError('FUND_CURRENCY', `The card is in ${currency}, the fund's account is not`);
         cardFromFund = true;
       }
       const paid = await postTransactionTx(tx, ws, {
@@ -1507,19 +1522,17 @@ export function recordBillPayments(
       await recordActivityTx(tx, ws, 'payment', paid, { templateId: template.id, billMonth: payment.billMonth });
       // A bill that was saving up is paid: the money set aside for it is let go, and when it went on a card the card
       // is paid from the fund's account for what it was charged — all in this one transaction.
-      if (fund) {
-        if (cardFromFund) {
-          ids.push(
-            await postTransactionTx(tx, ws, {
-              occurredOn: input.paidOn,
-              description: `${wallet.name} payment`,
-              lines: transferLines({ fromAccountId: fund.accountId, toAccountId: wallet.id, amountMinor: foreign ? payment.chargedMinor! : payment.amountMinor, currency }),
-              fileTransfer: true,
-            }),
-          );
-        }
-        await dropSinkingFund(tx, ws, template.id);
+      if (cardFromFund && fundAccountId) {
+        ids.push(
+          await postTransactionTx(tx, ws, {
+            occurredOn: input.paidOn,
+            description: `${wallet.name} payment`,
+            lines: transferLines({ fromAccountId: fundAccountId, toAccountId: wallet.id, amountMinor: foreign ? payment.chargedMinor! : payment.amountMinor, currency }),
+            fileTransfer: true,
+          }),
+        );
       }
+      if (fund) await dropSinkingFund(tx, ws, template.id);
     }
     return ids;
   });
@@ -1598,19 +1611,20 @@ export function recordBillsAsOnePayment(
     await recordActivityTx(tx, ws, 'payment', paid, { templateId: first.template.id, billMonth: first.payment.billMonth, billCount: bills.length });
     for (const { template, payment } of bills) {
       const fund = await getSinkingFund(tx, ws, template.id);
-      if (!fund) continue;
-      if (payment.payCardFromFund && wallet.kind === 'liability' && wallet.id !== fund.accountId) {
-        if (((await accountCurrency(tx, ws, fund.accountId)) ?? ws.baseCurrency) !== currency) throw new RecurringError('FUND_CURRENCY', `The card is in ${currency}, the fund's account is not`);
+      const fundAccountId = fund?.accountId ?? (await budgetAmountCopiedFrom(tx, ws, template.id))?.stored.fund?.accountId ?? null;
+      if (!fundAccountId) continue;
+      if (payment.payCardFromFund && wallet.kind === 'liability' && wallet.id !== fundAccountId) {
+        if (((await accountCurrency(tx, ws, fundAccountId)) ?? ws.baseCurrency) !== currency) throw new RecurringError('FUND_CURRENCY', `The card is in ${currency}, the fund's account is not`);
         ids.push(
           await postTransactionTx(tx, ws, {
             occurredOn: input.paidOn,
             description: `${wallet.name} payment`,
-            lines: transferLines({ fromAccountId: fund.accountId, toAccountId: wallet.id, amountMinor: payment.amountMinor, currency }),
+            lines: transferLines({ fromAccountId: fundAccountId, toAccountId: wallet.id, amountMinor: payment.amountMinor, currency }),
             fileTransfer: true,
           }),
         );
       }
-      await dropSinkingFund(tx, ws, template.id);
+      if (fund) await dropSinkingFund(tx, ws, template.id);
     }
     return ids;
   });

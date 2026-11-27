@@ -7,6 +7,7 @@ import { budgetSheetFor } from './budget-sheet';
 import { billsDueBetween } from './expense-templates';
 import { listBudgets } from './budgets';
 import { sinkingFundViews } from './sinking-views';
+import { setAsideViews } from './set-aside';
 import { periodFlows } from './flows';
 import { monthStartFor } from './month-start';
 
@@ -54,15 +55,26 @@ export async function paydayPotFor(database: Database, ws: WorkspaceContext, inp
     takeHomeMinor = Math.max(0, flows.incomeMinor);
     takeHomeFromLastPeriod = takeHomeMinor > 0;
   }
-  // Funds: a bill saving up is paid by its fund; each fund's set-aside this month is taken off instead, on the 1st.
-  const [funds, budgets] = await Promise.all([sinkingFundViews(database, ws, today), listBudgets(database, ws, month)]);
-  const funded = new Set(funds.map((fund) => fund.billId));
+  // Funds (owner, 27 Nov 2026). Each fund's set-aside this month is taken off, on the 1st: the money that has to reach its
+  // account from this take-home. A bill whose own fund is counted so is not taken off whole when due — the fund pays it —
+  // only what the fund does not cover (it saved less, or its account is short). A fund in another currency than the
+  // workspace's is not counted, and its bill is taken off as any bill is.
+  const [funds, budgets, views] = await Promise.all([sinkingFundViews(database, ws, today), listBudgets(database, ws, month), setAsideViews(database, ws, { date: today })]);
+  const coveredOf = (key: string) => {
+    for (const view of Object.values(views)) {
+      const share = view.funds.find((fund) => fund.key === key);
+      if (share) return share.coveredMinor;
+    }
+    return 0;
+  };
   const markOn = `${month}-01` < period.from ? period.from : `${month}-01` > period.to ? period.to : `${month}-01`;
+  const counted = funds.filter((fund) => fund.currency === sheet.currency);
+  const funded = new Map(counted.map((fund) => [fund.billId, fund]));
   const marks: PeriodBill[] = [
-    ...funds.flatMap((fund) => {
+    ...counted.flatMap((fund) => {
       // What this month adds, the fund never past its bill: nothing once it holds the whole amount.
       const minor = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
-      return minor > 0 && fund.currency === sheet.currency ? [{ id: `fund|${fund.billId}`, name: `${fund.name} · set aside`, dueOn: markOn, minor, settled: null }] : [];
+      return minor > 0 ? [{ id: `fund|${fund.billId}`, name: `${fund.name} · set aside`, dueOn: markOn, minor, settled: null }] : [];
     }),
     ...budgets.flatMap((row) =>
       row.amounts.flatMap((amount) => {
@@ -72,8 +84,36 @@ export async function paydayPotFor(database: Database, ws: WorkspaceContext, inp
       }),
     ),
   ];
+  let bills_: PeriodBill[] = due.bills.flatMap((bill) => {
+    const fund = funded.get(bill.id.split('|')[0]!);
+    if (!fund) return [bill];
+    const short = Math.max(0, bill.minor - coveredOf(fund.billId));
+    return short > 0 ? [{ ...bill, id: `${bill.id}|short`, name: `${bill.name} · not set aside`, minor: short }] : [];
+  });
+  // A budget's fund paying this month pays the bills in its category (and under it) too, up to what it holds: they are
+  // not taken off again.
+  const paying = budgets.flatMap((row) =>
+    row.amounts.flatMap((amount) => {
+      const at = amount.fundRead?.month;
+      return at && at.dueMonth === month ? [{ under: subtreeOf(sheet.lines, row.categoryAccountId), left: at.heldMinor + at.paidMinor }] : [];
+    }),
+  );
+  if (paying.length > 0) {
+    bills_ = [...bills_]
+      .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.name.localeCompare(b.name))
+      .flatMap((bill) => {
+        let minor = bill.minor;
+        for (const fund of paying) {
+          if (!bill.categoryId || !fund.under.has(bill.categoryId) || fund.left <= 0) continue;
+          const take = Math.min(fund.left, minor);
+          fund.left -= take;
+          minor -= take;
+        }
+        return minor > 0 ? [{ ...bill, minor }] : [];
+      });
+  }
   const fundCategoryIds = budgets.filter((row) => row.amounts.some((amount) => amount.fundRead?.month?.dueMonth === month)).map((row) => row.categoryAccountId);
-  const bills = billsThisPeriod([...due.bills.filter((bill) => !funded.has(bill.id.split('|')[0]!)), ...marks], period);
+  const bills = billsThisPeriod([...bills_, ...marks], period);
   const parts = { takeHomeMinor, takeHomeFromLastPeriod, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, billsMinor: bills.minor };
   return { ...parts, potMinor: automaticPot(parts), bills: bills.bills, fundCategoryIds, period: { from: period.from, to: period.to }, currency: sheet.currency, missing: [...sheet.unconverted, ...due.missing, ...flowsMissing] };
 }
@@ -86,4 +126,25 @@ function findName(lines: readonly { id: string; name: string; children: readonly
     if (found) return found;
   }
   return null;
+}
+
+/** A category and every category under it, from the sheet's tree. */
+function subtreeOf(lines: readonly { id: string; children: readonly unknown[] }[], id: string): Set<string> {
+  const out = new Set<string>();
+  const collect = (line: { id: string; children: readonly unknown[] }) => {
+    out.add(line.id);
+    for (const child of line.children as typeof lines) collect(child);
+  };
+  const find = (rows: typeof lines): boolean => {
+    for (const line of rows) {
+      if (line.id === id) {
+        collect(line);
+        return true;
+      }
+      if (find(line.children as typeof lines)) return true;
+    }
+    return false;
+  };
+  if (!find(lines)) out.add(id);
+  return out;
 }

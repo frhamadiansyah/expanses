@@ -38,6 +38,8 @@ export interface CapForm extends Shown {
    * other saves None.
    */
   fundAccountId: string | null;
+  /** The Sinking fund row was answered on the sheet: until then an amount copied from a bill that saves up shows that fund. */
+  fundPicked: boolean;
   /** Something was typed, picked or switched since the sheet opened. */
   touched: boolean;
   /** What was shown before the last switch, while nothing has been typed since: switching back gives it back exactly. */
@@ -45,7 +47,7 @@ export interface CapForm extends Shown {
 }
 
 /** One amount as it opens: a stored one as saved, or an empty one typed per month. */
-export function openLine(amount: Omit<BudgetAmountRow, 'monthMinor' | 'fund' | 'fundRead'> & Partial<Pick<BudgetAmountRow, 'fund'>> | undefined, currency: string, month: string, today: string = isoDate()): CapForm {
+export function openLine(amount: Omit<BudgetAmountRow, 'monthMinor' | 'fund' | 'fundRead' | 'fundPins'> & Partial<Pick<BudgetAmountRow, 'fund'>> | undefined, currency: string, month: string, today: string = isoDate()): CapForm {
   return {
     mode: amount?.share ? 'share' : 'amount',
     amount: !amount ? '' : amount.share ? formatBp(amount.share.bp) : bareFigure(amount.amountMinor, currency),
@@ -57,6 +59,7 @@ export function openLine(amount: Omit<BudgetAmountRow, 'monthMinor' | 'fund' | '
     spread: amount?.frequency === 'months' && amount.startsIn === null,
     copiedFrom: amount?.copiedFromTemplateId ?? null,
     fundAccountId: amount?.fund?.accountId ?? null,
+    fundPicked: false,
     touched: false,
     before: null,
   };
@@ -327,5 +330,5 @@ export const takesFund = (form: CapForm): boolean => !form.thisMonthOnly && form
 
 /** The fund chosen on the sheet: an account, or null for None. */
 export function setFund(form: CapForm, accountId: string | null): CapForm {
-  return { ...form, fundAccountId: accountId, touched: true };
+  return { ...form, fundAccountId: accountId, fundPicked: true, touched: true };
 }

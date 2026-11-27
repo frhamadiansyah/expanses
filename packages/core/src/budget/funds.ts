@@ -19,6 +19,12 @@ import { isDueIn } from './amounts';
  * not counted against the budget again.
  */
 
+/** A month a fund marked, kept as it was (Way 2): its mark, and whether the amount was due in it then. */
+export interface PinnedFundMonth {
+  markMinor: number;
+  due: boolean;
+}
+
 export interface BudgetFundFacts {
   /** The amount, in the budget's money. */
   amountMinor: number;
@@ -26,9 +32,16 @@ export interface BudgetFundFacts {
   every: number;
   /** YYYY-MM the amount is first due in; it falls every `every` months from it, forwards and back. */
   startsIn: string;
-  /** YYYY-MM the fund was set up in. The first mark is the month after. */
-  startedMonth: string;
+  /** YYYY-MM the fund was set up in (the first mark is the month after); null once it has ended. */
+  startedMonth: string | null;
   currency: string;
+  /** What the fund held when it was set up: what a bill's own fund had saved, carried over. */
+  openingMinor?: number;
+  /**
+   * The months already over when the fund or its amount last changed, as they were then: their marks stay, so a change
+   * counts from the month it is made in and never rewrites a month already read.
+   */
+  pinned?: Readonly<Record<string, PinnedFundMonth>>;
 }
 
 export interface BudgetFundMonth {
@@ -56,23 +69,47 @@ export function fundDueFrom(fund: Pick<BudgetFundFacts, 'every' | 'startsIn'>, m
 /** The most months walked: fifty years of a fund is more than anyone keeps. */
 const MAX_WALK = 600;
 
+/** Whether the fund marks `month` by the rule (not kept): it has begun and has not ended. */
+const activeIn = (fund: BudgetFundFacts, month: string) => fund.startedMonth !== null && month > fund.startedMonth;
+
 /**
- * Every month the fund has marked, from the month after it was set up up to `until`, oldest first. `spentIn` is the
- * category's spending in a month (read only for the months it is due in; a month still to come spent nothing yet).
+ * Every month the fund has marked up to `until`, oldest first: the months kept as they were (`pinned`), then, from the
+ * month after it was set up, the months worked out by the rule. A month neither kept nor in a running fund marks
+ * nothing, and the fund lets go of what it held. `spentIn` is the category's spending in a month (read only for the
+ * months it is due in; a month still to come spent nothing yet).
  */
 export function budgetFundWalk(fund: BudgetFundFacts, until: string, spentIn: (month: string) => number): BudgetFundMonth[] {
   const out: BudgetFundMonth[] = [];
+  const pinned = fund.pinned ?? {};
+  const firstActive = fund.startedMonth === null ? null : addMonths(fund.startedMonth, 1);
+  const starts = [...Object.keys(pinned), ...(firstActive ? [firstActive] : [])].sort();
+  if (starts.length === 0) return out;
   let held = 0;
-  const first = addMonths(fund.startedMonth, 1);
-  const count = Math.min(MAX_WALK, monthsBetween(first, until) + 1);
+  const count = Math.min(MAX_WALK, monthsBetween(starts[0]!, until) + 1);
   for (let i = 0; i < count; i += 1) {
-    const month = addMonths(first, i);
-    const dueMonth = fundDueFrom(fund, month);
-    const left = Math.max(0, fund.amountMinor - held);
-    const markMinor = Math.min(left, recalcMonthly(left, monthsBetween(month, dueMonth) + 1, fund.currency));
+    const month = addMonths(starts[0]!, i);
+    const pin = pinned[month];
+    const active = activeIn(fund, month);
+    if (!pin && !active) {
+      // No fund this month: what it held is let go.
+      held = 0;
+      continue;
+    }
+    // A fund set up afresh starts from what it carried over, whatever an earlier one held.
+    if (month === firstActive) held = Math.max(0, fund.openingMinor ?? 0);
+    let markMinor: number;
+    let dueMonth: string;
+    if (pin) {
+      markMinor = pin.markMinor;
+      dueMonth = pin.due ? month : active ? fundDueFrom(fund, month) : month;
+    } else {
+      dueMonth = fundDueFrom(fund, month);
+      const left = Math.max(0, fund.amountMinor - held);
+      markMinor = Math.min(left, recalcMonthly(left, monthsBetween(month, dueMonth) + 1, fund.currency));
+    }
     held += markMinor;
     let paidMinor = 0;
-    if (dueMonth === month) {
+    if (pin ? pin.due : dueMonth === month) {
       paidMinor = Math.min(held, Math.max(0, spentIn(month)));
       held -= paidMinor;
     }
@@ -81,10 +118,17 @@ export function budgetFundWalk(fund: BudgetFundFacts, until: string, spentIn: (m
   return out;
 }
 
-/** The fund's month: its mark, what it paid, what it holds. Null for the month it was set up in and the ones before. */
+/** The months before `before` as the fund reads them now, kept so a change made today leaves them as they were. */
+export function pinFundMonths(fund: BudgetFundFacts, before: string, spentIn: (month: string) => number): Record<string, PinnedFundMonth> {
+  const out: Record<string, PinnedFundMonth> = { ...(fund.pinned ?? {}) };
+  for (const m of budgetFundWalk(fund, addMonths(before, -1), spentIn)) out[m.month] = { markMinor: m.markMinor, due: m.dueMonth === m.month };
+  return out;
+}
+
+/** The fund's month: its mark, what it paid, what it holds. Null for a month it marks nothing in (set up then, or ended). */
 export function budgetFundMonth(fund: BudgetFundFacts, month: string, spentIn: (month: string) => number): BudgetFundMonth | null {
-  if (month <= fund.startedMonth) return null;
-  return budgetFundWalk(fund, month, spentIn).at(-1) ?? null;
+  const last = budgetFundWalk(fund, month, spentIn).at(-1);
+  return last && last.month === month ? last : null;
 }
 
 /** The figure a round marks each month once a whole round is saved from nothing: the amount ÷ its months, rounded up. */
@@ -101,8 +145,9 @@ export type FundLine = { kind: 'catch-up'; monthlyMinor: number; untilMonth: str
  * read as set up this month.
  */
 export function budgetFundLine(fund: BudgetFundFacts, currentMonth: string, spentIn: (month: string) => number): FundLine {
-  const next = addMonths(currentMonth > fund.startedMonth ? currentMonth : fund.startedMonth, 1);
-  const state = budgetFundMonth(fund, next, (month) => (month < next ? spentIn(month) : 0))!;
+  const started = fund.startedMonth ?? currentMonth;
+  const next = addMonths(currentMonth > started ? currentMonth : started, 1);
+  const state = budgetFundMonth({ ...fund, startedMonth: started }, next, (month) => (month < next ? spentIn(month) : 0))!;
   const steady = steadyMonthlyMinor(fund);
   if (state.markMinor > steady) return { kind: 'catch-up', monthlyMinor: state.markMinor, untilMonth: state.dueMonth, thenMinor: steady };
   return { kind: 'steady', monthlyMinor: state.markMinor, dueMonth: state.dueMonth };

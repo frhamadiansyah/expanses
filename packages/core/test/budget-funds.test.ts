@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type BudgetFundFacts, budgetFundLine, budgetFundMonth, budgetFundWalk, fundPaidInMonth, steadyMonthlyMinor } from '../src/index';
+import { type BudgetFundFacts, budgetFundLine, budgetFundMonth, budgetFundWalk, fundPaidInMonth, pinFundMonths, steadyMonthlyMinor } from '../src/index';
 
 /*
  * A budget's sinking fund (owner, 27 Nov 2026, mockup "Sinking funds"). After school club: 1.500.000 every 6 months,
@@ -67,5 +67,41 @@ describe('a budget fund', () => {
     const tax: BudgetFundFacts = { amountMinor: 3_600_000, every: 12, startsIn: '2027-08', startedMonth: '2026-08', currency: 'IDR' };
     const first = budgetFundMonth(tax, '2026-09', nothing)!;
     expect(first).toMatchObject({ markMinor: 300_000, dueMonth: '2027-08' });
+  });
+});
+
+describe('a budget fund kept as it was', () => {
+  const paidInJanuary = (month: string) => (month === '2027-01' ? 1_500_000 : 0);
+
+  it('carries over what a bill\'s own fund had saved', () => {
+    const carried = { ...club, openingMinor: 500_000 };
+    // 1.000.000 left over December and January.
+    expect(budgetFundWalk(carried, '2027-01', paidInJanuary).map((m) => m.markMinor)).toEqual([500_000, 500_000]);
+  });
+
+  it('a raised amount in March leaves December to February as they were, and saves the rest from March', () => {
+    const pinned = pinFundMonths(club, '2027-03', paidInJanuary);
+    expect(pinned).toEqual({
+      '2026-12': { markMinor: 750_000, due: false },
+      '2027-01': { markMinor: 750_000, due: true },
+      '2027-02': { markMinor: 250_000, due: false },
+    });
+    const raised = { ...club, amountMinor: 2_400_000, pinned };
+    const walk = budgetFundWalk(raised, '2027-07', paidInJanuary);
+    expect(walk.slice(0, 3).map((m) => [m.markMinor, m.paidMinor])).toEqual([
+      [750_000, 0],
+      [750_000, 1_500_000],
+      [250_000, 0],
+    ]);
+    // 2.150.000 left over March to July.
+    expect(walk[3]).toMatchObject({ month: '2027-03', markMinor: 430_000 });
+  });
+
+  it('ended, it keeps the months it marked and marks nothing after', () => {
+    const pinned = pinFundMonths(club, '2027-02', paidInJanuary);
+    const ended = { ...club, startedMonth: null, pinned };
+    expect(budgetFundMonth(ended, '2026-12', paidInJanuary)).toMatchObject({ markMinor: 750_000 });
+    expect(budgetFundMonth(ended, '2027-01', paidInJanuary)).toMatchObject({ markMinor: 750_000, paidMinor: 1_500_000 });
+    expect(budgetFundMonth(ended, '2027-02', paidInJanuary)).toBeNull();
   });
 });

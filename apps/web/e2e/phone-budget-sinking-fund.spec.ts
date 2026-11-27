@@ -203,3 +203,58 @@ test('the account lists budgets\' and bills\' funds together, a short one with i
   await page.evaluate(() => window.scrollBy(0, 120));
   await shot(page, '9-account-funds');
 });
+
+test('a budget copied from a bill that saves up takes its fund over and reads monthly; the bill shows the same fund', async ({ page }) => {
+  await page.clock.setSystemTime(at('2026-11-27'));
+  await openAccount(page, { subtype: 'savings', name: TAGIHAN, balance: '6400000', opened: '2026-11-01' });
+  await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '12400000', opened: '2026-11-01' });
+  // The club as a bill, every 6 months from January, saving up in Tabungan Tagihan: 750.000 in November and December.
+  await page.goto('/bills/new');
+  await page.getByLabel('Name', { exact: true }).fill(CLUB);
+  await page.getByLabel('Amount', { exact: true }).fill('1500000');
+  await pickBillCategory(page, CLUB);
+  await pickBillPaidFrom(page, 'BCA Tahapan');
+  await page.getByLabel('Repeats').selectOption({ label: 'Every few months' });
+  await page.getByLabel('Months', { exact: true }).selectOption('6');
+  await page.getByLabel('Starting').selectOption('1');
+  await page.getByLabel('Due by').selectOption('8');
+  await pickSinkingFund(page, TAGIHAN);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/bills$/);
+
+  // The budget, copied from the bill over the keyboard: its Sinking fund row shows the bill's fund, one fund per cost.
+  await page.goto('/budget');
+  const sheet = await openCapFromAdd(page, CLUB);
+  await sheet.getByLabel('Amount', { exact: true }).click();
+  await page.getByRole('listbox', { name: 'Figures to use' }).getByTestId('strip-suggestions').getByRole('option', { name: new RegExp(`^${CLUB},`) }).click();
+  await expect(sheet.getByTestId('sinking-fund-row')).toContainText(TAGIHAN);
+  // From what the bill saved (750.000): 375.000 in December and January.
+  await expect(sheet.getByTestId('fund-line')).toHaveText('375.000 a month until January, then 250.000 a month');
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Budget reads it monthly.
+  await page.clock.setSystemTime(at('2026-12-02'));
+  const december = await clubRow(page, '2026-12');
+  await expect(december.getByTestId('budget-under')).toContainText('Set aside 375.000');
+  await expect(december.getByTestId('budget-figure')).toHaveText('0');
+
+  // The bill's page shows the same fund: its account, bar and words. Its own History is gone with its own fund.
+  await page.goto('/bills');
+  await showRepeating(page);
+  await page.getByTestId('yearly-bill-row').filter({ hasText: CLUB }).click();
+  const fund = page.getByTestId('sinking-saved');
+  await expect(fund).toContainText(TAGIHAN);
+  await expect(fund.getByTestId('fund-words')).toHaveText('1.125.000 of 1.500.000 · 375.000 a month · paid in January');
+  await expect(page.getByTestId('sinking-history')).toHaveCount(0);
+  await fund.scrollIntoViewIfNeeded();
+  await shot(page, '10-bill-page-budget-fund');
+  // Its settings set that one fund.
+  await page.getByRole('group', { name: 'Actions' }).getByRole('link', { name: 'Edit' }).click();
+  await expect(page.getByTestId('sinking-fund-row')).toContainText(TAGIHAN);
+  await expect(page.getByTestId('fund-line')).toHaveText('375.000 a month until January, then 250.000 a month');
+  // The account lists one fund, not two.
+  await openWalletAccount(page, TAGIHAN);
+  await expect(page.locator('[data-testid^=fund-row-]')).toHaveCount(1);
+  await expect(page.getByTestId(`fund-row-${CLUB}`).getByTestId('fund-words')).toHaveText('1.125.000 of 1.500.000 · paid in January');
+});

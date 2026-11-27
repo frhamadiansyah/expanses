@@ -10,6 +10,7 @@ import {
   ensureDefaultCategorySets,
   fixBillFirstMonthsOnce,
   retireTypedFundMonthlies,
+  adoptBillFundsOnOpen,
   retireDefaultSetCategories,
   linkFundInstitutionsOnce,
   moveHeldAtToInstitutions,
@@ -197,6 +198,13 @@ export async function openAppDb(
       await retireTypedFundMonthlies(database, contextOf(each), isoDate());
     } catch (error) {
       console.warn(`Working out bills' funds again in ${each.name} failed`, error);
+    }
+    // One fund per cost (owner, 27 Nov 2026): a budget copied from a bill that saves up takes the bill's fund over, from
+    // what it saved, and reads monthly. A shared workspace with a phone on an older build waits for the next open.
+    try {
+      await adoptBillFundsOnOpen(database, contextOf(each), isoDate());
+    } catch (error) {
+      console.warn(`Moving bills' funds to their budgets in ${each.name} failed`, error);
     }
   }
   // Shared goals' daily resend waits for the first screen, and the open does not wait for it.

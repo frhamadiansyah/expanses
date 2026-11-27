@@ -45,9 +45,9 @@ async function setup(balance = 6_400_000) {
   const row = async (month: string) => (await listBudgets(database, ws, month)).find((r) => r.categoryAccountId === club.id)!;
   const line = async (month: string) => (await budgetSheetFor(database, ws, month)).lines.find((l) => l.id === club.id)!;
   // Saved as the sheet saves it: the stored amount keeps its id.
-  const save = async (fund: { accountId: string } | null, today = SET_UP) => {
+  const save = async (fund: { accountId: string } | null, today = SET_UP, amountMinor = 1_500_000) => {
     const id = (await listBudgets(database, ws, '2026-11')).find((r) => r.categoryAccountId === club.id)?.amounts[0]?.id;
-    return saveBudgetAmounts(database, ws, { categoryAccountId: club.id, amounts: [{ id, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', fund }] }, today);
+    return saveBudgetAmounts(database, ws, { categoryAccountId: club.id, amounts: [{ id, amountMinor, frequency: 'months', every: 6, startsIn: '2027-01', fund }] }, today);
   };
   return { database, ws, tagihan, bca, card, club, pay, save, row, line };
 }
@@ -57,7 +57,7 @@ describe('a budget with a sinking fund', () => {
     const { save, row, pay, tagihan } = await setup();
     await save({ accountId: tagihan.id });
     const november = await row('2026-11');
-    expect(november.amounts[0]!.fund).toEqual({ accountId: tagihan.id, startedMonth: '2026-11' });
+    expect(november.amounts[0]!.fund).toEqual({ accountId: tagihan.id, startedMonth: '2026-11', openingMinor: 0 });
     // The month it was set up in marks nothing: the amount reads as it always did, and the Plan shows the first mark.
     expect(november).toMatchObject({ planMinor: 0, setAsideMinor: 0, averageMinor: 750_000 });
     expect(november.amounts[0]!.fundRead).toMatchObject({ month: null, planMinor: 750_000, line: { kind: 'catch-up', monthlyMinor: 750_000, untilMonth: '2027-01', thenMinor: 250_000 } });
@@ -127,11 +127,35 @@ describe('a budget with a sinking fund', () => {
     expect(await setAsideView(database, ws, tagihan.id, { date: '2026-12-15' })).toBeNull();
   });
 
+  it('set back to None in February keeps December and January as they were: no month already read is rewritten', async () => {
+    const { save, line, row, pay, tagihan } = await setup();
+    await save({ accountId: tagihan.id });
+    await pay(tagihan.id, 1_500_000);
+    await save(null, '2027-02-10');
+    expect(await line('2026-12')).toMatchObject({ capMinor: 750_000, totalMinor: 750_000, setAsideMinor: 750_000, overMinor: 0 });
+    expect(await line('2027-01')).toMatchObject({ capMinor: 750_000, totalMinor: 750_000, overMinor: 0 });
+    // From February it reads every 6 months again: nothing in February, 1.500.000 in July.
+    expect(await row('2027-02')).toMatchObject({ planMinor: 0, setAsideMinor: 0 });
+    expect(await row('2027-07')).toMatchObject({ planMinor: 1_500_000 });
+  });
+
+  it('raised to 2.400.000 in March: December to February stay as they were, March on saves the rest', async () => {
+    const { save, line, row, pay, tagihan } = await setup();
+    await save({ accountId: tagihan.id });
+    await pay(tagihan.id, 1_500_000);
+    await save({ accountId: tagihan.id }, '2027-03-05', 2_400_000);
+    expect(await line('2026-12')).toMatchObject({ capMinor: 750_000, totalMinor: 750_000, overMinor: 0 });
+    expect(await line('2027-01')).toMatchObject({ capMinor: 750_000, totalMinor: 750_000, overMinor: 0 });
+    expect(await line('2027-02')).toMatchObject({ capMinor: 250_000, totalMinor: 250_000, overMinor: 0 });
+    // 2.400.000 less the 250.000 held, over March to July.
+    expect(await row('2027-03')).toMatchObject({ planMinor: 430_000, setAsideMinor: 430_000 });
+  });
+
   it('moving the fund keeps the month it was set up in', async () => {
     const { save, row, tagihan, bca } = await setup();
     await save({ accountId: tagihan.id });
     await save({ accountId: bca.id }, '2026-12-20');
-    expect((await row('2026-12')).amounts[0]!.fund).toEqual({ accountId: bca.id, startedMonth: '2026-11' });
+    expect((await row('2026-12')).amounts[0]!.fund).toEqual({ accountId: bca.id, startedMonth: '2026-11', openingMinor: 0 });
   });
 
   it('shows the missing part when the account holds too little', async () => {

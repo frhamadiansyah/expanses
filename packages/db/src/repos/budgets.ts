@@ -41,8 +41,10 @@ import { budgetAmountsExist, budgetSharesExist } from './share-tables';
 import { budgetTakeHome } from './budget-settings';
 import { bookMoneyFor } from './book-currency';
 import { withCapture } from '../sync/capture';
+import { dropSinkingFund } from './sinking-funds';
+import { sinkingFundOf, sinkingFundViews } from './sinking-views';
 import { phonesBehindBudgetFunds } from '../sync/weekly-bills';
-import { type BudgetAmountFund, type BudgetFundRead, fundFactsOf, fundSpendingReader, readBudgetFund, storedBudgetFunds, writeBudgetFundTx } from './budget-funds';
+import { budgetAmountCopiedFrom, type BudgetAmountFund, type BudgetFundRead, type FundPins, fundFactsOf, fundSpendingReader, pinsBefore, pinsText, readBudgetFund, type StoredFund, storedBudgetFunds, writeBudgetFundTx } from './budget-funds';
 
 export class BudgetError extends Error {
   constructor(
@@ -90,7 +92,7 @@ export interface BudgetAmountInput {
    * Its sinking fund (0140): the account part of the money is marked in each month. Only an amount every few months with
    * a Starts in takes one. Null: none. Absent: as stored (a new amount has none).
    */
-  fund?: { accountId: string } | null;
+  fund?: { accountId: string; openingMinor?: number } | null;
 }
 
 /** A whole budget as a list of amounts, each with its own repeat (0138). */
@@ -108,8 +110,10 @@ export interface BudgetAmountRow extends BudgetAmount {
    * begun, the month's mark (the budget is monthly then).
    */
   monthMinor: number;
-  /** Its sinking fund as stored (0140), or null. */
+  /** Its running sinking fund as stored (0140), or null. */
   fund: BudgetAmountFund | null;
+  /** The months its fund marked, kept as they were when the fund or the amount last changed (Way 2). */
+  fundPins: FundPins;
   /** That fund as the month listed reads it; null with no fund. */
   fundRead: BudgetFundRead | null;
 }
@@ -218,8 +222,8 @@ async function assertCategory(database: Database, ws: WorkspaceContext, accountI
 interface CheckedAmount extends BudgetAmount {
   id: string | null;
   copiedFromTemplateId: string | null;
-  /** Its fund: an account, none (null), or as stored (undefined). */
-  fund: { accountId: string } | null | undefined;
+  /** Its fund: an account (with what it carries over, when it takes over a bill's), none (null), or as stored (undefined). */
+  fund: { accountId: string; openingMinor?: number } | null | undefined;
 }
 
 /** A budget as it is written: its amounts, and what the columns before hold for them (core `legacyOf`). */
@@ -231,6 +235,8 @@ interface Checked {
   fromLegacy?: true;
   /** YYYY-MM: the workspace's month today, which a fund set up now starts from. */
   fundMonth?: string;
+  /** Each stored amount's fund months kept as they were (Way 2), when the save changes its fund or its plan. */
+  fundPins?: ReadonlyMap<string, FundPins>;
 }
 
 const realDay = (date: string) => BILL_DAY_KEY.test(date) && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
@@ -414,21 +420,28 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
     ...(amountsTable ? [...new Set([...stored, ...ids])].map((amountId) => ({ entity: 'budget_amount', id: amountId })) : []),
   ];
   // Each amount's sinking fund after the save: as stored when not given, moved to another account with its start kept,
-  // set up from this month, or ended. Only an amount every few months keeps one.
-  const storedFunds = amountsTable ? await storedBudgetFunds(tx, ws) : new Map<string, BudgetAmountFund>();
+  // set up from this month, or ended. Only an amount every few months keeps one; the months it marked are kept.
+  const storedFunds = amountsTable ? await storedBudgetFunds(tx, ws) : new Map<string, StoredFund>();
   const fundMonth = checked.fundMonth ?? now.slice(0, 7);
-  const funds = checked.amounts.map((amount, index): BudgetAmountFund | null => {
-    const was = stored.includes(ids[index]!) ? (storedFunds.get(ids[index]!) ?? null) : null;
-    if (amount.frequency !== 'months' || amount.startsIn === null || amount.share) return null;
-    if (amount.fund === undefined) return was;
-    if (amount.fund === null) return null;
-    return { accountId: amount.fund.accountId, startedMonth: was?.startedMonth ?? fundMonth };
+  const wasOf = (index: number): StoredFund | null => (stored.includes(ids[index]!) ? (storedFunds.get(ids[index]!) ?? null) : null);
+  const funds = checked.amounts.map((amount, index): StoredFund => {
+    const was = wasOf(index);
+    const pins = checked.fundPins?.get(ids[index]!) ?? was?.pins ?? {};
+    const running = (): BudgetAmountFund | null => {
+      if (amount.frequency !== 'months' || amount.startsIn === null || amount.share) return null;
+      if (amount.fund === undefined) return was?.fund ?? null;
+      if (amount.fund === null) return null;
+      if (was?.fund) return { ...was.fund, accountId: amount.fund.accountId };
+      return { accountId: amount.fund.accountId, startedMonth: fundMonth, openingMinor: Math.max(0, amount.fund.openingMinor ?? 0) };
+    };
+    return { fund: running(), pins };
   });
-  const fundChanged = checked.amounts.some((_, index) => {
-    const was = stored.includes(ids[index]!) ? (storedFunds.get(ids[index]!) ?? null) : null;
-    const next = funds[index]!;
-    return (was?.accountId ?? null) !== (next?.accountId ?? null) || (was?.startedMonth ?? null) !== (next?.startedMonth ?? null);
-  });
+  const sameFund = (a: StoredFund | null, b: StoredFund) =>
+    (a?.fund?.accountId ?? null) === (b.fund?.accountId ?? null) &&
+    (a?.fund?.startedMonth ?? null) === (b.fund?.startedMonth ?? null) &&
+    (a?.fund?.openingMinor ?? 0) === (b.fund?.openingMinor ?? 0) &&
+    pinsText(a?.pins ?? {}) === pinsText(b.pins);
+  const fundChanged = checked.amounts.some((_, index) => !sameFund(wasOf(index), funds[index]!));
   // A fund is read by every phone sharing the workspace (BUDGET_FUNDS_MIN_APP_VERSION): set, moved or ended there only
   // while none of them is on an older build.
   if (fundChanged) {
@@ -472,8 +485,7 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
       if (stored.includes(amountId)) await tx.update(budgetAmounts).set(values).where(eq(budgetAmounts.id, amountId));
       else await tx.insert(budgetAmounts).values({ id: amountId, workspaceId: ws.workspaceId, budgetId: id, createdAt: now, ...values });
       const fund = funds[index]!;
-      const was = stored.includes(amountId) ? (storedFunds.get(amountId) ?? null) : null;
-      if (fund || was) await writeBudgetFundTx(tx, amountId, fund);
+      if (!sameFund(wasOf(index), fund)) await writeBudgetFundTx(tx, amountId, fund);
     }
   });
   return id;
@@ -660,7 +672,7 @@ async function keepPastMonths(tx: Tx, ws: WorkspaceContext, kept: readonly KeptM
 async function assertFundAccounts(database: Database, ws: WorkspaceContext, checked: Checked): Promise<void> {
   const asked = checked.amounts.filter((amount) => amount.fund).map((amount) => amount.fund!.accountId);
   if (asked.length === 0) return;
-  const stored = new Set([...(await storedBudgetFunds(database.db, ws)).values()].map((fund) => fund.accountId));
+  const stored = new Set([...(await storedBudgetFunds(database.db, ws)).values()].flatMap((each) => (each.fund ? [each.fund.accountId] : [])));
   const money = await bookMoneyFor(database, ws);
   for (const accountId of new Set(asked)) {
     if (stored.has(accountId)) continue;
@@ -673,17 +685,116 @@ async function assertFundAccounts(database: Database, ws: WorkspaceContext, chec
   }
 }
 
+/** An amount reduced to what decides its fund's marks: the same key, the same marks. */
+const fundPlanKey = (amount: Pick<BudgetAmount, 'amountMinor' | 'frequency' | 'every' | 'startsIn' | 'share'>) =>
+  [amount.amountMinor, amount.frequency, amount.every ?? '', amount.startsIn ?? '', amount.share ? 'share' : ''].join('|');
+
+/**
+ * Way 2 for a fund (owner, 27 Nov 2026): when a save ends a stored amount's fund or changes what its marks are worked out
+ * from (its figure, repeat or Starts in), the months already over are kept as the fund read them — their marks, and
+ * whether each was a month it paid in — so a change counts from this month on and never rewrites a month already read.
+ */
+async function fundPinsFor(database: Database, ws: WorkspaceContext, checked: Checked, current: string): Promise<Map<string, FundPins>> {
+  const out = new Map<string, FundPins>();
+  const storedFunds = await storedBudgetFunds(database.db, ws);
+  if (storedFunds.size === 0) return out;
+  const row = (await listBudgets(database, ws, current)).find((each) => each.categoryAccountId === checked.categoryAccountId);
+  if (!row) return out;
+  const money = await bookMoneyFor(database, ws);
+  const spent = fundSpendingReader(database, ws);
+  for (const amount of row.amounts) {
+    const was = storedFunds.get(amount.id);
+    if (!was?.fund) continue;
+    const index = checked.amounts.findIndex((each, i) => each.id === amount.id || (checked.fromLegacy && i === 0 && row.amounts[0]?.id === amount.id));
+    if (index < 0) continue;
+    const next = checked.amounts[index]!;
+    if (next.fund !== null && fundPlanKey(next) === fundPlanKey(amount)) continue;
+    const facts = fundFactsOf(amount, was, money.currency);
+    if (facts) out.set(amount.id, await pinsBefore(facts, row.categoryAccountId, current, spent));
+  }
+  return out;
+}
+
+/**
+ * One fund per cost (owner, 27 Nov 2026): a budget amount copied from a bill owns that bill's fund — a budget's fund is
+ * read by both phones of a shared workspace, a bill's stays on one. Setting the amount's Sinking fund (an account, or
+ * None) ends the bill's own fund; set to an account, the fund starts from what the bill's had saved.
+ */
+async function adoptBillFunds(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<{ checked: Checked; dropBills: string[] }> {
+  const dropBills: string[] = [];
+  if (!checked.amounts.some((amount) => amount.copiedFromTemplateId && amount.fund !== undefined)) return { checked, dropBills };
+  const storedFunds = await storedBudgetFunds(database.db, ws);
+  const amounts = await Promise.all(
+    checked.amounts.map(async (amount) => {
+      if (!amount.copiedFromTemplateId || amount.fund === undefined || amount.frequency !== 'months' || amount.startsIn === null) return amount;
+      const bill = await sinkingFundOf(database, ws, amount.copiedFromTemplateId, today);
+      if (!bill) return amount;
+      dropBills.push(amount.copiedFromTemplateId);
+      const running = amount.id ? storedFunds.get(amount.id)?.fund : null;
+      if (!amount.fund || running) return amount;
+      return { ...amount, fund: { accountId: amount.fund.accountId, openingMinor: bill.savedMinor } };
+    }),
+  );
+  return { checked: { ...checked, amounts }, dropBills };
+}
+
+/**
+ * Sets one stored amount's Sinking fund — an account, or None — the way the budget's sheet does, the rest of its budget
+ * saved as it is: for a bill whose budget owns its fund (its settings' Sinking fund row), and for taking a bill's own
+ * fund over when the budget copied from it exists (`adoptBillFundsOnOpen`).
+ */
+export async function setBudgetAmountFund(database: Database, ws: WorkspaceContext, amountId: string, accountId: string | null, today: string = isoDate()): Promise<void> {
+  const [found] = await database.db.values<[string]>(sql`
+    SELECT b.category_account_id FROM budget_amounts a JOIN budgets b ON b.id = a.budget_id WHERE a.id = ${amountId} AND a.workspace_id = ${ws.workspaceId}`);
+  if (!found) throw new BudgetError('NO_BUDGET', 'That budget is not here');
+  const categoryAccountId = found[0];
+  const book = (await hasBooks(database.db)) ? await bookOfCategory(database.db, categoryAccountId) : null;
+  const scope: WorkspaceContext = book ? { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency, bookId: book } : { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency };
+  const month = periodMonthOf(today, await monthStartFor(database, scope));
+  const row = (await listBudgets(database, scope, month)).find((each) => each.categoryAccountId === categoryAccountId);
+  if (!row) throw new BudgetError('NO_BUDGET', 'That budget is not here');
+  const amounts = row.amounts.map((amount) => {
+    const input = inputOf(amount);
+    return amount.id === amountId ? { ...input, fund: accountId === null ? null : { accountId } } : { ...input, fund: undefined };
+  });
+  await saveBudgetAmounts(database, scope, { categoryAccountId, amounts }, today);
+}
+
+/**
+ * Once a budget copied from a bill exists, it owns the bill's fund (one fund per cost): on open, each bill's own fund
+ * whose budget amount has none is taken over — the same account, from what it had saved — and the bill's ends. A shared
+ * workspace with a phone on an older build refuses it; it is tried again at the next open. Answers how many.
+ */
+export async function adoptBillFundsOnOpen(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<number> {
+  let adopted = 0;
+  for (const fund of await sinkingFundViews(database, ws, today)) {
+    const amount = await budgetAmountCopiedFrom(database.db, ws, fund.billId);
+    if (!amount || amount.stored.fund) continue;
+    try {
+      await setBudgetAmountFund(database, ws, amount.amountId, fund.accountId, today);
+      adopted += 1;
+    } catch (e) {
+      if (!(e instanceof BudgetError)) throw e;
+    }
+  }
+  return adopted;
+}
+
 /** Saves one checked budget: past months keep their figures (Way 2), then it is written. */
 async function saveChecked(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<string> {
   await assertCategory(database, ws, checked.categoryAccountId);
   await assertFundAccounts(database, ws, checked);
-  checked = { ...checked, fundMonth: periodMonthOf(today, await monthStartFor(database, ws)) };
+  const fundMonth = periodMonthOf(today, await monthStartFor(database, ws));
+  const adopted = await adoptBillFunds(database, ws, checked, today);
+  checked = { ...adopted.checked, fundMonth, fundPins: await fundPinsFor(database, ws, adopted.checked, fundMonth) };
   const now = new Date().toISOString();
   // A change counts from this month on (Way 2, owner 26 Nov 2026): the months already over keep the figure they had.
   const kept = await pastMonthsKept(database, ws, await changedPlans(database, ws, [checked], today), today);
   return database.transaction(async (tx) => {
     await keepPastMonths(tx, ws, kept);
     const id = await writeBudget(tx, ws, checked, now);
+    // One fund per cost: the bill's own (local) fund ends once its budget's fund is set or set to None.
+    for (const billId of adopted.dropBills) await dropSinkingFund(tx, ws, billId);
     await assertParentsCapped(tx, ws, [checked]);
     return id;
   });
@@ -833,13 +944,13 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
 
   // Each sinking fund as this month reads it (0140): a fund that has begun makes its amount the month's mark.
   const fundReads = new Map<string, BudgetFundRead>();
-  if ([...amountsOf.values()].some((list) => list.some((amount) => amount.fund))) {
+  if ([...amountsOf.values()].some((list) => list.some((amount) => amount.fund || Object.keys(amount.fundPins).length > 0))) {
     const [money, monthStart] = await Promise.all([bookMoneyFor(database, ws), monthStartFor(database, ws)]);
     const currentMonth = periodMonthOf(isoDate(), monthStart);
     const spent = fundSpendingReader(database, ws);
     for (const row of rows) {
       for (const amount of amountsOf.get(row.id)!) {
-        const facts = amount.fund ? fundFactsOf(amount, amount.fund, money.currency) : null;
+        const facts = fundFactsOf(amount, { fund: amount.fund, pins: amount.fundPins }, money.currency);
         if (facts) fundReads.set(amount.id, await readBudgetFund(facts, row.categoryAccountId, month, currentMonth, spent));
       }
     }
@@ -1013,7 +1124,8 @@ async function amountsByBudget(
       startsOn: row.startsOn,
       startsIn: row.startsIn,
       copiedFromTemplateId: row.copiedFromTemplateId,
-      fund: funds.get(row.id) ?? null,
+      fund: funds.get(row.id)?.fund ?? null,
+      fundPins: funds.get(row.id)?.pins ?? {},
     });
     byBudget.set(row.budgetId, list);
   }
@@ -1024,7 +1136,7 @@ async function amountsByBudget(
     const held = byBudget.get(row.id);
     const columns = legacy.get(row.id)!;
     if (held && sameLegacy(legacyOf(held), columns)) continue;
-    byBudget.set(row.id, [{ ...amountOfLegacy(columns), id: row.id, copiedFromTemplateId: null, fund: null }]);
+    byBudget.set(row.id, [{ ...amountOfLegacy(columns), id: row.id, copiedFromTemplateId: null, fund: null, fundPins: {} }]);
   }
   return byBudget;
 }

@@ -272,9 +272,12 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
       startsIn: 'starts_in',
       copiedFromTemplateId: 'copied_from_template_id',
       // 0140: the amount's sinking fund. A build before BUDGET_FUNDS_MIN_APP_VERSION passes both over; a fund is set in
-      // a shared workspace only while every other phone there reads them (`saveBudgetAmounts`).
+      // a shared workspace only while every other phone there reads them (`saveBudgetAmounts`). The opening and the months
+      // kept (Way 2) travel with them.
       fundAccountId: 'fund_account_id',
       fundStartedMonth: 'fund_started_month',
+      fundOpeningMinor: 'fund_opening_minor',
+      fundMarks: 'fund_marks',
     },
     localOnInsert: ['created_at', 'updated_at'],
   },

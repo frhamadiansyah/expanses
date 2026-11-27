@@ -153,13 +153,14 @@ test('deleting the purchase gives the promise back', async ({ page }) => {
   await expect(umrah.getByText(/7\.500\.000/).first()).toBeVisible();
 });
 
-test('an account that promised more than it holds says so on its page, and Net worth names it once', async ({ page }) => {
+test('an account that promised more than it holds shows it on its page, and Net worth names it once', async ({ page }) => {
   await jeniusWithTwoGoals(page);
   await transferOutBorrowingFromUmrah(page);
 
   await openAccountPage(page, 'Jenius');
-  await expect(page.getByText('More is promised than this account holds.', { exact: false })).toBeVisible();
-  await expect(page.getByText(/Rp.37\.500\.000 is set aside but only Rp.21\.000\.000 is here/)).toBeVisible();
+  // No words outside the boxes (owner, 27 Nov 2026): the missing money is the share bar's red Short part.
+  await expect(page.getByText('More is promised than this account holds.', { exact: false })).toHaveCount(0);
+  await expect(page.getByText(/^Short \d+%$/)).toBeVisible();
   // 21.000.000 held − 37.500.000 promised, signed and in alarm.
   const free = page.getByText(/^-Rp.16\.500\.000$/);
   await expect(free).toBeVisible();
@@ -180,7 +181,7 @@ test('an account that promised more than it holds says so on its page, and Net w
   await expect(jeniusRows).toHaveAccessibleName(/^Jenius: Rp.37\.500\.000 set aside, Rp.21\.000\.000 here/);
   await jeniusRows.click();
   await expect(page).toHaveURL(/\/net-worth\/assets\/[^/]+$/);
-  await expect(page.getByText('More is promised than this account holds.', { exact: false })).toBeVisible();
+  await expect(page.getByText(/^Short \d+%$/)).toBeVisible();
 
   // Already short, so a small expense asks nothing: the account's own state says it, not every transaction.
   const form = await openExpense(page, 'Jenius');

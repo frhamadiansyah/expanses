@@ -1,5 +1,5 @@
 import { formatMinor, groupTypedAmount, isoDate, parseGroupedMajor, sinkingExtraPreview, sinkingHistory } from '@expanses/core';
-import { fundRoom, fundShortMessage, putInSinkingExtra, type SinkingFundView, sinkingFactsOf } from '@expanses/db';
+import { type BudgetFundClaim, fundRoom, fundShortMessage, putInSinkingExtra, type SinkingFundView, sinkingFactsOf } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useRef, useState } from 'react';
@@ -42,6 +42,29 @@ export function SinkingFundGroup({ fund }: { fund: SinkingFundView }) {
       </InsetGroup>
       {adding && <PutInExtraSheet fund={fund} onClose={() => setAdding(false)} />}
     </>
+  );
+}
+
+/**
+ * A bill whose fund its budget owns (one fund per cost, owner 27 Nov 2026): the same fund row — the account, its bar and
+ * "X of Y · Z a month · paid in Month", opening the account. A budget's fund keeps no History or extras of its own: what
+ * it marks is worked out each month, and it shows on Budget.
+ */
+export function BudgetFundGroup({ claim, accountName }: { claim: BudgetFundClaim; accountName: string }) {
+  const navigate = useNavigate();
+  const share = useSetAsideView(claim.accountId).data?.funds.find((each) => each.key === claim.amountId);
+  return (
+    <InsetGroup header="Sinking fund">
+      <FundProgressRow
+        testId="sinking-saved"
+        title={accountName}
+        words={fundProgressWords(claim.heldMinor, claim.targetMinor, claim.paidInMonth, claim.currency, claim.monthlyMinor)}
+        coveredMinor={share?.coveredMinor ?? claim.heldMinor}
+        shortMinor={share?.shortMinor ?? 0}
+        targetMinor={claim.targetMinor}
+        onClick={() => void navigate({ to: '/accounts/$accountId', params: { accountId: claim.accountId } })}
+      />
+    </InsetGroup>
   );
 }
 

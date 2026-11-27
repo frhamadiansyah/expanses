@@ -15,8 +15,8 @@ import { useExpenseTemplates } from '../transactions/queries';
 import { PaidFromSheet, usePaidFromLabels } from './PaidFromSheet';
 import { fundPreview } from './bill-view';
 import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
-import { billFundWords, fundAccountsOf } from '../funds/fund-words';
-import { useSinkingFunds } from './queries';
+import { billFundWords, fundAccountsOf, fundLineWords } from '../funds/fund-words';
+import { useBudgetFundClaims, useSinkingFunds } from './queries';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const EVERY = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -44,6 +44,8 @@ export function BillFormPage({ billId }: { billId?: string }) {
   const accounts = useAccounts();
   const templates = useExpenseTemplates();
   const funds = useSinkingFunds(isoDate());
+  // One fund per cost: a budget copied from this bill owns its fund, and this row sets that one.
+  const budgetFunds = useBudgetFundClaims(isoDate());
 
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -108,9 +110,12 @@ export function BillFormPage({ billId }: { billId?: string }) {
   const storedFund = billId ? (funds.data ?? []).find((f) => f.billId === billId) : undefined;
   const savedBill = billId ? (templates.data ?? []).find((t) => t.id === billId) : undefined;
   // A fund already running reads as it is while the bill is as saved; anything changed is worked out afresh.
+  const budgetFund = billId ? (budgetFunds.data ?? []).find((claim) => claim.billId === billId) : undefined;
   const fundWords = !fundOn
     ? null
-    : storedFund && savedBill && savedBill.amountMinor === parsedAmount && worked && storedFund.dueMonth === worked.dueMonth
+    : budgetFund && budgetFund.accountId === fundAccountId && budgetFund.line
+      ? fundLineWords(budgetFund.line, budgetFund.currency)
+      : storedFund && savedBill && savedBill.amountMinor === parsedAmount && worked && storedFund.dueMonth === worked.dueMonth
       ? billFundWords(storedFund.monthlyMinor, storedFund.dueMonth, billCurrency)
       : worked
         ? billFundWords(worked.monthlyMinor, worked.dueMonth, billCurrency)
@@ -118,7 +123,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
 
   // Filled once the bill being edited has arrived; not kept in sync after, so typing is never clobbered.
   useEffect(() => {
-    if (!billId || loaded || !accounts.data || funds.isPending) return;
+    if (!billId || loaded || !accounts.data || funds.isPending || budgetFunds.isPending) return;
     const bill = (templates.data ?? []).find((t) => t.id === billId);
     if (!bill) return;
     setName(bill.name);
@@ -139,10 +144,10 @@ export function BillFormPage({ billId }: { billId?: string }) {
     setOutDay(String(bill.repeat !== 'monthly' && bill.payByDay !== null && bill.payByDay >= bill.dayOfMonth ? bill.payByDay : bill.dayOfMonth));
     setPayBy(bill.repeat === 'monthly' ? String(bill.payByDay ?? '') : '');
     if (bill.repeat === 'weeks') setOutDay(String(bill.dayOfMonth));
-    const fund = (funds.data ?? []).find((f) => f.billId === billId);
+    const fund = (funds.data ?? []).find((f) => f.billId === billId) ?? (budgetFunds.data ?? []).find((claim) => claim.billId === billId);
     if (fund) setFundAccountId(fund.accountId);
     setLoaded(true);
-  }, [billId, loaded, templates.data, accounts.data, funds.data, ws.baseCurrency]);
+  }, [billId, loaded, templates.data, accounts.data, funds.data, budgetFunds.data, ws.baseCurrency]);
 
   // Until the bill has loaded there is nothing to type into: a field typed in first would be overwritten by the
   // bill as it lands, and a Save would write the blank form over it. A bill that is no longer there opens blank.

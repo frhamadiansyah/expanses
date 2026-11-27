@@ -206,7 +206,7 @@ describe('a sinking fund on the sheet (owner, 27 Nov 2026, mockup "Sinking funds
     expect(savedOf(setUnit(setFund(club, 'tagihan'), 'monthly'), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { frequency: 'monthly' } });
   });
   it('opens on the stored fund', () => {
-    const form = openLine({ id: 'a1', amountMinor: 1_500_000, share: null, frequency: 'months', every: 6, startsOn: null, startsIn: '2027-01', copiedFromTemplateId: null, fund: { accountId: 'tagihan', startedMonth: '2026-11' } }, 'IDR', '2026-11');
+    const form = openLine({ id: 'a1', amountMinor: 1_500_000, share: null, frequency: 'months', every: 6, startsOn: null, startsIn: '2027-01', copiedFromTemplateId: null, fund: { accountId: 'tagihan', startedMonth: '2026-11', openingMinor: 0 } }, 'IDR', '2026-11');
     expect(form.fundAccountId).toBe('tagihan');
   });
 });

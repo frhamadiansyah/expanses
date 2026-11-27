@@ -36,7 +36,7 @@ describe('a budget with a sinking fund in a shared workspace', () => {
     await home.settle();
     for (const d of [wife, husband]) {
       const december = await rowOn(d, club, '2026-12');
-      expect(december?.amounts[0]?.fund).toEqual({ accountId: tagihan, startedMonth: '2026-11' });
+      expect(december?.amounts[0]?.fund).toEqual({ accountId: tagihan, startedMonth: '2026-11', openingMinor: 0 });
       expect(december).toMatchObject({ planMinor: 750_000, setAsideMinor: 750_000 });
       expect(await rowOn(d, club, '2027-02')).toMatchObject({ planMinor: 0 });
     }

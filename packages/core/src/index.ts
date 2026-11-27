@@ -547,6 +547,8 @@ export {
   fundDueFrom,
   type FundLine,
   fundPaidInMonth,
+  type PinnedFundMonth,
+  pinFundMonths,
   steadyMonthlyMinor,
 } from './budget/funds';
 export { type BudgetShare, bpOf, type CapToResolve, formatBp, parsePercentBp, resolveCaps, ShareError, type ShareBasis, shareOfMinor } from './budget/shares';

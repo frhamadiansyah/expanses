@@ -14,7 +14,7 @@ import { useSetAside } from '../goals/SetAsideQuestion';
 import { payerPlan } from './bill-payer';
 import { pillOf } from './bill-view';
 import { chargedEstimateText, useChargedRates } from './charged';
-import { useSinkingFunds } from './queries';
+import { useBillFunds } from './queries';
 
 interface PayerAnswer {
   choice: SetAsideChoice | null;
@@ -82,7 +82,8 @@ export function PaySeveralSheet({
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const accounts = useAccounts().data ?? [];
-  const funds = useSinkingFunds(today).data ?? [];
+  // Each bill's own fund, or its budget's (one fund per cost).
+  const funds = useBillFunds(today);
   const cards = useCards().data ?? [];
   const balances = useBalances().data ?? {};
   // The same list the single Pay sheet offers: money kept for spending, and the cards switched on for it.

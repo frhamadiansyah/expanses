@@ -1,6 +1,7 @@
-import { billChoicesForPurchase, billDetail, billLinkCandidates, billLinkMonths, billLinkRefusal, billMonthsBefore, billOfPurchase, bookMoneyFor, listExpenseTemplates, monthlyBills, sinkingFundViews, yearlyBills } from '@expanses/db';
+import { budgetFundClaims, billChoicesForPurchase, billDetail, billLinkCandidates, billLinkMonths, billLinkRefusal, billMonthsBefore, billOfPurchase, bookMoneyFor, listExpenseTemplates, monthlyBills, sinkingFundViews, yearlyBills } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
+import { useAccounts } from '../../lib/queries';
 
 export function useMonthlyBills(today: string) {
   const { database, ws } = useApp();
@@ -30,6 +31,42 @@ export function useBillMoney() {
 export function useSinkingFunds(today: string) {
   const { database, ws } = useApp();
   return useQuery({ queryKey: ['sinking-funds', ws.workspaceId, today], queryFn: () => sinkingFundViews(database, ws, today) });
+}
+
+/** Every budget's running sinking fund, with what it holds today (0140): the account page's and a bill's page's. */
+export function useBudgetFundClaims(today: string) {
+  const { database, ws } = useApp();
+  return useQuery({ queryKey: ['budget-fund-claims', ws.workspaceId, today], queryFn: () => budgetFundClaims(database, ws, today) });
+}
+
+/** A bill's fund, whichever holds it: its own, or — one fund per cost — the budget copied from it. */
+export interface BillFund {
+  billId: string;
+  accountId: string;
+  accountName: string;
+  currency: string;
+  /** This month's figure. */
+  monthlyMinor: number;
+  /** Whose: the bill's own (History, Put in extra), or its budget's. */
+  kind: 'bill' | 'budget';
+}
+
+/** Every bill's fund, the bill's own or its budget's (one fund per cost), for Pay, Pay several and the Repeating hero. */
+export function useBillFunds(today: string): BillFund[] {
+  const own = useSinkingFunds(today).data ?? [];
+  const claims = useBudgetFundClaims(today).data ?? [];
+  const names = useAccountNames();
+  const out: BillFund[] = own.map((fund) => ({ billId: fund.billId, accountId: fund.accountId, accountName: fund.accountName, currency: fund.currency, monthlyMinor: fund.monthlyMinor, kind: 'bill' }));
+  for (const claim of claims) {
+    if (!claim.billId || out.some((fund) => fund.billId === claim.billId)) continue;
+    out.push({ billId: claim.billId, accountId: claim.accountId, accountName: names(claim.accountId), currency: claim.currency, monthlyMinor: claim.monthlyMinor, kind: 'budget' });
+  }
+  return out;
+}
+
+function useAccountNames(): (id: string) => string {
+  const accounts = useAccounts().data ?? [];
+  return (id) => accounts.find((account) => account.id === id)?.name ?? 'Another account';
 }
 
 /** The purchases that could settle one month of a bill (see `billLinkCandidates`). */

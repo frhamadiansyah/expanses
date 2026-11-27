@@ -10,6 +10,6 @@ export function withAmounts(
 ): BudgetRow {
   const unit = row.frequency === 'monthly' || row.share ? null : { frequency: row.frequency, amountAsSetMinor: row.amountAsSetMinor, everyWeeks: row.everyWeeks && row.everyWeeks > 1 ? row.everyWeeks : null, startsOn: row.startsOn };
   const one = amountOfLegacy({ amountMinor: row.share ? row.planMinor : row.amountAsSetMinor, unit, share: row.share });
-  const amounts = row.amounts ?? [{ ...one, id: row.id, copiedFromTemplateId: null, monthMinor: row.planMinor, fund: null, fundRead: null }];
+  const amounts = row.amounts ?? [{ ...one, id: row.id, copiedFromTemplateId: null, monthMinor: row.planMinor, fund: null, fundPins: {}, fundRead: null }];
   return { ...row, amounts, averageMinor: row.averageMinor ?? amountsAverageMinor(amounts), setAsideMinor: row.setAsideMinor ?? 0, fundPaidMinor: row.fundPaidMinor ?? 0 };
 }

@@ -125,4 +125,43 @@ describe('the automatic pot with sinking funds (owner, 27 Nov 2026)', () => {
     // January: the club's fund pays its payment, so its spending is not the pot's.
     expect(january.fundCategoryIds).toEqual([club]);
   });
+
+  it('a bill in a category whose budget fund pays this month is not taken off again, up to what the fund holds', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-27T12:00:00'));
+    current = await setupDb();
+    const { database } = current;
+    const ws = inBook(current.ws, (await personalBook(database, current.ws)).id);
+    const savings = (await createAccount(database, ws, { name: 'Tabungan Contoh', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 10_000_000, openedOn: '2026-01-01' })).id;
+    const bank = (await createAccount(database, ws, { name: 'Bank Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 5_000_000, openedOn: '2026-01-01' })).id;
+    const club = (await createAccount(database, ws, { name: 'After school club', kind: 'expense', subtype: 'category', currency: null })).id;
+    await saveBudgetAmounts(database, ws, { categoryAccountId: club, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', fund: { accountId: savings } }] }, '2026-11-27');
+    // An ordinary bill of its own in the same category, 1.800.000 on 8 January: the fund holds 1.500.000 of it then.
+    await saveExpenseTemplate(database, ws, { name: 'Club fee', categoryAccountId: club, moneyAccountId: bank, amountMinor: 1_800_000, dayOfMonth: 8, repeat: 'months', repeatMonth: 1, repeatEvery: 6 });
+    await saveExpectedIncome(database, ws, 8_000_000);
+    vi.setSystemTime(new Date('2027-01-04T12:00:00'));
+    const january = await paydayPotFor(database, ws, { day: 1, weekend: 'before', today: '2027-01-04' });
+    expect(january.bills.map((bill) => [bill.name, bill.minor])).toEqual([
+      ['After school club · set aside', 750_000],
+      ['Club fee', 300_000],
+    ]);
+    expect(january.billsMinor).toBe(1_050_000);
+  });
+
+  it('a funded bill due this period is taken off for what its fund does not cover: its account is short', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-10T12:00:00'));
+    current = await setupDb();
+    const { database } = current;
+    const ws = inBook(current.ws, (await personalBook(database, current.ws)).id);
+    const all = await listAccounts(database, ws);
+    const savings = (await createAccount(database, ws, { name: 'Tabungan Contoh', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 700_000, openedOn: '2026-01-01' })).id;
+    const bank = (await createAccount(database, ws, { name: 'Bank Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 5_000_000, openedOn: '2026-01-01' })).id;
+    await saveExpenseTemplate(database, ws, { name: 'Car tax', categoryAccountId: all.find((a) => a.systemKey === 'utilities.internet_provider')!.id, moneyAccountId: bank, amountMinor: 1_200_000, dayOfMonth: 5, repeat: 'yearly', repeatMonth: 12, fund: { accountId: savings } });
+    await saveExpectedIncome(database, ws, 8_000_000);
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'));
+    const december = await paydayPotFor(database, ws, { day: 1, weekend: 'before', today: '2026-12-03' });
+    // 1.200.000 saved, but the account holds 700.000: the 500.000 it is missing is still to find.
+    expect(december.bills.map((bill) => [bill.name, bill.minor])).toEqual([['Car tax · not set aside', 500_000]]);
+  });
 });

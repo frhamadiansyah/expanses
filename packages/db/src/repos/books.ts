@@ -1,3 +1,4 @@
+import { budgetFundColumnsExist } from './share-tables';
 import { amountOfLegacy, averageMonthlyMinor, type BudgetAmount, convertMinor, legacyOf, sameLegacy, isMonthStartDay, isoDate, isSupportedCurrency, monthPeriod, type MonthStartDay, periodMonthOf, uuidv7 } from '@expanses/core';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { inBook, type WorkspaceContext } from '../context';
@@ -396,6 +397,16 @@ export async function setBookBaseCurrency(database: Database, ws: WorkspaceConte
   const book = await bookOf(database, ws, bookId);
   const today = isoDate();
   if (book.baseCurrency === currency) return { rate: 1, onDate: today };
+  // A budget's sinking fund marks money in an account of the workspace's money (0140): never compared across two.
+  if (await budgetFundColumnsExist(database.db)) {
+    const [held] = await database.db.values<[string]>(sql`
+      SELECT c.name FROM budget_amounts a JOIN budgets b ON b.id = a.budget_id JOIN accounts c ON c.id = b.category_account_id
+      JOIN book_categories bc ON bc.category_account_id = b.category_account_id AND bc.book_id = ${bookId}
+      LEFT JOIN accounts f ON f.id = a.fund_account_id
+      WHERE a.fund_account_id IS NOT NULL AND a.fund_started_month IS NOT NULL AND coalesce(f.currency, ${ws.baseCurrency}) <> ${currency}
+      ORDER BY c.name LIMIT 1`);
+    if (held) throw new BookError('FUND_CURRENCY', `${held[0]} has a sinking fund in ${book.baseCurrency}: set it to None, or to an account in ${currency}, first`);
+  }
   const found = await findRate(database, book.baseCurrency, currency, today);
   if (!found) throw new BookError('NO_RATE', `No ${book.baseCurrency}→${currency} rate yet. Record one first.`);
   // Through convertMinor, so a currency with a different number of minor units lands on a whole figure.
