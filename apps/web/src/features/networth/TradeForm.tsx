@@ -231,7 +231,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
         )}
         <TradeHoldingRow glyph={glyph} name={holding?.name ?? ''} />
         {draft.kind !== 'income' && (
-          <TradeUnitsRow label={unitLabel} value={draft.units} onChange={(units) => change({ units })} placeholder={holding?.byMoney ? 'Optional' : 'How many'} />
+          <TradeUnitsRow label={unitLabel} value={draft.units} onChange={(units) => change({ units })} placeholder={holding?.byMoney ? 'Optional' : 'Quantity'} />
         )}
         {draft.kind === 'income' && <TradeTaxField label={`Tax withheld (${currency})`} value={draft.tax} onChange={(tax) => change({ tax })} />}
         <DateRow on={draft.occurredOn} onChange={(occurredOn) => change({ occurredOn })} max={today} />

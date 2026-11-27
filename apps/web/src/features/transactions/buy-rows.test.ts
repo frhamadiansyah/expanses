@@ -35,7 +35,7 @@ describe('what each Buy / sell row says', () => {
     expect(unitsRowText({ useLots: false, lotSize: null, unitLabel: 'Grams' })).toEqual({
       label: 'Grams',
       caption: 'Grams',
-      placeholder: 'How many',
+      placeholder: 'Quantity',
     });
     const lots = unitsRowText({ useLots: true, lotSize: 100, unitLabel: 'Shares' });
     expect(lots.label).toBe('Lots');

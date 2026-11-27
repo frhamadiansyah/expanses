@@ -57,7 +57,7 @@ export function TradeUnitsRow({
   caption,
   value,
   onChange,
-  placeholder = 'How many',
+  placeholder = 'Quantity',
   pill,
   invalid,
   onFocus,
