@@ -10,7 +10,7 @@ import { ErrorBox } from '../../ui';
 import { type CornerAction, InsetGroup, InsetRow, PickerRow, PushedTitle, ReadOnlyRow, SCREEN, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { CurrencySheet } from '../transactions/CurrencySheet';
 import { Sheet } from '../../app/Sheet';
-import { useOwnTarget } from '../calculators/emergency-fields';
+import { CalculatorButton, useOwnTarget } from '../calculators/emergency-fields';
 import { Calculator, calculatorKindOf } from './Calculator';
 import { assumptionsSummary, canSaveGoal, editBaseOf, emergencyWorkingAfter, frozenPayments, keepsCalculatorWorking, onlyPaymentName, setAsideSummary } from './goal-form-model';
 import { applyTagChanges, fundingSummary, tagChanges, taggedIds } from './goal-tags';
@@ -178,7 +178,7 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
   // One payment is the goal itself, so it is saved under the goal's name; with several, each keeps the name it was given.
   const single = stages.length === 1;
   const named = stages.map((stage) => (single ? { ...stage, name: onlyPaymentName(name, stage.name, goal?.name) } : stage));
-  // A figure more than its account can hold waits, as the Set aside sheet's Save does.
+  // A figure more than its account can hold waits, as the Reserve sheet's Save does.
   // A saved goal waits for its working and its plan: a save before them would let a working go unseen (16a).
   const canSave = !busy && canSaveGoal(name, named) && !setAside.over && (!goal || (calculators.isSuccess && plansNow.isSuccess));
   const setAsideEntries = setAside.entries;
@@ -206,7 +206,7 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
   }
 
   async function remove() {
-    if (!goal || !window.confirm(`Delete "${goal.name}"? Money set aside goes back to its accounts and tagged purchases are untagged. The goal and its history are removed.`)) return;
+    if (!goal || !window.confirm(`Delete "${goal.name}"? Reserved money goes back to its accounts and tagged purchases are untagged. The goal and its history are removed.`)) return;
     try {
       await deleteGoal(database, ws, goal.id);
       await invalidate();
@@ -363,6 +363,11 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
   }
 
   const save: CornerAction = { key: 'save', label: 'Save goal', glyph: <Check size={22} aria-hidden />, run: () => void submit(), disabled: !canSave };
+  // The goal's Calculator, behind the icon at the end of its target row (16b a): for the goals whose amount is worked
+  // out rather than typed, once saved, in the base currency — as the Calculator row it replaces.
+  const openCalculator = goal && calculatorKindOf(kind) && goal.currency === ws.baseCurrency && currency === ws.baseCurrency ? () => setWorking(true) : undefined;
+  // An emergency fund is one standing level: it has no second payment (15b).
+  const addPayment = kind === 'emergency' ? [] : [<InsetRow key="add" label="Add a payment" title={<span className="text-[var(--ph-tint)]">＋ Add a payment</span>} chevron={false} onClick={() => setPaymentOpen('new')} />];
 
   return (
     <div className={SCREEN} data-testid="goal-form">
@@ -382,39 +387,37 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
             <TextRow key="name" label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Goal name" required />,
             ...(single
               ? [
-                  emergencyWorking ? (
-                    <TextRow
-                      key="amount"
-                      label="Months of outgoings"
-                      value={ownTarget.minor === undefined ? monthsText : 'not used'}
-                      onChange={(e) => setMonthsEdited(e.target.value)}
-                      disabled={ownTarget.minor !== undefined}
-                      className={ownTarget.minor !== undefined ? 'opacity-40' : undefined}
-                      inputMode="numeric"
-                      placeholder="Months"
-                    />
-                  ) : stages[0]!.usesMonths ? (
-                    <TextRow
-                      key="amount"
-                      label="Months of outgoings"
-                      value={stages[0]!.months}
-                      onChange={(e) => setStage(0, { months: e.target.value })}
-                      inputMode="numeric"
-                      placeholder="Months"
-                    />
-                  ) : (
-                    <CostRow key="amount" stage={stages[0]!} currency={currency} funded={funded} onAmount={(amount) => setStage(0, { amount })} onCurrency={setCurrency} />
-                  ),
-                  ...(emergencyWorking ? [ownTarget.row("target")] : []),
+                  // Months are not asked while the target is the goal's own, typed or from the Calculator (15e).
+                  ...(emergencyWorking
+                    ? ownTarget.minor === undefined
+                      ? [<TextRow key="amount" label="Months of outgoings" value={monthsText} onChange={(e) => setMonthsEdited(e.target.value)} inputMode="numeric" placeholder="Months" />]
+                      : []
+                    : [
+                        stages[0]!.usesMonths ? (
+                          <TextRow
+                            key="amount"
+                            label="Months of outgoings"
+                            value={stages[0]!.months}
+                            onChange={(e) => setStage(0, { months: e.target.value })}
+                            inputMode="numeric"
+                            placeholder="Months"
+                            // No target row to carry the Calculator: the months stand in for it.
+                            trailing={openCalculator ? <CalculatorButton onOpen={openCalculator} /> : undefined}
+                          />
+                        ) : (
+                          <CostRow key="amount" stage={stages[0]!} currency={currency} funded={funded} onAmount={(amount) => setStage(0, { amount })} onCurrency={setCurrency} onCalculator={openCalculator} />
+                        ),
+                      ]),
+                  ...(emergencyWorking ? [ownTarget.row('target', openCalculator)] : []),
                   <TextRow key="due" label="Due by" type="date" value={stages[0]!.dueOn} onChange={(e) => setStage(0, { dueOn: e.target.value })} />,
-                  <InsetRow key="add" label="Add a payment" title={<span className="text-[var(--ph-tint)]">＋ Add a payment</span>} chevron={false} onClick={() => setPaymentOpen('new')} />,
+                  ...addPayment,
                 ]
               : []),
           ]}
         </InsetGroup>
 
         {!single && (
-          <InsetGroup header="Payments" info="Add a payment for each one the scheme asks for.">
+          <InsetGroup header="Payments" info="Add a payment for each one the scheme asks for." trailing={openCalculator ? <CalculatorButton onOpen={openCalculator} /> : undefined}>
             {[
               ...stages.map((stage, index) => (
                 <InsetRow
@@ -436,7 +439,7 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
                   onClick={() => setPaymentOpen(index)}
                 />
               )),
-              <InsetRow key="add" label="Add a payment" title={<span className="text-[var(--ph-tint)]">＋ Add a payment</span>} chevron={false} onClick={() => setPaymentOpen('new')} />,
+              ...addPayment,
             ]}
           </InsetGroup>
         )}
@@ -490,17 +493,6 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
           </InsetGroup>
         )}
 
-        {/* For the goals whose amount is worked out rather than typed: the working is part of editing them. */}
-        {goal && calculatorKindOf(kind) && goal.currency === ws.baseCurrency && currency === ws.baseCurrency && (
-          <InsetGroup>
-            <InsetRow
-              label="Calculator"
-              title="Calculator"
-              action
-              onClick={() => setWorking(true)}
-            />
-          </InsetGroup>
-        )}
       </form>
 
       {paymentOpen !== null && (
@@ -534,7 +526,7 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
           </InsetGroup>
         </Sheet>
       )}
-      {fundingOpen && <FundingSheet goalId={goalIdNow} setAside={setAside} tags={tags} onClose={() => setFundingOpen(false)} />}
+      {fundingOpen && <FundingSheet goalId={goalIdNow} goalName={name} setAside={setAside} tags={tags} onClose={() => setFundingOpen(false)} />}
       {pickingCurrency && <CurrencySheet value={currency} accountCurrency={currency} baseCurrency={ws.baseCurrency} onPick={setCurrency} onClose={() => setPickingCurrency(false)} />}
     </div>
   );

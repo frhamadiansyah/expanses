@@ -1,6 +1,6 @@
 import { EMERGENCY_RETURN_BPS, emergencyTargetMinor, groupedMajorString, groupTypedAmount, HOUSEHOLDS, type Household, INCOME_STABILITIES, type IncomeStability, parseGroupedMajor, savingPlanFor } from '@expanses/core';
 import type { EmergencyInputs } from '@expanses/db';
-import { RotateCcw } from 'lucide-react';
+import { Calculator as CalculatorIcon, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useApp } from '../../app/context';
 import { type GroupChild, InsetGroup, SelectRow, TextRow } from '../../ui/native';
@@ -43,20 +43,51 @@ export function useOwnTarget(calculatedMinor: number | null, savedMinor?: number
   const shown = typed ?? (calculatedMinor ? groupedMajorString(calculatedMinor, ws.baseCurrency) : '');
   const typedMinor = typed === null ? 0 : read(typed);
   const minor = typedMinor > 0 && typedMinor !== calculatedMinor ? typedMinor : undefined;
-  const row = (key?: string) => (
+  const row = (key?: string, onCalculator?: () => void) => (
     <TargetAmountRow
       key={key}
       value={shown}
       differs={minor !== undefined}
       onChange={(value) => setTyped(groupTypedAmount(value, ws.baseCurrency, shown))}
       onReset={() => setTyped(null)}
+      onCalculator={onCalculator}
     />
   );
   return { minor, row, reset: () => setTyped(null), typed: typed !== null };
 }
 
-/** The Target amount row, the same on the calculators and in Edit goal; the reset icon shows only while the figure differs from the calculated one. */
-export function TargetAmountRow({ value, differs, onChange, onReset, position }: GroupChild & { value: string; differs: boolean; onChange: (value: string) => void; onReset: () => void }) {
+/**
+ * The thin calculator icon at the right end of a goal's target row (owner, 28 Nov, 16b a): a tap on the figure types,
+ * a tap on the icon opens the goal's Calculator. 20px in a 44pt target that reaches past the row's padding, so the row
+ * keeps its height.
+ */
+export function CalculatorButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Calculator"
+      title="Calculator"
+      onClick={onOpen}
+      data-testid="goal-calculator"
+      className="ph-focus ph-tap -my-[11px] -mr-[12px] flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded text-[var(--ph-tint)]"
+    >
+      <CalculatorIcon size={20} strokeWidth={1.5} aria-hidden />
+    </button>
+  );
+}
+
+/**
+ * The Target amount row, the same on the calculators and in Edit goal; the reset icon shows only while the figure
+ * differs from the calculated one, and Edit goal adds the Calculator icon after it.
+ */
+export function TargetAmountRow({
+  value,
+  differs,
+  onChange,
+  onReset,
+  onCalculator,
+  position,
+}: GroupChild & { value: string; differs: boolean; onChange: (value: string) => void; onReset: () => void; onCalculator?: () => void }) {
   const { ws } = useApp();
   return (
     <TextRow
@@ -69,10 +100,15 @@ export function TargetAmountRow({ value, differs, onChange, onReset, position }:
       inputMode="decimal"
       placeholder="Amount"
       trailing={
-        differs ? (
-          <button type="button" aria-label="Use the calculated amount" title="Use the calculated amount" onClick={onReset} className="ph-focus -mr-[4px] shrink-0 rounded p-[4px] text-[var(--ph-ink-3)]">
-            <RotateCcw size={16} aria-hidden />
-          </button>
+        differs || onCalculator ? (
+          <>
+            {differs && (
+              <button type="button" aria-label="Use the calculated amount" title="Use the calculated amount" onClick={onReset} className="ph-focus -mr-[4px] shrink-0 rounded p-[4px] text-[var(--ph-ink-3)]">
+                <RotateCcw size={16} aria-hidden />
+              </button>
+            )}
+            {onCalculator && <CalculatorButton onOpen={onCalculator} />}
+          </>
         ) : undefined
       }
     />

@@ -14,7 +14,7 @@ describe('history lines', () => {
     expect(historyTitle(entry({ kind: 'shared', memberName: 'Rina' }))).toBe('Shared with Rina');
     expect(historyTitle(entry({ kind: 'ended', memberName: 'Rina' }))).toBe('Sharing with Rina ended');
     expect(historyTitle(entry({ kind: 'ended' }))).toBe('Sharing ended');
-    expect(historyTitle(entry({ kind: 'set-aside' }))).toBe('Set aside');
+    expect(historyTitle(entry({ kind: 'set-aside' }))).toBe('Reserved');
   });
   it('keeps every title impersonal', () => {
     const kinds: GoalHistoryEntry['kind'][] = ['set-aside', 'taken-back', 'borrowed', 'spent', 'moved', 'reached', 'shared', 'stopped', 'left', 'unshared', 'ended'];

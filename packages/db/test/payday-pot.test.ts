@@ -112,12 +112,12 @@ describe('the automatic pot with sinking funds (owner, 27 Nov 2026)', () => {
     vi.setSystemTime(new Date('2026-11-15T12:00:00'));
     const november = await paydayPotFor(database, ws, { day: 1, weekend: 'before', today: '2026-11-15' });
     // November: the bill's fund sets aside 600.000; the club's has not begun.
-    expect(november.bills.map((bill) => [bill.name, bill.minor])).toEqual([['Car tax · set aside', 600_000]]);
+    expect(november.bills.map((bill) => [bill.name, bill.minor])).toEqual([['Car tax · reserved', 600_000]]);
 
     vi.setSystemTime(new Date('2026-12-03T12:00:00'));
     const december = await paydayPotFor(database, ws, { day: 1, weekend: 'before', today: '2026-12-03' });
     // Car tax is due in this period but its fund pays it: not taken off whole. The club's 750.000 is.
-    expect(december.bills.map((bill) => [bill.name, bill.minor])).toEqual([['After school club · set aside', 750_000]]);
+    expect(december.bills.map((bill) => [bill.name, bill.minor])).toEqual([['After school club · reserved', 750_000]]);
     expect(december).toMatchObject({ billsMinor: 750_000, potMinor: 8_000_000 - 750_000, fundCategoryIds: [] });
 
     vi.setSystemTime(new Date('2027-01-04T12:00:00'));
@@ -142,7 +142,7 @@ describe('the automatic pot with sinking funds (owner, 27 Nov 2026)', () => {
     vi.setSystemTime(new Date('2027-01-04T12:00:00'));
     const january = await paydayPotFor(database, ws, { day: 1, weekend: 'before', today: '2027-01-04' });
     expect(january.bills.map((bill) => [bill.name, bill.minor])).toEqual([
-      ['After school club · set aside', 750_000],
+      ['After school club · reserved', 750_000],
       ['Club fee', 300_000],
     ]);
     expect(january.billsMinor).toBe(1_050_000);
@@ -162,6 +162,6 @@ describe('the automatic pot with sinking funds (owner, 27 Nov 2026)', () => {
     vi.setSystemTime(new Date('2026-12-03T12:00:00'));
     const december = await paydayPotFor(database, ws, { day: 1, weekend: 'before', today: '2026-12-03' });
     // 1.200.000 saved, but the account holds 700.000: the 500.000 it is missing is still to find.
-    expect(december.bills.map((bill) => [bill.name, bill.minor])).toEqual([['Car tax · not set aside', 500_000]]);
+    expect(december.bills.map((bill) => [bill.name, bill.minor])).toEqual([['Car tax · not reserved', 500_000]]);
   });
 });

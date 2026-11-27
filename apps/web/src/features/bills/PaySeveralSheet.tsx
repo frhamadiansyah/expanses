@@ -222,7 +222,7 @@ export function PaySeveralSheet({
       if (asOne && overrideAccount) {
         // One transaction takes one answer: the paying account's. A fund's account answering too has no part to go on.
         if (payers.some((payer) => payer !== overrideAccount.id && answers[payer]?.choice)) {
-          setError('One payment takes money set aside from the Payment method only. Switch off One payment to pay these one by one.');
+          setError('One payment takes reserved money from the Payment method only. Switch off One payment to pay these one by one.');
           return;
         }
         const ids = await recordBillsAsOnePayment(database, ws, {

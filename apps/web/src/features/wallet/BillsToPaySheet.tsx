@@ -12,7 +12,7 @@ export const BILLS_TO_PAY_FOOTER =
 
 /** The line under a bill's name: the day it is due, "about" when its amount varies, and what its fund already set aside. */
 export function billToPaySubtitle(bill: BillToPay): string {
-  return [dayMonth(bill.payBy), bill.about ? 'about' : null, bill.setAsideMinor > 0 ? `${formatMinor(bill.setAsideMinor, bill.currency)} set aside` : null].filter(Boolean).join(' · ');
+  return [dayMonth(bill.payBy), bill.about ? 'about' : null, bill.setAsideMinor > 0 ? `${formatMinor(bill.setAsideMinor, bill.currency)} reserved` : null].filter(Boolean).join(' · ');
 }
 
 /**

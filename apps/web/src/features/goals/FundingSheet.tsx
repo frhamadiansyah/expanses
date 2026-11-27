@@ -1,6 +1,6 @@
 import { formatMinor, formatUnits } from '@expanses/core';
 import type { TradeRow } from '@expanses/db';
-import { X } from 'lucide-react';
+import { Plus, Tag, X } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
@@ -9,7 +9,7 @@ import { type GroupChild, InsetGroup, InsetRow, SearchPill, SegmentedControl, Se
 import { useAssetProfiles, useTrades } from '../networth/queries';
 import { longDay } from './goal-cards';
 import { useGoals } from './queries';
-import { SetAsideGroup, type SetAsideState } from './SetAside';
+import { AccountGlyph, FormReserveSheet, type SetAsideState } from './SetAside';
 import { allTicked, askAboutMoves, freeFirst, toggleAll, toggleOne } from './tag-selection';
 
 /** What the Funding sheet keeps while the goal form is open: the buys tagged to the goal, changed only when ✓ saves the goal. */
@@ -259,25 +259,66 @@ export function TagPurchaseSheet({ goalId, tagged, onPickMany, savedLater = fals
 }
 
 /**
- * Funding: everything that counts toward the goal, in one sheet. Cash and cash equivalents are the accounts money is set
- * aside in; Bonds, shares and funds are the purchases tagged to the goal. Nothing is written until the goal itself is
- * saved with ✓, so the sheet's own ✓ only puts the sheet away.
+ * Funding: everything that counts toward the goal, in two boxes (owner, 28 Nov, 18). Cash and cash equivalents lists
+ * the accounts money is reserved in, each opening the Reserve sheet on its figure, then "Reserve" for the whole sheet;
+ * Bonds, shares and funds lists the purchases tagged to the goal, then "Tag a purchase". Nothing is written until the
+ * goal itself is saved with ✓, so the sheet's own ✓ only puts the sheet away.
  */
-export function FundingSheet({ goalId, setAside, tags, onClose }: { goalId: string | undefined; setAside: SetAsideState; tags: TagState; onClose: () => void }) {
+export function FundingSheet({ goalId, goalName, setAside, tags, onClose }: { goalId: string | undefined; goalName: string; setAside: SetAsideState; tags: TagState; onClose: () => void }) {
   const trades = useTrades().data ?? [];
+  const accounts = useAccounts().data ?? [];
   const [tagging, setTagging] = useState(false);
+  // The Reserve sheet, open on one account's figure or on none ('all').
+  const [reserving, setReserving] = useState<string | 'all' | null>(null);
   const rows = tags.ids.map((id) => trades.find((trade) => trade.id === id)).filter((trade): trade is TradeRow => !!trade);
+  const nameOf = (account: { name: string; parentId: string | null; currency: string | null }) => {
+    const parent = account.parentId ? accounts.find((row) => row.id === account.parentId) : undefined;
+    return parent ? `${parent.name} · ${setAside.currencyOf(account)}` : account.name;
+  };
+  const reserved = setAside.eligible.filter((account) => setAside.amountOf(account) > 0);
   return (
     <>
       <Sheet title="Funding" onClose={onClose} grouped confirm={{ label: 'Done', disabled: setAside.over, run: onClose }}>
-        <SetAsideGroup state={setAside} inHeader="Cash and cash equivalents" />
+        <InsetGroup header="Cash and cash equivalents">
+          {[
+            ...reserved.map((account) => (
+              <InsetRow
+                key={account.id}
+                testId="funding-reserved-row"
+                icon={<AccountGlyph subtype={account.subtype} />}
+                title={nameOf(account)}
+                value={formatMinor(setAside.amountOf(account), setAside.currencyOf(account))}
+                valueTone={setAside.overOf(account) ? 'warn' : 'ink'}
+                onClick={() => setReserving(account.id)}
+              />
+            )),
+            <InsetRow
+              key="reserve"
+              testId="funding-reserve-row"
+              label="Reserve"
+              icon={<Plus size={16} aria-hidden className="text-[var(--ph-tint)]" />}
+              title={<span className="text-[var(--ph-tint)]">Reserve</span>}
+              chevron={false}
+              onClick={() => setReserving('all')}
+            />,
+          ]}
+        </InsetGroup>
         <InsetGroup header="Bonds, shares and funds">
           {[
             ...rows.map((trade) => <TaggedRow key={trade.id} trade={trade} onRemove={() => tags.remove(trade.id)} />),
-            <InsetRow key="tag" label="Tag a purchase" title="＋ Tag a purchase" action onClick={() => setTagging(true)} />,
+            <InsetRow
+              key="tag"
+              testId="funding-tag-row"
+              label="Tag a purchase"
+              icon={<Tag size={16} aria-hidden className="text-[var(--ph-tint)]" />}
+              title={<span className="text-[var(--ph-tint)]">Tag a purchase</span>}
+              chevron={false}
+              onClick={() => setTagging(true)}
+            />,
           ]}
         </InsetGroup>
       </Sheet>
+      {reserving !== null && <FormReserveSheet state={setAside} goalName={goalName} focusId={reserving === 'all' ? null : reserving} onClose={() => setReserving(null)} />}
       {tagging && <TagPurchaseSheet goalId={goalId} tagged={tags.ids} onPickMany={(ids) => ids.forEach(tags.add)} savedLater onClose={() => setTagging(false)} />}
     </>
   );

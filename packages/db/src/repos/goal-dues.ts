@@ -257,8 +257,8 @@ async function assertSetAsideAccountTx(tx: Db, ws: WorkspaceContext, accountId: 
     .from(accounts)
     .where(and(eq(accounts.id, accountId), eq(accounts.workspaceId, ws.workspaceId)));
   if (!account) throw new GoalDueError('Account not found in this workspace');
-  if (!MONEY_SUBTYPES.includes(account.subtype)) throw new GoalDueError('Only accounts that hold money can be set aside');
-  if (await isPocketParentTx(tx, ws, accountId)) throw new GoalDueError('That account holds no money of its own. Set aside on one of its pockets.');
+  if (!MONEY_SUBTYPES.includes(account.subtype)) throw new GoalDueError('Only accounts that hold money can hold a reserve');
+  if (await isPocketParentTx(tx, ws, accountId)) throw new GoalDueError('That account holds no money of its own. Reserve on one of its pockets.');
 }
 
 async function assertAccountTx(tx: Db, ws: WorkspaceContext, accountId: string): Promise<void> {
@@ -514,7 +514,7 @@ export async function changeGoalMonthAmount(database: Database, ws: WorkspaceCon
   assertAmount(amountMinor);
   return database.transaction(async (tx) => {
     const record = (await recordsOfTx(tx, ws, goalId)).find((row) => row.month === month);
-    if (!record || record.state !== 'done') throw new GoalDueError(`Nothing was set aside for ${monthName(month, 'long')}`);
+    if (!record || record.state !== 'done') throw new GoalDueError(`Nothing was reserved for ${monthName(month, 'long')}`);
     if (record.mode !== 'set_aside' || !record.accountId) throw new GoalDueError('A transfer is changed on the transfer itself');
     const old = record.amountMinor ?? 0;
     const delta = amountMinor - old;

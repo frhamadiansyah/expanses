@@ -38,7 +38,7 @@ export async function fundedByOneTap(page: Page) {
 
   let hajj = await goalCard(page, 'Hajj 2031');
   const goal = page.url();
-  const sheet = page.getByRole('dialog', { name: 'Set aside' });
+  const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
   // No header over the list: what each row holds is on the row (owner, 28 Nov).
   await expect(hajj.getByRole('heading', { name: 'Funded by' })).toHaveCount(0);
   await expect(hajj.getByTestId('row-detail')).toHaveCount(0);
@@ -77,7 +77,7 @@ export async function fundedByOneTap(page: Page) {
 
   // The round Set aside still opens the sheet, full height.
   hajj = await goalCard(page, 'Hajj 2031');
-  await hajj.getByRole('button', { name: 'Set aside', exact: true }).click();
+  await hajj.getByRole('button', { name: 'Reserve', exact: true }).click();
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('textbox').and(page.locator(':focus'))).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Close' }).click();

@@ -58,8 +58,8 @@ export function alreadySetAside(o: { amountMinor: number | null; freeMinor: numb
   return moved > 0 ? moved : null;
 }
 
-/** "Rp 500.000 of this was already set aside for Umrah." */
-export const alreadySetAsideText = (amountText: string, goalName: string) => `${amountText} of this was already set aside for ${goalName}.`;
+/** "Rp 500.000 of this was already reserved for Umrah." */
+export const alreadySetAsideText = (amountText: string, goalName: string) => `${amountText} of this was already reserved for ${goalName}.`;
 
 /** Offline, with no rate stored for a goal's own currency: what a Transfer month says. */
 export const noRateText = (currency: string) => `No rate for ${currency} yet: connect to the internet once, or record the transfer from Add.`;
@@ -71,20 +71,20 @@ export function toDefault(accounts: readonly { id: string; subtype: string }[], 
 }
 
 /**
- * The Monthly sheet's footer under the Due group: "Comes due on the 25th, like a bill. Set aside keeps the money in
+ * The Monthly sheet's footer under the Due group: "Comes due on the 25th, like a bill. Reserve keeps the money in
  * BCA Tahapan, promised to Hajj; Transfer moves it to another account." A Transfer goal names its two accounts.
  */
 export function monthlyFooter(o: { day: number; mode: GoalDueMode; goalName: string; inName: string | null; toName: string | null }): string {
   const head = `Comes due on ${theDay(o.day)}, like a bill.`;
-  const keeps = o.inName ? `Set aside keeps the money in ${o.inName}, promised to ${o.goalName}` : `Set aside keeps the money in its account, promised to ${o.goalName}`;
+  const keeps = o.inName ? `Reserve keeps the money in ${o.inName}, promised to ${o.goalName}` : `Reserve keeps the money in its account, promised to ${o.goalName}`;
   const moves = o.mode === 'transfer' && o.toName ? `Transfer moves it to ${o.toName}` : 'Transfer moves it to another account';
   return `${head} ${keeps}; ${moves}.`;
 }
 
-/** The goal page's Monthly row, under its name: "Due on the 25th · Set aside in BCA Tahapan". Null while off. */
+/** The goal page's Monthly row, under its name: "Due on the 25th · Reserve in BCA Tahapan". Null while off. */
 export function monthlySubtitle(settings: GoalDueSettings | null, nameOf: (accountId: string | null) => string): string | null {
   if (!settings?.active) return null;
-  const how = settings.mode === 'transfer' ? `Transfer to ${nameOf(settings.toAccountId)}` : `Set aside in ${nameOf(settings.accountId)}`;
+  const how = settings.mode === 'transfer' ? `Transfer to ${nameOf(settings.toAccountId)}` : `Reserve in ${nameOf(settings.accountId)}`;
   return `Due on ${theDay(settings.day)} · ${how}`;
 }
 
@@ -94,12 +94,12 @@ export const dueTitle = (goalName: string, month: string) => `${goalName} · ${m
 /** The light Undo bar after a tap on a month. */
 export function dueToast(kind: 'set_aside' | 'transfer' | 'skipped', goalName: string, month: string): string {
   if (kind === 'skipped') return `Skipped ${dueTitle(goalName, month)}`;
-  return `${kind === 'transfer' ? 'Transferred' : 'Set aside'} for ${dueTitle(goalName, month)}`;
+  return `${kind === 'transfer' ? 'Transferred' : 'Reserved'} for ${dueTitle(goalName, month)}`;
 }
 
 /** What the month's sheet says under its rows. */
 export function dueSheetFooter(o: { mode: GoalDueMode; amountText: string; goalName: string; fromName: string; toName: string }): string {
-  if (o.mode === 'set_aside') return `Nothing leaves the account: ${o.amountText} moves from Free to spend to Set aside for ${o.goalName}.`;
+  if (o.mode === 'set_aside') return `Nothing leaves the account: ${o.amountText} moves from Free to spend to Reserved for ${o.goalName}.`;
   return `${o.amountText} moves from ${o.fromName} to ${o.toName}, for ${o.goalName}.`;
 }
 
@@ -120,9 +120,9 @@ export interface GoalDueLine {
   /** "25 Nov · Rp 2.000.000". */
   subtitle: string;
   /** The button an open month has: what the goal does. Null once done or skipped. */
-  action: 'Set aside' | 'Transfer' | null;
+  action: 'Reserve' | 'Transfer' | null;
   /** What a done or skipped month says in the button's place. */
-  status: '✓ Set aside' | '✓ Transferred' | 'Skipped' | null;
+  status: '✓ Reserved' | '✓ Transferred' | 'Skipped' | null;
 }
 
 /**
@@ -144,8 +144,8 @@ export function goalsThisMonth(dues: readonly GoalDue[], goals: readonly GoalLin
       currency: goal.currency,
       month: current,
       subtitle: `${dayMonth(current.dueOn)} · ${formatMinor(current.amountMinor, goal.currency)}`,
-      action: current.state === 'open' ? (current.mode === 'transfer' ? 'Transfer' : 'Set aside') : null,
-      status: current.state === 'skipped' ? 'Skipped' : current.state === 'done' ? (current.mode === 'transfer' ? '✓ Transferred' : '✓ Set aside') : null,
+      action: current.state === 'open' ? (current.mode === 'transfer' ? 'Transfer' : 'Reserve') : null,
+      status: current.state === 'skipped' ? 'Skipped' : current.state === 'done' ? (current.mode === 'transfer' ? '✓ Transferred' : '✓ Reserved') : null,
     });
   }
   const totals: { currency: string; amountMinor: number }[] = [];
@@ -162,7 +162,7 @@ export interface MonthHistoryLine {
   month: GoalDueMonth;
   /** "November", or "November 2025" for a month of another year. */
   title: string;
-  /** "Set aside 25 Nov · BCA Tahapan", "Transferred 1 Nov · Tabungan", "Skipped" or "Open". */
+  /** "Reserved 25 Nov · BCA Tahapan", "Transferred 1 Nov · Tabungan", "Skipped" or "Open". */
   subtitle: string;
   /** The amount, or "—" for a skipped month. */
   value: string;
@@ -180,7 +180,7 @@ export function monthHistory(months: readonly GoalDueMonth[], currency: string, 
           ? 'Open'
           : month.mode === 'transfer'
             ? `Transferred ${day} · ${nameOf(month.toAccountId)}`
-            : `Set aside ${day} · ${nameOf(month.accountId)}`;
+            : `Reserved ${day} · ${nameOf(month.accountId)}`;
     return { month, title, subtitle, value: month.state === 'skipped' ? '—' : formatMinor(month.amountMinor, currency) };
   });
 }

@@ -94,18 +94,28 @@ export async function addGoal(page: Page, name: string, amount: string, dueOn = 
  * money is listed already: the ones in the goal, then the ones that can add with what each has free.
  */
 export async function addSetAsideRow(page: Page, account: string) {
-  const sheet = page.getByRole('dialog', { name: 'Funding' });
-  if ((await sheet.count()) === 0) await page.getByRole('button', { name: /^Funding/ }).click();
+  const funding = page.getByRole('dialog', { name: 'Funding' });
+  const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
+  if ((await sheet.count()) === 0) {
+    if ((await funding.count()) === 0) await page.getByRole('button', { name: /^Funding/ }).click();
+    // The Funding sheet lists what is reserved; the figures are typed in the Reserve sheet its last cash row opens.
+    await funding.getByTestId('funding-reserve-row').click();
+  }
   const input = sheet.getByLabel(account, { exact: true });
   await input.click();
   await expect(input).toBeFocused();
 }
 
 /** The bar of figures offered for the line being typed in: over the keyboard on a phone, under the line on a desktop. */
-export const setAsideBar = (page: Page) => page.getByRole('listbox', { name: 'Set aside figures' }).locator('visible=true');
+export const setAsideBar = (page: Page) => page.getByRole('listbox', { name: 'Reserve figures' }).locator('visible=true');
 
 /** Puts the Funding sheet away (its figures stay on the form until Save goal). */
 export async function closeSetAsideRows(page: Page) {
+  const reserve = page.getByRole('dialog', { name: 'Reserve', exact: true });
+  if ((await reserve.count()) > 0) {
+    await reserve.getByRole('button', { name: 'Done' }).click();
+    await expect(reserve).toHaveCount(0);
+  }
   await page.getByRole('dialog', { name: 'Funding' }).getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('dialog', { name: 'Funding' })).toHaveCount(0);
 }
@@ -113,12 +123,12 @@ export async function closeSetAsideRows(page: Page) {
 /** The account's name without its currency, which the old boxes carried in brackets and a row does not. */
 export const accountOf = (box: string) => box.replace(/ \(.*\)$/, '');
 
-/** Through the goal page's round Set aside, whose sheet lists every account that can hold the goal's money, typed in place. */
+/** Through the goal page's round Reserve, whose sheet lists every account that can hold the goal's money, typed in place. */
 export async function setAside(page: Page, goal: string, box: string, amount: string) {
   const card = await goalCard(page, goal);
-  // The round button; a shared goal's Me group has a Set aside row of the same name under its accounts too.
-  await card.getByRole('button', { name: 'Set aside', exact: true }).first().click();
-  const sheet = page.getByRole('dialog', { name: 'Set aside' });
+  // The round button; a shared goal's Me group has a Reserve row of the same name under its accounts too.
+  await card.getByRole('button', { name: 'Reserve', exact: true }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
   const account = accountOf(box);
   const input = sheet.getByLabel(account, { exact: true });
   await input.clear();

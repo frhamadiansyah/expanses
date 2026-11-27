@@ -11,7 +11,7 @@ import { InsetGroup, ReadOnlyRow, SelectRow, TextRow } from '../../ui/native';
 import { useHeldRates } from '../accounts/queries';
 import { CategoryOptions } from '../cards/options';
 import { useAssetProfiles, useTrades } from '../networth/queries';
-import { type GoalEarmark, inGoalMoney, leftForGoal, lowered, monthlyAfter, monthlyPrefill, movablePurchases, moved, purchaseShare, setAsideFirst, setAsideOf, setAsideOn, STATUS_WORDS } from './goal-actions';
+import { type GoalEarmark, inGoalMoney, leftForGoal, lowered, monthlyAfter, monthlyPrefill, movablePurchases, moved, purchaseShare, setAsideFirst, setAsideOf, setAsideOn, STATUS_WORDS, spendAnswer } from './goal-actions';
 import { longDay } from './goal-cards';
 import { DueGroup, useDueForm } from './GoalDues';
 import { useGoalDue } from './queries';
@@ -65,15 +65,15 @@ function useGoalSetAsides(goalId: string, earmarks: readonly GoalEarmark[]) {
 
 /**
  * Use: the goal's money spent on what it was for — the flight, the fee. An ordinary expense from the account, and the
- * goal's set-aside there lowered by as much as it held (the ledger's own spend answer). No stage is marked paid: that
- * is Mark paid's, behind the ⋯.
+ * goal's set-aside there lowered by as much as it held: the ledger's own spend answer, given as the payment question's
+ * "Yes — this is what I saved for" gives it, so the earliest unpaid stage is marked paid (an emergency fund has none
+ * to mark; owner, 28 Nov).
  */
 export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earmarks: readonly GoalEarmark[]; onClose: () => void }) {
   const { database, ws } = useApp();
   const accounts = useAccounts().data ?? [];
   const resolveRates = useResolveRates();
   const goalId = plan.goalId;
-  const setAsides = useGoalSetAsides(goalId, earmarks);
   const payable = setAsideFirst(
     moneyHolders(accounts).filter((account) => SPENDABLE_SUBTYPES.includes(account.subtype) || setAsideOn(earmarks, goalId, account.id) > 0),
     earmarks,
@@ -82,7 +82,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
   const today = isoDate();
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [fromId, setFromId] = useState(setAsides[0]?.accountId ?? payable[0]?.id ?? '');
+  const [fromId, setFromId] = useState(setAsideOf(earmarks, goalId)[0]?.accountId ?? payable[0]?.id ?? '');
   const [categoryId, setCategoryId] = useState('');
   const [occurredOn, setOccurredOn] = useState(today);
   const [rateText, setRateText] = useState('');
@@ -98,8 +98,6 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
   const askingRate = foreign && (needsRate === currency || (heldRates.data?.missing ?? []).includes(currency));
   const typed = parsed(amount, currency);
   const promised = setAsideOn(earmarks, goalId, fromId);
-  const { takenMinor } = lowered(promised, typed);
-  const left = leftForGoal(setAsides, fromId, takenMinor);
 
   const save = () =>
     saving.run(async () => {
@@ -112,8 +110,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
         description: description.trim() || plan.goal.name,
         lines: expenseLines({ categoryAccountId: categoryId, paymentAccountId: from.id, amountMinor: typed, currency }),
         ratesToBase,
-        // Only an account holding money for the goal has a set-aside to lower; any other pays as ordinary money.
-        setAside: promised > 0 ? { accountId: from.id, goalId, intent: 'spend', overMinor: typed, stageId: null } : null,
+        setAside: spendAnswer(goalId, from.id, promised, typed),
       });
     });
 
@@ -150,9 +147,6 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
           />
         )}
       </InsetGroup>
-      <InsetGroup>
-        <ReadOnlyRow label="Left for the goal" value={figures(left, ws.baseCurrency)} />
-      </InsetGroup>
       <ErrorBox error={saving.error} />
     </Sheet>
   );
@@ -160,7 +154,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
 
 /**
  * Monthly: what goes to the goal each month by standing arrangement, and — when Due each month is on — the day it
- * comes due like a bill and what each month does: Set aside in an account, or Transfer between two. Off, the amount
+ * comes due like a bill and what each month does: Reserve in an account, or Transfer between two. Off, the amount
  * is a plan figure only, as it always was.
  */
 export function MonthlySheet({ plan, onClose }: { plan: GoalPlanRow; onClose: () => void }) {
@@ -239,7 +233,7 @@ export function TakeBackSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; 
           <SelectRow label="From" value={fromId} onChange={(e) => setFromId(e.target.value)}>
             {setAsides.map((row) => (
               <option key={row.accountId} value={row.accountId}>
-                {`${row.name} · set aside ${formatMinor(row.amountMinor, row.currency)}`}
+                {`${row.name} · reserved ${formatMinor(row.amountMinor, row.currency)}`}
               </option>
             ))}
           </SelectRow>
@@ -281,7 +275,7 @@ export function MoveSheet({ plan, others, earmarks, onClose }: { plan: GoalPlanR
         key: `set-aside-${row.accountId}`,
         kind: 'set-aside',
         accountId: row.accountId,
-        label: `${row.name} · set aside ${formatMinor(row.amountMinor, row.currency)}`,
+        label: `${row.name} · reserved ${formatMinor(row.amountMinor, row.currency)}`,
         amountMinor: row.amountMinor,
         currency: row.currency,
         baseRate,

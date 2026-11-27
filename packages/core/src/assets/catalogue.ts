@@ -140,7 +140,7 @@ const receivable = (id: string, label: string, code: string): OwnableItem => ({
 export const CASH_ITEMS: readonly OwnableItem[] = [
   money('cash', 'Cash', 'banknotes and coins', '0101'),
   money('bank', 'Current account', 'everyday account at a bank', '0102'),
-  money('savings', 'Saving account', 'money set aside', '0102'),
+  money('savings', 'Saving account', 'money kept for later', '0102'),
   money('time_deposit', 'Time deposit', 'locked until it matures', '0104', { valuedBy: 'deposit', spendable: false }),
   { ...money('ewallet', 'Digital wallet', 'GoPay, OVO, DANA, ShopeePay', '0105'), searchAlso: 'e-wallet app' },
   { ...money('emoney', 'Electronic money', 'Flazz, e-money, Brizzi, TapCash', '0105'), searchAlso: 'prepaid chip card' },

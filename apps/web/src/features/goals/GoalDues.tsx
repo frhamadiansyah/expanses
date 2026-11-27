@@ -67,7 +67,7 @@ export function useDueAccounts(currency: string): AccountRow[] {
 }
 
 const SEGMENTS = [
-  { key: 'set_aside', label: 'Set aside' },
+  { key: 'set_aside', label: 'Reserve' },
   { key: 'transfer', label: 'Transfer' },
 ];
 
@@ -124,7 +124,7 @@ export function DueGroup({ due, goalName }: { due: ReturnType<typeof useDueForm>
   if (accounts.length === 0 && due.loaded) {
     // Nothing left in the goal's currency: the switch stays, so a due turned on before can still be turned off.
     return (
-      <InsetGroup footer="No account in this goal’s currency to set money aside in.">
+      <InsetGroup footer="No account in this goal’s currency to reserve money in.">
         {[<SwitchRow key="on" label="Due each month" checked={form.on} disabled={!form.on} onChange={(on) => set({ on })} testId="due-each-month" />]}
       </InsetGroup>
     );
@@ -261,7 +261,7 @@ export function GoalMonthSheet({ goal, month, onClose, onDone }: { goal: DueGoal
   const skip = () => void run(() => skipGoalMonth(database, ws, goal.goalId, month.month, today), { text: dueToast('skipped', goal.name, month.month), icon: 'skipped', undo });
 
   const grey = '[&_span]:!text-[var(--ph-ink-3)]';
-  const label = month.mode === 'transfer' ? 'Transfer' : 'Set aside';
+  const label = month.mode === 'transfer' ? 'Transfer' : 'Reserve';
   const amountText = formatMinor(typed ?? 0, goal.currency);
 
   return (
@@ -396,7 +396,7 @@ export function MonthHistoryGroup({ goal, months, onToast }: { goal: DueGoal; mo
   const lines = monthHistory(months, goal.currency, nameOf, isoDate());
   return (
     <>
-      <InsetGroup wide header="Month history" footer="Tap a month to undo it or change what was set aside.">
+      <InsetGroup wide header="Month history" footer="Tap a month to undo it or change what was reserved.">
         {lines.map((line) => (
           <InsetRow
             key={line.month.month}

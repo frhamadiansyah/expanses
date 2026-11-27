@@ -527,7 +527,7 @@ async function plansWithFunding(database: Database, ws: WorkspaceContext, date: 
     const unconvertedOthers = mine.filter((link) => link.goalMinor === null && link.owner);
     const short = mine.filter((link) => link.shortMinor > 0);
     const shortWarning = short.length
-      ? short.map((link) => `${link.name} holds less than is set aside, so this goal is short by ${formatMinor(link.shortMinor, link.currency)} there.`).join(' ')
+      ? short.map((link) => `${link.name} holds less than is reserved, so this goal is short by ${formatMinor(link.shortMinor, link.currency)} there.`).join(' ')
       : null;
     const unconvertedWarning =
       unconverted.length > 0

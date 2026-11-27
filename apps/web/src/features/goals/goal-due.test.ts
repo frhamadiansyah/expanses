@@ -66,20 +66,20 @@ describe('what Due each month starts on', () => {
 describe('the Monthly sheet footer', () => {
   it('reads as the mockup, with the real day and account', () => {
     expect(monthlyFooter({ day: 25, mode: 'set_aside', goalName: 'Umrah', inName: 'Sejahtera Giro', toName: null })).toBe(
-      'Comes due on the 25th, like a bill. Set aside keeps the money in Sejahtera Giro, promised to Umrah; Transfer moves it to another account.',
+      'Comes due on the 25th, like a bill. Reserve keeps the money in Sejahtera Giro, promised to Umrah; Transfer moves it to another account.',
     );
   });
 
   it('names the destination of a Transfer goal, and the last day', () => {
     expect(monthlyFooter({ day: 31, mode: 'transfer', goalName: 'Umrah', inName: 'Sejahtera Giro', toName: 'Sejahtera Tabungan' })).toBe(
-      'Comes due on the last day, like a bill. Set aside keeps the money in Sejahtera Giro, promised to Umrah; Transfer moves it to Sejahtera Tabungan.',
+      'Comes due on the last day, like a bill. Reserve keeps the money in Sejahtera Giro, promised to Umrah; Transfer moves it to Sejahtera Tabungan.',
     );
   });
 });
 
 describe('the goal page Monthly row', () => {
   it('says the day and where the money goes', () => {
-    expect(monthlySubtitle(settings({ day: 25 }), nameOf)).toBe('Due on the 25th · Set aside in Sejahtera Giro');
+    expect(monthlySubtitle(settings({ day: 25 }), nameOf)).toBe('Due on the 25th · Reserve in Sejahtera Giro');
     expect(monthlySubtitle(settings({ day: 1, mode: 'transfer', toAccountId: 'tabungan' }), nameOf)).toBe('Due on the 1st · Transfer to Sejahtera Tabungan');
   });
 
@@ -92,14 +92,14 @@ describe('the goal page Monthly row', () => {
 describe('the month’s words', () => {
   it('titles and Undo bars', () => {
     expect(dueTitle('Umrah', '2026-11')).toBe('Umrah · November');
-    expect(dueToast('set_aside', 'Umrah', '2026-11')).toBe('Set aside for Umrah · November');
+    expect(dueToast('set_aside', 'Umrah', '2026-11')).toBe('Reserved for Umrah · November');
     expect(dueToast('transfer', 'Umrah', '2026-11')).toBe('Transferred for Umrah · November');
     expect(dueToast('skipped', 'Umrah', '2026-11')).toBe('Skipped Umrah · November');
   });
 
   it('the sheet footer', () => {
     expect(dueSheetFooter({ mode: 'set_aside', amountText: rp(1_700_000), goalName: 'Umrah', fromName: 'Sejahtera Giro', toName: '' })).toBe(
-      `Nothing leaves the account: ${rp(1_700_000)} moves from Free to spend to Set aside for Umrah.`,
+      `Nothing leaves the account: ${rp(1_700_000)} moves from Free to spend to Reserved for Umrah.`,
     );
     expect(dueSheetFooter({ mode: 'transfer', amountText: rp(1_700_000), goalName: 'Umrah', fromName: 'Sejahtera Giro', toName: 'Sejahtera Tabungan' })).toBe(
       `${rp(1_700_000)} moves from Sejahtera Giro to Sejahtera Tabungan, for Umrah.`,
@@ -128,7 +128,7 @@ describe('Recurring: Goals this month', () => {
   it('one row per goal due this month, with its button or its state', () => {
     const { lines } = goalsThisMonth(dues, goals, '2026-11-12');
     expect(lines.map((line) => [line.name, line.subtitle, line.action, line.status])).toEqual([
-      ['Umrah', `20 Nov · ${rp(1_700_000)}`, 'Set aside', null],
+      ['Umrah', `20 Nov · ${rp(1_700_000)}`, 'Reserve', null],
       ['Sekolah anak', `1 Nov · ${rp(900_000)}`, null, '✓ Transferred'],
       ['New laptop', `10 Nov · ${rp(450_000)}`, null, 'Skipped'],
     ]);
@@ -138,7 +138,7 @@ describe('Recurring: Goals this month', () => {
     const transfer: GoalDue[] = [{ settings: settings({ mode: 'transfer', toAccountId: 'tabungan' }), months: [month({ mode: 'transfer' })] }];
     expect(goalsThisMonth(transfer, goals, '2026-11-12').lines[0]!.action).toBe('Transfer');
     const done: GoalDue[] = [{ settings: settings(), months: [month({ state: 'done', occurredOn: '2026-11-12' })] }];
-    expect(goalsThisMonth(done, goals, '2026-11-12').lines[0]!.status).toBe('✓ Set aside');
+    expect(goalsThisMonth(done, goals, '2026-11-12').lines[0]!.status).toBe('✓ Reserved');
   });
 
   it('totals every row of the month, as the mockup', () => {
@@ -165,7 +165,7 @@ describe('Month history', () => {
       '2026-11-12',
     );
     expect(lines.map((line) => [line.title, line.subtitle, line.value])).toEqual([
-      ['November', 'Set aside 21 Nov · Sejahtera Giro', rp(1_700_000)],
+      ['November', 'Reserved 21 Nov · Sejahtera Giro', rp(1_700_000)],
       ['October', 'Skipped', '—'],
       ['September', 'Transferred 26 Sep · Sejahtera Tabungan', rp(2_000_000)],
       ['December 2025', 'Open', rp(1_700_000)],
@@ -196,6 +196,6 @@ describe('a Transfer month past From’s free money', () => {
     expect(alreadySetAside({ amountMinor: 1_000_000, freeMinor: -200_000, ownPromiseMinor: 700_000 })).toBe(700_000);
     expect(alreadySetAside({ amountMinor: 1_000_000, freeMinor: 0, ownPromiseMinor: 0 })).toBeNull();
     expect(alreadySetAside({ amountMinor: null, freeMinor: 0, ownPromiseMinor: 5 })).toBeNull();
-    expect(alreadySetAsideText(rp(500_000), 'Umrah')).toBe(`${rp(500_000)} of this was already set aside for Umrah.`);
+    expect(alreadySetAsideText(rp(500_000), 'Umrah')).toBe(`${rp(500_000)} of this was already reserved for Umrah.`);
   });
 });
