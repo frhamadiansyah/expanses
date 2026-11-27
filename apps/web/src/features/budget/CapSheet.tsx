@@ -1,5 +1,5 @@
-import { type BudgetLine, formatMinor, groupTypedAmount, isoDate, parseMajor, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
-import { type BudgetRow, clearBudgetOverride, removeBudget, saveBudgetAmounts, setBudgetOverride } from '@expanses/db';
+import { budgetFundLine, type BudgetLine, formatMinor, groupTypedAmount, isoDate, parseMajor, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
+import { type BudgetRow, clearBudgetOverride, removeBudget, saveBudgetAmounts, setBillFundAccount, setBudgetOverride, type SinkingFundView } from '@expanses/db';
 import { ReceiptText } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { selectFigure } from '../../lib/caret';
@@ -9,7 +9,9 @@ import { Sheet } from '../../app/Sheet';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
-import { useBillTemplates } from '../bills/queries';
+import { useBillTemplates, useSinkingFunds } from '../bills/queries';
+import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
+import { billFundWords, fundAccountsOf, fundLineWords } from '../funds/fund-words';
 import { bareFigure } from '../networth/debt-rows';
 import {
   AMOUNT_UNITS,
@@ -34,11 +36,13 @@ import {
   openLine,
   repeatWords,
   savedOf,
+  setFund,
   setStart,
   setStartsIn,
   setUnit,
   switchMode,
   switchMonth,
+  takesFund,
   takeBill,
   takeFigure,
   typeFigure,
@@ -282,6 +286,64 @@ function AmountFields({
   );
 }
 
+/** A bill's fund chosen on a budget copied from that bill, kept until the sheet saves: one fund, the bill's. */
+type BillFundChoice = { billId: string; accountId: string | null } | null;
+
+/**
+ * The amount's Sinking fund row (owner, 27 Nov 2026, mockup "Sinking funds"), under its fields: "None" or an account, ›,
+ * and the grey line of what each month marks. Only for an amount every few months. An amount copied from a bill that
+ * already saves up shows that bill's fund: it is one fund, so choosing here is choosing on the bill.
+ */
+function FundSection({
+  form,
+  row,
+  currency,
+  billFund,
+  billChoice,
+  accountName,
+  onOpen,
+}: {
+  form: CapForm;
+  row: BudgetRow | undefined;
+  currency: string;
+  /** The bill the amount was copied from, when that bill has a fund. */
+  billFund: SinkingFundView | null;
+  billChoice: BillFundChoice;
+  accountName: (id: string) => string;
+  onOpen: () => void;
+}) {
+  if (!takesFund(form)) return null;
+  if (billFund) {
+    const chosen = billChoice && billChoice.billId === billFund.billId ? billChoice.accountId : billFund.accountId;
+    return (
+      <SinkingFundRow
+        accountName={chosen === null ? null : accountName(chosen)}
+        line={chosen === null ? null : billFundWords(billFund.monthlyMinor, billFund.dueMonth, billFund.currency)}
+        onOpen={onOpen}
+      />
+    );
+  }
+  const thisMonth = isoDate().slice(0, 7);
+  const stored = form.id ? row?.amounts.find((amount) => amount.id === form.id) : undefined;
+  const line = (() => {
+    if (!form.fundAccountId) return null;
+    let minor: number;
+    try {
+      minor = parseMajor(form.amount, currency);
+    } catch {
+      return null;
+    }
+    const every = amountRepeatOf(form.frequency).every ?? 12;
+    // As stored and saved: the fund as Budget reads it, past payments and all. Changed on the sheet: worked out afresh.
+    if (stored?.fund && stored.fundRead && stored.amountMinor === minor && stored.startsIn === form.startsIn && stored.every === every) {
+      return fundLineWords(stored.fundRead.line, currency);
+    }
+    const startedMonth = stored?.fund?.startedMonth ?? thisMonth;
+    return fundLineWords(budgetFundLine({ amountMinor: minor, every, startsIn: form.startsIn, startedMonth, currency }, thisMonth, () => 0), currency);
+  })();
+  return <SinkingFundRow accountName={form.fundAccountId ? accountName(form.fundAccountId) : null} line={line} onOpen={onOpen} />;
+}
+
 /** The line being edited inside a budget of several amounts: its place in the list (the list's length for a new one). */
 type Editing = { index: number; draft: CapForm; fromOne: boolean } | null;
 
@@ -343,12 +405,19 @@ export function CapSheet({
   const [monthFigure, setMonthFigure] = useState(row?.overridden ? bareFigure(row.amountMinor, currency) : '');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // The Sinking fund list, open over the sheet: for the sheet of one amount, or the amount being edited.
+  const [pickingFund, setPickingFund] = useState(false);
+  const [billChoice, setBillChoice] = useState<BillFundChoice>(null);
 
   const calendar = useBudgetMonth(month).data ?? null;
   const at: LineMonth = { month, calendar, categoryId };
   const accounts = useAccounts().data ?? [];
   const allBills = useBillTemplates().data ?? [];
   const currencyOf = (id: string) => accounts.find((account) => account.id === id)?.currency ?? null;
+  const billFunds = useSinkingFunds(today).data ?? [];
+  const billFundOf = (form: CapForm) => (form.copiedFrom ? (billFunds.find((fund) => fund.billId === form.copiedFrom) ?? null) : null);
+  // A fund kept in an account this phone does not hold (a partner's, in a shared workspace) is named as such.
+  const accountName = (id: string) => accounts.find((account) => account.id === id)?.name ?? 'Another account';
   const chips = figureChips(history, line, currency);
   const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' });
   const monthLong = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -362,6 +431,8 @@ export function CapSheet({
     if (!ready || busy) return;
     try {
       setBusy(true);
+      // A bill's fund chosen here is the bill's own: set first, so a refusal leaves the budget as it was too.
+      if (billChoice) await setBillFundAccount(database, ws, billChoice.billId, billChoice.accountId, today);
       await write();
       await invalidate();
       onClose();
@@ -372,9 +443,12 @@ export function CapSheet({
   }
 
   /** The sheet of one amount saves as it always did: this month's own figure, or the plan of its one amount. */
+  /** An amount whose bill saves up keeps no fund of its own: the bill's is the one. */
+  const ownFund = (form: CapForm): CapForm => (billFundOf(form) ? { ...form, fundAccountId: null } : form);
+
   const saveOne = () =>
     run(async () => {
-      const saving = savedOf(lines[0]!, base, currency);
+      const saving = savedOf(ownFund(lines[0]!), base, currency);
       if (saving.kind === 'month') await setBudgetOverride(database, ws, { categoryAccountId: categoryId, month, amountMinor: saving.amountMinor });
       else await saveBudgetAmounts(database, ws, { categoryAccountId: categoryId, amounts: [saving.amount] });
     });
@@ -382,7 +456,7 @@ export function CapSheet({
   /** The list saves every amount (from this month on, Way 2), then this month's own total or none. */
   const saveList = () =>
     run(async () => {
-      const amounts = lines.map((form) => amountInputOf(form, base, currency));
+      const amounts = lines.map((form) => amountInputOf(ownFund(form), base, currency));
       if (monthOnly && !monthFigure.trim()) throw new Error("This month's figure is empty — type a figure");
       const own = monthOnly ? parseMajor(monthFigure, currency) : null;
       await saveBudgetAmounts(database, ws, { categoryAccountId: categoryId, amounts });
@@ -447,6 +521,31 @@ export function CapSheet({
     setEditing(null);
   }
 
+  // The Sinking fund list, a step inside the sheet: for the amount being edited, else the sheet's one amount.
+  if (pickingFund) {
+    const form = editing ? editing.draft : lines[0]!;
+    const billFund = billFundOf(form);
+    const value = billFund ? (billChoice && billChoice.billId === billFund.billId ? billChoice.accountId : billFund.accountId) : form.fundAccountId;
+    const pick = (accountId: string | null) => {
+      if (billFund) {
+        setBillChoice({ billId: billFund.billId, accountId });
+        return;
+      }
+      if (editing) setEditing((was) => (was ? { ...was, draft: setFund(was.draft, accountId) } : was));
+      else setLines((was) => [setFund(was[0]!, accountId), ...was.slice(1)]);
+    };
+    return (
+      <FundPickerSheet
+        step
+        accounts={fundAccountsOf(accounts, billFund?.currency ?? currency, value)}
+        value={value}
+        what={billFund ? 'bill' : 'budget'}
+        onPick={pick}
+        onClose={() => setPickingFund(false)}
+      />
+    );
+  }
+
   // One amount's fields, inside a budget of several.
   if (editing) {
     const others = lines.filter((_, i) => i !== editing.index);
@@ -468,6 +567,15 @@ export function CapSheet({
           month={month}
           chips={chips}
           bills={billsFor(editing.draft, others)}
+        />
+        <FundSection
+          form={editing.draft}
+          row={row}
+          currency={currency}
+          billFund={billFundOf(editing.draft)}
+          billChoice={billChoice}
+          accountName={accountName}
+          onOpen={() => setPickingFund(true)}
         />
         <ErrorBox error={error} />
         {stored && lines.length > 1 && (
@@ -597,6 +705,8 @@ export function CapSheet({
         {/* Only a cap that exists can be changed for one month: there is nothing to override before it. */}
         {row && <SwitchRow label="Just this month" checked={form.thisMonthOnly} onChange={(on) => setLines((was) => [switchMonth(was[0]!, on, row, base, currency)])} />}
       </AmountFields>
+      {/* One row under the amount (owner, 27 Nov 2026, mockup "Sinking funds"): only for an amount every few months. */}
+      <FundSection form={form} row={row} currency={currency} billFund={billFundOf(form)} billChoice={billChoice} accountName={accountName} onOpen={() => setPickingFund(true)} />
       {/* A button like Remove budget (owner, 27 Nov 2026), not a line of tint text. */}
       {!form.thisMonthOnly && (
         <InsetGroup>

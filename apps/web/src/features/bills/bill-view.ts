@@ -287,6 +287,11 @@ export function fundPreviewMonthly(input: {
   currency: string;
   saved?: { repeat: string; repeatMonth: number | null; repeatEvery: number | null; dayOfMonth: number; startsMonth: string } | null;
 }): number {
+  return fundPreview(input).monthlyMinor;
+}
+
+/** `fundPreviewMonthly`'s figure with the month the bill is next due in: the grey line's "375.000 a month · paid in June". */
+export function fundPreview(input: Parameters<typeof fundPreviewMonthly>[0]): { monthlyMinor: number; dueMonth: string } {
   const repeatEvery = input.repeat === 'months' ? input.every : null;
   const { saved } = input;
   const unchanged =
@@ -299,7 +304,7 @@ export function fundPreviewMonthly(input: {
     currency: input.currency,
     repeatEvery,
     ...(unchanged ? { startsMonth: saved.startsMonth } : {}),
-  }).monthlyMinor;
+  });
 }
 
 /** The toast after recording: the bill by name when there was one, else how many. */

@@ -4,27 +4,20 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
-import { canPayWith, SPENDABLE_SUBTYPES } from '../../lib/account-types';
+import { canPayWith } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
-import { DestructiveRow, InsetGroup, InsetRow, LargeTitle, PickerRow, SCREEN, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { DestructiveRow, InsetGroup, InsetRow, LargeTitle, PickerRow, SCREEN, SelectRow, TextRow } from '../../ui/native';
 import { CategoryPicker } from '../transactions/CategoryPicker';
 import { CurrencySheet } from '../transactions/CurrencySheet';
 import { NOT_MONTHLY_BILL_NOTE } from '../transactions/not-monthly';
 import { useExpenseTemplates } from '../transactions/queries';
 import { PaidFromSheet, usePaidFromLabels } from './PaidFromSheet';
-import { fundPreviewMonthly } from './bill-view';
+import { fundPreview } from './bill-view';
+import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
+import { billFundWords, fundAccountsOf } from '../funds/fund-words';
 import { useSinkingFunds } from './queries';
-import { mirrorPref } from '../../lib/synced-prefs';
 
-const FUND_ACCOUNT_KEY = 'expanses.sinking-account';
-const lastFundAccount = (): string => {
-  try {
-    return localStorage.getItem(FUND_ACCOUNT_KEY) ?? '';
-  } catch {
-    return '';
-  }
-};
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const EVERY = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -65,12 +58,11 @@ export function BillFormPage({ billId }: { billId?: string }) {
   const [weeks, setWeeks] = useState('3');
   // A bill by weeks is first due on this day; after that, N weeks after each payment.
   const [startsOn, setStartsOn] = useState(() => isoDate());
-  // A yearly bill can save up each month in an account already held; '' monthly follows the worked-out figure.
-  const [fundOn, setFundOn] = useState(false);
+  // A bill every few months or a year can save up each month in an account already held: its Sinking fund, '' for None.
+  // Each month is worked out only (owner, 27 Nov 2026); money already saved goes in with Put in extra on the bill's page.
   const [fundAccountId, setFundAccountId] = useState('');
-  const [fundMonthly, setFundMonthly] = useState('');
-  // Money already put by for this bill before the fund was set up; optional.
-  const [fundSaved, setFundSaved] = useState('');
+  const [pickingFund, setPickingFund] = useState(false);
+  const fundOn = fundAccountId !== '';
   // The day a monthly bill comes out; for a yearly or every-few-months bill the one date it has, which is its due-by day.
   const [outDay, setOutDay] = useState('');
   const [payBy, setPayBy] = useState('');
@@ -91,9 +83,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
   const billCurrency = currency || payerCurrency;
 
   // Money the fund can be set aside in: spendable accounts (savings included) in the bill's money; the saved one is kept.
-  const fundAccounts = moneyHolders(accounts.data ?? []).filter(
-    (account) => account.id === fundAccountId || (account.kind === 'asset' && SPENDABLE_SUBTYPES.includes(account.subtype) && (account.currency ?? ws.baseCurrency) === billCurrency),
-  );
+  const fundAccounts = fundAccountsOf(accounts.data ?? [], billCurrency, fundAccountId || null);
   const parsedAmount = (() => {
     try {
       return amount.trim() ? parseGroupedMajor(amount.trim(), billCurrency) : null;
@@ -101,18 +91,11 @@ export function BillFormPage({ billId }: { billId?: string }) {
       return null;
     }
   })();
-  const parsedSaved = (() => {
-    try {
-      return fundSaved.trim() ? parseGroupedMajor(fundSaved.trim(), billCurrency) : 0;
-    } catch {
-      return 0;
-    }
-  })();
-  // What each month comes to, from what is left after Already saved and the months left; the field shows it until another is typed.
+  // What each month comes to — the bill over the months left — and the month it is paid in: the grey line under the row.
   const worked =
     parsedAmount !== null && parsedAmount > 0 && month !== '' && outDay !== ''
-      ? fundPreviewMonthly({
-          targetMinor: Math.max(0, parsedAmount - parsedSaved),
+      ? fundPreview({
+          targetMinor: parsedAmount,
           today: isoDate(),
           repeat,
           repeatMonth: Number(month),
@@ -122,6 +105,16 @@ export function BillFormPage({ billId }: { billId?: string }) {
           saved: billId ? (templates.data ?? []).find((t) => t.id === billId) : null,
         })
       : null;
+  const storedFund = billId ? (funds.data ?? []).find((f) => f.billId === billId) : undefined;
+  const savedBill = billId ? (templates.data ?? []).find((t) => t.id === billId) : undefined;
+  // A fund already running reads as it is while the bill is as saved; anything changed is worked out afresh.
+  const fundWords = !fundOn
+    ? null
+    : storedFund && savedBill && savedBill.amountMinor === parsedAmount && worked && storedFund.dueMonth === worked.dueMonth
+      ? billFundWords(storedFund.monthlyMinor, storedFund.dueMonth, billCurrency)
+      : worked
+        ? billFundWords(worked.monthlyMinor, worked.dueMonth, billCurrency)
+        : null;
 
   // Filled once the bill being edited has arrived; not kept in sync after, so typing is never clobbered.
   useEffect(() => {
@@ -147,24 +140,10 @@ export function BillFormPage({ billId }: { billId?: string }) {
     setPayBy(bill.repeat === 'monthly' ? String(bill.payByDay ?? '') : '');
     if (bill.repeat === 'weeks') setOutDay(String(bill.dayOfMonth));
     const fund = (funds.data ?? []).find((f) => f.billId === billId);
-    if (fund) {
-      setFundOn(true);
-      setFundAccountId(fund.accountId);
-      // A typed figure shows as typed; a worked-out one stays the placeholder, so an edit recalculates it.
-      setFundMonthly(fund.custom ? groupedMajorString(fund.monthlyMinor, fund.currency) : '');
-      const opening = fund.entries.find((e) => e.kind === 'opening');
-      setFundSaved(opening ? groupedMajorString(opening.amountMinor, fund.currency) : '');
-    }
+    if (fund) setFundAccountId(fund.accountId);
     setLoaded(true);
   }, [billId, loaded, templates.data, accounts.data, funds.data, ws.baseCurrency]);
 
-  // A new fund starts on the account last used, else the first savings account, else the first account that can hold it.
-  useEffect(() => {
-    if (!fundOn || fundAccountId || !accounts.data) return;
-    const saved = lastFundAccount();
-    const pick = fundAccounts.find((a) => a.id === saved) ?? fundAccounts.find((a) => a.subtype === 'savings') ?? fundAccounts[0];
-    if (pick) setFundAccountId(pick.id);
-  }, [fundOn, fundAccountId, accounts.data, fundAccounts]);
   // Until the bill has loaded there is nothing to type into: a field typed in first would be overwritten by the
   // bill as it lands, and a Save would write the blank form over it. A bill that is no longer there opens blank.
   const waiting = Boolean(billId) && !loaded && !templates.isError && !(templates.isSuccess && !(templates.data ?? []).some((t) => t.id === billId));
@@ -206,22 +185,9 @@ export function BillFormPage({ billId }: { billId?: string }) {
         ...(weekly ? { startsOn } : {}),
         dayOfMonth: weekly ? Number(startsOn.slice(8, 10)) : Number(outDay),
         payByDay: repeat !== 'monthly' || payBy === '' ? null : Number(payBy),
-        fund: saving
-          ? {
-              accountId: fundAccountId,
-              monthlyMinor: fundMonthly.trim() === '' ? null : parseGroupedMajor(fundMonthly.trim(), billCurrency),
-              alreadySavedMinor: fundSaved.trim() === '' ? null : parseGroupedMajor(fundSaved.trim(), billCurrency),
-            }
-          : null,
+        // Worked out only: no figure of its own, and Already saved is left as it was.
+        fund: saving ? { accountId: fundAccountId, monthlyMinor: null } : null,
       });
-      if (saving) {
-        try {
-          localStorage.setItem(FUND_ACCOUNT_KEY, fundAccountId);
-          mirrorPref(FUND_ACCOUNT_KEY, fundAccountId);
-        } catch {
-          // Private windows may refuse storage; the account is then simply not remembered.
-        }
-      }
       await invalidate();
       // A new bill has no page yet to land on; an edit came from one, so Save returns to it.
       if (billId) await navigate({ to: '/bills/$billId', params: { billId } });
@@ -381,42 +347,10 @@ export function BillFormPage({ billId }: { billId?: string }) {
             )}
           </InsetGroup>
 
+          {/* One row, as on a budget's sheet (owner, 27 Nov 2026, mockup "Sinking funds"): None or an account, and the grey
+              line of what each month sets aside. */}
           {(repeat === 'yearly' || repeat === 'months') && (
-            <InsetGroup header="Sinking fund">
-              <SwitchRow label="Save up for it" checked={fundOn} onChange={setFundOn} />
-              {fundOn && (
-                <TextRow
-                  label="Already saved"
-                  prefix={billCurrency}
-                  value={fundSaved}
-                  onChange={(e) => setFundSaved(groupTypedAmount(e.target.value, billCurrency))}
-                  inputMode="decimal"
-                  placeholder="Amount"
-                  info="Money already put by for this bill. It counts toward the amount and is set aside in the account chosen below."
-                />
-              )}
-              {fundOn && (
-                <TextRow
-                  label="Each month"
-                  prefix={billCurrency}
-                  value={fundMonthly}
-                  onChange={(e) => setFundMonthly(groupTypedAmount(e.target.value, billCurrency))}
-                  inputMode="decimal"
-                  placeholder={worked === null ? 'Amount' : groupedMajorString(worked, billCurrency)}
-                  info="Worked out from the amount and the months left. Type another amount to override."
-                />
-              )}
-              {fundOn && (
-                <SelectRow label="Set aside in" value={fundAccountId} onChange={(e) => setFundAccountId(e.target.value)}>
-                  <option value="">Choose an account</option>
-                  {fundAccounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {account.name}
-                    </option>
-                  ))}
-                </SelectRow>
-              )}
-            </InsetGroup>
+            <SinkingFundRow accountName={fundOn ? (fundAccounts.find((a) => a.id === fundAccountId)?.name ?? null) : null} line={fundWords} onOpen={() => setPickingFund(true)} />
           )}
 
           <InsetGroup>
@@ -442,12 +376,13 @@ export function BillFormPage({ billId }: { billId?: string }) {
             // The typed figure is regrouped for the new currency, so a currency without cents drops them.
             const regroup = (typed: string) => groupTypedAmount(currencyInfo(code).exponent === 0 ? typed.split(',')[0]! : typed, code);
             setAmount(regroup);
-            setFundSaved(regroup);
-            setFundMonthly(regroup);
             setCurrency(code === payerCurrency ? '' : code);
           }}
           onClose={() => setPickingCurrency(false)}
         />
+      )}
+      {pickingFund && (
+        <FundPickerSheet accounts={fundAccounts} value={fundAccountId || null} what="bill" onPick={(id) => setFundAccountId(id ?? '')} onClose={() => setPickingFund(false)} />
       )}
       {pickingPayer && <PaidFromSheet accounts={wallets} value={moneyAccountId} onPick={setMoneyAccountId} onClose={() => setPickingPayer(false)} />}
       {pickingCategory && (

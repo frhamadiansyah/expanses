@@ -1,0 +1,58 @@
+import { type FundLine, monthName } from '@expanses/core';
+import type { AccountRow } from '@expanses/db';
+import { SPENDABLE_SUBTYPES } from '../../lib/account-types';
+import { moneyHolders } from '../../lib/queries';
+import { bareFigure } from '../networth/debt-rows';
+
+/*
+ * A sinking fund as every screen says it (owner, 27 Nov 2026, mockup "Sinking funds"): one row "Sinking fund · None or
+ * an account ›" with a grey line under it, the same on a budget's sheet and a bill's settings; and on a fund's own row
+ * (the account page, a bill's page) "X of Y · paid in Month" under a bar. Pure, so the words are tested on their own.
+ */
+
+/** "750.000 a month until January, then 250.000 a month", or "250.000 a month · paid in January". */
+export function fundLineWords(line: FundLine, currency: string): string {
+  if (line.kind === 'catch-up') {
+    return `${bareFigure(line.monthlyMinor, currency)} a month until ${monthName(line.untilMonth, 'long')}, then ${bareFigure(line.thenMinor, currency)} a month`;
+  }
+  return `${bareFigure(line.monthlyMinor, currency)} a month · paid in ${monthName(line.dueMonth, 'long')}`;
+}
+
+/** A bill's fund: "375.000 a month · paid in June". */
+export function billFundWords(monthlyMinor: number, dueMonth: string, currency: string): string {
+  return `${bareFigure(monthlyMinor, currency)} a month · paid in ${monthName(dueMonth, 'long')}`;
+}
+
+/** "1.875.000 of 4.500.000 · paid in June", with the monthly figure between when given (a bill's page). */
+export function fundProgressWords(savedMinor: number, targetMinor: number, dueMonth: string | null, currency: string, monthlyMinor?: number | null): string {
+  const parts = [`${bareFigure(savedMinor, currency)} of ${bareFigure(targetMinor, currency)}`];
+  if (monthlyMinor != null && monthlyMinor > 0) parts.push(`${bareFigure(monthlyMinor, currency)} a month`);
+  if (dueMonth) parts.push(`paid in ${monthName(dueMonth, 'long')}`);
+  return parts.join(' · ');
+}
+
+/** The accounts a fund can be set aside in: money held for spending or saving (no card, no loan), in `currency`. */
+export function fundAccountsOf(accounts: readonly AccountRow[], currency: string, keep: string | null = null): AccountRow[] {
+  return moneyHolders(accounts).filter(
+    (account) => account.id === keep || (account.kind === 'asset' && SPENDABLE_SUBTYPES.includes(account.subtype) && (account.currency ?? currency) === currency),
+  );
+}
+
+/** The letters an account's mark shows: "BCA" for BCA Tahapan's first word when short and upper case, else initials. */
+export function accountLetters(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const first = words[0] ?? '';
+  if (first.length <= 4 && first === first.toUpperCase() && /[A-Z]/.test(first)) return first;
+  return words
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join('');
+}
+
+/** The bar's parts, each a share of the target: green what is saved and held, red what the account is missing. */
+export function fundBarParts(coveredMinor: number, shortMinor: number, targetMinor: number): { saved: number; missing: number } {
+  if (targetMinor <= 0) return { saved: 0, missing: 0 };
+  const saved = Math.min(1, Math.max(0, coveredMinor) / targetMinor);
+  const missing = Math.min(1 - saved, Math.max(0, shortMinor) / targetMinor);
+  return { saved, missing };
+}

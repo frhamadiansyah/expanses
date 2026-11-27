@@ -36,7 +36,13 @@ const isBillPayment = (row: ListRow) => Boolean(row.tx && (row.tx.billMonth || (
  * its spending and income, and whether it is a bill's, a trip's or the salary. `idOf` gives a recorded row the id its
  * addition to the pot is kept by (its lineage, the same on both phones).
  */
-export function potRowsOf(rows: readonly ListRow[], salary: ReadonlySet<string>, idOf: (transactionId: string) => string = (id) => id): PotRow[] {
+export function potRowsOf(
+  rows: readonly ListRow[],
+  salary: ReadonlySet<string>,
+  idOf: (transactionId: string) => string = (id) => id,
+  /** Categories whose budget's sinking fund pays this month: their spending is the fund's, left out as a bill's is. */
+  fundCategories: ReadonlySet<string> = new Set(),
+): PotRow[] {
   return rows
     .filter((row) => row.kind === 'tx' && !row.deleted && !row.excluded && !row.sharedTransfer && row.date !== '' && countsInOrOut(row))
     .map((row) => ({
@@ -44,7 +50,7 @@ export function potRowsOf(rows: readonly ListRow[], salary: ReadonlySet<string>,
       on: row.date,
       spentMinor: row.spentMinor,
       earnedMinor: row.earnedMinor,
-      bill: isBillPayment(row),
+      bill: isBillPayment(row) || (row.categoryId !== null && fundCategories.has(row.categoryId)),
       event: Boolean(row.tx?.eventId ?? row.eventId),
       salary: row.type === 'income' && row.categoryId !== null && salary.has(row.categoryId),
       row,

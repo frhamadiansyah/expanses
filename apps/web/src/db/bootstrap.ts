@@ -9,6 +9,7 @@ import {
   ensureCategoryKeys,
   ensureDefaultCategorySets,
   fixBillFirstMonthsOnce,
+  retireTypedFundMonthlies,
   retireDefaultSetCategories,
   linkFundInstitutionsOnce,
   moveHeldAtToInstitutions,
@@ -189,6 +190,13 @@ export async function openAppDb(
       await fixBillFirstMonthsOnce(database, contextOf(each), isoDate());
     } catch (error) {
       console.warn(`Putting bills' first months right in ${each.name} failed`, error);
+    }
+    // A bill's fund is worked out only now (owner, 27 Nov 2026): one that kept a typed Each month goes to the worked-out
+    // figure. Asking again changes nothing; a failure leaves the fund as it was and the next open tries again.
+    try {
+      await retireTypedFundMonthlies(database, contextOf(each), isoDate());
+    } catch (error) {
+      console.warn(`Working out bills' funds again in ${each.name} failed`, error);
     }
   }
   // Shared goals' daily resend waits for the first screen, and the open does not wait for it.

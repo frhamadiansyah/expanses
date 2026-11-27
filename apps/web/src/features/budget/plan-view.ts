@@ -73,8 +73,16 @@ export function roundPlanMinor(minor: number, currency: string): number {
   return Math.round(minor / step) * step;
 }
 
-/** Whether a budget is one amount each month (a % of take-home or of the parent is one): no ≈ on the Plan tab. */
-export const isPlainMonthly = (row: Pick<BudgetRow, 'amounts'>): boolean => row.amounts.length === 1 && row.amounts[0]!.frequency === 'monthly';
+/**
+ * Whether a budget is one amount each month (a % of take-home or of the parent is one): no ≈ on the Plan tab. A budget
+ * with a sinking fund is monthly too (owner, 27 Nov 2026): its figure is the month's mark, exact, with any amounts a
+ * month beside it.
+ */
+export const isPlainMonthly = (row: Pick<BudgetRow, 'amounts'>): boolean => {
+  if (row.amounts.length === 1 && row.amounts[0]!.frequency === 'monthly') return true;
+  const funded = row.amounts.some((amount) => amount.fundRead);
+  return funded && row.amounts.every((amount) => amount.fundRead || amount.frequency === 'monthly');
+};
 
 /**
  * A budget's figure as the Plan tab shows it (owner, 27 Nov 2026): a plain monthly one exactly as it was typed —

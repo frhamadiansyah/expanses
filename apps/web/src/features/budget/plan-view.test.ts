@@ -224,8 +224,8 @@ describe('a budget of several amounts on the Plan tab (owner, 27 Nov 2026)', () 
     amountAsSetMinor: 500_000,
     averageMinor: 500_000,
     amounts: [
-      { id: 'a1', amountMinor: 250_000, share: null, frequency: 'monthly', every: null, startsOn: null, startsIn: null, copiedFromTemplateId: null, monthMinor: 250_000 },
-      { id: 'a2', amountMinor: 1_500_000, share: null, frequency: 'months', every: 6, startsOn: null, startsIn: '2026-01', copiedFromTemplateId: 'futsal', monthMinor: 0 },
+      { id: 'a1', amountMinor: 250_000, share: null, frequency: 'monthly', every: null, startsOn: null, startsIn: null, copiedFromTemplateId: null, monthMinor: 250_000, fund: null, fundRead: null },
+      { id: 'a2', amountMinor: 1_500_000, share: null, frequency: 'months', every: 6, startsOn: null, startsIn: '2026-01', copiedFromTemplateId: 'futsal', monthMinor: 0, fund: null, fundRead: null },
     ],
   });
   const catering = budget('catering', { amountAsSetMinor: 800_000 });

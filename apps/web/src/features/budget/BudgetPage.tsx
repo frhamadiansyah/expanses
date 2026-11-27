@@ -124,14 +124,29 @@ export function BudgetPage() {
   const noBudget = sheet ? noBudgetGroups(sheet.lines, rank) : [];
   const bare = (minor: number) => bareFigure(minor, currency);
   // A row, or a folded parent: the figure alone (no "left" or "over" on screen, a "−" when over), then spent and its share.
-  const spendingText = (name: string, sums: BudgetSums, extra?: string | null): TreeRowText => ({
-    title: name,
-    figure: leftFigure(sums.leftMinor, bare),
-    extra,
-    under: `Spent ${bare(sums.spentMinor)}`,
-    aside: `${sums.percent}% of ${bare(sums.capMinor)}`,
-    label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(sums.spentMinor)} of ${bare(sums.capMinor)}`,
-  });
+  const spendingText = (name: string, sums: BudgetSums, extra?: string | null, setAsideMinor = 0): TreeRowText => {
+    // A budget with a sinking fund (owner, 27 Nov 2026): the month's set-aside is its budget, used — line 2 says so.
+    if (setAsideMinor > 0) {
+      const other = sums.spentMinor - setAsideMinor;
+      const onlyFund = sums.capMinor === setAsideMinor;
+      return {
+        title: name,
+        figure: leftFigure(sums.leftMinor, bare),
+        extra,
+        under: other !== 0 ? `Spent ${bare(other)} · Set aside ${bare(setAsideMinor)}` : `Set aside ${bare(setAsideMinor)}`,
+        aside: onlyFund ? '' : `${sums.percent}% of ${bare(sums.capMinor)}`,
+        label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(setAsideMinor)} set aside${other !== 0 ? `, ${bare(other)} spent` : ''}, of ${bare(sums.capMinor)}`,
+      };
+    }
+    return {
+      title: name,
+      figure: leftFigure(sums.leftMinor, bare),
+      extra,
+      under: `Spent ${bare(sums.spentMinor)}`,
+      aside: `${sums.percent}% of ${bare(sums.capMinor)}`,
+      label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(sums.spentMinor)} of ${bare(sums.capMinor)}`,
+    };
+  };
 
   const left = sheet && view ? sheet.capsTotalMinor - view.spentMinor : 0;
   const days = daysLeft(month, today, monthStart);
@@ -185,7 +200,7 @@ export function BudgetPage() {
                 onOpen: openCap,
                 oneLineHeadings: true,
                 // Two lines always (owner, 27 Nov 2026): how a budget repeats is on Plan and in its sheet, not here.
-                rowText: (line) => spendingText(line.name, sumsOf([line])),
+                rowText: (line) => spendingText(line.name, sumsOf([line]), undefined, line.setAsideMinor ?? 0),
                 foldedText: (group) => spendingText(group.root.name, sumsOf(group.outer)),
               })
             )}

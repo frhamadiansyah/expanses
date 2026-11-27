@@ -75,7 +75,7 @@ export function useUntilPayday(): { ready: boolean; setUp: boolean; view: UntilP
   const { transactions, currency, instalments, ids } = read.data;
   const spreadOver = new Map(Object.entries(instalments.spreadMonths));
   const rows = [...markSpread(buildRows(transactions, [], all, cards.data, digits, ws.bookId), spreadOver), ...instalmentRows(instalments, all, currency)];
-  const potRows = potRowsOf(rows, salaryCategoryIds(all), (id) => ids.get(id) ?? id);
+  const potRows = potRowsOf(rows, salaryCategoryIds(all), (id) => ids.get(id) ?? id, new Set(automatic ? (pot.data?.fundCategoryIds ?? []) : []));
   // Automatic: the worked-out pot, with bills left out of what is taken from it (they were taken off it up front).
   const sums = untilPayday({ today, settings: potSettingsOf(settings, automatic ? (pot.data?.potMinor ?? 0) : null), rows: potRows, added: saved.data.added });
   // Core hands back the rows it was given (with `added` spread onto the side income), so each still carries its list row.
