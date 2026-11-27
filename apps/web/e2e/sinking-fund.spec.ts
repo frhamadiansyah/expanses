@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectWalletFigure, openAccount } from './accounts';
-import { pickBillCategory, pickBillPaidFrom, showRepeating } from './bill-form';
+import { pickBillCategory, pickBillPaidFrom, pickSinkingFund, showRepeating } from './bill-form';
 import { localIsoDate, todayIn } from './today';
 
 test.beforeEach(({ page }) => {
@@ -22,18 +22,16 @@ test('a yearly bill saves up in a savings account, and is paid by card from the 
   await pickBillCategory(page);
   await pickBillPaidFrom(page, 'BCA Tahapan');
   // A monthly bill has no sinking fund.
-  await expect(page.getByText('Sinking fund', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('sinking-fund-row')).toHaveCount(0);
   await page.getByLabel('Repeats').selectOption('yearly');
   await page.getByLabel('Month', { exact: true }).selectOption(String(at.getMonth() + 1));
   await page.getByLabel('Due by').selectOption(String(at.getDate()));
 
-  await expect(page.getByText('Sinking fund', { exact: true })).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Save up for it' }).check();
-  // The monthly figure is worked out and offered; the savings account is the default place.
-  await expect(page.getByRole('textbox', { name: 'Each month' })).toHaveAttribute('placeholder', /\d/);
-  await expect(page.getByLabel('Set aside in')).toHaveValue(/.+/);
-  await expect(page.getByLabel('Set aside in')).toContainText('BCA Savings');
-  await page.getByLabel('Set aside in').selectOption({ label: 'BCA Savings' });
+  // One row (owner, 27 Nov 2026): Sinking fund · None, the account picked from its list, the worked-out figure under it.
+  await expect(page.getByTestId('sinking-fund-row')).toContainText('None');
+  await pickSinkingFund(page, 'BCA Savings');
+  await expect(page.getByTestId('sinking-fund-row')).toContainText('BCA Savings');
+  await expect(page.getByTestId('fund-line')).toContainText(/^[\d.]+ a month · paid in \w+$/);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/bills$/);
 
@@ -46,8 +44,8 @@ test('a yearly bill saves up in a savings account, and is paid by card from the 
   // Its page.
   await page.getByTestId('yearly-bill-row').filter({ hasText: 'Car insurance' }).click();
   await expect(page.getByText('Sinking fund', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('sinking-saved')).toContainText('of Rp');
-  await expect(page.getByTestId('sinking-monthly')).toContainText('Rp');
+  await expect(page.getByTestId('sinking-saved')).toContainText('BCA Savings');
+  await expect(page.getByTestId('sinking-saved')).toContainText(/of 3\.000\.000 · [\d.]+ a month · paid in/);
   await expect(page.getByTestId('sinking-history')).toContainText('1 entry');
   const before = await page.getByTestId('sinking-saved').innerText();
 
@@ -91,10 +89,7 @@ test('the Repeating hero adds up what each bill needs a month, with and without 
     await page.getByLabel('Repeats').selectOption('yearly');
     await page.getByLabel('Month', { exact: true }).selectOption(String(at.getMonth() + 1));
     await page.getByLabel('Due by').selectOption(String(at.getDate()));
-    if (fund) {
-      await page.getByRole('checkbox', { name: 'Save up for it' }).check();
-      await page.getByLabel('Set aside in').selectOption({ label: 'BCA Savings' });
-    }
+    if (fund) await pickSinkingFund(page, 'BCA Savings');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page).toHaveURL(/\/bills$/);
   };
