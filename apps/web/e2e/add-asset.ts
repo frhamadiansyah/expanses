@@ -67,7 +67,9 @@ export async function fillDay(page: Page, label: string, iso: string, nth = 0) {
   const pick = (wheel: string, option: string) => sheet.getByRole('listbox', { name: wheel }).getByRole('option', { name: option, exact: true }).click();
   await pick('Year', iso.slice(0, 4));
   await pick('Month', iso.length >= 7 ? MONTHS[Number(iso.slice(5, 7)) - 1]! : '—');
+  // A row that opens on a whole day (Add asset's purchase starts on today) is cleared back to the month alone.
   if (iso.length >= 10) await pick('Day', String(Number(iso.slice(8, 10))));
+  else if (iso.length >= 7) await pick('Day', '—');
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(sheet).toHaveCount(0);
 }

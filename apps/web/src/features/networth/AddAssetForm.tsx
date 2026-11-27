@@ -489,11 +489,16 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith }: {
           accounts={accounts}
           chosenAccountId={draft.purchases[paying].moneyId}
           // Another account starts its charged figure and its card facts over, as Trade's Paid with does.
+          // A new answer clears what the last save said was missing ("Choose what paid for it").
           onPick={(option) => {
+            setError(null);
             setPurchase(paying, { moneyId: option.accountId, charged: '', ...(accounts.find((a) => a.id === option.accountId)?.subtype === 'credit_card' ? {} : { spendCategoryId: '', mcc: '' }) });
           }}
           // No account paid: owned long ago, a gift, an inheritance.
-          notRecorded={{ chosen: draft.purchases[paying].moneyId === NOT_RECORDED, onPick: () => setPurchase(paying, { moneyId: NOT_RECORDED, charged: '', spendCategoryId: '', mcc: '' }) }}
+          notRecorded={{ chosen: draft.purchases[paying].moneyId === NOT_RECORDED, onPick: () => {
+            setError(null);
+            setPurchase(paying, { moneyId: NOT_RECORDED, charged: '', spendCategoryId: '', mcc: '' });
+          } }}
           onClose={() => setPaying(null)}
         />
       )}

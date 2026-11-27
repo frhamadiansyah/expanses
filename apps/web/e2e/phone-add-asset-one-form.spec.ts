@@ -54,10 +54,12 @@ test('phone: a bond bought today is one Purchase group, and the bank it is paid 
   await page.getByLabel('Purchase value', { exact: true }).fill('100000000');
   await save(page);
   await expect(page.getByText('Choose what paid for it')).toBeVisible();
+  // Answered, the message goes.
 
   await paidWith(page).getByRole('button').click();
   await choosePayment(page, 'Bank Satu', 'Paid with');
   await expect(paidWith(page)).toContainText('Bank Satu');
+  await expect(page.getByText('Choose what paid for it')).toHaveCount(0);
   await expect(badge(page)).toHaveCount(0);
   await expect(page.getByText("Bought earlier, so no account's balance moves.")).toHaveCount(0);
   await shot(page, '13-bought-today');
@@ -98,6 +100,8 @@ test('phone: Not recorded moves no account, and a purchase added below starts th
   await expect(page.getByText('Purchase 2', { exact: true })).toBeVisible();
   await expect(paidWith(page, 1)).toContainText('Not recorded');
   await fillDay(page, 'Date', '2018-06', 1);
+  await expect(page.getByRole('button', { name: /^Date/ }).nth(1)).toContainText('Jun 2018');
+  await expect(page.getByRole('button', { name: /^Date/ }).nth(1)).not.toContainText('27');
   await page.getByLabel('How much', { exact: true }).nth(1).fill('5');
   await page.getByLabel('Cost', { exact: true }).nth(1).fill('3000000');
   await shot(page, '13-not-recorded', 1100);
