@@ -57,8 +57,9 @@ import { type BillRepeatFacts, billRepeatEveryExists, billRepeats, writeBillRepe
 import { phonesBehindWeeklyBills, phonesBehindWeeklyStops } from '../sync/weekly-bills';
 import { fundRoom, fundShortMessage } from './sinking-actions';
 import { budgetAmountCopiedFrom } from './budget-funds';
-import { setBudgetAmountFund } from './budgets';
-import { dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
+import { assertBudgetAmountFund, billFundDueNow, setBudgetAmountFund } from './budgets';
+import { sinkingFundOf } from './sinking-views';
+import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
 import { BILL_MONTH, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
 import { monthStartFor } from './month-start';
@@ -331,8 +332,15 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
   // The sinking fund is worked out and checked BEFORE anything is written: a refusal leaves the bill as it was. (The
   // free-money check reads the whole book, which cannot be done from inside the transaction below.)
   // One fund per cost (owner, 27 Nov 2026): a bill whose budget was copied from it has its fund on that budget, which
-  // both phones of a shared workspace read; the row here sets that one.
-  const budgetOwner = input.id && input.fund !== undefined && yearlyMonth !== null ? await budgetAmountCopiedFrom(database.db, ws, id) : null;
+  // both phones of a shared workspace read; the row here sets that one — unless the bill's own fund is paying the round
+  // due now, which stays the bill's until it is paid. Checked before anything is written (accounts, and the shared
+  // workspace's gate), so a refusal leaves the bill as it was too.
+  const ownDueNow = input.id ? await sinkingFundOf(database, ws, id, today) : null;
+  const budgetOwner =
+    input.id && input.fund !== undefined && yearlyMonth !== null && !(ownDueNow && billFundDueNow(ownDueNow, today)) ? await budgetAmountCopiedFrom(database.db, ws, id) : null;
+  const budgetWanted = input.fund?.accountId ?? null;
+  const budgetChanges = budgetOwner !== null && budgetWanted !== (budgetOwner.stored.fund?.accountId ?? null);
+  if (budgetOwner && budgetChanges) await assertBudgetAmountFund(database, ws, budgetOwner.amountId, budgetWanted);
   const fundPlan =
     input.fund && yearlyMonth !== null && !budgetOwner
       ? await planFund(database, ws, input, {
@@ -429,11 +437,9 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
     }
     return id;
   }).then(async (saved) => {
-    // The budget's fund, set after the bill: its own checks and its shared workspace's gate (it ends the bill's own).
-    if (budgetOwner) {
-      const wanted = input.fund?.accountId ?? null;
-      if (wanted !== (budgetOwner.stored.fund?.accountId ?? null)) await setBudgetAmountFund(database, ws, budgetOwner.amountId, wanted, today);
-    }
+    // The budget's fund, written once the bill is: its checks and its gate already passed above (and it puts the bill's
+    // own fund aside). It saves in a transaction of its own, so a later refusal could only come from a change in between.
+    if (budgetOwner && budgetChanges) await setBudgetAmountFund(database, ws, budgetOwner.amountId, budgetWanted, today);
     return saved;
   });
 }
@@ -1532,7 +1538,7 @@ export function recordBillPayments(
           }),
         );
       }
-      if (fund) await dropSinkingFund(tx, ws, template.id);
+      if (fund) await releasePaidBillFundTx(tx, ws, template.id);
     }
     return ids;
   });
@@ -1624,10 +1630,21 @@ export function recordBillsAsOnePayment(
           }),
         );
       }
-      if (fund) await dropSinkingFund(tx, ws, template.id);
+      if (fund) await releasePaidBillFundTx(tx, ws, template.id);
     }
     return ids;
   });
+}
+
+/**
+ * A bill paid out of its own fund lets the fund go, as it always did — unless a budget copied from the bill waits to take
+ * the fund over (its round was due when the budget came): then the fund is put aside, never deleted, and the budget takes
+ * it over from nothing at the next open (`adoptBillFundsOnOpen`).
+ */
+async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<void> {
+  const waiting = await budgetAmountCopiedFrom(tx, ws, billId);
+  if (waiting && !waiting.stored.fund) await archiveSinkingFund(tx, ws, billId, 'awaiting-budget', null);
+  else await dropSinkingFund(tx, ws, billId);
 }
 
 /** Takes recorded payments back: they are voided, so the months they settled are owed again. */

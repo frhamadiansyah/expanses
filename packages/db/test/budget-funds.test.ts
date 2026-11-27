@@ -9,7 +9,10 @@ import {
   postTransaction,
   saveBudgetAmounts,
   setAsideView,
+  setBookBaseCurrency,
+  upsertRate,
 } from '../src/index';
+import { isoDate } from '@expanses/core';
 import { setupDb, type TestDb } from './helpers';
 
 /*
@@ -149,6 +152,19 @@ describe('a budget with a sinking fund', () => {
     expect(await line('2027-02')).toMatchObject({ capMinor: 250_000, totalMinor: 250_000, overMinor: 0 });
     // 2.400.000 less the 250.000 held, over March to July.
     expect(await row('2027-03')).toMatchObject({ planMinor: 430_000, setAsideMinor: 430_000 });
+  });
+
+  it('a change of the workspace\'s money carries the months kept with it; a running fund in the old money refuses it', async () => {
+    const { save, line, pay, tagihan, database, ws } = await setup();
+    await save({ accountId: tagihan.id });
+    await upsertRate(database, { fromCurrency: 'IDR', toCurrency: 'SGD', onDate: isoDate(), rate: 0.000083, source: 'manual', sourceDate: isoDate() });
+    const refused = await setBookBaseCurrency(database, ws, ws.bookId!, 'SGD').catch((e: unknown) => e);
+    expect(refused).toMatchObject({ code: 'FUND_CURRENCY' });
+    await pay(tagihan.id, 1_500_000);
+    await save(null, '2027-02-10');
+    await setBookBaseCurrency(database, ws, ws.bookId!, 'SGD');
+    // Rp 750.000 is S$62,25: December reads its mark in the new money, not 750.000 cents of it.
+    expect(await line('2026-12')).toMatchObject({ capMinor: 6_225, setAsideMinor: 6_225 });
   });
 
   it('moving the fund keeps the month it was set up in', async () => {

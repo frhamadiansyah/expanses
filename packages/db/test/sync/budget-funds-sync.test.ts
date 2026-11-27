@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BudgetError, createAccount, listAccounts, listBudgets, phonesBehindBudgetFunds, saveBudgetAmounts } from '../../src/index';
+import { sql } from 'drizzle-orm';
+import { BudgetError, createAccount, listAccounts, listBudgets, listExpenseTemplates, phonesBehindBudgetFunds, saveBudgetAmounts, saveExpenseTemplate } from '../../src/index';
 import { type Device, Household, skipsOf } from './household';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -51,5 +52,42 @@ describe('a budget with a sinking fund in a shared workspace', () => {
     expect(refused).toMatchObject({ code: 'FUND_PHONES_BEHIND', message: "Update cicis on Husband's phone first: an older version cannot read a sinking fund on a budget." });
     await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [amount(null)] }, '2026-11-27');
     expect(await rowOn(wife, club, '2027-01')).toMatchObject({ planMinor: 1_500_000, setAsideMinor: 0 });
+  });
+
+  it('two phones changing the fund at once end with one phone\'s whole fund, never a mix', async () => {
+    const { home, wife, husband, club, tagihan } = await household(BUILD);
+    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [amount({ accountId: tagihan })] }, '2026-11-27');
+    await home.settle();
+    const id = (await rowOn(wife, club, '2026-12'))!.amounts[0]!.id;
+    const bca = await createAccount(wife.database, wife.ws, { name: 'BCA Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR' });
+    // Not yet in step: she moves it to another account; he ends it in February (which keeps December and January).
+    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [{ id, ...amount({ accountId: bca.id }) }] }, '2026-12-05');
+    await saveBudgetAmounts(husband.database, husband.ws, { categoryAccountId: club, amounts: [{ id, ...amount(null) }] }, '2027-02-10');
+    await home.settle();
+    const columns = async (d: Device) =>
+      d.database.db.values(sql`SELECT fund_account_id, fund_started_month, fund_opening_minor, fund_marks FROM budget_amounts WHERE id = ${id}`);
+    const [hers, his] = [await columns(wife), await columns(husband)];
+    expect(hers).toEqual(his);
+    const [accountId, startedMonth, , marks] = hers[0] as [string | null, string | null, number, string | null];
+    // One word won for all four: her move (account and start, no months kept), or his end (no account, the months kept).
+    if (accountId === null) {
+      expect(startedMonth).toBeNull();
+      expect(marks).not.toBeNull();
+    } else {
+      expect([accountId, startedMonth, marks]).toEqual([bca.id, '2026-11', null]);
+    }
+    expect(await skipsOf(wife.database)).toEqual([]);
+    expect(await skipsOf(husband.database)).toEqual([]);
+  });
+
+  it('set from a bill\'s settings while the other phone is behind, the whole save is refused: the bill too', async () => {
+    const { wife, club, tagihan } = await household(OLDER);
+    const bank = await createAccount(wife.database, wife.ws, { name: 'Bank Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 5_000_000 });
+    const base = { categoryAccountId: club, moneyAccountId: bank.id, amountMinor: 1_500_000, dayOfMonth: 8, repeat: 'months' as const, repeatMonth: 1, repeatEvery: 6 };
+    const billId = await saveExpenseTemplate(wife.database, wife.ws, { ...base, name: 'Club fee' });
+    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [{ ...amount(null), copiedFromTemplateId: billId }] }, '2026-11-27');
+    const refused = await saveExpenseTemplate(wife.database, wife.ws, { ...base, id: billId, name: 'Club fee, renamed', fund: { accountId: tagihan } }).catch((e: unknown) => e);
+    expect(refused).toMatchObject({ code: 'FUND_PHONES_BEHIND' });
+    expect((await listExpenseTemplates(wife.database, wife.ws)).find((bill) => bill.id === billId)?.name).toBe('Club fee');
   });
 });

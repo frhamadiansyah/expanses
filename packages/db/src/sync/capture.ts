@@ -1287,7 +1287,15 @@ async function deriveFields(tx: Db, before: RowState | null, after: RowState, fi
       const memberId = books.find((b) => b.bookId === after.bookId)!.memberId;
       fields.payer = await payerOf(tx, String(values[0]), memberId);
     }
+    if (after.entity.entity === 'budget_amount' && name === 'fund') fields.fund = budgetFundField(values);
   }
+}
+
+/** A budget amount's sinking fund columns (0140) as the one field they travel as: null with neither a fund nor kept months. */
+export function budgetFundField(values: readonly unknown[]): { accountId: string | null; startedMonth: string | null; openingMinor: number; marks: string | null } | null {
+  const [accountId, startedMonth, opening, marks] = values as [string | null, string | null, number | null, string | null];
+  if (!accountId && !startedMonth && !marks && !Number(opening ?? 0)) return null;
+  return { accountId: accountId ?? null, startedMonth: startedMonth ?? null, openingMinor: Number(opening ?? 0), marks: marks ?? null };
 }
 
 /** A bill's payer (spec §4.4): the member whose account pays it, and that account's name. */

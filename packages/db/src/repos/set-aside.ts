@@ -82,7 +82,12 @@ export async function fundClaimsOn(database: Database, ws: WorkspaceContext, dat
   for (const fund of await budgetFundClaims(database, ws, date, excludeTransactionId)) {
     claims.push({ key: fund.amountId, billId: fund.billId, categoryId: fund.categoryId, name: fund.name, promisedMinor: fund.heldMinor, targetMinor: fund.targetMinor, dueMonth: fund.paidInMonth, accountId: fund.accountId, order: fund.paidInMonth });
   }
-  return claims.sort((a, b) => a.order.localeCompare(b.order) || a.name.localeCompare(b.name)).map(({ order: _order, ...claim }) => claim);
+  // One fund per cost: a bill whose budget holds its fund is listed once, as the budget's.
+  const owned = new Set(claims.filter((claim) => claim.key !== claim.billId && claim.billId).map((claim) => claim.billId!));
+  return claims
+    .filter((claim) => !(claim.key === claim.billId && owned.has(claim.billId)))
+    .sort((a, b) => a.order.localeCompare(b.order) || a.name.localeCompare(b.name))
+    .map(({ order: _order, ...claim }) => claim);
 }
 
 /** Every account something is promised on, shared out (`setAsideOn`). Archived goals promise nothing. */

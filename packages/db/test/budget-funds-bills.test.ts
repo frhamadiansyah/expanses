@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   adoptBillFundsOnOpen,
@@ -96,5 +97,45 @@ describe('a budget copied from a bill', () => {
     const club = sheet.lines.find((each) => each.name === 'After school club')!;
     expect(club).toMatchObject({ capMinor: 750_000, totalMinor: 750_000, overMinor: 0 });
     expect((await setAsideView(database, ws, tagihan.id, { date: '2027-01-09' }))!.setAsideMinor).toBe(0);
+  });
+
+  it('puts the bill\'s own fund aside, never deleting it: its row and history are kept under a key of their own', async () => {
+    const { database, ws, bill, budget, tagihan } = await setup();
+    const billId = await bill({ accountId: tagihan.id });
+    const entriesBefore = await database.db.values(sql`SELECT kind, amount_minor FROM sinking_fund_entries ORDER BY id`);
+    await budget(billId);
+    await adoptBillFundsOnOpen(database, ws, '2026-11-27');
+    const kept = await database.db.values<[string, string, string, string | null]>(sql`SELECT bill_id, archived_reason, archived_bill_id, budget_amount_id FROM sinking_funds`);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]![0]).toMatch(new RegExp(`^${billId}~`));
+    expect(kept[0]!.slice(1, 3)).toEqual(['adopted', billId]);
+    expect(kept[0]![3]).not.toBeNull();
+    expect(await database.db.values(sql`SELECT kind, amount_minor FROM sinking_fund_entries ORDER BY id`)).toEqual(entriesBefore);
+  });
+
+  it('a bill whose round is due and unpaid keeps its own fund until paid; then its budget takes it over from nothing', async () => {
+    const { database, ws, bill, budget, row, tagihan, club } = await setup();
+    const billId = await bill({ accountId: tagihan.id });
+    await budget(billId);
+    // Set up in November but the budget arrives on 3 January: the bill's round is due this month and not paid.
+    vi.setSystemTime(new Date('2027-01-03T12:00:00'));
+    expect(await adoptBillFundsOnOpen(database, ws, '2027-01-03')).toBe(0);
+    // Setting it on the budget's sheet now goes to the bill's fund, which stays the bill's.
+    const amountId = (await row('2027-01')).amounts[0]!.id;
+    await saveBudgetAmounts(database, ws, { categoryAccountId: club.id, amounts: [{ id: amountId, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: billId, fund: { accountId: tagihan.id } }] }, '2027-01-03');
+    expect((await row('2027-01')).amounts[0]!.fund).toBeNull();
+    expect(await sinkingFundOf(database, ws, billId, '2027-01-03')).toMatchObject({ savedMinor: 1_500_000 });
+    expect((await setAsideView(database, ws, tagihan.id, { date: '2027-01-03' }))!.setAsideMinor).toBe(1_500_000);
+    // Paid on 8 January: the bill's fund lets it go, as it always did (put aside, waiting for its budget).
+    vi.setSystemTime(new Date('2027-01-08T12:00:00'));
+    await recordBillPayments(database, ws, { paidOn: '2027-01-08', payments: [{ templateId: billId, billMonth: '2027-01', amountMinor: 1_500_000, moneyAccountId: tagihan.id }] });
+    expect(await sinkingFundOf(database, ws, billId, '2027-01-08')).toBeNull();
+    expect(await setAsideView(database, ws, tagihan.id, { date: '2027-01-08' })).toBeNull();
+    // At the next open its budget takes it over from nothing, in the same account: 250.000 a month for July.
+    vi.setSystemTime(new Date('2027-01-10T12:00:00'));
+    expect(await adoptBillFundsOnOpen(database, ws, '2027-01-10')).toBe(1);
+    expect((await row('2027-02')).amounts[0]!.fund).toEqual({ accountId: tagihan.id, startedMonth: '2027-01', openingMinor: 0 });
+    expect(await row('2027-02')).toMatchObject({ planMinor: 250_000 });
+    expect(await database.db.values(sql`SELECT archived_reason FROM sinking_funds`)).toEqual([['adopted']]);
   });
 });

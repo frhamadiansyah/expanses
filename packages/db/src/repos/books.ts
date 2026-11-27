@@ -1,4 +1,5 @@
 import { budgetFundColumnsExist } from './share-tables';
+import { parsePins, pinsText } from './budget-funds';
 import { amountOfLegacy, averageMonthlyMinor, type BudgetAmount, convertMinor, legacyOf, sameLegacy, isMonthStartDay, isoDate, isSupportedCurrency, monthPeriod, type MonthStartDay, periodMonthOf, uuidv7 } from '@expanses/core';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { inBook, type WorkspaceContext } from '../context';
@@ -517,6 +518,17 @@ export async function setBookBaseCurrency(database: Database, ws: WorkspaceConte
             converted.push(amountOf(row, amountMinor));
           }
           await tx.update(budgets).set({ amountMinor: Math.max(1, legacyOf(converted).amountMinor), updatedAt: now }).where(eq(budgets.id, cap.id));
+        }
+        // A budget's sinking fund (0140) is in the budget's money too: what it carried over and the months it kept move
+        // with the amounts, at the same rate, so a month already read reads the same in the new money.
+        if (await budgetFundColumnsExist(tx)) {
+          const funds = await tx.values<[string, number | null, string | null]>(sql`SELECT id, fund_opening_minor, fund_marks FROM budget_amounts WHERE budget_id = ${cap.id}`);
+          for (const [amountId, opening, marks] of funds) {
+            const pins = parsePins(marks);
+            if (!Number(opening ?? 0) && Object.keys(pins).length === 0) continue;
+            const moved = Object.fromEntries(Object.entries(pins).map(([month, pin]) => [month, { ...pin, markMinor: Math.max(0, into(pin.markMinor)) }]));
+            await tx.run(sql`UPDATE budget_amounts SET fund_opening_minor = ${Math.max(0, into(Number(opening ?? 0)))}, fund_marks = ${pinsText(moved)}, updated_at = ${now} WHERE id = ${amountId}`);
+          }
         }
       }
     }

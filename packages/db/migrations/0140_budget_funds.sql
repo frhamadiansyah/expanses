@@ -23,3 +23,4 @@ ALTER TABLE budget_amounts ADD COLUMN fund_account_id TEXT;
 ALTER TABLE budget_amounts ADD COLUMN fund_started_month TEXT;
 ALTER TABLE budget_amounts ADD COLUMN fund_opening_minor INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE budget_amounts ADD COLUMN fund_marks TEXT;
+

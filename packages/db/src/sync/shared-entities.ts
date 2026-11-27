@@ -271,14 +271,12 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
       startsOn: 'starts_on',
       startsIn: 'starts_in',
       copiedFromTemplateId: 'copied_from_template_id',
-      // 0140: the amount's sinking fund. A build before BUDGET_FUNDS_MIN_APP_VERSION passes both over; a fund is set in
-      // a shared workspace only while every other phone there reads them (`saveBudgetAmounts`). The opening and the months
-      // kept (Way 2) travel with them.
-      fundAccountId: 'fund_account_id',
-      fundStartedMonth: 'fund_started_month',
-      fundOpeningMinor: 'fund_opening_minor',
-      fundMarks: 'fund_marks',
     },
+    // 0140: the amount's sinking fund — its account, start month, what it carried over and the months kept — travels as
+    // ONE field, so one phone's word wins for all four (never one phone's account with the other's start). A build before
+    // BUDGET_FUNDS_MIN_APP_VERSION passes it over; a fund is set in a shared workspace only while every other phone there
+    // reads it (`saveBudgetAmounts`).
+    derivedFields: { fund: ['fund_account_id', 'fund_started_month', 'fund_opening_minor', 'fund_marks'] },
     localOnInsert: ['created_at', 'updated_at'],
   },
   {

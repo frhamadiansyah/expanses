@@ -154,7 +154,8 @@ export const BUDGET_AMOUNTS_MIN_APP_VERSION = '0.5.13';
  * build holds every change of this data version (migration 0140) until it updates. No repair is needed: nothing is held
  * back, it is refused.
  *
- * Ship order: every build that says 0.5.14 must contain migration 0140.
+ * Ship order: every build that says 0.5.14 must contain migrations 0140 and 0141 (0141 is local: a bill's fund put
+ * aside when its budget takes it over).
  *
  * Left open, as for bills by weeks: a phone on an older build that joins a shared workspace after one of its budgets got
  * a fund reads that budget every few months until it updates. Shared books hold two phones today.

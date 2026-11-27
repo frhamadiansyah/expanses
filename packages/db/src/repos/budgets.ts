@@ -41,7 +41,7 @@ import { budgetAmountsExist, budgetSharesExist } from './share-tables';
 import { budgetTakeHome } from './budget-settings';
 import { bookMoneyFor } from './book-currency';
 import { withCapture } from '../sync/capture';
-import { dropSinkingFund } from './sinking-funds';
+import { archiveSinkingFund, awaitingBudgetFunds, markAdopted, moveSinkingFund } from './sinking-funds';
 import { sinkingFundOf, sinkingFundViews } from './sinking-views';
 import { phonesBehindBudgetFunds } from '../sync/weekly-bills';
 import { budgetAmountCopiedFrom, type BudgetAmountFund, type BudgetFundRead, type FundPins, fundFactsOf, fundSpendingReader, pinsBefore, pinsText, readBudgetFund, type StoredFund, storedBudgetFunds, writeBudgetFundTx } from './budget-funds';
@@ -669,8 +669,7 @@ async function keepPastMonths(tx: Tx, ws: WorkspaceContext, kept: readonly KeptM
  * card or a loan), in the budget's money. An account the amount's fund is already in (a partner's, read from a shared
  * workspace) is kept as it is.
  */
-async function assertFundAccounts(database: Database, ws: WorkspaceContext, checked: Checked): Promise<void> {
-  const asked = checked.amounts.filter((amount) => amount.fund).map((amount) => amount.fund!.accountId);
+async function assertFundAccounts(database: Database, ws: WorkspaceContext, categoryAccountId: string, asked: readonly string[]): Promise<void> {
   if (asked.length === 0) return;
   const stored = new Set([...(await storedBudgetFunds(database.db, ws)).values()].flatMap((each) => (each.fund ? [each.fund.accountId] : [])));
   const money = await bookMoneyFor(database, ws);
@@ -680,8 +679,8 @@ async function assertFundAccounts(database: Database, ws: WorkspaceContext, chec
       .select({ kind: accounts.kind, currency: accounts.currency })
       .from(accounts)
       .where(and(eq(accounts.id, accountId), eq(accounts.workspaceId, ws.workspaceId)));
-    if (!account || account.kind !== 'asset') throw new BudgetError('FUND_ACCOUNT', 'Choose an account to set the money aside in', checked.categoryAccountId);
-    if ((account.currency ?? ws.baseCurrency) !== money.currency) throw new BudgetError('FUND_CURRENCY', `Set the money aside in an account in ${money.currency}`, checked.categoryAccountId);
+    if (!account || account.kind !== 'asset') throw new BudgetError('FUND_ACCOUNT', 'Choose an account to set the money aside in', categoryAccountId);
+    if ((account.currency ?? ws.baseCurrency) !== money.currency) throw new BudgetError('FUND_CURRENCY', `Set the money aside in an account in ${money.currency}`, categoryAccountId);
   }
 }
 
@@ -715,27 +714,84 @@ async function fundPinsFor(database: Database, ws: WorkspaceContext, checked: Ch
   return out;
 }
 
+/** What taking bills' funds over does on a save, written inside its transaction. */
+interface Adoption {
+  checked: Checked;
+  /** Bills whose running fund the budget takes over (or, set to None, ends): put aside, never deleted. */
+  adopt: { billId: string; reason: 'adopted' | 'ended' }[];
+  /** Funds put aside while their budget waited (the bill was paid): now taken over, from nothing. */
+  pending: { key: string; billId: string }[];
+  /** A bill whose round is due now keeps its own fund: the sheet's choice goes to it (moved, or ended). */
+  billChoices: { billId: string; accountId: string | null }[];
+}
+
+/**
+ * Whether a bill's own fund is in the round it pays now: due this month or before, and not paid yet (a paid bill's fund
+ * is no longer running). Its budget does not take it over until it has paid — the payment releases it as it always
+ * did — and then starts from nothing (owner, 27 Nov 2026).
+ */
+export const billFundDueNow = (fund: { dueMonth: string }, today: string): boolean => fund.dueMonth <= today.slice(0, 7);
+
 /**
  * One fund per cost (owner, 27 Nov 2026): a budget amount copied from a bill owns that bill's fund — a budget's fund is
- * read by both phones of a shared workspace, a bill's stays on one. Setting the amount's Sinking fund (an account, or
- * None) ends the bill's own fund; set to an account, the fund starts from what the bill's had saved.
+ * read by both phones of a shared workspace, a bill's stays on one. Setting the amount's Sinking fund to an account takes
+ * the bill's own fund over, from what it saved, and puts the bill's aside (never deleted); None ends both. While the
+ * bill's round is due and unpaid, the bill's own fund stays and the choice goes to it.
  */
-async function adoptBillFunds(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<{ checked: Checked; dropBills: string[] }> {
-  const dropBills: string[] = [];
-  if (!checked.amounts.some((amount) => amount.copiedFromTemplateId && amount.fund !== undefined)) return { checked, dropBills };
+async function adoptBillFunds(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<Adoption> {
+  const out: Adoption = { checked, adopt: [], pending: [], billChoices: [] };
+  if (!checked.amounts.some((amount) => amount.copiedFromTemplateId && amount.fund !== undefined)) return out;
   const storedFunds = await storedBudgetFunds(database.db, ws);
-  const amounts = await Promise.all(
-    checked.amounts.map(async (amount) => {
-      if (!amount.copiedFromTemplateId || amount.fund === undefined || amount.frequency !== 'months' || amount.startsIn === null) return amount;
-      const bill = await sinkingFundOf(database, ws, amount.copiedFromTemplateId, today);
-      if (!bill) return amount;
-      dropBills.push(amount.copiedFromTemplateId);
-      const running = amount.id ? storedFunds.get(amount.id)?.fund : null;
-      if (!amount.fund || running) return amount;
-      return { ...amount, fund: { accountId: amount.fund.accountId, openingMinor: bill.savedMinor } };
-    }),
-  );
-  return { checked: { ...checked, amounts }, dropBills };
+  const waiting = await awaitingBudgetFunds(database.db, ws);
+  const amounts = [];
+  for (const amount of checked.amounts) {
+    const billId = amount.copiedFromTemplateId;
+    if (!billId || amount.fund === undefined || amount.frequency !== 'months' || amount.startsIn === null) {
+      amounts.push(amount);
+      continue;
+    }
+    const running = amount.id ? storedFunds.get(amount.id)?.fund : null;
+    const bill = await sinkingFundOf(database, ws, billId, today);
+    if (bill && billFundDueNow(bill, today)) {
+      out.billChoices.push({ billId, accountId: amount.fund?.accountId ?? null });
+      amounts.push({ ...amount, fund: undefined });
+      continue;
+    }
+    if (bill) {
+      out.adopt.push({ billId, reason: amount.fund ? 'adopted' : 'ended' });
+      amounts.push(!amount.fund || running ? amount : { ...amount, fund: { accountId: amount.fund.accountId, openingMinor: bill.savedMinor } });
+      continue;
+    }
+    const pending = waiting.find((each) => each.billId === billId);
+    if (pending && amount.fund && !running) out.pending.push({ key: pending.key, billId });
+    amounts.push(amount);
+  }
+  return { ...out, checked: { ...checked, amounts } };
+}
+
+/** The stored amount of a budget copied from `billId`, after a save: the one that took its fund over. */
+async function amountCopiedFromTx(tx: Db, budgetId: string, billId: string): Promise<string | null> {
+  const [row] = await tx.values<[string]>(sql`SELECT id FROM budget_amounts WHERE budget_id = ${budgetId} AND copied_from_template_id = ${billId} ORDER BY sort_order, id LIMIT 1`);
+  return row?.[0] ?? null;
+}
+
+/**
+ * Whether one stored amount's Sinking fund can be set to `accountId` (or None) — the account holds money in the budget's
+ * money, and no phone sharing its workspace is on a build before BUDGET_FUNDS_MIN_APP_VERSION — refused in words when not.
+ * For a bill's settings, which ask before the bill is written.
+ */
+export async function assertBudgetAmountFund(database: Database, ws: WorkspaceContext, amountId: string, accountId: string | null): Promise<void> {
+  const [found] = await database.db.values<[string]>(sql`
+    SELECT b.category_account_id FROM budget_amounts a JOIN budgets b ON b.id = a.budget_id WHERE a.id = ${amountId} AND a.workspace_id = ${ws.workspaceId}`);
+  if (!found) throw new BudgetError('NO_BUDGET', 'That budget is not here');
+  const categoryAccountId = found[0];
+  const book = (await hasBooks(database.db)) ? await bookOfCategory(database.db, categoryAccountId) : null;
+  const scope: WorkspaceContext = book ? { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency, bookId: book } : { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency };
+  if (accountId) await assertFundAccounts(database, scope, categoryAccountId, [accountId]);
+  const behind = book ? await phonesBehindBudgetFunds(database.db, book) : [];
+  if (behind.length > 0) {
+    throw new BudgetError('FUND_PHONES_BEHIND', `Update cicis on ${behind.join(' and ')} first: an older version cannot read a sinking fund on a budget.`, categoryAccountId);
+  }
 }
 
 /**
@@ -767,23 +823,27 @@ export async function setBudgetAmountFund(database: Database, ws: WorkspaceConte
  */
 export async function adoptBillFundsOnOpen(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<number> {
   let adopted = 0;
-  for (const fund of await sinkingFundViews(database, ws, today)) {
-    const amount = await budgetAmountCopiedFrom(database.db, ws, fund.billId);
-    if (!amount || amount.stored.fund) continue;
+  const take = async (billId: string, accountId: string) => {
+    const amount = await budgetAmountCopiedFrom(database.db, ws, billId);
+    if (!amount || amount.stored.fund) return;
     try {
-      await setBudgetAmountFund(database, ws, amount.amountId, fund.accountId, today);
+      await setBudgetAmountFund(database, ws, amount.amountId, accountId, today);
       adopted += 1;
     } catch (e) {
       if (!(e instanceof BudgetError)) throw e;
     }
-  }
+  };
+  // A running bill fund, unless its round is due and unpaid: that one waits for its payment.
+  for (const fund of await sinkingFundViews(database, ws, today)) if (!billFundDueNow(fund, today)) await take(fund.billId, fund.accountId);
+  // One paid while its budget waited: taken over from nothing.
+  for (const fund of await awaitingBudgetFunds(database.db, ws)) await take(fund.billId, fund.accountId);
   return adopted;
 }
 
 /** Saves one checked budget: past months keep their figures (Way 2), then it is written. */
 async function saveChecked(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<string> {
   await assertCategory(database, ws, checked.categoryAccountId);
-  await assertFundAccounts(database, ws, checked);
+  await assertFundAccounts(database, ws, checked.categoryAccountId, checked.amounts.flatMap((amount) => (amount.fund ? [amount.fund.accountId] : [])));
   const fundMonth = periodMonthOf(today, await monthStartFor(database, ws));
   const adopted = await adoptBillFunds(database, ws, checked, today);
   checked = { ...adopted.checked, fundMonth, fundPins: await fundPinsFor(database, ws, adopted.checked, fundMonth) };
@@ -793,8 +853,17 @@ async function saveChecked(database: Database, ws: WorkspaceContext, checked: Ch
   return database.transaction(async (tx) => {
     await keepPastMonths(tx, ws, kept);
     const id = await writeBudget(tx, ws, checked, now);
-    // One fund per cost: the bill's own (local) fund ends once its budget's fund is set or set to None.
-    for (const billId of adopted.dropBills) await dropSinkingFund(tx, ws, billId);
+    // One fund per cost: the bill's own (local) fund is put aside — never deleted — once its budget's is set or None.
+    for (const { billId, reason } of adopted.adopt) await archiveSinkingFund(tx, ws, billId, reason, await amountCopiedFromTx(tx, id, billId));
+    for (const { key, billId } of adopted.pending) {
+      const amountId = await amountCopiedFromTx(tx, id, billId);
+      if (amountId) await markAdopted(tx, ws, key, amountId);
+    }
+    // A bill paying its round now keeps its own fund: the sheet's account moves it there; None puts it aside, ended.
+    for (const choice of adopted.billChoices) {
+      if (choice.accountId) await moveSinkingFund(tx, ws, choice.billId, choice.accountId);
+      else await archiveSinkingFund(tx, ws, choice.billId, 'ended', null);
+    }
     await assertParentsCapped(tx, ws, [checked]);
     return id;
   });
