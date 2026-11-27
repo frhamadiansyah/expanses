@@ -303,3 +303,32 @@ export function budgetTreeRows({
     return [heading, ...under(group.lines)];
   });
 }
+
+/**
+ * A Plan row that is no budget — a debt payment, a goal (owner, 27 Nov 2026): the budget rows' one line, the same type,
+ * height and padding, its icon where a top-level budget has its own, the figure alone and ›. What it is a month of is
+ * said to a screen reader only, as on a budget row.
+ */
+export function PlanLineRow({ title, figure, mark, label, testId, onOpen, position }: GroupChild & { title: string; figure: string; mark: Mark; label: string; testId: string; onOpen: () => void }) {
+  return <BudgetTreeRow text={{ title, figure, under: '', aside: '', label }} mark={mark} onOpen={onOpen} testId={testId} position={position} oneLine />;
+}
+
+/** A Plan row with nothing to open — "None this month" — in the same one-line type, at the name's edge. */
+export function PlanNoteRow({ text, testId, position }: GroupChild & { text: string; testId?: string }) {
+  return (
+    <div className="relative flex w-full items-center" style={{ minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }} data-testid={testId}>
+      <Separator position={position} />
+      <span className={cx(LINE_1, 'truncate')}>{text}</span>
+    </div>
+  );
+}
+
+/** The list's last row, "＋ Add budget": the one-line type in the tint, the whole row a button. */
+export function PlanAddRow({ text, label, testId, onClick, position }: GroupChild & { text: string; label: string; testId: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} data-testid={testId} className={ROW_SHELL} style={{ minHeight: TAP, padding: `8px ${ROW_PAD_X}px` }}>
+      <Separator position={position} />
+      <span className="truncate text-[14px] leading-[20px] font-medium text-[var(--ph-tint)]">{text}</span>
+    </button>
+  );
+}

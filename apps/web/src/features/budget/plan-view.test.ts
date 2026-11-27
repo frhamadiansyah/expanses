@@ -3,7 +3,7 @@ import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { incomeHistoryOf } from './budget-view';
 import { addBudgetGroups, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor } from './plan-view';
-import { shareBaseOf, shareHint } from './share-form';
+import { shareBaseOf, shareRowLabel } from './share-form';
 import { withAmounts } from './test-rows';
 
 // Invented figures throughout.
@@ -197,17 +197,22 @@ describe('the take-home sheet figures', () => {
 });
 
 describe('a % of last month income (take-home option A)', () => {
-  it('names the figure it is of when the take-home is last month income', () => {
+  it('names what it is of when the take-home is last month income', () => {
     const base = shareBaseOf([line('Groceries')], 'Groceries', 26_500_000, null, true);
     expect(base).toEqual({ basis: 'take-home', label: 'take-home', minor: 26_500_000, fromLastMonth: true });
-    expect(shareHint(5_300_000, base, 'IDR')).toMatch(/^= Rp\s5\.300\.000 of Rp\s26\.500\.000, last month's income$/);
+    expect(shareRowLabel('20', 5_300_000, base, 'IDR')).toBe("Share, 20% of last month's income, 5.300.000");
   });
 
   it('reads as before with a typed take-home, and under a budgeted parent', () => {
-    expect(shareHint(5_300_000, shareBaseOf([line('Groceries')], 'Groceries', 26_500_000, null), 'IDR')).toMatch(/^= Rp\s5\.300\.000 of take-home$/);
+    expect(shareRowLabel('20', 5_300_000, shareBaseOf([line('Groceries')], 'Groceries', 26_500_000, null), 'IDR')).toBe('Share, 20% of take-home, 5.300.000');
     const parent = shareBaseOf([line('Food', [line('Cafe')], 2_000_000)], 'Cafe', 26_500_000, null, true);
     expect(parent).toEqual({ basis: 'parent', label: 'Food', minor: 2_000_000 });
-    expect(shareHint(500_000, parent, 'IDR')).toMatch(/of Food$/);
+    expect(shareRowLabel('25', 500_000, parent, 'IDR')).toBe('Share, 25% of Food, 500.000');
+  });
+
+  it('is just Share with no take-home, and has no figure until one is typed', () => {
+    expect(shareRowLabel('10', 0, shareBaseOf([line('Groceries')], 'Groceries', 0, null), 'IDR')).toBe('Share');
+    expect(shareRowLabel('', 0, shareBaseOf([line('Groceries')], 'Groceries', 30_000_000, null), 'IDR')).toBe('Share, % of take-home');
   });
 });
 
@@ -237,5 +242,28 @@ describe('a budget of several amounts on the Plan tab (owner, 27 Nov 2026)', () 
     const odd = budget('catering', { frequency: 'weekly', everyWeeks: 1, amountAsSetMinor: 350_000 });
     expect(planBudgetsMinor(lines, [club, odd], 'IDR')).toBe(500_000 + 1_517_000);
     expect(planSumMinor([line('club'), line('catering')], [club, odd], 'IDR')).toBe(2_017_000);
+  });
+});
+
+describe('a plain monthly budget on the Plan tab shows exactly what was typed (owner, 27 Nov 2026)', () => {
+  const lines = [line('Household', [line('Groceries'), line('Supplies')])];
+  const groceries = budget('Groceries', { amountAsSetMinor: 450_016 });
+  const supplies = budget('Supplies', { frequency: 'weekly', everyWeeks: 1, amountAsSetMinor: 350_000 });
+
+  it('450.016 a month stays 450.016; 350.000 a week is ≈1.517.000', () => {
+    const rows = planBudgetRows(lines, [groceries, supplies], null, '2026-11', 'IDR');
+    expect(rows.map((row) => [row.id, row.minor, row.figure, row.approx])).toEqual([
+      ['Groceries', 450_016, '450.016', false],
+      ['Supplies', 1_517_000, '1.517.000', true],
+    ]);
+    expect(rows[0]!.label).toBe('Groceries, 450.016 a month');
+  });
+
+  it('the heading, the Budgets total and Unplanned add the figures shown', () => {
+    expect(planSumMinor([line('Groceries'), line('Supplies')], [groceries, supplies], 'IDR')).toBe(1_967_016);
+    const total = planBudgetsMinor(lines, [groceries, supplies], 'IDR');
+    expect(total).toBe(1_967_016);
+    const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 0, goalsMinor: 0, budgetsMinor: total });
+    expect(box.rows.find((row) => row.key === 'unplanned')!.minor).toBe(8_032_984);
   });
 });

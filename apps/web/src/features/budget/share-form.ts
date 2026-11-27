@@ -33,12 +33,16 @@ export function shareBaseOf(lines: readonly BudgetLine[], categoryId: string, ta
 }
 
 /**
- * Under a %: what it comes to, and of what — "= Rp 5.300.000 of take-home", or, with the take-home read from last
- * month's income, "= Rp 5.300.000 of Rp 26.500.000, last month's income".
+ * The Share row's name for a screen reader, all of what the row shows: "Share, 10% of take-home, 3.000.000" — "of
+ * Food" for a share of the parent, "of last month's income" while the take-home is read from it. Just "Share" with
+ * nothing to be a share of; no figure until one is typed.
  */
-export function shareHint(shareMinor: number, base: ShareBase, currency: string): string {
-  if (base.basis === 'take-home' && base.fromLastMonth) return `= ${formatMinor(shareMinor, currency)} of ${formatMinor(base.minor, currency)}, last month's income`;
-  return `= ${formatMinor(shareMinor, currency)} of ${base.label}`;
+export function shareRowLabel(typed: string, shareMinor: number, base: ShareBase, currency: string): string {
+  if (base.minor <= 0) return 'Share';
+  const of = base.basis === 'take-home' && base.fromLastMonth ? "last month's income" : base.label;
+  const percent = typed.trim();
+  if (!percent || shareMinor <= 0) return `Share, % of ${of}`;
+  return `Share, ${percent}% of ${of}, ${bareFigure(shareMinor, currency)}`;
 }
 
 /**

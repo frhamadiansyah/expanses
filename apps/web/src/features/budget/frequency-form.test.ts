@@ -2,7 +2,7 @@ import { monthPeriod } from '@expanses/core';
 import type { BudgetMonth, BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { withAmounts } from './test-rows';
-import { AMOUNT_UNITS, amountRepeatOf, amountUnitOf, amountUnitWord, BUDGET_UNITS, dueSentence, everyLine, monthFigureOf, monthWords, startsInChoices, perMonthPreview, repeatLine, repeatOfUnit, unitOf, unitWord } from './frequency-form';
+import { AMOUNT_UNITS, amountRepeatOf, amountUnitOf, amountUnitWord, BUDGET_UNITS, everyLine, monthFigureOf, monthWords, startsInChoices, perMonthPreview, repeatLine, repeatOfUnit, unitOf, unitWord } from './frequency-form';
 
 const NOV: BudgetMonth = { period: monthPeriod('2026-11'), bills: {} };
 const DEC: BudgetMonth = { period: monthPeriod('2026-12'), bills: {} };
@@ -98,9 +98,7 @@ describe('an amount’s Every (budget amounts, 27 Nov 2026)', () => {
     expect(everyLine({ ...base, frequency: 'months', every: 12, startsIn: '2026-03' })).toBe('Every year · March');
     expect(everyLine({ ...base, frequency: 'months', every: 3, startsIn: null })).toBe('Every 3 months, spread over the months');
     expect(everyLine({ ...base, frequency: 'weekly', every: 3, startsIn: null })).toBe('Every 3 weeks');
-    expect(dueSentence(6, '2026-01')).toBe('Due in January and July.');
-    expect(dueSentence(3, '2026-02')).toBe('Due in February, May, August and November.');
-    expect(dueSentence(12, '2026-03')).toBe('Due in March each year.');
+    expect(everyLine({ ...base, frequency: 'months', every: 3, startsIn: '2026-02' })).toBe('Every 3 months · Feb, May, Aug, Nov');
     expect(monthWords('2026-01')).toBe('January 2026');
     expect(startsInChoices('2026-11', null)).toHaveLength(25);
     expect(startsInChoices('2026-11', null)[0]).toBe('2025-11');

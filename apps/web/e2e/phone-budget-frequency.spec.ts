@@ -18,7 +18,8 @@ test('a yearly line is typed at phone width, counted whole in its month and as a
   await field.pressSequentially('2400000', { delay: 30 });
   // A year starts in the month on screen unless another is chosen.
   await expect(sheet.getByLabel('Starts in')).toHaveValue('2026-11');
-  await expect(sheet).toContainText('Due in November each year.');
+  // No due line under it: Every and Starts in already say it.
+  await expect(sheet.getByText(/Due in/)).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Save budget' }).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('caps-total')).toContainText('200.000');
