@@ -24,10 +24,13 @@ const COLUMN = 14;
 const COLUMN_GAP = 8;
 const LINES = 'grid items-baseline';
 const LINE_COLUMNS = { gridTemplateColumns: `minmax(0,1fr) auto ${COLUMN}px`, columnGap: COLUMN_GAP } as const;
-/** Line 1: the row title's size, regular weight, ink — the name and the figure alike. */
-const LINE_1 = 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] font-normal text-[var(--ph-ink)]';
-/** Line 2: the grey subtitle, both parts. */
-const LINE_2 = 'text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]';
+/**
+ * Line 1: the name and the figure alike, in the type of Cashflow's Against budget rows (owner, 27 Nov 2026: "i like the
+ * gauge better"): 14 px, medium, ink.
+ */
+const LINE_1 = 'text-[14px] leading-[20px] font-medium text-[var(--ph-ink)]';
+/** Line 2: both parts in the gauge rows' grey: 12 px. */
+const LINE_2 = 'text-[12px] leading-[16px] text-[var(--ph-ink-3)]';
 
 /** What one two-line row says. */
 export interface TreeRowText {
