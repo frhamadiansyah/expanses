@@ -1,4 +1,4 @@
-import { categoryVisual, isUncategorisedKey, TRANSFER_VISUAL, UNKNOWN_VISUAL } from '@expanses/core';
+import { categoryVisual, isUncategorisedKey, type PaletteLook, TRANSFER_VISUAL, UNKNOWN_VISUAL } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import {
   ArrowLeftRight, Baby, BadgePercent, Banknote, Bath, Bed, Beer, Bike, Blocks, Book, BookOpen, Brain, Briefcase, Brush, Building, Building2, Bus,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAccounts, useCategoryColours } from '../../lib/queries';
 import { type ChosenColours, tintOf } from '../transactions/category-colours';
+import { currentCategoryLook, useCategoryLook } from './palette-choice';
 
 /**
  * Every icon name the category data can use, mapped to a drawing bundled with the app.
@@ -64,6 +65,21 @@ export function categoryKeys(
 }
 
 /**
+ * The look a category takes from the chosen palette, before any colour picked by hand: its top-level category's
+ * palette colour — by that one's id when it is one the owner made, so it still has a colour of its own.
+ */
+export function automaticVisual(
+  key: string | null,
+  rootKey: string | null,
+  rootId: string | null,
+  accounts: readonly AccountRow[],
+  look: PaletteLook = currentCategoryLook(),
+): { icon: string; colour: string } {
+  const root = rootId ? accounts.find((a) => a.id === rootId) : undefined;
+  return categoryVisual(key, rootKey, look, { id: rootId, income: root?.kind === 'income' });
+}
+
+/**
  * A category's glyph and tint, for a row that draws its own circle — the kit's rows tint an icon themselves. `chosen`
  * is the colours picked by hand (`useCategoryColours`): one picked for the top-level category wins over its base.
  */
@@ -71,10 +87,11 @@ export function categoryMark(
   categoryId: string | null,
   accounts: readonly AccountRow[],
   chosen?: ChosenColours,
+  look: PaletteLook = currentCategoryLook(),
 ): { Glyph: LucideIcon; colour: string; name: string | null } {
   const { key, rootKey, rootId } = categoryKeys(categoryId, accounts);
   const category = categoryId ? accounts.find((a) => a.id === categoryId) : undefined;
-  const base = categoryId ? categoryVisual(key, rootKey) : UNKNOWN_VISUAL;
+  const base = categoryId ? automaticVisual(key, rootKey, rootId, accounts, look) : UNKNOWN_VISUAL;
   return { Glyph: ICONS[category?.icon ?? base.icon] ?? CircleHelp, colour: tintOf(rootId, chosen, base.colour), name: category?.name ?? null };
 }
 
@@ -82,15 +99,19 @@ export function categoryMark(
  * The colour a chart draws a category in: exactly its mark's, so a ring slice, its legend row and the category's mark
  * always agree. A category of the owner's own takes its top-level parent's; none, or one not in the tree, is the slate.
  */
-export function categoryMarkColour(categoryId: string | null | undefined, accounts: readonly AccountRow[], chosen?: ChosenColours): string {
-  return categoryMark(categoryId ?? null, accounts, chosen).colour;
+export function categoryMarkColour(categoryId: string | null | undefined, accounts: readonly AccountRow[], chosen?: ChosenColours, look?: PaletteLook): string {
+  return categoryMark(categoryId ?? null, accounts, chosen, look).colour;
 }
 
-/** `categoryMarkColour` ready to hand to a chart: reads the accounts and the picked colours once for all its slices. */
+/**
+ * `categoryMarkColour` ready to hand to a chart: reads the accounts, the picked colours and the palette once for all its
+ * slices, and is drawn again when any of them changes.
+ */
 export function useCategoryMarkColour(): (categoryId: string | null | undefined) => string {
   const accounts = useAccounts().data ?? [];
   const chosen = useCategoryColours().data;
-  return (categoryId) => categoryMarkColour(categoryId, accounts, chosen);
+  const look = useCategoryLook();
+  return (categoryId) => categoryMarkColour(categoryId, accounts, chosen, look);
 }
 
 /** `row` is the kit's own lead circle, 28 px — what a form row's glyph sits in, so a category lines up with them. */
@@ -121,11 +142,12 @@ export function CategoryIcon({
   label?: string;
 }) {
   const colours = useCategoryColours().data;
+  const look = useCategoryLook();
   const { key, rootKey, rootId } = categoryKeys(categoryId, accounts);
   // Filed under Uncategorised: the same amber question a capture waiting for its category wears.
   if (!transfer && !label && isUncategorisedKey(key)) return <UnknownCategoryMark size={size} title={title} />;
   const chosen = categoryId ? accounts.find((a) => a.id === categoryId)?.icon : null;
-  const computed = transfer ? TRANSFER_VISUAL : categoryId ? categoryVisual(key, rootKey) : UNKNOWN_VISUAL;
+  const computed = transfer ? TRANSFER_VISUAL : categoryId ? automaticVisual(key, rootKey, rootId, accounts, look) : UNKNOWN_VISUAL;
   const base = transfer ? computed : { ...computed, colour: tintOf(rootId, colours, computed.colour) };
   // A category made in the picker draws the icon that was picked for it; one without keeps inheriting its
   // parent's, exactly as before — the colour is the top-level parent's either way, so a category of your own

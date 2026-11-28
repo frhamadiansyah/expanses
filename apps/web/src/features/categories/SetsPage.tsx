@@ -7,6 +7,7 @@ import { Empty, ErrorBox } from '../../ui';
 import { CornerButton, CornerMenu, InsetGroup, InsetRow, PushedTitle, SCREEN, type CornerAction, type GroupChild } from '../../ui/native';
 import { ALERT_ROW, NoticeAlert } from '../../ui/native/NoticeAlert';
 import { categoryMark } from './CategoryIcon';
+import { useCategoryLook } from './palette-choice';
 import { useBooks } from '../workspaces/queries';
 import { useCategorySetMembership, useCategorySets } from './set-queries';
 import { useCategoryActions } from './use-category-actions';
@@ -18,6 +19,8 @@ import { useCategoryActions } from './use-category-actions';
  */
 export function SetsPage() {
   const accounts = useAccounts().data ?? [];
+  // Drawn again when the palette or the page's light or dark changes: the marks below are worked out, not components.
+  useCategoryLook();
   const membership = useCategorySetMembership().data ?? {};
   const sets = useCategorySets();
   const actions = useCategoryActions();

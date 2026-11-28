@@ -157,8 +157,8 @@
 
   /*
    * Cashflow's Overview money flow (owner, 26 Nov 2026): vivid, one colour per bar, the bands fading from one bar's
-   * colour to the next at part strength. Sources take the src colours in order (the salary first), categories the cat
-   * colours in order down the right-hand column.
+   * colour to the next at part strength. Sources take the src colours in order (the salary first); a category's bar is
+   * the category's own colour, from the palette chosen in Settings › Categories › Colours (owner, 28 Nov 2026).
    */
   --flow-src-1: #2b8ae6;
   --flow-src-2: #22c3c3;
@@ -171,14 +171,6 @@
   --flow-debts: #3c9a40;
   --flow-not-spent: #9aa0a6;
   --flow-trip: #00a5a0;
-  --flow-cat-1: #ff8a1a;
-  --flow-cat-2: #ff6090;
-  --flow-cat-3: #ff9ec8;
-  --flow-cat-4: #5a5ae6;
-  --flow-cat-5: #96c8f0;
-  --flow-cat-6: #94a647;
-  --flow-cat-7: #c98a5a;
-  --flow-cat-8: #b07cf0;
   --flow-others: #b0b4ba;
   /* Savings · Investments · Rollover (28 Nov 2026): gold for money kept as cash, deep blue for money bought into
      something, a darker grey than Not spent for money from earlier periods. */
@@ -277,14 +269,6 @@
     --flow-debts: #4cbb52;
     --flow-not-spent: #8e949a;
     --flow-trip: #1cc4bd;
-    --flow-cat-1: #ff9a3a;
-    --flow-cat-2: #ff74a0;
-    --flow-cat-3: #ffacd2;
-    --flow-cat-4: #7676ff;
-    --flow-cat-5: #a6d4f8;
-    --flow-cat-6: #aabd55;
-    --flow-cat-7: #d99d6e;
-    --flow-cat-8: #c094ff;
     --flow-others: #8e949a;
     --flow-savings: #f0bf2a;
     --flow-investments: #4f8fd8;
