@@ -88,7 +88,10 @@ function FigureCard({
       >
         <span className="flex items-start justify-between gap-3">
           <span className="min-w-0">
-            <span className="block text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">{label}</span>
+            <span className="block text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">
+              {label}
+              <span className="sr-only">, {more.label}</span>
+            </span>
             <span className={cx('tabular block truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')} data-testid="card-figure">
               {figure}
             </span>
@@ -98,7 +101,6 @@ function FigureCard({
           </span>
         </span>
         {children}
-        <span className="sr-only">{more.label}</span>
       </button>
       {open && <div className="mt-3">{more.content}</div>}
     </Panel>
