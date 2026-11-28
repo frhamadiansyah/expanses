@@ -83,10 +83,9 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   await expect(page.getByTestId('no-budget-group-Food & beverage')).toBeVisible();
   // Nothing has come in yet this November: Debts & savings reads from the take-home the plan uses, not below nought.
   await expect(page.getByTestId('needs-debtsSavings-figure')).not.toContainText('-');
-  await page.getByRole('button', { name: 'More', exact: true }).tap();
-  await expect(page.getByRole('menuitem', { name: 'Month so far' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Edit budgets' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  // No ⋯ at all (owner, 28 Nov 2026): Month so far opens inside the Left to spend card.
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('month-so-far')).toHaveCount(0);
   await shot(page, 'spending-tab');
 
   // Plan: no month, the take-home from last month's income, the four rows, and the groups.

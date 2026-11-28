@@ -224,16 +224,13 @@ test('row 9 — a workspace that reads in dollars types and converts in cents', 
 test('row 10 — the month split into essential and lifestyle on the Budget page', async ({ page }) => {
   await setUp(page);
   await markFoodLifestyle(page);
+  // The Budget box under Left to spend (its ⋯ sheet is gone, owner 28 Nov 2026): no caps, so what each used alone.
   await page.goto('/budget');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Essential and lifestyle' }).click();
-  await expect(page.getByTestId('spent-total')).toContainText('3.000.000');
-  await expect(page.getByTestId('essential-spent')).toContainText('2.000.000');
-  await expect(page.getByTestId('lifestyle-spent')).toContainText('1.000.000');
-  await expect(page.getByTestId('debts-savings-spent')).toContainText('0');
+  await expect(page.getByTestId('needs-essential-figure')).toHaveText(/^Rp\s?2\.000\.000$/);
+  await expect(page.getByTestId('needs-lifestyle-figure')).toHaveText(/^Rp\s?1\.000\.000$/);
 });
 
-test('row 1b — built-in marks: Restaurants is lifestyle, Life insurance counts with the essentials', async ({ page }) => {
+test('row 1b — built-in marks: Restaurants is lifestyle, Life insurance is essential', async ({ page }) => {
   await setUp(page);
   await addTransaction(page, { description: 'Warung Steak', paidWith: 'BCA Tahapan', category: 'Restaurants', amount: '1000000', keyByKey: true });
   await addTransaction(page, { description: 'Premi jiwa', paidWith: 'BCA Tahapan', category: 'Life insurance', amount: '2000000', keyByKey: true });
@@ -244,13 +241,10 @@ test('row 1b — built-in marks: Restaurants is lifestyle, Life insurance counts
   // Against all Rp 6 jt: 2,3 months.
   await expect(emergencyCard(page)).toContainText('2,3 months');
 
+  // Insurance starts as Essential (owner, 28 Nov 2026): the Budget box counts the premium there.
   await page.goto('/budget');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Essential and lifestyle' }).click();
-  await expect(page.getByTestId('spent-total')).toContainText('6.000.000');
-  await expect(page.getByTestId('essential-spent')).toContainText('3.000.000');
-  await expect(page.getByTestId('lifestyle-spent')).toContainText('1.000.000');
-  await expect(page.getByTestId('debts-savings-spent')).toContainText('2.000.000');
+  await expect(page.getByTestId('needs-essential-figure')).toHaveText(/^Rp\s?5\.000\.000$/);
+  await expect(page.getByTestId('needs-lifestyle-figure')).toHaveText(/^Rp\s?1\.000\.000$/);
 });
 test('row 11 — the sections hold: a holiday never lists under compulsory', async ({ page }) => {
   await addFromTemplate(page, 'Holiday', '15000000');
