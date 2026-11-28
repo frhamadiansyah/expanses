@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
+import { openAccount } from './accounts';
 import { doubleClickInPlace } from './desk-double-click';
 import { goalMenu } from './goals';
-import { GOALS, goalsHousehold } from './goals-desk';
+import { addDeskGoal, GOALS, goalsHousehold, monthsAhead } from './goals-desk';
 import { goalCard, goalRow } from './set-aside';
 import { macV2 } from './mac-detail';
 
@@ -134,7 +135,8 @@ test('a click opens the goal’s peek — ↑ ↓ and ⌃ ⌄ step, Esc closes, 
   await expect(peek(page).getByTestId('peek-funding-row')).toHaveText([/^BCA Tahapan\s*Rp\s10\.000\.000$/]);
   await expect(peek(page).getByTestId('peek-history-row')).toHaveCount(1);
   await expect(peek(page).getByTestId('peek-history-row')).toContainText('Reserved');
-  await expect(peek(page).getByTestId('peek-each-month')).toContainText('Set up a month');
+  // One Monthly row (4b, owner 28 Nov 2026): the standing amount, kept in no account yet.
+  await expect(peek(page).getByTestId('peek-monthly-row')).toHaveText(/^Monthly\s*Rp\s1\.600\.000$/);
   await expect(peek(page).getByRole('button', { name: 'Use', exact: true })).toBeVisible();
   // The page made room: the table ends left of the peek at 1280.
   const table = await page.getByTestId('goals-table-box').boundingBox();
@@ -151,7 +153,9 @@ test('a click opens the goal’s peek — ↑ ↓ and ⌃ ⌄ step, Esc closes, 
   await peek(page).getByRole('button', { name: 'Next goal' }).click();
   await peek(page).getByRole('button', { name: 'Next goal' }).click();
   await expect(peek(page).getByTestId('peek-title')).toContainText(GOALS.trip);
-  await expect(peek(page).getByTestId('peek-short-by')).toBeVisible();
+  // Nothing set up a month: None, in grey; what is missing is the bar's to say, never a Short by line.
+  await expect(peek(page).getByTestId('peek-monthly-row')).toHaveText(/^Monthly\s*None$/);
+  await expect(peek(page).getByText('Short by')).toHaveCount(0);
 
   // Set aside from the peek: the goal page's own sheet, the figures moving on the peek, the row and the box.
   await peek(page).getByRole('button', { name: 'Reserve', exact: true }).click();
@@ -211,4 +215,29 @@ test('a click opens the goal’s peek — ↑ ↓ and ⌃ ⌄ step, Esc closes, 
   await expect(page.getByTestId('goals-chart')).toHaveCount(0);
   await goalRow(page, GOALS.trip).click();
   await expect(peek(page).getByTestId('peek-status')).toHaveText('Done');
+});
+
+test('the peek’s Monthly row, kept in an account: the day, where it waits and its figure, the figure on the line under the title too', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openAccount(page, { subtype: 'savings', name: 'Bank Melati', balance: '30000000' });
+  await addDeskGoal(page, 'Holiday', 'Lombok trip', '24000000', monthsAhead(11));
+  await goalRow(page, 'Lombok trip').click();
+  const row = peek(page).getByTestId('peek-monthly-row');
+  await expect(row).toHaveText(/^Monthly\s*None$/);
+
+  // The row opens the Monthly sheet, as the iPhone's does.
+  await row.click();
+  const sheet = page.getByRole('dialog', { name: 'Monthly' });
+  await sheet.getByRole('textbox', { name: 'Each month' }).fill('2100000');
+  await sheet.getByTestId('monthly-kept-in').click();
+  await page.getByRole('dialog', { name: 'Kept in' }).getByTestId('fund-account-Bank Melati').click();
+  const monthly = page.getByRole('dialog', { name: 'Monthly' });
+  await monthly.getByLabel('On the', { exact: true }).selectOption({ label: '1st' });
+  await monthly.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(monthly).toHaveCount(0);
+
+  await expect(row).toHaveText(/^Monthly on the 1st\s*Kept in Bank Melati\s*Rp\s2\.100\.000$/);
+  await expect(peek(page).getByTestId('peek-when')).toContainText('2.100.000 a month');
+  await expect(peek(page).getByText('Short by')).toHaveCount(0);
 });

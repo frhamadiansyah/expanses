@@ -9,11 +9,13 @@ import { Tag } from '../../ui/desk';
 import { iconTint, RowIcon } from '../../ui/native';
 import { PEEK_BUTTON, SidePeek } from '../../ui/native/SidePeek';
 import { UseBar } from '../budget/budget-rows';
+import { bareFigure } from '../networth/debt-rows';
 import { LinkAmount } from './funding';
 import { fundingLines } from './funding-lines';
 import { type GoalCard, GOAL_KIND_MARKS } from './goal-cards';
 import { historySubtitle, historyTitle } from './history-lines';
-import { useGoalHistory, useGoalShares } from './queries';
+import { keptInRow } from './goal-monthly';
+import { useGoalDue, useGoalHistory, useGoalShares } from './queries';
 
 /** How many history lines the peek lists; the goal's History page has them all. */
 const RECENT_SHOWN = 3;
@@ -49,7 +51,7 @@ export function KindIcon({ kind, size = 22 }: { kind: GoalCard['kind']; size?: n
 /**
  * A goal in Mac Goals' side peek — its own page, in brief: when it is for and how it stands, the target, the bar, what is
  * saved and to go; Set aside, Tag a purchase, Use (while something is set aside) and Monthly, the goal page's own sheets;
- * what it needs each month; what funds it, with the total; the latest history, who did it on a shared goal, and the way
+ * its Monthly row; what funds it, with the total; the latest history, who did it on a shared goal, and the way
  * to all of it. Every figure is the card's (`goalCard`), as the iPhone's goal page reads it.
  */
 export function GoalPeek({
@@ -88,6 +90,7 @@ export function GoalPeek({
   const shared = share?.state === 'on';
   const nameOf = (memberId: string) => share?.members.find((member) => member.memberId === memberId)?.name ?? 'Member';
   const history = useGoalHistory().data?.[card.goalId] ?? [];
+  const goalDue = useGoalDue(card.goalId).data ?? null;
   const currency = plan.currency;
   const warn = card.statusTone === 'warn';
 
@@ -95,7 +98,14 @@ export function GoalPeek({
   const paidShare = card.targetMinor > 0 ? Math.min(1, card.paidMinor / card.targetMinor) : 0;
   const savedShare = card.targetMinor > 0 ? Math.min(1 - paidShare, card.currentMinor / card.targetMinor) : 0;
   const toGoMinor = card.targetMinor > 0 ? Math.max(0, card.targetMinor - card.paidMinor - card.currentMinor) : 0;
-  const when = card.kind === 'emergency' ? (card.coverLabel ?? `by ${card.dueLabel}`) : card.done ? 'done' : `by ${card.dueLabel}`;
+  // A Monthly kept in an account: its row says where and which day, and its figure joins the line under the title,
+  // "1.600.000 a month", as the iPhone's goal page puts it where the months left would be.
+  const keptIn = goalDue?.active && goalDue.keptInAccountId ? goalDue : null;
+  const keptInName = keptIn ? (accounts.find((account) => account.id === keptIn.keptInAccountId)?.name ?? 'Account') : null;
+  const monthlyRow = keptIn && keptInName ? keptInRow(keptInName, keptIn.day) : null;
+  const perMonth = keptIn && plan.goal.standingMonthlyMinor > 0 && !card.coverLabel ? `${bareFigure(plan.goal.standingMonthlyMinor, currency)} a month` : null;
+  const dueWhen = card.kind === 'emergency' ? (card.coverLabel ?? `by ${card.dueLabel}`) : card.done ? 'done' : `by ${card.dueLabel}`;
+  const when = perMonth ? `${dueWhen} · ${perMonth}` : dueWhen;
 
   // This device's own set-aside line opens Set aside with the caret in that account (the goal page's rule).
   const settable = new Set(moneyHolders(accounts).filter((account) => MONEY_SUBTYPES.includes(account.subtype)).map((account) => account.id));
@@ -185,30 +195,26 @@ export function GoalPeek({
         </button>
       </div>
 
-      {/* A goal that needs nothing more a month has nothing to plan, as on its page. */}
-      {plan.status !== 'funded' && !card.done && (
-        <>
-          <h3 className={H3}>Each month</h3>
-          <div data-testid="peek-each-month" className="pb-[4px]">
-            <div className={LINE}>
-              <span className="min-w-0 flex-1">Needed a month</span>
-              <Money minor={card.neededMonthlyMinor} currency={currency} />
-            </div>
-            <div className={LINE}>
-              <span className="min-w-0 flex-1">Set up a month</span>
-              <Money minor={card.plannedMonthlyMinor} currency={currency} />
-            </div>
-            {card.differenceMinor < 0 && (
-              <div className={LINE} data-testid="peek-short-by">
-                <span className="min-w-0 flex-1">Short by</span>
-                <span className="text-[var(--ph-warn)]">
-                  <Money minor={-card.differenceMinor} currency={currency} />
-                </span>
-              </div>
-            )}
-          </div>
-        </>
-      )}
+      {/* Monthly, one row as on the iPhone's goal page (owner, 28 Nov 2026, 4b): how much, where it waits, which day. With
+          none set up it says None in grey, and the row still opens the sheet, where Needed a month is read. */}
+      <div className="border-t border-[var(--ph-hair)] py-[3px]">
+        <button
+          type="button"
+          data-testid="peek-monthly-row"
+          onClick={() => onSheet('monthly')}
+          className={cx(LINE, 'hover:bg-[var(--ph-fill)]')}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block break-words">{monthlyRow ? monthlyRow.title : 'Monthly'}</span>
+            {monthlyRow && <span className="block text-[11.5px] text-[var(--ph-ink-3)]">{monthlyRow.subtitle}</span>}
+          </span>
+          {plan.goal.standingMonthlyMinor > 0 ? (
+            <Money minor={plan.goal.standingMonthlyMinor} currency={currency} className="shrink-0" />
+          ) : (
+            <span className="shrink-0 text-[var(--ph-ink-3)]">None</span>
+          )}
+        </button>
+      </div>
 
       <h3 className={H3}>
         <span>Funded by</span>
