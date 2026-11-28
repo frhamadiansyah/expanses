@@ -1,5 +1,4 @@
 import {
-  addMonths,
   assumedReturnBps,
   DEFAULT_EMERGENCY_BASE,
   emergencyOutgoingMinor,
@@ -14,7 +13,6 @@ import {
   type Household,
   INCOME_STABILITIES,
   type IncomeStability,
-  monthOf,
   monthsUntil,
   RETIREMENT_RETURN_BPS,
   type RetirementInputs,
@@ -29,7 +27,7 @@ import { goalStages, goals as goalsTable } from '../schema-goals';
 import { goalStageTerms } from '../schema-health';
 import { markGoalDirtyTx } from '../sync/capture';
 import { goalLinkOfTx } from '../sync/goals/scope';
-import { periodFlows } from './flows';
+import { emergencyPeriodFlows } from './flows';
 import { goalSharingTablesExist } from './goal-sharing-tables';
 import { drawnStageIds, GoalDbError, goalColumns, type GoalRow, listGoals, type SaveGoalStageInput, saveGoalTx, withGoalCapture } from './goals';
 import { healthTablesExist } from './health-tables';
@@ -347,7 +345,7 @@ async function isSharedOnTx(tx: Db, goalId: string): Promise<boolean> {
 
 /**
  * Freezes this phone's monthly outgoing into a shared emergency fund's working (D8): the typed figure when the working
- * has one, otherwise the last twelve months here as the plan reads them. The caller writes under capture. A phone with
+ * has one, otherwise the last twelve full months here as the plan reads them. The caller writes under capture. A phone with
  * no spending to read freezes nothing, so a figure another member froze is not replaced by nothing. Returns the figure.
  */
 export async function freezeEmergencyOutgoingTx(tx: Db, ws: WorkspaceContext, goalId: string, date: string): Promise<number> {
@@ -359,7 +357,7 @@ export async function freezeEmergencyOutgoingTx(tx: Db, ws: WorkspaceContext, go
   const inputs = JSON.parse(row.inputsJson) as EmergencyInputs;
   let outgoing = inputs.monthlyOutgoingMinor;
   if (outgoing === undefined) {
-    const flows = await periodFlows({ db: tx } as unknown as Database, ownerScope(ws), { from: `${addMonths(monthOf(date), -11)}-01`, to: date });
+    const flows = await emergencyPeriodFlows({ db: tx } as unknown as Database, ownerScope(ws), date);
     outgoing = flows.months > 0 ? Math.max(0, roundHalfAwayFromZero(emergencyOutgoingMinor(flows, inputs.base ?? DEFAULT_EMERGENCY_BASE) / flows.months)) : 0;
   }
   if (outgoing === 0) return 0;

@@ -290,6 +290,89 @@ describe('goalPlansFor', () => {
     expect(plan.stages[0]!.todayMinor).toBe(6 * 20_000_000);
   });
 
+  it('sizes an emergency goal on full months only: spending today does not move the target (2b)', async () => {
+    await salaryAndSpending();
+    const categories = await categoryIdsByKey(database, ws);
+    const emergencyId = await saveGoal(database, ws, {
+      name: 'Emergency fund',
+      kind: 'emergency',
+      growthBps: 0,
+      returnBps: 200,
+      stages: [{ name: 'Emergency fund', targetMinor: null, targetMonths: 6, dueOn: '2028-12-31' }],
+    });
+    const todayOf = async (date: string) => (await goalPlansFor(database, ws, date)).plans.find((row) => row.goalId === emergencyId)!.stages[0]!.todayMinor;
+    expect(await todayOf(TODAY)).toBe(6 * 20_000_000);
+
+    // Groceries bought today, in September: the target stays on June to August.
+    await postTransaction(database, ws, {
+      occurredOn: TODAY,
+      description: 'Groceries',
+      lines: [
+        { accountId: categories['household.groceries']!, amountMinor: 8_000_000, currency: 'IDR' },
+        { accountId: bca.id, amountMinor: -8_000_000, currency: 'IDR' },
+      ],
+    });
+    expect(await todayOf(TODAY)).toBe(6 * 20_000_000);
+    // Once September is over it counts, as a fourth month: Rp 68 jt over 4 months.
+    expect(await todayOf('2026-10-01')).toBe(6 * 17_000_000);
+  });
+
+  it("sizes a first month's emergency goal on this month so far, until a full month has records", async () => {
+    const categories = await categoryIdsByKey(database, ws);
+    await postTransaction(database, ws, {
+      occurredOn: '2026-09-03',
+      description: 'Groceries',
+      lines: [
+        { accountId: categories['household.groceries']!, amountMinor: 4_000_000, currency: 'IDR' },
+        { accountId: bca.id, amountMinor: -4_000_000, currency: 'IDR' },
+      ],
+    });
+    const emergencyId = await saveGoal(database, ws, {
+      name: 'Emergency fund',
+      kind: 'emergency',
+      growthBps: 0,
+      returnBps: 200,
+      stages: [{ name: 'Emergency fund', targetMinor: null, targetMonths: 3, dueOn: '2028-12-31' }],
+    });
+    const plan = (await goalPlansFor(database, ws, TODAY)).plans.find((row) => row.goalId === emergencyId)!;
+    expect(plan.stages[0]!.todayMinor).toBe(3 * 4_000_000);
+  });
+
+  it('keeps a target typed by hand, or a figure saved from the Calculator, whatever is spent today', async () => {
+    await salaryAndSpending();
+    const categories = await categoryIdsByKey(database, ws);
+    const typedId = await saveGoal(database, ws, {
+      name: 'Rainy day',
+      kind: 'emergency',
+      growthBps: 0,
+      returnBps: 200,
+      stages: [{ name: 'Rainy day', targetMinor: 75_000_000, targetMonths: null, dueOn: '2028-12-31' }],
+    });
+    const workedId = await saveGoal(database, ws, {
+      name: 'Emergency fund',
+      kind: 'emergency',
+      growthBps: 0,
+      returnBps: 200,
+      stages: [{ name: 'Emergency fund', targetMinor: null, targetMonths: 6, dueOn: '2028-12-31' }],
+    });
+    await saveGoalCalculator(database, ws, { goalId: workedId, kind: 'emergency', inputs: { months: 6, monthlyOutgoingMinor: 15_000_000 }, today: TODAY });
+    const targets = async (date: string) => {
+      const plans = (await goalPlansFor(database, ws, date)).plans;
+      return [typedId, workedId].map((id) => plans.find((row) => row.goalId === id)!.stages[0]!.todayMinor);
+    };
+    expect(await targets(TODAY)).toEqual([75_000_000, 90_000_000]);
+    await postTransaction(database, ws, {
+      occurredOn: TODAY,
+      description: 'Groceries',
+      lines: [
+        { accountId: categories['household.groceries']!, amountMinor: 8_000_000, currency: 'IDR' },
+        { accountId: bca.id, amountMinor: -8_000_000, currency: 'IDR' },
+      ],
+    });
+    expect(await targets(TODAY)).toEqual([75_000_000, 90_000_000]);
+    expect(await targets('2026-10-01')).toEqual([75_000_000, 90_000_000]);
+  });
+
   it('sizes an emergency goal on spending and principal, so the interest is not counted twice', async () => {
     await salaryAndSpending();
     await carLoanPayments();
