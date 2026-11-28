@@ -79,7 +79,7 @@ async function shot(page: Page, name: string, tall = 1100) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-test('budget tree lines turn into each sub-category at its own icon, on Spending, Plan, No budget yet and Add a budget', async ({ page }) => {
+test('budget tree lines turn into each sub-category at its own icon, on Plan, No budget yet and Add a budget', async ({ page }) => {
   test.setTimeout(300_000);
   if (process.env.MOCK_SHOTS) mkdirSync(out, { recursive: true });
   await openAccount(page, { subtype: 'bank', name: 'Bank Sample', balance: '30000000' });
@@ -105,31 +105,9 @@ test('budget tree lines turn into each sub-category at its own icon, on Spending
   await page.reload();
   await budgetTab(page, 'Spending');
 
-  // Spending, all open.
-  const household = page.getByTestId('budget-group-Household');
-  await expect(household).toHaveAttribute('aria-expanded', 'true');
-  const iconX = await iconCentreX(household);
-  const headingName = page.getByTestId('budget-group-Household-name');
-  const headingNameX = (await box(headingName)).x;
-  const groceries = page.getByTestId('line-Groceries');
-  const supplies = page.getByTestId('line-Supplies');
-  // Two-line rows as on Assets: the icon centred on the row, the line turning in at its centre.
-  await expectChild(groceries, page.getByTestId('line-Groceries-name'), iconX, headingNameX, { first: true, last: false });
-  await expectChild(supplies, page.getByTestId('line-Supplies-name'), iconX, headingNameX, { first: false, last: true });
-  // The open heading's stem starts under its icon and runs to its foot.
-  const stem = await box(verticals(household));
-  const headingBox = await box(household);
-  const icon = await box(household.locator('.rounded-full').first());
-  expect(Math.abs(stem.x + 0.5 - iconX)).toBeLessThanOrEqual(1);
-  expect(stem.y).toBeGreaterThan(icon.y + icon.height);
-  expect(Math.abs(stem.y + stem.height - (headingBox.y + headingBox.height))).toBeLessThanOrEqual(0.5);
-  // A parent with its own budget (two lines): the stem under its icon, its child laid out the same.
-  const food = page.getByTestId('line-Food & beverage');
-  await expect(verticals(food)).toHaveCount(1);
-  await expect(elbow(food)).toHaveCount(0);
-  await expectChild(page.getByTestId('line-Cafe & dessert'), page.getByTestId('line-Cafe & dessert-name'), await iconCentreX(food), (await box(page.getByTestId('line-Food & beverage-name'))).x, { first: true, last: true });
-  // A row with nothing under it draws no line.
-  await expect(page.getByTestId('line-Personal care').locator('span.absolute.w-px, span.absolute.h-px')).toHaveCount(0);
+  // Spending's budgets are parent boxes now (owner, 28 Nov 2026, C6e): a flat list in each box, no tree lines.
+  await expect(page.getByTestId('budget-group-Household')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('budget-boxes').locator('span.absolute.w-px, span.absolute.h-px')).toHaveCount(0);
 
   // No budget yet: opened, its sub-categories one line, laid out the same.
   const transport = page.getByTestId('no-budget-group-Transportation');
@@ -144,18 +122,6 @@ test('budget tree lines turn into each sub-category at its own icon, on Spending
   await expectChild(first, first.getByTestId(/-name$/), await iconCentreX(transport), transportName, { first: true, last: false });
   await expectChild(second, second.getByTestId(/-name$/), await iconCentreX(transport), transportName, { first: false, last: true });
   await shot(page, '1-spending-all-open', 1300);
-
-  // Folding: no stem, and the rows below keep their names' edge; the heading keeps its place.
-  const before = { box: await box(household), name: await box(headingName) };
-  await household.click();
-  await expect(household).toHaveAttribute('aria-expanded', 'false');
-  await expect(verticals(household)).toHaveCount(0);
-  const after = { box: await box(household), name: await box(headingName) };
-  expect(Math.abs(after.box.height - before.box.height)).toBeLessThan(1);
-  expect(Math.abs(after.name.x - before.name.x)).toBeLessThan(1);
-  await shot(page, '2-spending-household-folded', 1300);
-  await household.click();
-  await expect(household).toHaveAttribute('aria-expanded', 'true');
 
   // Plan: one-line rows, laid out the same; ＋ Add budget has no line.
   await budgetTab(page, 'Plan');

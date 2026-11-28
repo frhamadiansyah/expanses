@@ -21,7 +21,7 @@ test('a category that spent is a Set away from its cap, and the sheet opens read
   await sheet.getByRole('button', { name: 'Spent so far, 85.000' }).click();
   await expect(cap).toHaveValue('85.000');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(page.getByTestId('line-Personal care')).toContainText(' of 85.000');
+  await expect(page.getByTestId('line-Personal care')).toHaveAttribute('aria-label', /of 85\.000$/);
   await expect(page.getByTestId('uncapped-Personal care')).toHaveCount(0);
 
   // Opened again, the figure is selected: typing replaces it.
@@ -36,9 +36,9 @@ test('Plan › ＋ Add sets caps one by one, counts a yearly one whole in its mo
   await page.goto('/budget');
   await addCap(page, { option: 'Personal care', amount: '300000' });
   await addCap(page, { option: 'Transportation', amount: '1200000', every: 'yearly' });
-  await expect(page.getByTestId('line-Personal care')).toContainText(' of 300.000');
+  await expect(page.getByTestId('line-Personal care')).toHaveAttribute('aria-label', /of 300\.000$/);
   // A year starts in the month it was set in: the whole of it is due now (budget amounts, 27 Nov 2026).
-  await expect(page.getByTestId('line-Transportation')).toContainText(' of 1.200.000');
+  await expect(page.getByTestId('line-Transportation')).toHaveAttribute('aria-label', /of 1\.200\.000$/);
   await openPlan(page);
   await expect(page.getByTestId('caps-total')).toContainText('400.000');
   await expect(page.getByTestId('plan-budget-Transportation').getByTestId('budget-approx')).toBeVisible();

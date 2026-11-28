@@ -26,7 +26,8 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   const line = page.getByTestId('line-Food & beverage');
   // The figure alone, "−" when over (tree B, owner 27 Nov 2026); the label still says it in words.
   await expect(line.getByTestId('budget-figure')).toHaveText('\u2212200.000');
-  await expect(line.getByTestId('budget-under')).toHaveText(/^Spent 500\.000\s*167% of 300\.000$/);
+  // Its box (owner, 28 Nov 2026, C6e): the share in the grey line once over.
+  await expect(line.getByTestId('box-of')).toHaveText('167% of 300.000');
   await expect(line).toHaveAttribute('aria-label', 'Food & beverage, 200.000 over, 500.000 of 300.000');
   // The card says the month is over, and by how much.
   await expect(page.getByTestId('left-to-spend')).toContainText('Over by Rp 200.000');
@@ -47,7 +48,7 @@ test('every spending category can be budgeted from Plan › ＋ Add, capped or n
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByTestId('plan-budget-Personal care')).toContainText('400.000');
   await budgetTab(page, 'Spending');
-  await expect(page.getByTestId('line-Personal care')).toContainText(' of 400.000');
+  await expect(page.getByTestId('line-Personal care').getByTestId('box-of')).toHaveText('of 400.000');
 });
 
 test('an override changes one month and leaves the next alone', async ({ page }) => {
@@ -62,7 +63,7 @@ test('an override changes one month and leaves the next alone', async ({ page })
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Next month' }).click();
-  await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 1.000.000');
+  await expect(page.getByTestId('line-Food & beverage').getByTestId('box-of')).toHaveText('of 1.000.000');
   sheet = await openCapOf(page, 'Food & beverage');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
   await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.000.000');
