@@ -13,9 +13,10 @@ import type { TreeRowText } from './BudgetTree';
  * The Spending tab's "Budgeted" section as parent boxes, two to a row (owner, 28 Nov 2026, C6e in
  * docs/mockups/2026-11-28-budget-spending-tiles.html). Each box: a strip in a light tint of the parent's colour with its
  * icon on a white circle and its name, which folds the box; what is left with "of …" under it and a ring in the
- * category's colour (the whole ring red with a triangle once over); then each budget under the parent as a short line
- * with a thin bar. The box's figure is the parent's own budget when it has one — those under it are inside it — else the
- * sum of its budgets. The fold is Plan's too.
+ * category's colour (the whole ring in that colour with a triangle once over); then each budget under the parent as a
+ * short line with a thin bar in its own category's colour. No green or red for fine or over (owner, 28 Nov 2026, S3c):
+ * over is the triangle, the "−" figure and "…% of …". The box's figure is the parent's own budget when it has one —
+ * those under it are inside it — else the sum of its budgets. The fold is Plan's too.
  */
 
 type Mark = { icon: ReactNode; colour: string };
@@ -29,14 +30,14 @@ const RING_W = 3.5;
 const STRIP_ICON = 22;
 const STRIP_GLYPH = 13;
 
-/** The share in the ring, or once over a warning triangle in the share's own grey (ink-3, never red; owner, 28 Nov 2026); the ring itself red then. */
+/** The share in the ring, or once over a warning triangle in the share's own grey (ink-3, never red; owner, 28 Nov 2026); the ring then full in the category's colour (S3c). */
 function Ring({ fraction, percent, over, colour }: { fraction: number; percent: string; over: boolean; colour: string }) {
   const centre = RING / 2;
   return (
     <span aria-hidden className="relative block shrink-0" style={{ width: RING, height: RING }} data-testid="box-ring" data-over={over || undefined}>
       <svg viewBox={`0 0 ${RING} ${RING}`} width={RING} height={RING} className="block -rotate-90">
         {over ? (
-          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke="var(--ph-alarm)" strokeWidth={RING_W} />
+          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} data-testid="box-ring-full" />
         ) : (
           <>
             <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke="var(--ph-track)" strokeWidth={RING_W} />
@@ -95,7 +96,7 @@ const stripStyle = (colour: string) => ({ background: iconTint(colour).backgroun
 const FIGURE_CLASS = 'flex w-full items-center gap-[6px]';
 
 /** One budget under the parent: its name and what is left on one line, a thin bar under them. */
-function BoxLine({ line, text, onOpen, testId }: { line: BudgetLine; text: TreeRowText; onOpen: () => void; testId: string }) {
+function BoxLine({ line, text, colour, onOpen, testId }: { line: BudgetLine; text: TreeRowText; colour: string; onOpen: () => void; testId: string }) {
   const sums = sumsOf([line]);
   const over = sums.leftMinor < 0;
   const share = sums.capMinor > 0 ? sums.spentMinor / sums.capMinor : over ? 1 : 0;
@@ -108,8 +109,8 @@ function BoxLine({ line, text, onOpen, testId }: { line: BudgetLine; text: TreeR
         </span>
       </span>
       <span className="mt-[3px] block">
-        {/* Green, the whole bar red once over — the ring's red, not the warn colour. */}
-        <UseBar share={share} height={3} segments={[{ share: Math.min(1, Math.max(0, share)), colour: over ? 'var(--ph-alarm)' : 'var(--ph-up)' }]} />
+        {/* The line's own category colour, fine or over: full once over, and the "−" figure says so. */}
+        <UseBar share={share} height={3} segments={[{ share: Math.min(1, Math.max(0, share)), colour }]} />
       </span>
     </button>
   );
@@ -204,7 +205,7 @@ function BudgetBox({
             {budgetCount(lines.length)} ›
           </button>
         ) : (
-          lines.map((line) => <BoxLine key={line.id} line={line} text={rowText(line)} onOpen={() => onOpen(line.id)} testId={`line-${line.name}`} />)
+          lines.map((line) => <BoxLine key={line.id} line={line} text={rowText(line)} colour={markOf(line.id).colour} onOpen={() => onOpen(line.id)} testId={`line-${line.name}`} />)
         )}
       </div>
     </div>
