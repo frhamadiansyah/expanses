@@ -27,6 +27,9 @@ import { keptInRow, notInYet } from './goal-monthly';
 import { useAccounts } from '../../lib/queries';
 import { bareFigure } from '../networth/debt-rows';
 
+/** A goal's saved part, on track: the goals' colour in the chosen palette (owner, 28 Nov 2026); behind is the warn orange. */
+const GOAL_COLOUR = 'var(--chart-goal)';
+
 export function GoalRoute() {
   const { goalId } = useParams({ from: '/goals/$goalId' });
   return <GoalPage goalId={goalId} />;
@@ -195,7 +198,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
   const meGroup: FundingGroup = groups.find((group) => group.memberId === null) ?? { memberId: null, label: 'Me', subtotalMinor: 0, links: [] };
   const sharedGroups = shared ? [meGroup, ...groups.filter((group) => group.memberId !== null)] : [];
   const MEMBER_COLOURS = ['var(--ph-tint)', '#af52de', '#ff9500', '#30b0c7'];
-  const colourOf = (key: string, index: number) => (key === 'paid' ? 'var(--ph-ink-3)' : key === 'to-go' ? 'color-mix(in srgb, var(--ph-ink-3) 35%, transparent)' : key === 'me' ? (warn ? 'var(--ph-warn)' : 'var(--ph-up)') : MEMBER_COLOURS[index % MEMBER_COLOURS.length]!);
+  const colourOf = (key: string, index: number) => (key === 'paid' ? 'var(--ph-ink-3)' : key === 'to-go' ? 'color-mix(in srgb, var(--ph-ink-3) 35%, transparent)' : key === 'me' ? (warn ? 'var(--ph-warn)' : GOAL_COLOUR) : MEMBER_COLOURS[index % MEMBER_COLOURS.length]!);
   const segments = shared ? heroSegments(card.paidMinor, groups, card.targetMinor).filter((segment) => segment.minor > 0) : [];
   const right =
     card.coverLabel ??
@@ -298,7 +301,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
               : card.targetMinor > 0
               ? [
                   { share: paidShare, colour: 'var(--ph-ink-3)' },
-                  { share: savedShare, colour: warn ? 'var(--ph-warn)' : 'var(--ph-up)' },
+                  { share: savedShare, colour: warn ? 'var(--ph-warn)' : GOAL_COLOUR },
                   ...missingSegment,
                 ]
               : undefined
@@ -308,7 +311,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
           {shared &&
             segments.map((segment, index) => <KeyItem key={segment.key} colour={colourOf(segment.key, index)} label={segment.label} minor={segment.minor} currency={currency} testId={`goal-seg-${segment.key}`} />)}
           {!shared && card.paidMinor > 0 && <KeyItem colour="var(--ph-ink-3)" label="Paid" minor={card.paidMinor} currency={currency} testId="goal-paid" />}
-          {!shared && <KeyItem colour={warn ? 'var(--ph-warn)' : 'var(--ph-up)'} label="Saved" minor={card.currentMinor} currency={currency} testId="goal-saved" />}
+          {!shared && <KeyItem colour={warn ? 'var(--ph-warn)' : GOAL_COLOUR} label="Saved" minor={card.currentMinor} currency={currency} testId="goal-saved" />}
           {missingKeys}
           {!shared && toGoMinor > 0 && <KeyItem colour="color-mix(in srgb, var(--ph-ink-3) 35%, transparent)" label="To go" minor={toGoMinor} currency={currency} testId="goal-togo" />}
         </ul>

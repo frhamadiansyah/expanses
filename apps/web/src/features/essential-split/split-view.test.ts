@@ -37,7 +37,7 @@ describe('Cashflow Income page 2', () => {
   });
 
   it('draws each zone as a pale mix of its part’s colour into the card', () => {
-    expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE).zones[0]!.colour).toBe('color-mix(in srgb, #0a84ff 18%, var(--ph-surface))');
+    expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE).zones[0]!.colour).toBe('color-mix(in srgb, var(--chart-essential) 18%, var(--ph-surface))');
   });
 
   it('names one event on its own row, leading to it, and its shares stay off the bar', () => {

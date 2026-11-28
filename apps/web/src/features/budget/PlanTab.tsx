@@ -14,8 +14,9 @@ import { fixedBillTitle, flexibleBudgetMinor, type PlanGoalRow, planBox, planBud
 import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
 import { usePlanBills } from './queries';
 
-// Fixed budget in a light blue between the goals' deep one and the budgets' green (owner's mockup, 28 Nov 2026).
-const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', fixed: 'var(--flow-src-5)', budgets: 'var(--ph-up)', unplanned: 'var(--ph-track)' };
+// In the chosen palette (owner, 28 Nov 2026): Debt payments a quiet grey, Goal funding the goals' colour, Flexible
+// budget the main colour and Fixed budget its lighter partner; what is unplanned is the track.
+const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--chart-debt-payments)', goals: 'var(--chart-goal)', fixed: 'var(--chart-main-light)', budgets: 'var(--chart-main)', unplanned: 'var(--ph-track)' };
 
 type Mark = { icon: ReactNode; colour: string };
 

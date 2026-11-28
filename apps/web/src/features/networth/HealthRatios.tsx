@@ -9,17 +9,20 @@ import { SplitBar } from '../essential-split/SplitBar';
 import { splitCard } from '../essential-split/split-view';
 import { useMonthStart } from '../workspaces/queries';
 
-/** The status, in the kit's own inks rather than in four tinted pills. */
+/**
+ * The status, in inks rather than in four tinted pills: the chosen palette's good, watch and bad where they read on the
+ * card, else the kit's own (`--mean-*-ink`); the bars in the palette's own three (owner, 28 Nov 2026).
+ */
 const STATUS_INK: Record<RatioStatus, string> = {
-  good: 'text-[var(--ph-up)]',
-  watch: 'text-[var(--ph-warn)]',
-  act: 'text-[var(--ph-alarm)]',
+  good: 'text-[var(--mean-good-ink)]',
+  watch: 'text-[var(--mean-warn-ink)]',
+  act: 'text-[var(--mean-bad-ink)]',
   unknown: 'text-[var(--ph-ink-3)]',
 };
 const STATUS_BAR: Record<RatioStatus, string> = {
-  good: 'bg-[var(--ph-up)]',
-  watch: 'bg-[var(--ph-warn)]',
-  act: 'bg-[var(--ph-alarm)]',
+  good: 'bg-[var(--mean-good)]',
+  watch: 'bg-[var(--mean-warn)]',
+  act: 'bg-[var(--mean-bad)]',
   unknown: 'bg-[var(--ph-chevron)]',
 };
 

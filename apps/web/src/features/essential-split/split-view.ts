@@ -5,8 +5,11 @@ export type SplitKey = 'essential' | 'lifestyle' | 'debtsSavings';
 export const SPLIT_KEYS: readonly SplitKey[] = ['essential', 'lifestyle', 'debtsSavings'];
 
 export const SPLIT_LABELS: Record<SplitKey, string> = { essential: 'Essential', lifestyle: 'Lifestyle', debtsSavings: 'Debts & savings' };
-/** The system blue, orange and green: one colour per part wherever the three are drawn. */
-export const SPLIT_COLOURS: Record<SplitKey, string> = { essential: '#0a84ff', lifestyle: '#ff9f0a', debtsSavings: '#30b158' };
+/**
+ * One colour per part wherever the three are drawn — the money flow's own three, in the chosen palette (owner, 28 Nov
+ * 2026), so the Budget box, Cashflow's Income page 2 and Health say Essential in the flow's colour.
+ */
+export const SPLIT_COLOURS: Record<SplitKey, string> = { essential: 'var(--chart-essential)', lifestyle: 'var(--chart-lifestyle)', debtsSavings: 'var(--chart-debts)' };
 export const SPLIT_TITLE = 'Essential · Lifestyle · Debts & savings';
 
 /** "50 / 30 / 20" on Cashflow, "50 · 30 · 20" on the health card. */
