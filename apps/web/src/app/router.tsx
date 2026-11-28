@@ -165,6 +165,10 @@ export interface TransactionsSearch {
   scan?: true;
   /** The list narrowed to Essential or Lifestyle spending, from Cashflow's Income page 2. */
   need?: 'essential' | 'lifestyle';
+  /** `split`: open on Income's "Where … went" page (page 2), as the Budget box does. Read once, as the chart opens. */
+  page?: 'split';
+  /** Opened from Budget (its Essential · Lifestyle · Debts & savings box): the title draws a ‹ back to Budget. */
+  from?: 'budget';
 }
 
 export interface LendBorrowSearch {
@@ -242,6 +246,8 @@ const routeTree = rootRoute.addChildren([
       view: search.view === 'table' || search.view === 'list' ? search.view : undefined,
       scan: search.scan === true || search.scan === 'true' ? true : undefined,
       need: search.need === 'essential' || search.need === 'lifestyle' ? search.need : undefined,
+      page: search.page === 'split' ? 'split' : undefined,
+      from: search.from === 'budget' ? 'budget' : undefined,
     }),
   }),
   // The card as a screen. "new" is a static segment, so it beats `$transactionId` below however the two are

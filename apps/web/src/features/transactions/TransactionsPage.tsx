@@ -285,8 +285,9 @@ export function TransactionsPage() {
   });
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   // The Overview's money flow, money out or money in: the chart shows one at a time, and the categories under it follow.
-  // It opens on the Overview each time Cashflow does; nothing is remembered.
-  const [kindChosen, setKind] = useState<ReportKind>('overview');
+  // It opens on the Overview each time Cashflow does; nothing is remembered. The Budget box opens it on Income's
+  // "Where … went" page instead (`?page=split`).
+  const [kindChosen, setKind] = useState<ReportKind>(search.page === 'split' ? 'income' : 'overview');
   // Photographing a receipt is one more way in to the queue; it lands on Review, where the draft it made waits.
   const scan = useScanReceipt();
   /*
@@ -1423,6 +1424,11 @@ export function TransactionsPage() {
     />
   );
 
+  // Opened from Budget's box: a ‹ back to Budget on the month showing — a step back when Budget is the page under this
+  // one, so it is where it was left. Budget's months are months: any other period goes back to this one.
+  const budgetMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month !== thisMonth ? month : null;
+  const backToBudget = search.from === 'budget' ? { back: 'Budget', backTo: '/budget' as const, backSearch: budgetMonth ? { month: budgetMonth } : {} } : {};
+
   return (
     <>
     {/* Relative, so the ⋯ menu hangs from the header it opens from. Hidden, not unmounted, while the phone is sideways. */}
@@ -1434,6 +1440,7 @@ export function TransactionsPage() {
       <LargeTitle
         // The title stays whatever the page is called: a category opened on the chart is named in the ring's middle, not here.
         title="Cashflow"
+        {...backToBudget}
         oneLine
         max={3}
         field={phone && showSearch ? searchField : undefined}
@@ -1618,6 +1625,7 @@ export function TransactionsPage() {
           paidAccountId={paidAccountId}
           leaveOutNotMonthly={notMonthlyOut}
           need={need}
+          startOnSplit={search.page === 'split'}
           onNeed={(next) => {
             setKind('income');
             setSearch({ need: next });

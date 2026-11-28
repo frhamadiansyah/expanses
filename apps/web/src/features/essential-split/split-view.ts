@@ -57,7 +57,8 @@ export interface SplitView {
 /** A part's colour, faint: the guide's zone behind the bar. Mixed into the card's own surface, so it reads in dark mode too. */
 export const zoneColour = (key: SplitKey): string => `color-mix(in srgb, ${SPLIT_COLOURS[key]} 18%, var(--ph-surface))`;
 
-function apartRow(events: readonly SplitEvent[]): SplitApartRow | null {
+/** The events taken off first, as one row: Cashflow's Income page 2 and the Budget box. */
+export function apartRow(events: readonly SplitEvent[]): SplitApartRow | null {
   const spent = events.filter((event) => event.amountMinor > 0);
   if (spent.length === 0) return null;
   if (spent.length === 1) return { kind: 'event', eventId: spent[0]!.eventId, label: spent[0]!.name?.trim() || 'Event', amountMinor: spent[0]!.amountMinor };
