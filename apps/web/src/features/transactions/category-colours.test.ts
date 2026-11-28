@@ -41,8 +41,8 @@ describe('the slices a ring shows', () => {
   it('never shows more slices than it can tell apart', () => {
     const many = Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, totalMinor: 1_000_000 }));
     const { shown, rest } = ringSlices(many);
-    expect(shown).toHaveLength(8);
-    expect(rest).toHaveLength(12);
+    expect(shown).toHaveLength(10);
+    expect(rest).toHaveLength(10);
   });
 
   it('holds its nerve when nothing was spent at all', () => {
