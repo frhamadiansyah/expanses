@@ -7,7 +7,7 @@ import { cx } from '../../ui';
 import { InsetGroup, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
 import { useBudgetFold } from './budget-fold';
-import { budgetGroups } from './budget-tree';
+import { budgetGroups, leftFigure } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { budgetTreeRows, PlanAddRow, PlanLineRow, PlanNoteRow } from './BudgetTree';
 import { type PlanGoalRow, planBox, planBudgetRows, planBudgetsMinor, type PlanPartKey, planSumMinor } from './plan-view';
@@ -104,7 +104,7 @@ export function PlanTab({
                 <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PART_COLOURS[row.key] }} />
                 {row.label}
               </span>
-              <span className={cx('tabular', row.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')}>{bareFigure(row.minor, currency)}</span>
+              <span className={cx('tabular', row.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')}>{leftFigure(row.minor, (minor) => bareFigure(minor, currency))}</span>
             </li>
           ))}
         </ul>
