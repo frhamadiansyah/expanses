@@ -137,8 +137,8 @@
   --ph-up-ring: rgb(36 138 61 / 0.22);
 
   /* Until payday's day strip (owner, 26 Nov 2026): a day spent within its share, a day over it, a day still to come. */
-  --ph-day-under: #cdebd6;
-  --ph-day-over: #f6b8b1;
+  --ph-day-under: var(--mean-good-tint);
+  --ph-day-over: var(--mean-bad-tint);
   --ph-day-ahead: #efeff4;
 
   /*
@@ -156,26 +156,60 @@
   --owner-magenta: #d6336c;
 
   /*
+   * The charts' colours besides a category's own (owner, 28 Nov 2026), in the palette chosen in Settings › Categories ›
+   * Colours. These are iPhone colours', so the first frame is right; `features/categories/chart-colours.ts` writes the
+   * chosen palette's over them, from the same table in core (`chartVariables`). A test holds the two the same.
+   */
+  --chart-src-1: #007aff;
+  --chart-src-2: #30b0c7;
+  --chart-src-3: #5856d6;
+  --chart-src-4: #af52de;
+  --chart-src-5: #32ade6;
+  --chart-essential: #ff3b30;
+  --chart-lifestyle: #ff9500;
+  --chart-debts: #34c759;
+  --chart-trip: #00c7be;
+  --chart-savings: #ffcc00;
+  --chart-investments: #5856d6;
+  --chart-over: #ff9500;
+  --chart-main: #007aff;
+  --chart-main-light: #7fbfff;
+  --chart-goal: #34c759;
+  --chart-income: #5856d6;
+  /* Good, watch, bad in the palette's shade; the payday days' pale tints of good and bad; and an ink for small words
+     beside a chart, the palette's colour only where it reads on the card. */
+  --mean-good: #34c759;
+  --mean-warn: #ff9500;
+  --mean-bad: #ff3b30;
+  --mean-good-tint: #c2eecd;
+  --mean-bad-tint: #ffbab7;
+  --mean-good-ink: var(--ph-up);
+  --mean-warn-ink: var(--ph-warn);
+  --mean-bad-ink: var(--ph-alarm);
+  /* Budget › Plan's Debt payments: a quiet grey whatever the palette. */
+  --chart-debt-payments: #8e8e93;
+
+  /*
    * Cashflow's Overview money flow (owner, 26 Nov 2026): vivid, one colour per bar, the bands fading from one bar's
    * colour to the next at part strength. Sources take the src colours in order (the salary first); a category's bar is
-   * the category's own colour, from the palette chosen in Settings › Categories › Colours (owner, 28 Nov 2026).
+   * the category's own colour; the rest follow the palette's chart colours above. Not spent, Others and Rollover stay grey.
    */
-  --flow-src-1: #2b8ae6;
-  --flow-src-2: #22c3c3;
-  --flow-src-3: #7b61ff;
-  --flow-src-4: #c04ac0;
-  --flow-src-5: #3fa7d6;
-  --flow-over: #e8590c;
-  --flow-essential: #e53935;
-  --flow-lifestyle: #f6a83a;
-  --flow-debts: #3c9a40;
+  --flow-src-1: var(--chart-src-1);
+  --flow-src-2: var(--chart-src-2);
+  --flow-src-3: var(--chart-src-3);
+  --flow-src-4: var(--chart-src-4);
+  --flow-src-5: var(--chart-src-5);
+  --flow-over: var(--chart-over);
+  --flow-essential: var(--chart-essential);
+  --flow-lifestyle: var(--chart-lifestyle);
+  --flow-debts: var(--chart-debts);
   --flow-not-spent: #9aa0a6;
-  --flow-trip: #00a5a0;
+  --flow-trip: var(--chart-trip);
   --flow-others: #b0b4ba;
-  /* Savings · Investments · Rollover (28 Nov 2026): gold for money kept as cash, deep blue for money bought into
-     something, a darker grey than Not spent for money from earlier periods. */
-  --flow-savings: #d9a400;
-  --flow-investments: #1f5fa8;
+  /* Savings · Investments (28 Nov 2026), in the palette's chart colours; Rollover a darker grey than Not spent for money
+     from earlier periods. */
+  --flow-savings: var(--chart-savings);
+  --flow-investments: var(--chart-investments);
   --flow-rollover: #6b7178;
   --flow-band-opacity: 0.3;
 }
@@ -244,8 +278,6 @@
     --ph-bubble-alarm: #ff6961;
     --ph-bubble-shadow: 0 8px 24px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.12);
     --ph-up-ring: rgb(48 209 88 / 0.3);
-    --ph-day-under: #1f5a32;
-    --ph-day-over: #7a2a24;
     --ph-day-ahead: #2c2c2e;
 
     /* The owner rings as iOS lifts the same hues for a dark ground. */
@@ -257,21 +289,36 @@
     --owner-brown: #ac8e68;
     --owner-magenta: #ec5c91;
 
-    /* The flow's colours lifted for a dark ground, still vivid; the bands a little stronger to read on it. */
-    --flow-src-1: #3d9bf5;
-    --flow-src-2: #2fd4d4;
-    --flow-src-3: #9580ff;
-    --flow-src-4: #d25ed2;
-    --flow-src-5: #52b8e6;
-    --flow-over: #ff7a2e;
-    --flow-essential: #ff5a52;
-    --flow-lifestyle: #ffb54f;
-    --flow-debts: #4cbb52;
+    /* The charts' iPhone colours as iOS lifts them for a dark ground; the payday tints mixed into the dark card. */
+    --chart-src-1: #0a84ff;
+    --chart-src-2: #40c8e0;
+    --chart-src-3: #5e5ce6;
+    --chart-src-4: #bf5af2;
+    --chart-src-5: #64d2ff;
+    --chart-essential: #ff453a;
+    --chart-lifestyle: #ff9f0a;
+    --chart-debts: #30d158;
+    --chart-trip: #63e6e2;
+    --chart-savings: #ffd60a;
+    --chart-investments: #5e5ce6;
+    --chart-over: #ff9f0a;
+    --chart-main: #0a84ff;
+    --chart-main-light: #7fbfff;
+    --chart-goal: #30d158;
+    --chart-income: #5e5ce6;
+    --mean-good: #30d158;
+    --mean-warn: #ff9f0a;
+    --mean-bad: #ff453a;
+    --mean-good-tint: #235b32;
+    --mean-bad-tint: #7b2d2a;
+    --mean-good-ink: #30d158;
+    --mean-warn-ink: #ff9f0a;
+    --mean-bad-ink: #ff453a;
+    --chart-debt-payments: #98989d;
+
+    /* The flow's greys lifted for a dark ground; the bands a little stronger to read on it. */
     --flow-not-spent: #8e949a;
-    --flow-trip: #1cc4bd;
     --flow-others: #8e949a;
-    --flow-savings: #f0bf2a;
-    --flow-investments: #4f8fd8;
     --flow-rollover: #b6bcc2;
     --flow-band-opacity: 0.45;
   }

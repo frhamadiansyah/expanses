@@ -1,5 +1,6 @@
 import { type CategoryPaletteId, DEFAULT_CATEGORY_PALETTE, isCategoryPaletteId, type PaletteLook } from '@expanses/core';
 import { useSyncExternalStore } from 'react';
+import { applyChartColours } from './chart-colours';
 
 /**
  * Which palette the categories are drawn in (Settings › Categories › Colours, owner 28 Nov 2026), and whether the page
@@ -45,6 +46,7 @@ const refresh = () => {
 };
 const notify = () => {
   refresh();
+  applyChartColours(palette ?? readCategoryPalette());
   for (const listen of listeners) listen();
 };
 const onStorage = (event: StorageEvent) => {
@@ -86,4 +88,17 @@ export function setCategoryPalette(id: CategoryPaletteId): void {
   palette = id;
   writeCategoryPalette(id);
   notify();
+}
+
+/**
+ * Draws the charts in this device's palette from the start (`chart-colours.ts`), and again whenever another window of
+ * the app picks one. Run once, as the app opens.
+ */
+export function startChartColours(): void {
+  applyChartColours(palette ?? readCategoryPalette());
+  if (typeof window === 'undefined') return;
+  window.addEventListener('storage', (event) => {
+    if (event.key !== CATEGORY_PALETTE_KEY && event.key !== null) return;
+    applyChartColours(readCategoryPalette());
+  });
 }

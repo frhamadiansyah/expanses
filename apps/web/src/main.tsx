@@ -6,6 +6,7 @@ import { guardMount } from './db/fatal-gate';
 import type { OpenStage } from './db/open';
 import { opfsSnapshots } from './db/snapshots';
 import { ICloudWelcome, welcomeCopy } from './features/backup/icloud/ICloudWelcome';
+import { startChartColours } from './features/categories/palette-choice';
 import { ErrorBoundary } from './features/recovery/ErrorBoundary';
 import { OpeningScreen } from './features/recovery/OpeningScreen';
 import { paceStages } from './features/recovery/opening-copy';
@@ -17,6 +18,9 @@ import { noteSkippedCopy } from './sync/sync-log-device';
 import './styles.css';
 
 installPress();
+
+// The charts' colours follow the palette this device picked in Settings › Categories › Colours.
+startChartColours();
 
 // Upright from the first frame in the iOS app: Info.plist lists landscape only so Cashflow can unlock it (native/orientation.ts).
 if (isNative()) void lockPortrait();
