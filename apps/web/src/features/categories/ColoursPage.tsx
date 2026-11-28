@@ -104,7 +104,7 @@ function PreviewRing() {
     const restMinor = rest.reduce((sum, item) => sum + item.totalMinor, 0);
     if (restMinor > 0) slices.push({ key: 'other', label: `${rest.length} smaller categor${rest.length === 1 ? 'y' : 'ies'}`, totalMinor: restMinor, colour: OTHER_COLOUR });
     middle = formatMinor(spentMinor, totals.data.currency);
-    label = 'Spent this month';
+    label = 'Total spent';
   } else {
     // Nothing spent yet: the built-in categories in the palette's order, each in the colour it is drawn in.
     const roots = PALETTE_KEY_ORDER.map((key) => accounts.find((a) => a.systemKey === key && a.parentId === null && inOpenBook(a))).filter((a) => a !== undefined);
