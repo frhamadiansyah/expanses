@@ -5,8 +5,11 @@ export type SplitKey = 'essential' | 'lifestyle' | 'debtsSavings';
 export const SPLIT_KEYS: readonly SplitKey[] = ['essential', 'lifestyle', 'debtsSavings'];
 
 export const SPLIT_LABELS: Record<SplitKey, string> = { essential: 'Essential', lifestyle: 'Lifestyle', debtsSavings: 'Debts & savings' };
-/** The system blue, orange and green: one colour per part wherever the three are drawn. */
-export const SPLIT_COLOURS: Record<SplitKey, string> = { essential: '#0a84ff', lifestyle: '#ff9f0a', debtsSavings: '#30b158' };
+/**
+ * One colour per part wherever the three are drawn — the money flow's own three, in the chosen palette (owner, 28 Nov
+ * 2026), so the Budget box, Cashflow's Income page 2 and Health say Essential in the flow's colour.
+ */
+export const SPLIT_COLOURS: Record<SplitKey, string> = { essential: 'var(--chart-essential)', lifestyle: 'var(--chart-lifestyle)', debtsSavings: 'var(--chart-debts)' };
 export const SPLIT_TITLE = 'Essential · Lifestyle · Debts & savings';
 
 /** "50 / 30 / 20" on Cashflow, "50 · 30 · 20" on the health card. */
@@ -57,7 +60,8 @@ export interface SplitView {
 /** A part's colour, faint: the guide's zone behind the bar. Mixed into the card's own surface, so it reads in dark mode too. */
 export const zoneColour = (key: SplitKey): string => `color-mix(in srgb, ${SPLIT_COLOURS[key]} 18%, var(--ph-surface))`;
 
-function apartRow(events: readonly SplitEvent[]): SplitApartRow | null {
+/** The events taken off first, as one row: Cashflow's Income page 2 and the Budget box. */
+export function apartRow(events: readonly SplitEvent[]): SplitApartRow | null {
   const spent = events.filter((event) => event.amountMinor > 0);
   if (spent.length === 0) return null;
   if (spent.length === 1) return { kind: 'event', eventId: spent[0]!.eventId, label: spent[0]!.name?.trim() || 'Event', amountMinor: spent[0]!.amountMinor };
@@ -108,7 +112,7 @@ export function splitCard(split: EssentialSplit | undefined, guide: SpendingGuid
     benchmark: guideText(guide, ' · '),
     bar: split?.bar ? SPLIT_KEYS.map((key) => ({ key, width: split.bar![key] * 100, colour: SPLIT_COLOURS[key] })) : null,
     marks: [guide.essential, guide.essential + guide.lifestyle],
-    explanation: `Share of take-home pay over the period, by each category’s mark (unmarked counts as Essential). Debts & savings is what was not spent on Essential or Lifestyle, insurance, donations and loan interest marked so included; on track at ${guide.debtsSavings}% or more.`,
+    explanation: `Share of take-home pay over the period, by each category’s mark (unmarked counts as Essential). Debts & savings is what was not spent on Essential or Lifestyle, donations and loan interest marked so included; on track at ${guide.debtsSavings}% or more.`,
   };
 }
 

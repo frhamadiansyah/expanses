@@ -60,6 +60,7 @@ import { ListCheckPage, listSearch } from '../features/statement-check/ListCheck
 import { PickCardPage, sharedStatementSearch } from '../features/statement-check/PickCardPage';
 import { CategoriesPage } from '../features/categories/CategoriesPage';
 import { CategoryPage } from '../features/categories/CategoryPage';
+import { ColoursPage } from '../features/categories/ColoursPage';
 import { SetsPage } from '../features/categories/SetsPage';
 import { KitPage } from '../features/design/KitPage';
 import { MerchantsPage } from '../features/merchants/MerchantsPage';
@@ -170,6 +171,10 @@ export interface TransactionsSearch {
   scan?: true;
   /** The list narrowed to Essential or Lifestyle spending, from Cashflow's Income page 2. */
   need?: 'essential' | 'lifestyle';
+  /** `split`: open on Income's "Where … went" page (page 2), as the Budget box does. Read once, as the chart opens. */
+  page?: 'split';
+  /** Opened from Budget (its Essential · Lifestyle · Debts & savings box): the title draws a ‹ back to Budget. */
+  from?: 'budget';
 }
 
 export interface LendBorrowSearch {
@@ -255,6 +260,8 @@ const routeTree = rootRoute.addChildren([
       view: search.view === 'table' || search.view === 'list' ? search.view : undefined,
       scan: search.scan === true || search.scan === 'true' ? true : undefined,
       need: search.need === 'essential' || search.need === 'lifestyle' ? search.need : undefined,
+      page: search.page === 'split' ? 'split' : undefined,
+      from: search.from === 'budget' ? 'budget' : undefined,
     }),
   }),
   // The card as a screen. "new" is a static segment, so it beats `$transactionId` below however the two are
@@ -373,8 +380,9 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/accounts/$accountId/pocket', component: AddPocketPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/accounts/$accountId/move', component: MovePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/categories', component: CategoriesPage, validateSearch: categoriesSearch }),
-  // "sets" is a static segment, which outranks `$categoryId` however they are ordered here.
+  // "sets" and "colours" are static segments, which outrank `$categoryId` however they are ordered here.
   createRoute({ getParentRoute: () => rootRoute, path: '/categories/sets', component: SetsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/categories/colours', component: ColoursPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/categories/$categoryId', component: CategoryPage }),
   walletRoute.addChildren([
     createRoute({ getParentRoute: () => walletRoute, path: '/wallet', component: () => null }),

@@ -22,6 +22,12 @@ test('the ring slice for Food & beverage is the same colour as its category mark
   await expect(mark).toBeVisible();
   const markColour = await mark.evaluate((el) => getComputedStyle(el).color);
   expect(ring).toBe(markColour);
-  // Food & beverage's own orange, not a wheel colour.
-  expect(markColour).toBe('rgb(234, 88, 12)');
+  // Food & beverage's own colour in the default palette (iPhone colours: red), not a wheel colour.
+  expect(markColour).toBe('rgb(255, 59, 48)');
+
+  // The Overview's money flow draws the category's bar in the same colour (owner, 28 Nov 2026).
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Overview' }).click();
+  const bar = page.getByTestId('overview-flow').locator('[data-testid^="flow-target-cat:"] rect').first();
+  await expect(bar).toBeVisible();
+  expect(await bar.evaluate((el) => getComputedStyle(el).fill)).toBe(markColour);
 });

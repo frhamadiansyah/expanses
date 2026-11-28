@@ -1,3 +1,5 @@
+import { RING_SLICES } from './ring-geometry';
+
 /**
  * A colour per category, and shades of it for the categories under it.
  *
@@ -57,12 +59,13 @@ export interface Slice<T> {
 /**
  * The slices a ring should show: the big ones as themselves, the tail gathered into one.
  *
- * Past eight or nine slices a donut becomes slivers nobody can tell apart or tap, so everything below
- * a fortieth of the total joins an "Other" slice — which still opens, like any other.
+ * Past ten slices a donut becomes slivers nobody can tell apart or tap (owner, 28 Nov 2026: ten, up from eight), so
+ * everything after the tenth, and anything below a fortieth of the total, joins an "Other" slice — which still opens,
+ * like any other.
  */
 export function ringSlices<T extends { id: string; totalMinor: number }>(
   items: readonly T[],
-  limit = 8,
+  limit = RING_SLICES,
   colourOf: (id: string) => string = () => OTHER_COLOUR,
 ): { shown: Slice<T>[]; rest: T[] } {
   const sorted = [...items].filter((item) => item.totalMinor > 0).sort((a, b) => b.totalMinor - a.totalMinor);

@@ -133,10 +133,10 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Spending: November is the every-month amount; January both.
-  await expect(await clubRow(page, '2026-11')).toContainText('of 250.000');
+  await expect(await clubRow(page, '2026-11')).toHaveAttribute('aria-label', /of 250\.000$/);
   await page.getByTestId(`line-${CLUB}`).scrollIntoViewIfNeeded();
   await shot(page, '5a-spending-november');
-  await expect(await clubRow(page, '2027-01')).toContainText('of 1.750.000');
+  await expect(await clubRow(page, '2027-01')).toHaveAttribute('aria-label', /of 1\.750\.000$/);
   await shot(page, '5b-spending-january');
   await page.getByTestId(`line-${CLUB}`).click();
   const jan = page.getByRole('dialog', { name: CLUB });
@@ -157,7 +157,8 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(plan).toContainText('500.000');
   await expect(plan.getByTestId('budget-approx')).toBeVisible();
   await expect(plan).toHaveAttribute('aria-label', 'After school club, 250.000 a month and 1.500.000 every 6 months, about 500.000 a month');
-  await expect(page.getByTestId('caps-total')).toContainText('500.000');
+  // Flexible budget (owner, 28 Nov 2026): the budget less this month's Swimming lessons bill in its category, 250.000.
+  await expect(page.getByTestId('caps-total')).toContainText('250.000');
   await plan.scrollIntoViewIfNeeded();
   await shot(page, '6-plan');
 
@@ -170,9 +171,9 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(edit.getByTestId('average-figure')).toHaveText('On average 550.000 a month');
   await edit.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(await clubRow(page, '2026-10')).toContainText('of 250.000');
-  await expect(await clubRow(page, '2026-11')).toContainText('of 300.000');
-  await expect(await clubRow(page, '2027-01')).toContainText('of 1.800.000');
+  await expect(await clubRow(page, '2026-10')).toHaveAttribute('aria-label', /of 250\.000$/);
+  await expect(await clubRow(page, '2026-11')).toHaveAttribute('aria-label', /of 300\.000$/);
+  await expect(await clubRow(page, '2027-01')).toHaveAttribute('aria-label', /of 1\.800\.000$/);
   await budgetTab(page, 'Spending');
 });
 

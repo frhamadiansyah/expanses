@@ -55,7 +55,8 @@ describe('marking a category', () => {
     expect(resolved[keys['shopping.clothing']!]).toBe('lifestyle');
     expect(resolved[keys['food_beverage.cafe_dessert']!]).toBe('lifestyle');
     expect(resolved[keys['food_beverage.home_catering']!]).toBe('essential');
-    expect(resolved[keys['protection.health_insurance']!]).toBe('debts_savings');
+    // Insurance starts as Essential (owner, 28 Nov 2026).
+    expect(resolved[keys['protection.health_insurance']!]).toBe('essential');
     expect(resolved[keys['donation']!]).toBe('debts_savings');
     expect(resolved[keys['miscellaneous.interest']!]).toBe('debts_savings');
     expect(resolved[keys['miscellaneous.fees_charges']!]).toBe('essential');

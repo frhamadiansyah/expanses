@@ -230,7 +230,7 @@ export interface PeriodBill {
 }
 
 /** The bills due inside the period (skipped and paused ones left out), soonest first, and what they come to. */
-export function billsThisPeriod(bills: readonly PeriodBill[], period: Pick<PayPeriod, 'from' | 'to'>): { minor: number; bills: PeriodBill[] } {
+export function billsThisPeriod<T extends PeriodBill>(bills: readonly T[], period: Pick<PayPeriod, 'from' | 'to'>): { minor: number; bills: T[] } {
   const due = bills
     .filter((bill) => !bill.settled && bill.dueOn >= period.from && bill.dueOn <= period.to)
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.name.localeCompare(b.name));

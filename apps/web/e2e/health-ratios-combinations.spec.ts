@@ -235,6 +235,7 @@ test('row 10 — the month split into essential and lifestyle on the Budget page
   await macV2(page);
   await setUp(page);
   await markFoodLifestyle(page);
+  // The Budget box under Left to spend (its ⋯ sheet is gone, owner 28 Nov 2026): no caps, so what each used alone.
   await page.goto('/budget');
   // The split is a box of the page; what was spent in all is the Plan view's Month so far.
   await expect(page.getByTestId('essential-spent')).toContainText('2.000.000');
@@ -244,7 +245,7 @@ test('row 10 — the month split into essential and lifestyle on the Budget page
   await expect(page.getByTestId('month-spent')).toContainText('3.000.000');
 });
 
-test('row 1b — built-in marks: Restaurants is lifestyle, Life insurance counts with the essentials', async ({ page }) => {
+test('row 1b — built-in marks: Restaurants is lifestyle, Life insurance is essential', async ({ page }) => {
   // The month's split box (essential-spent…) is a v2 part of Mac Budget.
   await macV2(page);
   await setUp(page);
@@ -257,10 +258,11 @@ test('row 1b — built-in marks: Restaurants is lifestyle, Life insurance counts
   // Against all Rp 6 jt: 2,3 months.
   await expect(emergencyCard(page)).toContainText('2,3 months');
 
+  // Insurance starts as Essential (owner, 28 Nov 2026): the Budget box counts the premium there.
   await page.goto('/budget');
-  await expect(page.getByTestId('essential-spent')).toContainText('3.000.000');
+  await expect(page.getByTestId('essential-spent')).toContainText('5.000.000');
   await expect(page.getByTestId('lifestyle-spent')).toContainText('1.000.000');
-  await expect(page.getByTestId('debts-savings-spent')).toContainText('2.000.000');
+  await expect(page.getByTestId('debts-savings-spent')).toContainText('0');
   await budgetTab(page, 'Plan');
   await expect(page.getByTestId('month-spent')).toContainText('6.000.000');
 });

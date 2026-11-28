@@ -3,8 +3,8 @@ import { DEFAULT_CATEGORIES } from '../categories/defaults';
 
 /**
  * What a spending category counts as. Essential and Lifestyle are spending; Debts & savings (owner, 16 Nov 2026) is
- * spending that pays a debt down or puts money by — insurance, donations, loan interest — and counts with what was not
- * spent at all.
+ * spending that pays a debt down or puts money by — donations, loan interest — and counts with what was not spent at
+ * all. Insurance starts as Essential (owner, 28 Nov 2026), as most 50/30/20 guides count it.
  */
 export type CategoryNeed = 'essential' | 'lifestyle' | 'debts_savings';
 export const CATEGORY_NEEDS: readonly CategoryNeed[] = ['essential', 'lifestyle', 'debts_savings'];
@@ -47,9 +47,10 @@ const LIFESTYLE = [
 ];
 // Card cashback is neither Essential nor Lifestyle: it lowers what was spent and sits with Debts & savings, inside the
 // remainder, so Essential and Lifestyle keep their full amounts and the three still add back to the income.
-const DEBTS_SAVINGS = [...expenseKeys('protection'), ...expenseKeys('donation'), 'miscellaneous.interest', CARD_CASHBACK.key];
+const DEBTS_SAVINGS = [...expenseKeys('donation'), 'miscellaneous.interest', CARD_CASHBACK.key];
+// Insurance (Protection) is a need, as most 50/30/20 guides count it (owner, 28 Nov 2026; Debts & savings before).
 const ESSENTIAL = [
-  ...['utilities', 'household', 'transportation', 'property', 'health_care', 'education', 'government_taxes', 'business'].flatMap(expenseKeys),
+  ...['utilities', 'household', 'transportation', 'property', 'health_care', 'education', 'government_taxes', 'business', 'protection'].flatMap(expenseKeys),
   ...expenseKeys('miscellaneous').filter((key) => key !== 'miscellaneous.interest'),
   'food_beverage.home_catering',
   'food_beverage.school_catering',

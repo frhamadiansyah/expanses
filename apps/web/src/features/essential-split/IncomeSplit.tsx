@@ -73,7 +73,7 @@ export function IncomeSplit({
   const apart = view.apart;
   // Every amount in the legend gets the longest one's width, so the shares stand in one straight column.
   const amountCh = Math.max(...[...view.rows.map((row) => row.amountMinor), ...(apart ? [apart.amountMinor] : [])].map((minor) => formatMinor(minor, currency).length));
-  const apartLine: ReactNode = apart && <Line colour="var(--ph-trip)" label={apart.label} percent={null} amount={formatMinor(apart.amountMinor, currency)} amountCh={amountCh} chevron />;
+  const apartLine: ReactNode = apart && <Line colour="var(--chart-trip)" label={apart.label} percent={null} amount={formatMinor(apart.amountMinor, currency)} amountCh={amountCh} chevron />;
   return (
     // The card around it answers Enter and Space by folding its list; a row's own keys stay the row's.
     <div className="flex aspect-[400/290] w-full flex-col justify-center px-1" data-testid="income-split" onKeyDown={(event) => event.stopPropagation()}>

@@ -104,6 +104,9 @@ test('a statement row: icon with its workspace letter, name alone, 1 of 6 after 
   await expect(sofa.getByTestId('instalment-count')).toHaveText('1 of 6');
   await expect(sofa).toContainText(/\d+ \w+ · 1 of 6 · Decor & furnishings/);
   await expect(page.getByTestId('instalment-pill')).toHaveCount(0);
+  // Every other purchase names its category right after the date too (owner, 28 Nov 2026: 5b).
+  await expect(line(page, 'Kedai Kopi Contoh')).toContainText(/\d+ \w+ · Cafe & dessert/);
+  await expect(line(page, 'Toko Gawai Contoh').getByTestId('statement-category')).toHaveText('Electronics');
 
   // Points: under the amount, in their own line; none on the instalment, as before.
   const points = line(page, 'Toko Gawai Contoh').getByTestId('statement-points');

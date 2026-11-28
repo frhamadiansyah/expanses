@@ -29,15 +29,17 @@ export async function budgetTab(page: Page, tab: 'Spending' | 'Plan') {
   await page.getByRole('radiogroup', { name: 'Budget view' }).getByRole('radio', { name: tab }).click();
 }
 
-/** ⋯ Month so far: what came in and went out, and what is left. On a wide screen it is a box of the Plan view. */
+/** Month so far: what came in and went out, and what is left — inside the Left to spend card, once; on a wide screen a box of the Plan view. */
 export async function monthSoFar(page: Page) {
   await page.keyboard.press('Escape');
   if (await deskBudget(page)) {
     await budgetTab(page, 'Plan');
     return;
   }
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Month so far' }).click();
+  const card = page.getByTestId('left-to-spend').getByRole('button').first();
+  await expect(card).toBeVisible();
+  if ((await card.getAttribute('aria-expanded')) === 'false') await card.click();
+  await expect(page.getByTestId('month-so-far')).toBeVisible();
 }
 
 /** A category as the old picker named it ("— Groceries") or as the screens do ("Groceries"). */

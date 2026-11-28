@@ -400,6 +400,12 @@ export function StatementPanel({
     if (line.splitCategories) out.push(line.splitCategories.join(' · '));
     // An instalment row names the purchase's category, as a purchase row on Cashflow does; its "2 of 6" leads (below).
     if (line.instalment) out.push(categoryNameOf(line.instalment.categoryId) ?? 'instalment');
+    // Every other row names its category too, right after the date (owner, 28 Nov 2026: 5b), unless its name already
+    // says it. A row with no category (a payment, money moved onto the card) keeps the date only.
+    else if (!line.splitCategories) {
+      const name = categoryNameOf(line.categoryId);
+      if (name && name !== line.description) out.push(<span data-testid="statement-category">{name}</span>);
+    }
     if (line.convertedTo) out.push(`converted to ${line.convertedTo.months} months, billed monthly`);
     // How a paid line was paid is in its ✓'s bubble; one paid in part (its half-filled ring) says what is left to pay,
     // first, so a phone's narrow row never cuts it off.

@@ -16,6 +16,7 @@ import { OTHER_COLOUR, ringSlices, shade } from './category-colours';
 import { CapLine, ShareLine } from './CategoryLines';
 import { Deck, type DeckHandle } from './Deck';
 import { Donut, type DonutSlice } from './Donut';
+import { RING_SLICES } from './ring-geometry';
 import { PeriodPicker, yearsSince } from './PeriodPicker';
 import { TrendBars, TrendUnder, useSpendingTrend } from './SpendingTrend';
 import { mergeUnconverted, Unconverted, type UnconvertedRow } from '../workspaces/Unconverted';
@@ -183,7 +184,7 @@ function Ring({
   const onThird = third !== undefined && page === (second ? 2 : 1);
   const colourFor = useCategoryMarkColour();
   const ordered = [...nodes].sort((a, b) => b.totalMinor - a.totalMinor);
-  const { shown, rest } = ringSlices(ordered.map((node) => ({ id: node.id, totalMinor: node.totalMinor })), 8, colourFor);
+  const { shown, rest } = ringSlices(ordered.map((node) => ({ id: node.id, totalMinor: node.totalMinor })), RING_SLICES, colourFor);
   const byId = new Map(ordered.map((node) => [node.id, node]));
   const slices: DonutSlice[] = shown.map((slice, index) => ({
     key: slice.item.id,
@@ -193,8 +194,8 @@ function Ring({
   }));
   const colourById = new Map(slices.map((slice) => [slice.key, slice.colour]));
   const restMinor = rest.reduce((sum, item) => sum + item.totalMinor, 0);
-  if (restMinor > 0) slices.push({ key: 'other', label: `${rest.length} smaller categories`, totalMinor: restMinor, colour: OTHER_COLOUR });
-  for (const slice of extra) if (slice.totalMinor > 0) slices.push({ ...slice, colour: OTHER_COLOUR });
+  if (restMinor > 0) slices.push({ key: 'other', label: `${rest.length} smaller categories`, totalMinor: restMinor, colour: OTHER_COLOUR, grey: true });
+  for (const slice of extra) if (slice.totalMinor > 0) slices.push({ ...slice, colour: OTHER_COLOUR, grey: true });
   /*
    * What each share is of: the slices drawn, so a category's share and its slice always agree. It is the month's total
    * except when a category holds money back of its own (Cashback & rewards into a card): that lowers the middle's
@@ -290,6 +291,7 @@ export function SpendingReport({
   leaveOutNotMonthly = false,
   need,
   onNeed,
+  startOnSplit = false,
 }: {
   month: string;
   categoryId?: string;
@@ -317,6 +319,8 @@ export function SpendingReport({
   /** Essential or Lifestyle, when the list is filtered to one from Income page 2. */
   need?: 'essential' | 'lifestyle';
   onNeed?: (need: 'essential' | 'lifestyle' | undefined) => void;
+  /** Open on Income's "Where … went" page, as the Budget box asks for it (`?page=split`). Read as the chart opens. */
+  startOnSplit?: boolean;
 }) {
   const { database, ws } = useApp();
   const accounts = useAccounts().data ?? [];
@@ -334,7 +338,7 @@ export function SpendingReport({
   // Which chart the card is turned to. The rows follow it, so one denominator is on screen at a time. It is held by name,
   // not position: the budget page comes and goes with the side of the ledger, and the bars must not move when it does.
   // A list filtered to Essential or Lifestyle opens on the page that filtered it.
-  const [pageName, setPageName] = useState<'ring' | 'budget' | 'trend'>(need ? 'trend' : 'ring');
+  const [pageName, setPageName] = useState<'ring' | 'budget' | 'trend'>(need || startOnSplit ? 'trend' : 'ring');
   const [guiding, setGuiding] = useState(false);
   const [picking, setPicking] = useState(false);
   // "month" is whatever period the page shows. All time is asked for as the widest possible stretch.

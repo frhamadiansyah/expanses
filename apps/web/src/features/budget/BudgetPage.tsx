@@ -1,12 +1,12 @@
 import { addMonths, formatMinor, isoDate, periodMonthOf } from '@expanses/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, MoreHorizontal, Scale } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
 import { usePhone, useSideways } from '../../app/use-phone';
 import { useAccounts } from '../../lib/queries';
 import { cx, ErrorBox, Money } from '../../ui';
-import { type CornerAction, InsetGroup, InsetRow, LargeTitle, Panel, SCREEN, SegmentedControl } from '../../ui/native';
+import { InsetGroup, InsetRow, LargeTitle, Panel, SCREEN, SegmentedControl } from '../../ui/native';
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
 import { Unconverted } from '../workspaces/Unconverted';
 import { NeedsBox } from '../essential-split/NeedsBox';
@@ -15,8 +15,10 @@ import { UseBar, useCategoryMarks } from './budget-rows';
 import { toggleNoBudgetOpen, useBudgetFold, useNoBudgetOpen } from './budget-fold';
 import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups, sumsOf } from './budget-tree';
 import { daysLeft, findLine, spendingView } from './budget-view';
-import { BudgetHeading, BudgetTreeRow, budgetTreeRows, type TreeRowText } from './BudgetTree';
-import { MonthSheet, SplitSheet, TakeHomeSheet } from './BudgetSheets';
+import { BudgetHeading, BudgetTreeRow, type TreeRowText } from './BudgetTree';
+import { BudgetBoxes } from './BudgetBoxes';
+import { TakeHomeSheet } from './BudgetSheets';
+import { MonthSoFar } from './MonthSoFar';
 import { CapSheet } from './CapSheet';
 import { budgetSignature } from './cap-sheet-state';
 import { DesktopBudget } from './DesktopBudget';
@@ -32,7 +34,7 @@ function monthLabel(month: string) {
 }
 
 type Tab = 'spending' | 'plan';
-type Open = { kind: 'cap'; id: string } | { kind: 'take-home' } | { kind: 'split' } | { kind: 'month' } | { kind: 'add' } | null;
+type Open = { kind: 'cap'; id: string } | { kind: 'take-home' } | { kind: 'add' } | null;
 
 /** ‹ October 2026 ›, as Cashflow steps its months. */
 function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
@@ -52,17 +54,51 @@ function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: strin
   );
 }
 
-/** The figure card at the head of a tab: a small label, one large figure, and what explains it under that. */
-function FigureCard({ label, figure, warn = false, testId, children }: { label: string; figure: string; warn?: boolean; testId: string; children: ReactNode }) {
+/**
+ * The figure card at the head of Spending: a small label, one large figure, and what explains it under that. A tap opens
+ * `more` inside the card under the figure, and a second tap closes it (owner, 28 Nov 2026): the › turns ⌄ while open.
+ */
+function FigureCard({
+  label,
+  figure,
+  warn = false,
+  testId,
+  children,
+  more,
+}: {
+  label: string;
+  figure: string;
+  warn?: boolean;
+  testId: string;
+  children: ReactNode;
+  more: { label: string; content: ReactNode };
+}) {
+  const [open, setOpen] = useState(false);
   return (
-    <Panel className="space-y-3" testId={testId}>
-      <div>
-        <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">{label}</p>
-        <p className={cx('tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')} data-testid="card-figure">
-          {figure}
-        </p>
-      </div>
-      {children}
+    <Panel testId={testId}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+        className="ph-focus ph-tap block w-full space-y-3 text-left"
+      >
+        <span className="flex items-start justify-between gap-3">
+          <span className="min-w-0">
+            <span className="block text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">
+              {label}
+              <span className="sr-only">, {more.label}</span>
+            </span>
+            <span className={cx('tabular block truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')} data-testid="card-figure">
+              {figure}
+            </span>
+          </span>
+          <span aria-hidden className="shrink-0 pt-[1px] text-[var(--ph-chevron)]" data-testid={`${testId}-chevron`}>
+            {open ? <ChevronDown size={17} strokeWidth={2.4} /> : <ChevronRight size={17} strokeWidth={2.4} />}
+          </span>
+        </span>
+        {children}
+      </button>
+      {open && <div className="mt-3">{more.content}</div>}
     </Panel>
   );
 }
@@ -115,13 +151,6 @@ function PhoneBudgetPage() {
   const openCap = (id: string) => setOpen({ kind: 'cap', id });
   const close = () => setOpen(null);
 
-  const menu: CornerAction[] = [
-    { key: 'split', label: 'Essential and lifestyle', glyph: <Scale size={18} aria-hidden />, run: () => setOpen({ kind: 'split' }), disabled: !sheet },
-    { key: 'month', label: 'Month so far', glyph: <CalendarDays size={18} aria-hidden />, run: () => setOpen({ kind: 'month' }), disabled: !sheet },
-  ];
-  // ⋯ holds the month's two sheets; budgets are set on the Plan tab now (no Edit budgets any more).
-  const actions: CornerAction[] = [{ key: 'more', label: 'More', glyph: <MoreHorizontal size={20} aria-hidden />, menu }];
-
   // Budget tree B (owner, 27 Nov 2026): the budgets in the category list's order, under their parents, on both tabs.
   const rank = categoryRank(accounts);
   const groups = sheet ? budgetGroups(sheet.lines, (line) => line.capMinor !== null, rank) : [];
@@ -159,7 +188,8 @@ function PhoneBudgetPage() {
 
   return (
     <div className={SCREEN} data-testid="budget-page">
-      <LargeTitle title="Budget" actions={actions} />
+      {/* No ⋯ (owner, 28 Nov 2026): Month so far opens in the Left to spend card, and the box under it opens Cashflow. */}
+      <LargeTitle title="Budget" />
       {/* The tabs above the month: the month arrows belong to Spending alone (owner, 26 Nov 2026). */}
       <div className="mb-3 w-full md:max-w-2xl">
         <SegmentedControl
@@ -179,38 +209,44 @@ function PhoneBudgetPage() {
 
       {sheet && view && tab === 'spending' && (
         <>
-          <FigureCard label="Left to spend" figure={left < 0 ? `Over by ${formatMinor(-left, currency)}` : formatMinor(left, currency)} warn={left < 0} testId="left-to-spend">
-            <UseBar share={sheet.capsTotalMinor > 0 ? view.spentMinor / sheet.capsTotalMinor : view.spentMinor > 0 ? 2 : 0} height={6} label="Spent of the budget" />
-            <div className="flex items-baseline justify-between gap-3 text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+          <FigureCard
+            label="Left to spend"
+            figure={left < 0 ? `Over by ${formatMinor(-left, currency)}` : formatMinor(left, currency)}
+            warn={left < 0}
+            testId="left-to-spend"
+            more={{ label: 'Month so far', content: <MonthSoFar sheet={sheet} currency={currency} /> }}
+          >
+            {/* No category, so neutral grey, fine or over (S3c): over is said by the figure above it. */}
+            <UseBar share={sheet.capsTotalMinor > 0 ? view.spentMinor / sheet.capsTotalMinor : view.spentMinor > 0 ? 2 : 0} height={6} label="Spent of the budget" colour="var(--ph-ink-3)" />
+            <span className="flex items-baseline justify-between gap-3 text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
               <span data-testid="spent-of-budget">
                 Spent <Money minor={view.spentMinor} currency={currency} /> of <Money minor={sheet.capsTotalMinor} currency={currency} />
               </span>
               {days !== null && <span className="shrink-0">{days === 1 ? '1 day left' : `${days} days left`}</span>}
-            </div>
+            </span>
           </FigureCard>
 
           {/* Essential · Lifestyle · Debts & savings: the month's split against what the caps plan for each. */}
           <NeedsBox sheet={sheet} month={month} />
 
-          {/* Every budget on its own row under its parent, in the category list's order (tree B, owner 27 Nov 2026): a
-              parent heading folds its budgets away into their sum, and the fold is Plan's too. */}
-          <InsetGroup header="Budgeted">
-            {groups.length === 0 ? (
+          {/* One box per parent, two to a row, in the category list's order (owner, 28 Nov 2026, C6e): the parent's
+              strip folds its budget lines away, and the fold is Plan's too. */}
+          {groups.length === 0 ? (
+            <InsetGroup header="Budgeted">
               <InsetRow title="Set budgets" action onClick={() => setOpen({ kind: 'add' })} label="Set budgets" />
-            ) : (
-              budgetTreeRows({
-                groups,
-                folded,
-                markOf,
-                rowTestId: (line) => `line-${line.name}`,
-                onOpen: openCap,
-                oneLineHeadings: true,
-                // Two lines always (owner, 27 Nov 2026): how a budget repeats is on Plan and in its sheet, not here.
-                rowText: (line) => spendingText(line.name, sumsOf([line]), undefined, line.setAsideMinor ?? 0),
-                foldedText: (group) => spendingText(group.root.name, sumsOf(group.outer)),
-              })
-            )}
-          </InsetGroup>
+            </InsetGroup>
+          ) : (
+            <BudgetBoxes
+              groups={groups}
+              folded={folded}
+              markOf={markOf}
+              format={bare}
+              onOpen={openCap}
+              rowText={(line) => spendingText(line.name, sumsOf([line]), undefined, line.setAsideMinor ?? 0)}
+              // Its own budget when it has one — those under it are inside it — else the sum of its budgets.
+              groupText={(group) => (group.own ? spendingText(group.root.name, sumsOf([group.root]), undefined, group.root.setAsideMinor ?? 0) : spendingText(group.root.name, sumsOf(group.outer)))}
+            />
+          )}
 
           {noBudget.length > 0 && (
             <InsetGroup
@@ -310,8 +346,6 @@ function PhoneBudgetPage() {
         />
       )}
       {open?.kind === 'take-home' && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={planCurrency} ready={planReady} history={incomeHistory} onClose={close} />}
-      {open?.kind === 'split' && sheet && <SplitSheet sheet={sheet} currency={currency} onClose={close} />}
-      {open?.kind === 'month' && sheet && <MonthSheet sheet={sheet} currency={currency} onClose={close} />}
     </div>
   );
 }

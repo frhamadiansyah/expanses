@@ -1,239 +1,254 @@
-import { formatMinor } from '@expanses/core';
-import type { AccountRow, BudgetSheetResult } from '@expanses/db';
-import type { ReactNode } from 'react';
+import type { BudgetLine } from '@expanses/core';
+import { TriangleAlert } from 'lucide-react';
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { cx } from '../../ui';
-import { CategoryIcon } from '../categories/CategoryIcon';
-import { SPLIT_COLOURS, SPLIT_TITLE } from '../essential-split/split-view';
-import { BOX, BoxHead } from '../transactions/CashflowBoxes';
-import { BudgetGauge } from '../transactions/BudgetGauge';
-import type { DeskGauge, LookLine } from './budget-desk-model';
-import { planSplit, type SplitSheetKey, splitSheetView } from './budget-view';
+import { GROUP_GAP, GROUP_RADIUS, iconTint, PanelHeader, RowIcon } from '../../ui/native';
+import { UseBar } from './budget-rows';
+import { boxFigure, boxLines, budgetCount, ringDash } from './budget-boxes';
+import { toggleBudgetFold } from './budget-fold';
+import { type BudgetGroup, sumsOf } from './budget-tree';
+import type { TreeRowText } from './BudgetTree';
 
 /*
- * The boxes along the top of the wide screen's Budget (Mac Budget, the list version): the month's gauge, the
- * Essential · Lifestyle split and what needs a look on Spending; the take-home's plan, goals and the month so far on
- * Plan. Drawn from the sheet the page has read, each figure the phone's own.
+ * The Spending tab's "Budgeted" section as parent boxes, two to a row (owner, 28 Nov 2026, C6e in
+ * docs/mockups/2026-11-28-budget-spending-tiles.html). Each box: a strip in a light tint of the parent's colour with its
+ * icon on a white circle and its name, which folds the box; what is left with "of …" under it and a ring in the
+ * category's colour (the whole ring in that colour with a triangle once over); then each budget under the parent as a
+ * short line with a thin bar in its own category's colour. No green or red for fine or over (owner, 28 Nov 2026, S3c):
+ * over is the triangle, the "−" figure and "…% of …". The box's figure is the parent's own budget when it has one —
+ * those under it are inside it — else the sum of its budgets. The fold is Plan's too.
  */
 
-/** A label and a figure on one line of a box, a hairline between lines. */
-function Line({ label, value, tone, testId, onClick }: { label: ReactNode; value: ReactNode; tone?: string; testId?: string; onClick?: () => void }) {
-  const inner = (
-    <>
-      <span className="min-w-0 flex-1 truncate text-left text-[var(--ph-ink)]">{label}</span>
-      <span className={cx('shrink-0 tabular-nums', tone ?? 'text-[var(--ph-ink)]')}>
-        {value}
+type Mark = { icon: ReactNode; colour: string };
+
+const PAD_X = 10;
+/** The ring: no taller than the two lines beside it. */
+const RING = 34;
+const RING_R = 14;
+const RING_W = 3.5;
+/** The strip's small white icon circle and the glyph in it. */
+const STRIP_ICON = 22;
+const STRIP_GLYPH = 13;
+
+/** The share in the ring, or once over a warning triangle in the share's own grey (ink-3, never red; owner, 28 Nov 2026); the ring then full in the category's colour (S3c). */
+function Ring({ fraction, percent, over, colour }: { fraction: number; percent: string; over: boolean; colour: string }) {
+  const centre = RING / 2;
+  return (
+    <span aria-hidden className="relative block shrink-0" style={{ width: RING, height: RING }} data-testid="box-ring" data-over={over || undefined}>
+      <svg viewBox={`0 0 ${RING} ${RING}`} width={RING} height={RING} className="block -rotate-90">
+        {over ? (
+          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} data-testid="box-ring-full" />
+        ) : (
+          <>
+            <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke="var(--ph-track)" strokeWidth={RING_W} />
+            {fraction > 0 && (
+              <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} strokeLinecap="round" strokeDasharray={ringDash(fraction, RING_R)} />
+            )}
+          </>
+        )}
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center">
+        {over ? (
+          <TriangleAlert size={Math.round(RING * 0.42)} strokeWidth={2.2} className="text-[var(--ph-ink-3)]" />
+        ) : (
+          // Small and regular in the grey (owner, 28 Nov 2026), clear of the ring's inner edge: "100%" a size down.
+          <span className={cx('tabular leading-none font-normal text-[var(--ph-ink-3)]', percent.length > 3 ? 'text-[7px] tracking-[-0.04em]' : 'text-[8.5px] tracking-[-0.02em]')} data-testid="box-ring-percent">
+            {percent}
+          </span>
+        )}
       </span>
+    </span>
+  );
+}
+
+/** The figure row's two lines: what is left (a "−" when over), and "of …" or, once over, "…% of …". */
+function FigureLines({ figure, ofLine }: { figure: string; ofLine: string }) {
+  return (
+    <span className="block min-w-0 flex-1 text-left whitespace-nowrap">
+      <span className="tabular block truncate text-[17px] leading-[20px] font-semibold text-[var(--ph-ink)]" data-testid="budget-figure">
+        {figure}
+      </span>
+      <span className="tabular block truncate text-[11px] leading-[14px] text-[var(--ph-ink-3)]" data-testid="box-of">
+        {ofLine}
+      </span>
+    </span>
+  );
+}
+
+/** The parent's glyph at the strip's smaller size. */
+function stripGlyph(icon: ReactNode): ReactNode {
+  return isValidElement(icon) ? cloneElement(icon as ReactElement<{ size?: number }>, { size: STRIP_GLYPH }) : icon;
+}
+
+function Strip({ mark, name }: { mark: Mark; name: string }) {
+  return (
+    <>
+      <RowIcon tint={{ background: 'var(--ph-surface)', foreground: mark.colour }} size={STRIP_ICON}>
+        {stripGlyph(mark.icon)}
+      </RowIcon>
+      <span className="min-w-0 flex-1 truncate text-left text-[13.5px] leading-[18px] font-semibold text-[var(--ph-ink)]">{name}</span>
     </>
   );
-  const row = 'flex w-full items-center gap-3 border-t border-[var(--ph-hair)] px-[14px] py-[7px] text-[13px] first:border-t-0';
-  return onClick ? (
-    <button type="button" data-testid={testId} onClick={onClick} className={cx(row, 'hover:bg-[var(--ph-fill)]')}>
-      {inner}
+}
+
+const STRIP_CLASS = 'flex w-full items-center gap-[6px]';
+const stripStyle = (colour: string) => ({ background: iconTint(colour).background, padding: `8px ${PAD_X}px`, minHeight: 38 });
+const FIGURE_CLASS = 'flex w-full items-center gap-[6px]';
+
+/** One budget under the parent: its name and what is left on one line, a thin bar under them. */
+function BoxLine({ line, text, colour, onOpen, testId }: { line: BudgetLine; text: TreeRowText; colour: string; onOpen: () => void; testId: string }) {
+  const sums = sumsOf([line]);
+  const over = sums.leftMinor < 0;
+  const share = sums.capMinor > 0 ? sums.spentMinor / sums.capMinor : over ? 1 : 0;
+  return (
+    <button type="button" onClick={onOpen} aria-label={text.label} data-testid={testId} className="ph-focus-inset block w-full bg-transparent pt-[9px] text-left">
+      <span className="flex items-baseline justify-between gap-[4px] text-[12px] leading-[16px]">
+        <span className="min-w-0 truncate text-[var(--ph-ink-2)]">{text.title}</span>
+        <span className="tabular shrink-0 font-semibold whitespace-nowrap text-[var(--ph-ink)]" data-testid="budget-figure">
+          {text.figure}
+        </span>
+      </span>
+      <span className="mt-[3px] block">
+        {/* The line's own category colour, fine or over: full once over, and the "−" figure says so. */}
+        <UseBar share={share} height={3} segments={[{ share: Math.min(1, Math.max(0, share)), colour }]} />
+      </span>
+    </button>
+  );
+}
+
+function BudgetBox({
+  group,
+  folded,
+  markOf,
+  format,
+  rowText,
+  groupText,
+  onOpen,
+}: {
+  group: BudgetGroup;
+  folded: boolean;
+  markOf: (id: string) => Mark;
+  format: (minor: number) => string;
+  rowText: (line: BudgetLine) => TreeRowText;
+  groupText: (group: BudgetGroup) => TreeRowText;
+  onOpen: (id: string) => void;
+}) {
+  const { root } = group;
+  const mark = markOf(root.id);
+  const text = groupText(group);
+  const figure = boxFigure(sumsOf(group.outer), format);
+  const lines = boxLines(group);
+  const ring = <Ring fraction={figure.fraction} percent={figure.percent} over={figure.over} colour={mark.colour} />;
+  const card = 'overflow-hidden bg-[var(--ph-surface)]';
+
+  // The parent's budget with nothing under it: the whole box opens its sheet.
+  if (lines.length === 0) {
+    return (
+      <div className={card} style={{ borderRadius: GROUP_RADIUS }} data-testid={`budget-box-${root.name}`}>
+        <button type="button" onClick={() => onOpen(root.id)} aria-label={text.label} data-testid={`line-${root.name}`} className="ph-focus-inset block w-full bg-transparent text-left">
+          <span className={STRIP_CLASS} style={stripStyle(mark.colour)}>
+            <Strip mark={mark} name={root.name} />
+          </span>
+          <span className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px 11px` }}>
+            <FigureLines figure={text.figure} ofLine={figure.ofLine} />
+            {ring}
+          </span>
+        </button>
+      </div>
+    );
+  }
+
+  const figureRow = group.own ? (
+    // A parent with its own budget: what is left is that budget's, and tapping it opens its sheet.
+    <button
+      type="button"
+      onClick={() => onOpen(root.id)}
+      aria-label={text.label}
+      data-testid={`line-${root.name}`}
+      className={cx(FIGURE_CLASS, 'ph-focus-inset bg-transparent')}
+      style={{ padding: `8px ${PAD_X}px 2px` }}
+    >
+      <FigureLines figure={text.figure} ofLine={figure.ofLine} />
+      {ring}
     </button>
   ) : (
-    <div data-testid={testId} className={row}>
-      {inner}
+    <div className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px 2px` }} aria-label={text.label} role="group">
+      <FigureLines figure={text.figure} ofLine={figure.ofLine} />
+      {ring}
+    </div>
+  );
+
+  return (
+    <div className={card} style={{ borderRadius: GROUP_RADIUS }} data-testid={`budget-box-${root.name}`}>
+      <button
+        type="button"
+        onClick={() => toggleBudgetFold(root.id)}
+        aria-expanded={!folded}
+        aria-label={`${root.name}, ${budgetCount(lines.length)}`}
+        data-testid={`budget-group-${root.name}`}
+        className={cx(STRIP_CLASS, 'ph-focus-inset')}
+        style={stripStyle(mark.colour)}
+      >
+        <Strip mark={mark} name={root.name} />
+      </button>
+      {figureRow}
+      <div style={{ padding: `0 ${PAD_X}px 11px` }}>
+        {folded ? (
+          <button
+            type="button"
+            onClick={() => toggleBudgetFold(root.id)}
+            aria-expanded={false}
+            aria-label={`Open ${root.name}, ${budgetCount(lines.length)}`}
+            data-testid={`budget-folded-${root.name}`}
+            className="ph-focus-inset block w-full bg-transparent pt-[8px] text-left text-[11.5px] leading-[16px] text-[var(--ph-ink-3)]"
+          >
+            {budgetCount(lines.length)} ›
+          </button>
+        ) : (
+          lines.map((line) => <BoxLine key={line.id} line={line} text={rowText(line)} colour={markOf(line.id).colour} onOpen={() => onOpen(line.id)} testId={`line-${line.name}`} />)
+        )}
+      </div>
     </div>
   );
 }
 
-/**
- * This month's budget: the phone's gauge drawn plain, on the table's Total budgeted row (`gaugeOf`) — its Spent, its
- * Budget and Left = Budget − Spent — and what the categories with no budget spent.
- */
-export function MonthBudgetBox({ title, gauge, currency, month, today, monthStart, daysNote }: {
-  title: string;
-  gauge: DeskGauge;
-  currency: string;
-  month: string;
-  today: string;
-  monthStart: number;
-  daysNote: string | null;
+/** The "Budgeted" boxes: one per parent, in the category list's order, two to a row. */
+export function BudgetBoxes({
+  groups,
+  folded,
+  markOf,
+  format,
+  rowText,
+  groupText,
+  onOpen,
+}: {
+  groups: readonly BudgetGroup[];
+  folded: ReadonlySet<string>;
+  markOf: (id: string) => Mark;
+  /** A figure without its currency, as the rows write it. */
+  format: (minor: number) => string;
+  /** A budget line's name, its figure (what is left) and the words a screen reader hears. */
+  rowText: (line: BudgetLine) => TreeRowText;
+  /** The box's figure and words: the parent's own budget, or the sum of those under it. */
+  groupText: (group: BudgetGroup) => TreeRowText;
+  onOpen: (id: string) => void;
 }) {
   return (
-    <section className={BOX} aria-label={title} data-testid="left-to-spend">
-      <BoxHead title={title} note={daysNote ?? undefined} />
-      {/* Too narrow for both side by side, the figures go under the gauge rather than be cut. */}
-      <div className="flex flex-wrap items-center gap-[12px] px-[14px] pb-[10px]">
-        <div className="w-[184px] shrink-0">
-          <BudgetGauge progress={{ capsMinor: gauge.budgetedMinor, spentMinor: gauge.spentMinor, overCount: 0, any: gauge.budgetedMinor > 0 }} currency={currency} month={month} today={today} monthStart={monthStart} plain />
-        </div>
-        <div className="min-w-[180px] flex-1 text-[12.5px]">
-          {[
-            ['Spent', gauge.spentMinor, 'spent-of-budget'],
-            ['Budgeted', gauge.budgetedMinor, 'budgeted-total'],
-            ['Not budgeted', gauge.notBudgetedMinor, 'not-budgeted'],
-          ].map(([label, minor, testId]) => (
-            <div key={label as string} className="flex justify-between gap-3 border-t border-[var(--ph-hair)] py-[5px] first:border-t-0">
-              <span className="whitespace-nowrap text-[var(--ph-ink-3)]">{label}</span>
-              <span data-testid={testId as string} className="whitespace-nowrap text-[var(--ph-ink)] tabular-nums">
-                {formatMinor(minor as number, currency)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const SPLIT_WORDS: Record<SplitSheetKey, { label: string; testId: string }> = {
-  essential: { label: 'Essential', testId: 'essential-spent' },
-  lifestyle: { label: 'Lifestyle', testId: 'lifestyle-spent' },
-  debtsSavings: { label: 'Debts & savings', testId: 'debts-savings-spent' },
-};
-
-/** What the month went on, as shares of what was bought (Budget › Essential and lifestyle on the phone), cashback beneath. */
-export function SplitBox({ sheet, currency }: { sheet: BudgetSheetResult; currency: string }) {
-  const view = splitSheetView(sheet);
-  return (
-    <section className={BOX} aria-label={SPLIT_TITLE} data-testid="split-box">
-      <BoxHead title={SPLIT_TITLE} />
-      <span aria-hidden data-testid="split-bar" className="mx-[14px] mt-[4px] mb-[8px] flex h-[8px] overflow-hidden rounded-[4px] bg-[var(--ph-track)]">
-        {view.bar && (
-          <>
-            <span className="block h-full" style={{ width: `${view.bar.essential}%`, background: SPLIT_COLOURS.essential }} />
-            <span className="block h-full" style={{ width: `${view.bar.lifestyle}%`, background: SPLIT_COLOURS.lifestyle }} />
-            <span className="block h-full" style={{ width: `${view.bar.debtsSavings}%`, background: SPLIT_COLOURS.debtsSavings }} />
-          </>
-        )}
-      </span>
-      <div>
-        {view.rows.map((row) => (
-          <Line
-            key={row.key}
-            label={
-              <span className="inline-flex items-center gap-[7px]">
-                <i aria-hidden className="block h-[8px] w-[8px] rounded-[2px]" style={{ background: SPLIT_COLOURS[row.key] }} />
-                {SPLIT_WORDS[row.key].label}
-              </span>
-            }
-            value={
-              <>
-                <span className="text-[var(--ph-ink-3)]">{row.percent} · </span>
-                {formatMinor(row.amountMinor, currency)}
-              </>
-            }
-            testId={SPLIT_WORDS[row.key].testId}
+    <section className="w-full md:max-w-2xl" style={{ marginBottom: GROUP_GAP }} data-testid="budget-boxes">
+      <PanelHeader title="Budgeted" />
+      <div className="grid items-start" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 9 }}>
+        {groups.map((group) => (
+          <BudgetBox
+            key={group.root.id}
+            group={group}
+            folded={folded.has(group.root.id)}
+            markOf={markOf}
+            format={format}
+            rowText={rowText}
+            groupText={groupText}
+            onOpen={onOpen}
           />
         ))}
-        {view.cashbackMinor !== null && <Line label="Cashback & rewards" value={formatMinor(view.cashbackMinor, currency)} tone="text-[var(--ph-ink-3)]" testId="cashback-total" />}
-      </div>
-    </section>
-  );
-}
-
-/** Needs a look: the categories over, those nearly there with the days left, and how many spent with no budget. */
-export function LookBox({ lines, currency, daysNote, accounts, onOpen, onSet }: {
-  lines: readonly LookLine[];
-  currency: string;
-  daysNote: string | null;
-  accounts: readonly AccountRow[];
-  onOpen: (categoryId: string) => void;
-  onSet: () => void;
-}) {
-  return (
-    <section className={BOX} aria-label="Needs a look" data-testid="needs-a-look">
-      <BoxHead title="Needs a look" />
-      <div>
-        {lines.length === 0 && <p className="px-[14px] pt-[2px] pb-[10px] text-[12.5px] text-[var(--ph-ink-3)]">Every budget is under 85%.</p>}
-        {lines.map((line) => {
-          if (line.kind === 'unbudgeted') {
-            return (
-              <Line
-                key="unbudgeted"
-                label={line.count === 1 ? '1 category without a budget' : `${line.count} categories without a budget`}
-                value="Set…"
-                tone="text-[var(--mac-accent)]"
-                onClick={onSet}
-              />
-            );
-          }
-          const name = (
-            <span className="inline-flex min-w-0 items-center gap-[7px]">
-              <CategoryIcon categoryId={line.categoryId} accounts={accounts} size="xs" />
-              <span className="truncate">{line.kind === 'over' ? `${line.name} over` : `${line.name} at ${line.percent}%`}</span>
-            </span>
-          );
-          return line.kind === 'over' ? (
-            <Line key={line.categoryId} label={name} value={`−${formatMinor(line.overMinor, currency)}`} tone="text-[var(--ph-alarm)]" onClick={() => onOpen(line.categoryId)} />
-          ) : (
-            <Line key={line.categoryId} label={name} value={daysNote ?? ''} tone="text-[var(--ph-warn)]" onClick={() => onOpen(line.categoryId)} />
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-const PLAN_COLOURS = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', budgeted: 'var(--ph-up)', unplanned: 'var(--ph-track)' } as const;
-
-/** The take-home and how it divides: debt first, then goals and budgets, and what nothing is planned for. */
-export function TakeHomeBox({ sheet, currency, onTakeHome }: { sheet: BudgetSheetResult; currency: string; onTakeHome: () => void }) {
-  const split = planSplit({ incomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, budgetedMinor: sheet.capsTotalMinor });
-  return (
-    <section className={BOX} aria-label="Take-home" data-testid="take-home-card">
-      <BoxHead title="Take-home" note={sheet.incomeOverridden ? 'Just this month' : undefined} />
-      <span aria-hidden className="mx-[14px] mt-[4px] mb-[6px] flex h-[8px] gap-[2px] overflow-hidden rounded-[4px] bg-[var(--ph-track)]">
-        {split.scaleMinor > 0 &&
-          split.parts
-            .filter((part) => part.minor > 0)
-            .map((part) => <span key={part.key} className="block h-full" style={{ width: `${(part.minor / split.scaleMinor) * 100}%`, background: PLAN_COLOURS[part.key] }} />)}
-      </span>
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 px-[14px] pb-[6px] text-[11.5px] text-[var(--ph-ink-3)]" data-testid="plan-legend">
-        {split.parts.map((part) => (
-          <li key={part.key} className="flex items-center gap-[5px]">
-            <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PLAN_COLOURS[part.key] }} />
-            {part.label} {part.percent === null ? '—' : `${part.percent}%`}
-          </li>
-        ))}
-      </ul>
-      <div>
-        <Line label={sheet.incomeOverridden ? 'Take-home · Just this month' : 'Take-home'} value={formatMinor(sheet.incomePlanMinor, currency)} testId="income-line" onClick={onTakeHome} />
-        <Line label="Debt payments" value={formatMinor(sheet.debtPaymentsPlanMinor, currency)} testId="debt-line" />
-        <Line label="Budgeted" value={formatMinor(sheet.capsTotalMinor, currency)} testId="caps-total" />
-        <Line label="Unplanned" value={formatMinor(sheet.leftOverPlanMinor, currency)} tone="text-[var(--ph-ink-3)]" testId="left-over-plan" />
-        {sheet.eventSpendingMinor > 0 && (
-          <Line label={sheet.eventsInCaps ? 'Events (inside the budgets)' : 'Events (outside the budgets)'} value={formatMinor(sheet.eventSpendingMinor, currency)} testId="event-line" />
-        )}
-      </div>
-    </section>
-  );
-}
-
-/** Each goal with what it needs a month and what was set aside for it this month. */
-export function GoalsBox({ sheet, currency }: { sheet: BudgetSheetResult; currency: string }) {
-  return (
-    <section className={BOX} aria-label="Goals">
-      <BoxHead title="Goals" note={sheet.savings.length > 0 ? 'reserved this month' : undefined} />
-      <div>
-        {sheet.savings.length === 0 && <p className="px-[14px] pt-[2px] pb-[10px] text-[12.5px] text-[var(--ph-ink-3)]">No goals ask for money this month.</p>}
-        {sheet.savings.map((row) => (
-          <div key={row.goalId} data-testid={`savings-${row.name}`} className="border-t border-[var(--ph-hair)] px-[14px] py-[6px] text-[13px] first:border-t-0">
-            <div className="flex items-baseline gap-3">
-              <span className="min-w-0 flex-1 truncate text-[var(--ph-ink)]">{row.name}</span>
-              <span className="shrink-0 text-[var(--ph-ink)] tabular-nums">{formatMinor(row.actualMinor, currency)}</span>
-            </div>
-            <div className="text-[11.5px] text-[var(--ph-ink-3)] tabular-nums">needs {formatMinor(row.planMinor, currency)} a month</div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/** The month as it has gone so far (⋯ Month so far on the phone): in, out, and what is left over. */
-export function MonthSoFarBox({ sheet, currency }: { sheet: BudgetSheetResult; currency: string }) {
-  return (
-    <section className={BOX} aria-label="Month so far">
-      <BoxHead title="Month so far" />
-      <div>
-        <Line label="Take-home received" value={formatMinor(sheet.incomeActualMinor, currency)} tone="text-[var(--ph-up)]" />
-        <Line label="Spent" value={formatMinor(sheet.spendingActualMinor, currency)} testId="month-spent" />
-        {sheet.eventSpendingMinor > 0 && !sheet.eventsInCaps && <Line label="Events" value={formatMinor(sheet.eventSpendingMinor, currency)} />}
-        <Line label="Debt payments" value={formatMinor(sheet.debtPaymentsActualMinor, currency)} />
-        <Line label="Reserved for goals" value={formatMinor(sheet.savingsActualMinor, currency)} />
-        <Line label="Left over" value={formatMinor(sheet.leftOverActualMinor, currency)} tone={sheet.leftOverActualMinor < 0 ? 'text-[var(--ph-alarm)]' : undefined} testId="left-over-actual" />
       </div>
     </section>
   );

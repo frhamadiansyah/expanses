@@ -96,7 +96,7 @@ test('every paid purchase wears one green ✓, and a tap on it says how it was p
 
   // The rows are plain: the date, then the card's digits. No words about paying on any of them.
   for (const what of ['Restoran Contoh', 'SPBU Contoh', 'Toko Sepatu Contoh', 'Toko Buku Contoh', 'Apotek Contoh', 'Refund Toko Contoh']) {
-    await expect(line(page, what)).toContainText(/\d+ \w+ · ···· 4417/);
+    await expect(line(page, what)).toContainText(/\d+ \w+ · [^·]+ · ···· 4417/);
     await expect(line(page, what)).not.toContainText(/Paid|Settled/);
   }
   await expect(line(page, 'Kursi Contoh').getByTestId('instalment-count')).toHaveText('1 of 12');

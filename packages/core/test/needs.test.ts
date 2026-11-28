@@ -84,9 +84,10 @@ describe('the built-in marks by system key', () => {
     expect(needOf('life-ins', tree, { prot: 'lifestyle' })).toEqual({ need: 'lifestyle', source: 'parent' });
   });
 
-  it('Debts & savings for protection, donation and loan interest; the rest of miscellaneous is essential', () => {
-    expect(needOf('life-ins', tree, {}).need).toBe('debts_savings');
-    expect(needOf('prot', tree, {}).need).toBe('debts_savings');
+  it('Debts & savings for donation and loan interest; insurance and the rest of miscellaneous are essential', () => {
+    // Insurance starts as Essential (owner, 28 Nov 2026), as most 50/30/20 guides count it.
+    expect(needOf('life-ins', tree, {})).toEqual({ need: 'essential', source: 'default' });
+    expect(needOf('prot', tree, {})).toEqual({ need: 'essential', source: 'default' });
     expect(needOf('zakat', tree, {}).need).toBe('debts_savings');
     expect(needOf('interest', tree, {}).need).toBe('debts_savings');
     expect(needOf('postal', tree, {}).need).toBe('essential');
@@ -95,7 +96,9 @@ describe('the built-in marks by system key', () => {
 
   it('a renamed or moved built-in category keeps its key’s default', () => {
     const moved = tree.map((node) => (node.id === 'life-ins' ? { ...node, parentId: 'own-top' } : node));
-    expect(needOf('life-ins', moved, {})).toEqual({ need: 'debts_savings', source: 'default' });
+    expect(needOf('life-ins', moved, {})).toEqual({ need: 'essential', source: 'default' });
+    const zakat = tree.map((node) => (node.id === 'zakat' ? { ...node, parentId: 'own-top' } : node));
+    expect(needOf('zakat', zakat, {})).toEqual({ need: 'debts_savings', source: 'default' });
   });
 
   it('names every built-in spending key the owner listed, children included', () => {
@@ -105,7 +108,8 @@ describe('the built-in marks by system key', () => {
     expect(DEFAULT_CATEGORY_NEEDS['personal_care.spa_wellness']).toBe('lifestyle');
     expect(DEFAULT_CATEGORY_NEEDS['entertainment.games']).toBe('lifestyle');
     expect(DEFAULT_CATEGORY_NEEDS['donation.charity']).toBe('debts_savings');
-    expect(DEFAULT_CATEGORY_NEEDS['protection.auto_insurance']).toBe('debts_savings');
+    expect(DEFAULT_CATEGORY_NEEDS['protection.auto_insurance']).toBe('essential');
+    expect(DEFAULT_CATEGORY_NEEDS.protection).toBe('essential');
     expect(DEFAULT_CATEGORY_NEEDS['food_beverage.school_catering']).toBe('essential');
     expect(DEFAULT_CATEGORY_NEEDS['utilities.electricity']).toBe('essential');
     expect(DEFAULT_CATEGORY_NEEDS.business).toBe('essential');

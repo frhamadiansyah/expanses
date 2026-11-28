@@ -16,6 +16,7 @@ import {
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useApp } from '../app/context';
+import { useCategoryLook } from '../features/categories/palette-choice';
 import { shownAccounts } from './account-name';
 import { frankfurterFetcher } from './fx-client';
 
@@ -39,9 +40,14 @@ export function useMemberPayers() {
   return useQuery({ queryKey: ['accounts', ws.workspaceId, 'member-payers'], queryFn: () => memberPayerAccounts(database, ws) });
 }
 
-/** Colours picked by hand for top-level categories, by id. Every mark and chart asks, so they agree. */
+/**
+ * Colours picked by hand for top-level categories, by id. Every mark and chart asks, so they agree. Asking also follows
+ * the palette the rest are drawn in (`palette-choice.ts`): a screen that draws marks with `categoryMark` is drawn again
+ * the moment the palette, or the page's light or dark, changes.
+ */
 export function useCategoryColours() {
   const { database, ws } = useApp();
+  useCategoryLook();
   return useQuery({ queryKey: ['category-colours', ws.workspaceId], queryFn: () => listCategoryColours(database, ws) });
 }
 

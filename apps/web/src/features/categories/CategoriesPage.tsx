@@ -1,4 +1,4 @@
-import { categoryPath } from '@expanses/core';
+import { categoryPalette, categoryPath } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Plus, Search } from 'lucide-react';
@@ -8,6 +8,7 @@ import { cx, ErrorBox } from '../../ui';
 import { type CornerAction, InsetGroup, InsetRow, LargeTitle, SCREEN, SearchPill, SegmentedControl } from '../../ui/native';
 import { pickerGroups } from '../transactions/CategoryPicker';
 import { CategoryIcon } from './CategoryIcon';
+import { useCategoryLook } from './palette-choice';
 import { useCategorySetMembership, useCategorySets } from './set-queries';
 import { useCategoryActions } from './use-category-actions';
 
@@ -52,6 +53,7 @@ export function CategoriesPage() {
   const inOpenBook = useInOpenBook();
   const sets = useCategorySets().data ?? [];
   const actions = useCategoryActions();
+  const look = useCategoryLook();
   const [search, setSearch] = useState('');
   const [searching, setSearching] = useState(false);
   // The monthly tree only, and only the open book's: a set's categories are managed on the sets page.
@@ -79,6 +81,10 @@ export function CategoriesPage() {
   return (
     <div className={SCREEN}>
       <LargeTitle title="Categories" actions={corner} field={searching ? searchField : undefined} />
+      {/* The palette every category without a colour of its own is drawn in, on this device (owner, 28 Nov 2026). */}
+      <InsetGroup>
+        <InsetRow title="Colours" plain value={categoryPalette(look.palette).name} to="/categories/colours" testId="categories-colours" />
+      </InsetGroup>
       <SegmentedControl
         className="mb-[18px] md:max-w-xs"
         label="Which categories"

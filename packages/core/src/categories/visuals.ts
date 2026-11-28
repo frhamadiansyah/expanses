@@ -1,3 +1,6 @@
+import { categoryPalette, DEFAULT_PALETTE_LOOK, PALETTE_KEY_ORDER, paletteColourFor, type PaletteLook } from './palettes';
+import { isUncategorisedKey } from './uncategorised';
+
 /**
  * How a category looks: one colour per top-level category, one icon per category.
  *
@@ -5,29 +8,26 @@
  * with, and any name it does not know falls back to a neutral mark. A category the owner created has
  * no entry here and borrows its parent's look.
  */
-export const CATEGORY_COLOURS: Readonly<Record<string, string>> = {
-  utilities: '#0891b2',
-  household: '#16a34a',
-  food_beverage: '#ea580c',
-  transportation: '#2563eb',
-  property: '#a16207',
-  health_care: '#dc2626',
-  protection: '#0f766e',
-  education: '#4f46e5',
-  personal_care: '#c026d3',
-  entertainment: '#7c3aed',
-  shopping: '#db2777',
-  donation: '#0d9488',
-  gift_giving: '#e11d48',
-  government_taxes: '#475569',
-  miscellaneous: '#64748b',
-  travel: '#0284c7',
-  business: '#334155',
+
+/**
+ * Colours that are a meaning rather than a palette's pick, the same whichever palette is chosen: income's green, and
+ * the two top-level expenses that are not spending of a kind.
+ */
+const FIXED_COLOURS: Readonly<Record<string, string>> = {
   // Exchange loss is a top-level expense (withdrawal rate §5): the transfer slate, since it is what a transfer cost.
   'expense.exchange_loss': '#475569',
   // Card cashback (Cashback & rewards into a credit card) is money back, drawn as Income › Cashback & rewards is.
   'expense.cashback': '#059669',
   income: '#059669',
+};
+
+/**
+ * The default colour of each top-level category: the default palette's (iPhone colours, on a light page), with the
+ * fixed ones. What a screen draws comes from `categoryVisual` with the device's chosen palette (`palettes.ts`).
+ */
+export const CATEGORY_COLOURS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(PALETTE_KEY_ORDER.map((key, index) => [key, categoryPalette('iphone').light[index]!])),
+  ...FIXED_COLOURS,
 };
 
 export const CATEGORY_ICONS: Readonly<Record<string, string>> = {
@@ -82,13 +82,26 @@ export const UNKNOWN_VISUAL = { icon: 'circle-help', colour: '#64748b' } as cons
  * The look of a category from its own key and its top-level parent's key.
  *
  * Income categories all share the income colour. A category without an icon of its own takes its
- * parent's, so one the owner added under Household still reads as Household.
+ * parent's, so one the owner added under Household still reads as Household. The colour is the chosen palette's
+ * (`look`, iPhone colours on a light page when not given); `root` says which top-level category it is when that one has
+ * no key — one the owner made — so it still takes a palette colour of its own, and whether it is an income one.
  */
-export function categoryVisual(key: string | null, rootKey: string | null): { icon: string; colour: string } {
-  const root = rootKey ?? key;
-  const colour = (root && (root.startsWith('income') ? CATEGORY_COLOURS.income : CATEGORY_COLOURS[root])) ?? UNKNOWN_VISUAL.colour;
-  const icon = (key && CATEGORY_ICONS[key]) ?? (root && CATEGORY_ICONS[root]) ?? UNKNOWN_VISUAL.icon;
-  return { icon, colour };
+export function categoryVisual(
+  key: string | null,
+  rootKey: string | null,
+  look: PaletteLook = DEFAULT_PALETTE_LOOK,
+  root?: { id: string | null; income?: boolean },
+): { icon: string; colour: string } {
+  const top = rootKey ?? key;
+  const icon = (key && CATEGORY_ICONS[key]) ?? (top && CATEGORY_ICONS[top]) ?? UNKNOWN_VISUAL.icon;
+  return { icon, colour: topColour(top, look, root) };
+}
+
+function topColour(top: string | null, look: PaletteLook, root?: { id: string | null; income?: boolean }): string {
+  if (root?.income || top?.startsWith('income')) return FIXED_COLOURS.income!;
+  if (top && FIXED_COLOURS[top]) return FIXED_COLOURS[top]!;
+  if (top && isUncategorisedKey(top)) return UNKNOWN_VISUAL.colour;
+  return paletteColourFor(top, top ? null : root?.id, look) ?? UNKNOWN_VISUAL.colour;
 }
 
 /**

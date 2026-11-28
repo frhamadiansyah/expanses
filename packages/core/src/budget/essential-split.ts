@@ -7,10 +7,11 @@ import type { CategoryNeed } from './needs';
  * Income and spending are the figures Cashflow already shows for the period; each spending category counts under its
  * resolved mark (unmarked is essential, as on the budget sheet and the emergency fund). Debts & savings is what is
  * left of the income once Essential and Lifestyle are taken off, so the three always add back to the income — and it
- * can go below nought, when more went out than came in. Spending in a category marked Debts & savings (insurance,
- * donations, loan interest) is neither Essential nor Lifestyle: it stays inside that remainder.
+ * can go below nought, when more went out than came in. Spending in a category marked Debts & savings (donations, loan
+ * interest) is neither Essential nor Lifestyle: it stays inside that remainder.
  *
- * Cashflow's Income page, the Budget box and the Financial health card all read this one function.
+ * Cashflow's Income page, the Budget box and the Financial health card all read this one function, through one reader
+ * (db `essentialSplitIn`): events kept out taken off the income first, a sinking fund's month counted as its mark.
  */
 
 /** The share of income each part is held against, in whole percent. The three add up to 100. */
@@ -47,9 +48,9 @@ export interface EssentialSplitInput {
   /** Each spending category's resolved mark. Missing counts as essential. */
   needs: Readonly<Record<string, CategoryNeed>>;
   /**
-   * Spending kept apart from the three parts and taken off the income first: Cashflow's Income page 2 passes what its
-   * events cost in the period when the workspace leaves events out of Cashflow. The three then share what is left.
-   * Budget and Financial health pass nothing.
+   * Spending kept apart from the three parts and taken off the income first: what the period's events cost when the
+   * workspace leaves events out (Cashflow's Income page 2, the Budget box and Financial health alike). The three then
+   * share what is left.
    */
   apartMinor?: number;
 }
@@ -156,7 +157,7 @@ export interface CapPlanNode {
 }
 
 /**
- * A cap on a category marked Debts & savings (an insurance premium, a zakat) is money planned inside the Debts & savings
+ * A cap on a category marked Debts & savings (a zakat, a loan's interest) is money planned inside the Debts & savings
  * side, which plans the income less the Essential and Lifestyle caps: it is counted in `debtsSavingsMinor`, and neither
  * adds to nor takes from that side's plan.
  */
@@ -207,7 +208,8 @@ export interface NeedsPlanRow {
 /**
  * The Budget box: what each part used of what the month planned. Essential and Lifestyle plan what their caps add up
  * to; Debts & savings plans the rest of the month's income — the take-home typed on the plan, else what came in so far.
- * Caps on Debts & savings categories are already inside that rest (`capsByNeed`).
+ * Caps on Debts & savings categories are already inside that rest (`capsByNeed`). Before any take-home — none typed and
+ * nothing in yet — Debts & savings has no plan (owner, 28 Nov 2026): a rest of nought less the caps is no plan at all.
  */
 export function needsPlan(
   split: EssentialSplit,
@@ -215,12 +217,12 @@ export function needsPlan(
   incomePlanMinor: number,
 ): NeedsPlanRow[] {
   const income = incomePlanMinor > 0 ? incomePlanMinor : split.incomeMinor;
-  // A side is planned only when a cap is set under it: caps only on insurance plan no Essential or Lifestyle at nought.
+  // A side is planned only when a cap is set under it: caps only on donations plan no Essential or Lifestyle at nought.
   // Debts & savings plans the rest of the income whenever any cap is set. Without `capped`, any cap plans every side.
   const sidePlan = (has: boolean | undefined, minor: number) => (caps.any && (has ?? true) ? minor : null);
   const essentialPlan = sidePlan(caps.capped?.essential, caps.essentialMinor);
   const lifestylePlan = sidePlan(caps.capped?.lifestyle, caps.lifestyleMinor);
-  const debtsSavingsPlan = caps.any ? income - caps.essentialMinor - caps.lifestyleMinor : null;
+  const debtsSavingsPlan = caps.any && income > 0 ? income - caps.essentialMinor - caps.lifestyleMinor : null;
   // Before anything has come in this month, what is left for Debts & savings is read from the take-home the plan reads
   // (typed, or last month's income), not from nought: a month not yet paid is not a month in the red (owner, 26 Nov 2026).
   const debtsSavingsUsed =
@@ -229,6 +231,7 @@ export function needsPlan(
   return [
     { key: 'essential', usedMinor: split.essentialMinor, plannedMinor: essentialPlan, warn: essentialPlan !== null && split.essentialMinor > essentialPlan, fill: fillOf(split.essentialMinor, essentialPlan) },
     { key: 'lifestyle', usedMinor: split.lifestyleMinor, plannedMinor: lifestylePlan, warn: lifestylePlan !== null && split.lifestyleMinor > lifestylePlan, fill: fillOf(split.lifestyleMinor, lifestylePlan) },
-    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: debtsSavingsUsed < 0, fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
+    // Not flagged before any take-home either: a month not yet paid is not a month in the red.
+    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: income > 0 && debtsSavingsUsed < 0, fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
   ];
 }

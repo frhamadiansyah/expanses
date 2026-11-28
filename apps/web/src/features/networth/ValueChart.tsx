@@ -23,12 +23,12 @@ export function ValueChart({ values, labels, currency }: { values: number[]; lab
         </text>
       ))}
       {chart.areas.map((area, index) => (
-        <path key={`area-${index}`} d={area} fill="#047857" fillOpacity={0.12} stroke="none" />
+        <path key={`area-${index}`} d={area} fill="var(--chart-main)" fillOpacity={0.12} stroke="none" />
       ))}
       {chart.runs.map((run, index) => (
-        <polyline key={`run-${index}`} points={run} fill="none" stroke="#047857" strokeWidth={2} />
+        <polyline key={`run-${index}`} points={run} fill="none" stroke="var(--chart-main)" strokeWidth={2} />
       ))}
-      {chart.last && <circle cx={chart.last.x} cy={chart.last.y} r={4} fill="#047857" stroke="#ffffff" strokeWidth={2} />}
+      {chart.last && <circle cx={chart.last.x} cy={chart.last.y} r={4} fill="var(--chart-main)" stroke="var(--ph-surface)" strokeWidth={2} />}
       {points.map((point) => (
         <title key={`t-${point.label}`}>{`${point.label}: ${formatMinor(point.value, currency)}`}</title>
       ))}

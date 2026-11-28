@@ -28,9 +28,12 @@ test('a parent’s mark reaches its children, a child can keep its own, and clea
   await expectNeed(page, 'Groceries', 'Essential', 'Built in');
 });
 
-test('the third mark: insurance is Debts & savings built in, and any category can be given it', async ({ page }) => {
+test('the third mark: Charity is Debts & savings built in, insurance Essential, and any category can be given it', async ({ page }) => {
+  await openCategory(page, 'Charity');
+  await expectNeed(page, 'Charity', 'Debts & savings', 'Built in');
+  // Insurance starts as Essential (owner, 28 Nov 2026).
   await openCategory(page, 'Life insurance');
-  await expectNeed(page, 'Life insurance', 'Debts & savings', 'Built in');
+  await expectNeed(page, 'Life insurance', 'Essential', 'Built in');
   await markNeed(page, 'Groceries', 'Debts & savings');
   await page.getByRole('button', { name: 'Clear the mark on Groceries' }).click();
   await expectNeed(page, 'Groceries', 'Essential', 'Built in');

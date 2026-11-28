@@ -15,7 +15,7 @@ import { bareFigure } from '../networth/debt-rows';
 import { countsAs as countsAsOf } from '../transactions/cashflow-desk-model';
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
 import { Unconverted } from '../workspaces/Unconverted';
-import { GoalsBox, LookBox, MonthBudgetBox, MonthSoFarBox, SplitBox, TakeHomeBox } from './BudgetBoxes';
+import { GoalsBox, LookBox, MonthBudgetBox, MonthSoFarBox, SplitBox, TakeHomeBox } from './DesktopBudgetBoxes';
 import { cellText, type DeskRow, type DeskView, deskTable, gaugeOf, needsALook, planCell, shownRows } from './budget-desk-model';
 import { daysLeft, findLine } from './budget-view';
 import { TakeHomeSheet } from './BudgetSheets';
