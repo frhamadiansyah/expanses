@@ -60,7 +60,7 @@ test('each parent is a box: strip, what is left with its ring, then its budgets'
   await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', 'Groceries, 3.750.000 left, 1.250.000 of 5.000.000');
   await expect(page.getByTestId('line-Groceries').getByTestId('budget-figure')).toHaveText('3.750.000');
 
-  // Transportation: over — a "−", the share in the grey line, the ring red with a triangle in place of the share.
+  // Transportation: over — a "−", the share in the grey line, the ring full in its own colour with a triangle in place of the share.
   const transport = page.getByTestId('budget-box-Transportation');
   await expect(transport.getByTestId('budget-figure').first()).toHaveText('−200.000');
   await expect(transport.getByTestId('box-of')).toHaveText('113% of 1.500.000');

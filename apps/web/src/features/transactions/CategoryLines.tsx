@@ -67,7 +67,8 @@ export function CapLine({
     <>
       {/*
         One style a line (owner, 27 Nov 2026): the figure and its "left"/"over" read as the name does, and the share as
-        "Spent" does; only the bar turns red when over. No colour square: the gauge has no slices for it to name.
+        "Spent" does. The bar is the category's colour, over or not (owner, 28 Nov 2026, S3c): "over" is in the words.
+        No colour square: the gauge has no slices for it to name.
       */}
       <span className="flex w-full items-center gap-3">
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
@@ -90,7 +91,7 @@ export function CapLine({
       </span>
       {capped && (
         <span className={cx('mt-2 block h-1 overflow-hidden rounded-full bg-slate-100', chevron ? 'mr-7' : 'mr-0')}>
-          <span className="block h-1 rounded-full" style={{ width: `${Math.min(1, amountMinor / capMinor) * 100}%`, background: over ? '#b91c1c' : colour }} />
+          <span className="block h-1 rounded-full" style={{ width: `${Math.min(1, amountMinor / capMinor) * 100}%`, background: colour }} data-testid="cap-bar" />
         </span>
       )}
     </>

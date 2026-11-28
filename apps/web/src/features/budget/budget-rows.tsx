@@ -8,20 +8,23 @@ import { categoryMark } from '../categories/CategoryIcon';
 
 /**
  * A thin bar of what is used: the tint, or the warn colour once it is full and past (or when `warn` says so).
- * With `segments` the one bar is cut into consecutive parts from the left, each its own colour; `share` then only
- * says how far the bar is read as full.
+ * With `colour` the bar is that colour whether fine or over — Budget's bars, which say "over" with the "−" figure and
+ * never with green or red (owner, 28 Nov 2026, S3c). With `segments` the one bar is cut into consecutive parts from
+ * the left, each its own colour; `share` then only says how far the bar is read as full.
  */
 export function UseBar({
   share,
   height = 4,
   label,
   warn = false,
+  colour,
   segments,
 }: {
   share: number;
   height?: number;
   label?: string;
   warn?: boolean;
+  colour?: string;
   segments?: readonly { share: number; colour: string }[];
 }) {
   const over = share > 1 || warn;
@@ -39,13 +42,14 @@ export function UseBar({
       {segments ? (
         <span className="flex h-full w-full">
           {segments.map((segment, index) => (
-            <span key={index} className="block h-full" style={{ width: `${Math.min(1, Math.max(0, segment.share)) * 100}%`, background: segment.colour }} />
+            <span key={index} className="block h-full" style={{ width: `${Math.min(1, Math.max(0, segment.share)) * 100}%`, background: segment.colour }} data-testid="use-bar-fill" />
           ))}
         </span>
       ) : (
         <span
           className="block h-full rounded-full"
-          style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%`, background: over ? 'var(--ph-warn)' : 'var(--ph-up)' }}
+          style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%`, background: colour ?? (over ? 'var(--ph-warn)' : 'var(--ph-up)') }}
+          data-testid="use-bar-fill"
         />
       )}
     </span>

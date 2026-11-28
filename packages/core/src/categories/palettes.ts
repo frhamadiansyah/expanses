@@ -102,7 +102,8 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
     '#ff8a1a', '#ff6090', '#ff9ec8', '#5a5ae6', '#96c8f0', '#94a647', '#c98a5a', '#b07cf0', '#22c3c3', '#c04ac0', '#2b8ae6', '#7b61ff', '#3fa7d6', '#f6a83a', '#9aa0a6', '#e8590c', '#00a5a0',
   ]),
   palette('nusantara', 'Nusantara', 'calm, batik and earth', [
-    '#283f7a', '#2e8b72', '#c0623b', '#d9a441', '#3a7ca5', '#6b4c8a', '#8b3a3a', '#5f7a3a', '#9c6b3f', '#7a7a7a', '#b5838d', '#1f6f8b', '#c9a227', '#4a5d23', '#a0522d', '#556b8d', '#7d5a50',
+    // Blue first (owner, 28 Nov 2026, B2+): navy, light sky, teal and pale slate lead; steel and slate gave way to the two light blues.
+    '#283f7a', '#7fb3d5', '#1f6f8b', '#9fb0c8', '#d9a441', '#2e8b72', '#c0623b', '#6b4c8a', '#5f7a3a', '#8b3a3a', '#c9a227', '#b5838d', '#9c6b3f', '#4a5d23', '#a0522d', '#7d5a50', '#7a7a7a',
   ]),
 ];
 

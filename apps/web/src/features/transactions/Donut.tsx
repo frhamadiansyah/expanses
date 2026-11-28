@@ -1,4 +1,9 @@
 import { ChevronLeft } from 'lucide-react';
+import { textWidth } from '../../ui/native';
+import { type RingShape, useRingShape } from '../categories/ring-shape';
+import { namedSlices, type RingLook, ringLook, ringSweeps, spreadLabels } from './ring-geometry';
+
+export { pillSweeps } from './ring-geometry';
 
 /** Where a point sits on a circle, measured clockwise from twelve. */
 function point(cx: number, cy: number, r: number, angle: number): [number, number] {
@@ -12,42 +17,83 @@ function arc(cx: number, cy: number, r: number, from: number, to: number): strin
   return `M ${x1} ${y1} A ${r} ${r} 0 ${to - from > Math.PI ? 1 : 0} 1 ${x2} ${y2}`;
 }
 
-/** Below this share a slice is too thin to write against without the labels colliding. */
-const LABEL_FLOOR = 7;
-
-/**
- * How much of the circle each slice gets, so that every one is long enough to be drawn as a pill.
- *
- * A share too small for that is lifted to the shortest pill, and the angle it needs is taken from the others in
- * proportion to their size: the small slices stop being to scale, which the label and the rows below make good.
- */
-export function pillSweeps(shares: readonly number[], round: number, least: number): number[] {
-  const sum = shares.reduce((total, share) => total + share, 0);
-  if (sum <= 0) return shares.map(() => 0);
-  const lifted = new Set<number>();
-  // Lifting one slice shrinks the rest, which can push another under the floor; settle until nothing moves.
-  for (let pass = 0; pass <= shares.length; pass += 1) {
-    const kept = shares.reduce((total, share, index) => total + (lifted.has(index) ? 0 : share), 0);
-    const room = round - least * lifted.size;
-    let moved = false;
-    shares.forEach((share, index) => {
-      if (!lifted.has(index) && kept > 0 && (share / kept) * room < least) {
-        lifted.add(index);
-        moved = true;
-      }
-    });
-    if (!moved) break;
-  }
-  const kept = shares.reduce((total, share, index) => total + (lifted.has(index) ? 0 : share), 0);
-  const room = Math.max(0, round - least * lifted.size);
-  return shares.map((share, index) => (lifted.has(index) ? least : kept > 0 ? (share / kept) * room : 0));
-}
-
 export interface DonutSlice {
   key: string;
   label: string;
   totalMinor: number;
   colour: string;
+  /** The gathered rest ("N smaller categories", a category set): drawn in grey and never named against the ring. */
+  grey?: boolean;
+}
+
+/** How wide a name is at the ring's 9.5-unit type, measured in the page's own font where it can be, else estimated. */
+let pen: CanvasRenderingContext2D | null | undefined;
+function nameWidth(text: string): number {
+  if (pen === undefined) {
+    try {
+      pen = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+      if (pen) pen.font = `9.5px ${getComputedStyle(document.body).fontFamily}`;
+    } catch {
+      pen = null;
+    }
+  }
+  return pen ? pen.measureText(text).width : textWidth(text, 9.5);
+}
+
+/** The name as it fits the room left: whole, cut with "…" when that leaves four letters, or not at all. */
+function fitName(label: string, space: number): string {
+  if (nameWidth(label) <= space) return label;
+  for (let keep = label.length - 1; keep >= 4; keep -= 1) {
+    const cut = `${label.slice(0, keep).trimEnd()}…`;
+    if (nameWidth(cut) <= space) return cut;
+  }
+  return '';
+}
+
+/** One slice's arc, drawn the way its shape draws it. */
+interface Arc {
+  key: string;
+  d: string;
+  /** Where the slice's middle is, clockwise from twelve. */
+  mid: number;
+}
+
+/** The slices as arcs on a circle round (cx, cy): a whole circle for a lone slice, else each in its own sweep. */
+function ringArcs(slices: readonly DonutSlice[], totalMinor: number, look: RingLook, cx: number, cy: number): Arc[] {
+  const sweeps = ringSweeps(
+    slices.map((slice) => (totalMinor > 0 ? slice.totalMinor / totalMinor : 0)),
+    look,
+  );
+  let at = 0;
+  return slices.map((slice, index) => {
+    const sweep = sweeps[index] ?? 0;
+    // A slice that takes the whole circle cannot be an arc: its ends meet, and an arc of zero shows nothing.
+    const whole = sweep >= Math.PI * 2 - 0.001;
+    const inset = Math.min(look.cap, sweep / 2);
+    const from = at + look.air / 2 + inset;
+    const d = whole
+      ? `${arc(cx, cy, look.radius, 0, Math.PI)} ${arc(cx, cy, look.radius, Math.PI, Math.PI * 2)}`
+      : arc(cx, cy, look.radius, from, Math.max(from, at + look.air / 2 + sweep - inset));
+    const mid = at + look.air / 2 + sweep / 2;
+    at += sweep + look.air;
+    return { key: slice.key, d, mid };
+  });
+}
+
+/**
+ * A small picture of the ring in one shape, no names and no middle: what the Colours page offers to tap (R2, owner
+ * 28 Nov 2026).
+ */
+export function RingPicture({ slices, totalMinor, shape, size = 78 }: { slices: readonly DonutSlice[]; totalMinor: number; shape: RingShape; size?: number }) {
+  const look = ringLook(shape, slices.length, 'small');
+  const arcs = ringArcs(slices, totalMinor, look, 45, 45);
+  return (
+    <svg viewBox="0 0 90 90" width={size} height={size} aria-hidden className="mx-auto block" data-testid={`ring-picture-${shape}`}>
+      {arcs.map((drawn, index) => (
+        <path key={drawn.key} d={drawn.d} stroke={slices[index]!.colour} strokeWidth={look.width} strokeLinecap={look.linecap} fill="none" />
+      ))}
+    </svg>
+  );
 }
 
 /**
@@ -65,6 +111,7 @@ export function Donut({
   under,
   onPick,
   onBack,
+  shape,
 }: {
   slices: readonly DonutSlice[];
   totalMinor: number;
@@ -80,7 +127,10 @@ export function Donut({
    * behind a chevron, over the same amount. Without it the middle is plain writing, as a whole month's is.
    */
   onBack?: () => void;
+  /** The shape to draw in; without it, the one this device keeps (Settings › Categories › Colours). */
+  shape?: RingShape;
 }) {
+  const kept = useRingShape();
   // The drawing is the ring plus what is written against it, so it is wider than it is tall: the names
   // need room at the sides, and cutting them to fit a square is what forces "Proper…" on a plain word.
   const size = 400;
@@ -88,23 +138,29 @@ export function Donut({
   const height = 290;
   const centre = size / 2;
   const middleOf = height / 2;
-  const radius = 88;
-  const width = 24;
+  const look = ringLook(shape ?? kept, slices.length);
   /** Where the ring's outer edge is. Nothing written against it may start inside this. */
-  const edge = radius + width / 2;
-  // Every slice keeps the same air around it: the gap is taken out of the circle before the shares are
-  // measured, and each arc is pulled in by its own round cap so a tiny slice cannot spill into its neighbour.
-  const air = slices.length > 1 ? 7 / radius : 0;
-  const cap = width / 2 / radius;
-  const round = Math.PI * 2 - air * slices.length;
-  const sweeps = pillSweeps(
-    slices.map((slice) => (totalMinor > 0 ? slice.totalMinor / totalMinor : 0)),
-    round,
-    // The shortest a slice can be and still read as a pill: a little longer than the ring is thick.
-    slices.length > 1 ? (width + 6) / radius : 0,
-  );
-  let at = 0;
-  const drawn: { key: string; mid: number; share: number; label: string; colour: string }[] = [];
+  const edge = look.radius + look.width / 2;
+  const arcs = ringArcs(slices, totalMinor, look, centre, middleOf);
+
+  /*
+   * The share and the name are written against the eight biggest categories (owner, 28 Nov 2026), never the grey slice
+   * and with no share too small: a short line straight out from the slice, a small step sideways, the share above and the
+   * name under it. Two on the same side that would touch are pulled apart, the lower one pushed down.
+   */
+  const named = namedSlices(slices);
+  const placed = arcs
+    .map((drawn, index) => ({ drawn, slice: slices[index]!, index }))
+    .filter(({ index }) => named.has(index))
+    .map(({ drawn, slice }) => {
+      const [lx, ly] = point(centre, middleOf, edge + 4, drawn.mid);
+      // Short enough that a name at the ring's side ("Entertainment" at nine o'clock) still fits whole.
+      const [tx, ty] = point(centre, middleOf, edge + 18, drawn.mid);
+      return { slice, lx, ly, tx, ty, right: Math.cos(drawn.mid - Math.PI / 2) >= 0 };
+    });
+  // The share's top is 10 units over the line and the name's foot 13 under it: neither may leave the drawing.
+  const ys = spreadLabels(placed.map((label) => ({ y: label.ty, right: label.right })), { top: 11, bottom: height - 13 });
+  const labels = placed.map((label, index) => ({ ...label, ty: ys[index]! }));
 
   /*
    * The middle, written in the drawing's own units when it is plain text and in the box's when it is the way back.
@@ -123,31 +179,17 @@ export function Donut({
         // Only what the middle says: the word "category" here would answer to a search for the field of that name.
         aria-label={`${middle} ${label}`}
       >
-        {slices.map((slice, index) => {
-          const sweep = sweeps[index] ?? 0;
-          // A slice that takes the whole circle cannot be an arc: its ends meet, and an arc of zero shows nothing.
-          const whole = sweep >= Math.PI * 2 - 0.001;
-          const inset = Math.min(cap, sweep / 2);
-          const from = at + air / 2 + inset;
-          const d = whole
-            ? `${arc(centre, middleOf, radius, 0, Math.PI)} ${arc(centre, middleOf, radius, Math.PI, Math.PI * 2)}`
-            : arc(centre, middleOf, radius, from, Math.max(from, at + air / 2 + sweep - inset));
-          drawn.push({
-            key: slice.key,
-            mid: at + air / 2 + sweep / 2,
-            share: totalMinor > 0 ? Math.round((slice.totalMinor / totalMinor) * 100) : 0,
-            label: slice.label,
-            colour: slice.colour,
-          });
-          at += sweep + air;
+        {arcs.map((drawn, index) => {
+          const slice = slices[index]!;
           return (
             <path
-              key={slice.key}
-              d={d}
+              key={drawn.key}
+              d={drawn.d}
               stroke={slice.colour}
-              strokeWidth={width}
-              strokeLinecap="round"
+              strokeWidth={look.width}
+              strokeLinecap={look.linecap}
               fill="none"
+              data-shape={look.shape}
               className={onPick ? 'cursor-pointer' : undefined}
               onClick={onPick ? () => onPick(slice.key) : undefined}
             >
@@ -155,26 +197,21 @@ export function Donut({
             </path>
           );
         })}
-        {/* The share and the name are written against the slice, on a leader that runs outwards from it. */}
-        {drawn.map((slice) => {
-          if (slice.share < LABEL_FLOOR) return null;
-          const [lx, ly] = point(centre, middleOf, edge + 4, slice.mid);
-          const [tx, ty] = point(centre, middleOf, edge + 24, slice.mid);
-          const right = Math.cos(slice.mid - Math.PI / 2) >= 0;
-          const x = right ? tx + 4 : tx - 4;
+        {labels.map(({ slice, lx, ly, tx, ty, right }) => {
+          const share = totalMinor > 0 ? Math.round((slice.totalMinor / totalMinor) * 100) : 0;
+          const ex = right ? tx + 5 : tx - 5;
+          const x = right ? ex + 3 : ex - 3;
           // The words run outwards from the ring and never back towards it: a name too long for the room left
           // is cut to fit, because moving it inwards would put it over the chart.
-          const space = right ? size - 3 - x : x - 3;
-          const fits = Math.floor(space / 5.4);
-          const name = slice.label.length <= fits ? slice.label : fits >= 5 ? `${slice.label.slice(0, fits - 1)}…` : '';
+          const name = fitName(slice.label, right ? size - 3 - x : x - 3);
           return (
-            <g key={`${slice.key}-label`}>
-              <line x1={lx} y1={ly} x2={tx} y2={ty} stroke={slice.colour} strokeWidth={1.5} />
-              <text x={x} y={ty + 3} textAnchor={right ? 'start' : 'end'} className="fill-slate-900 text-[10px] font-semibold">
-                {slice.share}%
+            <g key={`${slice.key}-label`} data-testid="ring-label">
+              <polyline points={`${lx},${ly} ${tx},${ty} ${ex},${ty}`} stroke={slice.colour} strokeWidth={1.5} fill="none" />
+              <text x={x} y={ty - 2} textAnchor={right ? 'start' : 'end'} className="fill-slate-900 text-[10px] font-semibold">
+                {share}%
               </text>
               {name && (
-                <text x={x} y={ty + 14} textAnchor={right ? 'start' : 'end'} className="fill-slate-500 text-[9.5px]">
+                <text x={x} y={ty + 10} textAnchor={right ? 'start' : 'end'} className="fill-slate-500 text-[9.5px]">
                   {name}
                 </text>
               )}

@@ -30,8 +30,10 @@ describe('category palettes', () => {
     expect([...PALETTE_KEY_ORDER].sort()).toEqual([...roots].sort());
     const nusantara = { palette: 'nusantara' as const, dark: false };
     expect(paletteColourFor('food_beverage', null, nusantara)).toBe('#283f7a');
-    expect(paletteColourFor('education', null, nusantara)).toBe('#2e8b72');
-    expect(paletteColourFor('business', null, nusantara)).toBe('#7d5a50');
+    expect(paletteColourFor('education', null, nusantara)).toBe('#7fb3d5');
+    expect(paletteColourFor('transportation', null, nusantara)).toBe('#9fb0c8');
+    expect(paletteColourFor('miscellaneous', null, nusantara)).toBe('#7d5a50');
+    expect(paletteColourFor('business', null, nusantara)).toBe('#7a7a7a');
     expect(categoryVisual('household.groceries', 'household', { palette: 'balanced', dark: false }).colour).toBe('#59a14f');
   });
 
@@ -79,5 +81,28 @@ describe('category palettes', () => {
     expect(categoryVisual(null, null, look, { id: 'pets-1' }).colour).toBe(once);
     // Nothing to go by at all: the unknown slate, as before.
     expect(categoryVisual(null, null, look).colour).toBe(UNKNOWN_VISUAL.colour);
+  });
+});
+
+describe('Nusantara, blue first (owner, 28 Nov 2026, B2+)', () => {
+  const nusantara = categoryPalette('nusantara');
+
+  it('gives the built-in categories its colours in this order', () => {
+    expect(nusantara.light).toEqual([
+      '#283f7a', '#7fb3d5', '#1f6f8b', '#9fb0c8', '#d9a441', '#2e8b72', '#c0623b', '#6b4c8a', '#5f7a3a', '#8b3a3a', '#c9a227', '#b5838d', '#9c6b3f', '#4a5d23', '#a0522d', '#7d5a50', '#7a7a7a',
+    ]);
+  });
+
+  it('no longer holds steel or slate, and every colour is its own', () => {
+    expect(nusantara.light).not.toContain('#3a7ca5');
+    expect(nusantara.light).not.toContain('#556b8d');
+    expect(new Set(nusantara.light).size).toBe(nusantara.light.length);
+  });
+
+  it('keeps the two light blues as they are at night, and lifts the navy', () => {
+    const at = (hex: string) => nusantara.dark[nusantara.light.indexOf(hex)];
+    expect(at('#7fb3d5')).toBe('#7fb3d5');
+    expect(at('#9fb0c8')).toBe('#9fb0c8');
+    expect(at('#283f7a')).not.toBe('#283f7a');
   });
 });

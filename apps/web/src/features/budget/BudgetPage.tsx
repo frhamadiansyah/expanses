@@ -210,7 +210,8 @@ export function BudgetPage() {
             testId="left-to-spend"
             more={{ label: 'Month so far', content: <MonthSoFar sheet={sheet} currency={currency} /> }}
           >
-            <UseBar share={sheet.capsTotalMinor > 0 ? view.spentMinor / sheet.capsTotalMinor : view.spentMinor > 0 ? 2 : 0} height={6} label="Spent of the budget" />
+            {/* No category, so neutral grey, fine or over (S3c): over is said by the figure above it. */}
+            <UseBar share={sheet.capsTotalMinor > 0 ? view.spentMinor / sheet.capsTotalMinor : view.spentMinor > 0 ? 2 : 0} height={6} label="Spent of the budget" colour="var(--ph-ink-3)" />
             <span className="flex items-baseline justify-between gap-3 text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
               <span data-testid="spent-of-budget">
                 Spent <Money minor={view.spentMinor} currency={currency} /> of <Money minor={sheet.capsTotalMinor} currency={currency} />
