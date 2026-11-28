@@ -112,7 +112,7 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   expect(await nameFont('savings-School fees')).toBe(await nameFont('plan-budget-Groceries'));
   expect(await nameFont('plan-debt-Rumah Contoh')).toBe(await nameFont('plan-budget-Groceries'));
   await expect(page.getByRole('heading', { name: 'Flexible budget', exact: true })).toBeVisible();
-  await expect(page.locator('[data-testid^="plan-budget-"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid^="plan-budget-"][data-testid$="-name"]')).toHaveCount(1);
   // One line (owner, 27 Nov 2026, 5.2iii): the name and the figure, no last month, no unit, no mark for a month.
   await expect(page.getByTestId('plan-budget-Groceries')).not.toContainText('Last month');
   await expect(page.getByTestId('plan-budget-Groceries')).toContainText('5.000.000');

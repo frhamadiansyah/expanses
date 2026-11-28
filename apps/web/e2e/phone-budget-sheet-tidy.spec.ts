@@ -105,13 +105,13 @@ test('Plan: ＋ Add budget is the list’s last row, alone while there is no bud
   await expect(page.getByRole('heading', { name: 'Flexible budget', exact: true })).toBeVisible();
   const add = page.getByTestId('add-budget-open');
   await expect(add).toHaveText('Add budget');
-  await expect(page.locator('[data-testid^="plan-budget-"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="plan-budget-"][data-testid$="-name"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
 
   await addCap(page, { option: 'Groceries', amount: '5000000' });
   await addCap(page, { option: 'Restaurants', amount: '1500000', every: 'weekly' });
   await budgetTab(page, 'Plan');
-  await expect(page.locator('[data-testid^="plan-budget-"]')).toHaveCount(2);
+  await expect(page.locator('[data-testid^="plan-budget-"][data-testid$="-name"]')).toHaveCount(2);
   // Under the last row, one line, as tall as a budget row; the whole row opens the sheet.
   const rows = page.locator('[data-testid^="plan-budget-"], [data-testid^="budget-group-"][aria-expanded]');
   // A row's test id sits on its text; the row is the button around it.
@@ -132,6 +132,8 @@ test('Plan: ＋ Add budget is the list’s last row, alone while there is no bud
   expect(colour).toBe(tint);
   await add.scrollIntoViewIfNeeded();
   await shot(page, '5-plan-add-budget-row');
-  await page.mouse.click(box.x + box.width - 20, box.y + box.height / 2);
+  // Measured again once scrolled to: the Fixed budget group above makes the page taller than the screen.
+  const shown = (await add.boundingBox())!;
+  await page.mouse.click(shown.x + shown.width - 20, shown.y + shown.height / 2);
   await expect(page.getByRole('dialog', { name: 'Add a budget' })).toBeVisible();
 });
