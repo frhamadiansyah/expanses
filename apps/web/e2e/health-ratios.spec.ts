@@ -14,7 +14,7 @@ test('the emergency card divides cash by a month of spending, and the debt guide
   // The ratios left the Overview for a screen of their own behind the gauge in the corner.
   await page.goto('/net-worth/health');
   // Rp 16 jt left in the bank against Rp 4 jt of one month's spending.
-  const card = page.locator('section', { has: page.getByRole('heading', { name: 'Emergency fund', exact: true }) }).last();
+  const card = page.locator('section', { has: page.getByRole('heading', { name: 'Liquidity ratio', exact: true }) }).last();
   await expect(card).toContainText('4,0 months');
   // The screen is the switch and the tiles: no count of the months read; each tile keeps its one line on how it is worked out.
   await expect(page.getByText(/months? of transactions/)).toHaveCount(0);

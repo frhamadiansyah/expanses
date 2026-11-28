@@ -7,7 +7,7 @@ const TODAY = '2026-09-12';
 
 const ratio = (partial: Partial<HealthRatio> = {}): HealthRatio => ({
   key: 'emergency_fund',
-  name: 'Emergency fund',
+  name: 'Liquidity ratio',
   value: 4.7,
   unit: 'months',
   status: 'good',

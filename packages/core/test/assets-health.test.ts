@@ -65,6 +65,14 @@ describe('the published set', () => {
     expect(ratios.filter((ratio) => ratio.companion)).toHaveLength(1);
   });
 
+  it('names the emergency card Liquidity ratio, its working saying it is also called emergency fund (6.1b)', () => {
+    for (const emergencyBase of ['essential', 'all'] as const) {
+      const card = by(healthRatios(flows(), totals(), { emergencyBase }), 'emergency_fund');
+      expect(card.name).toBe('Liquidity ratio');
+      expect(card.guide).toMatch(/Also called emergency fund\.$/);
+    }
+  });
+
   it('says what each benchmark is, in words', () => {
     const ratios = healthRatios(flows(), totals());
     expect(by(ratios, 'savings_ratio').benchmarkText).toBe('at least 10%');

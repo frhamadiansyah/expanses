@@ -195,7 +195,8 @@ export function healthRatios(flows: PeriodFlows, totals: SheetTotals, settings: 
   return [
     ratio(
       'emergency_fund',
-      'Emergency fund',
+      // The basic liquidity ratio (rasio likuiditas) by its name; the ⓘ keeps the name it is also known by (6.1b, owner 28 Nov 2026).
+      'Liquidity ratio',
       'months',
       hasPeriod && emergencyOutgoing > 0,
       () => totals.liquidMinor / emergencyOutgoing,
@@ -205,8 +206,8 @@ export function healthRatios(flows: PeriodFlows, totals: SheetTotals, settings: 
       false,
       ownMonths ? `${emergencyTarget} months · this household` : '3–6 months',
       base === 'essential'
-        ? `Cash & equivalents ÷ monthly essential spending plus loan principal. Lifestyle categories are left out; loan interest is already inside spending. ${graded}`
-        : `Cash & equivalents ÷ monthly spending plus loan principal. Loan interest is already inside spending. ${graded}`,
+        ? `Cash & equivalents ÷ monthly essential spending plus loan principal. Lifestyle categories are left out; loan interest is already inside spending. ${graded} Also called emergency fund.`
+        : `Cash & equivalents ÷ monthly spending plus loan principal. Loan interest is already inside spending. ${graded} Also called emergency fund.`,
     ),
     ratio(
       'savings_ratio',
