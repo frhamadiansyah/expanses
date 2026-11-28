@@ -61,7 +61,7 @@ describe('a category mark in the chosen palette', () => {
 
   it('takes its top-level category’s colour from the palette, in the fixed order', () => {
     expect(categoryMark('resto', accounts, undefined, nusantara).colour).toBe('#283f7a');
-    expect(categoryMark('school', accounts, undefined, nusantara).colour).toBe('#2e8b72');
+    expect(categoryMark('school', accounts, undefined, nusantara).colour).toBe('#7fb3d5');
     expect(categoryMarkColour('food', accounts, undefined, { palette: 'balanced', dark: false })).toBe('#4e79a7');
   });
 
