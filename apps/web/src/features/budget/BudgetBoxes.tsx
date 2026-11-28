@@ -29,7 +29,7 @@ const RING_W = 3.5;
 const STRIP_ICON = 22;
 const STRIP_GLYPH = 13;
 
-/** The share in the ring, or a triangle in the same grey once over; the ring itself red then. */
+/** The share in the ring, or once over a warning triangle in the dark grey (ink-2, never red); the ring itself red then. */
 function Ring({ fraction, percent, over, colour }: { fraction: number; percent: string; over: boolean; colour: string }) {
   const centre = RING / 2;
   return (
