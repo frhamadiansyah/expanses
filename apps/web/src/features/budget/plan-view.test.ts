@@ -40,15 +40,15 @@ describe('the take-home box', () => {
     expect(box.bar.map((part) => part.share)).toEqual([0.1, 0.15, 0.45]);
   });
 
-  it('reads "Over by" in the warn colour when the plan is more than the take-home, the bar drawn against the plan', () => {
+  it('keeps Unplanned, below nought and in the usual colour, when the plan is more than the take-home, the bar drawn against the plan', () => {
     const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 4_000_000, goalsMinor: 2_000_000, budgetsMinor: 6_000_000 });
-    expect(box.rows[3]).toEqual({ key: 'unplanned', label: 'Over by', minor: 2_000_000, warn: true });
+    expect(box.rows[3]).toEqual({ key: 'unplanned', label: 'Unplanned', minor: -2_000_000, warn: false });
     expect(box.bar.map((part) => part.share)).toEqual([4 / 12, 2 / 12, 6 / 12]);
   });
 
   it('with no take-home at all, everything planned is over', () => {
     const box = planBox({ takeHomeMinor: 0, debtMinor: 0, goalsMinor: 0, budgetsMinor: 500_000 });
-    expect(box.rows[3]).toMatchObject({ label: 'Over by', minor: 500_000, warn: true });
+    expect(box.rows[3]).toMatchObject({ label: 'Unplanned', minor: -500_000, warn: false });
   });
 });
 

@@ -27,7 +27,7 @@ export interface PlanBox {
 
 /**
  * The take-home box: Debt payments, Goals, Budgets and Unplanned — the take-home less the three. Below nought, Unplanned
- * reads "Over by …" in the warn colour.
+ * keeps its name and colour and reads with a "−" (owner, 28 Nov 2026), as every over figure on the Budget page does.
  */
 export function planBox(input: { takeHomeMinor: number; debtMinor: number; goalsMinor: number; budgetsMinor: number }): PlanBox {
   const { takeHomeMinor, debtMinor, goalsMinor, budgetsMinor } = input;
@@ -40,7 +40,8 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
       { key: 'debt', label: 'Debt payments', minor: debtMinor, warn: false },
       { key: 'goals', label: 'Goals', minor: goalsMinor, warn: false },
       { key: 'budgets', label: 'Budgets', minor: budgetsMinor, warn: false },
-      unplanned < 0 ? { key: 'unplanned', label: 'Over by', minor: -unplanned, warn: true } : { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
+      // Over the take-home: the same row, colour and name, its figure below nought with a "−" (owner, 28 Nov 2026).
+      { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
     ],
     bar: [
       { key: 'debt', share: share(debtMinor) },
