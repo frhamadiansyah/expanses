@@ -102,8 +102,8 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await page.getByRole('button', { name: 'Next month' }).click();
   await openDrawer(page, 'Household');
   // December holds four Mondays; Spending rows are two lines always, the repeat said only on Plan and in the sheet.
-  await expect(page.getByTestId('line-Groceries')).toContainText('of 2.000.000');
-  await expect(page.getByTestId('line-Groceries')).not.toContainText('3.000.000');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', /of 2\.000\.000$/);
+  await expect(page.getByTestId('line-Groceries')).not.toHaveAttribute('aria-label', /3\.000\.000/);
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
 });

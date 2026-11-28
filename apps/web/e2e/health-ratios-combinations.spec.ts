@@ -166,8 +166,8 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await page.getByRole('button', { name: 'Next month' }).click();
   await openDrawer(page, 'Household');
   // December holds four Mondays; Spending rows are two lines always, the repeat said only on Plan and in the sheet.
-  await expect(page.getByTestId('line-Groceries')).toContainText('of 2.000.000');
-  await expect(page.getByTestId('line-Groceries')).not.toContainText('3.000.000');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', /of 2\.000\.000$/);
+  await expect(page.getByTestId('line-Groceries')).not.toHaveAttribute('aria-label', /3\.000\.000/);
   sheet = await openCapOf(page, '— Groceries');
   await expect(sheet.getByLabel('Just this month')).not.toBeChecked();
 });
@@ -183,9 +183,9 @@ test('row 8 — five units, and the total is the sum of the converted lines', as
   // A day × 30, a week × 5 Mondays; every 3 months and a year start in November (the month on screen), so the whole of
   // each is due in it (budget amounts, 27 Nov 2026).
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText(' of 1.500.000');
-  await expect(page.getByTestId('line-Education')).toContainText(' of 15.386.000');
-  await expect(page.getByTestId('line-Personal care')).toContainText(' of 2.400.000');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', /of 1\.500\.000$/);
+  await expect(page.getByTestId('line-Education')).toHaveAttribute('aria-label', /of 15\.386\.000$/);
+  await expect(page.getByTestId('line-Personal care')).toHaveAttribute('aria-label', /of 2\.400\.000$/);
   // The Plan adds their average months as the rows show them, rounded: 1.521.000 + 2.167.000 + 900.000 + 5.129.000 + 200.000.
   await budgetTab(page, 'Plan');
   await expect(page.getByTestId('caps-total')).toContainText('9.917.000');

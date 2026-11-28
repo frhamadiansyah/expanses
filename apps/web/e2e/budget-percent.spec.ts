@@ -32,10 +32,10 @@ test('a budget set as 30% of take-home follows the take-home when it changes', a
   await expect(page.getByTestId('plan-budget-Food & beverage')).toHaveAttribute('aria-label', /30% of take-home/);
   await expect(page.getByTestId('caps-total')).toContainText('3.000.000');
   await budgetTab(page, 'Spending');
-  await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 3.000.000');
+  await expect(page.getByTestId('line-Food & beverage')).toHaveAttribute('aria-label', /of 3\.000\.000$/);
 
   await setTakeHome(page, '12000000');
-  await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 3.600.000');
+  await expect(page.getByTestId('line-Food & beverage')).toHaveAttribute('aria-label', /of 3\.600\.000$/);
 });
 
 test('the sheet turns a figure into its % and back, and keeps the budget a % after saving', async ({ page }) => {

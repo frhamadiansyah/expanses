@@ -12,7 +12,7 @@ test('a weekly line is shown and counted by the Mondays of the month', async ({ 
 
   // Folded under its parent, and read a month at a time.
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText(' of 2.500.000');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', /of 2\.500\.000$/);
   // How it repeats is said on Plan, not on Spending (owner, 27 Nov 2026).
   await expect(page.getByTestId('line-Groceries').getByTestId('budget-repeat')).toHaveCount(0);
   await budgetTab(page, 'Plan');

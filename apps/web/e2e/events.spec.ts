@@ -52,7 +52,7 @@ test('tagged spending leaves the monthly caps but is still taken off what is lef
 
   await page.goto('/budget');
   // Out of the caps, named on its own line, and what is left has not moved.
-  await expect(page.getByTestId('line-Food & beverage')).toContainText(' of 1.000.000');
+  await expect(page.getByTestId('line-Food & beverage')).toHaveAttribute('aria-label', /of 1\.000\.000$/);
   await monthSoFar(page);
   await expect(page.getByTestId('event-line')).toContainText('4.200.000');
   await expect(page.getByTestId('month-spent')).toContainText('Rp 0');

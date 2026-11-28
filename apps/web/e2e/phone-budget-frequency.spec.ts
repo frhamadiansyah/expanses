@@ -27,7 +27,7 @@ test('a yearly line is typed at phone width, counted whole in its month and as a
   await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-approx')).toBeVisible();
 
   await openDrawer(page, 'Household');
-  await expect(page.getByTestId('line-Groceries')).toContainText(' of 2.400.000');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', /of 2\.400\.000$/);
   await page.getByTestId('line-Groceries').tap();
   await expect(page.getByRole('dialog', { name: 'Groceries' }).getByLabel('Amount', { exact: true })).toHaveValue('2.400.000');
   await expect(page.getByRole('dialog', { name: 'Groceries' }).getByLabel('Every')).toHaveValue('yearly');
@@ -35,5 +35,5 @@ test('a yearly line is typed at phone width, counted whole in its month and as a
 
   // December: nothing of it is due.
   await page.getByRole('button', { name: 'Next month' }).tap();
-  await expect(page.getByTestId('line-Groceries')).toContainText(' of 0');
+  await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', /of 0$/);
 });

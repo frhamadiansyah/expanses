@@ -15,7 +15,8 @@ import { UseBar, useCategoryMarks } from './budget-rows';
 import { toggleNoBudgetOpen, useBudgetFold, useNoBudgetOpen } from './budget-fold';
 import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups, sumsOf } from './budget-tree';
 import { daysLeft, findLine, spendingView } from './budget-view';
-import { BudgetHeading, BudgetTreeRow, budgetTreeRows, type TreeRowText } from './BudgetTree';
+import { BudgetHeading, BudgetTreeRow, type TreeRowText } from './BudgetTree';
+import { BudgetBoxes } from './BudgetBoxes';
 import { MonthSheet, SplitSheet, TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { dependantsOf, shareBaseOf } from './share-form';
@@ -186,25 +187,24 @@ export function BudgetPage() {
           {/* Essential · Lifestyle · Debts & savings: the month's split against what the caps plan for each. */}
           <NeedsBox sheet={sheet} month={month} />
 
-          {/* Every budget on its own row under its parent, in the category list's order (tree B, owner 27 Nov 2026): a
-              parent heading folds its budgets away into their sum, and the fold is Plan's too. */}
-          <InsetGroup header="Budgeted">
-            {groups.length === 0 ? (
+          {/* One box per parent, two to a row, in the category list's order (owner, 28 Nov 2026, C6e): the parent's
+              strip folds its budget lines away, and the fold is Plan's too. */}
+          {groups.length === 0 ? (
+            <InsetGroup header="Budgeted">
               <InsetRow title="Set budgets" action onClick={() => setOpen({ kind: 'add' })} label="Set budgets" />
-            ) : (
-              budgetTreeRows({
-                groups,
-                folded,
-                markOf,
-                rowTestId: (line) => `line-${line.name}`,
-                onOpen: openCap,
-                oneLineHeadings: true,
-                // Two lines always (owner, 27 Nov 2026): how a budget repeats is on Plan and in its sheet, not here.
-                rowText: (line) => spendingText(line.name, sumsOf([line]), undefined, line.setAsideMinor ?? 0),
-                foldedText: (group) => spendingText(group.root.name, sumsOf(group.outer)),
-              })
-            )}
-          </InsetGroup>
+            </InsetGroup>
+          ) : (
+            <BudgetBoxes
+              groups={groups}
+              folded={folded}
+              markOf={markOf}
+              format={bare}
+              onOpen={openCap}
+              rowText={(line) => spendingText(line.name, sumsOf([line]), undefined, line.setAsideMinor ?? 0)}
+              // Its own budget when it has one — those under it are inside it — else the sum of its budgets.
+              groupText={(group) => (group.own ? spendingText(group.root.name, sumsOf([group.root]), undefined, group.root.setAsideMinor ?? 0) : spendingText(group.root.name, sumsOf(group.outer)))}
+            />
+          )}
 
           {noBudget.length > 0 && (
             <InsetGroup
