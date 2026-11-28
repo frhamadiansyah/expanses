@@ -19,7 +19,9 @@ const TERRACOTTA = 'rgb(192, 98, 59)';
 const OLIVE = 'rgb(95, 122, 58)';
 const JADE = 'rgb(46, 139, 114)';
 
-const computed = (locator: Locator, property: 'fill' | 'stroke' | 'backgroundColor') => locator.evaluate((el, p) => getComputedStyle(el)[p], property);
+/** A drawn colour, waited for: a chart that is still settling is drawn again, and a node it replaced reads as nothing. */
+const expectColour = (locator: Locator, property: 'fill' | 'stroke' | 'backgroundColor', colour: string) =>
+  expect.poll(() => locator.evaluate((el, p) => getComputedStyle(el)[p], property)).toBe(colour);
 
 async function show(page: Page, kind: 'Expense' | 'Income') {
   await page.goto('/transactions');
@@ -50,34 +52,34 @@ test('the charts draw in the chosen palette: iPhone blue by default, Nusantara n
   await setBudget(page, 'Groceries', '4000000');
 
   // iPhone colours, the default: the trend bars are Apple blue.
-  expect(await computed(await trendBar(page), 'fill')).toBe(IPHONE_BLUE);
+  await expectColour(await trendBar(page), 'fill', IPHONE_BLUE);
 
   await pick(page, 'Nusantara');
 
   // Cashflow › Expense: the trend bars navy, then Against budget's arc jade.
-  expect(await computed(await trendBar(page), 'fill')).toBe(NAVY);
+  await expectColour(await trendBar(page), 'fill', NAVY);
   await show(page, 'Expense');
   await page.getByRole('button', { name: 'Against budget' }).click();
   const gauge = page.locator('svg[role="img"]').filter({ hasText: 'Left to spend' }).first();
   await expect(gauge).toBeVisible();
-  expect(await computed(gauge.locator('path').nth(1), 'stroke')).toBe(JADE);
+  await expectColour(gauge.locator('path').nth(1), 'stroke', JADE);
 
   // Cashflow › Income's split: Essential terracotta, the money flow's own Essential.
   await show(page, 'Income');
   await page.getByRole('button', { name: 'Essential, lifestyle, debts and savings' }).click();
   const split = page.getByTestId('income-split');
   await expect(split).toBeInViewport();
-  expect(await computed(split.getByTestId('split-bar').locator('i').first(), 'backgroundColor')).toBe(TERRACOTTA);
+  await expectColour(split.getByTestId('split-bar').locator('i').first(), 'backgroundColor', TERRACOTTA);
 
   // Budget › Plan: Goal funding olive, Flexible budget navy.
   await page.goto('/budget');
   await openPlan(page);
-  expect(await computed(page.getByTestId('goals-line').locator('span[aria-hidden]').first(), 'backgroundColor')).toBe(OLIVE);
-  expect(await computed(page.getByTestId('caps-total').locator('span[aria-hidden]').first(), 'backgroundColor')).toBe(NAVY);
+  await expectColour(page.getByTestId('goals-line').locator('span[aria-hidden]').first(), 'backgroundColor', OLIVE);
+  await expectColour(page.getByTestId('caps-total').locator('span[aria-hidden]').first(), 'backgroundColor', NAVY);
 
   // Kept after a reload, and iPhone colours brings Apple blue back.
   await page.reload();
-  expect(await computed(await trendBar(page), 'fill')).toBe(NAVY);
+  await expectColour(await trendBar(page), 'fill', NAVY);
   await pick(page, 'iPhone colours');
-  expect(await computed(await trendBar(page), 'fill')).toBe(IPHONE_BLUE);
+  await expectColour(await trendBar(page), 'fill', IPHONE_BLUE);
 });
