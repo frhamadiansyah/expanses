@@ -323,6 +323,7 @@ export {
   EMERGENCY_BASES,
   type EmergencyBase,
   emergencyOutgoingMinor,
+  passiveIncomePercent,
   type HealthRatio,
   householdEmergencyMonths,
   healthRatios,

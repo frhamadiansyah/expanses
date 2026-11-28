@@ -138,6 +138,15 @@ export function emergencyOutgoingMinor(
   return spending + flows.debtPrincipalMinor;
 }
 
+/**
+ * Passive income as a share of all income (6.2a, owner 28 Nov 2026): what the shares and bonds held pay in a year — the
+ * Passive income page's own figure — ÷ every income over the last 12 months, in percent. It has no guide and no grade:
+ * 100% would be every rupiah earned without working. Null with no income to divide by, when the card is not shown.
+ */
+export function passiveIncomePercent(passiveMinor: number, incomeMinor: number): number | null {
+  return incomeMinor > 0 ? (passiveMinor / incomeMinor) * 100 : null;
+}
+
 /** A period total as a monthly figure. */
 export const monthly = (totalMinor: number, months: number): number => (months > 0 ? totalMinor / months : 0);
 

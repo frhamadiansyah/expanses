@@ -5,6 +5,7 @@ import {
   healthRatios,
   type HealthRatio,
   householdEmergencyMonths,
+  passiveIncomePercent,
   type PeriodFlows,
   type RatioKey,
   type RatioSettings,
@@ -334,5 +335,13 @@ describe('sheetTotals', () => {
   it('is all zeros on an empty sheet', async () => {
     const { balanceSheet, sheetTotals } = await import('../src/index');
     expect(sheetTotals(balanceSheet([], []))).toEqual({ liquidMinor: 0, investMinor: 0, assetsMinor: 0, liabilitiesMinor: 0, netWorthMinor: 0 });
+  });
+});
+
+describe('passive income as a share of all income (6.2a)', () => {
+  it('divides a year of passive income by the income, in percent, and has nothing to say with no income', () => {
+    expect(passiveIncomePercent(6_000_000, 120_000_000)).toBe(5);
+    expect(passiveIncomePercent(0, 120_000_000)).toBe(0);
+    expect(passiveIncomePercent(6_000_000, 0)).toBeNull();
   });
 });

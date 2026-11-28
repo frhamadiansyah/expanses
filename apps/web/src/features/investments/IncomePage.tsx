@@ -1,5 +1,4 @@
-import { couponDatesBetween, type DividendHolding, type DividendMonth, dividendView, type DividendView, formatMinor, holdingPositionAfter, isoDate, sumToBase, yahooSymbol } from '@expanses/core';
-import type { TradeRow } from '@expanses/db';
+import { type DividendMonth, formatMinor, isoDate, sumToBase } from '@expanses/core';
 import { useId, useMemo, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
 import { useApp } from '../../app/context';
@@ -7,12 +6,11 @@ import { Empty, ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, PushedTitle, ReadOnlyRow, SCREEN } from '../../ui/native';
 import { BalanceCard } from '../accounts/BalanceCard';
 import { ShareBar } from '../networth/ShareBar';
-import { useAssetValues, useBondCoupons, usePeriodFlows, useTrades } from '../networth/queries';
-import { useDividendHistory } from '../prices/yahoo';
+import { usePeriodFlows } from '../networth/queries';
 import { IncomeBars } from './IncomeBars';
 import { receivedThisYear } from './income-year';
 import { useTradeBook } from './IncomeTrades';
-import { usePortfolio } from './queries';
+import { shiftDays, usePassiveIncome } from './passive-income';
 
 const BACK = { back: 'Assets', backTo: '/net-worth/assets' } as const;
 /** How many payers get a row of their own before the rest fold into "others". */
@@ -21,8 +19,6 @@ const NAMED = 4;
 const SWATCH = ['bg-sky-500', 'bg-amber-500', 'bg-emerald-500', 'bg-violet-500'];
 const REST_SWATCH = 'bg-slate-300';
 
-const DAY = 86_400_000;
-const shiftDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const monthName = (month: number) => new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 1)));
 const percent = (bps: number | null) =>
   bps === null ? '—' : `${new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bps / 100)}%`;
@@ -77,68 +73,11 @@ export function IncomePage() {
   const { ws } = useApp();
   const base = ws.baseCurrency;
   const today = isoDate();
-  const { view: portfolio, rates, securities, isPending, error } = usePortfolio();
-  const trades = useTrades();
+  const { view, listed, bonds, bondIds, portfolio, rates, isPending, error, trades, couponTermsLoaded } = usePassiveIncome();
   const book = useTradeBook();
   const flows = usePeriodFlows({ from: shiftDays(today, -364), to: today });
   const [all, setAll] = useState(false);
   const [months, setMonths] = useState(false);
-
-  // Only stocks Yahoo knows: a fund or a share named by hand has no ticker there.
-  const listed = useMemo(() => {
-    const byId = new Map(securities.map((s) => [s.id, s]));
-    return (portfolio?.stocks ?? []).flatMap((row) => {
-      const security = row.securityId ? byId.get(row.securityId) : undefined;
-      return security && yahooSymbol(security) ? [{ row, security }] : [];
-    });
-  }, [portfolio, securities]);
-  const history = useDividendHistory(listed.map((l) => l.security));
-  // Bonds with coupon terms pay too: their schedule, from the terms on their Settings, on the par held each day.
-  const couponTerms = useBondCoupons();
-  const values = useAssetValues();
-  const bonds = useMemo(
-    () =>
-      Object.values(couponTerms.data ?? {}).flatMap((term) => {
-        const value = (values.data ?? []).find((row) => row.accountId === term.accountId);
-        return value ? [{ term, value }] : [];
-      }),
-    [couponTerms.data, values.data],
-  );
-  const bondIds = useMemo(() => new Set(bonds.map((b) => b.term.accountId)), [bonds]);
-
-  const view = useMemo((): DividendView | null => {
-    if (!portfolio || !trades.data || !history.data) return null;
-    const byAccount = new Map<string, TradeRow[]>();
-    for (const trade of trades.data) byAccount.set(trade.accountId, [...(byAccount.get(trade.accountId) ?? []), trade]);
-    const holdings: DividendHolding[] = listed.map(({ row, security }) => ({
-      securityId: security.id,
-      title: row.title,
-      currency: row.currency,
-      unitsMicro: row.unitsMicro,
-      unitsOn: (date) => row.holdings.reduce((sum, h) => sum + holdingPositionAfter(byAccount.get(h.accountId) ?? [], date).unitsMicro, 0),
-      costBaseMinor: row.costBaseMinor,
-      valueBaseMinor: row.valueBaseMinor,
-      payments: history.data[security.id] ?? null,
-    }));
-    for (const { term, value } of bonds) {
-      // A coupon per unit of par: the rate a year over the payments a year. Two years back and the year ahead cover
-      // every reading the page makes — the last 12 months, this year and last.
-      const perUnit = term.rateBps / 10_000 / term.perYear;
-      const dates = couponDatesBetween({ nextOn: term.nextOn, perYear: term.perYear, payDay: term.payDay, maturesOn: term.maturesOn, from: shiftDays(today, -800), to: today });
-      const own = byAccount.get(term.accountId) ?? [];
-      holdings.push({
-        securityId: term.accountId,
-        title: value.name,
-        currency: value.currency,
-        unitsMicro: holdingPositionAfter(own, today).unitsMicro,
-        unitsOn: (date) => holdingPositionAfter(own, date).unitsMicro,
-        costBaseMinor: value.currency === base ? value.costMinor : null,
-        valueBaseMinor: value.currency === base ? value.valueMinor : null,
-        payments: dates.map((exDate) => ({ exDate, perShare: perUnit })),
-      });
-    }
-    return dividendView({ holdings, today, baseCurrency: base, ratesToBase: rates });
-  }, [portfolio, trades.data, history.data, listed, bonds, today, base, rates]);
 
   /*
    * Received this year: the history's estimate, reconciled with what was recorded as paid on each holding since
@@ -170,7 +109,7 @@ export function IncomePage() {
     <div className={SCREEN}>
       <PushedTitle title="Passive income" {...BACK} />
       <ErrorBox error={error ?? trades.error ?? book.values.error} />
-      {portfolio && couponTerms.data && listed.length === 0 && bonds.length === 0 && (
+      {portfolio && couponTermsLoaded && listed.length === 0 && bonds.length === 0 && (
         <Empty>No listed shares or bonds with a coupon yet. Dividends show here once a share with a ticker is held, and coupons once a bond's terms are set.</Empty>
       )}
       {listed.length + bonds.length > 0 && !view && <Empty>Reading dividend history…</Empty>}
