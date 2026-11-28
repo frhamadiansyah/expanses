@@ -2,7 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { incomeHistoryOf } from './budget-view';
-import { addBudgetGroups, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor } from './plan-view';
+import { addBudgetGroups, fixedBillTitle, flexibleBudgetMinor, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor } from './plan-view';
 import { shareBaseOf, shareRowLabel } from './share-form';
 import { withAmounts } from './test-rows';
 
@@ -29,26 +29,66 @@ function budget(categoryAccountId: string, patch: Partial<BudgetRow> = {}): Budg
 }
 
 describe('the take-home box', () => {
-  it('splits the take-home into debt, goals, budgets and what is left unplanned', () => {
-    const box = planBox({ takeHomeMinor: 20_000_000, debtMinor: 2_000_000, goalsMinor: 3_000_000, budgetsMinor: 9_000_000 });
-    expect(box.rows.map((row) => [row.label, row.minor, row.warn])).toEqual([
-      ['Debt payments', 2_000_000, false],
-      ['Goals', 3_000_000, false],
-      ['Budgets', 9_000_000, false],
-      ['Unplanned', 6_000_000, false],
+  it('splits the take-home into debt, goals, the bills, the budgets and what is left unplanned (owner, 28 Nov 2026)', () => {
+    const box = planBox({ takeHomeMinor: 20_000_000, debtMinor: 2_000_000, goalsMinor: 3_000_000, fixedMinor: 1_000_000, budgetsMinor: 9_000_000 });
+    expect(box.rows.map((row) => [row.key, row.label, row.minor, row.warn])).toEqual([
+      ['debt', 'Debt payments', 2_000_000, false],
+      ['goals', 'Goal funding', 3_000_000, false],
+      ['fixed', 'Fixed budget', 1_000_000, false],
+      ['budgets', 'Flexible budget', 9_000_000, false],
+      ['unplanned', 'Unplanned', 5_000_000, false],
     ]);
-    expect(box.bar.map((part) => part.share)).toEqual([0.1, 0.15, 0.45]);
+    expect(box.bar.map((part) => [part.key, part.share])).toEqual([
+      ['debt', 0.1],
+      ['goals', 0.15],
+      ['fixed', 0.05],
+      ['budgets', 0.45],
+    ]);
   });
 
   it('keeps Unplanned, below nought and in the usual colour, when the plan is more than the take-home, the bar drawn against the plan', () => {
-    const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 4_000_000, goalsMinor: 2_000_000, budgetsMinor: 6_000_000 });
-    expect(box.rows[3]).toEqual({ key: 'unplanned', label: 'Unplanned', minor: -2_000_000, warn: false });
-    expect(box.bar.map((part) => part.share)).toEqual([4 / 12, 2 / 12, 6 / 12]);
+    const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 4_000_000, goalsMinor: 2_000_000, fixedMinor: 2_000_000, budgetsMinor: 4_000_000 });
+    expect(box.rows[4]).toEqual({ key: 'unplanned', label: 'Unplanned', minor: -2_000_000, warn: false });
+    expect(box.bar.map((part) => part.share)).toEqual([4 / 12, 2 / 12, 2 / 12, 4 / 12]);
   });
 
   it('with no take-home at all, everything planned is over', () => {
-    const box = planBox({ takeHomeMinor: 0, debtMinor: 0, goalsMinor: 0, budgetsMinor: 500_000 });
-    expect(box.rows[3]).toMatchObject({ label: 'Unplanned', minor: -500_000, warn: false });
+    const box = planBox({ takeHomeMinor: 0, debtMinor: 0, goalsMinor: 0, fixedMinor: 0, budgetsMinor: 500_000 });
+    expect(box.rows[4]).toMatchObject({ label: 'Unplanned', minor: -500_000, warn: false });
+  });
+});
+
+describe('Flexible budget: the budgets less the bills in Fixed budget (owner, 28 Nov 2026)', () => {
+  const lines = [line('Utilities', [line('Electricity'), line('Internet')]), line('Household', [line('Groceries')]), line('Transport', [line('Fuel'), line('Car tax')]), line('Health')];
+  const bill = (categoryId: string | undefined, minor: number) => ({ categoryId, minor });
+
+  it('a bill as big as its budget leaves nothing of it', () => {
+    expect(flexibleBudgetMinor(lines, [budget('Electricity', { amountAsSetMinor: 900_000 })], 'IDR', [bill('Electricity', 900_000)])).toBe(0);
+  });
+
+  it('a bill inside a parent budget takes its part of it', () => {
+    expect(flexibleBudgetMinor(lines, [budget('Utilities', { amountAsSetMinor: 1_500_000 })], 'IDR', [bill('Internet', 400_000)])).toBe(1_100_000);
+  });
+
+  it('a bill bigger than its budget leaves nought, never below', () => {
+    const budgets = [budget('Internet', { amountAsSetMinor: 300_000 }), budget('Groceries', { amountAsSetMinor: 2_000_000 })];
+    expect(flexibleBudgetMinor(lines, budgets, 'IDR', [bill('Internet', 450_000)])).toBe(2_000_000);
+  });
+
+  it('a bill with no budget above it is in Fixed budget only', () => {
+    const budgets = [budget('Groceries', { amountAsSetMinor: 2_000_000 })];
+    expect(flexibleBudgetMinor(lines, budgets, 'IDR', [bill('Health', 700_000), bill('Electricity', 900_000), bill(undefined, 100_000)])).toBe(2_000_000);
+  });
+
+  it('nested budgets count once: the outermost, less every bill under it', () => {
+    const budgets = [budget('Transport', { amountAsSetMinor: 3_000_000 }), budget('Car tax', { amountAsSetMinor: 1_000_000 }), budget('Fuel', { amountAsSetMinor: 1_200_000 })];
+    expect(flexibleBudgetMinor(lines, budgets, 'IDR', [bill('Car tax', 200_000), bill('Transport', 300_000)])).toBe(2_500_000);
+    expect(flexibleBudgetMinor(lines, budgets, 'IDR', [])).toBe(planBudgetsMinor(lines, budgets, 'IDR'));
+  });
+
+  it('names a bill by its due day, a fund\'s set-aside as it is', () => {
+    expect(fixedBillTitle({ name: 'Electricity', dueOn: '2026-11-20' })).toBe('Electricity · 20 Nov');
+    expect(fixedBillTitle({ name: 'Car tax · reserved', dueOn: '2026-11-01' })).toBe('Car tax · reserved');
   });
 });
 
@@ -263,7 +303,7 @@ describe('a plain monthly budget on the Plan tab shows exactly what was typed (o
     expect(planSumMinor([line('Groceries'), line('Supplies')], [groceries, supplies], 'IDR')).toBe(1_967_016);
     const total = planBudgetsMinor(lines, [groceries, supplies], 'IDR');
     expect(total).toBe(1_967_016);
-    const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 0, goalsMinor: 0, budgetsMinor: total });
+    const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 0, goalsMinor: 0, fixedMinor: 0, budgetsMinor: total });
     expect(box.rows.find((row) => row.key === 'unplanned')!.minor).toBe(8_032_984);
   });
 });

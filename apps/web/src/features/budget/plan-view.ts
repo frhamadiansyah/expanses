@@ -1,12 +1,13 @@
 import { type BudgetAmount, type BudgetLine, currencyInfo, formatBp } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
-import { bareFigure } from '../networth/debt-rows';
+import { bareFigure, dayMonth } from '../networth/debt-rows';
 import { inTreeOrder } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { FREQUENCY_WORDS } from './frequency-form';
+import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
 
 /*
- * The Budget page's Plan tab (owner, 26 Nov 2026), worked out apart from the page: the take-home box and its four rows,
+ * The Budget page's Plan tab (owner, 26 Nov 2026), worked out apart from the page: the take-home box and its five rows,
  * the budget rows, the goal rows, and the ＋ Add a budget tree. Pure, so the figures are tested on their own.
  */
 
@@ -16,7 +17,7 @@ export const monthName = (month: string) => new Date(`${month}-01T00:00:00`).toL
 /** "Dec 2031", for a goal's "by" date. */
 export const shortMonth = (date: string) => new Date(`${date.slice(0, 7)}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 
-export type PlanPartKey = 'debt' | 'goals' | 'budgets' | 'unplanned';
+export type PlanPartKey = 'debt' | 'goals' | 'fixed' | 'budgets' | 'unplanned';
 
 export interface PlanBox {
   takeHomeMinor: number;
@@ -26,26 +27,29 @@ export interface PlanBox {
 }
 
 /**
- * The take-home box: Debt payments, Goals, Budgets and Unplanned — the take-home less the three. Below nought, Unplanned
- * keeps its name and colour and reads with a "−" (owner, 28 Nov 2026), as every over figure on the Budget page does.
+ * The take-home box (owner, 28 Nov 2026): Debt payments, the goals, Fixed budget (the month's bills), Flexible budget (the
+ * budgets less what those bills take of them) and Unplanned — the take-home less the four. Below nought, Unplanned keeps
+ * its name and colour and reads with a "−", as every over figure on the Budget page does.
  */
-export function planBox(input: { takeHomeMinor: number; debtMinor: number; goalsMinor: number; budgetsMinor: number }): PlanBox {
-  const { takeHomeMinor, debtMinor, goalsMinor, budgetsMinor } = input;
-  const unplanned = takeHomeMinor - debtMinor - goalsMinor - budgetsMinor;
-  const scale = Math.max(takeHomeMinor, debtMinor + goalsMinor + budgetsMinor);
+export function planBox(input: { takeHomeMinor: number; debtMinor: number; goalsMinor: number; fixedMinor: number; budgetsMinor: number }): PlanBox {
+  const { takeHomeMinor, debtMinor, goalsMinor, fixedMinor, budgetsMinor } = input;
+  const unplanned = takeHomeMinor - debtMinor - goalsMinor - fixedMinor - budgetsMinor;
+  const scale = Math.max(takeHomeMinor, debtMinor + goalsMinor + fixedMinor + budgetsMinor);
   const share = (minor: number) => (scale > 0 ? Math.max(0, minor) / scale : 0);
   return {
     takeHomeMinor,
     rows: [
       { key: 'debt', label: 'Debt payments', minor: debtMinor, warn: false },
-      { key: 'goals', label: 'Goals', minor: goalsMinor, warn: false },
-      { key: 'budgets', label: 'Budgets', minor: budgetsMinor, warn: false },
+      { key: 'goals', label: GOALS_ROW_LABEL, minor: goalsMinor, warn: false },
+      { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
+      { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
       // Over the take-home: the same row, colour and name, its figure below nought with a "−" (owner, 28 Nov 2026).
       { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
     ],
     bar: [
       { key: 'debt', share: share(debtMinor) },
       { key: 'goals', share: share(goalsMinor) },
+      { key: 'fixed', share: share(fixedMinor) },
       { key: 'budgets', share: share(budgetsMinor) },
     ],
   };
@@ -180,18 +184,38 @@ export function planSumMinor(outer: readonly BudgetLine[], budgets: readonly Bud
  * headings and the rows add up on one screen.
  */
 export function planBudgetsMinor(lines: readonly BudgetLine[], budgets: readonly BudgetRow[], currency: string): number {
+  return flexibleBudgetMinor(lines, budgets, currency, []);
+}
+
+/**
+ * The Plan tab's Flexible budget (owner, 28 Nov 2026): each outermost budget's figure (`shownPlanMinor`, a budget that
+ * covers the ones under it standing for them) less the bills in Fixed budget whose category is its own or under it —
+ * never below nought. A bill with no budget anywhere above it is in Fixed budget only.
+ */
+export function flexibleBudgetMinor(
+  lines: readonly BudgetLine[],
+  budgets: readonly BudgetRow[],
+  currency: string,
+  bills: readonly { categoryId?: string; minor: number }[],
+): number {
   const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
+  const billsOn = new Map<string, number>();
+  for (const bill of bills) if (bill.categoryId) billsOn.set(bill.categoryId, (billsOn.get(bill.categoryId) ?? 0) + bill.minor);
+  const under = (line: BudgetLine): number => (billsOn.get(line.id) ?? 0) + line.children.reduce((sum, child) => sum + under(child), 0);
   let total = 0;
   const walk = (rows: readonly BudgetLine[]) => {
     for (const row of rows) {
       const budget = byCategory.get(row.id);
-      if (budget) total += shownPlanMinor(budget, currency);
+      if (budget) total += Math.max(0, shownPlanMinor(budget, currency) - under(row));
       else walk(row.children);
     }
   };
   walk(lines);
   return total;
 }
+
+/** "PLN · 20 Nov", or a fund's "Car tax · reserved" as it is: a Fixed budget row's name. */
+export const fixedBillTitle = (bill: { name: string; dueOn: string }) => (bill.name.includes(' · ') ? bill.name : `${bill.name} · ${dayMonth(bill.dueOn)}`);
 
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */
 export type AddRowValue = { kind: 'budget'; figure: string } | { kind: 'last'; figure: string } | { kind: 'none' };

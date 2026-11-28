@@ -1,5 +1,5 @@
 import { addMonths } from '@expanses/core';
-import { budgetMonthOf, budgetSheetFor, committedByCategory, listBudgets, planDebtPayments } from '@expanses/db';
+import { budgetMonthOf, budgetSheetFor, committedByCategory, listBudgets, planBillsFor, planDebtPayments } from '@expanses/db';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { historyOf, incomeHistoryOf } from './budget-view';
@@ -69,6 +69,15 @@ export function useIncomeHistory(month: string, currency: string) {
     sheets.map((sheet) => sheet.data!.incomeActualMinor),
     currency,
   );
+}
+
+/**
+ * The Plan tab's Fixed budget (owner, 28 Nov 2026): the bills due in the workspace's month, counted as Until payday's pot
+ * counts a pay period's (`planBillsFor`).
+ */
+export function usePlanBills(month: string) {
+  const { database, ws } = useApp();
+  return useQuery({ queryKey: ['plan-bills', ws.workspaceId, ws.bookId ?? null, month], queryFn: () => planBillsFor(database, ws, { month }) });
 }
 
 /** The month's debt payments one by one, for the Plan tab's Debt payments group. */

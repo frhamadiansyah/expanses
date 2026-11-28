@@ -1,0 +1,161 @@
+import { billsThisPeriod, isoDate, monthPeriod, type PeriodBill, periodMonthOf } from '@expanses/core';
+import type { WorkspaceContext } from '../context';
+import type { Database } from '../database';
+import type { Unconverted } from './book-currency';
+import { type BudgetSheetResult, budgetSheetFor } from './budget-sheet';
+import { billsDueBetween } from './expense-templates';
+import { listBudgets } from './budgets';
+import { sinkingFundViews } from './sinking-views';
+import { setAsideViews } from './set-aside';
+import { monthStartFor } from './month-start';
+
+/*
+ * The bills a stretch of days has to find money for, as the plan counts them (owner, 27–28 Nov 2026): one reading for
+ * Until payday's Automatic pot (a pay period) and the Budget page's Plan tab, its Fixed budget (the workspace's month).
+ *
+ * Sinking funds: a bill saving up is not counted whole in the period it is due — its fund pays it, so it would be counted
+ * twice — and every fund, a bill's or a budget's, counts what it sets aside this month: the money that has to go to the
+ * fund's account from this take-home ("· reserved"). A funded bill due in the period counts only what its fund does not
+ * cover ("· not reserved"). A budget's fund paying this month pays the bills in its category (and under it), up to what
+ * it holds: they are not counted again.
+ */
+
+/** One bill (or a fund's set-aside) the period counts. */
+export interface PlannedBill extends PeriodBill {
+  /** The bill it is, or whose fund sets aside: its page. Null for a budget's fund. */
+  billId: string | null;
+  /** A budget's fund setting aside this month: the pot counts it, the Plan tab's budgets already hold it. */
+  budgetFund: boolean;
+}
+
+export interface PlannedBillsRead {
+  /** Due in the period (skipped and paused ones left out), soonest first, a fund's set-aside this month among them. */
+  bills: PlannedBill[];
+  minor: number;
+  /** The categories whose budget's sinking fund pays this month: their spending is the fund's. */
+  fundCategoryIds: string[];
+  currency: string;
+  missing: Unconverted[];
+}
+
+/**
+ * The bills due from `from` to `to` (both included) as the plan counts them, `month` being the workspace's month the
+ * funds' set-asides are read for (they are marked on its 1st, kept inside the period).
+ */
+export async function plannedBillsBetween(
+  database: Database,
+  ws: WorkspaceContext,
+  input: { month: string; from: string; to: string; today?: string; sheet?: BudgetSheetResult },
+): Promise<PlannedBillsRead> {
+  const { month, from, to } = input;
+  const today = input.today ?? isoDate();
+  const [sheet, due, funds, budgets, views] = await Promise.all([
+    input.sheet ?? budgetSheetFor(database, ws, month),
+    billsDueBetween(database, ws, from, to, today),
+    sinkingFundViews(database, ws, today),
+    listBudgets(database, ws, month),
+    setAsideViews(database, ws, { date: today }),
+  ]);
+  const coveredOf = (key: string) => {
+    for (const view of Object.values(views)) {
+      const share = view.funds.find((fund) => fund.key === key);
+      if (share) return share.coveredMinor;
+    }
+    return 0;
+  };
+  const first = `${month}-01`;
+  const markOn = first < from ? from : first > to ? to : first;
+  // A fund in another currency than the workspace's is not counted, and its bill is counted as any bill is.
+  const counted = funds.filter((fund) => fund.currency === sheet.currency);
+  const funded = new Map(counted.map((fund) => [fund.billId, fund]));
+  const marks: PlannedBill[] = [
+    ...counted.flatMap((fund) => {
+      // What this month adds, the fund never past its bill: nothing once it holds the whole amount.
+      const minor = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+      return minor > 0
+        ? [{ id: `fund|${fund.billId}`, name: `${fund.name} · reserved`, dueOn: markOn, minor, settled: null, categoryId: fund.categoryAccountId, billId: fund.billId, budgetFund: false }]
+        : [];
+    }),
+    ...budgets.flatMap((row) =>
+      row.amounts.flatMap((amount) => {
+        const minor = amount.fundRead?.month?.markMinor ?? 0;
+        const name = findName(sheet.lines, row.categoryAccountId) ?? 'Budget';
+        return minor > 0 ? [{ id: `fund|${amount.id}`, name: `${name} · reserved`, dueOn: markOn, minor, settled: null, billId: null, budgetFund: true }] : [];
+      }),
+    ),
+  ];
+  let bills: PlannedBill[] = due.bills.flatMap((bill) => {
+    const billId = bill.id.split('|')[0]!;
+    const fund = funded.get(billId);
+    if (!fund) return [{ ...bill, billId, budgetFund: false }];
+    const short = Math.max(0, bill.minor - coveredOf(fund.billId));
+    return short > 0 ? [{ ...bill, id: `${bill.id}|short`, name: `${bill.name} · not reserved`, minor: short, billId, budgetFund: false }] : [];
+  });
+  const paying = budgets.flatMap((row) =>
+    row.amounts.flatMap((amount) => {
+      const at = amount.fundRead?.month;
+      return at && at.dueMonth === month ? [{ under: subtreeOf(sheet.lines, row.categoryAccountId), left: at.heldMinor + at.paidMinor }] : [];
+    }),
+  );
+  if (paying.length > 0) {
+    bills = [...bills]
+      .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.name.localeCompare(b.name))
+      .flatMap((bill) => {
+        let minor = bill.minor;
+        for (const fund of paying) {
+          if (!bill.categoryId || !fund.under.has(bill.categoryId) || fund.left <= 0) continue;
+          const take = Math.min(fund.left, minor);
+          fund.left -= take;
+          minor -= take;
+        }
+        return minor > 0 ? [{ ...bill, minor }] : [];
+      });
+  }
+  const fundCategoryIds = budgets.filter((row) => row.amounts.some((amount) => amount.fundRead?.month?.dueMonth === month)).map((row) => row.categoryAccountId);
+  const inPeriod = billsThisPeriod([...bills, ...marks], { from, to });
+  return { bills: inPeriod.bills, minor: inPeriod.minor, fundCategoryIds, currency: sheet.currency, missing: [...due.missing] };
+}
+
+/**
+ * The Plan tab's Fixed budget (owner, 28 Nov 2026): every bill due in the workspace's month holding `today` (or
+ * `month`), counted as the pot counts a pay period's — less the budgets' own funds, which its budgets already hold.
+ */
+export async function planBillsFor(database: Database, ws: WorkspaceContext, input: { month?: string; today?: string } = {}): Promise<PlannedBillsRead> {
+  const today = input.today ?? isoDate();
+  const start = await monthStartFor(database, ws);
+  const month = input.month ?? periodMonthOf(today, start);
+  const read = await plannedBillsBetween(database, ws, { month, ...monthPeriod(month, start), today });
+  const bills = read.bills.filter((bill) => !bill.budgetFund);
+  return { ...read, bills, minor: bills.reduce((sum, bill) => sum + bill.minor, 0) };
+}
+
+/** A category's name, from the sheet's tree. */
+function findName(lines: readonly { id: string; name: string; children: readonly unknown[] }[], id: string): string | null {
+  for (const line of lines) {
+    if (line.id === id) return line.name;
+    const found = findName(line.children as typeof lines, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** A category and every category under it, from the sheet's tree. */
+function subtreeOf(lines: readonly { id: string; children: readonly unknown[] }[], id: string): Set<string> {
+  const out = new Set<string>();
+  const collect = (line: { id: string; children: readonly unknown[] }) => {
+    out.add(line.id);
+    for (const child of line.children as typeof lines) collect(child);
+  };
+  const find = (rows: typeof lines): boolean => {
+    for (const line of rows) {
+      if (line.id === id) {
+        collect(line);
+        return true;
+      }
+      if (find(line.children as typeof lines)) return true;
+    }
+    return false;
+  };
+  if (!find(lines)) out.add(id);
+  return out;
+}

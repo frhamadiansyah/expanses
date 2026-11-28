@@ -101,8 +101,8 @@ test('no take-home: the Share row is just Share', async ({ page }) => {
 
 test('Plan: ＋ Add budget is the list’s last row, alone while there is no budget', async ({ page }) => {
   await page.goto('/budget?tab=plan');
-  const group = page.getByText(/^Budgets · \d+$/);
-  await expect(group).toHaveText('Budgets · 0');
+  // The budgets' group is Flexible budget (owner, 28 Nov 2026).
+  await expect(page.getByRole('heading', { name: 'Flexible budget', exact: true })).toBeVisible();
   const add = page.getByTestId('add-budget-open');
   await expect(add).toHaveText('Add budget');
   await expect(page.locator('[data-testid^="plan-budget-"]')).toHaveCount(0);
@@ -111,7 +111,7 @@ test('Plan: ＋ Add budget is the list’s last row, alone while there is no bud
   await addCap(page, { option: 'Groceries', amount: '5000000' });
   await addCap(page, { option: 'Restaurants', amount: '1500000', every: 'weekly' });
   await budgetTab(page, 'Plan');
-  await expect(group).toHaveText('Budgets · 2');
+  await expect(page.locator('[data-testid^="plan-budget-"]')).toHaveCount(2);
   // Under the last row, one line, as tall as a budget row; the whole row opens the sheet.
   const rows = page.locator('[data-testid^="plan-budget-"], [data-testid^="budget-group-"][aria-expanded]');
   // A row's test id sits on its text; the row is the button around it.
