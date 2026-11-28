@@ -80,7 +80,8 @@ export function BudgetGauge({
   const used = progress.capsMinor > 0 ? Math.min(1, progress.spentMinor / progress.capsMinor) : 0;
   const left = progress.capsMinor - progress.spentMinor;
   // Red is for the month as a whole being over, not for one category: a single overspend is said in its own row.
-  const tone = left < 0 ? '#b91c1c' : '#16a34a';
+  // In the chosen palette's good and bad (owner, 28 Nov 2026): the arc, its knob and the big figure; nothing else.
+  const tone = left < 0 ? 'var(--mean-bad)' : 'var(--mean-good)';
   const [knobX, knobY] = point(centre, middle, radius, from + used * span);
 
   return (

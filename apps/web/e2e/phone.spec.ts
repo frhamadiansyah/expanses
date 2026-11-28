@@ -288,9 +288,9 @@ test('the chart card turns to the month over time, and a bar is read by tapping 
   const lastBar = (await bars.getByTestId('trend-bar').last().boundingBox())!;
   expect(svg.x + svg.width - (lastBar.x + lastBar.width)).toBeLessThan(svg.width / today.getDate());
   await expect(bars.locator('svg text').last()).toHaveText(String(today.getDate()));
-  // Every bar is the one green, at one strength: no bar is singled out by colour.
+  // Every bar is the palette's one main colour, at one strength: no bar is singled out by colour.
   const fills = await bars.getByTestId('trend-bar').evaluateAll((rects) => [...new Set(rects.map((rect) => `${rect.getAttribute('fill')} ${rect.getAttribute('fill-opacity')}`))]);
-  expect(fills).toEqual(['var(--ph-up) 0.9']);
+  expect(fills).toEqual(['var(--chart-main) 0.9']);
   // A dashed line at the daily average, and the figures above the bars say it.
   await expect(bars.getByTestId('trend-average')).toHaveCount(1);
   const average = Math.round(290_000 / today.getDate()).toLocaleString('id-ID');

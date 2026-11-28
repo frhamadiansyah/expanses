@@ -42,6 +42,39 @@ export interface CategoryPalette {
   light: readonly string[];
   /** The same seventeen, lifted for a dark page. */
   dark: readonly string[];
+  /** The palette's colours for every other chart (owner, 28 Nov 2026): light, and lifted for a dark page as `dark` is. */
+  chart: { light: ChartRoles; dark: ChartRoles };
+}
+
+/**
+ * What a chart draws besides a category, each in the chosen palette's own shade (owner, 28 Nov 2026, mockup
+ * 2026-11-28-all-charts-palette): the money flow's income sources, its three parts and its Savings, Investments, trip
+ * and over bars (the same three parts on every Essential · Lifestyle · Debts & savings bar); the main colour of the
+ * Cashflow trend bars, Budget's Flexible budget and an asset's value line, with its lighter partner for Fixed budget;
+ * the goals' colour (their bars and Plan's Goal funding); passive income's bars; and the three meaning colours — good,
+ * watch, bad — of the gauge, the net worth line, the payday days and the health ratios.
+ */
+export interface ChartRoles {
+  /** The money flow's income sources in order, the biggest first: five. */
+  sources: readonly string[];
+  essential: string;
+  lifestyle: string;
+  /** Debts & savings. */
+  debts: string;
+  /** An event's spending, taken off the income first. */
+  trip: string;
+  savings: string;
+  investments: string;
+  /** What was spent past the income. */
+  over: string;
+  main: string;
+  mainLight: string;
+  goal: string;
+  /** Passive income. */
+  income: string;
+  good: string;
+  warn: string;
+  bad: string;
 }
 
 const hexToRgb = (hex: string): [number, number, number] => {
@@ -79,13 +112,27 @@ const IOS_DARK: Readonly<Record<string, string>> = {
   '#30b0c7': '#40c8e0',
 };
 
-const palette = (id: CategoryPaletteId, name: string, description: string, light: readonly string[], dark: (hex: string) => string = liftForDark): CategoryPalette => ({
+const liftRoles = (roles: ChartRoles, lift: (hex: string) => string): ChartRoles => {
+  const { sources, ...one } = roles;
+  return { sources: sources.map(lift), ...(Object.fromEntries(Object.entries(one).map(([role, hex]) => [role, lift(hex)])) as Omit<ChartRoles, 'sources'>) };
+};
+
+const palette = (id: CategoryPaletteId, name: string, description: string, light: readonly string[], chart: ChartRoles, dark: (hex: string) => string = liftForDark): CategoryPalette => ({
   id,
   name,
   description,
   light,
   dark: light.map(dark),
+  chart: { light: chart, dark: liftRoles(chart, dark) },
 });
+
+/** A palette's chart colours, written in one line apiece below. */
+const roles = (
+  sources: readonly string[],
+  [essential, lifestyle, debts, trip, savings, investments, over]: readonly string[],
+  [main, mainLight, goal, income]: readonly string[],
+  [good, warn, bad]: readonly string[],
+): ChartRoles => ({ sources, essential: essential!, lifestyle: lifestyle!, debts: debts!, trip: trip!, savings: savings!, investments: investments!, over: over!, main: main!, mainLight: mainLight!, goal: goal!, income: income!, good: good!, warn: warn!, bad: bad! });
 
 export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
   palette(
@@ -93,18 +140,55 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
     'iPhone colours',
     'clean, matches the phone',
     ['#ff3b30', '#ff9500', '#34c759', '#00c7be', '#32ade6', '#007aff', '#5856d6', '#af52de', '#ff5fa2', '#a2845e', '#8e8e93', '#ffcc00', '#30b0c7', '#ff6f61', '#a4d65e', '#b19cd9', '#5f6b7a'],
+    // I1 · Apple blue (owner, 28 Nov 2026): blue the main colour, green the goals, indigo passive income.
+    roles(
+      ['#007aff', '#30b0c7', '#5856d6', '#af52de', '#32ade6'],
+      ['#ff3b30', '#ff9500', '#34c759', '#00c7be', '#ffcc00', '#5856d6', '#ff9500'],
+      ['#007aff', '#7fbfff', '#34c759', '#5856d6'],
+      ['#34c759', '#ff9500', '#ff3b30'],
+    ),
     (hex) => IOS_DARK[hex] ?? liftForDark(hex),
   ),
-  palette('balanced', 'Balanced', 'classic chart colours, even', [
-    '#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac', '#a0cbe8', '#ffbe7d', '#8cd17d', '#499894', '#86bcb6', '#d37295', '#79706e',
-  ]),
-  palette('soft', 'Soft', "light, today's flow chart", [
-    '#ff8a1a', '#ff6090', '#ff9ec8', '#5a5ae6', '#96c8f0', '#94a647', '#c98a5a', '#b07cf0', '#22c3c3', '#c04ac0', '#2b8ae6', '#7b61ff', '#3fa7d6', '#f6a83a', '#9aa0a6', '#e8590c', '#00a5a0',
-  ]),
-  palette('nusantara', 'Nusantara', 'calm, batik and earth', [
+  palette(
+    'balanced',
+    'Balanced',
+    'classic chart colours, even',
+    ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac', '#a0cbe8', '#ffbe7d', '#8cd17d', '#499894', '#86bcb6', '#d37295', '#79706e'],
+    // Mauve the main colour, orange the goals, blue passive income.
+    roles(
+      ['#4e79a7', '#76b7b2', '#b07aa1', '#a0cbe8', '#86bcb6'],
+      ['#e15759', '#f28e2b', '#59a14f', '#499894', '#edc948', '#b07aa1', '#f28e2b'],
+      ['#b07aa1', '#d9b5cf', '#f28e2b', '#4e79a7'],
+      ['#59a14f', '#f28e2b', '#e15759'],
+    ),
+  ),
+  palette(
+    'soft',
+    'Soft',
+    "light, today's flow chart",
+    ['#ff8a1a', '#ff6090', '#ff9ec8', '#5a5ae6', '#96c8f0', '#94a647', '#c98a5a', '#b07cf0', '#22c3c3', '#c04ac0', '#2b8ae6', '#7b61ff', '#3fa7d6', '#f6a83a', '#9aa0a6', '#e8590c', '#00a5a0'],
+    // Pink the main colour, teal the goals, lavender passive income.
+    roles(
+      ['#5a5ae6', '#96c8f0', '#b07cf0', '#3fa7d6', '#2b8ae6'],
+      ['#ff6090', '#f6a83a', '#94a647', '#22c3c3', '#ffd27a', '#7b61ff', '#f6a83a'],
+      ['#ff6090', '#ff9ec8', '#22c3c3', '#b07cf0'],
+      ['#94a647', '#f6a83a', '#e8590c'],
+    ),
+  ),
+  palette(
+    'nusantara',
+    'Nusantara',
+    'calm, batik and earth',
     // Blue first (owner, 28 Nov 2026, B2+): navy, light sky, teal and pale slate lead; steel and slate gave way to the two light blues.
-    '#283f7a', '#7fb3d5', '#1f6f8b', '#9fb0c8', '#d9a441', '#2e8b72', '#c0623b', '#6b4c8a', '#5f7a3a', '#8b3a3a', '#c9a227', '#b5838d', '#9c6b3f', '#4a5d23', '#a0522d', '#7d5a50', '#7a7a7a',
-  ]),
+    ['#283f7a', '#7fb3d5', '#1f6f8b', '#9fb0c8', '#d9a441', '#2e8b72', '#c0623b', '#6b4c8a', '#5f7a3a', '#8b3a3a', '#c9a227', '#b5838d', '#9c6b3f', '#4a5d23', '#a0522d', '#7d5a50', '#7a7a7a'],
+    // Navy the main colour, olive the goals, saffron passive income.
+    roles(
+      ['#283f7a', '#7fb3d5', '#556b8d', '#9fb0c8', '#3a7ca5'],
+      ['#c0623b', '#d9a441', '#2e8b72', '#1f6f8b', '#c9a227', '#6b4c8a', '#d9a441'],
+      ['#283f7a', '#7fb3d5', '#5f7a3a', '#d9a441'],
+      ['#2e8b72', '#d9a441', '#8b3a3a'],
+    ),
+  ),
 ];
 
 export const isCategoryPaletteId = (value: unknown): value is CategoryPaletteId => CATEGORY_PALETTES.some((p) => p.id === value);
@@ -145,4 +229,71 @@ export function paletteColourFor(rootKey: string | null | undefined, rootId: str
   if (at >= 0) return colours[at]!;
   const seed = rootKey ?? rootId;
   return seed ? colours[hash(seed) % colours.length]! : null;
+}
+
+/** The chart colours a look draws in: the palette's light or dark set. */
+export const chartRoles = (look: PaletteLook): ChartRoles => {
+  const chosen = categoryPalette(look.palette).chart;
+  return look.dark ? chosen.dark : chosen.light;
+};
+
+/** `a` mixed into `b`, `amount` (0 to 1) of the way: 0 is `b`, 1 is `a`. */
+export function mixColours(a: string, b: string, amount: number): string {
+  const [x, y] = [hexToRgb(a), hexToRgb(b)];
+  return rgbToHex(x.map((c, i) => y[i]! + (c - y[i]!) * amount));
+}
+
+const luminance = (hex: string): number => {
+  const linear = hexToRgb(hex).map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
+};
+
+/** The WCAG contrast ratio of two colours, 1 to 21. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/** The card a chart is drawn on, light and dark: the kit's `--ph-surface`. */
+const SURFACE = { light: '#ffffff', dark: '#1c1c1e' } as const;
+/** Small text needs this much contrast on its card to be read (WCAG AA). */
+const TEXT_CONTRAST = 4.5;
+
+/**
+ * The palette's chart colours as the CSS custom properties the charts are drawn with, for a light or a dark page.
+ *
+ * Besides one property a role, the payday days' pale tints of good and bad (mixed with white at 30 % and 35 % on a
+ * light page, with the dark card at 35 % and 42 % on a dark one), and an ink for good, watch and bad words beside a
+ * chart: the palette's own colour where it is readable on the card, else the kit's own `--ph-up`, `--ph-warn` or
+ * `--ph-alarm` — small words stay readable whatever the palette.
+ */
+export function chartVariables(look: PaletteLook): Record<string, string> {
+  const r = chartRoles(look);
+  const surface = look.dark ? SURFACE.dark : SURFACE.light;
+  const ink = (hex: string, token: string) => (contrastRatio(hex, surface) >= TEXT_CONTRAST ? hex : `var(${token})`);
+  return {
+    ...Object.fromEntries(r.sources.map((hex, i) => [`--chart-src-${i + 1}`, hex])),
+    '--chart-essential': r.essential,
+    '--chart-lifestyle': r.lifestyle,
+    '--chart-debts': r.debts,
+    '--chart-trip': r.trip,
+    '--chart-savings': r.savings,
+    '--chart-investments': r.investments,
+    '--chart-over': r.over,
+    '--chart-main': r.main,
+    '--chart-main-light': r.mainLight,
+    '--chart-goal': r.goal,
+    '--chart-income': r.income,
+    '--mean-good': r.good,
+    '--mean-warn': r.warn,
+    '--mean-bad': r.bad,
+    '--mean-good-tint': look.dark ? mixColours(r.good, surface, 0.35) : mixColours(r.good, surface, 0.3),
+    '--mean-bad-tint': look.dark ? mixColours(r.bad, surface, 0.42) : mixColours(r.bad, surface, 0.35),
+    '--mean-good-ink': ink(r.good, '--ph-up'),
+    '--mean-warn-ink': ink(r.warn, '--ph-warn'),
+    '--mean-bad-ink': ink(r.bad, '--ph-alarm'),
+  };
 }

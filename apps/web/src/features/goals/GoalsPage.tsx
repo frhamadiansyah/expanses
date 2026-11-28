@@ -49,10 +49,10 @@ function GoalListRow({ card, currency, members, position }: GroupChild & { card:
       // A shared goal carries the two-person mark on its circle rather than initials after its name (owner, 26 Nov 2026).
       iconMark={Boolean(members)}
       title={card.name}
-      // Only the date: the bar's colour says on track (green) or behind (orange), so the words went (owner, 26 Nov 2026).
+      // Only the date: the bar's colour says on track (the goals' colour) or behind (orange), so the words went (owner, 26 Nov 2026).
       subtitle={`by ${card.dueLabel}`}
       // The bar runs the row's whole width, under the amount too, so every goal's bar ends at the same edge.
-      below={<UseBar share={card.done ? 1 : card.progressPercent / 100} warn={warn} />}
+      below={<UseBar share={card.done ? 1 : card.progressPercent / 100} warn={warn} colour={warn ? undefined : 'var(--chart-goal)'} />}
       value={
         <span className="block text-right">
           <Money minor={card.currentMinor} currency={currency} />
