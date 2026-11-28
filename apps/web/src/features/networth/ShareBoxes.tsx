@@ -52,7 +52,7 @@ function BoxFace({
   // Measured against the space, not the screen: a box under a quarter of the width has no room for a name.
   const words = w >= 24 && h >= 22;
   const marks = w >= 11 && h >= 14;
-  const pale = PALE.has((within?.parent ?? segment).className);
+  const pale = PALE.has((within?.parent ?? segment).className ?? '');
   return (
     <span
       className={cx(

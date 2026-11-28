@@ -29,6 +29,10 @@ import { bareFigure } from '../networth/debt-rows';
 
 /** A goal's saved part, on track: the goals' colour in the chosen palette (owner, 28 Nov 2026); behind is the warn orange. */
 const GOAL_COLOUR = 'var(--chart-goal)';
+/** How much of the goal colour each other member's shade keeps, the partner first: lighter for each one after. */
+const MEMBER_SHADES = [50, 32, 20, 12] as const;
+/** A shared goal's other member's colour: the goal colour mixed toward white, the partner half of the way. */
+const memberShade = (place: number): string => `color-mix(in srgb, ${GOAL_COLOUR} ${MEMBER_SHADES[Math.min(place, MEMBER_SHADES.length - 1)]}%, white)`;
 
 export function GoalRoute() {
   const { goalId } = useParams({ from: '/goals/$goalId' });
@@ -197,8 +201,18 @@ export function GoalPage({ goalId }: { goalId: string }) {
   const groups: FundingGroup[] = shared ? fundingGroups(plan.links, otherMembers, share.me) : [];
   const meGroup: FundingGroup = groups.find((group) => group.memberId === null) ?? { memberId: null, label: 'Me', subtotalMinor: 0, links: [] };
   const sharedGroups = shared ? [meGroup, ...groups.filter((group) => group.memberId !== null)] : [];
-  const MEMBER_COLOURS = ['var(--ph-tint)', '#af52de', '#ff9500', '#30b0c7'];
-  const colourOf = (key: string, index: number) => (key === 'paid' ? 'var(--ph-ink-3)' : key === 'to-go' ? 'color-mix(in srgb, var(--ph-ink-3) 35%, transparent)' : key === 'me' ? (warn ? 'var(--ph-warn)' : GOAL_COLOUR) : MEMBER_COLOURS[index % MEMBER_COLOURS.length]!);
+  // The other members in lighter shades of the goal colour (owner, 28 Nov 2026, 3c): the bar still reads as one goal.
+  const memberPlace = new Map(groups.filter((group) => group.memberId !== null).map((group, place) => [group.memberId!, place]));
+  const colourOf = (key: string) =>
+    key === 'paid'
+      ? 'var(--ph-ink-3)'
+      : key === 'to-go'
+        ? 'color-mix(in srgb, var(--ph-ink-3) 35%, transparent)'
+        : key === 'me'
+          ? warn
+            ? 'var(--ph-warn)'
+            : GOAL_COLOUR
+          : memberShade(memberPlace.get(key) ?? 0);
   const segments = shared ? heroSegments(card.paidMinor, groups, card.targetMinor).filter((segment) => segment.minor > 0) : [];
   const right =
     card.coverLabel ??
@@ -297,7 +311,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
           label={`${card.name} progress`}
           segments={
             shared && card.targetMinor > 0
-              ? [...segments.filter((segment) => segment.key !== 'to-go').map((segment, index) => ({ share: Math.min(1, segment.minor / card.targetMinor), colour: colourOf(segment.key, index) })), ...missingSegment]
+              ? [...segments.filter((segment) => segment.key !== 'to-go').map((segment) => ({ share: Math.min(1, segment.minor / card.targetMinor), colour: colourOf(segment.key) })), ...missingSegment]
               : card.targetMinor > 0
               ? [
                   { share: paidShare, colour: 'var(--ph-ink-3)' },
@@ -309,7 +323,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
         />
         <ul className="flex flex-col text-[12.5px] leading-[26px] text-[var(--ph-ink-3)]">
           {shared &&
-            segments.map((segment, index) => <KeyItem key={segment.key} colour={colourOf(segment.key, index)} label={segment.label} minor={segment.minor} currency={currency} testId={`goal-seg-${segment.key}`} />)}
+            segments.map((segment) => <KeyItem key={segment.key} colour={colourOf(segment.key)} label={segment.label} minor={segment.minor} currency={currency} testId={`goal-seg-${segment.key}`} />)}
           {!shared && card.paidMinor > 0 && <KeyItem colour="var(--ph-ink-3)" label="Paid" minor={card.paidMinor} currency={currency} testId="goal-paid" />}
           {!shared && <KeyItem colour={warn ? 'var(--ph-warn)' : GOAL_COLOUR} label="Saved" minor={card.currentMinor} currency={currency} testId="goal-saved" />}
           {missingKeys}
