@@ -10,8 +10,9 @@ import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, PushedTitle, SCREEN, TextRow } from '../../ui/native';
 import { ICONS } from '../categories/CategoryIcon';
 import { IconPicker } from '../categories/CategoryLookSheets';
+import { useCategoryLook } from '../categories/palette-choice';
 import { sayError } from '../sharing/sharing-copy';
-import { chartColour } from '../transactions/category-colours';
+import { eventColourOf } from './event-colours';
 import { useSharedEventView } from './shared-queries';
 import { pageLocks } from './shared-view';
 
@@ -28,6 +29,7 @@ export function EventCategoriesPage() {
   const invalidate = useInvalidateAll();
   const read = useSharedEventView(eventId);
   const view = read.data;
+  const look = useCategoryLook();
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
   const [error, setError] = useState<unknown>(null);
   if (!view) {
@@ -41,6 +43,7 @@ export function EventCategoriesPage() {
   }
   const { locked } = pageLocks(view);
   const open = view.categories.filter((c) => !c.archived);
+  const colourOf = eventColourOf(view.categories, look);
 
   async function run(work: () => Promise<unknown>) {
     setError(null);
@@ -64,7 +67,7 @@ export function EventCategoriesPage() {
             <InsetRow
               key={c.categoryId}
               icon={<Glyph size={16} strokeWidth={2.2} aria-hidden />}
-              iconColour={chartColour(c.categoryId)}
+              iconColour={colourOf(c.categoryId)}
               title={c.name}
               onClick={locked ? undefined : () => setEditing(c)}
               label={c.name}

@@ -50,6 +50,7 @@ import { Card, cx, ErrorBox, InputRow, RowHint } from '../../ui';
 import { PushedTitle, SegmentedControl } from '../../ui/native';
 import { useCards, useCardsWithArchived } from '../cards/card-queries';
 import { payableOptions, resolveDefaultPaidWith, useStoredDefaultPaidWith } from '../account/default-paid-with';
+import { useEventColourOf } from '../events/event-colours';
 import { useEvents } from '../events/queries';
 import { useSharedEventSummaries, useSharedEventView } from '../events/shared-queries';
 import { moneyAccounts } from '../events/shared-view';
@@ -570,6 +571,7 @@ function CardBody({
       : undefined;
   const eventPayer = sh && !sharedMine ? (sh.view.people.find((p) => p.personId === sh.extra.payer)?.name ?? '') : null;
   const eventCategory = sh ? (sh.view.categories.find((c) => c.categoryId === sh.extra.categoryId) ?? null) : null;
+  const eventColour = useEventColourOf(sh?.view.categories ?? []);
   const sharedSummaries = useSharedEventSummaries().data ?? {};
   const chosen = [...choices.buys, ...choices.sells].find((option) => option.value === `${purchase.mode}:${purchase.accountId}`);
   const purchaseMoney = byId.get(purchase.moneyId);
@@ -1608,7 +1610,7 @@ function CardBody({
                 placeholder="Category"
                 icon={
                   eventCategory ? (
-                    <EventCategoryGlyph icon={eventCategory.icon} tone="trip" />
+                    <EventCategoryGlyph icon={eventCategory.icon} colour={eventColour(eventCategory.categoryId)} />
                   ) : (
                     <RowGlyph tone="trip">
                       <Tag size={15} />

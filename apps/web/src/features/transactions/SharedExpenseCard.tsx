@@ -8,6 +8,7 @@ import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox, RowHint } from '../../ui';
 import { PushedTitle } from '../../ui/native';
 import { useCards } from '../cards/card-queries';
+import { useEventColourOf } from '../events/event-colours';
 import { moneyAccounts } from '../events/shared-view';
 import { AmountRow } from './AmountRow';
 import { DateRow, NoteRow } from './CardRows';
@@ -142,6 +143,7 @@ export function SharedExpenseCard({
   const digitsOf = usePaymentDigits(accounts);
   const payingDigits = paying && !paying.cardId ? digitsOf(paying) : null;
   const category = view.categories.find((c) => c.categoryId === draft.categoryId) ?? null;
+  const eventColour = useEventColourOf(view.categories);
 
   return (
     <>
@@ -213,7 +215,7 @@ export function SharedExpenseCard({
               placeholder="No category"
               icon={
                 category ? (
-                  <EventCategoryGlyph icon={category.icon} />
+                  <EventCategoryGlyph icon={category.icon} colour={eventColour(category.categoryId)} />
                 ) : (
                   <RowGlyph>
                     <Tag size={15} />

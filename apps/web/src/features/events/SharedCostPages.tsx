@@ -8,10 +8,10 @@ import { useInvalidateAll } from '../../lib/queries';
 import { Empty, ErrorBox } from '../../ui';
 import { DestructiveRow, GROUP_RADIUS, InsetGroup, InsetRow, PushedTitle, ReadOnlyRow, SwitchRow, TextRow, type CornerAction } from '../../ui/native';
 import { CategoryIcon, ICONS, MarkChip } from '../categories/CategoryIcon';
-import { chartColour } from '../transactions/category-colours';
 import { spacedMinor } from './amount-text';
 import { buyTarget } from './buy-item';
 import { CategoryPickRow, CategorySheet, EstimateRow, minorOf, wholeOf } from './ItemFormPage';
+import { useEventColourOf } from './event-colours';
 import { itemFigure } from './plan-view';
 import { defaultPart, itemChanges, type SharedPlanItem, tickChoices } from './shared-plan';
 import { useSharedEventPlan, useSharedEventView } from './shared-queries';
@@ -27,9 +27,10 @@ type SharedCategories = SharedEventView['categories'];
 
 /** A shared trip's category mark: its own icon in the colour the spending ring draws it in; the unknown mark when none. */
 export function SharedCategoryMark({ categoryId, categories, size = 'row' }: { categoryId: string | null; categories: SharedCategories; size?: 'row' | 'tile' }) {
+  const colourOf = useEventColourOf(categories);
   const category = categoryId ? categories.find((c) => c.categoryId === categoryId) : undefined;
   if (!category) return <CategoryIcon categoryId={null} accounts={[]} size={size} />;
-  return <MarkChip Glyph={ICONS[category.icon ?? 'circle-ellipsis'] ?? CircleEllipsis} colour={chartColour(category.categoryId)} size={size} />;
+  return <MarkChip Glyph={ICONS[category.icon ?? 'circle-ellipsis'] ?? CircleEllipsis} colour={colourOf(category.categoryId)} size={size} />;
 }
 
 /** Where the ways out of these pages land: the trip, on its Plan card. */

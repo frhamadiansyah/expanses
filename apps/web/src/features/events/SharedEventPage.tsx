@@ -6,7 +6,8 @@ import { type ReactNode, useState } from 'react';
 import { ErrorBox, Money } from '../../ui';
 import { ICONS, MarkChip } from '../categories/CategoryIcon';
 import { AmountExtra, ROW_LIST, RowFace, RowItem } from '../transactions/TransactionRow';
-import { chartColour, OTHER_COLOUR } from '../transactions/category-colours';
+import { OTHER_COLOUR } from '../transactions/category-colours';
+import { useEventColourOf } from './event-colours';
 import { ShareLine } from '../transactions/CategoryLines';
 import { type CornerAction, InsetGroup, InsetRow, Panel, SCREEN, PushedTitle } from '../../ui/native';
 import { addSpendingTarget } from './buy-item';
@@ -48,6 +49,7 @@ function ringArcs(slices: readonly { key: string; totalMinor: number }[], whole:
  */
 export function SharedEventPage({ view, error = null }: { view: SharedEventView; error?: unknown }) {
   const navigate = useNavigate();
+  const eventColour = useEventColourOf(view.categories);
   const cards = heroCards(view);
   // Back from a cost's page lands on the Plan card, which is where the trip was left.
   const { card: arrivedOn } = useSearch({ from: '/events/$eventId' });
@@ -109,7 +111,7 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
       {content}
     </div>
   );
-  const colourOf = (key: string) => (key === 'none' ? OTHER_COLOUR : chartColour(key));
+  const colourOf = (key: string) => (key === 'none' ? OTHER_COLOUR : eventColour(key));
   const bars = balanceBars(view);
   const mine = new Set(mineToSettle(view));
   const offerSettle = (p: NamedPayment) => mine.has(p) || !view.people.some((x) => x.hasApp && (x.personId === p.fromPersonId || x.personId === p.toPersonId));
@@ -299,7 +301,7 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
                       <SharedRow
                         key={e.expenseId}
                         testId="shared-expense-row"
-                        mark={<MarkChip Glyph={Glyph} colour={e.categoryId ? chartColour(e.categoryId) : OTHER_COLOUR} />}
+                        mark={<MarkChip Glyph={Glyph} colour={eventColour(e.categoryId)} />}
                         title={row.title}
                         subtitle={[row.detail, ...row.flags].filter(Boolean).join(' · ')}
                         amount={row.amount}
