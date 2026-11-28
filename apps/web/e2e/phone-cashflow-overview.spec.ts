@@ -13,7 +13,7 @@ import { addGoal, setAside } from './set-aside';
  * (owner, 26 Nov 2026).
  *
  * Invented month: Rp 20.000.000 pay and Rp 2.000.000 from a side job in; Rp 9.000.000 on groceries (essential),
- * Rp 5.000.000 at restaurants (lifestyle) and Rp 1.000.000 of health insurance (Debts & savings). Income page 2 reads
+ * Rp 5.000.000 at restaurants (lifestyle) and Rp 1.000.000 to charity (Debts & savings). Income page 2 reads
  * 41 / 23 / 36; the flow tells its 36 apart into 5 spent under the mark and 31 not spent.
  */
 
@@ -28,7 +28,7 @@ async function seedMonth(page: Page) {
   await addTransaction(page, { mode: 'Income', description: 'Logo job', paidWith: 'Bank Satu', category: 'Freelance & consulting', amount: '2000000' });
   await addTransaction(page, { description: 'Market run', paidWith: 'Bank Satu', category: 'Groceries', amount: '9000000' });
   await addTransaction(page, { description: 'Dinner out', paidWith: 'Bank Satu', category: 'Restaurants', amount: '5000000' });
-  await addTransaction(page, { description: 'Premium', paidWith: 'Bank Satu', category: 'Health insurance', amount: '1000000' });
+  await addTransaction(page, { description: 'Gift to the shelter', paidWith: 'Bank Satu', category: 'Charity', amount: '1000000' });
 }
 
 /** The install and backup banners off the top of the screen, so the shots show the card. */
@@ -82,7 +82,7 @@ test('by thumb: Cashflow opens on Overview, its money flow, one card height on e
   await expect(targets).toHaveCount(4);
   await expect(targets.nth(0)).toHaveAttribute('aria-label', new RegExp(`^Household: ${money('9.000.000')}$`));
   await expect(targets.nth(1)).toHaveAttribute('aria-label', new RegExp(`^Food & beverage: ${money('5.000.000')}$`));
-  await expect(targets.nth(2)).toHaveAttribute('aria-label', new RegExp(`^Protection: ${money('1.000.000')}$`));
+  await expect(targets.nth(2)).toHaveAttribute('aria-label', new RegExp(`^Donation: ${money('1.000.000')}$`));
   await expect(targets.nth(3)).toHaveAttribute('aria-label', new RegExp(`^Not spent: ${money('7.000.000')}, 31%$`));
   await expect(flow.getByTestId('flow-band-src:' + (await sourceKeyOf(sources.nth(0))) + '|not-spent')).toHaveCount(1);
   // Names only: no figure, no share, no currency anywhere on the chart.

@@ -290,6 +290,7 @@ export function SpendingReport({
   leaveOutNotMonthly = false,
   need,
   onNeed,
+  startOnSplit = false,
 }: {
   month: string;
   categoryId?: string;
@@ -317,6 +318,8 @@ export function SpendingReport({
   /** Essential or Lifestyle, when the list is filtered to one from Income page 2. */
   need?: 'essential' | 'lifestyle';
   onNeed?: (need: 'essential' | 'lifestyle' | undefined) => void;
+  /** Open on Income's "Where … went" page, as the Budget box asks for it (`?page=split`). Read as the chart opens. */
+  startOnSplit?: boolean;
 }) {
   const { database, ws } = useApp();
   const accounts = useAccounts().data ?? [];
@@ -334,7 +337,7 @@ export function SpendingReport({
   // Which chart the card is turned to. The rows follow it, so one denominator is on screen at a time. It is held by name,
   // not position: the budget page comes and goes with the side of the ledger, and the bars must not move when it does.
   // A list filtered to Essential or Lifestyle opens on the page that filtered it.
-  const [pageName, setPageName] = useState<'ring' | 'budget' | 'trend'>(need ? 'trend' : 'ring');
+  const [pageName, setPageName] = useState<'ring' | 'budget' | 'trend'>(need || startOnSplit ? 'trend' : 'ring');
   const [guiding, setGuiding] = useState(false);
   const [picking, setPicking] = useState(false);
   // "month" is whatever period the page shows. All time is asked for as the widest possible stretch.

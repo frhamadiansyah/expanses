@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
-import { addRow, budgetTab, openAddBudget, openCapFromAdd, openCapOf, setBudget } from './budget';
+import { addRow, budgetTab, monthSoFar, openAddBudget, openCapFromAdd, openCapOf, setBudget } from './budget';
 import { openGoalForm } from './goals';
 
 test.beforeEach(({ page }) => {
@@ -118,10 +118,9 @@ test('the plan divides a typed take-home, and a bonus month is that month alone'
   await expect(page.getByTestId('income-line')).not.toContainText('Just this month');
 });
 
-test('what the month has left so far is behind ⋯', async ({ page }) => {
+test('what the month has left so far opens inside the Left to spend card', async ({ page }) => {
   await page.goto('/budget');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Month so far' }).click();
+  await monthSoFar(page);
   await expect(page.getByTestId('left-over-actual')).toContainText('0');
 });
 

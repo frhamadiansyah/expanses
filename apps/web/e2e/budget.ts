@@ -5,11 +5,13 @@ export async function budgetTab(page: Page, tab: 'Spending' | 'Plan') {
   await page.getByRole('radiogroup', { name: 'Budget view' }).getByRole('radio', { name: tab }).click();
 }
 
-/** ⋯ Month so far: what came in and went out, and what is left. */
+/** Month so far: what came in and went out, and what is left — opened inside the Left to spend card, once. */
 export async function monthSoFar(page: Page) {
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Month so far' }).click();
+  const card = page.getByTestId('left-to-spend').getByRole('button').first();
+  await expect(card).toBeVisible();
+  if ((await card.getAttribute('aria-expanded')) === 'false') await card.click();
+  await expect(page.getByTestId('month-so-far')).toBeVisible();
 }
 
 /** A category as the old picker named it ("— Groceries") or as the screens do ("Groceries"). */

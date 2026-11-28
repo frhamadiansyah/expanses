@@ -13,29 +13,31 @@ export function useSpendingGuide() {
 
 /**
  * Essential · Lifestyle · Debts & savings over a period, read as Cashflow reads its rings: events held out unless the
- * open workspace counts them. `owner` reads every workspace, as Financial health does.
+ * open workspace counts them, and a sinking fund's month as its mark (`essentialSplitIn`). `owner` reads every
+ * workspace, as Financial health does.
  */
 export function useEssentialSplit(
   range: { from: string; to: string },
   /** `leaveOutNotMonthly`: Cashflow's own month only (`not-monthly.ts`); Budget and Financial health keep them. */
-  /** `eventsApart`: Cashflow's Income page 2 takes held-out events off the income first (`essentialSplitIn`). */
-  /** `fundRows`: the Budget page's box reads the month as its caps do, each sinking fund's mark in place of its payment. */
+  /**
+   * `eventsApart`: held-out events taken off the income first (`essentialSplitIn`) — Cashflow's Income page 2 and
+   * Overview, the Budget box and Financial health all ask for it (owner, 28 Nov 2026).
+   */
   opts: {
     paidAccountId?: string;
     owner?: boolean;
     enabled?: boolean;
     leaveOutNotMonthly?: boolean;
     eventsApart?: boolean;
-    fundRows?: readonly { accountId: string; amountBaseMinor: number }[];
   } = {},
 ) {
   const { database, ws } = useApp();
   const excludeEvents = !(useOpenBook()?.countEventsInBudget ?? false);
   const read = opts.owner ? ownerScope(ws) : ws;
   return useQuery({
-    queryKey: ['essential-split', read.workspaceId, read.bookId ?? null, range.from, range.to, excludeEvents, opts.paidAccountId ?? null, opts.leaveOutNotMonthly ? 'not-monthly-out' : 'not-monthly-in', opts.eventsApart ? 'events-apart' : 'events-in', opts.fundRows ?? []],
+    queryKey: ['essential-split', read.workspaceId, read.bookId ?? null, range.from, range.to, excludeEvents, opts.paidAccountId ?? null, opts.leaveOutNotMonthly ? 'not-monthly-out' : 'not-monthly-in', opts.eventsApart ? 'events-apart' : 'events-in'],
     enabled: opts.enabled ?? true,
-    queryFn: () => essentialSplitIn(database, read, range.from, range.to, { excludeEvents, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly, eventsApart: opts.eventsApart, fundRows: opts.fundRows }),
+    queryFn: () => essentialSplitIn(database, read, range.from, range.to, { excludeEvents, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly, eventsApart: opts.eventsApart }),
   });
 }
 

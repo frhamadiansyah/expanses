@@ -79,7 +79,8 @@ export function HealthRatios({
   const choices = periodChoices(today, earliestYear);
   // Essential · Lifestyle · Debts & savings over the same period, owner-wide as the flows are, graded by the workspace's guide.
   const range = periodRange(period, today, useMonthStart());
-  const split = useEssentialSplit({ from: range.from, to: range.to }, { owner: true });
+  // Events kept out come off the take-home first, as on Cashflow and Budget (owner, 28 Nov 2026).
+  const split = useEssentialSplit({ from: range.from, to: range.to }, { owner: true, eventsApart: true });
   const card = splitCard(split.data?.split, useSpendingGuide());
 
   /*

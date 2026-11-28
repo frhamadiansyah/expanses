@@ -96,7 +96,7 @@ export interface BudgetSheet {
   /** What was spent in categories that resolve to lifestyle, signed. */
   lifestyleActualMinor: number;
   /**
-   * What was spent in categories that resolve to Debts & savings (insurance, donations, loan interest), signed. Neither
+   * What was spent in categories that resolve to Debts & savings (donations, loan interest), signed. Neither
    * essential nor lifestyle; the three add back to `spendingActualMinor`.
    */
   debtsSavingsActualMinor: number;

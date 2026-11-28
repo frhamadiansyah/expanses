@@ -1108,6 +1108,55 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
   });
 }
 
+/** What a month's sinking funds change in its category totals: per funded category, the month's mark less what the fund paid. */
+export interface FundRow {
+  accountId: string;
+  amountBaseMinor: number;
+}
+
+/**
+ * Each month's fund rows, read as `listBudgets` reads them for that month (its `setAsideMinor` less its
+ * `fundPaidMinor`, per budget): the change a budget's sinking funds make to the month's category totals — the mark counted
+ * as spent, what the fund paid not counted again. Read once for a run of months; a month with no fund in it has none.
+ */
+export async function fundRowsIn(database: Database, ws: WorkspaceContext, months: readonly string[]): Promise<Map<string, FundRow[]>> {
+  const out = new Map<string, FundRow[]>(months.map((month) => [month, []]));
+  if (months.length === 0) return out;
+  for (const month of months) assertMonth(month);
+  const rows = await database.db
+    .select({ id: budgets.id, categoryAccountId: budgets.categoryAccountId, amountMinor: budgets.amountMinor })
+    .from(budgets)
+    .where(
+      and(
+        eq(budgets.workspaceId, ws.workspaceId),
+        ...(ws.bookId ? [sql`${budgets.categoryAccountId} IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})`] : []),
+      ),
+    );
+  if (rows.length === 0) return out;
+  const amountsOf = await amountsByBudget(database, ws, rows);
+  if (![...amountsOf.values()].some((list) => list.some((amount) => amount.fund || Object.keys(amount.fundPins).length > 0))) return out;
+  const [money, monthStart] = await Promise.all([bookMoneyFor(database, ws), monthStartFor(database, ws)]);
+  const currentMonth = periodMonthOf(isoDate(), monthStart);
+  // One reader for every month: each due month's spending is read once.
+  const spent = fundSpendingReader(database, ws);
+  for (const month of months) {
+    const list = out.get(month)!;
+    for (const row of rows) {
+      let markMinor = 0;
+      let paidMinor = 0;
+      for (const amount of amountsOf.get(row.id)!) {
+        const facts = fundFactsOf(amount, { fund: amount.fund, pins: amount.fundPins }, money.currency);
+        if (!facts) continue;
+        const read = (await readBudgetFund(facts, row.categoryAccountId, month, currentMonth, spent)).month;
+        markMinor += read?.markMinor ?? 0;
+        paidMinor += read?.paidMinor ?? 0;
+      }
+      if (markMinor !== 0 || paidMinor !== 0) list.push({ accountId: row.categoryAccountId, amountBaseMinor: markMinor - paidMinor });
+    }
+  }
+  return out;
+}
+
 const sum = (figures: readonly number[]) => figures.reduce((a, b) => a + b, 0);
 
 interface UnitRow {

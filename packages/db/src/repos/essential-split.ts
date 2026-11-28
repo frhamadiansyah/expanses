@@ -1,12 +1,26 @@
-import { DEFAULT_SPENDING_GUIDE, type EssentialSplit, essentialSplit, isValidGuide, readGuide, type SpendingGuide } from '@expanses/core';
-import { and, eq } from 'drizzle-orm';
+import {
+  addMonths,
+  DEFAULT_SPENDING_GUIDE,
+  type EssentialSplit,
+  essentialSplit,
+  isoDate,
+  isValidGuide,
+  type MonthStartDay,
+  monthPeriod,
+  periodMonthOf,
+  readGuide,
+  type SpendingGuide,
+} from '@expanses/core';
+import { and, eq, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { calculatorInputs } from '../schema-health';
 import type { Unconverted } from './book-currency';
 import { resolvedCategoryNeeds } from './category-needs';
 import { healthTablesExist } from './health-tables';
-import { categoryTotalsIn, type EventTotal, eventTotalsIn } from './reports';
+import { type FundRow, fundRowsIn } from './budgets';
+import { monthStartFor } from './month-start';
+import { categoryTotalsIn, type CategoryTotalsOptions, type EventTotal, eventTotalsIn } from './reports';
 
 export interface EssentialSplitResult {
   split: EssentialSplit;
@@ -16,14 +30,43 @@ export interface EssentialSplitResult {
   events: EventTotal[];
 }
 
+/** No more months of sinking funds than this are read for one period: two years, the newest. */
+const FUND_MONTHS_MAX = 24;
+
+/**
+ * The workspace months whose sinking funds a period counts: the period's own month when it is exactly one (any month,
+ * as the Budget page reads it); otherwise each whole month inside it up to this month, the newest `FUND_MONTHS_MAX`.
+ */
+export function fundMonthsIn(from: string, to: string, monthStart: MonthStartDay, currentMonth: string): string[] {
+  const first = periodMonthOf(from, monthStart);
+  const own = monthPeriod(first, monthStart);
+  if (own.from === from && own.to === to) return [first];
+  const last = [periodMonthOf(to, monthStart), currentMonth].sort()[0]!;
+  const months: string[] = [];
+  for (let at = last; months.length < FUND_MONTHS_MAX && at >= first; at = addMonths(at, -1)) {
+    const days = monthPeriod(at, monthStart);
+    if (days.from >= from && days.to <= to) months.push(at);
+  }
+  return months.reverse();
+}
+
 /**
  * Essential · Lifestyle · Debts & savings over a period, read through exactly what Cashflow's two rings read: the
  * category totals on each side, bills in the month they came out, events held out unless the workspace counts them,
  * and the Paid with filter when one is on. No second definition of income or spending is made here.
  *
- * `eventsApart` (Cashflow's Income page 2): when events are held out, what they cost in the period is taken off the
- * income first, so a trip's money is not read as kept. The three parts share the rest. Read through the same rows the
- * rings would read with events kept in (`eventTotalsIn`). With events counted (`excludeEvents` false) nothing is taken.
+ * One way to count the month for every reader — Cashflow's Income page 2 and Overview, the Budget box, Financial health
+ * (owner, 28 Nov 2026):
+ *
+ * `eventsApart`: when events are held out, what they cost in the period is taken off the income first, so a trip's
+ * money is not read as kept. The three parts share the rest. Read through the same rows the rings would read with
+ * events kept in (`eventTotalsIn`). With events counted (`excludeEvents` false) nothing is taken.
+ *
+ * Sinking funds: a budget with a fund counts its month's mark in its category's part, not its payment and not nothing —
+ * each month's fund rows (`fundRowsIn`, what the Budget page reads), added to the spending. Where Cashflow leaves a
+ * not-monthly bill's payment out (`leaveOutNotMonthly`), the payments under a funded category are read back in first,
+ * so the fund's row replaces them exactly as on the Budget page; elsewhere a not-monthly payment stays left out. A Paid
+ * with filter reads what one account paid, and a mark is paid by no account: no fund rows then.
  */
 export async function essentialSplitIn(
   database: Database,
@@ -36,21 +79,18 @@ export async function essentialSplitIn(
     paidAccountId?: string;
     leaveOutNotMonthly?: boolean;
     eventsApart?: boolean;
-    /**
-     * Rows added to the spending as they are (the Budget page's box): each sinking fund's month — its mark counted as
-     * spent, what it paid left out (`BudgetSheetResult.fundRows`) — so the box reads the month as the caps above it do.
-     */
-    fundRows?: readonly { accountId: string; amountBaseMinor: number }[];
   },
 ): Promise<EssentialSplitResult> {
   const read = { excludeEvents: opts.excludeEvents, billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly };
   const apart = opts.eventsApart === true && opts.excludeEvents;
-  const [income, spending, needs, events] = await Promise.all([
+  const [income, spending, needs, events, funds] = await Promise.all([
     categoryTotalsIn(database, ws, 'income', from, to, read),
     categoryTotalsIn(database, ws, 'expense', from, to, read),
     resolvedCategoryNeeds(database.db, ws),
     apart ? eventTotalsIn(database, ws, from, to, { billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly }) : null,
+    opts.paidAccountId ? [] : fundRowsOver(database, ws, from, to),
   ]);
+  const extra = funds.length > 0 && opts.leaveOutNotMonthly ? await paymentsUnderFunds(database, ws, from, to, read, spending.rows, funds) : [];
   const missing = new Map<string, string>();
   for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? [])]) {
     const held = missing.get(row.currency);
@@ -59,7 +99,7 @@ export async function essentialSplitIn(
   return {
     split: essentialSplit({
       incomeMinor: income.rows.reduce((sum, row) => sum + row.amountBaseMinor, 0),
-      spending: opts.fundRows?.length ? [...spending.rows, ...opts.fundRows] : spending.rows,
+      spending: funds.length > 0 ? [...spending.rows, ...extra, ...funds] : spending.rows,
       needs,
       apartMinor: (events?.events ?? []).reduce((sum, event) => sum + event.amountMinor, 0),
     }),
@@ -67,6 +107,43 @@ export async function essentialSplitIn(
     missing: [...missing].map(([currency, onDate]) => ({ currency, onDate })),
     events: events?.events ?? [],
   };
+}
+
+/** Every fund row of the months the period counts (`fundMonthsIn`), in one list. */
+async function fundRowsOver(database: Database, ws: WorkspaceContext, from: string, to: string): Promise<FundRow[]> {
+  const monthStart = await monthStartFor(database, ws);
+  const months = fundMonthsIn(from, to, monthStart, periodMonthOf(isoDate(), monthStart));
+  return [...(await fundRowsIn(database, ws, months)).values()].flat();
+}
+
+/**
+ * The not-monthly payments Cashflow left out under each funded category (the category and everything under it): what
+ * the same read counts with them kept in, less what it counted without. A fund's row takes off what the fund paid,
+ * payment included, so the payment has to be counted first.
+ */
+async function paymentsUnderFunds(
+  database: Database,
+  ws: WorkspaceContext,
+  from: string,
+  to: string,
+  read: CategoryTotalsOptions,
+  without: readonly { accountId: string; amountBaseMinor: number }[],
+  funds: readonly FundRow[],
+): Promise<FundRow[]> {
+  const kept = await categoryTotalsIn(database, ws, 'expense', from, to, { ...read, leaveOutNotMonthly: false });
+  const parents = new Map(
+    await database.db.values<[string, string | null]>(sql`SELECT id, parent_id FROM accounts WHERE workspace_id = ${ws.workspaceId} AND kind = 'expense'`),
+  );
+  const funded = new Set(funds.map((row) => row.accountId));
+  const underFund = (id: string) => {
+    for (let at: string | null | undefined = id, steps = 0; at && steps < 32; at = parents.get(at), steps += 1) if (funded.has(at)) return true;
+    return false;
+  };
+  const counted = new Map(without.map((row) => [row.accountId, row.amountBaseMinor]));
+  return kept.rows
+    .filter((row) => underFund(row.accountId))
+    .map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor - (counted.get(row.accountId) ?? 0) }))
+    .filter((row) => row.amountBaseMinor !== 0);
 }
 
 /*

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { type GroupChild, ROW_PAD_X, ROW_PAD_Y, TAP } from '../../ui/native';
 
 const NEED_EXPLAINED =
-  'Sets the emergency fund size and the Budget split. Debts & savings is for insurance, donations and loan interest: it counts with what was kept, and the emergency fund still covers it. Left unset, it follows its parent, then the built-in mark, or is essential.';
+  'Sets the emergency fund size and the Budget split. Debts & savings is for donations and loan interest: it counts with what was kept, and the emergency fund still covers it. Left unset, it follows its parent, then the built-in mark, or is essential.';
 
 const NEED_LABELS: Record<CategoryNeed, string> = { essential: 'Essential', lifestyle: 'Lifestyle', debts_savings: 'Debts & savings' };
 
