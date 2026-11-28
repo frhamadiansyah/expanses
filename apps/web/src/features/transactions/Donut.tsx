@@ -1,4 +1,5 @@
 import { ChevronLeft } from 'lucide-react';
+import { textWidth } from '../../ui/native';
 import { type RingShape, useRingShape } from '../categories/ring-shape';
 import { namedSlices, type RingLook, ringLook, ringSweeps, spreadLabels } from './ring-geometry';
 
@@ -23,6 +24,30 @@ export interface DonutSlice {
   colour: string;
   /** The gathered rest ("N smaller categories", a category set): drawn in grey and never named against the ring. */
   grey?: boolean;
+}
+
+/** How wide a name is at the ring's 9.5-unit type, measured in the page's own font where it can be, else estimated. */
+let pen: CanvasRenderingContext2D | null | undefined;
+function nameWidth(text: string): number {
+  if (pen === undefined) {
+    try {
+      pen = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+      if (pen) pen.font = `9.5px ${getComputedStyle(document.body).fontFamily}`;
+    } catch {
+      pen = null;
+    }
+  }
+  return pen ? pen.measureText(text).width : textWidth(text, 9.5);
+}
+
+/** The name as it fits the room left: whole, cut with "…" when that leaves four letters, or not at all. */
+function fitName(label: string, space: number): string {
+  if (nameWidth(label) <= space) return label;
+  for (let keep = label.length - 1; keep >= 4; keep -= 1) {
+    const cut = `${label.slice(0, keep).trimEnd()}…`;
+    if (nameWidth(cut) <= space) return cut;
+  }
+  return '';
 }
 
 /** One slice's arc, drawn the way its shape draws it. */
@@ -129,7 +154,8 @@ export function Donut({
     .filter(({ index }) => named.has(index))
     .map(({ drawn, slice }) => {
       const [lx, ly] = point(centre, middleOf, edge + 4, drawn.mid);
-      const [tx, ty] = point(centre, middleOf, edge + 24, drawn.mid);
+      // Short enough that a name at the ring's side ("Entertainment" at nine o'clock) still fits whole.
+      const [tx, ty] = point(centre, middleOf, edge + 18, drawn.mid);
       return { slice, lx, ly, tx, ty, right: Math.cos(drawn.mid - Math.PI / 2) >= 0 };
     });
   // The share's top is 10 units over the line and the name's foot 13 under it: neither may leave the drawing.
@@ -173,13 +199,11 @@ export function Donut({
         })}
         {labels.map(({ slice, lx, ly, tx, ty, right }) => {
           const share = totalMinor > 0 ? Math.round((slice.totalMinor / totalMinor) * 100) : 0;
-          const ex = right ? tx + 6 : tx - 6;
+          const ex = right ? tx + 5 : tx - 5;
           const x = right ? ex + 3 : ex - 3;
           // The words run outwards from the ring and never back towards it: a name too long for the room left
           // is cut to fit, because moving it inwards would put it over the chart.
-          const space = right ? size - 3 - x : x - 3;
-          const fits = Math.floor(space / 5.4);
-          const name = slice.label.length <= fits ? slice.label : fits >= 5 ? `${slice.label.slice(0, fits - 1)}…` : '';
+          const name = fitName(slice.label, right ? size - 3 - x : x - 3);
           return (
             <g key={`${slice.key}-label`} data-testid="ring-label">
               <polyline points={`${lx},${ly} ${tx},${ty} ${ex},${ty}`} stroke={slice.colour} strokeWidth={1.5} fill="none" />
