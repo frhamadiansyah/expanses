@@ -1,6 +1,7 @@
 import type { PaydayPotRead } from '@expanses/db';
 import { InsetRow } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
+import { FIXED_BUDGET_LABEL, GOALS_ROW_LABEL } from '../budget/plan-names';
 
 /** "18.000.000", or "− 600.000" below nothing; a part taken off reads "− 2.100.000" (nothing taken off, "0"). */
 export const potFigure = (minor: number, currency: string, takenOff = false) =>
@@ -10,8 +11,8 @@ export const potFigure = (minor: number, currency: string, takenOff = false) =>
 const PLAN_TAB = { to: '/budget' as const, search: { tab: 'plan' as const } };
 
 /**
- * What an Automatic pot is made of (owner, 26 Nov 2026, mockup section 5): Take-home, then Debt payments, Goals and Bills
- * this period taken off it, each opening the Plan tab. `total` adds the Pot row in bold at the foot (the settings); the
+ * What an Automatic pot is made of (owner, 26 Nov 2026, mockup section 5; names 28 Nov 2026): Take-home, then Debt
+ * payments, the goals and Fixed budget — the bills due this pay period — taken off it, each opening the Plan tab. `total` adds the Pot row in bold at the foot (the settings); the
  * page's foot shows the total as its group's figure instead.
  */
 export function potMadeOfRows(pot: PaydayPotRead, currency: string, total: boolean) {
@@ -21,8 +22,8 @@ export function potMadeOfRows(pot: PaydayPotRead, currency: string, total: boole
   return [
     part('take-home', 'Take-home', pot.takeHomeMinor, pot.takeHomeFromLastPeriod ? "From last pay period's income" : undefined),
     part('debt', 'Debt payments', pot.debtMinor),
-    part('goals', 'Goals', pot.goalsMinor),
-    part('bills', 'Bills this period', pot.billsMinor),
+    part('goals', GOALS_ROW_LABEL, pot.goalsMinor),
+    part('bills', FIXED_BUDGET_LABEL, pot.billsMinor),
     ...(total
       ? [
           <InsetRow

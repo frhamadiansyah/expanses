@@ -25,7 +25,7 @@ async function spend(page: Page, what: string, category: string, amount: string)
 }
 
 const budgeted = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Budgeted', exact: true }) });
-const plan = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: /^Budgets/ }) });
+const plan = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Flexible budget', exact: true }) });
 
 /** The rows of a tree, in the order drawn, each by its name: headings and budget rows alike. */
 async function treeNames(group: Locator, prefix: string): Promise<string[]> {

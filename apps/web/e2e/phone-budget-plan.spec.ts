@@ -89,7 +89,7 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   await page.keyboard.press('Escape');
   await shot(page, 'spending-tab');
 
-  // Plan: no month, the take-home from last month's income, the four rows, and the groups.
+  // Plan: no month, the take-home from last month's income, the five rows, and the groups.
   await tab(page, 'Plan').tap();
   await expect(page.getByTestId('budget-month')).toHaveCount(0);
   await expect(page.getByTestId('budget-page')).not.toContainText('Every month');
@@ -111,7 +111,8 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   const nameFont = (id: string) => page.getByTestId(`${id}-name`).evaluate((node) => `${getComputedStyle(node).fontSize} ${getComputedStyle(node).fontWeight}`);
   expect(await nameFont('savings-School fees')).toBe(await nameFont('plan-budget-Groceries'));
   expect(await nameFont('plan-debt-Rumah Contoh')).toBe(await nameFont('plan-budget-Groceries'));
-  await expect(page.getByRole('heading', { name: /Budgets · 1/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Flexible budget', exact: true })).toBeVisible();
+  await expect(page.locator('[data-testid^="plan-budget-"][data-testid$="-name"]')).toHaveCount(1);
   // One line (owner, 27 Nov 2026, 5.2iii): the name and the figure, no last month, no unit, no mark for a month.
   await expect(page.getByTestId('plan-budget-Groceries')).not.toContainText('Last month');
   await expect(page.getByTestId('plan-budget-Groceries')).toContainText('5.000.000');

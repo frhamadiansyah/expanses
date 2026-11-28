@@ -157,7 +157,8 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(plan).toContainText('500.000');
   await expect(plan.getByTestId('budget-approx')).toBeVisible();
   await expect(plan).toHaveAttribute('aria-label', 'After school club, 250.000 a month and 1.500.000 every 6 months, about 500.000 a month');
-  await expect(page.getByTestId('caps-total')).toContainText('500.000');
+  // Flexible budget (owner, 28 Nov 2026): the budget less this month's Swimming lessons bill in its category, 250.000.
+  await expect(page.getByTestId('caps-total')).toContainText('250.000');
   await plan.scrollIntoViewIfNeeded();
   await shot(page, '6-plan');
 
