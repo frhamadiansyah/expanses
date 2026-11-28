@@ -17,15 +17,21 @@ import { TwoPersonMark } from './TwoPersonMark';
  * one thing in this file that is not negotiable by a caller.
  */
 
-/** Tokens, as the class strings that reach for them. Colours only ever arrive from `tokens.css`. */
+/**
+ * Tokens, as the class strings that reach for them. Colours only ever arrive from `tokens.css`.
+ *
+ * `alarm` and `gain` are what money means — out, owed, late, down; in, paid, up — so they are the palette's bad and good
+ * (owner, 28 Nov 2026, R2), as the charts are. A destructive action or an error is not a tone: it is drawn in the kit's
+ * own fixed red (`--ph-alarm`) wherever it is, whatever the palette.
+ */
 const TONE: Record<Tone, string> = {
   ink: 'text-[var(--ph-ink)]',
   'ink-2': 'text-[var(--ph-ink-2)]',
   'ink-3': 'text-[var(--ph-ink-3)]',
-  alarm: 'text-[var(--ph-alarm)]',
+  alarm: 'text-[var(--mean-bad)]',
   warn: 'text-[var(--ph-warn)]',
   tint: 'text-[var(--ph-tint)]',
-  gain: 'text-[var(--ph-up)]',
+  gain: 'text-[var(--mean-good)]',
 };
 
 export function toneClass(tone: Tone): string {
