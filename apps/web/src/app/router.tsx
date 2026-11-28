@@ -58,6 +58,7 @@ import { ListCheckPage, listSearch } from '../features/statement-check/ListCheck
 import { PickCardPage, sharedStatementSearch } from '../features/statement-check/PickCardPage';
 import { CategoriesPage } from '../features/categories/CategoriesPage';
 import { CategoryPage } from '../features/categories/CategoryPage';
+import { ColoursPage } from '../features/categories/ColoursPage';
 import { SetsPage } from '../features/categories/SetsPage';
 import { KitPage } from '../features/design/KitPage';
 import { MerchantsPage } from '../features/merchants/MerchantsPage';
@@ -358,8 +359,9 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/accounts/$accountId/pocket', component: AddPocketPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/accounts/$accountId/move', component: MovePage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/categories', component: CategoriesPage, validateSearch: categoriesSearch }),
-  // "sets" is a static segment, which outranks `$categoryId` however they are ordered here.
+  // "sets" and "colours" are static segments, which outrank `$categoryId` however they are ordered here.
   createRoute({ getParentRoute: () => rootRoute, path: '/categories/sets', component: SetsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/categories/colours', component: ColoursPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/categories/$categoryId', component: CategoryPage }),
   walletRoute.addChildren([
     createRoute({ getParentRoute: () => walletRoute, path: '/wallet', component: () => null }),
