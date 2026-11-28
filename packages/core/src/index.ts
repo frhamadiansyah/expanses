@@ -5,7 +5,7 @@ export { BUSINESS_CATEGORIES, type BusinessCategory } from './categories/busines
 export { eventCategoryIcon } from './categories/event-icons';
 export { isUncategorisedKey, UNCATEGORISED } from './categories/uncategorised';
 export { CARD_CASHBACK, CARD_CASHBACK_FORMER_NAMES, isCardCashbackKey } from './categories/card-cashback';
-export { CATEGORY_COLOURS, CATEGORY_ICONS, CATEGORY_PALETTE, categoryVisual, isPaletteColour, TRANSFER_VISUAL, UNKNOWN_VISUAL } from './categories/visuals';
+export { CATEGORY_COLOURS, CATEGORY_ICONS, CATEGORY_PALETTE, categoryVisual, isPaletteColour, PASSIVE_INCOME_KEY, TRANSFER_VISUAL, UNKNOWN_VISUAL } from './categories/visuals';
 export {
   CATEGORY_PALETTES,
   type CategoryPalette,
@@ -17,6 +17,7 @@ export {
   contrastRatio,
   DEFAULT_CATEGORY_PALETTE,
   DEFAULT_PALETTE_LOOK,
+  eventColours,
   isCategoryPaletteId,
   liftForDark,
   mixColours,
