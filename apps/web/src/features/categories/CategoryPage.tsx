@@ -1,4 +1,4 @@
-import { type CategoryNeed, categoryVisual, mccName, needOf, type ResolvedNeed } from '@expanses/core';
+import { type CategoryNeed, mccName, needOf, type ResolvedNeed } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Archive, CircleHelp, Info, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
@@ -8,7 +8,7 @@ import { Empty, ErrorBox } from '../../ui';
 import { type GroupChild, InsetGroup, InsetRow, PushedTitle, ROW_PAD_X, ROW_PAD_Y, SCREEN, TAP } from '../../ui/native';
 import { categoryMcc } from './category-mcc';
 import { deleteBlockedBy, mccCaption, needCaption } from './category-details';
-import { CategoryIcon, categoryKeys, categoryMark, ICONS } from './CategoryIcon';
+import { automaticVisual, CategoryIcon, categoryKeys, categoryMark, ICONS } from './CategoryIcon';
 import { ColourSheet, IconSheet, ParentSheet } from './CategoryLookSheets';
 import { MccSheet } from './MccSheet';
 import { useCategoryMccs, useCategoryUsage } from './mcc-queries';
@@ -109,8 +109,8 @@ export function CategoryPage() {
   const children = !c.parentId && !inSet ? all.filter((a) => a.parentId === c.id && a.archivedAt === null && membership[a.id] === undefined && inOpenBook(a)) : [];
 
   // What the category draws when nothing is picked for it: its default by key, or its parent's.
-  const { key, rootKey } = categoryKeys(c.id, all);
-  const automatic = categoryVisual(key, rootKey);
+  const { key, rootKey, rootId } = categoryKeys(c.id, all);
+  const automatic = automaticVisual(key, rootKey, rootId, all);
   const mark = categoryMark(c.id, all, chosen);
   const top = !c.parentId && !inSet;
   const ownColour = top ? (chosen[c.id] ?? null) : null;

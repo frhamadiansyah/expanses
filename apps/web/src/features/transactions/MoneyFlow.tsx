@@ -1,15 +1,48 @@
 import { formatMinor } from '@expanses/core';
 import { useEffect, useId, useState } from 'react';
+import { useCategoryMarkColour } from '../categories/CategoryIcon';
 import type { SplitKey } from '../essential-split/split-view';
 import type { FlowNode, OverviewFlow } from './money-flow';
 
 /*
  * The flow's colours, one per bar (owner, 26 Nov 2026): tokens in `ui/native/tokens.css`, each lifted for the dark.
- * Sources take theirs in order, the salary first; the categories down the right-hand column take theirs in order.
+ * Sources take theirs in order, the salary first. A category's bar is the category's own colour (owner, 28 Nov 2026) —
+ * its mark's, the one its icon, its ring slice and its Budget box are drawn in — so it is the same everywhere.
  */
 const SOURCE_COLOURS = ['--flow-src-1', '--flow-src-2', '--flow-src-3', '--flow-src-4', '--flow-src-5'].map((name) => `var(${name})`);
-const CATEGORY_COLOURS = ['--flow-cat-1', '--flow-cat-2', '--flow-cat-3', '--flow-cat-4', '--flow-cat-5', '--flow-cat-6', '--flow-cat-7', '--flow-cat-8'].map((name) => `var(${name})`);
 const PART_COLOURS: Record<SplitKey, string> = { essential: 'var(--flow-essential)', lifestyle: 'var(--flow-lifestyle)', debtsSavings: 'var(--flow-debts)' };
+const KIND_COLOURS: Partial<Record<FlowNode['kind'], string>> = {
+  over: 'var(--flow-over)',
+  apart: 'var(--flow-trip)',
+  notSpent: 'var(--flow-not-spent)',
+  savings: 'var(--flow-savings)',
+  investments: 'var(--flow-investments)',
+  rollover: 'var(--flow-rollover)',
+};
+
+/**
+ * Each bar's colour, by key. `colourOf` is a category's mark colour (`useCategoryMarkColour`); a category bar without an
+ * id of its own — a category set, drawn as one — is grey, as the ring draws a set, and so is Others.
+ */
+export function flowBarColours(nodes: Iterable<FlowNode>, colourOf: (categoryId: string) => string): Map<string, string> {
+  const colours = new Map<string, string>();
+  let sourceIndex = 0;
+  for (const node of nodes) {
+    colours.set(
+      node.key,
+      node.kind === 'source'
+        ? SOURCE_COLOURS[sourceIndex++ % SOURCE_COLOURS.length]!
+        : node.kind === 'part'
+          ? PART_COLOURS[node.part ?? 'essential']
+          : node.kind === 'category'
+            ? node.categoryId
+              ? colourOf(node.categoryId)
+              : 'var(--flow-others)'
+            : (KIND_COLOURS[node.kind] ?? 'var(--flow-others)'),
+    );
+  }
+  return colours;
+}
 
 /** A bar once it has been placed: where it is, and how far down each side the bands have reached. */
 interface Placed {
@@ -104,12 +137,15 @@ export function FlowChart({
   currency,
   width,
   height,
+  colourOf,
   onCategory,
 }: {
   flow: OverviewFlow;
   currency: string;
   width: number;
   height: number;
+  /** A category's colour: its mark's (`useCategoryMarkColour`), so its bar matches its icon and its ring slice. */
+  colourOf?: (categoryId: string) => string;
   /**
    * A tap on a category's bar, name or band, on either side. Others, Savings, Investments, Not spent, Rollover and the
    * events are nobody's category: they open nothing.
@@ -155,31 +191,11 @@ export function FlowChart({
     });
     return scale;
   });
-  let sourceIndex = 0;
-  let categoryIndex = 0;
-  for (const p of placed.values()) {
-    const node = p.node;
-    p.colour =
-      node.kind === 'source'
-        ? SOURCE_COLOURS[sourceIndex++ % SOURCE_COLOURS.length]!
-        : node.kind === 'over'
-          ? 'var(--flow-over)'
-          : node.kind === 'part'
-            ? PART_COLOURS[node.part ?? 'essential']
-            : node.kind === 'apart'
-              ? 'var(--flow-trip)'
-              : node.kind === 'category'
-                ? CATEGORY_COLOURS[categoryIndex++ % CATEGORY_COLOURS.length]!
-                : node.kind === 'notSpent'
-                  ? 'var(--flow-not-spent)'
-                  : node.kind === 'savings'
-                    ? 'var(--flow-savings)'
-                    : node.kind === 'investments'
-                      ? 'var(--flow-investments)'
-                      : node.kind === 'rollover'
-                        ? 'var(--flow-rollover)'
-                        : 'var(--flow-others)';
-  }
+  const colours = flowBarColours(
+    [...placed.values()].map((p) => p.node),
+    colourOf ?? (() => 'var(--flow-others)'),
+  );
+  for (const p of placed.values()) p.colour = colours.get(p.node.key)!;
 
   // The bands, laid down each side of a bar in the order the flow gives them: top down, so none crosses another needlessly.
   const bands = flow.links.flatMap((link, index) => {
@@ -374,11 +390,12 @@ function useShownSize(element: HTMLElement | null): { width: number; height: num
 export function OverviewFlowPage({ flow, currency, onCategory }: { flow: OverviewFlow | null; currency: string; onCategory?: (categoryId: string) => void }) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const size = useShownSize(frame);
+  const colourOf = useCategoryMarkColour();
   return (
     // The card around it answers Enter and Space by folding its list; a bar's own keys stay the bar's.
     <div className="flex aspect-[400/290] w-full flex-col" data-testid="overview-flow" onKeyDown={(event) => event.stopPropagation()}>
       <div ref={setFrame} className="min-h-0 flex-1 overflow-hidden">
-        {flow && size && <FlowChart flow={flow} currency={currency} width={size.width} height={size.height} onCategory={onCategory} />}
+        {flow && size && <FlowChart flow={flow} currency={currency} width={size.width} height={size.height} colourOf={colourOf} onCategory={onCategory} />}
       </div>
     </div>
   );

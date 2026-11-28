@@ -7,6 +7,20 @@ export { isUncategorisedKey, UNCATEGORISED } from './categories/uncategorised';
 export { CARD_CASHBACK, CARD_CASHBACK_FORMER_NAMES, isCardCashbackKey } from './categories/card-cashback';
 export { CATEGORY_COLOURS, CATEGORY_ICONS, CATEGORY_PALETTE, categoryVisual, isPaletteColour, TRANSFER_VISUAL, UNKNOWN_VISUAL } from './categories/visuals';
 export {
+  CATEGORY_PALETTES,
+  type CategoryPalette,
+  type CategoryPaletteId,
+  categoryPalette,
+  DEFAULT_CATEGORY_PALETTE,
+  DEFAULT_PALETTE_LOOK,
+  isCategoryPaletteId,
+  liftForDark,
+  PALETTE_KEY_ORDER,
+  paletteColourFor,
+  paletteColours,
+  type PaletteLook,
+} from './categories/palettes';
+export {
   capturedCategory,
   type CategoryOption,
   type DayRow,
