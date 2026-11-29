@@ -321,10 +321,10 @@ function SectionTitle({
       <h1
         title={oneLine ? title : undefined}
         className={cx(
-          // Semibold, the weight Cashflow's title has always carried: a page's name is not a figure, and the
-          // screen whose title people see most should not be the only one that draws it this way.
-          'font-semibold tracking-tight text-[var(--ph-ink)] md:text-[24px] md:leading-[30px]',
-          steps ? 'text-[22px] leading-[36px]' : 'text-[30px] leading-[36px]',
+          // Apple's large title, 34 bold (owner, 28 Nov 2026, 5b); a long name a size down, on the same line height so
+          // the page below it does not move. The wide screen keeps its 24 semibold.
+          'tracking-tight text-[var(--ph-ink)] md:text-[24px] md:leading-[30px] md:font-semibold',
+          steps ? 'text-[24px] leading-[41px] font-bold' : 'text-large-title',
           oneLine && 'truncate',
         )}
       >
@@ -509,8 +509,8 @@ export function PushedTitle({
                 <ChevronLeft size={22} aria-hidden />
               </CornerButton>
             </div>
-            {/* A name that does not fit steps down to an ellipsis rather than wrapping: the bar is one line tall. */}
-            <h1 className="min-w-0 truncate text-center text-[22px] font-semibold leading-[28px] tracking-tight text-[var(--ph-ink)]">{title}</h1>
+            {/* Apple's bar title, 17 semibold (5b). A name that does not fit ends in an ellipsis rather than wrapping: the bar is one line tall. */}
+            <h1 className="min-w-0 truncate text-center text-title text-[var(--ph-ink)]">{title}</h1>
             <div className="flex flex-1 items-center justify-end gap-[8px]">
               {plan.inline.map((action) =>
                 action.menu ? (
