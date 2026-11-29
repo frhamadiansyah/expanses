@@ -46,7 +46,7 @@ function FeeWaivedButton({ page, item }: { page: CardPage; item: SpendBonusItem 
     return (
       <InsetGroup>
         <TextLine>
-          <span data-testid="fee-waived-status" className="font-medium text-[var(--ph-up)]">
+          <span data-testid="fee-waived-status" className="font-medium text-[var(--mean-good)]">
             {waived}
           </span>
         </TextLine>

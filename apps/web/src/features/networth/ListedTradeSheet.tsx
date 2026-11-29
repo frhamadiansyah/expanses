@@ -220,7 +220,7 @@ export function ListedTradeSheet({
             bold
             testId="trade-total"
             value={formatMinor(totalMinor, 'IDR')}
-            valueClass={kind === 'buy' ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-tint)]'}
+            valueClass={kind === 'buy' ? 'text-[var(--mean-bad)]' : 'text-[var(--ph-tint)]'}
           />
           {sold ? (
             <FigureRow
@@ -228,7 +228,7 @@ export function ListedTradeSheet({
               testId="trade-gain"
               info={sold.average !== null ? `Bought at avg ${priceText(Math.round(sold.average / 1_000_000))}` : undefined}
               value={signed(gainMinor)}
-              valueClass={gainMinor < 0 ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-up)]'}
+              valueClass={gainMinor < 0 ? 'text-[var(--mean-bad)]' : 'text-[var(--mean-good)]'}
             />
           ) : null}
         </InsetGroup>

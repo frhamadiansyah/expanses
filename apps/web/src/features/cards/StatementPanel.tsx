@@ -42,7 +42,7 @@ export interface StatementPoints {
  */
 function PaidTick({ open = false }: { open?: boolean }) {
   return (
-    <span aria-hidden className={cx('flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[var(--ph-up)] text-white', open && 'shadow-[0_0_0_4px_var(--ph-up-ring)]')}>
+    <span aria-hidden className={cx('flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[var(--mean-good)] text-white', open && 'shadow-[0_0_0_4px_var(--mean-good-ring)]')}>
       <Check size={11} strokeWidth={3.5} aria-hidden />
     </span>
   );
@@ -294,7 +294,7 @@ export function StatementPanel({
   /** A line's amount, signed the way a statement prints it: money back is green and has a minus; a paid charge is grey. */
   const amount = (line: StatementLine, done = false) => (
     <>
-      <span className={cx('tabular block whitespace-nowrap', line.owedMinor < 0 && 'text-[var(--ph-up)]', done && 'text-[var(--ph-ink-3)]', line.convertedTo && 'line-through')}>
+      <span className={cx('tabular block whitespace-nowrap', line.owedMinor < 0 && 'text-[var(--mean-good)]', done && 'text-[var(--ph-ink-3)]', line.convertedTo && 'line-through')}>
         {line.owedMinor < 0 ? `−${money(-line.owedMinor)}` : money(line.owedMinor)}
       </span>
       {line.originalCurrency && line.originalAmountMinor !== null && (
@@ -362,7 +362,7 @@ export function StatementPanel({
         {...(partPaid(line) ? { 'data-testid': 'statement-part-paid' } : {})}
         className={cx(
           'flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[var(--ph-ink-3)] text-transparent peer-checked:border-[var(--ph-ink)] peer-checked:bg-none peer-checked:text-[var(--ph-ink)] peer-disabled:opacity-60',
-          partPaid(line) && 'border-[var(--ph-up)] bg-[linear-gradient(90deg,var(--ph-up)_50%,transparent_50%)]',
+          partPaid(line) && 'border-[var(--mean-good)] bg-[linear-gradient(90deg,var(--mean-good)_50%,transparent_50%)]',
         )}
       >
         <Check size={11} strokeWidth={3.5} aria-hidden />
@@ -410,7 +410,7 @@ export function StatementPanel({
     // How a paid line was paid is in its ✓'s bubble; one paid in part (its half-filled ring) says what is left to pay,
     // first, so a phone's narrow row never cuts it off.
     const covered = cover.get(line.key);
-    if (covered && !covered.whole && covered.coveredMinor > 0) out.unshift(<span data-testid="statement-left" className="text-[var(--ph-warn-ink)]">{money(covered.leftMinor)} left</span>);
+    if (covered && !covered.whole && covered.coveredMinor > 0) out.unshift(<span data-testid="statement-left" className="text-[var(--mean-warn-ink)]">{money(covered.leftMinor)} left</span>);
     // A payment made for chosen purchases says so, so a batch can be told from a bill payment.
     if (line.settles > 0) out.push(`for ${line.settles} purchase${line.settles === 1 ? '' : 's'}`);
     else if (line.paysPartOf) out.push('for part of a purchase');
@@ -517,7 +517,7 @@ export function StatementPanel({
                 {amount(line, done(line))}
                 {/* Under the amount, not at the end of the grey line, where they were the first thing cut. */}
                 {earned && (
-                  <span className={'tabular mt-[2px] block text-[12.5px] leading-[16px] whitespace-nowrap text-[var(--ph-up)]'} data-testid="statement-points">
+                  <span className={'tabular mt-[2px] block text-[12.5px] leading-[16px] whitespace-nowrap text-[var(--mean-good)]'} data-testid="statement-points">
                     {earned}
                   </span>
                 )}
@@ -586,7 +586,7 @@ export function StatementPanel({
                 </span>
               </td>
               {points && (
-                <td className="tabular px-[8px] text-right align-middle text-[12.5px] whitespace-nowrap text-[var(--ph-up)]" data-testid="statement-points">
+                <td className="tabular px-[8px] text-right align-middle text-[12.5px] whitespace-nowrap text-[var(--mean-good)]" data-testid="statement-points">
                   {pointsOf(line)}
                 </td>
               )}
@@ -713,7 +713,7 @@ export function StatementPanel({
         key={line.key}
         testId="statement-paid-entry"
         icon={entry.refund ? <RotateCcw size={15} strokeWidth={2.5} aria-hidden /> : <ArrowDown size={15} strokeWidth={2.5} aria-hidden />}
-        iconColour={entry.refund ? 'var(--ph-up)' : 'var(--ph-dot)'}
+        iconColour={entry.refund ? 'var(--mean-good)' : 'var(--ph-dot)'}
         title={line.description}
         subtitle={subtitle}
         value={entry.refund ? `−${money(entry.countedMinor)}` : money(entry.countedMinor)}

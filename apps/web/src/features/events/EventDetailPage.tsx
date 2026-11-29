@@ -396,7 +396,7 @@ function LocalEventPage() {
                       any of these lines. Named here rather than clamped away, and named in full on the plan screen. */}
                   {totals!.moneyBackMinor > 0 && (
                     <Figure label="Money back">
-                      <Money minor={totals!.moneyBackMinor} currency={ws.baseCurrency} className="text-emerald-700" />
+                      <Money minor={totals!.moneyBackMinor} currency={ws.baseCurrency} className="text-[var(--mean-good)]" />
                     </Figure>
                   )}
                   {/*
@@ -417,12 +417,12 @@ function LocalEventPage() {
                    */}
                   {totals!.netBackMinor > 0 && (
                     <Figure label={BACK_WORDS.event}>
-                      <Money minor={totals!.netBackMinor} currency={ws.baseCurrency} className="text-emerald-700" />
+                      <Money minor={totals!.netBackMinor} currency={ws.baseCurrency} className="text-[var(--mean-good)]" />
                     </Figure>
                   )}
                   {totals!.planNetBackMinor > 0 && totals!.planNetBackMinor !== totals!.netBackMinor && (
                     <Figure label={BACK_WORDS.plan}>
-                      <Money minor={totals!.planNetBackMinor} currency={ws.baseCurrency} className="text-emerald-700" />
+                      <Money minor={totals!.planNetBackMinor} currency={ws.baseCurrency} className="text-[var(--mean-good)]" />
                     </Figure>
                   )}
                 </dl>

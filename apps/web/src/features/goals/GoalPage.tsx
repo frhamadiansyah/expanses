@@ -189,9 +189,9 @@ export function GoalPage({ goalId }: { goalId: string }) {
   // What the Kept in account is missing of what is reserved there: red after the saved part, out of To go.
   const missingShare = card.targetMinor > 0 ? Math.min(1 - paidShare - savedShare, card.missingMinor / card.targetMinor) : 0;
   const toGoMinor = card.targetMinor > 0 ? Math.max(0, card.targetMinor - card.paidMinor - card.currentMinor - card.missingMinor) : 0;
-  const missingSegment = missingShare > 0 ? [{ share: missingShare, colour: 'var(--ph-alarm)' }] : [];
+  const missingSegment = missingShare > 0 ? [{ share: missingShare, colour: 'var(--mean-bad)' }] : [];
   const missingKeys = card.missingLines.map((line) => (
-    <KeyItem key={`missing-${line.accountId}`} colour="var(--ph-alarm)" label={notInYet(line.accountName)} minor={line.missingMinor} currency={currency} testId="goal-missing" />
+    <KeyItem key={`missing-${line.accountId}`} colour="var(--mean-bad)" label={notInYet(line.accountName)} minor={line.missingMinor} currency={currency} testId="goal-missing" />
   ));
   // A Monthly kept in an account: its figure stands where the months left would, "2.300.000 a month" (mockup §14).
   const keptIn = goalDue?.active && goalDue.keptInAccountId ? goalDue : null;
@@ -210,7 +210,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
         ? 'color-mix(in srgb, var(--ph-ink-3) 35%, transparent)'
         : key === 'me'
           ? warn
-            ? 'var(--ph-warn)'
+            ? 'var(--mean-warn)'
             : GOAL_COLOUR
           : memberShade(memberPlace.get(key) ?? 0);
   const segments = shared ? heroSegments(card.paidMinor, groups, card.targetMinor).filter((segment) => segment.minor > 0) : [];
@@ -286,7 +286,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
       <Panel wide className="space-y-3" testId="goal-card">
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 truncate text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">{card.name}</p>
-          <span data-testid="goal-status" className={'shrink-0 text-[13px] leading-[18px] font-medium ' + (warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-up-ink)]')}>
+          <span data-testid="goal-status" className={'shrink-0 text-[13px] leading-[18px] font-medium ' + (warn ? 'text-[var(--mean-warn)]' : 'text-[var(--mean-good-ink)]')}>
             {card.statusLabel}
           </span>
         </div>
@@ -315,7 +315,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
               : card.targetMinor > 0
               ? [
                   { share: paidShare, colour: 'var(--ph-ink-3)' },
-                  { share: savedShare, colour: warn ? 'var(--ph-warn)' : GOAL_COLOUR },
+                  { share: savedShare, colour: warn ? 'var(--mean-warn)' : GOAL_COLOUR },
                   ...missingSegment,
                 ]
               : undefined
@@ -325,7 +325,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
           {shared &&
             segments.map((segment) => <KeyItem key={segment.key} colour={colourOf(segment.key)} label={segment.label} minor={segment.minor} currency={currency} testId={`goal-seg-${segment.key}`} />)}
           {!shared && card.paidMinor > 0 && <KeyItem colour="var(--ph-ink-3)" label="Paid" minor={card.paidMinor} currency={currency} testId="goal-paid" />}
-          {!shared && <KeyItem colour={warn ? 'var(--ph-warn)' : GOAL_COLOUR} label="Saved" minor={card.currentMinor} currency={currency} testId="goal-saved" />}
+          {!shared && <KeyItem colour={warn ? 'var(--mean-warn)' : GOAL_COLOUR} label="Saved" minor={card.currentMinor} currency={currency} testId="goal-saved" />}
           {missingKeys}
           {!shared && toGoMinor > 0 && <KeyItem colour="color-mix(in srgb, var(--ph-ink-3) 35%, transparent)" label="To go" minor={toGoMinor} currency={currency} testId="goal-togo" />}
         </ul>

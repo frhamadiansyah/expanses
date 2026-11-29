@@ -48,7 +48,7 @@ export function UseBar({
       ) : (
         <span
           className="block h-full rounded-full"
-          style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%`, background: colour ?? (over ? 'var(--ph-warn)' : 'var(--ph-up)') }}
+          style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%`, background: colour ?? (over ? 'var(--mean-warn)' : 'var(--mean-good)') }}
           data-testid="use-bar-fill"
         />
       )}

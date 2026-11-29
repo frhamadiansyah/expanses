@@ -198,7 +198,7 @@ test('the account lists budgets\' and bills\' funds together, a short one with i
   await expect(car.getByTestId('fund-bar-saved')).toBeVisible();
   await expect(page.getByText(/Short by/)).toHaveCount(0);
   const red = await car.getByTestId('fund-bar-missing').evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(red).toMatch(/^rgb\(198, 48, 31\)$/);
+  expect(red).toMatch(/^rgb\(255, 59, 48\)$/);
   await car.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 120));
   await shot(page, '9-account-funds');

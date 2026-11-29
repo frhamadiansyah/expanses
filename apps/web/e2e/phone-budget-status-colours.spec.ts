@@ -48,8 +48,8 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
   await setBudget(page, 'Groceries', '2000000');
   await page.reload();
   await expect(page.getByTestId('left-to-spend')).toBeVisible();
-  const red = await token(page, '--ph-alarm');
-  const green = await token(page, '--ph-up');
+  const red = await token(page, '--mean-bad');
+  const green = await token(page, '--mean-good');
 
   // Transportation is over: the triangle, the "−" and "…% of …" say so; the ring is full in Transportation's colour.
   const box = page.getByTestId('budget-box-Transportation');
@@ -78,8 +78,8 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
 
   // Night: the same rule in the dark lifts.
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(() => token(page, '--ph-alarm')).not.toBe(red);
-  const redAtNight = await token(page, '--ph-alarm');
+  await expect.poll(() => token(page, '--mean-bad')).not.toBe(red);
+  const redAtNight = await token(page, '--mean-bad');
   expect(await strokeOf(ring)).not.toBe(redAtNight);
   expect(await strokeOf(ring)).toBe(await fillOf(over));
   await page.emulateMedia({ colorScheme: 'light' });

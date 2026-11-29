@@ -44,15 +44,15 @@ export function RepeatingHero({ needs, currency }: { needs: RepeatingNeeds; curr
       <span aria-hidden className="flex w-full gap-[2px] overflow-hidden rounded-full bg-[var(--ph-track)]" style={{ height: 8 }}>
         {totalMinor > 0 && (
           <>
-            <span className="block h-full" style={{ width: `${(fundedMinor / totalMinor) * 100}%`, background: 'var(--ph-up)' }} />
-            <span className="block h-full" style={{ width: `${(unfundedMinor / totalMinor) * 100}%`, background: 'var(--ph-warn)' }} />
+            <span className="block h-full" style={{ width: `${(fundedMinor / totalMinor) * 100}%`, background: 'var(--mean-good)' }} />
+            <span className="block h-full" style={{ width: `${(unfundedMinor / totalMinor) * 100}%`, background: 'var(--mean-warn)' }} />
           </>
         )}
       </span>
       <ul className="flex min-h-[78px] flex-col text-[12.5px] leading-[26px] text-[var(--ph-ink-3)]" data-testid="repeating-legend">
         {/* Both parts always named, at Rp 0 when there is none (owner, 25 Nov 2026), so the box never looks empty. */}
-        <KeyItem colour="var(--ph-up)" label="Reserved" minor={fundedMinor} currency={currency} />
-        <KeyItem colour="var(--ph-warn)" label="Not reserved" minor={unfundedMinor} currency={currency} />
+        <KeyItem colour="var(--mean-good)" label="Reserved" minor={fundedMinor} currency={currency} />
+        <KeyItem colour="var(--mean-warn)" label="Not reserved" minor={unfundedMinor} currency={currency} />
       </ul>
     </Panel>
   );

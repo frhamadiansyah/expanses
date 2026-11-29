@@ -28,7 +28,7 @@ export function ProgressRing({
       aria-label={label ?? (reached ? 'Reached' : `${pct}% of the way`)}
       data-testid={testId}
       className="relative block shrink-0 rounded-full"
-      style={{ width: size, height: size, background: `conic-gradient(var(--ph-up) 0 ${pct}%, var(--ph-track) ${pct}% 100%)` }}
+      style={{ width: size, height: size, background: `conic-gradient(var(--mean-good) 0 ${pct}%, var(--ph-track) ${pct}% 100%)` }}
     >
       <span className={`absolute flex items-center justify-center rounded-full bg-[var(--ph-surface)] font-semibold text-[var(--ph-ink)] ${text}`} style={{ inset: inner }}>
         {reached ? '✓' : `${pct}%`}

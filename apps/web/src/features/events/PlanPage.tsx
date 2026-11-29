@@ -68,7 +68,7 @@ function PlanItemRow({
           aria-hidden
           className={cx(
             'flex h-7 w-7 items-center justify-center rounded-full',
-            done ? 'bg-[var(--ph-up-panel)] text-[var(--ph-up)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
+            done ? 'bg-[var(--mean-good-panel)] text-[var(--mean-good)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
           )}
         >
           {done && <Check size={15} strokeWidth={3} />}
@@ -175,7 +175,7 @@ export function PlanHeroBody({
                   cy="50"
                   r="45"
                   fill="none"
-                  stroke="var(--ph-up)"
+                  stroke="var(--mean-good)"
                   strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray={circumference}

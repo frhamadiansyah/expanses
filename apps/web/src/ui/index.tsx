@@ -93,7 +93,7 @@ export function Card({ children, className, id }: { children: ReactNode; classNa
 }
 
 export function Money({ minor, currency, className, tone }: { minor: number; currency: string; className?: string; tone?: 'auto' | 'none' }) {
-  const color = tone === 'auto' ? (minor < 0 ? 'text-[var(--ph-alarm)]' : minor > 0 ? 'text-[var(--ph-up)]' : '') : '';
+  const color = tone === 'auto' ? (minor < 0 ? 'text-[var(--mean-bad)]' : minor > 0 ? 'text-[var(--mean-good)]' : '') : '';
   return <span className={cx('tabular whitespace-nowrap', color, className)}>{formatMinor(minor, currency)}</span>;
 }
 

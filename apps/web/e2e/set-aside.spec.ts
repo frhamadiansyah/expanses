@@ -72,7 +72,7 @@ test('the laptop: pick a goal, say it is borrowing, and the goal and the account
   await expect(page.getByText(/^Rp.37\.500\.000$/).first()).toBeVisible();
   const free = page.getByText(/^-Rp.1\.800\.000$/);
   await expect(free).toBeVisible();
-  await expect(free.locator('..')).toHaveClass(/ph-alarm/);
+  await expect(free.locator('..')).toHaveClass(/mean-bad/);
   // The shortfall sits on the goal that lent, not on Umrah below it.
   await expect(page.getByRole('link', { name: /^Emergency fund.*Short by Rp.1\.800\.000.*30\.000\.000/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Umrah 2027.*Covered.*7\.500\.000/ })).toBeVisible();
@@ -165,7 +165,7 @@ test('an account that promised more than it holds shows it on its page, and Net 
   // 21.000.000 held − 37.500.000 promised, signed and in alarm.
   const free = page.getByText(/^-Rp.16\.500\.000$/);
   await expect(free).toBeVisible();
-  await expect(free.locator('..')).toHaveClass(/ph-alarm/);
+  await expect(free.locator('..')).toHaveClass(/mean-bad/);
   // Umrah borrowed 16.500.000 but can be short no more than its own 7.500.000; the other 9.000.000 is the fund's.
   // (Capping each goal at the balance on its own would leave Umrah's 7.500.000 covered.)
   await expect(page.getByRole('link', { name: /^Umrah 2027.*Short by Rp.7\.500\.000/ })).toBeVisible();

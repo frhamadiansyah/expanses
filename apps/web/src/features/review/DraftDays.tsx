@@ -152,8 +152,8 @@ function DraftFace({
       <span
         className={cx(
           'tabular shrink-0 text-sm font-semibold whitespace-nowrap',
-          draft.kind === 'expense' && 'text-red-700',
-          draft.kind === 'income' && 'text-emerald-700',
+          draft.kind === 'expense' && 'text-[var(--mean-bad)]',
+          draft.kind === 'income' && 'text-[var(--mean-good)]',
         )}
       >
         {formatMinor(Math.abs(draft.amountMinor), draft.currency)}

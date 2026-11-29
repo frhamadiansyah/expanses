@@ -73,7 +73,7 @@ test('a refund typed with a minus nets the category it went back under: the car 
   for (const key of ['−', ...'500000', '+', ...'50000']) await keypad.getByRole('button', { name: key, exact: true }).click();
   await keypad.getByRole('button', { name: 'DONE' }).click();
   await expect(form.getByRole('button', { name: 'Amount', exact: true })).toHaveText('−450.000');
-  await expect(form.getByRole('button', { name: 'Amount', exact: true })).toHaveCSS('color', 'rgb(36, 138, 61)');
+  await expect(form.getByRole('button', { name: 'Amount', exact: true })).toHaveCSS('color', 'rgb(52, 199, 89)');
   // Money back goes into the card it was paid with.
   await form.getByRole('button', { name: /^Into/ }).click();
   await choosePayment(page, 'Travel Card', 'Into');

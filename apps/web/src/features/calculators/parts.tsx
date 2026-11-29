@@ -55,7 +55,7 @@ export function Answer({
         <Figure
           caption="Save each month"
           minor={answer.monthlyMinor}
-          note={answer.covered ? <p className="text-[12.5px] leading-[16px] text-[var(--ph-up)]">What is held already covers it.</p> : undefined}
+          note={answer.covered ? <p className="text-[12.5px] leading-[16px] text-[var(--mean-good)]">What is held already covers it.</p> : undefined}
         />
       </div>
     </Panel>

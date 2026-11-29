@@ -136,7 +136,7 @@ export function needsBoxRows(rows: readonly NeedsPlanRow[]): NeedsBoxRow[] {
     plannedMinor: row.plannedMinor,
     warn: row.warn,
     fill: row.fill * 100,
-    colour: row.warn ? 'var(--ph-warn)' : SPLIT_COLOURS[row.key],
+    colour: row.warn ? 'var(--mean-warn)' : SPLIT_COLOURS[row.key],
   }));
 }
 

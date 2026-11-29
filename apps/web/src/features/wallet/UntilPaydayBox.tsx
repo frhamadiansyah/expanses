@@ -61,7 +61,7 @@ export function PaydayHero({ view }: { view: UntilPaydayView }) {
       <p className="text-[12px] leading-[16px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase" data-testid="payday-days-left">
         {daysLeftLine(view.daysLeft)}
       </p>
-      <p className={cx('tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', view.leftMinor < 0 && 'text-[var(--ph-alarm)]')} data-testid="payday-left">
+      <p className={cx('tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', view.leftMinor < 0 && 'text-[var(--mean-bad)]')} data-testid="payday-left">
         {heroFigure(view.leftMinor, view.currency).text}
       </p>
       <p className="text-[14px] leading-[19px] text-[var(--ph-ink-2)]" data-testid="payday-daily">

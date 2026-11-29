@@ -40,7 +40,7 @@ function SharedPlanRow({ item, currency, onOpen }: { item: SharedPlanItem; curre
         aria-hidden
         className={cx(
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
-          item.done ? 'bg-[var(--ph-up-panel)] text-[var(--ph-up)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
+          item.done ? 'bg-[var(--mean-good-panel)] text-[var(--mean-good)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
         )}
       >
         {item.done && <Check size={15} strokeWidth={3} />}

@@ -190,6 +190,14 @@
   --mean-good-ink: var(--ph-up);
   --mean-warn-ink: var(--ph-warn);
   --mean-bad-ink: var(--ph-alarm);
+  /*
+   * What money means — paid, owed, late, ahead — outside the charts too (owner, 28 Nov 2026, R2): a pill or a circle
+   * on a pale wash of the meaning colour. A destructive action or an error keeps the kit's fixed red, `--ph-alarm`.
+   */
+  --mean-good-panel: color-mix(in srgb, var(--mean-good) 15%, var(--ph-surface));
+  --mean-warn-panel: color-mix(in srgb, var(--mean-warn) 15%, var(--ph-surface));
+  --mean-bad-panel: color-mix(in srgb, var(--mean-bad) 13%, var(--ph-surface));
+  --mean-good-ring: color-mix(in srgb, var(--mean-good) 25%, transparent);
   /* Budget › Plan's Debt payments: a quiet grey whatever the palette. */
   --chart-debt-payments: #8e8e93;
 
@@ -281,6 +289,10 @@
     --ph-bubble-alarm: #ff6961;
     --ph-bubble-shadow: 0 8px 24px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.12);
     --ph-up-ring: rgb(48 209 88 / 0.3);
+    --mean-good-panel: color-mix(in srgb, var(--mean-good) 24%, var(--ph-surface));
+    --mean-warn-panel: color-mix(in srgb, var(--mean-warn) 24%, var(--ph-surface));
+    --mean-bad-panel: color-mix(in srgb, var(--mean-bad) 24%, var(--ph-surface));
+    --mean-good-ring: color-mix(in srgb, var(--mean-good) 32%, transparent);
     --ph-day-ahead: #2c2c2e;
 
     /* The owner rings as iOS lifts the same hues for a dark ground. */

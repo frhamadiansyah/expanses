@@ -551,7 +551,8 @@ function ResultPage({
   const half = halfRepaidText(result.halfMonth);
   const interestShare = interestOfLoan(result);
   const PART_COLOUR = { down: GREY, costs: 'var(--ph-ink-2)', loan: BLUE, interest: ORANGE } as const;
-  const bandColour = share?.band === 'comfortable' ? 'up' : share?.band === 'stretched' ? 'warn' : 'alarm';
+  // How heavy the payment is, in the palette's good, watch and bad (owner, 28 Nov 2026, R2).
+  const bandColour = share?.band === 'comfortable' ? 'good' : share?.band === 'stretched' ? 'warn' : 'bad';
 
   return (
     <div className={SCREEN}>
@@ -664,13 +665,13 @@ function ResultPage({
                 <span className="text-[15px] text-[var(--ph-ink)]">Share of income</span>
                 <span
                   className="rounded-[5px] px-[6px] py-[1px] text-[11.5px] font-semibold"
-                  style={{ background: `var(--ph-${bandColour}-panel)`, color: `var(--ph-${bandColour}-ink)` }}
+                  style={{ background: `var(--mean-${bandColour}-panel)`, color: `var(--mean-${bandColour}-ink)` }}
                 >
                   {share.tag}
                 </span>
               </div>
               <div className="mt-[5px] h-[5px] overflow-hidden rounded-full bg-[var(--ph-track)]">
-                <i className="block h-full rounded-full" style={{ width: `${share.widthPercent}%`, background: `var(--ph-${bandColour})` }} />
+                <i className="block h-full rounded-full" style={{ width: `${share.widthPercent}%`, background: `var(--mean-${bandColour})` }} />
               </div>
               <p className="mt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{share.note}</p>
             </div>
