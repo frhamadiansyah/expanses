@@ -116,7 +116,7 @@ function MenuLine({ action }: { action: CornerAction }) {
       ) : null}
       <span className="flex-1">
         <span className="block">{action.label}</span>
-        {action.detail && <span className="block max-w-[240px] text-[12.5px] leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{action.detail}</span>}
+        {action.detail && <span className="block max-w-[240px] text-footnote leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{action.detail}</span>}
       </span>
       {/* The tick of a choice in force, trailing, as a native menu ticks the one of several that is on. */}
       {action.checked !== undefined && <Check size={16} aria-hidden className={cx('shrink-0', action.checked ? 'text-[var(--ph-ink)]' : 'invisible')} />}
@@ -185,7 +185,7 @@ export function CornerMenu({
           >
             {actions.map((action) => {
               const item = cx(
-                'ph-focus-inset flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-sm whitespace-nowrap',
+                'ph-focus-inset flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-subheadline whitespace-nowrap',
                 action.disabled ? 'text-[var(--ph-ink-3)]' : action.destructive ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink)]',
               );
               // An action that is a journey stays a link behind the `…` too, for the same reason it does in the corner.
@@ -243,7 +243,7 @@ export function LargeTitle(props: Parameters<typeof SectionTitle>[0]) {
   return (
     <>
       <PushedTitle title={title} back={back} onBack={onBack} backTo={backTo} backParams={backParams} backSearch={backSearch} actions={actions} max={max} />
-      {subtitle && <p className="-mt-[6px] mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">{subtitle}</p>}
+      {subtitle && <p className="-mt-[6px] mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">{subtitle}</p>}
     </>
   );
 }
@@ -330,7 +330,7 @@ function SectionTitle({
       >
         {title}
       </h1>
-      {!copy && subtitle && <p className="mt-[2px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">{subtitle}</p>}
+      {!copy && subtitle && <p className="mt-[2px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">{subtitle}</p>}
     </>
   );
   const corners = (plan.inline.length > 0 || plan.overflow.length > 0) && (

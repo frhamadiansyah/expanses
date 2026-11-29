@@ -7,7 +7,7 @@ import { cx } from '../../ui';
 import { ICONS } from './CategoryIcon';
 import { searchIcons } from './icon-sections';
 
-const SHELF_HEADING = 'mb-1.5 px-4 text-[12px] leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase';
+const SHELF_HEADING = 'mb-1.5 px-4 text-caption leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase';
 const SHELF = 'rounded-[11px] bg-[var(--ph-surface)] p-2';
 const CELL = 'ph-focus-inset mx-auto flex h-11 w-11 items-center justify-center rounded-full';
 const cellTone = (on: boolean) => (on ? 'bg-[var(--ph-ink)] text-[var(--ph-surface)]' : 'text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]');
@@ -29,10 +29,10 @@ export function IconPicker({ value, onPick }: { value: string | null; onPick: (k
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search icons"
-          className="min-w-0 flex-1 bg-transparent text-base text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none md:text-[15px]"
+          className="min-w-0 flex-1 bg-transparent text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none md:text-subheadline"
         />
       </label>
-      {shelves.length === 0 && <p className="px-4 py-2 text-[15px] text-[var(--ph-ink-3)]">No icon by that name.</p>}
+      {shelves.length === 0 && <p className="px-4 py-2 text-subheadline text-[var(--ph-ink-3)]">No icon by that name.</p>}
       {shelves.map((shelf) => (
         <section key={shelf.title} aria-label={shelf.title}>
           <h3 className={SHELF_HEADING}>{shelf.title}</h3>
@@ -81,8 +81,8 @@ export function IconSheet({
           <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', cellTone(picked === null))}>
             <Auto size={18} aria-hidden />
           </span>
-          <span className="flex-1 text-[15px] font-medium text-[var(--ph-ink)]">Automatic</span>
-          <span className="text-[12.5px] text-[var(--ph-ink-3)]">its parent's or the default</span>
+          <span className="flex-1 text-subheadline font-medium text-[var(--ph-ink)]">Automatic</span>
+          <span className="text-footnote text-[var(--ph-ink-3)]">its parent's or the default</span>
         </button>
         <IconPicker value={picked} onPick={setPicked} />
       </div>
@@ -107,7 +107,7 @@ export function ColourSheet({
   return (
     <Sheet grouped title="Colour" onClose={onClose} confirm={{ label: 'Save colour', run: () => onSave(picked) }}>
       <ColourPicker value={picked} onPick={setPicked} />
-      <p className="mt-2 flex items-center gap-2 px-4 text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+      <p className="mt-2 flex items-center gap-2 px-4 text-footnote leading-[16px] text-[var(--ph-ink-3)]">
         <span aria-hidden className="inline-block h-3 w-3 rounded-full" style={{ background: automatic }} />
         Automatic is this colour. Subcategories are drawn in shades of the one picked.
       </p>
@@ -170,7 +170,7 @@ export function ParentSheet({
   return (
     <Sheet grouped title="Parent" onClose={onClose} confirm={{ label: 'Save parent', run: () => onSave(picked) }}>
       {blocked && (
-        <p data-testid="parent-blocked" className="mb-3 px-4 text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
+        <p data-testid="parent-blocked" className="mb-3 px-4 text-footnote leading-[17px] text-[var(--ph-ink-3)]">
           This category has subcategories of its own. Move or archive its subcategories first.
         </p>
       )}
@@ -186,7 +186,7 @@ export function ParentSheet({
               onClick={() => setPicked(option.id)}
               className="ph-focus-inset flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left disabled:opacity-40"
             >
-              <span className="flex-1 text-[15px] text-[var(--ph-ink)]">{option.name}</span>
+              <span className="flex-1 text-subheadline text-[var(--ph-ink)]">{option.name}</span>
               {picked === option.id && <Check size={18} aria-hidden className="text-[var(--ph-tint)]" />}
             </button>
           );

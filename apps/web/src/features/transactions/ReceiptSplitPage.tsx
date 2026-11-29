@@ -22,7 +22,7 @@ import {
 } from './receipt-split-model';
 
 const SURFACE = 'overflow-hidden rounded-[11px] bg-[var(--ph-surface)]';
-const HEADER = 'px-[13px] pb-[6px] text-[13px] leading-4 text-[var(--ph-ink-3)] uppercase';
+const HEADER = 'px-[13px] pb-[6px] text-footnote leading-4 text-[var(--ph-ink-3)] uppercase';
 const RULED = '[&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]';
 
 /** What the edit sheet holds while it is open: typed text, applied when the sheet is done. */
@@ -128,14 +128,14 @@ export function ReceiptSplitPage() {
           <div className={cx(SURFACE, RULED)} data-testid="receipt-totals">
             {names.map((name, i) => (
               <div key={i} data-testid="receipt-person" data-person={name} className="flex min-h-[60px] items-center gap-3 px-[14px]">
-                <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[17px] font-semibold text-[var(--ph-ink-2)]">
+                <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-body font-semibold text-[var(--ph-ink-2)]">
                   {name.trim().charAt(0).toUpperCase()}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px]">{name}</span>
-                  <span className="block text-[13px] leading-4 text-[var(--ph-ink-3)]">{shares.itemCount[i] === 1 ? '1 item' : `${shares.itemCount[i]} items`}</span>
+                  <span className="block truncate text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline">{name}</span>
+                  <span className="block text-footnote leading-4 text-[var(--ph-ink-3)]">{shares.itemCount[i] === 1 ? '1 item' : `${shares.itemCount[i]} items`}</span>
                 </span>
-                <span className="tabular shrink-0 text-[16px] text-[var(--ph-ink)] md:text-[15px]" data-testid="receipt-person-total">
+                <span className="tabular shrink-0 text-subheadline text-[var(--ph-ink)] md:text-subheadline" data-testid="receipt-person-total">
                   {money(shares.totals[i] ?? 0)}
                 </span>
               </div>
@@ -174,13 +174,13 @@ export function ReceiptSplitPage() {
         </InsetGroup>
         {gap !== null && gap !== 0 && (
           <div className={cx(SURFACE, 'flex min-h-12 items-center gap-3 px-[13px]')} data-testid="receipt-mismatch">
-            <span className="min-w-0 flex-1 text-[15px] leading-5 text-[var(--ph-ink)]">
+            <span className="min-w-0 flex-1 text-subheadline leading-5 text-[var(--ph-ink)]">
               {memo.useTotal ? `Other ${money(gap)} added` : `Items differ from the total by ${money(Math.abs(gap))}`}
             </span>
             <button
               type="button"
               onClick={() => setMemo({ ...memo, useTotal: !memo.useTotal })}
-              className="ph-focus ph-tap shrink-0 text-[15px] font-semibold text-[var(--ph-tint)]"
+              className="ph-focus ph-tap shrink-0 text-subheadline font-semibold text-[var(--ph-tint)]"
             >
               {memo.useTotal ? 'Undo' : 'Use the receipt total'}
             </button>
@@ -196,24 +196,24 @@ export function ReceiptSplitPage() {
               return (
                 <div key={item.id} data-testid="receipt-item" aria-current={on || undefined} className={cx('flex items-center', on && 'bg-[var(--ph-fill)]')}>
                   <button type="button" onClick={() => setSelected(on ? null : item.id)} aria-label={`${item.name || 'Item'}, ${who}`} className="ph-focus-inset flex min-h-[60px] min-w-0 flex-1 items-center gap-3 pl-[14px] text-left">
-                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--ph-fill)] text-[17px] font-semibold text-[var(--ph-ink-2)]">
+                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--ph-fill)] text-body font-semibold text-[var(--ph-ink-2)]">
                       {(item.name || '?').trim().charAt(0).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px]">
+                      <span className="block truncate text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline">
                         {item.name || 'No name'}
                         {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                       </span>
-                      <span className="block truncate text-[13px] leading-4 text-[var(--ph-ink-3)]">{who}</span>
+                      <span className="block truncate text-footnote leading-4 text-[var(--ph-ink-3)]">{who}</span>
                     </span>
                   </button>
-                  <button type="button" aria-label={`Edit ${item.name || 'item'}`} onClick={() => openItem(item)} className="ph-focus-inset tabular flex min-h-[60px] shrink-0 items-center px-[14px] text-[16px] text-[var(--ph-ink)] md:text-[15px]">
+                  <button type="button" aria-label={`Edit ${item.name || 'item'}`} onClick={() => openItem(item)} className="ph-focus-inset tabular flex min-h-[60px] shrink-0 items-center px-[14px] text-subheadline text-[var(--ph-ink)] md:text-subheadline">
                     {money(item.amountMinor)}
                   </button>
                 </div>
               );
             })}
-            <button type="button" onClick={() => openItem(null)} className="ph-focus-inset flex min-h-12 w-full items-center gap-3 px-[14px] text-left text-[17px] text-[var(--ph-tint)] md:text-[15px]">
+            <button type="button" onClick={() => openItem(null)} className="ph-focus-inset flex min-h-12 w-full items-center gap-3 px-[14px] text-left text-body text-[var(--ph-tint)] md:text-subheadline">
               <Plus size={18} aria-hidden />
               Add an item
             </button>
@@ -224,7 +224,7 @@ export function ReceiptSplitPage() {
           <div className="flex items-baseline justify-between pr-[13px]">
             <h2 className={HEADER} data-testid="receipt-who-header">{chosen ? chosen.name || 'Item' : 'Select an item'}</h2>
             {chosen && (
-              <span className="flex gap-4 text-[15px] font-semibold text-[var(--ph-tint)]">
+              <span className="flex gap-4 text-subheadline font-semibold text-[var(--ph-tint)]">
                 <button type="button" onClick={() => patchItem(chosen.id, { sharedBy: [] })} className="ph-focus ph-tap">
                   Everyone
                 </button>
@@ -293,7 +293,7 @@ export function ReceiptSplitPage() {
               />
               <TextRow label="Quantity" value={sheet.quantity} inputMode="numeric" placeholder="Quantity" onChange={(e) => setSheet({ ...sheet, quantity: e.target.value.replace(/\D/g, '') })} />
             </InsetGroup>
-            {amountError && <p role="alert" className="px-[13px] text-[13px] leading-4 text-[var(--ph-alarm-ink)]">{amountError}</p>}
+            {amountError && <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">{amountError}</p>}
             {sheet.id && (
               <InsetGroup>
                 <DestructiveRow

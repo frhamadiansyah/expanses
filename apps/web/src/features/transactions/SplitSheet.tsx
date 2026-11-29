@@ -129,7 +129,7 @@ function PartCategorySheet({
                 setFrom(choice.key);
                 setChoosing(false);
               }}
-              className="ph-focus-inset flex min-h-[46px] w-full items-center gap-2 px-[14px] text-left text-[15px] text-[var(--ph-ink)] active:bg-[var(--ph-fill)]"
+              className="ph-focus-inset flex min-h-[46px] w-full items-center gap-2 px-[14px] text-left text-subheadline text-[var(--ph-ink)] active:bg-[var(--ph-fill)]"
             >
               <span className="min-w-0 flex-1 truncate">{choice.name}</span>
               <WorkspaceBadge book={choice.book} />
@@ -270,13 +270,13 @@ export function SplitSheet({
     <Sheet grouped title="Split" onClose={onClose} confirm={{ label: 'Done', disabled: !!refusal, run: onClose }}>
       <div className="mb-[14px] rounded-[11px] bg-[var(--ph-surface)] px-[16px] py-[12px]">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[15px] text-[var(--ph-ink-3)]">Total</span>
+          <span className="text-subheadline text-[var(--ph-ink-3)]">Total</span>
           <span data-testid="split-total" className="tabular text-[22px] font-semibold leading-[28px] text-[var(--ph-ink)]">
             {formatMinor(shown, currency)}
           </span>
         </div>
         {foreign && (
-          <p data-testid="split-total-original" className="tabular text-right text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+          <p data-testid="split-total-original" className="tabular text-right text-footnote leading-[18px] text-[var(--ph-ink-3)]">
             {formatMinor(foreign.total, foreign.currency)}
           </p>
         )}
@@ -286,12 +286,12 @@ export function SplitSheet({
           ))}
         </div>
         {status && (
-          <p data-testid="split-status" className={`mt-[8px] text-[12.5px] leading-[16px] ${status.startsWith('Over') ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink-3)]'}`}>
+          <p data-testid="split-status" className={`mt-[8px] text-footnote leading-[16px] ${status.startsWith('Over') ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink-3)]'}`}>
             {status}
           </p>
         )}
         {needs && (
-          <p role="alert" data-testid="split-needs" className="mt-[8px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]">
+          <p role="alert" data-testid="split-needs" className="mt-[8px] text-footnote leading-[16px] text-[var(--ph-warn)]">
             {needs}
           </p>
         )}
@@ -317,7 +317,7 @@ export function SplitSheet({
                     // The figure that posts, with the part's share of the foreign figure under it — ≈ when worked out.
                     <span className="flex flex-col items-end">
                       <span>{figure}</span>
-                      <span data-testid="split-row-original" className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+                      <span data-testid="split-row-original" className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                         {`${workedOut(row, i) === 'original' ? '≈ ' : ''}${formatMinor(original, foreign!.currency)}`}
                       </span>
                     </span>
@@ -346,7 +346,7 @@ export function SplitSheet({
         />
       </InsetGroup>
       {refusal && (
-        <p role="alert" className="px-[13px] pt-2 text-[12.5px] leading-4 text-[var(--ph-warn)]">
+        <p role="alert" className="px-[13px] pt-2 text-footnote leading-4 text-[var(--ph-warn)]">
           {refusal}
         </p>
       )}
@@ -421,7 +421,7 @@ export function SplitSheet({
             ))}
           </InsetGroup>
           {(over ?? needs) && (
-            <p role="alert" className="-mt-[8px] mb-[14px] px-[13px] text-[12.5px] leading-4 text-[var(--ph-warn)]">
+            <p role="alert" className="-mt-[8px] mb-[14px] px-[13px] text-footnote leading-4 text-[var(--ph-warn)]">
               {over ?? needs}
             </p>
           )}
@@ -437,7 +437,7 @@ export function SplitSheet({
             </InsetGroup>
           )}
           {isNotCountedRow(current) && (
-            <p className="mb-[14px] px-[13px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+            <p className="mb-[14px] px-[13px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               In no workspace and no report. Still counted in the card’s balance, statement and points.
             </p>
           )}

@@ -33,7 +33,7 @@ function PaidListRow({ row, currency, disabled, onTap, onExpand, position }: Gro
     <Line position={position} testId="paid-row" className="flex items-center gap-[10px]" pad="0 12px 0 13px">
       {text}
       {row.amountMinor !== null && (
-        <span className={cx('tabular shrink-0 text-[15px] leading-[20px]', row.ticked ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]')}>{formatMinor(row.amountMinor, currency)}</span>
+        <span className={cx('tabular shrink-0 text-subheadline leading-[20px]', row.ticked ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]')}>{formatMinor(row.amountMinor, currency)}</span>
       )}
       <button
         type="button"

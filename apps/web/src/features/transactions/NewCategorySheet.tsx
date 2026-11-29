@@ -157,7 +157,7 @@ export function useNewCategoryForm({
       <div className="flex justify-center py-2">{circle(64, 30)}</div>
       {!parentId && (
         <section aria-label="Colour" data-testid="new-category-colours">
-          <h3 className="mb-1.5 px-4 text-[12px] leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Colour</h3>
+          <h3 className="mb-1.5 px-4 text-caption leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Colour</h3>
           <ColourPicker value={colour} onPick={setColour} />
         </section>
       )}

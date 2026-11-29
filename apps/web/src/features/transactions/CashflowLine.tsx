@@ -168,8 +168,8 @@ export function CashflowLine() {
       }}
       className={
         card
-          ? 'block h-[38px] min-w-0 flex-1 rounded-[20px] bg-[var(--ph-ground)] px-3.5 text-[16px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none'
-          : 'block h-[38px] min-w-0 flex-1 rounded-[20px] border border-[var(--ph-hair)] bg-[var(--ph-surface)] px-3.5 text-[16px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none'
+          ? 'block h-[38px] min-w-0 flex-1 rounded-[20px] bg-[var(--ph-ground)] px-3.5 text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none'
+          : 'block h-[38px] min-w-0 flex-1 rounded-[20px] border border-[var(--ph-hair)] bg-[var(--ph-surface)] px-3.5 text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none'
       }
     />
   );
@@ -275,7 +275,7 @@ export function CashflowLine() {
           {line.eventChip && <div className="pb-1.5">{line.eventChip}</div>}
           {error}
           {lacking && (
-            <p role="status" data-testid="line-lacking" className={`px-3 pb-1.5 text-[13px] text-[var(--ph-warn)]${shaking ? ' line-shake-self' : ''}`}>
+            <p role="status" data-testid="line-lacking" className={`px-3 pb-1.5 text-footnote text-[var(--ph-warn)]${shaking ? ' line-shake-self' : ''}`}>
               {lacking}
             </p>
           )}

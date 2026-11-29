@@ -24,7 +24,7 @@ export function DayHeader({
     return (
       <div className="-mx-2 flex items-center gap-3 border-b border-slate-200 px-2 pb-2">
         <CalendarX2 size={22} className="text-amber-700" aria-hidden />
-        <span className="flex flex-col text-xs leading-tight text-slate-500">
+        <span className="flex flex-col text-footnote leading-tight text-slate-500">
           <b className="font-semibold text-slate-700">No date yet</b>
           Give these a date to file them
         </span>
@@ -35,14 +35,14 @@ export function DayHeader({
   return (
     <div className="-mx-2 flex items-center gap-3 border-b border-slate-200 px-2 pb-2">
       <span className="tabular w-9 shrink-0 text-2xl leading-none font-semibold">{d.getDate()}</span>
-      <span className="flex flex-col text-xs leading-tight text-slate-500">
+      <span className="flex flex-col text-footnote leading-tight text-slate-500">
         <b className="font-semibold text-slate-700">{d.toLocaleDateString('en-GB', { weekday: 'long' })}</b>
         {d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
       </span>
       {/* From md a row ends with room for its edit pencil, so the day's total leaves the same room. */}
       {/* No sign and no red: the day's total sums the rows below it rather than adding anything to them. */}
       {(net !== 0 || zeroShown) && (
-        <span data-testid="day-total" className={cx('tabular ml-auto text-sm font-semibold md:pr-7', net > 0 ? 'text-[var(--ph-up-tone)]' : 'text-slate-600')}>
+        <span data-testid="day-total" className={cx('tabular ml-auto text-subheadline font-semibold md:pr-7', net > 0 ? 'text-[var(--ph-up-tone)]' : 'text-slate-600')}>
           {formatMinor(Math.abs(net), currency)}
         </span>
       )}

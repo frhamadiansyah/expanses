@@ -27,7 +27,7 @@ export function DepositMaturityBlock({ accountId, balanceMinor, currency }: { ac
   const terms = (deposits.data ?? []).find((row) => row.accountId === accountId);
   const [editing, setEditing] = useState(false);
   const change = (
-    <button type="button" onClick={() => setEditing(true)} className="ph-focus -my-1 rounded px-1 text-[15px] leading-[20px] text-[var(--ph-tint)]">
+    <button type="button" onClick={() => setEditing(true)} className="ph-focus -my-1 rounded px-1 text-subheadline leading-[20px] text-[var(--ph-tint)]">
       Change
     </button>
   );
@@ -40,7 +40,7 @@ export function DepositMaturityBlock({ accountId, balanceMinor, currency }: { ac
     return (
       <div className="border-t-[1px] border-dashed border-[var(--ph-hair)] pt-3" data-testid="deposit-maturity-card">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[15px] leading-[20px] text-[var(--ph-ink-3)]">Maturity not set yet</p>
+          <p className="text-subheadline leading-[20px] text-[var(--ph-ink-3)]">Maturity not set yet</p>
           {change}
         </div>
         {sheet}
@@ -61,7 +61,7 @@ export function DepositMaturityBlock({ accountId, balanceMinor, currency }: { ac
   return (
     <div className="border-t-[1px] border-dashed border-[var(--ph-hair)] pt-3" data-testid="deposit-maturity-card">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[17px] leading-[22px] font-semibold text-[var(--ph-ink)]">Matures {maturityLabel(terms.maturesOn)}</p>
+        <p className="text-body leading-[22px] font-semibold text-[var(--ph-ink)]">Matures {maturityLabel(terms.maturesOn)}</p>
         {change}
       </div>
       {/* The term from its first day to its last: how much of the wait is behind it. */}
@@ -75,7 +75,7 @@ export function DepositMaturityBlock({ accountId, balanceMinor, currency }: { ac
       >
         <div className="h-full rounded-full bg-[var(--ph-up)]" style={{ width: `${progress.fraction * 100}%` }} />
       </div>
-      <p className="tabular mt-[8px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">{line.join(' · ')}</p>
+      <p className="tabular mt-[8px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">{line.join(' · ')}</p>
       {sheet}
     </div>
   );

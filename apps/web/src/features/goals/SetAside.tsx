@@ -146,7 +146,7 @@ export type SetAsideState = ReturnType<typeof useSetAside>;
 
 const rowId = (accountId: string) => `set-aside-${accountId}`;
 
-const TEXT = 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]';
+const TEXT = 'text-body leading-[22px] md:text-subheadline md:leading-[20px]';
 
 /** A money account's circle: the drawing Net worth gives its kind, as on Funded by. */
 export function AccountGlyph({ subtype }: { subtype: AccountRow['subtype'] }) {
@@ -227,7 +227,7 @@ function AmountLine({
             <AccountGlyph subtype={subtype} />
           </RowIcon>
         )}
-        <label htmlFor={rowId(account.id)} className={cx('min-w-0 shrink truncate', depth > 0 ? 'text-[15px] leading-[20px]' : TEXT, focused ? 'text-[var(--ph-tint)]' : 'text-[var(--ph-ink)]')}>
+        <label htmlFor={rowId(account.id)} className={cx('min-w-0 shrink truncate', depth > 0 ? 'text-subheadline leading-[20px]' : TEXT, focused ? 'text-[var(--ph-tint)]' : 'text-[var(--ph-ink)]')}>
           {title}
         </label>
         <span className="flex min-w-0 flex-1 items-baseline justify-end">
@@ -282,8 +282,8 @@ function WideBar({ slots, onFill }: { slots: readonly BarSlot[]; onFill: (text: 
             onClick={() => slot.fill !== null && onFill(slot.fill)}
             className={cx('ph-focus-inset flex min-w-0 flex-1 flex-col items-center justify-center px-2 py-[6px] text-center', slot.fill !== null && 'active:bg-[var(--ph-fill)]')}
           >
-            <span className={cx('tabular w-full truncate text-[14px] leading-[18px]', slot.warn ? 'text-[var(--ph-warn)]' : slot.fill === null ? 'text-[var(--ph-ink-2)]' : 'text-[var(--ph-ink)]')}>{slot.title}</span>
-            <span className={cx('w-full truncate text-[11px] leading-[14px]', slot.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink-3)]')}>{slot.detail}</span>
+            <span className={cx('tabular w-full truncate text-subheadline leading-[18px]', slot.warn ? 'text-[var(--ph-warn)]' : slot.fill === null ? 'text-[var(--ph-ink-2)]' : 'text-[var(--ph-ink)]')}>{slot.title}</span>
+            <span className={cx('w-full truncate text-smallest leading-[14px]', slot.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink-3)]')}>{slot.detail}</span>
           </button>
         </Fragment>
       ))}

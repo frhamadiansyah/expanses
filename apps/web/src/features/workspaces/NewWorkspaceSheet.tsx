@@ -95,7 +95,7 @@ export function NewWorkspaceSheet({ onClose }: { onClose: () => void }) {
                   aria-pressed={kind === option.value}
                   onClick={() => setChosenKind(option.value)}
                   className={cx(
-                    'ph-focus min-h-9 rounded-[8px] px-1 text-[13px] font-semibold disabled:opacity-35',
+                    'ph-focus min-h-9 rounded-[8px] px-1 text-footnote font-semibold disabled:opacity-35',
                     kind === option.value ? 'bg-[var(--ph-ink)] text-[var(--ph-surface)]' : 'bg-[var(--ph-fill)] text-[var(--ph-ink-2)]',
                   )}
                 >

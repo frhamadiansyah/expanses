@@ -81,7 +81,7 @@ function CopyLines({ holdsFor, heldBy }: { holdsFor: readonly CopyRef[]; heldBy:
   const lines = [...holdsFor.map((ref) => holdsForLine(ref.label)), ...heldBy.map((ref) => isNewerLine(ref.label))];
   if (lines.length === 0) return null;
   return (
-    <p data-testid="delete-copy-lines" className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]">
+    <p data-testid="delete-copy-lines" className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-warn)]">
       {lines.map((line) => (
         <span key={line} className="block">
           {line}
@@ -143,7 +143,7 @@ export function DeleteWorkspaceSheet({
   return (
     <Sheet grouped tall closeOnly title="Delete workspace" onClose={onClose}>
       {plan.erases ? (
-        <p data-testid="delete-erase-note" className="px-[13px] pb-[8px] text-[15px] leading-[20px]">
+        <p data-testid="delete-erase-note" className="px-[13px] pb-[8px] text-subheadline leading-[20px]">
           {deleteCopyConfirm({ bookName: label, keep, ownPurchases: plan.ownPurchases })}
         </p>
       ) : null}
@@ -167,7 +167,7 @@ export function DeleteWorkspaceSheet({
         />
       </InsetGroup>
       {refusal ? (
-        <p data-testid="delete-refusal" className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]">
+        <p data-testid="delete-refusal" className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-warn)]">
           {refusal}
         </p>
       ) : null}
@@ -249,7 +249,7 @@ export function LeaveAndDeleteSheet({
   if (step === 'last-owner') {
     return (
       <Sheet title={leaveDeleteTitle(label)} onClose={onClose}>
-        <p data-testid="leave-delete-last-owner" className="text-[15px] leading-[20px]">
+        <p data-testid="leave-delete-last-owner" className="text-subheadline leading-[20px]">
           {LAST_OWNER_LINE}
         </p>
       </Sheet>
@@ -259,7 +259,7 @@ export function LeaveAndDeleteSheet({
     return (
       <Sheet title={leaveDeleteTitle(label)} onClose={onClose} confirm={{ label: DELETE_HERE_ONLY_LABEL, disabled: busy, run: () => void go(true) }}>
         <ErrorBox error={error} />
-        <p data-testid="leave-delete-here-only" className="text-[15px] leading-[20px]">
+        <p data-testid="leave-delete-here-only" className="text-subheadline leading-[20px]">
           {DELETE_HERE_ONLY_ASK}
         </p>
       </Sheet>
@@ -267,13 +267,13 @@ export function LeaveAndDeleteSheet({
   }
   return (
     <Sheet grouped title={leaveDeleteTitle(label)} onClose={onClose} confirm={{ label: 'Leave and delete', disabled: busy || refusal !== null, run: () => void go(false) }}>
-      <p data-testid="leave-delete-confirm" className="px-[13px] pb-[8px] text-[15px] leading-[20px]">
+      <p data-testid="leave-delete-confirm" className="px-[13px] pb-[8px] text-subheadline leading-[20px]">
         {leaveDeleteConfirm({ bookName: label, others, keep, ownPurchases: plan.ownPurchases })}
       </p>
       <CopyLines holdsFor={roles?.holdsFor ?? []} heldBy={roles?.heldBy ?? []} />
       <KeepGroup plan={plan} keep={keep} onKeep={setKeep} holdsFor={roles?.holdsFor ?? []} newShareLikely={roles?.newShareLikely ?? false} />
       {refusal ? (
-        <p data-testid="delete-refusal" className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]">
+        <p data-testid="delete-refusal" className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-warn)]">
           {refusal}
         </p>
       ) : null}

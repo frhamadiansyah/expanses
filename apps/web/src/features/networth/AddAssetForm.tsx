@@ -423,7 +423,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
       )}
 
       {owed ? (
-        <p className="px-[4px] pb-[18px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+        <p className="px-[4px] pb-[18px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
           Owed money is kept under Lend &amp; borrow; its balance is what the report uses.
         </p>
       ) : null}

@@ -57,7 +57,7 @@ export function FundHistoryPage({ billId }: { billId: string }) {
                 title={
                   <span>
                     {title}
-                    {row.current && <span className="ml-2 text-[13px] font-semibold text-[var(--ph-tint)]">now</span>}
+                    {row.current && <span className="ml-2 text-footnote font-semibold text-[var(--ph-tint)]">now</span>}
                   </span>
                 }
                 subtitle={subtitle}

@@ -103,13 +103,13 @@ export function Drawer({
         <span className="min-w-0 flex-1">
           {/* 15 px, as the rows inside it are, the top of a tree in medium weight; a long kind's name ("Other cash
               equivalents") takes a second line rather than being cut short beside its figure. */}
-          <span className={cx('line-clamp-2 block text-[15px] leading-[20px] text-[var(--ph-ink)]', depth === 0 && 'font-medium')}>{label}</span>
-          {under !== undefined && <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{under}</span>}
+          <span className={cx('line-clamp-2 block text-subheadline leading-[20px] text-[var(--ph-ink)]', depth === 0 && 'font-medium')}>{label}</span>
+          {under !== undefined && <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{under}</span>}
         </span>
         {figure !== undefined && (
-          <span className="tabular shrink-0 text-[15px] leading-[20px] whitespace-nowrap text-[var(--ph-ink)]">{figure}</span>
+          <span className="tabular shrink-0 text-subheadline leading-[20px] whitespace-nowrap text-[var(--ph-ink)]">{figure}</span>
         )}
-        <span aria-hidden className={cx('shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]', open && 'rotate-90')}>
+        <span aria-hidden className={cx('shrink-0 text-body leading-none text-[var(--ph-chevron)]', open && 'rotate-90')}>
           {'›'}
         </span>
       </button>

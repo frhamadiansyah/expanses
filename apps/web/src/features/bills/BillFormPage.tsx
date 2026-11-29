@@ -235,7 +235,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
         actions={[{ key: 'save', label: 'Save', glyph: <Check size={22} aria-hidden />, run: () => form.current?.requestSubmit() }]}
       />
       {waiting ? (
-        <p className="text-sm text-[var(--ph-ink-3)]">Loading…</p>
+        <p className="text-subheadline text-[var(--ph-ink-3)]">Loading…</p>
       ) : (
         <form ref={form} onSubmit={save}>
           <ErrorBox error={error ?? templates.error} />

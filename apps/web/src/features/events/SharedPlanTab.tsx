@@ -19,7 +19,7 @@ export function SharedPlanHero({ view, plan }: { view: SharedEventView; plan: Ev
   if (!plan || plan.itemCount === 0) {
     return (
       <div className={card} data-testid="plan-totals">
-        <p className="px-[14px] py-[14px] text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Nothing planned yet. Add what is planned to pay and roughly what it costs.</p>
+        <p className="px-[14px] py-[14px] text-center text-footnote leading-[17px] text-[var(--ph-ink-3)]">Nothing planned yet. Add what is planned to pay and roughly what it costs.</p>
       </div>
     );
   }
@@ -46,21 +46,21 @@ function SharedPlanRow({ item, currency, onOpen }: { item: SharedPlanItem; curre
         {item.done && <Check size={15} strokeWidth={3} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-[var(--ph-ink)]">{item.name}</span>
-        {subtitle && <span className="block truncate text-xs text-[var(--ph-ink-3)]">{subtitle}</span>}
+        <span className="block truncate text-subheadline font-medium text-[var(--ph-ink)]">{item.name}</span>
+        {subtitle && <span className="block truncate text-footnote text-[var(--ph-ink-3)]">{subtitle}</span>}
       </span>
-      <span className="tabular shrink-0 text-right text-sm font-semibold whitespace-nowrap text-[var(--ph-ink)]">
+      <span className="tabular shrink-0 text-right text-subheadline font-semibold whitespace-nowrap text-[var(--ph-ink)]">
         {against?.arrow && (
           <span
             role="img"
             aria-label={against.arrow === 'under' ? 'Under the estimate' : 'Over the estimate'}
-            className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}
+            className={cx('mr-[5px] text-smallest', against.arrow === 'under' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}
           >
             <span aria-hidden>{against.arrow === 'under' ? '▼' : '▲'}</span>
           </span>
         )}
         {itemFigure(item, currency, currency)}
-        {against && <span className="block text-[11.5px] leading-[14px] font-normal text-[var(--ph-ink-3)]">{against.of}</span>}
+        {against && <span className="block text-smallest leading-[14px] font-normal text-[var(--ph-ink-3)]">{against.of}</span>}
       </span>
     </>
   );

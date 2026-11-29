@@ -52,7 +52,7 @@ export function PeopleRow({
                 </span>
               )}
             </span>
-            <span className="mt-1 block truncate text-[12.5px] leading-4 text-[var(--ph-ink)]">{person.name}</span>
+            <span className="mt-1 block truncate text-footnote leading-4 text-[var(--ph-ink)]">{person.name}</span>
           </button>
         );
       })}

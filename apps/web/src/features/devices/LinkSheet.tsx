@@ -74,25 +74,25 @@ export function LinkSheet({ onClose }: { onClose: () => void }) {
     <Sheet grouped title="Link another device" onClose={() => void stop()}>
       <div data-testid="link-sheet" className="px-1">
         <ErrorBox error={error} />
-        {step.kind === 'starting' && !error && <p className="py-8 text-center text-[15px] text-[var(--ph-ink-3)]">Making a code…</p>}
+        {step.kind === 'starting' && !error && <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">Making a code…</p>}
         {step.kind === 'code' && (
           <>
-            <p className="text-center text-[15px] leading-[20px] text-[var(--ph-ink-3)]">
+            <p className="text-center text-subheadline leading-[20px] text-[var(--ph-ink-3)]">
               On the other device: open cicis and choose <b className="text-[var(--ph-ink)]">Link to another device</b>, then type the code.
             </p>
             <Digits value={step.code} testId="link-code" gapAfter={3} />
-            <p className="text-center text-[13.5px] text-[var(--ph-ink-3)]">Works for 10 minutes</p>
-            <p className="mt-6 text-center text-[15px] text-[var(--ph-ink-3)]" role="status">
+            <p className="text-center text-footnote text-[var(--ph-ink-3)]">Works for 10 minutes</p>
+            <p className="mt-6 text-center text-subheadline text-[var(--ph-ink-3)]" role="status">
               Waiting for the other device…
             </p>
           </>
         )}
         {step.kind === 'confirm' && (
           <>
-            <p className="mt-2 text-center text-[20px] leading-[26px] font-bold text-[var(--ph-ink)]">{allowTitle(step.deviceName)}</p>
-            <p className="text-center text-[14px] text-[var(--ph-ink-3)]">Check that the {step.deviceName} shows the same numbers.</p>
+            <p className="mt-2 text-center text-title text-[var(--ph-ink)]">{allowTitle(step.deviceName)}</p>
+            <p className="text-center text-subheadline text-[var(--ph-ink-3)]">Check that the {step.deviceName} shows the same numbers.</p>
             <Digits value={step.digits} testId="link-check-digits" />
-            <p className="mb-5 text-center text-[14px] text-[var(--ph-ink-3)]">{allowBody(step.deviceName, sourceName, held.data)}</p>
+            <p className="mb-5 text-center text-subheadline text-[var(--ph-ink-3)]">{allowBody(step.deviceName, sourceName, held.data)}</p>
             <InsetGroup wide>
               <InsetRow action testId="link-allow" title="Allow" onClick={() => void allow()} />
             </InsetGroup>
@@ -103,17 +103,17 @@ export function LinkSheet({ onClose }: { onClose: () => void }) {
         )}
         {step.kind === 'sending' && (
           <>
-            <p className="mt-2 text-center text-[20px] leading-[26px] font-bold text-[var(--ph-ink)]">Sending everything to {step.deviceName}</p>
-            <p className="text-center text-[14px] text-[var(--ph-ink-3)]">Keep this {sourceName} open and online.</p>
-            <p className="mt-6 text-center text-[15px] text-[var(--ph-ink-3)]" role="status" data-testid="link-sending">
+            <p className="mt-2 text-center text-title text-[var(--ph-ink)]">Sending everything to {step.deviceName}</p>
+            <p className="text-center text-subheadline text-[var(--ph-ink-3)]">Keep this {sourceName} open and online.</p>
+            <p className="mt-6 text-center text-subheadline text-[var(--ph-ink-3)]" role="status" data-testid="link-sending">
               {step.progress}
             </p>
           </>
         )}
         {step.kind === 'done' && (
           <>
-            <p className="mt-2 text-center text-[20px] leading-[26px] font-bold text-[var(--ph-ink)]">Sent to {step.deviceName}</p>
-            <p className="mb-5 text-center text-[14px] text-[var(--ph-ink-3)]">It shows everything once it has saved its own backup and opened the copy.</p>
+            <p className="mt-2 text-center text-title text-[var(--ph-ink)]">Sent to {step.deviceName}</p>
+            <p className="mb-5 text-center text-subheadline text-[var(--ph-ink-3)]">It shows everything once it has saved its own backup and opened the copy.</p>
             <InsetGroup wide>
               <InsetRow action testId="link-done" title="Done" onClick={onClose} />
             </InsetGroup>
@@ -121,7 +121,7 @@ export function LinkSheet({ onClose }: { onClose: () => void }) {
         )}
         {step.kind === 'ended' && (
           <>
-            <p className="my-6 text-center text-[15px] text-[var(--ph-ink-3)]" data-testid="link-ended">
+            <p className="my-6 text-center text-subheadline text-[var(--ph-ink-3)]" data-testid="link-ended">
               {step.line}
             </p>
             <InsetGroup wide>

@@ -84,7 +84,7 @@ function ForgetSharingRows() {
             },
           }}
         >
-          <p className="text-[15px] leading-[20px]">{`The sharing row of ${asking.name} is deleted on this device. Its rows and its share record stay. A test of what the next open finds.`}</p>
+          <p className="text-subheadline leading-[20px]">{`The sharing row of ${asking.name} is deleted on this device. Its rows and its share record stay. A test of what the next open finds.`}</p>
         </Sheet>
       ) : null}
     </>

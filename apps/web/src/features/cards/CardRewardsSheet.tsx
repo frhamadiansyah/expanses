@@ -16,8 +16,8 @@ function Row({ label, detail, current = false, icon, onClick }: { label: string;
     <li>
       <button type="button" aria-label={label} aria-current={current ? 'true' : undefined} onClick={onClick} className="ph-focus-inset flex w-full items-center gap-[10px] pl-[14px] text-left active:bg-[var(--ph-fill)]">
         <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 pr-[13px]">
-          <span className="min-w-0 flex-1 truncate text-[17px] text-[var(--ph-ink)]">{label}</span>
-          {detail ? <span aria-hidden className="shrink-0 text-[12.5px] text-[var(--ph-ink-3)]">{detail}</span> : null}
+          <span className="min-w-0 flex-1 truncate text-body text-[var(--ph-ink)]">{label}</span>
+          {detail ? <span aria-hidden className="shrink-0 text-footnote text-[var(--ph-ink-3)]">{detail}</span> : null}
           {current ? <Check size={17} aria-hidden className="shrink-0 text-[var(--ph-tint)]" /> : icon}
         </span>
       </button>
@@ -97,7 +97,7 @@ export function CardRewardsSheet({ account, program, onDone, onClose, onError }:
     >
       {program ? (
         <ul className={`${LIST} mb-3`}>
-          <Row label="Open card page" icon={<span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)]">{'›'}</span>} onClick={openPage} />
+          <Row label="Open card page" icon={<span aria-hidden className="text-body leading-none text-[var(--ph-chevron)]">{'›'}</span>} onClick={openPage} />
         </ul>
       ) : null}
       <ul className={LIST} aria-label="Debit cards">

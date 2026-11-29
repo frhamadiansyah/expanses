@@ -245,7 +245,7 @@ function WorkspaceDetail({ book }: { book: BookRow }) {
       <PushedTitle title={book.name} back="Account" backTo="/account" />
       <div className="pt-[2px]">
         <ErrorBox error={error} />
-        {note && <p className="pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-tint)]">{note}</p>}
+        {note && <p className="pb-[8px] text-footnote leading-[16px] text-[var(--ph-tint)]">{note}</p>}
 
         {isArchived ? (
           <>

@@ -65,16 +65,16 @@ export function InvestTable<T>({
 }) {
   const navigate = useNavigate();
   const cell = 'border-t-[0.5px] border-[var(--ph-hair)] px-[14px] py-[10px] align-middle';
-  const head = 'border-b-[0.5px] border-[var(--ph-hair)] px-[14px] py-[10px] text-[11.5px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase';
+  const head = 'border-b-[0.5px] border-[var(--ph-hair)] px-[14px] py-[10px] text-caption font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase';
   return (
     <section className="w-full" style={{ marginBottom: 18 }}>
       <div className="flex items-baseline justify-between gap-3 px-[4px] pb-[6px]">
-        <h2 className="text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{header}</h2>
-        {trailing && <span className="tabular shrink-0 text-[11.5px] leading-[14px] font-semibold text-[var(--ph-ink-3)]">{trailing}</span>}
+        <h2 className="text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{header}</h2>
+        {trailing && <span className="tabular shrink-0 text-smallest leading-[14px] font-semibold text-[var(--ph-ink-3)]">{trailing}</span>}
       </div>
       {/* The sideways scroll, if a window is ever too narrow, lives on the table's own container and never the page. */}
       <div className="overflow-x-auto bg-[var(--ph-surface)]" style={{ borderRadius: 11 }}>
-        <table className="w-full border-collapse text-[14px]" data-testid={testId}>
+        <table className="w-full border-collapse text-subheadline" data-testid={testId}>
           <thead>
             <tr>
               {columns.map((column, index) => (
@@ -125,7 +125,7 @@ export function InvestTable<T>({
           </tbody>
         </table>
       </div>
-      {footer && <p className="px-[4px] pt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{footer}</p>}
+      {footer && <p className="px-[4px] pt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{footer}</p>}
     </section>
   );
 }

@@ -30,7 +30,7 @@ export function Button({
     <button
       type={type}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-subheadline font-medium disabled:opacity-50',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ph-focus)]',
         BUTTON[variant],
         className,
@@ -42,7 +42,7 @@ export function Button({
 
 // Below md the text is 16px: iOS zooms the whole page when a field smaller than that takes focus.
 const FIELD =
-  'w-full rounded-lg border border-[var(--ph-track)] bg-[var(--ph-surface)] px-3 py-2 text-base text-[var(--ph-ink)] md:text-sm focus:border-[var(--ph-tint)] focus:outline-none';
+  'w-full rounded-lg border border-[var(--ph-track)] bg-[var(--ph-surface)] px-3 py-2 text-body text-[var(--ph-ink)] md:text-sm focus:border-[var(--ph-tint)] focus:outline-none';
 
 /** A text field; `leading` puts a short unit such as a currency code inside the field, before what is typed. */
 // The ref is spread onto the input like any other prop, so a screen can put the cursor in a box it owns.
@@ -50,7 +50,7 @@ export function Input({ className, leading, ...props }: InputHTMLAttributes<HTML
   if (!leading) return <input className={cx(FIELD, className)} {...props} />;
   return (
     <div className="relative">
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-[var(--ph-ink-3)]">
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-subheadline text-[var(--ph-ink-3)]">
         {leading}
       </span>
       <input className={cx(FIELD, className)} style={{ paddingLeft: `calc(${leading.length}ch + 1.25rem)` }} {...props} />
@@ -66,11 +66,11 @@ export function Field({ label, hint, children, className }: { label: string; hin
   const id = useId();
   return (
     <div className={cx('block', className)}>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-[var(--ph-ink-2)]">
+      <label htmlFor={id} className="mb-1 block text-footnote font-medium text-[var(--ph-ink-2)]">
         {label}
       </label>
       {cloneElement(children, { id })}
-      {hint && <span className="mt-1 block text-xs text-[var(--ph-ink-3)]">{hint}</span>}
+      {hint && <span className="mt-1 block text-footnote text-[var(--ph-ink-3)]">{hint}</span>}
     </div>
   );
 }
@@ -99,9 +99,9 @@ export function Money({ minor, currency, className, tone }: { minor: number; cur
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
-  return <p className="rounded-lg bg-[var(--ph-alarm-panel)] px-3 py-2 text-sm text-[var(--ph-alarm-ink)]" role="alert">{errorMessage(error)}</p>;
+  return <p className="rounded-lg bg-[var(--ph-alarm-panel)] px-3 py-2 text-subheadline text-[var(--ph-alarm-ink)]" role="alert">{errorMessage(error)}</p>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-8 text-center text-sm text-[var(--ph-ink-3)]">{children}</p>;
+  return <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">{children}</p>;
 }

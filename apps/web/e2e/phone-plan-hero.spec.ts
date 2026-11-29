@@ -126,8 +126,8 @@ test('the ring card and the paid rows', async ({ page }) => {
   await expect(page.getByTestId('plan-status')).toHaveText('Nothing paid yet');
   await expect(page.getByTestId('plan-status')).toHaveCSS('color', await token(page, '--ph-ink-3'));
   await expect(page.getByTestId('plan-status')).toHaveCSS('font-weight', '500');
-  await expect(page.getByTestId('plan-planned').locator('span').last()).toHaveCSS('font-size', '12px');
-  await expect(page.getByTestId('plan-to-go')).toHaveCSS('font-size', '16px');
+  await expect(page.getByTestId('plan-planned').locator('span').last()).toHaveCSS('font-size', '12.5px');
+  await expect(page.getByTestId('plan-to-go')).toHaveCSS('font-size', '15px');
   expect((await page.getByTestId('plan-count').boundingBox())!.height).toBeGreaterThanOrEqual(8);
 
   // The base equivalent under each of the three figures, because the trip is not in rupiah.
@@ -172,7 +172,7 @@ test('the ring card and the paid rows', async ({ page }) => {
   await expect(down).toHaveCSS('color', await token(page, '--mean-good'));
   await expect(up).toHaveCSS('color', await token(page, '--mean-bad'));
   await expect(down).toHaveCSS('margin-right', '5px');
-  await expect(down).toHaveCSS('font-size', '10px');
+  await expect(down).toHaveCSS('font-size', '11px');
   await expect(flight.getByText(/^of /)).toHaveText(/^of ≈ .*24\.500/);
   await expect(museum.getByText(/^of /)).toHaveText(/^of ≈ .*4\.275/);
   await expect(flight.getByLabel('Over the estimate')).toHaveCount(0);

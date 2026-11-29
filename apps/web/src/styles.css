@@ -60,6 +60,40 @@
   --color-emerald-100: var(--ph-up-panel);
   --color-emerald-700: var(--ph-up);
   --color-emerald-800: var(--ph-up-ink);
+
+  /*
+   * The phone's text sizes, by name (owner, 28 Nov 2026, Apple guideline check §2): every word on a phone screen is one
+   * of these, so a new screen reaches for a name rather than a pixel. Each brings the line height it is set on, which a
+   * `leading-*` class still overrides. Tailwind makes `text-body`, `text-subheadline` and the rest of them from here.
+   *
+   *   Large title   34 bold      a top-level page's title
+   *   Figure        26–40 bold   a hero's amount — kept in `ui/native/Hero.tsx`, which steps it down to fit
+   *   Title         17 semibold  a sheet's title, a pushed page's title, the compact bar
+   *   Body          17           a row's name, a field, a menu line
+   *   Subheadline   15           a smaller row, an answer under a heading, a button in a box
+   *   Footnote      12.5         a row's grey second line, a note under a box
+   *   Caption       11.5 semibold  group headings and hero labels (written in capitals by `uppercase`)
+   *   Smallest      11           a badge's letter, a chip, nothing smaller
+   *
+   * Not here: a printed card face, a chart's own drawn labels, the tab bar and the gauge's numbers, which are drawings.
+   */
+  --text-large-title: 34px;
+  --text-large-title--line-height: 41px;
+  --text-large-title--font-weight: 700;
+  --text-title: 17px;
+  --text-title--line-height: 22px;
+  --text-title--font-weight: 600;
+  --text-body: 17px;
+  --text-body--line-height: 22px;
+  --text-subheadline: 15px;
+  --text-subheadline--line-height: 20px;
+  --text-footnote: 12.5px;
+  --text-footnote--line-height: 16px;
+  --text-caption: 11.5px;
+  --text-caption--line-height: 14px;
+  --text-caption--font-weight: 600;
+  --text-smallest: 11px;
+  --text-smallest--line-height: 13px;
 }
 
 /*

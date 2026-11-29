@@ -121,7 +121,7 @@ export function HealthRatios({
 
       {totals === null && (
         <Panel wide className="mb-[18px]">
-          <p data-testid="ratios-missing" className="text-[15px] leading-[20px] text-[var(--ph-warn)]">
+          <p data-testid="ratios-missing" className="text-subheadline leading-[20px] text-[var(--ph-warn)]">
             No {missing.join(', ')} rate yet, so the ratios cannot be worked out.
           </p>
         </Panel>
@@ -129,7 +129,7 @@ export function HealthRatios({
 
       {totals !== null && jointMissing.length > 0 && (
         <Panel wide className="mb-[18px]">
-          <p data-testid="joint-ratios-missing" className="text-[15px] leading-[20px] text-[var(--ph-warn)]">
+          <p data-testid="joint-ratios-missing" className="text-subheadline leading-[20px] text-[var(--ph-warn)]">
             No {jointMissing.join(', ')} rate yet, so the household's balance-sheet ratios cannot be worked out.
           </p>
         </Panel>
@@ -146,11 +146,11 @@ export function HealthRatios({
           const tile = (
             <Panel key={ratio.key} wide className="space-y-1.5">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="text-[13px] leading-[17px] font-semibold text-[var(--ph-ink)]">{ratio.name}</h3>
-                <span className={`text-[11.5px] font-semibold tracking-[0.06em] whitespace-nowrap uppercase ${STATUS_INK[ratio.status]}`}>{display.statusLabel}</span>
+                <h3 className="text-footnote leading-[17px] font-semibold text-[var(--ph-ink)]">{ratio.name}</h3>
+                <span className={`text-caption font-semibold tracking-[0.06em] whitespace-nowrap uppercase ${STATUS_INK[ratio.status]}`}>{display.statusLabel}</span>
               </div>
               <div className="tabular text-[22px] leading-[26px] font-extrabold tracking-[-0.03em] text-[var(--ph-ink)]">{display.value}</div>
-              <div className="text-[12.5px] leading-[16px] text-[var(--ph-ink-2)]">
+              <div className="text-footnote leading-[16px] text-[var(--ph-ink-2)]">
                 Guide: {ratio.benchmarkText}
                 {ratio.companion && ' · companion to the savings ratio'}
               </div>
@@ -161,7 +161,7 @@ export function HealthRatios({
                 <i className={`absolute top-0 bottom-0 left-0 rounded-full ${STATUS_BAR[ratio.status]}`} style={{ width: `${display.gaugePercent}%` }} />
                 <b className="absolute -top-1 h-3.5 w-0.5 bg-[var(--ph-ink)] opacity-60" style={{ left: `calc(${display.targetPercent}% - 1px)` }} />
               </div>
-              <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{ratio.guide}</p>
+              <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{ratio.guide}</p>
             </Panel>
           );
           // Passive income sits after the surplus, last of the income cards. No grade: no status word, no guide mark.
@@ -170,15 +170,15 @@ export function HealthRatios({
             return [
               tile,
               <Panel key="passive_income" wide className="space-y-1.5" testId="passive-income-card">
-                <h3 className="text-[13px] leading-[17px] font-semibold text-[var(--ph-ink)]">Passive income</h3>
+                <h3 className="text-footnote leading-[17px] font-semibold text-[var(--ph-ink)]">Passive income</h3>
                 <div className="tabular text-[22px] leading-[26px] font-extrabold tracking-[-0.03em] text-[var(--ph-ink)]" data-testid="passive-income-value">
                   {passiveCard.value}
                 </div>
-                <div className="text-[12.5px] leading-[16px] text-[var(--ph-ink-2)]">Of all income, last 12 months</div>
+                <div className="text-footnote leading-[16px] text-[var(--ph-ink-2)]">Of all income, last 12 months</div>
                 <div className="relative h-1.5 rounded-full bg-[var(--ph-track)]">
                   <i className="absolute top-0 bottom-0 left-0 rounded-full bg-[var(--chart-income)]" style={{ width: `${passiveCard.gaugePercent}%` }} />
                 </div>
-                <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+                <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                   Dividends and coupons a year at today's holdings, as on the Passive income page, ÷ all income. 100% is all income passive.
                 </p>
               </Panel>,
@@ -190,19 +190,19 @@ export function HealthRatios({
             tile,
             <Panel key="essential_split" wide className="space-y-1.5" testId="split-card">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="text-[13px] leading-[17px] font-semibold text-[var(--ph-ink)]">{card.name}</h3>
-                <span className={`text-[11.5px] font-semibold tracking-[0.06em] whitespace-nowrap uppercase ${STATUS_INK[card.status]}`} data-testid="split-card-status">
+                <h3 className="text-footnote leading-[17px] font-semibold text-[var(--ph-ink)]">{card.name}</h3>
+                <span className={`text-caption font-semibold tracking-[0.06em] whitespace-nowrap uppercase ${STATUS_INK[card.status]}`} data-testid="split-card-status">
                   {card.statusLabel}
                 </span>
               </div>
               <div className="tabular text-[22px] leading-[26px] font-extrabold tracking-[-0.03em] text-[var(--ph-ink)]" data-testid="split-card-value">
                 {card.value}
               </div>
-              <div className="text-[12.5px] leading-[16px] text-[var(--ph-ink-2)]" data-testid="split-card-guide">
+              <div className="text-footnote leading-[16px] text-[var(--ph-ink-2)]" data-testid="split-card-guide">
                 Guide: {card.benchmark}
               </div>
               {card.bar ? <SplitBar parts={card.bar} marks={card.marks} height={6} /> : <div className="h-1.5 rounded-full bg-[var(--ph-track)]" />}
-              <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{card.explanation}</p>
+              <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{card.explanation}</p>
             </Panel>,
           ];
         })}

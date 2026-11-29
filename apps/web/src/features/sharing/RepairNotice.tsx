@@ -23,7 +23,7 @@ export function RepairNotice() {
       dismissLabel="Done"
       onDismiss={() => void dismissRepairNotice(database, notice.bookId).then(() => client.invalidateQueries({ queryKey: ['repair-notices'] }))}
     >
-      <ul data-testid="repair-notice-rows" className="space-y-1.5 text-left text-[13px] text-[var(--ph-ink-2)]">
+      <ul data-testid="repair-notice-rows" className="space-y-1.5 text-left text-footnote text-[var(--ph-ink-2)]">
         {notice.rows.map((row) => (
           <li key={row.transactionId}>
             <span className="text-[var(--ph-ink-3)]">{row.occurredOn}</span> {repairRowText(row, notice.bookName)}

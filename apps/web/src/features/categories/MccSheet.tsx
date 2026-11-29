@@ -78,7 +78,7 @@ export function MccSheet({
             )}
           </div>
           {code && (
-            <p data-testid="mcc-meaning" className="px-3 pb-3 text-[14px] leading-[18px] text-[var(--ph-ink-2)]">
+            <p data-testid="mcc-meaning" className="px-3 pb-3 text-subheadline leading-[18px] text-[var(--ph-ink-2)]">
               {known ?? 'Not a code on the list. It will still be used as typed.'}
             </p>
           )}
@@ -86,7 +86,7 @@ export function MccSheet({
 
         {!code && text && (
           <>
-            <p className="px-[6px] pt-[2px] text-[12px] tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">
+            <p className="px-[6px] pt-[2px] text-caption tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">
               {digits ? `Codes starting ${text}` : 'Matching codes'}
             </p>
             {matches.length > 0 ? (
@@ -99,8 +99,8 @@ export function MccSheet({
                       onClick={() => setTyped(m.code)}
                       className={`ph-focus-inset flex w-full items-baseline gap-[10px] px-3 py-[10px] text-left active:bg-[var(--ph-fill)] ${i > 0 ? 'border-t-[0.5px] border-[var(--ph-hair)]' : ''}`}
                     >
-                      <span className="min-w-[42px] text-[14px] leading-[18px] font-semibold text-[var(--ph-ink)] tabular">{m.code}</span>
-                      <span className="flex-1 text-[14px] leading-[18px] text-[var(--ph-ink-2)]">
+                      <span className="min-w-[42px] text-subheadline leading-[18px] font-semibold text-[var(--ph-ink)] tabular">{m.code}</span>
+                      <span className="flex-1 text-subheadline leading-[18px] text-[var(--ph-ink-2)]">
                         {digits ? m.name : <Marked text={m.name} typed={text} />}
                       </span>
                     </button>
@@ -108,21 +108,21 @@ export function MccSheet({
                 ))}
               </ul>
             ) : (
-              <p className="px-[6px] text-[14px] text-[var(--ph-ink-3)]">No code by that name.</p>
+              <p className="px-[6px] text-subheadline text-[var(--ph-ink-3)]">No code by that name.</p>
             )}
           </>
         )}
 
         {own && (
           <>
-            <p className="px-[6px] text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+            <p className="px-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               Custom.{' '}
               {builtIn ? `Without it: ${builtIn}${mccName(builtIn) ? ` · ${mccName(builtIn)}` : ''}.` : 'Without it, this category has no code.'}
             </p>
             <button
               type="button"
               onClick={onReset}
-              className="ph-focus flex min-h-11 w-full items-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-left text-[15px] text-[var(--ph-ink)] active:bg-[var(--ph-fill)]"
+              className="ph-focus flex min-h-11 w-full items-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-left text-subheadline text-[var(--ph-ink)] active:bg-[var(--ph-fill)]"
             >
               <span className="flex-1">{builtIn ? 'Reset to built-in' : 'Remove my code'}</span>
               {builtIn && <span className="text-[var(--ph-ink-3)] tabular">{builtIn}</span>}

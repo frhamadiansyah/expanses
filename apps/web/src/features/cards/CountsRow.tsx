@@ -87,7 +87,7 @@ function CountsSheet({ title, never, accounts, value, onClose, onConfirm }: { ti
           className="ph-focus-inset flex min-h-[50px] min-w-0 flex-1 items-center gap-3 text-left active:bg-[var(--ph-fill)]"
         >
           <SelectCircle picked={picked} />
-          <span className={cx('min-w-0 flex-1 truncate text-[var(--ph-ink)]', child ? 'text-[15px]' : 'text-[16px]')}>{category.name}</span>
+          <span className={cx('min-w-0 flex-1 truncate text-[var(--ph-ink)]', child ? 'text-subheadline' : 'text-subheadline')}>{category.name}</span>
         </button>
         {kinds > 0 && (
           <button type="button" aria-label={`${category.name} kinds`} aria-expanded={shown} onClick={() => fold(category.id)} className="ph-focus-inset flex h-[50px] w-[44px] shrink-0 items-center justify-center text-[var(--ph-chevron)]">
@@ -106,10 +106,10 @@ function CountsSheet({ title, never, accounts, value, onClose, onConfirm }: { ti
             <div className={GROUP}>
               <button type="button" role="checkbox" aria-checked={draft.length === 0} onClick={() => setDraft([])} className="ph-focus-inset flex min-h-[50px] w-full items-center gap-3 pl-[14px] text-left active:bg-[var(--ph-fill)]">
                 <SelectCircle picked={draft.length === 0} />
-                <span className="flex-1 text-[16px] text-[var(--ph-ink)]">All purchases</span>
+                <span className="flex-1 text-subheadline text-[var(--ph-ink)]">All purchases</span>
               </button>
             </div>
-            <p className="px-4 pt-1 text-[13px] uppercase text-[var(--ph-ink-3)]">Or only these</p>
+            <p className="px-4 pt-1 text-footnote uppercase text-[var(--ph-ink-3)]">Or only these</p>
           </>
         )}
         <div className={GROUP}>
@@ -119,7 +119,7 @@ function CountsSheet({ title, never, accounts, value, onClose, onConfirm }: { ti
               {opened.has(root.id) && children.map((c) => row(c, true, 0))}
             </div>
           ))}
-          {groups.length === 0 && <p className="px-4 py-3 text-[15px] text-[var(--ph-ink-3)]">No categories yet.</p>}
+          {groups.length === 0 && <p className="px-4 py-3 text-subheadline text-[var(--ph-ink-3)]">No categories yet.</p>}
         </div>
       </div>
     </Sheet>

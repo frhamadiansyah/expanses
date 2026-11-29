@@ -62,8 +62,8 @@ export function ToastCard({
         {glyph}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14.5px] leading-[20px] text-[var(--ph-ink)]">{text}</span>
-        {detail && <span className="block truncate text-[12px] leading-[16px] text-[var(--ph-ink-3)]">{detail}</span>}
+        <span className="block truncate text-subheadline leading-[20px] text-[var(--ph-ink)]">{text}</span>
+        {detail && <span className="block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{detail}</span>}
       </span>
       {action}
     </div>
@@ -113,7 +113,7 @@ export function UndoToast({
         <button
           type="button"
           onClick={onUndo}
-          className="ph-focus ph-tap shrink-0 rounded-full bg-[var(--ph-fill)] px-[12px] py-[5px] text-[14px] leading-[18px] font-semibold text-[var(--ph-ink)]"
+          className="ph-focus ph-tap shrink-0 rounded-full bg-[var(--ph-fill)] px-[12px] py-[5px] text-subheadline leading-[18px] font-semibold text-[var(--ph-ink)]"
           style={{ '--ph-tap-y': `${tapReach(28)}px` } as CSSProperties}
         >
           Undo

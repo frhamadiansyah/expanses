@@ -95,12 +95,12 @@ export function MccPicker({ label, value, onChange, hint }: { label: string; val
       <Field label={label} hint={hint}>
         <Input value={value} onChange={(e) => digits(e.target.value)} inputMode="numeric" placeholder="Code" />
       </Field>
-      {value.length === 4 && <p className={name ? 'text-xs text-slate-600' : 'text-xs text-amber-700'}>{found}</p>}
+      {value.length === 4 && <p className={name ? 'text-footnote text-slate-600' : 'text-footnote text-amber-700'}>{found}</p>}
       <Field label="Find an MCC by name">
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="fast food, supermarket" />
       </Field>
       {results.length > 0 && (
-        <ul className="max-h-40 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-200 text-sm">
+        <ul className="max-h-40 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-200 text-subheadline">
           {results.map((result) => (
             <li key={result.code}>
               <button

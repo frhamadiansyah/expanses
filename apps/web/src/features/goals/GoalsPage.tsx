@@ -24,14 +24,14 @@ function ShortChip({ shortMinor, currency, why }: { shortMinor: number; currency
     <div>
       <div className="flex items-center gap-[6px]">
         <span
-          className="inline-flex min-h-[26px] items-center rounded-full bg-[var(--ph-warn-panel)] px-[10px] text-[13px] leading-[18px] font-medium text-[var(--ph-warn-ink)]"
+          className="inline-flex min-h-[26px] items-center rounded-full bg-[var(--ph-warn-panel)] px-[10px] text-footnote leading-[18px] font-medium text-[var(--ph-warn-ink)]"
           data-testid="goals-short"
         >
           Short {formatMinor(shortMinor, currency)} a month
         </span>
         <InfoButton label="the shortfall" open={open} onToggle={() => setOpen((was) => !was)} />
       </div>
-      {open && <p className="pt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{why}</p>}
+      {open && <p className="pt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{why}</p>}
     </div>
   );
 }
@@ -56,7 +56,7 @@ function GoalListRow({ card, currency, members, position }: GroupChild & { card:
       value={
         <span className="block text-right">
           <Money minor={card.currentMinor} currency={currency} />
-          {card.targetMinor > 0 && <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">of {bareFigure(card.targetMinor, currency)}</span>}
+          {card.targetMinor > 0 && <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">of {bareFigure(card.targetMinor, currency)}</span>}
         </span>
       }
       valueTone="ink"
@@ -97,12 +97,12 @@ export function GoalsPage() {
         <>
           <Panel className="space-y-3" testId="goals-card">
             <div>
-              <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Saved for goals</p>
+              <p className="text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Saved for goals</p>
               <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="goals-saved">
                 {formatMinor(totals.savedMinor, currency)}
               </p>
             </div>
-            <p className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="goals-on-track">
+            <p className="text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="goals-on-track">
               {onTrackLine(totals)}
             </p>
             {shortfall > 0 && (

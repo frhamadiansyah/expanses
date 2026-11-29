@@ -191,7 +191,7 @@ export function JoinWorkspace({
           onClose={() => setConfirming(false)}
           confirm={{ label: 'Replace and join', disabled: busy, run: () => void join(undefined, true) }}
         >
-          <p className="text-[15px] leading-[20px]">{replaceConfirm(preview.replaces.bookName, preview.inviterName)}</p>
+          <p className="text-subheadline leading-[20px]">{replaceConfirm(preview.replaces.bookName, preview.inviterName)}</p>
         </Sheet>
       ) : null}
     </div>

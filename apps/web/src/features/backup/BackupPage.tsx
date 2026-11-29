@@ -313,7 +313,7 @@ export function BackupPage() {
         />
       </InsetGroup>
 
-      {done && <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-up)]">{done}</p>}
+      {done && <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-up)]">{done}</p>}
       <ErrorBox error={error} />
 
       {/* Directly under the action that raised it: the second press must never be somewhere the user has to go looking for. */}
@@ -321,7 +321,7 @@ export function BackupPage() {
         <>
           {/* Prose, so a `Panel`: `InsetGroup` places rows, and this is the sentence that has to be read first. */}
           <Panel header="Before replacing the data">
-            <p className="text-[13px] leading-[17px] text-[var(--ph-warn)]">
+            <p className="text-footnote leading-[17px] text-[var(--ph-warn)]">
               Check that <strong>{pending.safetyName}</strong> is in Downloads. It is the only copy of the data on this device right now. Continue only once it is there.
             </p>
           </Panel>

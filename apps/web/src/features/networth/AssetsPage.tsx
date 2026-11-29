@@ -386,7 +386,7 @@ export function AssetsPage() {
             />
           )}
           {shares.below.length > 0 && (
-            <p data-testid="assets-below-zero" className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+            <p data-testid="assets-below-zero" className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               {shares.below.map((segment, index) => (
                 <span key={segment.key}>
                   {index > 0 && ' · '}
@@ -402,7 +402,7 @@ export function AssetsPage() {
       {/* An estimate gone stale (a house, a car) has no price to fetch: it is named here, and its own page updates it. */}
       {estimatesStale.length > 0 && (
         <Panel header="Needs a fresh figure">
-          <p className="text-[13px] leading-[17px] text-[var(--ph-warn)]">{staleNote(estimatesStale)}</p>
+          <p className="text-footnote leading-[17px] text-[var(--ph-warn)]">{staleNote(estimatesStale)}</p>
         </Panel>
       )}
 

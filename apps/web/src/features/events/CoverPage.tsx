@@ -87,11 +87,11 @@ function CoverRow({
       </span>
       <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pr-[14px] pl-1">
         <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
-          <span className="block text-sm font-medium text-[var(--ph-ink)]">{name}</span>
-          {elsewhere && <span className="block text-xs text-[var(--ph-ink-3)]">{elsewhere}</span>}
+          <span className="block text-subheadline font-medium text-[var(--ph-ink)]">{name}</span>
+          {elsewhere && <span className="block text-footnote text-[var(--ph-ink-3)]">{elsewhere}</span>}
         </label>
         {ticked ? (
-          <span className="tabular flex shrink-0 flex-col items-end text-sm font-semibold whitespace-nowrap text-[var(--ph-ink)]">
+          <span className="tabular flex shrink-0 flex-col items-end text-subheadline font-semibold whitespace-nowrap text-[var(--ph-ink)]">
             <span className="flex items-baseline gap-1">
               <span aria-hidden>{symbol}</span>
               {/* The field is as wide as what is typed: a hidden copy of the text sets the width. */}
@@ -104,14 +104,14 @@ function CoverRow({
                   inputMode="decimal"
                   value={share}
                   onChange={(e) => onShare(e.target.value)}
-                  className="ph-focus tabular col-start-1 row-start-1 w-0 min-w-full rounded bg-transparent p-0 text-right text-sm font-semibold text-[var(--ph-ink)]"
+                  className="ph-focus tabular col-start-1 row-start-1 w-0 min-w-full rounded bg-transparent p-0 text-right text-subheadline font-semibold text-[var(--ph-ink)]"
                 />
               </span>
             </span>
-            <span className="block text-[11.5px] leading-[14px] font-normal text-[var(--ph-ink-3)]">of {estimate}</span>
+            <span className="block text-smallest leading-[14px] font-normal text-[var(--ph-ink-3)]">of {estimate}</span>
           </span>
         ) : (
-          <span className="tabular shrink-0 text-sm whitespace-nowrap text-[var(--ph-ink-3)]">{estimate}</span>
+          <span className="tabular shrink-0 text-subheadline whitespace-nowrap text-[var(--ph-ink-3)]">{estimate}</span>
         )}
       </div>
     </div>
@@ -271,7 +271,7 @@ export function CoverPage() {
 
         {/* No share box before the stored shares are seeded: a share typed first would be overwritten as they land. */}
         {!seeded ? (
-          <p className="text-sm text-[var(--ph-ink-3)]">Loading…</p>
+          <p className="text-subheadline text-[var(--ph-ink-3)]">Loading…</p>
         ) : listed.length === 0 ? (
           <Empty>There is nothing on the plan left for this receipt to answer.</Empty>
         ) : (

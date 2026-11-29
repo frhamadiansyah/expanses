@@ -5,7 +5,7 @@ import { InfoButton } from './budget-rows';
 
 function Row({ label, value, info, bold = false, testId }: { label: string; value: ReactNode; info?: string; bold?: boolean; testId?: string }) {
   const [explained, setExplained] = useState(false);
-  const tone = cx('text-[14px] leading-[20px] text-[var(--ph-ink)]', bold && 'font-semibold');
+  const tone = cx('text-subheadline leading-[20px] text-[var(--ph-ink)]', bold && 'font-semibold');
   return (
     <div className="border-t-[0.5px] border-[var(--ph-hair)]">
       <div className="flex min-h-[36px] items-center justify-between gap-3 py-[8px]">
@@ -17,7 +17,7 @@ function Row({ label, value, info, bold = false, testId }: { label: string; valu
           {value}
         </span>
       </div>
-      {info && explained && <p className="pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {info && explained && <p className="pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
   );
 }

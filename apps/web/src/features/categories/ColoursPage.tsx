@@ -47,7 +47,7 @@ export function ColoursPage() {
               title={
                 <>
                   {palette.name}
-                  <span className="ml-[6px] text-[12.5px] text-[var(--ph-ink-3)]">{palette.description}</span>
+                  <span className="ml-[6px] text-footnote text-[var(--ph-ink-3)]">{palette.description}</span>
                 </>
               }
               value={chosen ? <Check size={18} aria-label="Chosen" data-testid="palette-ticked" className="text-[var(--ph-ink)]" /> : undefined}
@@ -89,7 +89,7 @@ function ShapeGroup({ ring }: { ring: PreviewSlices }) {
   return (
     <section className="w-full md:max-w-2xl" style={{ marginBottom: GROUP_GAP }} data-testid="ring-shape">
       <div className="bg-[var(--ph-surface)]" style={{ borderRadius: GROUP_RADIUS, padding: `10px ${ROW_PAD_X}px 12px` }}>
-        <p className="text-[15px] leading-[20px] text-[var(--ph-ink)]">Ring</p>
+        <p className="text-subheadline leading-[20px] text-[var(--ph-ink)]">Ring</p>
         <div className="mt-[10px] grid grid-cols-2 gap-[10px]" role="radiogroup" aria-label="Ring shape">
           {SHAPES.map(({ shape, name }) => {
             const chosen = shape === kept;
@@ -108,7 +108,7 @@ function ShapeGroup({ ring }: { ring: PreviewSlices }) {
                 )}
               >
                 <RingPicture slices={ring.slices} totalMinor={ring.totalMinor} shape={shape} />
-                <span className="mt-[2px] text-[13px] leading-[18px] text-[var(--ph-ink)]">
+                <span className="mt-[2px] text-footnote leading-[18px] text-[var(--ph-ink)]">
                   {name}
                   {chosen && <span data-testid="ring-shape-ticked">{' ✓'}</span>}
                 </span>

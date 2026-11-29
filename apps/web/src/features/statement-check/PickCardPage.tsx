@@ -120,7 +120,7 @@ export function PickCardPage() {
           })}
         </InsetGroup>
       )}
-      <p className="mx-[4px] mt-[-8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+      <p className="mx-[4px] mt-[-8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
         Read on this phone; only the text lines were kept, and the period can be changed on the next screen.
       </p>
     </div>

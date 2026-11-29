@@ -57,11 +57,11 @@ function PlanLink() {
   return (
     <Link
       to="/net-worth/plan"
-      className="flex items-center justify-between rounded-lg py-2 pr-3 pl-6 text-sm text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
+      className="flex items-center justify-between rounded-lg py-2 pr-3 pl-6 text-subheadline text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
       activeProps={{ className: 'bg-[var(--ph-fill)] font-medium text-[var(--ph-ink)]' }}
     >
       Debt-free
-      {late > 0 && <span className="rounded-full bg-[var(--ph-alarm-tone)] px-2 py-0.5 text-[11px] font-medium text-white">{lateNote(late)}</span>}
+      {late > 0 && <span className="rounded-full bg-[var(--ph-alarm-tone)] px-2 py-0.5 text-smallest font-medium text-white">{lateNote(late)}</span>}
     </Link>
   );
 }
@@ -71,12 +71,12 @@ function ReviewLink() {
   return (
     <Link
       to="/review"
-      className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
+      className="flex items-center justify-between rounded-lg px-3 py-2 text-subheadline text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
       activeProps={{ className: 'bg-[var(--ph-fill)] font-medium text-[var(--ph-ink)]' }}
     >
       Review
       {pending > 0 && (
-        <span className="rounded-full bg-[var(--ph-ink)] px-2 py-0.5 text-[11px] font-medium text-[var(--ph-surface)]">{pending}</span>
+        <span className="rounded-full bg-[var(--ph-ink)] px-2 py-0.5 text-smallest font-medium text-[var(--ph-surface)]">{pending}</span>
       )}
     </Link>
   );
@@ -154,8 +154,8 @@ export function Layout() {
           >
             <WorkspaceDot book={openBook} />
             <span className="min-w-0 flex-1">
-              <span className="block text-lg leading-tight font-semibold">Expanses</span>
-              <span className="block truncate text-xs text-[var(--ph-ink-3)]">
+              <span className="block text-body leading-tight font-semibold">Expanses</span>
+              <span className="block truncate text-footnote text-[var(--ph-ink-3)]">
                 {openBook?.name ?? workspaceName} · {openBook?.baseCurrency ?? ws.baseCurrency} · on this device
               </span>
             </span>
@@ -167,7 +167,7 @@ export function Layout() {
               <div key={item.to} className="space-y-1">
                 <Link
                   to={item.to}
-                  className="block rounded-lg px-3 py-2 text-sm text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
+                  className="block rounded-lg px-3 py-2 text-subheadline text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
                   activeProps={{ className: 'bg-[var(--ph-fill)] font-medium text-[var(--ph-ink)]' }}
                 >
                   {item.label}
@@ -182,7 +182,7 @@ export function Layout() {
               <Link
                 key={item.to}
                 to={item.to}
-                className="block rounded-lg px-3 py-2 text-sm text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
+                className="block rounded-lg px-3 py-2 text-subheadline text-[var(--ph-ink-2)] hover:bg-[var(--ph-fill)]"
                 activeProps={{ className: 'bg-[var(--ph-fill)] font-medium text-[var(--ph-ink)]' }}
               >
                 {item.label}

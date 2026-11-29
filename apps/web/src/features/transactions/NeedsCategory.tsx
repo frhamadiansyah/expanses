@@ -15,8 +15,8 @@ export function NeedsCategory({ count, active = false, onShow, onClear }: { coun
         <CircleHelp size={18} strokeWidth={2.2} aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">Uncategorised</span>
-        <span className="block truncate text-xs text-slate-500">{count} {count === 1 ? 'needs' : 'need'} a category</span>
+        <span className="block text-subheadline font-medium">Uncategorised</span>
+        <span className="block truncate text-footnote text-slate-500">{count} {count === 1 ? 'needs' : 'need'} a category</span>
       </span>
     </>
   );

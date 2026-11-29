@@ -7,7 +7,7 @@ export function ApproxFigure({ figure, beneath }: { figure: ReactNode; beneath: 
   return (
     <span className="block text-right">
       <Figure>{figure}</Figure>
-      {beneath && <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{beneath}</span>}
+      {beneath && <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">{beneath}</span>}
     </span>
   );
 }

@@ -155,7 +155,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
     return (
       <div className="flex flex-col items-center gap-2">
         <Empty>That transaction is not on this device.</Empty>
-        <Link to="/transactions" className="text-sm font-medium text-[var(--ph-tint)]">
+        <Link to="/transactions" className="text-subheadline font-medium text-[var(--ph-tint)]">
           Back to Transactions
         </Link>
       </div>
@@ -336,26 +336,26 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
           {formatMinor(kind.amountMinor, kind.currency)}
         </span>
         {/* Which of the two figures this is, when the bill and the share of it are not the same number. */}
-        {caption && <span className="text-xs text-slate-500">{caption}</span>}
+        {caption && <span className="text-footnote text-slate-500">{caption}</span>}
         {/* Spread by its plan: the purchase counts a month at a time (card instalments C). */}
         {spread && (
-          <span data-testid="spread-caption" className="text-xs text-slate-500">
+          <span data-testid="spread-caption" className="text-footnote text-slate-500">
             {spread}
           </span>
         )}
-        <h1 className="text-lg font-semibold">{tx.description}</h1>
-        <span className="text-sm text-slate-500">
+        <h1 className="text-body font-semibold">{tx.description}</h1>
+        <span className="text-subheadline text-slate-500">
           {[...categoryNames, book?.name].filter(Boolean).join(' · ')}
         </span>
-        <span className="text-sm text-slate-500">{longDate(tx.occurredOn)}</span>
+        <span className="text-subheadline text-slate-500">{longDate(tx.occurredOn)}</span>
         {jointNote && (
-          <span data-testid="joint-note" className="text-[13px] text-[var(--ph-ink-3)]">
+          <span data-testid="joint-note" className="text-footnote text-[var(--ph-ink-3)]">
             {rowByLine({ recordedBy: jointNote.recordedBy, editedBy: jointNote.editedBy, deleted: false, deletedBy: null }, jointNote.me, jointNote.names)}
           </span>
         )}
-        {tx.status === 'void' && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">Deleted</span>}
+        {tx.status === 'void' && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-smallest font-semibold text-slate-600">Deleted</span>}
         {fromEvent && (
-          <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="from-event">
+          <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="from-event">
             {fromEvent.deletedHere ? (
               deletedCopyLine(fromEvent.eventName)
             ) : (
@@ -369,7 +369,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
           </p>
         )}
         {onEvent && (
-          <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="on-event">
+          <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="on-event">
             {`On ${onEvent.eventName ?? 'a shared event'}, not counted`}
             {onEvent.eventId ? (
               <>
@@ -382,7 +382,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
           </p>
         )}
         {tx.excluded && (
-          <p data-testid="excluded-note" className="max-w-sm text-xs text-slate-500">
+          <p data-testid="excluded-note" className="max-w-sm text-footnote text-slate-500">
             {tx.feeLeftOut
               ? 'Annual fee reversed: the fee and its reversal are left out of the chart and budgets. Still counted in balances and statements.'
               : 'Excluded from the chart and budgets. Still counted in balances, statements and points.'}
@@ -395,13 +395,13 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
         <div style={{ marginBottom: GROUP_GAP }}>
           <Card className="divide-y divide-slate-100">
             {lines.map((line) => (
-              <div key={line.label} className="flex justify-between gap-4 py-2 text-sm">
+              <div key={line.label} className="flex justify-between gap-4 py-2 text-subheadline">
                 <span className="text-slate-500">{line.label}</span>
                 <span className={cx('tabular text-right', line.tone === 'points' && 'font-medium text-[var(--ph-up-tone)]')}>
                   {line.detail ? (
                     <>
                       <span className="block">{line.value}</span>
-                      <span className="block text-[13px] text-slate-500">{line.detail}</span>
+                      <span className="block text-footnote text-slate-500">{line.detail}</span>
                     </>
                   ) : (
                     line.value
@@ -479,7 +479,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
 
         {parts.length > 0 && (
           <section data-testid="split-parts" aria-labelledby="split-parts-title" className="flex flex-col gap-1.5" style={{ marginBottom: GROUP_GAP }}>
-            <h2 id="split-parts-title" className="px-1 text-[13px] text-[var(--ph-ink-3)]">
+            <h2 id="split-parts-title" className="px-1 text-footnote text-[var(--ph-ink-3)]">
               {tx.splitBooks ? 'Split across workspaces' : 'Split'}
             </h2>
             <Card className="divide-y divide-slate-100">
@@ -488,7 +488,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
                   key={`${part.book?.id ?? 'not-counted'}:${part.categoryId}:${i}`}
                   data-testid="split-part"
                   data-excluded={part.excluded ? 'true' : undefined}
-                  className="flex items-center gap-3 py-2 text-sm"
+                  className="flex items-center gap-3 py-2 text-subheadline"
                 >
                   {/* The workspace's letter on the category's icon, as a list holding several workspaces marks a row. A part
                       Not counted has no category and no workspace: a plain mark in the icon's place. */}
@@ -506,7 +506,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={cx('truncate', part.excluded && 'text-slate-500')}>{part.categoryName}</span>
-                    <span className="truncate text-xs text-slate-500">
+                    <span className="truncate text-footnote text-slate-500">
                       {part.book || part.categoryId
                         ? [part.book?.name, part.excluded ? 'Excluded from report' : null].filter(Boolean).join(' · ')
                         : 'In no workspace and no report'}
@@ -516,7 +516,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
                     // Bought in another currency: what the part posted, with its share of the foreign figure under it.
                     <span className="flex flex-col items-end">
                       <span className={cx('tabular text-right', part.excluded && 'text-slate-500 line-through')}>{formatMinor(part.amountMinor, part.currency)}</span>
-                      <span data-testid="split-part-original" className="tabular text-right text-xs text-slate-500">
+                      <span data-testid="split-part-original" className="tabular text-right text-footnote text-slate-500">
                         {formatMinor(part.original.minor, part.original.currency)}
                       </span>
                     </span>
@@ -588,7 +588,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
           {urls[viewing.fileName] ? (
             <img src={urls[viewing.fileName]} alt={`Receipt photo for ${tx.description}`} className="mx-auto max-h-[70dvh] w-auto rounded-xl" />
           ) : (
-            <p className="text-sm text-slate-500">That picture is not on this device.</p>
+            <p className="text-subheadline text-slate-500">That picture is not on this device.</p>
           )}
         </Sheet>
       )}

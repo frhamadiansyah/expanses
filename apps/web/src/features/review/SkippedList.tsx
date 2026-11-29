@@ -58,7 +58,7 @@ export function SkippedList() {
             key={row.id}
             title={wasAbout(row)}
             subtitle={row.reason === 'promo' ? 'Looked like an offer' : 'Skipped by Expenses only'}
-            value={<span className="text-[13px] font-semibold text-[var(--ph-tint)]">Bring back</span>}
+            value={<span className="text-footnote font-semibold text-[var(--ph-tint)]">Bring back</span>}
             disabled={busy !== null}
             testId="skipped-row"
             onClick={() => void recover(row)}

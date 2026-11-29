@@ -197,28 +197,28 @@ export function TradesSection({ book, query = '' }: { book: TradeBook; query?: s
                       {iconOf(trade)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-[var(--ph-ink)]">
+                      <span className="block truncate text-subheadline font-medium text-[var(--ph-ink)]">
                         <span className="sr-only">{verbOf(trade)}</span>
                         {titleOf(trade)}
-                        {goal && <span className="ml-1.5 rounded bg-[var(--ph-fill)] px-1.5 text-[11px] font-normal text-[var(--ph-ink-2)]">{goal}</span>}
+                        {goal && <span className="ml-1.5 rounded bg-[var(--ph-fill)] px-1.5 text-smallest font-normal text-[var(--ph-ink-2)]">{goal}</span>}
                         {parts.map((label) => (
-                          <span key={label} className="ml-1.5 rounded bg-[var(--ph-fill)] px-1.5 text-[11px] font-normal text-[var(--ph-ink-2)]">
+                          <span key={label} className="ml-1.5 rounded bg-[var(--ph-fill)] px-1.5 text-smallest font-normal text-[var(--ph-ink-2)]">
                             {label}
                           </span>
                         ))}
-                        {reinvested && <span className="ml-1.5 rounded bg-[var(--ph-up-tone-panel)] px-1.5 text-[11px] font-semibold text-[var(--ph-up-tone)]">Reinvested</span>}
+                        {reinvested && <span className="ml-1.5 rounded bg-[var(--ph-up-tone-panel)] px-1.5 text-smallest font-semibold text-[var(--ph-up-tone)]">Reinvested</span>}
                       </span>
-                      {sub && <span className="block truncate text-xs text-[var(--ph-ink-3)]">{sub}</span>}
+                      {sub && <span className="block truncate text-footnote text-[var(--ph-ink-3)]">{sub}</span>}
                     </span>
                     {trade.kind === 'unit_change' ? (
-                      <span className="tabular shrink-0 text-right text-sm font-semibold whitespace-nowrap text-[var(--ph-ink)]">{unitsLine(trade)}</span>
+                      <span className="tabular shrink-0 text-right text-subheadline font-semibold whitespace-nowrap text-[var(--ph-ink)]">{unitsLine(trade)}</span>
                     ) : (
                       <span className="shrink-0 text-right whitespace-nowrap">
-                        <span className={cx('tabular block text-sm font-semibold', other ? 'text-[var(--ph-ink)]' : out ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-up-tone)]')}>
+                        <span className={cx('tabular block text-subheadline font-semibold', other ? 'text-[var(--ph-ink)]' : out ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-up-tone)]')}>
                           {other ? (out ? '+' : '−') : out ? '−' : '+'}
                           {formatMinor(trade.grossMinor, currency)}
                         </span>
-                        {unitsLine(trade) && <span className="tabular block text-xs text-[var(--ph-ink-3)]">{unitsLine(trade)}</span>}
+                        {unitsLine(trade) && <span className="tabular block text-footnote text-[var(--ph-ink-3)]">{unitsLine(trade)}</span>}
                       </span>
                     )}
                   </Link>

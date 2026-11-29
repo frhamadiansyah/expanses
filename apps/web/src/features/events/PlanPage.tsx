@@ -81,21 +81,21 @@ function PlanItemRow({
         className="ph-focus-inset flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pr-[14px] pl-1"
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-[var(--ph-ink)]">{name}</span>
-          {subtitle && <span className="block truncate text-xs text-[var(--ph-ink-3)]">{subtitle}</span>}
+          <span className="block truncate text-subheadline font-medium text-[var(--ph-ink)]">{name}</span>
+          {subtitle && <span className="block truncate text-footnote text-[var(--ph-ink-3)]">{subtitle}</span>}
         </span>
-        <span className="tabular shrink-0 text-right text-sm font-semibold whitespace-nowrap text-[var(--ph-ink)]">
+        <span className="tabular shrink-0 text-right text-subheadline font-semibold whitespace-nowrap text-[var(--ph-ink)]">
           {against?.arrow && (
             <span
               role="img"
               aria-label={against.arrow === 'under' ? 'Under the estimate' : 'Over the estimate'}
-              className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}
+              className={cx('mr-[5px] text-smallest', against.arrow === 'under' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}
             >
               <span aria-hidden>{against.arrow === 'under' ? '▼' : '▲'}</span>
             </span>
           )}
           {figure}
-          {against && <span className="block text-[11.5px] leading-[14px] font-normal text-[var(--ph-ink-3)]">{against.of}</span>}
+          {against && <span className="block text-smallest leading-[14px] font-normal text-[var(--ph-ink-3)]">{against.of}</span>}
         </span>
       </Link>
     </div>
@@ -160,7 +160,7 @@ export function PlanHeroBody({
   const countSize = Math.max(9, 800 / size);
   const base = (text: string | null, id: string) =>
     text && (
-      <span data-testid={id} className="tabular block text-[10px] leading-[13px] whitespace-nowrap text-[var(--ph-ink-3)]">
+      <span data-testid={id} className="tabular block text-smallest leading-[13px] whitespace-nowrap text-[var(--ph-ink-3)]">
         ≈ {text}
       </span>
     );
@@ -192,7 +192,7 @@ export function PlanHeroBody({
             </svg>
             <div ref={block} className="min-w-0 flex-1">
               {status.kind === 'none' || status.kind === 'partly' || status.kind === 'exact' ? (
-                <div data-testid="plan-status" className="text-xs leading-[15px] font-medium whitespace-nowrap text-[var(--ph-ink-3)]">
+                <div data-testid="plan-status" className="text-footnote leading-[15px] font-medium whitespace-nowrap text-[var(--ph-ink-3)]">
                   {status.kind === 'none' ? 'Nothing paid yet' : status.kind === 'partly' ? 'Partly paid' : 'On the estimate'}
                 </div>
               ) : (
@@ -200,7 +200,7 @@ export function PlanHeroBody({
                   data-testid="plan-status"
                   aria-label={status.kind === 'saved' ? `Saved ${status.amount} against the estimate` : `Over the estimate by ${status.amount}`}
                   className={cx(
-                    'tabular text-xs leading-[15px] font-semibold whitespace-nowrap',
+                    'tabular text-footnote leading-[15px] font-semibold whitespace-nowrap',
                     status.kind === 'saved' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]',
                   )}
                 >
@@ -209,7 +209,7 @@ export function PlanHeroBody({
                   {status.amount} <span aria-hidden>{status.kind === 'saved' ? '▼' : '▲'}</span>
                 </div>
               )}
-              <div data-testid="plan-to-go" className="tabular mt-px text-base leading-5 font-extrabold whitespace-nowrap text-[var(--ph-ink)]">
+              <div data-testid="plan-to-go" className="tabular mt-px text-subheadline leading-5 font-extrabold whitespace-nowrap text-[var(--ph-ink)]">
                 {toPay}
               </div>
               {base(toPayBase, 'plan-to-go-base')}
@@ -217,15 +217,15 @@ export function PlanHeroBody({
               <div className="flex justify-between gap-1.5">
                 <div>
                   <div data-testid="plan-planned" className="whitespace-nowrap">
-                    <span className="block text-[10.5px] leading-[13px] text-[var(--ph-ink-3)]">{estimateWord}</span>
-                    <span className="tabular text-xs leading-4 font-semibold text-[var(--ph-ink)]">{estimate}</span>
+                    <span className="block text-smallest leading-[13px] text-[var(--ph-ink-3)]">{estimateWord}</span>
+                    <span className="tabular text-footnote leading-4 font-semibold text-[var(--ph-ink)]">{estimate}</span>
                   </div>
                   {base(estimateBase, 'plan-planned-base')}
                 </div>
                 <div className="text-right">
                   <div data-testid="plan-actual" className="whitespace-nowrap">
-                    <span className="block text-[10.5px] leading-[13px] text-[var(--ph-ink-3)]">Actual</span>
-                    <span className="tabular text-xs leading-4 font-semibold text-[var(--ph-ink)]">{actual}</span>
+                    <span className="block text-smallest leading-[13px] text-[var(--ph-ink-3)]">Actual</span>
+                    <span className="tabular text-footnote leading-4 font-semibold text-[var(--ph-ink)]">{actual}</span>
                   </div>
                   {base(actualBase, 'plan-actual-base')}
                 </div>
@@ -278,15 +278,15 @@ export function PlanCategoryCard({
     >
       <div className="flex items-center gap-3 border-b-[0.5px] border-[var(--ph-hair)] px-[14px] pt-3 pb-2.5">
         {mark}
-        <div className="flex min-w-0 flex-1 flex-col text-xs leading-tight text-[var(--ph-ink-3)]">
-          <h2 className="truncate text-sm font-semibold text-[var(--ph-ink)]">{name}</h2>
+        <div className="flex min-w-0 flex-1 flex-col text-footnote leading-tight text-[var(--ph-ink-3)]">
+          <h2 className="truncate text-subheadline font-semibold text-[var(--ph-ink)]">{name}</h2>
           <span>
             {itemCount} {itemCount === 1 ? 'cost' : 'costs'} · {boughtCount === 0 ? 'none' : boughtCount} paid
           </span>
         </div>
-        <span className="tabular shrink-0 text-right text-sm leading-tight font-semibold text-[var(--ph-ink)]">
+        <span className="tabular shrink-0 text-right text-subheadline leading-tight font-semibold text-[var(--ph-ink)]">
           {paid}
-          <span className="block text-xs font-normal text-[var(--ph-ink-3)]">of {planned}</span>
+          <span className="block text-footnote font-normal text-[var(--ph-ink-3)]">of {planned}</span>
         </span>
       </div>
       <div className="[&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]">{children}</div>
@@ -380,7 +380,7 @@ export function PlanPage() {
        * as it always does, repeats this warning and keeps Save turned off until the data has finished updating.
        */}
       {ready.isSuccess && !ready.data && (
-        <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-warn)]">
+        <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-warn)]">
           This copy of the data is from before a plan was a list of things to pay, so nothing can be added to it yet. Open it once on a version that has
           finished updating, and the plan will be here.
         </p>

@@ -131,7 +131,7 @@ function DetailsBody({ book, detail }: { book: BookRow; detail: SharingDetail | 
             },
           }}
         >
-          <p className="text-[15px] leading-[20px]">{state.problems.find((problem) => problem.key === 'forget')?.subtitle}</p>
+          <p className="text-subheadline leading-[20px]">{state.problems.find((problem) => problem.key === 'forget')?.subtitle}</p>
         </Sheet>
       ) : null}
     </>
@@ -213,7 +213,7 @@ async function copyText(text: string): Promise<string | null> {
 /** The text itself, as one item of its group: the group hands every child a `position`, which a bare element would pass to the DOM. */
 function DetailsText({ text }: GroupChild & { text: string }) {
   return (
-    <pre data-testid="sync-details-text" className="overflow-x-auto whitespace-pre-wrap break-words px-[13px] py-[10px] font-mono text-[11.5px] leading-[15px] text-[var(--ph-ink-2)]">
+    <pre data-testid="sync-details-text" className="overflow-x-auto whitespace-pre-wrap break-words px-[13px] py-[10px] font-mono text-smallest leading-[15px] text-[var(--ph-ink-2)]">
       {text}
     </pre>
   );

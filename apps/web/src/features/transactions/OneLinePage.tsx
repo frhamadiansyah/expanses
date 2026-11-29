@@ -15,7 +15,7 @@ import { TransactionRow } from './TransactionRow';
 import { useOneLine } from './use-one-line';
 
 const SURFACE = 'rounded-[11px] bg-[var(--ph-surface)] px-3';
-const HEADER = 'px-[13px] pb-[6px] text-[13px] leading-4 text-[var(--ph-ink-3)]';
+const HEADER = 'px-[13px] pb-[6px] text-footnote leading-4 text-[var(--ph-ink-3)]';
 /** How tall the suggested-notes strip stands over the keyboard (`KeyboardStrip`'s cells), so Save sits on top of it. */
 const STRIP_HEIGHT = 48;
 
@@ -50,7 +50,7 @@ export function OneLinePage() {
     return (
       <div className={SCREEN}>
         <PushedTitle title="One line" back="Cashflow" onBack={back} />
-        <p className="px-[13px] text-[15px] text-[var(--ph-ink-2)]" data-testid="line-read-only">
+        <p className="px-[13px] text-subheadline text-[var(--ph-ink-2)]" data-testid="line-read-only">
           This workspace is read-only, so nothing can be added to it.
         </p>
       </div>
@@ -61,7 +61,7 @@ export function OneLinePage() {
 
   const saveBar = (
     <div className="flex items-center gap-3 px-[13px] py-2">
-      <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--ph-ink-3)]">Tap the row to change a part</span>
+      <span className="min-w-0 flex-1 truncate text-footnote text-[var(--ph-ink-3)]">Tap the row to change a part</span>
       <button
         type="button"
         disabled={!line.canSave}
@@ -69,7 +69,7 @@ export function OneLinePage() {
         onPointerDown={(e) => e.preventDefault()}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void line.save()}
-        className="ph-focus inline-flex items-center gap-1 rounded-md px-2 py-1 text-[15px] font-semibold text-[var(--ph-tint)] disabled:opacity-40"
+        className="ph-focus inline-flex items-center gap-1 rounded-md px-2 py-1 text-subheadline font-semibold text-[var(--ph-tint)] disabled:opacity-40"
       >
         Save
         <CornerDownLeft size={15} aria-hidden />
@@ -104,7 +104,7 @@ export function OneLinePage() {
           </section>
         )}
 
-        <p className="px-[13px] text-[13px] leading-4 text-[var(--ph-ink-3)]">Shop, amount and how it was paid. Add “yesterday” or a date for another day.</p>
+        <p className="px-[13px] text-footnote leading-4 text-[var(--ph-ink-3)]">Shop, amount and how it was paid. Add “yesterday” or a date for another day.</p>
 
         {line.eventChip}
         <section>
@@ -132,7 +132,7 @@ export function OneLinePage() {
               onChange={(e) => line.type(e.target.value)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              className="ph-focus-inset block h-[48px] w-full rounded-[11px] bg-transparent px-[14px] text-[17px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
+              className="ph-focus-inset block h-[48px] w-full rounded-[11px] bg-transparent px-[14px] text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
             />
           </div>
         </form>

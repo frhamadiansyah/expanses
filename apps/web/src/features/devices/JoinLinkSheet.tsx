@@ -139,7 +139,7 @@ export function JoinLinkSheet({ onClose }: { onClose: () => void }) {
     <Sheet grouped title="Link to another device" onClose={() => void cancel()}>
       <div data-testid="join-link-sheet" className="px-1">
         <ErrorBox error={error} />
-        {step.kind === 'code' && sharing.length > 0 && <p className="py-4 text-center text-[15px] text-[var(--ph-ink-3)]">{sharesHere(deviceName, sharing)}</p>}
+        {step.kind === 'code' && sharing.length > 0 && <p className="py-4 text-center text-subheadline text-[var(--ph-ink-3)]">{sharesHere(deviceName, sharing)}</p>}
         {step.kind === 'code' && sharing.length === 0 && (
           <form
             onSubmit={(event) => {
@@ -147,7 +147,7 @@ export function JoinLinkSheet({ onClose }: { onClose: () => void }) {
               if (canLink) void start();
             }}
           >
-            <p className="mb-3 text-center text-[14px] text-[var(--ph-ink-3)]">Type the code shown on the other device, under Account › Devices › Link another device.</p>
+            <p className="mb-3 text-center text-subheadline text-[var(--ph-ink-3)]">Type the code shown on the other device, under Account › Devices › Link another device.</p>
             <InsetGroup wide footer={holdsData && held.data ? replaceWarning({ deviceName, workspaces: held.data.workspaces, transactions: held.data.transactions, sourceHint: 'other device' }) : undefined}>
               <TextRow label="Code" data-testid="join-link-code" inputMode="numeric" pattern="[0-9 ]*" autoComplete="one-time-code" placeholder="6 digits" className="tabular min-w-[8ch]" value={code} onChange={(event) => setCode(event.target.value.replace(/[^\d\s]/g, '').slice(0, 7))} autoFocus />
             </InsetGroup>
@@ -167,30 +167,30 @@ export function JoinLinkSheet({ onClose }: { onClose: () => void }) {
             </InsetGroup>
           </form>
         )}
-        {step.kind === 'waiting' && <p className="py-8 text-center text-[15px] text-[var(--ph-ink-3)]" role="status">Waiting for the other device…</p>}
+        {step.kind === 'waiting' && <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]" role="status">Waiting for the other device…</p>}
         {step.kind === 'confirm' && (
           <>
-            <p className="mt-2 text-center text-[17px] font-semibold text-[var(--ph-ink)]">Check the other device</p>
-            <p className="text-center text-[14px] text-[var(--ph-ink-3)]">It shows these numbers too. Allow it there.</p>
+            <p className="mt-2 text-center text-body font-semibold text-[var(--ph-ink)]">Check the other device</p>
+            <p className="text-center text-subheadline text-[var(--ph-ink-3)]">It shows these numbers too. Allow it there.</p>
             <Digits value={step.digits} testId="join-check-digits" />
-            <p className="mt-2 text-center text-[15px] text-[var(--ph-ink-3)]" role="status">
+            <p className="mt-2 text-center text-subheadline text-[var(--ph-ink-3)]" role="status">
               Waiting for Allow on the other device…
             </p>
           </>
         )}
         {step.kind === 'fetching' && (
           <>
-            <p className="mt-2 text-center text-[20px] font-bold text-[var(--ph-ink)]">Bringing it over</p>
-            <p className="text-center text-[14px] text-[var(--ph-ink-3)]">Keep both devices open and online.</p>
-            <p className="mt-6 text-center text-[15px] text-[var(--ph-ink-3)]" role="status" data-testid="join-fetching">
+            <p className="mt-2 text-center text-title text-[var(--ph-ink)]">Bringing it over</p>
+            <p className="text-center text-subheadline text-[var(--ph-ink-3)]">Keep both devices open and online.</p>
+            <p className="mt-6 text-center text-subheadline text-[var(--ph-ink-3)]" role="status" data-testid="join-fetching">
               {step.progress}
             </p>
           </>
         )}
-        {step.kind === 'replacing' && <p className="py-8 text-center text-[15px] text-[var(--ph-ink-3)]" role="status">Opening the copy…</p>}
+        {step.kind === 'replacing' && <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]" role="status">Opening the copy…</p>}
         {step.kind === 'ended' && (
           <>
-            <p className="my-6 text-center text-[15px] text-[var(--ph-ink-3)]" data-testid="join-ended">
+            <p className="my-6 text-center text-subheadline text-[var(--ph-ink-3)]" data-testid="join-ended">
               {step.line}
             </p>
             <InsetGroup wide>

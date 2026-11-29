@@ -112,7 +112,7 @@ function Total({ debts }: { debts: DebtSheet }) {
   return (
     <div data-testid="debts-total" className="flex flex-col items-center text-center" style={{ marginBottom: 18 }}>
       <p className="text-[22px] leading-[28px] font-extrabold tracking-[-0.03em] text-[var(--ph-warn)]">No {debts.total.missing.join(', ')} rate yet</p>
-      <p className="mt-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">so the total can't be added up</p>
+      <p className="mt-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">so the total can't be added up</p>
     </div>
   );
 }
@@ -330,7 +330,7 @@ export function DebtsPage() {
           )}
           {showCleared && paidOff}
           {!nothing && dueLine && (
-            <p data-testid="debts-due" className="px-[4px] text-[12px] leading-[16px] text-[var(--ph-ink-3)]" style={{ marginTop: -10, marginBottom: 18 }}>
+            <p data-testid="debts-due" className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]" style={{ marginTop: -10, marginBottom: 18 }}>
               {dueLine}
             </p>
           )}

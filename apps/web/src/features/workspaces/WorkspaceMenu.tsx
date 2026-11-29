@@ -58,7 +58,7 @@ export function WorkspaceMenu({ onClose }: { onClose: () => void }) {
               disabled={busy}
               onClick={() => void choose(book.id)}
               className={cx(
-                'flex min-h-11 w-full items-center gap-2.5 border-t-[0.5px] border-[var(--ph-hair)] px-3.5 py-3 text-left text-[15px] text-[var(--ph-ink)] disabled:opacity-60',
+                'flex min-h-11 w-full items-center gap-2.5 border-t-[0.5px] border-[var(--ph-hair)] px-3.5 py-3 text-left text-subheadline text-[var(--ph-ink)] disabled:opacity-60',
                 !eventMode && 'first:border-t-0',
                 open && 'font-semibold',
               )}

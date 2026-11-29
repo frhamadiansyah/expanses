@@ -42,7 +42,7 @@ export function SetsPage() {
       />
       <ErrorBox error={actions.error} />
       {note && (
-        <p data-testid="set-copied" className="px-[4px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-tint)]">
+        <p data-testid="set-copied" className="px-[4px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-tint)]">
           {note}
         </p>
       )}
@@ -95,7 +95,7 @@ export function SetsPage() {
                 type="button"
                 data-testid="move-set-target"
                 onClick={() => setAsking({ ...moving, bookId: book.id, bookName: book.name })}
-                className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-[17px] text-[var(--ph-ink)] active:bg-[var(--ph-fill)]"
+                className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-body text-[var(--ph-ink)] active:bg-[var(--ph-fill)]"
               >
                 {book.name}
               </button>
@@ -143,7 +143,7 @@ export function SetsPage() {
                   setNote(null);
                   if (await actions.copySet(from.id, book.id)) setNote(`Copied to ${book.name}`);
                 }}
-                className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-[17px] text-[var(--ph-ink)] active:bg-[var(--ph-fill)]"
+                className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-body text-[var(--ph-ink)] active:bg-[var(--ph-fill)]"
               >
                 {book.name}
               </button>
@@ -160,7 +160,7 @@ function SetHeader({ name, onAdd, menu, position }: GroupChild & { name: string;
   return (
     <div className="relative flex min-h-[52px] items-center gap-[8px] px-[16px]">
       {position?.separator && <span aria-hidden className="pointer-events-none absolute top-0 right-[16px] left-[16px] h-[0.5px] bg-[var(--ph-hair)]" />}
-      <h2 className="min-w-0 flex-1 truncate text-[17px] leading-[22px] font-semibold text-[var(--ph-ink)]">{name}</h2>
+      <h2 className="min-w-0 flex-1 truncate text-body leading-[22px] font-semibold text-[var(--ph-ink)]">{name}</h2>
       <CornerButton label={`Add a category to ${name}`} onClick={onAdd} size={30} grey>
         <Plus size={16} aria-hidden />
       </CornerButton>

@@ -261,7 +261,7 @@ export function PaySeveralSheet({
                 <Money minor={bill.amountMinor} currency={billCurrency(bill)} tone="none" />
               ) : (
                 <input
-                  className="ph-focus w-28 rounded bg-transparent text-right text-[17px] leading-[22px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-[15px] md:leading-[20px]"
+                  className="ph-focus w-28 rounded bg-transparent text-right text-body leading-[22px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-subheadline md:leading-[20px]"
                   inputMode="decimal"
                   aria-label={`What ${bill.name} came to`}
                   placeholder="Amount"
@@ -317,7 +317,7 @@ export function PaySeveralSheet({
       ))}
 
       {refusals.map((text) => (
-        <p key={text} role="alert" className="pb-3 text-center text-sm text-[var(--ph-alarm)]">
+        <p key={text} role="alert" className="pb-3 text-center text-subheadline text-[var(--ph-alarm)]">
           {text}
         </p>
       ))}
@@ -436,10 +436,10 @@ function BillTick({ name, status, checked, onToggle, amount, position }: GroupCh
           <SelectCircle picked={checked} />
         </label>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[17px] leading-[22px] font-medium text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">{name}</span>
-          <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{status}</span>
+          <span className="block truncate text-body leading-[22px] font-medium text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">{name}</span>
+          <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{status}</span>
         </span>
-        <span className="tabular shrink-0 whitespace-nowrap text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">{amount}</span>
+        <span className="tabular shrink-0 whitespace-nowrap text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">{amount}</span>
       </div>
     </div>
   );

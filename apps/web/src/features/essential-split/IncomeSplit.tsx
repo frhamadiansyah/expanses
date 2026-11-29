@@ -38,7 +38,7 @@ function Line({ colour, label, percent, amount, amountCh, warn, chevron }: { col
     <>
       <span aria-hidden className="h-[10px] w-[10px] shrink-0 rounded-full" style={{ background: colour }} />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-      <span className="tabular w-[44px] shrink-0 text-right text-[14px] text-[var(--ph-ink-3)]">{percent}</span>
+      <span className="tabular w-[44px] shrink-0 text-right text-subheadline text-[var(--ph-ink-3)]">{percent}</span>
       {/* As wide as the longest amount in the legend, so a short amount never pulls its share out of line. */}
       <span className={cx('tabular shrink-0 text-right', warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')} style={{ minWidth: `${amountCh * 0.56}em` }}>{amount}</span>
       <span aria-hidden className="-ml-[4px] flex w-[14px] shrink-0 justify-end text-[var(--ph-chevron)]">
@@ -69,7 +69,7 @@ export function IncomeSplit({
 }) {
   if (!view) return <div className="aspect-[400/290] w-full" />;
   const faded = (key: string) => active !== undefined && key !== active;
-  const rowClass = 'flex min-h-[34px] w-full items-center gap-[10px] py-[6px] text-[15px] leading-[20px] whitespace-nowrap';
+  const rowClass = 'flex min-h-[34px] w-full items-center gap-[10px] py-[6px] text-subheadline leading-[20px] whitespace-nowrap';
   const apart = view.apart;
   // Every amount in the legend gets the longest one's width, so the shares stand in one straight column.
   const amountCh = Math.max(...[...view.rows.map((row) => row.amountMinor), ...(apart ? [apart.amountMinor] : [])].map((minor) => formatMinor(minor, currency).length));
@@ -77,7 +77,7 @@ export function IncomeSplit({
   return (
     // The card around it answers Enter and Space by folding its list; a row's own keys stay the row's.
     <div className="flex aspect-[400/290] w-full flex-col justify-center px-1" data-testid="income-split" onKeyDown={(event) => event.stopPropagation()}>
-      <p className="mb-[10px] text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="income-split-headline">
+      <p className="mb-[10px] text-center text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="income-split-headline">
         Where {formatMinor(view.incomeMinor, currency)} went
       </p>
       <ZoneBar view={view} faded={faded} onGuide={onGuide} />
@@ -117,7 +117,7 @@ export function IncomeSplit({
         </div>
       )}
       {view.overspentMinor > 0 && (
-        <p className="mt-[2px] text-[12.5px] leading-[16px] text-[var(--ph-warn-tone)]" data-testid="split-overspent">
+        <p className="mt-[2px] text-footnote leading-[16px] text-[var(--ph-warn-tone)]" data-testid="split-overspent">
           Spent {formatMinor(view.overspentMinor, currency)} more than earned
         </p>
       )}

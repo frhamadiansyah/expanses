@@ -118,7 +118,7 @@ export function ShareWithHouseholdRow({ accountId, name = '', jointSwitch = fals
             },
           }}
         >
-          <p data-testid="share-off-ask" className="text-[15px] leading-[20px]">
+          <p data-testid="share-off-ask" className="text-subheadline leading-[20px]">
             {asking.body}
           </p>
         </Sheet>

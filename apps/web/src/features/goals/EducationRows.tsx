@@ -4,8 +4,8 @@ import { SwipeRow } from '../../ui/SwipeRow';
 import { type GroupChild, ROW_PAD_X, ROW_PAD_Y, rowHeight } from '../../ui/native';
 import type { FeeDraft } from './education-model';
 
-const FIELD = 'ph-focus min-w-0 rounded bg-transparent text-[17px] leading-[22px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-[15px] md:leading-[20px]';
-const LABEL = 'shrink-0 text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] text-[var(--ph-ink)]';
+const FIELD = 'ph-focus min-w-0 rounded bg-transparent text-body leading-[22px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-subheadline md:leading-[20px]';
+const LABEL = 'shrink-0 text-body leading-[22px] md:text-subheadline md:leading-[20px] text-[var(--ph-ink)]';
 
 /** The hairline above a row, as the form rows draw it. */
 function Hairline({ show }: { show: boolean }) {
@@ -34,11 +34,11 @@ export function YearsRow({
         <span className={LABEL}>{word}</span>
         <span className="flex min-w-0 flex-1 items-baseline justify-end gap-[8px]">
           <input aria-label={`${word} from`} value={from} onChange={(e) => onFrom(e.target.value)} inputMode="numeric" size={1} className={`${FIELD} w-[64px] text-right`} />
-          <span className="shrink-0 text-[17px] leading-[22px] text-[var(--ph-ink-3)] md:text-[15px]">to</span>
+          <span className="shrink-0 text-body leading-[22px] text-[var(--ph-ink-3)] md:text-subheadline">to</span>
           <input aria-label={`${word} to`} value={to} onChange={(e) => onTo(e.target.value)} inputMode="numeric" size={1} className={`${FIELD} w-[64px] text-right`} />
         </span>
       </div>
-      {hint && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
+      {hint && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
     </div>
   );
 }
@@ -80,7 +80,7 @@ export function CostRow({
               <Pencil size={14} aria-hidden data-testid={`cost-${index + 1}-pencil`} className="pointer-events-none shrink-0 text-[var(--ph-ink-3)]" />
             </span>
             <span className="flex shrink-0 items-baseline justify-end gap-[5px]">
-              {fee.amount && <span className="text-[13px] leading-[22px] text-[var(--ph-ink-3)]">{currency}</span>}
+              {fee.amount && <span className="text-footnote leading-[22px] text-[var(--ph-ink-3)]">{currency}</span>}
               <input
                 aria-label={`${cost} today`}
                 value={fee.amount}
@@ -91,7 +91,7 @@ export function CostRow({
                 className={`${FIELD} tabular w-[112px] text-right`}
               />
             </span>
-            <span className="relative flex shrink-0 items-center text-[15px] leading-[22px] text-[var(--ph-ink-3)]">
+            <span className="relative flex shrink-0 items-center text-subheadline leading-[22px] text-[var(--ph-ink-3)]">
               <span aria-hidden className="whitespace-nowrap">
                 {fee.charged === 'once' ? 'Once' : 'Yearly'} {'›'}
               </span>

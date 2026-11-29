@@ -108,7 +108,7 @@ export function BalanceSpark({
         {readable && reading && <ChartReading point={reading} currency={currency} width={width} />}
       </svg>
       {readable && <ChartAnnouncement point={reading} currency={currency} />}
-      <div className="mt-[2px] flex justify-between text-[11px] leading-[14px] text-[var(--ph-ink-3)]">
+      <div className="mt-[2px] flex justify-between text-smallest leading-[14px] text-[var(--ph-ink-3)]">
         <span>{ends[0]}</span>
         <span>{ends[1]}</span>
       </div>

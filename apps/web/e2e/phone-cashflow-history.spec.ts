@@ -50,7 +50,7 @@ test('the history header is a bold Transactions title, and Paid with offers only
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Kopi Kenangan', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '38000' });
   const header = page.getByRole('heading', { name: 'Transactions', exact: true });
-  await expect(header).toHaveCSS('font-size', '20px');
+  await expect(header).toHaveCSS('font-size', '17px');
   await expect(header).toHaveCSS('font-weight', '700');
   await expect(header).toHaveCSS('text-transform', 'none');
 

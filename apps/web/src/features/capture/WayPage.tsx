@@ -11,10 +11,10 @@ function StepRow({ n, text, position }: GroupChild & { n: number; text: string }
       {position?.separator && (
         <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: ROW_PAD_X, right: ROW_PAD_X }} />
       )}
-      <span aria-hidden className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[12px] leading-none font-semibold text-[var(--ph-ink-2)]">
+      <span aria-hidden className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-footnote leading-none font-semibold text-[var(--ph-ink-2)]">
         {n}
       </span>
-      <span className="min-w-0 flex-1 text-[15px] leading-[20px] text-[var(--ph-ink)]">{text}</span>
+      <span className="min-w-0 flex-1 text-subheadline leading-[20px] text-[var(--ph-ink)]">{text}</span>
     </div>
   );
 }
@@ -41,7 +41,7 @@ export function WayPage() {
   return (
     <div className={SCREEN}>
       <LargeTitle title={guide.title} subtitle={guide.blurb} back="Capture" backTo="/settings/capture" />
-      {guide.note && <div className="mb-[14px] rounded-[11px] bg-[var(--ph-surface)] px-[14px] py-[10px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">{guide.note}</div>}
+      {guide.note && <div className="mb-[14px] rounded-[11px] bg-[var(--ph-surface)] px-[14px] py-[10px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">{guide.note}</div>}
       <InsetGroup header="Steps">
         {guide.steps.map((step, index) => (
           <StepRow key={step} n={index + 1} text={step} />

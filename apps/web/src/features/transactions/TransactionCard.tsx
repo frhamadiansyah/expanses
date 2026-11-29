@@ -1168,8 +1168,8 @@ function CardBody({
       </RowLead>
       <span className={cx(ROW_BODY, workspaceRow && 'border-t-[0.5px] border-[var(--ph-hair)]')}>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] leading-5 font-semibold text-[var(--ph-ink)]">{ask!.label}</span>
-          <span className="text-[12.5px] leading-4 text-[var(--ph-warn-ink)]">{ask!.note}</span>
+          <span className="truncate text-subheadline leading-5 font-semibold text-[var(--ph-ink)]">{ask!.label}</span>
+          <span className="text-footnote leading-4 text-[var(--ph-warn-ink)]">{ask!.note}</span>
         </span>
         <Chevron />
       </span>
@@ -1704,12 +1704,12 @@ function CardBody({
         that nothing drew, and a contract note could not be kept with the purchase it belongs to.
       */}
       {readingReceipt && (
-        <p data-testid="receipt-reading" className="px-[6px] text-[12.5px] leading-4 text-[var(--ph-ink-3)]">
+        <p data-testid="receipt-reading" className="px-[6px] text-footnote leading-4 text-[var(--ph-ink-3)]">
           Reading the receipt…
         </p>
       )}
       {receipt && (
-        <p data-testid="receipt-filled" className="flex items-center gap-2 px-[6px] text-[12.5px] leading-4 text-[var(--ph-ink-2)]">
+        <p data-testid="receipt-filled" className="flex items-center gap-2 px-[6px] text-footnote leading-4 text-[var(--ph-ink-2)]">
           <span className="min-w-0 flex-1">{filledLine(receipt.fields)}</span>
           <button type="button" onClick={undoReceipt} className="ph-focus ph-tap shrink-0 font-semibold text-[var(--ph-tint)]" style={{ '--ph-tap-y': '14px', '--ph-tap-x': '8px' } as CSSProperties}>
             Undo
@@ -1777,7 +1777,7 @@ function CardBody({
         type="button"
         aria-expanded={detailsOpen}
         onClick={() => setDetailsOpen((open) => !open)}
-        className="ph-focus flex min-h-11 w-full items-center justify-center rounded-full text-[15px] font-medium text-[var(--ph-ink-2)]"
+        className="ph-focus flex min-h-11 w-full items-center justify-center rounded-full text-subheadline font-medium text-[var(--ph-ink-2)]"
       >
         {detailsToggleLabel(detailsOpen)}
       </button>
@@ -1787,7 +1787,7 @@ function CardBody({
       {(() => {
         const refusal = finish?.refusal?.(draft);
         return refusal ? (
-          <p data-testid="finish-refusal" role="alert" className="px-[13px] text-[13px] leading-4 text-[var(--ph-alarm-ink)]">
+          <p data-testid="finish-refusal" role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">
             {refusal}
           </p>
         ) : null;
@@ -1811,14 +1811,14 @@ function CardBody({
           <button
             type="button"
             onClick={onDone}
-            className="ph-focus min-h-11 shrink-0 rounded-full px-4 text-[15px] text-[var(--ph-ink-2)] active:bg-[var(--ph-fill)]"
+            className="ph-focus min-h-11 shrink-0 rounded-full px-4 text-subheadline text-[var(--ph-ink-2)] active:bg-[var(--ph-fill)]"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={busy || !setAside.ready || (fixedMode && draft.mode === 'trade' && (!kindPicked || purchase.accountId === ''))}
-            className="ph-focus min-h-11 flex-1 rounded-full bg-[var(--ph-ink)] text-[15px] font-semibold text-[var(--ph-surface)] disabled:opacity-50"
+            className="ph-focus min-h-11 flex-1 rounded-full bg-[var(--ph-ink)] text-subheadline font-semibold text-[var(--ph-surface)] disabled:opacity-50"
           >
             Save
           </button>
@@ -2146,7 +2146,7 @@ function CardBody({
  */
 function EventRateLine({ eventCurrency, currency, rate, onChange }: { eventCurrency: string; currency: string; rate: string; onChange: (rate: string) => void }) {
   return (
-    <div className="flex items-center gap-2 pr-[13px] pb-[8px] pl-[54px] text-[12.5px] leading-4 text-[var(--ph-ink-3)]">
+    <div className="flex items-center gap-2 pr-[13px] pb-[8px] pl-[54px] text-footnote leading-4 text-[var(--ph-ink-3)]">
       <span className="shrink-0">Rate</span>
       <input
         aria-label={`Rate to ${eventCurrency}`}
@@ -2155,7 +2155,7 @@ function EventRateLine({ eventCurrency, currency, rate, onChange }: { eventCurre
         placeholder="Rate"
         value={rate}
         onChange={(event) => onChange(event.target.value)}
-        className="ph-focus-inset tabular w-28 min-w-0 rounded-lg bg-[var(--ph-fill)] px-2 py-[3px] text-right text-base text-[var(--ph-ink)] md:text-[15px]"
+        className="ph-focus-inset tabular w-28 min-w-0 rounded-lg bg-[var(--ph-fill)] px-2 py-[3px] text-right text-body text-[var(--ph-ink)] md:text-subheadline"
       />
       <span className="min-w-0 truncate">
         {eventCurrency} per 1 {currency}

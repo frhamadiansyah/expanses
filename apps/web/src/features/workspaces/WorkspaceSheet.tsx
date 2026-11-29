@@ -52,7 +52,7 @@ export function WorkspaceSheet({ onClose }: { onClose: () => void }) {
     <Sheet title="Workspaces" onClose={onClose}>
       <ErrorBox error={error} />
       <div className="-mx-1">
-        {books.isSuccess && books.data.length === 0 && <p className="px-1 py-3 text-sm text-slate-500">{workspaceName} has no workspaces yet.</p>}
+        {books.isSuccess && books.data.length === 0 && <p className="px-1 py-3 text-subheadline text-slate-500">{workspaceName} has no workspaces yet.</p>}
         <ul className="divide-y divide-slate-100">
           {(books.data ?? []).map((book) => {
             const open = book.id === ws.bookId;
@@ -69,14 +69,14 @@ export function WorkspaceSheet({ onClose }: { onClose: () => void }) {
                 >
                   <WorkspaceDot book={book} />
                   <span className="min-w-0 flex-1">
-                    <span className={cx('block truncate text-sm', open && 'font-semibold')}>{book.name}</span>
+                    <span className={cx('block truncate text-subheadline', open && 'font-semibold')}>{book.name}</span>
                     {/* Each workspace's own currency, as that workspace's own screens show it. */}
                     {sharing(book.id) && (
-                      <span data-testid="workspace-shared-with" className="block truncate text-xs text-slate-600">
+                      <span data-testid="workspace-shared-with" className="block truncate text-footnote text-slate-600">
                         {sharing(book.id)}
                       </span>
                     )}
-                    <span className="block text-xs text-slate-500">
+                    <span className="block text-footnote text-slate-500">
                       {spent.isSuccess
                         ? `Spent ${formatMinor(spent.data[book.id]?.amountMinor ?? 0, spent.data[book.id]?.currency ?? book.baseCurrency)} this month`
                         : 'Spent this month…'}

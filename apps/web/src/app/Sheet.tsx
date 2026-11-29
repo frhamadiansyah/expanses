@@ -435,7 +435,7 @@ export function Sheet({
             >
               {back ? <ChevronLeft size={22} aria-hidden /> : <X size={18} aria-hidden />}
             </button>
-            <h2 className="flex-1 text-center text-base font-semibold">{title}</h2>
+            <h2 className="flex-1 text-center text-subheadline font-semibold">{title}</h2>
             {confirm ? (
               <button
                 type="button"
@@ -452,7 +452,7 @@ export function Sheet({
           </div>
         ) : (
           <div className="-mt-1 mb-1 flex min-h-11 items-center justify-between gap-3">
-            {heading ? <div className="min-w-0 flex-1">{heading}</div> : <h2 className="flex-1 text-base font-semibold">{title}</h2>}
+            {heading ? <div className="min-w-0 flex-1">{heading}</div> : <h2 className="flex-1 text-subheadline font-semibold">{title}</h2>}
             {/* The header's buttons sit side by side with no gap, as iOS bar buttons do: each is its own 44 px target. */}
             <div className="-mr-2 flex shrink-0 items-center">
               {action}

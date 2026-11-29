@@ -36,10 +36,10 @@ function Figure({ label, minor, currency }: { label: string; minor: number; curr
   const id = useId();
   return (
     <div className="min-w-0">
-      <span id={id} className="block truncate text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+      <span id={id} className="block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">
         {label}
       </span>
-      <span aria-labelledby={id} className="tabular block truncate text-[15px] leading-[20px] font-semibold text-[var(--ph-ink)]">
+      <span aria-labelledby={id} className="tabular block truncate text-subheadline leading-[20px] font-semibold text-[var(--ph-ink)]">
         {formatMinor(minor, currency)}
       </span>
     </div>

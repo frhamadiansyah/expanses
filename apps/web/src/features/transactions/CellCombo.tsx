@@ -118,18 +118,18 @@ export function CellCombo({
         onKeyDown={onKeyDown}
         onBlur={settle}
         className={cx(
-          'h-9 w-full rounded-md bg-transparent px-2 text-base md:text-sm focus:bg-white focus:outline-2 focus:outline-slate-900',
+          'h-9 w-full rounded-md bg-transparent px-2 text-body md:text-sm focus:bg-white focus:outline-2 focus:outline-slate-900',
           Boolean(selected?.icon) && query === null && 'pl-9',
           Boolean(selected?.meta) && query === null && 'pr-12',
           invalid && 'bg-amber-50 ring-1 ring-amber-400 ring-inset',
         )}
       />
       {selected?.meta && query === null && (
-        <span className="tabular pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs font-semibold text-slate-600">{selected.meta}</span>
+        <span className="tabular pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-footnote font-semibold text-slate-600">{selected.meta}</span>
       )}
       {open && (
         <ul id={listId} role="listbox" onMouseDown={(event) => event.preventDefault()} className="absolute left-0 z-30 mt-1 max-h-64 w-full min-w-64 overflow-y-auto rounded-xl bg-white p-1 shadow-lg ring-1 ring-slate-200">
-          {matching.length === 0 && <li className="px-2 py-2 text-xs text-slate-500">Nothing matches.</li>}
+          {matching.length === 0 && <li className="px-2 py-2 text-footnote text-slate-500">Nothing matches.</li>}
           {matching.map((option, i) => (
             <li
               key={option.value}
@@ -141,11 +141,11 @@ export function CellCombo({
                 event.preventDefault();
                 choose(option);
               }}
-              className={cx('flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm', i === index && 'bg-slate-100')}
+              className={cx('flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-subheadline', i === index && 'bg-slate-100')}
             >
               {option.icon}
               <span className="min-w-0 truncate">{option.label}</span>
-              {(option.meta ?? option.detail) && <span className="tabular ml-auto whitespace-nowrap text-xs text-slate-500">{option.meta ?? option.detail}</span>}
+              {(option.meta ?? option.detail) && <span className="tabular ml-auto whitespace-nowrap text-footnote text-slate-500">{option.meta ?? option.detail}</span>}
             </li>
           ))}
         </ul>

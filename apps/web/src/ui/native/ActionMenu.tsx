@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { useEscape } from '../../app/use-escape';
 import { cx } from '../index';
 
-const OPTION = 'flex min-h-[52px] w-full items-center justify-center border-t border-[var(--ph-track)] px-3 text-[17px] first:border-t-0';
+const OPTION = 'flex min-h-[52px] w-full items-center justify-center border-t border-[var(--ph-track)] px-3 text-body first:border-t-0';
 
 export interface MenuChoice {
   key: string;
@@ -45,7 +45,7 @@ export function ActionMenu({ label, choices, onClose, testId = 'action-menu' }: 
             </button>
           ))}
         </div>
-        <button type="button" onClick={onClose} className="flex min-h-[52px] w-full items-center justify-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-[17px] font-semibold text-[var(--ph-tint)] shadow-xl">
+        <button type="button" onClick={onClose} className="flex min-h-[52px] w-full items-center justify-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-body font-semibold text-[var(--ph-tint)] shadow-xl">
           Cancel
         </button>
       </div>

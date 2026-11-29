@@ -9,7 +9,7 @@ export function ProgressRing({
   label,
   testId = 'bonus-ring',
   inner = 4,
-  text = 'text-[11px]',
+  text = 'text-smallest',
 }: {
   fraction: number;
   reached: boolean;

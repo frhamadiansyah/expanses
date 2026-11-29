@@ -163,7 +163,7 @@ export function CategoryIcon({
       title={title}
       aria-hidden={title ? undefined : true}
     >
-      {label ? <span className="tabular text-sm font-semibold">{label}</span> : <Glyph size={glyph} strokeWidth={2.2} />}
+      {label ? <span className="tabular text-subheadline font-semibold">{label}</span> : <Glyph size={glyph} strokeWidth={2.2} />}
     </span>
   );
 }

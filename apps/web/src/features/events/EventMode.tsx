@@ -150,8 +150,8 @@ export function EventModeMenuRow({ active, onClose }: { active: ActiveEventMode;
         <EventMark size={12} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] leading-[20px] font-semibold text-[var(--ph-ink)]">{active.event.name}</span>
-        <span className="block truncate text-[12px] leading-[16px] text-[var(--ph-ink-3)]">{menuLine(active.mode.until)}</span>
+        <span className="block truncate text-subheadline leading-[20px] font-semibold text-[var(--ph-ink)]">{active.event.name}</span>
+        <span className="block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{menuLine(active.mode.until)}</span>
       </span>
       <ChevronRight size={16} aria-hidden className="shrink-0 text-[var(--ph-trip)]" />
     </button>
@@ -165,7 +165,7 @@ export function EventModeMenuRow({ active, onClose }: { active: ActiveEventMode;
 export function EventChip({ name, sharedWith, onRemove }: { name: string; sharedWith?: readonly string[] | undefined; onRemove: () => void }) {
   return (
     <div className="flex flex-col items-center gap-[4px]" data-testid="event-chip">
-      <span className="inline-flex max-w-full items-center gap-[6px] rounded-[14px] bg-[var(--ph-trip-panel)] py-[5px] pr-[6px] pl-[11px] text-[14px] leading-[18px] font-semibold text-[var(--ph-trip)]">
+      <span className="inline-flex max-w-full items-center gap-[6px] rounded-[14px] bg-[var(--ph-trip-panel)] py-[5px] pr-[6px] pl-[11px] text-subheadline leading-[18px] font-semibold text-[var(--ph-trip)]">
         <EventMark size={13} />
         <span className="min-w-0 truncate">{name}</span>
         <button
@@ -179,7 +179,7 @@ export function EventChip({ name, sharedWith, onRemove }: { name: string; shared
         </button>
       </span>
       {sharedWith && sharedWith.length > 0 && (
-        <span className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="event-chip-shared">
+        <span className="text-footnote leading-[16px] text-[var(--ph-ink-3)]" data-testid="event-chip-shared">
           {sharedWithLine(sharedWith)}
         </span>
       )}
@@ -347,7 +347,7 @@ function EndedToast({ text, onKeepOn, onDone }: { text: string; onKeepOn: () => 
         <button
           type="button"
           onClick={onKeepOn}
-          className="ph-focus ph-tap shrink-0 rounded-full bg-[var(--ph-fill)] px-[12px] py-[5px] text-[14px] leading-[18px] font-semibold text-[var(--ph-ink)]"
+          className="ph-focus ph-tap shrink-0 rounded-full bg-[var(--ph-fill)] px-[12px] py-[5px] text-subheadline leading-[18px] font-semibold text-[var(--ph-ink)]"
           style={{ '--ph-tap-y': `${tapReach(28)}px` } as CSSProperties}
         >
           Keep on

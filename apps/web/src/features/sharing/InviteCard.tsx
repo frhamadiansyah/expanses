@@ -10,8 +10,8 @@ import { inviteText } from './sharing-copy';
 function CodeRow({ code }: GroupChild & { code: string }) {
   return (
     <div className="px-[13px] py-[12px]">
-      <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">Code</p>
-      <p data-testid="invite-code" className="tabular mt-[4px] font-mono text-[15px] leading-[22px] tracking-[0.04em] break-words text-[var(--ph-ink)] select-all">
+      <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">Code</p>
+      <p data-testid="invite-code" className="tabular mt-[4px] font-mono text-subheadline leading-[22px] tracking-[0.04em] break-words text-[var(--ph-ink)] select-all">
         {code}
       </p>
     </div>

@@ -64,9 +64,9 @@ export function EventSheet({
   };
   return (
     <Sheet grouped title={title} onClose={onClose}>
-      {sharedOnly && <p className="px-1 pb-2 text-[13px] text-[var(--ph-ink-3)]">A shared workspace’s spending goes only into a shared event, the same on every phone.</p>}
+      {sharedOnly && <p className="px-1 pb-2 text-footnote text-[var(--ph-ink-3)]">A shared workspace’s spending goes only into a shared event, the same on every phone.</p>}
       {!withNone && query.isSuccess && events.length === 0 && (
-        <p className="px-1 text-[15px] text-[var(--ph-ink-3)]">
+        <p className="px-1 text-subheadline text-[var(--ph-ink-3)]">
           No events yet.{' '}
           <Link to="/events" className="font-medium text-[var(--ph-tint)]">
             Make one under Events
@@ -76,7 +76,7 @@ export function EventSheet({
       <div className="flex flex-col gap-[18px]">
         {groups.map((group) => (
           <section key={group.key} aria-label={group.title}>
-            {group.title && <h3 className="mb-[6px] px-[14px] text-[12px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{group.title}</h3>}
+            {group.title && <h3 className="mb-[6px] px-[14px] text-caption font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{group.title}</h3>}
             <ul className="overflow-hidden rounded-[11px] bg-[var(--ph-surface)] [&>li+li>button>.ph-row-body]:border-t-[0.5px] [&>li+li>button>.ph-row-body]:border-[var(--ph-hair)]">
               {group.events.map((event) => (
                 <li key={event.id || 'none'}>
@@ -91,9 +91,9 @@ export function EventSheet({
                       <Plane size={15} />
                     </RowGlyph>
                     <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-3 pr-[14px]">
-                      <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{event.name}</span>
+                      <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">{event.name}</span>
                       {event.startsOn && (
-                        <span aria-hidden className="shrink-0 text-[12.5px] text-[var(--ph-ink-3)]">
+                        <span aria-hidden className="shrink-0 text-footnote text-[var(--ph-ink-3)]">
                           {event.startsOn}
                         </span>
                       )}

@@ -96,7 +96,7 @@ export function PickPurchasePage() {
   const figure = (row: PurchaseRow) => (
     <span className="block text-right">
       <span className="block">{formatMinor(row.totalMinor, ws.baseCurrency)}</span>
-      <span className="block text-[11.5px] leading-[14px] font-semibold text-[var(--ph-ink-3)]">
+      <span className="block text-smallest leading-[14px] font-semibold text-[var(--ph-ink-3)]">
         {row.leftMinor > 0 ? `${formatMinor(row.leftMinor, ws.baseCurrency)} left` : 'fully accounted for'}
       </span>
     </span>
@@ -114,7 +114,7 @@ export function PickPurchasePage() {
         />
         <ErrorBox error={events.error ?? plan.error ?? history.error} />
 
-        <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
+        <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">
           {named ? (
             <>
               Which payment paid <b className="font-semibold text-[var(--ph-ink)]">{named.name}</b>? The next screen says what else the same receipt covers.
@@ -155,7 +155,7 @@ export function PickPurchasePage() {
           </InsetGroup>
         )}
 
-        <p className="px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+        <p className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
           Only payments already tagged to this event are here. The receipt itself is never split — saying what it covers is a reading of it, and the statement
           and points are untouched.
         </p>

@@ -277,10 +277,10 @@ export function AmountRow({
     // in one pass rather than re-filling a row that agrees with the estimate.
   }, [prefill]);
 
-  const fieldBase = 'min-w-0 flex-1 text-[17px] leading-[22px] md:text-[15px] md:leading-5 text-[var(--ph-ink)] tabular ph-focus-inset';
+  const fieldBase = 'min-w-0 flex-1 text-body leading-[22px] md:text-subheadline md:leading-5 text-[var(--ph-ink)] tabular ph-focus-inset';
   /** A code and the figure it names, side by side: the pair is what shares out the row's width. */
   const codeGroup = 'flex min-w-0 items-center gap-[5px] self-stretch';
-  const codeClass = 'shrink-0 text-[12.5px] leading-4 font-semibold tracking-[0.2px] text-[var(--ph-ink-3)]';
+  const codeClass = 'shrink-0 text-footnote leading-4 font-semibold tracking-[0.2px] text-[var(--ph-ink-3)]';
   const toggle = (which: 'amount' | 'charged') => {
     if (which === 'charged' && !second && keypad !== 'charged' && guessed) setReplace('charged');
     setKeypad((was) => (was === which ? null : which));
@@ -292,7 +292,7 @@ export function AmountRow({
    */
   const fadeUnlessTyping = (which: 'amount' | 'charged') => (other && keypad !== null && keypad !== which ? 'opacity-45' : '');
   // The same 28 px circle every other row of the card leads with; the flag is its glyph.
-  const flagCircle = 'flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[15px] leading-none';
+  const flagCircle = 'flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ph-fill)] text-subheadline leading-none';
   /*
    * Whether the charged figure is still this form's own guess. Read at render from the same ref `prefilledCharge`
    * reads, so the mark in front of the figure and the pre-fill behind it can never disagree: every writer of the
@@ -417,7 +417,7 @@ export function AmountRow({
               style={{ '--ph-tap-y': '8px', '--ph-tap-x': '6px' } as CSSProperties}
             >
               <Camera size={18} aria-hidden />
-              {photos.count > 0 && <span className="tabular text-[12.5px] leading-4 font-semibold">{photos.count}</span>}
+              {photos.count > 0 && <span className="tabular text-footnote leading-4 font-semibold">{photos.count}</span>}
             </button>
           )}
         </span>
@@ -495,7 +495,7 @@ export function FeeRow({
             }}
             className="ph-focus-inset flex min-w-0 flex-1 items-center gap-[6px] self-stretch text-left"
           >
-            <span className={cx('min-w-0 truncate text-[17px] leading-[22px] md:text-[15px] md:leading-5', typed ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>
+            <span className={cx('min-w-0 truncate text-body leading-[22px] md:text-subheadline md:leading-5', typed ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>
               {category || 'Fee category'}
             </span>
             <Chevron />
@@ -509,7 +509,7 @@ export function FeeRow({
               onKeypad={() => setKeypad((open) => !open)}
               typing={keypad}
               placeholder="Fee"
-              className="min-w-0 flex-1 text-[17px] leading-[22px] md:text-[15px] md:leading-5 text-[var(--ph-ink)] tabular ph-focus-inset"
+              className="min-w-0 flex-1 text-body leading-[22px] md:text-subheadline md:leading-5 text-[var(--ph-ink)] tabular ph-focus-inset"
             />
           </span>
         </span>
@@ -559,13 +559,13 @@ export function FigureRow({
     <>
       <div className={cx('flex items-center gap-[10px] pl-[10px]', keypad && 'relative z-40 bg-[var(--ph-surface)]')}>
         <RowLead>
-          <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[15px] leading-none">
+          <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ph-fill)] text-subheadline leading-none">
             {flag}
           </span>
         </RowLead>
         <span className={cx(ROW_BODY_FLUSH, 'gap-[10px]')}>
           <span className="flex min-w-0 flex-1 items-center gap-[5px] self-stretch">
-            <span aria-hidden className="shrink-0 text-[12.5px] leading-4 font-semibold tracking-[0.2px] text-[var(--ph-ink-3)]">
+            <span aria-hidden className="shrink-0 text-footnote leading-4 font-semibold tracking-[0.2px] text-[var(--ph-ink-3)]">
               {code ?? field.currency}
             </span>
             <MoneyField
@@ -576,7 +576,7 @@ export function FigureRow({
               typing={keypad}
               invalid={invalid}
               placeholder={placeholder}
-              className="min-w-0 flex-1 text-[17px] leading-[22px] md:text-[15px] md:leading-5 text-[var(--ph-ink)] tabular ph-focus-inset"
+              className="min-w-0 flex-1 text-body leading-[22px] md:text-subheadline md:leading-5 text-[var(--ph-ink)] tabular ph-focus-inset"
             />
           </span>
           {pill && (
@@ -588,7 +588,7 @@ export function FigureRow({
                 pill.run();
               }}
               className={cx(
-                'ph-focus shrink-0 rounded-full px-[10px] py-[3px] text-[13px] leading-[18px] font-semibold',
+                'ph-focus shrink-0 rounded-full px-[10px] py-[3px] text-footnote leading-[18px] font-semibold',
                 pill.on ? 'bg-[var(--ph-tint)] text-[var(--ph-surface)]' : 'bg-[var(--ph-fill)] text-[var(--ph-tint)]',
               )}
             >

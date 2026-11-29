@@ -71,13 +71,13 @@ export function CatalogPanel({ cp, today, run }: { cp: CardPoints; today: string
       {linked && (
       <Panel pad={false}>
         <details className="group">
-          <summary className="ph-focus-inset flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-[13px] py-[11px] text-[15px] leading-[20px] text-[var(--ph-ink)] [&::-webkit-details-marker]:hidden">
+          <summary className="ph-focus-inset flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-[13px] py-[11px] text-subheadline leading-[20px] text-[var(--ph-ink)] [&::-webkit-details-marker]:hidden">
             Card terms, welcome bonus, and notes
-            <span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)] transition-transform group-open:rotate-90">
+            <span aria-hidden className="text-body leading-none text-[var(--ph-chevron)] transition-transform group-open:rotate-90">
               {'›'}
             </span>
           </summary>
-          <ul className={`space-y-[6px] border-t-[0.5px] border-[var(--ph-hair)] px-[13px] py-[11px] ${SUBTITLE} !text-[14px] !leading-[19px] !text-[var(--ph-ink-2)]`}>
+          <ul className={`space-y-[6px] border-t-[0.5px] border-[var(--ph-hair)] px-[13px] py-[11px] ${SUBTITLE} !text-subheadline !leading-[19px] !text-[var(--ph-ink-2)]`}>
             {describeEntry(entry, today).lines.map((line, i) => (
               <li key={i}>{line}</li>
             ))}

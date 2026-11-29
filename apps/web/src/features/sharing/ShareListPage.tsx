@@ -466,14 +466,14 @@ function ShareListBody({ bookId, bookName, detail, setup }: { bookId: string; bo
       {setup ? (
         <header className="mb-[10px] pt-[6px]">
           <div className="flex items-center justify-between px-[4px]">
-            <button type="button" data-testid="share-list-later" disabled={busy} onClick={() => void later()} className="ph-focus ph-tap text-[17px] leading-[22px] text-[var(--ph-tint)] disabled:opacity-40 md:text-[15px]">
+            <button type="button" data-testid="share-list-later" disabled={busy} onClick={() => void later()} className="ph-focus ph-tap text-body leading-[22px] text-[var(--ph-tint)] disabled:opacity-40 md:text-subheadline">
               {SHARE_LIST_COPY.later}
             </button>
-            <button type="button" data-testid="share-list-share" disabled={busy || !list} onClick={() => void apply()} className="ph-focus ph-tap text-[17px] leading-[22px] font-semibold text-[var(--ph-tint)] disabled:opacity-40 md:text-[15px]">
+            <button type="button" data-testid="share-list-share" disabled={busy || !list} onClick={() => void apply()} className="ph-focus ph-tap text-body leading-[22px] font-semibold text-[var(--ph-tint)] disabled:opacity-40 md:text-subheadline">
               {busy ? 'Sharing…' : SHARE_LIST_COPY.done}
             </button>
           </div>
-          <p className="mt-[4px] text-center text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{SHARE_LIST_COPY.step}</p>
+          <p className="mt-[4px] text-center text-footnote leading-[16px] text-[var(--ph-ink-3)]">{SHARE_LIST_COPY.step}</p>
           <h1 className="mt-[6px] px-[4px] text-[28px] leading-[34px] font-bold text-[var(--ph-ink)]">{title}</h1>
         </header>
       ) : (
@@ -547,7 +547,7 @@ function ShareListBody({ bookId, bookName, detail, setup }: { bookId: string; bo
             },
           }}
         >
-          <p data-testid="share-list-ask" className="text-[15px] leading-[20px]">
+          <p data-testid="share-list-ask" className="text-subheadline leading-[20px]">
             {asking.ask.body}
           </p>
         </Sheet>
@@ -559,7 +559,7 @@ function ShareListBody({ bookId, bookName, detail, setup }: { bookId: string; bo
 /** One tax ID: why every net worth item reads Shared, said once above the first net worth group that has a fixed item. */
 function JointSharedLine() {
   return (
-    <p data-testid="share-list-joint-line" className="px-[4px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+    <p data-testid="share-list-joint-line" className="px-[4px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
       {JOINT_SHARED_LINE}{' '}
       <Link to="/tax-report" className="text-[var(--ph-tint)]">
         Change
@@ -643,19 +643,19 @@ function SwitchGroup({
                 icon
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[16px] leading-[21px] text-[var(--ph-ink)]">
+                <span className="block truncate text-subheadline leading-[21px] text-[var(--ph-ink)]">
                   {item.name}
                   {joint ? <span className="sr-only">, {OWNED_TOGETHER}</span> : null}
                 </span>
-                {item.caption ? <span className="block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{item.caption}</span> : null}
+                {item.caption ? <span className="block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{item.caption}</span> : null}
               </span>
-              {item.meta ? <span className="shrink-0 whitespace-nowrap text-[12.5px] text-[var(--ph-ink-3)]">{item.meta}</span> : null}
+              {item.meta ? <span className="shrink-0 whitespace-nowrap text-footnote text-[var(--ph-ink-3)]">{item.meta}</span> : null}
               <ListSwitch label={item.name} checked={ticked} disabled={disabled || fixed} onChange={() => !fixed && onToggle(item)} />
             </div>
           );
         })}
       </div>
-      {footer ? <p className="px-[4px] pt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{footer}</p> : null}
+      {footer ? <p className="px-[4px] pt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{footer}</p> : null}
     </section>
   );
 }
@@ -748,21 +748,21 @@ function EventLine({ item, onShare, onLeave, onDeleteCopy }: { item: ShareListIt
         <CalendarDays size={15} aria-hidden />
       </RowIcon>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] leading-[21px] text-[var(--ph-ink)]">{item.name}</span>
+        <span className="block truncate text-subheadline leading-[21px] text-[var(--ph-ink)]">{item.name}</span>
         {line ? (
           item.shared && inIt.length === 0 && view ? (
-            <Link to="/events/$eventId" params={{ eventId: item.id }} data-testid="share-event-state" className="block truncate text-[12.5px] leading-[16px] text-[var(--ph-warn)]">
+            <Link to="/events/$eventId" params={{ eventId: item.id }} data-testid="share-event-state" className="block truncate text-footnote leading-[16px] text-[var(--ph-warn)]">
               {line} ›
             </Link>
           ) : (
-            <span data-testid="share-event-state" className={cx('block truncate text-[12.5px] leading-[16px]', item.shared ? 'text-[var(--ph-up)]' : 'text-[var(--ph-ink-3)]')}>
+            <span data-testid="share-event-state" className={cx('block truncate text-footnote leading-[16px]', item.shared ? 'text-[var(--ph-up)]' : 'text-[var(--ph-ink-3)]')}>
               {line}
             </span>
           )
         ) : null}
       </span>
       {readOnly ? (
-        <button type="button" data-testid="share-event-delete-copy" onClick={() => onDeleteCopy(readOnly)} className="ph-focus ph-tap shrink-0 text-[15px] text-[var(--ph-alarm)]">
+        <button type="button" data-testid="share-event-delete-copy" onClick={() => onDeleteCopy(readOnly)} className="ph-focus ph-tap shrink-0 text-subheadline text-[var(--ph-alarm)]">
           {DELETE_COPY_LABEL}
         </button>
       ) : (

@@ -74,7 +74,7 @@ function SharedEventWaiting({ name, loading, error }: { name: string; loading: b
     <div className={SCREEN} data-testid="shared-event-waiting">
       <PushedTitle title={name} back="Events" backTo="/events" />
       <ErrorBox error={error} />
-      <p className="px-[4px] py-[8px] text-[15px] leading-[20px] text-[var(--ph-ink-2)]">
+      <p className="px-[4px] py-[8px] text-subheadline leading-[20px] text-[var(--ph-ink-2)]">
         {loading
           ? 'Loading…'
           : error
@@ -353,7 +353,7 @@ function LocalEventPage() {
           <EventNameBox name={event.name} />
           {!anyMoney && !hasPlan ? (
             /* A category is no longer something one plans: a plan is a list of things, and the card below is the way in. */
-            <p className="py-6 text-center text-[13px] text-[var(--ph-ink-3)]">
+            <p className="py-6 text-center text-footnote text-[var(--ph-ink-3)]">
               {planned ? 'Nothing spent on it yet. Plan what to pay below, or record the first payment.' : 'Nothing spent on it yet.'}
             </p>
           ) : hasPlan ? (
@@ -381,7 +381,7 @@ function LocalEventPage() {
                     chart is worth quoting): none is a figure a clamp could ever apply to.
                     Drawn at all only when it has a line in it: an empty `<dl>` is a bordered strip saying nothing. */}
                 {underRing && (
-                <dl className="mt-2 space-y-1 border-t-[0.5px] border-[var(--ph-hair)] pt-2 text-[12.5px] text-[var(--ph-ink-3)]">
+                <dl className="mt-2 space-y-1 border-t-[0.5px] border-[var(--ph-hair)] pt-2 text-footnote text-[var(--ph-ink-3)]">
                   {difference && (
                     <Figure label="Difference so far">
                       <span className={TONE[difference.tone]}>{difference.text}</span>
@@ -502,16 +502,16 @@ function LocalEventPage() {
       {(days.size > 0 || picked !== null) && (
         <section ref={historyRef} className="scroll-mt-4">
           <div className="flex items-baseline justify-between px-[4px] pb-[6px]">
-            <h2 className="text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+            <h2 className="text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
               {pickedRow ? `Transaction history · ${pickedRow.categoryId === null ? pickedRow.name : nameOf(pickedRow.categoryId)}` : 'Transaction history'}
             </h2>
             {picked !== null && (
-              <button type="button" onClick={() => setPicked(null)} className="ph-focus text-[13px] font-semibold text-[var(--ph-tint)]">
+              <button type="button" onClick={() => setPicked(null)} className="ph-focus text-footnote font-semibold text-[var(--ph-tint)]">
                 Show all
               </button>
             )}
           </div>
-          {days.size === 0 && <p className="px-[4px] pb-3 text-[13px] text-[var(--ph-ink-3)]">No payments in this category.</p>}
+          {days.size === 0 && <p className="px-[4px] pb-3 text-footnote text-[var(--ph-ink-3)]">No payments in this category.</p>}
           {[...days.entries()].map(([date, txs]) => {
             const d = new Date(`${date}T00:00:00`);
             const total = txs.reduce((sum, tx) => sum + tx.entries.filter((e) => spendLine(e) && (picked === null || picked === 'none' || inPicked(e))).reduce((s, e) => s + e.amountBaseMinor, 0), 0);
@@ -519,11 +519,11 @@ function LocalEventPage() {
               <Panel key={date}>
                 <div className="-mx-[13px] flex items-center gap-3 border-b-[0.5px] border-[var(--ph-hair)] px-[13px] pb-2">
                   <span className="tabular w-9 shrink-0 text-2xl leading-none font-semibold text-[var(--ph-ink)]">{d.getDate()}</span>
-                  <span className="flex flex-col text-[12.5px] leading-tight text-[var(--ph-ink-3)]">
+                  <span className="flex flex-col text-footnote leading-tight text-[var(--ph-ink-3)]">
                     <b className="font-semibold text-[var(--ph-ink-2)]">{d.toLocaleDateString('en-GB', { weekday: 'long' })}</b>
                     {d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
                   </span>
-                  <Money minor={total} currency={ws.baseCurrency} className="ml-auto text-[13px] font-semibold text-[var(--ph-ink-2)]" />
+                  <Money minor={total} currency={ws.baseCurrency} className="ml-auto text-footnote font-semibold text-[var(--ph-ink-2)]" />
                 </div>
                 <ul className={ROW_LIST}>
                   {txs.map((tx) => {

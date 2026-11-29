@@ -85,7 +85,7 @@ export function FundingAccountRow({
           <>
             {line.name}
             <span className="sr-only">, {line.children.length} currencies</span>
-            <span aria-hidden className="ml-[6px] text-[12px] text-[var(--ph-ink-3)]">
+            <span aria-hidden className="ml-[6px] text-footnote text-[var(--ph-ink-3)]">
               {open ? '▴' : '▾'}
             </span>
           </>

@@ -17,7 +17,7 @@ import { accountLetters, fundBarParts } from './fund-words';
 export function AccountLetters({ name }: { name: string }) {
   return (
     <RowIcon size={28}>
-      <span aria-hidden className="text-[10.5px] leading-none font-semibold tracking-[-0.01em]">
+      <span aria-hidden className="text-smallest leading-none font-semibold tracking-[-0.01em]">
         {accountLetters(name)}
       </span>
     </RowIcon>
@@ -143,7 +143,7 @@ export function FundProgressRow({
         <span className="block">
           <FundBar coveredMinor={coveredMinor} shortMinor={shortMinor} targetMinor={targetMinor} />
           {/* Wraps rather than cuts off (the row's subtitle truncates): the month it is paid in is the line's point. */}
-          <span className="tabular mt-[3px] block text-[12px] leading-[16px] whitespace-normal text-[var(--ph-ink-3)]" data-testid="fund-words">
+          <span className="tabular mt-[3px] block text-footnote leading-[16px] whitespace-normal text-[var(--ph-ink-3)]" data-testid="fund-words">
             {words}
           </span>
         </span>

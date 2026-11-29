@@ -126,14 +126,14 @@ export function CompactBar({
               </button>
             ))}
         </div>
-        <span className="min-w-0 max-w-[55%] truncate text-center text-[17px] font-semibold text-[var(--ph-ink)]">{title}</span>
+        <span className="min-w-0 max-w-[55%] truncate text-center text-body font-semibold text-[var(--ph-ink)]">{title}</span>
         <div className="flex flex-1 items-center justify-end gap-1">
           {actions.map(button)}
           {overflow.length > 0 &&
             button({
               key: 'more',
               label: 'More',
-              glyph: <span className="text-[18px] leading-none">⋯</span>,
+              glyph: <span className="text-body leading-none">⋯</span>,
               menu: overflow,
             })}
         </div>
@@ -151,12 +151,12 @@ export function CompactBar({
                     ) : null}
                     <span className="flex-1">
                       <span className="block">{item.label}</span>
-                      {item.detail && <span className="block max-w-[240px] text-[12.5px] leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{item.detail}</span>}
+                      {item.detail && <span className="block max-w-[240px] text-footnote leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{item.detail}</span>}
                     </span>
                   </>
                 );
                 const cls = cx(
-                  'flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm whitespace-nowrap',
+                  'flex min-h-12 w-full items-center gap-3 px-4 text-left text-subheadline whitespace-nowrap',
                   item.destructive ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink)]',
                 );
                 return item.to ? (

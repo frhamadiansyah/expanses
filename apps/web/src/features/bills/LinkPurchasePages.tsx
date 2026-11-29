@@ -84,7 +84,7 @@ export function LinkPurchasePage({ billId, month, earlier = false }: { billId: s
       <ErrorBox error={error ?? candidates.error ?? detail.error} />
       {bill && month && <ContextLine>{`${bill.name} · ${monthWithYear(month)}`}</ContextLine>}
       {refusal.data && (
-        <p role="alert" data-testid="link-refusal" className="px-[4px] pb-[10px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+        <p role="alert" data-testid="link-refusal" className="px-[4px] pb-[10px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
           {refusalText(refusal.data.code, month, refusal.data.message)}
         </p>
       )}
@@ -102,7 +102,7 @@ export function LinkPurchasePage({ billId, month, earlier = false }: { billId: s
               value={
                 <span className="block text-right">
                   <Money minor={c.amountMinor} currency={c.currency || currency} tone="none" />
-                  {c.isClose && <span className="block text-[12px] leading-[14px] text-[var(--ph-ink-3)]">close</span>}
+                  {c.isClose && <span className="block text-footnote leading-[14px] text-[var(--ph-ink-3)]">close</span>}
                 </span>
               }
               valueTone="ink-2"
@@ -430,12 +430,12 @@ export function LinkBillMonthPage({ transactionId, billId }: { transactionId: st
         <ReadOnlyRow label="Purchase" value={tx && kind ? `${formatMinor(kind.amountMinor, kind.currency)} · ${tx.occurredOn.slice(8, 10).replace(/^0/, '')} ${monthName(tx.occurredOn.slice(0, 7), 'short')}` : ''} />
       </InsetGroup>
       {refused && (
-        <p role="alert" data-testid="link-refusal" className="px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+        <p role="alert" data-testid="link-refusal" className="px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
           {refusalText(refused.code, month, refused.message)}
         </p>
       )}
       {!refused && notOutYet && (
-        <p data-testid="link-not-out" className="px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+        <p data-testid="link-not-out" className="px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
           {`${monthWithYear(month)} is not out until ${dayMonth(notOutYet)}`}
         </p>
       )}

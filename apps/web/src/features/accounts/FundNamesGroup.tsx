@@ -66,7 +66,7 @@ export function FundNamesGroup({ accountId }: { accountId: string }) {
   const error = errors.broker ?? errors.bank;
   return (
     <>
-    {error ? <div className="px-4 pb-2 text-[13px]">{errorHint(error)}</div> : null}
+    {error ? <div className="px-4 pb-2 text-footnote">{errorHint(error)}</div> : null}
     <InsetGroup footer={fundNamesFooter(shownBroker, shownBank)}>
       <SuggestRow
         label="Broker"

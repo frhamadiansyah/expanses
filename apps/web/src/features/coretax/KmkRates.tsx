@@ -58,10 +58,10 @@ export function KmkRates({ taxYear }: { taxYear: number }) {
   return (
     <>
       <ErrorBox error={error ?? currencies.error ?? entered.error} />
-      {saved && <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-up)]">{saved}</p>}
+      {saved && <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-up)]">{saved}</p>}
 
       {missing.length > 0 && (
-        <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-warn)]">
+        <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-warn)]">
           Nothing is entered for {missing.join(', ')} yet, so anything held in {missing.length === 1 ? 'it' : 'them'} is reported as nothing. Enter the rate before filing.
         </p>
       )}
@@ -97,7 +97,7 @@ export function KmkRates({ taxYear }: { taxYear: number }) {
         </InsetGroup>
       ))}
 
-      <p className="px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+      <p className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
         The published figure is at{' '}
         <a href="https://fiskal.kemenkeu.go.id/informasi-publik/kurs-pajak" target="_blank" rel="noreferrer" className="underline">
           fiskal.kemenkeu.go.id

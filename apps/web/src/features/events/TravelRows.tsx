@@ -31,14 +31,14 @@ function TravelRow({ entry, shared, ready, position }: GroupChild & { entry: Tra
           <Plane size={15} strokeWidth={2.2} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]">{event.name}</span>
-          <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{entry.line}</span>
+          <span className="block truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{event.name}</span>
+          <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{entry.line}</span>
         </span>
         {line && (
           <span className="tabular shrink-0 text-right">
-            <Money minor={line.amountMinor} currency={ws.baseCurrency} className="block text-[15px] leading-[20px] text-[var(--ph-ink)]" />
+            <Money minor={line.amountMinor} currency={ws.baseCurrency} className="block text-subheadline leading-[20px] text-[var(--ph-ink)]" />
             {line.ofMinor !== null && (
-              <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+              <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                 of <Money minor={line.ofMinor} currency={ws.baseCurrency} />
               </span>
             )}
@@ -46,10 +46,10 @@ function TravelRow({ entry, shared, ready, position }: GroupChild & { entry: Tra
         )}
         {shared && sharedView && (
           <span className="tabular shrink-0 text-right">
-            <Money minor={sharedView.spentMinor} currency={sharedView.currency} className="block text-[15px] leading-[20px] text-[var(--ph-ink)]" />
+            <Money minor={sharedView.spentMinor} currency={sharedView.currency} className="block text-subheadline leading-[20px] text-[var(--ph-ink)]" />
           </span>
         )}
-        <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+        <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
           {'›'}
         </span>
       </Link>

@@ -90,7 +90,7 @@ export function AfterUpdateCard() {
         </>
       }
     >
-      {done && <p className="text-[13px] text-[var(--ph-ink-2)]">Backup downloaded. Keep it somewhere private, as it is all of the data.</p>}
+      {done && <p className="text-footnote text-[var(--ph-ink-2)]">Backup downloaded. Keep it somewhere private, as it is all of the data.</p>}
       <ErrorBox error={error} />
     </Notice>
   );

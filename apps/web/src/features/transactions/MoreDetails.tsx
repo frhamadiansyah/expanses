@@ -164,7 +164,7 @@ export function MoreDetails({
         {lead}
         {rows.includes('event') && <FormRow icon={glyph(<Plane size={15} />)} label="Event" value={eventName} onClick={() => setSheet('event')} />}
         {rows.includes('event') && moving ? (
-          <p className="px-[16px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="moves-hint">
+          <p className="px-[16px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]" data-testid="moves-hint">
             {moveHint(eventName || 'the event', moving.sharedWith)}
           </p>
         ) : null}

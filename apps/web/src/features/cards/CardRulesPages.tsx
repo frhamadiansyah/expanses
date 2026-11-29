@@ -126,7 +126,7 @@ function BonusesEditor({ page, run }: { page: CardPage; run: Run }) {
       title={
         <>
           {bonus.name}
-          {!activeDuring(bonus, today, today) && <span className="ml-2 text-[12.5px] font-normal text-[var(--ph-ink-3)]">past terms</span>}
+          {!activeDuring(bonus, today, today) && <span className="ml-2 text-footnote font-normal text-[var(--ph-ink-3)]">past terms</span>}
         </>
       }
       subtitle={

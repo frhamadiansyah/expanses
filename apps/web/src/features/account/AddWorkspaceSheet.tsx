@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useEscape } from '../../app/use-escape';
 
-const OPTION = 'flex min-h-[52px] w-full items-center justify-center border-t border-[var(--ph-track)] px-3 text-[17px] text-[var(--ph-ink)] first:border-t-0';
+const OPTION = 'flex min-h-[52px] w-full items-center justify-center border-t border-[var(--ph-track)] px-3 text-body text-[var(--ph-ink)] first:border-t-0';
 
 /**
  * The iOS-style action sheet Add workspace opens (and Events' ＋, with its own labels): grouped choices at the bottom, a separate Cancel under them, a
@@ -40,7 +40,7 @@ export function AddWorkspaceSheet({
             Join with a code
           </button>
         </div>
-        <button type="button" onClick={onClose} className="flex min-h-[52px] w-full items-center justify-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-[17px] font-semibold text-[var(--ph-ink)] shadow-xl">
+        <button type="button" onClick={onClose} className="flex min-h-[52px] w-full items-center justify-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-body font-semibold text-[var(--ph-ink)] shadow-xl">
           Cancel
         </button>
       </div>

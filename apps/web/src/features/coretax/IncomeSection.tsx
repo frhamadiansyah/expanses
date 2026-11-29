@@ -75,7 +75,7 @@ export function IncomeSection({ taxYear }: { taxYear: number }) {
 
       {/* Outside the group, because this is the one band that is a warning rather than a total. */}
       {rows.some((row) => (row.treatment ?? 'unset') === 'unset') && (
-        <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-warn)]">
+        <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-warn)]">
           Left out of every total above rather than counted in the wrong one. Set how each is taxed on{' '}
           <Link to="/net-worth/assets" className="underline">
             its asset
@@ -85,7 +85,7 @@ export function IncomeSection({ taxYear }: { taxYear: number }) {
       )}
 
       {reinvested.length > 0 && (
-        <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-warn)]">
+        <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-warn)]">
           <b>Laporan Realisasi Investasi.</b>{' '}
           <Money minor={reinvested.reduce((total, row) => total + row.grossMinor, 0)} currency={ws.baseCurrency} /> of reinvested dividends this
           year. The exemption holds only if that report reaches DJP as well as the SPT — this app names it and totals it, and cannot send it. The
@@ -93,7 +93,7 @@ export function IncomeSection({ taxYear }: { taxYear: number }) {
         </p>
       )}
 
-      <p className="px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+      <p className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
         These are the figures recorded, added up — nothing here is calculated and no rate is applied. Check them against the bukti potong
         before filing.
         {anyForeign && ' A holding abroad shows its own currency and is never added into a rupiah total.'}

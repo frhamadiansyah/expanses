@@ -54,19 +54,19 @@ export function MovePocketRow({
         {/* Before the row's own parts, so a screen reader meets it between the two pockets, where it is drawn. */}
         {onLine && <div className="absolute top-0 left-1/2 z-[1] -translate-x-1/2 -translate-y-1/2">{onLine}</div>}
         <button type="button" aria-label={`${word}, ${current.name}`} aria-haspopup="dialog" onClick={() => setOpen(true)} className="ph-focus-inset min-w-0 flex-1 self-stretch text-left">
-          <span className="block truncate text-[13px] leading-[16px] text-[var(--ph-ink-3)]">{word}</span>
-          <span className="block truncate text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">{current.name}</span>
+          <span className="block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{word}</span>
+          <span className="block truncate text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">{current.name}</span>
         </button>
         <div className="flex min-w-0 basis-[42%] flex-col items-end">
-          <span className="tabular block max-w-full truncate text-[13px] leading-[16px] text-[var(--ph-ink-3)]">{current.available}</span>
+          <span className="tabular block max-w-full truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{current.available}</span>
           {figure ? (
             <input
               {...figure}
               inputMode="decimal"
-              className="ph-focus tabular w-full min-w-0 rounded bg-transparent text-right text-[19px] leading-[24px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] placeholder:opacity-50 md:text-[15px] md:leading-[20px]"
+              className="ph-focus tabular w-full min-w-0 rounded bg-transparent text-right text-body leading-[24px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] placeholder:opacity-50 md:text-subheadline md:leading-[20px]"
             />
           ) : (
-            <span aria-hidden className="text-[19px] leading-[24px] text-[var(--ph-ink-3)] md:text-[15px] md:leading-[20px]">
+            <span aria-hidden className="text-body leading-[24px] text-[var(--ph-ink-3)] md:text-subheadline md:leading-[20px]">
               {'—'}
             </span>
           )}
