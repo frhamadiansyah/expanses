@@ -1649,7 +1649,15 @@ export function TransactionsPage() {
         <>
           {list.isSuccess && shown.length === 0 &&
             (listable.length === 0 ? (
-              <Empty>No transactions in this period.</Empty>
+              <Empty
+                action={
+                  readOnly
+                    ? undefined
+                    : { label: 'Add a transaction', run: () => (phone || eventMode?.shared ? void navigate({ to: '/transactions/new' }) : setAdding(true)) }
+                }
+              >
+                No transactions in this period.
+              </Empty>
             ) : (
               <Empty>
                 Nothing matches{filters.q && ` “${filters.q}”`}.{' '}

@@ -133,7 +133,7 @@ export function GoalsPage() {
         </>
       )}
 
-      {cards.length === 0 && summary.isSuccess && <Empty>No goals yet.</Empty>}
+      {cards.length === 0 && summary.isSuccess && <Empty action={{ label: 'New goal', to: '/goals/new' }}>No goals yet.</Empty>}
 
       {SECTIONS.map((section) => {
         const inSection = ordered.map((plan, index) => ({ plan, card: cards[index]! })).filter(({ plan }) => goalClass(plan.goal.kind) === section.key);

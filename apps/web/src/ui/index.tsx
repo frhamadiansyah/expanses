@@ -1,4 +1,5 @@
 import { formatMinor } from '@expanses/core';
+import { Link, type LinkProps } from '@tanstack/react-router';
 import { type ButtonHTMLAttributes, cloneElement, type InputHTMLAttributes, type ReactElement, type ReactNode, type Ref, type SelectHTMLAttributes, useId } from 'react';
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(' ');
@@ -102,6 +103,36 @@ export function ErrorBox({ error }: { error: unknown }) {
   return <p className="rounded-lg bg-[var(--ph-alarm-panel)] px-3 py-2 text-subheadline text-[var(--ph-alarm-ink)]" role="alert">{errorMessage(error)}</p>;
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">{children}</p>;
+/** The next step an empty list offers: a route to go to, or something to run. */
+export interface EmptyAction {
+  label: string;
+  to?: LinkProps['to'];
+  params?: LinkProps['params'];
+  search?: LinkProps['search'];
+  run?: () => void;
+  testId?: string;
+}
+
+/**
+ * The one grey pill an empty list offers its next step in (owner, 28 Nov 2026, 8b1): Apple's grey button, the grey fill
+ * with a black word, as the Undo toast's Undo, with a whole fingertip's height to tap.
+ */
+const EMPTY_PILL = 'ph-focus inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--ph-fill)] px-[18px] text-subheadline font-semibold text-[var(--ph-ink)]';
+
+export function Empty({ children, action }: { children: ReactNode; action?: EmptyAction }) {
+  if (!action) return <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">{children}</p>;
+  return (
+    <div className="flex flex-col items-center gap-[14px] py-8">
+      <p className="text-center text-subheadline text-[var(--ph-ink-3)]">{children}</p>
+      {action.to ? (
+        <Link to={action.to} params={action.params} search={action.search} className={EMPTY_PILL} data-testid={action.testId}>
+          {action.label}
+        </Link>
+      ) : (
+        <button type="button" onClick={action.run} className={EMPTY_PILL} data-testid={action.testId}>
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
 }

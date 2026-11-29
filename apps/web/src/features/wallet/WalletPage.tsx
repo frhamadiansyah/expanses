@@ -405,7 +405,7 @@ export function WalletPage() {
         <BillsToPaySheet bills={box.bills} month={month} totalMinor={box.billsMinor ?? 0} currency={ws.baseCurrency} accounts={everything} onClose={() => setBillsOpen(false)} />
       )}
       {!raised && ready && wallet.length === 0 && (
-        <Empty>
+        <Empty action={{ label: 'Add card', to: '/accounts/add' }}>
           Nothing to spend from yet. Add money or a credit card with ＋. Savings, deposits and loans are on{' '}
           <Link to="/net-worth" className="underline">
             Net worth

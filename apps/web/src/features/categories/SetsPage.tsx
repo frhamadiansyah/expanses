@@ -48,7 +48,7 @@ export function SetsPage() {
       )}
 
       <div data-testid="category-sets">
-        {sets.isSuccess && sets.data.length === 0 && <Empty>No sets yet.</Empty>}
+        {sets.isSuccess && sets.data.length === 0 && <Empty action={{ label: 'Add set', run: actions.addSet }}>No sets yet.</Empty>}
         {(sets.data ?? []).map((set) => {
           const inSet = accounts.filter((account) => membership[account.id] === set.id && account.archivedAt === null);
           return (

@@ -284,7 +284,9 @@ export function EventsPage() {
       )}
 
       {events.isSuccess && all.length === 0 && (
-        <Empty>No events yet. A birth, a wedding, a renovation, a trip — anything that spends across categories.</Empty>
+        <Empty action={{ label: 'New event', run: () => setChoosing(true) }}>
+          No events yet. A birth, a wedding, a renovation, a trip — anything that spends across categories.
+        </Empty>
       )}
 
       {current.length > 0 && (

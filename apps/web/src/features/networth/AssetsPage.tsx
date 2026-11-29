@@ -408,7 +408,7 @@ export function AssetsPage() {
 
       {/* Nothing of its own and nothing shared: said once every read has settled (done or failed), never left blank. */}
       {live.length === 0 && onlyHere.length === 0 && sharedGroups.length === 0 && !values.isPending && !profiles.isPending && !accounts.isPending && !sharedNw.isPending && (
-        <Empty>No assets yet. Add a bank account, fund, gold or property to see it here.</Empty>
+        <Empty action={{ label: 'Add asset', to: '/net-worth/assets/new' }}>No assets yet. Add a bank account, fund, gold or property to see it here.</Empty>
       )}
       {live
         .filter((group) => active === null || group.group === active)

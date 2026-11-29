@@ -154,10 +154,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
   if (receipt.isSuccess && !tx) {
     return (
       <div className="flex flex-col items-center gap-2">
-        <Empty>That transaction is not on this device.</Empty>
-        <Link to="/transactions" className="text-subheadline font-medium text-[var(--ph-tint)]">
-          Back to Transactions
-        </Link>
+        <Empty action={{ label: 'Back to Transactions', to: '/transactions' }}>That transaction is not on this device.</Empty>
       </div>
     );
   }

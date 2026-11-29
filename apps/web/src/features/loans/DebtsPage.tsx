@@ -236,7 +236,7 @@ export function DebtsPage() {
       <ErrorBox error={accounts.error ?? balances.error ?? loans.error ?? payments.error ?? people.error ?? cards.error ?? held.error ?? sheet.error ?? joint.error} />
 
       {nothing && (
-        <Empty>
+        <Empty action={{ label: 'Add a debt', to: '/debts/new' }}>
           Nothing owed. Tap ＋ to add a loan, a card, or money borrowed from someone. A credit card is also a card in{' '}
           <Link to="/wallet" className="font-medium underline">
             Wallet
