@@ -88,7 +88,7 @@ async function expectFree(page: Page, account: string, figure: string) {
   await expect(page.getByText('Free to spend', { exact: true }).locator('xpath=ancestor::div[@style][1]')).toHaveText(new RegExp(`^Free to spend\\s*${figure}$`));
 }
 
-/** One goal's row on an account page: its name, Covered or Short by, and what it promised there. */
+/** One goal's row on an account page: its name, Covered or "X of Y" under a bar, and what it promised there. */
 const promiseRow = (page: Page, goal: string, rest: string) => page.getByRole('link', { name: new RegExp(`^${goal}.*${rest}`) });
 
 async function expenseBorrowingEf(page: Page, amount: string, over: RegExp, note = 'Laptop') {
@@ -139,7 +139,9 @@ export const JOURNEYS: Journey[] = [
       await expect(ef.getByTestId('goal-missing')).toContainText(/Not in Jenius yet\s*Rp\s1\.000\.000/);
       await expectNotShort(await goalCard(page, 'Umrah 2027'));
       await expectFree(page, 'Jenius', '-Rp.1\\.000\\.000');
-      await expect(promiseRow(page, 'Emergency fund', 'Short by Rp.1\\.000\\.000')).toBeVisible();
+      // Owner, 29 Nov 2026 (2b): the missing part red in the row's bar, "held of promised" under it.
+      await expect(promiseRow(page, 'Emergency fund', '29\\.000\\.000 of 30\\.000\\.000')).toBeVisible();
+      await expect(promiseRow(page, 'Emergency fund', '').getByTestId('fund-bar-missing')).toBeVisible();
     },
   },
   {

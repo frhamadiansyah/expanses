@@ -47,7 +47,7 @@ function emergencyCard(page: Page) {
 /** Switches what the emergency fund counts — on the Settings page behind the ⚙ — and comes back to the tiles. */
 async function countEmergency(page: Page, base: 'Essential spending' | 'All spending') {
   await page.locator('header').getByRole('link', { name: 'Settings' }).click();
-  const group = page.getByRole('radiogroup', { name: 'Emergency fund counts' });
+  const group = page.getByRole('radiogroup', { name: 'Liquidity ratio counts' });
   await group.getByRole('radio', { name: base }).click();
   await expect(group.getByRole('radio', { name: base })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', { name: 'Financial health' }).click();

@@ -102,11 +102,22 @@ export function FundPickerSheet({
 }
 
 /** A fund's bar: green what is saved and held, red beside it what the account is missing, grey the rest. */
-export function FundBar({ coveredMinor, shortMinor, targetMinor }: { coveredMinor: number; shortMinor: number; targetMinor: number }) {
+export function FundBar({
+  coveredMinor,
+  shortMinor,
+  targetMinor,
+  colour = 'var(--mean-good)',
+}: {
+  coveredMinor: number;
+  shortMinor: number;
+  targetMinor: number;
+  /** What is held: green for a fund, the goal colour for a goal. */
+  colour?: string;
+}) {
   const { saved, missing } = fundBarParts(coveredMinor, shortMinor, targetMinor);
   return (
     <span aria-hidden className="mt-[4px] flex h-[4px] w-full overflow-hidden rounded-full bg-[var(--ph-track)]" data-testid="fund-bar">
-      <span className="block h-full" style={{ width: `${saved * 100}%`, background: 'var(--mean-good)' }} data-testid="fund-bar-saved" />
+      <span className="block h-full" style={{ width: `${saved * 100}%`, background: colour }} data-testid="fund-bar-saved" />
       {missing > 0 && <span className="block h-full" style={{ width: `${missing * 100}%`, background: 'var(--mean-bad)' }} data-testid="fund-bar-missing" />}
     </span>
   );

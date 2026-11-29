@@ -18,6 +18,8 @@ export {
   DEFAULT_CATEGORY_PALETTE,
   DEFAULT_PALETTE_LOOK,
   eventColours,
+  INCOME_KEY_ORDER,
+  incomeColourFor,
   isCategoryPaletteId,
   liftForDark,
   mixColours,

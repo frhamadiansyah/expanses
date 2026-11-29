@@ -36,12 +36,12 @@ export function HealthSettingsPage() {
       <PushedTitle title="Settings" back="Financial health" onBack={goBack} />
 
       <InsetGroup
-        header="Emergency fund counts"
+        header="Liquidity ratio counts"
         footer="Cash & equivalents on the balance sheet, against a month of spending plus loan principal — what keeps arriving when income stops. Essential spending leaves the categories marked lifestyle out. Loan interest is already inside spending, so it is not added again. Until it is switched, the base is the emergency goal's own."
       >
         <div className="px-3 py-2.5">
           <SegmentedControl
-            label="Emergency fund counts"
+            label="Liquidity ratio counts"
             segments={EMERGENCY_BASE_SEGMENTS}
             value={emergencyBase}
             onChange={(key) => changeHealthSettings({ emergencyBase: key as EmergencyBase })}

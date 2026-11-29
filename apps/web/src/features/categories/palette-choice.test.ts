@@ -84,9 +84,10 @@ describe('a category mark in the chosen palette', () => {
     expect(categoryMark('vet', accounts, undefined, nusantara).colour).toBe(colour);
   });
 
-  it('keeps income in the income colour, the owner’s own income categories too', () => {
-    expect(categoryMark('pay', accounts, undefined, nusantara).colour).toBe(CATEGORY_COLOURS.income);
-    expect(categoryMark('side', accounts, undefined, nusantara).colour).toBe(CATEGORY_COLOURS.income);
+  it('draws each income category in a money-in colour of the palette, the owner’s own income categories too (1b)', () => {
+    const moneyIn = categoryPalette('nusantara').chart.light.sources;
+    expect(moneyIn).toContain(categoryMark('pay', accounts, undefined, nusantara).colour);
+    expect(moneyIn).toContain(categoryMark('side', accounts, undefined, nusantara).colour);
   });
 
   it('draws Investment income, and what is under it, in the palette’s passive income colour (Bd)', () => {

@@ -4,8 +4,10 @@ import {
   CATEGORY_PALETTES,
   categoryPalette,
   categoryVisual,
+  chartRoles,
   DEFAULT_CATEGORIES,
   eventColours,
+  INCOME_KEY_ORDER,
   isCategoryPaletteId,
   liftForDark,
   PALETTE_KEY_ORDER,
@@ -68,10 +70,16 @@ describe('category palettes', () => {
     expect(categoryPalette('soft').dark[2]).toBe('#ff9ec8');
   });
 
-  it('keeps income and the fixed expenses in their own colours whatever the palette', () => {
+  it('gives each income category a money-in colour of the palette, and keeps the fixed expenses in their own (1b)', () => {
     const look = { palette: 'nusantara' as const, dark: true };
-    expect(categoryVisual('income.salary', 'income.salary', look).colour).toBe(CATEGORY_COLOURS.income);
-    expect(categoryVisual(null, null, look, { id: 'side-gig', income: true }).colour).toBe(CATEGORY_COLOURS.income);
+    const moneyIn = chartRoles(look).sources;
+    expect(categoryVisual('income.salary', 'income.salary', look).colour).toBe(moneyIn[0]);
+    expect(categoryVisual('income.freelance', 'income.freelance', look).colour).toBe(moneyIn[1]);
+    expect(categoryVisual('income.bonus', 'income.bonus', look).colour).toBe(moneyIn[2]);
+    // One the owner made: a money-in colour too, the same every time.
+    const own = categoryVisual(null, null, look, { id: 'side-gig', income: true }).colour;
+    expect(moneyIn).toContain(own);
+    expect(categoryVisual(null, null, look, { id: 'side-gig', income: true }).colour).toBe(own);
     expect(categoryVisual('expense.exchange_loss', 'expense.exchange_loss', look).colour).toBe('#475569');
     expect(categoryVisual('uncategorised', 'uncategorised', look).colour).toBe(UNKNOWN_VISUAL.colour);
   });
@@ -160,13 +168,20 @@ describe('event colours', () => {
 });
 
 describe('Investment income', () => {
-  it('wears the palette’s passive income colour, light and dark; other income keeps the income colour', () => {
+  it('wears the palette’s passive income colour, light and dark; no other income category looks like it', () => {
     for (const palette of CATEGORY_PALETTES) {
       expect(categoryVisual(PASSIVE_INCOME_KEY, PASSIVE_INCOME_KEY, { palette: palette.id, dark: false }).colour).toBe(palette.chart.light.income);
       expect(categoryVisual(PASSIVE_INCOME_KEY, PASSIVE_INCOME_KEY, { palette: palette.id, dark: true }).colour).toBe(palette.chart.dark.income);
       // A category of the owner's own under it is drawn in its colour too.
       expect(categoryVisual(null, PASSIVE_INCOME_KEY, { palette: palette.id, dark: false }).colour).toBe(palette.chart.light.income);
-      expect(categoryVisual('income.salary', 'income.salary', { palette: palette.id, dark: false }).colour).toBe(CATEGORY_COLOURS.income);
+      // No other income category looks like it.
+      for (const key of INCOME_KEY_ORDER) {
+        for (const dark of [false, true]) {
+          const look = { palette: palette.id, dark };
+          expect(categoryVisual(key, key, look).colour).not.toBe(chartRoles(look).income);
+          expect(chartRoles(look).sources).toContain(categoryVisual(key, key, look).colour);
+        }
+      }
     }
     expect(CATEGORY_COLOURS[PASSIVE_INCOME_KEY]).toBe(categoryPalette('iphone').chart.light.income);
   });

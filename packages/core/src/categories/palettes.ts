@@ -281,6 +281,36 @@ export function eventColours(look: PaletteLook, count: number): string[] {
   return Array.from({ length: Math.max(0, count) }, (_, i) => colours[places[i % places.length]!]!);
 }
 
+/**
+ * The built-in income categories in the order they take the palette's money-in colours (owner, 29 Nov 2026, 1b): the
+ * usual biggest sources first, so the few a person has get the most different colours. Investment income is not here:
+ * it wears passive income's colour.
+ */
+export const INCOME_KEY_ORDER: readonly string[] = [
+  'income.salary',
+  'income.freelance',
+  'income.bonus',
+  'income.side_business',
+  'income.gifts',
+  'income.affiliate',
+  'income.cashback',
+  'income.realized_gains',
+  'income.other',
+];
+
+/**
+ * An income category's colour (owner, 29 Nov 2026, 1b): each takes the palette's money-in colours (the money flow's
+ * sources) less passive income's, so none looks like Investment income. A built-in one by its place in
+ * `INCOME_KEY_ORDER`, one the owner made by a stable hash, starting again from the first once they run out.
+ */
+export function incomeColourFor(rootKey: string | null | undefined, rootId: string | null | undefined, look: PaletteLook = DEFAULT_PALETTE_LOOK): string {
+  const roles = chartRoles(look);
+  const colours = roles.sources.filter((hex) => hex !== roles.income);
+  const at = rootKey ? INCOME_KEY_ORDER.indexOf(rootKey) : -1;
+  const seed = rootKey ?? rootId ?? '';
+  return colours[(at >= 0 ? at : hash(seed)) % colours.length]!;
+}
+
 /** `a` mixed into `b`, `amount` (0 to 1) of the way: 0 is `b`, 1 is `a`. */
 export function mixColours(a: string, b: string, amount: number): string {
   const [x, y] = [hexToRgb(a), hexToRgb(b)];
