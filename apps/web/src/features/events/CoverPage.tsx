@@ -79,7 +79,7 @@ function CoverRow({
           aria-hidden
           className={cx(
             'flex h-7 w-7 items-center justify-center rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--ph-tint)]',
-            ticked ? 'bg-[var(--mean-good-panel)] text-[var(--mean-good)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
+            ticked ? 'bg-[var(--ph-up-tone-panel)] text-[var(--ph-up-tone)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
           )}
         >
           {ticked && <Check size={15} strokeWidth={3} />}

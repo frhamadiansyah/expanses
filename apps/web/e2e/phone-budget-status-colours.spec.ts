@@ -48,8 +48,8 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
   await setBudget(page, 'Groceries', '2000000');
   await page.reload();
   await expect(page.getByTestId('left-to-spend')).toBeVisible();
-  const red = await token(page, '--mean-bad');
-  const green = await token(page, '--mean-good');
+  const red = await token(page, '--ph-alarm');
+  const green = await token(page, '--ph-up');
 
   // Transportation is over: the triangle, the "−" and "…% of …" say so; the ring is full in Transportation's colour.
   const box = page.getByTestId('budget-box-Transportation');
@@ -78,8 +78,8 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
 
   // Night: the same rule in the dark lifts.
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(() => token(page, '--mean-bad')).not.toBe(red);
-  const redAtNight = await token(page, '--mean-bad');
+  await expect.poll(() => token(page, '--ph-alarm')).not.toBe(red);
+  const redAtNight = await token(page, '--ph-alarm');
   expect(await strokeOf(ring)).not.toBe(redAtNight);
   expect(await strokeOf(ring)).toBe(await fillOf(over));
   await page.emulateMedia({ colorScheme: 'light' });
@@ -90,7 +90,7 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
   await page.getByRole('button', { name: 'Against budget' }).click();
   await page.getByTestId('see-categories').click();
   const row = page.getByTestId('report-row').filter({ hasText: 'Transportation' });
-  await expect(row).toContainText(/Rp\s?200\.000 over/);
+  await expect(row).toContainText(/−Rp\s?200\.000/);
   expect(await fillOf(row.getByTestId('cap-bar'))).toBe(transport);
   expect(await fillOf(page.getByTestId('report-row').filter({ hasText: 'Household' }).getByTestId('cap-bar'))).toBe(household);
 });

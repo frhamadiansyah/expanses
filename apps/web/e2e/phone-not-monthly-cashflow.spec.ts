@@ -99,7 +99,7 @@ test('a yearly and an every-6-months bill are listed grey with a ↻ and left ou
   for (const [name, figure] of [['Life cover premium', 'Rp 12.000.000'], ['Car service', 'Rp 1.780.000']] as const) {
     await expect(row(page, name)).toHaveCount(1);
     const amount = row(page, name).getByText(figure, { exact: true });
-    await expect(amount).not.toHaveClass(/mean-bad/);
+    await expect(amount).not.toHaveClass(/ph-alarm-tone/);
     await expect(amount).toHaveClass(/text-slate-500/);
     // No second line under the amount: the badge on the circle says it.
     await expect(row(page, name).getByTestId('amount-extra')).toHaveCount(0);
@@ -136,7 +136,7 @@ test('a yearly and an every-6-months bill are listed grey with a ↻ and left ou
   await expect(total(page)).toHaveText('Rp 14.066.000');
   await expect(page.getByTestId('not-monthly-note')).toHaveCount(0);
   await expect(page.getByTestId('not-monthly-badge')).toHaveCount(0);
-  await expect(row(page, 'Car service').getByText('Rp 1.780.000', { exact: true })).toHaveClass(/mean-bad/);
+  await expect(row(page, 'Car service').getByText('Rp 1.780.000', { exact: true })).toHaveClass(/ph-alarm-tone/);
   await expect(fifth.getByTestId('day-total')).toHaveText('Rp 13.780.000');
   await expect(page.getByTestId('filter-on')).toBeVisible();
   // Kept on this device: a fresh visit still counts them.

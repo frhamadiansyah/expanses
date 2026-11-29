@@ -128,7 +128,7 @@ export function GoldTradeSheet({
 
       {gain !== null && (
         <InsetGroup>
-          <ResultRow testId="gold-gain" label="Gain" value={signedMinor(gain, currency)} valueClass={gain > 0 ? 'text-[var(--mean-good)]' : 'text-[var(--ph-ink)]'} />
+          <ResultRow testId="gold-gain" label="Gain" value={signedMinor(gain, currency)} valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'} />
         </InsetGroup>
       )}
 

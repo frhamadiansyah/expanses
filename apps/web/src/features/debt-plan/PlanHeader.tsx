@@ -50,8 +50,8 @@ export function PlanHeader({ model, baseCurrency }: { model: DebtPlanModel; base
 
       <div className="mt-3 grid grid-cols-3 border-t border-[var(--ph-hair)] pt-3 text-center">
         <Count testId="plan-count-active" n={counts.active} word="active" tone="text-[var(--ph-ink)]" />
-        <Count testId="plan-count-late" n={counts.late} word="late" tone={counts.late > 0 ? 'text-[var(--mean-bad)]' : 'text-[var(--ph-ink)]'} />
-        <Count testId="plan-count-paid-off" n={counts.paidOff} word="paid off" tone={counts.paidOff > 0 ? 'text-[var(--mean-good)]' : 'text-[var(--ph-ink)]'} />
+        <Count testId="plan-count-late" n={counts.late} word="late" tone={counts.late > 0 ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-ink)]'} />
+        <Count testId="plan-count-paid-off" n={counts.paidOff} word="paid off" tone={counts.paidOff > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'} />
       </div>
 
       {payNext && payNext.item.pay && (
@@ -65,7 +65,7 @@ export function PlanHeader({ model, baseCurrency }: { model: DebtPlanModel; base
               {payNext.item.minor !== null && <> {formatMinor(payNext.item.minor, payNext.item.currency)}</>}
             </span>
           </PayLink>
-          <p className={`mt-[6px] text-center text-[13px] leading-[17px] ${payNext.item.status === 'late' ? 'text-[var(--mean-bad)]' : 'text-[var(--ph-ink-3)]'}`}>{payNext.when}</p>
+          <p className={`mt-[6px] text-center text-[13px] leading-[17px] ${payNext.item.status === 'late' ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-ink-3)]'}`}>{payNext.when}</p>
         </div>
       )}
     </Panel>

@@ -42,8 +42,9 @@ test('an event reads like Cashflow: where it went, and a swipe to what it planne
   // Turned to the plan, the whole of what was spent in the planned categories against the whole of what was planned.
   await sheet.getByRole('button', { name: 'Against the plan' }).click();
   await showPlan(page);
-  await expect(sheet).toContainText('Over the plan by');
-  await expect(sheet).toContainText(/Rp\s?680\.000/);
+  // Over reads as the Budget page reads it (6.2c): what is left, with a "−" once past the plan.
+  await expect(sheet).toContainText('Left of the plan');
+  await expect(sheet).toContainText(/−Rp\s?680\.000/);
   await expect(sheet).toContainText('Still to pay');
 
   // The event's own history sits under it.

@@ -235,7 +235,7 @@ function LockedRow({ row, today, handlers }: { row: ListRow; today: string; hand
         <span className="truncate px-2">
           {row.description}
         </span>
-        <span className={cx('tabular truncate px-2 text-right font-medium', (row.type === 'income' || row.refund) && 'text-[var(--mean-good)]', kind && 'text-slate-500')}>
+        <span className={cx('tabular truncate px-2 text-right font-medium', (row.type === 'income' || row.refund) && 'text-[var(--ph-up-tone)]', kind && 'text-slate-500')}>
           {sign}
           {formatMinor(Math.abs(row.amountMinor), row.currency)}
         </span>

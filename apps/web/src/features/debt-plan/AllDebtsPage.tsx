@@ -82,12 +82,12 @@ function DebtLine({ debt, today, first }: { debt: PlanDebt; today: string; first
               aria-valuemax={100}
               className="mt-[6px] block h-[4px] overflow-hidden rounded-full bg-[var(--ph-track)]"
             >
-              <span className={`block h-full rounded-full ${debt.late ? 'bg-[var(--mean-bad)]' : 'bg-[var(--mean-good)]'}`} style={{ width: `${percent}%` }} />
+              <span className={`block h-full rounded-full ${debt.late ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-up-tone)]'}`} style={{ width: `${percent}%` }} />
             </span>
           )}
           <span className="mt-[4px] flex min-w-0 items-center gap-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
-            {debt.paidOff && <span className="shrink-0 rounded-[4px] bg-[var(--mean-good-panel)] px-[5px] font-semibold text-[var(--mean-good-ink)]">Paid off</span>}
-            {!debt.paidOff && debt.late && <span className="shrink-0 rounded-[4px] bg-[var(--mean-bad-panel)] px-[5px] font-semibold text-[var(--mean-bad)]">Late</span>}
+            {debt.paidOff && <span className="shrink-0 rounded-[4px] bg-[var(--ph-up-tone-panel)] px-[5px] font-semibold text-[var(--ph-up-tone-ink)]">Paid off</span>}
+            {!debt.paidOff && debt.late && <span className="shrink-0 rounded-[4px] bg-[var(--ph-alarm-tone-panel)] px-[5px] font-semibold text-[var(--ph-alarm-tone)]">Late</span>}
             <span className="truncate">{debt.late && !debt.paidOff ? allDebtsSubtitle(debt, today).replace(/^Late · /, '') : allDebtsSubtitle(debt, today)}</span>
           </span>
         </span>
@@ -121,10 +121,10 @@ function GroupLine({ row, first }: { row: GroupedDebtRow; first: boolean }) {
             aria-valuemax={100}
             className="mt-[6px] block h-[4px] overflow-hidden rounded-full bg-[var(--ph-track)]"
           >
-            <span className={`block h-full rounded-full ${row.late ? 'bg-[var(--mean-bad)]' : 'bg-[var(--mean-good)]'}`} style={{ width: `${percent}%` }} />
+            <span className={`block h-full rounded-full ${row.late ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-up-tone)]'}`} style={{ width: `${percent}%` }} />
           </span>
           <span className="mt-[4px] flex min-w-0 items-center gap-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
-            {row.late && <span className="shrink-0 rounded-[4px] bg-[var(--mean-bad-panel)] px-[5px] font-semibold text-[var(--mean-bad)]">Late</span>}
+            {row.late && <span className="shrink-0 rounded-[4px] bg-[var(--ph-alarm-tone-panel)] px-[5px] font-semibold text-[var(--ph-alarm-tone)]">Late</span>}
             <span className="truncate">{row.late ? row.subtitle.replace(/^Late · /, '') : row.subtitle}</span>
           </span>
         </span>

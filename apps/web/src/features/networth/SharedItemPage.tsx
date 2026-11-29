@@ -248,7 +248,7 @@ function RecentLine({ circle, title, under, money, tone, testId = 'shared-item-l
         <span className="block truncate text-sm font-medium">{title}</span>
         <span className="block truncate text-xs text-slate-500">{under}</span>
       </div>
-      <span className={cx('tabular shrink-0 text-sm font-semibold whitespace-nowrap', tone === 'out' && 'text-[var(--mean-bad)]', tone === 'in' && 'text-[var(--mean-good)]')}>{money}</span>
+      <span className={cx('tabular shrink-0 text-sm font-semibold whitespace-nowrap', tone === 'out' && 'text-[var(--ph-alarm-tone)]', tone === 'in' && 'text-[var(--ph-up-tone)]')}>{money}</span>
     </li>
   );
 }

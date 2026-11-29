@@ -115,7 +115,7 @@ export function AccountMenuPage() {
     if (to === '/review' && pending > 0) return `${pending} waiting`;
     if (to === '/net-worth/plan') {
       const late = lateNote(lateDebts);
-      return late ? <span className="text-[var(--mean-bad)]">{late}</span> : undefined;
+      return late ? <span className="text-[var(--ph-alarm-tone)]">{late}</span> : undefined;
     }
     if (to === '/settings/default') {
       if (!storedDefault.isSuccess || !payable.ready) return undefined;

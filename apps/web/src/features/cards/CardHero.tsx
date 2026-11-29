@@ -272,7 +272,7 @@ export function CardHero({
       <>
         <span data-testid="due-date">
           Due {shortDate(dueOn)} ·{' '}
-          <span className={cx(due.tone === 'late' && 'font-semibold text-[var(--mean-bad)]', due.tone === 'soon' && 'font-semibold text-[var(--mean-warn)]')}>
+          <span className={cx(due.tone === 'late' && 'font-semibold text-[var(--ph-alarm-tone)]', due.tone === 'soon' && 'font-semibold text-[var(--ph-warn-tone)]')}>
             {due.text}
           </span>
         </span>
@@ -341,7 +341,7 @@ export function CardHero({
         )}
         {usage.availableMinor !== null && limit !== null && (
           <div
-            className={cx('text-[12.5px] leading-[16px]', compact && 'mt-[6px]', usage.availableMinor < 0 ? 'font-medium text-[var(--mean-bad)]' : 'text-[var(--ph-ink-3)]')}
+            className={cx('text-[12.5px] leading-[16px]', compact && 'mt-[6px]', usage.availableMinor < 0 ? 'font-medium text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-ink-3)]')}
             data-testid="card-available"
           >
             {/* On the back: "Rp 17.500.000 available · Rp 10.000.000 in instalments" while plans hold part of the limit. */}

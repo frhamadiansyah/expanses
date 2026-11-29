@@ -427,7 +427,7 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
                     // One line: the name gives way first, then the month it falls due; a ✓ leads a payment marked paid.
                     <span className="flex min-w-0 items-baseline">
                       <span className="min-w-0 truncate">
-                        {stage.paidOn && <Check size={15} className="mr-[4px] inline align-[-2px] text-[var(--mean-good)]" aria-label="Paid" />}
+                        {stage.paidOn && <Check size={15} className="mr-[4px] inline align-[-2px] text-[var(--ph-up-tone)]" aria-label="Paid" />}
                         {stage.name}
                       </span>
                       {DATE.test(stage.dueOn) && <span className="shrink-0 whitespace-pre text-[var(--ph-ink-3)]">{` · ${monthYear(stage.dueOn)}`}</span>}

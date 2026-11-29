@@ -283,7 +283,7 @@ export function BillPage({ billId }: { billId: string }) {
           </>
         ) : (
           <p className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
-            {hero.lead && <span className={hero.tone === 'alarm' ? 'text-[var(--mean-bad)]' : hero.tone === 'warn' ? 'text-[var(--mean-warn)]' : undefined}>{hero.lead}</span>}
+            {hero.lead && <span className={hero.tone === 'alarm' ? 'text-[var(--ph-alarm-tone)]' : hero.tone === 'warn' ? 'text-[var(--ph-warn-tone)]' : undefined}>{hero.lead}</span>}
             {hero.lead && ' · '}
             {hero.rest}
           </p>

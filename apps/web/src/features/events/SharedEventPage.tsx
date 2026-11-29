@@ -185,7 +185,7 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
                 style={{ width: `${bar.percent}%`, minWidth: bar.percent > 0 ? 6 : 0, background: bar.tone === 'owing' ? 'var(--mean-warn)' : 'var(--mean-good)' }}
               />
             </span>
-            <span className={`tabular shrink-0 text-[15px] leading-[20px] ${bar.tone === 'owing' ? 'text-[var(--mean-warn)]' : bar.tone === 'ahead' ? 'text-[var(--mean-good)]' : 'text-[var(--ph-ink-3)]'}`}>
+            <span className={`tabular shrink-0 text-[15px] leading-[20px] ${bar.tone === 'owing' ? 'text-[var(--ph-warn-tone)]' : bar.tone === 'ahead' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink-3)]'}`}>
               {signedBalance(bar.balanceMinor, view.currency)}
             </span>
           </div>
@@ -306,7 +306,7 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
                         subtitle={[row.detail, ...row.flags].filter(Boolean).join(' · ')}
                         amount={row.amount}
                         // Spending in red, as a private row's; money back keeps the ink, its minus already saying so.
-                        amountClassName={e.amountMinor > 0 ? 'text-[var(--mean-bad)]' : undefined}
+                        amountClassName={e.amountMinor > 0 ? 'text-[var(--ph-alarm-tone)]' : undefined}
                         // This phone's person's share, in the slot a private row keeps for its foreign figure.
                         amountExtra={row.share ? <AmountExtra parts={[{ text: row.share, tone: 'foreign' }]} /> : null}
                         onOpen={e.voided || locked ? undefined : () => void navigate({ to: '/transactions/new', search: { event: view.eventId, expense: e.expenseId } })}

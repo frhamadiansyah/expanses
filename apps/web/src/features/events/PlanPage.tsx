@@ -68,7 +68,7 @@ function PlanItemRow({
           aria-hidden
           className={cx(
             'flex h-7 w-7 items-center justify-center rounded-full',
-            done ? 'bg-[var(--mean-good-panel)] text-[var(--mean-good)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
+            done ? 'bg-[var(--ph-up-tone-panel)] text-[var(--ph-up-tone)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
           )}
         >
           {done && <Check size={15} strokeWidth={3} />}
@@ -89,7 +89,7 @@ function PlanItemRow({
             <span
               role="img"
               aria-label={against.arrow === 'under' ? 'Under the estimate' : 'Over the estimate'}
-              className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--mean-good)]' : 'text-[var(--mean-bad)]')}
+              className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}
             >
               <span aria-hidden>{against.arrow === 'under' ? '▼' : '▲'}</span>
             </span>
@@ -201,7 +201,7 @@ export function PlanHeroBody({
                   aria-label={status.kind === 'saved' ? `Saved ${status.amount} against the estimate` : `Over the estimate by ${status.amount}`}
                   className={cx(
                     'tabular text-xs leading-[15px] font-semibold whitespace-nowrap',
-                    status.kind === 'saved' ? 'text-[var(--mean-good)]' : 'text-[var(--mean-bad)]',
+                    status.kind === 'saved' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]',
                   )}
                 >
                   {/* The figure signed as the Budget page signs it, the triangle right after it, no word (owner, 28 Nov 2026, 6.3c). */}

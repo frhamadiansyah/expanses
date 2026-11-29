@@ -35,7 +35,7 @@ test('the laptop on a phone: borrowed from the Emergency fund, and the account p
   await expect(page.getByText(/35\.700\.000/).first()).toBeVisible();
   const free = page.getByText(/^-Rp.1\.800\.000$/);
   await expect(free).toBeVisible();
-  await expect(free.locator('..')).toHaveClass(/mean-bad/);
+  await expect(free.locator('..')).toHaveClass(/ph-alarm-tone/);
   await expect(page.getByRole('link', { name: /^Emergency fund.*Short by Rp.1\.800\.000.*30\.000\.000/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /^Umrah 2027.*Covered.*7\.500\.000/ })).toBeVisible();
 

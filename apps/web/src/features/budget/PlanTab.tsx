@@ -110,11 +110,11 @@ export function PlanTab({
         <ul className="divide-y-[0.5px] divide-[var(--ph-hair)]" data-testid="plan-legend">
           {box.rows.map((row) => (
             <li key={row.key} className="flex items-center justify-between gap-3 py-[6px] text-[15px] leading-[20px]" data-testid={ROW_TEST_IDS[row.key]}>
-              <span className={cx('flex items-center gap-[8px]', row.warn ? 'text-[var(--mean-warn)]' : 'text-[var(--ph-ink)]')}>
+              <span className={cx('flex items-center gap-[8px]', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')}>
                 <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PART_COLOURS[row.key] }} />
                 {row.label}
               </span>
-              <span className={cx('tabular', row.warn ? 'text-[var(--mean-warn)]' : 'text-[var(--ph-ink)]')}>{leftFigure(row.minor, (minor) => bareFigure(minor, currency))}</span>
+              <span className={cx('tabular', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')}>{leftFigure(row.minor, (minor) => bareFigure(minor, currency))}</span>
             </li>
           ))}
         </ul>

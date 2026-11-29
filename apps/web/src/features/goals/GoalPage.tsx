@@ -286,7 +286,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
       <Panel wide className="space-y-3" testId="goal-card">
         <div className="flex items-baseline justify-between gap-3">
           <p className="min-w-0 truncate text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">{card.name}</p>
-          <span data-testid="goal-status" className={'shrink-0 text-[13px] leading-[18px] font-medium ' + (warn ? 'text-[var(--mean-warn)]' : 'text-[var(--mean-good-ink)]')}>
+          <span data-testid="goal-status" className={'shrink-0 text-[13px] leading-[18px] font-medium ' + (warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-up-tone-ink)]')}>
             {card.statusLabel}
           </span>
         </div>

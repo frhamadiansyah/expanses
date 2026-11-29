@@ -198,6 +198,21 @@
   --mean-warn-panel: color-mix(in srgb, var(--mean-warn) 15%, var(--ph-surface));
   --mean-bad-panel: color-mix(in srgb, var(--mean-bad) 13%, var(--ph-surface));
   --mean-good-ring: color-mix(in srgb, var(--mean-good) 25%, transparent);
+  /*
+   * The same meaning colours as class names reach for them: named after the kit's own (`--ph-up`, `--ph-warn`,
+   * `--ph-alarm`) so a utility class sorts where the fixed one did, and a class that beat another on the same element
+   * still does. Each is only the palette's: `--ph-alarm` itself stays the fixed red of a destructive action or an error.
+   */
+  --ph-up-tone: var(--mean-good);
+  --ph-up-tone-ink: var(--mean-good-ink);
+  --ph-up-tone-panel: var(--mean-good-panel);
+  --ph-up-tone-ring: var(--mean-good-ring);
+  --ph-warn-tone: var(--mean-warn);
+  --ph-warn-tone-ink: var(--mean-warn-ink);
+  --ph-warn-tone-panel: var(--mean-warn-panel);
+  --ph-alarm-tone: var(--mean-bad);
+  --ph-alarm-tone-ink: var(--mean-bad-ink);
+  --ph-alarm-tone-panel: var(--mean-bad-panel);
   /* Budget › Plan's Debt payments: a quiet grey whatever the palette. */
   --chart-debt-payments: #8e8e93;
 

@@ -15,13 +15,13 @@ export function DueRow() {
   return (
     <PayLink target={item.pay!} className="flex w-full items-center gap-3 py-3 text-left" testId="due-row">
       <span
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${row.tone === 'alarm' ? 'bg-[var(--mean-bad-panel)] text-[var(--mean-bad)]' : 'bg-[var(--mean-warn-panel)] text-[var(--mean-warn-ink)]'}`}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${row.tone === 'alarm' ? 'bg-[var(--ph-alarm-tone-panel)] text-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-warn-tone-panel)] text-[var(--ph-warn-tone-ink)]'}`}
       >
         <CircleAlert size={18} strokeWidth={2.2} aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{row.title}</span>
-        <span className={`block truncate text-xs ${row.tone === 'alarm' ? 'text-[var(--mean-bad)]' : 'text-slate-500'}`}>{row.subtitle}</span>
+        <span className={`block truncate text-xs ${row.tone === 'alarm' ? 'text-[var(--ph-alarm-tone)]' : 'text-slate-500'}`}>{row.subtitle}</span>
       </span>
       {item.minor !== null && <span className="tabular shrink-0 text-sm font-semibold">{formatMinor(item.minor, item.currency)}</span>}
       <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-300" />

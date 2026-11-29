@@ -138,7 +138,7 @@ function EventListRow({ event, today, position, shared, ready }: GroupChild & { 
             </span>
             {/* The figure on the right is clamped at nought, so what the clamp swallowed is said here rather than
                 left as a silent nought — the same both-sided rule the event's own screens keep under their ring. */}
-            {line?.backLine && <span className="block truncate text-[12.5px] leading-[16px] text-[var(--mean-good)]">{line.backLine}</span>}
+            {line?.backLine && <span className="block truncate text-[12.5px] leading-[16px] text-[var(--ph-up-tone)]">{line.backLine}</span>}
           </span>
           {line && (
             <span className="tabular shrink-0 text-right">

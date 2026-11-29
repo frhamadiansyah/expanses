@@ -47,9 +47,9 @@ function Tile({ testId, label, minor, currency, tone }: { testId: string; label:
 
 function Tag({ tone, children }: { tone: 'alarm' | 'warn' | 'up' | 'quiet'; children: string }) {
   const look = {
-    alarm: 'bg-[var(--mean-bad-panel)] text-[var(--mean-bad)] font-semibold',
-    warn: 'bg-[var(--mean-warn-panel)] text-[var(--mean-warn-ink)] font-semibold',
-    up: 'bg-[var(--mean-good-panel)] text-[var(--mean-good-ink)] font-semibold',
+    alarm: 'bg-[var(--ph-alarm-tone-panel)] text-[var(--ph-alarm-tone)] font-semibold',
+    warn: 'bg-[var(--ph-warn-tone-panel)] text-[var(--ph-warn-tone-ink)] font-semibold',
+    up: 'bg-[var(--ph-up-tone-panel)] text-[var(--ph-up-tone-ink)] font-semibold',
     quiet: 'text-[var(--ph-ink-3)]',
   }[tone];
   return <span className={`shrink-0 rounded-[4px] px-[5px] whitespace-nowrap ${look}`}>{children}</span>;
@@ -83,7 +83,7 @@ function ScheduleRow({ item, today, first }: { item: PlanItem; today: string; fi
           </span>
           {/* What a card statement bills inside its figure from an instalment plan (option C). */}
           {item.includes && (
-            <span data-testid="schedule-includes" className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--mean-good)]">
+            <span data-testid="schedule-includes" className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-up-tone)]">
               {item.includes}
             </span>
           )}
@@ -132,8 +132,8 @@ export function SchedulePanel({ month, onMonth, show, today }: { month: string; 
         <>
           <div className="mb-[18px] grid grid-cols-3 gap-2">
             <Tile testId="schedule-tile-due" label="Due" minor={totals.dueMinor} currency={ws.baseCurrency} tone="text-[var(--ph-ink)]" />
-            <Tile testId="schedule-tile-paid" label="Paid" minor={totals.paidMinor} currency={ws.baseCurrency} tone="text-[var(--mean-good)]" />
-            <Tile testId="schedule-tile-late" label="Late" minor={totals.lateMinor} currency={ws.baseCurrency} tone="text-[var(--mean-bad)]" />
+            <Tile testId="schedule-tile-paid" label="Paid" minor={totals.paidMinor} currency={ws.baseCurrency} tone="text-[var(--ph-up-tone)]" />
+            <Tile testId="schedule-tile-late" label="Late" minor={totals.lateMinor} currency={ws.baseCurrency} tone="text-[var(--ph-alarm-tone)]" />
           </div>
           {totals.missing.length > 0 && <p className="mb-[12px] px-[4px] text-[12.5px] text-[var(--ph-warn)]">No {totals.missing.join(', ')} rate yet, so those are not added up</p>}
           <Section testId="schedule-late" header="Late" items={sections.late} today={today} />

@@ -40,7 +40,7 @@ function Line({ colour, label, percent, amount, amountCh, warn, chevron }: { col
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       <span className="tabular w-[44px] shrink-0 text-right text-[14px] text-[var(--ph-ink-3)]">{percent}</span>
       {/* As wide as the longest amount in the legend, so a short amount never pulls its share out of line. */}
-      <span className={cx('tabular shrink-0 text-right', warn ? 'text-[var(--mean-warn)]' : 'text-[var(--ph-ink)]')} style={{ minWidth: `${amountCh * 0.56}em` }}>{amount}</span>
+      <span className={cx('tabular shrink-0 text-right', warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')} style={{ minWidth: `${amountCh * 0.56}em` }}>{amount}</span>
       <span aria-hidden className="-ml-[4px] flex w-[14px] shrink-0 justify-end text-[var(--ph-chevron)]">
         {chevron && <ChevronRight size={14} strokeWidth={2.5} />}
       </span>
@@ -117,7 +117,7 @@ export function IncomeSplit({
         </div>
       )}
       {view.overspentMinor > 0 && (
-        <p className="mt-[2px] text-[12.5px] leading-[16px] text-[var(--mean-warn)]" data-testid="split-overspent">
+        <p className="mt-[2px] text-[12.5px] leading-[16px] text-[var(--ph-warn-tone)]" data-testid="split-overspent">
           Spent {formatMinor(view.overspentMinor, currency)} more than earned
         </p>
       )}

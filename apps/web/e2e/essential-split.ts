@@ -126,9 +126,9 @@ export async function checkBudgetBox(page: Page, shot?: string) {
   const box = page.locator('section', { has: page.getByTestId('needs-essential') });
   await expect(box).toContainText('Essential · Lifestyle · Debts & savings');
   await expect(box.getByTestId('needs-essential-figure')).toHaveText(/Rp\s?9\.000\.000 of Rp\s?8\.000\.000/);
-  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/mean-warn/);
+  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/ph-warn-tone/);
   await expect(box.getByTestId('needs-lifestyle-figure')).toHaveText(/Rp\s?5\.000\.000 of Rp\s?6\.000\.000/);
-  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveClass(/mean-warn/);
+  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveClass(/ph-warn-tone/);
   await expect(box.getByTestId('needs-debtsSavings-figure')).toHaveText(/Rp\s?6\.000\.000 of Rp\s?6\.000\.000/);
   if (shot) {
     await box.scrollIntoViewIfNeeded();

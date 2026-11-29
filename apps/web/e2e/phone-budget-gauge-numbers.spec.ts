@@ -77,7 +77,7 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   await expect(row('Household')).toContainText(/Rp\s?3\.750\.000 left/);
   await expect(row('Household')).toContainText(/25% of Rp\s?5\.000\.000/);
   await expect(row('Transportation')).toContainText(/Spent Rp\s?1\.700\.000/);
-  await expect(row('Transportation')).toContainText(/Rp\s?200\.000 over/);
+  await expect(row('Transportation')).toContainText(/−Rp\s?200\.000/);
   await expect(row('Transportation')).toContainText(/113% of Rp\s?1\.500\.000/);
   await expect(row('Food & beverage')).toContainText(/Spent Rp\s?850\.000/);
   await expect(row('Food & beverage')).toContainText(/Rp\s?1\.150\.000 left/);

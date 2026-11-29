@@ -92,7 +92,7 @@ function FigureCard({
               {label}
               <span className="sr-only">, {more.label}</span>
             </span>
-            <span className={cx('tabular block truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', warn ? 'text-[var(--mean-warn)]' : 'text-[var(--ph-ink)]')} data-testid="card-figure">
+            <span className={cx('tabular block truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')} data-testid="card-figure">
               {figure}
             </span>
           </span>

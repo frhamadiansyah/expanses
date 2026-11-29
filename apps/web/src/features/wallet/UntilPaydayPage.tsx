@@ -191,7 +191,7 @@ export function UntilPaydayPage() {
             <InsetGroup
               header="Pot · automatic"
               trailing={
-                <span className={view.automatic.potMinor < 0 ? 'text-[var(--mean-bad)]' : undefined}>
+                <span className={view.automatic.potMinor < 0 ? 'text-[var(--ph-alarm-tone)]' : undefined}>
                   <Plain testId="payday-pot-foot-total">{potFigure(view.automatic.potMinor, view.currency)}</Plain>
                 </span>
               }

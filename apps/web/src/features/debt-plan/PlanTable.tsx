@@ -44,8 +44,8 @@ export function PlanTable({ rows }: { rows: readonly PayFirstRow[] }) {
                     {debt.name}
                   </Link>
                   <span className="mt-[2px] flex items-center gap-[6px] text-[12.5px] text-[var(--ph-ink-3)]">
-                    {row.lateTag && <span className="whitespace-nowrap rounded-[4px] bg-[var(--mean-bad-panel)] px-[5px] font-semibold text-[var(--mean-bad)]">{row.lateTag}</span>}
-                    {row.extraTag && <span className="font-semibold text-[var(--mean-good)]">{row.extraTag}</span>}
+                    {row.lateTag && <span className="whitespace-nowrap rounded-[4px] bg-[var(--ph-alarm-tone-panel)] px-[5px] font-semibold text-[var(--ph-alarm-tone)]">{row.lateTag}</span>}
+                    {row.extraTag && <span className="font-semibold text-[var(--ph-up-tone)]">{row.extraTag}</span>}
                   </span>
                 </td>
                 <td className={`${CELL} whitespace-nowrap text-[var(--ph-ink-2)]`}>{rateCell(row)}</td>

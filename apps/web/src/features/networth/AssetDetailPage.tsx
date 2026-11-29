@@ -511,7 +511,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
               {gain && (
                 <>
                   {' · '}
-                  <span data-testid="asset-gain" data-tone={gain.tone} className={cx('tabular font-medium', gain.tone === 'gain' ? 'text-[var(--mean-good)]' : 'text-[var(--mean-bad)]')}>
+                  <span data-testid="asset-gain" data-tone={gain.tone} className={cx('tabular font-medium', gain.tone === 'gain' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}>
                     {gain.text}
                   </span>
                 </>
@@ -874,7 +874,7 @@ function HistoryRow({ line, onMore, position }: GroupChild & { line: TradeLine; 
             <span
               className={cx(
                 'block text-[12.5px] leading-[16px]',
-                line.tone === 'gain' ? 'text-[var(--mean-good)]' : line.tone === 'loss' ? 'text-[var(--mean-bad)]' : 'text-[var(--ph-ink-3)]',
+                line.tone === 'gain' ? 'text-[var(--ph-up-tone)]' : line.tone === 'loss' ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-ink-3)]',
               )}
             >
               {line.note}

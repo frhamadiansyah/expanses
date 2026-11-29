@@ -28,10 +28,10 @@ const TONE: Record<Tone, string> = {
   ink: 'text-[var(--ph-ink)]',
   'ink-2': 'text-[var(--ph-ink-2)]',
   'ink-3': 'text-[var(--ph-ink-3)]',
-  alarm: 'text-[var(--mean-bad)]',
+  alarm: 'text-[var(--ph-alarm-tone)]',
   warn: 'text-[var(--ph-warn)]',
   tint: 'text-[var(--ph-tint)]',
-  gain: 'text-[var(--mean-good)]',
+  gain: 'text-[var(--ph-up-tone)]',
 };
 
 export function toneClass(tone: Tone): string {

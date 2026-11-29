@@ -16,7 +16,7 @@ export function PlaceBadge({ place }: { place: number | null }) {
   return (
     <span
       aria-hidden
-      className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${place === null ? 'bg-[var(--mean-bad)]' : 'bg-[var(--ph-ink)]'}`}
+      className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${place === null ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-ink)]'}`}
     >
       {place === null ? '!' : place}
     </span>
@@ -34,14 +34,14 @@ export function PayFirstRowView({ row, trailing }: { row: PayFirstRow; trailing?
       <Link {...debtDestination(debt)} className="ph-focus min-w-0 flex-1 rounded">
         <span className="block truncate text-[17px] leading-[22px] font-medium text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">{debt.name}</span>
         <span className="mt-[2px] flex min-w-0 items-center gap-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
-          {row.lateTag && <span className="shrink-0 rounded-[4px] bg-[var(--mean-bad-panel)] px-[5px] font-semibold text-[var(--mean-bad)]">{row.lateTag}</span>}
+          {row.lateTag && <span className="shrink-0 rounded-[4px] bg-[var(--ph-alarm-tone-panel)] px-[5px] font-semibold text-[var(--ph-alarm-tone)]">{row.lateTag}</span>}
           <span className="truncate">{row.subtitle}</span>
         </span>
       </Link>
       <span className="flex shrink-0 flex-col items-end">
         {row.amountMinor !== null && <span className="tabular text-[15px] text-[var(--ph-ink)]">{formatMinor(row.amountMinor, debt.currency)}</span>}
         {row.extraTag && debt.accountId && (
-          <PayLink target={loanPay(debt.accountId, 'extra')} className="ph-focus rounded text-[12.5px] leading-[16px] font-semibold text-[var(--mean-good)]" testId="plan-extra-tag">
+          <PayLink target={loanPay(debt.accountId, 'extra')} className="ph-focus rounded text-[12.5px] leading-[16px] font-semibold text-[var(--ph-up-tone)]" testId="plan-extra-tag">
             {row.extraTag}
           </PayLink>
         )}

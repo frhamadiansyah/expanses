@@ -40,7 +40,7 @@ function SharedPlanRow({ item, currency, onOpen }: { item: SharedPlanItem; curre
         aria-hidden
         className={cx(
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
-          item.done ? 'bg-[var(--mean-good-panel)] text-[var(--mean-good)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
+          item.done ? 'bg-[var(--ph-up-tone-panel)] text-[var(--ph-up-tone)]' : 'ring-[1.5px] ring-[var(--ph-chevron)] ring-inset',
         )}
       >
         {item.done && <Check size={15} strokeWidth={3} />}
@@ -54,7 +54,7 @@ function SharedPlanRow({ item, currency, onOpen }: { item: SharedPlanItem; curre
           <span
             role="img"
             aria-label={against.arrow === 'under' ? 'Under the estimate' : 'Over the estimate'}
-            className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--mean-good)]' : 'text-[var(--mean-bad)]')}
+            className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}
           >
             <span aria-hidden>{against.arrow === 'under' ? '▼' : '▲'}</span>
           </span>

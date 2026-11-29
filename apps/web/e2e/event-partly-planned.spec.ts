@@ -40,7 +40,7 @@ test('planning one category never calls the rest of the trip over plan', async (
   await sheet.getByRole('button', { name: 'Against the plan' }).click();
   await showPlan(page);
   // Rp9.200.000 of food nobody planned is not Rp5.700.000 over a Rp3.500.000 ticket plan.
-  await expect(sheet).not.toContainText('Over the plan by');
+  await expect(sheet).not.toContainText(/Left of the plan\s*−/);
   await expect(sheet).toContainText('Planned so far');
   await expect(sheet).toContainText('3.500.000');
   // And the ring says which spending it is counting, beside the whole-trip total the chart behind it shows.

@@ -113,7 +113,7 @@ export function ExtraControls({ model, saved, save, baseCurrency }: { model: Deb
         }
       />
       {model.extraMinor > 0 && interestSavedMinor !== null && interestSavedMinor > 0 && (
-        <InsetRow title="Interest saved" testId="plan-interest-saved" value={<Money minor={interestSavedMinor} currency={baseCurrency} className="font-semibold text-[var(--mean-good)]" />} />
+        <InsetRow title="Interest saved" testId="plan-interest-saved" value={<Money minor={interestSavedMinor} currency={baseCurrency} className="font-semibold text-[var(--ph-up-tone)]" />} />
       )}
     </InsetGroup>
   );
