@@ -5,7 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { selectFigure } from '../../lib/caret';
 import { KeyboardStrip, type StripSuggestion } from '../../ui/native/KeyboardStrip';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
@@ -79,7 +79,7 @@ function UnitPill({ currency, mode, onChange }: { currency: string; mode: 'amoun
             // Down, not click: the figure keeps the keyboard while the switch is made.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onChange(option.key)}
-            className={`ph-focus min-h-[28px] min-w-[34px] rounded-[6px] px-[9px] text-[12.5px] leading-[16px] font-semibold ${on ? 'bg-[var(--ph-surface)] text-[var(--ph-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.1)]' : 'text-[var(--ph-ink-3)]'}`}
+            className={`ph-focus min-h-[28px] min-w-[34px] rounded-[6px] px-[9px] text-footnote leading-[16px] font-semibold ${on ? 'bg-[var(--ph-surface)] text-[var(--ph-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.1)]' : 'text-[var(--ph-ink-3)]'}`}
           >
             {option.label}
           </button>
@@ -166,7 +166,7 @@ function AmountFields({
             aria-label={shareRowLabel(amount, shareMinor, base, currency)}
             middle={
               base.minor > 0 && shareMinor > 0 ? (
-                <span aria-hidden className="tabular min-w-0 flex-1 truncate text-[17px] leading-[22px] text-[var(--ph-ink-3)] md:text-[15px] md:leading-[20px]" data-testid="share-figure">
+                <span aria-hidden className="tabular min-w-0 flex-1 truncate text-body leading-[22px] text-[var(--ph-ink-3)] md:text-subheadline md:leading-[20px]" data-testid="share-figure">
                   · {bareFigure(shareMinor, currency)}
                 </span>
               ) : undefined
@@ -248,7 +248,7 @@ function AmountFields({
       {/* On a desktop, with no keyboard to ride, the same bills and figures sit under the form. */}
       {(chips.length > 0 || suggestions.length > 0) && (
         <section className="mb-[18px] hidden w-full md:block" data-testid="cap-chips">
-          <p className="mb-[6px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)] uppercase">Use a figure</p>
+          <p className="mb-[6px] px-[16px] text-footnote leading-[18px] text-[var(--ph-ink-3)] uppercase">Use a figure</p>
           <div className="flex flex-wrap gap-2">
             {suggestions.map((item) => (
               <button
@@ -260,10 +260,10 @@ function AmountFields({
               >
                 <span className="text-[var(--ph-ink-3)]">{item.mark}</span>
                 <span className="flex flex-col">
-                  <span className="text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+                  <span className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                     {item.title} · {item.detail}
                   </span>
-                  <span className="tabular text-[15px] leading-[20px] font-semibold text-[var(--ph-tint)]">{item.figure}</span>
+                  <span className="tabular text-subheadline leading-[20px] font-semibold text-[var(--ph-tint)]">{item.figure}</span>
                 </span>
               </button>
             ))}
@@ -275,8 +275,8 @@ function AmountFields({
                 aria-label={`${chip.label}, ${bareFigure(chip.minor, currency)}`}
                 className="ph-focus ph-tap flex min-h-[44px] flex-col items-start justify-center rounded-[12px] bg-[var(--ph-surface)] px-[14px] py-[4px] text-left ring-1 ring-[var(--ph-hair)] ring-inset"
               >
-                <span className="text-[12px] leading-[16px] text-[var(--ph-ink-3)]">{chip.label}</span>
-                <span className="tabular text-[15px] leading-[20px] font-semibold text-[var(--ph-tint)]">{bareFigure(chip.minor, currency)}</span>
+                <span className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{chip.label}</span>
+                <span className="tabular text-subheadline leading-[20px] font-semibold text-[var(--ph-tint)]">{bareFigure(chip.minor, currency)}</span>
               </button>
             ))}
           </div>
@@ -404,6 +404,7 @@ export function CapSheet({
   const [busy, setBusy] = useState(false);
   // The Sinking fund list, open over the sheet: for the sheet of one amount, or the amount being edited.
   const [pickingFund, setPickingFund] = useState(false);
+  const dirty = useChanged([lines, list, monthOnly, monthFigure]);
 
   const calendar = useBudgetMonth(month).data ?? null;
   const at: LineMonth = { month, calendar, categoryId };
@@ -547,7 +548,7 @@ export function CapSheet({
         back={{ label: 'Back to the amounts', run: () => leaveLine(false) }}
         confirm={{ label: 'Keep this amount', disabled: !ready, run: () => leaveLine(true) }}
       >
-        <p className="mb-[6px] px-[16px] text-[13px] leading-[18px] text-[var(--ph-ink-3)] uppercase">Amount</p>
+        <p className="mb-[6px] px-[16px] text-footnote leading-[18px] text-[var(--ph-ink-3)] uppercase">Amount</p>
         <AmountFields
           form={editing.draft}
           setForm={(next) => setEditing((was) => (was ? { ...was, draft: next(was.draft) } : was))}
@@ -595,7 +596,7 @@ export function CapSheet({
     })();
     const shareOf = base.basis === 'parent' ? `of ${base.label}` : 'of take-home';
     return (
-      <Sheet grouped title={name} onClose={onClose} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveList() }}>
+      <Sheet grouped title={name} onClose={onClose} dirty={dirty} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveList() }}>
         <InsetGroup header="Amounts">
           {lines.map((form, index) => {
             const input = (() => {
@@ -664,7 +665,7 @@ export function CapSheet({
                 <span className="tabular block font-semibold text-[var(--ph-ink)]" data-testid="this-month-figure">
                   {bareFigure(shown, currency)}
                 </span>
-                <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="average-figure">
+                <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]" data-testid="average-figure">
                   On average {bareFigure(average, currency)} a month
                 </span>
               </span>
@@ -685,7 +686,7 @@ export function CapSheet({
   // One amount (or a budget not set yet): the sheet it always was, with an Add an amount button under it.
   const form = lines[0]!;
   return (
-    <Sheet grouped title={name} onClose={onClose} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveOne() }}>
+    <Sheet grouped title={name} onClose={onClose} dirty={dirty} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveOne() }}>
       <AmountFields
         form={form}
         setForm={(next) => setLines((was) => [next(was[0]!)])}

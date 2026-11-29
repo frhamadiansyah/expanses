@@ -83,8 +83,8 @@ const recoveryMode = params.has('recover') || window.location.hash === '#recover
 function Message({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
     <div className="mx-auto max-w-md p-8 text-center">
-      <h1 className="text-lg font-semibold">{title}</h1>
-      <p className="mt-2 text-sm text-slate-600">{body}</p>
+      <h1 className="text-body font-semibold">{title}</h1>
+      <p className="mt-2 text-subheadline text-slate-600">{body}</p>
       {children}
     </div>
   );

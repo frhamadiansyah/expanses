@@ -43,11 +43,11 @@ export function BackSlot({
       <Link to="/cards/$cardId/bonuses" params={{ cardId }} data-testid="back-bonus" className={`ph-focus ${rule} flex items-center gap-[10px]`}>
         <ProgressRing fraction={top.fraction} reached={top.reached} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2 text-[15px] leading-[19px] text-[var(--ph-ink)]">
+          <span className="flex items-baseline justify-between gap-2 text-subheadline leading-[19px] text-[var(--ph-ink)]">
             <b className="truncate font-semibold">{top.name}</b>
             <span className="tabular shrink-0">{rewardText(top, unit, currency)}</span>
           </span>
-          <span className="flex items-baseline justify-between gap-2 text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+          <span className="flex items-baseline justify-between gap-2 text-footnote leading-[16px] text-[var(--ph-ink-3)]">
             {top.kind === 'challenge' && challengeNote ? (
               <span className="truncate font-medium text-[var(--ph-up-tone)]">{challengeNote}</span>
             ) : (
@@ -61,13 +61,13 @@ export function BackSlot({
   }
   if (!points) {
     return (
-      <Link to="/cards/$cardId/settings" params={{ cardId }} data-testid="back-points" className={`ph-focus ${rule} block text-[13px] leading-[18px] text-[var(--ph-ink-3)]`}>
+      <Link to="/cards/$cardId/settings" params={{ cardId }} data-testid="back-points" className={`ph-focus ${rule} block text-footnote leading-[18px] text-[var(--ph-ink-3)]`}>
         Rewards are not set up for this card.
       </Link>
     );
   }
   return (
-    <Link to="/cards/$cardId/points" params={{ cardId }} data-testid="back-points" className={`ph-focus ${rule} block text-[13px] leading-[19px] text-[var(--ph-ink-2)]`}>
+    <Link to="/cards/$cardId/points" params={{ cardId }} data-testid="back-points" className={`ph-focus ${rule} block text-footnote leading-[19px] text-[var(--ph-ink-2)]`}>
       <span className="flex justify-between gap-2">
         <span>Points this statement</span>
         <span className="tabular text-[var(--ph-ink)]" data-testid="tile-points-balance">

@@ -45,7 +45,7 @@ export function TradeHoldingRow({ glyph, name, onClick, label = 'Investment' }: 
     <div data-testid="trade-holding" className="flex items-center gap-[10px] pl-[10px]">
       <RowLead>{icon}</RowLead>
       <span className={ROW_BODY}>
-        <span className="min-w-0 flex-1 truncate text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-5">{name}</span>
+        <span className="min-w-0 flex-1 truncate text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-5">{name}</span>
       </span>
     </div>
   );
@@ -283,7 +283,7 @@ export function DetailsToggle({ open, onToggle }: { open: boolean; onToggle: () 
       type="button"
       aria-expanded={open}
       onClick={onToggle}
-      className="ph-focus flex min-h-11 w-full items-center justify-center rounded-full text-[15px] font-medium text-[var(--ph-ink-2)]"
+      className="ph-focus flex min-h-11 w-full items-center justify-center rounded-full text-subheadline font-medium text-[var(--ph-ink-2)]"
     >
       {detailsToggleLabel(open)}
     </button>

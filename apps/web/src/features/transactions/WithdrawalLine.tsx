@@ -30,7 +30,7 @@ export function WithdrawalLine({ draft, accounts, editingId }: { draft: FormDraf
   const text = withdrawalRateLine(preview.data, account!.currency!, ws.baseCurrency);
   if (!text) return null;
   return (
-    <p data-testid="withdrawal-rate" className="px-4 pt-1 pb-2 text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+    <p data-testid="withdrawal-rate" className="px-4 pt-1 pb-2 text-footnote leading-[18px] text-[var(--ph-ink-3)]">
       {text}
     </p>
   );

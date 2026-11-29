@@ -19,7 +19,7 @@ const on = (day: string) => new Date(`${day}T12:00:00`);
 
 async function newTrip(page: Page, name: string, o: { from: string; to: string; currency?: string }) {
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill(name);
   if (o.currency) {

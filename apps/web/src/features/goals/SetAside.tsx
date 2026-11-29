@@ -3,7 +3,7 @@ import { type AccountRow, type EarmarkRow, type GoalRow, removeEarmark, saveEarm
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { MONEY_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useBalances, useInvalidateAll, useStoredRates } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
@@ -146,7 +146,7 @@ export type SetAsideState = ReturnType<typeof useSetAside>;
 
 const rowId = (accountId: string) => `set-aside-${accountId}`;
 
-const TEXT = 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]';
+const TEXT = 'text-body leading-[22px] md:text-subheadline md:leading-[20px]';
 
 /** A money account's circle: the drawing Net worth gives its kind, as on Funded by. */
 export function AccountGlyph({ subtype }: { subtype: AccountRow['subtype'] }) {
@@ -227,7 +227,7 @@ function AmountLine({
             <AccountGlyph subtype={subtype} />
           </RowIcon>
         )}
-        <label htmlFor={rowId(account.id)} className={cx('min-w-0 shrink truncate', depth > 0 ? 'text-[15px] leading-[20px]' : TEXT, focused ? 'text-[var(--ph-tint)]' : 'text-[var(--ph-ink)]')}>
+        <label htmlFor={rowId(account.id)} className={cx('min-w-0 shrink truncate', depth > 0 ? 'text-subheadline leading-[20px]' : TEXT, focused ? 'text-[var(--ph-tint)]' : 'text-[var(--ph-ink)]')}>
           {title}
         </label>
         <span className="flex min-w-0 flex-1 items-baseline justify-end">
@@ -282,8 +282,8 @@ function WideBar({ slots, onFill }: { slots: readonly BarSlot[]; onFill: (text: 
             onClick={() => slot.fill !== null && onFill(slot.fill)}
             className={cx('ph-focus-inset flex min-w-0 flex-1 flex-col items-center justify-center px-2 py-[6px] text-center', slot.fill !== null && 'active:bg-[var(--ph-fill)]')}
           >
-            <span className={cx('tabular w-full truncate text-[14px] leading-[18px]', slot.warn ? 'text-[var(--ph-warn)]' : slot.fill === null ? 'text-[var(--ph-ink-2)]' : 'text-[var(--ph-ink)]')}>{slot.title}</span>
-            <span className={cx('w-full truncate text-[11px] leading-[14px]', slot.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink-3)]')}>{slot.detail}</span>
+            <span className={cx('tabular w-full truncate text-subheadline leading-[18px]', slot.warn ? 'text-[var(--ph-warn)]' : slot.fill === null ? 'text-[var(--ph-ink-2)]' : 'text-[var(--ph-ink)]')}>{slot.title}</span>
+            <span className={cx('w-full truncate text-smallest leading-[14px]', slot.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink-3)]')}>{slot.detail}</span>
           </button>
         </Fragment>
       ))}
@@ -408,6 +408,7 @@ export function SetAsideSheet({
   const invalidate = useInvalidateAll();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const dirty = useChanged([state.snapshot()]);
 
   async function save() {
     if (busy || state.over) return;
@@ -426,7 +427,7 @@ export function SetAsideSheet({
 
   return (
     // Full height, as Tag a purchase opens (owner, 28 Nov): the accounts list is the whole sheet.
-    <Sheet title="Reserve" onClose={onDone} grouped tall expanded confirm={{ label: 'Save', disabled: busy || state.eligible.length === 0 || state.over, run: () => void save() }}>
+    <Sheet title="Reserve" onClose={onDone} dirty={dirty} grouped tall expanded confirm={{ label: 'Save', disabled: busy || state.eligible.length === 0 || state.over, run: () => void save() }}>
       <ErrorBox error={error} />
       <ReserveList state={state} inHeader={`In ${goal.name}`} neededMinor={neededMinor} />
     </Sheet>
@@ -450,6 +451,7 @@ export function FormReserveSheet({ state, goalName, focusId = null, onClose }: {
         state.restore(was);
         onClose();
       }}
+      dirty={JSON.stringify(state.snapshot()) !== JSON.stringify(was)}
       grouped
       tall
       expanded

@@ -44,7 +44,7 @@ import { paymentOptions } from './quick-row';
 const route = getRouteApi('/transactions/paste');
 
 const SURFACE = 'overflow-hidden rounded-[11px] bg-[var(--ph-surface)]';
-const HEADER = 'px-[13px] pb-[6px] text-[13px] leading-4 text-[var(--ph-ink-3)] uppercase';
+const HEADER = 'px-[13px] pb-[6px] text-footnote leading-4 text-[var(--ph-ink-3)] uppercase';
 
 /** What the edit sheet holds while it is open: typed text, applied when the sheet is done. */
 interface RowDraft {
@@ -251,7 +251,7 @@ export function PasteListPage() {
               spellCheck={false}
               autoCapitalize="off"
               autoCorrect="off"
-              className="ph-focus-inset block min-h-[200px] w-full resize-y bg-transparent p-[14px] font-mono text-[16px] leading-6 text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
+              className="ph-focus-inset block min-h-[200px] w-full resize-y bg-transparent p-[14px] font-mono text-body leading-6 text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
             />
           </div>
           <FormRows>
@@ -269,15 +269,15 @@ export function PasteListPage() {
                   </RowGlyph>
                 </RowLead>
                 <span className={cx(ROW_BODY, 'justify-between')}>
-                  <span className="text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-5">Dates</span>
-                  <span className="text-[12.5px] leading-4 text-[var(--ph-ink-3)]">From the list</span>
+                  <span className="text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-5">Dates</span>
+                  <span className="text-footnote leading-4 text-[var(--ph-ink-3)]">From the list</span>
                 </span>
               </div>
             ) : (
               <DateRow on={date} onChange={setDate} label={dateMode === 'some' ? 'Lines without a date' : 'Date'} />
             )}
           </FormRows>
-          {dateMode === 'all' && <p className="px-[13px] text-[13px] leading-4 text-[var(--ph-ink-3)]">Every line has a date in the list.</p>}
+          {dateMode === 'all' && <p className="px-[13px] text-footnote leading-4 text-[var(--ph-ink-3)]">Every line has a date in the list.</p>}
         </div>
         {sheet === 'payer' && (
           <PaymentSheet
@@ -306,21 +306,21 @@ export function PasteListPage() {
       <div key={row.lineNo} className={cx(lacksCategory && 'rounded-[11px] outline outline-[1.5px] -outline-offset-[1.5px] outline-[var(--ph-ink-3)]')}>
         <button type="button" data-testid="review-row" data-line={row.lineNo} onClick={() => open(row)} className="ph-focus-inset relative flex w-full items-center gap-3 pl-[14px] text-left active:bg-[var(--ph-fill)]">
           {missing ? (
-            <span aria-hidden className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[17px] font-semibold text-[var(--ph-ink-2)]">!</span>
+            <span aria-hidden className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-body font-semibold text-[var(--ph-ink-2)]">!</span>
           ) : (
             <CategoryIcon categoryId={row.categoryId || null} accounts={accounts} />
           )}
           <span className="ph-row-body flex min-h-[60px] min-w-0 flex-1 items-center gap-2 pr-[14px]">
             <span className="min-w-0 flex-1">
-              <span className={cx('block truncate text-[17px] leading-[22px] md:text-[15px] md:leading-5', row.note ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>{row.note || 'No note'}</span>
-              <span className="block truncate text-[13px] leading-4 text-[var(--ph-ink-3)]">{missing ? 'No amount' : row.categoryId ? nameOf(row.categoryId) : 'Choose a category'}{row.noListDate && <span className="text-[var(--ph-warn-ink)]"> · no date in the list</span>}</span>
+              <span className={cx('block truncate text-body leading-[22px] md:text-subheadline md:leading-5', row.note ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>{row.note || 'No note'}</span>
+              <span className="block truncate text-footnote leading-4 text-[var(--ph-ink-3)]">{missing ? 'No amount' : row.categoryId ? nameOf(row.categoryId) : 'Choose a category'}{row.noListDate && <span className="text-[var(--ph-warn-ink)]"> · no date in the list</span>}</span>
             </span>
             {missing ? (
-              <span aria-hidden className="shrink-0 text-[17px] text-[var(--ph-chevron)]">{'›'}</span>
+              <span aria-hidden className="shrink-0 text-body text-[var(--ph-chevron)]">{'›'}</span>
             ) : (
               <span
                 data-flagged={row.flagged ? 'true' : undefined}
-                className={cx('tabular shrink-0 text-[16px] leading-[22px] text-[var(--ph-ink)] md:text-[15px]', row.flagged && 'rounded-md px-[6px] outline outline-[1.5px] -outline-offset-[1.5px] outline-[var(--ph-ink-2)]')}
+                className={cx('tabular shrink-0 text-subheadline leading-[22px] text-[var(--ph-ink)] md:text-subheadline', row.flagged && 'rounded-md px-[6px] outline outline-[1.5px] -outline-offset-[1.5px] outline-[var(--ph-ink-2)]')}
               >
                 {formatMinor(row.amountMinor!, currency)}
               </span>
@@ -347,7 +347,7 @@ export function PasteListPage() {
         }}
       >
         {rows.length === 0 ? (
-          <p className="py-8 text-center text-[15px] text-[var(--ph-ink-3)]">No lines left</p>
+          <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">No lines left</p>
         ) : (
           <>
             <section>
@@ -392,7 +392,7 @@ export function PasteListPage() {
               />
               <PickerRow label="Category" value={draft.categoryId ? nameOf(draft.categoryId) : ''} placeholder="Choose a category" onOpen={() => setPicking(true)} />
             </InsetGroup>
-            {amountError && <p role="alert" className="px-[13px] text-[13px] leading-4 text-[var(--ph-alarm-ink)]">{amountError}</p>}
+            {amountError && <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">{amountError}</p>}
             <FormRows>
               <DateRow on={draft.occurredOn} onChange={(occurredOn) => setDraft({ ...draft, occurredOn })} />
             </FormRows>

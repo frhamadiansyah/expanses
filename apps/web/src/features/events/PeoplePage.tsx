@@ -40,7 +40,7 @@ export function PeoplePage() {
       <div className={SCREEN}>
         <PushedTitle title="People" back="Events" backTo="/events" />
         <ErrorBox error={read.error} />
-        {read.isPending || read.error ? null : <p className="px-[4px] py-[8px] text-[15px] leading-[20px] text-[var(--ph-ink-2)]">This event is not shared on this phone.</p>}
+        {read.isPending || read.error ? null : <p className="px-[4px] py-[8px] text-subheadline leading-[20px] text-[var(--ph-ink-2)]">This event is not shared on this phone.</p>}
       </div>
     );
   }

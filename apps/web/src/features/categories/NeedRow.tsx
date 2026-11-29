@@ -20,7 +20,7 @@ export function NeedRow({ name, need, caption, onChoose, position }: GroupChild 
       <div className="flex items-center gap-3" style={{ minHeight: TAP, padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` }}>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-[6px]">
-            <span className="text-[15px] leading-[20px] text-[var(--ph-ink)]">Spending</span>
+            <span className="text-subheadline leading-[20px] text-[var(--ph-ink)]">Spending</span>
             {/* The why of the answer, the way a form row's ⓘ opens its own: under the row, until tapped again. */}
             <button
               type="button"
@@ -33,15 +33,15 @@ export function NeedRow({ name, need, caption, onChoose, position }: GroupChild 
             </button>
           </span>
           {caption && (
-            <span data-testid="need-source" className="mt-[2px] block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+            <span data-testid="need-source" className="mt-[2px] block text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               {caption}
             </span>
           )}
         </span>
         {/* The answer and ›, drawn as every other row's, over a real select so the phone opens its own native menu. */}
-        <span className="ph-focus-within relative flex shrink-0 items-center gap-[4px] text-[16px] leading-[20px] text-[var(--ph-ink-2)] md:text-[15px]">
+        <span className="ph-focus-within relative flex shrink-0 items-center gap-[4px] text-subheadline leading-[20px] text-[var(--ph-ink-2)] md:text-subheadline">
           <span aria-hidden>{NEED_LABELS[need.need]}</span>
-          <span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)]">{'›'}</span>
+          <span aria-hidden className="text-body leading-none text-[var(--ph-chevron)]">{'›'}</span>
           <select
             aria-label={`Spending for ${name}`}
             value={need.need}
@@ -57,7 +57,7 @@ export function NeedRow({ name, need, caption, onChoose, position }: GroupChild 
           </select>
         </span>
       </div>
-      {explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{NEED_EXPLAINED}</p>}
+      {explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{NEED_EXPLAINED}</p>}
     </div>
   );
 }

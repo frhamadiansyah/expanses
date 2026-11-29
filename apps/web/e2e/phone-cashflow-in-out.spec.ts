@@ -96,7 +96,7 @@ test('a transfer is ticked and put on a trip from its account’s page; Cashflow
   await openAccount(page, { subtype: 'bank', name: 'Contoh Payroll', balance: '20000000' });
   await openAccount(page, { subtype: 'ewallet', name: 'Dompet', balance: '0' });
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Contoh trip');
   await page.getByLabel('Starts on').fill(TODAY);

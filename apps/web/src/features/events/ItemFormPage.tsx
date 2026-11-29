@@ -56,7 +56,7 @@ export const wholeOf = (typed: string) => (/^\d+$/.test(typed.trim()) ? Number(t
 export function EstimateRow({ value }: GroupChild & { value: string }) {
   return (
     <div className="flex items-center gap-3 border-t border-[var(--ph-hair)] px-[13px]" style={{ minHeight: 44 }}>
-      <label htmlFor="item-estimate" className="shrink-0 text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+      <label htmlFor="item-estimate" className="shrink-0 text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
         Estimate
       </label>
       <input
@@ -64,7 +64,7 @@ export function EstimateRow({ value }: GroupChild & { value: string }) {
         value={value}
         readOnly
         tabIndex={-1}
-        className="tabular min-w-0 flex-1 cursor-default border-0 bg-transparent p-0 text-right text-[17px] leading-[22px] font-normal text-[var(--ph-ink)] outline-none md:text-[15px] md:leading-[20px]"
+        className="tabular min-w-0 flex-1 cursor-default border-0 bg-transparent p-0 text-right text-body leading-[22px] font-normal text-[var(--ph-ink)] outline-none md:text-subheadline md:leading-[20px]"
       />
     </div>
   );
@@ -120,7 +120,7 @@ export function CategorySheet({
         {options.map((option) => (
           <button key={option.id} type="button" aria-label={option.name} aria-current={option.id === current} onClick={() => choose(option.id === current ? '' : option.id)} className={cx(tile, option.id === current && 'bg-[var(--ph-fill)]')}>
             {option.mark}
-            <span className="line-clamp-2 text-center text-[11.5px] leading-[14px] break-words text-[var(--ph-ink-2)]">{option.name}</span>
+            <span className="line-clamp-2 text-center text-smallest leading-[14px] break-words text-[var(--ph-ink-2)]">{option.name}</span>
           </button>
         ))}
       </div>
@@ -297,7 +297,7 @@ export function ItemFormPage({ eventId, tab, itemId }: { eventId: string; tab?: 
     return screen(
       <>
         <PushedTitle title={title} back="Back to the plan" backTo="/events/$eventId/plan" backParams={{ eventId }} backSearch={search} />
-        <p className="text-sm text-[var(--ph-ink-3)]">Loading…</p>
+        <p className="text-subheadline text-[var(--ph-ink-3)]">Loading…</p>
       </>,
     );
 
@@ -316,7 +316,7 @@ export function ItemFormPage({ eventId, tab, itemId }: { eventId: string; tab?: 
       <LargeTitle title={title} back="Cancel" backTo={backTo.to} backParams={backTo.params} backSearch={backTo.search} actions={[saveAction]} />
       <ErrorBox error={error ?? plan.error} />
       {blocked && (
-        <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-warn)]">
+        <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-warn)]">
           This copy of the data is from before a plan was a list of things to pay, so nothing here can be saved yet. Open it once on a version that has finished
           updating, and the plan will be here.
         </p>

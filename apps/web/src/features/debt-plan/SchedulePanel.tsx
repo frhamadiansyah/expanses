@@ -25,7 +25,7 @@ export function MonthStepper({ month, onMonth }: { month: string; onMonth: (mont
       <button type="button" className={step} aria-label="Previous month" onClick={() => onMonth(addMonths(month, -1))}>
         <ChevronLeft size={20} aria-hidden />
       </button>
-      <span data-testid="schedule-month" className="min-w-[96px] text-center text-[16px] font-semibold text-[var(--ph-ink)]">
+      <span data-testid="schedule-month" className="min-w-[96px] text-center text-subheadline font-semibold text-[var(--ph-ink)]">
         {monthYearLabel(month)}
       </span>
       <button type="button" className={step} aria-label="Next month" onClick={() => onMonth(addMonths(month, 1))}>
@@ -38,9 +38,9 @@ export function MonthStepper({ month, onMonth }: { month: string; onMonth: (mont
 function Tile({ testId, label, minor, currency, tone }: { testId: string; label: string; minor: number; currency: string; tone: string }) {
   return (
     <div data-testid={testId} className="min-w-0 rounded-[12px] bg-[var(--ph-surface)] px-[10px] py-[10px]">
-      <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{label}</p>
+      <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{label}</p>
       {/* A third of a phone is narrow: the figure steps down a size and wraps rather than being cut. */}
-      <p className={`tabular text-[13px] leading-[18px] font-bold break-words md:text-[15px] md:leading-[20px] ${tone}`}>{formatMinor(minor, currency)}</p>
+      <p className={`tabular text-footnote leading-[18px] font-bold break-words md:text-subheadline md:leading-[20px] ${tone}`}>{formatMinor(minor, currency)}</p>
     </div>
   );
 }
@@ -72,25 +72,25 @@ function ScheduleRow({ item, today, first }: { item: PlanItem; today: string; fi
     <li data-testid="schedule-row" data-title={item.title} className="relative">
       {!first && <Hair />}
       <div className="flex items-center gap-3 px-[16px] py-[11px]">
-        <span aria-hidden className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[13px] font-semibold text-[var(--ph-ink-2)]">
+        <span aria-hidden className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-footnote font-semibold text-[var(--ph-ink-2)]">
           {item.name.charAt(0).toUpperCase()}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] leading-[21px] font-medium text-[var(--ph-ink)]">{item.title}</span>
-          <span className="mt-[2px] flex min-w-0 items-center gap-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+          <span className="block truncate text-subheadline leading-[21px] font-medium text-[var(--ph-ink)]">{item.title}</span>
+          <span className="mt-[2px] flex min-w-0 items-center gap-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
             <Tag tone={tag.tone}>{tag.text}</Tag>
             <span className="truncate">{item.fromMessage ? 'from bank message' : item.detail}</span>
           </span>
           {/* What a card statement bills inside its figure from an instalment plan (option C). */}
           {item.includes && (
-            <span data-testid="schedule-includes" className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-up-tone)]">
+            <span data-testid="schedule-includes" className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-up-tone)]">
               {item.includes}
             </span>
           )}
         </span>
         {item.minor !== null && (
-          <span className="tabular shrink-0 text-right text-[15px] text-[var(--ph-ink)]">
-            {soFar && <span className="mr-[4px] text-[12.5px] text-[var(--ph-ink-3)]">so far</span>}
+          <span className="tabular shrink-0 text-right text-subheadline text-[var(--ph-ink)]">
+            {soFar && <span className="mr-[4px] text-footnote text-[var(--ph-ink-3)]">so far</span>}
             {formatMinor(item.minor, item.currency)}
           </span>
         )}
@@ -135,11 +135,11 @@ export function SchedulePanel({ month, onMonth, show, today }: { month: string; 
             <Tile testId="schedule-tile-paid" label="Paid" minor={totals.paidMinor} currency={ws.baseCurrency} tone="text-[var(--ph-up-tone)]" />
             <Tile testId="schedule-tile-late" label="Late" minor={totals.lateMinor} currency={ws.baseCurrency} tone="text-[var(--ph-alarm-tone)]" />
           </div>
-          {totals.missing.length > 0 && <p className="mb-[12px] px-[4px] text-[12.5px] text-[var(--ph-warn)]">No {totals.missing.join(', ')} rate yet, so those are not added up</p>}
+          {totals.missing.length > 0 && <p className="mb-[12px] px-[4px] text-footnote text-[var(--ph-warn)]">No {totals.missing.join(', ')} rate yet, so those are not added up</p>}
           <Section testId="schedule-late" header="Late" items={sections.late} today={today} />
           <Section testId="schedule-coming-up" header="Coming up" items={sections.comingUp} today={today} />
           <Section testId="schedule-paid" header="Paid" items={sections.paid} today={today} />
-          {items!.length === 0 && <p className="py-8 text-center text-sm text-[var(--ph-ink-3)]">Nothing due in {monthYearLabel(month)}.</p>}
+          {items!.length === 0 && <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">Nothing due in {monthYearLabel(month)}.</p>}
         </>
       )}
     </div>

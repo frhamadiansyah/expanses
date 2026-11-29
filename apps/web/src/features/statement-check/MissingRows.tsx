@@ -75,7 +75,7 @@ export function MissingRows({
           { key: 'gaps', label: `Needs a category · ${gaps.length}` },
         ]}
       />
-      {shown.length === 0 && <p className="py-4 text-center text-[15px] text-[var(--ph-ink-3)]">Every row has a category.</p>}
+      {shown.length === 0 && <p className="py-4 text-center text-subheadline text-[var(--ph-ink-3)]">Every row has a category.</p>}
       {missingByDay(shown).map((day) => (
         <Card key={day.date} className="mb-3">
           <DayHeader date={day.date} net={day.net} currency={currency} />
@@ -99,10 +99,10 @@ export function MissingRows({
                     >
                       {payment || row.categoryId ? <CategoryIcon categoryId={row.categoryId} accounts={accounts} transfer={payment} /> : <UnknownCategoryMark />}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
+                        <span className="block truncate text-subheadline font-medium">
                           {payment ? 'Card payment' : name ? name : "Choose category"}
                         </span>
-                        <span className="block truncate text-xs text-[var(--ph-ink-3)]">
+                        <span className="block truncate text-footnote text-[var(--ph-ink-3)]">
                           {source && <span className="text-[var(--ph-tint)]">{source}</span>}
                           {row.description}
                           {' · '}
@@ -110,11 +110,11 @@ export function MissingRows({
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className={cx('tabular block text-sm font-semibold whitespace-nowrap', row.direction === 'out' ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-up-tone)]')}>
+                        <span className={cx('tabular block text-subheadline font-semibold whitespace-nowrap', row.direction === 'out' ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-up-tone)]')}>
                           {formatMinor(row.amountMinor, currency)}
                         </span>
                         {original && (
-                          <span data-testid="missing-original" className="tabular block text-[11.5px] leading-[14px] whitespace-nowrap text-[var(--ph-ink-3)]">
+                          <span data-testid="missing-original" className="tabular block text-smallest leading-[14px] whitespace-nowrap text-[var(--ph-ink-3)]">
                             {original}
                           </span>
                         )}
@@ -206,15 +206,15 @@ function TopUpRow({
         <button type="button" onClick={onOpen} className="ph-focus flex min-w-0 flex-1 items-center gap-3 py-2 text-left">
           <CategoryIcon categoryId={null} accounts={accounts} transfer />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">Top-up</span>
-            <span data-testid="top-up-sides" className="block truncate text-xs text-[var(--ph-ink-3)]">
+            <span className="block truncate text-subheadline font-medium">Top-up</span>
+            <span data-testid="top-up-sides" className="block truncate text-footnote text-[var(--ph-ink-3)]">
               {walletLabel ? `${cardLabel} → ${walletLabel}` : <span className="text-[var(--ph-warn)]">Choose the wallet · {row.description}</span>}
             </span>
           </span>
           <span className="shrink-0 text-right">
-            <span className="tabular block text-sm font-semibold whitespace-nowrap text-[var(--ph-ink)]">{formatMinor(landsMinor, currency)}</span>
+            <span className="tabular block text-subheadline font-semibold whitespace-nowrap text-[var(--ph-ink)]">{formatMinor(landsMinor, currency)}</span>
             {feeMinor > 0 && fee && (
-              <span data-testid="amount-extra" aria-label={fee.label} className="tabular block text-[11.5px] leading-[14px] whitespace-nowrap text-[var(--ph-ink-3)]">
+              <span data-testid="amount-extra" aria-label={fee.label} className="tabular block text-smallest leading-[14px] whitespace-nowrap text-[var(--ph-ink-3)]">
                 {fee.text}
               </span>
             )}
@@ -270,7 +270,7 @@ function TopUpSheet({
   const fees = feeValid ? feeMinor! : 0;
   return (
     <Sheet grouped title="Top-up" onClose={onClose}>
-      <p className="mb-[10px] text-center text-[13px] text-[var(--ph-ink-3)]">
+      <p className="mb-[10px] text-center text-footnote text-[var(--ph-ink-3)]">
         {formatMinor(row.amountMinor, currency)} charged to {cardLabel}
       </p>
       <InsetGroup footer={feeValid ? undefined : 'The fee must be less than the amount charged.'}>
@@ -284,7 +284,7 @@ function TopUpSheet({
         </SelectRow>
         <TextRow label="Fee" prefix={currency} value={fee} onChange={(event) => setFee(groupTypedAmount(event.target.value, currency, fee))} inputMode="decimal" placeholder="Amount" />
       </InsetGroup>
-      <div data-testid="top-up-summary" className="mb-[12px] rounded-[12px] bg-[var(--ph-surface)] px-[12px] py-[10px] text-[13px] leading-[20px]">
+      <div data-testid="top-up-summary" className="mb-[12px] rounded-[12px] bg-[var(--ph-surface)] px-[12px] py-[10px] text-footnote leading-[20px]">
         <div className="flex justify-between gap-2">
           <span>Lands in {wallet?.name ?? '…'}</span>
           <b className="tabular">{formatMinor(row.amountMinor - fees, currency)}</b>
@@ -299,7 +299,7 @@ function TopUpSheet({
         </div>
       </div>
       <Button
-        className="min-h-12 w-full text-[17px]"
+        className="min-h-12 w-full text-body"
         disabled={!valid}
         onClick={() => {
           if (!valid) return;
@@ -309,7 +309,7 @@ function TopUpSheet({
       >
         Done
       </Button>
-      <button type="button" onClick={onChangeCategory} className="ph-focus mt-[6px] flex min-h-11 w-full items-center justify-center text-[15px] font-medium text-[var(--ph-ink-2)]">
+      <button type="button" onClick={onChangeCategory} className="ph-focus mt-[6px] flex min-h-11 w-full items-center justify-center text-subheadline font-medium text-[var(--ph-ink-2)]">
         Change category
       </button>
     </Sheet>

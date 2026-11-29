@@ -34,11 +34,11 @@ export function SidewaysTable({
         <button type="button" aria-label="Previous month" disabled={!before} onClick={() => before && onMonth(before)} className={arrow}>
           <span aria-hidden>‹</span>
         </button>
-        <span className="min-w-36 text-center text-sm font-semibold">{periodLabel(month)}</span>
+        <span className="min-w-36 text-center text-subheadline font-semibold">{periodLabel(month)}</span>
         <button type="button" aria-label="Next month" disabled={!after} onClick={() => after && onMonth(after)} className={arrow}>
           <span aria-hidden>›</span>
         </button>
-        <span className="ml-auto text-sm text-slate-500">
+        <span className="ml-auto text-subheadline text-slate-500">
           <b className="tabular font-semibold text-slate-900">{formatMinor(spentMinor, currency)}</b> spent
         </span>
       </div>

@@ -55,7 +55,7 @@ export function SectionTable({ section, carry }: { section: ScreenSection; carry
             cell: (row) => (
               <>
                 <span className="font-medium">{row.code}</span>
-                <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{labelOf(row.code)}</span>
+                <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">{labelOf(row.code)}</span>
               </>
             ),
           },
@@ -65,7 +65,7 @@ export function SectionTable({ section, carry }: { section: ScreenSection; carry
             cell: (row) => (
               <>
                 {row.name}
-                {row.note && <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{row.note}</span>}
+                {row.note && <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">{row.note}</span>}
               </>
             ),
           },
@@ -110,7 +110,7 @@ export function SectionTable({ section, carry }: { section: ScreenSection; carry
             cell: (row) => {
               const change = carryOf.get(row.key);
               return change && change.status !== 'same' ? (
-                <span className="text-[12.5px] leading-[16px] font-semibold whitespace-nowrap text-[var(--ph-warn)]">{carryPillLabel(change.status)}</span>
+                <span className="text-footnote leading-[16px] font-semibold whitespace-nowrap text-[var(--ph-warn)]">{carryPillLabel(change.status)}</span>
               ) : null;
             },
           },

@@ -17,8 +17,9 @@
 
   --ph-ink: #1c1c1e;
   --ph-ink-2: #3c3c43;
-  /* tertiaryLabel — subtitles, units, "not bought yet" */
-  --ph-ink-3: #8e8e93;
+  /* Subtitles, units, "not bought yet": iOS's secondaryLabel grey, darker than tertiaryLabel so small grey text reads on
+     white (owner, 28 Nov 2026, 3b). The dark theme keeps #8e8e93. Chevrons keep their own lighter token. */
+  --ph-ink-3: #6c6c70;
 
   /* separator, drawn 0.5px */
   --ph-hair: #e0e0e4;

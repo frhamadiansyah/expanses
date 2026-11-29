@@ -14,8 +14,8 @@ export function OpeningScreen({ stage }: { stage: OpenStage }) {
   const { title, body, percent } = openingCopy(stage);
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center p-4 text-center" role="status" aria-live="polite">
-      <h1 className="text-lg font-semibold text-slate-900">{title}</h1>
-      <p className="mt-2 text-sm text-slate-600">{body}</p>
+      <h1 className="text-body font-semibold text-slate-900">{title}</h1>
+      <p className="mt-2 text-subheadline text-slate-600">{body}</p>
       {percent !== null && (
         <div
           className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-slate-200"

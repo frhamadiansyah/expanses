@@ -35,9 +35,9 @@ const LINE_COLUMNS = { gridTemplateColumns: `minmax(0,1fr) auto ${COLUMN}px`, co
  * Line 1: the name and the figure alike, in the type of Cashflow's Against budget rows (owner, 27 Nov 2026: "i like the
  * gauge better"): 14 px, medium, ink.
  */
-const LINE_1 = 'text-[14px] leading-[20px] font-medium text-[var(--ph-ink)]';
+const LINE_1 = 'text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]';
 /** Line 2: both parts in the gauge rows' grey: 12 px. */
-const LINE_2 = 'text-[12px] leading-[16px] text-[var(--ph-ink-3)]';
+const LINE_2 = 'text-footnote leading-[16px] text-[var(--ph-ink-3)]';
 
 /** What one two-line row says. */
 export interface TreeRowText {
@@ -60,7 +60,7 @@ function Figure({ text }: { text: TreeRowText }) {
   return (
     <span className="tabular whitespace-nowrap" data-testid="budget-figure">
       {text.approx && (
-        <span aria-hidden className="mr-[4px] text-[12px] font-normal text-[var(--ph-ink-3)]" data-testid="budget-approx">
+        <span aria-hidden className="mr-[4px] text-footnote font-normal text-[var(--ph-ink-3)]" data-testid="budget-approx">
           ≈
         </span>
       )}
@@ -93,7 +93,7 @@ function Separator({ position, left = NAME_EDGE }: GroupChild & { left?: number 
 
 function Column({ children }: { children?: ReactNode }) {
   return (
-    <span aria-hidden className="flex items-center justify-center self-center text-[17px] leading-none text-[var(--ph-chevron)]">
+    <span aria-hidden className="flex items-center justify-center self-center text-body leading-none text-[var(--ph-chevron)]">
       {children}
     </span>
   );
@@ -385,7 +385,7 @@ export function PlanAddRow({ text, label, testId, onClick, position }: GroupChil
       <RowIcon tint={{ background: 'var(--ph-fill)', foreground: 'var(--ph-tint)' }} size={ROW_ICON}>
         <Plus size={17} strokeWidth={2.4} aria-hidden />
       </RowIcon>
-      <span className="truncate text-[14px] leading-[20px] font-medium text-[var(--ph-tint)]">{text}</span>
+      <span className="truncate text-subheadline leading-[20px] font-medium text-[var(--ph-tint)]">{text}</span>
     </button>
   );
 }

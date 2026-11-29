@@ -46,7 +46,7 @@ export function ChoiceSheet({
           .filter((group) => group.choices.length > 0)
           .map((group, index) => (
             <section key={group.title ?? index} aria-label={group.title}>
-              {group.title && <h3 className="mb-[6px] px-[14px] text-[12px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{group.title}</h3>}
+              {group.title && <h3 className="mb-[6px] px-[14px] text-caption font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{group.title}</h3>}
               <ul className="overflow-hidden rounded-[11px] bg-[var(--ph-surface)] [&>li+li>button>.ph-row-body]:border-t-[0.5px] [&>li+li>button>.ph-row-body]:border-[var(--ph-hair)]">
                 {group.choices.map((choice) => (
                   <li key={choice.value || 'none'}>
@@ -62,9 +62,9 @@ export function ChoiceSheet({
                     >
                       <RowGlyph>{choice.glyph}</RowGlyph>
                       <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-3 pr-[14px]">
-                        <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{choice.label}</span>
+                        <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">{choice.label}</span>
                         {choice.caption && (
-                          <span aria-hidden className="shrink-0 text-[12.5px] text-[var(--ph-ink-3)]">
+                          <span aria-hidden className="shrink-0 text-footnote text-[var(--ph-ink-3)]">
                             {choice.caption}
                           </span>
                         )}
@@ -76,7 +76,7 @@ export function ChoiceSheet({
               </ul>
             </section>
           ))}
-        {footer && <p className="px-[14px] text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{footer}</p>}
+        {footer && <p className="px-[14px] text-footnote leading-4 text-[var(--ph-ink-3)]">{footer}</p>}
       </div>
     </Sheet>
   );

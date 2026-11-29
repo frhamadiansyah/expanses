@@ -34,14 +34,14 @@ export function FeeDayMonthRow({ value, today, onChange, position }: GroupChild 
    * half of a single "Not set" line left a month picked with nothing to show for it, and no sign that the day was the
    * other half. A pill still waiting for its pick reads "Day" or "Month" in grey.
    */
-  const pill = 'relative flex h-[32px] items-center justify-center gap-[4px] rounded-[8px] bg-[var(--ph-fill)] px-[10px] text-[16px] leading-[20px] md:text-[15px]';
+  const pill = 'relative flex h-[32px] items-center justify-center gap-[4px] rounded-[8px] bg-[var(--ph-fill)] px-[10px] text-subheadline leading-[20px] md:text-subheadline';
   const overlay = 'absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0';
   const shade = (picked: boolean) => (picked ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]');
   return (
     <div className="relative">
       {position?.separator && <div aria-hidden className="absolute top-0 right-0 h-px bg-[var(--ph-track)]" style={{ left: ROW_PAD_X }} />}
       <div className="flex items-center gap-3" style={{ minHeight: rowHeight(false), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` }}>
-        <span className="shrink-0 text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">Charged on</span>
+        <span className="shrink-0 text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">Charged on</span>
         <span className="flex min-w-0 flex-1 items-center justify-end gap-[6px]" data-testid="fee-day-month" title={value ? dayMonth(value) : undefined}>
           <span className={pill}>
             <span aria-hidden className={`tabular ${shade(shown.day > 0)}`}>{shown.day > 0 ? shown.day : 'Day'}</span>

@@ -230,7 +230,7 @@ export function ImportPage() {
         />
       </InsetGroup>
 
-      {result && <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-up)]">{result}</p>}
+      {result && <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-up)]">{result}</p>}
 
       {mapping && account && (
         <>
@@ -267,12 +267,12 @@ export function ImportPage() {
             {mapping.amountColumn === null && <ColumnSelect label="Money in (credit)" value={mapping.inflowColumn} onChange={(v) => set({ inflowColumn: v })} allowNone />}
           </InsetGroup>
 
-          <p className="mb-[10px] px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+          <p className="mb-[10px] px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
             {mapped.rows.length} rows · {duplicates.size} already imported · {mapped.errors.length} unreadable
             {account.subtype === 'credit_card' && ' · Card payments default to Skip — record them as transfers from the bank.'}
           </p>
           {mapped.errors.length > 0 && (
-            <ul className="mb-[10px] px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-alarm)]">
+            <ul className="mb-[10px] px-[4px] text-footnote leading-[16px] text-[var(--ph-alarm)]">
               {mapped.errors.slice(0, 10).map((e) => (
                 <li key={e.rowNumber}>
                   Row {e.rowNumber}: {e.message}
@@ -324,7 +324,7 @@ export function ImportPage() {
                 heading: 'Category',
                 cell: (row) =>
                   duplicates.has(row.externalRef) ? (
-                    <span className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">Already imported</span>
+                    <span className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">Already imported</span>
                   ) : (
                     <Select
                       aria-label={`Category for row ${row.rowNumber}`}
@@ -352,7 +352,7 @@ export function ImportPage() {
             ]}
           />
           {mapped.rows.length > PREVIEW_LIMIT && (
-            <p className="px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">Showing first {PREVIEW_LIMIT} rows; all {mapped.rows.length} will import.</p>
+            <p className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">Showing first {PREVIEW_LIMIT} rows; all {mapped.rows.length} will import.</p>
           )}
         </>
       )}

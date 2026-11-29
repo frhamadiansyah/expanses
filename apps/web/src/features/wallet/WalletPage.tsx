@@ -81,11 +81,11 @@ function SpendRow({
     >
       <span className="flex min-w-0 items-center gap-[7px]">
         <span aria-hidden className="h-[9px] w-[9px] shrink-0 rounded-full" style={{ background: colour, opacity: dimmed ? 0.5 : 1 }} />
-        <span className={cx('truncate text-[15px] leading-[20px] font-medium', ink)}>{label}</span>
+        <span className={cx('truncate text-subheadline leading-[20px] font-medium', ink)}>{label}</span>
       </span>
       <span className="flex shrink-0 items-center gap-[4px]">
-        <span className={cx('tabular text-[15px] leading-[20px] font-medium', ink)}>{formatMinor(value, currency)}</span>
-        <span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)]">
+        <span className={cx('tabular text-subheadline leading-[20px] font-medium', ink)}>{formatMinor(value, currency)}</span>
+        <span aria-hidden className="text-body leading-none text-[var(--ph-chevron)]">
           {'›'}
         </span>
       </span>
@@ -327,7 +327,7 @@ export function WalletPage() {
               box.balanceMinor !== null && box.spendingMinor !== null ? (
                 <div key="balance" className="space-y-3" data-testid="wallet-balance">
                   <div>
-                    <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
+                    <p className="text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
                     {/* One line, whatever the amount is: a figure that wraps reads as two figures where there is one. */}
                     <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]">
                       {box.estimated && <span className="text-[var(--ph-ink-3)]">≈ </span>}
@@ -377,8 +377,8 @@ export function WalletPage() {
                 </div>
               ) : (
                 <div key="balance" data-testid="wallet-balance">
-                  <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
-                  <p className="mt-[6px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+                  <p className="text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
+                  <p className="mt-[6px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
                     No {box.missing.join(', ')} rate yet, so what is left to spend cannot be worked out. Each card below is exact.
                   </p>
                 </div>
@@ -405,7 +405,7 @@ export function WalletPage() {
         <BillsToPaySheet bills={box.bills} month={month} totalMinor={box.billsMinor ?? 0} currency={ws.baseCurrency} accounts={everything} onClose={() => setBillsOpen(false)} />
       )}
       {!raised && ready && wallet.length === 0 && (
-        <Empty>
+        <Empty action={{ label: 'Add card', to: '/accounts/add' }}>
           Nothing to spend from yet. Add money or a credit card with ＋. Savings, deposits and loans are on{' '}
           <Link to="/net-worth" className="underline">
             Net worth
@@ -421,10 +421,10 @@ export function WalletPage() {
       {/* Under a filter, what the cards hold now and the way back to every card — over the pile, the grid or the carousel. */}
       {ready && boxRead && wallet.length > 0 && !raised && filtering && (
         <div className="flex items-baseline justify-between gap-3 px-[4px] pb-[6px]" data-testid="wallet-filter">
-          <h2 className="text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+          <h2 className="text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
             {FILTER_LABELS[filtering]} · {shownCards.length}
           </h2>
-          <button type="button" onClick={() => setFilter(null)} className="ph-focus ph-tap text-[15px] leading-[20px] text-[var(--ph-tint)]">
+          <button type="button" onClick={() => setFilter(null)} className="ph-focus ph-tap text-subheadline leading-[20px] text-[var(--ph-tint)]">
             Show all
           </button>
         </div>

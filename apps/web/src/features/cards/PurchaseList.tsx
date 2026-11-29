@@ -43,7 +43,7 @@ export function SuggestionFixes({ suggestion, description, occurredOn, run }: { 
         <Link
           to="/transactions"
           search={{ month: periodMonthOf(occurredOn, monthStart) }}
-          className="ph-focus rounded-full bg-[var(--ph-fill)] px-[10px] py-[4px] text-[13px] leading-[18px] font-medium text-[var(--ph-tint)]"
+          className="ph-focus rounded-full bg-[var(--ph-fill)] px-[10px] py-[4px] text-footnote leading-[18px] font-medium text-[var(--ph-tint)]"
         >
           Change category
         </Link>
@@ -54,7 +54,7 @@ export function SuggestionFixes({ suggestion, description, occurredOn, run }: { 
 
 /** A hint on a purchase or a statement: a warning panel, the kit's own tone, with its fixes under it. */
 export function Hint({ children }: { children: ReactNode }) {
-  return <div className="mt-[8px] rounded-[9px] bg-[var(--ph-warn-panel)] px-[10px] py-[8px] text-[13px] leading-[18px] text-[var(--ph-warn-ink)]">{children}</div>;
+  return <div className="mt-[8px] rounded-[9px] bg-[var(--ph-warn-panel)] px-[10px] py-[8px] text-footnote leading-[18px] text-[var(--ph-warn-ink)]">{children}</div>;
 }
 
 function ActualCell({ programId, transactionId, description, actual, unit, run }: { programId: string; transactionId: string; description: string; actual: number | undefined; unit: string; run: Run }) {
@@ -75,12 +75,12 @@ function ActualCell({ programId, transactionId, description, actual, unit, run }
         value={value}
         onChange={(e) => setValue(e.target.value)}
         inputMode="decimal"
-        className="ph-focus tabular h-[32px] w-[64px] rounded-[8px] bg-[var(--ph-fill)] px-[8px] text-right text-[16px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-[14px]"
+        className="ph-focus tabular h-[32px] w-[64px] rounded-[8px] bg-[var(--ph-fill)] px-[8px] text-right text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-[14px]"
       />
       <button
         type="submit"
         aria-label={`Save actual for ${description}`}
-        className="ph-focus flex h-[44px] shrink-0 items-center px-[6px] text-[15px] font-medium text-[var(--ph-tint)]"
+        className="ph-focus flex h-[44px] shrink-0 items-center px-[6px] text-subheadline font-medium text-[var(--ph-tint)]"
       >
         Save
       </button>
@@ -158,7 +158,7 @@ export function PurchaseList({ cp, run, currency, onlyNothing = false, onShowAll
         value={
           <span className="flex flex-col items-end">
             <span>{formatMinor(purchase.amountMinor, currency)}</span>
-            <span className="text-[12.5px] leading-[16px] font-normal">{pointsLine(purchase)}</span>
+            <span className="text-footnote leading-[16px] font-normal">{pointsLine(purchase)}</span>
           </span>
         }
         valueTone="ink"
@@ -197,7 +197,7 @@ export function PurchaseList({ cp, run, currency, onlyNothing = false, onShowAll
               ? [
                   <Line key="credited" testId="purchase-check">
                     <div className="flex items-center gap-[10px]">
-                      <span className="min-w-0 flex-1 text-[17px] leading-[22px] text-[var(--ph-ink)]">Bank credited</span>
+                      <span className="min-w-0 flex-1 text-body leading-[22px] text-[var(--ph-ink)]">Bank credited</span>
                       <ActualCell
                         key={`${purchase.transactionId}:${actual?.actualPoints ?? ''}`}
                         programId={program.id}
@@ -209,7 +209,7 @@ export function PurchaseList({ cp, run, currency, onlyNothing = false, onShowAll
                       />
                     </div>
                     {actual && (
-                      <div className="mt-[4px] text-[12.5px] leading-[16px]">
+                      <div className="mt-[4px] text-footnote leading-[16px]">
                         {actual.editedAfterCheck ? (
                           <span className="text-[var(--ph-warn)]">Edited after checking. Check it again.</span>
                         ) : differs ? (
@@ -241,7 +241,7 @@ export function PurchaseList({ cp, run, currency, onlyNothing = false, onShowAll
     <>
       {onlyNothing && onShowAll && (
         <div className="mb-[12px] flex items-center gap-[10px] px-[4px]" data-testid="purchases-filter">
-          <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-[var(--ph-ink-2)]">Showing purchases that earned nothing</p>
+          <p className="min-w-0 flex-1 text-footnote leading-[18px] text-[var(--ph-ink-2)]">Showing purchases that earned nothing</p>
           <Capsule onClick={onShowAll}>✕ Show all</Capsule>
         </div>
       )}
@@ -259,7 +259,7 @@ export function PurchaseList({ cp, run, currency, onlyNothing = false, onShowAll
         header={`Purchases ${lastCycle ? 'last' : 'this'} cycle: ${shortDate(result.cycle.start)} – ${shortDate(result.cycle.end)}`}
         footer={perPurchase ? `Checked ${totals.checked} of ${totals.purchases} · running total ${formatPoints(totals.total)} ${unit}` : undefined}
       >
-        {purchases.length === 0 ? <Line>{<span className="text-[15px] text-[var(--ph-ink-3)]">{onlyNothing ? 'No purchases earned nothing in this cycle.' : 'No card purchases in this cycle.'}</span>}</Line> : purchases.map(purchaseRow)}
+        {purchases.length === 0 ? <Line>{<span className="text-subheadline text-[var(--ph-ink-3)]">{onlyNothing ? 'No purchases earned nothing in this cycle.' : 'No card purchases in this cycle.'}</span>}</Line> : purchases.map(purchaseRow)}
       </InsetGroup>
       {sheet()}
     </>

@@ -4,7 +4,7 @@ import { useEscape } from '../../app/use-escape';
 import { cx } from '../index';
 
 /** One row of the alert: full width, centred, a hairline above it. */
-export const ALERT_ROW = 'flex min-h-11 w-full items-center justify-center border-t border-[var(--ph-track)] px-3 text-[17px] text-[var(--ph-ink)]';
+export const ALERT_ROW = 'flex min-h-11 w-full items-center justify-center border-t border-[var(--ph-track)] px-3 text-body text-[var(--ph-ink)]';
 
 /**
  * The iPhone-style alert a notice opens: a dimmed backdrop and a centred rounded box with a bold title, a short
@@ -72,10 +72,10 @@ export function NoticeAlert({
         className="w-[280px] max-w-full overflow-hidden rounded-[14px] bg-[var(--ph-surface)] text-center shadow-xl backdrop-blur-xl"
       >
         <div className="px-4 pt-5 pb-4">
-          <p id={`${id}-t`} className="text-[17px] leading-[22px] font-semibold text-[var(--ph-ink)]">
+          <p id={`${id}-t`} className="text-body leading-[22px] font-semibold text-[var(--ph-ink)]">
             {title}
           </p>
-          <div id={`${id}-d`} className="mt-1 text-[13px] leading-[18px] text-[var(--ph-ink-2)]">
+          <div id={`${id}-d`} className="mt-1 text-footnote leading-[18px] text-[var(--ph-ink-2)]">
             {text}
           </div>
           {children}

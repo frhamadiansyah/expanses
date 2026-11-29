@@ -20,7 +20,7 @@ export function AttentionPage() {
       <PushedTitle title="Needs attention" back="Net worth" backTo="/net-worth" />
       {items.length === 0 && warnings.length === 0 ? (
         <Panel wide>
-          <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Nothing waiting. Prices and estimates are fresh.</p>
+          <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]">Nothing waiting. Prices and estimates are fresh.</p>
         </Panel>
       ) : (
         <>
@@ -43,7 +43,7 @@ export function AttentionPage() {
           {warnings.length > 0 && (
             <div className="px-[4px] pt-[8px]">
               {warnings.map((warning) => (
-                <p key={warning} className="pb-[4px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]">
+                <p key={warning} className="pb-[4px] text-footnote leading-[16px] text-[var(--ph-warn)]">
                   {warning}
                 </p>
               ))}

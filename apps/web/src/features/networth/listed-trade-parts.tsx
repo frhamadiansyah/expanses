@@ -15,7 +15,7 @@ import { Explained, InfoButton, type TradeDetailsState } from './trade-sheet-par
  * place, and the goal box.
  */
 
-const ROW_TEXT = 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]';
+const ROW_TEXT = 'text-body leading-[22px] md:text-subheadline md:leading-[20px]';
 const shell = { minHeight: rowHeight(false), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` } as const;
 
 function Separator({ show }: { show: boolean }) {
@@ -160,7 +160,7 @@ export function StepBar({
         onClick={() => {
           if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         }}
-        className="ph-focus-inset ml-auto flex h-11 items-center px-3 text-[17px] font-semibold text-[var(--ph-ink)]"
+        className="ph-focus-inset ml-auto flex h-11 items-center px-3 text-body font-semibold text-[var(--ph-ink)]"
       >
         Done
       </button>

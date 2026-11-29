@@ -49,7 +49,7 @@ export function SecuritySearch({ query, onQuery, held, heldUnits, onPick, onName
           )}
         </InsetGroup>
       )}
-      {failed && <p className="px-[4px] text-[12.5px] text-[var(--ph-warn)]">The ticker list could not be read. Name it directly instead.</p>}
+      {failed && <p className="px-[4px] text-footnote text-[var(--ph-warn)]">The ticker list could not be read. Name it directly instead.</p>}
       <InsetGroup header="Not listed?">
         <InsetRow title="Name it myself" subtitle="Unlisted shares, a private fund, anything else" onClick={onNameIt} />
       </InsetGroup>

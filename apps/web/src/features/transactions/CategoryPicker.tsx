@@ -155,7 +155,7 @@ function PickerRow({
       {tree && <TreeLines depth={1} tree={tree} />}
       {stem && icon && <TreeStem depth={0} iconSize={ROW_ICON} />}
       {icon}
-      <span className="min-w-0 flex-1 truncate text-[14px] leading-[20px] font-medium text-[var(--ph-ink)]">{name}</span>
+      <span className="min-w-0 flex-1 truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{name}</span>
       {chosen && <Check size={18} aria-hidden className="shrink-0 text-[var(--ph-tint)]" />}
     </button>
   );
@@ -430,7 +430,7 @@ export function CategoryPicker({
           <CategoryCard key={group.root.id} group={group} accounts={accounts} value={value} onPick={choose} />
         ))}
         {groups.length === 0 && !cashbackShown && (
-          <p className="px-1 py-3 text-[15px] text-[var(--ph-ink-3)]">
+          <p className="px-1 py-3 text-subheadline text-[var(--ph-ink-3)]">
             {search.trim()
               ? 'Nothing here by that name.'
               : setElsewhere
@@ -450,12 +450,12 @@ export function CategoryPicker({
                 disabled={!!splitRefusal}
                 aria-description={splitRefusal ?? undefined}
                 title={splitRefusal ?? 'Split between categories'}
-                className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-[17px] text-[var(--ph-ink)] active:bg-[var(--ph-fill)] disabled:opacity-40"
+                className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-body text-[var(--ph-ink)] active:bg-[var(--ph-fill)] disabled:opacity-40"
               >
                 Split between categories
               </button>
             )}
-            <Link to="/categories" onClick={onClose} className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-[17px] text-[var(--ph-ink)] active:bg-[var(--ph-fill)]">
+            <Link to="/categories" onClick={onClose} className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-body text-[var(--ph-ink)] active:bg-[var(--ph-fill)]">
               Manage categories
             </Link>
           </div>

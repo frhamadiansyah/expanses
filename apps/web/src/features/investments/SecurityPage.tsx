@@ -63,7 +63,7 @@ function HoldingFigure({ h }: { h: HoldingLine }) {
     <span className="block text-right">
       <Figure tone={h.stale ? 'warn' : 'ink'}>{formatMinor(h.valueMinor, h.currency)}</Figure>
       {gain && (
-        <span className={cx('tabular block text-[12.5px] leading-[16px]', TONE[gain.tone])} data-testid="held-at-gain" data-tone={gain.tone}>
+        <span className={cx('tabular block text-footnote leading-[16px]', TONE[gain.tone])} data-testid="held-at-gain" data-tone={gain.tone}>
           {gain.text}
         </span>
       )}
@@ -287,7 +287,7 @@ function AcrossBrokers({
                           ) : (
                             <>
                               {formatMinor(line.pinnedBaseMinor, base)}
-                              {line.pinnedRate !== null && <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">at {rateLine(line.pinnedRate, line.currency, base)}</span>}
+                              {line.pinnedRate !== null && <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">at {rateLine(line.pinnedRate, line.currency, base)}</span>}
                             </>
                           ),
                       },

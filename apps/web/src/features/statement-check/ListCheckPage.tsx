@@ -192,7 +192,7 @@ function ListBody({ account, accounts, batch }: { account: AccountRow; accounts:
           <LargeTitle title="Check statement" {...back} />
           <ErrorBox error={error} />
           {!error && (
-            <p role="status" className="py-[24px] text-center text-[15px] text-[var(--ph-ink-2)]">
+            <p role="status" className="py-[24px] text-center text-subheadline text-[var(--ph-ink-2)]">
               Reading on this phone…
             </p>
           )}
@@ -207,7 +207,7 @@ function ListBody({ account, accounts, batch }: { account: AccountRow; accounts:
           <InsetRow title="Account" value={account.name} chevron={false} />
         </InsetGroup>
         <section className="mb-[18px]" aria-label="Screenshots">
-          <h2 className="mb-[6px] flex justify-between px-[4px] text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+          <h2 className="mb-[6px] flex justify-between px-[4px] text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
             <span>Screenshots</span>
             <span>{shots.length}</span>
           </h2>
@@ -251,12 +251,12 @@ function ListBody({ account, accounts, batch }: { account: AccountRow; accounts:
             />
           </div>
         </section>
-        <p className="mx-[4px] mb-[14px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+        <p className="mx-[4px] mb-[14px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
           Add every page of the transaction list. Overlapping screenshots are fine; an entry seen twice counts once. The screenshots are read on this phone and deleted after the
           check.
         </p>
         {progress && (
-          <p role="status" className="mb-[10px] text-center text-[15px] text-[var(--ph-ink-2)]">
+          <p role="status" className="mb-[10px] text-center text-subheadline text-[var(--ph-ink-2)]">
             Reading {progress.at} of {progress.of} on this phone…
           </p>
         )}
@@ -379,8 +379,8 @@ function ListBody({ account, accounts, batch }: { account: AccountRow; accounts:
         <>
           <section data-testid="list-headline" className="mb-[18px] rounded-[11px] bg-[var(--ph-surface)] px-[16px] py-[14px]">
             <div className="flex items-baseline justify-between gap-[8px]">
-              <span className="text-[13px] text-[var(--ph-ink-3)]">{range}</span>
-              <span className="text-[17px] font-semibold text-[var(--ph-ink)]">
+              <span className="text-footnote text-[var(--ph-ink-3)]">{range}</span>
+              <span className="text-body font-semibold text-[var(--ph-ink)]">
                 {rows.length} {rows.length === 1 ? 'row' : 'rows'} read
               </span>
             </div>
@@ -455,7 +455,7 @@ function ListBody({ account, accounts, batch }: { account: AccountRow; accounts:
             <Empty>Nothing new on this list.</Empty>
           ) : (
             <>
-              <h2 className="px-[13px] pb-[6px] text-[13px] leading-4 text-[var(--ph-ink-3)] uppercase">Tap a row to change it</h2>
+              <h2 className="px-[13px] pb-[6px] text-footnote leading-4 text-[var(--ph-ink-3)] uppercase">Tap a row to change it</h2>
               <div className="mb-[14px] overflow-hidden rounded-[11px] bg-[var(--ph-surface)] [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]">
                 {newRows.map((row) => (
                   <div key={row.id} className={cx('flex items-center gap-3 pl-[14px]', !row.ticked && 'opacity-60')}>
@@ -491,19 +491,19 @@ function ListBody({ account, accounts, batch }: { account: AccountRow; accounts:
                     <button type="button" data-testid="new-row" onClick={() => open(row)} className="ph-focus-inset flex min-w-0 flex-1 items-center gap-3 text-left active:bg-[var(--ph-fill)]">
                       <span className="ph-row-body flex min-h-[60px] min-w-0 flex-1 items-center gap-2 pr-[14px]">
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[17px] leading-[22px] text-[var(--ph-ink)]">{row.note || 'No note'}</span>
-                          <span className="block truncate text-[13px] leading-4 text-[var(--ph-ink-3)]">{subtitleOf(row)}</span>
+                          <span className="block truncate text-body leading-[22px] text-[var(--ph-ink)]">{row.note || 'No note'}</span>
+                          <span className="block truncate text-footnote leading-4 text-[var(--ph-ink-3)]">{subtitleOf(row)}</span>
                         </span>
-                        <span className="tabular shrink-0 text-[16px] leading-[22px] text-[var(--ph-ink)]">{signed(row)}</span>
+                        <span className="tabular shrink-0 text-subheadline leading-[22px] text-[var(--ph-ink)]">{signed(row)}</span>
                       </span>
                     </button>
                   </div>
                 ))}
               </div>
-              <Button data-testid="record-new" className="min-h-12 w-full text-[17px]" disabled={busy || !canRecord(newRows)} onClick={() => void record()}>
+              <Button data-testid="record-new" className="min-h-12 w-full text-body" disabled={busy || !canRecord(newRows)} onClick={() => void record()}>
                 {recordLabel(newRows)}
               </Button>
-              <p className="mt-[6px] text-center text-[12.5px] text-[var(--ph-ink-3)]">Unchecked rows are left out</p>
+              <p className="mt-[6px] text-center text-footnote text-[var(--ph-ink-3)]">Unchecked rows are left out</p>
             </>
           )}
         </>

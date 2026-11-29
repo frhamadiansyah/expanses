@@ -91,7 +91,7 @@ export function JointItemPage() {
           <span
             role="img"
             aria-label={card.currency}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[17px] leading-none"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ph-fill)] text-body leading-none"
             style={ring ? { boxShadow: `inset 0 0 0 2.5px ${ring}` } : undefined}
           >
             {currencyFlag(card.currency)}

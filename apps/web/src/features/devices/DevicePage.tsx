@@ -59,7 +59,7 @@ export function DevicePage() {
       </div>
       {asking && device && (
         <Sheet grouped title={`Unlink ${device.name}?`} onClose={() => setAsking(false)}>
-          <p className="mb-5 text-center text-[14px] text-[var(--ph-ink-3)]">It gets nothing written from now on. The data on this {self.info.name} stays.</p>
+          <p className="mb-5 text-center text-subheadline text-[var(--ph-ink-3)]">It gets nothing written from now on. The data on this {self.info.name} stays.</p>
           <InsetGroup wide>
             <InsetRow destructive testId="device-unlink-confirm" title="Unlink" onClick={() => void unlink()} />
           </InsetGroup>

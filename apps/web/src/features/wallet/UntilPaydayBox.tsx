@@ -46,7 +46,7 @@ export function DayStrip({ days }: { days: readonly PaydayDay[] }) {
           </i>
         ))}
       </div>
-      <div className="mt-[5px] flex justify-between text-[11px] leading-[14px] text-[var(--ph-ink-3)]">
+      <div className="mt-[5px] flex justify-between text-smallest leading-[14px] text-[var(--ph-ink-3)]">
         <span>{first}</span>
         <span>{last}</span>
       </div>
@@ -58,13 +58,13 @@ export function DayStrip({ days }: { days: readonly PaydayDay[] }) {
 export function PaydayHero({ view }: { view: UntilPaydayView }) {
   return (
     <div className="flex h-full flex-col" data-testid="payday-hero">
-      <p className="text-[12px] leading-[16px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase" data-testid="payday-days-left">
+      <p className="text-caption leading-[16px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase" data-testid="payday-days-left">
         {daysLeftLine(view.daysLeft)}
       </p>
       <p className={cx('tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', view.leftMinor < 0 && 'text-[var(--ph-alarm-tone)]')} data-testid="payday-left">
         {heroFigure(view.leftMinor, view.currency).text}
       </p>
-      <p className="text-[14px] leading-[19px] text-[var(--ph-ink-2)]" data-testid="payday-daily">
+      <p className="text-subheadline leading-[19px] text-[var(--ph-ink-2)]" data-testid="payday-daily">
         <b className="font-semibold text-[var(--ph-ink)]">{formatMinor(view.dailyMinor, view.currency)} a day</b> from today
       </p>
       <DayStrip days={view.days} />
@@ -76,10 +76,10 @@ export function PaydayHero({ view }: { view: UntilPaydayView }) {
 export function PaydayPrompt({ onSetUp }: { onSetUp?: () => void }) {
   return (
     <div data-testid="payday-prompt">
-      <p className="text-[12px] leading-[16px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Until payday</p>
-      <p className="mt-[6px] text-[15px] leading-[20px] text-[var(--ph-ink)]">A pot of money for flexible spending from one payday to the next, and what is left of it each day.</p>
-      <p className="mt-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Needs the payday and the pot.</p>
-      <Link to="/wallet/payday/settings" search={{ from: 'wallet' }} onClick={onSetUp} className="ph-focus ph-tap mt-[10px] inline-block text-[15px] leading-[20px] font-semibold text-[var(--ph-tint)]" data-testid="payday-set-up">
+      <p className="text-caption leading-[16px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Until payday</p>
+      <p className="mt-[6px] text-subheadline leading-[20px] text-[var(--ph-ink)]">A pot of money for flexible spending from one payday to the next, and what is left of it each day.</p>
+      <p className="mt-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">Needs the payday and the pot.</p>
+      <Link to="/wallet/payday/settings" search={{ from: 'wallet' }} onClick={onSetUp} className="ph-focus ph-tap mt-[10px] inline-block text-subheadline leading-[20px] font-semibold text-[var(--ph-tint)]" data-testid="payday-set-up">
         Set up
       </Link>
     </div>

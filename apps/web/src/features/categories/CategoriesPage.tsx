@@ -31,8 +31,8 @@ function CategoryLine({ category, accounts, child }: { category: AccountRow; acc
     >
       <CategoryIcon categoryId={category.id} accounts={accounts} size={child ? 'sm' : 'md'} />
       <span className="ph-row-body flex min-h-[46px] min-w-0 flex-1 items-center gap-2 pr-[14px]">
-        <span className={cx('min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]', !child && 'font-semibold')}>{category.name}</span>
-        <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+        <span className={cx('min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]', !child && 'font-semibold')}>{category.name}</span>
+        <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
           {'›'}
         </span>
       </span>
@@ -110,7 +110,7 @@ export function CategoriesPage() {
           </div>
         ))}
         {groups.length === 0 && (
-          <p className="px-1 py-3 text-[15px] text-[var(--ph-ink-3)]">
+          <p className="px-1 py-3 text-subheadline text-[var(--ph-ink-3)]">
             {search.trim() ? 'Nothing here by that name.' : `No ${kind} categories in this workspace yet.`}
           </p>
         )}

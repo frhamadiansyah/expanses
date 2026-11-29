@@ -98,7 +98,7 @@ export function SharedItemPage() {
                   <i className="block h-full bg-[var(--ph-up)]" style={{ width: `${view.bar.householdPct}%` }} />
                   <i className="block h-full bg-[var(--ph-ink-3)]" style={{ width: `${view.bar.otherPct}%` }} />
                 </div>
-                <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+                <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                   {view.bar.openingPct > 0 && `${formatMinor(item.openingMinor, item.currency)} from earlier · `}
                   {formatMinor(view.bar.availableMinor, item.currency)} available of {formatMinor(view.bar.limitMinor, item.currency)}
                 </p>
@@ -150,7 +150,7 @@ export function SharedItemPage() {
                 tone={item.otherUseMinor === 0 ? 'ink' : view.otherUse.credit ? 'in' : 'out'}
               />
             </ul>
-            <p className="pt-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+            <p className="pt-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               Household purchases paid from it{withTransfers ? ' and transfers between partners' : ''}, {DAY_LABEL(item.period.start)} to {DAY_LABEL(item.period.end)}.
             </p>
           </Panel>
@@ -193,7 +193,7 @@ function PocketAccountPage({ view, back, ring, baseCurrency, today }: { view: Po
         />
       ) : (
         <Panel testId="shared-item-hero">
-          <p data-testid="shared-item-missing" className="text-[15px] leading-[20px] text-[var(--ph-warn)]">
+          <p data-testid="shared-item-missing" className="text-subheadline leading-[20px] text-[var(--ph-warn)]">
             No {view.missing.join(', ')} rate yet, so the pockets cannot be added up.
           </p>
         </Panel>
@@ -245,10 +245,10 @@ function RecentLine({ circle, title, under, money, tone, testId = 'shared-item-l
     <li data-testid={testId} className="flex items-center gap-3 py-2">
       <span className="shrink-0">{circle}</span>
       <div className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{title}</span>
-        <span className="block truncate text-xs text-slate-500">{under}</span>
+        <span className="block truncate text-subheadline font-medium">{title}</span>
+        <span className="block truncate text-footnote text-slate-500">{under}</span>
       </div>
-      <span className={cx('tabular shrink-0 text-sm font-semibold whitespace-nowrap', tone === 'out' && 'text-[var(--ph-alarm-tone)]', tone === 'in' && 'text-[var(--ph-up-tone)]')}>{money}</span>
+      <span className={cx('tabular shrink-0 text-subheadline font-semibold whitespace-nowrap', tone === 'out' && 'text-[var(--ph-alarm-tone)]', tone === 'in' && 'text-[var(--ph-up-tone)]')}>{money}</span>
     </li>
   );
 }

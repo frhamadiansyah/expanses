@@ -96,7 +96,7 @@ export function FigureRow({
   const [explained, setExplained] = useState(false);
   const tone = dim ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]';
   const figure = (
-    <span className={cx('tabular shrink-0 text-[15px] leading-[20px] whitespace-nowrap', tone)} data-testid={testId}>
+    <span className={cx('tabular shrink-0 text-subheadline leading-[20px] whitespace-nowrap', tone)} data-testid={testId}>
       {value}
     </span>
   );
@@ -107,13 +107,13 @@ export function FigureRow({
       )}
       <div className="flex items-center gap-3" style={{ minHeight: rowHeight(false), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` }}>
         <span className="flex min-w-0 flex-1 items-center gap-[6px]">
-          <span className={cx('text-[15px] leading-[20px]', tone)}>{label}</span>
+          <span className={cx('text-subheadline leading-[20px]', tone)}>{label}</span>
           {info && <InfoButton label={label} open={explained} onToggle={() => setExplained((was) => !was)} />}
         </span>
         {onOpen ? (
           <button type="button" onClick={onOpen} aria-label={label} className="ph-focus flex min-h-[32px] items-center gap-[8px]">
             {figure}
-            <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+            <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
               {'›'}
             </span>
           </button>
@@ -121,7 +121,7 @@ export function FigureRow({
           figure
         )}
       </div>
-      {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {info && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
   );
 }

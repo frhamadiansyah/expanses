@@ -43,7 +43,7 @@ export function CatalogPicker({
   const ready = !!selected && canApplyEntry(selected, memberLevel);
 
   // Beside the preview on a desktop — a third for the search, two for the terms — as it stood before the kit.
-  const note = 'px-[4px] pb-[18px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)] md:pt-[20px]';
+  const note = 'px-[4px] pb-[18px] text-footnote leading-[16px] text-[var(--ph-ink-3)] md:pt-[20px]';
   return (
     <GroupColumns wide="second">
       <div className="min-w-0">

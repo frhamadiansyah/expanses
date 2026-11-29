@@ -25,9 +25,9 @@ const ROW = 'flex min-h-11 items-center justify-between gap-3 border-t border-sl
  *
  * 16px below md: iOS zooms the whole page when a field smaller than that takes focus.
  */
-const CONTROL = 'min-w-0 rounded-lg bg-transparent py-2 text-right text-base focus-visible:outline-2 focus-visible:outline-slate-900 md:text-sm';
+const CONTROL = 'min-w-0 rounded-lg bg-transparent py-2 text-right text-body focus-visible:outline-2 focus-visible:outline-slate-900 md:text-sm';
 
-const LABEL = 'shrink-0 text-sm text-slate-900';
+const LABEL = 'shrink-0 text-subheadline text-slate-900';
 
 /**
  * A row, and under it the sentence that belongs to that one field.
@@ -43,7 +43,7 @@ function RowShell({ hint, children }: { hint?: ReactNode; children: ReactNode })
   return (
     <div className="border-t border-slate-100 first:border-t-0">
       <div className={cx(ROW, 'border-t-0')}>{children}</div>
-      <p className="px-3 pb-2 text-xs text-slate-500">{hint}</p>
+      <p className="px-3 pb-2 text-footnote text-slate-500">{hint}</p>
     </div>
   );
 }
@@ -75,7 +75,7 @@ export function Row({
   const body = (
     <>
       <span className={LABEL}>{label}</span>
-      <span className="flex min-w-0 items-center gap-1 text-sm text-slate-600">
+      <span className="flex min-w-0 items-center gap-1 text-subheadline text-slate-600">
         <span className="truncate text-right">{value}</span>
         {points && <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-400" />}
       </span>
@@ -146,7 +146,7 @@ export function SelectRow({
 
 /** The small heading over a group — "When" — naming what the rows below it are about. */
 export function Kicker({ children, className }: { children: ReactNode; className?: string }) {
-  return <h2 className={cx('px-1 pt-3 text-[11px] font-semibold tracking-wide text-slate-500 uppercase', className)}>{children}</h2>;
+  return <h2 className={cx('px-1 pt-3 text-caption font-semibold tracking-wide text-slate-500 uppercase', className)}>{children}</h2>;
 }
 
 /**
@@ -155,7 +155,7 @@ export function Kicker({ children, className }: { children: ReactNode; className
  */
 export function RowHint({ children, id }: { children: ReactNode; id?: string }) {
   return (
-    <p id={id} className="px-1 text-xs text-slate-500">
+    <p id={id} className="px-1 text-footnote text-slate-500">
       {children}
     </p>
   );

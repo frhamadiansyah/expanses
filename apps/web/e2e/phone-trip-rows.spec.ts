@@ -119,7 +119,7 @@ test('a shared trip draws its records as a private trip draws its transactions',
   const { under, height: _h, ...same } = await look(expense);
   const { under: _u, height: _p, ...privateSame } = privateLook;
   expect(same).toEqual(privateSame);
-  expect(under).toEqual({ size: '12px', weight: '400' });
+  expect(under).toEqual({ size: '12.5px', weight: '400' });
   const { under: _s, height: _sh, ...settlementSame } = await look(settlement);
   expect(settlementSame).toEqual(privateSame);
   // Straight hairlines between the records, standing in from the card's edges exactly as the private card's.

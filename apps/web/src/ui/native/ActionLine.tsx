@@ -43,7 +43,7 @@ export function LineAction({
   search?: LinkProps['search'];
   children: ReactNode;
 }) {
-  const className = 'ph-focus ph-tap shrink-0 rounded text-[13px] leading-[20px] font-medium whitespace-nowrap text-[var(--ph-tint)]';
+  const className = 'ph-focus ph-tap shrink-0 rounded text-footnote leading-[20px] font-medium whitespace-nowrap text-[var(--ph-tint)]';
   const style = { '--ph-tap-y': `${tapReach(ACTION_HEIGHT)}px` } as CSSProperties;
   if (to !== undefined) {
     return (
@@ -93,10 +93,10 @@ export function ActionLine({
   const words = (
     <>
       {name}
-      {subtitle && <span className="mt-[2px] block text-[12.5px] leading-[16px] font-normal text-[var(--ph-ink-3)]">{subtitle}</span>}
+      {subtitle && <span className="mt-[2px] block text-footnote leading-[16px] font-normal text-[var(--ph-ink-3)]">{subtitle}</span>}
     </>
   );
-  const nameClass = cx('min-w-0 flex-1 text-[15px] leading-[20px] text-[var(--ph-ink)]', depth === 0 && 'font-medium');
+  const nameClass = cx('min-w-0 flex-1 text-subheadline leading-[20px] text-[var(--ph-ink)]', depth === 0 && 'font-medium');
   return (
     <div className="relative" style={{ paddingLeft: depth * 20 }}>
       {separator && (

@@ -1,4 +1,5 @@
 import { formatMinor } from '@expanses/core';
+import { Link, type LinkProps } from '@tanstack/react-router';
 import { type ButtonHTMLAttributes, cloneElement, type InputHTMLAttributes, type ReactElement, type ReactNode, type Ref, type SelectHTMLAttributes, useId } from 'react';
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(' ');
@@ -30,7 +31,7 @@ export function Button({
     <button
       type={type}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-subheadline font-medium disabled:opacity-50',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ph-focus)]',
         BUTTON[variant],
         className,
@@ -42,7 +43,7 @@ export function Button({
 
 // Below md the text is 16px: iOS zooms the whole page when a field smaller than that takes focus.
 const FIELD =
-  'w-full rounded-lg border border-[var(--ph-track)] bg-[var(--ph-surface)] px-3 py-2 text-base text-[var(--ph-ink)] md:text-sm focus:border-[var(--ph-tint)] focus:outline-none';
+  'w-full rounded-lg border border-[var(--ph-track)] bg-[var(--ph-surface)] px-3 py-2 text-body text-[var(--ph-ink)] md:text-sm focus:border-[var(--ph-tint)] focus:outline-none';
 
 /** A text field; `leading` puts a short unit such as a currency code inside the field, before what is typed. */
 // The ref is spread onto the input like any other prop, so a screen can put the cursor in a box it owns.
@@ -50,7 +51,7 @@ export function Input({ className, leading, ...props }: InputHTMLAttributes<HTML
   if (!leading) return <input className={cx(FIELD, className)} {...props} />;
   return (
     <div className="relative">
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-[var(--ph-ink-3)]">
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-subheadline text-[var(--ph-ink-3)]">
         {leading}
       </span>
       <input className={cx(FIELD, className)} style={{ paddingLeft: `calc(${leading.length}ch + 1.25rem)` }} {...props} />
@@ -66,11 +67,11 @@ export function Field({ label, hint, children, className }: { label: string; hin
   const id = useId();
   return (
     <div className={cx('block', className)}>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-[var(--ph-ink-2)]">
+      <label htmlFor={id} className="mb-1 block text-footnote font-medium text-[var(--ph-ink-2)]">
         {label}
       </label>
       {cloneElement(children, { id })}
-      {hint && <span className="mt-1 block text-xs text-[var(--ph-ink-3)]">{hint}</span>}
+      {hint && <span className="mt-1 block text-footnote text-[var(--ph-ink-3)]">{hint}</span>}
     </div>
   );
 }
@@ -99,9 +100,40 @@ export function Money({ minor, currency, className, tone }: { minor: number; cur
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
-  return <p className="rounded-lg bg-[var(--ph-alarm-panel)] px-3 py-2 text-sm text-[var(--ph-alarm-ink)]" role="alert">{errorMessage(error)}</p>;
+  return <p className="rounded-lg bg-[var(--ph-alarm-panel)] px-3 py-2 text-subheadline text-[var(--ph-alarm-ink)]" role="alert">{errorMessage(error)}</p>;
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-8 text-center text-sm text-[var(--ph-ink-3)]">{children}</p>;
+/** The next step an empty list offers: a route to go to, or something to run. */
+export interface EmptyAction {
+  label: string;
+  to?: LinkProps['to'];
+  params?: LinkProps['params'];
+  search?: LinkProps['search'];
+  run?: () => void;
+  testId?: string;
+}
+
+/**
+ * The one grey pill an empty list offers its next step in (owner, 28 Nov 2026, 8b1): Apple's grey button, a grey fill
+ * with a black word, as the Undo toast's Undo, with a whole fingertip's height to tap. The fill is the track's grey, one
+ * step darker than the toast's: an empty list sits on the page's own grey ground, where the lighter fill all but vanished.
+ */
+const EMPTY_PILL = 'ph-focus inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--ph-track)] px-[18px] text-subheadline font-semibold text-[var(--ph-ink)]';
+
+export function Empty({ children, action }: { children: ReactNode; action?: EmptyAction }) {
+  if (!action) return <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">{children}</p>;
+  return (
+    <div className="flex flex-col items-center gap-[14px] py-8">
+      <p className="text-center text-subheadline text-[var(--ph-ink-3)]">{children}</p>
+      {action.to ? (
+        <Link to={action.to} params={action.params} search={action.search} className={EMPTY_PILL} data-testid={action.testId}>
+          {action.label}
+        </Link>
+      ) : (
+        <button type="button" onClick={action.run} className={EMPTY_PILL} data-testid={action.testId}>
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
 }

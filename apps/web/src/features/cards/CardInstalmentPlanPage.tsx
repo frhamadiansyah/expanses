@@ -107,7 +107,7 @@ export function CardInstalmentPlanPage() {
               <span className={TITLE}>
                 {progress.paid} of {progress.of} paid
               </span>
-              <span className="tabular shrink-0 text-[15px] leading-[20px] text-[var(--ph-ink)]">{formatMinor(progress.leftMinor, currency)} left</span>
+              <span className="tabular shrink-0 text-subheadline leading-[20px] text-[var(--ph-ink)]">{formatMinor(progress.leftMinor, currency)} left</span>
             </span>
             <ProgressBar className="my-[6px] w-full" currentMinor={progress.paid} targetMinor={progress.of} label={`${plan.description}: ${progress.paid} of ${progress.of} paid`} />
             <span className={`block ${SUBTITLE}`}>
@@ -126,7 +126,7 @@ export function CardInstalmentPlanPage() {
         </InsetGroup>
 
         {/* How it counts, said plainly: the app decides it from the purchase or the category. */}
-        <p data-testid="plan-counting" className="mx-[16px] mb-[18px] text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+        <p data-testid="plan-counting" className="mx-[16px] mb-[18px] text-footnote leading-[18px] text-[var(--ph-ink-3)]">
           {line}
         </p>
         <NoPurchaseWarning text={warning} />

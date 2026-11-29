@@ -18,7 +18,7 @@ export function SwitchToEdit({ book, className }: { book: RowBook; className?: s
       data-testid="other-workspace-note"
       // The row around it is a click target of its own; pressing this must not be read as pressing that.
       onClick={(event) => event.stopPropagation()}
-      className={cx('text-xs whitespace-normal text-slate-500', className)}
+      className={cx('text-footnote whitespace-normal text-slate-500', className)}
     >
       {failed ? `${book.name} could not be opened.` : openToEditMessage(book)}{' '}
       <button

@@ -111,7 +111,7 @@ const COLUMNS: RecordColumn<Purchase>[] = [
 
 /** A demonstration of the label, not a demonstration of the section. */
 function Note({ children }: { children: string }) {
-  return <p className="mb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{children}</p>;
+  return <p className="mb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{children}</p>;
 }
 
 export function KitPage() {

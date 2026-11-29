@@ -153,7 +153,7 @@ export function CaptureViewer({
       {/* The title in the middle, the ✕ at the end, and an empty slot as wide as it so the title stays centred. */}
       <div className="flex items-center gap-3 px-3 pb-2" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
         <span aria-hidden className="w-11 shrink-0" />
-        <h2 className="min-w-0 flex-1 truncate text-center text-[17px] leading-[22px] font-semibold">{CAPTURE_TYPES[type].word}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-center text-body leading-[22px] font-semibold">{CAPTURE_TYPES[type].word}</h2>
         <button
           type="button"
           aria-label="Close"
@@ -165,7 +165,7 @@ export function CaptureViewer({
           </span>
         </button>
       </div>
-      <p className="px-4 pb-3 text-[13px] leading-[18px] text-[var(--ph-ink-3)]">{arrivalLine(draft, source, type)}</p>
+      <p className="px-4 pb-3 text-footnote leading-[18px] text-[var(--ph-ink-3)]">{arrivalLine(draft, source, type)}</p>
 
       {draft.imageFile && src && (
         <div
@@ -185,23 +185,23 @@ export function CaptureViewer({
       )}
 
       {draft.imageFile && !src && (
-        <div className="mx-4 flex flex-1 items-center justify-center rounded-[10px] bg-[var(--ph-fill)] px-6 text-center text-[15px] text-[var(--ph-ink-3)]">
+        <div className="mx-4 flex flex-1 items-center justify-center rounded-[10px] bg-[var(--ph-fill)] px-6 text-center text-subheadline text-[var(--ph-ink-3)]">
           {failed ? 'That picture is not on this phone any more.' : 'Opening the picture…'}
         </div>
       )}
 
       {!draft.imageFile && (
         <div className="flex-1 overflow-auto px-4 pb-4">
-          <p className="whitespace-pre-wrap text-[17px] leading-6 text-[var(--ph-ink)]">{messageOnce(draft.rawPayload ?? draft.description)}</p>
+          <p className="whitespace-pre-wrap text-body leading-6 text-[var(--ph-ink)]">{messageOnce(draft.rawPayload ?? draft.description)}</p>
         </div>
       )}
 
       <div className="px-4 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        {draft.imageFile && src && <p className="mb-3 text-center text-[13px] text-[var(--ph-ink-3)]">Pinch to zoom</p>}
+        {draft.imageFile && src && <p className="mb-3 text-center text-footnote text-[var(--ph-ink-3)]">Pinch to zoom</p>}
         <button
           type="button"
           onClick={onClose}
-          className="ph-focus min-h-11 w-full rounded-full bg-[var(--ph-fill)] text-[17px] font-semibold text-[var(--ph-ink)] active:opacity-70"
+          className="ph-focus min-h-11 w-full rounded-full bg-[var(--ph-fill)] text-body font-semibold text-[var(--ph-ink)] active:opacity-70"
         >
           Done
         </button>

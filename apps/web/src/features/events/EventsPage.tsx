@@ -132,29 +132,29 @@ function EventListRow({ event, today, position, shared, ready }: GroupChild & { 
             <CalendarRange size={15} strokeWidth={2.2} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]">{event.name}</span>
-            <span className="mt-[2px] flex items-center gap-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+            <span className="block truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{event.name}</span>
+            <span className="mt-[2px] flex items-center gap-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               <span className="truncate">{eventDates(event)}</span>
             </span>
             {/* The figure on the right is clamped at nought, so what the clamp swallowed is said here rather than
                 left as a silent nought — the same both-sided rule the event's own screens keep under their ring. */}
-            {line?.backLine && <span className="block truncate text-[12.5px] leading-[16px] text-[var(--ph-up-tone)]">{line.backLine}</span>}
+            {line?.backLine && <span className="block truncate text-footnote leading-[16px] text-[var(--ph-up-tone)]">{line.backLine}</span>}
           </span>
           {line && (
             <span className="tabular shrink-0 text-right">
-              <Money minor={line.amountMinor} currency={ws.baseCurrency} className="block text-[15px] leading-[20px] text-[var(--ph-ink)]" />
-              <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+              <Money minor={line.amountMinor} currency={ws.baseCurrency} className="block text-subheadline leading-[20px] text-[var(--ph-ink)]" />
+              <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                 {of === null ? 'spent' : <>of <Money minor={of} currency={ws.baseCurrency} /></>}
               </span>
             </span>
           )}
           {shared && spent && (
             <span className="tabular shrink-0 text-right" data-testid="event-shared-spent">
-              <Money minor={spent.spentMinor} currency={spent.currency} className="block text-[15px] leading-[20px] text-[var(--ph-ink)]" />
-              <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">spent</span>
+              <Money minor={spent.spentMinor} currency={spent.currency} className="block text-subheadline leading-[20px] text-[var(--ph-ink)]" />
+              <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">spent</span>
             </span>
           )}
-          <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+          <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
             {'›'}
           </span>
         </span>
@@ -284,7 +284,9 @@ export function EventsPage() {
       )}
 
       {events.isSuccess && all.length === 0 && (
-        <Empty>No events yet. A birth, a wedding, a renovation, a trip — anything that spends across categories.</Empty>
+        <Empty action={{ label: 'New event', run: () => setChoosing(true) }}>
+          No events yet. A birth, a wedding, a renovation, a trip — anything that spends across categories.
+        </Empty>
       )}
 
       {current.length > 0 && (

@@ -45,19 +45,19 @@ export function CheckResult({
       <section data-testid="check-headline" className="mb-[18px] rounded-[11px] bg-[var(--ph-surface)] px-[16px] py-[14px]">
         {headline.kind === 'no-summary' ? (
           <>
-            <p className="text-[13px] text-[var(--ph-ink-3)]">No new balance read</p>
-            <p className="mt-[4px] text-[17px] font-semibold text-[var(--ph-warn)]">Add the summary to reconcile</p>
+            <p className="text-footnote text-[var(--ph-ink-3)]">No new balance read</p>
+            <p className="mt-[4px] text-body font-semibold text-[var(--ph-warn)]">Add the summary to reconcile</p>
           </>
         ) : (
           <>
-            <p className="text-[13px] text-[var(--ph-ink-3)]">New balance on the statement</p>
+            <p className="text-footnote text-[var(--ph-ink-3)]">New balance on the statement</p>
             <p className="tabular mt-[2px] text-[28px] leading-[34px] font-bold text-[var(--ph-ink)]">{money(prepared.closingMinor!)}</p>
             {headline.kind === 'reconciled' ? (
-              <p className="mt-[4px] text-[15px] font-semibold text-[var(--ph-up)]">✓ Reconciled</p>
+              <p className="mt-[4px] text-subheadline font-semibold text-[var(--ph-up)]">✓ Reconciled</p>
             ) : (
               <>
-                <p className="mt-[4px] text-[15px] font-semibold text-[var(--ph-alarm)]">Differs by {money(Math.abs(headline.differenceMinor))}</p>
-                <p className="mt-[4px] text-[12.5px] text-[var(--ph-ink-3)]">Likely: {headline.likely}.</p>
+                <p className="mt-[4px] text-subheadline font-semibold text-[var(--ph-alarm)]">Differs by {money(Math.abs(headline.differenceMinor))}</p>
+                <p className="mt-[4px] text-footnote text-[var(--ph-ink-3)]">Likely: {headline.likely}.</p>
               </>
             )}
           </>
@@ -113,8 +113,8 @@ export function PaymentsList({ rows, currency, onKind }: { rows: CheckDraftRow[]
       {payments.length === 0 && <InsetRow title="No payment left untracked" chevron={false} />}
       {payments.map((row) => (
         <Line key={row.index} testId="payment-row">
-          <p className="text-[15px] text-[var(--ph-ink)]">{row.description}</p>
-          <p className="tabular mb-[8px] text-[12.5px] text-[var(--ph-ink-3)]">
+          <p className="text-subheadline text-[var(--ph-ink)]">{row.description}</p>
+          <p className="tabular mb-[8px] text-footnote text-[var(--ph-ink-3)]">
             {day(row.on)} · {formatMinor(row.amountMinor, currency)}
           </p>
           <CreditKindSwitch row={row} onKind={onKind} />
@@ -171,8 +171,8 @@ export function DiffersList({
         const answer = decisions[row.index] ?? 'mine';
         return (
           <Line key={row.index} testId="differs-row">
-            <p className="text-[15px] text-[var(--ph-ink)]">{row.description}</p>
-            <p className="tabular text-[12.5px] text-[var(--ph-ink-3)]">
+            <p className="text-subheadline text-[var(--ph-ink)]">{row.description}</p>
+            <p className="tabular text-footnote text-[var(--ph-ink-3)]">
               {day(row.on)} · statement {formatMinor(statementMinor, currency)} · recorded {formatMinor(recordedMinor, currency)}
             </p>
             <div className="mt-[8px] flex flex-wrap gap-[8px]">
@@ -212,8 +212,8 @@ export function AskList({
         const taken = takenByOthers(rows, ask, row.index);
         return (
           <Line key={row.index} testId="ask-row">
-            <p className="text-[15px] text-[var(--ph-ink)]">{row.description}</p>
-            <p className="tabular text-[12.5px] text-[var(--ph-ink-3)]">
+            <p className="text-subheadline text-[var(--ph-ink)]">{row.description}</p>
+            <p className="tabular text-footnote text-[var(--ph-ink-3)]">
               {day(row.on)} · {formatMinor(row.amountMinor, currency)}
             </p>
             <div className="mt-[8px] flex flex-col gap-[6px]">
@@ -266,14 +266,14 @@ export function FlaggedList({
           const movedTo = typeof answer === 'object' ? otherCards.find((c) => c.id === answer.moveTo)?.name : null;
           return (
             <Line key={item.transactionId} testId="flagged-row">
-              <p className="text-[15px] text-[var(--ph-ink)]">{item.description}</p>
-              <p className="tabular text-[12.5px] text-[var(--ph-ink-3)]">
+              <p className="text-subheadline text-[var(--ph-ink)]">{item.description}</p>
+              <p className="tabular text-footnote text-[var(--ph-ink-3)]">
                 {item.on ? `${day(item.on)} · ` : ''}
                 {money(item.amountMinor)}
                 {movedTo ? ` · moves to ${movedTo}` : ' · on this card'}
               </p>
               {mayBeOnNextStatement(item.on, prepared.period) && (
-                <p data-testid="next-statement-hint" className="text-[12.5px] text-[var(--ph-ink-3)]">
+                <p data-testid="next-statement-hint" className="text-footnote text-[var(--ph-ink-3)]">
                   May be on the next statement
                 </p>
               )}

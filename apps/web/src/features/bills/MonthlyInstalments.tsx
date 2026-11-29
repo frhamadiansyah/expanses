@@ -29,11 +29,11 @@ export function MonthlyInstalments({ lines }: { lines: readonly InstalmentLine[]
                 <CalendarClock size={15} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]">{line.title}</span>
-                <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{line.detail}</span>
+                <span className="block truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{line.title}</span>
+                <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{line.detail}</span>
               </span>
-              <span className="tabular shrink-0 text-[15px] leading-[20px] text-[var(--ph-ink)]">{formatMinor(line.monthlyMinor, line.currency)}</span>
-              <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)] md:hidden">
+              <span className="tabular shrink-0 text-subheadline leading-[20px] text-[var(--ph-ink)]">{formatMinor(line.monthlyMinor, line.currency)}</span>
+              <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)] md:hidden">
                 {'›'}
               </span>
             </button>

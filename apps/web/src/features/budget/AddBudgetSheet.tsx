@@ -15,17 +15,17 @@ import { type AddRow, addBudgetGroups } from './plan-view';
  */
 function RowValue({ row }: { row: AddRow }) {
   const { value } = row;
-  if (value.kind === 'budget') return <span className="tabular shrink-0 text-[15px] font-normal whitespace-nowrap text-[var(--ph-ink)]">{value.figure}</span>;
+  if (value.kind === 'budget') return <span className="tabular shrink-0 text-subheadline font-normal whitespace-nowrap text-[var(--ph-ink)]">{value.figure}</span>;
   if (value.kind === 'last') {
     return (
-      <span className="tabular inline-flex shrink-0 items-center gap-[4px] text-[14px] font-normal whitespace-nowrap text-[var(--ph-ink-3)]" title="Spent last month">
+      <span className="tabular inline-flex shrink-0 items-center gap-[4px] text-subheadline font-normal whitespace-nowrap text-[var(--ph-ink-3)]" title="Spent last month">
         <History size={13} aria-label="Last month" />
         {value.figure}
       </span>
     );
   }
   return (
-    <span className="shrink-0 text-[15px] font-normal text-[var(--ph-ink-3)]" aria-label="No budget, nothing last month">
+    <span className="shrink-0 text-subheadline font-normal text-[var(--ph-ink-3)]" aria-label="No budget, nothing last month">
       —
     </span>
   );
@@ -92,7 +92,7 @@ export function AddBudgetSheet({
             </InsetGroup>
           ))}
         </div>
-        {groups.length === 0 && <p className="px-1 py-3 text-[15px] text-[var(--ph-ink-3)]">{search.trim() ? 'Nothing here by that name.' : 'No spending categories yet.'}</p>}
+        {groups.length === 0 && <p className="px-1 py-3 text-subheadline text-[var(--ph-ink-3)]">{search.trim() ? 'Nothing here by that name.' : 'No spending categories yet.'}</p>}
       </div>
     </Sheet>
   );

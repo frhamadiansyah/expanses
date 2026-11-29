@@ -97,11 +97,11 @@ export function PaidBubble({
       className="fixed z-[65] rounded-[12px] bg-[var(--ph-bubble)] px-[12px] py-[9px] text-[var(--ph-bubble-ink)] shadow-[var(--ph-bubble-shadow)] outline-none"
     >
       <span aria-hidden className="absolute top-[-6px] h-[12px] w-[12px] rotate-45 bg-[var(--ph-bubble)]" style={{ left: (at?.arrow ?? ARROW_AT) - 6 }} />
-      <span id={titleId} data-testid="statement-paid-how" className="relative block text-[13.5px] leading-[18px] font-semibold">
+      <span id={titleId} data-testid="statement-paid-how" className="relative block text-footnote leading-[18px] font-semibold">
         {words}
       </span>
       {detail ? (
-        <span data-testid="statement-paid-detail" className="tabular relative block text-[12px] leading-[16px] text-[var(--ph-bubble-ink-2)]">
+        <span data-testid="statement-paid-detail" className="tabular relative block text-footnote leading-[16px] text-[var(--ph-bubble-ink-2)]">
           {detail}
         </span>
       ) : null}
@@ -113,7 +113,7 @@ export function PaidBubble({
               type="button"
               disabled={action.disabled}
               onClick={action.onPress}
-              className={`ph-focus -mx-[4px] rounded-[6px] px-[4px] py-[3px] text-[13px] leading-[18px] font-medium disabled:opacity-50 ${action.tone === 'alarm' ? 'text-[var(--ph-bubble-alarm)]' : 'text-[var(--ph-bubble-ink)] underline decoration-[var(--ph-bubble-ink-2)] underline-offset-[2px]'}`}
+              className={`ph-focus -mx-[4px] rounded-[6px] px-[4px] py-[3px] text-footnote leading-[18px] font-medium disabled:opacity-50 ${action.tone === 'alarm' ? 'text-[var(--ph-bubble-alarm)]' : 'text-[var(--ph-bubble-ink)] underline decoration-[var(--ph-bubble-ink-2)] underline-offset-[2px]'}`}
             >
               {action.label}
             </button>

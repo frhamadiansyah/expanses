@@ -298,8 +298,8 @@ export function GoalPage({ goalId }: { goalId: string }) {
 
       <Panel wide className="space-y-3" testId="goal-card">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="min-w-0 truncate text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">{card.name}</p>
-          <span data-testid="goal-status" className={'shrink-0 text-[13px] leading-[18px] font-medium ' + (warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-up-tone-ink)]')}>
+          <p className="min-w-0 truncate text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">{card.name}</p>
+          <span data-testid="goal-status" className={'shrink-0 text-footnote leading-[18px] font-medium ' + (warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-up-tone-ink)]')}>
             {card.statusLabel}
           </span>
         </div>
@@ -309,7 +309,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
             {formatMinor(card.targetMinor > 0 ? card.targetMinor : card.currentMinor, currency)}
           </p>
           {(due || right) && (
-            <div className="flex items-baseline justify-between gap-3 text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+            <div className="flex items-baseline justify-between gap-3 text-footnote leading-[18px] text-[var(--ph-ink-3)]">
               {/* An emergency fund has no due date: its cover then stands where the date would, under the figure, as drawn. */}
               <span>{due ?? right}</span>
               {due && right && <span className="shrink-0">{right}</span>}
@@ -334,7 +334,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
               : undefined
           }
         />
-        <ul className="flex flex-col text-[12.5px] leading-[26px] text-[var(--ph-ink-3)]">
+        <ul className="flex flex-col text-footnote leading-[26px] text-[var(--ph-ink-3)]">
           {shared &&
             segments.map((segment) => <KeyItem key={segment.key} colour={colourOf(segment.key)} label={segment.label} minor={segment.minor} currency={currency} testId={`goal-seg-${segment.key}`} />)}
           {!shared && card.paidMinor > 0 && <KeyItem colour="var(--ph-ink-3)" label="Paid" minor={card.paidMinor} currency={currency} testId="goal-paid" />}
@@ -343,7 +343,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
           {!shared && toGoMinor > 0 && <KeyItem colour="color-mix(in srgb, var(--ph-ink-3) 35%, transparent)" label="To go" minor={toGoMinor} currency={currency} testId="goal-togo" />}
         </ul>
         {card.shortLines.length > 0 && stood && (
-          <p className="text-[13px] leading-[18px]">
+          <p className="text-footnote leading-[18px]">
             <ShortNote card={card} stood={stood} />
           </p>
         )}
@@ -364,7 +364,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
               value={
                 <span className="block text-right">
                   <Money minor={line.targetMinor} currency={currency} />
-                  <span className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+                  <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                     {formatMinor(line.todayMinor, currency)} today · {line.stateLabel}
                   </span>
                 </span>
@@ -421,9 +421,9 @@ export function GoalPage({ goalId }: { goalId: string }) {
         )}
       </section>
 
-      {card.riskWarning && <p className="mb-[10px] px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]">{card.riskWarning}</p>}
+      {card.riskWarning && <p className="mb-[10px] px-[4px] text-footnote leading-[16px] text-[var(--ph-warn)]">{card.riskWarning}</p>}
       {/* The short part of the old warning is said under the figure and on the Funded-by row; only the no-rate sentence is left. */}
-      {plan.unconvertedWarning && <p className="mb-[10px] px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]">{plan.unconvertedWarning}</p>}
+      {plan.unconvertedWarning && <p className="mb-[10px] px-[4px] text-footnote leading-[16px] text-[var(--ph-warn)]">{plan.unconvertedWarning}</p>}
 
       {full.length > 0 && (
         <InsetGroup wide>

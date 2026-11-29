@@ -108,8 +108,8 @@ export function BudgetGauge({
           last ? [last.label, last.value] : ['Left in month', leftInMonth(month, today, monthStart)],
         ].map(([label, value]) => (
           <div key={label} className="flex-1 px-1 not-first:border-l not-first:border-slate-200">
-            <b className="tabular block text-[13.5px] font-semibold">{value}</b>
-            <span className="text-[11px] text-slate-500">{label}</span>
+            <b className="tabular block text-footnote font-semibold">{value}</b>
+            <span className="text-smallest text-slate-500">{label}</span>
           </div>
         ))}
       </div>

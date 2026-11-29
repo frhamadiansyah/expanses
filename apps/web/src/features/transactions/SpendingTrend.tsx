@@ -178,7 +178,7 @@ export function TrendBars({
       </svg>
       {/* Written in the reading's own strip, so the drawing stays the ring's size; a reading takes the strip over. */}
       {averageMinor !== null && !reading && (
-        <p className="pointer-events-none absolute inset-x-0 top-[14px] truncate text-center text-[12.5px] text-[var(--ph-ink-3)]" data-testid="trend-figures">
+        <p className="pointer-events-none absolute inset-x-0 top-[14px] truncate text-center text-footnote text-[var(--ph-ink-3)]" data-testid="trend-figures">
           {running ? 'Spent so far' : 'Spent'} <b className="tabular font-semibold text-[var(--ph-ink)]">{formatMinor(totalMinor, currency)}</b>
           {' · '}avg {groupedMajorString(averageMinor, currency)} a {unit}
         </p>
@@ -228,8 +228,8 @@ export function TrendUnder({
             const figure = `${comparison.changePercent > 0 ? '▲' : comparison.changePercent < 0 ? '▼' : ''} ${Math.abs(comparison.changePercent)}%`.trim();
             const content = (
               <>
-                <span className={cx('tabular block text-[15px] font-semibold', tone)}>{figure}</span>
-                <span className="block text-[11px] text-[var(--ph-ink-3)]">vs {comparison.label}</span>
+                <span className={cx('tabular block text-subheadline font-semibold', tone)}>{figure}</span>
+                <span className="block text-smallest text-[var(--ph-ink-3)]">vs {comparison.label}</span>
               </>
             );
             const cell = 'min-w-0 px-1 text-center [&+*]:border-l [&+*]:border-slate-100';
@@ -247,13 +247,13 @@ export function TrendUnder({
       )}
       {ranked.length > 0 && (
         <>
-          <h3 className="mt-2.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--ph-ink-3)]">Biggest {plural}</h3>
+          <h3 className="mt-2.5 text-caption font-semibold uppercase tracking-wide text-[var(--ph-ink-3)]">Biggest {plural}</h3>
           <div className="divide-y divide-slate-100">
             {shown.map(({ bar }, place) => (
               <button
                 key={bar.from}
                 type="button"
-                className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-[15px] last:min-h-0 last:pb-0"
+                className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-subheadline last:min-h-0 last:pb-0"
                 onClick={onPeriod ? () => onPeriod(periodOfBar(unit, bar)) : undefined}
                 data-testid="trend-biggest"
               >
@@ -263,7 +263,7 @@ export function TrendUnder({
             ))}
           </div>
           {ranked.length > few && (
-            <button type="button" className="mt-1 w-full py-2 text-center text-sm font-semibold text-[var(--ph-tint)]" onClick={() => setShowAll(!showAll)}>
+            <button type="button" className="mt-1 w-full py-2 text-center text-subheadline font-semibold text-[var(--ph-tint)]" onClick={() => setShowAll(!showAll)}>
               {showAll ? 'Show fewer' : `Show all ${plural}`}
             </button>
           )}

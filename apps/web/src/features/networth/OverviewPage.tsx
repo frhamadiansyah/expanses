@@ -105,11 +105,11 @@ function TotalCard({ label, to, testId, figure }: { label: string; to: '/net-wor
   return (
     // The › sits on the label's line, so the figure keeps the card's whole width: beside it, a rupiah total ran into it.
     <Link to={to} aria-label={label} className="block rounded-[14px] bg-[var(--ph-surface)] px-3 py-[11px] active:opacity-60">
-      <p className="flex items-center justify-between text-[11px] leading-[13px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+      <p className="flex items-center justify-between text-caption leading-[13px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
         {label}
         <ChevronRight size={14} aria-hidden className="-mr-1 shrink-0" />
       </p>
-      <p data-testid={testId} className="tabular mt-[4px] text-[17px] leading-[22px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]">{figure}</p>
+      <p data-testid={testId} className="tabular mt-[4px] text-body leading-[22px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]">{figure}</p>
     </Link>
   );
 }
@@ -619,7 +619,7 @@ export function OverviewPage() {
               /* Held, not blank-and-personal: the figure last shown for this same page, else the kit's figure with no amount yet. */
               <Hero minor={kept?.netWorthMinor ?? null} currency={ws.baseCurrency} />
             ) : sheetMissing.length > 0 ? (
-              <p className="py-6 text-center text-[15px] leading-[20px] text-[var(--ph-warn)]">No {sheetMissing.join(', ')} rate yet, so net worth cannot be added up.</p>
+              <p className="py-6 text-center text-subheadline leading-[20px] text-[var(--ph-warn)]">No {sheetMissing.join(', ')} rate yet, so net worth cannot be added up.</p>
             ) : (
               <Hero minor={sheet.netWorthMinor} currency={ws.baseCurrency} change={rangeChange(shown)} caption={covered} />
             )}
@@ -640,7 +640,7 @@ export function OverviewPage() {
           <NetWorthBars months={barMonths} keys={STACK_KEYS} currency={ws.baseCurrency} height={CHART_HEIGHT} />
         )}
         {sheetMissing.length === 0 && unchartable.length > 0 && (
-          <p data-testid="chart-missing" className="px-4 pt-[8px] text-[13px] leading-[17px] text-[var(--ph-warn)] md:px-0">
+          <p data-testid="chart-missing" className="px-4 pt-[8px] text-footnote leading-[17px] text-[var(--ph-warn)] md:px-0">
             No {unchartable.join(', ')} rate for an earlier month, so the line breaks there.
           </p>
         )}
@@ -699,13 +699,13 @@ export function OverviewPage() {
         {/* A row with no rate reads 0 here, so its totals would be short: the missing rate is named instead. */}
         {holding ? null : sheetBlocked ? (
           <Panel wide>
-            <p data-testid="balance-sheet-missing" className="text-[15px] leading-[20px] text-[var(--ph-warn)]">No {sheetMissing.join(', ')} rate yet, so the balance sheet cannot be added up.</p>
+            <p data-testid="balance-sheet-missing" className="text-subheadline leading-[20px] text-[var(--ph-warn)]">No {sheetMissing.join(', ')} rate yet, so the balance sheet cannot be added up.</p>
           </Panel>
         ) : (
         <>
         {sheetMissing.length > 0 && (
           <Panel wide className="mb-[18px]">
-            <p data-testid="balance-sheet-missing" className="text-[15px] leading-[20px] text-[var(--ph-warn)]">
+            <p data-testid="balance-sheet-missing" className="text-subheadline leading-[20px] text-[var(--ph-warn)]">
               No {sheetMissing.join(', ')} rate yet, so the household's totals cannot be added up. Those items show in their own currency.
             </p>
           </Panel>

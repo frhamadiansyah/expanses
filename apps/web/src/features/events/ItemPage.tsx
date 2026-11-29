@@ -16,8 +16,8 @@ import { useEventHistory, useEventPlan, useEvents, usePlanConverter } from './qu
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 flex-1 border-l-[0.5px] border-[var(--ph-hair)] px-[14px] py-3 first:border-l-0">
-      <span className="block text-[12px] leading-[16px] text-[var(--ph-ink-3)]">{label}</span>
-      <span className="tabular mt-[3px] block truncate text-[16px] leading-[20px] font-semibold text-[var(--ph-ink)]">{value}</span>
+      <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">{label}</span>
+      <span className="tabular mt-[3px] block truncate text-subheadline leading-[20px] font-semibold text-[var(--ph-ink)]">{value}</span>
     </div>
   );
 }
@@ -122,8 +122,8 @@ export function ItemPage() {
           data-testid="item-identity"
         >
           <CategoryIcon categoryId={item.categoryId} accounts={accounts} size="tile" />
-          <h2 className="mt-2 max-w-full break-words text-[20px] leading-[26px] font-bold text-[var(--ph-ink)]">{item.name}</h2>
-          <p data-testid="item-status" className="mt-1 text-[14px] leading-[18px] text-[var(--ph-ink-3)]">
+          <h2 className="mt-2 max-w-full break-words text-title text-[var(--ph-ink)]">{item.name}</h2>
+          <p data-testid="item-status" className="mt-1 text-subheadline leading-[18px] text-[var(--ph-ink-3)]">
             {[status, category].filter(Boolean).join(' · ')}
           </p>
         </section>

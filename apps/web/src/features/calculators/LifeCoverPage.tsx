@@ -183,11 +183,11 @@ function LifeCoverForm({ initial, prefill, keep }: { initial: LifeCoverDraft; pr
       </InsetGroup>
       {result && (
         <Panel wide testId="answer-life-cover">
-          <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{result.coverMinor > 0 ? 'Cover to hold' : 'No further cover needed · to spare'}</p>
+          <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{result.coverMinor > 0 ? 'Cover to hold' : 'No further cover needed · to spare'}</p>
           <p className="tabular text-[30px] leading-[36px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]">
             <Money minor={result.coverMinor > 0 ? result.coverMinor : result.surplusMinor} currency={ws.baseCurrency} />
           </p>
-          <dl className="mt-[8px] border-t-[0.5px] border-[var(--ph-hair)] pt-[6px] text-[14px] leading-[22px]">
+          <dl className="mt-[8px] border-t-[0.5px] border-[var(--ph-hair)] pt-[6px] text-subheadline leading-[22px]">
             {[
               ['Income replacement, today', result.incomeNeedMinor],
               ['Everything needed', result.needsMinor],

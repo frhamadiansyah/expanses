@@ -13,9 +13,9 @@ function Rows({ rows, currency, apart, label, onOpen }: GroupChild & { rows: rea
       <span className="min-w-0 flex-1 space-y-[14px]">
         {rows.map((row) => (
           <span key={row.key} className="block" data-testid={`needs-${row.key}`}>
-            <span className="mb-[6px] flex items-baseline justify-between gap-3 text-[15px] leading-[20px]">
+            <span className="mb-[6px] flex items-baseline justify-between gap-3 text-subheadline leading-[20px]">
               <span className="text-[var(--ph-ink)]">{row.label}</span>
-              <span className={cx('tabular text-right text-[13px] leading-[18px]', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink-3)]')} data-testid={`needs-${row.key}-figure`}>
+              <span className={cx('tabular text-right text-footnote leading-[18px]', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink-3)]')} data-testid={`needs-${row.key}-figure`}>
                 <Money minor={row.usedMinor} currency={currency} />
                 {row.plannedMinor !== null && (
                   <>
@@ -34,12 +34,12 @@ function Rows({ rows, currency, apart, label, onOpen }: GroupChild & { rows: rea
         ))}
         {/* What events cost, taken off the take-home before the three share it: why Debts & savings reads lower. */}
         {apart && (
-          <span className="block text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="needs-apart">
+          <span className="block text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="needs-apart">
             {apart.label} <Money minor={apart.amountMinor} currency={currency} /> · kept out
           </span>
         )}
       </span>
-      <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+      <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
         {'›'}
       </span>
     </button>

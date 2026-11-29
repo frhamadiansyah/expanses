@@ -91,7 +91,7 @@ function LatestTransactions({
               value={
                 <span className="flex flex-col items-end">
                   <span>{formatMinor(purchase.amountMinor, currency)}</span>
-                  {earned ? <span className="text-[12.5px] leading-[16px] font-normal text-[var(--ph-ink-3)]">{`${earned < 0 ? '−' : '+'}${formatPoints(Math.abs(earned))} ${unit}`}</span> : null}
+                  {earned ? <span className="text-footnote leading-[16px] font-normal text-[var(--ph-ink-3)]">{`${earned < 0 ? '−' : '+'}${formatPoints(Math.abs(earned))} ${unit}`}</span> : null}
                 </span>
               }
               valueTone="ink"
@@ -307,14 +307,14 @@ export function CardHero({
           </div>
         )}
         {!debit && !compact && (
-          <div className="mt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="card-owed">
+          <div className="mt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]" data-testid="card-owed">
             Used {formatMinor(usage.usedMinor, currency)}
             {usage.usedPct !== null ? ` · ${usage.usedPct}%` : ''}
           </div>
         )}
         {usage.heldMinor > 0 && !compact && (
           <div
-            className="relative text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]"
+            className="relative text-footnote leading-[16px] text-[var(--ph-ink-3)]"
             data-testid="card-instalments-held"
             onMouseEnter={() => setShowHeld(true)}
             onMouseLeave={() => setShowHeld(false)}
@@ -326,7 +326,7 @@ export function CardHero({
             </span>
             {/* Each plan and what it still holds, on hover or keyboard focus. */}
             {showHeld && (
-              <div id="held-by-plans" role="tooltip" className="absolute top-full left-0 z-20 mt-1 w-80 rounded-[11px] bg-[var(--ph-ink)] p-2.5 text-xs text-[var(--ph-surface)] shadow-lg">
+              <div id="held-by-plans" role="tooltip" className="absolute top-full left-0 z-20 mt-1 w-80 rounded-[11px] bg-[var(--ph-ink)] p-2.5 text-footnote text-[var(--ph-surface)] shadow-lg">
                 {holding.map(({ plan, split }) => (
                   <div key={plan.id} className="flex justify-between gap-3 py-0.5">
                     <span className="min-w-0">{plan.description}</span>
@@ -341,7 +341,7 @@ export function CardHero({
         )}
         {usage.availableMinor !== null && limit !== null && (
           <div
-            className={cx('text-[12.5px] leading-[16px]', compact && 'mt-[6px]', usage.availableMinor < 0 ? 'font-medium text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-ink-3)]')}
+            className={cx('text-footnote leading-[16px]', compact && 'mt-[6px]', usage.availableMinor < 0 ? 'font-medium text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-ink-3)]')}
             data-testid="card-available"
           >
             {/* On the back: "Rp 17.500.000 available · Rp 10.000.000 in instalments" while plans hold part of the limit. */}
@@ -381,11 +381,11 @@ export function CardHero({
     <div data-testid={debit ? undefined : 'tile-left-to-pay'} className={cx('flex flex-col overflow-hidden bg-[var(--ph-surface)] text-[var(--ph-ink)]', className)} style={style}>
       {!debit && (
         <div className="min-w-0">
-          <div data-testid="tile-figure-label" className="pr-[40px] text-[13px] leading-[18px] font-medium text-[var(--ph-ink-3)]">{backFigure.label}</div>
+          <div data-testid="tile-figure-label" className="pr-[40px] text-footnote leading-[18px] font-medium text-[var(--ph-ink-3)]">{backFigure.label}</div>
           <div data-testid="tile-unpaid-balance" className="tabular truncate text-[26px] leading-[30px] font-bold tracking-[-0.02em]">
             {formatMinor(backFigure.minor, currency)}
           </div>
-          <div className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{billCaption()}</div>
+          <div className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{billCaption()}</div>
           {limitBlock(true)}
         </div>
       )}

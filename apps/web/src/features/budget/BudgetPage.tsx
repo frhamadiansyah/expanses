@@ -48,7 +48,7 @@ function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: strin
       <button type="button" className={arrow} aria-label="Previous month" onClick={() => onMonth(addMonths(month, -1))}>
         <ChevronLeft size={20} aria-hidden />
       </button>
-      <span className="inline-flex min-h-9 items-center rounded-full bg-[var(--ph-fill)] px-4 text-sm font-semibold text-[var(--ph-ink)]" data-testid="budget-month">
+      <span className="inline-flex min-h-9 items-center rounded-full bg-[var(--ph-fill)] px-4 text-subheadline font-semibold text-[var(--ph-ink)]" data-testid="budget-month">
         {monthLabel(month)}
       </span>
       <button type="button" className={arrow} aria-label="Next month" onClick={() => onMonth(addMonths(month, 1))}>
@@ -88,7 +88,7 @@ function FigureCard({
       >
         <span className="flex items-start justify-between gap-3">
           <span className="min-w-0">
-            <span className="block text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">
+            <span className="block text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">
               {label}
               <span className="sr-only">, {more.label}</span>
             </span>
@@ -212,7 +212,7 @@ export function BudgetPage() {
           >
             {/* No category, so neutral grey, fine or over (S3c): over is said by the figure above it. */}
             <UseBar share={sheet.capsTotalMinor > 0 ? view.spentMinor / sheet.capsTotalMinor : view.spentMinor > 0 ? 2 : 0} height={6} label="Spent of the budget" colour="var(--ph-ink-3)" />
-            <span className="flex items-baseline justify-between gap-3 text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+            <span className="flex items-baseline justify-between gap-3 text-footnote leading-[18px] text-[var(--ph-ink-3)]">
               <span data-testid="spent-of-budget">
                 Spent <Money minor={view.spentMinor} currency={currency} /> of <Money minor={sheet.capsTotalMinor} currency={currency} />
               </span>
@@ -246,7 +246,7 @@ export function BudgetPage() {
             <InsetGroup
               header="No budget yet"
               trailing={
-                <span className="tabular text-[13px] text-[var(--ph-ink-3)]" data-testid="no-budget-total">
+                <span className="tabular text-footnote text-[var(--ph-ink-3)]" data-testid="no-budget-total">
                   {bare(noBudget.reduce((total, group) => total + group.spentMinor, 0))} spent
                 </span>
               }

@@ -76,18 +76,19 @@ export function planCornerActions(actions: readonly CornerAction[], max = CORNER
 }
 
 /**
- * How many characters a 30 px large title holds on one line of a 390 pt phone, gutters taken off.
+ * How many characters a 34 px bold large title holds on one line of a 390 pt phone, gutters taken off.
  *
- * Measured, not guessed: the 358 px column holds about twenty of the app's own letters.
+ * Scaled from the measure taken at 30 px semibold, where the 358 px column held about twenty of the app's own letters:
+ * at Apple's 34 px bold (owner, 28 Nov 2026, 5b) it holds about seventeen.
  */
-export const LARGE_TITLE_FITS = 20;
+export const LARGE_TITLE_FITS = 17;
 
 /**
  * Whether a one-line large title steps down a size to keep its name whole.
  *
  * A name a person typed — "BCA KrisFlyer Visa Signature" — is the one thing on the screen that must be read whole,
- * and at 30 px it breaks across two lines on a phone. iOS keeps a large title to one line, so a long one steps
- * down to 22 px, which holds it; anything longer still is cut with an ellipsis rather than wrapped, and the whole
+ * and at 34 px it breaks across two lines on a phone. iOS keeps a large title to one line, so a long one steps
+ * down to 24 px (the old 30-to-22 step, scaled), which holds it; anything longer still is cut with an ellipsis rather than wrapped, and the whole
  * name stays the heading's accessible name and its tooltip.
  */
 export function titleSteps(title: string): boolean {

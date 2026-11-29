@@ -38,7 +38,7 @@ export function GoalParts({
             aria-label={`Goal ${index + 1}`}
             value={part.goalId}
             onChange={(e) => set(index, { goalId: e.target.value })}
-            className="ph-focus min-w-0 flex-1 truncate bg-transparent py-1 text-[15px] text-[var(--ph-ink)]"
+            className="ph-focus min-w-0 flex-1 truncate bg-transparent py-1 text-subheadline text-[var(--ph-ink)]"
           >
             <option value="">Choose a goal</option>
             {goals.map((goal) => (
@@ -53,7 +53,7 @@ export function GoalParts({
             onChange={(e) => set(index, { amount: e.target.value })}
             inputMode="decimal"
             placeholder={byMoney ? 'Amount' : 'Units'}
-            className="ph-focus tabular w-28 shrink-0 bg-transparent py-1 text-right text-[15px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)]"
+            className="ph-focus tabular w-28 shrink-0 bg-transparent py-1 text-right text-subheadline text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)]"
           />
           <button
             type="button"
@@ -69,12 +69,12 @@ export function GoalParts({
         <button
           type="button"
           onClick={() => onChange([...parts, { goalId: free[0]!.id, amount: '' }])}
-          className="ph-focus-inset flex min-h-11 w-full items-center gap-2 border-b-[0.5px] border-[var(--ph-hair)] px-4 text-left text-[15px] text-[var(--ph-tint)]"
+          className="ph-focus-inset flex min-h-11 w-full items-center gap-2 border-b-[0.5px] border-[var(--ph-hair)] px-4 text-left text-subheadline text-[var(--ph-tint)]"
         >
           <Plus size={16} aria-hidden /> Add a goal
         </button>
       )}
-      <div className="flex items-center justify-between px-4 py-2.5 text-[13px]" data-testid="goal-parts-placed">
+      <div className="flex items-center justify-between px-4 py-2.5 text-footnote" data-testid="goal-parts-placed">
         <span className="text-[var(--ph-ink-3)]">
           {wholeValue !== null && !over && wholeValue > placedValue ? `Not for a goal: ${say(wholeValue - placedValue)}` : 'Placed'}
         </span>

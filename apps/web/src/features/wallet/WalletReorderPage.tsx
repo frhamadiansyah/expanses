@@ -116,8 +116,8 @@ export function WalletReorderPage() {
                       <WalletFace card={card} band={false} scale={thumbScale} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[17px] leading-[22px] font-medium text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">{card.name}</span>
-                      {subtitleOf(card) && <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{subtitleOf(card)}</span>}
+                      <span className="block truncate text-body leading-[22px] font-medium text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">{card.name}</span>
+                      {subtitleOf(card) && <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{subtitleOf(card)}</span>}
                     </span>
                     {/* Out of sight until focused: a keyboard's and a screen reader's way to move a card without dragging. */}
                     <span className="sr-only focus-within:not-sr-only focus-within:flex focus-within:shrink-0 focus-within:items-center focus-within:gap-[2px]">

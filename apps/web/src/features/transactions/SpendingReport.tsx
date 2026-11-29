@@ -486,7 +486,7 @@ export function SpendingReport({
           <button
             type="button"
             onClick={() => setPicking(true)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-slate-100 px-3 text-sm font-semibold"
+            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-slate-100 px-3 text-subheadline font-semibold"
             data-testid="chart-month"
             aria-label={`${periodLabel(month)}, choose a period`}
           >
@@ -599,7 +599,7 @@ export function SpendingReport({
           {!overview && setGroups.map((group) => (
             <Card key={group.set.id}>
               <div data-testid={`set-group-${group.set.name}`}>
-                <h2 className="mb-1 text-sm font-semibold">{group.set.name}</h2>
+                <h2 className="mb-1 text-subheadline font-semibold">{group.set.name}</h2>
                 <div className="divide-y divide-slate-100">
                   {(onBudgets ? group.tree.filter((node) => caps[node.id]) : group.tree).map((node) => (
                     <Row key={node.id} node={node} colour={colourFor(node.id)} totalMinor={total} month={month} currency={currency} capMinor={onBudgets ? caps[node.id]?.capMinor : undefined} spentMinor={onBudgets ? caps[node.id]?.spentMinor : undefined} against={onBudgets ? 'budget' : 'month'} />

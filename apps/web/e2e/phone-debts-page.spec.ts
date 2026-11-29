@@ -56,7 +56,7 @@ test('by thumb: Liabilities shows every kind with the right figures, each debt i
 test('by thumb: ＋ opens the chooser, and each row opens its own place', async ({ page }) => {
   await oneOfEach(page);
   await page.goto('/net-worth/loans');
-  await page.getByRole('link', { name: 'Add a debt' }).tap();
+  await page.getByRole('link', { name: 'Add a debt' }).first().tap();
   await expect(page).toHaveURL(/\/debts\/new$/);
   await expect(page.getByRole('button', { name: /^Credit card/ })).toBeVisible();
 

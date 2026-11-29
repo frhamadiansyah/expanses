@@ -104,18 +104,18 @@ function PlanRow({ line, glyph, separator, onOpen, onRecord }: { line: PlanLine;
       >
         <RowIcon>{glyph}</RowIcon>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]">{line.title}</span>
-          <span data-testid="plan-status" className={cx('mt-[2px] block truncate text-[12.5px] leading-[16px]', toneClass(line.tone))}>
+          <span className="block truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{line.title}</span>
+          <span data-testid="plan-status" className={cx('mt-[2px] block truncate text-footnote leading-[16px]', toneClass(line.tone))}>
             {line.subtitle}
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end">
-          <span className={cx('tabular text-[15px] leading-[20px]', line.state === 'paused' ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]')}>{line.figure}</span>
+          <span className={cx('tabular text-subheadline leading-[20px]', line.state === 'paused' ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]')}>{line.figure}</span>
           {/* The room Record takes under the money: it is a button of its own, laid over this, not inside the row's. */}
           {due && <span aria-hidden className="mt-[4px] block h-[26px]" />}
         </span>
         {!due && (
-          <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+          <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
             {'›'}
           </span>
         )}
@@ -126,7 +126,7 @@ function PlanRow({ line, glyph, separator, onOpen, onRecord }: { line: PlanLine;
           onClick={onRecord}
           aria-label={`Record ${line.title}`}
           // The pill is small; its reach is a thumb's, stretched past it without moving anything.
-          className="ph-focus absolute rounded-full bg-[var(--ph-tint-panel)] px-[12px] text-[13px] leading-[26px] font-semibold text-[var(--ph-tint)] after:absolute after:-inset-x-[8px] after:-inset-y-[9px] after:content-['']"
+          className="ph-focus absolute rounded-full bg-[var(--ph-tint-panel)] px-[12px] text-footnote leading-[26px] font-semibold text-[var(--ph-tint)] after:absolute after:-inset-x-[8px] after:-inset-y-[9px] after:content-['']"
           style={{ right: ROW_PAD_X, bottom: ROW_PAD_Y }}
         >
           Record

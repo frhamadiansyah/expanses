@@ -14,7 +14,7 @@ test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
 });
 
-const plus = (page: Page) => page.getByRole('button', { name: 'Add a transaction' });
+const plus = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add a transaction' });
 const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 const field = (page: Page) => page.getByLabel('One line', { exact: true });
 const ghost = (page: Page) => page.getByTestId('line-ghost');

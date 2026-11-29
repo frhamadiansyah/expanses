@@ -45,14 +45,14 @@ export function ShareSplitSheet({
             const share = preview?.shares[p.personId];
             const ticked = draft.ticked.includes(p.personId);
             const face = (
-              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[12px] font-semibold text-[var(--ph-ink-2)]">
+              <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-footnote font-semibold text-[var(--ph-ink-2)]">
                 {p.initials}
               </span>
             );
             const who = (
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] leading-5 text-[var(--ph-ink)]">{p.name}</span>
-                {p.isMe && <span className="block text-[12.5px] leading-4 text-[var(--ph-ink-3)]">This phone</span>}
+                <span className="block truncate text-subheadline leading-5 text-[var(--ph-ink)]">{p.name}</span>
+                {p.isMe && <span className="block text-footnote leading-4 text-[var(--ph-ink-3)]">This phone</span>}
               </span>
             );
             return draft.splitMode === 'equal' ? (
@@ -68,7 +68,7 @@ export function ShareSplitSheet({
                   {face}
                   <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pr-[13px]">
                     {who}
-                    <span className="tabular shrink-0 text-right text-[15px] text-[var(--ph-ink-3)]">{ticked && share !== undefined ? formatMinor(share, draft.currency) : ''}</span>
+                    <span className="tabular shrink-0 text-right text-subheadline text-[var(--ph-ink-3)]">{ticked && share !== undefined ? formatMinor(share, draft.currency) : ''}</span>
                     <span className="flex w-[18px] shrink-0 justify-center">{ticked && <Check size={18} aria-hidden className="text-[var(--ph-tint)]" />}</span>
                   </span>
                 </button>
@@ -80,7 +80,7 @@ export function ShareSplitSheet({
                   {who}
                   <input
                     aria-label={`${p.name}'s share`}
-                    className="ph-focus-inset tabular w-28 shrink-0 rounded-lg bg-[var(--ph-fill)] px-2 py-1 text-right text-base text-[var(--ph-ink)] md:text-[15px]"
+                    className="ph-focus-inset tabular w-28 shrink-0 rounded-lg bg-[var(--ph-fill)] px-2 py-1 text-right text-body text-[var(--ph-ink)] md:text-subheadline"
                     value={draft.amounts[p.personId] ?? ''}
                     inputMode="decimal"
                     placeholder="Amount"
@@ -93,7 +93,7 @@ export function ShareSplitSheet({
         </ul>
 
         {draft.splitMode === 'amounts' && preview && (
-          <div data-testid="split-left" className="flex min-h-11 items-center justify-between gap-4 rounded-[11px] bg-[var(--ph-surface)] px-[13px] text-[15px]">
+          <div data-testid="split-left" className="flex min-h-11 items-center justify-between gap-4 rounded-[11px] bg-[var(--ph-surface)] px-[13px] text-subheadline">
             <span className="text-[var(--ph-ink)]">{preview.leftMinor >= 0 ? 'Left to share' : 'Over by'}</span>
             <span className="tabular text-[var(--ph-ink-3)]">{formatMinor(Math.abs(preview.leftMinor), draft.currency)}</span>
           </div>

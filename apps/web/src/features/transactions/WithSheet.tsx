@@ -163,9 +163,9 @@ export function WithSheet({
               <div className="overflow-hidden rounded-[11px] bg-[var(--ph-surface)]">
                 {memo ? (
                   <div className="flex min-h-12 items-center gap-3 px-[13px]" data-testid="with-receipt">
-                    <span className="min-w-0 flex-1 text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px]">Receipt</span>
-                    <span className="tabular shrink-0 text-[15px] text-[var(--ph-ink-3)]">{formatMinor(bill, currency)}</span>
-                    <button type="button" onClick={receipt.edit} className="ph-focus ph-tap shrink-0 text-[15px] font-semibold text-[var(--ph-tint)]">
+                    <span className="min-w-0 flex-1 text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline">Receipt</span>
+                    <span className="tabular shrink-0 text-subheadline text-[var(--ph-ink-3)]">{formatMinor(bill, currency)}</span>
+                    <button type="button" onClick={receipt.edit} className="ph-focus ph-tap shrink-0 text-subheadline font-semibold text-[var(--ph-tint)]">
                       Edit
                     </button>
                   </div>
@@ -186,7 +186,7 @@ export function WithSheet({
               </div>
             )}
             {readError && byReceipt && (
-              <p role="alert" className="px-[13px] text-[13px] leading-4 text-[var(--ph-alarm-ink)]">
+              <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">
                 {readError}
               </p>
             )}
@@ -219,30 +219,30 @@ export function WithSheet({
                 </span>
                 <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pr-[13px]">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] leading-5 text-[var(--ph-ink)]">Me</span>
-                    <span className="block text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{['My spending', categoryName].filter(Boolean).join(' · ')}</span>
+                    <span className="block text-subheadline leading-5 text-[var(--ph-ink)]">Me</span>
+                    <span className="block text-footnote leading-4 text-[var(--ph-ink-3)]">{['My spending', categoryName].filter(Boolean).join(' · ')}</span>
                   </span>
-                  <span className="tabular shrink-0 text-right text-[15px] text-[var(--ph-ink-3)]" data-testid="with-your-share">
+                  <span className="tabular shrink-0 text-right text-subheadline text-[var(--ph-ink-3)]" data-testid="with-your-share">
                     {ownShareMinor === null ? '—' : formatMinor(ownShareMinor, currency)}
                   </span>
                 </span>
               </li>
               {people.map((row, i) => (
                 <li key={i} className="flex items-center gap-[10px] pl-[12px]">
-                  <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[13px] font-semibold text-[var(--ph-ink-2)]">
+                  <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-footnote font-semibold text-[var(--ph-ink-2)]">
                     {(row.name || '?').trim().charAt(0).toUpperCase()}
                   </span>
                   <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] leading-5 text-[var(--ph-ink)]">{row.name || 'Someone'}</span>
-                      <span className="block text-[12.5px] leading-4 text-[var(--ph-ink-3)]">Owes</span>
+                      <span className="block truncate text-subheadline leading-5 text-[var(--ph-ink)]">{row.name || 'Someone'}</span>
+                      <span className="block text-footnote leading-4 text-[var(--ph-ink-3)]">Owes</span>
                     </span>
                     {fixedAmounts ? (
-                      <span className="tabular shrink-0 text-right text-[15px] text-[var(--ph-ink-3)]">{formatMinor(each[i] ?? 0, currency)}</span>
+                      <span className="tabular shrink-0 text-right text-subheadline text-[var(--ph-ink-3)]">{formatMinor(each[i] ?? 0, currency)}</span>
                     ) : (
                       <input
                         aria-label={`What ${row.name || 'they'} owe`}
-                        className="ph-focus-inset tabular w-28 shrink-0 rounded-lg bg-[var(--ph-fill)] px-2 py-1 text-right text-base text-[var(--ph-ink)] md:text-[15px]"
+                        className="ph-focus-inset tabular w-28 shrink-0 rounded-lg bg-[var(--ph-fill)] px-2 py-1 text-right text-body text-[var(--ph-ink)] md:text-subheadline"
                         value={row.amount}
                         inputMode="decimal"
                         onChange={(e) => onChange({ ...draft, with: people.map((r, j) => (j === i ? { ...r, amount: e.target.value } : r)) })}
@@ -263,7 +263,7 @@ export function WithSheet({
 
             <div
               data-testid="with-summary"
-              className="overflow-hidden rounded-[11px] bg-[var(--ph-surface)] text-[15px] [&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]"
+              className="overflow-hidden rounded-[11px] bg-[var(--ph-surface)] text-subheadline [&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]"
             >
               <div className="flex min-h-11 items-center justify-between gap-4 px-[13px]">
                 <span className="text-[var(--ph-ink)]">Bill</span>

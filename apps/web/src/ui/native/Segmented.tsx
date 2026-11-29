@@ -91,7 +91,7 @@ export function SegmentedControl({
             onKeyDown,
             /* flex-1 + basis-0 + min-w-0 is what makes the segments equal width and stops any of them wrapping. */
             className: cx(
-              'ph-focus-inset ph-tap block min-w-0 flex-1 basis-0 px-[9px] text-center text-[12.5px] leading-[28px] font-semibold whitespace-nowrap',
+              'ph-focus-inset ph-tap block min-w-0 flex-1 basis-0 px-[9px] text-center text-footnote leading-[28px] font-semibold whitespace-nowrap',
               selected ? 'bg-[var(--ph-selected)] text-[var(--ph-ink)] shadow-[0_1px_3px_rgb(0_0_0/0.14)]' : 'text-[var(--ph-ink-2)]',
             ),
             /* A segment is as wide as its share of the track, so only its height is short of the floor. */
@@ -149,7 +149,7 @@ export function SegmentedControl({
                   const shared = {
                     role: 'menuitem' as const,
                     className: cx(
-                      'ph-focus-inset block w-full px-[13px] py-[11px] text-left text-[15px] leading-[20px] text-[var(--ph-ink)]',
+                      'ph-focus-inset block w-full px-[13px] py-[11px] text-left text-subheadline leading-[20px] text-[var(--ph-ink)]',
                       index > 0 && 'border-t-[0.5px] border-[var(--ph-hair)]',
                     ),
                     children: segment.label,

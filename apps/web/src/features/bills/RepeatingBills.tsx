@@ -19,20 +19,20 @@ export function RepeatingHero({ needs, currency }: { needs: RepeatingNeeds; curr
   return (
     <Panel className="space-y-3" testId="repeating-summary">
       <div>
-        <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Needed · per month</p>
+        <p className="text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Needed · per month</p>
         <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="needed-total">
           {needs.approximate && <span className="text-[var(--ph-ink-3)]">≈ </span>}
           <Money minor={totalMinor} currency={currency} />
         </p>
         {/* The second line the Monthly hero has too, so the two cards are the same shape when the slider moves. */}
         {needs.bills.length > 0 && totalMinor > 0 ? (
-          <p className="tabular text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="needed-year">
+          <p className="tabular text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="needed-year">
             {needs.approximate && '≈ '}
             <Money minor={totalMinor * 12} currency={currency} /> a year
           </p>
         ) : needs.bills.length === 0 ? (
           // Said under the figure, so the key below keeps both its lines.
-          <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="repeating-empty-note">
+          <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="repeating-empty-note">
             No repeating bills yet
           </p>
         ) : (
@@ -49,7 +49,7 @@ export function RepeatingHero({ needs, currency }: { needs: RepeatingNeeds; curr
           </>
         )}
       </span>
-      <ul className="flex min-h-[78px] flex-col text-[12.5px] leading-[26px] text-[var(--ph-ink-3)]" data-testid="repeating-legend">
+      <ul className="flex min-h-[78px] flex-col text-footnote leading-[26px] text-[var(--ph-ink-3)]" data-testid="repeating-legend">
         {/* Both parts always named, at Rp 0 when there is none (owner, 25 Nov 2026), so the box never looks empty. */}
         <KeyItem colour="var(--mean-good)" label="Reserved" minor={fundedMinor} currency={currency} />
         <KeyItem colour="var(--mean-warn)" label="Not reserved" minor={unfundedMinor} currency={currency} />
@@ -110,19 +110,19 @@ export function RepeatingList({ bills, needs }: { bills: readonly MonthlyBill[];
                 <CategoryIcon categoryId={bill.categoryAccountId} accounts={accounts} size="row" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]">{bill.name}</span>
-                <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+                <span className="block truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{bill.name}</span>
+                <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                   {`Due ${dayMonth(next)}`}
                   {bill.repeat === 'months' ? ` · every ${bill.repeatEvery} months` : ''}
                 </span>
               </span>
-              <span className="tabular flex shrink-0 flex-col items-end text-[15px] leading-[20px] text-[var(--ph-ink)]">
+              <span className="tabular flex shrink-0 flex-col items-end text-subheadline leading-[20px] text-[var(--ph-ink)]">
                 {amount === null ? <span className="text-[var(--ph-ink-3)]">Amount varies</span> : <Money minor={amount} currency={currency} />}
                 {need && need.needMinor !== null && (
-                  <span className="mt-[2px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{`${formatMinor(need.needMinor, need.currency)} a month`}</span>
+                  <span className="mt-[2px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{`${formatMinor(need.needMinor, need.currency)} a month`}</span>
                 )}
               </span>
-              <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+              <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
                 {'›'}
               </span>
             </button>

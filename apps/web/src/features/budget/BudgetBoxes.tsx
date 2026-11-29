@@ -65,10 +65,10 @@ function Ring({ fraction, percent, over, colour }: { fraction: number; percent: 
 function FigureLines({ figure, ofLine }: { figure: string; ofLine: string }) {
   return (
     <span className="block min-w-0 flex-1 text-left whitespace-nowrap">
-      <span className="tabular block truncate text-[17px] leading-[20px] font-semibold text-[var(--ph-ink)]" data-testid="budget-figure">
+      <span className="tabular block truncate text-body leading-[20px] font-semibold text-[var(--ph-ink)]" data-testid="budget-figure">
         {figure}
       </span>
-      <span className="tabular block truncate text-[11px] leading-[14px] text-[var(--ph-ink-3)]" data-testid="box-of">
+      <span className="tabular block truncate text-smallest leading-[14px] text-[var(--ph-ink-3)]" data-testid="box-of">
         {ofLine}
       </span>
     </span>
@@ -86,7 +86,7 @@ function Strip({ mark, name }: { mark: Mark; name: string }) {
       <RowIcon tint={{ background: 'var(--ph-surface)', foreground: mark.colour }} size={STRIP_ICON}>
         {stripGlyph(mark.icon)}
       </RowIcon>
-      <span className="min-w-0 flex-1 truncate text-left text-[13.5px] leading-[18px] font-semibold text-[var(--ph-ink)]">{name}</span>
+      <span className="min-w-0 flex-1 truncate text-left text-footnote leading-[18px] font-semibold text-[var(--ph-ink)]">{name}</span>
     </>
   );
 }
@@ -102,7 +102,7 @@ function BoxLine({ line, text, colour, onOpen, testId }: { line: BudgetLine; tex
   const share = sums.capMinor > 0 ? sums.spentMinor / sums.capMinor : over ? 1 : 0;
   return (
     <button type="button" onClick={onOpen} aria-label={text.label} data-testid={testId} className="ph-focus-inset block w-full bg-transparent pt-[9px] text-left">
-      <span className="flex items-baseline justify-between gap-[4px] text-[12px] leading-[16px]">
+      <span className="flex items-baseline justify-between gap-[4px] text-footnote leading-[16px]">
         <span className="min-w-0 truncate text-[var(--ph-ink-2)]">{text.title}</span>
         <span className="tabular shrink-0 font-semibold whitespace-nowrap text-[var(--ph-ink)]" data-testid="budget-figure">
           {text.figure}
@@ -200,7 +200,7 @@ function BudgetBox({
             aria-expanded={false}
             aria-label={`Open ${root.name}, ${budgetCount(lines.length)}`}
             data-testid={`budget-folded-${root.name}`}
-            className="ph-focus-inset block w-full bg-transparent pt-[8px] text-left text-[11.5px] leading-[16px] text-[var(--ph-ink-3)]"
+            className="ph-focus-inset block w-full bg-transparent pt-[8px] text-left text-smallest leading-[16px] text-[var(--ph-ink-3)]"
           >
             {budgetCount(lines.length)} ›
           </button>

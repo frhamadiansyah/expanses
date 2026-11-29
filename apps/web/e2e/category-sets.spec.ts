@@ -46,7 +46,7 @@ test('a set of your own can be made, added to, and drawn on by an event', async 
   await page.goto('/categories');
   await page.getByRole('link', { name: /^Sets/ }).click();
   answerPrompts(page, ['Wedding', 'Catering', 'Venue']);
-  await page.getByRole('button', { name: 'Add set' }).click();
+  await page.getByRole('button', { name: 'Add set' }).first().click();
   await expect(page.getByTestId('set-Wedding')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add a category to Wedding' }).click();

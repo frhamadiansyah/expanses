@@ -72,7 +72,7 @@ function Column({
   return (
     <div>
       {header && <PanelHeader title={title} />}
-      {people.length === 0 && <p className="px-[4px] pb-[18px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">{emptyText}</p>}
+      {people.length === 0 && <p className="px-[4px] pb-[18px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">{emptyText}</p>}
       {people.length > 0 && (
         <PeopleRows
           people={people}
@@ -102,7 +102,7 @@ function PeopleRows({ people, total }: { people: PersonDebtRow[]; total?: ReactN
         return (
           <InsetRow
             key={`${person.direction}-${person.personName}-${person.currency}`}
-            icon={<span className="text-[14px] leading-none font-semibold">{person.personName.trim().charAt(0).toUpperCase()}</span>}
+            icon={<span className="text-subheadline leading-none font-semibold">{person.personName.trim().charAt(0).toUpperCase()}</span>}
             iconColour={due ? DUE_COLOUR[due.tone] : undefined}
             title={person.personName}
             value={<Money minor={person.totalMinor} currency={person.currency} />}

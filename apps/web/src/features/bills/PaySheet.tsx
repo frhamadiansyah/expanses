@@ -213,7 +213,7 @@ export function PaySheet({
         </InsetGroup>
 
         {missing && (
-          <p role="alert" className="pb-3 text-center text-sm text-[var(--ph-alarm)]">
+          <p role="alert" className="pb-3 text-center text-subheadline text-[var(--ph-alarm)]">
             Enter what it came to
           </p>
         )}

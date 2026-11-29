@@ -47,7 +47,7 @@ export function ActionButtons({ actions }: { actions: RoundAction[] }) {
             >
               {action.glyph}
             </span>
-            <span className="text-[12.5px] leading-[16px] font-medium text-[var(--ph-ink-2)]">{action.label}</span>
+            <span className="text-footnote leading-[16px] font-medium text-[var(--ph-ink-2)]">{action.label}</span>
           </>
         );
         const shell = 'ph-focus flex min-w-0 flex-col items-center gap-[6px] rounded-xl py-[2px] text-center';

@@ -58,7 +58,7 @@ export function PaidWithSheet({ choices, value, onPick, onClose }: { choices: re
             onClick={() => pick(choice.value)}
           />
         ))}
-        {shown.length === 0 && <p className="px-4 py-3 text-sm text-[var(--ph-ink-3)]">Nothing matches.</p>}
+        {shown.length === 0 && <p className="px-4 py-3 text-subheadline text-[var(--ph-ink-3)]">Nothing matches.</p>}
       </InsetGroup>
     </Sheet>
   );

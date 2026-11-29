@@ -44,7 +44,7 @@ export function Notice({
     <span
       aria-hidden
       className={cx(
-        'flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-[16px] leading-none font-bold',
+        'flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-subheadline leading-none font-bold',
         look.amber ? 'bg-[#f5a623] text-[#1c1c1e]' : 'bg-[var(--ph-ink)] text-[var(--ph-surface)]',
       )}
     >
@@ -57,14 +57,14 @@ export function Notice({
         <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="flex min-h-[56px] min-w-0 flex-1 items-center gap-[10px] py-[11px] pr-1 pl-3 text-left">
           {icon}
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] leading-[20px] font-semibold text-[var(--ph-ink)]">{title}</span>
-            {line != null && <span className="block text-[13px] leading-[17px] text-[var(--ph-ink-2)]">{line}</span>}
+            <span className="block text-subheadline leading-[20px] font-semibold text-[var(--ph-ink)]">{title}</span>
+            {line != null && <span className="block text-footnote leading-[17px] text-[var(--ph-ink-2)]">{line}</span>}
           </span>
           {!onDismiss && <ChevronRight size={20} aria-hidden className="shrink-0 text-[var(--ph-ink-3)]" />}
         </button>
         {onDismiss && (
           <button type="button" aria-label="Dismiss" onClick={onDismiss} className="flex h-11 w-11 shrink-0 items-center justify-center">
-            <span aria-hidden className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--ph-fill)] text-[15px] text-[var(--ph-ink-2)]">
+            <span aria-hidden className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--ph-fill)] text-subheadline text-[var(--ph-ink-2)]">
               ✕
             </span>
           </button>

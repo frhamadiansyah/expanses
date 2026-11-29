@@ -186,7 +186,7 @@ export function PhotosSheet({
                   aria-label={`Remove photo ${i + 1}`}
                   disabled={busy}
                   onClick={() => void drop(row)}
-                  className="ph-focus absolute top-1 right-1 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ph-scrim)] text-xs text-[var(--ph-selected)]"
+                  className="ph-focus absolute top-1 right-1 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ph-scrim)] text-footnote text-[var(--ph-selected)]"
                 >
                   ✕
                 </button>
@@ -257,7 +257,7 @@ export function PhotosSheet({
           }}
         />
 
-        <p className="px-1 text-[12px] leading-4 text-[var(--ph-ink-3)]">Photos stay on this device with the transaction and go into backups. Tap one to see it full size.</p>
+        <p className="px-1 text-footnote leading-4 text-[var(--ph-ink-3)]">Photos stay on this device with the transaction and go into backups. Tap one to see it full size.</p>
         <ErrorBox error={error} />
       </div>
 
@@ -266,7 +266,7 @@ export function PhotosSheet({
           {urls[viewing.fileName] ? (
             <img src={urls[viewing.fileName]} alt="Receipt photo" className="mx-auto max-h-[70dvh] w-auto rounded-xl" />
           ) : (
-            <p className="text-sm text-slate-500">That picture is not on this device.</p>
+            <p className="text-subheadline text-slate-500">That picture is not on this device.</p>
           )}
         </Sheet>
       )}

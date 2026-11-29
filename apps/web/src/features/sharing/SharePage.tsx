@@ -84,7 +84,7 @@ export function DiscardSheet({ book, onClose }: { book: BookRow; onClose: () => 
       }}
     >
       <ErrorBox error={error} />
-      <p className="text-[15px] leading-[20px]">{discardConfirm(book.name, joined)}</p>
+      <p className="text-subheadline leading-[20px]">{discardConfirm(book.name, joined)}</p>
     </Sheet>
   );
 }
@@ -100,7 +100,7 @@ function ShareForm({ book, refetch, onLostShare }: { book: BookRow; refetch: () 
   const refusal = book.baseCurrency !== ws.baseCurrency ? currencyRefusal(book.baseCurrency, ws.baseCurrency) : null;
   if (refusal) {
     return (
-      <p data-testid="share-refusal" className="px-[13px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+      <p data-testid="share-refusal" className="px-[13px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
         {refusal}
       </p>
     );
@@ -141,8 +141,8 @@ function ShareForm({ book, refetch, onLostShare }: { book: BookRow; refetch: () 
         </InsetGroup>
       ) : (
         <>
-          <p data-testid="share-step" className="mb-[6px] text-center text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">Step 1 of 3</p>
-          <p data-testid="share-lede" className="mb-[12px] px-[4px] text-[13px] leading-[18px] text-[var(--ph-ink-2)]">{SETUP_LEDE(book.name)}</p>
+          <p data-testid="share-step" className="mb-[6px] text-center text-footnote leading-[16px] text-[var(--ph-ink-3)]">Step 1 of 3</p>
+          <p data-testid="share-lede" className="mb-[12px] px-[4px] text-footnote leading-[18px] text-[var(--ph-ink-2)]">{SETUP_LEDE(book.name)}</p>
           <InsetGroup wide>
             <TextRow
               label="Name shown"
@@ -235,7 +235,7 @@ function Shared({ book, detail, sheetOpen }: { book: BookRow; detail: SharingDet
 
       {showInvite && invite ? (
         <>
-          {!someoneJoined ? <p data-testid="share-step" className="mb-[6px] text-center text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">Step 2 of 3</p> : null}
+          {!someoneJoined ? <p data-testid="share-step" className="mb-[6px] text-center text-footnote leading-[16px] text-[var(--ph-ink-3)]">Step 2 of 3</p> : null}
           <InviteCard invite={invite} bookName={book.name} inviterName={me?.name ?? ''} header="Invite" />
         </>
       ) : null}
@@ -296,7 +296,7 @@ function Shared({ book, detail, sheetOpen }: { book: BookRow; detail: SharingDet
 
       {confirming?.kind === 'leave' ? (
         <Sheet title="Leave this workspace?" onClose={() => setConfirming(null)} confirm={{ label: 'Leave', disabled: busy, run: () => void leave() }}>
-          <p className="text-[15px] leading-[20px]">{leaveConfirm(book.name)}</p>
+          <p className="text-subheadline leading-[20px]">{leaveConfirm(book.name)}</p>
         </Sheet>
       ) : null}
       {confirming?.kind === 'stop' ? (
@@ -316,7 +316,7 @@ function Shared({ book, detail, sheetOpen }: { book: BookRow; detail: SharingDet
             },
           }}
         >
-          <p className="text-[15px] leading-[20px]">{stopConfirm(book.name)}</p>
+          <p className="text-subheadline leading-[20px]">{stopConfirm(book.name)}</p>
         </Sheet>
       ) : null}
     </div>
@@ -326,7 +326,7 @@ function Shared({ book, detail, sheetOpen }: { book: BookRow; detail: SharingDet
 /** The red count iOS Settings draws beside a row that needs something: how many things are listed under To fix. */
 export function CountBadge({ count }: { count: number }) {
   return (
-    <span data-testid="sync-count" className="inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-[var(--ph-alarm)] px-[6px] text-[12px] leading-none font-semibold text-white">
+    <span data-testid="sync-count" className="inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-[var(--ph-alarm)] px-[6px] text-footnote leading-none font-semibold text-white">
       {count}
     </span>
   );

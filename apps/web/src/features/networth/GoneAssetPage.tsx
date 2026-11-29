@@ -82,7 +82,7 @@ export function GoneAssetPage({ accountId, pending, error: loadError }: { accoun
           <div data-testid="sold-word" className="text-[34px] leading-[40px] font-semibold text-[var(--ph-ink)]">
             Sold
           </div>
-          <p data-testid="sold-line" className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
+          <p data-testid="sold-line" className="text-footnote leading-[17px] text-[var(--ph-ink-3)]">
             {[dayLabel(sold.soldOn), money(sold.soldForMinor), into ? `into ${into}` : null].filter(Boolean).join(' · ')}
           </p>
         </Panel>
@@ -121,7 +121,7 @@ export function GoneAssetPage({ accountId, pending, error: loadError }: { accoun
         <div data-testid="archived-word" className="text-[34px] leading-[40px] font-semibold text-[var(--ph-ink)]">
           Archived
         </div>
-        {row.figureMinor !== null && <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Last value {money(row.figureMinor)}</p>}
+        {row.figureMinor !== null && <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]">Last value {money(row.figureMinor)}</p>}
       </Panel>
       <InsetGroup>
         <ReadOnlyRow label="Type" value={kindLabel} />

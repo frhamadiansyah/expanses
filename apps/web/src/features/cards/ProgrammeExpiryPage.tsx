@@ -49,7 +49,7 @@ export function ProgrammeExpiryPage() {
     }
   }, [programme, policy]);
   if (data.isSuccess && data.data === null) return <Empty>Programme not found.</Empty>;
-  if (!data.data || !programme || policy === null) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!data.data || !programme || policy === null) return <p className="text-subheadline text-slate-500">Loading…</p>;
   const { expiry } = data.data;
   const unit = programme.unit;
 

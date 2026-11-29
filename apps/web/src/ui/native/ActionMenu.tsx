@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { useEscape } from '../../app/use-escape';
 import { cx } from '../index';
 
-const OPTION = 'flex min-h-[52px] w-full items-center justify-center border-t border-[var(--ph-track)] px-3 text-[17px] first:border-t-0';
+const OPTION = 'flex min-h-[52px] w-full items-center justify-center border-t border-[var(--ph-track)] px-3 text-body first:border-t-0';
 
 export interface MenuChoice {
   key: string;
@@ -18,7 +18,20 @@ export interface MenuChoice {
  * backdrop that closes it too (the way Add workspace's sheet is drawn). A choice closes the menu before it runs.
  * `label` names it for a screen reader only.
  */
-export function ActionMenu({ label, choices, onClose, testId = 'action-menu' }: { label: string; choices: readonly MenuChoice[]; onClose: () => void; testId?: string }) {
+export function ActionMenu({
+  label,
+  choices,
+  onClose,
+  testId = 'action-menu',
+  cancelLabel = 'Cancel',
+}: {
+  label: string;
+  choices: readonly MenuChoice[];
+  onClose: () => void;
+  testId?: string;
+  /** The word on the separate bold button that closes the menu without choosing: Cancel, or Keep editing over a sheet. */
+  cancelLabel?: string;
+}) {
   useEscape(onClose);
   return createPortal(
     <div
@@ -45,8 +58,8 @@ export function ActionMenu({ label, choices, onClose, testId = 'action-menu' }: 
             </button>
           ))}
         </div>
-        <button type="button" onClick={onClose} className="flex min-h-[52px] w-full items-center justify-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-[17px] font-semibold text-[var(--ph-tint)] shadow-xl">
-          Cancel
+        <button type="button" onClick={onClose} className="flex min-h-[52px] w-full items-center justify-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-body font-semibold text-[var(--ph-tint)] shadow-xl">
+          {cancelLabel}
         </button>
       </div>
     </div>,

@@ -36,7 +36,7 @@ function MccRow({ name, code, about, onChange, position }: GroupChild & { name: 
       {position?.separator && <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: ROW_PAD_X, right: ROW_PAD_X }} />}
       <div className="flex items-center gap-3" style={{ minHeight: TAP, padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` }}>
         <span className="flex min-w-0 flex-1 items-center gap-[6px]">
-          <span className="min-w-0 truncate text-[15px] leading-[20px] text-[var(--ph-ink)]">Merchant category code</span>
+          <span className="min-w-0 truncate text-subheadline leading-[20px] text-[var(--ph-ink)]">Merchant category code</span>
           {about && (
             <button
               type="button"
@@ -53,13 +53,13 @@ function MccRow({ name, code, about, onChange, position }: GroupChild & { name: 
           type="button"
           aria-label={`Merchant category code for ${name}`}
           onClick={onChange}
-          className="ph-focus flex shrink-0 items-center gap-[6px] text-[16px] leading-[20px] text-[var(--ph-ink-2)] md:text-[15px]"
+          className="ph-focus flex shrink-0 items-center gap-[6px] text-subheadline leading-[20px] text-[var(--ph-ink-2)] md:text-subheadline"
         >
           <span className="tabular">{code ?? 'None'}</span>
-          <span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)]">{'›'}</span>
+          <span aria-hidden className="text-body leading-none text-[var(--ph-chevron)]">{'›'}</span>
         </button>
       </div>
-      {about && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{about}</p>}
+      {about && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{about}</p>}
     </div>
   );
 }
@@ -160,9 +160,9 @@ export function CategoryPage() {
 
       <section className="flex flex-col items-center gap-1 pb-[18px] text-center md:max-w-2xl" data-testid="category-hero">
         <CategoryIcon categoryId={c.id} accounts={all} size="lg" />
-        <h2 className="mt-2 text-[22px] leading-[28px] font-semibold tracking-tight text-[var(--ph-ink)]">{c.name}</h2>
-        {parent && <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]">in {parent.name}</p>}
-        {set && <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]">in the {set.name} set</p>}
+        <h2 className="mt-2 text-title text-[var(--ph-ink)]">{c.name}</h2>
+        {parent && <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]">in {parent.name}</p>}
+        {set && <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]">in the {set.name} set</p>}
       </section>
 
       <InsetGroup>

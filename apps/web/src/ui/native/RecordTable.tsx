@@ -121,7 +121,7 @@ export function RecordTable<T>({
     <section className={cx('w-full', className)} style={{ marginBottom: 18 }}>
       {header && (
         <div className="px-[4px] pb-[6px]">
-          <h2 className="text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{header}</h2>
+          <h2 className="text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{header}</h2>
         </div>
       )}
       {/*
@@ -129,7 +129,7 @@ export function RecordTable<T>({
        * rule grants a table, a diagram or a block of code exactly this, and grants it to nothing else.
        */}
       <div className="overflow-x-auto bg-[var(--ph-surface)]" style={{ borderRadius: 11 }}>
-        <table className={cx('border-collapse text-[14px]', plan.scrolls ? 'w-max min-w-full' : 'w-full')}>
+        <table className={cx('border-collapse text-subheadline', plan.scrolls ? 'w-max min-w-full' : 'w-full')}>
           <thead>
             <tr>
               {columns.map((column) => (
@@ -137,7 +137,7 @@ export function RecordTable<T>({
                   key={column.key}
                   scope="col"
                   className={cx(
-                    'border-b-[0.5px] border-[var(--ph-hair)] px-[13px] py-[10px] text-[11.5px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase',
+                    'border-b-[0.5px] border-[var(--ph-hair)] px-[13px] py-[10px] text-caption font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase',
                     column.numeric ? 'text-right' : 'text-left',
                     plan.scrolls && 'whitespace-nowrap',
                   )}

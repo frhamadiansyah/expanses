@@ -81,7 +81,7 @@ export function ProgrammePage() {
   });
 
   if (data.isSuccess && data.data === null) return <Empty>Programme not found.</Empty>;
-  if (!data.data) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (!data.data) return <p className="text-subheadline text-slate-500">Loading…</p>;
   const { programme, earners, options, valuePerPoint, balance, history, partners, others, digits, tier } = data.data;
   const unit = programme.unit;
   const note = expiryNote(balance);
@@ -134,9 +134,9 @@ export function ProgrammePage() {
 
       <Panel testId="programme-hero" className="space-y-[6px]">
         <div className="flex items-center gap-[10px]">
-          <p className="flex-1 text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
+          <p className="flex-1 text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Balance</p>
           {note && (
-            <span data-testid="programme-expiry" className="rounded-full bg-[var(--ph-warn-panel)] px-[8px] py-[2px] text-[12px] leading-[16px] font-semibold text-[var(--ph-warn-ink)]">
+            <span data-testid="programme-expiry" className="rounded-full bg-[var(--ph-warn-panel)] px-[8px] py-[2px] text-footnote leading-[16px] font-semibold text-[var(--ph-warn-ink)]">
               {note}
             </span>
           )}
@@ -144,7 +144,7 @@ export function ProgrammePage() {
         <p data-testid="programme-balance" className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]">
           {balanceText(balance.total, unit)}
         </p>
-        <p data-testid="programme-provenance" className="tabular text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+        <p data-testid="programme-provenance" className="tabular text-footnote leading-[18px] text-[var(--ph-ink-3)]">
           {worth ? `≈ ${formatMinor(worth.valueMinor, worth.currency)} · ` : ''}
           {formatPoints(balance.postedTotal)} posted · {formatPoints(balance.projectedTotal)} estimated
         </p>

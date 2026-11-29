@@ -7,7 +7,7 @@ const row = (page: Page, what: string) => page.getByTestId('transaction-row').fi
 
 async function eventWith(page: Page, name: string) {
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Starts on').fill(TODAY);
@@ -50,7 +50,7 @@ test('the history header is a bold Transactions title, and Paid with offers only
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Kopi Kenangan', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '38000' });
   const header = page.getByRole('heading', { name: 'Transactions', exact: true });
-  await expect(header).toHaveCSS('font-size', '20px');
+  await expect(header).toHaveCSS('font-size', '17px');
   await expect(header).toHaveCSS('font-weight', '700');
   await expect(header).toHaveCSS('text-transform', 'none');
 
@@ -64,7 +64,7 @@ test('the history header is a bold Transactions title, and Paid with offers only
 test('a trip running today has a row at the top of Cashflow that opens it; a far-future one has none', async ({ page }) => {
   await eventWith(page, 'Lombok trip');
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Next year');
   await page.getByLabel('Starts on').fill('2099-01-01');

@@ -33,7 +33,7 @@ test('by thumb: the category picker draws the Budget tree, and a tap still picks
   expect(parentIcon.x - parentBox.x).toBeCloseTo(13, 0);
   expect(parentIcon.width).toBeCloseTo(28, 0);
   expect(parentName.x - parentBox.x).toBeCloseTo(51, 0);
-  await expect(parent.getByText('Food & beverage', { exact: true })).toHaveCSS('font-size', '14px');
+  await expect(parent.getByText('Food & beverage', { exact: true })).toHaveCSS('font-size', '15px');
   await expect(parent.getByText('Food & beverage', { exact: true })).toHaveCSS('font-weight', '500');
   // The stem under the parent's icon.
   await expect(parent.locator('span.absolute.w-px')).toHaveCount(1);

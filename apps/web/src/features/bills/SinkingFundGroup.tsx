@@ -135,7 +135,7 @@ function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: ()
           />
         </InsetGroup>
         {short && (
-          <p className="rounded-lg bg-[var(--ph-alarm-panel)] px-3 py-2 text-sm text-[var(--ph-alarm-ink)]" role="alert" data-testid="extra-short">
+          <p className="rounded-lg bg-[var(--ph-alarm-panel)] px-3 py-2 text-subheadline text-[var(--ph-alarm-ink)]" role="alert" data-testid="extra-short">
             {short}
           </p>
         )}

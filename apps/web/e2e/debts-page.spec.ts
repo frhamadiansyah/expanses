@@ -88,7 +88,7 @@ test('Liabilities shows every kind of debt with the right figures, and the due s
 
 test('＋ on Debts opens the chooser that adds every kind of debt', async ({ page }) => {
   await page.goto('/net-worth/loans');
-  await page.getByRole('link', { name: 'Add a debt' }).click();
+  await page.getByRole('link', { name: 'Add a debt' }).first().click();
   await expect(page).toHaveURL(/\/debts\/new$/);
   // A loan with terms, a card, and money borrowed from someone: every kind of debt the app keeps.
   for (const kind of ['Home mortgage', 'Vehicle leasing', 'Credit card', 'Personal loan', 'Online loan or paylater', 'Affiliate debt', 'Other debts'])
