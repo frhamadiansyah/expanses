@@ -1,10 +1,11 @@
-import { type DividendMonth, formatMinor, isoDate, sumToBase } from '@expanses/core';
+import { type DividendMonth, eventColours, formatMinor, isoDate, sumToBase } from '@expanses/core';
 import { useId, useMemo, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
 import { useApp } from '../../app/context';
 import { Empty, ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, PushedTitle, ReadOnlyRow, SCREEN } from '../../ui/native';
 import { BalanceCard } from '../accounts/BalanceCard';
+import { useCategoryLook } from '../categories/palette-choice';
 import { ShareBar } from '../networth/ShareBar';
 import { usePeriodFlows } from '../networth/queries';
 import { IncomeBars } from './IncomeBars';
@@ -15,16 +16,15 @@ import { shiftDays, usePassiveIncome } from './passive-income';
 const BACK = { back: 'Assets', backTo: '/net-worth/assets' } as const;
 /** How many payers get a row of their own before the rest fold into "others". */
 const NAMED = 4;
-/** The strip's colours, one per named payer, then the rest. Tailwind's scale is the kit's palette. */
-const SWATCH = ['bg-sky-500', 'bg-amber-500', 'bg-emerald-500', 'bg-violet-500'];
+/** The rest, folded into "others": grey, as a ring's smaller categories are. */
 const REST_SWATCH = 'bg-slate-300';
 
 const monthName = (month: number) => new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 1)));
 const percent = (bps: number | null) =>
   bps === null ? '—' : `${new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bps / 100)}%`;
 
-function Swatch({ className }: { className: string }) {
-  return <span aria-hidden className={`block h-2.5 w-2.5 rounded-full ${className}`} />;
+function Swatch({ className, colour }: { className?: string; colour?: string }) {
+  return <span aria-hidden data-testid="payer-swatch" className={`block h-2.5 w-2.5 rounded-full ${className ?? ''}`} style={{ background: colour }} />;
 }
 
 /**
@@ -78,6 +78,8 @@ export function IncomePage() {
   const flows = usePeriodFlows({ from: shiftDays(today, -364), to: today });
   const [all, setAll] = useState(false);
   const [months, setMonths] = useState(false);
+  // Who pays it: the events rule's colours, in order (owner, 28 Nov 2026, 2d); the rest stays grey.
+  const payerColours = eventColours(useCategoryLook(), NAMED);
 
   /*
    * Received this year: the history's estimate, reconciled with what was recorded as paid on each holding since
@@ -157,7 +159,7 @@ export function IncomePage() {
                 <ShareBar
                   totalMinor={view.yearMinor}
                   segments={[
-                    ...view.payers.slice(0, NAMED).map((p, i) => ({ key: p.securityId, label: p.title, minor: p.yearMinor, className: SWATCH[i]! })),
+                    ...view.payers.slice(0, NAMED).map((p, i) => ({ key: p.securityId, label: p.title, minor: p.yearMinor, colour: payerColours[i]! })),
                     ...(restMinor > 0 ? [{ key: 'rest', label: 'Others', minor: restMinor, className: REST_SWATCH }] : []),
                   ]}
                 />
@@ -166,7 +168,7 @@ export function IncomePage() {
                 <InsetRow
                   key={p.securityId}
                   testId="dividend-payer"
-                  icon={<Swatch className={SWATCH[i] ?? REST_SWATCH} />}
+                  icon={i < NAMED ? <Swatch colour={payerColours[i]!} /> : <Swatch className={REST_SWATCH} />}
                   title={p.title}
                   subtitle={`${p.percent}%`}
                   value={formatMinor(p.yearMinor, base)}

@@ -87,7 +87,7 @@ function Column({
  * The colour of a person's initial says how soon they are due, in the kit's own inks: red when a loan is overdue,
  * orange when one is due soon. No date, or one far off, leaves the circle grey like every other row's.
  */
-const DUE_COLOUR = { late: 'var(--ph-alarm)', soon: 'var(--ph-warn)', later: undefined } as const;
+const DUE_COLOUR = { late: 'var(--mean-bad)', soon: 'var(--mean-warn)', later: undefined } as const;
 
 /**
  * One row per person: their initial, coloured by their most urgent due date, their name, and what they owe in all. Nothing to press but the row itself — repaying, forgiving and changing a loan are on the

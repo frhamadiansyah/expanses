@@ -200,9 +200,9 @@ export function sublineOf(bill: MonthlyBill, accountName: string, today: string,
 export const PILL_CLASS: Record<BillTone, string> = {
   grey: 'bg-[var(--ph-fill)] text-[var(--ph-ink-3)]',
   blue: 'bg-[var(--ph-info-panel)] text-[var(--ph-info-ink)]',
-  amber: 'bg-[var(--ph-warn-panel)] text-[var(--ph-warn-ink)]',
-  red: 'bg-[var(--ph-alarm-panel)] text-[var(--ph-alarm-ink)]',
-  green: 'bg-[var(--ph-up-panel)] text-[var(--ph-up-ink)]',
+  amber: 'bg-[var(--ph-warn-tone-panel)] text-[var(--ph-warn-tone-ink)]',
+  red: 'bg-[var(--ph-alarm-tone-panel)] text-[var(--ph-alarm-tone-ink)]',
+  green: 'bg-[var(--ph-up-tone-panel)] text-[var(--ph-up-tone-ink)]',
 };
 
 export function pillOf(bill: Pick<MonthlyBill, 'state' | 'days' | 'window' | 'paidOn'>): { text: string; className: string } {

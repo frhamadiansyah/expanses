@@ -1063,7 +1063,7 @@ export function TransactionsPage() {
             <DraftSubtitle row={row} />
           </div>
         </div>
-        <div className={cx('tabular text-sm font-semibold whitespace-nowrap', row.type === 'income' ? 'text-emerald-700' : 'text-red-700')}>
+        <div className={cx('tabular text-sm font-semibold whitespace-nowrap', row.type === 'income' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}>
           {row.amountMinor > 0 ? formatMinor(row.amountMinor, row.currency) : '—'}
         </div>
       </li>
@@ -1778,7 +1778,7 @@ export function TransactionsPage() {
                         </span>
                         <span className="text-right">
                           {/* Less than nothing is money back on the whole: green, as money in. */}
-                          <Money minor={group.totalMinor} currency={listCurrency} className={cx('block text-sm font-semibold', group.totalMinor < 0 && 'text-emerald-700')} />
+                          <Money minor={group.totalMinor} currency={listCurrency} className={cx('block text-sm font-semibold', group.totalMinor < 0 && 'text-[var(--ph-up-tone)]')} />
                           {whole > 0 && group.totalMinor !== 0 && (
                             <span className="block text-xs text-slate-500">{Math.round((group.totalMinor / whole) * 100)}%</span>
                           )}

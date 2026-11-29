@@ -23,7 +23,7 @@ export function SetAsidePanel({ accountId }: { accountId: string }) {
   const segments = [
     ...view.goals.map((goal, index) => ({ key: goal.goalId, label: goal.name, minor: goal.coveredMinor, className: GOAL_COLOURS[index % GOAL_COLOURS.length]! })),
     ...view.funds.filter((fund) => fund.coveredMinor > 0).map((fund) => ({ key: `fund-${fund.key}`, label: fund.name, minor: fund.coveredMinor, className: 'bg-amber-500' })),
-    ...(view.shortMinor > 0 ? [{ key: 'short', label: 'Short', minor: view.shortMinor, className: 'bg-rose-500' }] : []),
+    ...(view.shortMinor > 0 ? [{ key: 'short', label: 'Short', minor: view.shortMinor, colour: 'var(--mean-bad)' }] : []),
   ];
   const total = Math.max(view.balanceMinor, view.setAsideMinor);
   return (

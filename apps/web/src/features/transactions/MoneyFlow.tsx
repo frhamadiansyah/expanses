@@ -6,10 +6,10 @@ import type { FlowNode, OverviewFlow } from './money-flow';
 
 /*
  * The flow's colours, one per bar (owner, 26 Nov 2026): tokens in `ui/native/tokens.css`, each lifted for the dark.
- * Sources take theirs in order, the salary first. A category's bar is the category's own colour (owner, 28 Nov 2026) —
- * its mark's, the one its icon, its ring slice and its Budget box are drawn in — so it is the same everywhere.
+ * A category's bar is the category's own colour (owner, 28 Nov 2026) — its mark's, the one its icon, its ring slice and
+ * its Budget box are drawn in — so it is the same everywhere; an income source's too (owner, 28 Nov 2026, Bd), so
+ * Salary is one colour on the income ring and here, and Investment income the passive income colour on both.
  */
-const SOURCE_COLOURS = ['--flow-src-1', '--flow-src-2', '--flow-src-3', '--flow-src-4', '--flow-src-5'].map((name) => `var(${name})`);
 const PART_COLOURS: Record<SplitKey, string> = { essential: 'var(--flow-essential)', lifestyle: 'var(--flow-lifestyle)', debtsSavings: 'var(--flow-debts)' };
 const KIND_COLOURS: Partial<Record<FlowNode['kind'], string>> = {
   over: 'var(--flow-over)',
@@ -21,24 +21,22 @@ const KIND_COLOURS: Partial<Record<FlowNode['kind'], string>> = {
 };
 
 /**
- * Each bar's colour, by key. `colourOf` is a category's mark colour (`useCategoryMarkColour`); a category bar without an
- * id of its own — a category set, drawn as one — is grey, as the ring draws a set, and so is Others.
+ * Each bar's colour, by key. `colourOf` is a category's mark colour (`useCategoryMarkColour`), for a source and a
+ * spending category alike; a bar without an id of its own — a category set, drawn as one, or Other income — is grey,
+ * as the ring draws a set, and so is Others.
  */
 export function flowBarColours(nodes: Iterable<FlowNode>, colourOf: (categoryId: string) => string): Map<string, string> {
   const colours = new Map<string, string>();
-  let sourceIndex = 0;
   for (const node of nodes) {
     colours.set(
       node.key,
-      node.kind === 'source'
-        ? SOURCE_COLOURS[sourceIndex++ % SOURCE_COLOURS.length]!
+      node.kind === 'source' || node.kind === 'category'
+        ? node.categoryId
+          ? colourOf(node.categoryId)
+          : 'var(--flow-others)'
         : node.kind === 'part'
           ? PART_COLOURS[node.part ?? 'essential']
-          : node.kind === 'category'
-            ? node.categoryId
-              ? colourOf(node.categoryId)
-              : 'var(--flow-others)'
-            : (KIND_COLOURS[node.kind] ?? 'var(--flow-others)'),
+          : (KIND_COLOURS[node.kind] ?? 'var(--flow-others)'),
     );
   }
   return colours;

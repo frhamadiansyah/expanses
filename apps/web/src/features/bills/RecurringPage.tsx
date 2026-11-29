@@ -32,14 +32,14 @@ import { type ToastIcon, UndoToast } from '../../ui/UndoToast';
 const PAGE_KEY = 'recurring-page';
 
 /** The bar's three parts in the kit's own tones: late in alarm, soon in warning, the rest a quiet grey. */
-const PART_COLOUR: Record<BillSummary['parts'][number]['key'], string> = { overdue: 'var(--ph-alarm)', dueSoon: 'var(--ph-warn)' };
+const PART_COLOUR: Record<BillSummary['parts'][number]['key'], string> = { overdue: 'var(--mean-bad)', dueSoon: 'var(--mean-warn)' };
 /** The key's lines, in this order whatever the month holds. */
 const LEGEND_PARTS: { key: BillSummary['parts'][number]['key']; label: string }[] = [
   { key: 'overdue', label: 'Overdue' },
   { key: 'dueSoon', label: 'Due soon' },
 ];
 /** What is already paid, in the green of money settled. */
-const PAID_COLOUR = 'var(--ph-up)';
+const PAID_COLOUR = 'var(--mean-good)';
 
 /**
  * The month's figure, in the box it is made of: what is still to pay, a bar dividing it into late and soon,

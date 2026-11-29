@@ -90,7 +90,7 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
   await page.getByRole('button', { name: 'Against budget' }).click();
   await page.getByTestId('see-categories').click();
   const row = page.getByTestId('report-row').filter({ hasText: 'Transportation' });
-  await expect(row).toContainText(/Rp\s?200\.000 over/);
+  await expect(row).toContainText(/−Rp\s?200\.000/);
   expect(await fillOf(row.getByTestId('cap-bar'))).toBe(transport);
   expect(await fillOf(page.getByTestId('report-row').filter({ hasText: 'Household' }).getByTestId('cap-bar'))).toBe(household);
 });

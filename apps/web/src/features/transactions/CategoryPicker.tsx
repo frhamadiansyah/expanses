@@ -11,6 +11,7 @@ import { NESTED_ICON, nestedPad, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, TAP } from '
 import { CategoryIcon, ICONS, MarkChip } from '../categories/CategoryIcon';
 import { categoryGroups, offeredCategories, setCategoriesElsewhere } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
+import { useEventColourOf } from '../events/event-colours';
 import { useCategoryBooks, useCategoryWorkspaces } from '../workspaces/queries';
 import { RowGlyph } from './FormRow';
 import { useNewCategoryForm } from './NewCategorySheet';
@@ -58,9 +59,13 @@ export interface EventCategoryChoice {
   archived: boolean;
 }
 
-/** The drawing an event category was given, from the same bundled set the tree's categories draw from. */
-export function EventCategoryGlyph({ icon, tone }: { icon: string | null; tone?: 'fill' | 'trip' }) {
+/**
+ * The drawing an event category was given, from the same bundled set the tree's categories draw from. With `colour` —
+ * the category's events-rule colour (`useEventColourOf`) — it is the tree's own tinted circle; without, the grey glyph.
+ */
+export function EventCategoryGlyph({ icon, tone, colour }: { icon: string | null; tone?: 'fill' | 'trip'; colour?: string }) {
   const Icon = (icon ? ICONS[icon] : undefined) ?? Tag;
+  if (colour) return <MarkChip Glyph={Icon} colour={colour} size="row" />;
   return (
     <RowGlyph tone={tone}>
       <Icon size={15} />
@@ -71,30 +76,27 @@ export function EventCategoryGlyph({ icon, tone }: { icon: string | null; tone?:
 /**
  * The picker in a shared event: one card of the event's categories, "No category" first — an expense may have none,
  * and is then filed under the event's own "Shared spending". No tabs (no event holds income), no New category and no
- * Manage categories: an event's categories are its people's, kept on the event, never a workspace's tree.
+ * Manage categories: an event's categories are its people's, kept on the event, never a workspace's tree. Its rows are
+ * the tree's (owner, 28 Nov 2026, 8b): each category's circle in its events-rule colour, the ring's, and its name in
+ * 14 px medium; an event's list has no sub-categories, so no tree lines.
  */
 function EventCategoryList({ categories, value, onPick }: { categories: readonly EventCategoryChoice[]; value: string; onPick: (categoryId: string) => void }) {
+  const colourOf = useEventColourOf(categories);
   // One already on the expense stays offered after it is archived, so the row never reads blank; nothing else archived.
   const offered = categories.filter((c) => !c.archived || c.categoryId === value);
-  const row = (categoryId: string, name: string, icon: string | null) => (
-    <button
-      key={categoryId || 'none'}
-      type="button"
-      aria-current={categoryId === value ? 'true' : undefined}
-      onClick={() => onPick(categoryId)}
-      className="ph-focus-inset relative flex w-full items-center gap-3 pl-[14px] text-left active:bg-[var(--ph-fill)]"
-    >
-      <EventCategoryGlyph icon={icon} />
-      <span className="ph-row-body flex min-h-[46px] min-w-0 flex-1 items-center gap-2 pr-[14px]">
-        <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{name}</span>
-        {categoryId === value && <Check size={18} aria-hidden className="shrink-0 text-[var(--ph-tint)]" />}
-      </span>
-    </button>
-  );
   return (
-    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]">
-      {row('', 'No category', null)}
-      {offered.map((c) => row(c.categoryId, c.name, c.icon))}
+    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)]">
+      <PickerRow icon={<EventCategoryGlyph icon={null} />} name="No category" chosen={value === ''} separator={false} onClick={() => onPick('')} />
+      {offered.map((c) => (
+        <PickerRow
+          key={c.categoryId}
+          icon={<EventCategoryGlyph icon={c.icon} colour={colourOf(c.categoryId)} />}
+          name={c.name}
+          chosen={c.categoryId === value}
+          separator
+          onClick={() => onPick(c.categoryId)}
+        />
+      ))}
     </div>
   );
 }

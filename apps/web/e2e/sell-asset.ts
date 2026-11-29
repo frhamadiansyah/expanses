@@ -57,7 +57,7 @@ export async function sellLaptop(page: Page) {
   await expect(sheet.getByTestId('sell-total')).toContainText('Rp 19.500.000');
   // Against the original cost of 22.000.000, not the estimate of 14.000.000.
   await expect(sheet.getByTestId('sell-gain')).toContainText('−Rp 2.500.000');
-  await expect(sheet.getByTestId('sell-gain').locator('span').last()).toHaveCSS('color', await tokenColour(page, '--ph-alarm'));
+  await expect(sheet.getByTestId('sell-gain').locator('span').last()).toHaveCSS('color', await tokenColour(page, '--mean-bad'));
   await record.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }

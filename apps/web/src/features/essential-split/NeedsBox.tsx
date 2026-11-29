@@ -15,7 +15,7 @@ function Rows({ rows, currency, apart, label, onOpen }: GroupChild & { rows: rea
           <span key={row.key} className="block" data-testid={`needs-${row.key}`}>
             <span className="mb-[6px] flex items-baseline justify-between gap-3 text-[15px] leading-[20px]">
               <span className="text-[var(--ph-ink)]">{row.label}</span>
-              <span className={cx('tabular text-right text-[13px] leading-[18px]', row.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink-3)]')} data-testid={`needs-${row.key}-figure`}>
+              <span className={cx('tabular text-right text-[13px] leading-[18px]', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink-3)]')} data-testid={`needs-${row.key}-figure`}>
                 <Money minor={row.usedMinor} currency={currency} />
                 {row.plannedMinor !== null && (
                   <>

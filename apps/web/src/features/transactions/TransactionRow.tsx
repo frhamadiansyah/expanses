@@ -270,7 +270,7 @@ export function TransactionRow({
         </>
       }
       under={under}
-      amountClassName={cx(sign < 0 && 'text-red-700', sign > 0 && 'text-emerald-700', muted && 'text-slate-500')}
+      amountClassName={cx(sign < 0 && 'text-[var(--ph-alarm-tone)]', sign > 0 && 'text-[var(--ph-up-tone)]', muted && 'text-slate-500')}
       amount={amount ?? money}
       amountExtra={amountExtra ?? (row.leftOut || allOut ? <AmountExtra parts={amountExtraParts(row.tx ?? { originalCurrency: null, originalAmountMinor: null }, undefined, { ...row, view })} /> : null)}
       trailing={trailing}
@@ -481,8 +481,8 @@ export function AmountExtra({ parts }: { parts: readonly AmountExtraPart[] }) {
           key={`${part.tone}-${i}`}
           className={cx(
             part.tone === 'foreign' ? 'shrink-0 text-slate-500' : 'min-w-0 truncate',
-            part.tone === 'lost' && 'text-red-700',
-            part.tone === 'earned' && 'text-emerald-700',
+            part.tone === 'lost' && 'text-[var(--ph-alarm-tone)]',
+            part.tone === 'earned' && 'text-[var(--ph-up-tone)]',
           )}
         >
           {/* No-break spaces: at the start of a flex item a plain one is dropped, and the dot would touch the figure. */}

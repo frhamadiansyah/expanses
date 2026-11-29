@@ -5,10 +5,12 @@ import {
   categoryPalette,
   categoryVisual,
   DEFAULT_CATEGORIES,
+  eventColours,
   isCategoryPaletteId,
   liftForDark,
   PALETTE_KEY_ORDER,
   paletteColourFor,
+  PASSIVE_INCOME_KEY,
   UNKNOWN_VISUAL,
 } from '../src/index';
 
@@ -104,5 +106,68 @@ describe('Nusantara, blue first (owner, 28 Nov 2026, B2+)', () => {
     expect(at('#7fb3d5')).toBe('#7fb3d5');
     expect(at('#9fb0c8')).toBe('#9fb0c8');
     expect(at('#283f7a')).not.toBe('#283f7a');
+  });
+});
+
+describe('event colours', () => {
+  const look = (palette: (typeof CATEGORY_PALETTES)[number]['id'], dark = false) => ({ palette, dark });
+
+  it('takes the first ten colours that are not grey, reversed, less the trip and the bad colour', () => {
+    expect(eventColours(look('iphone'), 8)).toEqual(['#a2845e', '#ff5fa2', '#af52de', '#5856d6', '#007aff', '#32ade6', '#34c759', '#ff9500']);
+    // Soft: teal is its trip colour, so Hotel (second) takes lavender (1b).
+    expect(eventColours(look('soft'), 5)).toEqual(['#c04ac0', '#b07cf0', '#c98a5a', '#94a647', '#96c8f0']);
+    // Nusantara: maroon is its bad colour, so the biggest slice takes olive (2b).
+    expect(eventColours(look('nusantara'), 5)).toEqual(['#5f7a3a', '#6b4c8a', '#c0623b', '#2e8b72', '#d9a441']);
+  });
+
+  it('never hands out a grey, the trip colour or the bad colour, in any palette, light or dark', () => {
+    for (const palette of CATEGORY_PALETTES) {
+      for (const dark of [false, true]) {
+        const roles = dark ? palette.chart.dark : palette.chart.light;
+        const colours = dark ? palette.dark : palette.light;
+        const greys = palette.greys.map((hex) => colours[palette.light.indexOf(hex)]);
+        const handed = eventColours(look(palette.id, dark), 10);
+        for (const hex of handed) {
+          expect(greys).not.toContain(hex);
+          expect(hex).not.toBe(roles.trip);
+          expect(hex).not.toBe(roles.bad);
+          expect(colours).toContain(hex);
+        }
+      }
+    }
+  });
+
+  it('marks each palette’s greys, and reverses its first ten', () => {
+    expect(categoryPalette('iphone').greys).toEqual(['#8e8e93', '#5f6b7a']);
+    expect(categoryPalette('balanced').greys).toEqual(['#bab0ac', '#79706e']);
+    expect(categoryPalette('soft').greys).toEqual(['#9aa0a6']);
+    expect(categoryPalette('nusantara').greys).toEqual(['#7a7a7a']);
+    for (const palette of CATEGORY_PALETTES) {
+      const firstTen = palette.light.filter((hex) => !palette.greys.includes(hex)).slice(0, 10);
+      const handed = eventColours(look(palette.id), 10);
+      // In the reversed order: each comes from further up the palette than the one before it.
+      const places = handed.slice(0, firstTen.length - 2).map((hex) => firstTen.indexOf(hex));
+      expect(places.every((at, i) => i === 0 || at < places[i - 1]!)).toBe(true);
+    }
+  });
+
+  it('starts again from the first once a palette runs out, and draws the dark shade on a dark page', () => {
+    const all = eventColours(look('iphone'), 8);
+    expect(eventColours(look('iphone'), 10).slice(8)).toEqual(all.slice(0, 2));
+    expect(eventColours(look('iphone', true), 1)).toEqual([categoryPalette('iphone').dark[9]]);
+    expect(eventColours(look('iphone'), 0)).toEqual([]);
+  });
+});
+
+describe('Investment income', () => {
+  it('wears the palette’s passive income colour, light and dark; other income keeps the income colour', () => {
+    for (const palette of CATEGORY_PALETTES) {
+      expect(categoryVisual(PASSIVE_INCOME_KEY, PASSIVE_INCOME_KEY, { palette: palette.id, dark: false }).colour).toBe(palette.chart.light.income);
+      expect(categoryVisual(PASSIVE_INCOME_KEY, PASSIVE_INCOME_KEY, { palette: palette.id, dark: true }).colour).toBe(palette.chart.dark.income);
+      // A category of the owner's own under it is drawn in its colour too.
+      expect(categoryVisual(null, PASSIVE_INCOME_KEY, { palette: palette.id, dark: false }).colour).toBe(palette.chart.light.income);
+      expect(categoryVisual('income.salary', 'income.salary', { palette: palette.id, dark: false }).colour).toBe(CATEGORY_COLOURS.income);
+    }
+    expect(CATEGORY_COLOURS[PASSIVE_INCOME_KEY]).toBe(categoryPalette('iphone').chart.light.income);
   });
 });

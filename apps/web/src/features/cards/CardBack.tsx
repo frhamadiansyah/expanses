@@ -49,7 +49,7 @@ export function BackSlot({
           </span>
           <span className="flex items-baseline justify-between gap-2 text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
             {top.kind === 'challenge' && challengeNote ? (
-              <span className="truncate font-medium text-[var(--ph-up)]">{challengeNote}</span>
+              <span className="truncate font-medium text-[var(--ph-up-tone)]">{challengeNote}</span>
             ) : (
               <span className="tabular truncate">{standingText(top, currency)}</span>
             )}

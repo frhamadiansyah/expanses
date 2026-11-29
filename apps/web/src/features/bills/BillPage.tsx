@@ -283,7 +283,7 @@ export function BillPage({ billId }: { billId: string }) {
           </>
         ) : (
           <p className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
-            {hero.lead && <span className={hero.tone === 'alarm' ? 'text-[var(--ph-alarm)]' : hero.tone === 'warn' ? 'text-[var(--ph-warn)]' : undefined}>{hero.lead}</span>}
+            {hero.lead && <span className={hero.tone === 'alarm' ? 'text-[var(--ph-alarm-tone)]' : hero.tone === 'warn' ? 'text-[var(--ph-warn-tone)]' : undefined}>{hero.lead}</span>}
             {hero.lead && ' · '}
             {hero.rest}
           </p>
@@ -675,7 +675,7 @@ function PaidDateRow({
         position={position}
         testId="bill-date-paid"
         icon={<Check size={15} strokeWidth={2.5} aria-hidden />}
-        iconColour="var(--ph-up-ink)"
+        iconColour="var(--mean-good-ink)"
         title={weekdayDayMonth(row.paidOn!)}
         subtitle={['Paid', accountName, note].filter(Boolean).join(' · ')}
         value={<Money minor={row.paidMinor ?? 0} currency={row.paidCurrency ?? currency} />}

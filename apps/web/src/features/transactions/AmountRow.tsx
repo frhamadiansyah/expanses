@@ -362,7 +362,7 @@ export function AmountRow({
               onChange={(amount) => set({ amount })}
               onKeypad={partsTotal ? () => { setKeypad(null); partsTotal.open(); } : () => toggle('amount')}
               typing={keypad === 'amount'}
-              className={cx(fieldBase, refund && 'text-[var(--ph-up)]')}
+              className={cx(fieldBase, refund && 'text-[var(--ph-up-tone)]')}
               selectOnOpen={selectOnOpen}
               refund={refundable}
               disabled={locked || fixed}
@@ -385,7 +385,7 @@ export function AmountRow({
                   onChange={other.onChange}
                   onKeypad={() => toggle('charged')}
                   typing={keypad === 'charged'}
-                  className={cx(fieldBase, refund && 'text-[var(--ph-up)]')}
+                  className={cx(fieldBase, refund && 'text-[var(--ph-up-tone)]')}
                   placeholder={other.placeholder}
                   refund={!second && refund}
                   disabled={locked || fixed}

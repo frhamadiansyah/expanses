@@ -337,24 +337,24 @@ export function WalletPage() {
                   {/* Edge to edge, like its rows. */}
                   <div className="border-t-[0.5px] border-[var(--ph-hair)]" style={{ margin: `0 -${ROW_PAD_X}px`, padding: `0 ${ROW_PAD_X}px` }}>
                     <SpendRow
-                      colour="var(--ph-up)"
+                      colour="var(--mean-good)"
                       label="Spending money"
                       value={box.spendingMinor}
                       currency={ws.baseCurrency}
                       pressed={filtering === 'spending'}
-                      tint="var(--ph-up-panel)"
+                      tint="var(--mean-good-panel)"
                       dimmed={filtering !== null && filtering !== 'spending'}
                       onClick={() => setFilter((current) => toggleFilter(current, 'spending'))}
                       testId="wallet-spending-row"
                     />
                     <Hair />
                     <SpendRow
-                      colour="var(--ph-alarm)"
+                      colour="var(--mean-bad)"
                       label="Outstanding on cards"
                       value={-(box.cardsMinor ?? 0)}
                       currency={ws.baseCurrency}
                       pressed={filtering === 'cards'}
-                      tint="var(--ph-alarm-panel)"
+                      tint="var(--mean-bad-panel)"
                       dimmed={filtering !== null && filtering !== 'cards'}
                       onClick={() => setFilter((current) => toggleFilter(current, 'cards'))}
                       testId="wallet-cards-row"

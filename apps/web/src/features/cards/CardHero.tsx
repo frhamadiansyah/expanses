@@ -272,7 +272,7 @@ export function CardHero({
       <>
         <span data-testid="due-date">
           Due {shortDate(dueOn)} ·{' '}
-          <span className={cx(due.tone === 'late' && 'font-semibold text-[var(--ph-alarm)]', due.tone === 'soon' && 'font-semibold text-[var(--ph-warn)]')}>
+          <span className={cx(due.tone === 'late' && 'font-semibold text-[var(--ph-alarm-tone)]', due.tone === 'soon' && 'font-semibold text-[var(--ph-warn-tone)]')}>
             {due.text}
           </span>
         </span>
@@ -295,7 +295,7 @@ export function CardHero({
           <div className="mt-2 flex h-[7px] overflow-hidden rounded-full bg-[var(--ph-track)]" data-testid="limit-bar">
             <div
               className="h-full"
-              style={{ width: `${usage.barUsedPct}%`, background: (usage.usedPct ?? 0) >= 80 ? 'var(--ph-warn)' : 'var(--ph-up)' }}
+              style={{ width: `${usage.barUsedPct}%`, background: (usage.usedPct ?? 0) >= 80 ? 'var(--mean-warn)' : 'var(--mean-good)' }}
             />
             {usage.barHeldPct > 0 && (
               <div
@@ -341,7 +341,7 @@ export function CardHero({
         )}
         {usage.availableMinor !== null && limit !== null && (
           <div
-            className={cx('text-[12.5px] leading-[16px]', compact && 'mt-[6px]', usage.availableMinor < 0 ? 'font-medium text-[var(--ph-alarm)]' : 'text-[var(--ph-ink-3)]')}
+            className={cx('text-[12.5px] leading-[16px]', compact && 'mt-[6px]', usage.availableMinor < 0 ? 'font-medium text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-ink-3)]')}
             data-testid="card-available"
           >
             {/* On the back: "Rp 17.500.000 available · Rp 10.000.000 in instalments" while plans hold part of the limit. */}

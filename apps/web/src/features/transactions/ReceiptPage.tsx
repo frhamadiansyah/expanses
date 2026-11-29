@@ -397,7 +397,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
             {lines.map((line) => (
               <div key={line.label} className="flex justify-between gap-4 py-2 text-sm">
                 <span className="text-slate-500">{line.label}</span>
-                <span className={cx('tabular text-right', line.tone === 'points' && 'font-medium text-emerald-700')}>
+                <span className={cx('tabular text-right', line.tone === 'points' && 'font-medium text-[var(--ph-up-tone)]')}>
                   {line.detail ? (
                     <>
                       <span className="block">{line.value}</span>

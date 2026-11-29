@@ -1,4 +1,4 @@
-import { categoryPalette, DEFAULT_PALETTE_LOOK, PALETTE_KEY_ORDER, paletteColourFor, type PaletteLook } from './palettes';
+import { categoryPalette, chartRoles, DEFAULT_PALETTE_LOOK, PALETTE_KEY_ORDER, paletteColourFor, type PaletteLook } from './palettes';
 import { isUncategorisedKey } from './uncategorised';
 
 /**
@@ -21,6 +21,9 @@ const FIXED_COLOURS: Readonly<Record<string, string>> = {
   income: '#059669',
 };
 
+/** Investment income — dividends, interest, coupons — is passive income, so it wears the palette's passive income colour. */
+export const PASSIVE_INCOME_KEY = 'income.investment';
+
 /**
  * The default colour of each top-level category: the default palette's (iPhone colours, on a light page), with the
  * fixed ones. What a screen draws comes from `categoryVisual` with the device's chosen palette (`palettes.ts`).
@@ -28,6 +31,7 @@ const FIXED_COLOURS: Readonly<Record<string, string>> = {
 export const CATEGORY_COLOURS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(PALETTE_KEY_ORDER.map((key, index) => [key, categoryPalette('iphone').light[index]!])),
   ...FIXED_COLOURS,
+  [PASSIVE_INCOME_KEY]: chartRoles(DEFAULT_PALETTE_LOOK).income,
 };
 
 export const CATEGORY_ICONS: Readonly<Record<string, string>> = {
@@ -81,7 +85,7 @@ export const UNKNOWN_VISUAL = { icon: 'circle-help', colour: '#64748b' } as cons
 /**
  * The look of a category from its own key and its top-level parent's key.
  *
- * Income categories all share the income colour. A category without an icon of its own takes its
+ * Income categories all share the income colour, but Investment income, which is passive income's. A category without an icon of its own takes its
  * parent's, so one the owner added under Household still reads as Household. The colour is the chosen palette's
  * (`look`, iPhone colours on a light page when not given); `root` says which top-level category it is when that one has
  * no key — one the owner made — so it still takes a palette colour of its own, and whether it is an income one.
@@ -98,6 +102,8 @@ export function categoryVisual(
 }
 
 function topColour(top: string | null, look: PaletteLook, root?: { id: string | null; income?: boolean }): string {
+  // Owner, 28 Nov 2026 (Bd): one colour on the income ring, the money flow and the Passive income page alike.
+  if (top === PASSIVE_INCOME_KEY) return chartRoles(look).income;
   if (root?.income || top?.startsWith('income')) return FIXED_COLOURS.income!;
   if (top && FIXED_COLOURS[top]) return FIXED_COLOURS[top]!;
   if (top && isUncategorisedKey(top)) return UNKNOWN_VISUAL.colour;

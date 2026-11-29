@@ -206,7 +206,7 @@ export function TradesSection({ book, query = '' }: { book: TradeBook; query?: s
                             {label}
                           </span>
                         ))}
-                        {reinvested && <span className="ml-1.5 rounded bg-[var(--ph-up-panel)] px-1.5 text-[11px] font-semibold text-[var(--ph-up)]">Reinvested</span>}
+                        {reinvested && <span className="ml-1.5 rounded bg-[var(--ph-up-tone-panel)] px-1.5 text-[11px] font-semibold text-[var(--ph-up-tone)]">Reinvested</span>}
                       </span>
                       {sub && <span className="block truncate text-xs text-[var(--ph-ink-3)]">{sub}</span>}
                     </span>
@@ -214,7 +214,7 @@ export function TradesSection({ book, query = '' }: { book: TradeBook; query?: s
                       <span className="tabular shrink-0 text-right text-sm font-semibold whitespace-nowrap text-[var(--ph-ink)]">{unitsLine(trade)}</span>
                     ) : (
                       <span className="shrink-0 text-right whitespace-nowrap">
-                        <span className={cx('tabular block text-sm font-semibold', other ? 'text-[var(--ph-ink)]' : out ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-up)]')}>
+                        <span className={cx('tabular block text-sm font-semibold', other ? 'text-[var(--ph-ink)]' : out ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-up-tone)]')}>
                           {other ? (out ? '+' : '−') : out ? '−' : '+'}
                           {formatMinor(trade.grossMinor, currency)}
                         </span>

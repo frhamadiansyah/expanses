@@ -84,9 +84,13 @@
   /* A neutral ground for a control's chip or a highlighted row, and the ink on it. */
   --ph-tint-panel: #efeff2;
   --ph-tint-ink: #1c1c1e;
-  /* Event mode (2026-11-12): the trip's purple — the workspace button's dot, the Add form's chip, the menu's top row. */
-  --ph-trip: #5e5ce6;
-  --ph-trip-panel: #eeedfd;
+  /*
+   * Event mode (2026-11-12): the trip's colour — the workspace button's dot, the Add form's chip, the menu's top row, a
+   * row a shared event changed. The palette's trip colour (owner, 28 Nov 2026, Ac: one trip colour outside an event),
+   * the one the money flow draws an event in, on a pale wash of itself.
+   */
+  --ph-trip: var(--chart-trip);
+  --ph-trip-panel: color-mix(in srgb, var(--chart-trip) 14%, var(--ph-surface));
 
   /*
    * The floating tab bar's own fill: the surface, 80% opaque, so the page shows through the blur behind it. It is
@@ -186,6 +190,29 @@
   --mean-good-ink: var(--ph-up);
   --mean-warn-ink: var(--ph-warn);
   --mean-bad-ink: var(--ph-alarm);
+  /*
+   * What money means — paid, owed, late, ahead — outside the charts too (owner, 28 Nov 2026, R2): a pill or a circle
+   * on a pale wash of the meaning colour. A destructive action or an error keeps the kit's fixed red, `--ph-alarm`.
+   */
+  --mean-good-panel: color-mix(in srgb, var(--mean-good) 15%, var(--ph-surface));
+  --mean-warn-panel: color-mix(in srgb, var(--mean-warn) 15%, var(--ph-surface));
+  --mean-bad-panel: color-mix(in srgb, var(--mean-bad) 13%, var(--ph-surface));
+  --mean-good-ring: color-mix(in srgb, var(--mean-good) 25%, transparent);
+  /*
+   * The same meaning colours as class names reach for them: named after the kit's own (`--ph-up`, `--ph-warn`,
+   * `--ph-alarm`) so a utility class sorts where the fixed one did, and a class that beat another on the same element
+   * still does. Each is only the palette's: `--ph-alarm` itself stays the fixed red of a destructive action or an error.
+   */
+  --ph-up-tone: var(--mean-good);
+  --ph-up-tone-ink: var(--mean-good-ink);
+  --ph-up-tone-panel: var(--mean-good-panel);
+  --ph-up-tone-ring: var(--mean-good-ring);
+  --ph-warn-tone: var(--mean-warn);
+  --ph-warn-tone-ink: var(--mean-warn-ink);
+  --ph-warn-tone-panel: var(--mean-warn-panel);
+  --ph-alarm-tone: var(--mean-bad);
+  --ph-alarm-tone-ink: var(--mean-bad-ink);
+  --ph-alarm-tone-panel: var(--mean-bad-panel);
   /* Budget › Plan's Debt payments: a quiet grey whatever the palette. */
   --chart-debt-payments: #8e8e93;
 
@@ -256,8 +283,7 @@
     --ph-up-ink: #7ee79b;
     --ph-tint-panel: #2c2c2e;
     --ph-tint-ink: #ffffff;
-    --ph-trip: #7d7aff;
-    --ph-trip-panel: #24234a;
+    --ph-trip-panel: color-mix(in srgb, var(--chart-trip) 22%, var(--ph-surface));
 
     --ph-chrome: rgb(28 28 30 / 0.8);
     --ph-bar: rgb(18 18 20 / 0.5);
@@ -278,6 +304,10 @@
     --ph-bubble-alarm: #ff6961;
     --ph-bubble-shadow: 0 8px 24px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.12);
     --ph-up-ring: rgb(48 209 88 / 0.3);
+    --mean-good-panel: color-mix(in srgb, var(--mean-good) 24%, var(--ph-surface));
+    --mean-warn-panel: color-mix(in srgb, var(--mean-warn) 24%, var(--ph-surface));
+    --mean-bad-panel: color-mix(in srgb, var(--mean-bad) 24%, var(--ph-surface));
+    --mean-good-ring: color-mix(in srgb, var(--mean-good) 32%, transparent);
     --ph-day-ahead: #2c2c2e;
 
     /* The owner rings as iOS lifts the same hues for a dark ground. */

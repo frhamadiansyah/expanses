@@ -106,8 +106,8 @@ export function FundBar({ coveredMinor, shortMinor, targetMinor }: { coveredMino
   const { saved, missing } = fundBarParts(coveredMinor, shortMinor, targetMinor);
   return (
     <span aria-hidden className="mt-[4px] flex h-[4px] w-full overflow-hidden rounded-full bg-[var(--ph-track)]" data-testid="fund-bar">
-      <span className="block h-full" style={{ width: `${saved * 100}%`, background: 'var(--ph-up)' }} data-testid="fund-bar-saved" />
-      {missing > 0 && <span className="block h-full" style={{ width: `${missing * 100}%`, background: 'var(--ph-alarm)' }} data-testid="fund-bar-missing" />}
+      <span className="block h-full" style={{ width: `${saved * 100}%`, background: 'var(--mean-good)' }} data-testid="fund-bar-saved" />
+      {missing > 0 && <span className="block h-full" style={{ width: `${missing * 100}%`, background: 'var(--mean-bad)' }} data-testid="fund-bar-missing" />}
     </span>
   );
 }

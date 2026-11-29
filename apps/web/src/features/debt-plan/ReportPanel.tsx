@@ -48,7 +48,7 @@ function Bars({ bars, currency }: { bars: readonly MonthBar[]; currency: string 
         {bars.map((b) => (
           <div key={b.month} className="flex min-w-0 flex-1 items-end justify-center gap-[2px]" title={`${SHORT[Number(b.month.slice(5, 7)) - 1]}: due ${formatMinor(b.dueMinor, currency)}, paid ${formatMinor(b.paidMinor, currency)}`}>
             <span className="block w-full max-w-[22px] rounded-t-[4px] bg-[var(--ph-track)]" style={{ height: bar(b.dueMinor) }} />
-            <span className="block w-full max-w-[22px] rounded-t-[4px] bg-[var(--ph-up)]" style={{ height: bar(b.paidMinor) }} />
+            <span className="block w-full max-w-[22px] rounded-t-[4px] bg-[var(--ph-up-tone)]" style={{ height: bar(b.paidMinor) }} />
           </div>
         ))}
       </div>
@@ -65,7 +65,7 @@ function Bars({ bars, currency }: { bars: readonly MonthBar[]; currency: string 
           Due
         </span>
         <span className="flex items-center gap-[6px]">
-          <span aria-hidden className="block h-[10px] w-[10px] rounded-[2px] bg-[var(--ph-up)]" />
+          <span aria-hidden className="block h-[10px] w-[10px] rounded-[2px] bg-[var(--ph-up-tone)]" />
           Paid
         </span>
       </div>
@@ -75,7 +75,7 @@ function Bars({ bars, currency }: { bars: readonly MonthBar[]; currency: string 
 
 function MonthLine({ bar, currency, first }: { bar: MonthBar; currency: string; first: boolean }) {
   const tag = monthTag(bar);
-  const look = bar.late > 0 ? 'bg-[var(--ph-alarm-panel)] text-[var(--ph-alarm)]' : bar.allPaid ? 'bg-[var(--ph-up-panel)] text-[var(--ph-up-ink)]' : 'bg-[var(--ph-fill)] text-[var(--ph-ink-3)]';
+  const look = bar.late > 0 ? 'bg-[var(--ph-alarm-tone-panel)] text-[var(--ph-alarm-tone)]' : bar.allPaid ? 'bg-[var(--ph-up-tone-panel)] text-[var(--ph-up-tone-ink)]' : 'bg-[var(--ph-fill)] text-[var(--ph-ink-3)]';
   return (
     <li data-testid="report-month" className="relative">
       {!first && <Hair />}
@@ -124,7 +124,7 @@ export function ReportPanel({ period, onPeriod }: { period: ReportPeriod; onPeri
       {figures && (
         <InsetGroup>
           <InsetRow title="Borrowed" valueTone="ink" value={figure(figures.borrowedMinor, 'report-borrowed')} />
-          <InsetRow title="Repaid" valueTone="ink" value={figure(figures.repaidMinor, 'report-repaid', 'text-[var(--ph-up)]')} />
+          <InsetRow title="Repaid" valueTone="ink" value={figure(figures.repaidMinor, 'report-repaid', 'text-[var(--ph-up-tone)]')} />
           <InsetRow title="Left" valueTone="ink" value={figure(figures.leftMinor, 'report-left', 'font-bold text-[var(--ph-ink)]')} />
           <InsetRow title="Interest paid" valueTone="ink" value={figure(figures.interestMinor, 'report-interest')} />
         </InsetGroup>

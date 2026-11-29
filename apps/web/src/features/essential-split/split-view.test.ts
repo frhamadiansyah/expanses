@@ -115,7 +115,7 @@ describe('the Budget box', () => {
       ['Lifestyle', 6_000_000, 8_000_000, false],
       ['Debts & savings', 3_100_000, 5_000_000, false],
     ]);
-    expect(rows[0]!.colour).toBe('var(--ph-warn)');
+    expect(rows[0]!.colour).toBe('var(--mean-warn)');
     expect(rows[1]!.fill).toBe(75);
   });
 });

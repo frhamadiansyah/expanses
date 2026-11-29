@@ -61,7 +61,7 @@ function PlanLink() {
       activeProps={{ className: 'bg-[var(--ph-fill)] font-medium text-[var(--ph-ink)]' }}
     >
       Debt-free
-      {late > 0 && <span className="rounded-full bg-[var(--ph-alarm)] px-2 py-0.5 text-[11px] font-medium text-white">{lateNote(late)}</span>}
+      {late > 0 && <span className="rounded-full bg-[var(--ph-alarm-tone)] px-2 py-0.5 text-[11px] font-medium text-white">{lateNote(late)}</span>}
     </Link>
   );
 }

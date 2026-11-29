@@ -235,7 +235,7 @@ describe('what a receipt covers', () => {
  * The plan's vocabulary, which is the one thing separating this gauge from the Budget page's.
  *
  * The same `BudgetGauge` draws both, handed either `MONTH_WORDS` or `PLAN_WORDS`; a card that reverted to the
- * month's would say "Over budget by" and "3 budgets over" on a trip, with every figure still correct. So each word
+ * month's would say "Over budget by" or "Left to spend" on a trip, with every figure still correct. So each word
  * is pinned, and the whole set is checked to carry none of the month's — a budget is a monthly cap, a plan is a
  * list of things to buy, and "RAB" is nowhere in this app at all.
  */
@@ -245,8 +245,6 @@ describe('the words a plan is read in', () => {
     expect(PLAN_WORDS.over).toBe('Over the plan by');
     expect(PLAN_WORDS.set).toBe('Planned');
     expect(PLAN_WORDS.spent).toBe('Spent');
-    expect(PLAN_WORDS.overCount(1)).toBe('1 cost over');
-    expect(PLAN_WORDS.overCount(3)).toBe('3 costs over');
   });
 
   /*
