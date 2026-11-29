@@ -8,6 +8,7 @@ import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { cx, Empty, ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, type CornerAction, PushedTitle } from '../../ui/native';
 import { GROUP_RADIUS } from '../../ui/native/metrics';
+import { MINUS } from '../budget/budget-tree';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { buyTarget } from './buy-item';
 import { estimateLabel, itemFigure, itemPaidAgainst, itemSubtitle, planDonePercent, planInEvent, planStatus } from './plan-view';
@@ -88,7 +89,7 @@ function PlanItemRow({
             <span
               role="img"
               aria-label={against.arrow === 'under' ? 'Under the estimate' : 'Over the estimate'}
-              className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--ph-up)]' : 'text-[var(--ph-alarm)]')}
+              className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--mean-good)]' : 'text-[var(--mean-bad)]')}
             >
               <span aria-hidden>{against.arrow === 'under' ? '▼' : '▲'}</span>
             </span>
@@ -200,10 +201,12 @@ export function PlanHeroBody({
                   aria-label={status.kind === 'saved' ? `Saved ${status.amount} against the estimate` : `Over the estimate by ${status.amount}`}
                   className={cx(
                     'tabular text-xs leading-[15px] font-semibold whitespace-nowrap',
-                    status.kind === 'saved' ? 'text-[var(--ph-up)]' : 'text-[var(--ph-alarm)]',
+                    status.kind === 'saved' ? 'text-[var(--mean-good)]' : 'text-[var(--mean-bad)]',
                   )}
                 >
-                  <span aria-hidden>{status.kind === 'saved' ? '▼' : '▲'}</span> {status.amount} {status.kind === 'saved' ? 'saved' : 'over'}
+                  {/* The figure signed as the Budget page signs it, the triangle right after it, no word (owner, 28 Nov 2026, 6.3c). */}
+                  {status.kind === 'saved' ? '+' : MINUS}
+                  {status.amount} <span aria-hidden>{status.kind === 'saved' ? '▼' : '▲'}</span>
                 </div>
               )}
               <div data-testid="plan-to-go" className="tabular mt-px text-base leading-5 font-extrabold whitespace-nowrap text-[var(--ph-ink)]">

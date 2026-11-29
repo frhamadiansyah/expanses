@@ -1,4 +1,5 @@
 import { formatMinor } from '@expanses/core';
+import { leftFigure } from '../budget/budget-tree';
 import { daysLeft } from '../budget/budget-view';
 import type { BudgetProgress } from './budget-progress';
 
@@ -28,8 +29,6 @@ export interface GaugeWords {
   set: string;
   /** The middle figure's name. Spending under a cap is not always all the spending there is, and then it must say so. */
   spent: string;
-  /** How many lines went over, said in the gauge's own terms. */
-  overCount: (count: number) => string;
 }
 
 const MONTH_WORDS: GaugeWords = {
@@ -37,7 +36,6 @@ const MONTH_WORDS: GaugeWords = {
   over: 'Over budget by',
   set: 'Budgeted',
   spent: 'Spent',
-  overCount: (count) => `${count} ${count === 1 ? 'budget' : 'budgets'} over`,
 };
 
 /**
@@ -86,21 +84,22 @@ export function BudgetGauge({
 
   return (
     <div>
-      <svg viewBox={`0 0 ${size} ${height}`} className="mx-auto block w-full max-w-[300px]" role="img" aria-label={`${formatMinor(Math.abs(left), currency)} ${(left < 0 ? words.over : words.left).toLowerCase()}`}>
+      <svg
+        viewBox={`0 0 ${size} ${height}`}
+        className="mx-auto block w-full max-w-[300px]"
+        role="img"
+        aria-label={left < 0 ? `${words.over} ${formatMinor(-left, currency)}` : `${formatMinor(left, currency)} ${words.left.toLowerCase()}`}
+      >
         <path d={arc(centre, middle, radius, from, from + span)} stroke="#e8ecf1" strokeWidth={width} strokeLinecap="round" fill="none" />
         <path d={arc(centre, middle, radius, from, from + Math.max(0.02, used * span))} stroke={tone} strokeWidth={width} strokeLinecap="round" fill="none" />
         <circle cx={knobX} cy={knobY} r={7.5} fill="#ffffff" stroke={tone} strokeWidth={4} />
+        {/* Over reads as the Budget page reads it (owner, 28 Nov 2026, 6.2c): what is left, a "−" once past; the arc says the rest. */}
         <text x={centre} y={middle - 44} textAnchor="middle" className="fill-slate-500 text-[11.5px]">
-          {left < 0 ? words.over : words.left}
+          {words.left}
         </text>
         <text x={centre} y={middle - 16} textAnchor="middle" className="text-[25px] font-bold" fill={tone}>
-          {formatMinor(Math.abs(left), currency)}
+          {leftFigure(left, (minor) => formatMinor(minor, currency))}
         </text>
-        {progress.overCount > 0 && (
-          <text x={centre} y={middle} textAnchor="middle" className="text-[11px] font-semibold" fill="#b91c1c">
-            {words.overCount(progress.overCount)}
-          </text>
-        )}
       </svg>
       <div className="flex text-center">
         {[

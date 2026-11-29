@@ -54,7 +54,7 @@ function SharedPlanRow({ item, currency, onOpen }: { item: SharedPlanItem; curre
           <span
             role="img"
             aria-label={against.arrow === 'under' ? 'Under the estimate' : 'Over the estimate'}
-            className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--ph-up)]' : 'text-[var(--ph-alarm)]')}
+            className={cx('mr-[5px] text-[10px]', against.arrow === 'under' ? 'text-[var(--mean-good)]' : 'text-[var(--mean-bad)]')}
           >
             <span aria-hidden>{against.arrow === 'under' ? '▼' : '▲'}</span>
           </span>

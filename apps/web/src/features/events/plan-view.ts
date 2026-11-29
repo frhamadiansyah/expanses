@@ -16,7 +16,6 @@ export const PLAN_WORDS: GaugeWords = {
   over: 'Over the plan by',
   set: 'Planned',
   spent: 'Spent',
-  overCount: (count) => `${count} ${count === 1 ? 'cost' : 'costs'} over`,
 };
 
 /** How the difference on an item or a plan is coloured. Beside the words it tones, so the two cannot drift apart. */
