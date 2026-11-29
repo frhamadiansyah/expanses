@@ -80,13 +80,15 @@ test('a goal of two payments: Reserve, Tag, Use marks the first payment paid, an
   await expect(funding.getByTestId('set-aside-row')).toHaveCount(0);
   await shot(page, '3-funding-two-boxes');
 
-  // A reserved row opens the Reserve sheet on its own figure; ✕ puts back what was there.
+  // A reserved row opens the Reserve sheet on its own figure; ✕ asks first (something was typed), and Discard changes
+  // puts back what was there.
   await reserved.click();
   const reserve = page.getByRole('dialog', { name: 'Reserve', exact: true });
   const box = reserve.getByLabel('Tabungan Ziarah', { exact: true });
   await expect(box).toBeFocused();
   await box.fill('5000000');
   await reserve.getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('discard-changes').click();
   await expect(reserved).toContainText('3.000.000');
   // Done keeps a figure on the form; nothing is written until ✓.
   await funding.getByTestId('funding-reserve-row').click();
