@@ -35,7 +35,7 @@ test('a goal of two payments: Reserve, Tag, Use marks the first payment paid, an
 
   // The round buttons: Reserve, Tag, Use (something is reserved), Monthly.
   let card = await goalCard(page, 'Umrah 2028');
-  for (const name of ['Reserve', 'Tag', 'Use', 'Monthly']) await expect(card.getByRole('button', { name, exact: true })).toBeVisible();
+  for (const name of ['Reserve', 'Tag', 'Use', 'Monthly']) await expect(card.getByRole('button', { name, exact: true }).first()).toBeVisible();
   await expect(card.getByRole('button', { name: 'Tag a purchase', exact: true })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Set aside', exact: true })).toHaveCount(0);
   await shot(page, '1-goal-page-buttons');
@@ -168,4 +168,35 @@ test('with no Target row the Calculator is a row of its own: months of outgoings
   await shot(page, '3b-calculator-row-payments');
   await page.getByTestId('goal-calculator-row').click();
   await expect(page.getByTestId('goal-form')).toHaveCount(0);
+});
+
+test('a private goal’s Funded by ends with ＋ Reserve, as a shared goal’s own group does, and it opens the Reserve sheet', async ({ page }) => {
+  await openAccount(page, { subtype: 'savings', name: 'Tabungan Liburan', balance: '15000000' });
+  await page.goto('/goals');
+  await openGoalForm(page, 'Holiday');
+  await page.getByLabel('Name', { exact: true }).fill('Bali 2027');
+  await page.getByLabel(/Cost today/).first().fill('8000000');
+  await page.getByRole('button', { name: 'Save goal' }).last().click();
+  await expect(goalRow(page, 'Bali 2027')).toBeVisible();
+
+  // Nothing yet: the row still ends the list.
+  let card = await goalCard(page, 'Bali 2027');
+  let funding = card.getByTestId('goal-funding');
+  await expect(funding.getByTestId('goal-set-aside-row')).toHaveCount(1);
+  await expect(funding.getByTestId('goal-set-aside-row')).toHaveText(/Reserve/);
+
+  await setAside(page, 'Bali 2027', 'Tabungan Liburan', '2500000');
+  card = await goalCard(page, 'Bali 2027');
+  funding = card.getByTestId('goal-funding');
+  await expect(funding).toContainText('Tabungan Liburan');
+  // One ＋ Reserve, the last row, under the account.
+  const row = funding.getByTestId('goal-set-aside-row');
+  await expect(row).toHaveCount(1);
+  const [account, reserve] = [await funding.getByText('Tabungan Liburan').first().boundingBox(), await row.boundingBox()];
+  expect(reserve!.y).toBeGreaterThan(account!.y);
+  await shot(page, '6-private-funded-by-reserve');
+  await row.click();
+  const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel('Tabungan Liburan', { exact: true })).toBeVisible();
 });
