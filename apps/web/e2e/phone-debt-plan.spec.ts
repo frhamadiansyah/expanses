@@ -137,7 +137,7 @@ test('ways in: the corner of Liabilities and Account → Money, never Net worth'
   await expect(page.getByRole('link', { name: 'Debt-free' })).toHaveCount(0);
 
   await page.goto('/net-worth/loans');
-  await expect(page.getByRole('link', { name: 'Add a debt' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add a debt' }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Debt-free' }).click();
   await expect(page).toHaveURL(/\/net-worth\/plan$/);
 

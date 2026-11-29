@@ -57,7 +57,7 @@ export async function openTrip(page: Page, name = 'Coast week') {
 /** An event for today, from either shell: the phone's button says "New event", the desktop's "Add an event". */
 export async function newEvent(page: Page, name: string) {
   await page.goto('/events');
-  await page.getByRole('button', { name: /^(New event|Add an event)$/ }).click();
+  await page.getByRole('button', { name: /^(New event|Add an event)$/ }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Starts on').fill(TODAY);

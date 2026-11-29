@@ -9,7 +9,7 @@ import { expect, type Page } from '@playwright/test';
  */
 export async function openNewAsset(page: Page, pick: string) {
   await page.goto('/net-worth/assets');
-  await page.getByRole('link', { name: 'Add asset' }).click();
+  await page.getByRole('link', { name: 'Add asset' }).first().click();
   await expect(page).toHaveURL(/\/net-worth\/assets\/new$/);
   await pickNewAsset(page, pick);
 }

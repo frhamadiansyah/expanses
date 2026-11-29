@@ -94,7 +94,7 @@ test('the ring card and the paid rows', async ({ page }) => {
   await addWallet(page);
 
   await page.goto('/events');
-  await page.getByRole('button', { name: /^(Add an event|New event)$/ }).click();
+  await page.getByRole('button', { name: /^(Add an event|New event)$/ }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Turkey trip');
   await page.getByRole('button', { name: 'Currency: IDR' }).click();
@@ -261,7 +261,7 @@ test('big lira figures with two decimals and their rupiah lines stay inside the 
   await mockRates(page, { TRY: 400 });
   await addWallet(page);
   await page.goto('/events');
-  await page.getByRole('button', { name: /^(Add an event|New event)$/ }).click();
+  await page.getByRole('button', { name: /^(Add an event|New event)$/ }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Istanbul');
   await page.getByRole('button', { name: 'Currency: IDR' }).click();

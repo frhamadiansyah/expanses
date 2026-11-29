@@ -7,7 +7,7 @@ import { todayIn } from './today';
 async function addEvent(page: Page, name: string) {
   const today = await todayIn(page);
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Starts on').fill(today);

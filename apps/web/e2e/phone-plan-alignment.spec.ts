@@ -4,7 +4,7 @@ import { chooseCategory, showPlanCard, TODAY } from './event-plan';
 /** The plan page's category card reads as one column: its mark and an item's checklist circle share a size and a left edge, and the names share a left edge. */
 test('by thumb: an item’s circle lines up with its category’s mark, and its name with the category’s name', async ({ page }) => {
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Coast week');
   await page.getByLabel('Starts on').fill(TODAY);

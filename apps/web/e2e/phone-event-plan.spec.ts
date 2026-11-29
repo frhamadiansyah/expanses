@@ -56,7 +56,7 @@ test('an event is planned, bought from and settled with a thumb', async ({ page 
   await expect(page.getByRole('heading', { name: 'Events' })).toBeVisible();
 
   // The round ＋, not the worded button: on a phone the header gives the title its room and puts the action in a ring.
-  const newEvent = page.getByRole('button', { name: 'New event' });
+  const newEvent = page.getByRole('button', { name: 'New event' }).first();
   await bigEnough(newEvent, 'New event');
   await expect(page.getByRole('button', { name: 'Add an event' })).toHaveCount(0);
   await newEvent.click();

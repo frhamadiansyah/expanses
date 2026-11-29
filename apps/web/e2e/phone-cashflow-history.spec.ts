@@ -7,7 +7,7 @@ const row = (page: Page, what: string) => page.getByTestId('transaction-row').fi
 
 async function eventWith(page: Page, name: string) {
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Starts on').fill(TODAY);
@@ -64,7 +64,7 @@ test('the history header is a bold Transactions title, and Paid with offers only
 test('a trip running today has a row at the top of Cashflow that opens it; a far-future one has none', async ({ page }) => {
   await eventWith(page, 'Lombok trip');
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Next year');
   await page.getByLabel('Starts on').fill('2099-01-01');

@@ -69,7 +69,7 @@ test('5: a free user names AAPL owned before, and its rupiah cost is filed at th
 test('9: a free user’s search for AAPL finds nothing on IDX and offers Name it myself', async ({ page }) => {
   // Reached from the Assets corner, as the owner would: Add asset, then Listed shares.
   await page.goto('/net-worth/assets');
-  await page.getByRole('link', { name: 'Add asset' }).click();
+  await page.getByRole('link', { name: 'Add asset' }).first().click();
   await page.getByPlaceholder('Search everything that can be owned').pressSequentially('Listed shares');
   await page.getByRole('button', { name: 'Listed shares' }).click();
   await expect(page).toHaveURL(/\/net-worth\/investments\/new$/);
@@ -178,7 +178,7 @@ test('every way in reaches Add a holding: the picker and its Investments family;
   // §7.5: the corner on the Assets page opens the picker itself — no form unrolled over the list — and Listed
   // shares starts from a ticker.
   await page.goto('/net-worth/assets');
-  await page.getByRole('link', { name: 'Add asset' }).click();
+  await page.getByRole('link', { name: 'Add asset' }).first().click();
   await page.getByPlaceholder('Search everything that can be owned').pressSequentially('Listed shares');
   await page.getByRole('button', { name: 'Listed shares' }).click();
   await expect(page).toHaveURL(/\/net-worth\/investments\/new$/);

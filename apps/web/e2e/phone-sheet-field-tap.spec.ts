@@ -5,7 +5,7 @@ test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Ap
 
 test('a tap on a field of a medium sheet focuses it inside the tap, so iOS brings the keyboard', async ({ page }) => {
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   const name = page.getByLabel('Name', { exact: true });
   await expect(name).toHaveAttribute('readonly', '');
@@ -22,7 +22,7 @@ test('a tap on a field of a medium sheet focuses it inside the tap, so iOS bring
 
 test('a tap on the label of a locked field focuses the field inside the tap too, its caret at the right', async ({ page }) => {
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   const name = page.getByLabel('Name', { exact: true });
   await expect(name).toHaveAttribute('readonly', '');
