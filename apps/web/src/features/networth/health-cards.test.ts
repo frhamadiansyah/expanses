@@ -1,13 +1,13 @@
 import type { Goal, HealthRatio } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { emergencyGoalBase, JOINT_RATIO_KEYS, periodChoices, periodRange, ratioDisplay, ratioInputs, ratioTotals, withEmergencyLoading, withJointRatios } from './health-cards';
+import { emergencyGoalBase, JOINT_RATIO_KEYS, passiveIncomeCard, periodChoices, periodRange, ratioDisplay, ratioInputs, ratioTotals, withEmergencyLoading, withJointRatios } from './health-cards';
 import { jointRows, type ReceivedItem } from './joint-rows';
 
 const TODAY = '2026-09-12';
 
 const ratio = (partial: Partial<HealthRatio> = {}): HealthRatio => ({
   key: 'emergency_fund',
-  name: 'Emergency fund',
+  name: 'Liquidity ratio',
   value: 4.7,
   unit: 'months',
   status: 'good',
@@ -205,5 +205,23 @@ describe('withJointRatios (finding 8: only balance-sheet ratios are the househol
 
   it('personal mode is untouched', () => {
     expect(withJointRatios(personal, undefined)).toBe(personal);
+  });
+});
+
+describe('the Passive income card (6.2a)', () => {
+  it('reads a year of passive income over the last 12 months of income, as a percent with one decimal', () => {
+    // Rp 4,5 jt of dividends and coupons a year against Rp 72 jt of income: 6,25%.
+    expect(passiveIncomeCard(4_500_000, 72_000_000)).toEqual({ value: '6,3%', gaugePercent: 6.25 });
+  });
+
+  it('is not shown with no income in the 12 months, nor while either figure is still loading', () => {
+    expect(passiveIncomeCard(4_500_000, 0)).toBeNull();
+    expect(passiveIncomeCard(null, 72_000_000)).toBeNull();
+    expect(passiveIncomeCard(4_500_000, null)).toBeNull();
+  });
+
+  it('reads 0% with nothing passive, and stops the bar at the end past all income', () => {
+    expect(passiveIncomeCard(0, 72_000_000)).toEqual({ value: '0,0%', gaugePercent: 0 });
+    expect(passiveIncomeCard(90_000_000, 72_000_000)).toEqual({ value: '125,0%', gaugePercent: 100 });
   });
 });

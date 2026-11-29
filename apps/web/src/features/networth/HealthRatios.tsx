@@ -2,7 +2,9 @@ import { DEFAULT_EMERGENCY_BASE, healthRatios, householdEmergencyMonths, type Pe
 import { usePhone } from '../../app/use-phone';
 import { Panel, type Segment, SegmentedControl } from '../../ui/native';
 import { useGoalCalculators, useGoals } from '../goals/queries';
-import { EMPTY_FLOWS, emergencyGoalBase, periodChoices, periodRange, type RatioPeriod, ratioDisplay, withEmergencyLoading, withJointRatios } from './health-cards';
+import { EMPTY_FLOWS, emergencyGoalBase, passiveIncomeCard, periodChoices, periodRange, type RatioPeriod, ratioDisplay, withEmergencyLoading, withJointRatios } from './health-cards';
+import { shiftDays, usePassiveIncome } from '../investments/passive-income';
+import { usePeriodFlows } from './queries';
 import { useHealthSettings } from './health-settings';
 import { useEssentialSplit, useSpendingGuide } from '../essential-split/queries';
 import { SplitBar } from '../essential-split/SplitBar';
@@ -85,6 +87,11 @@ export function HealthRatios({
   // Events kept out come off the take-home first, as on Cashflow and Budget (owner, 28 Nov 2026).
   const split = useEssentialSplit({ from: range.from, to: range.to }, { owner: true, eventsApart: true });
   const card = splitCard(split.data?.split, useSpendingGuide());
+  // Passive income (6.2a): the Passive income page's year of dividends and coupons ÷ the last 12 months' income, over
+  // that page's own 12 months whatever period is picked above, so the two pages never disagree.
+  const passive = usePassiveIncome();
+  const lastYearFlows = usePeriodFlows({ from: shiftDays(today, -364), to: today });
+  const passiveCard = passiveIncomeCard(passive.view?.yearMinor ?? null, lastYearFlows.data?.incomeMinor ?? null);
 
   /*
    * The period switch was a row of little pressed buttons that grew a button a year. It is the kit's segmented
@@ -129,7 +136,7 @@ export function HealthRatios({
       )}
 
       {/*
-       * Eleven tiles, still a grid on a desktop: four across, two on a tablet, one on a phone. Each is the name, the
+       * Twelve tiles, still a grid on a desktop: four across, two on a tablet, one on a phone. Each is the name, the
        * figure and its grade, the guide's figure, the gauge and one line on how it is worked out. What the emergency
        * fund counts and the debt guide are on the Settings page behind the ⚙, beside the choices that change them.
        */}
@@ -157,6 +164,26 @@ export function HealthRatios({
               <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{ratio.guide}</p>
             </Panel>
           );
+          // Passive income sits after the surplus, last of the income cards. No grade: no status word, no guide mark.
+          if (ratio.key === 'surplus') {
+            if (!passiveCard) return [tile];
+            return [
+              tile,
+              <Panel key="passive_income" wide className="space-y-1.5" testId="passive-income-card">
+                <h3 className="text-[13px] leading-[17px] font-semibold text-[var(--ph-ink)]">Passive income</h3>
+                <div className="tabular text-[22px] leading-[26px] font-extrabold tracking-[-0.03em] text-[var(--ph-ink)]" data-testid="passive-income-value">
+                  {passiveCard.value}
+                </div>
+                <div className="text-[12.5px] leading-[16px] text-[var(--ph-ink-2)]">Of all income, last 12 months</div>
+                <div className="relative h-1.5 rounded-full bg-[var(--ph-track)]">
+                  <i className="absolute top-0 bottom-0 left-0 rounded-full bg-[var(--chart-income)]" style={{ width: `${passiveCard.gaugePercent}%` }} />
+                </div>
+                <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+                  Dividends and coupons a year at today's holdings, as on the Passive income page, ÷ all income. 100% is all income passive.
+                </p>
+              </Panel>,
+            ];
+          }
           if (ratio.key !== 'savings_ratio') return [tile];
           // One card after the savings ratio, in the same parts: its name and grade, the three shares, the guide, the bar.
           return [

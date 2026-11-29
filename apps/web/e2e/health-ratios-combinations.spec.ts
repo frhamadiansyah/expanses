@@ -41,7 +41,7 @@ async function markFoodLifestyle(page: Page) {
 }
 
 function emergencyCard(page: Page) {
-  return page.locator('section', { has: page.getByRole('heading', { name: 'Emergency fund', exact: true }) }).last();
+  return page.locator('section', { has: page.getByRole('heading', { name: 'Liquidity ratio', exact: true }) }).last();
 }
 
 /** Switches what the emergency fund counts — on the Settings page behind the ⚙ — and comes back to the tiles. */

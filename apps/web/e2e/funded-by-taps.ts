@@ -77,7 +77,7 @@ export async function fundedByOneTap(page: Page) {
 
   // The round Set aside still opens the sheet, full height.
   hajj = await goalCard(page, 'Hajj 2031');
-  await hajj.getByRole('button', { name: 'Reserve', exact: true }).click();
+  await hajj.getByRole('button', { name: 'Reserve', exact: true }).first().click();
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('textbox').and(page.locator(':focus'))).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Close' }).click();

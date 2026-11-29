@@ -41,7 +41,7 @@ async function markFoodLifestyle(page: Page) {
 }
 
 function emergencyCard(page: Page) {
-  return page.locator('section', { has: page.getByRole('heading', { name: 'Emergency fund', exact: true }) }).last();
+  return page.locator('section', { has: page.getByRole('heading', { name: 'Liquidity ratio', exact: true }) }).last();
 }
 
 /** Adds a goal from a template and leaves the browser on the goal's own page, where its working is read. */

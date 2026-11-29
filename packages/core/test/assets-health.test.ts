@@ -5,6 +5,7 @@ import {
   healthRatios,
   type HealthRatio,
   householdEmergencyMonths,
+  passiveIncomePercent,
   type PeriodFlows,
   type RatioKey,
   type RatioSettings,
@@ -63,6 +64,14 @@ describe('the published set', () => {
     const ratios = healthRatios(flows(), totals());
     expect(by(ratios, 'surplus').companion).toBe(true);
     expect(ratios.filter((ratio) => ratio.companion)).toHaveLength(1);
+  });
+
+  it('names the emergency card Liquidity ratio, its working saying it is also called emergency fund (6.1b)', () => {
+    for (const emergencyBase of ['essential', 'all'] as const) {
+      const card = by(healthRatios(flows(), totals(), { emergencyBase }), 'emergency_fund');
+      expect(card.name).toBe('Liquidity ratio');
+      expect(card.guide).toMatch(/Also called emergency fund\.$/);
+    }
   });
 
   it('says what each benchmark is, in words', () => {
@@ -326,5 +335,13 @@ describe('sheetTotals', () => {
   it('is all zeros on an empty sheet', async () => {
     const { balanceSheet, sheetTotals } = await import('../src/index');
     expect(sheetTotals(balanceSheet([], []))).toEqual({ liquidMinor: 0, investMinor: 0, assetsMinor: 0, liabilitiesMinor: 0, netWorthMinor: 0 });
+  });
+});
+
+describe('passive income as a share of all income (6.2a)', () => {
+  it('divides a year of passive income by the income, in percent, and has nothing to say with no income', () => {
+    expect(passiveIncomePercent(6_000_000, 120_000_000)).toBe(5);
+    expect(passiveIncomePercent(0, 120_000_000)).toBe(0);
+    expect(passiveIncomePercent(6_000_000, 0)).toBeNull();
   });
 });

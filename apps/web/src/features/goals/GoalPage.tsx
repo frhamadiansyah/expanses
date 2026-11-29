@@ -177,6 +177,19 @@ export function GoalPage({ goalId }: { goalId: string }) {
     { key: 'monthly', label: 'Monthly', glyph: <CalendarClock size={20} aria-hidden />, run: () => setOpen('monthly') },
   ];
 
+  // The last row of Funded by, private or shared (the member's own group): the ＋ in the same circle the accounts above
+  // wear, so the row reads as one of the list (owner, 28 Nov). It opens the same Reserve sheet as the round button.
+  const reserveRow = (
+    <InsetRow
+      key="set-aside"
+      testId="goal-set-aside-row"
+      icon={<Plus size={16} aria-hidden className="text-[var(--ph-tint)]" />}
+      title={<span className="text-[var(--ph-tint)]">{GOAL_SHARING_COPY.setAsideRow}</span>}
+      chevron={false}
+      onClick={() => setSettingAside(true)}
+    />
+  );
+
   const shares = stageShares(card);
   const due = card.kind === 'emergency' ? null : card.targetMinor > 0 || !card.done ? card.dueLabel : null;
   // The three parts of the bar: what is marked paid, what is held, what is left. Held money never pushes past the whole.
@@ -378,17 +391,7 @@ export function GoalPage({ goalId }: { goalId: string }) {
           sharedGroups.map((group) => (
             <InsetGroup key={group.memberId ?? 'me'} wide header={group.label} trailing={<Money minor={group.subtotalMinor} currency={currency} />}>
               {fundingRows(group.links, group.memberId ?? 'me')}
-              {group.memberId === null && (
-                <InsetRow
-                  key="set-aside"
-                  testId="goal-set-aside-row"
-                  // The ＋ in the same circle the accounts above wear, so the row reads as one of the list (owner, 28 Nov).
-                  icon={<Plus size={16} aria-hidden className="text-[var(--ph-tint)]" />}
-                  title={<span className="text-[var(--ph-tint)]">{GOAL_SHARING_COPY.setAsideRow}</span>}
-                  chevron={false}
-                  onClick={() => setSettingAside(true)}
-                />
-              )}
+              {group.memberId === null && reserveRow}
             </InsetGroup>
           ))
         ) : (
@@ -398,6 +401,8 @@ export function GoalPage({ goalId }: { goalId: string }) {
           ) : (
             fundingRows(plan.links, 'me')
           )}
+          {/* A private goal's list ends as a shared goal's own group does, so every Funded by reads the same (owner, 28 Nov). */}
+          {reserveRow}
         </InsetGroup>
         )}
       </section>
