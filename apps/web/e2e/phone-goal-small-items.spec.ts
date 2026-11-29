@@ -136,3 +136,36 @@ test('the emergency fund settings: Calculator in the Target amount row, no month
   await calculator.click();
   await expect(page.getByLabel('Household')).toHaveValue('couple');
 });
+
+test('with no Target row the Calculator is a row of its own: months of outgoings, and several payments (3b)', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Tabungan Kita', balance: '40000000' });
+  await page.goto('/goals');
+  // Months typed by hand, no working yet: no Target row, so no icon — a Calculator row under the fields.
+  await openGoalForm(page, 'Emergency fund');
+  await page.getByRole('button', { name: 'Save goal' }).last().click();
+  await goalCard(page, 'Emergency fund');
+  await editGoal(page);
+  await expect(page.getByLabel('Months of outgoings')).toBeVisible();
+  await expect(page.getByTestId('goal-calculator')).toHaveCount(0);
+  const row = page.getByTestId('goal-calculator-row');
+  await expect(row).toHaveText(/Calculator/);
+  await shot(page, '3b-calculator-row-months');
+  await row.click();
+  await expect(page.getByLabel('Household')).toBeVisible();
+
+  // Education in two payments: no Target row either, the row sits under the Payments box.
+  await page.goto('/goals');
+  await openGoalForm(page, 'Education');
+  await page.getByLabel('Name', { exact: true }).fill('Kuliah Sari');
+  await page.getByLabel(/Cost today/).first().fill('60000000');
+  await addPayment(page, { what: 'Second year', cost: '40000000', dueOn: '2037-08-01' });
+  await page.getByRole('button', { name: 'Save goal' }).last().click();
+  await goalCard(page, 'Kuliah Sari');
+  await editGoal(page);
+  await expect(page.getByTestId('payment-row')).toHaveCount(2);
+  await expect(page.getByTestId('goal-calculator')).toHaveCount(0);
+  await expect(page.getByTestId('goal-calculator-row')).toBeVisible();
+  await shot(page, '3b-calculator-row-payments');
+  await page.getByTestId('goal-calculator-row').click();
+  await expect(page.getByTestId('goal-form')).toHaveCount(0);
+});
