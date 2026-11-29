@@ -362,7 +362,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
               <>
                 {fromEvent.changedByName ? `Changed by ${fromEvent.changedByName} · ` : ''}
                 <Link to="/events/$eventId" params={{ eventId: fromEvent.eventId }} className="font-medium text-[var(--ph-tint)]">
-                  Open the event
+                  Open the event<span aria-hidden> ›</span>
                 </Link>
               </>
             )}
@@ -375,7 +375,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
               <>
                 {' · '}
                 <Link to="/events/$eventId" params={{ eventId: onEvent.eventId }} className="font-medium text-[var(--ph-tint)]">
-                  Open the event
+                  Open the event<span aria-hidden> ›</span>
                 </Link>
               </>
             ) : null}

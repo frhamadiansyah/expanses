@@ -69,7 +69,7 @@ export function EventSheet({
         <p className="px-1 text-subheadline text-[var(--ph-ink-3)]">
           No events yet.{' '}
           <Link to="/events" className="font-medium text-[var(--ph-tint)]">
-            Make one under Events
+            Make one under Events<span aria-hidden> ›</span>
           </Link>
         </p>
       )}

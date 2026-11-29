@@ -562,7 +562,7 @@ function JointSharedLine() {
     <p data-testid="share-list-joint-line" className="px-[4px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
       {JOINT_SHARED_LINE}{' '}
       <Link to="/tax-report" className="text-[var(--ph-tint)]">
-        Change
+        Change<span aria-hidden> ›</span>
       </Link>
     </p>
   );
