@@ -2,7 +2,7 @@ import { expenseLines, formatMinor, formatUnits, groupedMajorString, groupTypedA
 import { type AccountRow, type GoalDueSettings, type GoalPlanRow, moveSetAside, postTransaction, removeEarmark, retagTrade, saveEarmark, saveGoalMonthly } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { MONEY_SUBTYPES, SPENDABLE_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
 import { ratePreview, ratesForSave } from '../../lib/rates';
@@ -88,6 +88,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
   const [categoryId, setCategoryId] = useState('');
   const [occurredOn, setOccurredOn] = useState(today);
   const [rateText, setRateText] = useState('');
+  const dirty = useChanged([amount, description, rateText]);
   const [needsRate, setNeedsRate] = useState<string | null>(null);
   const saving = useSave(onClose);
 
@@ -122,6 +123,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
       tall
       title={`Use for ${plan.goal.name}`}
       onClose={onClose}
+      dirty={dirty}
       confirm={{ label: 'Save', disabled: saving.busy || !(typed !== null && typed > 0) || !categoryId || !from, run: () => void save() }}
     >
       <InsetGroup>
@@ -184,6 +186,7 @@ function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: 
   const [keptIn, setKeptIn] = useState<string | null>(() => (saved?.active ? saved.keptInAccountId : null));
   const [day, setDay] = useState(() => saved?.day ?? 1);
   const [picking, setPicking] = useState(false);
+  const dirty = useChanged([amount, keptIn, day]);
   const saving = useSave(onClose);
   const typed = parsed(amount, currency);
   const valid = amount.trim() === '' || (typed !== null && typed >= 0);
@@ -215,7 +218,7 @@ function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: 
   }
 
   return (
-    <Sheet grouped title="Monthly" onClose={onClose} confirm={{ label: 'Save', disabled: saving.busy || !valid, run: () => void save() }}>
+    <Sheet grouped title="Monthly" onClose={onClose} dirty={dirty} confirm={{ label: 'Save', disabled: saving.busy || !valid, run: () => void save() }}>
       <InsetGroup>
         <TextRow label="Each month" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" id="monthly-amount" />
         <PickerRow label="Kept in" value={keptName ?? 'None'} onOpen={() => setPicking(true)} testId="monthly-kept-in" />
@@ -239,6 +242,7 @@ export function TakeBackSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; 
   const setAsides = useGoalSetAsides(plan.goalId, earmarks);
   const [fromId, setFromId] = useState(setAsides[0]?.accountId ?? '');
   const [amount, setAmount] = useState('');
+  const dirty = useChanged([amount]);
   const saving = useSave(onClose);
   const source = setAsides.find((row) => row.accountId === fromId);
   const currency = source?.currency ?? ws.baseCurrency;
@@ -254,7 +258,7 @@ export function TakeBackSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; 
     });
 
   return (
-    <Sheet grouped title={`Take back from ${plan.goal.name}`} onClose={onClose} confirm={{ label: 'Save', disabled: saving.busy || !(takenMinor > 0), run: () => void save() }}>
+    <Sheet grouped title={`Take back from ${plan.goal.name}`} onClose={onClose} dirty={dirty} confirm={{ label: 'Save', disabled: saving.busy || !(takenMinor > 0), run: () => void save() }}>
       <InsetGroup>
         <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
         {setAsides.length > 1 && (
@@ -332,6 +336,7 @@ export function MoveSheet({ plan, others, earmarks, onClose }: { plan: GoalPlanR
   const [sourceKey, setSourceKey] = useState(sources[0]?.key ?? '');
   const [toId, setToId] = useState(others[0]?.goalId ?? '');
   const [amount, setAmount] = useState('');
+  const dirty = useChanged([amount]);
   const saving = useSave(onClose);
   const source = sources.find((row) => row.key === sourceKey) ?? sources[0];
   const target = others.find((row) => row.goalId === toId);
@@ -351,7 +356,7 @@ export function MoveSheet({ plan, others, earmarks, onClose }: { plan: GoalPlanR
     });
 
   return (
-    <Sheet grouped title={`Move from ${plan.goal.name}`} onClose={onClose} confirm={{ label: 'Move', disabled: saving.busy || !ready, run: () => void save() }}>
+    <Sheet grouped title={`Move from ${plan.goal.name}`} onClose={onClose} dirty={dirty} confirm={{ label: 'Move', disabled: saving.busy || !ready, run: () => void save() }}>
       <InsetGroup>
         {sources.length > 1 && (
           <SelectRow label="From" value={source?.key ?? ''} onChange={(e) => setSourceKey(e.target.value)}>

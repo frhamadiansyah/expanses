@@ -6,7 +6,7 @@ import { keptForSpending } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
 import { ratePreview, ratesForSave } from '../../lib/rates';
 import { useHeldRates } from '../accounts/queries';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, SelectRow, TextRow } from '../../ui/native';
 import { spendingDoor } from '../goals/set-aside-question';
@@ -64,6 +64,7 @@ export function RepaymentForm({
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [manualRate, setManualRate] = useState('');
+  const dirty = useChanged([draft, manualRate]);
   const [needsRate, setNeedsRate] = useState<string | null>(null);
   const foreign = currency !== ws.baseCurrency;
   const held = useHeldRates(foreign ? [currency] : [], draft.occurredOn > today ? today : draft.occurredOn);
@@ -140,7 +141,7 @@ export function RepaymentForm({
   }
 
   return (
-    <Sheet grouped title={word} onClose={onDone} confirm={{ label: `Save ${word.toLowerCase()}`, disabled: busy || !setAside.ready || !ready, run: () => void save() }}>
+    <Sheet grouped title={word} onClose={onDone} dirty={dirty} confirm={{ label: `Save ${word.toLowerCase()}`, disabled: busy || !setAside.ready || !ready, run: () => void save() }}>
       <InsetGroup>
         <TextRow
           label={direction === 'lent' ? 'Came back' : 'Paid back'}

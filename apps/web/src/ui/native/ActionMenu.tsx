@@ -18,7 +18,20 @@ export interface MenuChoice {
  * backdrop that closes it too (the way Add workspace's sheet is drawn). A choice closes the menu before it runs.
  * `label` names it for a screen reader only.
  */
-export function ActionMenu({ label, choices, onClose, testId = 'action-menu' }: { label: string; choices: readonly MenuChoice[]; onClose: () => void; testId?: string }) {
+export function ActionMenu({
+  label,
+  choices,
+  onClose,
+  testId = 'action-menu',
+  cancelLabel = 'Cancel',
+}: {
+  label: string;
+  choices: readonly MenuChoice[];
+  onClose: () => void;
+  testId?: string;
+  /** The word on the separate bold button that closes the menu without choosing: Cancel, or Keep editing over a sheet. */
+  cancelLabel?: string;
+}) {
   useEscape(onClose);
   return createPortal(
     <div
@@ -46,7 +59,7 @@ export function ActionMenu({ label, choices, onClose, testId = 'action-menu' }: 
           ))}
         </div>
         <button type="button" onClick={onClose} className="flex min-h-[52px] w-full items-center justify-center rounded-[14px] bg-[var(--ph-surface)] px-3 text-body font-semibold text-[var(--ph-tint)] shadow-xl">
-          Cancel
+          {cancelLabel}
         </button>
       </div>
     </div>,

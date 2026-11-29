@@ -3,7 +3,7 @@ import { type AccountRow, type EarmarkRow, type GoalRow, removeEarmark, saveEarm
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { MONEY_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useBalances, useInvalidateAll, useStoredRates } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
@@ -408,6 +408,7 @@ export function SetAsideSheet({
   const invalidate = useInvalidateAll();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const dirty = useChanged([state.snapshot()]);
 
   async function save() {
     if (busy || state.over) return;
@@ -426,7 +427,7 @@ export function SetAsideSheet({
 
   return (
     // Full height, as Tag a purchase opens (owner, 28 Nov): the accounts list is the whole sheet.
-    <Sheet title="Reserve" onClose={onDone} grouped tall expanded confirm={{ label: 'Save', disabled: busy || state.eligible.length === 0 || state.over, run: () => void save() }}>
+    <Sheet title="Reserve" onClose={onDone} dirty={dirty} grouped tall expanded confirm={{ label: 'Save', disabled: busy || state.eligible.length === 0 || state.over, run: () => void save() }}>
       <ErrorBox error={error} />
       <ReserveList state={state} inHeader={`In ${goal.name}`} neededMinor={neededMinor} />
     </Sheet>
@@ -450,6 +451,7 @@ export function FormReserveSheet({ state, goalName, focusId = null, onClose }: {
         state.restore(was);
         onClose();
       }}
+      dirty={JSON.stringify(state.snapshot()) !== JSON.stringify(was)}
       grouped
       tall
       expanded

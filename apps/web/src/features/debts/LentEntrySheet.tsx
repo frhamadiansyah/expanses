@@ -2,7 +2,7 @@ import { type DebtDirection, groupedMajorString, groupTypedAmount, isoDate, pars
 import { editLoanEntry, type LoanEntry } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { canPayWith, WALLET_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
 import { ratesForSave } from '../../lib/rates';
@@ -49,6 +49,7 @@ export function LentEntrySheet({
   const [feeCategoryId, setFeeCategoryId] = useState(entry.feeCategoryId ?? '');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const dirty = useChanged([amount, moneyId, occurredOn, fee, feeCategoryId]);
   const labels = loanFigureLabels(direction);
   const hasFee = fee.trim() !== '' && fee.trim() !== '0';
 
@@ -89,6 +90,7 @@ export function LentEntrySheet({
       grouped
       title={direction === 'lent' ? 'Lent' : 'Borrowed'}
       onClose={onDone}
+      dirty={dirty}
       confirm={{ label: 'Save', disabled: busy || amount.trim() === '' || !moneyId, run: () => void save() }}
     >
       <InsetGroup>

@@ -5,7 +5,7 @@ import { type ReactNode, useState } from 'react';
 import { selectFigure } from '../../lib/caret';
 import { KeyboardStrip, type StripSuggestion } from '../../ui/native/KeyboardStrip';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
@@ -404,6 +404,7 @@ export function CapSheet({
   const [busy, setBusy] = useState(false);
   // The Sinking fund list, open over the sheet: for the sheet of one amount, or the amount being edited.
   const [pickingFund, setPickingFund] = useState(false);
+  const dirty = useChanged([lines, list, monthOnly, monthFigure]);
 
   const calendar = useBudgetMonth(month).data ?? null;
   const at: LineMonth = { month, calendar, categoryId };
@@ -595,7 +596,7 @@ export function CapSheet({
     })();
     const shareOf = base.basis === 'parent' ? `of ${base.label}` : 'of take-home';
     return (
-      <Sheet grouped title={name} onClose={onClose} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveList() }}>
+      <Sheet grouped title={name} onClose={onClose} dirty={dirty} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveList() }}>
         <InsetGroup header="Amounts">
           {lines.map((form, index) => {
             const input = (() => {
@@ -685,7 +686,7 @@ export function CapSheet({
   // One amount (or a budget not set yet): the sheet it always was, with an Add an amount button under it.
   const form = lines[0]!;
   return (
-    <Sheet grouped title={name} onClose={onClose} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveOne() }}>
+    <Sheet grouped title={name} onClose={onClose} dirty={dirty} confirm={{ label: 'Save budget', disabled: !ready || busy, run: () => void saveOne() }}>
       <AmountFields
         form={form}
         setForm={(next) => setLines((was) => [next(was[0]!)])}

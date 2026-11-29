@@ -1,6 +1,7 @@
 import { Check, ChevronLeft, Plus, Search, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { type PointerEvent, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActionMenu } from '../ui/native/ActionMenu';
 import { StripRoom, useKeyboardInset } from '../ui/native/KeyboardStrip';
 import { KEYPAD_TYPING_ATTR, useKeypadDock } from './keypad-dock';
 import { type Detent, landing } from './sheet-detents';
@@ -13,8 +14,8 @@ let open = 0;
 /**
  * A panel that rises from the bottom of a phone, and sits as a plain dialog on a wider screen.
  *
- * It closes on the backdrop, on Escape and on the button in its corner — three ways out, because a
- * sheet that traps someone on a touch screen has no back button to save them.
+ * It closes on the backdrop, on Escape, on the ✕ in its corner and, on a phone, by being pulled down — because a
+ * sheet that traps someone on a touch screen has no back button to save them. With `dirty`, each of them asks first.
  *
  * Escape goes through `useEscape`, which answers the innermost thing open and nothing else: a keypad inside
  * this sheet takes the press, and the sheet keeps the draft it is holding.
@@ -38,6 +39,16 @@ const IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigat
 /** How far a sheet's panel runs on below the keyboard's top, under the keys and their bar. */
 const BELOW_KEYBOARD = 160;
 
+/** How far a sheet without detents is pulled down before letting go closes it; a flick closes it from less. */
+const PULL_CLOSES = 110;
+
+/**
+ * A round button in a sheet's header: ✕ or ‹ at the left, ✓ (and a list's ⌕ or ＋) at the right, all one look (owner,
+ * 28 Nov 2026, 4b). The circle is the sheet's corner colour, which the sheet sets: a lit surface on a grouped sheet's
+ * grey ground, the grey fill on a sheet that is white itself, so the circle always shows.
+ */
+export const SHEET_CIRCLE = 'ph-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--sheet-corner)] text-[var(--ph-ink)] disabled:opacity-40';
+
 export function Sheet({
   title,
   onClose,
@@ -52,11 +63,20 @@ export function Sheet({
   expanded = false,
   closeOnly = false,
   largeTitle = false,
+  dirty = false,
 }: {
-  /** The saving-sheet header (✕, centred title) without the ✓: the sheet's own last row records, as the listed Buy / Sell. */
+  /**
+   * The header without the ✓: the sheet's own last row records, as the listed Buy / Sell. Every header is now the one
+   * look (✕ at the left, the title in the middle), so this only says there is no ✓ — kept so the callers read as before.
+   */
   closeOnly?: boolean;
-  /** A big left-aligned title with a round ✕ at the right, as an iOS list sheet draws its header (the currency list). */
+  /** Was a big left-aligned title with ✕ at the right (the currency list); now drawn in the one look like every sheet. */
   largeTitle?: boolean;
+  /**
+   * Something typed or chosen in the sheet has not been saved. Closing it then — pulled down, ✕, the scrim or Escape —
+   * asks first, with Discard changes and Keep editing, as Apple's own sheets do; without it the sheet just closes.
+   */
+  dirty?: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -100,7 +120,18 @@ export function Sheet({
   const detents = tall && phone;
   const [detent, setDetent] = useState<Detent>(expanded ? 'large' : 'medium');
   const [dragged, setDragged] = useState<number | null>(null);
-    useEffect(() => {
+  /** How far a sheet without detents is being pulled down, while a finger is on its grabber or header. */
+  const [pull, setPull] = useState<number | null>(null);
+  /** Asking whether to throw away what was typed, after a close was asked for with `dirty` set. */
+  const [asking, setAsking] = useState(false);
+  const isDirty = useRef(dirty);
+  isDirty.current = dirty;
+  /** Every way out of the sheet comes here: with unsaved changes it asks first. */
+  const requestClose = () => {
+    if (isDirty.current) setAsking(true);
+    else onClose();
+  };
+  useEffect(() => {
     if (expanded) setDetent('large');
   }, [expanded]);
   /*
@@ -146,8 +177,41 @@ export function Sheet({
     return () => watch.disconnect();
   }, [detent, detents]);
   const px = (d: Detent) => (d === 'large' ? window.innerHeight * 0.92 : window.innerHeight * 0.5);
+  /*
+   * A phone sheet with no detents is pulled down to close, as every iOS sheet is: it follows the finger down from its
+   * grabber or header, and let go far enough down (or flicked) it closes; let go sooner, it springs back.
+   */
+  const onPull = (e: PointerEvent<HTMLDivElement>) => {
+    const d = { y: e.clientY, last: e.clientY, at: e.timeStamp, prevY: e.clientY, prevAt: e.timeStamp, moving: false };
+    const move = (event: globalThis.PointerEvent) => {
+      if (!d.moving && Math.abs(event.clientY - d.y) < 6) return;
+      d.moving = true;
+      d.prevY = d.last;
+      d.prevAt = d.at;
+      d.last = event.clientY;
+      d.at = event.timeStamp;
+      setPull(Math.max(0, event.clientY - d.y));
+    };
+    const up = (event: globalThis.PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (!d.moving) return;
+      const distance = event.clientY - d.y;
+      const velocity = (d.last - d.prevY) / Math.max(1, d.at - d.prevAt);
+      setPull(null);
+      if (distance > PULL_CLOSES || (velocity > 0.5 && distance > 24)) requestClose();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!detents) return;
+    if (!phone) return;
+    if (!detents) {
+      onPull(e);
+      return;
+    }
     const height = panel.current?.getBoundingClientRect().height ?? px(detent);
     const d = { y: e.clientY, start: height, last: e.clientY, at: e.timeStamp, prevY: e.clientY, prevAt: e.timeStamp, moving: false };
     // Followed on the window, so a finger that leaves the header mid-drag still drags; a tap on ⌕ or ✕ stays a tap,
@@ -171,7 +235,7 @@ export function Sheet({
       const velocity = (d.last - d.prevY) / Math.max(1, d.at - d.prevAt);
       const to = landing({ height, velocity, medium: px('medium'), large: px('large') });
       setDragged(null);
-      if (to === 'close') onClose();
+      if (to === 'close') requestClose();
       else setDetent(expanded ? 'large' : to);
     };
     window.addEventListener('pointermove', move);
@@ -294,7 +358,7 @@ export function Sheet({
   /** How far up from the panel's foot its rows are hidden: under the keyboard (or past it) and under a strip on it. */
   const hidden = (riding ? BELOW_KEYBOARD : covered) + strip;
 
-  useEscape(onClose);
+  useEscape(requestClose);
 
   /*
    * While a sheet is open the page is not to move: the sheet is fixed to the layout viewport, so a page iOS has panned
@@ -335,6 +399,17 @@ export function Sheet({
     // Once, for as long as this sheet is on screen: the count is of sheets, not of renders.
   }, []);
 
+  /** The header's left button: ‹ for a step that goes back, ✕ otherwise, none while a search field has its own ✕. */
+  const left = back ? (
+    <button type="button" onClick={back.run} aria-label={back.label} className={SHEET_CIRCLE}>
+      <ChevronLeft size={22} aria-hidden />
+    </button>
+  ) : closeHidden ? null : (
+    <button type="button" onClick={requestClose} aria-label="Close" className={SHEET_CIRCLE}>
+      <X size={18} aria-hidden />
+    </button>
+  );
+
   // Drawn into the body, not where the sheet is used: a page with a transformed ancestor (a card's page coming up, a
   // sliding column) would otherwise become the containing block of this fixed overlay, and the sheet would stop short
   // of the screen's edges.
@@ -349,7 +424,7 @@ export function Sheet({
         scrimDown.current = e.target === e.currentTarget;
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget && scrimDown.current) onClose();
+        if (e.target === e.currentTarget && scrimDown.current) requestClose();
         scrimDown.current = false;
       }}
       role="presentation"
@@ -390,7 +465,7 @@ export function Sheet({
             if (!expanded) setDetent('medium');
           }, 120);
         }}
-        className={`${detents ? (dragged === null ? 'transition-[height] duration-300 ease-out' : '') : tall ? 'h-[85dvh] md:h-[80dvh]' : ''} ${detents ? '' : 'max-h-[85dvh]'} w-full overflow-y-auto rounded-t-2xl ${grouped ? 'bg-[var(--ph-ground)]' : 'bg-[var(--ph-surface)]'} p-4 text-[var(--ph-ink)] shadow-xl outline-none md:max-w-2xl md:rounded-2xl`}
+        className={`${detents ? (dragged === null ? 'transition-[height] duration-300 ease-out' : '') : `${tall ? 'h-[85dvh] md:h-[80dvh]' : ''} ${pull === null ? 'transition-transform duration-300 ease-out' : ''}`} ${detents ? '' : 'max-h-[85dvh]'} w-full overflow-y-auto rounded-t-2xl ${grouped ? 'bg-[var(--ph-ground)]' : 'bg-[var(--ph-surface)]'} p-4 text-[var(--ph-ink)] shadow-xl outline-none md:max-w-2xl md:rounded-2xl`}
         style={{
           /*
            * The sheet keeps its place and its height when the keyboard comes, as an iOS sheet does: the keyboard rises
@@ -407,81 +482,67 @@ export function Sheet({
           ...(riding ? { maxHeight: `min(85dvh, ${view!.height + BELOW_KEYBOARD - 8}px)` } : {}),
           // With the keyboard (or the keypad) up a sheet with detents stands at large, so what it holds has room above the keys.
           ...(detents ? { height: dragged ?? (detent === 'large' || covered > 0 ? '92dvh' : '50dvh') } : {}),
+          // Pulled down by its grabber or header, a sheet without detents follows the finger.
+          ...(pull ? { transform: `translateY(${pull}px)` } : {}),
+          // The colour of the header's round buttons (SHEET_CIRCLE): they always stand off the sheet's own ground.
+          ['--sheet-corner' as string]: grouped ? 'var(--ph-corner)' : 'var(--ph-fill)',
         }}
         data-detent={detents ? detent : undefined}
       >
-        {/* The grabber and the header are where the sheet is dragged between its detents, as on iOS. */}
-        <div onPointerDown={onDown} className={detents ? 'touch-none' : undefined} data-testid="sheet-drag">
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--ph-chevron)] md:hidden" aria-hidden />
-        {largeTitle && !confirm && !back && !closeOnly ? (
-          <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
-            <h2 className="flex-1 text-[34px] font-bold leading-[41px] tracking-[-0.01em]">{title}</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="ph-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-surface)] text-[var(--ph-ink)] shadow-sm"
-            >
-              <X size={20} strokeWidth={1.8} absoluteStrokeWidth aria-hidden />
-            </button>
-          </div>
-        ) : confirm || back || closeOnly ? (
-          <div className="mb-3 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={back ? back.run : onClose}
-              aria-label={back ? back.label : 'Close'}
-              className="ph-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--ph-corner)] text-[var(--ph-ink)]"
-            >
-              {back ? <ChevronLeft size={22} aria-hidden /> : <X size={18} aria-hidden />}
-            </button>
-            <h2 className="flex-1 text-center text-subheadline font-semibold">{title}</h2>
-            {confirm ? (
-              <button
-                type="button"
-                onClick={confirm.run}
-                disabled={confirm.disabled}
-                aria-label={confirm.label}
-                className="ph-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--ph-corner)] text-[var(--ph-ink)] disabled:opacity-40"
-              >
-                <Check size={20} aria-hidden />
-              </button>
+        {/* The grabber and the header are where the sheet is pulled: between its detents, or down to close, as on iOS. */}
+        <div onPointerDown={onDown} className={phone ? 'touch-none' : undefined} data-testid="sheet-drag">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--ph-chevron)] md:hidden" aria-hidden />
+          {/*
+           * One header for every sheet (owner, 28 Nov 2026, 4b): ✕ at the left in a round button (‹ when the sheet is a
+           * step that goes back), the title in the middle, and at the right ✓ for a sheet that saves, in the same round
+           * button, or a list's ⌕ and ＋. A search field drawn in the title's place spans the header instead.
+           */}
+          <div className="mb-3 flex min-h-11 items-center gap-2">
+            {(left || !heading) && <div className={heading ? 'shrink-0' : 'flex flex-1 basis-0 items-center justify-start'}>{left}</div>}
+            {heading ? (
+              <div className="min-w-0 flex-1">{heading}</div>
             ) : (
-              <span aria-hidden className="h-11 w-11 shrink-0" />
+              <h2 className="min-w-0 truncate text-center text-title">{title}</h2>
             )}
-          </div>
-        ) : (
-          <div className="-mt-1 mb-1 flex min-h-11 items-center justify-between gap-3">
-            {heading ? <div className="min-w-0 flex-1">{heading}</div> : <h2 className="flex-1 text-subheadline font-semibold">{title}</h2>}
-            {/* The header's buttons sit side by side with no gap, as iOS bar buttons do: each is its own 44 px target. */}
-            <div className="-mr-2 flex shrink-0 items-center">
+            <div className={heading ? 'flex shrink-0 items-center gap-2' : 'flex flex-1 basis-0 items-center justify-end gap-2'}>
               {action}
-              {!closeHidden && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close"
-                  className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--ph-ink-3)] hover:bg-[var(--ph-fill)]"
-                >
-                  {/* Drawn larger than ⌕ on purpose: ✕ fills half its box, ⌕ three quarters, so at one size the ✕ looks
-                      a third smaller. Same stroke in pixels on both. */}
-                  <X size={24} strokeWidth={1.7} absoluteStrokeWidth aria-hidden />
+              {confirm && (
+                <button type="button" onClick={confirm.run} disabled={confirm.disabled} aria-label={confirm.label} className={SHEET_CIRCLE}>
+                  <Check size={20} aria-hidden />
                 </button>
               )}
             </div>
           </div>
-        )}
         </div>
         <StripRoom.Provider value={stripRoom}>{children}</StripRoom.Provider>
       </div>
+      {asking && (
+        <ActionMenu
+          label="Unsaved changes"
+          testId="discard-changes-menu"
+          cancelLabel="Keep editing"
+          choices={[{ key: 'discard', label: 'Discard changes', destructive: true, testId: 'discard-changes', run: onClose }]}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </div>,
     document.body,
   );
 }
 
 /**
- * ⌕ in a list sheet's header, beside its ✕: the way a search is asked for, so no field sits on the list until then
- * (Paid with, Select category). Drawn like the ✕, filled while the search is open.
+ * Whether what a sheet's form holds has moved from what it opened with: the `dirty` a sheet passes, so closing it with
+ * something typed asks first. The values are compared as they were on the sheet's first render, whatever happens later.
+ */
+export function useChanged(values: readonly unknown[]): boolean {
+  const now = JSON.stringify(values);
+  const first = useRef(now);
+  return now !== first.current;
+}
+
+/**
+ * ⌕ at the right of a list sheet's header: the way a search is asked for, so no field sits on the list until then
+ * (Paid with, Select category). The same round button as the ✕.
  */
 export function SheetSearchButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   // While the search bar shows it stands in for the magnifier; the bar's own ✕ closes the search and brings this back.
@@ -492,18 +553,18 @@ export function SheetSearchButton({ open, onClick }: { open: boolean; onClick: (
       onClick={onClick}
       aria-label="Search"
       aria-pressed={open}
-      className={`flex h-11 w-11 items-center justify-center rounded-xl ${open ? 'bg-[var(--ph-fill)] text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)] hover:bg-[var(--ph-fill)]'}`}
+      className={SHEET_CIRCLE}
     >
-      <Search size={17} strokeWidth={1.7} absoluteStrokeWidth aria-hidden />
+      <Search size={18} aria-hidden />
     </button>
   );
 }
 
-/** ＋ in a list sheet's header, before its ⌕: the way to make the thing the list is short of. Drawn like the ⌕. */
+/** ＋ in a list sheet's header, before its ⌕: the way to make the thing the list is short of. The same round button. */
 export function SheetAddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--ph-ink-3)] hover:bg-[var(--ph-fill)]">
-      <Plus size={21} strokeWidth={1.7} absoluteStrokeWidth aria-hidden />
+    <button type="button" onClick={onClick} aria-label={label} className={SHEET_CIRCLE}>
+      <Plus size={20} aria-hidden />
     </button>
   );
 }

@@ -2,7 +2,7 @@ import { groupTypedAmount, parseMajor, roundUpToMajor } from '@expanses/core';
 import { clearIncomeOverride, saveExpectedIncome, setIncomeOverride } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, SwitchRow, TextRow } from '../../ui/native';
@@ -50,6 +50,7 @@ export function TakeHomeSheet({
   const [thisMonthOnly, setThisMonthOnly] = useState(sheet.incomeOverridden);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const dirty = useChanged([amount, thisMonthOnly]);
 
   async function run(write: () => Promise<void>) {
     setError(null);
@@ -75,7 +76,7 @@ export function TakeHomeSheet({
     });
 
   return (
-    <Sheet grouped title="Take-home" onClose={onClose} confirm={{ label: 'Save take-home', disabled: !ready || busy, run: () => void save() }}>
+    <Sheet grouped title="Take-home" onClose={onClose} dirty={dirty} confirm={{ label: 'Save take-home', disabled: !ready || busy, run: () => void save() }}>
       <InsetGroup>
         <TextRow
           label="Take-home"

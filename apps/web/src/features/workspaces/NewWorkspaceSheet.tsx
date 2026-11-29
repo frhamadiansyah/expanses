@@ -1,7 +1,7 @@
 import { applyCategoryStart, type BookKind, type CategoryStart, createBook } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { cx, ErrorBox } from '../../ui';
 import { InsetGroup, PickerRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { CurrencySheet } from '../currency/CurrencySheet';
@@ -44,6 +44,7 @@ export function NewWorkspaceSheet({ onClose }: { onClose: () => void }) {
   const countEventsInBudget = events ?? kind === 'business';
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const dirty = useChanged([name.trim()]);
 
   async function submit() {
     setBusy(true);
@@ -68,7 +69,7 @@ export function NewWorkspaceSheet({ onClose }: { onClose: () => void }) {
   const canSave = name.trim() !== '' && !busy;
   return (
     <>
-    <Sheet grouped title="New workspace" onClose={onClose} confirm={{ label: 'Create workspace', disabled: !canSave, run: () => void submit() }}>
+    <Sheet grouped title="New workspace" onClose={onClose} dirty={dirty} confirm={{ label: 'Create workspace', disabled: !canSave, run: () => void submit() }}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
