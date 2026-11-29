@@ -114,10 +114,11 @@ export interface EmptyAction {
 }
 
 /**
- * The one grey pill an empty list offers its next step in (owner, 28 Nov 2026, 8b1): Apple's grey button, the grey fill
- * with a black word, as the Undo toast's Undo, with a whole fingertip's height to tap.
+ * The one grey pill an empty list offers its next step in (owner, 28 Nov 2026, 8b1): Apple's grey button, a grey fill
+ * with a black word, as the Undo toast's Undo, with a whole fingertip's height to tap. The fill is the track's grey, one
+ * step darker than the toast's: an empty list sits on the page's own grey ground, where the lighter fill all but vanished.
  */
-const EMPTY_PILL = 'ph-focus inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--ph-fill)] px-[18px] text-subheadline font-semibold text-[var(--ph-ink)]';
+const EMPTY_PILL = 'ph-focus inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--ph-track)] px-[18px] text-subheadline font-semibold text-[var(--ph-ink)]';
 
 export function Empty({ children, action }: { children: ReactNode; action?: EmptyAction }) {
   if (!action) return <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">{children}</p>;
