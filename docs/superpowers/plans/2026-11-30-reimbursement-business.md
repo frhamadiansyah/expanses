@@ -227,3 +227,13 @@ Rules:
 - [ ] **Step 1:** failing unit tests: Salary 20.000.000 + Freelance 3.000.000 + Investment income 600.000 + Gifts 200.000 → type nodes Earned 23.000.000, Passive 600.000, Other 200.000, in that order; no income of a type → no node; tree layout: a part's y ≥ the first y of the type feeding it.
 - [ ] **Step 2–4:** fail → implement → `npm test -w @expanses/web -- money-flow` pass; e2e `phone-cashflow-overview` updated and passing; screenshot and look (labels apart, columns equal height).
 - [ ] **Step 5:** Commit `Overview: Earned · Passive column, every column one height`.
+
+### Task 12: Event page title never doubled (owner bug, 2026-11-30; runs before Task 10)
+
+Owner screenshot: on an event page the CompactBar (small pinned bar) and the big PushedTitle row both show at once, page slightly pulled down (iOS bounce). Happens sometimes. Hypothesis: `useScrolledPast` (apps/web/src/ui/native/CompactBar.tsx:19) keeps a stale `past = true` when WebKit misses an IntersectionObserver callback during momentum/bounce back to the top.
+
+**Files:** Modify `apps/web/src/ui/native/CompactBar.tsx` (`useScrolledPast`), `apps/web/src/ui/native/NavTitle.tsx` (`PushedTitle`, and any other title that renders `CompactBar` beside its own big row — grep `useScrolledPast`).
+- [ ] 1. Re-check on scroll rest: on `scrollend` (with a `scroll` + 120 ms debounce fallback where `scrollend` is missing), measure the element with `getBoundingClientRect()` against the same line (`inset + BAR`, or the pinned rule) and set `past` from it.
+- [ ] 2. Never both: while `past` is true, the big row is `visibility: hidden` (space kept, so nothing jumps); the CompactBar shows. Applies to every user of `useScrolledPast`.
+- [ ] 3. e2e (phone project): event page with enough rows to scroll; scroll to 600, then jump to 0 and dispatch `scrollend`; assert exactly one visible title text and one visible ⚙ button. Unit test for the measuring helper (past / not past for given rects and inset).
+- [ ] 4. Screenshot top and scrolled states; look. Commit `A page's title shows once: the pinned bar re-checks when scrolling stops, and the big row hides under it`.
