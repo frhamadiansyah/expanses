@@ -100,3 +100,19 @@ export async function saveCountsAs(database: Database, ws: WorkspaceContext, inp
       .onConflictDoUpdate({ target: categoryCounts.categoryAccountId, set: { countsAs: input.countsAs, updatedAt } });
   });
 }
+
+/**
+ * Takes away one category's own Counts as, so it follows its parent's, then its default by key, again. Refused like
+ * `saveCountsAs` while a linked device of the owner is behind. A category with no choice of its own is left as it is.
+ */
+export async function clearCountsAs(database: Database, ws: WorkspaceContext, categoryId: string): Promise<void> {
+  await database.transaction(async (tx) => {
+    await assertReimbursementDevicesTx(tx);
+    const [category] = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.workspaceId, ws.workspaceId), eq(accounts.id, categoryId), eq(accounts.subtype, 'category')));
+    if (!category) throw new Error('That category is not here');
+    await tx.delete(categoryCounts).where(eq(categoryCounts.categoryAccountId, category.id));
+  });
+}

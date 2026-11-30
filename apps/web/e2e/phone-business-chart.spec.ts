@@ -15,10 +15,10 @@ import { workspaceLine } from './workspace-page';
  * Invented month: Sales 4.000.000, Goods bought (Product cost) 2.000.000, Income tax 25.000. Gross and Operating profit
  * 2.000.000 (50%), Tax 25.000, Net profit 1.975.000 (49%). Work: a taxi of 800.000, 600.000 paid back.
  *
- * The Work workspace and the reimbursement are made through the e2e build's hook: their own screens come later.
+ * The Work workspace is made on New workspace; the reimbursement through the e2e build's hook until its own screen.
  */
 
-const SHOTS = process.env.TASK6_SHOTS;
+const SHOTS = process.env.E2E_SHOTS ?? process.env.TASK6_SHOTS;
 
 const radios = (page: Page) => page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio');
 
@@ -125,12 +125,21 @@ test('by thumb: a Business Overview is the business chart with its margins; a Wo
   await expect(page.getByTestId('business-flow')).toHaveCount(0);
   await expect(page.getByTestId('spending-report').locator('svg[role="img"]').first()).toBeVisible();
 
-  // A Work workspace: a taxi paid, most of it paid back.
-  const workId = await page.evaluate(() => window.__workspaceInject!.createWork('Kantor'));
-  expect(workId).toBeTruthy();
+  // A Work workspace, made on New workspace: a taxi paid, most of it paid back.
+  await page.goto('/account');
+  await page.getByTestId('add-workspace').click();
+  await page.getByTestId('new-workspace').click();
+  const work = page.getByRole('dialog', { name: 'New workspace' });
+  await work.getByLabel('Name', { exact: true }).fill('Kantor');
+  await work.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Work', exact: true }).click();
+  if (SHOTS) await work.screenshot({ path: `${SHOTS}/task7-new-workspace-work-phone.png` });
+  await work.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(work).toHaveCount(0);
   await switchTo(page, 'Kantor');
   await page.goto('/transactions');
-  await addTransaction(page, { description: 'Taxi to the client', paidWith: 'Bank Satu', category: 'Taxi & ride-hailing', amount: '800000' });
+  await addTransaction(page, { description: 'Taxi to the client', paidWith: 'Bank Satu', category: 'Taxi & ride-hailing', amount: '500000' });
+  // An earlier month's claim is on the same list: the card is over all months, and there is no month to pick.
+  await addTransaction(page, { description: 'Hotel in Medan', paidWith: 'Bank Satu', category: 'Lodging', amount: '300000', date: '2026-09-14' });
   await page.evaluate(() => window.__workspaceInject!.reimburse({ workspace: 'Kantor', into: 'Bank Satu', amountMinor: 600_000 }));
   await page.goto('/transactions');
   await dismissBanners(page);
@@ -146,12 +155,13 @@ test('by thumb: a Business Overview is the business chart with its margins; a Wo
   await expect(card.getByTestId('paid-back-spent')).toHaveText('of 800.000 spent');
   await expect(card.getByTestId('paid-back-bar')).toHaveAttribute('aria-label', 'Paid back 75%');
   await expect(page.getByText('Taxi to the client')).toBeVisible();
+  await expect(page.getByText('Hotel in Medan')).toBeVisible();
   const cardBox = (await card.boundingBox())!;
   const rowBox = (await page.getByText('Taxi to the client').boundingBox())!;
   expect(rowBox.y).toBeGreaterThan(cardBox.y + cardBox.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await dismissBanners(page);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/task6-work-cashflow.png` });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/task7-work-cashflow.png`, fullPage: true });
 
   // Back in the Business workspace, an empty month shows what an empty month always has.
   await switchTo(page, 'Toko');

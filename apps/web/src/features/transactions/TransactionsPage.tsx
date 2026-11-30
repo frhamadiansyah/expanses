@@ -182,7 +182,10 @@ export function TransactionsPage() {
   // "Month starts on" (0118): the workspace's months, the calendar's until it is set. Today's month is the one holding today.
   const monthStart = useMonthStart();
   const thisMonth = periodMonthOf(isoDate(), monthStart);
-  const month = search.month ?? thisMonth;
+  const openBook = useOpenBook();
+  const workBook = openBook?.kind === 'work';
+  // A Work workspace has no month header: its Paid back card is over all months, so its list is every month too.
+  const month = search.month ?? (workBook ? 'all' : thisMonth);
   const accountsQuery = useAccounts();
   const accounts = accountsQuery.data ?? [];
   // Category pickers and filters on this page read the open book; money accounts are every book's.
@@ -273,8 +276,6 @@ export function TransactionsPage() {
   const [choosingWorkspace, setChoosingWorkspace] = useState(false);
   // Event mode on (2E): a small purple round on the workspace button's corner, and nothing else on the page.
   const eventMode = useShownEventMode();
-  const openBook = useOpenBook();
-  const workBook = openBook?.kind === 'work';
   /** The row whose "this is another workspace's" line is showing, because somebody tried to edit it. */
   const [elsewhereId, setElsewhereId] = useState<string | null>(null);
   // By day, as a diary, or by category, as a bill of what the month went on.

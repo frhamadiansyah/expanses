@@ -1,12 +1,17 @@
-import { type CategoryNeed, mccName, needOf, type ResolvedNeed } from '@expanses/core';
+import { type CategoryNeed, type CountsAs, mccName, needOf, type ResolvedNeed } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Archive, CircleHelp, Info, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { clearCountsAs, saveCountsAs } from '@expanses/db';
 import { useState } from 'react';
-import { useAccounts, useCategoryColours, useInOpenBook } from '../../lib/queries';
+import { useApp } from '../../app/context';
+import { useAccounts, useCategoryColours, useInOpenBook, useInvalidateAll } from '../../lib/queries';
 import { Empty, ErrorBox } from '../../ui';
 import { type GroupChild, InsetGroup, InsetRow, PushedTitle, ROW_PAD_X, ROW_PAD_Y, SCREEN, TAP } from '../../ui/native';
+import { useOpenBook } from '../workspaces/queries';
 import { categoryMcc } from './category-mcc';
+import { useCountsAs } from './counts-queries';
+import { CountsAsRow } from './CountsAsRow';
 import { deleteBlockedBy, mccCaption, needCaption } from './category-details';
 import { automaticVisual, CategoryIcon, categoryKeys, categoryMark, ICONS } from './CategoryIcon';
 import { ColourSheet, IconSheet, ParentSheet } from './CategoryLookSheets';
@@ -82,6 +87,14 @@ export function CategoryPage() {
   const actions = useCategoryActions();
   const chosen = useCategoryColours().data ?? {};
   const [sheet, setSheet] = useState<'icon' | 'colour' | 'parent' | 'mcc' | null>(null);
+  const { database, ws } = useApp();
+  const invalidate = useInvalidateAll();
+  // Counts as is a Business workspace's (its profit); Spending (essential or lifestyle) is a household's, so neither a
+  // Business nor a Work workspace asks it.
+  const bookKind = useOpenBook()?.kind;
+  const business = bookKind === 'business';
+  const counted = useCountsAs([categoryId], business);
+  const [countsError, setCountsError] = useState<unknown>(null);
 
   const category = all.find((a) => a.id === categoryId && a.archivedAt === null);
   const usage = useCategoryUsage(categoryId, category !== undefined);
@@ -105,7 +118,14 @@ export function CategoryPage() {
   const allCategories = all.filter((a) => a.subtype === 'category');
   const expense = c.kind === 'expense';
   const card = expense ? categoryMcc(c, allCategories, overrides) : null;
-  const need = expense && !inSet ? needOf(c.id, allCategories, needs) : null;
+  const need = expense && !inSet && !business && bookKind !== 'work' ? needOf(c.id, allCategories, needs) : null;
+  const showCounts = business && !inSet && counted.isSuccess;
+  // None on an income takes its own choice away; anything else is saved as its own. A refusal (a linked device on an
+  // older build) is written on the page, naming the devices.
+  const chooseCounts = (countsAs: CountsAs | null) => {
+    setCountsError(null);
+    void (countsAs ? saveCountsAs(database, ws, { categoryId: c.id, countsAs }) : clearCountsAs(database, ws, c.id)).then(invalidate, setCountsError);
+  };
   const children = !c.parentId && !inSet ? all.filter((a) => a.parentId === c.id && a.archivedAt === null && membership[a.id] === undefined && inOpenBook(a)) : [];
 
   // What the category draws when nothing is picked for it: its default by key, or its parent's.
@@ -157,6 +177,7 @@ export function CategoryPage() {
         ]}
       />
       <ErrorBox error={actions.error} />
+      <ErrorBox error={countsError} />
 
       <section className="flex flex-col items-center gap-1 pb-[18px] text-center md:max-w-2xl" data-testid="category-hero">
         <CategoryIcon categoryId={c.id} accounts={all} size="lg" />
@@ -228,8 +249,9 @@ export function CategoryPage() {
         />
       )}
 
-      {card && (
+      {(card || showCounts) && (
         <InsetGroup>
+          {showCounts && <CountsAsRow name={c.name} kind={expense ? 'expense' : 'income'} countsAs={counted.data?.get(c.id) ?? null} onChoose={chooseCounts} />}
           {need && (
             <NeedRow
               name={c.name}
@@ -241,12 +263,14 @@ export function CategoryPage() {
           {need?.source === 'yours' && (
             <InsetRow title={parent ? 'Follow parent' : 'Clear mark'} label={`Clear the mark on ${c.name}`} action onClick={() => actions.clearNeed(c)} />
           )}
-          <MccRow
-            name={c.name}
-            code={card.mcc}
-            about={mccCaption(card, card.mcc ? mccName(card.mcc) : null, parent?.name ?? null)}
-            onChange={() => setSheet('mcc')}
-          />
+          {card && (
+            <MccRow
+              name={c.name}
+              code={card.mcc}
+              about={mccCaption(card, card.mcc ? mccName(card.mcc) : null, parent?.name ?? null)}
+              onChange={() => setSheet('mcc')}
+            />
+          )}
         </InsetGroup>
       )}
 

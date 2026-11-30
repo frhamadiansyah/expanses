@@ -90,7 +90,8 @@ export async function addStarterGroupsTx(tx: Db, ws: WorkspaceContext, bookId: s
       if (siblings.some((row) => row.kind === group.kind && sameName(row.name, child.name))) continue;
       const id = await defaultCategoryIdOf(bookId, child.key);
       if (await taken(id)) continue;
-      await insert(rowOf(child.key, child.name, group.kind, parentId, null, id, Math.max(-1, ...siblings.map((row) => row.sortOrder)) + 1));
+      // A child wears its group's icon: its key is nobody's default, so with none of its own it would draw a "?".
+      await insert(rowOf(child.key, child.name, group.kind, parentId, group.icon, id, Math.max(-1, ...siblings.map((row) => row.sortOrder)) + 1));
     }
   }
   return added;

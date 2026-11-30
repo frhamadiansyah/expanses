@@ -17,8 +17,8 @@ import { CurrencySheet } from '../currency/CurrencySheet';
 import { monthStartFooter } from './MonthStartPage';
 import { useArchivedBooks, useBooks } from './queries';
 
-export const KIND_LABEL: Record<string, string> = { personal: 'Personal', business: 'Business', family: 'Family', shared: 'Shared' };
-const CHOOSABLE: readonly BookKind[] = ['personal', 'business', 'family'];
+export const KIND_LABEL: Record<string, string> = { personal: 'Personal', business: 'Business', work: 'Work', family: 'Family', shared: 'Shared' };
+const CHOOSABLE: readonly BookKind[] = ['personal', 'business', 'work', 'family'];
 
 /** The choice of type: a short list, the current one ticked. */
 function TypeSheet({ current, onChoose, onClose }: { current: BookKind; onChoose: (kind: BookKind) => void; onClose: () => void }) {
@@ -110,7 +110,7 @@ function WorkspaceDetail({ book }: { book: BookRow }) {
   const [leavingDelete, setLeavingDelete] = useState<BookDeletePlan | null>(null);
   const [busy, setBusy] = useState(false);
   const [choosingType, setChoosingType] = useState(false);
-  const [offering, setOffering] = useState(false);
+  const [offering, setOffering] = useState<'business' | 'work' | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [note, setNote] = useState<string | null>(null);
   const isArchived = book.archivedAt !== null;
@@ -160,16 +160,16 @@ function WorkspaceDetail({ book }: { book: BookRow }) {
     if (kind === book.kind || busy) return;
     void run(async () => {
       await setBookKind(database, ws, book.id, kind);
-      // Offered once, as the type becomes Business; Settings keeps the same action for later.
-      if (kind === 'business' && !shared) setOffering(true);
+      // Offered once, as the type becomes Business or Work; the page keeps the same action for later.
+      if ((kind === 'business' || kind === 'work') && !shared) setOffering(kind);
       return null;
     });
   };
 
-  const useBusinessList = () =>
+  const useList = (list: 'business' | 'work') =>
     run(async () => {
-      await applyCategoryStart(database, ws, { bookId: book.id, start: 'business' });
-      return 'Business list added';
+      await applyCategoryStart(database, ws, { bookId: book.id, start: list });
+      return list === 'work' ? 'Work list added' : 'Business list added';
     });
 
   const changeCurrency = () =>
@@ -319,7 +319,12 @@ function WorkspaceDetail({ book }: { book: BookRow }) {
 
             {book.kind === 'business' && !shared && (
               <InsetGroup wide>
-                <InsetRow title="Use the Business list" action testId="use-business-list" onClick={() => !busy && setOffering(true)} className={busy ? 'opacity-40' : undefined} />
+                <InsetRow title="Use the Business list" action testId="use-business-list" onClick={() => !busy && setOffering('business')} className={busy ? 'opacity-40' : undefined} />
+              </InsetGroup>
+            )}
+            {book.kind === 'work' && !shared && (
+              <InsetGroup wide>
+                <InsetRow title="Use the Work list" action testId="use-work-list" onClick={() => !busy && setOffering('work')} className={busy ? 'opacity-40' : undefined} />
               </InsetGroup>
             )}
 
@@ -338,7 +343,7 @@ function WorkspaceDetail({ book }: { book: BookRow }) {
       {leavingDelete && (
         <LeaveAndDeleteSheet book={book} plan={leavingDelete} onClose={() => setLeavingDelete(null)} onDeleted={leave} onLeftNotDeleted={(line) => setError(new Error(line))} />
       )}
-      {offering && <BusinessListAlert onUse={() => void useBusinessList()} onClose={() => setOffering(false)} />}
+      {offering && <BusinessListAlert list={offering} onUse={() => void useList(offering)} onClose={() => setOffering(null)} />}
       {renaming && <NameSheet current={book.name} busy={busy} onSave={rename} onClose={() => setRenaming(false)} />}
       {choosingCurrency && (
         <CurrencySheet

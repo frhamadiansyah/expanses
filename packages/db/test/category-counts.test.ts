@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
   applyCategoryStart,
+  clearCountsAs,
   countsAsOf,
   createAccount,
   createBook,
@@ -66,6 +67,21 @@ describe('Counts as', () => {
     expect([got.get(own.id), got.get(under.id), got.get(home.id), got.get('nope')]).toEqual(['opex', 'cogs', null, null]);
   });
 
+  it('a cleared choice goes back to the default; an income with Pass-through cleared counts as nothing', async () => {
+    const { database, ws, ids } = await shopWithGroups();
+    const tax = ids.get('biz.taxes.income_tax')!;
+    const sales = ids.get('income.biz_sales')!;
+    await saveCountsAs(database, ws, { categoryId: tax, countsAs: 'opex' });
+    await saveCountsAs(database, ws, { categoryId: sales, countsAs: 'pass_through' });
+    expect((await countsAsOf(database, ws, [tax, sales])).get(sales)).toBe('pass_through');
+    await clearCountsAs(database, ws, tax);
+    await clearCountsAs(database, ws, sales);
+    await clearCountsAs(database, ws, sales);
+    const after = await countsAsOf(database, ws, [tax, sales]);
+    expect([after.get(tax), after.get(sales)]).toEqual(['tax', null]);
+    await expect(clearCountsAs(database, ws, 'nope')).rejects.toThrow();
+  });
+
   it('refuses a choice it does not know, and a category that is not here', async () => {
     const { database, ws, ids } = await shopWithGroups();
     await expect(saveCountsAs(database, ws, { categoryId: ids.get('biz.marketing')!, countsAs: 'nope' as never })).rejects.toThrow();
@@ -84,5 +100,6 @@ describe('Counts as', () => {
     expect(refused).toBeInstanceOf(ReimbursementDevicesBehindError);
     expect(refused).toMatchObject({ code: 'REIMBURSEMENT_DEVICES_BEHIND', devices: ['Mac'] });
     expect((await countsAsOf(database, ws, [marketing])).get(marketing)).toBe('opex');
+    await expect(clearCountsAs(database, ws, marketing)).rejects.toMatchObject({ code: 'REIMBURSEMENT_DEVICES_BEHIND' });
   });
 });

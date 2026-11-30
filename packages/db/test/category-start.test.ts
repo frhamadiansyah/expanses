@@ -159,6 +159,13 @@ describe('applyCategoryStart', () => {
       expect([row.name, row.parent]).toEqual([group.name, null]);
       expect(childrenOf(rows, row.id).map((r) => r.name).sort()).toEqual(group.children.map((c) => c.name).sort());
     }
+    // Every child wears its group's icon, so none draws a "?".
+    const icons = new Map(await database.db.values<[string, string | null]>(sql`SELECT id, icon FROM accounts WHERE id IN (${sql.join(rows.map((r) => sql`${r.id}`), sql`, `)})`));
+    for (const group of WORK_GROUPS) {
+      const row = rows.find((r) => r.key === group.key)!;
+      expect(icons.get(row.id)).toBe(group.icon);
+      for (const child of childrenOf(rows, row.id)) expect([child.name, icons.get(child.id)]).toEqual([child.name, group.icon]);
+    }
     expect(await applyCategoryStart(database, ws, { bookId: job, start: 'work' })).toEqual({ added: [], archived: [] });
     expect(await rowsOf(database, job)).toEqual(first);
   });
