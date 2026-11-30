@@ -4,7 +4,10 @@ import {
   type AccountRow,
   categoryIdsByKey,
   createAccount,
+  createBook,
   createWorkspace,
+  inBook,
+  personalBook,
   type Database,
   periodFlows,
   postTransaction,
@@ -260,5 +263,25 @@ describe('periodFlows months', () => {
 
     const flows = await periodFlows(database, other, YEAR);
     expect(flows).toMatchObject({ incomeMinor: 0, spendingMinor: 0, debtPaymentsMinor: 0, months: 0 });
+  });
+});
+
+describe('periodFlows leaving out book kinds', () => {
+  it('leaves Business spending out of health flows and keeps Personal', async () => {
+    const personal = (await personalBook(database, ws)).id;
+    const business = await createBook(database, ws, { name: 'Warung', kind: 'business', baseCurrency: 'IDR', copyCategoriesFrom: personal });
+    await salary('2026-01-28', 10_000_000);
+    const shop = (await categoryIdsByKey(database, inBook(ws, business)))['household.groceries']!;
+    await post('2026-01-29', 'Stock', [
+      { accountId: shop, amountMinor: 2_000_000 },
+      { accountId: bca.id, amountMinor: -2_000_000 },
+    ]);
+    await groceries('2026-01-30', 300_000);
+
+    const all = await periodFlows(database, ws, YEAR);
+    expect(all.spendingMinor).toBe(2_300_000);
+    const health = await periodFlows(database, ws, YEAR, { leaveOutBookKinds: ['business', 'work'] });
+    expect(health.spendingMinor).toBe(300_000);
+    expect(health.incomeMinor).toBe(10_000_000);
   });
 });

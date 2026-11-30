@@ -6,7 +6,7 @@ import { accounts, entries, transactions } from '../schema';
 import { assetProfiles, investmentTrades } from '../schema-assets';
 import { bookMoneyFor, type Unconverted } from './book-currency';
 import { eventOnlyExists, notEventOnly } from './event-only';
-import { categoryIdsOfBook, hasBooks } from './books';
+import { type BookKind, categoryIdsOfBook, categoryIdsOfBookKinds, hasBooks } from './books';
 import { monthStartFor } from './month-start';
 import { categoryIdsByKeyAll } from './categories';
 import { resolvedCategoryNeeds } from './category-needs';
@@ -107,6 +107,8 @@ export async function periodFlows(
      * owner-wide read (no workspace open) is calendar months unless a caller names the day, as Financial health does.
      */
     monthStart?: MonthStartDay;
+    /** Books of these kinds are left out of income and spending, as Financial health leaves out Business and Work. */
+    leaveOutBookKinds?: BookKind[];
   } = {},
 ): Promise<PeriodFlowsResult> {
   const startDay = opts.monthStart ?? (await monthStartFor(database, ws));
@@ -121,7 +123,8 @@ export async function periodFlows(
   // Income and spending are what this workspace earned and spent; savings and debt are facts about your own
   // accounts, which no workspace owns. So only the two category sides are narrowed to the open book.
   const ofBook = ws.bookId && (await hasBooks(database.db)) ? new Set(await categoryIdsOfBook(database, ws.bookId)) : null;
-  const counts = (accountId: string) => ofBook === null || ofBook.has(accountId);
+  const leftOut = new Set(opts.leaveOutBookKinds?.length && (await hasBooks(database.db)) ? await categoryIdsOfBookKinds(database, ws, opts.leaveOutBookKinds) : []);
+  const counts = (accountId: string) => !leftOut.has(accountId) && (ofBook === null || ofBook.has(accountId));
   // Which spending is a choice rather than a need, read for the owner's whole tree as the keys above are.
   const lifestyle = new Set(
     Object.entries(await resolvedCategoryNeeds(database.db, ws))

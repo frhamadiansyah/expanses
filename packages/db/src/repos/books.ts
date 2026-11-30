@@ -677,3 +677,14 @@ export async function categoryIdsOfBook(database: Database, bookId: string): Pro
   const rows = await database.db.select({ id: bookCategories.categoryAccountId }).from(bookCategories).where(eq(bookCategories.bookId, bookId));
   return rows.map((row) => row.id);
 }
+
+/** Category ids filed in this workspace's books of the given kinds, for leaving those books out of a total. */
+export async function categoryIdsOfBookKinds(database: Database, ws: WorkspaceContext, kinds: BookKind[]): Promise<string[]> {
+  if (kinds.length === 0) return [];
+  const rows = await database.db
+    .select({ id: bookCategories.categoryAccountId })
+    .from(bookCategories)
+    .innerJoin(books, eq(books.id, bookCategories.bookId))
+    .where(and(eq(books.workspaceId, ws.workspaceId), inArray(books.kind, kinds)));
+  return rows.map((row) => row.id);
+}
