@@ -240,6 +240,18 @@
   --flow-investments: var(--chart-investments);
   --flow-rollover: #6b7178;
   --flow-band-opacity: 0.3;
+  /*
+   * A Business workspace's Overview chart (owner, 30 Nov 2026): COGS brown, OPEX teal, Tax indigo, Reimbursement blue;
+   * Operating and Net profit the palette's good colour and Loss its bad one; Not paid back yet and Paid back extra grey.
+   * Its income categories and cost groups take their own category colours.
+   */
+  --biz-cogs: #8e5a2b;
+  --biz-opex: #30b0c7;
+  --biz-tax: #5856d6;
+  --biz-reimbursement: #007aff;
+  --biz-grey: #aeaeb2;
+  --biz-profit: var(--mean-good);
+  --biz-loss: var(--mean-bad);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -352,6 +364,11 @@
     --flow-others: #8e949a;
     --flow-rollover: #b6bcc2;
     --flow-band-opacity: 0.45;
+    --biz-cogs: #ac8e68;
+    --biz-opex: #40c8e0;
+    --biz-tax: #5e5ce6;
+    --biz-reimbursement: #0a84ff;
+    --biz-grey: #8e8e93;
   }
 }
 

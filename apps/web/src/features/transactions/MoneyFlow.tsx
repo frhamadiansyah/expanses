@@ -56,25 +56,29 @@ interface Placed {
 }
 
 /** How wide a piece of text is drawn: measured in the page's own font, or worked out from its length where nothing can measure. */
-type Width = (text: string) => number;
+export type Width = (text: string) => number;
 
 let canvas: HTMLCanvasElement | null = null;
-function textWidth(size: number, weight: number): Width {
+export function textWidth(size: number, weight: number): Width {
   const guess: Width = (text) => text.length * size * 0.56;
   if (typeof document === 'undefined') return guess;
   try {
     canvas ??= document.createElement('canvas');
     const context = canvas.getContext('2d');
     if (!context) return guess;
-    context.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'}`;
-    return (text) => context.measureText(text).width;
+    // The context is shared, so each measure sets its own font: one made later would otherwise measure for this one too.
+    const font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif'}`;
+    return (text) => {
+      context.font = font;
+      return context.measureText(text).width;
+    };
   } catch {
     return guess;
   }
 }
 
 /** Cuts a name to what fits in `room`, with an ellipsis where it ran out; empty when not even a letter does. */
-function fit(name: string, room: number, width: Width): string {
+export function fit(name: string, room: number, width: Width): string {
   if (width(name) <= room) return name;
   for (let length = name.length - 1; length >= 1; length -= 1) {
     const cut = `${name.slice(0, length).trimEnd()}…`;
@@ -363,7 +367,7 @@ export function FlowChart({
 }
 
 /** The size an element is laid out at, kept current as it changes; null until measured. */
-function useShownSize(element: HTMLElement | null): { width: number; height: number } | null {
+export function useShownSize(element: HTMLElement | null): { width: number; height: number } | null {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
     if (!element) return;

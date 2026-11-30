@@ -22,13 +22,18 @@ function monthRange(month: string): { from: string; to: string } {
 }
 
 /**
- * A Business workspace's month: income by category, costs under their top-level group with what each counts as, what
+ * A Business workspace's month (or any stretch given as `{ from, to }`, as Cashflow's other periods are): income by category, costs under their top-level group with what each counts as, what
  * was paid back to the owner, and (over all months) the pass-through money that is the clients', not profit.
  * Refunds net against their category, as every spending sum does.
  */
-export async function businessMonth(database: Database, ws: WorkspaceContext, bookId: string, month: string): Promise<BusinessMonth> {
+export async function businessMonth(
+  database: Database,
+  ws: WorkspaceContext,
+  bookId: string,
+  month: string | { from: string; to: string },
+): Promise<BusinessMonth> {
   const at = inBook(ws, bookId);
-  const { from, to } = monthRange(month);
+  const { from, to } = typeof month === 'string' ? monthRange(month) : month;
   const [incomeRows, expenseRows, allIncome, allExpense, back] = await Promise.all([
     categoryTotalsIn(database, at, 'income', from, to),
     categoryTotalsIn(database, at, 'expense', from, to),

@@ -55,6 +55,15 @@ describe('businessMonth', () => {
     expect(m.expenses.every((row) => row.groupId !== row.categoryId)).toBe(true);
     expect(m.reimbursedMinor).toBe(300_000);
     expect(m.clientMoney).toEqual({ inMinor: 4_800_000, outMinor: 5_000_000 });
+
+    // Any stretch reads the same way: 30 Oct to 7 Nov holds the October printing, the stock and the ads, not the rent.
+    const stretch = await businessMonth(w.database, w.ws, w.shop, { from: '2026-10-30', to: '2026-11-07' });
+    expect(stretch.expenses.map((row) => [row.name, row.minor]).sort()).toEqual([
+      ['Goods bought', 2_000_000],
+      ['Online ads', 900_000],
+      ['Printing', 50_000],
+    ]);
+    expect(stretch.reimbursedMinor).toBe(0);
   });
 
   it('an empty month is all zero', async () => {

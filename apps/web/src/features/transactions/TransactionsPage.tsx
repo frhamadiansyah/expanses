@@ -81,6 +81,7 @@ import { useShareCategoryIds } from './queries';
 import { WaitingBox } from './WaitingBox';
 import { Sheet } from '../../app/Sheet';
 import { type ReportKind, SpendingReport } from './SpendingReport';
+import { PaidBackCard } from './PaidBackCard';
 import { SidewaysTable } from './SidewaysTable';
 import { afterDismiss, afterSideways, afterVisit, readTip, tipShown, writeTip } from './sideways-tip';
 import { TransactionCard } from './TransactionCard';
@@ -273,6 +274,7 @@ export function TransactionsPage() {
   // Event mode on (2E): a small purple round on the workspace button's corner, and nothing else on the page.
   const eventMode = useShownEventMode();
   const openBook = useOpenBook();
+  const workBook = openBook?.kind === 'work';
   /** The row whose "this is another workspace's" line is showing, because somebody tried to edit it. */
   const [elsewhereId, setElsewhereId] = useState<string | null>(null);
   // By day, as a diary, or by category, as a bill of what the month went on.
@@ -1604,8 +1606,10 @@ export function TransactionsPage() {
 
       {/* A trip running now or starting within a week: an entry to its page, not part of the ring or the history. */}
       {chartShown && !search.account && <TravelRows today={today} />}
+      {/* A Work workspace has no chart and no tabs (owner, 30 Nov 2026, 3h): what is still owed, then the list. */}
+      {chartShown && workBook && <PaidBackCard />}
       {/* The chart leads the list, over whatever period is chosen. */}
-      {chartShown && (
+      {chartShown && !workBook && (
         <SpendingReport
           month={month}
           kind={kind}
