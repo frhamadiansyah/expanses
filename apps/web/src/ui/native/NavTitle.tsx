@@ -422,8 +422,12 @@ function SectionTitle({
             overflow={plan.overflow}
           />
         ))}
-      {/* Never both: while the bar is up the big row keeps its space but is not seen or tapped. */}
-      <div style={folded && !field ? { visibility: 'hidden' } : undefined}>{back ? backRow : titleRow(false)}</div>
+      {/*
+       * Never both: while the bar is up the big row keeps its space but is not seen. Opacity, not visibility: the
+       * bar's copy is hidden from a screen reader, so this row stays the one a screen reader (and a test) reaches.
+       * It sits behind the bar while folded, so a tap lands on the bar.
+       */}
+      <div style={folded && !field ? { opacity: 0 } : undefined}>{back ? backRow : titleRow(false)}</div>
     </header>
   );
 }
@@ -500,7 +504,7 @@ export function PushedTitle({
         />
       )}
       {/* The same 8 px of air the large title's row has, so a corner sits at the same height on both bars. */}
-      <div className="flex items-center gap-[8px]" style={{ paddingTop: 8, visibility: folded && !field ? 'hidden' : undefined }}>
+      <div className="flex items-center gap-[8px]" style={{ paddingTop: 8, opacity: folded && !field ? 0 : undefined }}>
         {field ? (
           <div className="min-w-0 flex-1">{field}</div>
         ) : (
