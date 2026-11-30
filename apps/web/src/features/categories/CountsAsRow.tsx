@@ -1,4 +1,5 @@
 import type { CountsAs } from '@expanses/core';
+import type { StoredCountsAs } from '@expanses/db';
 import { Info } from 'lucide-react';
 import { useState } from 'react';
 import { type GroupChild, ROW_PAD_X, ROW_PAD_Y, TAP } from '../../ui/native';
@@ -7,13 +8,14 @@ const COUNTS_AS_EXPLAINED = "COGS: cost of what was sold. OPEX: running costs. T
 
 export const COUNTS_AS_LABELS: Record<CountsAs, string> = { cogs: 'COGS', opex: 'OPEX', tax: 'Tax', pass_through: 'Pass-through' };
 
-/** The select's value for "counts as nothing", which only an income category may answer. */
+/** The select's value for "counts as nothing", which only an income category may answer: saved as 'none'. */
 const NONE = 'none';
 
 /**
  * "Counts as" in a Business workspace's profit (COGS, OPEX, Tax or Pass-through), drawn as `NeedRow` is: an ⓘ beside
  * the title, the answer and › over a real select so the phone opens its own native menu. An expense is always one of
- * the four; an income is nothing or Pass-through (client money), and None hands back null.
+ * the four; an income is nothing or Pass-through (client money), and None hands back 'none', saved as the income's own
+ * choice so a Pass-through default (Client payments) does not come back.
  */
 export function CountsAsRow({
   name,
@@ -21,7 +23,7 @@ export function CountsAsRow({
   countsAs,
   onChoose,
   position,
-}: GroupChild & { name: string; kind: 'expense' | 'income'; countsAs: CountsAs | null; onChoose: (countsAs: CountsAs | null) => void }) {
+}: GroupChild & { name: string; kind: 'expense' | 'income'; countsAs: CountsAs | null; onChoose: (countsAs: StoredCountsAs) => void }) {
   const [explained, setExplained] = useState(false);
   const income = kind === 'income';
   const value = countsAs ?? (income ? NONE : 'opex');
@@ -51,8 +53,7 @@ export function CountsAsRow({
             aria-label={`Counts as for ${name}`}
             value={value}
             onChange={(e) => {
-              const picked = e.target.value === NONE ? null : (e.target.value as CountsAs);
-              if (picked !== countsAs) onChoose(picked);
+              if (e.target.value !== value) onChoose(e.target.value as StoredCountsAs);
             }}
             className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent opacity-0"
           >

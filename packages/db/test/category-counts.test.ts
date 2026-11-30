@@ -6,6 +6,7 @@ import {
   countsAsOf,
   createAccount,
   createBook,
+  createDatabase,
   type Database,
   inBook,
   personalBook,
@@ -13,6 +14,7 @@ import {
   ReimbursementDevicesBehindError,
   saveCountsAs,
 } from '../src/index';
+import { createNodeExecutor } from '../src/node';
 import { setupDb } from './helpers';
 
 async function keyed(database: Database, bookId: string): Promise<Map<string, string>> {
@@ -80,6 +82,21 @@ describe('Counts as', () => {
     const after = await countsAsOf(database, ws, [tax, sales]);
     expect([after.get(tax), after.get(sales)]).toEqual(['tax', null]);
     await expect(clearCountsAs(database, ws, 'nope')).rejects.toThrow();
+  });
+
+  it('None on Client payments stays none, past its Pass-through default, after a reload too; an expense cannot be none', async () => {
+    const { database, ws, ids } = await shopWithGroups();
+    const client = ids.get('income.biz_client_payments')!;
+    expect((await countsAsOf(database, ws, [client])).get(client)).toBe('pass_through');
+    await saveCountsAs(database, ws, { categoryId: client, countsAs: 'none' });
+    expect((await countsAsOf(database, ws, [client])).get(client)).toBeNull();
+    const executor = createNodeExecutor();
+    await executor.importBytes(await database.exportBytes());
+    const reloaded = createDatabase(executor);
+    expect((await countsAsOf(reloaded, ws, [client])).get(client)).toBeNull();
+    await saveCountsAs(database, ws, { categoryId: client, countsAs: 'pass_through' });
+    expect((await countsAsOf(database, ws, [client])).get(client)).toBe('pass_through');
+    await expect(saveCountsAs(database, ws, { categoryId: ids.get('biz.marketing')!, countsAs: 'none' })).rejects.toThrow();
   });
 
   it('refuses a choice it does not know, and a category that is not here', async () => {

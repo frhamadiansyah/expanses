@@ -1,7 +1,24 @@
 import { BUSINESS_GROUPS, businessGroupsFor, uuidv7, WORK_GROUPS } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { applyCategoryStart, createAccount, createBook, createDatabase, defaultCategoryIdOf, ensureCategoryKeys, inBook, personalBook, postTransaction, renameAccount, saveBudget } from '../src/index';
+import {
+  applyCategoryStart,
+  archiveAccount,
+  CategoryDeleteError,
+  categoryUsage,
+  createAccount,
+  createBook,
+  createDatabase,
+  defaultCategoryIdOf,
+  deleteCategory,
+  ensureCategoryKeys,
+  inBook,
+  personalBook,
+  postTransaction,
+  renameAccount,
+  saveBudget,
+  uncategorisedIdOf,
+} from '../src/index';
 import { createNodeExecutor } from '../src/node';
 import { setupDb } from './helpers';
 
@@ -207,13 +224,33 @@ async function oldFlatShop(database: Db, ws: Parameters<typeof postTransaction>[
   return shop;
 }
 
+/** The transactions' category lines, by category id. */
+async function linesOn(database: Db, categoryId: string): Promise<number> {
+  const [[n]] = (await database.db.values<[number]>(sql`SELECT count(*) FROM entries WHERE account_id = ${categoryId} OR spend_category_id = ${categoryId}`)) as [[number]];
+  return Number(n);
+}
+
+async function earn(database: Db, ws: Parameters<typeof postTransaction>[1], categoryId: string) {
+  const bank = await createAccount(database, ws, { name: 'BCA', kind: 'asset', subtype: 'bank', currency: 'IDR' });
+  await postTransaction(database, ws, {
+    occurredOn: '2026-08-16',
+    description: 'Client fee',
+    lines: [
+      { accountId: categoryId, amountMinor: -75_000, currency: 'IDR' },
+      { accountId: bank.id, amountMinor: 75_000, currency: 'IDR' },
+    ],
+  });
+}
+
 describe('an existing Business workspace gets the grouped list on open', () => {
-  it('adds the groups, archives the untouched old ones, keeps a used one, and hangs children on Marketing', async () => {
+  it('adds the groups, deletes every old one, and hangs children on Marketing', async () => {
     const { database, ws } = await setupDb();
     const shop = await oldFlatShop(database, ws);
     const before = await rowsOf(database, shop);
-    const software = before.find((r) => r.key === 'biz.software')!;
-    await spend(database, ws, software.id);
+    const supplies = before.find((r) => r.key === 'biz.supplies')!;
+    await renameAccount(database, ws, supplies.id, 'Bahan');
+    const equipment = before.find((r) => r.key === 'biz.equipment')!;
+    await archiveAccount(database, ws, equipment.id);
     const marketing = before.find((r) => r.key === 'biz.marketing')!;
 
     await ensureCategoryKeys(database, ws);
@@ -222,9 +259,9 @@ describe('an existing Business workspace gets the grouped list on open', () => {
     expect(product.archived).toBeNull();
     expect(product.id).toBe(await defaultCategoryIdOf(shop, 'biz.product_cost'));
     expect(childrenOf(rows, product.id)).toHaveLength(6);
-    expect(rows.find((r) => r.key === 'biz.supplies')!.archived).not.toBeNull();
-    expect(rows.find((r) => r.key === 'income.biz_services')!.archived).not.toBeNull();
-    expect(rows.find((r) => r.key === 'biz.software')!.archived).toBeNull();
+    // Renamed, archived or untouched: every old one nothing uses is gone, row and all.
+    for (const key of ['biz.supplies', 'biz.equipment', 'biz.software', 'biz.rent', 'income.biz_services']) expect(rows.some((r) => r.key === key)).toBe(false);
+    expect(rows.some((r) => r.id === supplies.id || r.id === equipment.id)).toBe(false);
     const marketingNow = rows.find((r) => r.key === 'biz.marketing')!;
     expect([marketingNow.id, marketingNow.archived]).toEqual([marketing.id, null]);
     expect(childrenOf(rows, marketing.id)).toHaveLength(6);
@@ -241,20 +278,43 @@ describe('an existing Business workspace gets the grouped list on open', () => {
     expect(await rowsOf(database, shop)).toEqual(rows);
   });
 
-  it('leaves a renamed old one open, and a Business workspace without the old list alone', async () => {
+  it('a used old one goes too: its spending into Uncategorised, its budget removed, its income into Other income', async () => {
     const { database, ws } = await setupDb();
     const shop = await oldFlatShop(database, ws);
-    const rent = (await rowsOf(database, shop)).find((r) => r.key === 'biz.rent')!;
-    await renameAccount(database, ws, rent.id, 'Shop rent');
+    const before = await rowsOf(database, shop);
+    const software = before.find((r) => r.key === 'biz.software')!;
+    await spend(database, ws, software.id);
+    await spend(database, ws, software.id);
+    await saveBudget(database, inBook(ws, shop), { categoryAccountId: software.id, amountMinor: 100_000 });
+    const services = before.find((r) => r.key === 'income.biz_services')!;
+    await earn(database, ws, services.id);
+    const otherIncome = before.find((r) => r.key === 'income.biz_other')!;
+
+    await ensureCategoryKeys(database, ws);
+    const rows = await rowsOf(database, shop);
+    expect(rows.some((r) => r.id === software.id || r.id === services.id)).toBe(false);
+    const uncategorised = await uncategorisedIdOf(shop, 'expense');
+    expect(rows.find((r) => r.id === uncategorised)?.key).toBe('uncategorised');
+    expect(await linesOn(database, uncategorised)).toBe(2);
+    expect(await linesOn(database, otherIncome.id)).toBe(1);
+    const [[budgets]] = (await database.db.values<[number]>(sql`SELECT count(*) FROM budgets WHERE category_account_id = ${software.id}`)) as [[number]];
+    expect(Number(budgets)).toBe(0);
+
+    await ensureCategoryKeys(database, ws);
+    expect(await rowsOf(database, shop)).toEqual(rows);
+  });
+
+  it('leaves a Business workspace without the old list alone', async () => {
+    const { database, ws } = await setupDb();
     const bare = await createBook(database, ws, { name: 'Bare', kind: 'business', baseCurrency: 'IDR' });
     await ensureCategoryKeys(database, ws);
-    expect((await rowsOf(database, shop)).find((r) => r.id === rent.id)!.archived).toBeNull();
     expect((await rowsOf(database, bare)).filter((r) => r.key?.startsWith('biz.') || r.key?.startsWith('income.biz_'))).toEqual([]);
   });
 
   it('two copies of one database make the same rows under the same ids', async () => {
     const { database: phone, ws } = await setupDb();
     const shop = await oldFlatShop(phone, ws);
+    await spend(phone, ws, (await rowsOf(phone, shop)).find((r) => r.key === 'biz.software')!.id);
     const executor = createNodeExecutor();
     await executor.importBytes(await phone.exportBytes());
     const mac = createDatabase(executor);
@@ -262,6 +322,30 @@ describe('an existing Business workspace gets the grouped list on open', () => {
     await ensureCategoryKeys(mac, ws);
     const shape = (rows: Row[]) => rows.map((r) => [r.id, r.key, r.parent, r.archived !== null]);
     expect(shape(await rowsOf(mac, shop))).toEqual(shape(await rowsOf(phone, shop)));
+    const lines = (database: Db) => database.db.values(sql`SELECT id, account_id, spend_category_id FROM entries ORDER BY id`);
+    expect(await lines(mac)).toEqual(await lines(phone));
     expect((await rowsOf(phone, shop)).length).toBeGreaterThan(OLD_FLAT.length);
+  });
+});
+
+describe('deleting an old flat Business category by hand', () => {
+  it('deletes an unused old Software, refuses a used one, and still refuses a current starter', async () => {
+    const { database, ws } = await setupDb();
+    const shop = await oldFlatShop(database, ws);
+    const rows = await rowsOf(database, shop);
+    const software = rows.find((r) => r.key === 'biz.software')!.id;
+    const rent = rows.find((r) => r.key === 'biz.rent')!.id;
+    await spend(database, ws, rent);
+    await expect(deleteCategory(database, ws, rent)).rejects.toMatchObject({ code: 'IN_USE' });
+    expect((await categoryUsage(database, ws, software)).canDelete).toBe(true);
+    expect((await categoryUsage(database, ws, rent)).builtIn).toBe(false);
+    await deleteCategory(database, ws, software);
+    expect((await rowsOf(database, shop)).some((r) => r.id === software)).toBe(false);
+
+    await applyCategoryStart(database, ws, { bookId: shop, start: 'business' });
+    const product = (await rowsOf(database, shop)).find((r) => r.key === 'biz.product_cost')!;
+    const refused = await deleteCategory(database, ws, product.id).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(CategoryDeleteError);
+    expect((refused as CategoryDeleteError).code).toBe('BUILT_IN');
   });
 });

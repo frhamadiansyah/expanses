@@ -1,5 +1,5 @@
-import { type CategoryNeed, type CountsAs, needOf, type ResolvedNeed } from '@expanses/core';
-import { type AccountRow, createAccount, saveCategoryNeed, saveCountsAs, setCategoryColour } from '@expanses/db';
+import { type CategoryNeed, needOf, type ResolvedNeed } from '@expanses/core';
+import { type AccountRow, createAccount, saveCategoryNeed, saveCountsAs, setCategoryColour, type StoredCountsAs } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useCategoryColours, useInvalidateAll } from '../../lib/queries';
@@ -53,7 +53,7 @@ export function useNewCategoryForm({
   // A Business workspace asks what it counts as in profit; Spending is a household's, so Business and Work skip it.
   const bookKind = useOpenBook()?.kind;
   const business = bookKind === 'business';
-  const [countsAs, setCountsAs] = useState<CountsAs | null | undefined>(undefined);
+  const [countsAs, setCountsAs] = useState<StoredCountsAs | undefined>(undefined);
   const parentCounts = useCountsAs(parentId ? [parentId] : [], business);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -83,8 +83,9 @@ export function useNewCategoryForm({
       // apart from the making: a colour that could not be kept leaves the category made, not a second one on retry.
       // An expense category's own Counts as, when one was chosen; otherwise it follows its parent, else essential.
       if (kind === 'expense' && need && !business) await saveCategoryNeed(database, ws, account.id, need).catch(() => undefined);
-      // Only a choice made here is saved: left alone it follows its parent, else OPEX (an income, nothing).
-      if (business && countsAs) await saveCountsAs(database, ws, { categoryId: account.id, countsAs }).catch(() => undefined);
+      // Only a choice made here is saved: left alone it follows its parent, else OPEX (an income, nothing). None ('none')
+      // is an income's answer only, kept so a Pass-through parent is not followed.
+      if (business && countsAs && !(countsAs === 'none' && kind !== 'income')) await saveCountsAs(database, ws, { categoryId: account.id, countsAs }).catch(() => undefined);
       if (colour && !parentId) await setCategoryColour(database, ws, account.id, colour).catch(() => undefined);
       await invalidate();
       onCreated(account.id);
@@ -157,7 +158,7 @@ export function useNewCategoryForm({
           <CountsAsRow
             name={name.trim() || 'this category'}
             kind={kind}
-            countsAs={countsAs !== undefined ? countsAs : parentId ? (parentCounts.data?.get(parentId) ?? null) : kind === 'expense' ? 'opex' : null}
+            countsAs={countsAs !== undefined ? (countsAs === 'none' ? null : countsAs) : parentId ? (parentCounts.data?.get(parentId) ?? null) : kind === 'expense' ? 'opex' : null}
             onChoose={setCountsAs}
           />
         )}

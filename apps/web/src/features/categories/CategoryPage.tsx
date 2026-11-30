@@ -1,8 +1,8 @@
-import { type CategoryNeed, type CountsAs, mccName, needOf, type ResolvedNeed } from '@expanses/core';
+import { type CategoryNeed, mccName, needOf, type ResolvedNeed } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Archive, CircleHelp, Info, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
-import { clearCountsAs, saveCountsAs } from '@expanses/db';
+import { saveCountsAs, type StoredCountsAs } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useCategoryColours, useInOpenBook, useInvalidateAll } from '../../lib/queries';
@@ -120,11 +120,11 @@ export function CategoryPage() {
   const card = expense ? categoryMcc(c, allCategories, overrides) : null;
   const need = expense && !inSet && !business && bookKind !== 'work' ? needOf(c.id, allCategories, needs) : null;
   const showCounts = business && !inSet && counted.isSuccess;
-  // None on an income takes its own choice away; anything else is saved as its own. A refusal (a linked device on an
-  // older build) is written on the page, naming the devices.
-  const chooseCounts = (countsAs: CountsAs | null) => {
+  // Every answer is saved as its own, None on an income too ('none'): cleared, Client payments would fall back to its
+  // Pass-through default. A refusal (a linked device on an older build) is written on the page, naming the devices.
+  const chooseCounts = (countsAs: StoredCountsAs) => {
     setCountsError(null);
-    void (countsAs ? saveCountsAs(database, ws, { categoryId: c.id, countsAs }) : clearCountsAs(database, ws, c.id)).then(invalidate, setCountsError);
+    void saveCountsAs(database, ws, { categoryId: c.id, countsAs }).then(invalidate, setCountsError);
   };
   const children = !c.parentId && !inSet ? all.filter((a) => a.parentId === c.id && a.archivedAt === null && membership[a.id] === undefined && inOpenBook(a)) : [];
 

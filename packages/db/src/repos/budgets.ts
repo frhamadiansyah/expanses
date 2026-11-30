@@ -569,6 +569,15 @@ async function deleteBudget(tx: Tx, ws: WorkspaceContext, categoryAccountId: str
   });
 }
 
+/**
+ * Removes a category's budget with its amounts, frequency, share and overrides, captured as `removeBudget` does, for a
+ * category that is about to go for good (an old flat Business starter, `ensureBusinessGroups`). Its subcategories'
+ * own budgets are left as saved. Inside the caller's transaction; nothing when it has no budget.
+ */
+export async function removeBudgetOfCategoryTx(tx: Tx, ws: WorkspaceContext, categoryAccountId: string): Promise<void> {
+  await deleteBudget(tx, ws, categoryAccountId, new Map());
+}
+
 /** One past month's figure, kept as that month's own (an override) before a change would move it. */
 export interface KeptMonth {
   budgetId: string;

@@ -4,6 +4,8 @@ import type { Database, Db } from '../database';
 import { accounts } from '../schema';
 import { withCapture, type CaptureTarget } from '../sync/capture';
 import { writeAccountAuditTx } from './accounts';
+// A cycle with business-groups.ts (it deletes the old flat starters by `removeUnusedCategoryTx`); only functions cross it.
+import { isOldFlatBusinessKey } from './business-groups';
 
 /*
  * Deleting a category for good — only one that nothing uses. Everything that can hold a category's id was checked
@@ -22,14 +24,16 @@ import { writeAccountAuditTx } from './accounts';
  *
  * SETTINGS of the category itself, which go with it in the same transaction:
  *   - its need-or-choice mark (`category_needs`), its colour (`category_colours`), its MCC override (`category_mccs`),
- *     its set membership (`category_set_members`) and its book tag (`book_categories`);
+ *     its Counts as (`category_counts`), its set membership (`category_set_members`) and its book tag (`book_categories`);
  *   - the suggestion on a draft already confirmed or dismissed (`draft_transactions.category_account_id`, cleared):
  *     a confirmed one's transaction is a use on its own, and a dismissed one is never shown again.
  *
  * A category with a system key is never deleted: `ensureCategoryKeys` makes a keyed category again on the next start,
  * so a delete would quietly undo itself. Such a category is archived instead. The one exception is a default no longer
  * built in (`RETIRED_DEFAULT_CATEGORIES`), which nothing makes again: the app itself deletes it, untouched and unused,
- * by the same steps (`removeUnusedCategoryTx`, from `ensureCategoryKeys`).
+ * by the same steps (`removeUnusedCategoryTx`, from `ensureCategoryKeys`). Likewise an old flat Business starter the
+ * grouped list no longer has (`isOldFlatBusinessKey`): nothing makes it again, so Delete takes it once nothing uses it,
+ * and the app deletes it itself on open (`ensureBusinessGroups`).
  */
 
 export class CategoryDeleteError extends Error {
@@ -48,7 +52,7 @@ export type CategoryUse = 'transactions' | 'drafts' | 'subcategories' | 'budgets
 export interface CategoryUsage {
   /** Every use found, by kind, with its count. Empty: nothing uses the category. */
   uses: { use: CategoryUse; count: number }[];
-  /** A built-in category (one with a system key), which comes back by itself and so is never deleted. */
+  /** A built-in category (one with a system key, bar an old flat Business one), which comes back by itself and so is never deleted. */
   builtIn: boolean;
   /** Whether `deleteCategory` would go ahead. */
   canDelete: boolean;
@@ -65,7 +69,7 @@ async function count(db: Db, query: ReturnType<typeof sql>): Promise<number> {
 }
 
 /** Whether a match JSON names the category, as a category to earn on or one excluded. */
-function matchNames(json: string, id: string): boolean {
+export function matchNamesCategory(json: string, id: string): boolean {
   try {
     const match = JSON.parse(json) as { categoryIds?: unknown; excludeCategoryIds?: unknown };
     return [match.categoryIds, match.excludeCategoryIds].some((list) => Array.isArray(list) && list.includes(id));
@@ -97,7 +101,7 @@ export async function categoryUsesTx(db: Db, id: string): Promise<{ use: Categor
   for (const table of ['earn_rules', 'cycle_bonuses']) {
     if (!tables.has(table)) continue;
     const rows = await db.values<[string]>(sql`SELECT match_json FROM ${sql.raw(table)} WHERE archived_at IS NULL AND match_json LIKE ${`%${id}%`}`);
-    rules += rows.filter((r) => matchNames(r[0], id)).length;
+    rules += rows.filter((r) => matchNamesCategory(r[0], id)).length;
   }
   add('card rules', rules);
   return uses;
@@ -110,11 +114,14 @@ async function categoryRow(db: Db, ws: WorkspaceContext, id: string) {
   return row;
 }
 
+/** Whether a category's key makes it built in: any key, bar an old flat Business one nothing makes again. */
+const builtInKey = (key: string | null) => key !== null && !isOldFlatBusinessKey(key);
+
 /** What uses a category, and whether it can be deleted. */
 export async function categoryUsage(database: Database, ws: WorkspaceContext, id: string): Promise<CategoryUsage> {
   const row = await categoryRow(database.db, ws, id);
   const uses = await categoryUsesTx(database.db, id);
-  const builtIn = row.systemKey !== null;
+  const builtIn = builtInKey(row.systemKey);
   return { uses, builtIn, canDelete: !builtIn && uses.length === 0 };
 }
 
@@ -145,6 +152,7 @@ export async function removeCategorySettingsTx(db: Db, id: string): Promise<void
     ['category_needs', 'category_account_id'],
     ['category_colours', 'category_account_id'],
     ['category_mccs', 'category_id'],
+    ['category_counts', 'category_account_id'],
     ['category_set_members', 'category_account_id'],
     ['book_categories', 'category_account_id'],
   ] as const) {
@@ -156,14 +164,15 @@ export async function removeCategorySettingsTx(db: Db, id: string): Promise<void
 }
 
 /**
- * Deletes a category nothing uses, with its settings, for good. Refuses a built-in category and one in use, saying
+ * Deletes a category nothing uses, with its settings, for good. Refuses a built-in category (an old flat Business one
+ * is not: `isOldFlatBusinessKey`) and one in use, saying
  * what uses it. In a shared book the delete travels: the category, its need mark and its colour are captured as
  * deletes, and the other device drops them too (or, if it has used the category meanwhile, keeps it: see apply).
  */
 export async function deleteCategory(database: Database, ws: WorkspaceContext, id: string): Promise<void> {
   await database.transaction(async (tx) => {
     const row = await categoryRow(tx, ws, id);
-    if (row.systemKey !== null) throw new CategoryDeleteError('BUILT_IN', `${row.name} is built in and comes back by itself. Archive it instead.`);
+    if (builtInKey(row.systemKey)) throw new CategoryDeleteError('BUILT_IN', `${row.name} is built in and comes back by itself. Archive it instead.`);
     const uses = await categoryUsesTx(tx, id);
     if (uses.length > 0) throw new CategoryDeleteError('IN_USE', `${categoryInUseMessage(row.name, uses)} Archive it instead.`);
 

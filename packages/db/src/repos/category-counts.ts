@@ -8,7 +8,10 @@ import { meetsVersion, REIMBURSEMENT_MIN_APP_VERSION } from '../sync/events/vers
 
 // No import from './books': books.ts calls the gate below, and a class extended at load time must not sit in a cycle.
 
-const COUNTS_AS: readonly CountsAs[] = ['cogs', 'opex', 'tax', 'pass_through'];
+/** What a category's own row may hold: a Counts as, or 'none', an income's "counts as nothing" chosen over its default. */
+export type StoredCountsAs = CountsAs | 'none';
+
+const COUNTS_AS: readonly StoredCountsAs[] = ['cogs', 'opex', 'tax', 'pass_through', 'none'];
 
 /**
  * The owner's other linked devices on a build before REIMBURSEMENT_MIN_APP_VERSION, by name. Empty with no devices
@@ -42,8 +45,9 @@ export async function assertReimbursementDevicesTx(db: Db): Promise<void> {
 /**
  * What each category counts as in its workspace's profit: its own saved choice, else its parent's, else its default by
  * key (`defaultCountsAs`), else its parent's default; failing all of those, an expense in a Business workspace counts
- * as running costs ('opex') and anything else as nothing (null): income, a Personal or Work category. An id that is not
- * a category of this workspace is null.
+ * as running costs ('opex') and anything else as nothing (null): income, a Personal or Work category. A saved 'none'
+ * (an income's own, or its parent's) is nothing (null) too, its default never asked. An id that is not a category of
+ * this workspace is null.
  */
 export async function countsAsOf(database: Database, ws: WorkspaceContext, categoryIds: string[]): Promise<Map<string, CountsAs | null>> {
   const result = new Map<string, CountsAs | null>(categoryIds.map((id) => [id, null]));
@@ -65,12 +69,16 @@ export async function countsAsOf(database: Database, ws: WorkspaceContext, categ
   }
   const lookup = [...new Set([...ids, ...parentIds])];
   const saved = new Map(
-    (await database.db.select().from(categoryCounts).where(inArray(categoryCounts.categoryAccountId, lookup))).map((row) => [row.categoryAccountId, row.countsAs as CountsAs]),
+    (await database.db.select().from(categoryCounts).where(inArray(categoryCounts.categoryAccountId, lookup))).map((row) => [row.categoryAccountId, row.countsAs as StoredCountsAs]),
   );
   for (const [id, parent, key, kind, bookKind] of rows) {
+    const chosen = saved.get(id) ?? (parent ? saved.get(parent) : undefined);
+    if (chosen === 'none') {
+      result.set(id, null);
+      continue;
+    }
     const found =
-      saved.get(id) ??
-      (parent ? saved.get(parent) : undefined) ??
+      chosen ??
       defaultCountsAs(key) ??
       (parent ? defaultCountsAs(parentKeys.get(parent) ?? null) : null) ??
       (kind === 'expense' && bookKind === 'business' ? 'opex' : null);
@@ -80,19 +88,22 @@ export async function countsAsOf(database: Database, ws: WorkspaceContext, categ
 }
 
 /**
- * Saves what one category counts as, replacing any earlier choice. Refused while a linked device of the owner is on an
- * older build (REIMBURSEMENT_MIN_APP_VERSION), with a choice this app does not know, or with a category not here. The
- * row reaches the owner's other devices (Link my devices); household sharing does not carry it.
+ * Saves what one category counts as, replacing any earlier choice. 'none' is for an income only: it counts as nothing
+ * even where its default is Pass-through (Client payments), which clearing would bring back. Refused while a linked
+ * device of the owner is on an older build (REIMBURSEMENT_MIN_APP_VERSION), with a choice this app does not know, 'none'
+ * on an expense, or with a category not here. The row reaches the owner's other devices (Link my devices); household
+ * sharing does not carry it.
  */
-export async function saveCountsAs(database: Database, ws: WorkspaceContext, input: { categoryId: string; countsAs: CountsAs }): Promise<void> {
+export async function saveCountsAs(database: Database, ws: WorkspaceContext, input: { categoryId: string; countsAs: StoredCountsAs }): Promise<void> {
   if (!COUNTS_AS.includes(input.countsAs)) throw new Error(`${String(input.countsAs)} is not a Counts as this app knows`);
   await database.transaction(async (tx) => {
     await assertReimbursementDevicesTx(tx);
     const [category] = await tx
-      .select({ id: accounts.id })
+      .select({ id: accounts.id, kind: accounts.kind })
       .from(accounts)
       .where(and(eq(accounts.workspaceId, ws.workspaceId), eq(accounts.id, input.categoryId), eq(accounts.subtype, 'category')));
     if (!category) throw new Error('That category is not here');
+    if (input.countsAs === 'none' && category.kind !== 'income') throw new Error('Only an income can count as nothing');
     const updatedAt = new Date().toISOString();
     await tx
       .insert(categoryCounts)
