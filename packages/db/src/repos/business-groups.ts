@@ -7,6 +7,7 @@ import { bookCategories } from '../schema-books';
 import { NOT_IN_A_SET } from '../schema-category-sets';
 import { type CaptureTarget, withCapture } from '../sync/capture';
 import { removeBudgetOfCategoryTx } from './budgets';
+import { devicesBehindReimbursement } from './category-counts';
 import { matchNamesCategory, removeUnusedCategoryTx } from './category-delete';
 import { recategoriseInPlaceTx } from './ledger';
 import { ensureUncategorisedRowTx, uncategorisedIdOf } from './uncategorised';
@@ -264,7 +265,8 @@ async function ensureBusinessGroupsTx(tx: Tx, ws: WorkspaceContext, bookId: stri
  * Runs on app open from `ensureCategoryKeys`, after the added defaults, two transactions per book (what names an old
  * one moves off it, then the old ones go and the groups come), captured like them so a shared Business workspace's
  * partner gets the change. A joined book is never asked (`ownOpenBooksTx`): it gets the
- * rows by sync. A book that fails is left as it was, said in the console, and tried again at the next open. Idempotent.
+ * rows by sync. Nothing at all while a linked device is behind REIMBURSEMENT_MIN_APP_VERSION (final review C1). A book
+ * that fails is left as it was, said in the console, and tried again at the next open. Idempotent.
  */
 export async function ensureBusinessGroups(database: Database, ws: WorkspaceContext): Promise<{ deleted: string[]; created: string[] }> {
   const deleted: string[] = [];
@@ -272,6 +274,10 @@ export async function ensureBusinessGroups(database: Database, ws: WorkspaceCont
   let bookIds: string[];
   try {
     if (!(await hasBooks(database.db))) return { deleted, created };
+    // Not while a linked device of the owner is behind REIMBURSEMENT_MIN_APP_VERSION: it still shows the old rows and
+    // can file into them, and its purchase on a row deleted here would fail this device's foreign keys on apply and stop
+    // its sync for good. Tried again at each open; the first once every device is current does it.
+    if ((await devicesBehindReimbursement(database.db)).length > 0) return { deleted, created };
     const own = await ownOpenBooksTx(database.db, ws.workspaceId);
     if (own.length === 0) return { deleted, created };
     const business = await database.db.values<[string]>(

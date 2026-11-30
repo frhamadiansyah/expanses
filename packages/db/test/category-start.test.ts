@@ -15,6 +15,7 @@ import {
   inBook,
   personalBook,
   postTransaction,
+  REIMBURSEMENT_MIN_APP_VERSION,
   renameAccount,
   saveBudget,
   uncategorisedIdOf,
@@ -302,6 +303,31 @@ describe('an existing Business workspace gets the grouped list on open', () => {
 
     await ensureCategoryKeys(database, ws);
     expect(await rowsOf(database, shop)).toEqual(rows);
+  });
+
+  it('waits while a linked device is behind 0.5.16: nothing moved, deleted or added; runs once every device is current', async () => {
+    const { database, ws } = await setupDb();
+    const shop = await oldFlatShop(database, ws);
+    const software = (await rowsOf(database, shop)).find((r) => r.key === 'biz.software')!;
+    await spend(database, ws, software.id);
+    const at = '2026-11-01T00:00:00.000Z';
+    await database.db.run(sql`INSERT INTO self_group (id, device_id, relay_book_id, epoch, cursor, state, joined_at) VALUES (1, 'phone-1', 'book-1', 1, 0, 'active', ${at})`);
+    for (const [id, name, version] of [['phone-1', 'iPhone', REIMBURSEMENT_MIN_APP_VERSION], ['mac-1', 'Mac', '0.5.15']] as const) {
+      await database.db.run(sql`INSERT INTO self_devices (device_id, name, kind, sign_jwk, agree_jwk, app_version, added_at) VALUES (${id}, ${name}, 'other', '{}', '{}', ${version}, ${at})`);
+    }
+    const business = async () => (await rowsOf(database, shop)).filter((r) => r.key?.startsWith('biz.') || r.key?.startsWith('income.biz_') || r.key === 'uncategorised');
+    const before = await business();
+
+    await ensureCategoryKeys(database, ws);
+    expect(await business()).toEqual(before);
+    expect(await linesOn(database, software.id)).toBe(1);
+
+    await database.db.run(sql`UPDATE self_devices SET app_version = ${REIMBURSEMENT_MIN_APP_VERSION} WHERE device_id = 'mac-1'`);
+    await ensureCategoryKeys(database, ws);
+    const rows = await rowsOf(database, shop);
+    expect(rows.some((r) => r.id === software.id)).toBe(false);
+    expect(rows.some((r) => r.key === 'biz.product_cost')).toBe(true);
+    expect(await linesOn(database, await uncategorisedIdOf(shop, 'expense'))).toBe(1);
   });
 
   it('leaves a Business workspace without the old list alone', async () => {
