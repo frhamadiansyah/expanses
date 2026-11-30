@@ -15,9 +15,9 @@ export function NeedsCategory({ count, active = false, onShow, onClear }: { coun
         <CircleHelp size={18} strokeWidth={2.2} aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-subheadline font-medium">Uncategorised</span>
-        <span className="block truncate text-footnote text-slate-500">{count} {count === 1 ? 'needs' : 'need'} a category</span>
+        <span className="block truncate text-subheadline font-medium">Uncategorised</span>
       </span>
+      <span className="shrink-0 text-footnote text-slate-500">{count}</span>
     </>
   );
   // Shown, the line says so by its ✕ in place of the ›: no pill is added to the page, and the ✕ is the way back to all.

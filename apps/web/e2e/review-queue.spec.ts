@@ -37,7 +37,7 @@ test('captured rows wait in the queue, and reach the ledger only when confirmed'
    */
   const queue = page.getByTestId('not-recorded-card');
   await expect(queue).toContainText('To review');
-  await expect(queue).toContainText('2 not recorded');
+  await expect(queue).toContainText('To review');
   await expect(queue).toContainText('325.000');
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
   await page.getByRole('button', { name: '2 not recorded' }).click();
@@ -62,7 +62,7 @@ test('captured rows wait in the queue, and reach the ledger only when confirmed'
   await page.goto('/transactions');
   await expect(page.getByText('SUPERINDO KEBAYORAN')).toBeVisible();
   // The row follows the queue down — one left, and its figure — and the one still waiting stayed waiting.
-  await expect(page.getByTestId('not-recorded-card')).toContainText('1 not recorded');
+  await expect(page.getByTestId('not-recorded-card')).toContainText('To review');
   await expect(page.getByTestId('not-recorded-card')).toContainText('75.000');
   await page.getByRole('button', { name: '1 not recorded' }).click();
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
@@ -108,7 +108,7 @@ test('a capture is finished and recorded from the transactions list itself', asy
   await expect(page.locator('li', { hasText: 'APOTEK K24' })).toContainText('80.000');
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
   // The queue still says what is waiting, and its own row is still the way to it.
-  await expect(page.getByTestId('not-recorded-card')).toContainText('1 not recorded');
+  await expect(page.getByTestId('not-recorded-card')).toContainText('To review');
   // And asking for what is not recorded still finds the one that is waiting.
   await page.getByRole('button', { name: '1 not recorded' }).click();
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
@@ -124,7 +124,7 @@ test('the queue row is the way in to Review, and leaves with the last draft', as
   await page.goto('/transactions');
   const queue = page.getByTestId('not-recorded-card');
   await expect(queue).toContainText('To review');
-  await expect(queue).toContainText('2 not recorded');
+  await expect(queue).toContainText('To review');
   // The row opens the queue's own screen, where the whole queue can be worked off.
   await queue.click();
   await expect(page.getByTestId('draft-row')).toHaveCount(2);

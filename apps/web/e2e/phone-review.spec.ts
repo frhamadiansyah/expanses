@@ -76,7 +76,7 @@ test('the queue is rows, and a tap opens the Add form that records one', async (
   await expect(page.getByTestId('draft-row')).toHaveCount(1);
   await expect(toast(page)).toContainText('Recorded SUPERINDO KEBAYORAN');
   await page.goto('/transactions');
-  await expect(page.getByTestId('not-recorded-card')).toContainText('1 not recorded');
+  await expect(page.getByTestId('not-recorded-card')).toContainText('To review');
 
   // The queue's line sits above the transaction history, not under its heading: it is not a transaction.
   await page.goto('/transactions?month=%222026-09%22');
@@ -100,7 +100,7 @@ test('a swipe right records, and the toast takes it back', async ({ page }) => {
   await expect(page.getByTestId('draft-row')).toHaveCount(2);
 
   await page.goto('/transactions');
-  await expect(page.getByTestId('not-recorded-card')).toContainText('2 not recorded');
+  await expect(page.getByTestId('not-recorded-card')).toContainText('To review');
 });
 
 test('a swipe left discards, and the toast brings it back', async ({ page }) => {

@@ -41,6 +41,6 @@ test('a paused bill is not counted by Cashflow', async ({ page }) => {
   await pauseFor(page, 'Gym', 1);
 
   await page.goto('/transactions');
-  await expect(page.getByTestId('recurring-card')).toContainText('0 of 1 bill paid');
+  await expect(page.getByTestId('recurring-card')).toContainText('Recurring bills');
   await expect(page.getByTestId('recurring-card')).toContainText('150.000');
 });

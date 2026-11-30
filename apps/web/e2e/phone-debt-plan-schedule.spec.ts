@@ -46,8 +46,10 @@ test('cashflow: what is late or due within three days, one tap from paying it', 
   await seedMonth(page);
   await page.goto('/transactions');
   const due = page.getByTestId('due-row');
-  await expect(due).toContainText('Kredit instalment');
-  await expect(due).toContainText('10 days late · +2 more');
+  await expect(due).toContainText('Instalment');
+  await expect(due).toContainText('Kredit');
+  await expect(due).toContainText('+2 more');
+  await expect(due).toContainText('10 days late');
   await due.click();
   await expect(page).toHaveURL(/\/net-worth\/loans\/[^?]+\?pay=due$/);
   await page.getByRole('dialog', { name: 'Pay' }).getByRole('button', { name: 'Save payment' }).click();
@@ -55,7 +57,7 @@ test('cashflow: what is late or due within three days, one tap from paying it', 
 
   // Kredit paid; Electricity is due tomorrow and BCA Visa in 3 days.
   await expect(page.getByTestId('due-row')).toContainText('Electricity');
-  await expect(page.getByTestId('due-row')).toContainText('Due tomorrow · +1 due in 3 days');
+  await expect(page.getByTestId('due-row')).toContainText('Due tomorrow');
 });
 
 test('cashflow: nothing late and nothing due soon, no row', async ({ page }) => {

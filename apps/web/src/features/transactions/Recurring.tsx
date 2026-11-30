@@ -48,16 +48,17 @@ export function Recurring({ today = isoDate() }: { today?: string }) {
       <span className="min-w-0 flex-1">
         {/* "Recurring bills", not "Recurring": the line is a total across bills, and the screen behind it is
             the one called Recurring. */}
-        <span className="block text-subheadline font-medium">Recurring bills</span>
-        <span className="block truncate text-footnote text-slate-500">
-          {settled} of {readRows.length} {readRows.length === 1 ? 'bill' : 'bills'} paid
-        </span>
+        <span className="block truncate text-subheadline font-medium">Recurring bills</span>
       </span>
       {/* What is still owed sits where a category group puts its total, and reads the same way. */}
-      {money.isSuccess && owed.minor > 0 && (
+      {money.isSuccess && owed.minor > 0 ? (
         <span className="shrink-0 text-subheadline font-semibold">
           {owed.approximate && '~'}
           <Money minor={owed.minor} currency={readCurrency} />
+        </span>
+      ) : (
+        <span className="shrink-0 whitespace-nowrap text-footnote text-slate-500">
+          {settled} of {readRows.length} paid
         </span>
       )}
       <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-300" />
