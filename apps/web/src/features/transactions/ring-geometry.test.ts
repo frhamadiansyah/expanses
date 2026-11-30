@@ -59,35 +59,18 @@ describe('labels on the same side', () => {
   });
 });
 
-describe('the two shapes', () => {
-  it('draws Pills with air and round caps, and lifts a tiny slice to the shortest pill', () => {
-    const look = ringLook('pills');
+describe('the ring', () => {
+  it('draws pills with air and round caps, and lifts a tiny slice to the shortest pill', () => {
+    const look = ringLook();
     expect(look.linecap).toBe('round');
     const sweeps = ringSweeps([0.97, 0.03, 0.0001], look);
     expect(sweeps[2]).toBeCloseTo(look.floor, 6);
     expect(sweeps.reduce((sum, sweep) => sum + sweep, 0) + look.air * 3).toBeCloseTo(Math.PI * 2, 6);
   });
 
-  it('draws Thin as one ring: thinner, butt ends, tiny gaps, every slice at its true size', () => {
-    const pills = ringLook('pills');
-    const thin = ringLook('thin');
-    expect(thin.linecap).toBe('butt');
-    expect(thin.width).toBeCloseTo((pills.width * 12) / 15, 6);
-    expect(thin.air).toBeLessThan(pills.air / 2);
-    // The outer edge stays where it was, so the names sit in the same place in either shape.
-    expect(thin.radius + thin.width / 2).toBeCloseTo(pills.radius + pills.width / 2, 6);
-    const sweeps = ringSweeps([0.5, 0.3, 0.2], thin);
-    const round = Math.PI * 2 - thin.air * 3;
-    expect(sweeps[0]).toBeCloseTo(round * 0.5, 6);
-    expect(sweeps[2]).toBeCloseTo(round * 0.2, 6);
-    expect(ringSweeps([0.9999, 0.0001], thin)[1]).toBeCloseTo((Math.PI * 2 - thin.air * 2) * 0.0001, 9);
-  });
-
-  it('draws a lone slice as the whole circle in either shape', () => {
-    for (const shape of ['pills', 'thin'] as const) {
-      const look = ringLook(shape, 1);
-      expect(look.air).toBe(0);
-      expect(ringSweeps([1], look)[0]).toBeCloseTo(Math.PI * 2, 6);
-    }
+  it('draws a lone slice as the whole circle', () => {
+    const look = ringLook(1);
+    expect(look.air).toBe(0);
+    expect(ringSweeps([1], look)[0]).toBeCloseTo(Math.PI * 2, 6);
   });
 });

@@ -17,7 +17,7 @@ import {
 } from '../src/index';
 
 describe('category palettes', () => {
-  it('has four palettes of seventeen colours each, iPhone colours first', () => {
+  it('has four palettes of seventeen colours each, Default first', () => {
     expect(CATEGORY_PALETTES.map((p) => p.id)).toEqual(['iphone', 'balanced', 'soft', 'nusantara']);
     for (const palette of CATEGORY_PALETTES) {
       expect(palette.light).toHaveLength(17);
@@ -41,7 +41,7 @@ describe('category palettes', () => {
     expect(categoryVisual('household.groceries', 'household', { palette: 'balanced', dark: false }).colour).toBe('#59a14f');
   });
 
-  it('keeps today’s defaults as the iPhone colours on a light page', () => {
+  it('keeps today’s defaults as the Default on a light page', () => {
     expect(CATEGORY_COLOURS.food_beverage).toBe('#ff3b30');
     expect(CATEGORY_COLOURS.transportation).toBe('#00c7be');
     expect(categoryVisual('utilities', 'utilities').colour).toBe('#32ade6');

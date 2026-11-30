@@ -14,7 +14,7 @@ const token = (name: string, dark: boolean) => {
 };
 
 describe('the chart colours in tokens.css', () => {
-  it('are iPhone colours, light and dark, exactly as core has them', () => {
+  it('are Default, light and dark, exactly as core has them', () => {
     for (const dark of [false, true]) {
       for (const [name, value] of Object.entries(chartVariables({ palette: 'iphone', dark }))) expect(token(name, dark), `${name}${dark ? ' (dark)' : ''}`).toBe(value);
     }

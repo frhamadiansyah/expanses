@@ -1,6 +1,5 @@
 import { ChevronLeft } from 'lucide-react';
 import { textWidth } from '../../ui/native';
-import { type RingShape, useRingShape } from '../categories/ring-shape';
 import { namedSlices, type RingLook, ringLook, ringSweeps, spreadLabels } from './ring-geometry';
 
 export { pillSweeps } from './ring-geometry';
@@ -81,22 +80,6 @@ function ringArcs(slices: readonly DonutSlice[], totalMinor: number, look: RingL
 }
 
 /**
- * A small picture of the ring in one shape, no names and no middle: what the Colours page offers to tap (R2, owner
- * 28 Nov 2026).
- */
-export function RingPicture({ slices, totalMinor, shape, size = 78 }: { slices: readonly DonutSlice[]; totalMinor: number; shape: RingShape; size?: number }) {
-  const look = ringLook(shape, slices.length, 'small');
-  const arcs = ringArcs(slices, totalMinor, look, 45, 45);
-  return (
-    <svg viewBox="0 0 90 90" width={size} height={size} aria-hidden className="mx-auto block" data-testid={`ring-picture-${shape}`}>
-      {arcs.map((drawn, index) => (
-        <path key={drawn.key} d={drawn.d} stroke={slices[index]!.colour} strokeWidth={look.width} strokeLinecap={look.linecap} fill="none" />
-      ))}
-    </svg>
-  );
-}
-
-/**
  * A month's spending as a ring: each category's share of the whole, with the figure that matters
  * in the middle.
  *
@@ -111,7 +94,6 @@ export function Donut({
   under,
   onPick,
   onBack,
-  shape,
 }: {
   slices: readonly DonutSlice[];
   totalMinor: number;
@@ -127,10 +109,7 @@ export function Donut({
    * behind a chevron, over the same amount. Without it the middle is plain writing, as a whole month's is.
    */
   onBack?: () => void;
-  /** The shape to draw in; without it, the one this device keeps (Settings › Categories › Colours). */
-  shape?: RingShape;
 }) {
-  const kept = useRingShape();
   // The drawing is the ring plus what is written against it, so it is wider than it is tall: the names
   // need room at the sides, and cutting them to fit a square is what forces "Proper…" on a plain word.
   const size = 400;
@@ -138,7 +117,7 @@ export function Donut({
   const height = 290;
   const centre = size / 2;
   const middleOf = height / 2;
-  const look = ringLook(shape ?? kept, slices.length);
+  const look = ringLook(slices.length);
   /** Where the ring's outer edge is. Nothing written against it may start inside this. */
   const edge = look.radius + look.width / 2;
   const arcs = ringArcs(slices, totalMinor, look, centre, middleOf);

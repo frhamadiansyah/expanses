@@ -22,7 +22,7 @@ test('the ring slice for Food & beverage is the same colour as its category mark
   await expect(mark).toBeVisible();
   const markColour = await mark.evaluate((el) => getComputedStyle(el).color);
   expect(ring).toBe(markColour);
-  // Food & beverage's own colour in the default palette (iPhone colours: red), not a wheel colour.
+  // Food & beverage's own colour in the default palette (Default: red), not a wheel colour.
   expect(markColour).toBe('rgb(255, 59, 48)');
 
   // The Overview's money flow draws the category's bar in the same colour (owner, 28 Nov 2026).
