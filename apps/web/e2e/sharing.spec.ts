@@ -782,7 +782,7 @@ test('two people share their net worth: one tax ID, pay with the other’s card,
   await form.getByRole('button', { name: /^Payment method/ }).click();
   const paidWith = dewi.getByRole('dialog', { name: 'Payment method' });
   await paidWith.getByRole('radio', { name: 'Credit cards' }).click();
-  await paidWith.getByRole('button', { name: 'Fandri Card, Fandri’s, shared', exact: true }).click();
+  await paidWith.getByRole('button', { name: 'Fandri Card', exact: true }).click();
   await form.getByRole('button', { name: /^Category/ }).click();
   await dewi.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
   await form.getByLabel('Remarks').fill('Dewi dinner');
@@ -973,8 +973,8 @@ test('a joint account: the partner pays from it, both list the same rows with wh
   await shot(page, info, 'j2-switch-on');
   await page.goBack();
 
-  // Dewi's Paid with lists it with the Joint tag, and she pays from it.
-  const paidWithJoint = dewi.getByRole('dialog', { name: 'Payment method' }).getByRole('button', { name: 'Fandri Bank, Fandri’s, shared', exact: true });
+  // Dewi's Paid with lists it among her own bank accounts with the two-person mark, and she pays from it.
+  const paidWithJoint = dewi.getByRole('dialog', { name: 'Payment method' }).getByRole('button', { name: 'Fandri Bank', exact: true });
   await eventually(dewi, async () => {
     await dewi.goto('/transactions');
     await dewi.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
@@ -1121,26 +1121,27 @@ test('the partner’s joint account and joint card are cards in Wallet, counted 
   await openAccount(page, { subtype: 'savings', name: 'Joint savings', balance: '8000000' });
   await openAccount(page, { subtype: 'cash', name: 'Rina Cash', balance: '100000' });
   await openCard(page, { name: 'Rina Card', last4: '5678', owed: '850000' });
-  await openAccount(andi, { subtype: 'bank', name: 'Andi Payroll', balance: '4300000' });
+  await openAccount(page, { subtype: 'bank', name: 'Harbor Everyday', balance: '2500000', extra: (p) => p.getByLabel('Account number', { exact: true }).fill('4821') });
+  await openAccount(andi, { subtype: 'bank', name: 'Andi Payroll', balance: '4300000', extra: (p) => p.getByLabel('Account number', { exact: true }).fill('2290') });
   await page.goto('/transactions');
   await shareAndJoin(page, andi, { owner: 'Rina', joiner: 'Andi' });
 
   // Rina switches all three on in Share › Shared with Andi: net worth starts, filed separately; Andi's phone confirms by itself.
   await openWorkspaceSharePage(page, 'Home');
   await page.getByTestId('share-list-row').click();
-  for (const name of ['Joint savings', 'Rina Cash', 'Rina Card']) await setSwitch(page, name, true);
+  for (const name of ['Joint savings', 'Rina Cash', 'Rina Card', 'Harbor Everyday']) await setSwitch(page, name, true);
   await shot(page, info, 'wj1-review');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/share$/, { timeout: 60_000 });
 
-  // Shared but not joint yet: nothing of Rina's is a card on Andi's Wallet; all three are in "Rina's, shared".
+  // Shared but not joint yet: nothing of Rina's is a card on Andi's Wallet; all four are in "Rina's, shared".
   const sharedRows = andi.locator('[data-testid^="shared-item-"]');
   await eventually(andi, async () => {
     // Rina's phone sends once its review is in (by itself, after Andi's phone confirmed): brought to the front here.
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await andi.goto('/wallet');
     await expect(andi.getByText("Rina's, shared")).toBeVisible({ timeout: 1_000 });
-    await expect(sharedRows).toHaveCount(3, { timeout: 1_000 });
+    await expect(sharedRows).toHaveCount(4, { timeout: 1_000 });
   });
   await expect(walletCard(andi, 'Joint savings')).toHaveCount(0);
 
@@ -1164,8 +1165,37 @@ test('the partner’s joint account and joint card are cards in Wallet, counted 
   });
   await expect(walletCard(andi, 'Joint savings')).toHaveAccessibleName('Joint savings, Rina’s, Rp 8.000.000');
   await expect(walletCard(andi, 'Rina Card')).toHaveAccessibleName('Rina Card, Rina’s, Rp 850.000');
-  await expect(sharedRows).toHaveCount(1);
-  await expect(sharedRows).toContainText('Rina Cash');
+  await expect(sharedRows).toHaveCount(2);
+  await expect(sharedRows.filter({ hasText: 'Rina Cash' })).toHaveCount(1);
+
+  /*
+   * Andi's Paid with (owner, 1 Dec 2026, 1b-iv): Rina's shared accounts sit among his own, each in its kind's group
+   * after his rows, with no group or mark of whose they are — only the joint one keeps its two-person mark. Each ends
+   * with its digits and currency, and typing her bank's last four finds it.
+   */
+  await andi.goto('/transactions');
+  await andi.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
+  await addForm(andi).getByRole('button', { name: /^Payment method/ }).click();
+  const paidWith = andi.getByRole('dialog', { name: 'Payment method' });
+  const group = (name: string) => paidWith.getByRole('region', { name, exact: true });
+  await paidWith.getByRole('radio', { name: 'Accounts' }).click();
+  await expect(paidWith.getByText(/’s, shared$/)).toHaveCount(0);
+  await expect(group('Cash').getByRole('button')).toHaveText([/^Rina Cash/]);
+  await expect(group('Bank accounts').getByRole('button')).toHaveText([/^Andi Payroll.*2290 · IDR$/, /^Harbor Everyday.*4821 · IDR$/, /^Joint savings/]);
+  await expect(group('Bank accounts').getByRole('button', { name: 'Joint savings', exact: true }).getByTestId('owned-together-mark')).toBeVisible();
+  await expect(group('Bank accounts').getByRole('button', { name: 'Harbor Everyday', exact: true }).getByTestId('owned-together-mark')).toHaveCount(0);
+  const pictures = process.env.PPW_SHOTS;
+  if (pictures) await paidWith.screenshot({ path: join(pictures, 'ppw-built-accounts.png') });
+  await paidWith.getByRole('radio', { name: 'Credit cards' }).click();
+  await expect(paidWith.getByRole('button', { name: 'Rina Card', exact: true })).toContainText('···· 5678 · IDR');
+  if (pictures) await paidWith.screenshot({ path: join(pictures, 'ppw-built-cards.png') });
+  // A phone's search is the pill at the sheet's foot; a wider screen opens it from ⌕ in the corner.
+  const searchbox = paidWith.getByRole('searchbox', { name: 'Search payment method' });
+  if (!(await searchbox.isVisible())) await paidWith.getByRole('button', { name: 'Search', exact: true }).click();
+  await searchbox.fill('4821');
+  await expect(paidWith.getByRole('button', { name: 'Harbor Everyday', exact: true })).toBeVisible();
+  await expect(group('Bank accounts').getByRole('button')).toHaveCount(1);
+  if (pictures) await paidWith.screenshot({ path: join(pictures, 'ppw-built-search-4821.png') });
 
   // The grid prints whose each is after its type, in the card's own type line, and the Balance counts both.
   await pickView(andi, 'Grid');

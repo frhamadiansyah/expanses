@@ -105,7 +105,7 @@ test('the share list: Rina ticks an account with Joint, a goal and an event; And
   });
   await expect(walletCard(andi, 'Rina Savings')).toHaveAccessibleName(/^Rina Savings, Rina’s/);
   await expect(andi.getByText('Rina Pocket')).toHaveCount(0);
-  const paidWith = andi.getByRole('dialog', { name: 'Payment method' }).getByRole('button', { name: 'Rina Savings, Rina’s, shared', exact: true });
+  const paidWith = andi.getByRole('dialog', { name: 'Payment method' }).getByRole('button', { name: 'Rina Savings', exact: true });
   await eventually(andi, async () => {
     await andi.goto('/transactions');
     await andi.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
