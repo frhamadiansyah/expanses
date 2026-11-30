@@ -16,8 +16,8 @@ export interface FlowSourceInput {
   /** The category a tap opens: the key itself when left out, null for a set. */
   categoryId?: string | null;
   /**
-   * Where it stands among the sources whatever its size, lowest first: salary, freelance, affiliate, side business
-   * (owner, 26 Nov 2026); left out, a source follows those, biggest first.
+   * Where it stands among the sources whatever its size, lowest first: Salary & wages, Business earnings, Freelance &
+   * consulting, Profit payout, Affiliate commission (owner, 1 Dec 2026); left out, a source follows those, biggest first.
    */
   rank?: number;
   /** Its top-level category's built-in key (`income.salary`), which tells its type; null or left out for one of the owner's own. */
