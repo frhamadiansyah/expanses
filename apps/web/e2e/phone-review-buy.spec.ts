@@ -40,7 +40,7 @@ test('a card notification that was a bond: Buy in Review, Instalments from the b
   await openAccount(page, { subtype: 'bank', name: 'Bank Sentosa', balance: '50000000', opened: '2026-10-01' });
   await openCard(page, { name: 'Visa Signature', bank: 'Mandiri', last4: '4417', statementDay: '18', dueDay: '5' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Sentosa', category: 'Salary, wage, or pay', amount: '30000000', date: '2026-11-01' });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Sentosa', category: 'Salary & wages', amount: '30000000', date: '2026-11-01' });
 
   // 1 · The notification arrives as an expense guess; Buy turns it into the buy, paid with the card, its figure and day kept.
   await page.goto('/review');
@@ -101,7 +101,7 @@ test('a card notification that was a bond: Buy in Review, Instalments from the b
   // 4 · December: the instalment is a debt payment on Budget › Plan, named by the plan, 2 of 3 left.
   await page.clock.setSystemTime(new Date('2026-12-20T12:00:00+07:00'));
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Sentosa', category: 'Salary, wage, or pay', amount: '30000000', date: '2026-12-01' });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Sentosa', category: 'Salary & wages', amount: '30000000', date: '2026-12-01' });
   await page.goto('/budget');
   await page.getByRole('radiogroup', { name: 'Budget view' }).getByRole('radio', { name: 'Plan' }).tap();
   await expect(page.getByRole('heading', { name: /Debt payments/i })).toBeVisible();

@@ -270,7 +270,7 @@ test('the goal form\'s free figure reads today\'s balance, as the question does:
   await form.getByRole('button', { name: /^Deposit method/ }).click();
   await page.getByRole('dialog', { name: 'Deposit method' }).getByRole('button', { name: 'BCA', exact: true }).click();
   await form.getByRole('button', { name: /^Category/ }).click();
-  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Salary, wage, or pay', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Salary & wages', exact: true }).click();
   await form.getByLabel('Remarks').pressSequentially('Bonus');
   const next = new Date();
   next.setMonth(next.getMonth() + 1);

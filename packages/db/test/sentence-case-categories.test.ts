@@ -23,6 +23,9 @@ const RENAMES: [key: string, kind: 'expense' | 'income', old: string, now: strin
   [CARD_CASHBACK.key, 'expense', 'Cashback & Rewards', 'Cashback & rewards'],
 ];
 
+/** Gifts and Side business were renamed again by 0144 (owner, 30 Nov 2026): what a new workspace has now. */
+const NEWEST: Readonly<Record<string, string>> = { 'income.gifts': 'Gifts & grants', 'income.side_business': 'Business earnings' };
+
 let current: TestDb | undefined;
 afterEach(() => {
   current?.executor.close();
@@ -41,7 +44,7 @@ async function setup() {
 describe('sentence-case category names', () => {
   it('are what a new workspace is built with', async () => {
     const { database } = await setup();
-    for (const [key, , , now] of RENAMES) expect(await nameOf(database, key), key).toEqual([now]);
+    for (const [key, , , now] of RENAMES) expect(await nameOf(database, key), key).toEqual([NEWEST[key] ?? now]);
   });
 
   it('replace the app’s old names on an existing copy, and nothing else', async () => {
@@ -71,11 +74,11 @@ describe('sentence-case category names', () => {
     const { database } = await setup();
     await database.db.run(sql`UPDATE accounts SET name = 'Bonus' WHERE system_key = 'income.bonus'`);
     await database.db.run(sql`UPDATE accounts SET name = 'Gifts Received' WHERE system_key = 'income.gifts'`);
-    await database.execScript('DELETE FROM schema_migrations WHERE version IN (117, 133);');
+    await database.execScript('DELETE FROM schema_migrations WHERE version IN (117, 133, 144);');
 
     await migrate(database);
     expect(await nameOf(database, 'income.bonus')).toEqual(['Bonus & benefits']);
-    expect(await nameOf(database, 'income.gifts')).toEqual(['Gifts, awards, or grants']);
+    expect(await nameOf(database, 'income.gifts')).toEqual(['Gifts & grants']);
   });
 
   it('give Food and beverage its "&" (0134): new workspaces have it, an untouched old copy is renamed, an own name stays', async () => {

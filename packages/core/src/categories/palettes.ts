@@ -296,6 +296,9 @@ export const INCOME_KEY_ORDER: readonly string[] = [
   'income.cashback',
   'income.realized_gains',
   'income.other',
+  // Added 30 Nov 2026, after the rest, so no older income category changes colour.
+  'income.profit_payout',
+  'income.personal_sales',
 ];
 
 /**

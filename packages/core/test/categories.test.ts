@@ -37,7 +37,7 @@ describe('default categories', () => {
 
   it('names every default, so a workspace can be matched by name where it has no key', () => {
     const names = DEFAULT_CATEGORIES.flatMap((c) => [c.name, ...(c.children ?? []).map((child) => child.name)]);
-    for (const name of ['Household', 'Groceries', 'Food & beverage', 'Restaurants', 'Utilities', 'Electricity', 'Water & sanitation', 'Donation', 'Charity', 'Miscellaneous', 'Membership fee', 'Salary, wage, or pay', 'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income']) {
+    for (const name of ['Household', 'Groceries', 'Food & beverage', 'Restaurants', 'Utilities', 'Electricity', 'Water & sanitation', 'Donation', 'Charity', 'Miscellaneous', 'Membership fee', 'Salary & wages', 'Gifts & grants', 'Freelance & consulting', 'Affiliate commission', 'Business earnings', 'Profit payout', 'Personal sales', 'Other income']) {
       expect(names, name).toContain(name);
     }
     expect(new Set(names).size, 'names are unique, so a match is never ambiguous').toBe(names.length);
@@ -46,16 +46,16 @@ describe('default categories', () => {
   it('keeps the names renamed defaults had, for defaults only and never one a default carries now', () => {
     const names = new Set(DEFAULT_CATEGORIES.flatMap((c) => [c.name, ...(c.children ?? []).map((child) => child.name)]));
     expect(FORMER_DEFAULT_NAMES).toEqual({
-      'income.salary': ['Salary'],
+      'income.salary': ['Salary', 'Salary, wage, or pay'],
       'income.bonus': ['Bonus', 'Bonus and benefits'],
-      'income.gifts': ['Gifts Received', 'Gifts, awards, and grants'],
+      'income.gifts': ['Gifts Received', 'Gifts, awards, and grants', 'Gifts, awards, or grants'],
       'transportation.vehicle_maintenance': ['Vehicle maintenance'],
       business: ['Business & Invoices'],
       'income.investment': ['Investment Income'],
       'income.realized_gains': ['Realized Gains'],
       'income.cashback': ['Cashback & Rewards'],
       'income.other': ['Other Income'],
-      'income.side_business': ['Side business and selling'],
+      'income.side_business': ['Side business and selling', 'Side business & selling'],
       food_beverage: ['Food and beverage'],
       'education.courses_lessons': ['Courses/lessons'],
     });
@@ -75,6 +75,28 @@ describe('default categories', () => {
     expect(CATEGORY_ICONS['transportation.auto_care']).toBe('car-front');
     // A book that still holds Auto repair keeps its look.
     expect(CATEGORY_ICONS['transportation.auto_repair']).toBe('hammer');
+  });
+
+  it('lists the Personal income defaults in the owner’s order (30 Nov 2026), keys unchanged, each at most two words', () => {
+    const income = DEFAULT_CATEGORIES.filter((category) => category.kind === 'income');
+    expect(income.map((category) => [category.key, category.name])).toEqual([
+      ['income.salary', 'Salary & wages'],
+      ['income.bonus', 'Bonus & benefits'],
+      ['income.investment', 'Investment income'],
+      ['income.realized_gains', 'Realized gains'],
+      ['income.cashback', 'Cashback & rewards'],
+      ['income.gifts', 'Gifts & grants'],
+      ['income.freelance', 'Freelance & consulting'],
+      ['income.affiliate', 'Affiliate commission'],
+      ['income.side_business', 'Business earnings'],
+      ['income.profit_payout', 'Profit payout'],
+      ['income.personal_sales', 'Personal sales'],
+      ['income.other', 'Other income'],
+    ]);
+    // "&" joins two words; it is not a third.
+    for (const { name } of income) expect(name.split(' ').filter((word) => word !== '&').length, name).toBeLessThanOrEqual(2);
+    expect(CATEGORY_ICONS['income.profit_payout']).toBe('shopping-bag');
+    expect(CATEGORY_ICONS['income.personal_sales']).toBe('tag');
   });
 
   it('names every built-in category in sentence case: only the first word starts with a capital', () => {

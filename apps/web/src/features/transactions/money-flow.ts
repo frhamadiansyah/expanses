@@ -31,7 +31,8 @@ export interface FlowSourceInput {
 export type IncomeType = 'earned' | 'passive' | 'other';
 export const INCOME_TYPE_ORDER: readonly IncomeType[] = ['earned', 'passive', 'other'];
 const INCOME_TYPE_NAMES: Record<IncomeType, string> = { earned: 'Earned', passive: 'Passive', other: 'Other' };
-const EARNED_KEYS: ReadonlySet<string> = new Set(['income.salary', 'income.bonus', 'income.freelance', 'income.affiliate', 'income.side_business']);
+// Profit payout (buying for others and keeping the margin) is earned; Personal sales (own things sold) is other.
+const EARNED_KEYS: ReadonlySet<string> = new Set(['income.salary', 'income.bonus', 'income.freelance', 'income.affiliate', 'income.side_business', 'income.profit_payout']);
 const PASSIVE_KEYS: ReadonlySet<string> = new Set(['income.investment', 'income.realized_gains']);
 
 /** An income category's type, by its top-level category's built-in key. */

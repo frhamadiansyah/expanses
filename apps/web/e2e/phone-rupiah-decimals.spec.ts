@@ -163,7 +163,7 @@ test('an income typed with cents posts rounded down', async ({ page }) => {
   await form.getByRole('button', { name: /^Deposit method/ }).click();
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: /^Category/ }).click();
-  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Salary, wage, or pay', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Salary & wages', exact: true }).click();
   await form.getByLabel('Remarks').fill('Bunga');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);

@@ -61,7 +61,7 @@ test('Passive income: the Passive income page’s year over all income, last 12 
 
   await openAccount(page, { subtype: 'bank', name: 'Bank Pelita', balance: '5000000' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Pelita', category: 'Salary, wage, or pay', amount: '1000000' });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Pelita', category: 'Salary & wages', amount: '1000000' });
 
   await page.goto('/net-worth/health');
   const card = page.getByTestId('passive-income-card');

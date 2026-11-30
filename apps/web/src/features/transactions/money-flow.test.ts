@@ -3,6 +3,7 @@ import {
   APART_KEY,
   categoryKey,
   compactMinor,
+  incomeTypeOf,
   INVESTMENTS_KEY,
   isEmptyFlow,
   layoutOverview,
@@ -395,6 +396,13 @@ describe('overviewFlow: Earned · Passive column', () => {
     ]);
     // The sources stand grouped by their type, so no band into the types crosses another.
     expect(flow.columns[0].map((each) => each.name)).toEqual(['Bonus', 'Side business', 'Affiliate', 'Realized gains', 'Arisan', 'Cashback']);
+  });
+
+  it('reads Profit payout as earned and Personal sales as other (owner, 30 Nov 2026)', () => {
+    expect(incomeTypeOf('income.profit_payout')).toBe('earned');
+    expect(incomeTypeOf('income.side_business')).toBe('earned');
+    // Own things sold now and then are not earned by work, nor what money earns.
+    expect(incomeTypeOf('income.personal_sales')).toBe('other');
   });
 
   it('draws no type with no income of its kind', () => {

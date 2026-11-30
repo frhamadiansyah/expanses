@@ -170,7 +170,7 @@ async function categoryId(database: Database, ws: WorkspaceContext, name: string
 async function withSalary(onDate: string, amountMinor: number) {
   const { database, ws } = await setupDb();
   const bank = await createAccount(database, ws, { name: 'Bank A', kind: 'asset', subtype: 'bank', currency: 'IDR' });
-  const salary = await categoryId(database, ws, 'Salary, wage, or pay');
+  const salary = await categoryId(database, ws, 'Salary & wages');
   await postTransaction(database, ws, {
     occurredOn: onDate,
     description: 'Salary',

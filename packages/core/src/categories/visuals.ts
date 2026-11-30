@@ -73,7 +73,7 @@ export const CATEGORY_ICONS: Readonly<Record<string, string>> = {
   business: 'briefcase',
   'income.salary': 'banknote', 'income.bonus': 'trophy', 'income.investment': 'trending-up', 'income.realized_gains': 'chart-line',
   'income.cashback': 'badge-percent', 'income.gifts': 'gift', 'income.freelance': 'laptop', 'income.affiliate': 'link',
-  'income.side_business': 'store', 'income.other': 'circle-plus',
+  'income.side_business': 'store', 'income.profit_payout': 'shopping-bag', 'income.personal_sales': 'tag', 'income.other': 'circle-plus',
   'income.exchange_gain': 'arrow-left-right', 'expense.exchange_loss': 'arrow-left-right',
   'expense.cashback': 'badge-percent',
 };

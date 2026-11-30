@@ -80,7 +80,7 @@ test('by thumb: a reimbursement is a transfer from the workspace that pays back,
   await expect(row).toBeVisible();
   await expect(row).toHaveText('Reimbursement');
   // First, above the income categories.
-  const salary = sheet.getByRole('button', { name: 'Salary, wage, or pay', exact: true });
+  const salary = sheet.getByRole('button', { name: 'Salary & wages', exact: true });
   expect((await row.boundingBox())!.y).toBeLessThan((await salary.boundingBox())!.y);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/task8-income-reimbursement.png` });
 

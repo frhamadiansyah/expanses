@@ -25,7 +25,7 @@ async function seedMonth(page: Page) {
   page.on('dialog', (dialog) => void dialog.accept());
   await openAccount(page, { subtype: 'bank', name: 'Bank Satu', balance: '30000000' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary, wage, or pay', amount: '20000000' });
+  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary & wages', amount: '20000000' });
   await addTransaction(page, { mode: 'Income', description: 'Logo job', paidWith: 'Bank Satu', category: 'Freelance & consulting', amount: '2000000' });
   await addTransaction(page, { description: 'Market run', paidWith: 'Bank Satu', category: 'Groceries', amount: '9000000' });
   await addTransaction(page, { description: 'Dinner out', paidWith: 'Bank Satu', category: 'Restaurants', amount: '5000000' });
@@ -77,7 +77,7 @@ test('by thumb: Cashflow opens on Overview, its money flow, one card height on e
   // Left: the income categories, the salary first. No Income bar after them.
   const sources = flow.locator('[data-testid^="flow-source-"]');
   await expect(sources).toHaveCount(2);
-  await expect(sources.nth(0)).toHaveAttribute('aria-label', new RegExp(`^Salary, wage, or pay: ${money('20.000.000')}$`));
+  await expect(sources.nth(0)).toHaveAttribute('aria-label', new RegExp(`^Salary & wages: ${money('20.000.000')}$`));
   await expect(sources.nth(1)).toHaveAttribute('aria-label', new RegExp(`^Freelance & consulting: ${money('2.000.000')}$`));
   await expect(flow.locator('[data-testid^="flow-middle-"]')).toHaveCount(0);
   await expect(flow.getByTestId('flow-chart').locator('text').filter({ hasText: /^Income$/ })).toHaveCount(0);
@@ -158,16 +158,16 @@ test('by thumb: Cashflow opens on Overview, its money flow, one card height on e
   await expect(page.getByText('Market run')).toBeVisible();
   await page.getByRole('button', { name: 'Categories', exact: true }).click();
   const group = (name: string) => page.getByTestId('category-group').filter({ hasText: name });
-  await expect(group('Salary, wage, or pay')).toHaveCount(1);
+  await expect(group('Salary & wages')).toHaveCount(1);
   await expect(group('Groceries')).toHaveCount(1);
   await show(page, 'Expense').click();
   await expect(group('Groceries')).toHaveCount(1);
-  await expect(group('Salary, wage, or pay')).toHaveCount(0);
+  await expect(group('Salary & wages')).toHaveCount(0);
   await show(page, 'Income').click();
-  await expect(group('Salary, wage, or pay')).toHaveCount(1);
+  await expect(group('Salary & wages')).toHaveCount(1);
   await expect(group('Groceries')).toHaveCount(0);
   await show(page, 'Overview').click();
-  await expect(group('Salary, wage, or pay')).toHaveCount(1);
+  await expect(group('Salary & wages')).toHaveCount(1);
   await expect(group('Groceries')).toHaveCount(1);
   await page.getByRole('button', { name: 'Days', exact: true }).click();
 
@@ -187,7 +187,7 @@ test('by thumb: a month that spent more than it earned, a trip kept apart, still
   page.on('dialog', (dialog) => void dialog.accept());
   await openAccount(page, { subtype: 'bank', name: 'Bank Satu', balance: '30000000' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary, wage, or pay', amount: '10000000' });
+  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary & wages', amount: '10000000' });
   await addTransaction(page, { description: 'Market run', paidWith: 'Bank Satu', category: 'Groceries', amount: '9000000' });
   await addTransaction(page, { description: 'Dinner out', paidWith: 'Bank Satu', category: 'Restaurants', amount: '2000000' });
   await addEvent(page, 'Bali trip');
@@ -233,10 +233,10 @@ test('by thumb: pay, dividends and a gift read as Earned, Passive and Other, in 
   page.on('dialog', (dialog) => void dialog.accept());
   await openAccount(page, { subtype: 'bank', name: 'Bank Satu', balance: '30000000' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary, wage, or pay', amount: '15000000' });
+  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary & wages', amount: '15000000' });
   await addTransaction(page, { mode: 'Income', description: 'Logo job', paidWith: 'Bank Satu', category: 'Freelance & consulting', amount: '3000000' });
   await addTransaction(page, { mode: 'Income', description: 'Fund payout', paidWith: 'Bank Satu', category: 'Investment income', amount: '1500000' });
-  await addTransaction(page, { mode: 'Income', description: 'Wedding gift', paidWith: 'Bank Satu', category: 'Gifts, awards, or grants', amount: '500000' });
+  await addTransaction(page, { mode: 'Income', description: 'Wedding gift', paidWith: 'Bank Satu', category: 'Gifts & grants', amount: '500000' });
   await addTransaction(page, { description: 'Market run', paidWith: 'Bank Satu', category: 'Groceries', amount: '6000000' });
   await addTransaction(page, { description: 'Dinner out', paidWith: 'Bank Satu', category: 'Restaurants', amount: '2000000' });
   await page.goto('/transactions');

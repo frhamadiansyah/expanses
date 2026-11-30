@@ -25,7 +25,7 @@ export const ICON_SECTIONS: readonly IconSection[] = [
   { title: 'Shopping', keys: ['shopping-bag', 'shopping-cart', 'shirt', 'watch', 'gem', 'laptop', 'cpu', 'blocks', 'book', 'package'] },
   {
     title: 'Money',
-    keys: ['wallet', 'banknote', 'credit-card', 'piggy-bank', 'hand-coins', 'landmark', 'percent', 'badge-percent', 'trending-up', 'chart-line', 'chart-column', 'circle-plus', 'arrow-left-right', 'gavel', 'file-check', 'id-card', 'coins', 'target', 'wallet-cards', 'banknote-arrow-up', 'banknote-arrow-down', 'vault', 'ticket-percent', 'tags', 'link', 'receipt-text', 'file-signature', 'scroll-text'],
+    keys: ['wallet', 'banknote', 'credit-card', 'piggy-bank', 'hand-coins', 'landmark', 'percent', 'badge-percent', 'trending-up', 'chart-line', 'chart-column', 'circle-plus', 'arrow-left-right', 'gavel', 'file-check', 'id-card', 'coins', 'target', 'wallet-cards', 'banknote-arrow-up', 'banknote-arrow-down', 'vault', 'ticket-percent', 'tag', 'tags', 'link', 'receipt-text', 'file-signature', 'scroll-text'],
   },
   {
     title: 'Fun & travel',
@@ -100,7 +100,7 @@ export const ICON_WORDS: Readonly<Record<string, readonly string[]>> = {
   'message-circle-heart': ['therapy', 'terapi', 'counselling', 'konseling'],
   brain: ['mind', 'self development', 'mental'],
   cigarette: ['rokok', 'smoke', 'vape'],
-  'shopping-bag': ['belanja', 'shopping', 'mall'],
+  'shopping-bag': ['belanja', 'shopping', 'mall', 'jastip', 'titip', 'profit', 'payout'],
   'shopping-cart': ['cart', 'keranjang', 'supermarket', 'groceries', 'belanja bulanan'],
   cpu: ['tech', 'electronics', 'elektronik', 'gadget', 'komputer', 'computer', 'chip'],
   shirt: ['baju', 'clothes', 'pakaian', 'fashion', 'laundry'],
@@ -246,6 +246,7 @@ export const ICON_WORDS: Readonly<Record<string, readonly string[]>> = {
   'banknote-arrow-down': ['setor', 'deposit', 'uang masuk'],
   vault: ['brankas', 'safe deposit', 'emas', 'tabungan'],
   'ticket-percent': ['voucher', 'promo', 'diskon', 'kupon'],
+  tag: ['jual', 'sell', 'selling', 'preloved', 'bekas', 'second'],
   tags: ['diskon', 'sale', 'harga'],
   'receipt-text': ['struk', 'nota', 'invoice', 'tagihan'],
   'file-signature': ['kontrak', 'perjanjian', 'notaris', 'contract'],

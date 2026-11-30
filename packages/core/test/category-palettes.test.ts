@@ -167,6 +167,14 @@ describe('event colours', () => {
   });
 });
 
+describe('income colour order', () => {
+  it('holds every built-in income category but Investment income; Profit payout and Personal sales come last, so no older one changes colour', () => {
+    const income = DEFAULT_CATEGORIES.filter((category) => category.kind === 'income' && category.key !== PASSIVE_INCOME_KEY).map((category) => category.key);
+    expect([...INCOME_KEY_ORDER].sort()).toEqual([...income].sort());
+    expect(INCOME_KEY_ORDER.slice(-2)).toEqual(['income.profit_payout', 'income.personal_sales']);
+  });
+});
+
 describe('Investment income', () => {
   it('wears the palette’s passive income colour, light and dark; no other income category looks like it', () => {
     for (const palette of CATEGORY_PALETTES) {

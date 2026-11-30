@@ -32,27 +32,32 @@ export const DEFAULT_CATEGORIES: readonly DefaultCategory[] = [
   { kind: 'expense', key: 'miscellaneous', name: 'Miscellaneous', children: children('miscellaneous', [['postal_service', 'Postal service'], ['professional_fee', 'Professional fee'], ['fine_penalty', 'Fine/penalty'], ['documentation', 'Documentation'], ['interest', 'Interest'], ['fees_charges', 'Fees & charges'], ['membership_fee', 'Membership fee'], ['top_ups', 'Top-ups'], ['platform_fee', 'Platform fee']]) },
   { kind: 'expense', key: 'travel', name: 'Travel', children: children('travel', [['flights', 'Flights'], ['hotels', 'Hotels'], ['activities', 'Activities'], ['transport', 'Transport'], ['souvenirs', 'Souvenirs'], ['meals', 'Meals'], ['others', 'Others']]) },
   { kind: 'expense', key: 'business', name: 'Business & invoices' },
-  { kind: 'income', key: 'income.salary', name: 'Salary, wage, or pay' },
+  { kind: 'income', key: 'income.salary', name: 'Salary & wages' },
   { kind: 'income', key: 'income.bonus', name: 'Bonus & benefits' },
   { kind: 'income', key: 'income.investment', name: 'Investment income' },
   { kind: 'income', key: 'income.realized_gains', name: 'Realized gains' },
   { kind: 'income', key: 'income.cashback', name: 'Cashback & rewards' },
-  { kind: 'income', key: 'income.gifts', name: 'Gifts, awards, or grants' },
+  { kind: 'income', key: 'income.gifts', name: 'Gifts & grants' },
   { kind: 'income', key: 'income.freelance', name: 'Freelance & consulting' },
   { kind: 'income', key: 'income.affiliate', name: 'Affiliate commission' },
-  { kind: 'income', key: 'income.side_business', name: 'Side business & selling' },
+  { kind: 'income', key: 'income.side_business', name: 'Business earnings' },
+  // Buying for others now and then and keeping the margin, and own things sold now and then (owner, 30 Nov 2026).
+  { kind: 'income', key: 'income.profit_payout', name: 'Profit payout' },
+  { kind: 'income', key: 'income.personal_sales', name: 'Personal sales' },
   { kind: 'income', key: 'income.other', name: 'Other income' },
 ];
 
 /**
- * Names a default carried before it was renamed (income, 16 Nov 2026; Transportation and sentence case, 26 Nov 2026),
- * newest last. Migrations 0117, 0132 and 0133 rename a row still holding one of them; a row the owner renamed keeps its own. Keying an old
- * unkeyed row also matches these, so a workspace from before keys existed still finds its Salary.
+ * Names a default carried before it was renamed (income, 16 Nov 2026; Transportation and sentence case, 26 Nov 2026;
+ * income names, 30 Nov 2026), newest last. Migrations 0117, 0132, 0133 and 0144 rename a row still holding one of
+ * them; a row the owner renamed keeps its own. Keying an old unkeyed row also matches these, so a workspace from before
+ * keys existed still finds its Salary.
  */
 export const FORMER_DEFAULT_NAMES: Readonly<Record<string, readonly string[]>> = {
-  'income.salary': ['Salary'],
+  // Salary & wages and Gifts & grants (owner, 30 Nov 2026; migration 0144): two words, "&" joining them.
+  'income.salary': ['Salary', 'Salary, wage, or pay'],
   'income.bonus': ['Bonus', 'Bonus and benefits'],
-  'income.gifts': ['Gifts Received', 'Gifts, awards, and grants'],
+  'income.gifts': ['Gifts Received', 'Gifts, awards, and grants', 'Gifts, awards, or grants'],
   // The key stays `vehicle_maintenance`: card rules and every transaction keep their category (key-change rules).
   'transportation.vehicle_maintenance': ['Vehicle maintenance'],
   // Sentence case (owner, 26 Nov 2026): only the first word starts with a capital (migration 0133).
@@ -61,7 +66,8 @@ export const FORMER_DEFAULT_NAMES: Readonly<Record<string, readonly string[]>> =
   'income.realized_gains': ['Realized Gains'],
   'income.cashback': ['Cashback & Rewards'],
   'income.other': ['Other Income'],
-  'income.side_business': ['Side business and selling'],
+  // Business earnings, regular or not (owner, 30 Nov 2026; migration 0144).
+  'income.side_business': ['Side business and selling', 'Side business & selling'],
   // With "&" like Cafe & dessert (owner, 26 Nov 2026; migration 0134).
   food_beverage: ['Food and beverage'],
   // "or" in place of the slash (owner, 27 Nov 2026; migration 0139).
