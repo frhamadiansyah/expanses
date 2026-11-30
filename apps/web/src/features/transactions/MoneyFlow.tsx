@@ -129,13 +129,15 @@ interface Label {
 
 /**
  * The Overview's money flow: four columns of bars — where the money came from, the kind of income it was (Earned ·
- * Passive · Other), the parts it went to, where it ended — with the bands between them, drawn into exactly the size it
- * is given (the donut's), so the card never changes height between Overview, Expense and Income.
+ * Passive · Other), the parts it went to (with the events and Not spent, which end there, as P1 has it), and the
+ * categories it ended in — with the bands between them, drawn into exactly the size it is given (the donut's), so the
+ * card never changes height between Overview, Expense and Income.
  *
  * Plain SVG, as every chart in the app is. Laid out as a tree (`layoutOverview`, owner, 30 Nov 2026): one scale, every
- * column the same height, each bar level with where it comes from. A band is one filled shape — a cubic out, a straight
- * edge, a cubic back — whose two ends are the heights it takes on the two bars it joins; one that skips a column
- * (Overspent and Rollover past the types, Not spent below the parts) runs straight through the pass kept for it there.
+ * column the same height as far as money runs through it (the categories shorter by the events and Not spent), each bar
+ * level with where it comes from. A band is one filled shape — a cubic out, a straight edge, a cubic back — whose two
+ * ends are the heights it takes on the two bars it joins; one that skips a column (Overspent and Rollover past the
+ * types) runs straight through the pass kept for it there.
  * Each bar has its own vivid colour and each band fades from the colour it leaves to the colour it reaches. The bars
  * carry names only: no figures, no shares (owner, 26 Nov 2026); a bar's accessible name still says both.
  */

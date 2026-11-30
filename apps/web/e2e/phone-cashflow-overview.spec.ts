@@ -9,8 +9,8 @@ import { addGoal, setAside } from './set-aside';
  * Cashflow's chart card opens on Overview: the switch reads Overview · Expense · Income, and Overview's one page is the
  * money flow in four columns — income categories, the salary first, into the kind of income each is (Earned · Passive ·
  * Other, owner 30 Nov 2026), on into Essential · Lifestyle · Debts & savings and into the biggest spending categories,
- * with Not spent running from the types past the parts to its own bar on the right. Every column the same height, each
- * bar level with where it comes from. Names only on the chart, no legend, no line under it, no column names. The card is
+ * with Not spent a bar under the parts, fed from the types and ending there, as P1 has it. One scale, each bar level with
+ * where it comes from; the categories' column shorter by Not spent. Names only on the chart, no legend, no line under it, no column names. The card is
  * the same height on every tab and page (owner, 26 Nov 2026).
  *
  * Invented month: Rp 20.000.000 pay and Rp 2.000.000 from a side job in; Rp 9.000.000 on groceries (essential),
@@ -87,28 +87,31 @@ test('by thumb: Cashflow opens on Overview, its money flow, one card height on e
   await expect(flow.getByTestId('flow-type-type:earned')).toHaveAttribute('aria-label', new RegExp(`^Earned: ${money('22.000.000')}, 100%$`));
   await expect(flow.getByTestId('flow-type-type:earned')).toHaveText('Earned');
   await expect(flow.getByTestId('flow-band-src:' + (await sourceKeyOf(sources.nth(0))) + '|type:earned')).toHaveCount(1);
-  // Middle: the three parts, Income page 2's shares said to a screen reader only; Not spent has no bar here.
+  // Third: the three parts, Income page 2's shares said to a screen reader only, then Not spent, ending there.
   const parts = flow.locator('[data-testid^="flow-part-"]');
-  await expect(parts).toHaveCount(3);
+  await expect(parts).toHaveCount(4);
   await expect(flow.getByTestId('flow-part-part:essential')).toHaveAttribute('aria-label', new RegExp(`^Essential: ${money('9.000.000')}, 41%$`));
   await expect(flow.getByTestId('flow-part-part:lifestyle')).toHaveAttribute('aria-label', new RegExp(`^Lifestyle: ${money('5.000.000')}, 23%$`));
   await expect(flow.getByTestId('flow-part-part:debtsSavings')).toHaveAttribute('aria-label', new RegExp(`^Debts & savings: ${money('1.000.000')}, 5%$`));
-  await expect(flow.getByTestId('flow-part-not-spent')).toHaveCount(0);
+  await expect(parts.nth(3)).toHaveAttribute('data-testid', 'flow-part-not-spent');
+  await expect(flow.getByTestId('flow-part-not-spent')).toHaveAttribute('aria-label', new RegExp(`^Not spent: ${money('7.000.000')}, 31%$`));
+  await expect(flow.getByTestId('flow-part-not-spent')).toHaveText('Not spent');
+  await expect(flow.locator('[data-testid^="flow-band-not-spent|"]')).toHaveCount(0);
   await expect(flow.getByTestId('flow-part-part:essential')).toHaveText('Essential');
-  // Right: the categories, each beside its part, then Not spent, fed straight from the types. No money account anywhere.
+  // Right: the categories, each beside its part, and nothing else. No money account anywhere.
   const targets = flow.locator('[data-testid^="flow-target-"]');
-  await expect(targets).toHaveCount(4);
+  await expect(targets).toHaveCount(3);
   await expect(targets.nth(0)).toHaveAttribute('aria-label', new RegExp(`^Household: ${money('9.000.000')}$`));
   await expect(targets.nth(1)).toHaveAttribute('aria-label', new RegExp(`^Food & beverage: ${money('5.000.000')}$`));
   await expect(targets.nth(2)).toHaveAttribute('aria-label', new RegExp(`^Donation: ${money('1.000.000')}$`));
-  await expect(targets.nth(3)).toHaveAttribute('aria-label', new RegExp(`^Not spent: ${money('7.000.000')}, 31%$`));
+  await expect(flow.getByTestId('flow-target-not-spent')).toHaveCount(0);
   await expect(flow.getByTestId('flow-band-type:earned|not-spent')).toHaveCount(1);
-  // One scale: every column's bars add up to the same height (Not spent's pass below the parts takes the rest there),
-  // and Essential starts level with Earned, where it comes from.
+  // One scale: the sources, the types and the parts add up to the same height; the categories to that less Not spent.
+  // Essential starts level with Earned, where it comes from.
   const sourcesHigh = await columnHeight(sources);
   expect(Math.abs((await columnHeight(types)) - sourcesHigh)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs((await columnHeight(targets)) - sourcesHigh)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs((await columnHeight(parts)) + (await barOf(flow.getByTestId('flow-target-not-spent'))).h - sourcesHigh)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((await columnHeight(parts)) - sourcesHigh)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((await columnHeight(targets)) + (await barOf(flow.getByTestId('flow-part-not-spent'))).h - sourcesHigh)).toBeLessThanOrEqual(0.5);
   expect(Math.abs((await barOf(flow.getByTestId('flow-part-part:essential'))).y - (await barOf(flow.getByTestId('flow-type-type:earned'))).y)).toBeLessThanOrEqual(0.5);
   // Names only: no figure, no share, no currency anywhere on the chart.
   const words = (await flow.getByTestId('flow-chart').textContent()) ?? '';
@@ -210,10 +213,11 @@ test('by thumb: a month that spent more than it earned, a trip kept apart, still
   await expect(flow).not.toContainText('more than earned');
   await expect(flow.getByTestId('flow-part-not-spent')).toHaveCount(0);
   await expect(flow.getByTestId('flow-target-not-spent')).toHaveCount(0);
-  // The trip is apart, as on Income page 2: its own bar beside the parts with no share, and its own end, both named.
+  // The trip is apart, as on Income page 2: its own bar beside the parts with no share, named, ending there (P1).
   await expect(flow.getByTestId('flow-part-apart')).toHaveAttribute('aria-label', new RegExp(`^Bali trip: ${money('3.000.000')}$`));
   await expect(flow.getByTestId('flow-part-apart')).toHaveText('Bali trip');
-  await expect(flow.getByTestId('flow-target-apart:end')).toContainText('Bali trip');
+  await expect(flow.locator('[data-testid^="flow-target-apart"]')).toHaveCount(0);
+  await expect(flow.locator('[data-testid^="flow-band-apart|"]')).toHaveCount(0);
   // A banner can come in late: off again just before the shot.
   await dismissBanners(page);
   await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
@@ -250,7 +254,7 @@ test('by thumb: pay, dividends and a gift read as Earned, Passive and Other, in 
   await expect(sources).toHaveCount(4);
   await expect(sources.nth(2)).toHaveAttribute('aria-label', new RegExp(`^Investment income: ${money('1.500.000')}$`));
   await expect(flow.getByTestId('flow-band-src:' + (await sourceKeyOf(sources.nth(2))) + '|type:passive')).toHaveCount(1);
-  // What Earned leaves over and the rest go on to Not spent, past the parts.
+  // What Earned leaves over and the rest end in Not spent, under the parts.
   await expect(flow.getByTestId('flow-band-type:passive|not-spent')).toHaveCount(1);
   await expect(flow.getByTestId('flow-band-type:other|not-spent')).toHaveCount(1);
   // Names only, no column names under the chart.
@@ -297,10 +301,10 @@ test('by thumb: a savings transfer, a goal reserve and a bond buy leave Not spen
   // Debts & savings carries what was spent under the mark and what was put away: Rp 5.500.000, 25% of the Rp 22.000.000.
   await expect(flow.getByTestId('flow-part-part:debtsSavings')).toHaveAttribute('aria-label', new RegExp(`^Debts & savings: ${money('5.500.000')}, 25%$`));
   const targets = flow.locator('[data-testid^="flow-target-"]');
-  await expect(targets).toHaveCount(6);
+  await expect(targets).toHaveCount(5);
   await expect(targets.nth(3)).toHaveAttribute('aria-label', new RegExp(`^Savings: ${money('2.500.000')}, 11%$`));
   await expect(targets.nth(4)).toHaveAttribute('aria-label', new RegExp(`^Investments: ${money('2.000.000')}, 9%$`));
-  await expect(targets.nth(5)).toHaveAttribute('aria-label', new RegExp(`^Not spent: ${money('2.500.000')}, 11%$`));
+  await expect(flow.getByTestId('flow-part-not-spent')).toHaveAttribute('aria-label', new RegExp(`^Not spent: ${money('2.500.000')}, 11%$`));
   await expect(flow.getByTestId('flow-target-savings')).toHaveText('Savings');
   await expect(flow.getByTestId('flow-target-investments')).toHaveText('Investments');
   // Both fed from Debts & savings; neither opens anything (nobody's category), as Not spent does not.
@@ -325,7 +329,7 @@ test.describe('in the dark', () => {
     await dismissBanners(page);
     const flow = page.getByTestId('overview-flow');
     await expect(flow.getByTestId('flow-chart')).toBeVisible();
-    await expect(flow.locator('[data-testid^="flow-target-"]')).toHaveCount(4);
+    await expect(flow.locator('[data-testid^="flow-target-"]')).toHaveCount(3);
     // A banner can come in late: off again just before the shot.
     await dismissBanners(page);
     await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);

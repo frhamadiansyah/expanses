@@ -111,9 +111,9 @@ export interface OverviewFlow {
    */
   links: FlowLink[];
   /**
-   * What every column adds up to: the income, or what went out when more went out than came in, and Rollover. The first
-   * and last columns are this tall; the types are this less Overspent and Rollover, whose bands pass beside them straight
-   * into the parts; the parts are this less Not spent, whose bands pass straight through below them.
+   * What the sources and the parts each add up to: the income, or what went out when more went out than came in, and
+   * Rollover. The types are this less Overspent and Rollover, whose bands pass beside them straight into the parts; the
+   * categories on the right are this less the events and Not spent, which end in the parts' column (P1).
    */
   totalMinor: number;
   incomeMinor: number;
@@ -138,10 +138,10 @@ export const OVER_KEY = 'over';
 export const ROLLOVER_KEY = 'rollover';
 export const SAVINGS_KEY = 'savings';
 export const INVESTMENTS_KEY = 'investments';
-/** What was not spent: one bar, on the right, reached straight from the sources. */
+/** What was not spent: one bar under the parts, fed from the types, ending there (owner, 30 Nov 2026, P1). */
 export const NOT_SPENT_KEY = 'not-spent';
+/** What events kept apart cost: one bar under the parts, ending there, as Not spent does. */
 export const APART_KEY = 'apart';
-export const APART_END_KEY = 'apart:end';
 export const OTHERS_KEY = 'others';
 export const OTHER_INCOME_KEY = 'src:other-income';
 export const partKey = (part: SplitKey) => `part:${part}`;
@@ -165,19 +165,20 @@ function keepTop<T>(items: readonly T[], top: number): { kept: T[]; rest: T[] } 
 }
 
 /**
- * The Overview page of Cashflow's card: one flow, left to right, in three columns (owner, 26 Nov 2026) — the income
- * categories, the salary first, straight into Essential · Lifestyle · Debts & savings, and those into the biggest
- * spending categories, the rest folded into Others. What was not spent has no bar in the middle: it runs from the
- * sources straight to its own bar on the right. No money account appears anywhere: this is what the money was for, not
+ * The Overview page of Cashflow's card: one flow, left to right, in four columns (owner, 26 and 30 Nov 2026) — the
+ * income categories, the salary first, into Earned · Passive · Other, those into Essential · Lifestyle · Debts &
+ * savings, and those into the biggest
+ * spending categories, the rest folded into Others. What was not spent ends in the parts' column (owner, 30 Nov 2026, P1):
+ * a bar under the parts, fed from the types, with nothing after it. No money account appears anywhere: this is what the money was for, not
  * where it sat.
  *
  * The figures are the ones the rings and Income page 2 read — the same category totals over the same period — so the
  * shares here are Income page 2's, with its Debts & savings (what was not spent on Essential or Lifestyle) told apart
  * into what was spent in categories marked Debts & savings and what was not spent at all. Events the workspace keeps out
- * of Cashflow are kept apart as Income page 2 keeps them: a bar of their own beside the parts, and one on the right with
- * the event's name, with no share.
+ * of Cashflow are kept apart as Income page 2 keeps them: a bar of their own beside the parts, with the event's name and no
+ * share, ending there as Not spent does.
  *
- * Money in is money out, so every column is the same height. When more went out than came in, an "Overspent" bar under
+ * Money in is money out, so every column is drawn to one scale. When more went out than came in, an "Overspent" bar under
  * the income categories makes up the difference: the sources fill the parts from the top down, salary first, and what
  * they could not cover comes from it.
  *
@@ -290,7 +291,7 @@ export function overviewFlow(
     percent: `${Math.round((typeTotals[type] / incomeMinor) * 100)}%`,
   }));
 
-  // Middle: the parts, then the events apart. Not spent has no bar here.
+  // Third: the parts, then the events apart.
   const parts: FlowNode[] = PART_ORDER.filter((part) => partAmounts[part] > 0).map((part) => ({
     key: partKey(part),
     name: PART_NAMES[part],
@@ -300,9 +301,15 @@ export function overviewFlow(
     percent: shown(percentOf[part]),
   }));
   if (apartMinor > 0) parts.push({ key: APART_KEY, name: apartName, amountMinor: apartMinor, kind: 'apart' });
+  /*
+   * Then Not spent, as P1 has it (owner, 30 Nov 2026): a bar of its own under the parts and the events, fed from the
+   * types, and the end of its money. Like the events, it has no category after it, so nothing on the right carries it
+   * on and the right-hand column is that much shorter.
+   */
+  const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
+  if (notSpent) parts.push(notSpent);
 
-  // Right: the biggest categories, grouped by the part each mostly counts under, then Others, Savings, Investments, the
-  // events and Not spent — Savings and Investments under Others, so Debts & savings' bands never cross the events'.
+  // Right: the biggest categories, grouped by the part each mostly counts under, then Others, Savings and Investments.
   const { kept, rest } = keepTop(spending, options.topCategories);
   const mainPart = (category: (typeof spending)[number]) => PART_ORDER.reduce((best, part) => (category.parts[part] > category.parts[best] ? part : best), 'essential' as SplitKey);
   const ordered = [...kept].sort((a, b) => PART_ORDER.indexOf(mainPart(a)) - PART_ORDER.indexOf(mainPart(b)) || b.totalMinor - a.totalMinor);
@@ -321,16 +328,13 @@ export function overviewFlow(
   const shareOfIncome = (minor: number) => (percents ? `${Math.min(ofBase(minor), 100)}%` : null);
   if (savingsMinor > 0) targets.push({ key: SAVINGS_KEY, name: 'Savings', amountMinor: savingsMinor, kind: 'savings', part: 'debtsSavings', percent: shareOfIncome(savingsMinor) });
   if (investmentsMinor > 0) targets.push({ key: INVESTMENTS_KEY, name: 'Investments', amountMinor: investmentsMinor, kind: 'investments', part: 'debtsSavings', percent: shareOfIncome(investmentsMinor) });
-  if (apartMinor > 0) targets.push({ key: APART_END_KEY, name: apartName, amountMinor: apartMinor, kind: 'apart' });
-  const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
-  if (notSpent) targets.push(notSpent);
 
   // The types fill the parts, the events and then Not spent from the top down, each type used up before the next, and
   // Overspent what they could not. Rollover feeds Debts & savings alone, after the income's own share of it.
   const links: FlowLink[] = [...typeLinks];
   const givers = [...types, ...sources.filter((node) => node.kind === 'over')].map((node) => ({ key: node.key, left: node.amountMinor }));
   let giver = 0;
-  for (const taker of [...parts, ...(notSpent ? [notSpent] : [])]) {
+  for (const taker of parts) {
     const rolled = taker.key === partKey('debtsSavings') ? rolloverMinor : 0;
     let need = taker.amountMinor - rolled;
     while (need > 0 && giver < givers.length) {
@@ -350,7 +354,6 @@ export function overviewFlow(
   }
   if (savingsMinor > 0) links.push({ source: partKey('debtsSavings'), target: SAVINGS_KEY, amountMinor: savingsMinor });
   if (investmentsMinor > 0) links.push({ source: partKey('debtsSavings'), target: INVESTMENTS_KEY, amountMinor: investmentsMinor });
-  if (apartMinor > 0) links.push({ source: APART_KEY, target: APART_END_KEY, amountMinor: apartMinor });
 
   return {
     columns: [sources, types, parts, targets],
@@ -387,10 +390,10 @@ export interface OverviewLayout {
 
 /**
  * The flow laid out as a tree (`layoutTreeSankey`, owner, 30 Nov 2026): one scale, a small fixed gap, every column the
- * same height, and each bar with one parent starting level with where it comes from. A band that skips a column —
- * Overspent and Rollover past the types, Not spent below the parts — keeps a pass there, at the column's foot, so the
+ * same height as far as money runs through it, and each bar with one parent starting level with where it comes from. A
+ * band that skips a column — Overspent and Rollover past the types — keeps a pass there, at the column's foot, so the
  * column is as tall as the rest and the band never crosses a bar. A pass is shared by the bands of the one bar on its
- * far side: Overspent's own, or those into Not spent.
+ * near side: Overspent's own, or Rollover's.
  */
 export function layoutOverview(flow: OverviewFlow, { height, gap = 3 }: { height: number; gap?: number }): OverviewLayout {
   const columnOf = new Map<string, number>();
