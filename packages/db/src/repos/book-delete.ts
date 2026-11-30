@@ -27,6 +27,7 @@ import {
 import { bookSplitsExist } from './book-splits';
 import { categoryUsesTx } from './category-delete';
 import { LedgerError, voidTransactionTx } from './ledger';
+import { archiveReimbursementAccountTx } from './reimbursement';
 
 /*
  * Deleting a workspace for good, as opposed to archiving it (which keeps everything and can be undone).
@@ -305,6 +306,7 @@ export async function deleteBook(
       await writeArrivingTx(tx, (await ownPurchasesOfTx(tx, ws, bookId)).arrivingIn);
       const erased = await eraseBookTx(tx, ws, bookId);
       await adoptKeptLineagesTx(tx, ws, adopt);
+      await archiveReimbursementAccountTx(tx, ws, bookId);
       await audit({ erased: true, transactions: erased.transactions, categories: erased.categories, budgets: erased.budgets, keptInPersonal: kept });
       return { ...erased, erased: true, keptInPersonal: kept };
     }
@@ -333,6 +335,8 @@ export async function deleteBook(
       ? await tx.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.workspaceId, ws.workspaceId), inArray(accounts.id, categoryIds), isNull(accounts.archivedAt)))
       : [];
     for (const { id } of toArchive) await archiveAccountTx(tx, ws, id);
+    // Its Reimbursement account goes with it, as its categories do: its lines are voided above.
+    await archiveReimbursementAccountTx(tx, ws, bookId);
     await tx.delete(bookCategories).where(eq(bookCategories.bookId, bookId));
     if (await tableExists(tx, 'book_category_sets')) {
       await tx.run(

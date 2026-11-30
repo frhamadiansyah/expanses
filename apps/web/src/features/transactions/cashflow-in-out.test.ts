@@ -33,6 +33,7 @@ const accounts = [
   account('gain', 'income', 'category', { name: 'Exchange gain', systemKey: 'income.exchange_gain' }),
   account('fixed', 'equity', 'equity', { name: 'Balance correction', systemKey: 'balance_correction' }),
   account('start', 'equity', 'equity', { name: 'Opening balances', systemKey: 'opening_balance' }),
+  account('paidBack', 'equity', 'equity', { name: 'Reimbursement', systemKey: 'reimbursement:book-office' }),
 ];
 // The partner's account on this phone is a placeholder: posted against, never in the accounts list (spec §4.4).
 const placeholder = { id: 'partner', kind: 'asset' as const, subtype: 'ewallet' as const, name: 'Member' };
@@ -72,6 +73,8 @@ const lent = tx('Lent to Sari', [['friend', 100_000_00], ['bank', -100_000_00]])
 const paidBack = tx('Sari paid back', [['bank', 100_000_00], ['friend', -100_000_00]]);
 const correction = tx('Balance fixed', [['bank', -35_000_00], ['fixed', 35_000_00]]);
 const opening = tx('Starting balance', [['wallet', 250_000_00], ['start', -250_000_00]]);
+// The office paying back what the owner's bank paid for it (reimbursement, 0.5.16): a transfer, filed in that workspace.
+const reimbursed = tx('Office paid back', [['bank', 3_000_000_00], ['paidBack', -3_000_000_00]]);
 // Family: the household's money moves, and the partner's purchase posted against their placeholder.
 const toJoint = tx('Into the joint account', [['joint', 3_000_000_00], ['bank', -3_000_000_00]]);
 const toPartner = tx('To the partner', [['partner', 250_000_00], ['bank', -250_000_00]]);
@@ -96,7 +99,7 @@ const instalments = instalmentRows(
 const redacted = sharedTransferRow({ transferId: 'x1', bookId: 'family', occurredOn: '2026-10-25', amountMinor: 75_000_00, currency: 'IDR', description: 'Savings', recordedBy: 'm2', fromName: null, toName: null, name: null });
 
 const listedTxs = [groceries, pay, refund, excluded, withFee, lentWithFee, sharedBill];
-const offTxs = [cardPayment, topUp, atm, exchange, buy, loanPayment, lent, paidBack, correction, opening];
+const offTxs = [cardPayment, topUp, atm, exchange, buy, loanPayment, lent, paidBack, correction, opening, reimbursed];
 const familyListed = [partnerBuys];
 const familyOff = [toJoint, toPartner];
 
@@ -134,6 +137,11 @@ describe('countsInOrOut: the one rule', () => {
 
   it('leaves out lending and being paid back with no fee, a balance correction and a starting balance', () => {
     for (const t of [lent, paidBack, correction, opening]) expect(countsInOrOut(row(t))).toBe(false);
+  });
+
+  it('leaves out a reimbursement: money a workspace paid back is neither income nor spending', () => {
+    expect(row(reimbursed).type).toBe('transfer');
+    expect(countsInOrOut(row(reimbursed))).toBe(false);
   });
 
   it('leaves out a joint or partner transfer, and the partner’s redacted transfer row', () => {

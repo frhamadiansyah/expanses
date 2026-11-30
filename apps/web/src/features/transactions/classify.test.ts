@@ -36,6 +36,15 @@ describe('a balance correction', () => {
   });
 });
 
+describe('a reimbursement (0.5.16)', () => {
+  it('is a transfer from the workspace’s Reimbursement account, never an opening balance, spending or income', () => {
+    const paid = against('reimbursement:book-office', 3_000_000_00);
+    expect(classify(paid)).toMatchObject({ type: 'transfer', amountMinor: 3_000_000_00, currency: 'IDR', categoryIds: [] });
+    const [row] = buildRows([paid], [], [], []);
+    expect(row).toMatchObject({ type: 'transfer', spentMinor: 0, earnedMinor: 0, baseMinor: 0 });
+  });
+});
+
 describe('an exchange with its gain or loss (withdrawal rate R8)', () => {
   it('is still a transfer, out of the pocket and into the bank', () => {
     const entry = (id: string, accountKind: 'asset' | 'expense' | 'equity', amountMinor: number, currency: string, accountSystemKey: string | null = null, accountName = id) => ({
