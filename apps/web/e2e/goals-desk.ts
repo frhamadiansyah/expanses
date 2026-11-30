@@ -46,7 +46,7 @@ export async function goalsHousehold(page: Page) {
   // Last month's pay and spending: Saved a month reads the last full months.
   const lastMonth = await todayIn(page, 35);
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Salary', paidWith: 'BCA Tahapan', category: 'Salary, wage, or pay', amount: '9000000', date: lastMonth });
+  await addTransaction(page, { mode: 'Income', description: 'Salary', paidWith: 'BCA Tahapan', category: 'Salary & wages', amount: '9000000', date: lastMonth });
   await addTransaction(page, { description: 'Superindo', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '4000000', date: lastMonth });
 
   await page.goto('/goals');

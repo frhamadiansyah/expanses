@@ -17,7 +17,7 @@ test('Show, Filter and the Amount header narrow and sort the table, and Clear pu
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Kopi Kenangan', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '38000' });
   await addTransaction(page, { description: 'Superindo', paidWith: 'Jago', category: 'Groceries', amount: '500000' });
-  await addTransaction(page, { mode: 'Income', description: 'Salary', paidWith: 'BCA Tahapan', category: 'Salary, wage, or pay', amount: '7500000' });
+  await addTransaction(page, { mode: 'Income', description: 'Salary', paidWith: 'BCA Tahapan', category: 'Salary & wages', amount: '7500000' });
   const rows = page.getByTestId('transaction-row');
   await expect(rows).toHaveCount(3);
 

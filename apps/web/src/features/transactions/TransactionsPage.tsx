@@ -1719,6 +1719,8 @@ export function TransactionsPage() {
         }}
         notices={
           <>
+            {/* A Work workspace leads with what is still owed over all months, as the phone's Cashflow does (owner, 30 Nov 2026, 3h). */}
+            {workBook && !search.account && <PaidBackCard />}
             <Unconverted missing={list.data?.missing ?? []} currency={listCurrency} />
             <ErrorBox error={error ?? scan.error ?? list.error ?? drafts.error} />
             {/* A bulk action that left one row behind says why here: the peek of one row has no room for it. */}

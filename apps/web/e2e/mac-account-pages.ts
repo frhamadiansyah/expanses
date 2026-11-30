@@ -28,7 +28,7 @@ export async function bankMonth(page: Page) {
   await openAccount(page, { subtype: 'savings', name: 'Tahapan Kita', balance: '25000000', opened: OPENED });
   await openAccount(page, { subtype: 'ewallet', name: 'GoPay', balance: '100000' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Gaji Sinar Kreatif', paidWith: 'Tahapan Kita', category: 'Salary, wage, or pay', amount: '21400000', date: THIS_FIRST });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji Sinar Kreatif', paidWith: 'Tahapan Kita', category: 'Salary & wages', amount: '21400000', date: THIS_FIRST });
   await addTransaction(page, { description: 'Alfamart Senopati', paidWith: 'Tahapan Kita', category: 'Groceries', amount: '38500', date: TODAY });
   await addTransfer(page, { from: 'Tahapan Kita', to: 'GoPay', amount: '900000', note: 'GoPay top-up' });
 }
