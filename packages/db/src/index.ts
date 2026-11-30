@@ -25,6 +25,7 @@ export * from './repos/deposit-terms';
 export * from './repos/deposit-automation';
 export * from './repos/categories';
 export * from './repos/category-start';
+export * from './repos/business-month';
 export * from './repos/category-counts';
 export * from './repos/reimbursement';
 export { uncategorisedCategory, uncategorisedIdOf, uncategorisedTransactionIds } from './repos/uncategorised';
