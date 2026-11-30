@@ -4,6 +4,7 @@ import { Plus, Tag, X } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
+import { usePhone } from '../../app/use-phone';
 import { useAccounts } from '../../lib/queries';
 import { type GroupChild, InsetGroup, InsetRow, SearchPill, SegmentedControl, SelectCircle } from '../../ui/native';
 import { useAssetProfiles, useTrades } from '../networth/queries';
@@ -170,6 +171,13 @@ export function TagPurchaseSheet({
   const [opened, setOpened] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [tab, setTab] = useState<HoldingKind | 'all'>('all');
+  /*
+   * A phone's search is the pill at the sheet's foot: while it is in use the kind tabs go, and it looks through every
+   * kind, so no hidden tab narrows what it finds.
+   */
+  const phone = usePhone();
+  const [finding, setFinding] = useState(false);
+  const kindShown: HoldingKind | 'all' = phone && finding ? 'all' : tab;
   const [picking, setPicking] = useState(false);
   /*
    * The sheet goes only once the pick is taken: on the goal page that is once the tags are written, so nothing that
@@ -195,8 +203,8 @@ export function TagPurchaseSheet({
   const holdings = freeFirst([...byAccount].map(([accountId, buys]) => ({ accountId, buys, kind: kindOf(accountId), name: nameOf(accountId) })));
   const kinds = KIND_ORDER.filter((kind) => holdings.some((holding) => holding.kind === kind));
   const wanted = typed.trim().toLowerCase();
-  const shown = holdings.filter((holding) => holding.name.toLowerCase().includes(wanted) && (tab === 'all' || holding.kind === tab));
-  const groups = (tab === 'all' ? kinds : [tab]).map((kind) => ({ kind, items: shown.filter((holding) => holding.kind === kind) })).filter((group) => group.items.length > 0);
+  const shown = holdings.filter((holding) => holding.name.toLowerCase().includes(wanted) && (kindShown === 'all' || holding.kind === kindShown));
+  const groups = (kindShown === 'all' ? kinds : [kindShown]).map((kind) => ({ kind, items: shown.filter((holding) => holding.kind === kind) })).filter((group) => group.items.length > 0);
   const holding = holdings.find((row) => row.accountId === opened);
 
   const holdingRow = (item: (typeof holdings)[number]) => (
@@ -219,16 +227,26 @@ export function TagPurchaseSheet({
 
   return (
     <>
-      <Sheet title="Tag a purchase" onClose={onClose} grouped tall expanded>
+      <Sheet
+        title="Tag a purchase"
+        onClose={onClose}
+        grouped
+        tall
+        // Half height on a phone, as every picker opens, with the search at its foot.
+        search={trades.length > 0 ? { value: typed, onChange: setTyped, active: finding, onActive: setFinding, placeholder: 'Search holdings', label: 'Find a holding' } : undefined}
+      >
         {trades.length === 0 ? (
           <InsetGroup>
             <InsetRow title="No purchases to tag" subtitle="Bonds, shares, funds and gold bought are listed here." chevron={false} />
           </InsetGroup>
         ) : (
           <>
-            <div className="mb-3">
-              <SearchPill value={typed} onChange={setTyped} onClose={() => setTyped('')} placeholder="Search holdings" label="Find a holding" />
-            </div>
+            {!phone && (
+              <div className="mb-3">
+                <SearchPill value={typed} onChange={setTyped} onClose={() => setTyped('')} placeholder="Search holdings" label="Find a holding" />
+              </div>
+            )}
+            {!(phone && finding) && (
             <SegmentedControl
               segments={[{ key: 'all', label: 'All' }, ...kinds.map((key) => ({ key, label: KIND_TITLES[key] }))]}
               value={tab}
@@ -237,8 +255,9 @@ export function TagPurchaseSheet({
               label="Kind"
               className="mb-3 w-full"
             />
+            )}
             {groups.map((group) => (
-              <InsetGroup key={group.kind} header={tab === 'all' ? KIND_TITLES[group.kind] : undefined}>
+              <InsetGroup key={group.kind} header={kindShown === 'all' ? KIND_TITLES[group.kind] : undefined}>
                 {group.items.map(holdingRow)}
               </InsetGroup>
             ))}

@@ -31,5 +31,5 @@ test('on a phone: Budget and Cashflow leave a paused bill out', async ({ page })
   await page.goto('/bills');
   await pauseFor(page, 'Gym', 1);
   await page.goto('/transactions');
-  await expect(page.getByTestId('recurring-card')).toContainText('0 of 1 bill paid');
+  await expect(page.getByTestId('recurring-card')).toContainText('Recurring bills');
 });

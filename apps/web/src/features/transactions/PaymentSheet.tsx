@@ -5,6 +5,7 @@ import { OWNED_TOGETHER, SearchPill, type Segment, SegmentedControl, TreeLines, 
 import { currencyInfo, formatMinor, type MoneyAccountSubtype, type PaymentOption } from '@expanses/core';
 import type { AccountRow, CardRow, PaidWithItem } from '@expanses/db';
 import { Sheet, SheetSearchButton } from '../../app/Sheet';
+import { usePhone } from '../../app/use-phone';
 import { type FormStep, NewCardForm } from '../ownables/AddDebtPage';
 import { CashAccountForm } from '../ownables/CashAccountForm';
 import { paymentKey, placeholderLabel } from './quick-row';
@@ -333,8 +334,10 @@ export function PaymentSheet({
     .filter((option) => !placeholders.has(option.accountId) || option.accountId === chosenAccountId)
     .map((option) => ({ ...option, last4: digitsOf(option) }));
   const [search, setSearch] = useState('');
-  // D of the search mockup: no field on screen until ⌕ in the header asks for one; it then takes the tabs' row.
+  // D of the search mockup: no field on screen until ⌕ in the header asks for one; it then takes the tabs' row. A phone
+  // has the pill at the sheet's foot instead (the sheet's `search`), and the tabs go while it is in use.
   const [finding, setFinding] = useState(false);
+  const phone = usePhone();
   const [tab, setTab] = useState<PaymentTab>(() => openingPaymentTab(options, accounts, chosenAccountId, chosenCardId));
   const searching = search.trim() !== '';
   // Tabs wherever a card can pay, even with no card yet: the Credit cards tab is where one is added.
@@ -625,6 +628,7 @@ export function PaymentSheet({
     </li>
   ) : null;
 
+  const searchLabel = `Search ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
   const searchField = (
     <SearchPill
       value={search}
@@ -635,7 +639,7 @@ export function PaymentSheet({
       }}
       compact
       placeholder="Search"
-      label={`Search ${title.charAt(0).toLowerCase()}${title.slice(1)}`}
+      label={searchLabel}
     />
   );
 
@@ -669,6 +673,7 @@ export function PaymentSheet({
           : {
               closeHidden: finding,
               heading: !tabbed && finding ? searchField : undefined,
+              search: { value: search, onChange: setSearch, active: finding, onActive: setFinding, label: searchLabel },
               action: (
                 <SheetSearchButton
                   open={finding}
@@ -688,7 +693,7 @@ export function PaymentSheet({
       <>
       {/* One row of a fixed 32 px for the tabs or the search that replaces them, so opening the search moves no row
           below it. A sheet with no tabs takes the search in its header instead, in the title's place. */}
-      {tabbed ? (
+      {tabbed && !(phone && finding) ? (
         <div className="mb-3 flex h-8 items-center">
           {finding ? <div className="w-full">{searchField}</div> : <SegmentedControl segments={TABS} value={tab} onChange={(key) => setTab(key as PaymentTab)} label={`${title}: which kind`} className="w-full" />}
         </div>

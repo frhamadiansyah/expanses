@@ -93,6 +93,7 @@ export function CardRewardsSheet({ account, program, onDone, onClose, onError }:
       onClose={onClose}
       closeHidden={finding}
       heading={finding ? searchField : undefined}
+      search={{ value: query, onChange: setQuery, active: finding, onActive: setFinding, label: 'Search card rewards' }}
       action={<SheetSearchButton open={finding} onClick={() => { if (finding) setQuery(''); setFinding((was) => !was); }} />}
     >
       {program ? (

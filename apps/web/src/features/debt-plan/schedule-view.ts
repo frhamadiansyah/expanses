@@ -386,8 +386,14 @@ export function dueThisMonthCount(items: readonly PlanItem[], month: string): nu
 
 export interface DueRowModel {
   item: PlanItem;
-  title: string;
-  subtitle: string;
+  /** Line 1, left: "Credit card", "Instalment" or "Bill". */
+  kind: string;
+  /** Line 2, left: the item's own name. */
+  name: string;
+  /** Line 2, right: the due words ("Due in 2 days", "3 days late"). */
+  when: string;
+  /** "+N more" when other items wait, else null. */
+  more: string | null;
   tone: 'alarm' | 'warn';
   /** How many more items are late or due soon. */
   rest: number;
@@ -404,8 +410,6 @@ function stateWords(item: PlanItem, today: string): string {
   return `Due in ${days} days`;
 }
 
-const lower = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
-
 /** The Cashflow row (spec §4.6): instalments, statements and bills late or due within BILL_DUE_SOON_DAYS; null when none. */
 export function dueRow(items: readonly PlanItem[], today: string): DueRowModel | null {
   const urgent = items
@@ -419,8 +423,6 @@ export function dueRow(items: readonly PlanItem[], today: string): DueRowModel |
   const head = urgent[0];
   if (!head) return null;
   const rest = urgent.length - 1;
-  const second = urgent[1];
-  const restWords = !second ? null : rest > 1 ? `+${rest} more` : second.status === 'late' ? '+1 late' : `+1 ${lower(stateWords(second, today))}`;
-  const title = head.kind === 'loan' ? `${head.name} instalment` : head.kind === 'card' ? `${head.name} statement` : head.name;
-  return { item: head, title, subtitle: [stateWords(head, today), restWords].filter(Boolean).join(' · '), tone: urgent.some((i) => i.status === 'late') ? 'alarm' : 'warn', rest };
+  const kind = head.kind === 'loan' ? 'Instalment' : head.kind === 'card' ? 'Credit card' : 'Bill';
+  return { item: head, kind, name: head.name, when: stateWords(head, today), more: rest > 0 ? `+${rest} more` : null, tone: urgent.some((i) => i.status === 'late') ? 'alarm' : 'warn', rest };
 }
