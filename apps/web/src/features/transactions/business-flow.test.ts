@@ -112,6 +112,39 @@ describe('buildBusinessFlow', () => {
     expect(flow.columns.flat().some((n) => /paid back|reimbursement/i.test(n.label))).toBe(false);
   });
 
+  it('a group with more refunds than spending counts as zero: column 3 is the sum of its column-4 groups (final review M2)', () => {
+    const flow = buildBusinessFlow(
+      month({
+        income: [sale('Product sales', 2_000_000)],
+        expenses: [
+          cost('Marketing', 'Ads', 500_000, 'opex'),
+          cost('Travel', 'Flights', 100_000, 'opex'),
+          cost('Travel', 'Flight refund', -300_000, 'opex'),
+          cost('Product cost', 'Stock', 400_000, 'cogs'),
+          cost('Packaging', 'Boxes', -50_000, 'cogs'),
+        ],
+      }),
+      'IDR',
+    );
+    const children = (parent: string) => flow.links.filter((l) => l.from === parent).reduce((total, l) => total + l.minor, 0);
+    expect(node(flow, 'opex')?.minor).toBe(500_000);
+    expect(children('opex')).toBe(500_000);
+    expect(node(flow, 'cogs')?.minor).toBe(400_000);
+    expect(children('cogs')).toBe(400_000);
+    expect(ids(flow, 3)).not.toContain('group:opex:grp-Travel');
+  });
+
+  it('an income with more refunds than sales counts as zero: the middle is the sum of column 1 (final review M2)', () => {
+    const flow = buildBusinessFlow(
+      month({ income: [sale('Product sales', 1_000_000), sale('Service fees', -100_000)], expenses: [cost('Marketing', 'Ads', 200_000, 'opex')] }),
+      'IDR',
+    );
+    expect(ids(flow, 0)).toEqual(['income:inc-Product sales']);
+    expect(node(flow, 'middle')).toMatchObject({ label: 'Revenue', minor: 1_000_000 });
+    const intoMiddle = flow.links.filter((l) => l.to === 'middle').reduce((total, l) => total + l.minor, 0);
+    expect(intoMiddle).toBe(1_000_000);
+  });
+
   it('R2: all paid back: Spent, no gap', () => {
     const flow = buildBusinessFlow(month({ reimbursedMinor: 2_000_000, expenses: [cost('Travel', 'Flights', 2_000_000, 'opex')] }), 'IDR');
     expect(flow.middle).toBe('Spent');

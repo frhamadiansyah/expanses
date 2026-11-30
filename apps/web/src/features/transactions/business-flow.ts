@@ -50,9 +50,23 @@ const biggestFirst = <T extends { minor: number; label: string }>(a: T, b: T) =>
 
 export function buildBusinessFlow(m: BusinessMonth, currency: string): BusinessFlow {
   const figure = (minor: number) => bareFigure(minor, currency);
-  const sales = sum(m.income.map((row) => row.minor));
+  // An income or a cost group with more refunds than money counts as zero (final review M2): column 1 and column 4 leave
+  // it out, so a total that netted it would sum past the nodes drawn under it.
+  const sales = sum(m.income.map((row) => Math.max(0, row.minor)));
   const into = sales + m.reimbursedMinor;
-  const costOf = (kind: CostKind) => sum(m.expenses.filter((row) => row.countsAs === kind).map((row) => row.minor));
+  /** A cost kind's top-level groups, each its categories summed, refunds netted. */
+  const groupsOf = (kind: CostKind) => {
+    const groups = new Map<string, FlowNodeSpec>();
+    for (const row of m.expenses) {
+      if (row.countsAs !== kind) continue;
+      const id = `group:${kind}:${row.groupId}`;
+      const group = groups.get(id) ?? { id, label: row.groupName, minor: 0, tone: 'category' as const, categoryId: row.groupId };
+      group.minor += row.minor;
+      groups.set(id, group);
+    }
+    return [...groups.values()];
+  };
+  const costOf = (kind: CostKind) => sum(groupsOf(kind).map((group) => Math.max(0, group.minor)));
   const cogs = costOf('cogs');
   const opex = costOf('opex');
   const tax = costOf('tax');
@@ -90,15 +104,7 @@ export function buildBusinessFlow(m: BusinessMonth, currency: string): BusinessF
     const minor = kind === 'cogs' ? cogs : kind === 'opex' ? opex : tax;
     if (minor <= 0) return;
     add(2, { id: kind, label: COST_LABEL[kind], minor, tone: kind, share: share(minor) }, 'middle', null);
-    const groups = new Map<string, FlowNodeSpec>();
-    for (const row of m.expenses) {
-      if (row.countsAs !== kind) continue;
-      const id = `group:${kind}:${row.groupId}`;
-      const group = groups.get(id) ?? { id, label: row.groupName, minor: 0, tone: 'category' as const, categoryId: row.groupId };
-      group.minor += row.minor;
-      groups.set(id, group);
-    }
-    for (const group of [...groups.values()].filter((g) => g.minor > 0).sort(biggestFirst)) add(3, group, kind, null);
+    for (const group of groupsOf(kind).filter((g) => g.minor > 0).sort(biggestFirst)) add(3, group, kind, null);
   };
   cost('cogs');
   cost('opex');
