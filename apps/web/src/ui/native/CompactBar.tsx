@@ -10,6 +10,17 @@ import type { CornerAction } from './title';
 const BAR = 44;
 
 /**
+ * The same question the observer answers, asked of a measured rectangle: is the title past the bar? Pinned, from
+ * the moment it starts to move under the status bar; folded, once its last line is behind the compact bar.
+ * Used when scrolling stops, because WebKit sometimes misses an observer callback during momentum or bounce.
+ */
+export function isPastBar(rect: { top: number; bottom: number }, inset: number, pinned: boolean): boolean {
+  if (pinned) return rect.top < inset;
+  const line = inset + BAR;
+  return rect.bottom <= line && rect.top < line;
+}
+
+/**
  * Whether a title has scrolled under the status bar and the compact bar that stands in for it: the moment its
  * last line is behind the glass. Watched with an IntersectionObserver, never a scroll listener.
  *
@@ -40,8 +51,22 @@ export function useScrolledPast(ref: RefObject<HTMLElement | null>, enabled = tr
           rootMargin: `-${inset + BAR}px 0px 0px 0px`,
         });
     observer.observe(el);
+    // The observer can miss a callback when the page bounces back to the top, leaving the bar up beside the big
+    // title. So when scrolling stops, the title is measured again and `past` set from what is really on screen.
+    let timer: number | undefined;
+    const recheck = () => setPast(isPastBar(el.getBoundingClientRect(), inset, pinned));
+    const settle = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(recheck, 120);
+    };
+    const hasScrollEnd = 'onscrollend' in window;
+    window.addEventListener('scrollend', recheck);
+    if (!hasScrollEnd) window.addEventListener('scroll', settle, { passive: true });
     return () => {
       observer.disconnect();
+      window.clearTimeout(timer);
+      window.removeEventListener('scrollend', recheck);
+      window.removeEventListener('scroll', settle);
       setPast(false);
     };
   }, [ref, enabled, pinned]);

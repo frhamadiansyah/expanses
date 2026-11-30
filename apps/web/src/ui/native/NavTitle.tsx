@@ -422,7 +422,8 @@ function SectionTitle({
             overflow={plan.overflow}
           />
         ))}
-      {back ? backRow : titleRow(false)}
+      {/* Never both: while the bar is up the big row keeps its space but is not seen or tapped. */}
+      <div style={folded && !field ? { visibility: 'hidden' } : undefined}>{back ? backRow : titleRow(false)}</div>
     </header>
   );
 }
@@ -499,7 +500,7 @@ export function PushedTitle({
         />
       )}
       {/* The same 8 px of air the large title's row has, so a corner sits at the same height on both bars. */}
-      <div className="flex items-center gap-[8px]" style={{ paddingTop: 8 }}>
+      <div className="flex items-center gap-[8px]" style={{ paddingTop: 8, visibility: folded && !field ? 'hidden' : undefined }}>
         {field ? (
           <div className="min-w-0 flex-1">{field}</div>
         ) : (
