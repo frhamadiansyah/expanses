@@ -1068,7 +1068,7 @@ export function TransactionsPage() {
             <DraftSubtitle row={row} />
           </div>
         </div>
-        <div className={cx('tabular text-subheadline font-semibold whitespace-nowrap', row.type === 'income' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}>
+        <div className={cx('tabular text-subheadline font-medium whitespace-nowrap', row.type === 'income' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}>
           {row.amountMinor > 0 ? formatMinor(row.amountMinor, row.currency) : '—'}
         </div>
       </li>
@@ -1355,7 +1355,7 @@ export function TransactionsPage() {
             </div>
           )}
         </div>
-        <div className="tabular text-subheadline font-semibold whitespace-nowrap text-slate-500">{formatMinor(row.amountMinor, row.currency)}</div>
+        <div className="tabular text-subheadline font-medium whitespace-nowrap text-slate-500">{formatMinor(row.amountMinor, row.currency)}</div>
       </li>
     );
   }
