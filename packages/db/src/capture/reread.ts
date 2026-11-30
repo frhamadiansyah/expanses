@@ -233,9 +233,9 @@ async function cardEmailFixOf(tx: Db, row: Row, source: CaptureSource, ws: Works
   if (!before) {
     // Nothing kept says what the reader made of it: only a category that is none, or the one the reader would give,
     // tells it was left alone. Its account stays: no digits are kept to name a card by.
-    const readers = await capturedCategoryFromHistory(tx, ws, row.description, 'income');
+    const readers = await capturedCategoryFromHistory(tx, ws, row.description, 'income', row.accountId);
     if (row.categoryAccountId !== null && row.categoryAccountId !== readers) return null;
-    edit.categoryAccountId = await capturedCategoryFromHistory(tx, ws, row.description, 'expense');
+    edit.categoryAccountId = await capturedCategoryFromHistory(tx, ws, row.description, 'expense', row.accountId);
     return edit;
   }
 

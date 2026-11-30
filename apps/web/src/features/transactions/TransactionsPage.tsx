@@ -1291,7 +1291,7 @@ export function TransactionsPage() {
     recordTyped,
     keepTyped,
     keepPasted,
-    guessCategory: (description) => guessCategoryFromHistory(database, ws, description),
+    guessCategory: (description, accountId) => guessCategoryFromHistory(database, ws, description, 'expense', accountId),
     saveRecorded,
     saveDraft,
     dismissDraft: (id) => run(id, () => dismissDraft(database, ws, id)),

@@ -139,7 +139,7 @@ function ListBody({ account, accounts, batch }: { account: AccountRow; accounts:
     await Promise.all(
       outcomes.map(async (outcome, i) => {
         const row = reading.rows[i]!;
-        if (outcome.status === 'new' && row.description) guesses[i] = await guessCategoryFromHistory(database, ws, row.description, row.direction === 'in' ? 'income' : 'expense');
+        if (outcome.status === 'new' && row.description) guesses[i] = await guessCategoryFromHistory(database, ws, row.description, row.direction === 'in' ? 'income' : 'expense', account.id);
       }),
     );
     setChecked({ rows: reading.rows, outcomes, notOnList, recorded, emptyImages: reading.emptyImages });

@@ -34,12 +34,12 @@ export function useCaptureSources() {
 export function useDraftCategoryGuesses(drafts: readonly DraftRow[]) {
   const { database, ws } = useApp();
   const asked = drafts.filter((d) => (d.kind === 'expense' || d.kind === 'income') && !d.categoryAccountId);
-  const signature = asked.map((d) => `${d.id}:${d.kind}:${d.description}`).join('|');
+  const signature = asked.map((d) => `${d.id}:${d.kind}:${d.description}:${d.accountId ?? ''}`).join('|');
   return useQuery({
     queryKey: ['drafts-guesses', ws.workspaceId, signature],
     queryFn: async () => {
       const found = await Promise.all(
-        asked.map(async (d) => [d.id, await guessCategoryFromHistory(database, ws, d.description, d.kind as 'expense' | 'income')] as const),
+        asked.map(async (d) => [d.id, await guessCategoryFromHistory(database, ws, d.description, d.kind as 'expense' | 'income', d.accountId)] as const),
       );
       return Object.fromEntries(found) as Record<string, string | null>;
     },

@@ -20,7 +20,8 @@ export interface TableHandlers {
   /** Keeps a typed row as not recorded, to finish later. */
   keepTyped: (values: QuickValues) => Promise<boolean>;
   keepPasted: (rows: QuickValues[]) => Promise<boolean>;
-  guessCategory: (description: string) => Promise<string | null>;
+  /** The category history files this note under, paid with this account first when one is chosen. */
+  guessCategory: (description: string, accountId: string | null) => Promise<string | null>;
   saveRecorded: (id: string, values: QuickValues) => Promise<boolean>;
   saveDraft: (id: string, values: QuickValues, record: boolean) => Promise<boolean>;
   dismissDraft: (id: string) => Promise<boolean>;
@@ -105,7 +106,7 @@ function TypingRow({ options, accounts, today, baseCurrency, handlers }: { optio
         onDescriptionBlur={() => {
           const description = values.description.trim();
           if (!description || values.categoryId) return;
-          void handlers.guessCategory(description).then((categoryId) => {
+          void handlers.guessCategory(description, values.accountId || null).then((categoryId) => {
             if (!categoryId) return;
             setValues((v) => (v.categoryId ? v : { ...v, categoryId }));
             setGuessed(true);

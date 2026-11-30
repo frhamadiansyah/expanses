@@ -118,7 +118,7 @@ export function PasteListPage() {
     setReading(true);
     try {
       const lines = parsePurchaseList(text, { today: isoDate(), currency });
-      const found = await Promise.all(lines.map(async (line) => [line.lineNo, line.note ? await guessCategoryFromHistory(database, ws, line.note, 'expense') : null] as const));
+      const found = await Promise.all(lines.map(async (line) => [line.lineNo, line.note ? await guessCategoryFromHistory(database, ws, line.note, 'expense', payer.accountId) : null] as const));
       setRows(reviewRowsFrom(lines, date, Object.fromEntries(found)));
       setReadFor(key);
       setError(null);

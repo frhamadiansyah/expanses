@@ -1381,16 +1381,21 @@ function CardBody({
    * chosen. While it is only the note's guess it follows the note: a new match replaces it, and no match (an emptied
    * note included) puts the row back to Choose later. Once a category is picked by hand, typing never changes it. A
    * guess that comes back after the note has changed again is dropped.
+   *
+   * The same note paid with the same account decides first (`guessCategoryFromHistory`), so a guess also follows Paid
+   * with: changing it asks again, and a category still only guessed takes the new account's answer. One picked by
+   * hand stays, as for the note.
    */
   useEffect(() => {
     const typed = draft.description.trim();
     if (!guessesOnOpen || !suggestKind || categorySource.current === 'hand' || draft.splits.length > 0) return;
     if (!typed && categorySource.current !== 'auto') return;
+    const paidWith = draft.moneyId || null;
     let stale = false;
     const timer = setTimeout(() => {
-      void (typed ? guessCategoryFromHistory(database, ws, typed, suggestKind) : Promise.resolve(null)).then((guess) => {
+      void (typed ? guessCategoryFromHistory(database, ws, typed, suggestKind, paidWith) : Promise.resolve(null)).then((guess) => {
         const now = latest.current;
-        if (stale || now.description.trim() !== typed || now.mode !== suggestKind) return;
+        if (stale || now.description.trim() !== typed || now.mode !== suggestKind || (now.moneyId || null) !== paidWith) return;
         const next = categoryFromNote(now, guess, categorySource.current, fitsRef.current);
         if (next === null) return;
         categorySource.current = next ? 'auto' : null;
@@ -1401,7 +1406,7 @@ function CardBody({
       stale = true;
       clearTimeout(timer);
     };
-  }, [draft.description, suggestKind, database, ws]);
+  }, [draft.description, draft.moneyId, suggestKind, database, ws]);
   /*
    * The Event row changed — or the events and the sets arrived after the guess — and the set it draws on no longer
    * offers the category the note filled in: that guess goes, and the row is back to Choose later. A category picked
