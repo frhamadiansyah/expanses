@@ -17,6 +17,7 @@ import {
   setAccountNumberLast4,
   setJointAccount,
   setShareSetting,
+  setWalletOrder,
 } from '../../src/index';
 import { itemIdOf, receivedItems } from '../../src/sync/net-worth/summaries';
 import { Household, type Device } from './household';
@@ -108,7 +109,7 @@ describe('a joint account’s card face on the partner’s phone', () => {
     expect(item?.face).toBeUndefined();
   });
 
-  it('never sends the face of an account that is not joint, nor of one that is not shared at all', async () => {
+  it('sends only the digits of an account that is not joint, and nothing of one that is not shared at all', async () => {
     const { home, rina, andi, groupBookId } = await sharing();
     // Shared, but not joint: its summary is what it always was.
     await bankOf(rina, rina.bank, 'Bank Contoh Raya');
@@ -124,28 +125,30 @@ describe('a joint account’s card face on the partner’s phone', () => {
     await setAccountNumberLast4(rina.database, rina.ws, savings.id, '6553');
     await settle(home);
 
+    // Shared, not joint: its four digits alone (partner paid-with, Q2), never its bank or tier.
     const shared = await itemOn(andi, groupBookId, rina, rina.bank);
     expect(shared).toBeDefined();
-    expect(shared?.face).toBeUndefined();
+    expect(shared?.face).toEqual({ last4: '4096' });
     expect(await itemOn(andi, groupBookId, rina, rina.usd)).toBeUndefined();
     expect(await itemOn(andi, groupBookId, rina, savings.id)).toBeUndefined();
     const held = await everythingOn(andi);
-    for (const secret of ['Bank Contoh Raya', 'Bank Rahasia Jauh', 'gold', 'platinum', 'prioritas', '4096', '8191', '6553', 'Pribadi']) expect(held).not.toContain(secret);
+    for (const secret of ['Bank Contoh Raya', 'Bank Rahasia Jauh', 'gold', 'platinum', 'prioritas', '8191', '6553', 'Pribadi']) expect(held).not.toContain(secret);
   });
 
   it('a tier set before this build reaches the partner through the one-time repair, once', async () => {
     const { home, rina, andi, bookId, groupBookId } = await sharing();
     await setJointAccount(rina.database, rina.bank, true);
     await settle(home);
-    // As an older build kept it: written on the account, never marked for a send.
-    await rina.database.db.run(sql`UPDATE accounts SET card_tier = 'gold', number_last4 = '4096' WHERE id = ${rina.bank}`);
+    // As an older build kept it: written on the account, never marked for a send. (Its digits alone now go out with
+    // the next sync by themselves: `refreshSummariesTx`, partner paid-with.)
+    await rina.database.db.run(sql`UPDATE accounts SET card_tier = 'gold' WHERE id = ${rina.bank}`);
     await settle(home);
     expect((await itemOn(andi, groupBookId, rina, rina.bank))?.face).toBeUndefined();
 
     const first = await runSharedBookRepairs(rina.database, bookId, { today });
     expect(first.cardFaces).toBe(1);
     await settle(home);
-    expect((await itemOn(andi, groupBookId, rina, rina.bank))?.face).toEqual({ tier: 'gold', last4: '4096' });
+    expect((await itemOn(andi, groupBookId, rina, rina.bank))?.face).toEqual({ tier: 'gold' });
 
     // Once per phone: a second run sends nothing, and the partner's own run has nothing of its own to send.
     expect((await runSharedBookRepairs(rina.database, bookId, { today })).cardFaces).toBeNull();
@@ -323,5 +326,90 @@ describe('a joint credit card’s face on the partner’s phone', () => {
     const read = await itemOn(andi, groupBookId, rina, card);
     expect(read?.joint).toBe(true);
     expect(read?.face).toBeUndefined();
+  });
+});
+
+/*
+ * Partner paid-with (owner, 1 Dec 2026, Q2): every shared account's summary carries its last four digits, joint or not,
+ * so the partner's Paid with lists it by them and finds it by them; and its place in its owner's lists (`sortOrder`), so
+ * it is listed in the owner's order. Only the digits: a bank, a tier or a catalogue entry stays joint-only. Digits and
+ * names here are invented.
+ */
+describe('a shared account’s digits and place on the partner’s phone', () => {
+  it('a shared account that is not joint carries its four digits alone, and follows a change and a clear', async () => {
+    const { home, rina, andi, groupBookId } = await sharing();
+    await bankOf(rina, rina.bank, 'Bank Contoh Raya');
+    await setAccountCardTier(rina.database, rina.ws, rina.bank, 'gold');
+    await setAccountNumberLast4(rina.database, rina.ws, rina.bank, '4821');
+    await settle(home);
+    const item = await itemOn(andi, groupBookId, rina, rina.bank);
+    expect(item?.joint).toBeUndefined();
+    expect(item?.face).toEqual({ last4: '4821' });
+    expect(await everythingOn(andi)).not.toContain('Bank Contoh Raya');
+
+    await setAccountNumberLast4(rina.database, rina.ws, rina.bank, '5521');
+    await settle(home);
+    expect((await itemOn(andi, groupBookId, rina, rina.bank))?.face).toEqual({ last4: '5521' });
+    await setAccountNumberLast4(rina.database, rina.ws, rina.bank, null);
+    await settle(home);
+    expect((await itemOn(andi, groupBookId, rina, rina.bank))?.face).toBeUndefined();
+  });
+
+  it('a card that is not joint keeps its digits in its name, as before, and carries no face', async () => {
+    const { home, rina, andi, groupBookId } = await sharing();
+    const card = await createCardAccount(rina.database, rina.ws, { name: 'Rina Kartu', subtype: 'credit_card', currency: 'IDR', last4: '5678' });
+    await setShareSetting(rina.database, card.id, 'total');
+    await settle(home);
+    const item = await itemOn(andi, groupBookId, rina, card.id);
+    expect(item?.name).toBe('Rina Kartu ···· 5678');
+    expect(item?.face).toBeUndefined();
+  });
+
+  it('digits written before this build reach the partner with the next sync, with nothing marked for a send', async () => {
+    const { home, rina, andi, groupBookId } = await sharing();
+    await settle(home);
+    expect((await itemOn(andi, groupBookId, rina, rina.bank))?.face).toBeUndefined();
+    // As an older build kept it: on the account, its summary sent without them.
+    await rina.database.db.run(sql`UPDATE accounts SET number_last4 = '4821' WHERE id = ${rina.bank}`);
+    await settle(home);
+    expect((await itemOn(andi, groupBookId, rina, rina.bank))?.face).toEqual({ last4: '4821' });
+  });
+
+  it('carries the account’s place from Reorder cards, which the next sync sends; none for an account never placed', async () => {
+    const { home, rina, andi, groupBookId } = await sharing();
+    await settle(home);
+    expect((await itemOn(andi, groupBookId, rina, rina.bank))?.sortOrder).toBeUndefined();
+    await setWalletOrder(rina.database, rina.ws, [rina.cash, rina.bank]);
+    await settle(home);
+    expect((await itemOn(andi, groupBookId, rina, rina.cash))?.sortOrder).toBe(1);
+    expect((await itemOn(andi, groupBookId, rina, rina.bank))?.sortOrder).toBe(2);
+  });
+
+  it('a partner reads them defensively: a face not joint keeps only four digits; a place only a whole number above nought', async () => {
+    const { home, rina, andi, groupBookId } = await sharing();
+    await settle(home);
+    const itemId = await itemIdOf(groupBookId, rina.bank);
+    const [row] = await andi.database.db.values<[string]>(sql`SELECT summary_json FROM nw_items WHERE item_id = ${itemId}`);
+    const stored = JSON.parse(row![0]) as Record<string, unknown>;
+    const as = async (extra: Record<string, unknown>) => {
+      await andi.database.db.run(sql`UPDATE nw_items SET summary_json = ${JSON.stringify({ ...stored, ...extra })} WHERE item_id = ${itemId}`);
+      return itemOn(andi, groupBookId, rina, rina.bank);
+    };
+    const read = await as({ face: { bank: 'Bank Contoh Raya', tier: 'gold', last4: '4821', entry: 'some-card' }, sortOrder: 3 });
+    expect(read?.face).toEqual({ last4: '4821' });
+    expect(read?.sortOrder).toBe(3);
+    const bad = await as({ face: { last4: '48210' }, sortOrder: -1 });
+    expect(bad?.face).toBeUndefined();
+    expect(bad?.sortOrder).toBeUndefined();
+    expect((await as({ sortOrder: '2' }))?.sortOrder).toBeUndefined();
+  });
+
+  it('an older build’s summary — no digits apart, no place — still reads as it did', async () => {
+    const { home, rina, andi, groupBookId } = await sharing();
+    await settle(home);
+    const read = await itemOn(andi, groupBookId, rina, rina.cash);
+    expect(read).toBeDefined();
+    expect(read?.face).toBeUndefined();
+    expect(read?.sortOrder).toBeUndefined();
   });
 });

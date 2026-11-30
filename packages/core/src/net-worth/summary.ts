@@ -17,6 +17,10 @@ export interface ItemSheetFacts {
  * (0087), and its number's last four digits (0080) when no card's digits are in the item's `name`. A joint credit card
  * (fix/joint-card-face): its issuer (`bank`) and its catalogue product (`entry`, the shipped catalogue's public id the
  * card's art is drawn from); its card's digits are already in `name`. Each key is absent when unset.
+ *
+ * Every other shared money account (partner paid-with, 1 Dec 2026) carries `last4` alone, by the same rule — its
+ * number's last four when no card's digits are in `name` — so the partner's Paid with lists it by its digits and finds
+ * it by them. Never its bank, tier or anything else: those stay joint-only.
  */
 export interface ItemFace {
   bank?: string;
@@ -69,11 +73,18 @@ export interface ItemSummary {
   /** The finer kind (`ItemSheetFacts`); absent when the subtype says it all, or from a peer before this release. */
   sheet?: ItemSheetFacts;
   /**
-   * Only on a joint money account or joint credit card (`joint`) with something set (`ItemFace`); absent otherwise, so
-   * every other summary is byte-for-byte what it was. A build before this one keeps it in the summary and draws nothing
-   * from it (one before fix/joint-card-face reads a card's `bank` and drops its `entry`, and draws the plain card).
+   * On a joint money account or joint credit card (`joint`) with something set (`ItemFace`); on any other shared money
+   * account only its `last4`, when known (partner paid-with). Absent otherwise. A build before this one keeps it in the
+   * summary and draws nothing from it (one before fix/joint-card-face reads a card's `bank` and drops its `entry`, and
+   * draws the plain card; one before partner paid-with drops a face that is not joint).
    */
   face?: ItemFace;
+  /**
+   * Where the account sits in its owner's own lists (`accounts.sort_order`, set by Reorder cards; a pocket's is its
+   * account's), so the partner's Paid with lists the owner's rows in the owner's order: placed ones (1, 2, …) first,
+   * then the rest by name. Absent when never placed (0). A build before this one ignores it.
+   */
+  sortOrder?: number;
   /**
    * Present only on a pocket (one currency of an account with pockets): the account it sits in, known by a one-way id
    * (`uuidv5(groupBookId, 'item:' + parentId)`, never the local account id — and never an item's id, since a pocket

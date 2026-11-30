@@ -211,9 +211,73 @@ export async function computeItemSummary(
     tax: taxGroup ? await itemTaxOf(tx, ws, accountId, taxGroup, workspaceBookId, today, taxSource) : null,
     ...(jointRow ? { joint: true as const } : {}),
     ...(await sheetFactsOf(tx, accountId, kind, account.subtype)),
-    ...(jointRow && facedKind(kind, account.subtype) ? await faceFactsOf(tx, accountId, primary?.[0] ?? null) : {}),
+    ...(await faceOfItemTx(tx, accountId, kind, account.subtype, Boolean(jointRow), primary?.[0] ?? null)),
     ...(jointRow && kind === 'asset' ? await setAsideFactsOf(ws, accountId, setAsides ?? freshSetAsideSource(tx, today)) : {}),
+    ...(await sortOrderFactsOf(tx, accountId)),
   };
+}
+
+/**
+ * An item's `face`: a joint money account's or joint card's whole face (`faceFactsOf`); any other shared money account's
+ * digits alone (`digitsFactsOf`, partner paid-with); nothing for a card or loan that is not joint.
+ */
+async function faceOfItemTx(tx: Db, accountId: string, kind: string, subtype: string, joint: boolean, cardLast4: string | null): Promise<{ face?: ItemFace }> {
+  if (!facedKind(kind, subtype)) return {};
+  if (joint) return faceFactsOf(tx, accountId, cardLast4);
+  return kind === 'asset' ? digitsFactsOf(tx, accountId, cardLast4) : {};
+}
+
+/**
+ * A shared money account that is not joint (partner paid-with, 1 Dec 2026): its number's last four, by the joint face's
+ * own rule (the account's, for a pocket, else its own; none when a card's digits are already in the item's name), so
+ * the partner's Paid with shows and finds it by them. Only the four digits: never its bank, tier or anything else.
+ */
+async function digitsFactsOf(tx: Db, accountId: string, cardLast4: string | null): Promise<{ face?: ItemFace }> {
+  if (cardLast4 !== null) return {};
+  const digits = await numberLast4Of(tx, accountId);
+  return digits ? { face: { last4: digits } } : {};
+}
+
+/** An account's number's last four (0080): its account's for a pocket, else its own; none on a database from before. */
+async function numberLast4Of(tx: Db, accountId: string): Promise<string | undefined> {
+  if (!(await accountColumnExists(tx, 'number_last4'))) return undefined;
+  const [parent] = await tx.values<[string | null]>(sql`SELECT parent_id FROM accounts WHERE id = ${accountId}`);
+  for (const id of parent?.[0] ? [parent[0], accountId] : [accountId]) {
+    const [row] = await tx.values<[string | null]>(sql`SELECT number_last4 FROM accounts WHERE id = ${id}`);
+    if (row?.[0] && FACE_DIGITS.test(row[0])) return row[0];
+  }
+  return undefined;
+}
+
+/** An item's `sortOrder`: its account's place for a pocket, else its own; none when never placed (0). */
+async function sortOrderFactsOf(tx: Db, accountId: string): Promise<{ sortOrder?: number }> {
+  const [row] = await tx.values<[number | null]>(sql`
+    SELECT COALESCE(p.sort_order, a.sort_order) FROM accounts a
+    LEFT JOIN accounts p ON p.id = a.parent_id AND p.kind = 'asset'
+    WHERE a.id = ${accountId}`);
+  return sortOrderOf(row?.[0]);
+}
+
+/**
+ * Whether a sent summary's digits (`face.last4`) or place (`sortOrder`) differ from the account's now — the two facts
+ * the partner's Paid with lists an item by. Read lightly, on every sync: no bank or tier is looked up.
+ */
+async function paidWithFactsStaleTx(tx: Db, accountId: string, sent: Pick<ItemSummary, 'face' | 'sortOrder'>): Promise<boolean> {
+  const [account] = await tx.values<[string, string]>(sql`SELECT kind, subtype FROM accounts WHERE id = ${accountId}`);
+  if (!account) return false;
+  let digits: string | undefined;
+  if (account[0] === 'asset') {
+    const [card] = await tx.values<[number]>(sql`SELECT 1 FROM cards WHERE account_id = ${accountId} AND archived_at IS NULL AND last4 IS NOT NULL LIMIT 1`);
+    digits = card ? undefined : await numberLast4Of(tx, accountId);
+  }
+  if ((faceOf(sent.face).face?.last4 ?? null) !== (digits ?? null)) return true;
+  return (sortOrderOf(sent.sortOrder).sortOrder ?? 0) !== ((await sortOrderFactsOf(tx, accountId)).sortOrder ?? 0);
+}
+
+/** A `sortOrder`, sent or read: a whole number above nought, else none (a peer's anything else reads as never placed). */
+function sortOrderOf(sent: unknown): { sortOrder?: number } {
+  const n = typeof sent === 'bigint' ? Number(sent) : sent;
+  return typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? { sortOrder: n } : {};
 }
 
 /**
@@ -290,15 +354,15 @@ function facedKind(kind: string, subtype: string): boolean {
   return kind === 'asset' || (kind === 'liability' && subtype === 'credit_card');
 }
 
-/** The `face` an item's summary carries now (`computeItemSummary`), without computing the rest: none unless joint money or a joint card. */
+/** The `face` an item's summary carries now (`computeItemSummary`), without computing the rest (`faceOfItemTx`). */
 async function itemFaceTx(tx: Db, accountId: string): Promise<{ face?: ItemFace }> {
   const [account] = await tx.values<[string, string]>(sql`SELECT kind, subtype FROM accounts WHERE id = ${accountId}`);
   const [jointRow] = await tx.values<[number]>(sql`SELECT 1 FROM nw_joint_accounts WHERE account_id = ${accountId}`);
-  if (!account || !facedKind(account[0], account[1]) || !jointRow) return {};
+  if (!account || !facedKind(account[0], account[1])) return {};
   const [primary] = await tx.values<[string | null]>(
     sql`SELECT last4 FROM cards WHERE account_id = ${accountId} AND archived_at IS NULL AND last4 IS NOT NULL ORDER BY is_primary DESC, created_at LIMIT 1`,
   );
-  return faceFactsOf(tx, accountId, primary?.[0] ?? null);
+  return faceOfItemTx(tx, accountId, account[0], account[1], Boolean(jointRow), primary?.[0] ?? null);
 }
 
 /**
@@ -407,6 +471,12 @@ function faceOf(sent: unknown): { face?: ItemFace } {
   if (typeof raw.last4 === 'string' && FACE_DIGITS.test(raw.last4)) face.last4 = raw.last4;
   if (typeof raw.entry === 'string' && FACE_ENTRY.test(raw.entry)) face.entry = raw.entry;
   return Object.keys(face).length > 0 ? { face } : {};
+}
+
+/** A peer's `face` on an item that is not joint, read defensively: its four digits alone survive, anything else is dropped. */
+function digitsOf(sent: unknown): { face?: ItemFace } {
+  const last4 = faceOf(sent).face?.last4;
+  return last4 ? { face: { last4 } } : {};
 }
 
 /**
@@ -664,11 +734,12 @@ export async function receivedItems(database: Database, groupBookId: string): Pr
       const summary = JSON.parse(json) as ItemSummary | null;
       // The owner is the row's, which the writer rule vouches for; never what the summary's own text claims.
       if (summary && typeof summary === 'object') {
-        const { joint, sheet, face, pocketOf, setAsideMinor, ...rest } = summary;
-        // Only a literal `true` makes an item joint; anything else a peer sends reads as off. A face and a set-aside only
-        // on a joint item (a card's face too); a set-aside that is not a whole figure above nought reads as nothing set aside.
-        const jointFacts = joint === true ? { joint: true as const, ...faceOf(face), ...setAsideOf(setAsideMinor) } : {};
-        out.push({ ...rest, ...transfersOf(summary), ...jointFacts, ...sheetOf(sheet), ...pocketOfSent(pocketOf), owner, itemId });
+        const { joint, sheet, face, pocketOf, setAsideMinor, sortOrder, ...rest } = summary;
+        // Only a literal `true` makes an item joint; anything else a peer sends reads as off. A whole face and a set-aside
+        // only on a joint item (a card's face too); a set-aside that is not a whole figure above nought reads as nothing set
+        // aside. Any other item keeps its face's four digits and nothing else (partner paid-with).
+        const jointFacts = joint === true ? { joint: true as const, ...faceOf(face), ...setAsideOf(setAsideMinor) } : digitsOf(face);
+        out.push({ ...rest, ...transfersOf(summary), ...jointFacts, ...sheetOf(sheet), ...pocketOfSent(pocketOf), ...sortOrderOf(sortOrder), owner, itemId });
       }
     } catch {
       // A summary that does not parse is shown as nothing, not as a wrong number.
@@ -700,12 +771,15 @@ export async function refreshSummariesTx(tx: Db, pending: readonly string[], tod
   );
   for (const [accountId, json] of own) {
     try {
-      const summary = JSON.parse(json) as Pick<ItemSummary, 'period' | 'asOf' | 'pocketOf'> | null;
+      const summary = JSON.parse(json) as Pick<ItemSummary, 'period' | 'asOf' | 'pocketOf' | 'face' | 'sortOrder'> | null;
       // A period that has ended, or a new year begun: a card's cycle can run over 1 January, and the new year's tax row
       // and December month-end must not wait for the cycle to close (task 10 review round 1).
       if (!summary?.period || summary.period.end < today) ids.add(accountId);
       else if (typeof summary.asOf !== 'string' || summary.asOf.slice(0, 4) !== today.slice(0, 4)) ids.add(accountId);
       else if (pockets.has(accountId) && !summary.pocketOf) ids.add(accountId);
+      // Partner paid-with: digits or a place the sent summary lacks or has wrong — one sent by a build before they
+      // travelled, or an account put in another place by Reorder cards, which marks nothing for a send.
+      else if (await paidWithFactsStaleTx(tx, accountId, summary)) ids.add(accountId);
     } catch {
       ids.add(accountId);
     }
