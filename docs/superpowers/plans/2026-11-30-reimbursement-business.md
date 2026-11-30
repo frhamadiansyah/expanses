@@ -207,3 +207,23 @@ Copy: row and section title "Reimbursement"; a source row "Reimbursement · <wor
 - [ ] Whole-branch review, merge into main, push.
 - [ ] iOS 228: `BRANCH=<sha> zsh ~/.appstoreconnect/scripts/build-ios-template.sh 228 0.5.16`.
 - [ ] Mac 184: merge main into `feat/mac-catalyst` (brings 226, 227 and this), build and upload — the 0.5.16 gate needs the Mac on 0.5.16.
+
+### Task 11: Personal / Family Overview gets an Earned · Passive column (owner "build", 2026-11-30; runs before Task 10)
+
+**Spec:** `docs/mockups/2026-11-30-personal-flow-ideas.html` on `feat/budget-mockups`, option **P1** picked; **no** column names under the chart; **no** P3 (Family keeps one Salary). Names only, as today (no amounts, no %).
+
+**Files:**
+- Modify: `apps/web/src/features/transactions/money-flow.ts` (`overviewFlow` returns 4 columns: sources › income type › parts (+ Not spent / Savings / Investments / Rollover / Over / events as today) › categories), `apps/web/src/features/transactions/MoneyFlow.tsx` (`FlowChart` places bars with `layoutTreeSankey` from `tree-sankey.ts`: one scale, every column the same height, each bar level with where it comes from; names only)
+- Test: `money-flow.test.ts` (extend), e2e `apps/web/e2e/phone-cashflow-overview.spec.ts` (update)
+
+**Interfaces:**
+- Produces: `FlowNodeKind` gains `'type'`; type nodes keyed `type:earned`, `type:passive`, `type:other`.
+
+Rules:
+- **Passive** = top-level income keys `income.investment`, `income.realized_gains`. **Earned** = `income.salary`, `income.bonus`, `income.freelance`, `income.affiliate`, `income.side_business`. **Other** = everything else (`income.cashback`, `income.gifts`, `income.other`, owner-made income categories). A type node appears only when its income > 0. Order: Earned, Passive, Other.
+- Business and Work books keep their own Overview (Task 6); this task is for Personal, Family and shared books only.
+- A column-1 node that does not come from income (Over / rollover, money from before) links straight from column 1 to column 3 beside the types, as today's chart joins it.
+
+- [ ] **Step 1:** failing unit tests: Salary 20.000.000 + Freelance 3.000.000 + Investment income 600.000 + Gifts 200.000 → type nodes Earned 23.000.000, Passive 600.000, Other 200.000, in that order; no income of a type → no node; tree layout: a part's y ≥ the first y of the type feeding it.
+- [ ] **Step 2–4:** fail → implement → `npm test -w @expanses/web -- money-flow` pass; e2e `phone-cashflow-overview` updated and passing; screenshot and look (labels apart, columns equal height).
+- [ ] **Step 5:** Commit `Overview: Earned · Passive column, every column one height`.
