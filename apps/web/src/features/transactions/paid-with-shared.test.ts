@@ -1,46 +1,91 @@
-import { NetWorthError, type PaidWithItem } from '@expanses/db';
+import type { PaymentOption } from '@expanses/core';
+import { type AccountRow, NetWorthError, type PaidWithItem } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { sharedPaymentSections, sharedTitle } from './PaymentSheet';
+import { accountTreeSections } from './account-tree';
+import { mixedPaymentSections, type MixedSection, sharedItemLook, sharedPaymentSections, sharedTitle } from './PaymentSheet';
 import { emptyForm, paidFromHint, sayPaidWithError, sharedPaymentOf } from './tx-form';
 
 /*
- * Paid with the partner's shared item (joint net worth §7.1, D14; task 7): a group "Rina's, shared" under one's own
- * accounts, only in the net-worth group's workspace.
+ * Paid with the partner's shared item (joint net worth §7.1, D14; task 7), only in the net-worth group's workspace.
+ * Owner, 1 Dec 2026 (1b-iv, Q2): the partner's items sit among one's own, each in its kind's group, after one's own rows
+ * and in their owner's order, with no heading or mark of whose they are; each ends with its digits and currency, and a
+ * search finds it by its digits. Every name and digit here is invented.
  */
 
-const item = (itemId: string, subtype: string, name: string, owner = 'm-rina', ownerName: string | null = 'Rina') =>
-  ({ itemId, owner, ownerName, subtype, name, currency: 'IDR' }) as PaidWithItem;
-const items = [item('i-bank', 'bank', 'Rina BCA'), item('i-card', 'credit_card', 'Rina Visa ···· 1234'), item('i-wallet', 'cash', 'Rina Wallet')];
-const here = { formBookId: 'book-home', groupWorkspaceBookId: 'book-home' };
-const titles = (sections: ReturnType<typeof sharedPaymentSections>) => sections.map((s) => [s.title, s.items.map((i) => i.itemId)]);
+const item = (itemId: string, subtype: string, name: string, extra: Partial<PaidWithItem> = {}) =>
+  ({ itemId, owner: 'm-rina', ownerName: 'Rina', subtype, name, currency: 'IDR', ...extra }) as PaidWithItem;
+const items = [
+  item('i-paygo', 'ewallet', 'PayGo'),
+  item('i-savings', 'savings', 'Harbor Savings', { face: { last4: '7310' }, sortOrder: 2 }),
+  item('i-card', 'credit_card', 'Rina Card ···· 5678'),
+  item('i-cash', 'cash', 'Rina Cash'),
+  item('i-everyday', 'bank', 'Harbor Everyday', { face: { last4: '4821' }, sortOrder: 1 }),
+  item('i-travel', 'credit_card', 'Travel Card ···· 1904', { sortOrder: 1 }),
+];
+const here = { items, formBookId: 'book-home', groupWorkspaceBookId: 'book-home' };
 
-describe('Paid with: the partner’s shared items', () => {
-  it('groups them under “Rina’s, shared” in the group’s workspace', () => {
+// His own: a cash account and a bank account, and a credit card.
+const own = (id: string, subtype: string, extra: Partial<AccountRow> = {}) =>
+  ({ id, name: id, kind: 'asset', subtype, currency: 'IDR', parentId: null, sortOrder: 0, archivedAt: null, ...extra }) as AccountRow;
+const accounts = [own('Andi Cash', 'cash'), own('Andi Payroll', 'bank'), own('Andi Card', 'credit_card', { kind: 'liability' })];
+const options: PaymentOption[] = accounts.map((a) => ({ accountId: a.id, cardId: null, accountName: a.name, last4: a.id === 'Andi Payroll' ? '2290' : null, holderName: null }));
+const ownSections = (tab: 'accounts' | 'cards' | null, typed = '') => accountTreeSections(options, accounts, { tab, typed });
+
+/** Each group's title and its rows, one's own by name and the partner's by item id. */
+const layout = (sections: MixedSection[]) =>
+  sections.map((s) => [s.title, s.rows.map((r) => (r.type === 'shared' ? r.item.itemId : r.type === 'single' ? r.option.accountName : r.parent.name))]);
+
+describe('Paid with: the partner’s shared items among one’s own', () => {
+  it('each in its kind’s group, after one’s own rows, in the owner’s order; no group of their own', () => {
+    expect(layout(mixedPaymentSections(ownSections('accounts'), here, 'accounts', ''))).toEqual([
+      ['Cash', ['Andi Cash', 'i-cash']],
+      ['Bank accounts', ['Andi Payroll', 'i-everyday', 'i-savings']],
+      ['Digital wallets & e-money', ['i-paygo']],
+    ]);
+    // Placed by Reorder cards first, then the rest by name, as the owner's own sheet lists them.
+    expect(layout(mixedPaymentSections(ownSections('cards'), here, 'cards', ''))).toEqual([['Credit cards', ['Andi Card', 'i-travel', 'i-card']]]);
+  });
+
+  it('a group only the partner has items in still comes in its kind’s place', () => {
+    const mine = accountTreeSections(options.slice(0, 1), accounts, { tab: 'accounts', typed: '' });
+    expect(layout(mixedPaymentSections(mine, here, 'accounts', '')).map(([title]) => title)).toEqual(['Cash', 'Bank accounts', 'Digital wallets & e-money']);
+  });
+
+  it('offers nothing of the partner’s in another workspace, or with no group', () => {
+    const own = layout(mixedPaymentSections(ownSections(null), undefined, null, ''));
+    expect(layout(mixedPaymentSections(ownSections(null), { ...here, formBookId: 'book-business' }, null, ''))).toEqual(own);
+    expect(layout(mixedPaymentSections(ownSections(null), { ...here, groupWorkspaceBookId: null }, null, ''))).toEqual(own);
+  });
+
+  it('a search finds the partner’s row by its digits, name or currency, across both tabs, as it finds one’s own', () => {
+    expect(layout(mixedPaymentSections(ownSections('cards', '4821'), here, 'cards', '4821'))).toEqual([['Bank accounts', ['i-everyday']]]);
+    expect(layout(mixedPaymentSections(ownSections('accounts', '5678'), here, 'accounts', '5678'))).toEqual([['Credit cards', ['i-card']]]);
+    expect(layout(mixedPaymentSections(ownSections('accounts', '2290'), here, 'accounts', '2290'))).toEqual([['Bank accounts', ['Andi Payroll']]]);
+    expect(layout(mixedPaymentSections(ownSections('accounts', 'harbor'), here, 'accounts', 'harbor'))).toEqual([['Bank accounts', ['i-everyday', 'i-savings']]]);
+    expect(mixedPaymentSections(ownSections(null, 'mandiri'), here, null, 'mandiri')).toEqual([]);
+  });
+
+  it('reads its digits apart from its name: those sent, else a card’s still inside the name; a pocket by its account', () => {
+    expect(sharedItemLook(items[1]!)).toEqual({ name: 'Harbor Savings', last4: '7310' });
+    expect(sharedItemLook(items[2]!)).toEqual({ name: 'Rina Card', last4: '5678' });
+    expect(sharedItemLook(items[0]!)).toEqual({ name: 'PayGo', last4: null });
+    expect(sharedItemLook(item('i-usd', 'bank', 'Harbor Everyday · USD', { pocketOf: { id: 'p', name: 'Harbor Everyday' }, face: { last4: '4821' } }))).toEqual({
+      name: 'Harbor Everyday',
+      last4: '4821',
+    });
+  });
+});
+
+describe('Transfer: the partner’s shared items in a section of their own', () => {
+  const sections = (typed: string, tab: 'accounts' | 'cards' | null = null) =>
+    sharedPaymentSections(items, here, tab, typed).map((s) => [s.title, s.items.map((i) => i.itemId)]);
+
+  it('under “Rina’s, shared”, or the household’s for an owner with no name here; found by digits too', () => {
     expect(sharedTitle('Rina')).toBe('Rina’s, shared');
-    expect(titles(sharedPaymentSections(items, here, null, ''))).toEqual([['Rina’s, shared', ['i-bank', 'i-card', 'i-wallet']]]);
-  });
-
-  it('offers nothing in another workspace, or with no group', () => {
-    expect(sharedPaymentSections(items, { formBookId: 'book-business', groupWorkspaceBookId: 'book-home' }, null, '')).toEqual([]);
-    expect(sharedPaymentSections(items, { formBookId: 'book-home', groupWorkspaceBookId: null }, null, '')).toEqual([]);
-  });
-
-  it('a tab narrows to its kind; a search looks across both, by name, owner or currency', () => {
-    expect(titles(sharedPaymentSections(items, here, 'cards', ''))).toEqual([['Rina’s, shared', ['i-card']]]);
-    expect(titles(sharedPaymentSections(items, here, 'accounts', ''))).toEqual([['Rina’s, shared', ['i-bank', 'i-wallet']]]);
-    expect(titles(sharedPaymentSections(items, here, 'accounts', 'visa'))).toEqual([['Rina’s, shared', ['i-card']]]);
-    expect(titles(sharedPaymentSections(items, here, 'cards', 'rina'))).toEqual([['Rina’s, shared', ['i-bank', 'i-card', 'i-wallet']]]);
-    expect(sharedPaymentSections(items, here, null, 'mandiri')).toEqual([]);
-  });
-
-  it('an owner this device has no name for reads as the household’s', () => {
     expect(sharedTitle(null)).toBe('Shared in the household');
-    expect(titles(sharedPaymentSections([item('i-x', 'bank', 'BNI', 'm-x', null)], here, null, ''))).toEqual([['Shared in the household', ['i-x']]]);
-  });
-
-  it('one section per owner, in the order the items come', () => {
-    const two = [...items, item('i-sari', 'bank', 'Sari BNI', 'm-sari', 'Sari')];
-    expect(titles(sharedPaymentSections(two, here, null, '')).map(([title]) => title)).toEqual(['Rina’s, shared', 'Sari’s, shared']);
+    expect(sections('', 'cards')).toEqual([['Rina’s, shared', ['i-card', 'i-travel']]]);
+    expect(sections('4821', 'cards')).toEqual([['Rina’s, shared', ['i-everyday']]]);
+    expect(sharedPaymentSections(items, { ...here, formBookId: 'book-business' }, null, '')).toEqual([]);
   });
 });
 

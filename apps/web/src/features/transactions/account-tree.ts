@@ -51,6 +51,9 @@ const MONEY_ORDER: readonly { key: TreeSectionKey; title: string }[] = [
   { key: 'other', title: 'Other' },
 ];
 
+/** Every group the sheet can draw, in its order: the money kinds, then Credit cards. */
+export const TREE_SECTIONS: readonly { key: TreeSectionKey; title: string }[] = [...MONEY_ORDER, { key: 'cards', title: 'Credit cards' }];
+
 /** Which group an account's subtype is drawn under; anything not named is Other. */
 export const treeKindOf = (subtype: string | undefined): TreeSectionKey => (subtype ? (KIND_OF[subtype] ?? 'other') : 'other');
 
