@@ -1,7 +1,8 @@
 import { isoDate, monthOf, monthRange, type MonthStartDay } from '@expanses/core';
-import { bookMoneyFor, bookNamesByCategory, bookNamesOf, listArchivedBooks, listBooks, reimbursementSources, spentThisMonthByBook } from '@expanses/db';
+import { bookMoneyFor, bookNamesByCategory, bookNamesOf, devicesBehindReimbursement, listArchivedBooks, listBooks, reimbursementSources, spentThisMonthByBook } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
+import { reimbursementReady } from './reimbursement-gate';
 
 /** Every workspace under this owner, open ones only, in the order the switcher shows them. */
 export function useBooks() {
@@ -16,6 +17,16 @@ export function useBooks() {
 export function useReimbursementSources() {
   const { database, ws } = useApp();
   return useQuery({ queryKey: ['reimbursement-sources', ws.workspaceId], queryFn: () => reimbursementSources(database, ws) });
+}
+
+/**
+ * Whether Work workspaces, Counts as and Reimbursement may be offered: every linked device of the owner on 0.5.16
+ * (`reimbursementReady`). False while the list is still being read.
+ */
+export function useReimbursementReady(): boolean {
+  const { database } = useApp();
+  const behind = useQuery({ queryKey: ['reimbursement-devices-behind'], queryFn: () => devicesBehindReimbursement(database.db) });
+  return reimbursementReady(behind.data);
 }
 
 /** The workspaces that have been archived, most recent first: the ones Settings can bring back. */

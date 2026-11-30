@@ -13,7 +13,7 @@ import { useCategoryNeeds } from '../categories/need-queries';
 import { NeedRow } from '../categories/NeedRow';
 import { useCountsAs } from '../categories/counts-queries';
 import { CountsAsRow } from '../categories/CountsAsRow';
-import { useOpenBook } from '../workspaces/queries';
+import { useOpenBook, useReimbursementReady } from '../workspaces/queries';
 
 /**
  * B7a — a category made without leaving the form, and chosen the moment it exists. Drawn by Select category in its
@@ -53,6 +53,9 @@ export function useNewCategoryForm({
   // A Business workspace asks what it counts as in profit; Spending is a household's, so Business and Work skip it.
   const bookKind = useOpenBook()?.kind;
   const business = bookKind === 'business';
+  // Counts as waits for every linked device to be on 0.5.16 (saveCountsAs refuses it till then): not asked meanwhile.
+  const countsReady = useReimbursementReady();
+  const countsShown = business && countsReady;
   const [countsAs, setCountsAs] = useState<StoredCountsAs | undefined>(undefined);
   const parentCounts = useCountsAs(parentId ? [parentId] : [], business);
   const [error, setError] = useState<unknown>(null);
@@ -85,7 +88,7 @@ export function useNewCategoryForm({
       if (kind === 'expense' && need && !business) await saveCategoryNeed(database, ws, account.id, need).catch(() => undefined);
       // Only a choice made here is saved: left alone it follows its parent, else OPEX (an income, nothing). None ('none')
       // is an income's answer only, kept so a Pass-through parent is not followed.
-      if (business && countsAs && !(countsAs === 'none' && kind !== 'income')) await saveCountsAs(database, ws, { categoryId: account.id, countsAs }).catch(() => undefined);
+      if (countsShown && countsAs && !(countsAs === 'none' && kind !== 'income')) await saveCountsAs(database, ws, { categoryId: account.id, countsAs }).catch(() => undefined);
       if (colour && !parentId) await setCategoryColour(database, ws, account.id, colour).catch(() => undefined);
       await invalidate();
       onCreated(account.id);
@@ -154,7 +157,7 @@ export function useNewCategoryForm({
             </option>
           ))}
         </SelectRow>
-        {business && (
+        {countsShown && (
           <CountsAsRow
             name={name.trim() || 'this category'}
             kind={kind}

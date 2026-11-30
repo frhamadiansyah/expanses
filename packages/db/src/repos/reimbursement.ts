@@ -7,7 +7,7 @@ import { books } from '../schema-books';
 import { stableId } from '../self/stable-id';
 import { archiveAccountTx, MONEY_SUBTYPES } from './accounts';
 import { recordActivityTx } from './activity-log';
-import { assertReimbursementDevicesTx } from './category-counts';
+import { assertReimbursementDevicesTx, devicesBehindReimbursement } from './category-counts';
 import { postTransactionTx, replaceTransactionTx } from './ledger';
 import { bookIsSharedTx, fileTransferTx } from './move-group';
 import { categoryTotalsIn } from './reports';
@@ -97,9 +97,11 @@ async function ensureReimbursementAccountTx(tx: Db, ws: WorkspaceContext, bookId
 
 /**
  * The open Business and Work workspaces not shared with a household and reading in the base currency, in the
- * workspaces' own order.
+ * workspaces' own order. None while a linked device of the owner is behind REIMBURSEMENT_MIN_APP_VERSION: nothing is
+ * offered that `recordReimbursement` would then refuse (final review M1).
  */
 export async function reimbursementSources(database: Database, ws: WorkspaceContext): Promise<ReimbursementSource[]> {
+  if ((await devicesBehindReimbursement(database.db)).length > 0) return [];
   const rows = await database.db
     .select({ id: books.id, name: books.name, kind: books.kind, baseCurrency: books.baseCurrency })
     .from(books)

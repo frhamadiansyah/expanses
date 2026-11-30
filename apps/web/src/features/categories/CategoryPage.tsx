@@ -8,7 +8,7 @@ import { useApp } from '../../app/context';
 import { useAccounts, useCategoryColours, useInOpenBook, useInvalidateAll } from '../../lib/queries';
 import { Empty, ErrorBox } from '../../ui';
 import { type GroupChild, InsetGroup, InsetRow, PushedTitle, ROW_PAD_X, ROW_PAD_Y, SCREEN, TAP } from '../../ui/native';
-import { useOpenBook } from '../workspaces/queries';
+import { useOpenBook, useReimbursementReady } from '../workspaces/queries';
 import { categoryMcc } from './category-mcc';
 import { useCountsAs } from './counts-queries';
 import { CountsAsRow } from './CountsAsRow';
@@ -94,6 +94,8 @@ export function CategoryPage() {
   const bookKind = useOpenBook()?.kind;
   const business = bookKind === 'business';
   const counted = useCountsAs([categoryId], business);
+  // Counts as waits for every linked device to be on 0.5.16 (saveCountsAs refuses it till then): not shown meanwhile.
+  const countsReady = useReimbursementReady();
   const [countsError, setCountsError] = useState<unknown>(null);
 
   const category = all.find((a) => a.id === categoryId && a.archivedAt === null);
@@ -119,7 +121,7 @@ export function CategoryPage() {
   const expense = c.kind === 'expense';
   const card = expense ? categoryMcc(c, allCategories, overrides) : null;
   const need = expense && !inSet && !business && bookKind !== 'work' ? needOf(c.id, allCategories, needs) : null;
-  const showCounts = business && !inSet && counted.isSuccess;
+  const showCounts = business && countsReady && !inSet && counted.isSuccess;
   // Every answer is saved as its own, None on an income too ('none'): cleared, Client payments would fall back to its
   // Pass-through default. A refusal (a linked device on an older build) is written on the page, naming the devices.
   const chooseCounts = (countsAs: StoredCountsAs) => {

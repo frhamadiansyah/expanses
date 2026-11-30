@@ -6,7 +6,8 @@ import { Sheet, useChanged } from '../../app/Sheet';
 import { cx, ErrorBox } from '../../ui';
 import { InsetGroup, PickerRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { CurrencySheet } from '../currency/CurrencySheet';
-import { useBooks } from './queries';
+import { useBooks, useReimbursementReady } from './queries';
+import { kindsOffered } from './reimbursement-gate';
 
 const KINDS: { value: BookKind; label: string }[] = [
   { value: 'personal', label: 'Personal' },
@@ -34,6 +35,8 @@ export function NewWorkspaceSheet({ onClose }: { onClose: () => void }) {
   // fixed on the first render — a sheet opened before it loads would otherwise start on a disabled Personal.
   const [chosenKind, setChosenKind] = useState<BookKind | null>(null);
   const kind = chosenKind ?? (hasPersonal ? 'business' : 'personal');
+  // Work waits for every linked device to be on 0.5.16 (createBook refuses it till then): not offered meanwhile.
+  const kinds = kindsOffered(KINDS, useReimbursementReady(), kind);
   const [copyFrom, setCopyFrom] = useState('');
   // A Business workspace chooses its categories here instead of copying a tree: its own list, Personal's, or none.
   const [chosenStart, setChosenStart] = useState<CategoryStart>('business');
@@ -91,7 +94,7 @@ export function NewWorkspaceSheet({ onClose }: { onClose: () => void }) {
         <InsetGroup header="Kind">
           {/* Five on one line at a phone's width; a narrower screen wraps them rather than squeezing a name out of its tile. */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(62px,1fr))] gap-1.5 p-1.5" role="group" aria-label="Kind">
-            {KINDS.map((option) => {
+            {kinds.map((option) => {
               // There is only ever one Personal: it is where categories and expected income fall back to.
               const disabled = option.value === 'personal' && hasPersonal;
               return (

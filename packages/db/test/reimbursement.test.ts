@@ -91,6 +91,14 @@ describe('reimbursementSources', () => {
     expect(accountId).toBe((await reimbursementAccounts(w))[0]![0]);
   });
 
+  it('offers none while a linked device is on an older build, and all once it is current (final review M1)', async () => {
+    const w = await world();
+    await linkMacBehind(w);
+    expect(await reimbursementSources(w.database, w.ws)).toEqual([]);
+    await w.database.db.run(sql`UPDATE self_devices SET app_version = ${REIMBURSEMENT_MIN_APP_VERSION} WHERE device_id = 'mac-1'`);
+    expect((await reimbursementSources(w.database, w.ws)).map((s) => s.bookName)).toEqual(['Contoh Office', 'Warung Contoh']);
+  });
+
   it('hides one shared with a household, and an archived one', async () => {
     const w = await world();
     await w.database.db.run(sql`INSERT INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${w.shop}, 'relay-1', 1, 'member-1', 'active', '2026-10-01T00:00:00Z')`);

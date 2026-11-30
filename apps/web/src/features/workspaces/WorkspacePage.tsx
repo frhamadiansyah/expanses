@@ -15,17 +15,20 @@ import { BusinessListAlert } from './BusinessListAlert';
 import { DeleteWorkspaceSheet, LeaveAndDeleteSheet } from './DeleteWorkspaceSheet';
 import { CurrencySheet } from '../currency/CurrencySheet';
 import { monthStartFooter } from './MonthStartPage';
-import { useArchivedBooks, useBooks } from './queries';
+import { useArchivedBooks, useBooks, useReimbursementReady } from './queries';
+import { kindsOffered } from './reimbursement-gate';
 
 export const KIND_LABEL: Record<string, string> = { personal: 'Personal', business: 'Business', work: 'Work', family: 'Family', shared: 'Shared' };
 const CHOOSABLE: readonly BookKind[] = ['personal', 'business', 'work', 'family'];
 
 /** The choice of type: a short list, the current one ticked. */
 function TypeSheet({ current, onChoose, onClose }: { current: BookKind; onChoose: (kind: BookKind) => void; onClose: () => void }) {
+  // Work waits for every linked device to be on 0.5.16 (setBookKind refuses it till then): not offered meanwhile.
+  const kinds = kindsOffered(CHOOSABLE, useReimbursementReady(), current);
   return (
     <Sheet title="Type" onClose={onClose} grouped>
       <InsetGroup wide>
-        {CHOOSABLE.map((kind) => (
+        {kinds.map((kind) => (
           <InsetRow
             key={kind}
             testId={`type-${kind}`}
