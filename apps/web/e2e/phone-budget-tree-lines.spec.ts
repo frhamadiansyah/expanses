@@ -171,6 +171,8 @@ test('budget tree lines turn into each sub-category at its own icon, on Plan, No
   // A search keeps the parent's card with only the rows that match, in the same look.
   await sheet.getByRole('searchbox', { name: 'Search categories' }).or(sheet.getByLabel('Search categories')).first().fill('Groc');
   await expect(sheet.getByTestId('add-row-Supplies')).toHaveCount(0);
+  // A phone's search stands the sheet at full height for the keyboard: measured once it has finished growing.
+  await page.waitForTimeout(400);
   await expectChild(sheetGroceries, sheet.getByTestId('add-row-Groceries-name'), sheetIconX, sheetHouseholdName, { first: true, last: true });
   await sheet.getByRole('searchbox', { name: 'Search categories' }).or(sheet.getByLabel('Search categories')).first().fill('');
   await expect(sheet.getByTestId('add-row-Supplies')).toBeVisible();
