@@ -228,7 +228,7 @@ export function BudgetHeading({
   position,
   oneLine = false,
   onToggle = () => toggleBudgetFold(root.id),
-}: GroupChild & { root: BudgetLine; mark: Mark; folded: boolean; text: TreeRowText; testId: string; oneLine?: boolean; /** Another fold than the budgeted list's ("No budget yet"). */ onToggle?: () => void }) {
+}: GroupChild & { root: Pick<BudgetLine, 'id' | 'name'>; mark: Mark; folded: boolean; text: TreeRowText; testId: string; oneLine?: boolean; /** Another fold than the budgeted list's ("No budget yet"). */ onToggle?: () => void }) {
   // Spending (owner, 27 Nov 2026): one line, open or folded — the name, the sum left, ⌄ or ›; nothing moves on a fold.
   if (oneLine) {
     return (

@@ -1,7 +1,7 @@
 import { type BudgetAmount, type BudgetLine, currencyInfo, formatBp } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { bareFigure, dayMonth } from '../networth/debt-rows';
-import { inTreeOrder } from './budget-tree';
+import { type BudgetGroup, budgetGroups, inTreeOrder } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { FREQUENCY_WORDS } from './frequency-form';
 import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
@@ -138,7 +138,7 @@ export function unitPhrase(row: Pick<BudgetRow, 'frequency' | 'everyWeeks'>): st
  * The Budgets group (owner, 27 Nov 2026, 5.2iii): only the categories with a budget, in the tree's order — the category
  * list's (`categoryRank`), A–Z where it says nothing. Every row is one line: the name, then its figure (`shownPlanMinor`:
  * a plain monthly budget exactly, any other's average month rounded with ≈ before it). A month's own figure is the
- * Spending tab's business: the Plan plans every month.
+ * Spending tab's business: the Plan plans every month. The Plan tab lists `flexiblePlan`'s rows: these, less the bills.
  */
 export function planBudgetRows(
   lines: readonly BudgetLine[],
@@ -148,18 +148,7 @@ export function planBudgetRows(
   currency: string,
   rank: ReadonlyMap<string, number> = new Map(),
 ): PlanBudgetRow[] {
-  const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
-  return inTreeOrder(lines, rank).flatMap(({ line, parent }) => {
-    const row = byCategory.get(line.id);
-    if (!row) return [];
-    const minor = shownPlanMinor(row, currency);
-    const figure = bareFigure(minor, currency);
-    const approx = !isPlainMonthly(row);
-    const setting = settingWords(row, currency, parent?.name ?? null);
-    const share = row.amounts.length === 1 && row.amounts[0]!.share !== null;
-    const label = approx ? `${line.name}, ${setting}, about ${figure} a month` : share ? `${line.name}, ${setting}, ${figure} a month` : `${line.name}, ${setting}`;
-    return [{ id: line.id, name: line.name, minor, figure, approx, label }];
-  });
+  return flexiblePlan(lines, budgets, currency, [], rank).rows;
 }
 
 /** A budget's figure on the Plan tab, exact: its average month. */
@@ -187,31 +176,128 @@ export function planBudgetsMinor(lines: readonly BudgetLine[], budgets: readonly
   return flexibleBudgetMinor(lines, budgets, currency, []);
 }
 
+/** A bill as Flexible budget reads it: what it comes to, and the category it is in. */
+type BillOn = { categoryId?: string; minor: number };
+
+/** The Flexible budget list and its figure, worked out together so the two can never disagree. */
+export interface FlexiblePlan {
+  /** The budgets listed, in the tree's order, each figure what is left of it after the bills inside it. */
+  rows: PlanBudgetRow[];
+  /** The listed budgets under their parents (`budgetGroups`), as the tree draws them. */
+  groups: BudgetGroup[];
+  /** The header's figure: the outermost rows added. */
+  minor: number;
+  /** A parent heading's figure: the outermost rows under it added. */
+  groupMinor: (group: BudgetGroup) => number;
+}
+
 /**
- * The Plan tab's Flexible budget (owner, 28 Nov 2026): each outermost budget's figure (`shownPlanMinor`, a budget that
- * covers the ones under it standing for them) less the bills in Fixed budget whose category is its own or under it —
- * never below nought. A bill with no budget anywhere above it is in Fixed budget only.
+ * Flexible budget (owner, 1 Dec 2026, 1a): each budget shows only what is left after this month's bills in its category
+ * or under it (`shownPlanMinor` less them), never below nought. A budget whose whole amount the bills take is not
+ * listed, and nor is anything inside it. Headings and the header add the outermost rows — a budget that covers the ones
+ * under it stands for them — so the rows, the headings and the take-home box add up on one screen. A bill with no
+ * budget anywhere above it is in Fixed budget only.
  */
-export function flexibleBudgetMinor(
+export function flexiblePlan(
   lines: readonly BudgetLine[],
   budgets: readonly BudgetRow[],
   currency: string,
-  bills: readonly { categoryId?: string; minor: number }[],
-): number {
+  bills: readonly BillOn[],
+  rank: ReadonlyMap<string, number> = new Map(),
+): FlexiblePlan {
   const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
   const billsOn = new Map<string, number>();
   for (const bill of bills) if (bill.categoryId) billsOn.set(bill.categoryId, (billsOn.get(bill.categoryId) ?? 0) + bill.minor);
   const under = (line: BudgetLine): number => (billsOn.get(line.id) ?? 0) + line.children.reduce((sum, child) => sum + under(child), 0);
-  let total = 0;
+  // What is left of each listed budget, and what bills took of it.
+  const left = new Map<string, { minor: number; billsMinor: number }>();
   const walk = (rows: readonly BudgetLine[]) => {
     for (const row of rows) {
       const budget = byCategory.get(row.id);
-      if (budget) total += Math.max(0, shownPlanMinor(budget, currency) - under(row));
-      else walk(row.children);
+      if (!budget) {
+        walk(row.children);
+        continue;
+      }
+      const billsMinor = under(row);
+      const minor = Math.max(0, shownPlanMinor(budget, currency) - billsMinor);
+      // All of it in bills: off the list, with everything inside it.
+      if (billsMinor > 0 && minor === 0) continue;
+      left.set(row.id, { minor, billsMinor });
+      walk(row.children);
     }
   };
   walk(lines);
-  return total;
+  const rows = inTreeOrder(lines, rank).flatMap(({ line, parent }) => {
+    const row = byCategory.get(line.id);
+    const after = left.get(line.id);
+    if (!row || !after) return [];
+    const figure = bareFigure(after.minor, currency);
+    const approx = !isPlainMonthly(row);
+    const setting = settingWords(row, currency, parent?.name ?? null);
+    const share = row.amounts.length === 1 && row.amounts[0]!.share !== null;
+    if (after.billsMinor > 0) {
+      const month = bareFigure(shownPlanMinor(row, currency), currency);
+      const label = `${line.name}, ${setting}${approx ? `, about ${month} a month` : ''}, ${figure} after bills`;
+      return [{ id: line.id, name: line.name, minor: after.minor, figure, approx, label }];
+    }
+    const label = approx ? `${line.name}, ${setting}, about ${figure} a month` : share ? `${line.name}, ${setting}, ${figure} a month` : `${line.name}, ${setting}`;
+    return [{ id: line.id, name: line.name, minor: after.minor, figure, approx, label }];
+  });
+  const groups = budgetGroups(lines, (line) => left.has(line.id), rank);
+  const groupMinor = (group: BudgetGroup) => group.outer.reduce((total, line) => total + (left.get(line.id)?.minor ?? 0), 0);
+  return { rows, groups, minor: groups.reduce((total, group) => total + groupMinor(group), 0), groupMinor };
+}
+
+/** The Plan tab's Flexible budget figure (`flexiblePlan`'s): the budgets less the bills in Fixed budget. */
+export function flexibleBudgetMinor(lines: readonly BudgetLine[], budgets: readonly BudgetRow[], currency: string, bills: readonly BillOn[]): number {
+  return flexiblePlan(lines, budgets, currency, bills).minor;
+}
+
+/** One parent of the Fixed budget list: a top-level category and its bills this month, or "Other" for those with none. */
+export interface FixedBillGroup<T> {
+  /** The top-level category, or `OTHER_GROUP` for the bills with no category the tree holds. */
+  id: string;
+  name: string;
+  /** The heading's figure: its bills added. */
+  minor: number;
+  bills: T[];
+}
+
+/** The Fixed budget group of the bills with no category: last, under this id and name. */
+export const OTHER_GROUP = { id: 'fixed-other', name: 'Other' } as const;
+
+/**
+ * The Fixed budget list (owner, 1 Dec 2026, 2a), grouped like the Spending tab's "No budget yet": each bill under its
+ * top-level category, the headings in the category list's order (`rank`), the bills in the order given (soonest first);
+ * a bill with no category, or one the tree does not hold, under "Other", last.
+ */
+export function fixedBillGroups<T extends { categoryId?: string | null; minor: number }>(
+  bills: readonly T[],
+  lines: readonly BudgetLine[],
+  rank: ReadonlyMap<string, number> = new Map(),
+): FixedBillGroup<T>[] {
+  const rootOf = new Map<string, BudgetLine>();
+  const mark = (line: BudgetLine, root: BudgetLine) => {
+    rootOf.set(line.id, root);
+    for (const child of line.children) mark(child, root);
+  };
+  for (const root of lines) mark(root, root);
+  const groups = new Map<string, FixedBillGroup<T>>();
+  const other: FixedBillGroup<T> = { ...OTHER_GROUP, minor: 0, bills: [] };
+  for (const bill of bills) {
+    const root = bill.categoryId ? rootOf.get(bill.categoryId) : undefined;
+    let group = root ? groups.get(root.id) : other;
+    if (!group) {
+      group = { id: root!.id, name: root!.name, minor: 0, bills: [] };
+      groups.set(root!.id, group);
+    }
+    group.bills.push(bill);
+    group.minor += bill.minor;
+  }
+  const order = inTreeOrder(lines, rank).map(({ line }) => line.id);
+  const spot = new Map(order.map((id, index) => [id, index]));
+  const sorted = [...groups.values()].sort((a, b) => spot.get(a.id)! - spot.get(b.id)!);
+  return other.bills.length > 0 ? [...sorted, other] : sorted;
 }
 
 /** "PLN · 20 Nov", or a fund's "Car tax · reserved" as it is: a Fixed budget row's name. */

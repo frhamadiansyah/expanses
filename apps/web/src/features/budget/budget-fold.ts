@@ -107,3 +107,38 @@ export function toggleNoBudgetOpen(id: string): void {
   }
   for (const listen of openListeners) listen();
 }
+
+/*
+ * The Plan tab's Fixed budget list's fold (owner, 1 Dec 2026, 2a): the Spending tree's behaviour — everything open until
+ * a heading is tapped, remembered on this device — kept under its own key, so folding a category's bills leaves its
+ * budgets in Flexible budget as they are.
+ */
+export const FIXED_FOLD_KEY = 'expanses.budget.fixed-folded';
+
+let fixedFolded: ReadonlySet<string> | null = null;
+const fixedListeners = new Set<() => void>();
+const fixedSnapshot = () => (fixedFolded ??= readIds(FIXED_FOLD_KEY, globalThis.localStorage));
+const subscribeFixed = (listen: () => void) => {
+  fixedListeners.add(listen);
+  return () => void fixedListeners.delete(listen);
+};
+
+/** The Fixed budget headings folded on this device; every other one is open. */
+export function useFixedFold(): ReadonlySet<string> {
+  return useSyncExternalStore(subscribeFixed, fixedSnapshot, fixedSnapshot);
+}
+
+/** Folds an open Fixed budget heading, or opens a folded one, and remembers it. */
+export function toggleFixedFold(id: string): void {
+  const next = new Set(fixedSnapshot());
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  fixedFolded = next;
+  try {
+    if (next.size === 0) globalThis.localStorage?.removeItem(FIXED_FOLD_KEY);
+    else globalThis.localStorage?.setItem(FIXED_FOLD_KEY, JSON.stringify([...next].sort()));
+  } catch {
+    /* Folded for this visit, only not remembered. */
+  }
+  for (const listen of fixedListeners) listen();
+}
