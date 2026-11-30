@@ -843,6 +843,8 @@ test('Paid with opens at the medium detent, drags up to large and back, and clos
 
   await drag(-300);
   await expect(sheet).toHaveAttribute('data-detent', 'large');
+  // Let it finish growing, so the next drag starts on the header where it now stands.
+  await page.waitForTimeout(400);
   await drag(300);
   await expect(sheet).toHaveAttribute('data-detent', 'medium');
   // Let the sheet settle at its detent before tapping in its header.
