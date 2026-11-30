@@ -43,18 +43,18 @@ const linksOutOf = (flow: OverviewFlow, key: string) => flow.links.filter((link)
 const columnTotal = (flow: OverviewFlow, column: number) => flow.columns[column]!.reduce((sum, each) => sum + each.amountMinor, 0);
 
 /**
- * Money in is money out, as P1 draws it: the sources and the parts (with the events and Not spent, which end there) run
- * the whole height; the types all but Overspent and Rollover (which pass beside them); the categories on the right are
- * shorter by the events and Not spent.
+ * Money in is money out, as B3 draws it: the sources run the whole height; the parts (with the events, which end there)
+ * and Not spent make it up; the types all but Overspent and Rollover (which pass beside them); the right-hand column,
+ * ending in Not spent, is shorter by the events alone.
  */
 function expectFullColumns(flow: OverviewFlow) {
   expect(columnTotal(flow, 0)).toBe(flow.totalMinor);
   expect(columnTotal(flow, 1) + flow.overMinor + flow.rolloverMinor).toBe(flow.totalMinor);
-  expect(columnTotal(flow, 2)).toBe(flow.totalMinor);
-  expect(columnTotal(flow, 3) + flow.apartMinor + flow.notSpentMinor).toBe(flow.totalMinor);
+  expect(columnTotal(flow, 2) + flow.notSpentMinor).toBe(flow.totalMinor);
+  expect(columnTotal(flow, 3) + flow.apartMinor).toBe(flow.totalMinor);
   expect(columnTotal(flow, 1)).toBe(flow.incomeMinor);
   expect(flow.totalMinor).toBe(Math.max(flow.incomeMinor, flow.spentMinor + flow.apartMinor) + flow.rolloverMinor);
-  // Every bar sends out what it is and takes in what it is; the events and Not spent end in the parts' column.
+  // Every bar sends out what it is and takes in what it is; the events end in the parts' column, Not spent in the right-hand one.
   for (const each of flow.columns[0]) expect(linksOutOf(flow, each.key)).toBe(each.amountMinor);
   for (const each of flow.columns[1]) {
     expect(linksInto(flow, each.key)).toBe(each.amountMinor);
@@ -64,6 +64,7 @@ function expectFullColumns(flow: OverviewFlow) {
     expect(linksInto(flow, each.key)).toBe(each.amountMinor);
     expect(linksOutOf(flow, each.key)).toBe(each.kind === 'part' ? each.amountMinor : 0);
   }
+  for (const each of flow.columns[3]) expect(linksOutOf(flow, each.key)).toBe(0);
   for (const each of flow.columns[3]) expect(linksInto(flow, each.key)).toBe(each.amountMinor);
 }
 
@@ -73,7 +74,7 @@ describe('overviewFlow', () => {
     expect(flow.columns).toHaveLength(4);
     expect(flow.columns[0].map((each) => each.name)).toEqual(['Salary', 'Freelance']);
     expect(flow.columns[1].map((each) => [each.key, each.name, each.kind, each.amountMinor])).toEqual([[typeKey('earned'), 'Earned', 'type', 26_500_000]]);
-    expect(flow.columns[2].map((each) => each.name)).toEqual(['Essential', 'Lifestyle', 'Debts & savings', 'Not spent']);
+    expect(flow.columns[2].map((each) => each.name)).toEqual(['Essential', 'Lifestyle', 'Debts & savings']);
     expect(node(flow, partKey('essential'))!.amountMinor).toBe(10_600_000);
     expect(node(flow, partKey('lifestyle'))!.amountMinor).toBe(5_200_000);
     expect(node(flow, partKey('debtsSavings'))!.amountMinor).toBe(1_200_000);
@@ -115,10 +116,10 @@ describe('overviewFlow', () => {
     expectFullColumns(flow);
   });
 
-  it('ends what was not spent in the parts\' column, under the parts, fed from the types (P1)', () => {
+  it('ends what was not spent at the foot of the right-hand column, past the parts, fed from the types (B3)', () => {
     const flow = overviewFlow(pay, month, null, { topCategories: 5 });
-    expect(flow.columns[2].at(-1)).toMatchObject({ key: NOT_SPENT_KEY, kind: 'notSpent' });
-    expect(flow.columns[3].some((each) => each.kind === 'notSpent')).toBe(false);
+    expect(flow.columns[3].at(-1)).toMatchObject({ key: NOT_SPENT_KEY, kind: 'notSpent' });
+    expect(flow.columns[2].some((each) => each.kind === 'notSpent')).toBe(false);
     // It ends there: no band out of it.
     expect(flow.links.filter((link) => link.source === NOT_SPENT_KEY)).toEqual([]);
     expect(node(flow, NOT_SPENT_KEY)!.amountMinor).toBe(9_500_000);
@@ -140,7 +141,7 @@ describe('overviewFlow', () => {
   it('keeps the biggest categories, each beside its main part, and folds the rest into Others', () => {
     const flow = overviewFlow(pay, month, null, { topCategories: 5 });
     // Kept: Home loan, Household, Food & beverage, Insurance, Utilities. Entertainment and Gifts fold into Others.
-    expect(flow.columns[3].map((each) => each.name)).toEqual(['Home loan', 'Household', 'Utilities', 'Food & beverage', 'Insurance', 'Others']);
+    expect(flow.columns[3].map((each) => each.name)).toEqual(['Home loan', 'Household', 'Utilities', 'Food & beverage', 'Insurance', 'Others', 'Not spent']);
     expect(node(flow, OTHERS_KEY)!.amountMinor).toBe(900_000);
     expect(node(flow, categoryKey('household'))!.part).toBe('essential');
     expect(node(flow, categoryKey('household'))!.categoryId).toBe('household');
@@ -176,10 +177,10 @@ describe('overviewFlow', () => {
 
   it('keeps events apart as Income page 2 does: a bar of its own under the parts, ending there, no share', () => {
     const flow = overviewFlow(pay, month, { label: 'Bali trip', amountMinor: 4_000_000 }, { topCategories: 5 });
-    expect(flow.columns[2].map((each) => each.name)).toEqual(['Essential', 'Lifestyle', 'Debts & savings', 'Bali trip', 'Not spent']);
+    expect(flow.columns[2].map((each) => each.name)).toEqual(['Essential', 'Lifestyle', 'Debts & savings', 'Bali trip']);
     expect(node(flow, APART_KEY)!.percent).toBeUndefined();
     expect(node(flow, APART_KEY)!.amountMinor).toBe(4_000_000);
-    // Nothing on the right carries it on: the trip ends beside the parts, above Not spent.
+    // Nothing on the right carries it on: the trip ends beside the parts.
     expect(flow.columns[3].some((each) => each.kind === 'apart')).toBe(false);
     expect(flow.links.filter((link) => link.source === APART_KEY)).toEqual([]);
     // The trip is not money kept, and the shares are of the Rp 22.500.000 left: 47 / 23 / 30 on Income page 2.
@@ -227,10 +228,10 @@ describe('overviewFlow', () => {
     expect(isEmptyFlow(flow)).toBe(false);
   });
 
-  it('reads a month with income and no spending as all of it not spent, the right-hand column empty', () => {
+  it('reads a month with income and no spending as all of it not spent, it alone in the right-hand column', () => {
     const flow = overviewFlow(pay, [], null, { topCategories: 5 });
-    expect(flow.columns[2].map((each) => [each.key, each.percent])).toEqual([[NOT_SPENT_KEY, '100%']]);
-    expect(flow.columns[3]).toEqual([]);
+    expect(flow.columns[3].map((each) => [each.key, each.percent])).toEqual([[NOT_SPENT_KEY, '100%']]);
+    expect(flow.columns[2].some((each) => each.kind === 'notSpent')).toBe(false);
     expectFullColumns(flow);
   });
 
@@ -248,8 +249,8 @@ describe('overviewFlow: Savings and Investments out of Not spent', () => {
 
   it('splits Savings and Investments out of Not spent, fed from Debts & savings after its categories', () => {
     const flow = overviewFlow(pay, month, null, opts(2_000_000, 5_000_000));
-    expect(flow.columns[3].map((each) => each.name)).toEqual(['Home loan', 'Household', 'Utilities', 'Food & beverage', 'Insurance', 'Others', 'Savings', 'Investments']);
-    expect(flow.columns[2].map((each) => each.name)).toEqual(['Essential', 'Lifestyle', 'Debts & savings', 'Not spent']);
+    expect(flow.columns[3].map((each) => each.name)).toEqual(['Home loan', 'Household', 'Utilities', 'Food & beverage', 'Insurance', 'Others', 'Savings', 'Investments', 'Not spent']);
+    expect(flow.columns[2].map((each) => each.name)).toEqual(['Essential', 'Lifestyle', 'Debts & savings']);
     expect(node(flow, SAVINGS_KEY)).toMatchObject({ amountMinor: 2_000_000, kind: 'savings' });
     expect(node(flow, INVESTMENTS_KEY)).toMatchObject({ amountMinor: 5_000_000, kind: 'investments' });
     expect(flow.notSpentMinor).toBe(2_500_000);
@@ -428,11 +429,12 @@ describe('layoutOverview', () => {
     ['an overspent month', overviewFlow([{ key: 'salary', name: 'Salary', amountMinor: 10_000_000, systemKey: 'income.salary' }], month, { label: 'Bali trip', amountMinor: 1_000_000 }, { topCategories: 5 })],
   ];
 
-  it.each(cases)('%s: one height to the parts, the categories shorter, at most the height given, each part level with or under the type feeding it', (_, flow) => {
+  it.each(cases)('%s: one height to the parts, the right-hand column shorter by the events only (B3), at most the height given, each part level with or under the type feeding it', (_, flow) => {
     const layout = layoutOverview(flow, { height: 240 });
     const heights = [0, 1, 2, 3].map((c) => layout.nodes.filter((place) => place.column === c).reduce((sum, place) => sum + place.h, 0));
+    // Not spent's pass fills the parts' column (it is in the column's nodes), so the first three stand level.
     for (const height of heights.slice(0, 3)) expect(height).toBeCloseTo(heights[0]!, 6);
-    expect(heights[3]).toBeCloseTo(heights[0]! - (flow.apartMinor + flow.notSpentMinor) * layout.scale, 6);
+    expect(heights[3]).toBeCloseTo(heights[0]! - flow.apartMinor * layout.scale, 6);
     for (const place of layout.nodes) {
       expect(place.y).toBeGreaterThanOrEqual(0);
       expect(place.y + place.h).toBeLessThanOrEqual(240 + 0.25);
@@ -446,7 +448,7 @@ describe('layoutOverview', () => {
     for (const each of flow.columns.flat()) expect(at.get(each.key)!.h).toBeCloseTo(each.amountMinor * layout.scale, 6);
   });
 
-  it('keeps a slot beside the types for Overspent, its bands routed through it, and none for Not spent, which ends among the parts', () => {
+  it('keeps a slot beside the types for Overspent, its bands routed through it, and for Not spent a pass in the parts\' column, its bar ending the right-hand one (B3)', () => {
     const over = cases[2]![1];
     const layout = layoutOverview(over, { height: 240 });
     const pass = layout.nodes.filter((place) => place.pass);
@@ -456,9 +458,10 @@ describe('layoutOverview', () => {
 
     const plain = cases[0]![1];
     const plainLayout = layoutOverview(plain, { height: 240 });
-    expect(plainLayout.nodes.filter((place) => place.pass)).toEqual([]);
-    expect(plainLayout.routes.get(`${typeKey('earned')}|${NOT_SPENT_KEY}`)).toEqual([typeKey('earned'), NOT_SPENT_KEY]);
-    expect(plainLayout.nodes.find((place) => place.key === NOT_SPENT_KEY)!.column).toBe(2);
+    const notSpentPass = plainLayout.nodes.filter((place) => place.pass);
+    expect(notSpentPass.map((place) => place.column)).toEqual([2]);
+    expect(plainLayout.routes.get(`${typeKey('earned')}|${NOT_SPENT_KEY}`)).toEqual([typeKey('earned'), notSpentPass[0]!.key, NOT_SPENT_KEY]);
+    expect(plainLayout.nodes.find((place) => place.key === NOT_SPENT_KEY)!.column).toBe(3);
     // A band between neighbouring columns goes straight.
     expect(plainLayout.routes.get(`${sourceKey('salary')}|${typeKey('earned')}`)).toEqual([sourceKey('salary'), typeKey('earned')]);
   });
