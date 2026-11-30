@@ -237,3 +237,12 @@ Owner screenshot: on an event page the CompactBar (small pinned bar) and the big
 - [ ] 2. Never both: while `past` is true, the big row is `visibility: hidden` (space kept, so nothing jumps); the CompactBar shows. Applies to every user of `useScrolledPast`.
 - [ ] 3. e2e (phone project): event page with enough rows to scroll; scroll to 600, then jump to 0 and dispatch `scrollend`; assert exactly one visible title text and one visible ⚙ button. Unit test for the measuring helper (past / not past for given rects and inset).
 - [ ] 4. Screenshot top and scrolled states; look. Commit `A page's title shows once: the pinned bar re-checks when scrolling stops, and the big row hides under it`.
+
+### Task 13: Category remembered by note + card (owner "ok build", 2026-11-30; runs before Task 10)
+
+Owner: bank SMS only says "GRAB* <code>"; Grab Car is paid with CC 1002, Grab Food with CC 1239 (points). Rule (one plain rule): **the newest past transaction with the same merchant key paid with the same account decides; if that account never had this key, today's note-only rule.**
+
+**Files:** `packages/db/src/repos/entry.ts` (`guessCategoryFromHistory` :60-110, `capturedCategoryFromHistory` :122-163 — add optional `accountId?: string | null`), `packages/core/src/entry/quick-entry.ts` (`capturedCategory` :193-205 if the agreeing rule needs the account pass), callers that know the account: `packages/db/src/capture/ingest.ts` `remembered()` :178-184 / :299 (draft's chosen account), `packages/db/src/capture/reread.ts` :236-238, `apps/web/src/features/transactions/TransactionCard.tsx` :1313 (form's Paid with), `TransactionsTable.tsx` :108, `PasteListPage.tsx` :121, `use-one-line.tsx` :148/:156, review `features/review/queries.ts` :42.
+- Same-account step: among matches (same key, same kind, same skips as today) whose money line is on `accountId`, the newest wins outright (no 3-agree rule for this step). No same-account match → the existing rule unchanged.
+- [ ] Tests (db): history Grab→Transport on card A (older) and Grab→Food & beverage on card B (newer): capture on card A → Transport; on card B → Food & beverage; on card C (no Grab) → Food & beverage (newest overall, existing rule); Add-form guess with Paid with A → Transport. Existing entry/capture tests stay green.
+- [ ] Commit `A remembered category looks at the card first: the same note on the same card decides`.
