@@ -8,7 +8,8 @@ import { useOpenBook } from '../workspaces/queries';
 
 /**
  * A Work workspace's Cashflow (owner, 30 Nov 2026, 3h): no chart and no tabs, only what is still owed over all months —
- * a bar filled by the share paid back, Paid back X on the left and of Y spent on the right — and then the list.
+ * a bar filled by the share paid back, Paid back X on the left and of Y spent on the right — and then the list. None
+ * for a workspace that reads in another currency than the owner's base (`paidBack`'s `reimbursable`).
  */
 export function PaidBackCard() {
   const { database, ws } = useApp();
@@ -19,6 +20,8 @@ export function PaidBackCard() {
     enabled: bookId !== null,
     queryFn: () => paidBack(database, ws, bookId!),
   });
+  // A workspace that reads in another currency than the owner's pays nothing back (no conversion yet): no card at all.
+  if (reading.data && !reading.data.reimbursable) return null;
   const currency = book?.baseCurrency ?? ws.baseCurrency;
   const paid = reading.data?.paidBackMinor ?? 0;
   const spent = reading.data?.spentMinor ?? 0;

@@ -54,6 +54,7 @@ describe('businessMonth', () => {
     ]);
     expect(m.expenses.every((row) => row.groupId !== row.categoryId)).toBe(true);
     expect(m.reimbursedMinor).toBe(300_000);
+    expect(m.reimbursable).toBe(true);
     expect(m.clientMoney).toEqual({ inMinor: 4_800_000, outMinor: 5_000_000 });
 
     // Any stretch reads the same way: 30 Oct to 7 Nov holds the October printing, the stock and the ads, not the rent.
@@ -68,6 +69,15 @@ describe('businessMonth', () => {
 
   it('an empty month is all zero', async () => {
     const w = await world();
-    expect(await businessMonth(w.database, w.ws, w.shop, '2026-11')).toEqual({ income: [], reimbursedMinor: 0, expenses: [], clientMoney: { inMinor: 0, outMinor: 0 } });
+    expect(await businessMonth(w.database, w.ws, w.shop, '2026-11')).toEqual({ income: [], reimbursedMinor: 0, reimbursable: true, expenses: [], clientMoney: { inMinor: 0, outMinor: 0 } });
+  });
+
+  it('a workspace in another currency than the owner’s shows no reimbursement (final review I1)', async () => {
+    const w = await world();
+    await w.spend('biz.marketing.online_ads', 900_000, '2026-11-07');
+    await recordReimbursement(w.database, w.ws, { bookId: w.shop, intoAccountId: w.bank, amountMinor: 300_000, date: '2026-11-12' });
+    await w.database.db.run(sql`UPDATE books SET base_currency = 'USD' WHERE id = ${w.shop}`);
+    const m = await businessMonth(w.database, w.ws, w.shop, '2026-11');
+    expect([m.reimbursedMinor, m.reimbursable]).toEqual([0, false]);
   });
 });

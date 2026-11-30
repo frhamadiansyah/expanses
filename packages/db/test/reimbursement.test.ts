@@ -99,6 +99,35 @@ describe('reimbursementSources', () => {
   });
 });
 
+describe('a workspace that reads in another currency than the owner’s (final review I1)', () => {
+  // No conversion yet: a reimbursement is in the owner's base currency and the workspace's spending in its own, so such
+  // a workspace is never offered, never recorded, and its Paid back reads nothing.
+  const usdOffice = (w: World) => createBook(w.database, w.ws, { name: 'Contoh Abroad', kind: 'work', baseCurrency: 'USD' });
+
+  it('is left out of the sources', async () => {
+    const w = await world();
+    await usdOffice(w);
+    expect((await reimbursementSources(w.database, w.ws)).map((s) => s.bookName)).toEqual(['Contoh Office', 'Warung Contoh']);
+  });
+
+  it('is refused by recordReimbursement, nothing written', async () => {
+    const w = await world();
+    const abroad = await usdOffice(w);
+    const refused = await record(w, 100_00, { bookId: abroad }).catch((e: unknown) => e);
+    expect(refused).toMatchObject({ code: 'OTHER_CURRENCY' });
+    expect((refused as Error).message).not.toMatch(/\byou(r)?\b/i);
+    expect(await reimbursementAccounts(w)).toEqual([]);
+  });
+
+  it('reads nothing paid back, and says it does not pay back', async () => {
+    const w = await world();
+    await record(w, 400_000_00);
+    // As if its currency changed after: the reimbursement stays in the ledger, Paid back leaves it out.
+    await w.database.db.run(sql`UPDATE books SET base_currency = 'USD' WHERE id = ${w.office}`);
+    expect(await paidBack(w.database, w.ws, w.office)).toEqual({ paidBackMinor: 0, spentMinor: 0, reimbursable: false });
+  });
+});
+
 describe('recordReimbursement', () => {
   it('moves money from the workspace’s Reimbursement into the bank: no spending, no income, filed in the workspace', async () => {
     const w = await world();
@@ -151,7 +180,7 @@ describe('recordReimbursement', () => {
     const moved = await recordReimbursement(w.database, w.ws, { bookId: w.shop, intoAccountId: w.bank, amountMinor: 1_250_000_00, date: '2026-11-22', transactionId: edited });
     const [filed] = await w.database.db.values<[string]>(sql`SELECT book_id FROM book_transactions WHERE transaction_id = ${moved}`);
     expect(filed?.[0]).toBe(w.shop);
-    expect(await paidBack(w.database, w.ws, w.office)).toEqual({ paidBackMinor: 0, spentMinor: 0 });
+    expect(await paidBack(w.database, w.ws, w.office)).toEqual({ paidBackMinor: 0, spentMinor: 0, reimbursable: true });
   });
 
   it('an edit names a reimbursement, nothing else', async () => {
@@ -227,9 +256,9 @@ describe('paidBack', () => {
     await record(w, 1_000_000_00, { date: '2026-11-20' });
     // Another workspace's reimbursement is not this one's.
     await recordReimbursement(w.database, w.ws, { bookId: w.shop, intoAccountId: w.bank, amountMinor: 700_000_00, date: '2026-11-20' });
-    expect(await paidBack(w.database, w.ws, w.office)).toEqual({ paidBackMinor: 3_000_000_00, spentMinor: 4_200_000_00 });
-    expect(await paidBack(w.database, w.ws, w.office, { from: '2026-10-01', to: '2026-10-31' })).toEqual({ paidBackMinor: 2_000_000_00, spentMinor: 1_700_000_00 });
-    expect(await paidBack(w.database, w.ws, w.shop)).toEqual({ paidBackMinor: 700_000_00, spentMinor: 0 });
+    expect(await paidBack(w.database, w.ws, w.office)).toEqual({ paidBackMinor: 3_000_000_00, spentMinor: 4_200_000_00, reimbursable: true });
+    expect(await paidBack(w.database, w.ws, w.office, { from: '2026-10-01', to: '2026-10-31' })).toEqual({ paidBackMinor: 2_000_000_00, spentMinor: 1_700_000_00, reimbursable: true });
+    expect(await paidBack(w.database, w.ws, w.shop)).toEqual({ paidBackMinor: 700_000_00, spentMinor: 0, reimbursable: true });
   });
 
   it('a deleted reimbursement is paid back no more', async () => {

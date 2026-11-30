@@ -9,6 +9,8 @@ import { categoryTotalsIn } from './reports';
 export interface BusinessMonth {
   income: { categoryId: string; name: string; colourKey: string | null; minor: number; countsAs: CountsAs | null }[];
   reimbursedMinor: number;
+  /** False for a workspace that reads in another currency than the owner's base: it pays nothing back (`paidBack`). */
+  reimbursable: boolean;
   expenses: { categoryId: string; groupId: string; groupName: string; name: string; minor: number; countsAs: CountsAs }[];
   /** All months, pass-through categories only: Client payments in, Client purchases out. */
   clientMoney: { inMinor: number; outMinor: number };
@@ -89,5 +91,5 @@ export async function businessMonth(
     });
   const sumPass = (rows: { accountId: string; amountBaseMinor: number }[]) =>
     rows.filter((row) => counts.get(row.accountId) === 'pass_through').reduce((sum, row) => sum + row.amountBaseMinor, 0);
-  return { income, reimbursedMinor: back.paidBackMinor, expenses, clientMoney: { inMinor: sumPass(allIncome.rows), outMinor: sumPass(allExpense.rows) } };
+  return { income, reimbursedMinor: back.paidBackMinor, reimbursable: back.reimbursable, expenses, clientMoney: { inMinor: sumPass(allIncome.rows), outMinor: sumPass(allExpense.rows) } };
 }

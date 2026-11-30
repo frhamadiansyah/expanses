@@ -30,7 +30,7 @@ export interface ReimbursementSource {
 
 export class ReimbursementError extends Error {
   constructor(
-    readonly code: 'NOT_A_SOURCE' | 'SHARED' | 'NOT_MONEY' | 'NOT_BASE_CURRENCY' | 'BAD_AMOUNT' | 'NOT_A_REIMBURSEMENT',
+    readonly code: 'NOT_A_SOURCE' | 'SHARED' | 'OTHER_CURRENCY' | 'NOT_MONEY' | 'NOT_BASE_CURRENCY' | 'BAD_AMOUNT' | 'NOT_A_REIMBURSEMENT',
     message: string,
   ) {
     super(message);
@@ -53,6 +53,13 @@ export interface RecordReimbursementInput {
 }
 
 const SOURCE_KINDS = ['business', 'work'] as const;
+
+/*
+ * A workspace that reads in another currency than the owner's base pays nothing back (final review I1): a reimbursement
+ * is in the base currency and the workspace's spending in its own, and nothing converts one into the other yet. So it is
+ * no source, `recordReimbursement` refuses it, and its Paid back and chart read no reimbursement at all.
+ */
+const paysBackIn = (bookCurrency: string, ws: WorkspaceContext) => bookCurrency === ws.baseCurrency;
 
 async function reimbursementAccountIdTx(tx: Db, ws: WorkspaceContext, bookId: string): Promise<string | null> {
   const [row] = await tx
@@ -88,16 +95,19 @@ async function ensureReimbursementAccountTx(tx: Db, ws: WorkspaceContext, bookId
   return id;
 }
 
-/** The open Business and Work workspaces not shared with a household, in the workspaces' own order. */
+/**
+ * The open Business and Work workspaces not shared with a household and reading in the base currency, in the
+ * workspaces' own order.
+ */
 export async function reimbursementSources(database: Database, ws: WorkspaceContext): Promise<ReimbursementSource[]> {
   const rows = await database.db
-    .select({ id: books.id, name: books.name, kind: books.kind })
+    .select({ id: books.id, name: books.name, kind: books.kind, baseCurrency: books.baseCurrency })
     .from(books)
     .where(and(eq(books.workspaceId, ws.workspaceId), isNull(books.archivedAt), inArray(books.kind, [...SOURCE_KINDS])))
     .orderBy(asc(books.sortOrder), asc(books.createdAt));
   const sources: ReimbursementSource[] = [];
   for (const row of rows) {
-    if (await bookIsSharedTx(database.db, row.id)) continue;
+    if (!paysBackIn(row.baseCurrency, ws) || (await bookIsSharedTx(database.db, row.id))) continue;
     sources.push({ bookId: row.id, bookName: row.name, kind: row.kind as ReimbursementSource['kind'], accountId: await reimbursementAccountIdTx(database.db, ws, row.id) });
   }
   return sources;
@@ -107,7 +117,8 @@ export async function reimbursementSources(database: Database, ws: WorkspaceCont
  * Records money a Business or Work workspace paid back: its Reimbursement account −amount, the money account +amount,
  * in the base currency, filed in that workspace. With `transactionId` it replaces that reimbursement (an edit). Returns
  * the transaction's id. Refused, with nothing written, while a linked device is behind
- * (`ReimbursementDevicesBehindError`), and for a workspace that is no source or is shared, an account that is not money
+ * (`ReimbursementDevicesBehindError`), and for a workspace that is no source, is shared or reads in another currency
+ * than the base (no conversion yet), an account that is not money
  * a transfer can name or not in the base currency, and an amount that is not positive.
  */
 export async function recordReimbursement(database: Database, ws: WorkspaceContext, input: RecordReimbursementInput): Promise<string> {
@@ -115,13 +126,16 @@ export async function recordReimbursement(database: Database, ws: WorkspaceConte
   return database.transaction(async (tx) => {
     await assertReimbursementDevicesTx(tx);
     const [book] = await tx
-      .select({ id: books.id, kind: books.kind })
+      .select({ id: books.id, kind: books.kind, baseCurrency: books.baseCurrency })
       .from(books)
       .where(and(eq(books.workspaceId, ws.workspaceId), eq(books.id, input.bookId), isNull(books.archivedAt)));
     if (!book || !(SOURCE_KINDS as readonly string[]).includes(book.kind)) {
       throw new ReimbursementError('NOT_A_SOURCE', 'Only a Business or Work workspace pays back.');
     }
     if (await bookIsSharedTx(tx, book.id)) throw new ReimbursementError('SHARED', 'A workspace shared with a household does not pay back here.');
+    if (!paysBackIn(book.baseCurrency, ws)) {
+      throw new ReimbursementError('OTHER_CURRENCY', `A workspace that reads in ${book.baseCurrency} does not pay back here: only one in ${ws.baseCurrency} does.`);
+    }
     const [into] = await tx
       .select({ id: accounts.id, kind: accounts.kind, subtype: accounts.subtype, currency: accounts.currency })
       .from(accounts)
@@ -163,17 +177,21 @@ export async function recordReimbursement(database: Database, ws: WorkspaceConte
 
 /**
  * What a Business or Work workspace spent (its expense lines, refunds netted, as its own chart reads them) against what
- * it paid back (its reimbursements), both in minor units. With no range, every month.
+ * it paid back (its reimbursements), both in minor units. With no range, every month. A workspace that reads in another
+ * currency than the base is not `reimbursable`, and reads nothing paid back (no conversion yet).
  */
 export async function paidBack(
   database: Database,
   ws: WorkspaceContext,
   bookId: string,
   range?: { from: string; to: string },
-): Promise<{ paidBackMinor: number; spentMinor: number }> {
+): Promise<{ paidBackMinor: number; spentMinor: number; reimbursable: boolean }> {
   const from = range?.from ?? '0000-01-01';
   const to = range?.to ?? '9999-12-31';
   const spent = await categoryTotalsIn(database, inBook(ws, bookId), 'expense', from, to);
+  const spentMinor = spent.rows.reduce((sum, line) => sum + line.amountBaseMinor, 0);
+  const [book] = await database.db.select({ baseCurrency: books.baseCurrency }).from(books).where(and(eq(books.workspaceId, ws.workspaceId), eq(books.id, bookId)));
+  if (book && !paysBackIn(book.baseCurrency, ws)) return { paidBackMinor: 0, spentMinor, reimbursable: false };
   const [row] = await database.db.values<[number | null]>(sql`
     SELECT SUM(e.amount_base_minor) FROM entries e
       JOIN accounts a ON a.id = e.account_id
@@ -182,7 +200,8 @@ export async function paidBack(
        AND t.status = 'posted' AND t.occurred_on >= ${from} AND t.occurred_on <= ${to}`);
   return {
     paidBackMinor: -Number(row?.[0] ?? 0) || 0,
-    spentMinor: spent.rows.reduce((sum, line) => sum + line.amountBaseMinor, 0),
+    spentMinor,
+    reimbursable: true,
   };
 }
 

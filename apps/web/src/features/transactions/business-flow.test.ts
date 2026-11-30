@@ -13,7 +13,7 @@ const cost = (groupName: string, name: string, minor: number, countsAs: Expense[
   minor,
   countsAs,
 });
-const month = (over: Partial<BusinessMonth>): BusinessMonth => ({ income: [], reimbursedMinor: 0, expenses: [], clientMoney: { inMinor: 0, outMinor: 0 }, ...over });
+const month = (over: Partial<BusinessMonth>): BusinessMonth => ({ income: [], reimbursedMinor: 0, reimbursable: true, expenses: [], clientMoney: { inMinor: 0, outMinor: 0 }, ...over });
 
 const ids = (flow: BusinessFlow, column: number) => flow.columns[column]!.map((node) => node.id);
 const node = (flow: BusinessFlow, id: string) => flow.columns.flat().find((n) => n.id === id);
@@ -101,6 +101,15 @@ describe('buildBusinessFlow', () => {
     expect(node(flow, 'reimbursement')).toMatchObject({ label: 'Reimbursement', minor: 1_000_000, tone: 'reimbursement' });
     expect(node(flow, 'gap')).toMatchObject({ label: 'Not paid back yet', minor: 1_000_000, tone: 'not_paid' });
     expect(flow.lines).toEqual([{ label: 'Paid back', value: '1.000.000 of 2.000.000', tone: 'plain' }]);
+  });
+
+  it('a workspace in another currency than the owner’s (no reimbursement): the gap is a Loss and no Paid back line', () => {
+    const flow = buildBusinessFlow(month({ reimbursable: false, expenses: [cost('Travel', 'Flights', 2_000_000, 'opex')] }), 'USD');
+    expect(flow.middle).toBe('Spent');
+    expect(ids(flow, 0)).toEqual(['gap']);
+    expect(node(flow, 'gap')).toMatchObject({ label: 'Loss', minor: 2_000_000, tone: 'loss' });
+    expect(flow.lines.some((l) => /paid back/i.test(l.label))).toBe(false);
+    expect(flow.columns.flat().some((n) => /paid back|reimbursement/i.test(n.label))).toBe(false);
   });
 
   it('R2: all paid back: Spent, no gap', () => {

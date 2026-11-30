@@ -75,6 +75,7 @@ describe('layoutTreeSankey', () => {
       {
         income: [{ categoryId: 'i1', name: 'Product sales', colourKey: null, minor: 5_000_000, countsAs: null }],
         reimbursedMinor: 0,
+        reimbursable: true,
         expenses: [
           { categoryId: 'c1', groupId: 'g1', groupName: 'Product cost', name: 'Stock', minor: 2_000_000, countsAs: 'cogs' },
           { categoryId: 'c2', groupId: 'g2', groupName: 'Marketing', name: 'Ads', minor: 900_000, countsAs: 'opex' },

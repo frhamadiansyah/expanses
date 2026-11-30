@@ -80,7 +80,8 @@ export function buildBusinessFlow(m: BusinessMonth, currency: string): BusinessF
   for (const node of incomeNodes) add(0, node, null, 'middle');
   if (m.reimbursedMinor > 0) add(0, { id: 'reimbursement', label: 'Reimbursement', minor: m.reimbursedMinor, tone: 'reimbursement' }, null, 'middle');
   if (spent > into) {
-    add(0, sales > 0 ? { id: 'gap', label: 'Loss', minor: spent - into, tone: 'loss' } : { id: 'gap', label: 'Not paid back yet', minor: spent - into, tone: 'not_paid' }, null, 'middle');
+    // A workspace that pays nothing back (another currency than the owner's) never reads "Not paid back yet".
+    add(0, sales > 0 || !m.reimbursable ? { id: 'gap', label: 'Loss', minor: spent - into, tone: 'loss' } : { id: 'gap', label: 'Not paid back yet', minor: spent - into, tone: 'not_paid' }, null, 'middle');
   }
 
   // Columns 3 and 4.
@@ -121,7 +122,7 @@ export function buildBusinessFlow(m: BusinessMonth, currency: string): BusinessF
     lines.push(operating >= 0 ? { label: 'Operating profit', value: withShare(operating), tone: 'plain' } : { label: 'Operating loss', value: figure(-operating), tone: 'bad' });
     lines.push(net >= 0 ? { label: 'Net profit', value: withShare(net), tone: 'good' } : { label: 'Net loss', value: figure(-net), tone: 'bad' });
   }
-  if (m.reimbursedMinor > 0 || sales === 0) lines.push({ label: 'Paid back', value: `${figure(m.reimbursedMinor)} of ${figure(spent)}`, tone: 'plain' });
+  if (m.reimbursable && (m.reimbursedMinor > 0 || sales === 0)) lines.push({ label: 'Paid back', value: `${figure(m.reimbursedMinor)} of ${figure(spent)}`, tone: 'plain' });
   const { inMinor, outMinor } = m.clientMoney;
   if (outMinor > inMinor) lines.push({ label: 'Client money', value: `still owed ${figure(outMinor - inMinor)}`, tone: 'grey' });
   else if (inMinor > outMinor) lines.push({ label: 'Client money', value: `held ${figure(inMinor - outMinor)}`, tone: 'plain' });
