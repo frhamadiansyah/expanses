@@ -178,9 +178,9 @@ test('a Business workspace’s page offers the Business list, and Not now change
 
 const SHOTS = process.env.E2E_SHOTS;
 
-/** Opens New workspace from the Account page, names it, and picks its kind. */
+/** Opens New workspace from App settings (the Mac sidebar's; the phone's Account page), names it, and picks its kind. */
 async function openNewWorkspace(page: Page, name: string, kind: string) {
-  await page.getByRole('link', { name: 'Account', exact: true }).click();
+  await page.getByRole('link', { name: 'App settings', exact: true }).click();
   await page.getByTestId('add-workspace').click();
   await page.getByTestId('new-workspace').click();
   const sheet = page.getByRole('dialog', { name: 'New workspace' });
