@@ -469,7 +469,10 @@ export function SpendingReport({
     personalOverview && totals.data && incomeTrees && incomeTotals.data && needs && split.data && putAway.data
       ? overviewFlow(
           [
-            ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor, rank: SOURCE_RANK[accounts.find((a) => a.id === node.id)?.systemKey ?? ''] })),
+            ...incomeTrees.tree.map((node) => {
+              const systemKey = accounts.find((a) => a.id === node.id)?.systemKey ?? null;
+              return { key: node.id, name: node.name, amountMinor: node.totalMinor, rank: SOURCE_RANK[systemKey ?? ''], systemKey };
+            }),
             ...incomeTrees.setGroups.map((group) => ({ key: `set:${group.set.id}`, name: group.set.name, amountMinor: group.tree.reduce((sum, node) => sum + node.totalMinor, 0), categoryId: null })),
           ],
           [

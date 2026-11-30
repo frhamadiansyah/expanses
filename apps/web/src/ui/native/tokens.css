@@ -239,6 +239,9 @@
   --flow-savings: var(--chart-savings);
   --flow-investments: var(--chart-investments);
   --flow-rollover: #6b7178;
+  /* The income types (30 Nov 2026): Earned the palette's main colour, Passive passive income's; Other is Others' grey. */
+  --flow-earned: var(--chart-main);
+  --flow-passive: var(--chart-income);
   --flow-band-opacity: 0.3;
   /*
    * A Business workspace's Overview chart (owner, 30 Nov 2026): COGS brown, OPEX teal, Tax indigo, Reimbursement blue;

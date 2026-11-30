@@ -1,5 +1,6 @@
 import { currencyInfo, essentialSplit } from '@expanses/core';
 import type { SplitKey } from '../essential-split/split-view';
+import { layoutTreeSankey, type TreeColumnNode, type TreeLink } from './tree-sankey';
 
 /** A figure short enough to sit beside a bar — `12M`, `900K`, `45` — with no currency, since every bar shares one. */
 export function compactMinor(amountMinor: number, currency: string): string {
@@ -19,6 +20,25 @@ export interface FlowSourceInput {
    * (owner, 26 Nov 2026); left out, a source follows those, biggest first.
    */
   rank?: number;
+  /** Its top-level category's built-in key (`income.salary`), which tells its type; null or left out for one of the owner's own. */
+  systemKey?: string | null;
+}
+
+/**
+ * What kind of income a source is (owner, 30 Nov 2026, mockup P1): earned by work, passive (what money earns), or
+ * anything else — cashback, gifts, other income, an owner-made category.
+ */
+export type IncomeType = 'earned' | 'passive' | 'other';
+export const INCOME_TYPE_ORDER: readonly IncomeType[] = ['earned', 'passive', 'other'];
+const INCOME_TYPE_NAMES: Record<IncomeType, string> = { earned: 'Earned', passive: 'Passive', other: 'Other' };
+const EARNED_KEYS: ReadonlySet<string> = new Set(['income.salary', 'income.bonus', 'income.freelance', 'income.affiliate', 'income.side_business']);
+const PASSIVE_KEYS: ReadonlySet<string> = new Set(['income.investment', 'income.realized_gains']);
+
+/** An income category's type, by its top-level category's built-in key. */
+export function incomeTypeOf(systemKey: string | null | undefined): IncomeType {
+  if (systemKey && EARNED_KEYS.has(systemKey)) return 'earned';
+  if (systemKey && PASSIVE_KEYS.has(systemKey)) return 'passive';
+  return 'other';
 }
 
 /**
@@ -50,10 +70,10 @@ export interface FlowPutAwayInput {
   investmentsMinor: number;
 }
 
-export type FlowNodeKind = 'source' | 'over' | 'rollover' | 'part' | 'apart' | 'category' | 'others' | 'savings' | 'investments' | 'notSpent';
+export type FlowNodeKind = 'source' | 'over' | 'rollover' | 'type' | 'part' | 'apart' | 'category' | 'others' | 'savings' | 'investments' | 'notSpent';
 
 export interface FlowNode {
-  /** Unique across the three columns. */
+  /** Unique across the four columns. */
   key: string;
   name: string;
   amountMinor: number;
@@ -67,6 +87,8 @@ export interface FlowNode {
   percent?: string | null;
   /** A category's own id, for a tap. */
   categoryId?: string | null;
+  /** The type a type bar is. */
+  incomeType?: IncomeType;
 }
 
 /** A band between two bars, as thick as the money it carries. */
@@ -78,10 +100,11 @@ export interface FlowLink {
 
 export interface OverviewFlow {
   /**
-   * Where the money came from (the income categories, then what went out past them) · the parts it went to (and the
-   * events kept apart) · where it ended (the biggest categories, the events, and what was not spent).
+   * Where the money came from (the income categories, then what went out past them) · the kind of income it was
+   * (Earned · Passive · Other) · the parts it went to (and the events kept apart) · where it ended (the biggest
+   * categories, the events, and what was not spent).
    */
-  columns: [FlowNode[], FlowNode[], FlowNode[]];
+  columns: [FlowNode[], FlowNode[], FlowNode[], FlowNode[]];
   /**
    * The bands, in the order they are laid down each side of a bar: a source fills the parts top down before the next
    * source starts, and a part feeds its categories top down.
@@ -89,7 +112,8 @@ export interface OverviewFlow {
   links: FlowLink[];
   /**
    * What every column adds up to: the income, or what went out when more went out than came in, and Rollover. The first
-   * and last columns are this tall; the middle one is this less Not spent, whose band passes straight through below its bars.
+   * and last columns are this tall; the types are this less Overspent and Rollover, whose bands pass beside them straight
+   * into the parts; the parts are this less Not spent, whose bands pass straight through below them.
    */
   totalMinor: number;
   incomeMinor: number;
@@ -123,6 +147,7 @@ export const OTHER_INCOME_KEY = 'src:other-income';
 export const partKey = (part: SplitKey) => `part:${part}`;
 export const categoryKey = (key: string) => `cat:${key}`;
 export const sourceKey = (key: string) => `src:${key}`;
+export const typeKey = (type: IncomeType) => `type:${type}`;
 
 export interface OverviewFlowOptions {
   /** How many spending categories stand on their own before the rest fold into Others. */
@@ -169,7 +194,11 @@ export function overviewFlow(
   options: OverviewFlowOptions,
 ): OverviewFlow {
   // Refunds larger than what was spent would be bars of negative height: a category or part below nought is left out.
-  const sourcesAll = sourcesIn.filter((source) => source.amountMinor > 0).sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || b.amountMinor - a.amountMinor);
+  // Grouped by type, Earned first, so no band into the types crosses another; in a type, by rank, then biggest first.
+  const typeRank = (source: FlowSourceInput) => INCOME_TYPE_ORDER.indexOf(incomeTypeOf(source.systemKey));
+  const sourcesAll = sourcesIn
+    .filter((source) => source.amountMinor > 0)
+    .sort((a, b) => typeRank(a) - typeRank(b) || (a.rank ?? 99) - (b.rank ?? 99) || b.amountMinor - a.amountMinor);
   const spending = spendingIn
     .map((category) => {
       const parts: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
@@ -236,6 +265,31 @@ export function overviewFlow(
   if (overMinor > 0) sources.push({ key: OVER_KEY, name: 'Overspent', amountMinor: overMinor, kind: 'over' });
   if (rolloverMinor > 0) sources.push({ key: ROLLOVER_KEY, name: 'Rollover', amountMinor: rolloverMinor, kind: 'rollover' });
 
+  // Then the kind of income each was: a type only when some income was of it. Overspent and Rollover are not income:
+  // their bands pass beside the types.
+  const typeLinks: FlowLink[] = [];
+  const typeTotals: Record<IncomeType, number> = { earned: 0, passive: 0, other: 0 };
+  for (const source of sourcesKept) {
+    const type = incomeTypeOf(source.systemKey);
+    typeTotals[type] += source.amountMinor;
+    typeLinks.push({ source: sourceKey(source.key), target: typeKey(type), amountMinor: source.amountMinor });
+  }
+  const foldedTypes: Record<IncomeType, number> = { earned: 0, passive: 0, other: 0 };
+  for (const source of sourcesRest) foldedTypes[incomeTypeOf(source.systemKey)] += source.amountMinor;
+  for (const type of INCOME_TYPE_ORDER) {
+    if (foldedTypes[type] <= 0) continue;
+    typeTotals[type] += foldedTypes[type];
+    typeLinks.push({ source: OTHER_INCOME_KEY, target: typeKey(type), amountMinor: foldedTypes[type] });
+  }
+  const types: FlowNode[] = INCOME_TYPE_ORDER.filter((type) => typeTotals[type] > 0).map((type) => ({
+    key: typeKey(type),
+    name: INCOME_TYPE_NAMES[type],
+    amountMinor: typeTotals[type],
+    kind: 'type',
+    incomeType: type,
+    percent: `${Math.round((typeTotals[type] / incomeMinor) * 100)}%`,
+  }));
+
   // Middle: the parts, then the events apart. Not spent has no bar here.
   const parts: FlowNode[] = PART_ORDER.filter((part) => partAmounts[part] > 0).map((part) => ({
     key: partKey(part),
@@ -271,10 +325,10 @@ export function overviewFlow(
   const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
   if (notSpent) targets.push(notSpent);
 
-  // The sources fill the parts, the events and then Not spent from the top down, each source used up before the next.
-  // Rollover feeds Debts & savings alone, after the income's own share of it.
-  const links: FlowLink[] = [];
-  const givers = sources.filter((node) => node.kind !== 'rollover').map((node) => ({ key: node.key, left: node.amountMinor }));
+  // The types fill the parts, the events and then Not spent from the top down, each type used up before the next, and
+  // Overspent what they could not. Rollover feeds Debts & savings alone, after the income's own share of it.
+  const links: FlowLink[] = [...typeLinks];
+  const givers = [...types, ...sources.filter((node) => node.kind === 'over')].map((node) => ({ key: node.key, left: node.amountMinor }));
   let giver = 0;
   for (const taker of [...parts, ...(notSpent ? [notSpent] : [])]) {
     const rolled = taker.key === partKey('debtsSavings') ? rolloverMinor : 0;
@@ -299,7 +353,7 @@ export function overviewFlow(
   if (apartMinor > 0) links.push({ source: APART_KEY, target: APART_END_KEY, amountMinor: apartMinor });
 
   return {
-    columns: [sources, parts, targets],
+    columns: [sources, types, parts, targets],
     links,
     totalMinor: Math.max(incomeMinor, outMinor) + rolloverMinor,
     incomeMinor,
@@ -310,6 +364,88 @@ export function overviewFlow(
     savingsMinor,
     investmentsMinor,
     rolloverMinor,
+  };
+}
+
+/** A bar as laid out, or a pass: the room a band crossing a column keeps there, with no bar of its own. */
+export interface FlowPlace {
+  key: string;
+  column: number;
+  y: number;
+  h: number;
+  pass: boolean;
+}
+
+export interface OverviewLayout {
+  /** Every bar and pass, column by column, top down. */
+  nodes: FlowPlace[];
+  /** Each band's way, by `source|target`: its two ends, with the passes it crosses between. */
+  routes: Map<string, string[]>;
+  /** The height of a unit of money: one scale for every column. */
+  scale: number;
+}
+
+/**
+ * The flow laid out as a tree (`layoutTreeSankey`, owner, 30 Nov 2026): one scale, a small fixed gap, every column the
+ * same height, and each bar with one parent starting level with where it comes from. A band that skips a column —
+ * Overspent and Rollover past the types, Not spent below the parts — keeps a pass there, at the column's foot, so the
+ * column is as tall as the rest and the band never crosses a bar. A pass is shared by the bands of the one bar on its
+ * far side: Overspent's own, or those into Not spent.
+ */
+export function layoutOverview(flow: OverviewFlow, { height, gap = 3 }: { height: number; gap?: number }): OverviewLayout {
+  const columnOf = new Map<string, number>();
+  flow.columns.forEach((column, c) => column.forEach((node) => columnOf.set(node.key, c)));
+  const kindOf = new Map(flow.columns.flat().map((node) => [node.key, node.kind]));
+  const passes: TreeColumnNode[][] = flow.columns.map(() => []);
+  const passMinor = new Map<string, number>();
+  const hops = new Map<string, TreeLink>();
+  const hop = (from: string, to: string, minor: number) => {
+    const key = `${from}|${to}`;
+    const had = hops.get(key);
+    if (had) had.minor += minor;
+    else hops.set(key, { from, to, minor });
+  };
+  const routes = new Map<string, string[]>();
+  for (const link of flow.links) {
+    const from = columnOf.get(link.source);
+    const to = columnOf.get(link.target);
+    if (from === undefined || to === undefined) continue;
+    const route = [link.source];
+    const anchor = kindOf.get(link.source) === 'over' || kindOf.get(link.source) === 'rollover' ? link.source : link.target;
+    for (let c = from + 1; c < to; c += 1) {
+      const key = `pass:${anchor}@${c}`;
+      if (!passMinor.has(key)) passes[c]!.push({ id: key, minor: 0 });
+      passMinor.set(key, (passMinor.get(key) ?? 0) + link.amountMinor);
+      route.push(key);
+    }
+    route.push(link.target);
+    for (let i = 1; i < route.length; i += 1) hop(route[i - 1]!, route[i]!, link.amountMinor);
+    routes.set(`${link.source}|${link.target}`, route);
+  }
+  const columns = flow.columns.map((column, c) => [
+    ...column.map((node) => ({ id: node.key, minor: node.amountMinor })),
+    ...passes[c]!.map((pass) => ({ id: pass.id, minor: passMinor.get(pass.id)! })),
+  ]);
+  const links = [...hops.values()];
+  const biggest = Math.max(0, ...columns.map((column) => column.reduce((sum, node) => sum + node.minor, 0)));
+
+  /*
+   * The gaps, and a bar pushed down to start level with where it comes from, add to a column's height; the flow is laid
+   * out again a little shorter until the tallest column ends at the foot.
+   */
+  let room = height;
+  let laid = layoutTreeSankey(columns, links, { height: room, gap });
+  for (let i = 0; i < 8; i += 1) {
+    const foot = Math.max(0, ...laid.nodes.map((node) => node.y + node.h));
+    if (foot <= height + 0.25 || room <= 1) break;
+    room = Math.max(1, room - (foot - height));
+    laid = layoutTreeSankey(columns, links, { height: room, gap });
+  }
+  const columnAt = new Map(columns.flatMap((column, c) => column.map((node) => [node.id, c] as const)));
+  return {
+    nodes: laid.nodes.map((node) => ({ key: node.id, column: columnAt.get(node.id)!, y: node.y, h: node.h, pass: node.id.startsWith('pass:') })),
+    routes,
+    scale: biggest > 0 ? room / biggest : 0,
   };
 }
 
