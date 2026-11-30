@@ -95,6 +95,7 @@ export function InvestmentSheet({
       onClose={onClose}
       closeHidden={finding}
       heading={finding ? searchField : undefined}
+      search={{ value: search, onChange: setSearch, active: finding, onActive: setFinding, label: 'Search Investment' }}
       action={
         <SheetSearchButton
           open={finding}

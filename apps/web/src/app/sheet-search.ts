@@ -1,12 +1,4 @@
 /**
- * How a picker sheet's search at its foot looks on a phone (owner's Q2, 1 Dec 2026, not yet picked):
- * - 'glass' (2a): a see-through pill floating over the list; the rows scroll on under it.
- * - 'bar' (2b): the pill in a plain bar with a thin line on top; the list ends above the bar.
- * One constant, so the choice is one line.
- */
-export const SHEET_SEARCH_LOOK: 'glass' | 'bar' = 'glass';
-
-/**
  * A picker sheet's search, kept at the sheet's foot on a phone. The sheet draws the pill; the caller keeps what is typed
  * and whether the search is in use (`active`: tapped and not ended), so it can hide its tabs and narrow its rows.
  */

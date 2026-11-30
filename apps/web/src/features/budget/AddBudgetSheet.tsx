@@ -3,6 +3,7 @@ import type { AccountRow, BudgetRow } from '@expanses/db';
 import { History } from 'lucide-react';
 import { useState } from 'react';
 import { Sheet } from '../../app/Sheet';
+import { usePhone } from '../../app/use-phone';
 import { InsetGroup, SearchPill } from '../../ui/native';
 import { useCategoryMarks } from './budget-rows';
 import type { SpendHistory } from './budget-view';
@@ -59,12 +60,21 @@ export function AddBudgetSheet({
   onClose: () => void;
 }) {
   const [search, setSearch] = useState('');
+  // A phone's search is the pill at the sheet's foot; a wide screen keeps it on top of the list.
+  const phone = usePhone();
+  const [finding, setFinding] = useState(false);
   const markOf = useCategoryMarks(accounts);
   const groups = addBudgetGroups(lines, budgets, history, currency, search);
   return (
-    <Sheet grouped tall title="Add a budget" onClose={onClose}>
+    <Sheet
+      grouped
+      tall
+      title="Add a budget"
+      onClose={onClose}
+      search={{ value: search, onChange: setSearch, active: finding, onActive: setFinding, placeholder: 'Search categories', label: 'Search categories' }}
+    >
       <div className="flex flex-col gap-[10px]" data-testid="add-budget">
-        <SearchPill value={search} onChange={setSearch} onClose={() => setSearch('')} placeholder="Search categories" label="Search categories" />
+        {!phone && <SearchPill value={search} onChange={setSearch} onClose={() => setSearch('')} placeholder="Search categories" label="Search categories" />}
         <div>
           {groups.map((group) => (
             <InsetGroup key={group.root.id}>

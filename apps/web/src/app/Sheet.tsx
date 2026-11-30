@@ -5,7 +5,7 @@ import { ActionMenu } from '../ui/native/ActionMenu';
 import { StripRoom, useKeyboardDock, useKeyboardInset } from '../ui/native/KeyboardStrip';
 import { KEYPAD_TYPING_ATTR, useKeypadDock } from './keypad-dock';
 import { type Detent, landing, listDragHeight, listDragMovesSheet, wheelGrows } from './sheet-detents';
-import { SHEET_SEARCH_LOOK, SHEET_SEARCH_ROOM, type SheetSearch } from './sheet-search';
+import { SHEET_SEARCH_ROOM, type SheetSearch } from './sheet-search';
 import { usePhone } from './use-phone';
 import { useEscape } from './use-escape';
 
@@ -617,7 +617,7 @@ export function Sheet({
           ...(pull ? { transform: `translateY(${pull}px)` } : {}),
           // The colour of the header's round buttons (SHEET_CIRCLE): they always stand off the sheet's own ground.
           ['--sheet-corner' as string]: grouped ? 'var(--ph-corner)' : 'var(--ph-fill)',
-          // The sheet's own ground, which the search strip at its foot is drawn in (or fades to).
+          // The sheet's own ground, which the rows fade to under the search pill at its foot.
           ['--sheet-ground' as string]: grouped ? 'var(--ph-ground)' : 'var(--ph-surface)',
         }}
         data-detent={detents ? detent : undefined}
@@ -677,30 +677,31 @@ export function useChanged(values: readonly unknown[]): boolean {
   return now !== first.current;
 }
 
+/** The see-through look the foot's pill and its round ✕ share. */
+const GLASS = 'border-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-chrome)] shadow-[0_2px_12px_rgb(0_0_0/0.10)] backdrop-blur-xl';
+
 /**
- * The search at a picker sheet's foot on a phone (`Sheet`'s `search`): a pill always there, see-through over the list or
- * in a plain bar of its own (`SHEET_SEARCH_LOOK`). Tapped, it stands on the keyboard with a round ✕ beside it that ends
- * the search; an ⓧ inside it empties what is typed and keeps the keyboard.
+ * The search at a picker sheet's foot on a phone (`Sheet`'s `search`): a see-through pill always there, floating over the
+ * list, whose rows scroll on under it (owner's 2a, 1 Dec 2026). Tapped, it stands on the keyboard with a round ✕ beside
+ * it that ends the search; an ⓧ inside it empties what is typed and keeps the keyboard.
  */
 function FootSearch({ search, field, onStart, onEnd }: { search: SheetSearch; field: RefObject<HTMLInputElement | null>; onStart: () => void; onEnd: () => void }) {
   const { inset, shown } = useKeyboardDock();
-  const glass = SHEET_SEARCH_LOOK === 'glass';
   // A press on the ⓧ keeps the focus in the field, so the keyboard stays up while what was typed goes.
   const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
   return (
     <div
       data-sheet-search
-      data-look={SHEET_SEARCH_LOOK}
-      className={`fixed inset-x-0 z-10 flex items-center gap-2 px-4 pt-2 ${glass ? 'pointer-events-none' : 'border-t-[0.5px] border-[var(--ph-hair)] bg-[var(--sheet-ground)]'}`}
+      className="pointer-events-none fixed inset-x-0 z-10 flex items-center gap-2 px-4 pt-2"
       style={{
         bottom: shown ? inset : 0,
         paddingBottom: shown ? 8 : 'calc(8px + env(safe-area-inset-bottom))',
-        // Glass: the rows fade a little as they pass under the pill, as under an iOS floating bar.
-        ...(glass ? { background: 'linear-gradient(to bottom, transparent, color-mix(in srgb, var(--sheet-ground) 70%, transparent))' } : {}),
+        // The rows fade a little as they pass under the pill, as under an iOS floating bar.
+        background: 'linear-gradient(to bottom, transparent, color-mix(in srgb, var(--sheet-ground) 70%, transparent))',
       }}
     >
       <label
-        className={`pointer-events-auto flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full px-4 ${glass ? 'border-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-chrome)] shadow-[0_2px_12px_rgb(0_0_0/0.10)] backdrop-blur-xl' : 'bg-[var(--ph-track)]'}`}
+        className={`pointer-events-auto flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full px-4 ${GLASS}`}
       >
         <Search size={17} className="shrink-0 text-[var(--ph-ink-3)]" aria-hidden />
         <input
@@ -742,7 +743,7 @@ function FootSearch({ search, field, onStart, onEnd }: { search: SheetSearch; fi
           type="button"
           aria-label="Close search"
           onClick={onEnd}
-          className={`ph-focus pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ph-ink)] ${glass ? 'border-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-chrome)] shadow-[0_2px_12px_rgb(0_0_0/0.10)] backdrop-blur-xl' : 'bg-[var(--ph-track)]'}`}
+          className={`ph-focus pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ph-ink)] ${GLASS}`}
         >
           <X size={18} aria-hidden />
         </button>
