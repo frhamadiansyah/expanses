@@ -181,13 +181,3 @@ const COUNTS_AS_BY_KEY: ReadonlyMap<string, CountsAs | null> = (() => {
 export function defaultCountsAs(systemKey: string | null): CountsAs | null {
   return (systemKey && COUNTS_AS_BY_KEY.get(systemKey)) || null;
 }
-
-export interface BusinessCategory {
-  key: string;
-  name: string;
-  kind: 'expense' | 'income';
-  icon: string;
-}
-
-/** Flat top-level view of the starter groups (groups and income), until the category start learns the tree. */
-export const BUSINESS_CATEGORIES: readonly BusinessCategory[] = BUSINESS_GROUPS.map(({ key, name, kind, icon }) => ({ key, name, kind, icon }));

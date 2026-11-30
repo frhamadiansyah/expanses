@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUSINESS_CATEGORIES, BUSINESS_GROUPS, businessGroupsFor, DEFAULT_CATEGORY_KEYS, defaultCountsAs } from '../src/index';
+import { BUSINESS_GROUPS, businessGroupsFor, DEFAULT_CATEGORY_KEYS, defaultCountsAs } from '../src/index';
 
 const NAME_RULE = /^\S+( & \S+)?( \S+)?$/;
 
@@ -37,9 +37,5 @@ describe('BUSINESS_GROUPS', () => {
     expect(defaultCountsAs('income.biz_sales')).toBeNull();
     expect(defaultCountsAs('nope')).toBeNull();
     expect(defaultCountsAs(null)).toBeNull();
-  });
-
-  it('keeps a flat top-level view', () => {
-    expect(BUSINESS_CATEGORIES).toHaveLength(BUSINESS_GROUPS.length);
   });
 });

@@ -112,6 +112,7 @@ const REPLICATE: readonly string[] = [
   'cards',
   'catalog_category_choices',
   'category_colours',
+  'category_counts',
   'category_mccs',
   'category_needs',
   'category_set_members',

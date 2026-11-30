@@ -4,7 +4,7 @@ export const books = sqliteTable('books', {
   id: text('id').primaryKey(),
   workspaceId: text('workspace_id').notNull(),
   name: text('name').notNull(),
-  kind: text('kind', { enum: ['personal', 'business', 'family', 'shared'] }).notNull(),
+  kind: text('kind', { enum: ['personal', 'business', 'family', 'shared', 'work'] }).notNull(),
   baseCurrency: text('base_currency').notNull(),
   /** A default here matters: without one drizzle names the column and sends null. */
   countEventsInBudget: integer('count_events_in_budget').notNull().default(0),

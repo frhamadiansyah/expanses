@@ -21,12 +21,14 @@ import { ensureBookCategoryKeysTx } from './categories';
 import { categoryTotalsIn } from './reports';
 import { withCapture } from '../sync/capture';
 import { bookSplitsExist } from './book-splits';
+import { assertReimbursementDevicesTx } from './category-counts';
 import { monthStartColumnExists, monthStartsOf } from './month-start';
 
 export { monthStartFor } from './month-start';
 import { isBookShared } from '../sync/placeholder';
 
-export type BookKind = 'personal' | 'business' | 'family' | 'shared';
+/** 'work' (0.5.16): expenses paid for an employer and claimed back; its own starter list (`WORK_GROUPS`). */
+export type BookKind = 'personal' | 'business' | 'family' | 'shared' | 'work';
 
 export interface BookRow {
   id: string;
@@ -49,7 +51,7 @@ export class BookError extends Error {
   }
 }
 
-const KINDS: readonly BookKind[] = ['personal', 'business', 'family', 'shared'];
+const KINDS: readonly BookKind[] = ['personal', 'business', 'family', 'shared', 'work'];
 
 const toRow = (row: typeof books.$inferSelect, starts: ReadonlyMap<string, MonthStartDay> = new Map()): BookRow => ({
   id: row.id,
@@ -187,6 +189,8 @@ export async function createBook(
   const now = new Date().toISOString();
 
   await database.transaction(async (tx) => {
+    // A Work workspace waits for every linked device of the owner to know the kind (REIMBURSEMENT_MIN_APP_VERSION).
+    if (input.kind === 'work') await assertReimbursementDevicesTx(tx);
     if (input.kind === 'personal') {
       const [existing] = await tx
         .select({ id: books.id })
@@ -304,7 +308,8 @@ export async function renameBook(database: Database, ws: WorkspaceContext, bookI
 }
 
 /**
- * Changes what kind a workspace is among Personal, Business and Family. The kind is a label (its letter colour, and
+ * Changes what kind a workspace is among Personal, Business, Family and Work (Work refused while a linked device is
+ * behind, REIMBURSEMENT_MIN_APP_VERSION). The kind is a label (its letter colour, and
  * what a new workspace starts with), so nothing the workspace holds is rewritten. A shared workspace keeps the kind
  * it was shared as, and 'shared' is not a kind to choose. The only Personal workspace stays Personal: it is where
  * categories and expected income fall back to.
@@ -323,9 +328,10 @@ export async function setBookKind(database: Database, ws: WorkspaceContext, book
       throw new BookError('PERSONAL_BOOK', 'Personal is where categories and expected income fall back to, so it stays');
     }
   }
-  await database.transaction((tx) =>
-    withCapture(tx, { entity: 'book', id: bookId }, () => tx.update(books).set({ kind }).where(and(eq(books.workspaceId, ws.workspaceId), eq(books.id, bookId)))),
-  );
+  await database.transaction(async (tx) => {
+    if (kind === 'work') await assertReimbursementDevicesTx(tx);
+    await withCapture(tx, { entity: 'book', id: bookId }, () => tx.update(books).set({ kind }).where(and(eq(books.workspaceId, ws.workspaceId), eq(books.id, bookId))));
+  });
 }
 
 export async function archiveBook(database: Database, ws: WorkspaceContext, bookId: string): Promise<void> {

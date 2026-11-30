@@ -19,7 +19,7 @@ const KINDS: { value: BookKind; label: string }[] = [
  *
  * Categories are the only thing copied, and only when asked for. A workspace that starts empty is still given the
  * handful the app posts into by itself — loan interest, a realised gain — so its own records stay its own; the
- * rest are added from the picker as they are needed. Only Business offers a list of its own (`BUSINESS_CATEGORIES`),
+ * rest are added from the picker as they are needed. Only Business offers a list of its own (`BUSINESS_GROUPS`),
  * chosen in Categories and applied right after the workspace is made.
  */
 export function NewWorkspaceSheet({ onClose }: { onClose: () => void }) {

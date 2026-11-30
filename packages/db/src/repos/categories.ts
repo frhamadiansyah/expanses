@@ -11,6 +11,7 @@ import { createAccountTx } from './accounts';
 import { categoryUsesTx, removeUnusedCategoryTx } from './category-delete';
 import { uncategorisedIdOf } from './uncategorised';
 import { namespaceOf, uuidv5 } from '../sync/uuidv5';
+import { ensureBusinessGroups } from './business-groups';
 
 type AccountRow = typeof accounts.$inferSelect;
 
@@ -32,6 +33,8 @@ export async function ensureCategoryKeys(database: Database, ws: WorkspaceContex
   // and neither the keys above nor the other books are lost with it. Run whatever Personal turned out to be — a joined
   // book standing in for Personal must not keep this device's own books from theirs.
   const added = await ensureAddedChildren(database, ws);
+  // A Business workspace still on the old flat starter list gets the grouped one (its own transaction per book).
+  await ensureBusinessGroups(database, ws);
   try {
     await database.transaction((tx) => withCaptureSuspended(tx, () => renameSyncedFormerDefaultsTx(tx, ws.workspaceId)));
   } catch (error) {
@@ -223,7 +226,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  * The books this device writes defaults into: open ones of the workspace, less a book it joined (its categories
  * arrive by sync under the owner's ids, household sharing) and a book no longer shared, which is read-only (§8.6).
  */
-async function ownOpenBooksTx(tx: Db, workspaceId: string): Promise<string[]> {
+export async function ownOpenBooksTx(tx: Db, workspaceId: string): Promise<string[]> {
   const sharing = (await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_books'`)).length > 0;
   const rows = await tx.values<[string]>(sql`
     SELECT b.id FROM books b
