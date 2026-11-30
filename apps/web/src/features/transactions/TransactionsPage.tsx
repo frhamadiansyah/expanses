@@ -536,10 +536,12 @@ export function TransactionsPage() {
    * account — its own history, archived or not, a loan's or a person's — lists every row, as its statement does.
    */
   const inCashflow = !search.account;
-  const listed = { ...filters, month, monthStart, showOpening };
+  // A Business or Work workspace lists what it paid back too (owner, 30 Nov 2026): a grey transfer, in no total.
+  const reimbursements = openBook?.kind === 'business' || openBook?.kind === 'work';
+  const listed = { ...filters, month, monthStart, showOpening, reimbursements };
   const shown = sortRows(filterRows(rows, listed, accounts, inCashflow), sort);
   // Nothing Cashflow could list in the period at all — only transfers, say — reads as an empty period, not as a filter.
-  const listable = inCashflow ? rows.filter(countsInOrOut) : rows;
+  const listable = inCashflow ? rows.filter((row) => countsInOrOut(row) || (reimbursements && !!row.reimbursement)) : rows;
   const sum = totals(shown);
   const outNote = notMonthlyOut ? notMonthlyNote(notMonthlyOutCount(shown)) : null;
   /*

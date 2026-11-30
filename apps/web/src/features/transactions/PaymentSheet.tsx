@@ -1,5 +1,5 @@
-import { CircleDashed, CreditCard, Landmark, Plus, User } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ArrowLeftRight, CircleDashed, CreditCard, Landmark, Plus, User } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../../ui';
 import { OWNED_TOGETHER, SearchPill, type Segment, SegmentedControl, TreeLines, TreeStem, TwoPersonMark } from '../../ui/native';
 import { currencyInfo, formatMinor, type MoneyAccountSubtype, type PaymentOption } from '@expanses/core';
@@ -13,6 +13,7 @@ import { useAccountNumberLast4, useWalletLast4 } from '../cards/card-queries';
 import { assetKindTile } from '../ownables/catalogue-view';
 import { useBalances } from '../../lib/queries';
 import { accountTreeSections, isCardOption, openingParent, paymentLabel, type TreeRow } from './account-tree';
+import { reimbursementLabel } from './reimbursement-form';
 
 export { isCardOption, paymentLabel };
 
@@ -167,6 +168,7 @@ export function PaymentSheet({
   people,
   leadCurrency,
   notRecorded,
+  reimbursement,
 }: {
   /** "Paid with", "Deposit method", "From" or "To", as the mode names it. */
   title: string;
@@ -224,6 +226,17 @@ export function PaymentSheet({
    * owned long ago, a gift, an inheritance — so no balance moves. `chosen` while it is what Paid with says.
    */
   notRecorded?: { chosen: boolean; onPick: () => void };
+  /**
+   * A transfer's From (owner, 30 Nov 2026): the Business and Work workspaces that pay money back, one row each
+   * ("Reimbursement · Business") under a "Reimbursement" group after the accounts. `chosenBookId` is the one From names
+   * now; `scrollTo` opens the sheet with the group in view — the Income list's Reimbursement, with several to choose from.
+   */
+  reimbursement?: {
+    sources: readonly { bookId: string; bookName: string }[];
+    chosenBookId: string | null;
+    onPick: (bookId: string) => void;
+    scrollTo?: boolean;
+  };
 }) {
   /*
    * Every row carries the digits it is known by, shown beside its name and found by search: a card's own, else a bank
@@ -427,6 +440,39 @@ export function PaymentSheet({
     );
   };
 
+  const wantedSource = search.trim().toLowerCase();
+  const sources = (reimbursement?.sources ?? []).filter((source) => !wantedSource || reimbursementLabel(source.bookName).toLowerCase().includes(wantedSource));
+  const reimbursementGroup = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (reimbursement?.scrollTo) reimbursementGroup.current?.scrollIntoView({ block: 'center' });
+    // Once, as the sheet opens: a search or a tab afterwards leaves the list where the thumb put it.
+  }, []);
+  const sourceRow = (source: { bookId: string; bookName: string }) => {
+    const isPicked = reimbursement?.chosenBookId === source.bookId;
+    const label = reimbursementLabel(source.bookName);
+    return (
+      <li key={`reimbursement:${source.bookId}`}>
+        <button
+          type="button"
+          aria-label={label}
+          aria-current={isPicked ? 'true' : undefined}
+          onClick={() => {
+            reimbursement?.onPick(source.bookId);
+            onClose();
+          }}
+          className="ph-focus-inset flex w-full items-center gap-[10px] pl-[10px] text-left active:bg-[var(--ph-fill)]"
+        >
+          {lead(ArrowLeftRight, isPicked)}
+          <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center pr-[13px]">
+            <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">
+              <Marked text={label} typed={search} />
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  };
+
   const others = (people?.people ?? []).filter((person) => !searching || person.name.toLowerCase().includes(search.trim().toLowerCase()));
   const personRow = (person: { personId: string; name: string }) => {
     const isPicked = people?.chosenId === person.personId;
@@ -567,6 +613,13 @@ export function PaymentSheet({
         {/* Under kinds of account, Add account is a group of its own at the foot: inside the last kind it would read
             as adding one of that kind. */}
         {sections.at(-1)?.key !== 'cards' && addRow ? <ul className={cx(LIST, 'mt-3')}>{addRow}</ul> : null}
+        {/* The workspaces that pay money back, under the accounts (owner, 30 Nov 2026): a Reimbursement is a transfer. */}
+        {sources.length > 0 && (tabbed ? tab === 'accounts' || searching : true) ? (
+          <section aria-label="Reimbursement" ref={reimbursementGroup}>
+            <h3 className="px-[14px] pt-[10px] pb-[6px] text-caption tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Reimbursement</h3>
+            <ul className={LIST}>{sources.map(sourceRow)}</ul>
+          </section>
+        ) : null}
         {/* The partner's shared items, after one's own and the way to add one (§7.1): whose they are is the heading. */}
         {sharedSections.map((section) => (
           <section key={`shared:${section.key}`} aria-label={section.title}>
@@ -601,10 +654,10 @@ export function PaymentSheet({
             </li>
           </ul>
         ) : null}
-        {searching && sections.length === 0 && sharedSections.length === 0 && others.length === 0 ? (
+        {searching && sections.length === 0 && sharedSections.length === 0 && others.length === 0 && sources.length === 0 ? (
           <p className="px-4 pt-3 text-center text-footnote leading-[17px] text-[var(--ph-ink-3)]">Nothing here matches “{search.trim()}”.</p>
         ) : null}
-        {!searching && sections.length === 0 && sharedSections.length === 0 ? (
+        {!searching && sections.length === 0 && sharedSections.length === 0 && sources.length === 0 ? (
           <p className="px-4 pt-3 text-center text-footnote leading-[17px] text-[var(--ph-ink-3)]">{tab === 'cards' ? 'No credit cards yet.' : 'No accounts yet.'}</p>
         ) : null}
         {footer ? <p className="px-4 pt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{footer}</p> : null}

@@ -41,7 +41,7 @@ export class ReimbursementError extends Error {
 export interface RecordReimbursementInput {
   /** The workspace that pays back: open, Business or Work, not shared with a household. */
   bookId: string;
-  /** The owner's money account it lands in: in the base currency, one a transfer can name. */
+  /** The owner's money account it lands in, or a credit card it pays: in the base currency. */
   intoAccountId: string;
   /** Positive, in the base currency's minor units. */
   amountMinor: number;
@@ -126,8 +126,11 @@ export async function recordReimbursement(database: Database, ws: WorkspaceConte
       .select({ id: accounts.id, kind: accounts.kind, subtype: accounts.subtype, currency: accounts.currency })
       .from(accounts)
       .where(and(eq(accounts.workspaceId, ws.workspaceId), eq(accounts.id, input.intoAccountId)));
-    if (!into || into.kind !== 'asset' || !MONEY_SUBTYPES.includes(into.subtype)) {
-      throw new ReimbursementError('NOT_MONEY', 'Choose a money account for it to land in.');
+    // Money the owner holds, or a credit card the business pays itself (card › Pay › From › Reimbursement).
+    const money = !!into && into.kind === 'asset' && MONEY_SUBTYPES.includes(into.subtype);
+    const card = !!into && into.kind === 'liability' && into.subtype === 'credit_card';
+    if (!into || !(money || card)) {
+      throw new ReimbursementError('NOT_MONEY', 'Choose a money account or a credit card for it to land in.');
     }
     if (into.currency !== ws.baseCurrency) throw new ReimbursementError('NOT_BASE_CURRENCY', `Choose an account in ${ws.baseCurrency}.`);
     if (input.transactionId) {

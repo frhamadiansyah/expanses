@@ -49,6 +49,14 @@ export function cardPayFrom<T extends Pick<AccountRow, 'id' | 'currency'>>(money
   return money.filter((account) => account.id !== card.id && account.currency === card.currency);
 }
 
+/**
+ * Whether a card's Pay offers From › Reimbursement as well (owner, 30 Nov 2026: the business can pay the card itself):
+ * only for a card in the base currency, the one a workspace pays back in.
+ */
+export function cardPayReimburses(card: Pick<AccountRow, 'currency'> | undefined, baseCurrency: string): boolean {
+  return !!card && card.currency === baseCurrency;
+}
+
 /*
  * A saved card payment, edited (owner, 17 Nov 2026): the Edit screen opens as "Edit payment", in the Pay screen's
  * layout — no tabs, To the card and fixed — and saves through the one edit path every transaction saves through.

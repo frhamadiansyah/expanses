@@ -171,8 +171,8 @@ describe('recordReimbursement', () => {
     const w = await world();
     const usd = (await createAccount(w.database, w.ws, { name: 'Bank Contoh USD', kind: 'asset', subtype: 'bank', currency: 'USD' })).id;
     await expect(record(w, 100_00, { intoAccountId: usd })).rejects.toMatchObject({ code: 'NOT_BASE_CURRENCY' });
-    const card = (await createAccount(w.database, w.ws, { name: 'Card Contoh', kind: 'liability', subtype: 'credit_card', currency: 'IDR' })).id;
-    await expect(record(w, 100_00, { intoAccountId: card })).rejects.toMatchObject({ code: 'NOT_MONEY' });
+    const loan = (await createAccount(w.database, w.ws, { name: 'Loan Contoh', kind: 'liability', subtype: 'loan', currency: 'IDR' })).id;
+    await expect(record(w, 100_00, { intoAccountId: loan })).rejects.toMatchObject({ code: 'NOT_MONEY' });
     const house = (await createAccount(w.database, w.ws, { name: 'House', kind: 'asset', subtype: 'property', currency: 'IDR' })).id;
     await expect(record(w, 100_00, { intoAccountId: house })).rejects.toMatchObject({ code: 'NOT_MONEY' });
     await expect(record(w, 100_00, { bookId: w.personal })).rejects.toMatchObject({ code: 'NOT_A_SOURCE' });
@@ -181,6 +181,21 @@ describe('recordReimbursement', () => {
     await w.database.db.run(sql`INSERT INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${w.office}, 'relay-1', 1, 'member-1', 'active', '2026-10-01T00:00:00Z')`);
     await expect(record(w, 100_00)).rejects.toMatchObject({ code: 'SHARED' });
     expect(await reimbursementAccounts(w)).toEqual([]);
+  });
+
+  it('pays a credit card directly (card › Pay › From › Reimbursement): the card owes less, nothing else moves', async () => {
+    const w = await world();
+    const card = (await createAccount(w.database, w.ws, { name: 'Card Contoh', kind: 'liability', subtype: 'credit_card', currency: 'IDR' })).id;
+    const before = await netWorthAt(w.database, w.ws, '2026-11-30', {});
+    const id = await record(w, 450_000_00, { intoAccountId: card });
+    expect(await linesOf(w, id)).toEqual([
+      ['equity', reimbursementKey(w.office), -450_000_00, 'IDR'],
+      ['liability', null, 450_000_00, 'IDR'],
+    ]);
+    expect((await nativeBalances(w.database, w.ws))[card]).toBe(450_000_00);
+    const after = await netWorthAt(w.database, w.ws, '2026-11-30', {});
+    expect(after.netWorthMinor! - before.netWorthMinor!).toBe(450_000_00);
+    expect(after.assetsMinor).toBe(before.assetsMinor);
   });
 
   it('is refused while a linked device is on an older build', async () => {

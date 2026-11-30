@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
+import { addReimbursement } from './reimburse';
 import { workspaceLine } from './workspace-page';
 
 /*
@@ -15,7 +16,7 @@ import { workspaceLine } from './workspace-page';
  * Invented month: Sales 4.000.000, Goods bought (Product cost) 2.000.000, Income tax 25.000. Gross and Operating profit
  * 2.000.000 (50%), Tax 25.000, Net profit 1.975.000 (49%). Work: a taxi of 800.000, 600.000 paid back.
  *
- * The Work workspace is made on New workspace; the reimbursement through the e2e build's hook until its own screen.
+ * The Work workspace is made on New workspace; the reimbursement on the Add screen, Income › Reimbursement.
  */
 
 const SHOTS = process.env.E2E_SHOTS ?? process.env.TASK6_SHOTS;
@@ -140,7 +141,7 @@ test('by thumb: a Business Overview is the business chart with its margins; a Wo
   await addTransaction(page, { description: 'Taxi to the client', paidWith: 'Bank Satu', category: 'Taxi & ride-hailing', amount: '500000' });
   // An earlier month's claim is on the same list: the card is over all months, and there is no month to pick.
   await addTransaction(page, { description: 'Hotel in Medan', paidWith: 'Bank Satu', category: 'Lodging', amount: '300000', date: '2026-09-14' });
-  await page.evaluate(() => window.__workspaceInject!.reimburse({ workspace: 'Kantor', into: 'Bank Satu', amountMinor: 600_000 }));
+  await addReimbursement(page, { workspace: 'Kantor', into: 'Bank Satu', amount: '600000' });
   await page.goto('/transactions');
   await dismissBanners(page);
 
@@ -195,7 +196,7 @@ test('by thumb: a month with a loss reads Spent, a red Loss, and the losses unde
   await spend('Boxes', 'Packaging', '90000', '2026-10-07');
   await spend('Ojek', 'Local transport', '30000', '2026-10-08');
   await spend('Monthly tax', 'Income tax', '7500', '2026-10-09');
-  await page.evaluate(() => window.__workspaceInject!.reimburse({ workspace: 'Toko', into: 'Bank Satu', amountMinor: 200_000, date: '2026-10-15' }));
+  await addReimbursement(page, { workspace: 'Toko', into: 'Bank Satu', amount: '200000', date: '2026-10-15' });
   await page.goto('/transactions?month=2026-10');
   await dismissBanners(page);
 

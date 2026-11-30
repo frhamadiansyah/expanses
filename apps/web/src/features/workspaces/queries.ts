@@ -1,5 +1,5 @@
 import { isoDate, monthOf, monthRange, type MonthStartDay } from '@expanses/core';
-import { bookMoneyFor, bookNamesByCategory, bookNamesOf, listArchivedBooks, listBooks, spentThisMonthByBook } from '@expanses/db';
+import { bookMoneyFor, bookNamesByCategory, bookNamesOf, listArchivedBooks, listBooks, reimbursementSources, spentThisMonthByBook } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 
@@ -7,6 +7,15 @@ import { useApp } from '../../app/context';
 export function useBooks() {
   const { database, ws } = useApp();
   return useQuery({ queryKey: ['books', ws.workspaceId], queryFn: () => listBooks(database, ws) });
+}
+
+/**
+ * The Business and Work workspaces that pay money back (reimbursement, 0.5.16): open, not shared with a household, in
+ * the switcher's order. A transfer's From offers each as "Reimbursement · <name>"; Income offers the Reimbursement row.
+ */
+export function useReimbursementSources() {
+  const { database, ws } = useApp();
+  return useQuery({ queryKey: ['reimbursement-sources', ws.workspaceId], queryFn: () => reimbursementSources(database, ws) });
 }
 
 /** The workspaces that have been archived, most recent first: the ones Settings can bring back. */

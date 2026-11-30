@@ -4,7 +4,6 @@ import { RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { watchCaptures } from '../capture/drain';
 import { installCaptureTestHook } from '../capture/test-hook';
-import { installWorkspaceTestHook } from '../features/workspaces/test-hook';
 import type { AppDb } from '../db/bootstrap';
 import { backgroundCopyFor, watchLeaving } from '../db/background-copy';
 import { scheduleDailyCopy } from '../db/snapshots';
@@ -141,7 +140,6 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
   // E2E builds only: a journey's way to hand the queue the captures a phone would have drained. A no-op otherwise.
   useEffect(() => {
     installCaptureTestHook({ database: app.database, ws: app.ws, onCaptured: () => void queryClient.invalidateQueries() });
-    installWorkspaceTestHook({ database: app.database, ws: app.ws, onChanged: () => void queryClient.invalidateQueries() });
   }, [app, queryClient]);
   const value = useMemo<AppState>(
     () => ({

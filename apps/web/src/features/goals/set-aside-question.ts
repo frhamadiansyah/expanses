@@ -83,6 +83,9 @@ export function doorOfForm(draft: FormDraft, post: FormPost, accounts: readonly 
   switch (post.kind) {
     case 'trade':
       return tradeDoor(post.input);
+    // Money a workspace paid back lands in an account; nothing leaves one, so there is no question to ask.
+    case 'reimbursement':
+      return null;
     case 'split':
       return spendingDoor(post.input.moneyAccountId, post.input.totalMinor);
     case 'transfer-goal':

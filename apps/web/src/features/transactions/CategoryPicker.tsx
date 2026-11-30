@@ -228,6 +228,7 @@ export function CategoryPicker({
   onNone,
   noneChosen = !value,
   cardCashback = false,
+  reimbursement,
 }: {
   /** The tab the form is on, which is the kind the sheet opens showing. */
   kind: 'expense' | 'income';
@@ -276,6 +277,11 @@ export function CategoryPicker({
    * (`cardCashbackOffered`). Picking it picks the stand-in (`CARD_CASHBACK_CHOICE`); Save makes the book's own.
    */
   cardCashback?: boolean;
+  /**
+   * Money a Business or Work workspace pays back (owner, 30 Nov 2026): one Reimbursement row, first on the Income list,
+   * only when some workspace pays back. It is no category: picking it turns the form into that transfer (`onPick`).
+   */
+  reimbursement?: { onPick: () => void };
 }) {
   const accounts = useAccounts().data ?? [];
   const membership = useCategorySetMembership().data ?? {};
@@ -308,6 +314,8 @@ export function CategoryPicker({
   };
   // Cashback & rewards, first in the spending list when the money goes back into a credit card; found by its name too.
   const cashbackShown = cardCashback && showing === 'expense' && CARD_CASHBACK.name.toLowerCase().includes(search.trim().toLowerCase());
+  // Reimbursement, first in the income list when a workspace pays back; found by its name too.
+  const reimbursementShown = !!reimbursement && showing === 'income' && 'reimbursement'.includes(search.trim().toLowerCase());
   // New category is a step this sheet moves to, not a sheet stacked on it.
   const newCategory = useNewCategoryForm({ kind: showing, parents, onCreated: (categoryId) => choose(categoryId) });
 
@@ -426,10 +434,26 @@ export function CategoryPicker({
           </div>
         )}
 
+        {reimbursementShown && (
+          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)]">
+            <PickerRow
+              testId="category-reimbursement"
+              icon={<CategoryIcon categoryId={null} accounts={accounts} transfer size="row" />}
+              name="Reimbursement"
+              chosen={false}
+              separator={false}
+              onClick={() => {
+                onClose();
+                reimbursement!.onPick();
+              }}
+            />
+          </div>
+        )}
+
         {groups.map((group) => (
           <CategoryCard key={group.root.id} group={group} accounts={accounts} value={value} onPick={choose} />
         ))}
-        {groups.length === 0 && !cashbackShown && (
+        {groups.length === 0 && !cashbackShown && !reimbursementShown && (
           <p className="px-1 py-3 text-subheadline text-[var(--ph-ink-3)]">
             {search.trim()
               ? 'Nothing here by that name.'

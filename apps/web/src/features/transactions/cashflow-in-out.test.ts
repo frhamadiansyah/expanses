@@ -144,6 +144,18 @@ describe('countsInOrOut: the one rule', () => {
     expect(countsInOrOut(row(reimbursed))).toBe(false);
   });
 
+  it('lists a reimbursement in the Business or Work workspace that paid it back: a transfer named Reimbursement, in no total', () => {
+    const rows = buildRows([groceries, reimbursed], [], accounts, cards);
+    expect(rows[1]).toMatchObject({ type: 'transfer', transferName: 'Reimbursement', reimbursement: true, spentMinor: 0, earnedMinor: 0 });
+    const listed = filterRows(rows, { ...EMPTY_FILTERS, reimbursements: true }, accounts, true);
+    expect(names(listed)).toEqual([groceries.description, reimbursed.description]);
+    expect(totals(listed)).toMatchObject({ spentMinor: totals([rows[0]!]).spentMinor, incomeMinor: 0 });
+    expect(dayTotal(listed)).toBe(dayTotal([rows[0]!]));
+    // Spending or Income alone never lists it; nor does a workspace that does not ask.
+    expect(names(filterRows(rows, { ...EMPTY_FILTERS, reimbursements: true, type: 'expense' }, accounts, true))).toEqual([groceries.description]);
+    expect(names(cashflow(rows))).toEqual([groceries.description]);
+  });
+
   it('leaves out a joint or partner transfer, and the partner’s redacted transfer row', () => {
     for (const t of [toJoint, toPartner]) expect(countsInOrOut(row(t))).toBe(false);
     expect(countsInOrOut(redacted)).toBe(false);
