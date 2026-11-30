@@ -38,8 +38,8 @@ function FigureLine({
       {ofMinor !== null && ofMinor !== owedMinor && <span className="font-normal text-[var(--ph-ink-3)]"> of {money(ofMinor)}</span>}
     </>
   );
-  const name = <span className={cx('text-[15px] leading-[20px]', strong ? 'font-semibold text-[var(--ph-ink)]' : 'text-[var(--ph-ink)]')}>{label}</span>;
-  const value = cx('tabular text-right text-[15px] leading-[20px] whitespace-nowrap', strong && 'font-semibold', faint ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]');
+  const name = <span className={cx('text-subheadline leading-[20px]', strong ? 'font-semibold text-[var(--ph-ink)]' : 'text-[var(--ph-ink)]')}>{label}</span>;
+  const value = cx('tabular text-right text-subheadline leading-[20px] whitespace-nowrap', strong && 'font-semibold', faint ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]');
   return (
     <Line position={position} testId={testId} className="flex items-baseline justify-between gap-3">
       {onOpen ? (
@@ -121,7 +121,7 @@ export function StatementBand({
         )}
         {t.wholeMinor === 0 && (
           <Line>
-            <span className="text-[15px] leading-[20px] text-[var(--ph-ink-3)]">Nothing billed on this statement.</span>
+            <span className="text-subheadline leading-[20px] text-[var(--ph-ink-3)]">Nothing billed on this statement.</span>
           </Line>
         )}
         {/* Nothing billed, yet payments went onto the card in its dates (paying ahead): they still open from here. */}

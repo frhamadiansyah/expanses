@@ -94,7 +94,7 @@ export function NoteRow({
           onFocus={onFocus}
           onBlur={onBlur}
           placeholder={NOTE_LABEL}
-          className="ph-focus-inset min-w-0 flex-1 bg-transparent py-1 text-[17px] leading-[22px] md:text-[15px] md:leading-5 text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
+          className="ph-focus-inset min-w-0 flex-1 bg-transparent py-1 text-body leading-[22px] md:text-subheadline md:leading-5 text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
         />
         {/* The amount row's own ×: the whole note gone in one tap, and the cursor left in the empty field. */}
         {value !== '' && !disabled && (
@@ -146,12 +146,12 @@ export function DateRow({ on, onChange, max, disabled = false, label = 'Date' }:
           <CalendarDays size={15} />
         </RowGlyph>
       </RowLead>
-      {label !== 'Date' && <span className="shrink-0 text-[13px] leading-4 text-[var(--ph-ink-3)]">{label}</span>}
+      {label !== 'Date' && <span className="shrink-0 text-footnote leading-4 text-[var(--ph-ink-3)]">{label}</span>}
       <span className={cx(ROW_BODY, 'gap-[6px]')}>
         <button type="button" aria-label="A day earlier" disabled={disabled} onClick={() => onChange(stepDay(on, -1))} className={stepButton} style={TAP_REACH}>
           <ChevronLeft size={16} aria-hidden />
         </button>
-        <span className="relative flex h-7 min-w-0 flex-1 items-center justify-center rounded-lg bg-[var(--ph-fill)] text-[13px] font-medium text-[var(--ph-ink)]">
+        <span className="relative flex h-7 min-w-0 flex-1 items-center justify-center rounded-lg bg-[var(--ph-fill)] text-footnote font-medium text-[var(--ph-ink)]">
           <span aria-hidden className="truncate">
             {dayLabel(on)}
           </span>

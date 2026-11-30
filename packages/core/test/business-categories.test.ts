@@ -1,20 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { BUSINESS_CATEGORIES, DEFAULT_CATEGORY_KEYS } from '../src/index';
+import { BUSINESS_GROUPS, businessGroupsFor, DEFAULT_CATEGORY_KEYS, defaultCountsAs } from '../src/index';
 
-describe('BUSINESS_CATEGORIES', () => {
-  it('has unique keys and unique names within a kind, none clashing with a default key', () => {
-    const keys = BUSINESS_CATEGORIES.map((c) => c.key);
+const NAME_RULE = /^\S+( & \S+)?( \S+)?$/;
+
+describe('BUSINESS_GROUPS', () => {
+  const all = BUSINESS_GROUPS.flatMap((g) => [g, ...g.children]);
+
+  it('has unique keys, none clashing with a default key', () => {
+    const keys = all.map((c) => c.key);
     expect(new Set(keys).size).toBe(keys.length);
-    for (const kind of ['income', 'expense'] as const) {
-      const names = BUSINESS_CATEGORIES.filter((c) => c.kind === kind).map((c) => c.name.toLowerCase());
-      expect(new Set(names).size).toBe(names.length);
-    }
     expect(keys.filter((key) => DEFAULT_CATEGORY_KEYS.has(key))).toEqual([]);
   });
 
-  it('holds four income and fourteen expense categories, income keys under income.', () => {
-    expect(BUSINESS_CATEGORIES.filter((c) => c.kind === 'income')).toHaveLength(4);
-    expect(BUSINESS_CATEGORIES.filter((c) => c.kind === 'expense')).toHaveLength(14);
-    for (const c of BUSINESS_CATEGORIES) expect(c.key.startsWith(c.kind === 'income' ? 'income.' : 'biz.')).toBe(true);
+  it('keeps names short and keys under biz. / income.', () => {
+    for (const c of all) expect(c.name, c.name).toMatch(NAME_RULE);
+    for (const g of BUSINESS_GROUPS) expect(g.key.startsWith(g.kind === 'income' ? 'income.biz_' : 'biz.')).toBe(true);
+  });
+
+  it('offers the right groups per kind', () => {
+    const keys = (kind: 'products' | 'services' | 'both') => businessGroupsFor(kind).map((g) => g.key);
+    for (const k of ['biz.product_cost', 'biz.selling_delivery', 'biz.client_purchases']) {
+      expect(keys('services')).not.toContain(k);
+      expect(keys('products')).toContain(k);
+    }
+    expect(keys('products')).not.toContain('biz.service_cost');
+    expect(keys('services')).toContain('biz.service_cost');
+    expect(keys('both')).toHaveLength(BUSINESS_GROUPS.length);
+  });
+
+  it('knows each category\'s default Counts as', () => {
+    expect(defaultCountsAs('biz.client_purchases.cancelled_orders')).toBe('opex');
+    expect(defaultCountsAs('biz.client_purchases.client_items')).toBe('pass_through');
+    expect(defaultCountsAs('biz.taxes.income_tax')).toBe('tax');
+    expect(defaultCountsAs('biz.product_cost')).toBe('cogs');
+    expect(defaultCountsAs('income.biz_client_payments')).toBe('pass_through');
+    expect(defaultCountsAs('income.biz_sales')).toBeNull();
+    expect(defaultCountsAs('nope')).toBeNull();
+    expect(defaultCountsAs(null)).toBeNull();
   });
 });

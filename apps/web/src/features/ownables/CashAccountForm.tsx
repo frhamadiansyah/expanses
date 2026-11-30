@@ -77,7 +77,7 @@ export function BankNameRow({
         <span className="flex min-w-0 max-w-[55%] shrink items-center gap-[6px]">
           {/* As wide as its text, so the › sits right after the bank: an unseen copy of the text sets the width. */}
           <span className="inline-grid min-w-0">
-            <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre text-[17px] leading-[22px] md:text-[15px]">
+            <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre text-body leading-[22px] md:text-subheadline">
               {bank || 'Bank'}
             </span>
             <input
@@ -95,10 +95,10 @@ export function BankNameRow({
               autoComplete="off"
               autoCapitalize="words"
               placeholder="Bank"
-              className="ph-focus col-start-1 row-start-1 w-full min-w-0 rounded bg-transparent text-[17px] leading-[22px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink)] md:text-[15px]"
+              className="ph-focus col-start-1 row-start-1 w-full min-w-0 rounded bg-transparent text-body leading-[22px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink)] md:text-subheadline"
             />
           </span>
-          <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+          <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
             {'›'}
           </span>
           {info && <InfoToggle label="Bank and name" explained={explained} onToggle={() => setExplained((was) => !was)} />}
@@ -109,10 +109,10 @@ export function BankNameRow({
           onChange={(e) => onName(e.target.value)}
           placeholder={namePlaceholder}
           required
-          className="ph-focus min-w-0 flex-1 rounded bg-transparent text-right text-[17px] leading-[22px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-[15px]"
+          className="ph-focus min-w-0 flex-1 rounded bg-transparent text-right text-body leading-[22px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-subheadline"
         />
       </div>
-      {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {info && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
       <KeyboardStrip
         label="Banks"
         cells={offered.map((choice) => ({
@@ -196,7 +196,7 @@ export function SuggestRow({
 }
 
 /** A row's label at the size and ink `TextRow` draws its own in, so a row drawn here lines up with the kit's. */
-const ROW_LABEL = 'shrink-0 text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]';
+const ROW_LABEL = 'shrink-0 text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]';
 
 /** An amount field as wide as what is in it (never narrower than its placeholder), so a rate beside it sits close. */
 function amountWidth(value: string): string {
@@ -216,7 +216,7 @@ function RateField({ label, value, onChange }: { label: string; value: string; o
         onChange={(e) => onChange(e.target.value)}
         inputMode="decimal"
         placeholder="Rate"
-        className="ph-focus min-w-[56px] flex-1 rounded bg-transparent text-right text-[17px] leading-[22px] text-[var(--ph-ink-2)] tabular placeholder:text-[var(--ph-ink-3)] md:text-[15px]"
+        className="ph-focus min-w-[56px] flex-1 rounded bg-transparent text-right text-body leading-[22px] text-[var(--ph-ink-2)] tabular placeholder:text-[var(--ph-ink-3)] md:text-subheadline"
       />
       <span aria-hidden className="h-[24px] w-[0.5px] shrink-0 bg-[var(--ph-hair)]" />
     </>
@@ -290,7 +290,7 @@ export function MoneyRow({
            */}
           <span className="flex shrink-0 items-center gap-[0.25em]">
             {balance.trim() !== '' && (
-              <button type="button" aria-label={`${currencyLabel}: ${currency}`} onClick={() => setPicking(true)} className="ph-focus rounded text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">
+              <button type="button" aria-label={`${currencyLabel}: ${currency}`} onClick={() => setPicking(true)} className="ph-focus rounded text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">
                 {CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency}
               </button>
             )}
@@ -299,7 +299,7 @@ export function MoneyRow({
              * a width in `ch` runs wider than a figure grouped with dots, and the gap opened between symbol and figure.
              */}
             <span className="inline-grid min-w-0">
-              <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre text-[17px] leading-[22px] tabular md:text-[15px] md:leading-[20px]">
+              <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre text-body leading-[22px] tabular md:text-subheadline md:leading-[20px]">
                 {balance || 'Amount'}
               </span>
               <input
@@ -311,7 +311,7 @@ export function MoneyRow({
                 placeholder="Amount"
                 // One character wide on its own, so the unseen copy alone decides the width (an input is 20 by default).
                 size={1}
-                className="ph-focus col-start-1 row-start-1 w-full min-w-0 rounded bg-transparent text-right text-[17px] leading-[22px] text-[var(--ph-ink)] tabular placeholder:text-[var(--ph-ink-3)] md:text-[15px] md:leading-[20px]"
+                className="ph-focus col-start-1 row-start-1 w-full min-w-0 rounded bg-transparent text-right text-body leading-[22px] text-[var(--ph-ink)] tabular placeholder:text-[var(--ph-ink-3)] md:text-subheadline md:leading-[20px]"
               />
             </span>
           </span>
@@ -333,12 +333,12 @@ export function MoneyRow({
                 onChange={(e) => onRate(e.target.value)}
                 inputMode="decimal"
                 placeholder={`${base} per 1 ${currency}`}
-                className="ph-focus min-w-0 flex-1 rounded bg-transparent text-right text-[17px] leading-[22px] text-[var(--ph-ink)] tabular placeholder:text-[var(--ph-ink-3)] md:text-[15px] md:leading-[20px]"
+                className="ph-focus min-w-0 flex-1 rounded bg-transparent text-right text-body leading-[22px] text-[var(--ph-ink)] tabular placeholder:text-[var(--ph-ink-3)] md:text-subheadline md:leading-[20px]"
               />
             </div>
           </div>
         )}
-        {hint && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
+        {hint && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
       </div>
     );
   }
@@ -346,12 +346,12 @@ export function MoneyRow({
     <div className="relative">
       {position?.separator && hairline}
       <div className="flex items-center gap-3" style={{ minHeight: TAP, padding: `0 ${ROW_PAD_X}px` }}>
-        <span className="flex shrink-0 items-center gap-[6px] text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px]">
+        <span className="flex shrink-0 items-center gap-[6px] text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline">
           <span aria-hidden>{currencyFlag(currency)}</span>
           <button type="button" aria-label={`${currencyLabel}: ${currency}`} onClick={() => setPicking(true)} className="ph-focus rounded font-medium tracking-[0.5px] text-[var(--ph-ink)]">
             {currency}
           </button>
-          <span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)]">
+          <span aria-hidden className="text-body leading-none text-[var(--ph-chevron)]">
             {'›'}
           </span>
         </span>
@@ -364,11 +364,11 @@ export function MoneyRow({
           inputMode="decimal"
           placeholder="Amount"
           style={{ width: amountWidth(balance) }}
-          className="ph-focus min-w-0 shrink-0 rounded bg-transparent text-right text-[17px] leading-[22px] text-[var(--ph-ink)] tabular placeholder:text-[var(--ph-ink-3)] md:text-[15px]"
+          className="ph-focus min-w-0 shrink-0 rounded bg-transparent text-right text-body leading-[22px] text-[var(--ph-ink)] tabular placeholder:text-[var(--ph-ink-3)] md:text-subheadline"
         />
       </div>
       {picking && <CurrencySheet value={currency} accountCurrency={currency} baseCurrency={base} onPick={onCurrency} onClose={() => setPicking(false)} />}
-      {hint && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
+      {hint && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
     </div>
   );
 }

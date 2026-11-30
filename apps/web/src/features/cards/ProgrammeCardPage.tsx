@@ -23,8 +23,8 @@ function Tag({ posted }: { posted: boolean }) {
     <span
       className={
         posted
-          ? 'rounded-full bg-[var(--ph-info-panel)] px-[8px] py-[2px] text-[12px] leading-[16px] font-semibold text-[var(--ph-info-ink)]'
-          : 'rounded-full bg-[var(--ph-warn-panel)] px-[8px] py-[2px] text-[12px] leading-[16px] font-semibold text-[var(--ph-warn-ink)]'
+          ? 'rounded-full bg-[var(--ph-info-panel)] px-[8px] py-[2px] text-footnote leading-[16px] font-semibold text-[var(--ph-info-ink)]'
+          : 'rounded-full bg-[var(--ph-warn-panel)] px-[8px] py-[2px] text-footnote leading-[16px] font-semibold text-[var(--ph-warn-ink)]'
       }
     >
       {posted ? 'Posted' : 'Estimated'}
@@ -78,7 +78,7 @@ export function ProgrammeCardPage() {
     },
   });
   if (data.isSuccess && data.data === null) return <Empty>Card not found.</Empty>;
-  if (!data.data) return <p className="text-sm text-slate-500">Working out statements…</p>;
+  if (!data.data) return <p className="text-subheadline text-slate-500">Working out statements…</p>;
   const { programme, earner, months, firstPurchaseOn, adjusts } = data.data;
   const groups = yearGroups(months, extra);
   const more = hasEarlierYears(months, extra);

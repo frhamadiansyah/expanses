@@ -17,7 +17,7 @@ import { accountLetters, fundBarParts } from './fund-words';
 export function AccountLetters({ name }: { name: string }) {
   return (
     <RowIcon size={28}>
-      <span aria-hidden className="text-[10.5px] leading-none font-semibold tracking-[-0.01em]">
+      <span aria-hidden className="text-smallest leading-none font-semibold tracking-[-0.01em]">
         {accountLetters(name)}
       </span>
     </RowIcon>
@@ -102,12 +102,23 @@ export function FundPickerSheet({
 }
 
 /** A fund's bar: green what is saved and held, red beside it what the account is missing, grey the rest. */
-export function FundBar({ coveredMinor, shortMinor, targetMinor }: { coveredMinor: number; shortMinor: number; targetMinor: number }) {
+export function FundBar({
+  coveredMinor,
+  shortMinor,
+  targetMinor,
+  colour = 'var(--mean-good)',
+}: {
+  coveredMinor: number;
+  shortMinor: number;
+  targetMinor: number;
+  /** What is held: green for a fund, the goal colour for a goal. */
+  colour?: string;
+}) {
   const { saved, missing } = fundBarParts(coveredMinor, shortMinor, targetMinor);
   return (
     <span aria-hidden className="mt-[4px] flex h-[4px] w-full overflow-hidden rounded-full bg-[var(--ph-track)]" data-testid="fund-bar">
-      <span className="block h-full" style={{ width: `${saved * 100}%`, background: 'var(--ph-up)' }} data-testid="fund-bar-saved" />
-      {missing > 0 && <span className="block h-full" style={{ width: `${missing * 100}%`, background: 'var(--ph-alarm)' }} data-testid="fund-bar-missing" />}
+      <span className="block h-full" style={{ width: `${saved * 100}%`, background: colour }} data-testid="fund-bar-saved" />
+      {missing > 0 && <span className="block h-full" style={{ width: `${missing * 100}%`, background: 'var(--mean-bad)' }} data-testid="fund-bar-missing" />}
     </span>
   );
 }
@@ -143,7 +154,7 @@ export function FundProgressRow({
         <span className="block">
           <FundBar coveredMinor={coveredMinor} shortMinor={shortMinor} targetMinor={targetMinor} />
           {/* Wraps rather than cuts off (the row's subtitle truncates): the month it is paid in is the line's point. */}
-          <span className="tabular mt-[3px] block text-[12px] leading-[16px] whitespace-normal text-[var(--ph-ink-3)]" data-testid="fund-words">
+          <span className="tabular mt-[3px] block text-footnote leading-[16px] whitespace-normal text-[var(--ph-ink-3)]" data-testid="fund-words">
             {words}
           </span>
         </span>

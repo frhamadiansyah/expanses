@@ -16,7 +16,7 @@ export function Figure({ caption, minor, note }: { caption: string; minor: numbe
   const { ws } = useApp();
   return (
     <div>
-      <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{caption}</p>
+      <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{caption}</p>
       <p className="tabular text-[22px] leading-[28px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]">
         <Money minor={minor} currency={ws.baseCurrency} />
       </p>
@@ -28,7 +28,7 @@ export function Figure({ caption, minor, note }: { caption: string; minor: numbe
 /** Nothing to answer yet: the line the page keeps where the panel will be. */
 export function Waiting({ problem }: { problem?: string | null }) {
   return (
-    <p className="mb-[18px] px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+    <p className="mb-[18px] px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
       {problem ? refusal(problem) : 'Fill the figures in and the answer appears here.'}
     </p>
   );
@@ -55,7 +55,7 @@ export function Answer({
         <Figure
           caption="Save each month"
           minor={answer.monthlyMinor}
-          note={answer.covered ? <p className="text-[12.5px] leading-[16px] text-[var(--ph-up)]">What is held already covers it.</p> : undefined}
+          note={answer.covered ? <p className="text-footnote leading-[16px] text-[var(--ph-up-tone)]">What is held already covers it.</p> : undefined}
         />
       </div>
     </Panel>

@@ -29,7 +29,7 @@ export function WorkspaceBadge({ book, corner = false }: { book: { name: string;
       data-letter={letter}
       title={book.name}
       className={cx(
-        'inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] leading-none font-bold before:content-[attr(data-letter)]',
+        'inline-flex h-[18px] w-[18px] items-center justify-center rounded-full text-smallest leading-none font-bold before:content-[attr(data-letter)]',
         corner ? 'absolute -right-1 -bottom-1 ring-2 ring-[var(--ph-surface)]' : 'ml-1.5 shrink-0 align-[1px]',
         TINT[book.kind] ?? TINT.shared,
       )}
@@ -48,7 +48,7 @@ export function WorkspaceDot({ book, size = 22 }: { book: { name: string; kind: 
     <span
       aria-hidden
       className={cx('flex shrink-0 items-center justify-center rounded-full font-semibold uppercase', TINT[book?.kind ?? ''] ?? TINT.shared)}
-      style={{ width: size, height: size, fontSize: size >= 30 ? 15 : size >= 26 ? 13 : 11 }}
+      style={{ width: size, height: size, fontSize: size >= 30 ? 15 : size >= 26 ? 12.5 : 11 }}
     >
       {book?.name.trim().charAt(0) ?? '·'}
     </span>

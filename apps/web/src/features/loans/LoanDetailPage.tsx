@@ -597,9 +597,9 @@ function RepaidBar({ percent, end }: { percent: number; end: string }) {
         className="w-full overflow-hidden rounded-full bg-[var(--ph-track)]"
         style={{ height: 6 }}
       >
-        <div className="h-full rounded-full bg-[var(--ph-up)]" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-full bg-[var(--ph-up-tone)]" style={{ width: `${percent}%` }} />
       </div>
-      <div className="flex justify-between text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+      <div className="flex justify-between text-footnote leading-[18px] text-[var(--ph-ink-3)]">
         <span data-testid="loan-repaid">{percent}% repaid</span>
         <span data-testid="loan-end">{end}</span>
       </div>
@@ -745,11 +745,11 @@ export function LoanDetailPage() {
         <>
           <Panel className="space-y-3" testId="loan-card">
             <div>
-              <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Still owed</p>
+              <p className="text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Still owed</p>
               <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="card-figure">
                 {formatMinor(balanceMinor, currency)}
               </p>
-              <p className="mt-[2px] text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="loan-line">
+              <p className="mt-[2px] text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="loan-line">
                 {[terms.lenderName, kindKnown ? `${rateTextPer(rateBps, ratePer)} ${current?.kind === 'floating' ? 'floating' : 'fixed'}` : null, kindLabel].filter(Boolean).join(' · ')}
                 {kindKnown && effective !== null && ` · ${effectiveRateText(effective)}`}
               </p>

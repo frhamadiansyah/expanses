@@ -127,10 +127,10 @@ function DraftFace({
         {eventName && <RowEventBadge name={eventName} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">
+        <span className="block truncate text-subheadline font-medium">
           {transfer ? 'Transfer' : category ? category.name : warn('Choose category')}
         </span>
-        <span className="block truncate text-xs text-slate-500">
+        <span className="block truncate text-footnote text-slate-500">
           {view.type && <CaptureTypeMark type={view.type} />}
           {draft.description}
           {' · '}
@@ -151,9 +151,9 @@ function DraftFace({
       </span>
       <span
         className={cx(
-          'tabular shrink-0 text-sm font-semibold whitespace-nowrap',
-          draft.kind === 'expense' && 'text-red-700',
-          draft.kind === 'income' && 'text-emerald-700',
+          'tabular shrink-0 text-subheadline font-semibold whitespace-nowrap',
+          draft.kind === 'expense' && 'text-[var(--ph-alarm-tone)]',
+          draft.kind === 'income' && 'text-[var(--ph-up-tone)]',
         )}
       >
         {formatMinor(Math.abs(draft.amountMinor), draft.currency)}

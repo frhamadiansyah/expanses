@@ -56,7 +56,7 @@ function Right({ line, busy, onUndo }: { line: ActivityLine; busy: boolean; onUn
     );
   }
   const words = stateWords(line.state);
-  return words ? <span className="shrink-0 text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{words}</span> : null;
+  return words ? <span className="shrink-0 text-footnote leading-[16px] text-[var(--ph-ink-3)]">{words}</span> : null;
 }
 
 /**
@@ -75,8 +75,8 @@ function ActivityRow({ line, busy, onUndo, position }: GroupChild & { line: Acti
       >
         <RowIcon>{iconFor(line.kind)}</RowIcon>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[17px] leading-[22px] font-medium text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">{line.title}</span>
-          <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{[line.subtitle, timeOf(line.at)].filter(Boolean).join(' · ')}</span>
+          <span className="block truncate text-body leading-[22px] font-medium text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">{line.title}</span>
+          <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{[line.subtitle, timeOf(line.at)].filter(Boolean).join(' · ')}</span>
         </span>
       </Link>
       <span className="flex shrink-0 items-center" style={{ padding: `0 ${ROW_PAD_X}px 0 8px` }}>

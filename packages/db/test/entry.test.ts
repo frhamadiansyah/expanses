@@ -197,6 +197,57 @@ describe('guessing by the first word, only when it agrees', () => {
   });
 });
 
+describe('the card a note was paid with decides first', () => {
+  /*
+   * A bank's message names a ride and a meal alike ("ACMERIDE* <code>"): the card that paid is what tells them apart.
+   * Rides on card A long ago, meals on card B lately.
+   */
+  async function rides() {
+    const t = await workspace();
+    const cardA = (await createAccount(t.database, t.ws, { name: 'Card A', kind: 'liability', subtype: 'credit_card', currency: 'IDR' })).id;
+    const cardB = (await createAccount(t.database, t.ws, { name: 'Card B', kind: 'liability', subtype: 'credit_card', currency: 'IDR' })).id;
+    const cardC = (await createAccount(t.database, t.ws, { name: 'Card C', kind: 'liability', subtype: 'credit_card', currency: 'IDR' })).id;
+    const spend = (paid: string, occurredOn: string, description: string, categoryKey: string) =>
+      postTransaction(t.database, t.ws, {
+        occurredOn,
+        description,
+        lines: expenseLines({ categoryAccountId: t.key(categoryKey), paymentAccountId: paid, amountMinor: 37_000, currency: 'IDR' }),
+      });
+    await spend(cardA, '2026-08-03', 'ACMERIDE* A-7QWE', 'transportation.ride_hailing');
+    await spend(cardB, '2026-09-04', 'ACMERIDE* B-2KQ9', 'food_beverage.takeaways');
+    await spend(cardB, '2026-09-18', 'ACMERIDE* C-5ZXC', 'food_beverage.takeaways');
+    return { ...t, cardA, cardB, cardC };
+  }
+
+  it('takes the newest of the same note on the same card, however old', async () => {
+    const t = await rides();
+    expect(await guessCategoryFromHistory(t.database, t.ws, 'ACMERIDE* D-9MNB', 'expense', t.cardA)).toBe(t.key('transportation.ride_hailing'));
+    expect(await guessCategoryFromHistory(t.database, t.ws, 'ACMERIDE* D-9MNB', 'expense', t.cardB)).toBe(t.key('food_beverage.takeaways'));
+  });
+
+  it('falls back to the note alone on a card that never paid it, or with no card named', async () => {
+    const t = await rides();
+    expect(await guessCategoryFromHistory(t.database, t.ws, 'ACMERIDE* D-9MNB', 'expense', t.cardC)).toBe(t.key('food_beverage.takeaways'));
+    expect(await guessCategoryFromHistory(t.database, t.ws, 'ACMERIDE* D-9MNB')).toBe(t.key('food_beverage.takeaways'));
+    expect(await guessCategoryFromHistory(t.database, t.ws, 'ACMERIDE* D-9MNB', 'expense', null)).toBe(t.key('food_beverage.takeaways'));
+  });
+
+  it('counts only a purchase filed under one category on that card', async () => {
+    const t = await rides();
+    // Card C's own ACMERIDE was split, which says nothing about either part: the note alone decides.
+    await postTransaction(t.database, t.ws, {
+      occurredOn: '2026-09-20',
+      description: 'ACMERIDE* E-3RTY',
+      lines: [
+        { accountId: t.key('transportation.ride_hailing'), amountMinor: 20_000, currency: 'IDR' },
+        { accountId: t.key('food_beverage.takeaways'), amountMinor: 17_000, currency: 'IDR' },
+        { accountId: t.cardC, amountMinor: -37_000, currency: 'IDR' },
+      ],
+    });
+    expect(await guessCategoryFromHistory(t.database, t.ws, 'ACMERIDE* D-9MNB', 'expense', t.cardC)).toBe(t.key('food_beverage.takeaways'));
+  });
+});
+
 describe('suggesting a note from history', () => {
   async function spend(t: Awaited<ReturnType<typeof workspace>>, bank: string, occurredOn: string, description: string, categoryKey: string) {
     await postTransaction(t.database, t.ws, {

@@ -288,6 +288,61 @@ describe('a capture of a merchant recorded before', () => {
   });
 });
 
+describe('a capture of a note recorded before on the same card', () => {
+  /*
+   * A card's message names a ride and a meal alike ("ACMERIDE* <code>"): rides went on card A long ago, meals on card B
+   * lately. The card that paid decides; a card that never paid the note falls back to the note alone.
+   */
+  async function rides() {
+    const t = await workspace();
+    const all = await listAccounts(t.database, t.ws);
+    const key = (k: string) => all.find((a) => a.systemKey === k)!.id;
+    const cardA = await createCardAccount(t.database, t.ws, { name: 'Card A', subtype: 'credit_card', currency: 'IDR', last4: '3141', issuer: 'NUSA' });
+    const cardB = await createCardAccount(t.database, t.ws, { name: 'Card B', subtype: 'credit_card', currency: 'IDR', last4: '2718', issuer: 'KARANG' });
+    const cardC = await createCardAccount(t.database, t.ws, { name: 'Card C', subtype: 'credit_card', currency: 'IDR', last4: '1618', issuer: 'TELAGA' });
+    const spend = (paid: string, occurredOn: string, description: string, category: string) =>
+      postTransaction(t.database, t.ws, {
+        occurredOn,
+        description,
+        lines: expenseLines({ categoryAccountId: key(category), paymentAccountId: paid, amountMinor: 37_000, currency: 'IDR' }),
+      });
+    await spend(cardA.id, '2026-08-03', 'ACMERIDE* A-7QWE', 'transportation.ride_hailing');
+    await spend(cardB.id, '2026-09-04', 'ACMERIDE* B-2KQ9', 'food_beverage.takeaways');
+    await spend(cardB.id, '2026-09-18', 'ACMERIDE* C-5ZXC', 'food_beverage.takeaways');
+    return { ...t, key, cardA, cardB, cardC };
+  }
+  const smsFor = (digits: string, id: string) =>
+    at('10:16', {
+      id,
+      app: 'BANKCONTOH',
+      title: 'BANKCONTOH',
+      body: `Terima kasih utk trx kartu XXXX${digits} tgl 03-09-2026 10:15:00 di ACMERIDE* D-9MNB IDR37.000,00. Jika trx tidak Anda kenal, hub 10000`,
+    });
+
+  it('files it where the same note on the same card went last', async () => {
+    const { database, ws, key, cardA, cardB, cardC } = await rides();
+    await ingestCaptures(database, ws, [smsFor('3141', 'sms-a'), smsFor('2718', 'sms-b'), smsFor('1618', 'sms-c')], { today: DAY });
+    const drafts = await listDrafts(database, ws, 'pending');
+    const on = (accountId: string) => drafts.find((d) => d.accountId === accountId)?.categoryAccountId;
+    expect(on(cardA.id)).toBe(key('transportation.ride_hailing'));
+    expect(on(cardB.id)).toBe(key('food_beverage.takeaways'));
+    // Card C never paid it: the note alone, as before — the newest, which the one before it agrees with.
+    expect(on(cardC.id)).toBe(key('food_beverage.takeaways'));
+  });
+
+  it('reads the card’s own records as any capture does: when they disagree, the category is left for the owner', async () => {
+    const { database, ws, key, cardA } = await rides();
+    // Card A's newest ACMERIDE went under Takeaways, its one before under Transport: the card cannot tell.
+    await postTransaction(database, ws, {
+      occurredOn: '2026-09-25',
+      description: 'ACMERIDE* F-8UIO',
+      lines: expenseLines({ categoryAccountId: key('food_beverage.takeaways'), paymentAccountId: cardA.id, amountMinor: 37_000, currency: 'IDR' }),
+    });
+    await ingestCaptures(database, ws, [smsFor('3141', 'sms-a2')], { today: DAY });
+    expect((await listDrafts(database, ws, 'pending'))[0]).toMatchObject({ accountId: cardA.id, categoryAccountId: null });
+  });
+});
+
 describe('what is not worth a draft', () => {
   it('skips an offer, and keeps it where it can be brought back', async () => {
     const { database, ws } = await workspace();

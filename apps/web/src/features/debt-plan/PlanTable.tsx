@@ -5,8 +5,8 @@ import { ratePerWords, type PayFirstRow } from './plan-view';
 import { debtDestination, PAY_BUTTON, PlaceBadge } from './PayFirstRowView';
 import { PayLink } from './PayLink';
 
-const HEAD = 'px-[12px] py-[8px] text-left text-[11.5px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase';
-const CELL = 'px-[12px] py-[10px] align-middle text-[14px] text-[var(--ph-ink)]';
+const HEAD = 'px-[12px] py-[8px] text-left text-caption font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase';
+const CELL = 'px-[12px] py-[10px] align-middle text-subheadline text-[var(--ph-ink)]';
 
 function rateCell(row: PayFirstRow): string {
   const { debt } = row;
@@ -43,9 +43,9 @@ export function PlanTable({ rows }: { rows: readonly PayFirstRow[] }) {
                   <Link {...debtDestination(debt)} className="ph-focus rounded font-medium hover:underline">
                     {debt.name}
                   </Link>
-                  <span className="mt-[2px] flex items-center gap-[6px] text-[12.5px] text-[var(--ph-ink-3)]">
-                    {row.lateTag && <span className="whitespace-nowrap rounded-[4px] bg-[var(--ph-alarm-panel)] px-[5px] font-semibold text-[var(--ph-alarm)]">{row.lateTag}</span>}
-                    {row.extraTag && <span className="font-semibold text-[var(--ph-up)]">{row.extraTag}</span>}
+                  <span className="mt-[2px] flex items-center gap-[6px] text-footnote text-[var(--ph-ink-3)]">
+                    {row.lateTag && <span className="whitespace-nowrap rounded-[4px] bg-[var(--ph-alarm-tone-panel)] px-[5px] font-semibold text-[var(--ph-alarm-tone)]">{row.lateTag}</span>}
+                    {row.extraTag && <span className="font-semibold text-[var(--ph-up-tone)]">{row.extraTag}</span>}
                   </span>
                 </td>
                 <td className={`${CELL} whitespace-nowrap text-[var(--ph-ink-2)]`}>{rateCell(row)}</td>

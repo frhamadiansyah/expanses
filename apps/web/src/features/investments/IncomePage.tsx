@@ -1,30 +1,29 @@
-import { type DividendMonth, formatMinor, isoDate } from '@expanses/core';
+import { type DividendMonth, eventColours, formatMinor, isoDate } from '@expanses/core';
 import { useId, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
 import { useApp } from '../../app/context';
 import { Empty, ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, PushedTitle, ReadOnlyRow, SCREEN } from '../../ui/native';
 import { BalanceCard } from '../accounts/BalanceCard';
+import { useCategoryLook } from '../categories/palette-choice';
 import { ShareBar } from '../networth/ShareBar';
 import { usePeriodFlows } from '../networth/queries';
 import { IncomeBars } from './IncomeBars';
+import { shiftDays } from './passive-income';
 import { useIncomeYear } from './use-income-year';
 
 const BACK = { back: 'Assets', backTo: '/net-worth/assets' } as const;
 /** How many payers get a row of their own before the rest fold into "others". */
 const NAMED = 4;
-/** The strip's colours, one per named payer, then the rest. Tailwind's scale is the kit's palette. */
-const SWATCH = ['bg-sky-500', 'bg-amber-500', 'bg-emerald-500', 'bg-violet-500'];
+/** The rest, folded into "others": grey, as a ring's smaller categories are. */
 const REST_SWATCH = 'bg-slate-300';
 
-const DAY = 86_400_000;
-const shiftDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const monthName = (month: number) => new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 1)));
 const percent = (bps: number | null) =>
   bps === null ? '—' : `${new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bps / 100)}%`;
 
-function Swatch({ className }: { className: string }) {
-  return <span aria-hidden className={`block h-2.5 w-2.5 rounded-full ${className}`} />;
+function Swatch({ className, colour }: { className?: string; colour?: string }) {
+  return <span aria-hidden data-testid="payer-swatch" className={`block h-2.5 w-2.5 rounded-full ${className ?? ''}`} style={{ background: colour }} />;
 }
 
 /**
@@ -36,10 +35,10 @@ function Figure({ label, minor, currency }: { label: string; minor: number; curr
   const id = useId();
   return (
     <div className="min-w-0">
-      <span id={id} className="block truncate text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+      <span id={id} className="block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">
         {label}
       </span>
-      <span aria-labelledby={id} className="tabular block truncate text-[15px] leading-[20px] font-semibold text-[var(--ph-ink)]">
+      <span aria-labelledby={id} className="tabular block truncate text-subheadline leading-[20px] font-semibold text-[var(--ph-ink)]">
         {formatMinor(minor, currency)}
       </span>
     </div>
@@ -73,10 +72,12 @@ export function IncomePage() {
   const { ws } = useApp();
   const base = ws.baseCurrency;
   const today = isoDate();
-  const { portfolio, isPending, error, trades, book, listed, bonds, bondIds, couponTerms, view, received } = useIncomeYear();
+  const { view, listed, bonds, bondIds, portfolio, isPending, error, trades, couponTermsLoaded, book, received } = useIncomeYear();
   const flows = usePeriodFlows({ from: shiftDays(today, -364), to: today });
   const [all, setAll] = useState(false);
   const [months, setMonths] = useState(false);
+  // Who pays it: the events rule's colours, in order (owner, 28 Nov 2026, 2d); the rest stays grey.
+  const payerColours = eventColours(useCategoryLook(), NAMED);
 
   const spending = flows.data?.spendingMinor ?? null;
   const named = view ? (all ? view.payers : view.payers.slice(0, NAMED)) : [];
@@ -87,7 +88,7 @@ export function IncomePage() {
     <div className={SCREEN}>
       <PushedTitle title="Passive income" {...BACK} />
       <ErrorBox error={error ?? trades.error ?? book.values.error} />
-      {portfolio && couponTerms.data && listed.length === 0 && bonds.length === 0 && (
+      {portfolio && couponTermsLoaded && listed.length === 0 && bonds.length === 0 && (
         <Empty>No listed shares or bonds with a coupon yet. Dividends show here once a share with a ticker is held, and coupons once a bond's terms are set.</Empty>
       )}
       {listed.length + bonds.length > 0 && !view && <Empty>Reading dividend history…</Empty>}
@@ -135,7 +136,7 @@ export function IncomePage() {
                 <ShareBar
                   totalMinor={view.yearMinor}
                   segments={[
-                    ...view.payers.slice(0, NAMED).map((p, i) => ({ key: p.securityId, label: p.title, minor: p.yearMinor, className: SWATCH[i]! })),
+                    ...view.payers.slice(0, NAMED).map((p, i) => ({ key: p.securityId, label: p.title, minor: p.yearMinor, colour: payerColours[i]! })),
                     ...(restMinor > 0 ? [{ key: 'rest', label: 'Others', minor: restMinor, className: REST_SWATCH }] : []),
                   ]}
                 />
@@ -144,7 +145,7 @@ export function IncomePage() {
                 <InsetRow
                   key={p.securityId}
                   testId="dividend-payer"
-                  icon={<Swatch className={SWATCH[i] ?? REST_SWATCH} />}
+                  icon={i < NAMED ? <Swatch colour={payerColours[i]!} /> : <Swatch className={REST_SWATCH} />}
                   title={p.title}
                   subtitle={`${p.percent}%`}
                   value={formatMinor(p.yearMinor, base)}

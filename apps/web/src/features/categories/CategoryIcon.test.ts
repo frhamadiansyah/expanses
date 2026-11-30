@@ -1,4 +1,4 @@
-import { BUSINESS_CATEGORIES, CATEGORY_ICONS, TRANSFER_VISUAL, UNKNOWN_VISUAL } from '@expanses/core';
+import { BUSINESS_GROUPS, CATEGORY_ICONS, TRANSFER_VISUAL, UNKNOWN_VISUAL, WORK_GROUPS } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
 import { ICONS } from './CategoryIcon';
 
@@ -9,6 +9,6 @@ describe('category icons', () => {
   });
 
   it('draws every icon the business list names', () => {
-    expect(BUSINESS_CATEGORIES.filter((c) => !ICONS[c.icon]).map((c) => c.icon)).toEqual([]);
+    expect([...BUSINESS_GROUPS, ...WORK_GROUPS].filter((c) => !ICONS[c.icon]).map((c) => c.icon)).toEqual([]);
   });
 });

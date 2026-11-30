@@ -11,6 +11,7 @@ import { createAccountTx } from './accounts';
 import { categoryUsesTx, removeUnusedCategoryTx } from './category-delete';
 import { uncategorisedIdOf } from './uncategorised';
 import { namespaceOf, uuidv5 } from '../sync/uuidv5';
+import { ensureBusinessGroups } from './business-groups';
 
 type AccountRow = typeof accounts.$inferSelect;
 
@@ -32,6 +33,8 @@ export async function ensureCategoryKeys(database: Database, ws: WorkspaceContex
   // and neither the keys above nor the other books are lost with it. Run whatever Personal turned out to be — a joined
   // book standing in for Personal must not keep this device's own books from theirs.
   const added = await ensureAddedChildren(database, ws);
+  // A Business workspace still on the old flat starter list gets the grouped one (its own transaction per book).
+  await ensureBusinessGroups(database, ws);
   try {
     await database.transaction((tx) => withCaptureSuspended(tx, () => renameSyncedFormerDefaultsTx(tx, ws.workspaceId)));
   } catch (error) {
@@ -176,6 +179,10 @@ const ADDED_TOP_LEVEL: Readonly<Record<string, string>> = {
   // report. After Side business in this table, so a book that has none yet gets it first and they go in before it.
   'income.freelance': 'income.salary',
   'income.affiliate': 'income.salary',
+  // Profit payout and Personal sales (owner, 30 Nov 2026), right after Business earnings: last here, so a book that has
+  // none of these yet gets Business earnings first.
+  'income.profit_payout': 'income.salary',
+  'income.personal_sales': 'income.salary',
 };
 
 /**
@@ -193,7 +200,20 @@ const PLACED_BEFORE: Readonly<Record<string, string>> = { 'travel.meals': 'trave
 const INSERTED_BEFORE: Readonly<Record<string, readonly string[]>> = {
   'income.freelance': ['income.side_business', 'income.other'],
   'income.affiliate': ['income.side_business', 'income.other'],
+  // Where Business earnings is not a main category (`INSERTED_AFTER` finds nothing), just before Other income.
+  'income.profit_payout': ['income.other'],
+  'income.personal_sales': ['income.other'],
   'transportation.auto_care': ['transportation.fuel_cost', 'transportation.parking_tolls', 'transportation.ride_hailing', 'transportation.public_transport', 'transportation.auto_repair'],
+};
+
+/**
+ * A default that goes in just after a sibling: the first of the listed siblings the book holds. It takes the place after
+ * that sibling, and every sibling from there on moves down one, keeping their order, so the owner's own categories
+ * after it stay after the new one. Tried before `INSERTED_BEFORE`, which is the fallback.
+ */
+const INSERTED_AFTER: Readonly<Record<string, readonly string[]>> = {
+  'income.profit_payout': ['income.side_business'],
+  'income.personal_sales': ['income.profit_payout', 'income.side_business'],
 };
 
 /**
@@ -223,7 +243,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  * The books this device writes defaults into: open ones of the workspace, less a book it joined (its categories
  * arrive by sync under the owner's ids, household sharing) and a book no longer shared, which is read-only (§8.6).
  */
-async function ownOpenBooksTx(tx: Db, workspaceId: string): Promise<string[]> {
+export async function ownOpenBooksTx(tx: Db, workspaceId: string): Promise<string[]> {
   const sharing = (await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_books'`)).length > 0;
   const rows = await tx.values<[string]>(sql`
     SELECT b.id FROM books b
@@ -377,9 +397,11 @@ async function ensureAddedChildrenTx(tx: Db, workspaceId: string, bookId: string
     const before = PLACED_BEFORE[key] ? byKey.get(PLACED_BEFORE[key]!) : undefined;
     const end = Math.max(-1, ...rows.filter(isSibling).map((sibling) => sibling.sortOrder)) + 1;
     let sortOrder = end;
-    const insertBefore = (INSERTED_BEFORE[key] ?? []).map((siblingKey) => byKey.get(siblingKey)).find((sibling) => sibling && isSibling(sibling));
-    if (insertBefore) {
-      sortOrder = insertBefore.sortOrder;
+    const firstSibling = (keys: readonly string[] | undefined) => (keys ?? []).map((siblingKey) => byKey.get(siblingKey)).find((sibling) => sibling && isSibling(sibling));
+    const insertAfter = firstSibling(INSERTED_AFTER[key]);
+    const insertBefore = firstSibling(INSERTED_BEFORE[key]);
+    if (insertAfter || insertBefore) {
+      sortOrder = insertAfter ? insertAfter.sortOrder + 1 : insertBefore!.sortOrder;
       for (const sibling of rows.filter((row) => isSibling(row) && row.sortOrder >= sortOrder)) {
         await tx.update(accounts).set({ sortOrder: sibling.sortOrder + 1 }).where(eq(accounts.id, sibling.id));
         sibling.sortOrder += 1;

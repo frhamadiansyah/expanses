@@ -37,7 +37,7 @@ export function ProductChooser({ page }: { page: CardPage }) {
         {matches.map((entry) => (
           <InsetRow
             key={entry.id}
-            icon={<span className="text-[13px] font-semibold">{entry.bank.slice(0, 1).toUpperCase()}</span>}
+            icon={<span className="text-footnote font-semibold">{entry.bank.slice(0, 1).toUpperCase()}</span>}
             title={entry.name}
             subtitle={entry.program.name}
             chevron
@@ -106,9 +106,9 @@ function CatalogPreview({ page, run, entry }: { page: CardPage; run: Run; entry:
           </SelectRow>
         )}
       </InsetGroup>
-      {levels.length > 0 && <p className="-mt-[8px] mb-[18px] px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">This card earns by standing with the bank, so the rate and the transfer ratio follow the level.</p>}
+      {levels.length > 0 && <p className="-mt-[8px] mb-[18px] px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">This card earns by standing with the bank, so the rate and the transfer ratio follow the level.</p>}
       {choice && (
-        <p className="-mt-[8px] mb-[18px] px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+        <p className="-mt-[8px] mb-[18px] px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
           Pick the one running now. It can be changed {choice.changeable}. Purchases keep the category that was running on the day they happened.
         </p>
       )}

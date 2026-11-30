@@ -5,7 +5,7 @@ import { Sheet } from '../../app/Sheet';
 import { InsetGroup, TextRow } from '../../ui/native';
 import { choiceForCode, codeChoices } from '../ownables/catalogue-view';
 
-const HEADING = 'mb-1.5 px-4 text-[12px] leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase';
+const HEADING = 'mb-1.5 px-4 text-caption leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase';
 const LIST = 'overflow-hidden rounded-[11px] bg-[var(--ph-surface)] [&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]';
 const OPTION = 'ph-focus-inset flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left';
 
@@ -51,7 +51,7 @@ export function WhatItIsSheet({
                   onClick={() => (chosen?.value === choice.value ? onClose() : onPick(choice.code, choice.value))}
                   className={OPTION}
                 >
-                  <span className="flex-1 text-[15px] text-[var(--ph-ink)]">{choice.label}</span>
+                  <span className="flex-1 text-subheadline text-[var(--ph-ink)]">{choice.label}</span>
                   {chosen?.value === choice.value && <Check size={18} aria-hidden className="text-[var(--ph-tint)]" />}
                 </button>
               ))}
@@ -60,7 +60,7 @@ export function WhatItIsSheet({
         ))}
         <div className={LIST}>
           <button type="button" aria-pressed={chosen === null} onClick={onTypeInstead} className={OPTION}>
-            <span className="flex-1 text-[15px] text-[var(--ph-ink)]">Type a code instead</span>
+            <span className="flex-1 text-subheadline text-[var(--ph-ink)]">Type a code instead</span>
             {chosen === null && <Check size={18} aria-hidden className="text-[var(--ph-tint)]" />}
           </button>
         </div>

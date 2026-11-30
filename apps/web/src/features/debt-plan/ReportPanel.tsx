@@ -24,7 +24,7 @@ function PeriodChips({ period, onPeriod }: { period: ReportPeriod; onPeriod: (pe
             type="button"
             role="radio"
             aria-checked={on}
-            className={`ph-focus rounded-full px-[12px] py-[6px] text-[14px] font-medium ${on ? 'bg-[var(--ph-ink)] text-[var(--ph-surface)]' : 'bg-[var(--ph-surface)] text-[var(--ph-ink)]'}`}
+            className={`ph-focus rounded-full px-[12px] py-[6px] text-subheadline font-medium ${on ? 'bg-[var(--ph-ink)] text-[var(--ph-surface)]' : 'bg-[var(--ph-surface)] text-[var(--ph-ink)]'}`}
             onClick={() => onPeriod(p.key)}
           >
             {p.label}
@@ -48,24 +48,24 @@ function Bars({ bars, currency }: { bars: readonly MonthBar[]; currency: string 
         {bars.map((b) => (
           <div key={b.month} className="flex min-w-0 flex-1 items-end justify-center gap-[2px]" title={`${SHORT[Number(b.month.slice(5, 7)) - 1]}: due ${formatMinor(b.dueMinor, currency)}, paid ${formatMinor(b.paidMinor, currency)}`}>
             <span className="block w-full max-w-[22px] rounded-t-[4px] bg-[var(--ph-track)]" style={{ height: bar(b.dueMinor) }} />
-            <span className="block w-full max-w-[22px] rounded-t-[4px] bg-[var(--ph-up)]" style={{ height: bar(b.paidMinor) }} />
+            <span className="block w-full max-w-[22px] rounded-t-[4px] bg-[var(--ph-up-tone)]" style={{ height: bar(b.paidMinor) }} />
           </div>
         ))}
       </div>
       <div className="mt-[6px] flex gap-[6px] border-t border-[var(--ph-hair)] pt-[4px]">
         {bars.map((b) => (
-          <span key={b.month} className="min-w-0 flex-1 truncate text-center text-[11px] text-[var(--ph-ink-3)]">
+          <span key={b.month} className="min-w-0 flex-1 truncate text-center text-smallest text-[var(--ph-ink-3)]">
             {SHORT[Number(b.month.slice(5, 7)) - 1]}
           </span>
         ))}
       </div>
-      <div className="mt-[8px] flex gap-4 text-[12.5px] text-[var(--ph-ink-2)]">
+      <div className="mt-[8px] flex gap-4 text-footnote text-[var(--ph-ink-2)]">
         <span className="flex items-center gap-[6px]">
           <span aria-hidden className="block h-[10px] w-[10px] rounded-[2px] bg-[var(--ph-track)]" />
           Due
         </span>
         <span className="flex items-center gap-[6px]">
-          <span aria-hidden className="block h-[10px] w-[10px] rounded-[2px] bg-[var(--ph-up)]" />
+          <span aria-hidden className="block h-[10px] w-[10px] rounded-[2px] bg-[var(--ph-up-tone)]" />
           Paid
         </span>
       </div>
@@ -75,15 +75,15 @@ function Bars({ bars, currency }: { bars: readonly MonthBar[]; currency: string 
 
 function MonthLine({ bar, currency, first }: { bar: MonthBar; currency: string; first: boolean }) {
   const tag = monthTag(bar);
-  const look = bar.late > 0 ? 'bg-[var(--ph-alarm-panel)] text-[var(--ph-alarm)]' : bar.allPaid ? 'bg-[var(--ph-up-panel)] text-[var(--ph-up-ink)]' : 'bg-[var(--ph-fill)] text-[var(--ph-ink-3)]';
+  const look = bar.late > 0 ? 'bg-[var(--ph-alarm-tone-panel)] text-[var(--ph-alarm-tone)]' : bar.allPaid ? 'bg-[var(--ph-up-tone-panel)] text-[var(--ph-up-tone-ink)]' : 'bg-[var(--ph-fill)] text-[var(--ph-ink-3)]';
   return (
     <li data-testid="report-month" className="relative">
       {!first && <Hair />}
       <div className="flex items-center gap-3 px-[16px] py-[11px]">
-        <span className="min-w-0 flex-1 truncate text-[16px] text-[var(--ph-ink)]">{longMonth(bar.month).replace(/ \d{4}$/, '')}</span>
-        {tag && <span className={`shrink-0 rounded-[4px] px-[5px] text-[12.5px] font-semibold ${look}`}>{tag}</span>}
-        <span className="tabular shrink-0 text-[15px] text-[var(--ph-ink)]">
-          {bar.soFar && <span className="mr-[4px] text-[12.5px] text-[var(--ph-ink-3)]">so far</span>}
+        <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">{longMonth(bar.month).replace(/ \d{4}$/, '')}</span>
+        {tag && <span className={`shrink-0 rounded-[4px] px-[5px] text-footnote font-semibold ${look}`}>{tag}</span>}
+        <span className="tabular shrink-0 text-subheadline text-[var(--ph-ink)]">
+          {bar.soFar && <span className="mr-[4px] text-footnote text-[var(--ph-ink-3)]">so far</span>}
           {formatMinor(bar.paidMinor, currency)}
         </span>
       </div>
@@ -133,13 +133,13 @@ export function ReportPanel({ period, onPeriod }: { period: ReportPeriod; onPeri
       {figures && (
         <InsetGroup>
           <InsetRow title="Borrowed" valueTone="ink" value={figure(figures.borrowedMinor, 'report-borrowed')} />
-          <InsetRow title="Repaid" valueTone="ink" value={figure(figures.repaidMinor, 'report-repaid', 'text-[var(--ph-up)]')} />
+          <InsetRow title="Repaid" valueTone="ink" value={figure(figures.repaidMinor, 'report-repaid', 'text-[var(--ph-up-tone)]')} />
           <InsetRow title="Left" valueTone="ink" value={figure(figures.leftMinor, 'report-left', 'font-bold text-[var(--ph-ink)]')} />
           <InsetRow title="Interest paid" valueTone="ink" value={figure(figures.interestMinor, 'report-interest')} />
         </InsetGroup>
       )}
       {figures && figures.missing.length > 0 && (
-        <p className="-mt-[10px] mb-[14px] px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-warn)]">{`No ${figures.missing.join(', ')} rate yet, so those are left out`}</p>
+        <p className="-mt-[10px] mb-[14px] px-[4px] text-footnote leading-[16px] text-[var(--ph-warn)]">{`No ${figures.missing.join(', ')} rate yet, so those are left out`}</p>
       )}
       {bars && bars.length > 0 && (
         <Panel header="Paid against due" testId="report-bars">

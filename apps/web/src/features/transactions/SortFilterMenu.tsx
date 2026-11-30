@@ -35,7 +35,7 @@ export function sortFilterCount(p: { sortValue: string; paid: string; notMonthly
 const BAR_ROOM = 96;
 
 /** The phone's list look: 15px ink rows, 44 tall, a hairline between each. No hover fill, so a touch leaves nothing lit. */
-const ROW = 'flex min-h-11 w-full items-center gap-2 border-t-[0.5px] border-[var(--ph-hair)] px-3.5 py-3 text-left text-[15px] text-[var(--ph-ink)] first:border-t-0 disabled:text-[var(--ph-ink-3)]';
+const ROW = 'flex min-h-11 w-full items-center gap-2 border-t-[0.5px] border-[var(--ph-hair)] px-3.5 py-3 text-left text-subheadline text-[var(--ph-ink)] first:border-t-0 disabled:text-[var(--ph-ink-3)]';
 
 /**
  * The history's one ⋯ square, in the grey capsule the other controls on the row wear (owner 2026-11-15). It opens one
@@ -228,10 +228,10 @@ export function SortFilterMenu({
                 placeholder="Type to find"
                 aria-label="Find a payment method"
                 aria-controls={listId}
-                className="h-11 w-full border-t-[0.5px] border-[var(--ph-hair)] bg-transparent px-3.5 text-[15px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
+                className="h-11 w-full border-t-[0.5px] border-[var(--ph-hair)] bg-transparent px-3.5 text-subheadline text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
               />
               <ul id={listId} role="listbox" aria-label="Payment method" className="max-h-64 overflow-y-auto">
-                {matching.length === 0 && <li className="border-t-[0.5px] border-[var(--ph-hair)] px-3.5 py-3 text-[15px] text-[var(--ph-ink-3)]">Nothing matches.</li>}
+                {matching.length === 0 && <li className="border-t-[0.5px] border-[var(--ph-hair)] px-3.5 py-3 text-subheadline text-[var(--ph-ink-3)]">Nothing matches.</li>}
                 {matching.map((option) => (
                   <li
                     key={option.value}
@@ -241,10 +241,10 @@ export function SortFilterMenu({
                       onPaid(option.value);
                       setOpen(false);
                     }}
-                    className={cx('flex min-h-11 cursor-pointer items-center gap-2 border-t-[0.5px] border-[var(--ph-hair)] px-3.5 py-3 text-[15px] text-[var(--ph-ink)]', option.indent && 'pl-7', option.value === paid && 'font-semibold')}
+                    className={cx('flex min-h-11 cursor-pointer items-center gap-2 border-t-[0.5px] border-[var(--ph-hair)] px-3.5 py-3 text-subheadline text-[var(--ph-ink)]', option.indent && 'pl-7', option.value === paid && 'font-semibold')}
                   >
                     <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                    {option.meta && <span className="tabular whitespace-nowrap text-xs text-[var(--ph-ink-3)]">{option.meta}</span>}
+                    {option.meta && <span className="tabular whitespace-nowrap text-footnote text-[var(--ph-ink-3)]">{option.meta}</span>}
                     {option.value === paid && <Check size={16} aria-hidden className="shrink-0" />}
                   </li>
                 ))}

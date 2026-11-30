@@ -10,7 +10,7 @@ import { ErrorBox } from '../../ui';
 import { type CornerAction, InsetGroup, InsetRow, PickerRow, PushedTitle, ReadOnlyRow, SCREEN, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { CurrencySheet } from '../transactions/CurrencySheet';
 import { Sheet } from '../../app/Sheet';
-import { CalculatorButton, useOwnTarget } from '../calculators/emergency-fields';
+import { useOwnTarget } from '../calculators/emergency-fields';
 import { Calculator, calculatorKindOf } from './Calculator';
 import { assumptionsSummary, canSaveGoal, editBaseOf, emergencyWorkingAfter, frozenPayments, keepsCalculatorWorking, onlyPaymentName, setAsideSummary } from './goal-form-model';
 import { applyTagChanges, fundingSummary, tagChanges, taggedIds } from './goal-tags';
@@ -366,6 +366,8 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
   // The goal's Calculator, behind the icon at the end of its target row (16b a): for the goals whose amount is worked
   // out rather than typed, once saved, in the base currency — as the Calculator row it replaces.
   const openCalculator = goal && calculatorKindOf(kind) && goal.currency === ws.baseCurrency && currency === ws.baseCurrency ? () => setWorking(true) : undefined;
+  // The forms with no Target row: months of outgoings typed by hand, or several payments.
+  const calculatorRowOwn = !single || (!emergencyWorking && stages[0]!.usesMonths);
   // An emergency fund is one standing level: it has no second payment (15b).
   const addPayment = kind === 'emergency' ? [] : [<InsetRow key="add" label="Add a payment" title={<span className="text-[var(--ph-tint)]">＋ Add a payment</span>} chevron={false} onClick={() => setPaymentOpen('new')} />];
 
@@ -401,8 +403,6 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
                             onChange={(e) => setStage(0, { months: e.target.value })}
                             inputMode="numeric"
                             placeholder="Months"
-                            // No target row to carry the Calculator: the months stand in for it.
-                            trailing={openCalculator ? <CalculatorButton onOpen={openCalculator} /> : undefined}
                           />
                         ) : (
                           <CostRow key="amount" stage={stages[0]!} currency={currency} funded={funded} onAmount={(amount) => setStage(0, { amount })} onCurrency={setCurrency} onCalculator={openCalculator} />
@@ -417,7 +417,7 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
         </InsetGroup>
 
         {!single && (
-          <InsetGroup header="Payments" info="Add a payment for each one the scheme asks for." trailing={openCalculator ? <CalculatorButton onOpen={openCalculator} /> : undefined}>
+          <InsetGroup header="Payments" info="Add a payment for each one the scheme asks for.">
             {[
               ...stages.map((stage, index) => (
                 <InsetRow
@@ -427,7 +427,7 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
                     // One line: the name gives way first, then the month it falls due; a ✓ leads a payment marked paid.
                     <span className="flex min-w-0 items-baseline">
                       <span className="min-w-0 truncate">
-                        {stage.paidOn && <Check size={15} className="mr-[4px] inline align-[-2px] text-[var(--ph-up)]" aria-label="Paid" />}
+                        {stage.paidOn && <Check size={15} className="mr-[4px] inline align-[-2px] text-[var(--ph-up-tone)]" aria-label="Paid" />}
                         {stage.name}
                       </span>
                       {DATE.test(stage.dueOn) && <span className="shrink-0 whitespace-pre text-[var(--ph-ink-3)]">{` · ${monthYear(stage.dueOn)}`}</span>}
@@ -441,6 +441,14 @@ export function GoalForm({ goal, startKind, earmarks }: { goal?: GoalRow; startK
               )),
               ...addPayment,
             ]}
+          </InsetGroup>
+        )}
+
+        {/* With no Target row to carry the calculator icon — months of outgoings, or several payments — the Calculator
+         * is a row of its own under them (3b, owner 28 Nov 2026). A Target row keeps its icon. */}
+        {openCalculator && calculatorRowOwn && (
+          <InsetGroup>
+            <InsetRow label="Calculator" title="Calculator" onClick={openCalculator} testId="goal-calculator-row" />
           </InsetGroup>
         )}
 

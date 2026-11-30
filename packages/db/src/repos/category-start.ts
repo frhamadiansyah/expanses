@@ -1,4 +1,4 @@
-import { BUSINESS_CATEGORIES, DEFAULT_CATEGORIES, isUncategorisedKey, uuidv7 } from '@expanses/core';
+import { type BusinessKind, businessGroupsFor, DEFAULT_CATEGORIES, isUncategorisedKey, WORK_GROUPS } from '@expanses/core';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -8,12 +8,15 @@ import { NOT_IN_A_SET } from '../schema-category-sets';
 import { withCapture } from '../sync/capture';
 import { BookError, isJoinedBookTx } from './books';
 import { POSTED_INTO_KEYS } from './categories';
+import { addStarterGroupsTx } from './business-groups';
 import { categoryUsesTx } from './category-delete';
 
-export type CategoryStart = 'business' | 'personal' | 'empty';
+export type CategoryStart = 'business' | 'personal' | 'empty' | 'work';
+
+const BUSINESS_KINDS: readonly BusinessKind[] = ['products', 'services', 'both'];
 
 export interface CategoryStartResult {
-  /** Names of the business categories that were added. */
+  /** Names of the categories that were added, each group before its children. */
   added: string[];
   /** Ids of the categories archived. */
   archived: string[];
@@ -31,13 +34,14 @@ const DEFAULT_NAMES = new Map<string, string>(
   DEFAULT_CATEGORIES.flatMap((category) => [[category.key, category.name] as const, ...(category.children ?? []).map((child) => [child.key, child.name] as const)]),
 );
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 /**
  * Sets how one workspace's category list starts, in one transaction.
  *
  * - `business`: archives the book's untouched default personal categories that nothing uses, then adds the business
- *   list (`BUSINESS_CATEGORIES`), skipping a name (same kind, top level) the book still has open.
+ *   groups for what it sells (`businessGroupsFor(businessKind)`, Both when not said), each with its children under it
+ *   (`addStarterGroupsTx`: ids every device works out the same; a group whose name, same kind and top level, the book
+ *   still has open takes its children there instead of a second being made).
+ * - `work`: as `business`, with the Work groups (`WORK_GROUPS`).
  * - `personal`: nothing; the book keeps what it has.
  * - `empty`: archives every category of the book that nothing uses.
  *
@@ -50,11 +54,13 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 export async function applyCategoryStart(
   database: Database,
   ws: WorkspaceContext,
-  input: { bookId: string; start: CategoryStart },
+  input: { bookId: string; start: CategoryStart; businessKind?: BusinessKind },
 ): Promise<CategoryStartResult> {
-  if (input.start !== 'business' && input.start !== 'personal' && input.start !== 'empty') {
+  if (input.start !== 'business' && input.start !== 'personal' && input.start !== 'empty' && input.start !== 'work') {
     throw new BookError('BAD_START', `${String(input.start)} is not a way to start a category list`);
   }
+  const businessKind = input.businessKind ?? 'both';
+  if (!BUSINESS_KINDS.includes(businessKind)) throw new BookError('BAD_START', `${String(businessKind)} is not what a business sells`);
   const [book] = await database.db.select().from(books).where(and(eq(books.workspaceId, ws.workspaceId), eq(books.id, input.bookId)));
   if (!book) throw new BookError('NOT_FOUND', 'That workspace is not here');
   if (input.start === 'personal') return { added: [], archived: [] };
@@ -109,34 +115,8 @@ export async function applyCategoryStart(
       const archived = [...candidates];
       if (archived.length > 0) await tx.update(accounts).set({ archivedAt: now }).where(inArray(accounts.id, archived));
 
-      const added: string[] = [];
-      if (input.start === 'business') {
-        const stillOpen = open.filter((row) => !candidates.has(row.id));
-        const next = (kind: 'income' | 'expense') =>
-          Math.max(-1, ...stillOpen.filter((row) => row.parentId === null && row.kind === kind).map((row) => row.sortOrder)) + 1;
-        const order = { income: next('income'), expense: next('expense') };
-        for (const spec of BUSINESS_CATEGORIES) {
-          if (stillOpen.some((row) => row.parentId === null && row.kind === spec.kind && sameName(row.name, spec.name))) continue;
-          const id = uuidv7();
-          await tx.insert(accounts).values({
-            id,
-            workspaceId: ws.workspaceId,
-            parentId: null,
-            kind: spec.kind,
-            subtype: 'category',
-            name: spec.name,
-            icon: spec.icon,
-            currency: null,
-            valuationMode: 'derived',
-            systemKey: spec.key,
-            sortOrder: order[spec.kind]++,
-            archivedAt: null,
-            createdAt: now,
-          });
-          await tx.insert(bookCategories).values({ categoryAccountId: id, workspaceId: ws.workspaceId, bookId: book.id });
-          added.push(spec.name);
-        }
-      }
+      const added =
+        input.start === 'empty' ? [] : await addStarterGroupsTx(tx, ws, book.id, input.start === 'work' ? WORK_GROUPS : businessGroupsFor(businessKind), now);
       return { added, archived };
     }),
   );

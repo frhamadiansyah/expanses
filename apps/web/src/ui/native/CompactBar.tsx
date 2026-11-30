@@ -10,6 +10,17 @@ import type { CornerAction } from './title';
 const BAR = 44;
 
 /**
+ * The same question the observer answers, asked of a measured rectangle: is the title past the bar? Pinned, from
+ * the moment it starts to move under the status bar; folded, once its last line is behind the compact bar.
+ * Used when scrolling stops, because WebKit sometimes misses an observer callback during momentum or bounce.
+ */
+export function isPastBar(rect: { top: number; bottom: number }, inset: number, pinned: boolean): boolean {
+  if (pinned) return rect.top < inset;
+  const line = inset + BAR;
+  return rect.bottom <= line && rect.top < line;
+}
+
+/**
  * Whether a title has scrolled under the status bar and the compact bar that stands in for it: the moment its
  * last line is behind the glass. Watched with an IntersectionObserver, never a scroll listener.
  *
@@ -40,8 +51,22 @@ export function useScrolledPast(ref: RefObject<HTMLElement | null>, enabled = tr
           rootMargin: `-${inset + BAR}px 0px 0px 0px`,
         });
     observer.observe(el);
+    // The observer can miss a callback when the page bounces back to the top, leaving the bar up beside the big
+    // title. So when scrolling stops, the title is measured again and `past` set from what is really on screen.
+    let timer: number | undefined;
+    const recheck = () => setPast(isPastBar(el.getBoundingClientRect(), inset, pinned));
+    const settle = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(recheck, 120);
+    };
+    const hasScrollEnd = 'onscrollend' in window;
+    window.addEventListener('scrollend', recheck);
+    if (!hasScrollEnd) window.addEventListener('scroll', settle, { passive: true });
     return () => {
       observer.disconnect();
+      window.clearTimeout(timer);
+      window.removeEventListener('scrollend', recheck);
+      window.removeEventListener('scroll', settle);
       setPast(false);
     };
   }, [ref, enabled, pinned]);
@@ -126,14 +151,14 @@ export function CompactBar({
               </button>
             ))}
         </div>
-        <span className="min-w-0 max-w-[55%] truncate text-center text-[17px] font-semibold text-[var(--ph-ink)]">{title}</span>
+        <span className="min-w-0 max-w-[55%] truncate text-center text-body font-semibold text-[var(--ph-ink)]">{title}</span>
         <div className="flex flex-1 items-center justify-end gap-1">
           {actions.map(button)}
           {overflow.length > 0 &&
             button({
               key: 'more',
               label: 'More',
-              glyph: <span className="text-[18px] leading-none">⋯</span>,
+              glyph: <span className="text-body leading-none">⋯</span>,
               menu: overflow,
             })}
         </div>
@@ -151,12 +176,12 @@ export function CompactBar({
                     ) : null}
                     <span className="flex-1">
                       <span className="block">{item.label}</span>
-                      {item.detail && <span className="block max-w-[240px] text-[12.5px] leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{item.detail}</span>}
+                      {item.detail && <span className="block max-w-[240px] text-footnote leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{item.detail}</span>}
                     </span>
                   </>
                 );
                 const cls = cx(
-                  'flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm whitespace-nowrap',
+                  'flex min-h-12 w-full items-center gap-3 px-4 text-left text-subheadline whitespace-nowrap',
                   item.destructive ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink)]',
                 );
                 return item.to ? (

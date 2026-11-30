@@ -35,6 +35,7 @@ import {
   cardCashbackCategory,
   type ChargeRef,
   recordBuyFromDraft,
+  recordReimbursement,
   replaceExpenseWithBuy,
 } from '@expanses/db';
 import { ArrowDownLeft, ArrowUpRight, Check, CreditCard, Hash, Home, Landmark, Plane, Tag, Target, User } from 'lucide-react';
@@ -50,6 +51,7 @@ import { Card, cx, ErrorBox, InputRow, RowHint } from '../../ui';
 import { PushedTitle, SegmentedControl } from '../../ui/native';
 import { useCards, useCardsWithArchived } from '../cards/card-queries';
 import { payableOptions, resolveDefaultPaidWith, useStoredDefaultPaidWith } from '../account/default-paid-with';
+import { useEventColourOf } from '../events/event-colours';
 import { useEvents } from '../events/queries';
 import { useSharedEventSummaries, useSharedEventView } from '../events/shared-queries';
 import { moneyAccounts } from '../events/shared-view';
@@ -67,7 +69,8 @@ import { useAssetProfiles, useAssetValues } from '../networth/queries';
 import { assetKindTile } from '../ownables/catalogue-view';
 import { useActiveNetWorthGroup, usePaidWithItems } from '../sharing/net-worth-queries';
 import { usePurchasePayers } from '../sharing/queries';
-import { useOpenBook } from '../workspaces/queries';
+import { useOpenBook, useReimbursementSources } from '../workspaces/queries';
+import { reimbursedFrom, reimbursementBookIn, reimbursementFrom, reimbursementLanding, reimbursementName, reimbursementRefusal } from './reimbursement-form';
 import { WorkspaceSheet } from '../workspaces/WorkspaceSheet';
 import { AmountRow, FeeRow, FigureRow } from './AmountRow';
 import { buyChoices, emptyPurchaseDraft, type PurchaseDraft, tradeMoneyChoices, transferTargets } from './buy-in-form';
@@ -79,7 +82,7 @@ import { EventSheet } from './EventSheet';
 import { ChoiceSheet } from './ChoiceSheet';
 import { useOpenings, useOpeningDay } from '../accounts/queries';
 import { Chevron, FieldRow, FixedRow, FormRow, FormRows, ROW_BODY, RowGlyph, RowLead, SelectFormRow } from './FormRow';
-import { CARD_PAY_OMITS, cardPayFrom, offersTransferGoal } from '../cards/card-pay';
+import { CARD_PAY_OMITS, cardPayFrom, cardPayReimburses, offersTransferGoal } from '../cards/card-pay';
 import { MoreDetails } from './MoreDetails';
 import { TradeDetailRows, TradeHoldingRow, TradeMoneyRow, TradeUnitsRow } from './TradeRows';
 import { NoteSuggestions } from './NoteSuggestions';
@@ -521,6 +524,18 @@ function CardBody({
   const choices = useMemo(() => buyChoices(assetValues.data ?? [], assetProfiles.data ?? []), [assetValues.data, assetProfiles.data]);
   const account = byId.get(draft.moneyId);
   const purchase = draft.purchase;
+  /*
+   * Money a Business or Work workspace pays back (owner, 30 Nov 2026): a transfer whose From is "Reimbursement ·
+   * <workspace>" — a stand-in naming the workspace, since its account is made by the first save. No Workspace row, no
+   * Fee, no details: `recordReimbursement` takes the day, the figure, where it landed and a note.
+   */
+  const reimbursementSourcesQuery = useReimbursementSources();
+  const sources = reimbursementSourcesQuery.data ?? [];
+  const paysBack = draft.mode === 'transfer' ? reimbursementBookIn(draft.moneyId) : null;
+  // A saved reimbursement is corrected as one: From offers the workspaces alone, never an account it cannot become.
+  const savedReimbursement = !!initial && reimbursedFrom(initial) !== null;
+  // From opened by Income's Reimbursement with several workspaces: the sheet opens with their group in view.
+  const [fromAtReimbursement, setFromAtReimbursement] = useState(false);
 
   /*
    * A shared event picked on a new expense (owner, 26 Nov 2026): the form keeps its layout — the tabs, every row in its
@@ -574,6 +589,7 @@ function CardBody({
       : undefined;
   const eventPayer = sh && !sharedMine ? (sh.view.people.find((p) => p.personId === sh.extra.payer)?.name ?? '') : null;
   const eventCategory = sh ? (sh.view.categories.find((c) => c.categoryId === sh.extra.categoryId) ?? null) : null;
+  const eventColour = useEventColourOf(sh?.view.categories ?? []);
   const sharedSummaries = useSharedEventSummaries().data ?? {};
   const chosen = [...choices.buys, ...choices.sells].find((option) => option.value === `${purchase.mode}:${purchase.accountId}`);
   const purchaseMoney = byId.get(purchase.moneyId);
@@ -751,7 +767,7 @@ function CardBody({
     : initial && !finish && !fixedMode && !paysPurchases && !payCard && !followUp && buyableExpense(initial)
       ? { transactionId: initial.id }
       : null;
-  const canMove = !!initial && !finish && !accountsLocked && (draft.mode === 'expense' || draft.mode === 'income' || (draft.mode === 'transfer' && !draft.goalId)) && allBooks.length > 1 && !initial.splitBooks;
+  const canMove = !!initial && !finish && !accountsLocked && !paysBack && !savedReimbursement && (draft.mode === 'expense' || draft.mode === 'income' || (draft.mode === 'transfer' && !draft.goalId)) && allBooks.length > 1 && !initial.splitBooks;
 
   /*
    * The workspace row and the open workspace are the same fact, so the row follows the app rather than keeping a
@@ -844,6 +860,19 @@ function CardBody({
         onDone();
         return;
       }
+      // Money a workspace paid back: the ledger's own call, which makes the workspace's Reimbursement on first use.
+      if (draft.mode === 'transfer' && reimbursementBookIn(draft.moneyId)) {
+        const post = formToPost(draft, accounts);
+        if (post.kind !== 'reimbursement') return;
+        try {
+          await recordReimbursement(database, ws, { ...post.input, ...(initial ? { transactionId: initial.id } : {}) });
+        } catch (e) {
+          throw reimbursementRefusal(e);
+        }
+        await invalidate();
+        onDone();
+        return;
+      }
       // Before anything is written — Uncategorised included, which the next line may create.
       const refusal = followUp?.refuse(draft);
       if (refusal) throw new Error(refusal);
@@ -911,6 +940,9 @@ function CardBody({
           needsRate, manualRate: draft.manualRate, resolveRates, onMissing: askRate, where: 'Add more details',
           setAside: setAside.choice,
         });
+      } else if (post.kind === 'reimbursement') {
+        // Saved above, before anything else was read: never reached.
+        return;
       } else {
         // The manual rate, the rates the posting needs and the message asking for a missing one, all in the
         // one place both ways into a save go through. The rate field lives under Add more details and only
@@ -1006,7 +1038,7 @@ function CardBody({
   const feeTo = accounts.find((account) => account.id === draft.toId);
   const feeCurrency = feeFrom?.currency ?? ws.baseCurrency;
   // Not on the statement's Pay: `payCardPurchases` records the payment alone, so a fee typed there would be dropped.
-  const offersFee = !finish?.rowOnly && !paysPurchases && draft.mode === 'transfer' && offersTransferFee(feeFrom, feeTo, accountsLocked);
+  const offersFee = !finish?.rowOnly && !paysPurchases && !paysBack && draft.mode === 'transfer' && offersTransferFee(feeFrom, feeTo, accountsLocked);
   const defaultFeeCategory =
     accounts.find((account) => account.systemKey === 'miscellaneous.fees_charges' && (allBooks.length < 2 || categoryBooks[account.id] === ws.bookId))?.id ?? '';
   /*
@@ -1100,9 +1132,55 @@ function CardBody({
   // already chosen. Only what this device lists: a placeholder the edited purchase names (useAccountsFor) is never a
   // place money can be moved to (spec §4.4, fix round 1). The account the row names is kept, so an old transfer
   // opens as it was saved.
-  const landing = moneyHolders(transferTargets(accounts.filter((a) => listedIds.has(a.id)), assetValues.data ?? [])).filter(
-    (a) => a.id === draft.toId || (canTransferWith(a) && (!account || canTransferBetween(account, a))),
-  );
+  const landingAll = moneyHolders(transferTargets(accounts.filter((a) => listedIds.has(a.id)), assetValues.data ?? []));
+  // A reimbursement lands only where a transfer can, in the base currency the workspace pays back in.
+  const landing = paysBack
+    ? reimbursementLanding(landingAll, ws.baseCurrency, draft.toId)
+    : landingAll.filter((a) => a.id === draft.toId || (canTransferWith(a) && (!account || canTransferBetween(account, a))));
+  /*
+   * The workspaces that pay back, offered on a transfer's From under the accounts — on a card's Pay too, when the card is
+   * in the base currency (the business pays the card itself). Never on a capture's draft, a shared event, the statement's
+   * Pay or a partner's transfer, none of which saves through `recordReimbursement`; an edit only of a reimbursement.
+   */
+  const reimbursementOffered =
+    draft.mode === 'transfer' && sources.length > 0 && !finish && !sh && !paysPurchases && !accountsLocked &&
+    (!initial || savedReimbursement) && (!payCard || cardPayReimburses(toAccount, ws.baseCurrency));
+  // Income's Reimbursement row: a new transaction on the plain Add screen.
+  const reimbursementFromIncome = sources.length > 0 && !finish && !sh && !initial && !fixedMode && !paysPurchases && !moveTo;
+  /** A workspace picked in From: To stays only where a reimbursement may land (a card's Pay keeps its card). */
+  const pickReimbursement = (bookId: string) => {
+    const keepTo = payCard || reimbursementLanding(landingAll, ws.baseCurrency).some((a) => a.id === draft.toId);
+    set({ moneyId: reimbursementFrom(bookId), cardId: '', paidFrom: null, partner: null, fee: '', goalId: '', ...(keepTo ? {} : { toId: '', toAmount: '' }) });
+  };
+  /*
+   * Income › Reimbursement: the form becomes the transfer. With one workspace that pays back, From is it; with several,
+   * the From sheet opens at their group. The account the income was going into becomes To, where it may take one.
+   */
+  const startReimbursement = () => {
+    const only = sources.length === 1 ? sources[0]! : null;
+    const into = draft.mode === 'income' && reimbursementLanding(landingAll, ws.baseCurrency).some((a) => a.id === draft.moneyId) ? draft.moneyId : '';
+    if (!prefilled) categorySource.current = null;
+    set({
+      mode: 'transfer',
+      categoryId: '',
+      splits: [],
+      currency: '',
+      chargedAmount: '',
+      fee: '',
+      goalId: '',
+      eventId: '',
+      cardId: '',
+      paidFrom: null,
+      partner: null,
+      toId: into,
+      toAmount: '',
+      moneyId: only ? reimbursementFrom(only.bookId) : '',
+    });
+    if (!only) {
+      setFromAtReimbursement(true);
+      setSheet('money');
+    }
+  };
   /*
    * Every row of the card leads with a circle of the same size, so the lead column reads as one column. The rest
    * wear the kit's fill; a chosen category keeps its own colour, as it does everywhere else a category is drawn.
@@ -1157,7 +1235,7 @@ function CardBody({
   const ask = finish?.accountAsk;
   const asking = ask && (ask.side === 'money' ? !draft.moneyId : !draft.toId) ? ask.side : null;
   /** Whether the card's first row is Workspace; the row under it carries the hairline between them. */
-  const workspaceRow = (draft.mode !== 'transfer' || canMove) && !finish;
+  const workspaceRow = (draft.mode !== 'transfer' || canMove) && !finish && !paysBack;
   const askRow = (glyph: ReactNode, open: () => void) => (
     <button
       type="button"
@@ -1170,8 +1248,8 @@ function CardBody({
       </RowLead>
       <span className={cx(ROW_BODY, workspaceRow && 'border-t-[0.5px] border-[var(--ph-hair)]')}>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] leading-5 font-semibold text-[var(--ph-ink)]">{ask!.label}</span>
-          <span className="text-[12.5px] leading-4 text-[var(--ph-warn-ink)]">{ask!.note}</span>
+          <span className="truncate text-subheadline leading-5 font-semibold text-[var(--ph-ink)]">{ask!.label}</span>
+          <span className="text-footnote leading-4 text-[var(--ph-warn-ink)]">{ask!.note}</span>
         </span>
         <Chevron />
       </span>
@@ -1205,7 +1283,9 @@ function CardBody({
       const back = draft.mode === 'trade' ? backFromBuy(beforeBuy.current, value) : null;
       if (back) return set({ mode: value, ...flag, ...back });
       const eventId = sharedView ? '' : eventForMode(draft.eventId, value, !!eventChip && !draft.editing && draft.eventId === eventChip.eventId);
-      return set({ mode: value, categoryId: '', splits: [], ...flag, eventId });
+      // A workspace's Reimbursement is a transfer's From only: another tab starts with no account.
+      const from = reimbursementBookIn(draft.moneyId) ? { moneyId: '' } : {};
+      return set({ mode: value, categoryId: '', splits: [], ...flag, eventId, ...from });
     }
     if (chargeRef) startBuyFromCharge();
     else startTrade();
@@ -1305,16 +1385,21 @@ function CardBody({
    * chosen. While it is only the note's guess it follows the note: a new match replaces it, and no match (an emptied
    * note included) puts the row back to Choose later. Once a category is picked by hand, typing never changes it. A
    * guess that comes back after the note has changed again is dropped.
+   *
+   * The same note paid with the same account decides first (`guessCategoryFromHistory`), so a guess also follows Paid
+   * with: changing it asks again, and a category still only guessed takes the new account's answer. One picked by
+   * hand stays, as for the note.
    */
   useEffect(() => {
     const typed = draft.description.trim();
     if (!guessesOnOpen || !suggestKind || categorySource.current === 'hand' || draft.splits.length > 0) return;
     if (!typed && categorySource.current !== 'auto') return;
+    const paidWith = draft.moneyId || null;
     let stale = false;
     const timer = setTimeout(() => {
-      void (typed ? guessCategoryFromHistory(database, ws, typed, suggestKind) : Promise.resolve(null)).then((guess) => {
+      void (typed ? guessCategoryFromHistory(database, ws, typed, suggestKind, paidWith) : Promise.resolve(null)).then((guess) => {
         const now = latest.current;
-        if (stale || now.description.trim() !== typed || now.mode !== suggestKind) return;
+        if (stale || now.description.trim() !== typed || now.mode !== suggestKind || (now.moneyId || null) !== paidWith) return;
         const next = categoryFromNote(now, guess, categorySource.current, fitsRef.current);
         if (next === null) return;
         categorySource.current = next ? 'auto' : null;
@@ -1325,7 +1410,7 @@ function CardBody({
       stale = true;
       clearTimeout(timer);
     };
-  }, [draft.description, suggestKind, database, ws]);
+  }, [draft.description, draft.moneyId, suggestKind, database, ws]);
   /*
    * The Event row changed — or the events and the sets arrived after the guess — and the set it draws on no longer
    * offers the category the note filled in: that guess goes, and the row is back to Choose later. A category picked
@@ -1486,7 +1571,9 @@ function CardBody({
               }
               label={payLabel}
               value={
-                eventPayer !== null
+                paysBack
+                  ? reimbursementName(draft.moneyId, sources)
+                  : eventPayer !== null
                   ? eventPayer
                   : sh
                   ? eventPaying?.cardId ? eventPaying.accountName : chosenPayment(sharedPayable, draft)
@@ -1495,7 +1582,9 @@ function CardBody({
                   : sharedShown ? sharedShown.value : removedCard ? removedCard.value : paying?.cardId ? paying.accountName : chosenPayment(payable, draft, placeholders)
               }
               caption={
-                eventPayer !== null
+                paysBack
+                  ? payLabel
+                  : eventPayer !== null
                   ? <span className="text-[var(--ph-trip)]">Paid by</span>
                   : sh
                   ? eventPaying?.cardId ? `···· ${eventPaying.last4 ?? '????'}` : eventPaying && digitsOf(eventPaying) ? `···· ${digitsOf(eventPaying)}` : payLabel
@@ -1612,7 +1701,7 @@ function CardBody({
                 placeholder="Category"
                 icon={
                   eventCategory ? (
-                    <EventCategoryGlyph icon={eventCategory.icon} tone="trip" />
+                    <EventCategoryGlyph icon={eventCategory.icon} colour={eventColour(eventCategory.categoryId)} />
                   ) : (
                     <RowGlyph tone="trip">
                       <Tag size={15} />
@@ -1706,12 +1795,12 @@ function CardBody({
         that nothing drew, and a contract note could not be kept with the purchase it belongs to.
       */}
       {readingReceipt && (
-        <p data-testid="receipt-reading" className="px-[6px] text-[12.5px] leading-4 text-[var(--ph-ink-3)]">
+        <p data-testid="receipt-reading" className="px-[6px] text-footnote leading-4 text-[var(--ph-ink-3)]">
           Reading the receipt…
         </p>
       )}
       {receipt && (
-        <p data-testid="receipt-filled" className="flex items-center gap-2 px-[6px] text-[12.5px] leading-4 text-[var(--ph-ink-2)]">
+        <p data-testid="receipt-filled" className="flex items-center gap-2 px-[6px] text-footnote leading-4 text-[var(--ph-ink-2)]">
           <span className="min-w-0 flex-1">{filledLine(receipt.fields)}</span>
           <button type="button" onClick={undoReceipt} className="ph-focus ph-tap shrink-0 font-semibold text-[var(--ph-tint)]" style={{ '--ph-tap-y': '14px', '--ph-tap-x': '8px' } as CSSProperties}>
             Undo
@@ -1719,7 +1808,7 @@ function CardBody({
         </p>
       )}
       {/* One implementation of §4's rows, for adding and for correcting alike. */}
-      {detailsOpen && !finish?.rowOnly && !paysPurchases && (
+      {detailsOpen && !finish?.rowOnly && !paysPurchases && !paysBack && (
         <section aria-label="More details">
           {/*
             A transfer's For goal is one of the details, first in their group. Offered only while adding — `formToPost`
@@ -1774,12 +1863,12 @@ function CardBody({
         have, and keeps `aria-expanded`, because the word is now the only thing that tells the two states apart.
       */}
       {/* The statement's Pay has nothing to add: its one detail, Photos, is not something `payCardPurchases` keeps. */}
-      {!finish?.rowOnly && !paysPurchases && (
+      {!finish?.rowOnly && !paysPurchases && !paysBack && (
       <button
         type="button"
         aria-expanded={detailsOpen}
         onClick={() => setDetailsOpen((open) => !open)}
-        className="ph-focus flex min-h-11 w-full items-center justify-center rounded-full text-[15px] font-medium text-[var(--ph-ink-2)]"
+        className="ph-focus flex min-h-11 w-full items-center justify-center rounded-full text-subheadline font-medium text-[var(--ph-ink-2)]"
       >
         {detailsToggleLabel(detailsOpen)}
       </button>
@@ -1789,7 +1878,7 @@ function CardBody({
       {(() => {
         const refusal = finish?.refusal?.(draft);
         return refusal ? (
-          <p data-testid="finish-refusal" role="alert" className="px-[13px] text-[13px] leading-4 text-[var(--ph-alarm-ink)]">
+          <p data-testid="finish-refusal" role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">
             {refusal}
           </p>
         ) : null;
@@ -1813,14 +1902,14 @@ function CardBody({
           <button
             type="button"
             onClick={onDone}
-            className="ph-focus min-h-11 shrink-0 rounded-full px-4 text-[15px] text-[var(--ph-ink-2)] active:bg-[var(--ph-fill)] in-[[data-testid=sheet-panel]]:min-h-[34px]! in-[[data-testid=sheet-panel]]:bg-[var(--mk-pill)] in-[[data-testid=sheet-panel]]:text-[13.5px]! in-[[data-testid=sheet-panel]]:font-semibold in-[[data-testid=sheet-panel]]:text-[var(--mk-ink)]!"
+            className="ph-focus min-h-11 shrink-0 rounded-full px-4 text-subheadline text-[var(--ph-ink-2)] active:bg-[var(--ph-fill)] in-[[data-testid=sheet-panel]]:min-h-[34px]! in-[[data-testid=sheet-panel]]:bg-[var(--mk-pill)] in-[[data-testid=sheet-panel]]:text-[13.5px]! in-[[data-testid=sheet-panel]]:font-semibold in-[[data-testid=sheet-panel]]:text-[var(--mk-ink)]!"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={busy || !setAside.ready || (fixedMode && draft.mode === 'trade' && (!kindPicked || purchase.accountId === ''))}
-            className="ph-focus min-h-11 flex-1 rounded-full bg-[var(--ph-ink)] text-[15px] font-semibold text-[var(--ph-surface)] disabled:opacity-50 in-[[data-testid=sheet-panel]]:min-h-[34px]! in-[[data-testid=sheet-panel]]:flex-none! in-[[data-testid=sheet-panel]]:bg-[var(--mk-blue)]! in-[[data-testid=sheet-panel]]:px-[18px] in-[[data-testid=sheet-panel]]:text-[13.5px]! in-[[data-testid=sheet-panel]]:text-white! in-[[data-testid=sheet-panel]]:disabled:opacity-35!"
+            className="ph-focus min-h-11 flex-1 rounded-full bg-[var(--ph-ink)] text-subheadline font-semibold text-[var(--ph-surface)] disabled:opacity-50 in-[[data-testid=sheet-panel]]:min-h-[34px]! in-[[data-testid=sheet-panel]]:flex-none! in-[[data-testid=sheet-panel]]:bg-[var(--mk-blue)]! in-[[data-testid=sheet-panel]]:px-[18px] in-[[data-testid=sheet-panel]]:text-[13.5px]! in-[[data-testid=sheet-panel]]:text-white! in-[[data-testid=sheet-panel]]:disabled:opacity-35!"
           >
             Save
           </button>
@@ -1970,7 +2059,7 @@ function CardBody({
       {sheet === 'money' && !sh && (
         <PaymentSheet
           title={payLabel}
-          options={payable}
+          options={savedReimbursement ? [] : payable}
           accounts={accounts}
           placeholders={placeholders}
           chosenAccountId={draft.moneyId}
@@ -2017,11 +2106,24 @@ function CardBody({
                   }
                 : undefined
           }
-          onClose={() => setSheet(null)}
+          onClose={() => {
+            setSheet(null);
+            setFromAtReimbursement(false);
+          }}
+          {...(reimbursementOffered
+            ? {
+                reimbursement: {
+                  sources,
+                  chosenBookId: paysBack,
+                  scrollTo: fromAtReimbursement,
+                  onPick: pickReimbursement,
+                },
+              }
+            : {})}
           // Only a new transaction: an edit changes what is there rather than making more. The kinds offered are the
           // ones this question can name, so the account made is always one the row can then hold.
           adding={
-            initial
+            initial || savedReimbursement
               ? undefined
               : {
                   kinds: CASH_ITEMS.map((item) => item.id as MoneyAccountSubtype).filter((subtype) => namedBy({ id: '', kind: 'asset', subtype }, '')),
@@ -2054,6 +2156,7 @@ function CardBody({
           value={draft.categoryId}
           setId={eventSet}
           cardCashback={cardCashbackOffered(draft, accounts)}
+          {...(reimbursementFromIncome ? { reimbursement: { onPick: startReimbursement } } : {})}
           onPick={(categoryId) => {
             categorySource.current = 'hand';
             /*
@@ -2148,7 +2251,7 @@ function CardBody({
  */
 function EventRateLine({ eventCurrency, currency, rate, onChange }: { eventCurrency: string; currency: string; rate: string; onChange: (rate: string) => void }) {
   return (
-    <div className="flex items-center gap-2 pr-[13px] pb-[8px] pl-[54px] text-[12.5px] leading-4 text-[var(--ph-ink-3)]">
+    <div className="flex items-center gap-2 pr-[13px] pb-[8px] pl-[54px] text-footnote leading-4 text-[var(--ph-ink-3)]">
       <span className="shrink-0">Rate</span>
       <input
         aria-label={`Rate to ${eventCurrency}`}
@@ -2157,7 +2260,7 @@ function EventRateLine({ eventCurrency, currency, rate, onChange }: { eventCurre
         placeholder="Rate"
         value={rate}
         onChange={(event) => onChange(event.target.value)}
-        className="ph-focus-inset tabular w-28 min-w-0 rounded-lg bg-[var(--ph-fill)] px-2 py-[3px] text-right text-base text-[var(--ph-ink)] md:text-[15px]"
+        className="ph-focus-inset tabular w-28 min-w-0 rounded-lg bg-[var(--ph-fill)] px-2 py-[3px] text-right text-body text-[var(--ph-ink)] md:text-subheadline"
       />
       <span className="min-w-0 truncate">
         {eventCurrency} per 1 {currency}

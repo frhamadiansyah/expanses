@@ -211,7 +211,7 @@ export function usePeriodFlows(range: { from: string; to: string }, monthStart =
   return useQuery({
     queryKey: ['period-flows', ws.workspaceId, range.from, range.to, monthStart],
     // Net worth is the owner's whole picture: every workspace, in the owner's own currency.
-    queryFn: () => periodFlows(database, ownerScope(ws), range, { monthStart }),
+    queryFn: () => periodFlows(database, ownerScope(ws), range, { monthStart, leaveOutBookKinds: ['business', 'work'] }),
   });
 }
 

@@ -487,7 +487,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
       <PushedTitle title={value.name} back="Back" onBack={goBack} actions={menu} />
       <ErrorBox error={profile.error ?? error ?? stock.error} />
       {notice && (
-        <Panel className="text-[13px] leading-[17px] text-[var(--ph-tint)]" testId="trade-notice">
+        <Panel className="text-footnote leading-[17px] text-[var(--ph-tint)]" testId="trade-notice">
           {notice}
         </Panel>
       )}
@@ -511,7 +511,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
               {gain && (
                 <>
                   {' · '}
-                  <span data-testid="asset-gain" data-tone={gain.tone} className={cx('tabular font-medium', gain.tone === 'gain' ? 'text-[var(--ph-up)]' : 'text-[var(--ph-alarm)]')}>
+                  <span data-testid="asset-gain" data-tone={gain.tone} className={cx('tabular font-medium', gain.tone === 'gain' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}>
                     {gain.text}
                   </span>
                 </>
@@ -536,7 +536,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
       {priced && !latestPrice && (saidPrice || fetcher) && (
         <div className="-mt-[6px] mb-[18px] flex items-center justify-between gap-2 px-[6px] md:max-w-2xl">
           {saidPrice && (
-            <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="price-line">
+            <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]" data-testid="price-line">
               {saidPrice}
             </p>
           )}
@@ -561,7 +561,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
           header={listTitle}
           trailing={
             lines.length > FOLDED ? (
-              <button type="button" onClick={() => setAll((was) => !was)} className="ph-focus rounded text-[13px] font-medium tracking-normal text-[var(--ph-tint)] normal-case">
+              <button type="button" onClick={() => setAll((was) => !was)} className="ph-focus rounded text-footnote font-medium tracking-normal text-[var(--ph-tint)] normal-case">
                 {all ? 'Fewer' : 'See all'}
               </button>
             ) : undefined
@@ -822,7 +822,7 @@ export function NumberGrid({ tiles, refresh }: { tiles: Tile[]; refresh?: { labe
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3" data-testid="asset-grid">
         {tiles.map((tile) => (
           <div key={tile.label} className="min-w-0">
-            <dt className="flex items-center gap-[5px] text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+            <dt className="flex items-center gap-[5px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               <span className="truncate">{tile.label}</span>
               {tile.info && (
                 <button
@@ -836,15 +836,15 @@ export function NumberGrid({ tiles, refresh }: { tiles: Tile[]; refresh?: { labe
                 </button>
               )}
             </dt>
-            <dd className="tabular truncate text-[15px] leading-[20px] font-semibold text-[var(--ph-ink)]">{tile.value}</dd>
+            <dd className="tabular truncate text-subheadline leading-[20px] font-semibold text-[var(--ph-ink)]">{tile.value}</dd>
             {/* The word that qualifies the figure sits under it, where a half-width figure has the room. */}
-            {tile.tag && <dd className="mt-[3px] inline-block rounded-full bg-[var(--ph-fill)] px-[7px] text-[11px] leading-[16px] text-[var(--ph-ink-3)]">{tile.tag}</dd>}
+            {tile.tag && <dd className="mt-[3px] inline-block rounded-full bg-[var(--ph-fill)] px-[7px] text-smallest leading-[16px] text-[var(--ph-ink-3)]">{tile.tag}</dd>}
           </div>
         ))}
       </dl>
       {said && (
         <div className="mt-2 flex items-start justify-between gap-2">
-          <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="price-said">
+          <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]" data-testid="price-said">
             {said}
           </p>
           {/* A holding that follows the world price can fetch today's again, from where its price is explained. */}
@@ -872,16 +872,16 @@ function HistoryRow({ line, onMore, position }: GroupChild & { line: TradeLine; 
       {position?.separator && <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: ROW_PAD_X, right: ROW_PAD_X }} />}
       <div className="flex items-center gap-3" style={{ padding: `${ROW_PAD_Y}px ${onMore ? 4 : ROW_PAD_X}px ${ROW_PAD_Y}px ${ROW_PAD_X}px` }}>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]">{line.title}</span>
-          <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{line.subtitle}</span>
+          <span className="block truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{line.title}</span>
+          <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{line.subtitle}</span>
         </span>
         <span className="tabular shrink-0 text-right">
-          <span className="block text-[15px] leading-[20px] text-[var(--ph-ink)]">{line.value}</span>
+          <span className="block text-subheadline leading-[20px] text-[var(--ph-ink)]">{line.value}</span>
           {line.note && (
             <span
               className={cx(
-                'block text-[12.5px] leading-[16px]',
-                line.tone === 'gain' ? 'text-[var(--ph-up)]' : line.tone === 'loss' ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink-3)]',
+                'block text-footnote leading-[16px]',
+                line.tone === 'gain' ? 'text-[var(--ph-up-tone)]' : line.tone === 'loss' ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-ink-3)]',
               )}
             >
               {line.note}

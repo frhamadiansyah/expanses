@@ -1,4 +1,4 @@
-import { addMonths, displayAmount, isExchangeResultKey, type MonthStartDay, type PartWeight, type PeriodFlows, periodMonthOf, type PlanGroup } from '@expanses/core';
+import { addMonths, displayAmount, isExchangeResultKey, monthOf, monthRange, type MonthStartDay, type PartWeight, type PeriodFlows, periodMonthOf, type PlanGroup } from '@expanses/core';
 import { and, eq, gte, lte, type SQL, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -6,7 +6,7 @@ import { accounts, entries, transactions } from '../schema';
 import { assetProfiles, investmentTrades } from '../schema-assets';
 import { bookMoneyFor, type Unconverted } from './book-currency';
 import { eventOnlyExists, notEventOnly } from './event-only';
-import { categoryIdsOfBook, hasBooks } from './books';
+import { type BookKind, categoryIdsOfBook, categoryIdsOfBookKinds, hasBooks } from './books';
 import { monthStartFor } from './month-start';
 import { categoryIdsByKeyAll } from './categories';
 import { resolvedCategoryNeeds } from './category-needs';
@@ -71,6 +71,27 @@ interface TransactionRoll {
 }
 
 /**
+ * The last 12 FULL calendar months before `date`'s month: this month, half done, is left out, so it changes once, when
+ * the month changes, not with every purchase (owner, 2026-11-12 for Saved a month; 2026-11-28 for the emergency target).
+ */
+export function lastFullMonthsRange(date: string): { from: string; to: string } {
+  const lastFull = addMonths(monthOf(date), -1);
+  return { from: `${addMonths(lastFull, -11)}-01`, to: monthRange(lastFull).to };
+}
+
+/**
+ * What an emergency fund's months multiply when its working typed no monthly figure (2b, owner 28 Nov 2026): the
+ * flows of the last 12 full months, so spending today does not move the target. Until a full month holds any record,
+ * this month so far, so a first month's fund is not sized at nothing. `full` is those 12 months when the caller has
+ * read them already.
+ */
+export async function emergencyPeriodFlows(database: Database, ws: WorkspaceContext, date: string, full?: PeriodFlowsResult): Promise<PeriodFlowsResult> {
+  const months = full ?? (await periodFlows(database, ws, lastFullMonthsRange(date)));
+  if (months.months > 0) return months;
+  return periodFlows(database, ws, { from: `${monthOf(date)}-01`, to: date });
+}
+
+/**
  * Take-home income, spending, debt payments, and what actually went into savings and investments
  * over a period, in base currency. Transfers and opening balances never reach income or spending,
  * because only categories are counted there.
@@ -86,6 +107,8 @@ export async function periodFlows(
      * owner-wide read (no workspace open) is calendar months unless a caller names the day, as Financial health does.
      */
     monthStart?: MonthStartDay;
+    /** Books of these kinds are left out of income and spending, as Financial health leaves out Business and Work. */
+    leaveOutBookKinds?: BookKind[];
   } = {},
 ): Promise<PeriodFlowsResult> {
   const startDay = opts.monthStart ?? (await monthStartFor(database, ws));
@@ -100,7 +123,8 @@ export async function periodFlows(
   // Income and spending are what this workspace earned and spent; savings and debt are facts about your own
   // accounts, which no workspace owns. So only the two category sides are narrowed to the open book.
   const ofBook = ws.bookId && (await hasBooks(database.db)) ? new Set(await categoryIdsOfBook(database, ws.bookId)) : null;
-  const counts = (accountId: string) => ofBook === null || ofBook.has(accountId);
+  const leftOut = new Set(opts.leaveOutBookKinds?.length && (await hasBooks(database.db)) ? await categoryIdsOfBookKinds(database, ws, opts.leaveOutBookKinds) : []);
+  const counts = (accountId: string) => !leftOut.has(accountId) && (ofBook === null || ofBook.has(accountId));
   // Which spending is a choice rather than a need, read for the owner's whole tree as the keys above are.
   const lifestyle = new Set(
     Object.entries(await resolvedCategoryNeeds(database.db, ws))

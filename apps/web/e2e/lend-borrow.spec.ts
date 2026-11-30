@@ -472,7 +472,7 @@ test('a person\'s initial turns red when a loan is overdue, and stays grey with 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   const initial = (name: string) => personRow(page, name).locator('span.rounded-full[aria-hidden]').first();
-  await expect(initial('Andi')).toHaveAttribute('style', /--ph-alarm/);
+  await expect(initial('Andi')).toHaveAttribute('style', /--mean-bad/);
   await expect(initial('Budi')).toHaveAttribute('style', /--ph-fill/);
   // The colour says it; the row carries no second line.
   await expect(personRow(page, 'Andi')).not.toContainText(/overdue|Due/i);

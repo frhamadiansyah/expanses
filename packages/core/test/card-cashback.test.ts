@@ -23,9 +23,12 @@ describe('Cashback & rewards into a credit card', () => {
     expect(isUncategorisedKey(CARD_CASHBACK.key)).toBe(false);
   });
 
-  it('wears the badge-percent in the income green, as Income › Cashback & rewards does', () => {
-    expect(categoryVisual(CARD_CASHBACK.key, CARD_CASHBACK.key)).toEqual({ icon: 'badge-percent', colour: CATEGORY_COLOURS.income });
-    expect(categoryVisual('income.cashback', 'income.cashback')).toEqual({ icon: 'badge-percent', colour: CATEGORY_COLOURS.income });
+  it('wears the badge-percent in the colour of Income › Cashback & rewards', () => {
+    expect(categoryVisual(CARD_CASHBACK.key, CARD_CASHBACK.key)).toEqual({ icon: 'badge-percent', colour: CATEGORY_COLOURS['income.cashback'] });
+    expect(categoryVisual('income.cashback', 'income.cashback')).toEqual({ icon: 'badge-percent', colour: CATEGORY_COLOURS['income.cashback'] });
+    expect(categoryVisual(CARD_CASHBACK.key, CARD_CASHBACK.key, { palette: 'nusantara', dark: true }).colour).toBe(
+      categoryVisual('income.cashback', 'income.cashback', { palette: 'nusantara', dark: true }).colour,
+    );
   });
 
   it('is neither Essential nor Lifestyle: it sits with Debts & savings by default', () => {

@@ -72,7 +72,7 @@ function Column({
   return (
     <div>
       {header && <PanelHeader title={title} />}
-      {people.length === 0 && <p className="px-[4px] pb-[18px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">{emptyText}</p>}
+      {people.length === 0 && <p className="px-[4px] pb-[18px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">{emptyText}</p>}
       {people.length > 0 && (
         <PeopleRows
           people={people}
@@ -87,7 +87,7 @@ function Column({
  * The colour of a person's initial says how soon they are due, in the kit's own inks: red when a loan is overdue,
  * orange when one is due soon. No date, or one far off, leaves the circle grey like every other row's.
  */
-const DUE_COLOUR = { late: 'var(--ph-alarm)', soon: 'var(--ph-warn)', later: undefined } as const;
+const DUE_COLOUR = { late: 'var(--mean-bad)', soon: 'var(--mean-warn)', later: undefined } as const;
 
 /**
  * One row per person: their initial, coloured by their most urgent due date, their name, and what they owe in all. Nothing to press but the row itself — repaying, forgiving and changing a loan are on the
@@ -102,7 +102,7 @@ function PeopleRows({ people, total }: { people: PersonDebtRow[]; total?: ReactN
         return (
           <InsetRow
             key={`${person.direction}-${person.personName}-${person.currency}`}
-            icon={<span className="text-[14px] leading-none font-semibold">{person.personName.trim().charAt(0).toUpperCase()}</span>}
+            icon={<span className="text-subheadline leading-none font-semibold">{person.personName.trim().charAt(0).toUpperCase()}</span>}
             iconColour={due ? DUE_COLOUR[due.tone] : undefined}
             title={person.personName}
             value={<Money minor={person.totalMinor} currency={person.currency} />}

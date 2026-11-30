@@ -115,7 +115,7 @@ function BuysSheet({
           className="ph-focus-inset flex min-h-[46px] w-full items-center gap-[10px] px-[13px] text-left active:bg-[var(--ph-fill)]"
         >
           <SelectCircle picked={every} className="h-[22px] w-[22px]" />
-          <span className="text-[16px] text-[var(--ph-ink)]">Select all</span>
+          <span className="text-subheadline text-[var(--ph-ink)]">Select all</span>
         </button>
         {buys.map((trade) => {
           const on = ticked.includes(trade.id);
@@ -132,10 +132,10 @@ function BuysSheet({
             >
               <SelectCircle picked={on} className="h-[22px] w-[22px]" />
               <span className="min-w-0 flex-1 py-[6px]">
-                <span className="block truncate text-[16px] text-[var(--ph-ink)]">{`Bought ${longDay(trade.occurredOn)} · ${sizeOf(trade)}`}</span>
-                {trade.unitsMicro > 0 && <span className="block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{`Paid ${paidOf(trade)}`}</span>}
+                <span className="block truncate text-subheadline text-[var(--ph-ink)]">{`Bought ${longDay(trade.occurredOn)} · ${sizeOf(trade)}`}</span>
+                {trade.unitsMicro > 0 && <span className="block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{`Paid ${paidOf(trade)}`}</span>}
               </span>
-              <span className="shrink-0 whitespace-nowrap text-[12.5px] text-[var(--ph-ink-3)]">{serves(trade)}</span>
+              <span className="shrink-0 whitespace-nowrap text-footnote text-[var(--ph-ink-3)]">{serves(trade)}</span>
             </button>
           );
         })}
@@ -242,7 +242,7 @@ export function TagPurchaseSheet({
                 {group.items.map(holdingRow)}
               </InsetGroup>
             ))}
-            {groups.length === 0 && <p className="px-4 py-3 text-sm text-[var(--ph-ink-3)]">Nothing matches.</p>}
+            {groups.length === 0 && <p className="px-4 py-3 text-subheadline text-[var(--ph-ink-3)]">Nothing matches.</p>}
           </>
         )}
       </Sheet>
@@ -265,7 +265,7 @@ export function TagPurchaseSheet({
       )}
       {asking && (
         <Sheet title={asking.count === 1 ? 'Move this purchase?' : 'Move these purchases?'} onClose={() => setAsking(null)} grouped>
-          <p className="px-[4px] pb-[10px] text-[15px] leading-[20px] text-[var(--ph-ink-2)]">
+          <p className="px-[4px] pb-[10px] text-subheadline leading-[20px] text-[var(--ph-ink-2)]">
             {asking.count === 1 ? '1 of the ticked purchases serves' : `${asking.count} of the ticked purchases serve`} {asking.goals.join(', ')}. {asking.count === 1 ? 'It moves' : 'They move'} to this goal{savedLater ? ' when the goal is saved' : ''}.
           </p>
           <InsetGroup>

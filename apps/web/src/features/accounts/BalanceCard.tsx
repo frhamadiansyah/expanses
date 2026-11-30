@@ -67,13 +67,13 @@ export function BalanceBody({
     <div className={cx('space-y-3', className)}>
       <div className="relative">
         {corner && <div className="absolute top-0 right-0">{corner}</div>}
-        <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">{label}</p>
+        <p className="text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">{label}</p>
         {/* One line, whatever the amount is: a figure that wraps reads as two figures where there is one. */}
         <p className={cx('tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]', corner ? 'pr-11' : undefined)} data-testid="card-figure">
           {approximate && <span className="text-[var(--ph-ink-3)]">≈ </span>}
           {figure.text}
         </p>
-        {caption && <p className="mt-[2px] text-[13px] leading-[18px] text-[var(--ph-ink-3)]">{caption}</p>}
+        {caption && <p className="mt-[2px] text-footnote leading-[18px] text-[var(--ph-ink-3)]">{caption}</p>}
       </div>
       {chart && <div className="border-t-[1px] border-dashed border-[var(--ph-hair)] pt-3">{chart}</div>}
       {!chart && series && series.length > 1 && (

@@ -64,7 +64,8 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   await page.getByRole('button', { name: 'Against budget' }).click();
   const gauge = page.locator('div:has(> svg[role="img"])').filter({ hasText: 'Left in month' });
   await expect(gauge).toContainText(rp('4.700.000'));
-  await expect(gauge).toContainText('1 budget over');
+  // Over reads as the Budget page reads it (6.2c): no "budgets over" line under the figure.
+  await expect(gauge).not.toContainText('budget over');
   const figure = (label: string) => gauge.locator('div.flex-1', { has: page.locator(`span:text-is("${label}")`) }).locator('b');
   await expect(figure('Budgeted')).toHaveText(rp('8.500.000'));
   await expect(figure('Spent')).toHaveText(rp('3.800.000'));
@@ -76,7 +77,7 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   await expect(row('Household')).toContainText(/Rp\s?3\.750\.000 left/);
   await expect(row('Household')).toContainText(/25% of Rp\s?5\.000\.000/);
   await expect(row('Transportation')).toContainText(/Spent Rp\s?1\.700\.000/);
-  await expect(row('Transportation')).toContainText(/Rp\s?200\.000 over/);
+  await expect(row('Transportation')).toContainText(/−Rp\s?200\.000/);
   await expect(row('Transportation')).toContainText(/113% of Rp\s?1\.500\.000/);
   await expect(row('Food & beverage')).toContainText(/Spent Rp\s?850\.000/);
   await expect(row('Food & beverage')).toContainText(/Rp\s?1\.150\.000 left/);

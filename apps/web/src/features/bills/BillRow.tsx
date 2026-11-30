@@ -12,7 +12,7 @@ import { SwipeRow } from '../../ui/SwipeRow';
 import { ROW_PAD_X, ROW_PAD_Y, rowHeight, SelectCircle, toneClass } from '../../ui/native';
 
 /** A line in the ⋯ menu, drawn as the kit's own overflow menu draws one. */
-const MENU_ITEM = 'ph-focus-inset block w-full px-[13px] py-[11px] text-left text-[15px] leading-[20px] text-[var(--ph-ink)] hover:bg-[var(--ph-fill)]';
+const MENU_ITEM = 'ph-focus-inset block w-full px-[13px] py-[11px] text-left text-subheadline leading-[20px] text-[var(--ph-ink)] hover:bg-[var(--ph-fill)]';
 
 /**
  * One bill on the Recurring list. A swipe right pays it, a swipe left offers Skip; on a desktop the same two actions
@@ -114,10 +114,10 @@ export function BillRow({
               <SelectCircle picked={picked} className={cx('absolute inset-0 transition-opacity duration-150', selecting && !settled ? 'opacity-100' : 'opacity-0')} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]">{bill.name}</span>
-              <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{sublineOf(bill, accountName, today, monthStart)}</span>
+              <span className="block truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{bill.name}</span>
+              <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{sublineOf(bill, accountName, today, monthStart)}</span>
             </span>
-            <span className="tabular flex shrink-0 flex-col items-end text-[15px] leading-[20px] text-[var(--ph-ink)]">
+            <span className="tabular flex shrink-0 flex-col items-end text-subheadline leading-[20px] text-[var(--ph-ink)]">
               {bill.state === 'paid' ? (
                 <Money minor={bill.paidMinor ?? 0} currency={bill.paidCurrency ?? currency} />
               ) : bill.amountMinor !== null ? (
@@ -130,12 +130,12 @@ export function BillRow({
                 <span className="text-[var(--ph-ink-3)]">Amount varies</span>
               )}
               {/* How late, how soon or which day, in a small line under the amount: late in alarm, soon in warning. */}
-              <span data-testid="bill-status" className={cx('mt-[2px] text-[12.5px] leading-[16px]', toneClass(status.tone))}>
+              <span data-testid="bill-status" className={cx('mt-[2px] text-footnote leading-[16px]', toneClass(status.tone))}>
                 {status.text}
               </span>
             </span>
             {/* Kept in the layout while selecting, only hidden, so the amount stays where it was. */}
-            <span aria-hidden className={cx('shrink-0 text-[17px] leading-none text-[var(--ph-chevron)] md:hidden', selecting && 'invisible')}>
+            <span aria-hidden className={cx('shrink-0 text-body leading-none text-[var(--ph-chevron)] md:hidden', selecting && 'invisible')}>
               {'›'}
             </span>
           </button>

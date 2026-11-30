@@ -84,10 +84,10 @@ function CycleSummary({
           {result.earn.unearnedSpendMinor > 0 && (
             <Line testId="earned-nothing">
               <Link to="/cards/$cardId/points/purchases" params={{ cardId }} search={{ filter: 'nothing' }} className="ph-focus flex w-full items-center gap-[8px] text-left">
-                <span className={cx('min-w-0 flex-1 text-[14px] leading-[19px]', toneClass('warn'))}>
+                <span className={cx('min-w-0 flex-1 text-subheadline leading-[19px]', toneClass('warn'))}>
                   {formatMinor(result.earn.unearnedSpendMinor, currency)} earned nothing — no rule matched. Add a base rule?
                 </span>
-                <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+                <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
                   ›
                 </span>
               </Link>
@@ -294,7 +294,7 @@ function StatementCheck({ cp, accounts, unit, currency, today }: { cp: CardPoint
           }
         />
       ) : (
-        <p className="pb-[18px] text-[15px] text-[var(--ph-ink-3)]">Working out this statement…</p>
+        <p className="pb-[18px] text-subheadline text-[var(--ph-ink-3)]">Working out this statement…</p>
       )}
       <ErrorBox error={error} />
     </section>
@@ -351,14 +351,14 @@ function ActualForm({
         <InsetGroup header="Likely causes">
           {hints.map((hint, i) => (
             <Line key={i}>
-              <p className="text-[14px] leading-[19px] text-[var(--ph-ink)]">{describeSuggestion(hint, unit, currency, descriptions)}</p>
+              <p className="text-subheadline leading-[19px] text-[var(--ph-ink)]">{describeSuggestion(hint, unit, currency, descriptions)}</p>
               <SuggestionFixes suggestion={hint} description={hint.kind === 'mcc' ? (descriptions[hint.transactionId] ?? '') : ''} occurredOn={hint.kind === 'mcc' ? dates[hint.transactionId] : undefined} run={run} />
             </Line>
           ))}
         </InsetGroup>
       )}
       {!perPurchase && diff !== null && diff !== 0 && hints.length === 0 && (
-        <p className="px-[4px] pb-[18px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">No MCC, bonus, or rounding in this card's rules explains the difference. A rule may need adjusting.</p>
+        <p className="px-[4px] pb-[18px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">No MCC, bonus, or rounding in this card's rules explains the difference. A rule may need adjusting.</p>
       )}
     </>
   );

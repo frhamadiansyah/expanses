@@ -12,11 +12,16 @@ import { Household, skipsOf, type Device } from './household';
  *
  * Freelance & consulting and Affiliate commission (25 Nov 2026) come the same way as Side business: made once in the
  * book by the owner's phone, before Side business, and handed to the joined phone by sync.
+ *
+ * Income names (30 Nov 2026): migration 0144 renames Salary, Gifts and Side business on each phone's own copy, as 0117
+ * did; Profit payout and Personal sales come as Freelance & consulting did, right after Business earnings.
  */
 
 const SIDE = 'income.side_business';
 const FREELANCE = 'income.freelance';
 const AFFILIATE = 'income.affiliate';
+const PROFIT = 'income.profit_payout';
+const PERSONAL = 'income.personal_sales';
 
 /** Takes the given defaults out of every book on one phone, as a build from before them never made them. Not captured. */
 async function without(d: Device, keys: readonly string[]): Promise<void> {
@@ -26,14 +31,24 @@ async function without(d: Device, keys: readonly string[]): Promise<void> {
     DELETE FROM accounts WHERE system_key IN (${list});`);
 }
 
-/** One phone as an older build left it: old names, none of the added three, 0117 not run. Not captured. */
+/** One phone as an older build left it: old names, none of the added five, 0117 not run. Not captured. */
 async function asBeforeTheUpgrade(d: Device): Promise<void> {
   await d.database.execScript(`
     UPDATE accounts SET name = 'Salary' WHERE system_key = 'income.salary';
     UPDATE accounts SET name = 'Bonus' WHERE system_key = 'income.bonus';
     UPDATE accounts SET name = 'Gifts Received' WHERE system_key = 'income.gifts';
-    DELETE FROM schema_migrations WHERE version IN (117, 133);`);
-  await without(d, [SIDE, FREELANCE, AFFILIATE]);
+    DELETE FROM schema_migrations WHERE version IN (117, 133, 144);`);
+  await without(d, [SIDE, FREELANCE, AFFILIATE, PROFIT, PERSONAL]);
+}
+
+/** One phone as the build before 30 Nov 2026 left it: the three names before 0144, no Profit payout or Personal sales. */
+async function asBeforeIncomeNames(d: Device): Promise<void> {
+  await d.database.execScript(`
+    UPDATE accounts SET name = 'Salary, wage, or pay' WHERE system_key = 'income.salary';
+    UPDATE accounts SET name = 'Gifts, awards, or grants' WHERE system_key = 'income.gifts';
+    UPDATE accounts SET name = 'Side business & selling' WHERE system_key = '${SIDE}';
+    DELETE FROM schema_migrations WHERE version = 144;`);
+  await without(d, [PROFIT, PERSONAL]);
 }
 
 /** The app's open on the new build: its migrations, then the built-in categories. */
@@ -54,6 +69,11 @@ const outbox = async (d: Device) => (await d.database.db.values<[number]>(sql`SE
 
 const OLD = ['Salary', 'Bonus', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts Received', 'Other income'];
 const NEW = [
+  'Salary & wages', 'Bonus & benefits', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts & grants',
+  'Freelance & consulting', 'Affiliate commission', 'Business earnings', 'Profit payout', 'Personal sales', 'Other income',
+];
+/** The list as the build before 30 Nov 2026 left it. */
+const BEFORE_INCOME_NAMES = [
   'Salary, wage, or pay', 'Bonus & benefits', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts, awards, or grants',
   'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income',
 ];
@@ -88,7 +108,7 @@ describe('income categories in a shared book', () => {
     // Dewi's phone, still on the older build: the old three names, and the new category from the owner's phone.
     expect(await names(dewi, bookId)).toEqual([
       'Salary', 'Bonus', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts Received',
-      'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Other income',
+      'Freelance & consulting', 'Affiliate commission', 'Business earnings', 'Profit payout', 'Personal sales', 'Other income',
     ]);
 
     await upgrade(dewi);
@@ -132,7 +152,7 @@ describe('income categories in a shared book', () => {
     await home.settle();
     for (const d of [fandri, dewi]) {
       expect((await incomeIn(d, bookId)).find(([key]) => key === 'income.bonus')?.[2]).toBe('Tunjangan kantor');
-      expect((await incomeIn(d, bookId)).find(([key]) => key === 'income.salary')?.[2]).toBe('Salary, wage, or pay');
+      expect((await incomeIn(d, bookId)).find(([key]) => key === 'income.salary')?.[2]).toBe('Salary & wages');
     }
   });
 
@@ -229,6 +249,73 @@ describe('Freelance & consulting and Affiliate commission in a shared book', () 
     await home.settle();
     expect(await added(dewi, bookId)).toEqual([]);
     expect(await names(fandri, bookId)).toEqual(WITH_SIDE);
+
+    await upgrade(fandri);
+    await home.settle();
+    await upgrade(dewi);
+    await home.settle();
+    expect(await names(fandri, bookId)).toEqual(NEW);
+    expect(await incomeIn(dewi, bookId)).toEqual(await incomeIn(fandri, bookId));
+    expect(await sorted(dewi, bookId)).toEqual(await sorted(fandri, bookId));
+    expect(await skipsOf(dewi.database)).toEqual([]);
+  });
+});
+
+describe('Income names, Profit payout and Personal sales in a shared book', () => {
+  /** Both phones on the build before 30 Nov 2026, the book shared and settled. */
+  async function sharedBeforeIncomeNames() {
+    const home = new Household();
+    const fandri = await home.device('Fandri');
+    const dewi = await home.device('Dewi');
+    await asBeforeIncomeNames(fandri);
+    await asBeforeIncomeNames(dewi);
+    const bookId = await home.share(fandri);
+    await home.join(dewi, fandri);
+    await home.settle();
+    expect(await names(dewi, bookId)).toEqual(BEFORE_INCOME_NAMES);
+    return { home, fandri, dewi, bookId };
+  }
+
+  const sorted = async (d: Device, bookId: string) =>
+    d.database.db.values<[string, number]>(sql`
+      SELECT a.id, a.sort_order FROM accounts a JOIN book_categories b ON b.category_account_id = a.id
+       WHERE b.book_id = ${bookId} AND a.kind = 'income' AND a.subtype = 'category' AND a.parent_id IS NULL ORDER BY a.id`);
+  const added = async (d: Device, bookId: string) => (await incomeIn(d, bookId)).filter(([key]) => key === PROFIT || key === PERSONAL);
+
+  it('owner first: the renames send nothing, the joined phone gets the two new ones by sync, and the two agree once both upgrade', async () => {
+    const { home, fandri, dewi, bookId } = await sharedBeforeIncomeNames();
+
+    const sentBefore = await outbox(fandri);
+    await migrate(fandri.database);
+    expect(await outbox(fandri)).toBe(sentBefore);
+    await ensureCategoryKeys(fandri.database, fandri.ws);
+    await home.settle();
+    expect(await names(fandri, bookId)).toEqual(NEW);
+    // Dewi's phone, still on the older build: its own three names, and the two new ones from the owner's phone.
+    expect(await names(dewi, bookId)).toEqual([
+      'Salary, wage, or pay', 'Bonus & benefits', 'Investment income', 'Realized gains', 'Cashback & rewards', 'Gifts, awards, or grants',
+      'Freelance & consulting', 'Affiliate commission', 'Side business & selling', 'Profit payout', 'Personal sales', 'Other income',
+    ]);
+    expect(await sorted(dewi, bookId)).toEqual(await sorted(fandri, bookId));
+
+    await upgrade(dewi);
+    await home.settle();
+    expect(await incomeIn(dewi, bookId)).toEqual(await incomeIn(fandri, bookId));
+    expect((await added(dewi, bookId)).map(([key, id]) => [key, id])).toEqual([
+      [PROFIT, await defaultCategoryIdOf(bookId, PROFIT)],
+      [PERSONAL, await defaultCategoryIdOf(bookId, PERSONAL)],
+    ]);
+    expect(await skipsOf(dewi.database)).toEqual([]);
+    expect(await skipsOf(fandri.database)).toEqual([]);
+  });
+
+  it('joined phone first: it renames its own copy, makes neither new one in the book, and the two agree', async () => {
+    const { home, fandri, dewi, bookId } = await sharedBeforeIncomeNames();
+
+    await upgrade(dewi);
+    await home.settle();
+    expect(await added(dewi, bookId)).toEqual([]);
+    expect(await names(fandri, bookId)).toEqual(BEFORE_INCOME_NAMES);
 
     await upgrade(fandri);
     await home.settle();

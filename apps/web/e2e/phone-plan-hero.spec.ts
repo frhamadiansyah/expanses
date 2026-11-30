@@ -94,7 +94,7 @@ test('the ring card and the paid rows', async ({ page }) => {
   await addWallet(page);
 
   await page.goto('/events');
-  await page.getByRole('button', { name: /^(Add an event|New event)$/ }).click();
+  await page.getByRole('button', { name: /^(Add an event|New event)$/ }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Turkey trip');
   await page.getByRole('button', { name: 'Currency: IDR' }).click();
@@ -126,8 +126,8 @@ test('the ring card and the paid rows', async ({ page }) => {
   await expect(page.getByTestId('plan-status')).toHaveText('Nothing paid yet');
   await expect(page.getByTestId('plan-status')).toHaveCSS('color', await token(page, '--ph-ink-3'));
   await expect(page.getByTestId('plan-status')).toHaveCSS('font-weight', '500');
-  await expect(page.getByTestId('plan-planned').locator('span').last()).toHaveCSS('font-size', '12px');
-  await expect(page.getByTestId('plan-to-go')).toHaveCSS('font-size', '16px');
+  await expect(page.getByTestId('plan-planned').locator('span').last()).toHaveCSS('font-size', '12.5px');
+  await expect(page.getByTestId('plan-to-go')).toHaveCSS('font-size', '15px');
   expect((await page.getByTestId('plan-count').boundingBox())!.height).toBeGreaterThanOrEqual(8);
 
   // The base equivalent under each of the three figures, because the trip is not in rupiah.
@@ -139,16 +139,16 @@ test('the ring card and the paid rows', async ({ page }) => {
 
   // Museum pass paid over its estimate: Rp 2.000.000 is ₺ 5.000 against ₺ 4.275.
   await payCost(page, 'Museum pass', '2000000');
-  await expect(page.getByTestId('plan-status')).toHaveText(/^▲ .*725.* over$/);
+  await expect(page.getByTestId('plan-status')).toHaveText(/^−.*725.* ▲$/);
   await expect(page.getByTestId('plan-status')).toHaveAttribute('aria-label', /^Over the estimate by .*725/);
-  await expect(page.getByTestId('plan-status')).toHaveCSS('color', await token(page, '--ph-alarm'));
+  await expect(page.getByTestId('plan-status')).toHaveCSS('color', await token(page, '--mean-bad'));
   await expectRingMatchesText(page);
   await expectNothingWraps(page);
   // Flight paid under: Rp 9.000.000 is ₺ 22.500 against ₺ 24.500.
   await payCost(page, 'Flight', '9000000');
-  await expect(page.getByTestId('plan-status')).toHaveText(/^▼ .*1\.275.* saved$/);
+  await expect(page.getByTestId('plan-status')).toHaveText(/^\+.*1\.275.* ▼$/);
   await expect(page.getByTestId('plan-status')).toHaveAttribute('aria-label', /^Saved .*1\.275.* against the estimate$/);
-  await expect(page.getByTestId('plan-status')).toHaveCSS('color', await token(page, '--ph-up'));
+  await expect(page.getByTestId('plan-status')).toHaveCSS('color', await token(page, '--mean-good'));
   await expect(page.getByTestId('plan-status')).toHaveCSS('font-weight', '600');
   await expect(page.getByTestId('plan-ring').getByTestId('plan-count')).toHaveText('2 of 4 paid');
   // The actual is plain ink, never green.
@@ -169,10 +169,10 @@ test('the ring card and the paid rows', async ({ page }) => {
   }
   const down = flight.getByLabel('Under the estimate');
   const up = museum.getByLabel('Over the estimate');
-  await expect(down).toHaveCSS('color', await token(page, '--ph-up'));
-  await expect(up).toHaveCSS('color', await token(page, '--ph-alarm'));
+  await expect(down).toHaveCSS('color', await token(page, '--mean-good'));
+  await expect(up).toHaveCSS('color', await token(page, '--mean-bad'));
   await expect(down).toHaveCSS('margin-right', '5px');
-  await expect(down).toHaveCSS('font-size', '10px');
+  await expect(down).toHaveCSS('font-size', '11px');
   await expect(flight.getByText(/^of /)).toHaveText(/^of ≈ .*24\.500/);
   await expect(museum.getByText(/^of /)).toHaveText(/^of ≈ .*4\.275/);
   await expect(flight.getByLabel('Over the estimate')).toHaveCount(0);
@@ -208,7 +208,7 @@ test('an event in the workspace currency has no base equivalents on the card', a
   await expect(row).toContainText('6 × Rp 55.000');
   await expect(row.getByLabel('Under the estimate')).toBeVisible();
   await expect(row).toContainText('of Rp 330.000');
-  await expect(page.getByTestId('plan-status')).toHaveText('▼ Rp 30.000 saved');
+  await expect(page.getByTestId('plan-status')).toHaveText('+Rp 30.000 ▼');
   await expectRingMatchesText(page);
   // Paid exactly on the estimate: the line says so, quietly.
   await page.getByTestId('plan-item').filter({ hasText: 'Tickets' }).getByRole('link').click();
@@ -243,13 +243,13 @@ test('the status line: partly paid, over at once while open, saved only once set
 
   // Payments already past the estimate show at once, though the cost is still open and the ring counts nothing settled.
   await payCostOpen(page, 'Venue', '13200000');
-  await expect(status).toHaveText('▲ Rp 200.000 over');
-  await expect(status).toHaveCSS('color', await token(page, '--ph-alarm'));
+  await expect(status).toHaveText('−Rp 200.000 ▲');
+  await expect(status).toHaveCSS('color', await token(page, '--mean-bad'));
   await expect(page.getByTestId('plan-ring').getByTestId('plan-count')).toHaveText('0 of 2 paid');
 
   // Under the estimate and still open is no saving yet; settled, the saving nets against the excess to nothing.
   await payCostOpen(page, 'Cake', '300000');
-  await expect(status).toHaveText('▲ Rp 200.000 over');
+  await expect(status).toHaveText('−Rp 200.000 ▲');
   await page.getByRole('button', { name: 'Settle Cake' }).click();
   await expect(status).toHaveText('On the estimate');
   await expect(status).toHaveCSS('color', await token(page, '--ph-ink-3'));
@@ -261,7 +261,7 @@ test('big lira figures with two decimals and their rupiah lines stay inside the 
   await mockRates(page, { TRY: 400 });
   await addWallet(page);
   await page.goto('/events');
-  await page.getByRole('button', { name: /^(Add an event|New event)$/ }).click();
+  await page.getByRole('button', { name: /^(Add an event|New event)$/ }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Istanbul');
   await page.getByRole('button', { name: 'Currency: IDR' }).click();
@@ -276,7 +276,7 @@ test('big lira figures with two decimals and their rupiah lines stay inside the 
   // Paid under: Rp 11.000.000 is ₺ 27.500.
   await payCost(page, 'Villa', '11000000');
   await expect(page.getByTestId('plan-actual')).toContainText(/27\.500,00/);
-  await expect(page.getByTestId('plan-status')).toHaveText(/^▼ .*3\.075,00.* saved$/);
+  await expect(page.getByTestId('plan-status')).toHaveText(/^\+.*3\.075,00.* ▼$/);
   await expectRingMatchesText(page);
   await expectNothingWraps(page);
 });

@@ -234,7 +234,7 @@ function ShareRow({
           type="button"
           onClick={flip}
           aria-label={as === 'percent' ? `${label} as an amount` : `${label} as a percentage`}
-          className="ph-focus ml-[6px] shrink-0 rounded-full bg-[var(--ph-fill)] px-[9px] py-[3px] text-[12.5px] leading-[16px] font-semibold text-[var(--ph-ink-2)]"
+          className="ph-focus ml-[6px] shrink-0 rounded-full bg-[var(--ph-fill)] px-[9px] py-[3px] text-footnote leading-[16px] font-semibold text-[var(--ph-ink-2)]"
         >
           {as === 'percent' ? currency : '%'}
         </button>
@@ -340,7 +340,7 @@ function LoanInputs({
             <InsetRow
               key={index}
               testId="rate-stage"
-              icon={<span className={cx('text-[12px] font-bold', stage.kind === 'floating' ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')}>{index + 1}</span>}
+              icon={<span className={cx('text-footnote font-bold', stage.kind === 'floating' ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')}>{index + 1}</span>}
               title={stage.kind === 'fixed' ? 'Fixed' : 'Floating'}
               subtitle={refusal(problems[`stage${index + 1}.years`] ?? problems[`stage${index + 1}.rate`], stageWhen(draft.stages, index, draft.years))}
               value={stage.rate.trim() ? `${stage.rate.trim()}% a year` : 'Rate'}
@@ -516,7 +516,7 @@ function Note({ tone, children, testId }: { tone: 'warn' | 'alarm' | 'info'; chi
   return (
     <p
       data-testid={testId}
-      className="mt-[12px] rounded-[10px] px-[12px] py-[9px] text-[13px] leading-[18px]"
+      className="mt-[12px] rounded-[10px] px-[12px] py-[9px] text-footnote leading-[18px]"
       style={{ background: `var(--ph-${tone}-panel)`, color: `var(--ph-${tone}-ink)` }}
     >
       {children}
@@ -551,7 +551,8 @@ function ResultPage({
   const half = halfRepaidText(result.halfMonth);
   const interestShare = interestOfLoan(result);
   const PART_COLOUR = { down: GREY, costs: 'var(--ph-ink-2)', loan: BLUE, interest: ORANGE } as const;
-  const bandColour = share?.band === 'comfortable' ? 'up' : share?.band === 'stretched' ? 'warn' : 'alarm';
+  // How heavy the payment is, in the palette's good, watch and bad (owner, 28 Nov 2026, R2).
+  const bandColour = share?.band === 'comfortable' ? 'good' : share?.band === 'stretched' ? 'warn' : 'bad';
 
   return (
     <div className={SCREEN}>
@@ -562,7 +563,7 @@ function ResultPage({
         actions={[{ key: 'table', label: 'Table', glyph: <Table2 size={20} aria-hidden />, run: onTable }]}
       />
       <Panel testId="loan-hero">
-        <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{totalCaption(kind, months)}</p>
+        <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{totalCaption(kind, months)}</p>
         <p className="tabular text-[30px] leading-[36px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="loan-total">
           {formatMinor(result.totalPaidMinor, currency)}
         </p>
@@ -577,25 +578,25 @@ function ResultPage({
         </div>
         <div className="grid grid-cols-2 gap-[10px]">
           <div>
-            <p className="text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+            <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               <Dot colour={BLUE} />
               {principalLabel(kind, result.principalPercent)}
             </p>
-            <p className="tabular mt-[2px] text-[17px] leading-[22px] font-semibold text-[var(--ph-ink)]">{formatMinor(result.principalMinor, currency)}</p>
+            <p className="tabular mt-[2px] text-body leading-[22px] font-semibold text-[var(--ph-ink)]">{formatMinor(result.principalMinor, currency)}</p>
           </div>
           <div className="text-right">
-            <p className="text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+            <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               <Dot colour={ORANGE} />
               {`Interest · ${result.interestPercent}%`}
             </p>
-            <p className="tabular mt-[2px] text-[17px] leading-[22px] font-semibold text-[var(--ph-ink)]" data-testid="loan-interest">
+            <p className="tabular mt-[2px] text-body leading-[22px] font-semibold text-[var(--ph-ink)]" data-testid="loan-interest">
               {formatMinor(result.interestMinor, currency)}
             </p>
           </div>
         </div>
-        {interestShare && kind !== 'online' && <p className="mt-[10px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{interestShare}</p>}
+        {interestShare && kind !== 'online' && <p className="mt-[10px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{interestShare}</p>}
         {fee && (
-          <p className="mt-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="loan-fee">
+          <p className="mt-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]" data-testid="loan-fee">
             <Dot colour={GREY} />
             {fee}
           </p>
@@ -606,13 +607,13 @@ function ResultPage({
             return (
               <div key={line.fromMonth} data-testid="loan-stage" className="flex items-center justify-between gap-3 border-b-[0.5px] border-[var(--ph-hair)] py-[10px] last:border-b-0 last:pb-0">
                 <div className="min-w-0">
-                  <p className="text-[15px] leading-[20px] text-[var(--ph-ink)]">
+                  <p className="text-subheadline leading-[20px] text-[var(--ph-ink)]">
                     {title.months}
-                    {title.years && <span className="text-[12.5px] text-[var(--ph-ink-3)]">{` · ${title.years}`}</span>}
+                    {title.years && <span className="text-footnote text-[var(--ph-ink-3)]">{` · ${title.years}`}</span>}
                   </p>
-                  <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{stageRate(line, kind, input.method)}</p>
+                  <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{stageRate(line, kind, input.method)}</p>
                 </div>
-                <span className="tabular shrink-0 text-[15px] text-[var(--ph-ink)]">{formatMinor(line.paymentMinor, currency)}</span>
+                <span className="tabular shrink-0 text-subheadline text-[var(--ph-ink)]">{formatMinor(line.paymentMinor, currency)}</span>
               </div>
             );
           })}
@@ -642,9 +643,9 @@ function ResultPage({
         <Panel testId="loan-insights">
           {paid && (
             <div className="mb-[12px] border-b-[0.5px] border-[var(--ph-hair)] pb-[12px] last:mb-0 last:border-b-0 last:pb-0">
-              <p className="mb-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{paid.caption}</p>
+              <p className="mb-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{paid.caption}</p>
               <SplitBar label={paid.caption} parts={paid.parts.map((part) => ({ minor: part.minor, colour: PART_COLOUR[part.key] }))} />
-              <ul className="mt-[8px] space-y-[2px] text-[12.5px] leading-[17px] text-[var(--ph-ink-2)]">
+              <ul className="mt-[8px] space-y-[2px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
                 {paid.parts.map((part) => (
                   <li key={part.key} className="flex justify-between gap-3">
                     <span>
@@ -655,31 +656,31 @@ function ResultPage({
                   </li>
                 ))}
               </ul>
-              <p className="mt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{paid.total}</p>
+              <p className="mt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{paid.total}</p>
             </div>
           )}
           {share && (
             <div className="mb-[12px] border-b-[0.5px] border-[var(--ph-hair)] pb-[12px] last:mb-0 last:border-b-0 last:pb-0" data-testid="loan-income">
               <div className="flex items-center justify-between">
-                <span className="text-[15px] text-[var(--ph-ink)]">Share of income</span>
+                <span className="text-subheadline text-[var(--ph-ink)]">Share of income</span>
                 <span
-                  className="rounded-[5px] px-[6px] py-[1px] text-[11.5px] font-semibold"
-                  style={{ background: `var(--ph-${bandColour}-panel)`, color: `var(--ph-${bandColour}-ink)` }}
+                  className="rounded-[5px] px-[6px] py-[1px] text-smallest font-semibold"
+                  style={{ background: `var(--mean-${bandColour}-panel)`, color: `var(--mean-${bandColour}-ink)` }}
                 >
                   {share.tag}
                 </span>
               </div>
               <div className="mt-[5px] h-[5px] overflow-hidden rounded-full bg-[var(--ph-track)]">
-                <i className="block h-full rounded-full" style={{ width: `${share.widthPercent}%`, background: `var(--ph-${bandColour})` }} />
+                <i className="block h-full rounded-full" style={{ width: `${share.widthPercent}%`, background: `var(--mean-${bandColour})` }} />
               </div>
-              <p className="mt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{share.note}</p>
+              <p className="mt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{share.note}</p>
             </div>
           )}
           {half && (
             <div className="flex justify-between gap-3" data-testid="loan-half">
-              <span className="text-[15px] text-[var(--ph-ink)]">Half of the loan repaid</span>
-              <span className="tabular text-[15px] text-[var(--ph-ink)]">
-                {half.month} <span className="text-[12.5px] text-[var(--ph-ink-3)]">{half.year}</span>
+              <span className="text-subheadline text-[var(--ph-ink)]">Half of the loan repaid</span>
+              <span className="tabular text-subheadline text-[var(--ph-ink)]">
+                {half.month} <span className="text-footnote text-[var(--ph-ink-3)]">{half.year}</span>
               </span>
             </div>
           )}
@@ -718,7 +719,7 @@ function SchedulePage({ rows, onBack }: { rows: ReturnType<typeof loanResult>['r
       />
       {/* `clip`, not `hidden`: the corners are rounded without making a scroll box, so the header row can stick. */}
       <div className="mb-[18px] rounded-[12px] bg-[var(--ph-surface)] md:max-w-2xl" style={{ overflow: 'clip' }}>
-        <table className="tabular w-full table-fixed border-collapse text-[11px] leading-[14px] md:text-[13px]" data-testid="loan-schedule">
+        <table className="tabular w-full table-fixed border-collapse text-smallest leading-[14px] md:text-[13px]" data-testid="loan-schedule">
           <colgroup>
             <col style={{ width: yearly ? '11%' : '11%' }} />
             <col style={{ width: '22%' }} />

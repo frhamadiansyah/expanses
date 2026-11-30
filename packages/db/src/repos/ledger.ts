@@ -8,7 +8,7 @@ import { cardPostings, cards, cardSettlements } from '../schema-cards';
 import { goals } from '../schema-goals';
 import { checkDueCapTx, type DueCap, dueCapForEdit, relinkDueMonthTx } from './goal-due-link';
 import { transactionPointActuals } from '../schema-points';
-import { captureCardChangingTx, captureReorderingTx, captureVoidingTx, capturePostedTx, type PaidFrom, splitRefusalTx } from '../sync/capture';
+import { captureCardChangingTx, captureRecategorisingTx, captureReorderingTx, captureVoidingTx, capturePostedTx, type PaidFrom, splitRefusalTx } from '../sync/capture';
 import { billPayments, expenseTemplates } from '../schema-recurring';
 import { BILL_KEY, billTablesExist } from './bill-months';
 import { notMonthlyBillPaymentsOf } from './bill-repeat';
@@ -1088,6 +1088,28 @@ export async function refileInPlaceTx(tx: Db, ws: WorkspaceContext, id: string, 
   if (await bookSplitsExist(tx)) await tx.run(sql`DELETE FROM book_transaction_splits WHERE transaction_id = ${id} AND book_id = ${fromBookId}`);
   const [filed] = await tx.values(sql`SELECT 1 FROM book_transactions WHERE transaction_id = ${id}`);
   if (!filed) await tx.insert(bookTransactions).values({ transactionId: id, workspaceId: ws.workspaceId, bookId: toBookId });
+}
+
+/**
+ * Moves every line naming one category to another IN PLACE, void transactions' lines too (a category that is going for
+ * good: an old flat Business starter, `ensureBusinessGroups`): each line on it, each card purchase's spending category,
+ * and each line left out of reports. Only the category changes — every id, amount, money account, rate and date stays,
+ * so no balance or foreign-currency figure moves — and every device that does it makes the same rows. A shared purchase
+ * is touched first, so it goes out again naming `toId`. Returns how many transactions it moved.
+ */
+export async function recategoriseInPlaceTx(tx: Db, ws: WorkspaceContext, fromId: string, toId: string): Promise<number> {
+  const moved = await tx.values<[string]>(sql`
+    SELECT DISTINCT transaction_id FROM entries WHERE workspace_id = ${ws.workspaceId} AND (account_id = ${fromId} OR spend_category_id = ${fromId}) ORDER BY transaction_id`);
+  if (moved.length === 0) return 0;
+  for (const [transactionId] of moved) await captureRecategorisingTx(tx, transactionId);
+  await tx.run(sql`UPDATE entries SET account_id = ${toId} WHERE workspace_id = ${ws.workspaceId} AND account_id = ${fromId}`);
+  await tx.run(sql`UPDATE entries SET spend_category_id = ${toId} WHERE workspace_id = ${ws.workspaceId} AND spend_category_id = ${fromId}`);
+  if ((await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'transaction_line_excluded'`)).length > 0) {
+    // A purchase with a line in both: one row, never a second (its key).
+    await tx.run(sql`UPDATE OR IGNORE transaction_line_excluded SET account_id = ${toId} WHERE account_id = ${fromId}`);
+    await tx.run(sql`DELETE FROM transaction_line_excluded WHERE account_id = ${fromId}`);
+  }
+  return moved.length;
 }
 
 /**

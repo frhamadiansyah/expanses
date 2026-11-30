@@ -16,7 +16,7 @@ import type { Tone } from './row';
  * would read as a box inside a box. Focus comes back as an outline, since there is no border left to thicken.
  */
 
-const LABEL = 'shrink-0 text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] text-[var(--ph-ink)]';
+const LABEL = 'shrink-0 text-body leading-[22px] md:text-subheadline md:leading-[20px] text-[var(--ph-ink)]';
 
 /** A currency tag on a money row: small, outlined, the quiet ink. */
 
@@ -85,7 +85,7 @@ export function PickerRow({
   detailTone?: Tone;
 }) {
   const plan = planFormRow('picker', value, placeholder);
-  const answer = <span className={cx('truncate text-right text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', toneClass(plan.tone))}>{plan.text}</span>;
+  const answer = <span className={cx('truncate text-right text-body leading-[22px] md:text-subheadline md:leading-[20px]', toneClass(plan.tone))}>{plan.text}</span>;
   const twoLines = Boolean(detail) && !plan.placeholder;
   const [explained, setExplained] = useState(false);
   const right = (
@@ -94,13 +94,13 @@ export function PickerRow({
       {twoLines ? (
         <span className="flex min-w-0 flex-col items-end">
           {answer}
-          <span className={cx('mt-[2px] max-w-full truncate text-right text-[12.5px] leading-[16px]', toneClass(detailTone ?? 'ink-3'))}>{detail}</span>
+          <span className={cx('mt-[2px] max-w-full truncate text-right text-footnote leading-[16px]', toneClass(detailTone ?? 'ink-3'))}>{detail}</span>
         </span>
       ) : (
         answer
       )}
       {(chevron ?? plan.chevron) && (
-        <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+        <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
           {'›'}
         </span>
       )}
@@ -134,8 +134,8 @@ export function PickerRow({
           {right}
         </button>
       )}
-      {hint && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
-      {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {hint && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
+      {info && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
   );
 }
@@ -230,7 +230,7 @@ export function TextRow({
             {...props}
             id={id}
             className={cx(
-              'ph-focus min-w-0 flex-1 rounded bg-transparent text-right text-[17px] leading-[22px] md:leading-[20px] text-[var(--ph-ink)] md:text-[15px]',
+              'ph-focus min-w-0 flex-1 rounded bg-transparent text-right text-body leading-[22px] md:leading-[20px] text-[var(--ph-ink)] md:text-subheadline',
               'placeholder:text-[var(--ph-ink-3)]',
               // WebKit draws a date or time input at a height of its own, with a margin inside it, so on iOS every
               // date row stood taller than the rows around it. Held to a text field's 20px, it lines up with them.
@@ -248,26 +248,26 @@ export function TextRow({
           <span className={cx('flex cursor-text items-baseline justify-end gap-[6px]', middle ? 'flex-none' : 'min-w-0 flex-1')} onClick={(event) => event.target === event.currentTarget && field.current?.focus()}>
             {prefix && prefixAlways && (
               onPrefix ? (
-                <button type="button" aria-label={prefixLabel} onClick={onPrefix} className={cx('ph-focus shrink-0 rounded text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', filled ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>
+                <button type="button" aria-label={prefixLabel} onClick={onPrefix} className={cx('ph-focus shrink-0 rounded text-body leading-[22px] md:text-subheadline md:leading-[20px]', filled ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>
                   {prefix}
                 </button>
               ) : (
-                <span className={cx('shrink-0 text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', filled ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>{prefix}</span>
+                <span className={cx('shrink-0 text-body leading-[22px] md:text-subheadline md:leading-[20px]', filled ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>{prefix}</span>
               )
             )}
             {prefix && onPrefix && !prefixAlways && (
-              <button type="button" aria-label={prefixLabel} onClick={onPrefix} className="ph-focus shrink-0 rounded text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">
+              <button type="button" aria-label={prefixLabel} onClick={onPrefix} className="ph-focus shrink-0 rounded text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">
                 {prefix}
               </button>
             )}
             {/* A plain prefix shows once something is typed, and stays when the field is left: an empty field shows only its placeholder. */}
             {prefix && !onPrefix && !prefixAlways && filled && (
-              <span aria-hidden className="shrink-0 text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">
+              <span aria-hidden className="shrink-0 text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">
                 {prefix}
               </span>
             )}
             <span className="relative inline-grid min-w-[3ch]">
-              <span aria-hidden className={cx('invisible col-start-1 row-start-1 px-[1px] text-[17px] leading-[22px] whitespace-pre md:text-[15px] md:leading-[20px]', className)}>
+              <span aria-hidden className={cx('invisible col-start-1 row-start-1 px-[1px] text-body leading-[22px] whitespace-pre md:text-subheadline md:leading-[20px]', className)}>
                 {String(props.value ?? '') || String(props.placeholder ?? '') || ' '}
               </span>
               <input
@@ -275,7 +275,7 @@ export function TextRow({
                 ref={field}
                 id={id}
                 className={cx(
-                  'ph-focus absolute inset-0 w-full min-w-0 rounded bg-transparent text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]',
+                  'ph-focus absolute inset-0 w-full min-w-0 rounded bg-transparent text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]',
                   // Left only under a word's placeholder, so the caret stands before its first letter. A figure (numeric or
                   // decimal keyboard) is right-aligned even when empty: its caret stands at the right edge, after the
                   // placeholder, where the digits will appear (owner, 26 Nov 2026: the caret before "Amount" felt wrong).
@@ -288,14 +288,14 @@ export function TextRow({
           </span>
         )}
         {suffix && String(props.value ?? '').trim() !== '' && (
-          <span aria-hidden className="-ml-[8px] shrink-0 text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">
+          <span aria-hidden className="-ml-[8px] shrink-0 text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">
             {suffix}
           </span>
         )}
         {trailing}
       </div>
-      {hint && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
-      {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {hint && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
+      {info && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
   );
 }
@@ -354,10 +354,10 @@ export function SelectRow({
             className,
           )}
         >
-          <span aria-hidden className={cx('min-w-0 truncate text-[17px] leading-[22px] md:leading-[20px] md:text-[15px]', toneClass(plan.tone))}>
+          <span aria-hidden className={cx('min-w-0 truncate text-body leading-[22px] md:leading-[20px] md:text-subheadline', toneClass(plan.tone))}>
             {shown}
           </span>
-          <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+          <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
             {'›'}
           </span>
           <select {...props} id={id} className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent opacity-0">
@@ -365,8 +365,8 @@ export function SelectRow({
           </select>
         </span>
       </div>
-      {hint && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
-      {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {hint && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
+      {info && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
   );
 }
@@ -423,11 +423,11 @@ export function ReadOnlyRow({
           </span>
           {info && <InfoToggle label={label} explained={explained} onToggle={() => setExplained((was) => !was)} />}
         </span>
-        <span aria-labelledby={id} className={cx('tabular min-w-0 flex-1 truncate text-right text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', toneClass(plan.placeholder ? plan.tone : (tone ?? plan.tone)))}>
+        <span aria-labelledby={id} className={cx('tabular min-w-0 flex-1 truncate text-right text-body leading-[22px] md:text-subheadline md:leading-[20px]', toneClass(plan.placeholder ? plan.tone : (tone ?? plan.tone)))}>
           {plan.text}
         </span>
       </div>
-      {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {info && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
   );
 }
@@ -490,7 +490,7 @@ export function DestructiveRow({
         aria-label={ariaLabel}
         onBlur={onBlur}
         onClick={onClick}
-        className={cx('ph-focus-inset w-full text-center text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', muted || disabled ? 'text-[var(--ph-ink-3)]' : calm ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-alarm)]')}
+        className={cx('ph-focus-inset w-full text-center text-body leading-[22px] md:text-subheadline md:leading-[20px]', muted || disabled ? 'text-[var(--ph-ink-3)]' : calm ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-alarm)]')}
         style={shell(false)}
       >
         {label}
@@ -544,7 +544,7 @@ export function SwitchRow({
       <div className="flex items-center gap-3" style={{ minHeight: plan.minHeight, padding: `${(TAP - SWITCH_H) / 2}px ${ROW_PAD_X}px` }}>
         {icon && <RowIcon>{icon}</RowIcon>}
         <span className="flex min-w-0 flex-1 items-center gap-[6px]">
-          <label htmlFor={id} className={cx('min-w-0 text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', toneClass(plan.labelTone))}>
+          <label htmlFor={id} className={cx('min-w-0 text-body leading-[22px] md:text-subheadline md:leading-[20px]', toneClass(plan.labelTone))}>
             {label}
           </label>
           {info && <InfoToggle label={label} explained={explained} onToggle={() => setExplained((was) => !was)} />}
@@ -573,8 +573,8 @@ export function SwitchRow({
           />
         </span>
       </div>
-      {plan.hint && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
-      {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {plan.hint && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{hint}</p>}
+      {info && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
   );
 }
@@ -593,7 +593,7 @@ export function SubmitRow({ label, disabled = false, position, testId }: GroupCh
         type="submit"
         disabled={disabled}
         data-testid={testId}
-        className="ph-focus-inset block w-full text-center text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] font-semibold text-[var(--ph-ink)] disabled:text-[var(--ph-ink-3)]"
+        className="ph-focus-inset block w-full text-center text-body leading-[22px] md:text-subheadline md:leading-[20px] font-semibold text-[var(--ph-ink)] disabled:text-[var(--ph-ink-3)]"
         style={shell(false)}
       >
         {label}
@@ -612,7 +612,7 @@ export function SearchField({ className, ...props }: InputHTMLAttributes<HTMLInp
       <Search size={16} aria-hidden className="shrink-0 text-[var(--ph-ink-3)]" />
       <input
         {...props}
-        className="ph-focus min-w-0 flex-1 rounded bg-transparent py-[7px] text-[17px] leading-[22px] md:leading-[20px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-[15px]"
+        className="ph-focus min-w-0 flex-1 rounded bg-transparent py-[7px] text-body leading-[22px] md:leading-[20px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-subheadline"
       />
     </label>
   );

@@ -1,4 +1,5 @@
 import { formatMinor } from '@expanses/core';
+import { leftFigure } from '../budget/budget-tree';
 import { daysLeft } from '../budget/budget-view';
 import type { BudgetProgress } from './budget-progress';
 
@@ -28,8 +29,6 @@ export interface GaugeWords {
   set: string;
   /** The middle figure's name. Spending under a cap is not always all the spending there is, and then it must say so. */
   spent: string;
-  /** How many lines went over, said in the gauge's own terms. */
-  overCount: (count: number) => string;
 }
 
 const MONTH_WORDS: GaugeWords = {
@@ -37,7 +36,6 @@ const MONTH_WORDS: GaugeWords = {
   over: 'Over budget by',
   set: 'Budgeted',
   spent: 'Spent',
-  overCount: (count) => `${count} ${count === 1 ? 'budget' : 'budgets'} over`,
 };
 
 /**
@@ -93,21 +91,17 @@ export function BudgetGauge({
   return (
     <div>
       {/* Plain, the box is cropped to the arc itself, so the arc fills the width it is given. */}
-      <svg viewBox={plain ? `${centre - radius - width} ${middle - radius - width} ${2 * (radius + width)} ${radius + 2 * width}` : `0 0 ${size} ${height}`} className={plain ? 'block w-full' : 'mx-auto block w-full max-w-[300px]'} role="img" aria-label={`${formatMinor(Math.abs(left), currency)} ${(left < 0 ? words.over : words.left).toLowerCase()}`}>
+      <svg viewBox={plain ? `${centre - radius - width} ${middle - radius - width} ${2 * (radius + width)} ${radius + 2 * width}` : `0 0 ${size} ${height}`} className={plain ? 'block w-full' : 'mx-auto block w-full max-w-[300px]'} role="img" aria-label={left < 0 ? `${words.over} ${formatMinor(-left, currency)}` : `${formatMinor(left, currency)} ${words.left.toLowerCase()}`}>
         <path d={arc(centre, middle, radius, from, from + span)} stroke={plain ? 'var(--ph-track)' : '#e8ecf1'} strokeWidth={width} strokeLinecap="round" fill="none" />
         <path d={arc(centre, middle, radius, from, from + Math.max(0.02, used * span))} stroke={tone} strokeWidth={width} strokeLinecap="round" fill="none" />
         {!plain && <circle cx={knobX} cy={knobY} r={7.5} fill={plain ? 'var(--ph-surface)' : '#ffffff'} stroke={tone} strokeWidth={4} />}
+        {/* Over reads as the Budget page reads it (owner, 28 Nov 2026, 6.2c): what is left, a "−" once past; the arc says the rest. */}
         <text x={centre} y={plain ? middle - 36 : middle - 44} textAnchor="middle" className={plain ? 'fill-[var(--ph-ink-3)] text-[13.5px]' : 'fill-slate-500 text-[11.5px]'}>
-          {left < 0 ? words.over : words.left}
+          {words.left}
         </text>
         <text x={centre} y={plain ? middle - 6 : middle - 16} textAnchor="middle" className={plain ? 'text-[24px] font-semibold' : 'text-[25px] font-bold'} fill={plain && left >= 0 ? 'var(--ph-ink)' : tone}>
-          {formatMinor(Math.abs(left), currency)}
+          {leftFigure(left, (minor) => formatMinor(minor, currency))}
         </text>
-        {!plain && progress.overCount > 0 && (
-          <text x={centre} y={middle} textAnchor="middle" className="text-[11px] font-semibold" fill="#b91c1c">
-            {words.overCount(progress.overCount)}
-          </text>
-        )}
       </svg>
       {!plain && (
       <div className="flex text-center">
@@ -117,8 +111,8 @@ export function BudgetGauge({
           last ? [last.label, last.value] : ['Left in month', leftInMonth(month, today, monthStart)],
         ].map(([label, value]) => (
           <div key={label} className="flex-1 px-1 not-first:border-l not-first:border-slate-200">
-            <b className="tabular block text-[13.5px] font-semibold">{value}</b>
-            <span className="text-[11px] text-slate-500">{label}</span>
+            <b className="tabular block text-footnote font-semibold">{value}</b>
+            <span className="text-smallest text-slate-500">{label}</span>
           </div>
         ))}
       </div>

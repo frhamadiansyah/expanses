@@ -62,7 +62,7 @@ export function StartFreshDialog({
 
   return (
     <Sheet title="Start fresh" onClose={onClose}>
-      <div className="space-y-3 text-sm text-slate-700">
+      <div className="space-y-3 text-subheadline text-slate-700">
         <p>This removes everything Expanses keeps on this device and opens an empty app. It cannot be undone.</p>
         <ul className="list-disc space-y-1 rounded-xl bg-slate-50 py-3 pr-3 pl-8 text-slate-700">
           <li>Data on this device{sizeOnDevice !== null && <span className="text-slate-500"> — {formatBytes(sizeOnDevice)}</span>}</li>
@@ -81,14 +81,14 @@ export function StartFreshDialog({
         <Button variant="secondary" onClick={downloadFirst} disabled={disabledWhileBusy('download-backup', busy)} className="min-h-11 w-full">
           {exported ? 'Backup downloaded' : 'Download a backup first'}
         </Button>
-        <label className="flex items-start gap-2 text-sm text-slate-700">
+        <label className="flex items-start gap-2 text-subheadline text-slate-700">
           <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />
           <span>I already have a backup</span>
         </label>
 
         {/* The same honest in-progress line the screen behind this one shows, for the same reason. */}
         {busy && (
-          <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm" role="status" aria-live="polite">
+          <div className="rounded-lg bg-slate-50 px-3 py-2 text-subheadline" role="status" aria-live="polite">
             <p className="font-medium text-slate-900">{workingCopy(busy).title}</p>
             <p className="mt-0.5 text-slate-600">{workingCopy(busy).body}</p>
           </div>

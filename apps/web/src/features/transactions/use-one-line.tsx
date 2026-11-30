@@ -1,4 +1,4 @@
-import { type CategoryOption, evaluateAmount, formatMinor, isoDate, minorToMajorString, type PaymentOption, readExpenseLine } from '@expanses/core';
+import { type CategoryOption, evaluateAmount, type ExpenseLineReading, formatMinor, isoDate, minorToMajorString, type PaymentOption, readExpenseLine } from '@expanses/core';
 import {
   type AccountRow,
   type CardRow,
@@ -144,9 +144,6 @@ export function useOneLine() {
   // Read in the workspace's currency first; a figure with no currency of its own is then in what pays for it, as the
   // Add form's Amount is, so a line paid from a dollar account is read again in dollars.
   const firstReading = useMemo(() => readExpenseLine(text, { today, currency: readIn, payments: options }), [text, today, readIn, options]);
-  const categoryKey = (description: string) => ['line-category', ws.workspaceId, ws.bookId, description] as const;
-  const historyFor = (description: string) => guessCategoryFromHistory(database, ws, description, 'expense');
-  const history = useQuery({ queryKey: categoryKey(firstReading.description), queryFn: () => historyFor(firstReading.description) });
   const contextFor = (fromHistory: string | null, description: string): LineContext => ({
     today,
     sittingDay,
@@ -155,6 +152,13 @@ export function useOneLine() {
     options,
     category: categoryGuess(fromHistory, description, categoryOptions),
   });
+  // What pays for a line never hangs on its category, so it is read first: the same note paid with the same account
+  // decides the history's guess before the note alone does (`guessCategoryFromHistory`).
+  const paidAccountOf = (line: ExpenseLineReading) => previewOf(line, contextFor(null, line.description), choices).paid?.accountId ?? null;
+  const categoryKey = (description: string, accountId: string | null) => ['line-category', ws.workspaceId, ws.bookId, description, accountId] as const;
+  const historyFor = (description: string, accountId: string | null) => guessCategoryFromHistory(database, ws, description, 'expense', accountId);
+  const firstPaid = paidAccountOf(firstReading);
+  const history = useQuery({ queryKey: categoryKey(firstReading.description, firstPaid), queryFn: () => historyFor(firstReading.description, firstPaid) });
   const firstPreview = previewOf(firstReading, contextFor(history.data ?? null, firstReading.description), choices);
   const payerCurrencyOf = (preview: LinePreview) => (preview.paid ? (byId.get(preview.paid.accountId)?.currency ?? ws.baseCurrency) : ws.baseCurrency);
   const firstPayerCurrency = payerCurrencyOf(firstPreview);
@@ -201,7 +205,8 @@ export function useOneLine() {
     let posted: SavedLine | null = null;
     try {
       // The history guess for this very note, so a Return pressed before it arrived still files the row where history says.
-      const fromHistory = await queryClient.fetchQuery({ queryKey: categoryKey(reading.description), queryFn: () => historyFor(reading.description) });
+      const paid = paidAccountOf(reading);
+      const fromHistory = await queryClient.fetchQuery({ queryKey: categoryKey(reading.description, paid), queryFn: () => historyFor(reading.description, paid) });
       const line = previewOf(reading, contextFor(fromHistory, reading.description), choices);
       const amountMinor = line.amountMinor!;
       const day = line.occurredOn;

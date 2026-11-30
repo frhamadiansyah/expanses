@@ -140,6 +140,8 @@ import coursesLessonsName from '../migrations/0139_courses_lessons_name.sql?raw'
 import budgetFunds from '../migrations/0140_budget_funds.sql?raw';
 import sinkingFundArchive from '../migrations/0141_sinking_fund_archive.sql?raw';
 import goalMonthlyKeptIn from '../migrations/0142_goal_monthly_kept_in.sql?raw';
+import categoryCounts from '../migrations/0143_category_counts.sql?raw';
+import incomeNames from '../migrations/0144_income_names.sql?raw';
 import type { Database } from './database';
 import { dropSelfTriggers, installSelfCapture, selfCaptureOn } from './self/triggers';
 
@@ -291,6 +293,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 140, name: 'budget_funds', sql: budgetFunds },
   { version: 141, name: 'sinking_fund_archive', sql: sinkingFundArchive },
   { version: 142, name: 'goal_monthly_kept_in', sql: goalMonthlyKeptIn },
+  { version: 143, name: 'category_counts', sql: categoryCounts },
+  { version: 144, name: 'income_names', sql: incomeNames },
 ];
 
 /** The highest version this build of the app knows how to produce. */

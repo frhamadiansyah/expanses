@@ -2,11 +2,16 @@ import { type CategoryNeed, mccName, needOf, type ResolvedNeed } from '@expanses
 import type { AccountRow } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Archive, CircleHelp, Info, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import { saveCountsAs, type StoredCountsAs } from '@expanses/db';
 import { useState } from 'react';
-import { useAccounts, useCategoryColours, useInOpenBook } from '../../lib/queries';
+import { useApp } from '../../app/context';
+import { useAccounts, useCategoryColours, useInOpenBook, useInvalidateAll } from '../../lib/queries';
 import { Empty, ErrorBox } from '../../ui';
 import { type GroupChild, InsetGroup, InsetRow, PushedTitle, ROW_PAD_X, ROW_PAD_Y, SCREEN, TAP } from '../../ui/native';
+import { useOpenBook, useReimbursementReady } from '../workspaces/queries';
 import { categoryMcc } from './category-mcc';
+import { useCountsAs } from './counts-queries';
+import { CountsAsRow } from './CountsAsRow';
 import { deleteBlockedBy, mccCaption, needCaption } from './category-details';
 import { automaticVisual, CategoryIcon, categoryKeys, categoryMark, ICONS } from './CategoryIcon';
 import { ColourSheet, IconSheet, ParentSheet } from './CategoryLookSheets';
@@ -36,7 +41,7 @@ function MccRow({ name, code, about, onChange, position }: GroupChild & { name: 
       {position?.separator && <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: ROW_PAD_X, right: ROW_PAD_X }} />}
       <div className="flex items-center gap-3" style={{ minHeight: TAP, padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` }}>
         <span className="flex min-w-0 flex-1 items-center gap-[6px]">
-          <span className="min-w-0 truncate text-[15px] leading-[20px] text-[var(--ph-ink)]">Merchant category code</span>
+          <span className="min-w-0 truncate text-subheadline leading-[20px] text-[var(--ph-ink)]">Merchant category code</span>
           {about && (
             <button
               type="button"
@@ -53,13 +58,13 @@ function MccRow({ name, code, about, onChange, position }: GroupChild & { name: 
           type="button"
           aria-label={`Merchant category code for ${name}`}
           onClick={onChange}
-          className="ph-focus flex shrink-0 items-center gap-[6px] text-[16px] leading-[20px] text-[var(--ph-ink-2)] md:text-[15px]"
+          className="ph-focus flex shrink-0 items-center gap-[6px] text-subheadline leading-[20px] text-[var(--ph-ink-2)] md:text-subheadline"
         >
           <span className="tabular">{code ?? 'None'}</span>
-          <span aria-hidden className="text-[17px] leading-none text-[var(--ph-chevron)]">{'›'}</span>
+          <span aria-hidden className="text-body leading-none text-[var(--ph-chevron)]">{'›'}</span>
         </button>
       </div>
-      {about && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{about}</p>}
+      {about && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{about}</p>}
     </div>
   );
 }
@@ -82,6 +87,16 @@ export function CategoryPage() {
   const actions = useCategoryActions();
   const chosen = useCategoryColours().data ?? {};
   const [sheet, setSheet] = useState<'icon' | 'colour' | 'parent' | 'mcc' | null>(null);
+  const { database, ws } = useApp();
+  const invalidate = useInvalidateAll();
+  // Counts as is a Business workspace's (its profit); Spending (essential or lifestyle) is a household's, so neither a
+  // Business nor a Work workspace asks it.
+  const bookKind = useOpenBook()?.kind;
+  const business = bookKind === 'business';
+  const counted = useCountsAs([categoryId], business);
+  // Counts as waits for every linked device to be on 0.5.16 (saveCountsAs refuses it till then): not shown meanwhile.
+  const countsReady = useReimbursementReady();
+  const [countsError, setCountsError] = useState<unknown>(null);
 
   const category = all.find((a) => a.id === categoryId && a.archivedAt === null);
   const usage = useCategoryUsage(categoryId, category !== undefined);
@@ -105,7 +120,14 @@ export function CategoryPage() {
   const allCategories = all.filter((a) => a.subtype === 'category');
   const expense = c.kind === 'expense';
   const card = expense ? categoryMcc(c, allCategories, overrides) : null;
-  const need = expense && !inSet ? needOf(c.id, allCategories, needs) : null;
+  const need = expense && !inSet && !business && bookKind !== 'work' ? needOf(c.id, allCategories, needs) : null;
+  const showCounts = business && countsReady && !inSet && counted.isSuccess;
+  // Every answer is saved as its own, None on an income too ('none'): cleared, Client payments would fall back to its
+  // Pass-through default. A refusal (a linked device on an older build) is written on the page, naming the devices.
+  const chooseCounts = (countsAs: StoredCountsAs) => {
+    setCountsError(null);
+    void saveCountsAs(database, ws, { categoryId: c.id, countsAs }).then(invalidate, setCountsError);
+  };
   const children = !c.parentId && !inSet ? all.filter((a) => a.parentId === c.id && a.archivedAt === null && membership[a.id] === undefined && inOpenBook(a)) : [];
 
   // What the category draws when nothing is picked for it: its default by key, or its parent's.
@@ -157,12 +179,13 @@ export function CategoryPage() {
         ]}
       />
       <ErrorBox error={actions.error} />
+      <ErrorBox error={countsError} />
 
       <section className="flex flex-col items-center gap-1 pb-[18px] text-center md:max-w-2xl" data-testid="category-hero">
         <CategoryIcon categoryId={c.id} accounts={all} size="lg" />
-        <h2 className="mt-2 text-[22px] leading-[28px] font-semibold tracking-tight text-[var(--ph-ink)]">{c.name}</h2>
-        {parent && <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]">in {parent.name}</p>}
-        {set && <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]">in the {set.name} set</p>}
+        <h2 className="mt-2 text-title text-[var(--ph-ink)]">{c.name}</h2>
+        {parent && <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]">in {parent.name}</p>}
+        {set && <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]">in the {set.name} set</p>}
       </section>
 
       <InsetGroup>
@@ -228,8 +251,9 @@ export function CategoryPage() {
         />
       )}
 
-      {card && (
+      {(card || showCounts) && (
         <InsetGroup>
+          {showCounts && <CountsAsRow name={c.name} kind={expense ? 'expense' : 'income'} countsAs={counted.data?.get(c.id) ?? null} onChoose={chooseCounts} />}
           {need && (
             <NeedRow
               name={c.name}
@@ -241,12 +265,14 @@ export function CategoryPage() {
           {need?.source === 'yours' && (
             <InsetRow title={parent ? 'Follow parent' : 'Clear mark'} label={`Clear the mark on ${c.name}`} action onClick={() => actions.clearNeed(c)} />
           )}
-          <MccRow
-            name={c.name}
-            code={card.mcc}
-            about={mccCaption(card, card.mcc ? mccName(card.mcc) : null, parent?.name ?? null)}
-            onChange={() => setSheet('mcc')}
-          />
+          {card && (
+            <MccRow
+              name={c.name}
+              code={card.mcc}
+              about={mccCaption(card, card.mcc ? mccName(card.mcc) : null, parent?.name ?? null)}
+              onChange={() => setSheet('mcc')}
+            />
+          )}
         </InsetGroup>
       )}
 

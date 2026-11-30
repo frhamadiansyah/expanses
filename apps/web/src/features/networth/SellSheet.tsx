@@ -82,7 +82,7 @@ export function SellSheet({
     }
   };
 
-  const gainTone = figures.gainMinor === null || figures.gainMinor === 0 ? 'text-[var(--ph-ink)]' : figures.gainMinor > 0 ? 'text-[var(--ph-up)]' : 'text-[var(--ph-alarm)]';
+  const gainTone = figures.gainMinor === null || figures.gainMinor === 0 ? 'text-[var(--ph-ink)]' : figures.gainMinor > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]';
 
   return (
     <Sheet grouped tall closeOnly expanded={costsOpen} title="Sell" onClose={onClose}>

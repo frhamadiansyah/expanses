@@ -29,7 +29,7 @@ export function monthStartLines(day: MonthStartDay, today: string = isoDate()): 
 function DayGrid({ value, disabled, onPick }: GroupChild & { value: MonthStartDay; disabled: boolean; onPick: (day: MonthStartDay) => void }) {
   const cell = (on: boolean) =>
     cx(
-      'ph-focus min-h-[36px] rounded-[8px] text-center text-[15px] leading-[20px] tabular',
+      'ph-focus min-h-[36px] rounded-[8px] text-center text-subheadline leading-[20px] tabular',
       on ? 'bg-[var(--ph-tint)] font-semibold text-white' : 'text-[var(--ph-ink)]',
       disabled && 'opacity-40',
     );

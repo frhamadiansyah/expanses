@@ -6,7 +6,8 @@ import { type ReactNode, useState } from 'react';
 import { ErrorBox, Money } from '../../ui';
 import { ICONS, MarkChip } from '../categories/CategoryIcon';
 import { AmountExtra, ROW_LIST, RowFace, RowItem } from '../transactions/TransactionRow';
-import { chartColour, OTHER_COLOUR } from '../transactions/category-colours';
+import { OTHER_COLOUR } from '../transactions/category-colours';
+import { useEventColourOf } from './event-colours';
 import { ShareLine } from '../transactions/CategoryLines';
 import { type CornerAction, InsetGroup, InsetRow, Panel, SCREEN, PushedTitle } from '../../ui/native';
 import { addSpendingTarget } from './buy-item';
@@ -48,6 +49,7 @@ function ringArcs(slices: readonly { key: string; totalMinor: number }[], whole:
  */
 export function SharedEventPage({ view, error = null }: { view: SharedEventView; error?: unknown }) {
   const navigate = useNavigate();
+  const eventColour = useEventColourOf(view.categories);
   const cards = heroCards(view);
   // Back from a cost's page lands on the Plan card, which is where the trip was left.
   const { card: arrivedOn } = useSearch({ from: '/events/$eventId' });
@@ -109,7 +111,7 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
       {content}
     </div>
   );
-  const colourOf = (key: string) => (key === 'none' ? OTHER_COLOUR : chartColour(key));
+  const colourOf = (key: string) => (key === 'none' ? OTHER_COLOUR : eventColour(key));
   const bars = balanceBars(view);
   const mine = new Set(mineToSettle(view));
   const offerSettle = (p: NamedPayment) => mine.has(p) || !view.people.some((x) => x.hasApp && (x.personId === p.fromPersonId || x.personId === p.toPersonId));
@@ -149,10 +151,10 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
               </text>
             </svg>
             <div className="min-w-0 flex-1">
-              <div className="text-[12px] leading-[15px] text-[var(--ph-ink-3)]">Total spent</div>
+              <div className="text-footnote leading-[15px] text-[var(--ph-ink-3)]">Total spent</div>
               <div className="tabular text-[clamp(13px,5cqw,20px)] leading-[26px] font-bold whitespace-nowrap text-[var(--ph-ink)]">{formatMinor(view.spentMinor, view.currency)}</div>
               {topThree.map((slice) => (
-                <div key={slice.key} className="mt-[5px] flex justify-between gap-2 text-[12px] leading-[15px] text-[var(--ph-ink-3)]">
+                <div key={slice.key} className="mt-[5px] flex justify-between gap-2 text-footnote leading-[15px] text-[var(--ph-ink-3)]">
                   <span className="min-w-0 truncate">{slice.label}</span>
                   <span className="tabular shrink-0 whitespace-nowrap">{formatMinor(slice.totalMinor, view.currency)}</span>
                 </div>
@@ -162,7 +164,7 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
         )
       ) : (
         <div className="flex flex-col items-center py-[10px]">
-          <span className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">Total spent</span>
+          <span className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">Total spent</span>
           <span className="text-[24px] leading-[30px] font-bold text-[var(--ph-ink)]">{formatMinor(view.spentMinor, view.currency)}</span>
         </div>
       )}
@@ -171,19 +173,19 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
   // The Balances card: the Net balance panel as it was, a bar per person.
   const balanceCard = (
     <div className={`${cardBox} px-[13px] py-[13px]`} data-testid="shared-balance-bars">
-      <h2 className="pb-[8px] text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">Net balance</h2>
+      <h2 className="pb-[8px] text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">Net balance</h2>
       <div className="flex flex-col gap-[10px]">
         {bars.map((bar) => (
           <div key={bar.personId} className="flex items-center gap-[10px]" data-testid="shared-balance-row">
-            <span className="w-[100px] shrink-0 truncate text-[15px] leading-[20px] text-[var(--ph-ink)]">{bar.name}</span>
+            <span className="w-[100px] shrink-0 truncate text-subheadline leading-[20px] text-[var(--ph-ink)]">{bar.name}</span>
             <span className="h-[12px] min-w-0 flex-1" aria-hidden>
               <span
                 className="block h-full rounded-full"
                 data-tone={bar.tone}
-                style={{ width: `${bar.percent}%`, minWidth: bar.percent > 0 ? 6 : 0, background: bar.tone === 'owing' ? 'var(--ph-warn)' : 'var(--ph-up)' }}
+                style={{ width: `${bar.percent}%`, minWidth: bar.percent > 0 ? 6 : 0, background: bar.tone === 'owing' ? 'var(--mean-warn)' : 'var(--mean-good)' }}
               />
             </span>
-            <span className={`tabular shrink-0 text-[15px] leading-[20px] ${bar.tone === 'owing' ? 'text-[var(--ph-warn)]' : bar.tone === 'ahead' ? 'text-[var(--ph-up)]' : 'text-[var(--ph-ink-3)]'}`}>
+            <span className={`tabular shrink-0 text-subheadline leading-[20px] ${bar.tone === 'owing' ? 'text-[var(--ph-warn-tone)]' : bar.tone === 'ahead' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink-3)]'}`}>
               {signedBalance(bar.balanceMinor, view.currency)}
             </span>
           </div>
@@ -225,7 +227,7 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
       ) : null}
       {onCard === 'spending' ? (
         <>
-          {slices.length > 0 && !showRows ? <p className="mb-[10px] text-center text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">Tap the card to see all categories</p> : <div className="mb-[6px]" />}
+          {slices.length > 0 && !showRows ? <p className="mb-[10px] text-center text-footnote leading-[16px] text-[var(--ph-ink-3)]">Tap the card to see all categories</p> : <div className="mb-[6px]" />}
           {showRows && slices.length > 0 ? (
             <Panel testId="shared-event-categories" className="[&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]">
               {slices.map((slice) => (
@@ -250,11 +252,11 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
               <Panel key={day.date} testId="shared-event-day">
                 <div className="-mx-[13px] flex items-center gap-3 border-b-[0.5px] border-[var(--ph-hair)] px-[13px] pb-2">
                   <span className="tabular w-9 shrink-0 text-2xl leading-none font-semibold text-[var(--ph-ink)]">{d.getDate()}</span>
-                  <span className="flex flex-col text-[12.5px] leading-tight text-[var(--ph-ink-3)]">
+                  <span className="flex flex-col text-footnote leading-tight text-[var(--ph-ink-3)]">
                     <b className="font-semibold text-[var(--ph-ink-2)]">{d.toLocaleDateString('en-GB', { weekday: 'long' })}</b>
                     {d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
                   </span>
-                  {day.spentMinor > 0 ? <Money minor={day.spentMinor} currency={view.currency} className="ml-auto text-[13px] font-semibold text-[var(--ph-ink-2)]" /> : null}
+                  {day.spentMinor > 0 ? <Money minor={day.spentMinor} currency={view.currency} className="ml-auto text-footnote font-semibold text-[var(--ph-ink-2)]" /> : null}
                 </div>
                 <ul className={ROW_LIST}>
                   {day.items.map((item) => {
@@ -299,12 +301,12 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
                       <SharedRow
                         key={e.expenseId}
                         testId="shared-expense-row"
-                        mark={<MarkChip Glyph={Glyph} colour={e.categoryId ? chartColour(e.categoryId) : OTHER_COLOUR} />}
+                        mark={<MarkChip Glyph={Glyph} colour={eventColour(e.categoryId)} />}
                         title={row.title}
                         subtitle={[row.detail, ...row.flags].filter(Boolean).join(' · ')}
                         amount={row.amount}
                         // Spending in red, as a private row's; money back keeps the ink, its minus already saying so.
-                        amountClassName={e.amountMinor > 0 ? 'text-red-700' : undefined}
+                        amountClassName={e.amountMinor > 0 ? 'text-[var(--ph-alarm-tone)]' : undefined}
                         // This phone's person's share, in the slot a private row keeps for its foreign figure.
                         amountExtra={row.share ? <AmountExtra parts={[{ text: row.share, tone: 'foreign' }]} /> : null}
                         onOpen={e.voided || locked ? undefined : () => void navigate({ to: '/transactions/new', search: { event: view.eventId, expense: e.expenseId } })}

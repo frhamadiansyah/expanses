@@ -13,7 +13,7 @@ test('an event reads like Cashflow: where it went, and a swipe to what it planne
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '90000000' });
 
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Singapore');
   await page.getByLabel('Categories').selectOption({ label: 'Holiday' });
@@ -42,8 +42,9 @@ test('an event reads like Cashflow: where it went, and a swipe to what it planne
   // Turned to the plan, the whole of what was spent in the planned categories against the whole of what was planned.
   await sheet.getByRole('button', { name: 'Against the plan' }).click();
   await showPlan(page);
-  await expect(sheet).toContainText('Over the plan by');
-  await expect(sheet).toContainText(/Rp\s?680\.000/);
+  // Over reads as the Budget page reads it (6.2c): what is left, with a "−" once past the plan.
+  await expect(sheet).toContainText('Left of the plan');
+  await expect(sheet).toContainText(/−Rp\s?680\.000/);
   await expect(sheet).toContainText('Still to pay');
 
   // The event's own history sits under it.
@@ -59,7 +60,7 @@ test('an event reads like Cashflow: where it went, and a swipe to what it planne
 test('the plan under the gauge starts folded, and a tap on the gauge shows it and folds it again', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '90000000' });
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Singapore');
   await page.getByLabel('Categories').selectOption({ label: 'Holiday' });

@@ -94,8 +94,8 @@ export function ICloudWelcome({ copy, database, safety, sync, onDone }: { copy: 
         <div className="mb-[16px] grid h-[64px] w-[64px] place-items-center rounded-[16px] bg-[var(--ph-surface)] text-[var(--ph-tint)]">
           <Cloud size={30} aria-hidden />
         </div>
-        <h1 className="text-[22px] leading-[28px] font-bold">Backup found in iCloud</h1>
-        <p className="mt-[8px] mb-[18px] text-[15px] text-[var(--ph-ink-3)]">
+        <h1 className="text-title">Backup found in iCloud</h1>
+        <p className="mt-[8px] mb-[18px] text-subheadline text-[var(--ph-ink-3)]">
           From {copy.model} · {whenShort(copy.takenAt)}
         </p>
         <div className="w-full text-left">
@@ -112,7 +112,7 @@ export function ICloudWelcome({ copy, database, safety, sync, onDone }: { copy: 
           type="button"
           disabled={!contents || busy}
           onClick={() => void onRestore()}
-          className="ph-focus w-full rounded-[14px] bg-[var(--ph-tint)] p-[14px] text-[17px] font-semibold text-[var(--ph-surface)] disabled:opacity-40"
+          className="ph-focus w-full rounded-[14px] bg-[var(--ph-tint)] p-[14px] text-body font-semibold text-[var(--ph-surface)] disabled:opacity-40"
         >
           {busy ? 'Restoring…' : 'Restore'}
         </button>
@@ -123,7 +123,7 @@ export function ICloudWelcome({ copy, database, safety, sync, onDone }: { copy: 
             askLinkOnOpen();
             onDone();
           }}
-          className="ph-focus mt-[10px] w-full rounded-[14px] bg-[var(--ph-surface)] p-[14px] text-[17px] font-semibold text-[var(--ph-tint)] disabled:opacity-40"
+          className="ph-focus mt-[10px] w-full rounded-[14px] bg-[var(--ph-surface)] p-[14px] text-body font-semibold text-[var(--ph-tint)] disabled:opacity-40"
         >
           Link to another device
         </button>
@@ -134,7 +134,7 @@ export function ICloudWelcome({ copy, database, safety, sync, onDone }: { copy: 
             dismiss();
             onDone();
           }}
-          className="ph-focus w-full p-[14px] text-[17px] text-[var(--ph-tint)] disabled:opacity-40"
+          className="ph-focus w-full p-[14px] text-body text-[var(--ph-tint)] disabled:opacity-40"
         >
           Start fresh
         </button>

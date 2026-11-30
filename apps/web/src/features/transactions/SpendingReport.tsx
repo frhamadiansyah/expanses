@@ -1,5 +1,5 @@
 import { categoryTree, type CategoryTreeNode, formatMinor, isoDate, parsePeriod, periodLabel, stepPeriod } from '@expanses/core';
-import { budgetSheetFor, categoryTotalsIn, firstTransactionDate, savedAndInvestedIn } from '@expanses/db';
+import { budgetSheetFor, businessMonth, categoryTotalsIn, firstTransactionDate, savedAndInvestedIn } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -28,6 +28,8 @@ import { type SplitKey, splitView } from '../essential-split/split-view';
 import { usePhone } from '../../app/use-phone';
 import { type FlowSpendingInput, isEmptyFlow, overviewFlow } from './money-flow';
 import { OverviewFlowPage } from './MoneyFlow';
+import { buildBusinessFlow } from './business-flow';
+import { BusinessFlowPage } from './BusinessFlow';
 
 /** The money flow's sources in the owner's order (26 Nov 2026): salary, freelance, affiliate, side business; then the rest by size. */
 const SOURCE_RANK: Record<string, number> = { 'income.salary': 0, 'income.freelance': 1, 'income.affiliate': 2, 'income.side_business': 3 };
@@ -329,6 +331,13 @@ export function SpendingReport({
   const phone = usePhone();
   const overview = kind === 'overview';
   /**
+   * A Business workspace's Overview is the business chart (owner, 30 Nov 2026), not the personal money flow: Expense and
+   * Income are as they are everywhere. The personal flow's own readings are left unread there.
+   */
+  const openBook = useOpenBook();
+  const businessOverview = overview && openBook?.kind === 'business';
+  const personalOverview = overview && !businessOverview;
+  /**
    * The side of the ledger the ring reads. The Overview reads money out here — its hidden total is the month's spending,
    * as Expense's is — and money in beside it, for the flow's left-hand column.
    */
@@ -353,7 +362,7 @@ export function SpendingReport({
   // A workspace that counts its events wants them in the chart too, so the chart and its budget never disagree
   // about what the month cost. Everywhere else an event is read on its own: a week in Singapore would otherwise
   // swallow the shape of an ordinary month.
-  const eventsInCaps = useOpenBook()?.countEventsInBudget ?? false;
+  const eventsInCaps = openBook?.countEventsInBudget ?? false;
   // One key for both sides, so turning between Overview, Expense and Income reads what is already there.
   const totalsQuery = (which: 'expense' | 'income', enabled: boolean) => ({
     queryKey: ['category-totals', ws.workspaceId, ws.bookId ?? null, which, month, monthStart, eventsInCaps ? 'with-events' : 'without-events', paidAccountId ?? null, leaveOutNotMonthly ? 'not-monthly-out' : 'not-monthly-in'],
@@ -362,7 +371,7 @@ export function SpendingReport({
   });
   const totals = useQuery(totalsQuery(side, true));
   // The Overview's income categories: the same totals Income's ring reads.
-  const incomeTotals = useQuery(totalsQuery('income', overview));
+  const incomeTotals = useQuery(totalsQuery('income', personalOverview));
   /*
    * What the Overview's flow tells apart from Not spent (owner, 28 Nov 2026): Savings and Investments over the same
    * period, in the same workspace's currency. They are facts about accounts and trades, so the Paid with filter and
@@ -370,7 +379,7 @@ export function SpendingReport({
    */
   const putAway = useQuery({
     queryKey: ['saved-and-invested', ws.workspaceId, ws.bookId ?? null, month, monthStart],
-    enabled: overview,
+    enabled: personalOverview,
     queryFn: () => savedAndInvestedIn(database, ws, { from, to }),
   });
   const budgets = useQuery({
@@ -397,7 +406,13 @@ export function SpendingReport({
    */
   const guide = useSpendingGuide();
   // The Overview keeps events apart exactly as this page does, so it reads the same split for them.
-  const split = useEssentialSplit({ from, to }, { paidAccountId, enabled: kind === 'income' || overview, leaveOutNotMonthly, eventsApart: true });
+  const split = useEssentialSplit({ from, to }, { paidAccountId, enabled: kind === 'income' || personalOverview, leaveOutNotMonthly, eventsApart: true });
+  // The business chart's month, over the same period the page shows.
+  const business = useQuery({
+    queryKey: ['business-month', ws.workspaceId, ws.bookId ?? null, month, monthStart],
+    enabled: businessOverview && !!ws.bookId,
+    queryFn: () => businessMonth(database, ws, ws.bookId!, { from, to }),
+  });
   const incomeSplit = split.data ? splitView(split.data.split, guide, split.data.events) : null;
   /** A category's budget, or what its children were budgeted between them, each against only the spending they cover. */
   const caps = capReadings(budgets.data?.lines ?? []);
@@ -439,8 +454,8 @@ export function SpendingReport({
    * income categories (top-level, as the ring folds them) on the left, spending categories on the right, each broken
    * into the parts its categories count under.
    */
-  const needs = useResolvedNeeds(overview).data;
-  const incomeTrees = overview ? treesOf('income', incomeTotals.data?.rows ?? []) : null;
+  const needs = useResolvedNeeds(personalOverview).data;
+  const incomeTrees = personalOverview ? treesOf('income', incomeTotals.data?.rows ?? []) : null;
   const partOf = (id: string): SplitKey => {
     const need = needs?.[id];
     return need === 'lifestyle' ? 'lifestyle' : need === 'debts_savings' ? 'debtsSavings' : 'essential';
@@ -451,10 +466,13 @@ export function SpendingReport({
     return into;
   };
   const flow =
-    overview && totals.data && incomeTrees && incomeTotals.data && needs && split.data && putAway.data
+    personalOverview && totals.data && incomeTrees && incomeTotals.data && needs && split.data && putAway.data
       ? overviewFlow(
           [
-            ...incomeTrees.tree.map((node) => ({ key: node.id, name: node.name, amountMinor: node.totalMinor, rank: SOURCE_RANK[accounts.find((a) => a.id === node.id)?.systemKey ?? ''] })),
+            ...incomeTrees.tree.map((node) => {
+              const systemKey = accounts.find((a) => a.id === node.id)?.systemKey ?? null;
+              return { key: node.id, name: node.name, amountMinor: node.totalMinor, rank: SOURCE_RANK[systemKey ?? ''], systemKey };
+            }),
             ...incomeTrees.setGroups.map((group) => ({ key: `set:${group.set.id}`, name: group.set.name, amountMinor: group.tree.reduce((sum, node) => sum + node.totalMinor, 0), categoryId: null })),
           ],
           [
@@ -469,6 +487,9 @@ export function SpendingReport({
           { topCategories: phone ? FLOW_TOP_ON_PHONE : FLOW_TOP_ON_WIDE, putAway: putAway.data },
         )
       : null;
+  const businessFlow = businessOverview && business.data ? buildBusinessFlow(business.data, currency) : null;
+  // Nothing sold, nothing paid back and nothing spent: the empty month every Cashflow shows, not an empty chart.
+  const businessEmpty = businessFlow !== null && (businessFlow.columns[1]?.[0]?.minor ?? 0) <= 0;
 
   /** The month arrows and the Overview/out/in switch. A month with nothing in it still needs the way back. */
   const header = (
@@ -486,7 +507,7 @@ export function SpendingReport({
           <button
             type="button"
             onClick={() => setPicking(true)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-slate-100 px-3 text-sm font-semibold"
+            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-slate-100 px-3 text-subheadline font-semibold"
             data-testid="chart-month"
             aria-label={`${periodLabel(month)}, choose a period`}
           >
@@ -544,7 +565,21 @@ export function SpendingReport({
           <div data-testid="period-total" className="sr-only">
             <Money minor={total} currency={currency} />
           </div>
-          {totals.isSuccess && tree.length === 0 && setGroups.length === 0 && (!overview || (flow !== null && isEmptyFlow(flow))) ? (
+          {businessOverview ? (
+            businessEmpty ? (
+              <Card>
+                {header}
+                <Empty>Nothing recorded for {periodLabel(month)}.</Empty>
+              </Card>
+            ) : (
+              <Card>
+                {header}
+                <div className="pt-[23px]">
+                  <BusinessFlowPage flow={businessFlow} currency={currency} onCategory={onPick} />
+                </div>
+              </Card>
+            )
+          ) : totals.isSuccess && tree.length === 0 && setGroups.length === 0 && (!overview || (flow !== null && isEmptyFlow(flow))) ? (
             <Card>
               {header}
               <Empty>Nothing recorded for {periodLabel(month)}.</Empty>
@@ -599,7 +634,7 @@ export function SpendingReport({
           {!overview && setGroups.map((group) => (
             <Card key={group.set.id}>
               <div data-testid={`set-group-${group.set.name}`}>
-                <h2 className="mb-1 text-sm font-semibold">{group.set.name}</h2>
+                <h2 className="mb-1 text-subheadline font-semibold">{group.set.name}</h2>
                 <div className="divide-y divide-slate-100">
                   {(onBudgets ? group.tree.filter((node) => caps[node.id]) : group.tree).map((node) => (
                     <Row key={node.id} node={node} colour={colourFor(node.id)} totalMinor={total} month={month} currency={currency} capMinor={onBudgets ? caps[node.id]?.capMinor : undefined} spentMinor={onBudgets ? caps[node.id]?.spentMinor : undefined} against={onBudgets ? 'budget' : 'month'} />

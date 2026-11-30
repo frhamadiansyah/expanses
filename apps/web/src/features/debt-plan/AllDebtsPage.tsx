@@ -29,7 +29,7 @@ function SortMenu({ sort, onSort }: { sort: DebtSort; onSort: (sort: DebtSort) =
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="ph-focus flex items-center gap-1 rounded-full px-[10px] py-[6px] text-[15px] font-medium text-[var(--ph-tint)]"
+        className="ph-focus flex items-center gap-1 rounded-full px-[10px] py-[6px] text-subheadline font-medium text-[var(--ph-tint)]"
         onClick={() => setOpen((o) => !o)}
       >
         {`Sort: ${label}`}
@@ -43,7 +43,7 @@ function SortMenu({ sort, onSort }: { sort: DebtSort; onSort: (sort: DebtSort) =
               type="button"
               role="menuitemradio"
               aria-checked={s.key === sort}
-              className="ph-focus flex w-full items-center justify-between px-[14px] py-[11px] text-left text-[15px] text-[var(--ph-ink)] hover:bg-[var(--ph-fill)]"
+              className="ph-focus flex w-full items-center justify-between px-[14px] py-[11px] text-left text-subheadline text-[var(--ph-ink)] hover:bg-[var(--ph-fill)]"
               onClick={() => {
                 onSort(s.key);
                 setOpen(false);
@@ -65,13 +65,13 @@ function DebtLine({ debt, today, first }: { debt: PlanDebt; today: string; first
     <li data-testid="all-debts-row" data-name={debt.name} className="relative">
       {!first && <Hair />}
       <Link {...debtDestination(debt)} className="ph-focus flex items-center gap-3 px-[16px] py-[11px]">
-        <span aria-hidden className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[13px] font-semibold text-[var(--ph-ink-2)]">
+        <span aria-hidden className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-footnote font-semibold text-[var(--ph-ink-2)]">
           {debt.name.charAt(0).toUpperCase()}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-[16px] leading-[21px] font-medium text-[var(--ph-ink)]">{debt.name}</span>
-            <span className={`tabular shrink-0 text-[15px] ${debt.paidOff ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]'}`}>{formatMinor(debt.leftMinor, debt.currency)}</span>
+            <span className="truncate text-subheadline leading-[21px] font-medium text-[var(--ph-ink)]">{debt.name}</span>
+            <span className={`tabular shrink-0 text-subheadline ${debt.paidOff ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]'}`}>{formatMinor(debt.leftMinor, debt.currency)}</span>
           </span>
           {!debt.paidOff && (
             <span
@@ -82,12 +82,12 @@ function DebtLine({ debt, today, first }: { debt: PlanDebt; today: string; first
               aria-valuemax={100}
               className="mt-[6px] block h-[4px] overflow-hidden rounded-full bg-[var(--ph-track)]"
             >
-              <span className={`block h-full rounded-full ${debt.late ? 'bg-[var(--ph-alarm)]' : 'bg-[var(--ph-up)]'}`} style={{ width: `${percent}%` }} />
+              <span className={`block h-full rounded-full ${debt.late ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-up-tone)]'}`} style={{ width: `${percent}%` }} />
             </span>
           )}
-          <span className="mt-[4px] flex min-w-0 items-center gap-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
-            {debt.paidOff && <span className="shrink-0 rounded-[4px] bg-[var(--ph-up-panel)] px-[5px] font-semibold text-[var(--ph-up-ink)]">Paid off</span>}
-            {!debt.paidOff && debt.late && <span className="shrink-0 rounded-[4px] bg-[var(--ph-alarm-panel)] px-[5px] font-semibold text-[var(--ph-alarm)]">Late</span>}
+          <span className="mt-[4px] flex min-w-0 items-center gap-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
+            {debt.paidOff && <span className="shrink-0 rounded-[4px] bg-[var(--ph-up-tone-panel)] px-[5px] font-semibold text-[var(--ph-up-tone-ink)]">Paid off</span>}
+            {!debt.paidOff && debt.late && <span className="shrink-0 rounded-[4px] bg-[var(--ph-alarm-tone-panel)] px-[5px] font-semibold text-[var(--ph-alarm-tone)]">Late</span>}
             <span className="truncate">{debt.late && !debt.paidOff ? allDebtsSubtitle(debt, today).replace(/^Late · /, '') : allDebtsSubtitle(debt, today)}</span>
           </span>
         </span>
@@ -105,13 +105,13 @@ function GroupLine({ row, first }: { row: GroupedDebtRow; first: boolean }) {
   const look = 'ph-focus flex items-center gap-3 px-[16px] py-[11px]';
   const body = (
     <>
-        <span aria-hidden className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[13px] font-semibold text-[var(--ph-ink-2)]">
+        <span aria-hidden className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-footnote font-semibold text-[var(--ph-ink-2)]">
           {row.name.charAt(0).toUpperCase()}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-[16px] leading-[21px] font-medium text-[var(--ph-ink)]">{row.name}</span>
-            <span className="tabular shrink-0 text-[15px] text-[var(--ph-ink)]">{formatMinor(row.valueMinor, row.currency)}</span>
+            <span className="truncate text-subheadline leading-[21px] font-medium text-[var(--ph-ink)]">{row.name}</span>
+            <span className="tabular shrink-0 text-subheadline text-[var(--ph-ink)]">{formatMinor(row.valueMinor, row.currency)}</span>
           </span>
           <span
             role="progressbar"
@@ -121,10 +121,10 @@ function GroupLine({ row, first }: { row: GroupedDebtRow; first: boolean }) {
             aria-valuemax={100}
             className="mt-[6px] block h-[4px] overflow-hidden rounded-full bg-[var(--ph-track)]"
           >
-            <span className={`block h-full rounded-full ${row.late ? 'bg-[var(--ph-alarm)]' : 'bg-[var(--ph-up)]'}`} style={{ width: `${percent}%` }} />
+            <span className={`block h-full rounded-full ${row.late ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-up-tone)]'}`} style={{ width: `${percent}%` }} />
           </span>
-          <span className="mt-[4px] flex min-w-0 items-center gap-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
-            {row.late && <span className="shrink-0 rounded-[4px] bg-[var(--ph-alarm-panel)] px-[5px] font-semibold text-[var(--ph-alarm)]">Late</span>}
+          <span className="mt-[4px] flex min-w-0 items-center gap-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
+            {row.late && <span className="shrink-0 rounded-[4px] bg-[var(--ph-alarm-tone-panel)] px-[5px] font-semibold text-[var(--ph-alarm-tone)]">Late</span>}
             <span className="truncate">{row.late ? row.subtitle.replace(/^Late · /, '') : row.subtitle}</span>
           </span>
         </span>
@@ -185,7 +185,7 @@ export function AllDebtsPage() {
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  className={`ph-focus rounded-full px-[12px] py-[6px] text-[14px] font-medium ${on ? 'bg-[var(--ph-ink)] text-[var(--ph-surface)]' : 'bg-[var(--ph-surface)] text-[var(--ph-ink)]'}`}
+                  className={`ph-focus rounded-full px-[12px] py-[6px] text-subheadline font-medium ${on ? 'bg-[var(--ph-ink)] text-[var(--ph-surface)]' : 'bg-[var(--ph-surface)] text-[var(--ph-ink)]'}`}
                   onClick={() => setFilter(chip.key)}
                 >
                   {`${chip.label} ${counts[chip.key]}`}
@@ -220,7 +220,7 @@ export function AllDebtsPage() {
               </ul>
             </Panel>
           )}
-          {shown.length === 0 && <p className="py-8 text-center text-sm text-[var(--ph-ink-3)]">None here.</p>}
+          {shown.length === 0 && <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">None here.</p>}
         </>
       )}
     </div>

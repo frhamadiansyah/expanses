@@ -54,7 +54,7 @@ function RingGrid({ current, taken, onPick, busy }: { current: RingColour; taken
             aria-pressed={on}
             disabled={busy || owner !== undefined}
             onClick={() => onPick(colour)}
-            className={cx('flex flex-col items-center gap-[6px] text-[12px] leading-[15px] text-[var(--ph-ink-2)]', owner !== undefined && 'opacity-45')}
+            className={cx('flex flex-col items-center gap-[6px] text-footnote leading-[15px] text-[var(--ph-ink-2)]', owner !== undefined && 'opacity-45')}
           >
             <span
               aria-hidden

@@ -23,6 +23,7 @@ import { useDuplicable } from './duplicable';
 import { newScreenTitle } from './new-search';
 import { cardPaySeed, isCardPayment, statementPaySeed } from '../cards/card-pay';
 import { useStatementPay, useStatementPaySave } from '../cards/StatementPay';
+import { reimbursedFrom } from './reimbursement-form';
 
 /**
  * `/transactions/new` — the card as a screen.
@@ -302,6 +303,8 @@ export function EditTransactionRoute() {
    * the card and fixed, From in the card's currency, no Exclude from report. It saves as every edit saves.
    */
   const cardPayment = isCardPayment(tx);
+  // Money a workspace paid back opens as that transfer, From its Reimbursement: no tabs, it stays a reimbursement.
+  const reimbursement = reimbursedFrom(tx) !== null;
   return (
     <div className={SCREEN}>
       {/* An edit voids the original and posts a new id, so the transaction this URL names is gone once it
@@ -313,7 +316,7 @@ export function EditTransactionRoute() {
         label="Edit a transaction"
         initial={tx}
         openSplit={split === true && !cardPayment}
-        fixedMode={cardPayment}
+        fixedMode={cardPayment || reimbursement}
         payCard={cardPayment}
         onBack={back}
         onSaveStart={() => {

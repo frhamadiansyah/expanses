@@ -3,8 +3,6 @@ import {
   type GoalMoney,
   goalMoneyOf,
   type GoalUnits,
-  addMonths,
-  monthRange,
   convertMinor,
   DEFAULT_EMERGENCY_BASE,
   emergencyOutgoingMinor,
@@ -15,7 +13,6 @@ import {
   goalPlan,
   goalUnitsFor,
   isoDate,
-  monthOf,
   priceMicroFrom,
   retagFits,
   resplitFits,
@@ -37,7 +34,7 @@ import { investmentTrades } from '../schema-assets';
 import { goals } from '../schema-goals';
 import { listAssetProfiles } from './assets';
 import { assetValuesAt } from './asset-values';
-import { periodFlows } from './flows';
+import { emergencyPeriodFlows, lastFullMonthsRange, periodFlows } from './flows';
 import { goalContributionEvents } from './goal-contributions';
 import { goalSharingTablesExist } from './goal-sharing-tables';
 import { resolveRates } from './fx';
@@ -477,9 +474,13 @@ async function plansWithFunding(database: Database, ws: WorkspaceContext, date: 
   const inGoal = (goal: GoalRow, baseMinor: number) => viaBaseMinor(baseMinor, base, goal.currency, base, rates) ?? 0;
   const inBase = (goal: GoalRow, goalMinor: number) => viaBaseMinor(goalMinor, goal.currency, base, base, rates);
   // What you can put away is yours, not one workspace's, and it is counted in your own currency.
-  const flows = await periodFlows(database, ownerScope(ws), { from: `${addMonths(monthOf(date), -11)}-01`, to: date });
+  // Saved a month reads the last 12 FULL months: this month, half done, would swing it with every salary and every
+  // purchase (owner, 2026-11-12). It changes once, when the month changes.
+  const saved = await periodFlows(database, ownerScope(ws), lastFullMonthsRange(date));
   // What an emergency goal's months multiply: the function the ratio card divides by, on the base the goal's own
-  // working chose — essential unless it said all. Loan principal is inside either way; the interest never twice.
+  // working chose — essential unless it said all. Loan principal is inside either way; the interest never twice. The
+  // same full months as Saved a month (2b, owner 28 Nov 2026), so spending today does not move the target.
+  const flows = await emergencyPeriodFlows(database, ownerScope(ws), date, saved);
   const emergencyWorkings = new Map(
     (await listGoalCalculators(database, ws)).filter((row) => row.kind === 'emergency').map((row) => [row.goalId, row.inputs as EmergencyInputs]),
   );
@@ -497,10 +498,6 @@ async function plansWithFunding(database: Database, ws: WorkspaceContext, date: 
   // What is left over takes the same care: the interest is an expense, so subtracting the whole payment
   // beside spending would take it out twice and make every goal look further away than it is. The principal
   // is still subtracted — it builds equity, but the cash has left the account and cannot fund a goal.
-  // Saved a month reads the last 12 FULL months: this month, half done, would swing it with every salary and every
-  // purchase (owner, 2026-11-12). It changes once, when the month changes.
-  const lastFull = addMonths(monthOf(date), -1);
-  const saved = await periodFlows(database, ownerScope(ws), { from: `${addMonths(lastFull, -11)}-01`, to: monthRange(lastFull).to });
   const capacityMonthlyMinor = Math.max(0, perMonth(saved.incomeMinor - saved.spendingMinor - saved.debtPrincipalMinor, saved.months));
 
   const templates = (await listTradeTemplates(database, ws)).filter((template) => template.active && template.goalId);

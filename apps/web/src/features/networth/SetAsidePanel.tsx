@@ -1,12 +1,13 @@
-import { formatMinor } from '@expanses/core';
 import { useNavigate } from '@tanstack/react-router';
 import { Money } from '../../ui';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
-import { FundProgressRow } from '../funds/FundRows';
+import { FundBar, FundProgressRow } from '../funds/FundRows';
 import { fundProgressWords } from '../funds/fund-words';
 import { useSetAsideView } from '../goals/queries';
 import { ShareBar, ShareLegend } from './ShareBar';
 
+/** A goal's colour, as on its own page. */
+const GOAL_COLOUR = 'var(--chart-goal)';
 const GOAL_COLOURS = ['bg-cyan-600', 'bg-emerald-600', 'bg-indigo-500', 'bg-slate-400'];
 
 /**
@@ -23,7 +24,7 @@ export function SetAsidePanel({ accountId }: { accountId: string }) {
   const segments = [
     ...view.goals.map((goal, index) => ({ key: goal.goalId, label: goal.name, minor: goal.coveredMinor, className: GOAL_COLOURS[index % GOAL_COLOURS.length]! })),
     ...view.funds.filter((fund) => fund.coveredMinor > 0).map((fund) => ({ key: `fund-${fund.key}`, label: fund.name, minor: fund.coveredMinor, className: 'bg-amber-500' })),
-    ...(view.shortMinor > 0 ? [{ key: 'short', label: 'Short', minor: view.shortMinor, className: 'bg-rose-500' }] : []),
+    ...(view.shortMinor > 0 ? [{ key: 'short', label: 'Short', minor: view.shortMinor, colour: 'var(--mean-bad)' }] : []),
   ];
   const total = Math.max(view.balanceMinor, view.setAsideMinor);
   return (
@@ -43,7 +44,19 @@ export function SetAsidePanel({ accountId }: { accountId: string }) {
               key={goal.goalId}
               to="/goals"
               title={goal.name}
-              subtitle={goal.shortMinor > 0 ? <span className="text-[var(--ph-warn)]">Short by {formatMinor(goal.shortMinor, currency)}</span> : 'Covered'}
+              // Owner, 29 Nov 2026 (2b): what is missing red in a bar, never "Short by" words.
+              subtitle={
+                goal.shortMinor > 0 ? (
+                  <span className="block" data-testid="promised-short">
+                    <FundBar coveredMinor={goal.coveredMinor} shortMinor={goal.shortMinor} targetMinor={goal.promisedMinor} colour={GOAL_COLOUR} />
+                    <span className="tabular mt-[3px] block text-footnote leading-[16px] text-[var(--ph-ink-3)]">
+                      {fundProgressWords(goal.coveredMinor, goal.promisedMinor, null, currency)}
+                    </span>
+                  </span>
+                ) : (
+                  'Covered'
+                )
+              }
               value={<Money minor={goal.promisedMinor} currency={currency} />}
               valueTone="ink"
             />

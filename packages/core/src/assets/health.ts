@@ -138,6 +138,15 @@ export function emergencyOutgoingMinor(
   return spending + flows.debtPrincipalMinor;
 }
 
+/**
+ * Passive income as a share of all income (6.2a, owner 28 Nov 2026): what the shares and bonds held pay in a year — the
+ * Passive income page's own figure — ÷ every income over the last 12 months, in percent. It has no guide and no grade:
+ * 100% would be every rupiah earned without working. Null with no income to divide by, when the card is not shown.
+ */
+export function passiveIncomePercent(passiveMinor: number, incomeMinor: number): number | null {
+  return incomeMinor > 0 ? (passiveMinor / incomeMinor) * 100 : null;
+}
+
 /** A period total as a monthly figure. */
 export const monthly = (totalMinor: number, months: number): number => (months > 0 ? totalMinor / months : 0);
 
@@ -195,7 +204,8 @@ export function healthRatios(flows: PeriodFlows, totals: SheetTotals, settings: 
   return [
     ratio(
       'emergency_fund',
-      'Emergency fund',
+      // The basic liquidity ratio (rasio likuiditas) by its name; the ⓘ keeps the name it is also known by (6.1b, owner 28 Nov 2026).
+      'Liquidity ratio',
       'months',
       hasPeriod && emergencyOutgoing > 0,
       () => totals.liquidMinor / emergencyOutgoing,
@@ -205,8 +215,8 @@ export function healthRatios(flows: PeriodFlows, totals: SheetTotals, settings: 
       false,
       ownMonths ? `${emergencyTarget} months · this household` : '3–6 months',
       base === 'essential'
-        ? `Cash & equivalents ÷ monthly essential spending plus loan principal. Lifestyle categories are left out; loan interest is already inside spending. ${graded}`
-        : `Cash & equivalents ÷ monthly spending plus loan principal. Loan interest is already inside spending. ${graded}`,
+        ? `Cash & equivalents ÷ monthly essential spending plus loan principal. Lifestyle categories are left out; loan interest is already inside spending. ${graded} Also called emergency fund.`
+        : `Cash & equivalents ÷ monthly spending plus loan principal. Loan interest is already inside spending. ${graded} Also called emergency fund.`,
     ),
     ratio(
       'savings_ratio',

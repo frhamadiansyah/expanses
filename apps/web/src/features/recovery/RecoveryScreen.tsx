@@ -139,8 +139,8 @@ export function RecoveryScreen({
     <div className="mx-auto max-w-md p-4">
       <div className="py-6">
         <h1 className="text-xl font-semibold text-balance text-slate-900">{copy.headline}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600">{copy.body}</p>
-        {bytes && <p className="mt-2 text-sm text-slate-500">Data on this device: {formatBytes(bytes.length)}.</p>}
+        <p className="mt-3 text-subheadline leading-relaxed text-slate-600">{copy.body}</p>
+        {bytes && <p className="mt-2 text-subheadline text-slate-500">Data on this device: {formatBytes(bytes.length)}.</p>}
       </div>
 
       {/* Stacked and 44px tall: on a phone this is the one screen where a missed tap costs the most. */}
@@ -148,17 +148,17 @@ export function RecoveryScreen({
         {canRestore && interrupted && (
           <Button variant="primary" className="min-h-11 w-full flex-col gap-0 py-2" disabled={disabledWhileBusy('restore', busy)} onClick={() => void putBack(interrupted)}>
             <span className="block">{INTERRUPTED_RESTORE.title}</span>
-            <span className="mt-0.5 block text-xs font-normal opacity-80">
+            <span className="mt-0.5 block text-footnote font-normal opacity-80">
               Kept {formatWhen(interrupted.takenAt)} · {formatBytes(interrupted.bytes)}
             </span>
           </Button>
         )}
-        {canRestore && interrupted && <p className="text-xs text-slate-500">{INTERRUPTED_RESTORE.note}</p>}
+        {canRestore && interrupted && <p className="text-footnote text-slate-500">{INTERRUPTED_RESTORE.note}</p>}
         {canRestore && lastGood && (
           <Button variant={interrupted ? 'secondary' : 'primary'} className="min-h-11 w-full flex-col gap-0 py-2" disabled={disabledWhileBusy('restore', busy)} onClick={() => void putBack(lastGood)}>
             <span className="block">Restore the last good copy</span>
             {/* What is actually being put back, so nobody presses this without knowing what they lose. */}
-            <span className="mt-0.5 block text-xs font-normal opacity-80">
+            <span className="mt-0.5 block text-footnote font-normal opacity-80">
               From {formatWhen(lastGood.takenAt)} · {formatBytes(lastGood.bytes)}
             </span>
           </Button>
@@ -183,7 +183,7 @@ export function RecoveryScreen({
         answer, so there is no fraction to draw and none is faked. See `workingCopy`.
       */}
       {busy && (
-        <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm" role="status" aria-live="polite">
+        <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-subheadline" role="status" aria-live="polite">
           <p className="font-medium text-slate-900">{workingCopy(busy).title}</p>
           <p className="mt-0.5 text-slate-600">{workingCopy(busy).body}</p>
         </div>
@@ -197,13 +197,13 @@ export function RecoveryScreen({
       */}
       {canRestore && others.length > 0 && (
         <details className="mt-3 rounded-lg bg-slate-50 px-3 py-2">
-          <summary className="cursor-pointer py-1 text-sm text-slate-700">{lastGood ? 'Choose a different copy' : 'Choose a copy to put back'}</summary>
+          <summary className="cursor-pointer py-1 text-subheadline text-slate-700">{lastGood ? 'Choose a different copy' : 'Choose a copy to put back'}</summary>
           <ul className="mt-1 divide-y divide-slate-200">
             {others.map((candidate) => (
               <li key={candidate.file} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0">
-                  <span className="block text-sm text-slate-900">{formatWhen(candidate.takenAt)}</span>
-                  <span className="block text-xs text-slate-500">
+                  <span className="block text-subheadline text-slate-900">{formatWhen(candidate.takenAt)}</span>
+                  <span className="block text-footnote text-slate-500">
                     {copyReasonWords(candidate.reason)} · {formatBytes(candidate.bytes)}
                   </span>
                 </span>
@@ -217,7 +217,7 @@ export function RecoveryScreen({
       )}
 
       {note && (
-        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-subheadline text-emerald-800" role="status">
           {note}
         </p>
       )}
@@ -225,23 +225,23 @@ export function RecoveryScreen({
         <ErrorBox error={error} />
       </div>
 
-      {kept[0] && !canRestore && <p className="mt-3 text-xs text-slate-500">The last copy we hold was taken on {formatWhen(kept[0].takenAt)}.</p>}
+      {kept[0] && !canRestore && <p className="mt-3 text-footnote text-slate-500">The last copy we hold was taken on {formatWhen(kept[0].takenAt)}.</p>}
 
-      <details className="mt-6 text-xs text-slate-500">
+      <details className="mt-6 text-footnote text-slate-500">
         <summary className="cursor-pointer py-2">Details</summary>
         <p className="mt-1 break-words">{reason.kind}</p>
         <p className="mt-1 break-words whitespace-pre-wrap">{reason.detail}</p>
         {log.length > 0 && (
           <>
             <p className="mt-3 font-medium text-slate-600">Recorded on this device</p>
-            <pre className="mt-1 font-mono text-[11px] break-words whitespace-pre-wrap select-text">{formatFailureLog(log)}</pre>
+            <pre className="mt-1 font-mono text-smallest break-words whitespace-pre-wrap select-text">{formatFailureLog(log)}</pre>
           </>
         )}
       </details>
 
       {copy.actions.includes('start-fresh') && (
         <div className="mt-6 border-t border-slate-200 pt-4">
-          <Button variant="ghost" onClick={() => setFresh(true)} disabled={disabledWhileBusy('start-fresh', busy)} className="px-0 text-xs font-normal text-red-700 underline underline-offset-2 hover:bg-transparent">
+          <Button variant="ghost" onClick={() => setFresh(true)} disabled={disabledWhileBusy('start-fresh', busy)} className="px-0 text-footnote font-normal text-red-700 underline underline-offset-2 hover:bg-transparent">
             Start fresh on this device
           </Button>
         </div>

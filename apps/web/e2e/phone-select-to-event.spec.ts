@@ -37,7 +37,7 @@ test('ticked rows go into an event together, and leave the Cashflow list', async
 
   // An event to put them in, made where events are made.
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Lombok trip');
   await page.getByLabel('Starts on').fill(TODAY);
@@ -102,7 +102,7 @@ test('ticked rows go into an event together, and leave the Cashflow list', async
 test('Undo takes a whole selection back out of the event', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '20000000' });
   await page.goto('/events');
-  await page.getByRole('button', { name: 'New event' }).click();
+  await page.getByRole('button', { name: 'New event' }).first().click();
   await page.getByTestId('new-event').click();
   await page.getByLabel('Name', { exact: true }).fill('Lombok trip');
   await page.getByLabel('Starts on').fill(TODAY);

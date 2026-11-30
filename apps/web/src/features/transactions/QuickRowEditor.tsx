@@ -31,7 +31,7 @@ export const DESK_COLUMNS = {
   peek: '1.75rem 6.25rem minmax(0,1.6fr) minmax(0,1.4fr) minmax(0,1fr) 7.25rem 4.25rem',
 } as const;
 
-const CELL = 'h-9 w-full rounded-md bg-transparent px-2 text-base md:text-sm focus:bg-white focus:outline-2 focus:outline-slate-900';
+const CELL = 'h-9 w-full rounded-md bg-transparent px-2 text-body md:text-sm focus:bg-white focus:outline-2 focus:outline-slate-900';
 const MISSING = 'bg-amber-50 ring-1 ring-amber-400 ring-inset';
 /** The desk table's cell: 13 px, as tall as the rows under it, the Mac accent around the one being typed in. */
 const DESK_CELL = 'h-[30px] w-full rounded-[5px] bg-transparent px-2 text-[13px] placeholder:text-[var(--ph-ink-3)] focus:bg-[var(--ph-surface)] focus:outline-2 focus:outline-[var(--mac-accent)]';

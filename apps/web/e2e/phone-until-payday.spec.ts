@@ -215,7 +215,7 @@ test('Automatic works the pot out from the plan, hides Exclude bills, and lists 
   await page.clock.setSystemTime(new Date('2026-12-10T10:00:00'));
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '20000000', opened: '2026-10-01' });
   await page.goto('/transactions');
-  const salary = (date: string) => addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'BCA Tahapan', category: 'Salary, wage, or pay', amount: '8000000', date });
+  const salary = (date: string) => addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'BCA Tahapan', category: 'Salary & wages', amount: '8000000', date });
   await salary('2026-10-23');
   await salary('2026-11-25');
   await addTransaction(page, { description: 'Pasar', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '200000', date: '2026-12-05' });

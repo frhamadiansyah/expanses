@@ -16,6 +16,41 @@ const notUncategorised = or(isNull(accounts.systemKey), notInArray(accounts.syst
 const HISTORY_LIMIT = 3000;
 
 /**
+ * Whether a past transaction was paid with (or received into) the money account a new one names: one of its lines is
+ * on it. Always false when no account is named, so nothing is asked of the database then.
+ */
+const paidWithAccount = (accountId: string | null | undefined) =>
+  accountId
+    ? sql<number>`EXISTS (SELECT 1 FROM entries AS paid WHERE paid.transaction_id = ${transactions.id} AND paid.account_id = ${accountId})`
+    : sql<number>`0`;
+
+/**
+ * The first step of every remembered category, one plain rule: when the account a new transaction is paid with paid
+ * the same merchant (`merchantKey`) before, only that account's history is read — "ACMERIDE* <code>" on the card kept
+ * for rides is Transport, on the one kept for meals Takeaways, whatever the other card did since. Read the usual way:
+ * a typed note takes the newest, a capture the newest of the last three when they agree. Null when that account
+ * never paid the merchant (or none is named): then the note alone decides, as it always has. `history` is newest
+ * first, one category per transaction.
+ */
+function accountHistory<T extends { description: string; onAccount: boolean }>(key: string, history: readonly T[]): T[] | null {
+  const own = history.filter((seen) => seen.onAccount);
+  return own.some((seen) => merchantKey(seen.description) === key) ? own : null;
+}
+
+/** Category rows, newest first, grouped by transaction; a purchase split across categories is left out. */
+function onePerTransaction(rows: readonly { transactionId: string; description: string; categoryId: string; onAccount: number | boolean }[]) {
+  const perTransaction = new Map<string, { description: string; categories: Set<string>; onAccount: boolean }>();
+  for (const row of rows) {
+    const seen = perTransaction.get(row.transactionId) ?? { description: row.description, categories: new Set<string>(), onAccount: !!row.onAccount };
+    seen.categories.add(row.categoryId);
+    perTransaction.set(row.transactionId, seen);
+  }
+  return [...perTransaction.values()].flatMap(({ description, categories, onAccount }) =>
+    categories.size === 1 ? [{ description, categoryId: [...categories][0]!, onAccount }] : [],
+  );
+}
+
+/**
  * The account (and card, when one was named) a shop was last paid from: the money line of the newest posted purchase
  * whose note reads as the same shop. Null when the note says nothing or the shop was never seen.
  */
@@ -47,7 +82,9 @@ export async function lastPaidWith(
 
 /**
  * The category last used for the same merchant, to fill in a typed row before the owner has to: the newest one filed
- * under the same name (first two words), else the one every note sharing its first word agrees on, else nothing.
+ * under the same name (first two words) and paid with the same account (`accountId`, when the caller knows what pays;
+ * `accountHistory`), else the newest one filed under the same name, else the one every note sharing its first
+ * word agrees on, else nothing.
  *
  * Learned from the owner's own spending rather than a list shipped with the app, so it knows the
  * warung round the corner as well as any chain, and it follows a change of mind: re-filing Superindo
@@ -62,13 +99,14 @@ export async function guessCategoryFromHistory(
   ws: WorkspaceContext,
   description: string,
   kind: 'expense' | 'income' = 'expense',
+  accountId?: string | null,
 ): Promise<string | null> {
   const key = merchantKey(description);
   if (!key) return null;
   // M7: with no workspace open nothing narrows to a tree, so a shared event's local share categories are left out here.
   const shareCategories = !ws.bookId && (await eventOnlyExists(database.db));
   const rows = await database.db
-    .select({ transactionId: transactions.id, description: transactions.description, categoryId: entries.accountId })
+    .select({ transactionId: transactions.id, description: transactions.description, categoryId: entries.accountId, onAccount: paidWithAccount(accountId) })
     .from(entries)
     .innerJoin(transactions, eq(entries.transactionId, transactions.id))
     .innerJoin(accounts, eq(entries.accountId, accounts.id))
@@ -87,22 +125,18 @@ export async function guessCategoryFromHistory(
     .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt))
     .limit(HISTORY_LIMIT);
 
-  const perTransaction = new Map<string, { description: string; categories: Set<string> }>();
-  for (const row of rows) {
-    const seen = perTransaction.get(row.transactionId) ?? { description: row.description, categories: new Set<string>() };
-    seen.categories.add(row.categoryId);
-    perTransaction.set(row.transactionId, seen);
-  }
-  // Map keeps insertion order, and rows arrived newest first. The same name (its first two words) is the best
-  // evidence, and the newest one wins. Failing that, the same first word — but only when every note starting with it
-  // was filed alike: "Grabfood Miroso" under Takeaways makes "Grabfood Ayam Kremes" Takeaways, while a "Gojek Ride"
-  // under Transport and a "Gojek Food" under Takeaways leave "Gojek Martabak" unguessed.
+  // Rows arrived newest first, and a purchase split across categories is already left out.
+  const history = onePerTransaction(rows);
+  const own = accountHistory(key, history);
+  if (own) return own.find((seen) => merchantKey(seen.description) === key)!.categoryId;
+  // The same name (its first two words) is the best evidence, and the newest one wins. Failing that, the same first
+  // word — but only when every note starting with it was filed alike: "Grabfood Miroso" under Takeaways makes
+  // "Grabfood Ayam Kremes" Takeaways, while a "Gojek Ride" under Transport and a "Gojek Food" under Takeaways leave
+  // "Gojek Martabak" unguessed.
   const first = key.split(' ')[0]!;
   const byFirstWord = new Set<string>();
-  for (const { description: seenDescription, categories } of perTransaction.values()) {
-    if (categories.size !== 1) continue;
+  for (const { description: seenDescription, categoryId: category } of history) {
     const seen = merchantKey(seenDescription);
-    const category = [...categories][0]!;
     if (seen === key) return category;
     if (seen.split(' ')[0] === first) byFirstWord.add(category);
   }
@@ -110,9 +144,10 @@ export async function guessCategoryFromHistory(
 }
 
 /**
- * The category a captured payment is filed under before anyone sees it: what the same merchant was recorded under
- * lately in this workspace, as `capturedCategory` reads it (the newest of the last three, when the others do not
- * disagree), or null.
+ * The category a captured payment is filed under before anyone sees it: what the same merchant was last recorded
+ * under when paid with the same account (`accountId`, the draft's own; `accountHistory`), else what it was
+ * recorded under lately in this workspace, as `capturedCategory` reads it (the newest of the last three, when the
+ * others do not disagree), or null.
  *
  * Asked inside the capture's own transaction, so it takes the database handle that is running. The history is narrowed
  * to notes holding the merchant's first word before it is read, so a backlog of captures reads only its merchants'
@@ -124,13 +159,14 @@ export async function capturedCategoryFromHistory(
   ws: WorkspaceContext,
   description: string,
   kind: 'expense' | 'income',
+  accountId?: string | null,
 ): Promise<string | null> {
   const key = merchantKey(description);
   if (!key) return null;
   const first = key.split(' ')[0]!;
   const shareCategories = !ws.bookId && (await eventOnlyExists(db));
   const rows = await db
-    .select({ transactionId: transactions.id, description: transactions.description, categoryId: entries.accountId })
+    .select({ transactionId: transactions.id, description: transactions.description, categoryId: entries.accountId, onAccount: paidWithAccount(accountId) })
     .from(entries)
     .innerJoin(transactions, eq(entries.transactionId, transactions.id))
     .innerJoin(accounts, eq(entries.accountId, accounts.id))
@@ -149,17 +185,9 @@ export async function capturedCategoryFromHistory(
     )
     .orderBy(desc(transactions.occurredOn), desc(transactions.createdAt))
     .limit(HISTORY_LIMIT);
-  const perTransaction = new Map<string, { description: string; categories: Set<string> }>();
-  for (const row of rows) {
-    const seen = perTransaction.get(row.transactionId) ?? { description: row.description, categories: new Set<string>() };
-    seen.categories.add(row.categoryId);
-    perTransaction.set(row.transactionId, seen);
-  }
   // A purchase split across categories says nothing about any one of them.
-  const history = [...perTransaction.values()].flatMap(({ description: seen, categories }) =>
-    categories.size === 1 ? [{ description: seen, categoryId: [...categories][0]! }] : [],
-  );
-  return capturedCategory(description, history);
+  const history = onePerTransaction(rows);
+  return capturedCategory(description, accountHistory(key, history) ?? history);
 }
 
 /** A note written before, offered back while a new one is typed, with the category it was last filed under. */

@@ -39,7 +39,7 @@ export function PicturesSheet({
           <InsetRow title="Attach to this purchase" chevron={false} disabled={busy} onClick={onAttach} testId="pictures-attach" />
         </InsetGroup>
         {error && (
-          <p role="alert" className="px-[13px] text-[13px] leading-4 text-[var(--ph-alarm-ink)]">
+          <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">
             {error}
           </p>
         )}

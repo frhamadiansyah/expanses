@@ -21,7 +21,7 @@ import { useAllPlanInstalments, useCardDays, useCardHasOpening, useCardLines, us
 export function NoPurchaseWarning({ text }: { text: string | null }) {
   if (!text) return null;
   return (
-    <p data-testid="no-purchase-warning" className="mx-[4px] mb-[14px] rounded-[9px] bg-[var(--ph-warn-panel)] px-[12px] py-[9px] text-[13px] leading-[18px] text-[var(--ph-warn-ink)]">
+    <p data-testid="no-purchase-warning" className="mx-[4px] mb-[14px] rounded-[9px] bg-[var(--ph-warn-panel)] px-[12px] py-[9px] text-footnote leading-[18px] text-[var(--ph-warn-ink)]">
       {text}
     </p>
   );
@@ -63,7 +63,7 @@ export function InstallmentRow({ plan, currency, today, position, onOpen }: Grou
       >
         <span className="flex w-full items-center gap-[6px]">
           <span className={`min-w-0 flex-1 ${TITLE}`}>{plan.description}</span>
-          <span className="tabular shrink-0 text-[15px] leading-[20px] text-[var(--ph-ink)]">{formatMinor(progress.leftMinor, currency)} left</span>
+          <span className="tabular shrink-0 text-subheadline leading-[20px] text-[var(--ph-ink)]">{formatMinor(progress.leftMinor, currency)} left</span>
           <ChevronRight size={16} aria-hidden className="shrink-0 text-[var(--ph-ink-3)]" />
         </span>
         <ProgressBar className="my-[4px] w-full" currentMinor={paid} targetMinor={plan.months} label={`${plan.description}: ${paid} of ${plan.months} paid`} />
@@ -84,10 +84,10 @@ function FirstBilledRow({ month, shown, onChange, position }: GroupChild & { mon
     <div className="relative" data-testid="plan-first-billed">
       {position?.separator && <span aria-hidden className="pointer-events-none absolute top-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: ROW_PAD_X, right: ROW_PAD_X }} />}
       <div aria-hidden className="flex w-full items-center gap-3" style={{ minHeight: rowHeight(false), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` }}>
-        <span className="shrink-0 text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">First billed</span>
+        <span className="shrink-0 text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">First billed</span>
         <span className="flex min-w-0 flex-1 items-center justify-end gap-[6px]">
-          <span className="truncate text-right text-[17px] leading-[22px] text-[var(--ph-ink-3)] md:text-[15px] md:leading-[20px]">{shown ?? 'Month'}</span>
-          <span className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">{'›'}</span>
+          <span className="truncate text-right text-body leading-[22px] text-[var(--ph-ink-3)] md:text-subheadline md:leading-[20px]">{shown ?? 'Month'}</span>
+          <span className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">{'›'}</span>
         </span>
       </div>
       <input
@@ -281,7 +281,7 @@ export function usePlanEditor(cardAccountId: string, currency: string, opts: { o
             </InsetGroup>
             {/* How it counts, said plainly: the app decides it from the purchase or the category. */}
             {footer && (
-              <p data-testid="plan-counting" className="mx-[16px] mb-[18px] text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+              <p data-testid="plan-counting" className="mx-[16px] mb-[18px] text-footnote leading-[18px] text-[var(--ph-ink-3)]">
                 {footer}
               </p>
             )}

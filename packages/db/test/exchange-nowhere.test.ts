@@ -45,7 +45,7 @@ async function pounds() {
   await postTransaction(t.database, t.ws, {
     occurredOn: '2026-03-01',
     description: 'Pay',
-    lines: incomeLines({ incomeAccountId: category('Salary, wage, or pay', 'income'), depositAccountId: gbp, amountMinor: 100_000, currency: 'GBP' }),
+    lines: incomeLines({ incomeAccountId: category('Salary & wages', 'income'), depositAccountId: gbp, amountMinor: 100_000, currency: 'GBP' }),
     ratesToBase: RATES,
   });
   const move = (receivedMinor: number, feeMinor = 0) =>

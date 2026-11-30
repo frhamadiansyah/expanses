@@ -14,7 +14,7 @@ import { startDraft } from './receipt-split-start';
 import { postingCurrency, type WithRow } from './tx-form';
 
 const ME = 'me';
-const HEADER = 'px-[13px] pb-[6px] text-[13px] leading-4 text-[var(--ph-ink-3)] uppercase';
+const HEADER = 'px-[13px] pb-[6px] text-footnote leading-4 text-[var(--ph-ink-3)] uppercase';
 
 /**
  * `/transactions/receipt-split/start` — a receipt divided without a purchase started first: who is sharing, then the
@@ -129,7 +129,7 @@ export function ReceiptSplitStartPage() {
           />
         </InsetGroup>
         {error && (
-          <p role="alert" className="px-[13px] text-[13px] leading-4 text-[var(--ph-alarm-ink)]">
+          <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">
             {error}
           </p>
         )}

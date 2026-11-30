@@ -161,7 +161,7 @@ export function RecommendPage() {
             <InsetRow
               title={
                 <>
-                  {best && <span className="mr-[6px] text-[11.5px] font-semibold tracking-[0.06em] text-[var(--ph-tint)]">Best</span>}
+                  {best && <span className="mr-[6px] text-smallest font-semibold tracking-[0.06em] text-[var(--ph-tint)]">Best</span>}
                   {r.cardName}
                 </>
               }

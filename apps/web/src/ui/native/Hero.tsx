@@ -60,7 +60,7 @@ export function ProgressBar({
         style={{
           width: `${fraction * 100}%`,
           borderRadius: 99,
-          background: tone === 'alarm' ? 'var(--ph-alarm)' : tone === 'gain' ? 'var(--ph-up)' : 'var(--ph-ink-3)',
+          background: tone === 'alarm' ? 'var(--mean-bad)' : tone === 'gain' ? 'var(--mean-good)' : 'var(--ph-ink-3)',
         }}
       />
     </div>
@@ -133,7 +133,10 @@ export function Hero({
         {figure.text}
       </p>
       {move && (
-        /* The arrow says which way and the money says how much, so neither carries a sign the other repeats. */
+        /*
+         * The arrow says which way and the money says how much, so neither carries a sign the other repeats. Both in the
+         * palette's good or bad (owner, 28 Nov 2026, 1b), the net worth line's own colours; flat stays quiet.
+         */
         <p className={cx('tabular mt-[2px] text-[15px] leading-[20px] font-medium', toneClass(move.tone))}>
           {move.direction !== 'flat' && (
             <>

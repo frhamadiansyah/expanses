@@ -28,7 +28,7 @@ export function RowGlyph({ children, tone = 'fill' }: { children: ReactNode; ton
 /** The chevron, as the kit draws it: a glyph on the text's baseline, in the chevron token. */
 export function Chevron({ faint = false }: { faint?: boolean }) {
   return (
-    <span aria-hidden className={cx('shrink-0 text-[17px] leading-none', faint ? 'text-[var(--ph-hair)]' : 'text-[var(--ph-chevron)]')}>
+    <span aria-hidden className={cx('shrink-0 text-body leading-none', faint ? 'text-[var(--ph-hair)]' : 'text-[var(--ph-chevron)]')}>
       {'›'}
     </span>
   );
@@ -105,13 +105,13 @@ export function FormRow({
   const empty = value === undefined || value === null || value === '';
   const title =
     lead === 'value' ? (
-      <span className={cx('min-w-0 flex-1 truncate text-[17px] leading-[22px] md:text-[15px] md:leading-5', empty ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]')}>
+      <span className={cx('min-w-0 flex-1 truncate text-body leading-[22px] md:text-subheadline md:leading-5', empty ? 'text-[var(--ph-ink-3)]' : 'text-[var(--ph-ink)]')}>
         {empty ? (placeholder ?? label) : value}
       </span>
     ) : (
       <span
         className={cx(
-          'min-w-0 flex-1 truncate text-[17px] leading-[22px] md:text-[15px] md:leading-5',
+          'min-w-0 flex-1 truncate text-body leading-[22px] md:text-subheadline md:leading-5',
           tone === 'muted' ? 'text-[var(--ph-ink-3)]' : tone === 'tint' ? 'text-[var(--ph-tint)]' : 'text-[var(--ph-ink)]',
         )}
       >
@@ -134,7 +134,7 @@ export function FormRow({
       <span className={bodyClass(divided)}>
         {title}
         {right !== undefined && right !== null && right !== '' && (
-          <span className="max-w-[55%] shrink-0 truncate text-right text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{right}</span>
+          <span className="max-w-[55%] shrink-0 truncate text-right text-footnote leading-4 text-[var(--ph-ink-3)]">{right}</span>
         )}
         {chevron && <Chevron faint={disabled} />}
       </span>
@@ -151,8 +151,8 @@ export function FixedRow({ icon, value, caption, testId }: { icon?: ReactNode; v
     <div data-testid={testId} className="flex w-full items-center gap-[10px] pl-[10px] text-left">
       <RowLead>{icon}</RowLead>
       <span className={bodyClass(false)}>
-        <span className="min-w-0 flex-1 truncate text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-5">{value}</span>
-        <span className="max-w-[55%] shrink-0 truncate text-right text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{caption}</span>
+        <span className="min-w-0 flex-1 truncate text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-5">{value}</span>
+        <span className="max-w-[55%] shrink-0 truncate text-right text-footnote leading-4 text-[var(--ph-ink-3)]">{caption}</span>
       </span>
     </div>
   );
@@ -211,8 +211,8 @@ export function SwitchRow({
         <RowLead>{icon}</RowLead>
         <span className={cx(ROW_BODY, 'py-2')}>
           <span className="min-w-0 flex-1">
-            <span className="block text-[17px] leading-[22px] md:text-[15px] md:leading-5 text-[var(--ph-ink)]">{label}</span>
-            {hint && <span className="mt-[2px] block text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{hint}</span>}
+            <span className="block text-body leading-[22px] md:text-subheadline md:leading-5 text-[var(--ph-ink)]">{label}</span>
+            {hint && <span className="mt-[2px] block text-footnote leading-4 text-[var(--ph-ink-3)]">{hint}</span>}
           </span>
           {track}
         </span>
@@ -232,7 +232,7 @@ export function SwitchRow({
       <span className={cx(ROW_BODY, 'py-2')}>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-[6px]">
-            <span className="text-[17px] leading-[22px] md:text-[15px] md:leading-5 text-[var(--ph-ink)]">{label}</span>
+            <span className="text-body leading-[22px] md:text-subheadline md:leading-5 text-[var(--ph-ink)]">{label}</span>
             <button
               type="button"
               aria-label={`About ${label}`}
@@ -246,7 +246,7 @@ export function SwitchRow({
               <Info size={16} aria-hidden />
             </button>
           </span>
-          {explained && <span className="mt-[2px] block text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{info}</span>}
+          {explained && <span className="mt-[2px] block text-footnote leading-4 text-[var(--ph-ink-3)]">{info}</span>}
         </span>
         <button
           type="button"
@@ -280,20 +280,20 @@ export function SwitchRow({
  */
 
 /** The row's own text on the left: the value, or its prompt in the faint ink. */
-const ROW_TITLE = 'min-w-0 flex-1 truncate text-[17px] leading-[22px] md:text-[15px] md:leading-5';
+const ROW_TITLE = 'min-w-0 flex-1 truncate text-body leading-[22px] md:text-subheadline md:leading-5';
 /** The small grey word on the right — "Paid with", "IDR" — as `FormRow` draws a caption. */
-const ROW_CAPTION = 'max-w-[55%] shrink-0 truncate text-right text-[12.5px] leading-4 text-[var(--ph-ink-3)]';
+const ROW_CAPTION = 'max-w-[55%] shrink-0 truncate text-right text-footnote leading-4 text-[var(--ph-ink-3)]';
 /** A figure or a word typed straight into a row: no box, no border, the group's hairline is the boundary. */
-const ROW_FIELD = 'ph-focus-inset tabular min-w-0 flex-1 border-0 bg-transparent p-0 text-[17px] leading-[22px] md:text-base md:leading-5 text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none md:text-[15px]';
+const ROW_FIELD = 'ph-focus-inset tabular min-w-0 flex-1 border-0 bg-transparent p-0 text-body leading-[22px] md:text-base md:leading-5 text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none md:text-subheadline';
 /** The currency's flag, in the same 28px circle every other row leads with. */
-const FLAG_CIRCLE = 'flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[15px] leading-none';
+const FLAG_CIRCLE = 'flex h-7 w-7 items-center justify-center rounded-full bg-[var(--ph-fill)] text-subheadline leading-none';
 
 /**
  * The line under a row, indented to the text column, in the muted ink — the shape the amount row's own hint has.
  * It is what the Buy / sell tab's full-width grey paragraphs between rows become.
  */
 export function RowHintLine({ children }: { children: ReactNode }) {
-  return <p className="pr-[13px] pb-2 pl-[54px] text-[12px] leading-4 text-[var(--ph-ink-3)]">{children}</p>;
+  return <p className="pr-[13px] pb-2 pl-[54px] text-footnote leading-4 text-[var(--ph-ink-3)]">{children}</p>;
 }
 
 /**
@@ -401,7 +401,7 @@ export function RowPillButton({ pill }: { pill: RowPill }) {
       aria-pressed={pill.on}
       onClick={pill.run}
       className={cx(
-        'ph-focus shrink-0 rounded-full px-[10px] py-[3px] text-[13px] leading-[18px] font-semibold',
+        'ph-focus shrink-0 rounded-full px-[10px] py-[3px] text-footnote leading-[18px] font-semibold',
         pill.on ? 'bg-[var(--ph-tint)] text-[var(--ph-surface)]' : 'bg-[var(--ph-fill)] text-[var(--ph-tint)]',
       )}
     >
@@ -467,7 +467,7 @@ export function FieldRow({
         />
         {pill && <RowPillButton pill={pill} />}
         {caption && (
-          <span aria-hidden className="shrink-0 text-[12.5px] leading-4 text-[var(--ph-ink-3)]">
+          <span aria-hidden className="shrink-0 text-footnote leading-4 text-[var(--ph-ink-3)]">
             {caption}
           </span>
         )}
@@ -523,7 +523,7 @@ export function MoneyFieldRow({
           placeholder={placeholder}
           className={ROW_FIELD}
         />
-        <span aria-hidden className="shrink-0 text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{caption ?? currency}</span>
+        <span aria-hidden className="shrink-0 text-footnote leading-4 text-[var(--ph-ink-3)]">{caption ?? currency}</span>
       </span>
     </div>
   );

@@ -56,11 +56,11 @@ export function PlaceHeldSheet({ bookId, onClose, onPlaced }: { bookId: string; 
     >
       <ErrorBox error={error} />
       {refused ? (
-        <p data-testid="place-refused" className="pb-[8px] text-[15px] leading-[20px] text-[var(--ph-warn)]">
+        <p data-testid="place-refused" className="pb-[8px] text-subheadline leading-[20px] text-[var(--ph-warn)]">
           {refused}
         </p>
       ) : null}
-      <p className="text-[15px] leading-[20px]">{PLACE_CONFIRM}</p>
+      <p className="text-subheadline leading-[20px]">{PLACE_CONFIRM}</p>
     </Sheet>
   );
 }

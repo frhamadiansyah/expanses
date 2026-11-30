@@ -46,7 +46,7 @@ function FeeWaivedButton({ page, item }: { page: CardPage; item: SpendBonusItem 
     return (
       <InsetGroup>
         <TextLine>
-          <span data-testid="fee-waived-status" className="font-medium text-[var(--ph-up)]">
+          <span data-testid="fee-waived-status" className="font-medium text-[var(--ph-up-tone)]">
             {waived}
           </span>
         </TextLine>
@@ -73,9 +73,9 @@ function BonusList({ page }: { page: CardPage }) {
         {items.map((item) => (
           <Line key={item.id} testId={`bonus-row-${item.id}`}>
             <Link to="/cards/$cardId/bonuses/$bonusId" params={{ cardId: card.id, bonusId: item.id }} className="ph-focus block">
-              <span className="flex items-baseline justify-between gap-2 text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]">
+              <span className="flex items-baseline justify-between gap-2 text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">
                 <span className="truncate">{item.name}</span>
-                <span className="tabular shrink-0 text-[14px] text-[var(--ph-ink-3)]">{rewardText(item, unit, currency)}</span>
+                <span className="tabular shrink-0 text-subheadline text-[var(--ph-ink-3)]">{rewardText(item, unit, currency)}</span>
               </span>
               <span className={`block ${SUBTITLE}`}>{windowText(item, currency)}</span>
               <span className="my-[4px] block">
@@ -163,7 +163,7 @@ function BonusDetail({ page, bonusId }: { page: CardPage; bonusId: string }) {
     <>
       <InsetGroup>
         <Line testId="bonus-hero">
-          <div className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]">{card.name}</div>
+          <div className="text-footnote leading-[18px] text-[var(--ph-ink-3)]">{card.name}</div>
           <div data-testid="bonus-spent" className="tabular text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]">
             {formatMinor(item.spentMinor, currency)}
           </div>

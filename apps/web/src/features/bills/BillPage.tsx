@@ -240,7 +240,7 @@ export function BillPage({ billId }: { billId: string }) {
       <Panel testId="bill-hero" className="space-y-[6px]">
         <div className="flex items-center gap-[10px]">
           <CategoryIcon categoryId={bill.categoryAccountId} accounts={accounts} size="row" />
-          <p className="flex-1 text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">
+          <p className="flex-1 text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">
             {weeks ? (
               weeklyRepeat(weeks.everyWeeks)
             ) : (
@@ -263,7 +263,7 @@ export function BillPage({ billId }: { billId: string }) {
           <p className="text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink-3)]">
             Amount varies
             {bill.estimateMinor !== null && (
-              <span className="tabular ml-[8px] text-[13px] leading-[18px] font-normal tracking-normal">
+              <span className="tabular ml-[8px] text-footnote leading-[18px] font-normal tracking-normal">
                 last month <Money minor={bill.estimateMinor} currency={currency} />
               </span>
             )}
@@ -271,19 +271,19 @@ export function BillPage({ billId }: { billId: string }) {
         )}
         {weeks ? (
           <>
-            <p className="tabular text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
+            <p className="tabular text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
               {weeks.nextDue === null
                 ? weeklyPausedLines(weeks.pausedSince ?? today).status
                 : weeklyHeroLine(bill.amountMinor, weeks.everyWeeks, weeks.nextDue, (minor) => formatMinor(minor, currency), today)}
             </p>
             {/* Why the date is that day (rule C): N weeks after the last top-up, the skipped one or the day back. */}
-            <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]" data-testid="bill-why">
+            <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]" data-testid="bill-why">
               {weeks.nextDue === null ? weeklyPausedLines(weeks.pausedSince ?? today).why : weeklyWhyLine(weeks)}
             </p>
           </>
         ) : (
-          <p className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
-            {hero.lead && <span className={hero.tone === 'alarm' ? 'text-[var(--ph-alarm)]' : hero.tone === 'warn' ? 'text-[var(--ph-warn)]' : undefined}>{hero.lead}</span>}
+          <p className="text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="bill-status">
+            {hero.lead && <span className={hero.tone === 'alarm' ? 'text-[var(--ph-alarm-tone)]' : hero.tone === 'warn' ? 'text-[var(--ph-warn-tone)]' : undefined}>{hero.lead}</span>}
             {hero.lead && ' · '}
             {hero.rest}
           </p>
@@ -675,7 +675,7 @@ function PaidDateRow({
         position={position}
         testId="bill-date-paid"
         icon={<Check size={15} strokeWidth={2.5} aria-hidden />}
-        iconColour="var(--ph-up-ink)"
+        iconColour="var(--mean-good-ink)"
         title={weekdayDayMonth(row.paidOn!)}
         subtitle={['Paid', accountName, note].filter(Boolean).join(' · ')}
         value={<Money minor={row.paidMinor ?? 0} currency={row.paidCurrency ?? currency} />}

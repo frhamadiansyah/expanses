@@ -675,7 +675,7 @@ export function ReviewPage() {
                     {draft.description}
                     {/* Where it came from and how many sightings are folded in: the phone row's subtitle, as a line. */}
                     {view.type && (
-                      <span className="block text-[12.5px] text-[var(--ph-ink-2)]">
+                      <span className="block text-footnote text-[var(--ph-ink-2)]">
                         {draft.kind === 'transfer' ? `Transfer · ${view.subtitle}` : view.subtitle}
                       </span>
                     )}

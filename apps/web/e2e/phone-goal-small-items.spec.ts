@@ -35,7 +35,7 @@ test('a goal of two payments: Reserve, Tag, Use marks the first payment paid, an
 
   // The round buttons: Reserve, Tag, Use (something is reserved), Monthly.
   let card = await goalCard(page, 'Umrah 2028');
-  for (const name of ['Reserve', 'Tag', 'Use', 'Monthly']) await expect(card.getByRole('button', { name, exact: true })).toBeVisible();
+  for (const name of ['Reserve', 'Tag', 'Use', 'Monthly']) await expect(card.getByRole('button', { name, exact: true }).first()).toBeVisible();
   await expect(card.getByRole('button', { name: 'Tag a purchase', exact: true })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Set aside', exact: true })).toHaveCount(0);
   await shot(page, '1-goal-page-buttons');
@@ -80,13 +80,15 @@ test('a goal of two payments: Reserve, Tag, Use marks the first payment paid, an
   await expect(funding.getByTestId('set-aside-row')).toHaveCount(0);
   await shot(page, '3-funding-two-boxes');
 
-  // A reserved row opens the Reserve sheet on its own figure; ✕ puts back what was there.
+  // A reserved row opens the Reserve sheet on its own figure; ✕ asks first (something was typed), and Discard changes
+  // puts back what was there.
   await reserved.click();
   const reserve = page.getByRole('dialog', { name: 'Reserve', exact: true });
   const box = reserve.getByLabel('Tabungan Ziarah', { exact: true });
   await expect(box).toBeFocused();
   await box.fill('5000000');
   await reserve.getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('discard-changes').click();
   await expect(reserved).toContainText('3.000.000');
   // Done keeps a figure on the form; nothing is written until ✓.
   await funding.getByTestId('funding-reserve-row').click();
@@ -135,4 +137,68 @@ test('the emergency fund settings: Calculator in the Target amount row, no month
   // The icon opens the Calculator as the old row did.
   await calculator.click();
   await expect(page.getByLabel('Household')).toHaveValue('couple');
+});
+
+test('with no Target row the Calculator is a row of its own: months of outgoings, and several payments (3b)', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Tabungan Kita', balance: '40000000' });
+  await page.goto('/goals');
+  // Months typed by hand, no working yet: no Target row, so no icon — a Calculator row under the fields.
+  await openGoalForm(page, 'Emergency fund');
+  await page.getByRole('button', { name: 'Save goal' }).last().click();
+  await goalCard(page, 'Emergency fund');
+  await editGoal(page);
+  await expect(page.getByLabel('Months of outgoings')).toBeVisible();
+  await expect(page.getByTestId('goal-calculator')).toHaveCount(0);
+  const row = page.getByTestId('goal-calculator-row');
+  await expect(row).toHaveText(/Calculator/);
+  await shot(page, '3b-calculator-row-months');
+  await row.click();
+  await expect(page.getByLabel('Household')).toBeVisible();
+
+  // Education in two payments: no Target row either, the row sits under the Payments box.
+  await page.goto('/goals');
+  await openGoalForm(page, 'Education');
+  await page.getByLabel('Name', { exact: true }).fill('Kuliah Sari');
+  await page.getByLabel(/Cost today/).first().fill('60000000');
+  await addPayment(page, { what: 'Second year', cost: '40000000', dueOn: '2037-08-01' });
+  await page.getByRole('button', { name: 'Save goal' }).last().click();
+  await goalCard(page, 'Kuliah Sari');
+  await editGoal(page);
+  await expect(page.getByTestId('payment-row')).toHaveCount(2);
+  await expect(page.getByTestId('goal-calculator')).toHaveCount(0);
+  await expect(page.getByTestId('goal-calculator-row')).toBeVisible();
+  await shot(page, '3b-calculator-row-payments');
+  await page.getByTestId('goal-calculator-row').click();
+  await expect(page.getByTestId('goal-form')).toHaveCount(0);
+});
+
+test('a private goal’s Funded by ends with ＋ Reserve, as a shared goal’s own group does, and it opens the Reserve sheet', async ({ page }) => {
+  await openAccount(page, { subtype: 'savings', name: 'Tabungan Liburan', balance: '15000000' });
+  await page.goto('/goals');
+  await openGoalForm(page, 'Holiday');
+  await page.getByLabel('Name', { exact: true }).fill('Bali 2027');
+  await page.getByLabel(/Cost today/).first().fill('8000000');
+  await page.getByRole('button', { name: 'Save goal' }).last().click();
+  await expect(goalRow(page, 'Bali 2027')).toBeVisible();
+
+  // Nothing yet: the row still ends the list.
+  let card = await goalCard(page, 'Bali 2027');
+  let funding = card.getByTestId('goal-funding');
+  await expect(funding.getByTestId('goal-set-aside-row')).toHaveCount(1);
+  await expect(funding.getByTestId('goal-set-aside-row')).toHaveText(/Reserve/);
+
+  await setAside(page, 'Bali 2027', 'Tabungan Liburan', '2500000');
+  card = await goalCard(page, 'Bali 2027');
+  funding = card.getByTestId('goal-funding');
+  await expect(funding).toContainText('Tabungan Liburan');
+  // One ＋ Reserve, the last row, under the account.
+  const row = funding.getByTestId('goal-set-aside-row');
+  await expect(row).toHaveCount(1);
+  const [account, reserve] = [await funding.getByText('Tabungan Liburan').first().boundingBox(), await row.boundingBox()];
+  expect(reserve!.y).toBeGreaterThan(account!.y);
+  await shot(page, '6-private-funded-by-reserve');
+  await row.click();
+  const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel('Tabungan Liburan', { exact: true })).toBeVisible();
 });

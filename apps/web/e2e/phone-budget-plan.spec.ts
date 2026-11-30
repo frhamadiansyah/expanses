@@ -44,7 +44,7 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   await page.clock.setSystemTime(new Date('2026-10-08T10:00:00'));
   await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '40000000', opened: '2026-09-01' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Contoh', category: 'Salary, wage, or pay', amount: '26500000', date: '2026-10-01' });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Contoh', category: 'Salary & wages', amount: '26500000', date: '2026-10-01' });
   await addTransaction(page, { description: 'Pasar', paidWith: 'Bank Contoh', category: 'Groceries', amount: '4800000', date: '2026-10-06' });
   await addTransaction(page, { description: 'Sabun', paidWith: 'Bank Contoh', category: 'Supplies', amount: '220000', date: '2026-10-07' });
   await page.goto('/budget');
@@ -180,8 +180,8 @@ test('by thumb: the take-home strip offers last month, the average and what has 
   await page.clock.setSystemTime(new Date('2026-11-21T10:00:00'));
   await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '15000000', opened: '2026-09-01' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Contoh', category: 'Salary, wage, or pay', amount: '18400000', date: '2026-10-01' });
-  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Contoh', category: 'Salary, wage, or pay', amount: '7350000', date: '2026-11-03' });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Contoh', category: 'Salary & wages', amount: '18400000', date: '2026-10-01' });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'Bank Contoh', category: 'Salary & wages', amount: '7350000', date: '2026-11-03' });
   await page.goto('/budget');
   await quiet(page);
   await tab(page, 'Plan').tap();

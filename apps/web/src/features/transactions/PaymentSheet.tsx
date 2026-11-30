@@ -1,5 +1,5 @@
-import { CircleDashed, CreditCard, Landmark, Plus, User } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ArrowLeftRight, CircleDashed, CreditCard, Landmark, Plus, User } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../../ui';
 import { OWNED_TOGETHER, SearchPill, type Segment, SegmentedControl, TreeLines, TreeStem, TwoPersonMark } from '../../ui/native';
 import { currencyInfo, formatMinor, type MoneyAccountSubtype, type PaymentOption } from '@expanses/core';
@@ -13,6 +13,7 @@ import { useAccountNumberLast4, useWalletLast4 } from '../cards/card-queries';
 import { assetKindTile } from '../ownables/catalogue-view';
 import { useBalances } from '../../lib/queries';
 import { accountTreeSections, isCardOption, openingParent, paymentLabel, type TreeRow } from './account-tree';
+import { reimbursementLabel } from './reimbursement-form';
 
 export { isCardOption, paymentLabel };
 
@@ -167,6 +168,7 @@ export function PaymentSheet({
   people,
   leadCurrency,
   notRecorded,
+  reimbursement,
 }: {
   /** "Paid with", "Deposit method", "From" or "To", as the mode names it. */
   title: string;
@@ -224,6 +226,17 @@ export function PaymentSheet({
    * owned long ago, a gift, an inheritance — so no balance moves. `chosen` while it is what Paid with says.
    */
   notRecorded?: { chosen: boolean; onPick: () => void };
+  /**
+   * A transfer's From (owner, 30 Nov 2026): the Business and Work workspaces that pay money back, one row each
+   * ("Reimbursement · Business") under a "Reimbursement" group after the accounts. `chosenBookId` is the one From names
+   * now; `scrollTo` opens the sheet with the group in view — the Income list's Reimbursement, with several to choose from.
+   */
+  reimbursement?: {
+    sources: readonly { bookId: string; bookName: string }[];
+    chosenBookId: string | null;
+    onPick: (bookId: string) => void;
+    scrollTo?: boolean;
+  };
 }) {
   /*
    * Every row carries the digits it is known by, shown beside its name and found by search: a card's own, else a bank
@@ -307,10 +320,10 @@ export function PaymentSheet({
           {lead(glyphOf(option, account, parent), isPicked)}
           <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 pr-[13px]">
             {/* The name may be cut short; the digits never are, so they stand apart from it, at the row's end. */}
-            <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">
+            <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">
               <Marked text={name} typed={search} />
             </span>
-            <span aria-hidden className="tabular shrink-0 text-[12.5px] text-[var(--ph-ink-3)]">
+            <span aria-hidden className="tabular shrink-0 text-footnote text-[var(--ph-ink-3)]">
               {/* Two brokers' cash at one custodian bank read alike: each says its broker here (`tellApart`). */}
               {[option.last4 ? `···· ${option.last4}` : null, option.holderName, account?.tellApart, account?.currency].filter(Boolean).join(' · ')}
             </span>
@@ -337,11 +350,11 @@ export function PaymentSheet({
         >
           {lead(assetKindTile('liquid', row.parent.subtype), false, isOpen)}
           <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 pr-[13px]">
-            <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{row.parent.name}</span>
+            <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">{row.parent.name}</span>
             {row.last4 || row.parent.tellApart ? (
-              <span aria-hidden className="tabular shrink-0 text-[12.5px] text-[var(--ph-ink-3)]">{[row.last4 ? `···· ${row.last4}` : null, row.parent.tellApart].filter(Boolean).join(' · ')}</span>
+              <span aria-hidden className="tabular shrink-0 text-footnote text-[var(--ph-ink-3)]">{[row.last4 ? `···· ${row.last4}` : null, row.parent.tellApart].filter(Boolean).join(' · ')}</span>
             ) : null}
-            <span aria-hidden className={cx('w-[12px] shrink-0 text-center text-[17px] leading-none text-[var(--ph-chevron)] transition-transform', isOpen && 'rotate-90')}>
+            <span aria-hidden className={cx('w-[12px] shrink-0 text-center text-body leading-none text-[var(--ph-chevron)] transition-transform', isOpen && 'rotate-90')}>
               {'›'}
             </span>
           </span>
@@ -367,7 +380,7 @@ export function PaymentSheet({
               <TreeLines depth={1} tree={{ first: index === 0, last: index === row.pockets.length - 1 }} />
               {/* The line under the open account starts at its name, not the pocket's (owner, 28 Nov 2026). */}
               {index === 0 && <span aria-hidden className="pointer-events-none absolute top-0 right-0 bg-[var(--ph-hair)]" style={{ height: 0.5, left: PARENT_NAME_EDGE }} />}
-              <span aria-hidden className="flex w-[24px] shrink-0 items-center justify-center text-[14px] leading-none">
+              <span aria-hidden className="flex w-[24px] shrink-0 items-center justify-center text-subheadline leading-none">
                 {isPicked ? (
                   <span className="flex size-[24px] items-center justify-center rounded-full bg-[var(--ph-ink)]">{currency ? currencyInfo(currency).flag : null}</span>
                 ) : currency ? (
@@ -375,9 +388,9 @@ export function PaymentSheet({
                 ) : null}
               </span>
               <span className="ph-row-body flex min-h-11 min-w-0 flex-1 items-center gap-2 pr-[13px]" style={index === 0 ? { borderTopWidth: 0 } : undefined}>
-                <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{currency}</span>
+                <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">{currency}</span>
                 {held !== undefined && currency ? (
-                  <span aria-hidden className="tabular shrink-0 text-[12.5px] text-[var(--ph-ink-3)]">
+                  <span aria-hidden className="tabular shrink-0 text-footnote text-[var(--ph-ink-3)]">
                     {formatMinor(held, currency)}
                   </span>
                 ) : null}
@@ -414,12 +427,45 @@ export function PaymentSheet({
             </span>
           </span>
           <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 pr-[13px]">
-            <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">
+            <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">
               <Marked text={item.name} typed={search} />
             </span>
             {item.joint ? <span className="sr-only">{OWNED_TOGETHER}</span> : null}
-            <span aria-hidden className="shrink-0 text-[12.5px] text-[var(--ph-ink-3)]">
+            <span aria-hidden className="shrink-0 text-footnote text-[var(--ph-ink-3)]">
               {item.currency}
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  };
+
+  const wantedSource = search.trim().toLowerCase();
+  const sources = (reimbursement?.sources ?? []).filter((source) => !wantedSource || reimbursementLabel(source.bookName).toLowerCase().includes(wantedSource));
+  const reimbursementGroup = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (reimbursement?.scrollTo) reimbursementGroup.current?.scrollIntoView({ block: 'center' });
+    // Once, as the sheet opens: a search or a tab afterwards leaves the list where the thumb put it.
+  }, []);
+  const sourceRow = (source: { bookId: string; bookName: string }) => {
+    const isPicked = reimbursement?.chosenBookId === source.bookId;
+    const label = reimbursementLabel(source.bookName);
+    return (
+      <li key={`reimbursement:${source.bookId}`}>
+        <button
+          type="button"
+          aria-label={label}
+          aria-current={isPicked ? 'true' : undefined}
+          onClick={() => {
+            reimbursement?.onPick(source.bookId);
+            onClose();
+          }}
+          className="ph-focus-inset flex w-full items-center gap-[10px] pl-[10px] text-left active:bg-[var(--ph-fill)]"
+        >
+          {lead(ArrowLeftRight, isPicked)}
+          <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center pr-[13px]">
+            <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">
+              <Marked text={label} typed={search} />
             </span>
           </span>
         </button>
@@ -453,7 +499,7 @@ export function PaymentSheet({
             </span>
           </span>
           <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 pr-[13px]">
-            <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">
+            <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">
               <Marked text={person.name} typed={search} />
             </span>
           </span>
@@ -476,7 +522,7 @@ export function PaymentSheet({
           <Plus size={16} />
         </span>
         <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center pr-[13px]">
-          <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{adding === 'cards' ? 'Add credit card' : 'Add account'}</span>
+          <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">{adding === 'cards' ? 'Add credit card' : 'Add account'}</span>
         </span>
       </button>
     </li>
@@ -555,7 +601,7 @@ export function PaymentSheet({
         {sections.map((section, index) => (
           <section key={section.key} aria-label={section.title}>
             {headed(section.key) ? (
-              <h3 className="px-[14px] pt-[10px] pb-[6px] text-[12px] tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">{section.title}</h3>
+              <h3 className="px-[14px] pt-[10px] pb-[6px] text-caption tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">{section.title}</h3>
             ) : null}
             <ul className={LIST}>
               {section.rows.flatMap(rowsOf)}
@@ -567,17 +613,24 @@ export function PaymentSheet({
         {/* Under kinds of account, Add account is a group of its own at the foot: inside the last kind it would read
             as adding one of that kind. */}
         {sections.at(-1)?.key !== 'cards' && addRow ? <ul className={cx(LIST, 'mt-3')}>{addRow}</ul> : null}
+        {/* The workspaces that pay money back, under the accounts (owner, 30 Nov 2026): a Reimbursement is a transfer. */}
+        {sources.length > 0 && (tabbed ? tab === 'accounts' || searching : true) ? (
+          <section aria-label="Reimbursement" ref={reimbursementGroup}>
+            <h3 className="px-[14px] pt-[10px] pb-[6px] text-caption tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Reimbursement</h3>
+            <ul className={LIST}>{sources.map(sourceRow)}</ul>
+          </section>
+        ) : null}
         {/* The partner's shared items, after one's own and the way to add one (§7.1): whose they are is the heading. */}
         {sharedSections.map((section) => (
           <section key={`shared:${section.key}`} aria-label={section.title}>
-            <h3 className="px-[14px] pt-[10px] pb-[6px] text-[12px] tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">{section.title}</h3>
+            <h3 className="px-[14px] pt-[10px] pb-[6px] text-caption tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">{section.title}</h3>
             <ul className={LIST}>{section.items.map(sharedRow)}</ul>
           </section>
         ))}
         {/* Someone else paid (a shared event): the people without the app, after everything of one's own. */}
         {others.length > 0 ? (
           <section aria-label="Paid by someone else">
-            <h3 className="px-[14px] pt-[10px] pb-[6px] text-[12px] tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Paid by someone else</h3>
+            <h3 className="px-[14px] pt-[10px] pb-[6px] text-caption tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Paid by someone else</h3>
             <ul className={LIST}>{others.map(personRow)}</ul>
           </section>
         ) : null}
@@ -595,19 +648,19 @@ export function PaymentSheet({
               >
                 {lead(CircleDashed, notRecorded.chosen)}
                 <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center pr-[13px]">
-                  <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">Not recorded</span>
+                  <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">Not recorded</span>
                 </span>
               </button>
             </li>
           </ul>
         ) : null}
-        {searching && sections.length === 0 && sharedSections.length === 0 && others.length === 0 ? (
-          <p className="px-4 pt-3 text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Nothing here matches “{search.trim()}”.</p>
+        {searching && sections.length === 0 && sharedSections.length === 0 && others.length === 0 && sources.length === 0 ? (
+          <p className="px-4 pt-3 text-center text-footnote leading-[17px] text-[var(--ph-ink-3)]">Nothing here matches “{search.trim()}”.</p>
         ) : null}
-        {!searching && sections.length === 0 && sharedSections.length === 0 ? (
-          <p className="px-4 pt-3 text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">{tab === 'cards' ? 'No credit cards yet.' : 'No accounts yet.'}</p>
+        {!searching && sections.length === 0 && sharedSections.length === 0 && sources.length === 0 ? (
+          <p className="px-4 pt-3 text-center text-footnote leading-[17px] text-[var(--ph-ink-3)]">{tab === 'cards' ? 'No credit cards yet.' : 'No accounts yet.'}</p>
         ) : null}
-        {footer ? <p className="px-4 pt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{footer}</p> : null}
+        {footer ? <p className="px-4 pt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{footer}</p> : null}
       </div>
       </>
       )}

@@ -5,7 +5,7 @@ import { InsetGroup, InsetRow } from '../../ui/native';
 export function UnlinkSheet({ deviceName, hereName, onUnlink, onClose }: { deviceName: string; hereName: string; onUnlink: () => void; onClose: () => void }) {
   return (
     <Sheet grouped title={`Unlink ${deviceName}?`} onClose={onClose}>
-      <p className="mb-5 text-center text-[14px] text-[var(--ph-ink-3)]">It gets nothing written from now on. The data on this {hereName} stays.</p>
+      <p className="mb-5 text-center text-subheadline text-[var(--ph-ink-3)]">It gets nothing written from now on. The data on this {hereName} stays.</p>
       <InsetGroup wide>
         <InsetRow destructive testId="device-unlink-confirm" title="Unlink" onClick={onUnlink} />
       </InsetGroup>

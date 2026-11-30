@@ -1,5 +1,5 @@
 import { type CategoryNeed, needOf, type ResolvedNeed } from '@expanses/core';
-import { type AccountRow, createAccount, saveCategoryNeed, setCategoryColour } from '@expanses/db';
+import { type AccountRow, createAccount, saveCategoryNeed, saveCountsAs, setCategoryColour, type StoredCountsAs } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useCategoryColours, useInvalidateAll } from '../../lib/queries';
@@ -11,6 +11,9 @@ import { ColourPicker, IconPicker } from '../categories/CategoryLookSheets';
 import { needCaption } from '../categories/category-details';
 import { useCategoryNeeds } from '../categories/need-queries';
 import { NeedRow } from '../categories/NeedRow';
+import { useCountsAs } from '../categories/counts-queries';
+import { CountsAsRow } from '../categories/CountsAsRow';
+import { useOpenBook, useReimbursementReady } from '../workspaces/queries';
 
 /**
  * B7a — a category made without leaving the form, and chosen the moment it exists. Drawn by Select category in its
@@ -47,6 +50,14 @@ export function useNewCategoryForm({
   const [choosingLook, setChoosingLook] = useState(false);
   const [need, setNeed] = useState<CategoryNeed | null>(null);
   const marks = useCategoryNeeds().data ?? {};
+  // A Business workspace asks what it counts as in profit; Spending is a household's, so Business and Work skip it.
+  const bookKind = useOpenBook()?.kind;
+  const business = bookKind === 'business';
+  // Counts as waits for every linked device to be on 0.5.16 (saveCountsAs refuses it till then): not asked meanwhile.
+  const countsReady = useReimbursementReady();
+  const countsShown = business && countsReady;
+  const [countsAs, setCountsAs] = useState<StoredCountsAs | undefined>(undefined);
+  const parentCounts = useCountsAs(parentId ? [parentId] : [], business);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -74,7 +85,10 @@ export function useNewCategoryForm({
       // Only a top-level category has a colour of its own; a subcategory is drawn in a shade of its parent's. Kept
       // apart from the making: a colour that could not be kept leaves the category made, not a second one on retry.
       // An expense category's own Counts as, when one was chosen; otherwise it follows its parent, else essential.
-      if (kind === 'expense' && need) await saveCategoryNeed(database, ws, account.id, need).catch(() => undefined);
+      if (kind === 'expense' && need && !business) await saveCategoryNeed(database, ws, account.id, need).catch(() => undefined);
+      // Only a choice made here is saved: left alone it follows its parent, else OPEX (an income, nothing). None ('none')
+      // is an income's answer only, kept so a Pass-through parent is not followed.
+      if (countsShown && countsAs && !(countsAs === 'none' && kind !== 'income')) await saveCountsAs(database, ws, { categoryId: account.id, countsAs }).catch(() => undefined);
       if (colour && !parentId) await setCategoryColour(database, ws, account.id, colour).catch(() => undefined);
       await invalidate();
       onCreated(account.id);
@@ -92,6 +106,7 @@ export function useNewCategoryForm({
     setColour(null);
     setChoosingLook(false);
     setNeed(null);
+    setCountsAs(undefined);
     setError(null);
   };
 
@@ -142,7 +157,15 @@ export function useNewCategoryForm({
             </option>
           ))}
         </SelectRow>
-        {kind === 'expense' && (
+        {countsShown && (
+          <CountsAsRow
+            name={name.trim() || 'this category'}
+            kind={kind}
+            countsAs={countsAs !== undefined ? (countsAs === 'none' ? null : countsAs) : parentId ? (parentCounts.data?.get(parentId) ?? null) : kind === 'expense' ? 'opex' : null}
+            onChoose={setCountsAs}
+          />
+        )}
+        {kind === 'expense' && !business && bookKind !== 'work' && (
           <NeedRow name={name.trim() || 'this category'} need={resolved} caption={needCaption(resolved.source, parent?.name ?? null)} onChoose={setNeed} />
         )}
       </InsetGroup>
@@ -157,7 +180,7 @@ export function useNewCategoryForm({
       <div className="flex justify-center py-2">{circle(64, 30)}</div>
       {!parentId && (
         <section aria-label="Colour" data-testid="new-category-colours">
-          <h3 className="mb-1.5 px-4 text-[12px] leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Colour</h3>
+          <h3 className="mb-1.5 px-4 text-caption leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">Colour</h3>
           <ColourPicker value={colour} onPick={setColour} />
         </section>
       )}

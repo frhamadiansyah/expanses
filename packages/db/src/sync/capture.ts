@@ -784,6 +784,15 @@ export async function captureSpreadingTx(tx: Db, transactionId: string): Promise
   if (inShared) await session.touchLineage(lineageId, transactionId);
 }
 
+/**
+ * Called before a transaction's lines are re-pointed to another category in place (an old flat Business starter going,
+ * `ensureBusinessGroups`): a shared purchase goes out again with the category it names now. The same touch as
+ * `captureSpreadingTx`; nothing outside a shared book.
+ */
+export function captureRecategorisingTx(tx: Db, transactionId: string): Promise<void> {
+  return captureSpreadingTx(tx, transactionId);
+}
+
 /** Where repair R7 keeps the devices it has sent the book's Debts & savings marks to; cleared whenever a mark is held. */
 export const thirdMarksCrossedKey = (bookId: string) => `repair.third-marks-crossed.v1.${bookId}`;
 

@@ -14,7 +14,7 @@ export async function seedMonth(page: Page) {
   page.on('dialog', (dialog) => void dialog.accept());
   await openAccount(page, { subtype: 'bank', name: 'Bank Satu', balance: '30000000' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary, wage, or pay', amount: '20000000' });
+  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary & wages', amount: '20000000' });
   await addTransaction(page, { description: 'Market run', paidWith: 'Bank Satu', category: 'Groceries', amount: '9000000' });
   await addTransaction(page, { description: 'Dinner out', paidWith: 'Bank Satu', category: 'Restaurants', amount: '5000000' });
   await markNeed(page, 'Food & beverage', 'Lifestyle');
@@ -137,9 +137,9 @@ export async function checkBudgetBox(page: Page, shot?: string) {
   const box = page.locator('section', { has: page.getByTestId('needs-essential') });
   await expect(box).toContainText('Essential · Lifestyle · Debts & savings');
   await expect(box.getByTestId('needs-essential-figure')).toHaveText(/Rp\s?9\.000\.000 of Rp\s?8\.000\.000/);
-  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/ph-warn/);
+  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/ph-warn-tone/);
   await expect(box.getByTestId('needs-lifestyle-figure')).toHaveText(/Rp\s?5\.000\.000 of Rp\s?6\.000\.000/);
-  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveClass(/ph-warn/);
+  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveClass(/ph-warn-tone/);
   await expect(box.getByTestId('needs-debtsSavings-figure')).toHaveText(/Rp\s?6\.000\.000 of Rp\s?6\.000\.000/);
   if (shot) {
     await box.scrollIntoViewIfNeeded();

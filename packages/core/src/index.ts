@@ -1,11 +1,11 @@
 export { uuidv7, uuidv7Ms } from './ids';
 export { DEFAULT_CATEGORIES, DEFAULT_CATEGORY_KEYS, DEFAULT_CATEGORY_MCCS, type DefaultCategory, type DefaultCategoryChild, FORMER_DEFAULT_NAMES, ON_DEMAND_CATEGORY_KEYS, RETIRED_DEFAULT_CATEGORIES } from './categories/defaults';
 export { MCC_NAMES, type MccMatch, mccName, searchMccs } from './mcc/codes';
-export { BUSINESS_CATEGORIES, type BusinessCategory } from './categories/business';
+export { BUSINESS_GROUPS, WORK_GROUPS, businessGroupsFor, defaultCountsAs, type BusinessKind, type CountsAs, type StarterGroup } from './categories/business';
 export { eventCategoryIcon } from './categories/event-icons';
 export { isUncategorisedKey, UNCATEGORISED } from './categories/uncategorised';
 export { CARD_CASHBACK, CARD_CASHBACK_FORMER_NAMES, isCardCashbackKey } from './categories/card-cashback';
-export { CATEGORY_COLOURS, CATEGORY_ICONS, CATEGORY_PALETTE, categoryVisual, isPaletteColour, TRANSFER_VISUAL, UNKNOWN_VISUAL } from './categories/visuals';
+export { CATEGORY_COLOURS, CATEGORY_ICONS, CATEGORY_PALETTE, categoryVisual, isPaletteColour, PASSIVE_INCOME_KEY, TRANSFER_VISUAL, UNKNOWN_VISUAL } from './categories/visuals';
 export {
   CATEGORY_PALETTES,
   type CategoryPalette,
@@ -17,6 +17,9 @@ export {
   contrastRatio,
   DEFAULT_CATEGORY_PALETTE,
   DEFAULT_PALETTE_LOOK,
+  eventColours,
+  INCOME_KEY_ORDER,
+  incomeColourFor,
   isCategoryPaletteId,
   liftForDark,
   mixColours,
@@ -98,6 +101,7 @@ export {
 } from './ledger/lines';
 export { displayAmount, netWorth, type NetWorthAccount, type NetWorthResult } from './ledger/balances';
 export { isNotCountedKey, NOT_COUNTED_KEY, NOT_COUNTED_LINE } from './ledger/not-counted';
+export { isReimbursementKey, REIMBURSEMENT_KEY_PREFIX, reimbursementBookOf, reimbursementKey } from './ledger/reimbursement';
 export { transferName, transferSideOf, type TransferName, type TransferSide } from './ledger/transfer-name';
 export { addMonths, daysInMonth, isoDate, lastNMonths, monthOf, monthRange } from './reports/periods';
 export {
@@ -324,6 +328,7 @@ export {
   EMERGENCY_BASES,
   type EmergencyBase,
   emergencyOutgoingMinor,
+  passiveIncomePercent,
   type HealthRatio,
   householdEmergencyMonths,
   healthRatios,

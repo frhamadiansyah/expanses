@@ -270,7 +270,7 @@ export function TransactionRow({
         </>
       }
       under={under}
-      amountClassName={cx(sign < 0 && 'text-red-700', sign > 0 && 'text-emerald-700', muted && 'text-slate-500')}
+      amountClassName={cx(sign < 0 && 'text-[var(--ph-alarm-tone)]', sign > 0 && 'text-[var(--ph-up-tone)]', muted && 'text-slate-500')}
       amount={amount ?? money}
       amountExtra={amountExtra ?? (row.leftOut || allOut ? <AmountExtra parts={amountExtraParts(row.tx ?? { originalCurrency: null, originalAmountMinor: null }, undefined, { ...row, view })} /> : null)}
       trailing={trailing}
@@ -387,8 +387,8 @@ export function RowFace({
       {lead}
       <div className="min-w-0 flex-1">
       <Face still={still} disabled={disabled} title={title} onClick={onClick}>
-        <span className="block truncate text-sm font-medium">{label}</span>
-        <span className="block truncate text-xs text-slate-500">{subtitle}</span>
+        <span className="block truncate text-subheadline font-medium">{label}</span>
+        <span className="block truncate text-footnote text-slate-500">{subtitle}</span>
       </Face>
       {/* Outside the tap target, never inside it: what goes here can itself be a control, and a <button>
           within a <button> is invalid HTML whose name swallows the inner one's. */}
@@ -397,7 +397,7 @@ export function RowFace({
       {/* At most 40% of the row, so the longest line under an amount — a foreign figure and points in a long unit —
           never squeezes the category and the note to a sliver at a phone's width; the points give way first. */}
       <span className="min-w-0 max-w-[40%] shrink-0 text-right">
-        <span className={cx('tabular block text-sm font-semibold whitespace-nowrap', amountClassName)}>{amount}</span>
+        <span className={cx('tabular block text-subheadline font-semibold whitespace-nowrap', amountClassName)}>{amount}</span>
         {amountExtra}
       </span>
       {trailing}
@@ -474,15 +474,15 @@ export function DraftSubtitle({ row }: { row: ListRow }) {
 export function AmountExtra({ parts }: { parts: readonly AmountExtraPart[] }) {
   if (parts.length === 0) return null;
   return (
-    <span data-testid="amount-extra" title={parts.map((part) => part.text).join(' · ')} className="tabular flex justify-end whitespace-nowrap text-xs">
+    <span data-testid="amount-extra" title={parts.map((part) => part.text).join(' · ')} className="tabular flex justify-end whitespace-nowrap text-footnote">
       {parts.map((part, i) => (
         <span
           // By place, not tone: a fee and a foreign amount are both muted.
           key={`${part.tone}-${i}`}
           className={cx(
             part.tone === 'foreign' ? 'shrink-0 text-slate-500' : 'min-w-0 truncate',
-            part.tone === 'lost' && 'text-red-700',
-            part.tone === 'earned' && 'text-emerald-700',
+            part.tone === 'lost' && 'text-[var(--ph-alarm-tone)]',
+            part.tone === 'earned' && 'text-[var(--ph-up-tone)]',
           )}
         >
           {/* No-break spaces: at the start of a flex item a plain one is dropped, and the dot would touch the figure. */}

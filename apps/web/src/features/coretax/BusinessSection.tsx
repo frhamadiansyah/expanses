@@ -96,13 +96,13 @@ export function BusinessSection({ taxYear }: { taxYear: number }) {
       <ErrorBox error={error ?? report.error} />
 
       {nothingYet && !open && (
-        <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
+        <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">
           No business set up yet. Point one at the wallet it runs through and every sale recorded there becomes its turnover.
         </p>
       )}
 
       {(data?.problems.length ?? 0) > 0 && (
-        <ul className="mb-[14px] px-[4px] text-[13px] leading-[17px]">
+        <ul className="mb-[14px] px-[4px] text-footnote leading-[17px]">
           {data!.problems.map((problem) => (
             <li
               key={`${problem.sourceId}:${problem.message}`}
@@ -132,7 +132,7 @@ export function BusinessSection({ taxYear }: { taxYear: number }) {
             />
           </InsetGroup>
 
-          <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+          <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
             Turnover <Money minor={umkm.grossMinor} currency={ws.baseCurrency} /> · not taxed{' '}
             <Money minor={umkm.exemptMinor} currency={ws.baseCurrency} /> · taxed <Money minor={umkm.taxableMinor} currency={ws.baseCurrency} />
             {umkm.crossedInMonth !== null && ` · the exempt part ran out in ${MONTHS[umkm.crossedInMonth - 1]}`}
@@ -212,7 +212,7 @@ export function BusinessSection({ taxYear }: { taxYear: number }) {
             />
           </InsetGroup>
 
-          <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+          <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
             Turnover <Money minor={nppn.grossMinor} currency={ws.baseCurrency} />
             {nppn.normaRateBps !== null && ` · norma ${(nppn.normaRateBps / 100).toLocaleString('id-ID')}%`}
             {' · added to taxable income and taxed progressively, so no tax is worked out here'}
@@ -283,7 +283,7 @@ export function BusinessSection({ taxYear }: { taxYear: number }) {
         </form>
       )}
 
-      <p className="px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+      <p className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
         The only figures the app works out itself. Everywhere else it adds up what was recorded from a slip, but nobody withholds UMKM and
         no slip carries a norma percentage. Check both against what was actually paid.
       </p>

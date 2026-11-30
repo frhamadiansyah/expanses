@@ -173,14 +173,22 @@ function directionOf(type: Reading['type']['value']): 'out' | 'in' {
  * Only a capture that read a merchant has one to look up — with no name the note is the message's heading
  * ("Pembayaran berhasil"), which every nameless payment shares. The note as written is tried first, since an earlier
  * capture of the same app and shop was recorded under it ("KANTONG Lazada Indonesia"); then the merchant alone, as a
- * note typed by hand names it.
+ * note typed by hand names it. The account the draft is paid with goes along: the same note on the same account decides
+ * first (`capturedCategoryFromHistory`).
  */
-async function remembered(tx: Db, ws: WorkspaceContext, description: string, merchant: string | null, kind: 'expense' | 'income'): Promise<string | null> {
+async function remembered(
+  tx: Db,
+  ws: WorkspaceContext,
+  description: string,
+  merchant: string | null,
+  kind: 'expense' | 'income',
+  accountId: string | null,
+): Promise<string | null> {
   const name = merchant?.trim();
   if (!name) return null;
-  const found = await capturedCategoryFromHistory(tx, ws, description, kind);
+  const found = await capturedCategoryFromHistory(tx, ws, description, kind, accountId);
   if (found || name === description) return found;
-  return capturedCategoryFromHistory(tx, ws, name, kind);
+  return capturedCategoryFromHistory(tx, ws, name, kind, accountId);
 }
 
 /** Whether a word of `words` stands in the text on its own: "dikirim" in "udah dikirim ke", never inside another word. */
@@ -279,6 +287,7 @@ export async function planDraft(
   const sent = card === null ? await sentToOwnBank(tx, workspace.workspaceId, capture, reading, currency, account?.id ?? null) : null;
   const kind = type === 'topup' || sent ? 'transfer' : type === 'spent' ? 'expense' : 'income';
   const description = descriptionOf(capture, source, reading, throughApp);
+  const accountId = type === 'topup' ? (card?.id ?? null) : (account?.id ?? null);
 
   return {
     workspace,
@@ -292,11 +301,11 @@ export async function planDraft(
       amountMinor: directionOf(type) === 'out' ? amountMinor : -amountMinor,
       exactHundredths: exact,
       currency,
-      accountId: type === 'topup' ? (card?.id ?? null) : (account?.id ?? null),
+      accountId,
       // The card that paid, when the digits named one: Review opens on it rather than on the card's plain account.
       cardId: kind === 'expense' && card ? card.cardId : null,
       toAccountId: type === 'topup' ? (learned?.id ?? null) : (sent?.toAccountId ?? null),
-      categoryAccountId: kind === 'transfer' ? null : await remembered(tx, workspace, description, reading.name?.value ?? null, kind),
+      categoryAccountId: kind === 'transfer' ? null : await remembered(tx, workspace, description, reading.name?.value ?? null, kind, accountId),
       sourceId: source.id,
       captureIds: [capture.id],
       imageFile: capture.imageFile,

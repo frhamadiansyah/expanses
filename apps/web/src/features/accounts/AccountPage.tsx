@@ -291,7 +291,7 @@ function AccountBody({ account, parent, pockets }: { account: AccountRow; parent
               <InsetRow
                 key={pocket.id}
                 testId={`adjust-pocket-${pocket.currency}`}
-                icon={<span className="text-[17px] leading-none">{currencyFlag(pocket.currency!)}</span>}
+                icon={<span className="text-body leading-none">{currencyFlag(pocket.currency!)}</span>}
                 title={currencyName(pocket.currency!)}
                 value={<Money minor={balances.data?.[pocket.id] ?? 0} currency={pocket.currency!} />}
                 valueTone="ink"
@@ -436,7 +436,7 @@ export function CurrencyFlag({ currency, ring }: { currency: string; ring?: stri
       aria-label={`${currency} · ${currencyName(currency)}`}
       data-testid="card-currency"
       data-ring={ring ?? undefined}
-      className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[17px] leading-none"
+      className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ph-fill)] text-body leading-none"
       style={ring ? { boxShadow: `inset 0 0 0 2.5px ${ring}` } : undefined}
     >
       {currencyFlag(currency)}
@@ -525,7 +525,7 @@ function PocketList({ pockets, held, onAdd }: { pockets: AccountRow[]; held: Rec
           <InsetRow
             key={pocket.id}
             testId={`pocket-${pocket.currency}`}
-            icon={<span className="text-[17px] leading-none">{currencyFlag(pocket.currency!)}</span>}
+            icon={<span className="text-body leading-none">{currencyFlag(pocket.currency!)}</span>}
             title={pocket.currency}
             value={<ApproxFigure figure={<Money minor={minor} currency={pocket.currency!} />} beneath={approxLine(minor, pocket.currency!, ws.baseCurrency, held)} />}
             valueTone="ink"
@@ -563,7 +563,7 @@ function Recent({ accountId, accountIds }: { accountId: string; accountIds: stri
     <Panel header="Recent" testId="account-recent">
       <ErrorBox error={recent.error} />
       {recent.isSuccess && rows.length === 0 ? (
-        <p className="py-1 text-[15px] leading-[20px] text-[var(--ph-ink-3)]">No transactions yet.</p>
+        <p className="py-1 text-subheadline leading-[20px] text-[var(--ph-ink-3)]">No transactions yet.</p>
       ) : (
         <ul className="[&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]">
           {rows.map((row) => (
@@ -583,7 +583,7 @@ function Recent({ accountId, accountIds }: { accountId: string; accountIds: stri
             <Link
               to="/transactions"
               search={{ account: accountId }}
-              className="ph-focus flex items-center justify-between pt-[10px] text-[15px] leading-[20px] text-[var(--ph-tint)]"
+              className="ph-focus flex items-center justify-between pt-[10px] text-subheadline leading-[20px] text-[var(--ph-tint)]"
             >
               See all
               <ChevronRight size={16} aria-hidden className="text-[var(--ph-chevron)]" />

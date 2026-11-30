@@ -42,7 +42,7 @@ export interface StatementPoints {
  */
 function PaidTick({ open = false }: { open?: boolean }) {
   return (
-    <span aria-hidden className={cx('flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[var(--ph-up)] text-white', open && 'shadow-[0_0_0_4px_var(--ph-up-ring)]')}>
+    <span aria-hidden className={cx('flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[var(--ph-up-tone)] text-white', open && 'shadow-[0_0_0_4px_var(--ph-up-tone-ring)]')}>
       <Check size={11} strokeWidth={3.5} aria-hidden />
     </span>
   );
@@ -294,11 +294,11 @@ export function StatementPanel({
   /** A line's amount, signed the way a statement prints it: money back is green and has a minus; a paid charge is grey. */
   const amount = (line: StatementLine, done = false) => (
     <>
-      <span className={cx('tabular block whitespace-nowrap', line.owedMinor < 0 && 'text-[var(--ph-up)]', done && 'text-[var(--ph-ink-3)]', line.convertedTo && 'line-through')}>
+      <span className={cx('tabular block whitespace-nowrap', line.owedMinor < 0 && 'text-[var(--ph-up-tone)]', done && 'text-[var(--ph-ink-3)]', line.convertedTo && 'line-through')}>
         {line.owedMinor < 0 ? `−${money(-line.owedMinor)}` : money(line.owedMinor)}
       </span>
       {line.originalCurrency && line.originalAmountMinor !== null && (
-        <span className="tabular block text-[11.5px] leading-[14px] whitespace-nowrap text-[var(--ph-ink-3)]" data-testid="statement-original">
+        <span className="tabular block text-smallest leading-[14px] whitespace-nowrap text-[var(--ph-ink-3)]" data-testid="statement-original">
           {formatMinor(line.originalAmountMinor, line.originalCurrency)}
         </span>
       )}
@@ -362,7 +362,7 @@ export function StatementPanel({
         {...(partPaid(line) ? { 'data-testid': 'statement-part-paid' } : {})}
         className={cx(
           'flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[var(--ph-ink-3)] text-transparent peer-checked:border-[var(--ph-ink)] peer-checked:bg-none peer-checked:text-[var(--ph-ink)] peer-disabled:opacity-60',
-          partPaid(line) && 'border-[var(--ph-up)] bg-[linear-gradient(90deg,var(--ph-up)_50%,transparent_50%)]',
+          partPaid(line) && 'border-[var(--ph-up-tone)] bg-[linear-gradient(90deg,var(--ph-up-tone)_50%,transparent_50%)]',
         )}
       >
         <Check size={11} strokeWidth={3.5} aria-hidden />
@@ -410,7 +410,7 @@ export function StatementPanel({
     // How a paid line was paid is in its ✓'s bubble; one paid in part (its half-filled ring) says what is left to pay,
     // first, so a phone's narrow row never cuts it off.
     const covered = cover.get(line.key);
-    if (covered && !covered.whole && covered.coveredMinor > 0) out.unshift(<span data-testid="statement-left" className="text-[var(--ph-warn-ink)]">{money(covered.leftMinor)} left</span>);
+    if (covered && !covered.whole && covered.coveredMinor > 0) out.unshift(<span data-testid="statement-left" className="text-[var(--ph-warn-tone-ink)]">{money(covered.leftMinor)} left</span>);
     // A payment made for chosen purchases says so, so a batch can be told from a bill payment.
     if (line.settles > 0) out.push(`for ${line.settles} purchase${line.settles === 1 ? '' : 's'}`);
     else if (line.paysPartOf) out.push('for part of a purchase');
@@ -513,11 +513,11 @@ export function StatementPanel({
                   ))}
                 </span>
               </span>
-              <span id={`${said}-amount`} className="shrink-0 text-right text-[15px] leading-[20px] text-[var(--ph-ink)]">
+              <span id={`${said}-amount`} className="shrink-0 text-right text-subheadline leading-[20px] text-[var(--ph-ink)]">
                 {amount(line, done(line))}
                 {/* Under the amount, not at the end of the grey line, where they were the first thing cut. */}
                 {earned && (
-                  <span className={'tabular mt-[2px] block text-[12.5px] leading-[16px] whitespace-nowrap text-[var(--ph-up)]'} data-testid="statement-points">
+                  <span className={'tabular mt-[2px] block text-footnote leading-[16px] whitespace-nowrap text-[var(--ph-up-tone)]'} data-testid="statement-points">
                     {earned}
                   </span>
                 )}
@@ -535,9 +535,9 @@ export function StatementPanel({
    * has a column of its own here, and the fixes stay at the row's end.
    */
   const table = (lines: readonly StatementLine[]) => (
-    <table className="w-full border-collapse text-[14px]">
+    <table className="w-full border-collapse text-subheadline">
       <thead>
-        <tr className="text-[11.5px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+        <tr className="text-caption font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
           <th scope="col" className="w-[44px] border-b-[0.5px] border-[var(--ph-hair)] py-[8px] pl-[6px]">
             <span className="sr-only">Pay</span>
           </th>
@@ -563,7 +563,7 @@ export function StatementPanel({
                 <span className="flex items-center gap-[10px]">
                   {rowIcon(line)}
                   <span className="min-w-0">
-                    <span className="block text-[15px] leading-[20px] text-[var(--ph-ink)]">
+                    <span className="block text-subheadline leading-[20px] text-[var(--ph-ink)]">
                       {line.instalment ? (
                         <button type="button" className="ph-focus text-left text-[var(--ph-ink)] hover:underline" onClick={() => openPlan(line)}>
                           {line.description}
@@ -586,11 +586,11 @@ export function StatementPanel({
                 </span>
               </td>
               {points && (
-                <td className="tabular px-[8px] text-right align-middle text-[12.5px] whitespace-nowrap text-[var(--ph-up)]" data-testid="statement-points">
+                <td className="tabular px-[8px] text-right align-middle text-footnote whitespace-nowrap text-[var(--ph-up-tone)]" data-testid="statement-points">
                   {pointsOf(line)}
                 </td>
               )}
-              <td className="px-[8px] text-right align-middle text-[15px] leading-[20px] text-[var(--ph-ink)]">{amount(line, done(line))}</td>
+              <td className="px-[8px] text-right align-middle text-subheadline leading-[20px] text-[var(--ph-ink)]">{amount(line, done(line))}</td>
               <td className="pr-[4px] align-middle">
                 <span className="flex justify-end">
                   {/* A mouse has no swipe: the phone's left-swipe Paid off sits with the fixes. */}
@@ -713,7 +713,7 @@ export function StatementPanel({
         key={line.key}
         testId="statement-paid-entry"
         icon={entry.refund ? <RotateCcw size={15} strokeWidth={2.5} aria-hidden /> : <ArrowDown size={15} strokeWidth={2.5} aria-hidden />}
-        iconColour={entry.refund ? 'var(--ph-up)' : 'var(--ph-dot)'}
+        iconColour={entry.refund ? 'var(--mean-good)' : 'var(--ph-dot)'}
         title={line.description}
         subtitle={subtitle}
         value={entry.refund ? `−${money(entry.countedMinor)}` : money(entry.countedMinor)}
@@ -746,7 +746,7 @@ export function StatementPanel({
       {searching && (
         <div data-testid="statement-search-results">
           {found.length === 0 ? (
-            <p className="py-4 text-center text-[15px] text-[var(--ph-ink-3)]">{everything.isLoading ? 'Searching…' : 'No purchase or payment matches.'}</p>
+            <p className="py-4 text-center text-subheadline text-[var(--ph-ink-3)]">{everything.isLoading ? 'Searching…' : 'No purchase or payment matches.'}</p>
           ) : (
             <InsetGroup header="Found" trailing={`${found.length}`}>
               {found.map((line) => (
@@ -775,7 +775,7 @@ export function StatementPanel({
       {!searching && s && <StatementBand statement={s} currency={currency} lead={stepper} onOpenPaid={paid && paidCount > 0 ? () => setPaidOpen(true) : undefined} paidMinor={paid?.totalMinor} />}
 
       {searching ? null : shown.length === 0 ? (
-        <p className="pb-[18px] text-center text-[15px] text-[var(--ph-ink-3)]">Nothing on this statement.</p>
+        <p className="pb-[18px] text-center text-subheadline text-[var(--ph-ink-3)]">Nothing on this statement.</p>
       ) : (
         groups.map((group) => {
           // How many of the section's charges show paid. A card alone on its account heads its one list Purchases.
@@ -935,7 +935,7 @@ export function StatementPanel({
 
       {unmarking && (
         <Sheet grouped title={planRow(unmarking) ? 'Paid' : unmarking.owedMinor < 0 ? 'Already settled' : 'Already paid off'} onClose={() => setUnmarking(null)}>
-          <p className="px-[14px] pb-[10px] text-center text-[13px] leading-[18px] text-[var(--ph-ink-3)]">
+          <p className="px-[14px] pb-[10px] text-center text-footnote leading-[18px] text-[var(--ph-ink-3)]">
             {planRow(unmarking)
               ? `${unmarking.description} · ${unmarking.instalment!.number} of ${unmarking.instalment!.of} · ${money(unmarking.owedMinor)} is ticked paid. Not paid puts it back on what is owed.`
               : `${unmarking.description} · ${money(Math.abs(unmarking.owedMinor))} is marked ${settledWord(unmarking)}.`}
@@ -949,7 +949,7 @@ export function StatementPanel({
               setUnmarking(null);
               void unmark(line);
             }}
-            className="ph-focus w-full rounded-[11px] bg-[var(--ph-surface)] py-[13px] text-[17px] text-[var(--ph-alarm)]"
+            className="ph-focus w-full rounded-[11px] bg-[var(--ph-surface)] py-[13px] text-body text-[var(--ph-alarm)]"
           >
             {planRow(unmarking) ? 'Not paid' : unmarking.owedMinor < 0 ? 'Not settled' : 'Not paid off'}
           </button>
@@ -963,7 +963,7 @@ export function StatementPanel({
             <X size={19} aria-hidden />
           </button>
           {/* The ticked purchases' total, what Pay would pay, rather than how many (owner, 25 Nov 2026); the count stays for a reader. */}
-          <span aria-live="polite" aria-label={`${money(chosenTotal)}, ${chosen.length} selected`} className="tabular min-w-0 flex-1 truncate text-center text-[17px] font-semibold text-[var(--ph-ink)]">
+          <span aria-live="polite" aria-label={`${money(chosenTotal)}, ${chosen.length} selected`} className="tabular min-w-0 flex-1 truncate text-center text-body font-semibold text-[var(--ph-ink)]">
             {money(chosenTotal)}
           </span>
           {/*

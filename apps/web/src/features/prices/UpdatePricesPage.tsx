@@ -38,7 +38,7 @@ function ActionRow({ title, info, onClick, position }: GroupChild & { title: str
         <button
           type="button"
           onClick={onClick}
-          className="ph-focus-inset min-w-0 flex-1 text-left text-[15px] leading-[20px] font-medium text-[var(--ph-tint)]"
+          className="ph-focus-inset min-w-0 flex-1 text-left text-subheadline leading-[20px] font-medium text-[var(--ph-tint)]"
           style={{ padding: `${ROW_PAD_Y}px 0` }}
         >
           {title}
@@ -56,7 +56,7 @@ function ActionRow({ title, info, onClick, position }: GroupChild & { title: str
           </button>
         )}
       </div>
-      {info && explained && <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
+      {info && explained && <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</p>}
     </div>
   );
 }
@@ -172,7 +172,7 @@ export function UpdatePricesPage() {
         <button
           type="button"
           onClick={() => setChoosing(true)}
-          className="ph-focus mb-[18px] flex min-h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--ph-tint)] px-4 text-[15px] font-semibold text-[var(--ph-surface)] md:max-w-2xl"
+          className="ph-focus mb-[18px] flex min-h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--ph-tint)] px-4 text-subheadline font-semibold text-[var(--ph-surface)] md:max-w-2xl"
         >
           <Download size={18} aria-hidden />
           Import IDX daily file
@@ -262,9 +262,9 @@ function PreviewSheet({ preview, onClose }: { preview: IdxPreview; onClose: () =
   return (
     <Sheet grouped title="IDX closing prices" onClose={onClose}>
       <div className="mb-[18px] rounded-[11px] bg-[var(--ph-surface)] px-4 py-3 text-center" data-testid="idx-preview">
-        <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">Closing prices for</p>
+        <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">Closing prices for</p>
         <p className="text-[20px] leading-[26px] font-semibold text-[var(--ph-ink)]">{day}</p>
-        <p className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+        <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
           {preview.rows.length} held {preview.rows.length === 1 ? 'stock' : 'stocks'} found · {preview.skipped} others skipped
         </p>
       </div>
@@ -297,7 +297,7 @@ function PreviewSheet({ preview, onClose }: { preview: IdxPreview; onClose: () =
           type="button"
           disabled={busy}
           onClick={() => void save()}
-          className="ph-focus mb-2 flex min-h-11 w-full items-center justify-center rounded-[12px] bg-[var(--ph-tint)] px-4 text-[15px] font-semibold text-[var(--ph-surface)] disabled:opacity-40"
+          className="ph-focus mb-2 flex min-h-11 w-full items-center justify-center rounded-[12px] bg-[var(--ph-tint)] px-4 text-subheadline font-semibold text-[var(--ph-surface)] disabled:opacity-40"
         >
           Save {saving.length} {saving.length === 1 ? 'price' : 'prices'}
         </button>

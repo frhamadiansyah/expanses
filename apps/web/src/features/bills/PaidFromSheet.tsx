@@ -71,8 +71,8 @@ export function PaidFromSheet({ accounts, value, onPick, onClose }: { accounts: 
                 </RowGlyph>
                 <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-3 py-[6px] pr-[14px]">
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[15px] text-[var(--ph-ink)]">{account.name}</span>
-                    {caption && <span className="tabular truncate text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{caption}</span>}
+                    <span className="truncate text-subheadline text-[var(--ph-ink)]">{account.name}</span>
+                    {caption && <span className="tabular truncate text-footnote leading-4 text-[var(--ph-ink-3)]">{caption}</span>}
                   </span>
                   {chosen && <Check size={18} aria-label="Chosen" className="shrink-0 text-[var(--ph-ink)]" />}
                 </span>

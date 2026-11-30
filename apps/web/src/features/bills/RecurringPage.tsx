@@ -34,14 +34,14 @@ import { type ToastIcon, UndoToast } from '../../ui/UndoToast';
 const PAGE_KEY = 'recurring-page';
 
 /** The bar's three parts in the kit's own tones: late in alarm, soon in warning, the rest a quiet grey. */
-const PART_COLOUR: Record<BillSummary['parts'][number]['key'], string> = { overdue: 'var(--ph-alarm)', dueSoon: 'var(--ph-warn)' };
+const PART_COLOUR: Record<BillSummary['parts'][number]['key'], string> = { overdue: 'var(--mean-bad)', dueSoon: 'var(--mean-warn)' };
 /** The key's lines, in this order whatever the month holds. */
 const LEGEND_PARTS: { key: BillSummary['parts'][number]['key']; label: string }[] = [
   { key: 'overdue', label: 'Overdue' },
   { key: 'dueSoon', label: 'Due soon' },
 ];
 /** What is already paid, in the green of money settled. */
-const PAID_COLOUR = 'var(--ph-up)';
+const PAID_COLOUR = 'var(--mean-good)';
 
 /**
  * The month's figure, in the box it is made of: what is still to pay, a bar dividing it into late and soon,
@@ -56,19 +56,19 @@ function StillToPay({ summary, currency, note }: { summary: BillSummary; currenc
   return (
     <Panel className="space-y-3">
       <div>
-        <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Still to pay in {summary.monthLabel}</p>
+        <p className="text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Still to pay in {summary.monthLabel}</p>
         <p className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="bills-total">
           {/* The estimate sign is a caveat, not part of the figure: it wears the quiet ink. */}
           {summary.approximate && <span className="text-[var(--ph-ink-3)]">≈ </span>}
           <Money minor={summary.totalMinor} currency={currency} />
         </p>
         {summary.paidMinor > 0 ? (
-          <p className="tabular text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="bills-month-total">
+          <p className="tabular text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="bills-month-total">
             of <Money minor={summary.monthTotalMinor} currency={currency} /> this month
           </p>
         ) : empty !== null && total === 0 ? (
           // Nothing to pay says why under the figure, so the key below keeps its three lines.
-          <p className="text-[13px] leading-[17px] text-[var(--ph-ink-3)]" data-testid="bills-empty-note">
+          <p className="text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="bills-empty-note">
             {empty}
           </p>
         ) : (
@@ -83,7 +83,7 @@ function StillToPay({ summary, currency, note }: { summary: BillSummary; currenc
         ))}
       </span>
       {/* The three parts are always named, at Rp 0 when there is none (owner, 25 Nov 2026), so the box never looks empty. */}
-      <ul className="flex min-h-[78px] flex-col text-[12.5px] leading-[26px] text-[var(--ph-ink-3)]" data-testid="bills-legend">
+      <ul className="flex min-h-[78px] flex-col text-footnote leading-[26px] text-[var(--ph-ink-3)]" data-testid="bills-legend">
         {LEGEND_PARTS.map(({ key, label }) => {
           const part = summary.parts.find((one) => one.key === key);
           return (

@@ -11,6 +11,7 @@ import { NESTED_ICON, nestedPad, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, TAP } from '
 import { CategoryIcon, ICONS, MarkChip } from '../categories/CategoryIcon';
 import { categoryGroups, offeredCategories, setCategoriesElsewhere } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
+import { useEventColourOf } from '../events/event-colours';
 import { useCategoryBooks, useCategoryWorkspaces } from '../workspaces/queries';
 import { RowGlyph } from './FormRow';
 import { useNewCategoryForm } from './NewCategorySheet';
@@ -58,9 +59,13 @@ export interface EventCategoryChoice {
   archived: boolean;
 }
 
-/** The drawing an event category was given, from the same bundled set the tree's categories draw from. */
-export function EventCategoryGlyph({ icon, tone }: { icon: string | null; tone?: 'fill' | 'trip' }) {
+/**
+ * The drawing an event category was given, from the same bundled set the tree's categories draw from. With `colour` —
+ * the category's events-rule colour (`useEventColourOf`) — it is the tree's own tinted circle; without, the grey glyph.
+ */
+export function EventCategoryGlyph({ icon, tone, colour }: { icon: string | null; tone?: 'fill' | 'trip'; colour?: string }) {
   const Icon = (icon ? ICONS[icon] : undefined) ?? Tag;
+  if (colour) return <MarkChip Glyph={Icon} colour={colour} size="row" />;
   return (
     <RowGlyph tone={tone}>
       <Icon size={15} />
@@ -71,30 +76,27 @@ export function EventCategoryGlyph({ icon, tone }: { icon: string | null; tone?:
 /**
  * The picker in a shared event: one card of the event's categories, "No category" first — an expense may have none,
  * and is then filed under the event's own "Shared spending". No tabs (no event holds income), no New category and no
- * Manage categories: an event's categories are its people's, kept on the event, never a workspace's tree.
+ * Manage categories: an event's categories are its people's, kept on the event, never a workspace's tree. Its rows are
+ * the tree's (owner, 28 Nov 2026, 8b): each category's circle in its events-rule colour, the ring's, and its name in
+ * 14 px medium; an event's list has no sub-categories, so no tree lines.
  */
 function EventCategoryList({ categories, value, onPick }: { categories: readonly EventCategoryChoice[]; value: string; onPick: (categoryId: string) => void }) {
+  const colourOf = useEventColourOf(categories);
   // One already on the expense stays offered after it is archived, so the row never reads blank; nothing else archived.
   const offered = categories.filter((c) => !c.archived || c.categoryId === value);
-  const row = (categoryId: string, name: string, icon: string | null) => (
-    <button
-      key={categoryId || 'none'}
-      type="button"
-      aria-current={categoryId === value ? 'true' : undefined}
-      onClick={() => onPick(categoryId)}
-      className="ph-focus-inset relative flex w-full items-center gap-3 pl-[14px] text-left active:bg-[var(--ph-fill)]"
-    >
-      <EventCategoryGlyph icon={icon} />
-      <span className="ph-row-body flex min-h-[46px] min-w-0 flex-1 items-center gap-2 pr-[14px]">
-        <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">{name}</span>
-        {categoryId === value && <Check size={18} aria-hidden className="shrink-0 text-[var(--ph-tint)]" />}
-      </span>
-    </button>
-  );
   return (
-    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)] [&>*:first-child]:pt-1 [&>*:last-child]:pb-1 [&>*+*>.ph-row-body]:border-t-[0.5px] [&>*+*>.ph-row-body]:border-[var(--ph-hair)]">
-      {row('', 'No category', null)}
-      {offered.map((c) => row(c.categoryId, c.name, c.icon))}
+    <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)]">
+      <PickerRow icon={<EventCategoryGlyph icon={null} />} name="No category" chosen={value === ''} separator={false} onClick={() => onPick('')} />
+      {offered.map((c) => (
+        <PickerRow
+          key={c.categoryId}
+          icon={<EventCategoryGlyph icon={c.icon} colour={colourOf(c.categoryId)} />}
+          name={c.name}
+          chosen={c.categoryId === value}
+          separator
+          onClick={() => onPick(c.categoryId)}
+        />
+      ))}
     </div>
   );
 }
@@ -153,7 +155,7 @@ function PickerRow({
       {tree && <TreeLines depth={1} tree={tree} />}
       {stem && icon && <TreeStem depth={0} iconSize={ROW_ICON} />}
       {icon}
-      <span className="min-w-0 flex-1 truncate text-[14px] leading-[20px] font-medium text-[var(--ph-ink)]">{name}</span>
+      <span className="min-w-0 flex-1 truncate text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]">{name}</span>
       {chosen && <Check size={18} aria-hidden className="shrink-0 text-[var(--ph-tint)]" />}
     </button>
   );
@@ -226,6 +228,7 @@ export function CategoryPicker({
   onNone,
   noneChosen = !value,
   cardCashback = false,
+  reimbursement,
 }: {
   /** The tab the form is on, which is the kind the sheet opens showing. */
   kind: 'expense' | 'income';
@@ -274,6 +277,11 @@ export function CategoryPicker({
    * (`cardCashbackOffered`). Picking it picks the stand-in (`CARD_CASHBACK_CHOICE`); Save makes the book's own.
    */
   cardCashback?: boolean;
+  /**
+   * Money a Business or Work workspace pays back (owner, 30 Nov 2026): one Reimbursement row, first on the Income list,
+   * only when some workspace pays back. It is no category: picking it turns the form into that transfer (`onPick`).
+   */
+  reimbursement?: { onPick: () => void };
 }) {
   const accounts = useAccounts().data ?? [];
   const membership = useCategorySetMembership().data ?? {};
@@ -306,6 +314,8 @@ export function CategoryPicker({
   };
   // Cashback & rewards, first in the spending list when the money goes back into a credit card; found by its name too.
   const cashbackShown = cardCashback && showing === 'expense' && CARD_CASHBACK.name.toLowerCase().includes(search.trim().toLowerCase());
+  // Reimbursement, first in the income list when a workspace pays back; found by its name too.
+  const reimbursementShown = !!reimbursement && showing === 'income' && 'reimbursement'.includes(search.trim().toLowerCase());
   // New category is a step this sheet moves to, not a sheet stacked on it.
   const newCategory = useNewCategoryForm({ kind: showing, parents, onCreated: (categoryId) => choose(categoryId) });
 
@@ -424,11 +434,27 @@ export function CategoryPicker({
           </div>
         )}
 
+        {reimbursementShown && (
+          <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)]">
+            <PickerRow
+              testId="category-reimbursement"
+              icon={<CategoryIcon categoryId={null} accounts={accounts} transfer size="row" />}
+              name="Reimbursement"
+              chosen={false}
+              separator={false}
+              onClick={() => {
+                onClose();
+                reimbursement!.onPick();
+              }}
+            />
+          </div>
+        )}
+
         {groups.map((group) => (
           <CategoryCard key={group.root.id} group={group} accounts={accounts} value={value} onPick={choose} />
         ))}
-        {groups.length === 0 && !cashbackShown && (
-          <p className="px-1 py-3 text-[15px] text-[var(--ph-ink-3)]">
+        {groups.length === 0 && !cashbackShown && !reimbursementShown && (
+          <p className="px-1 py-3 text-subheadline text-[var(--ph-ink-3)]">
             {search.trim()
               ? 'Nothing here by that name.'
               : setElsewhere
@@ -448,12 +474,12 @@ export function CategoryPicker({
                 disabled={!!splitRefusal}
                 aria-description={splitRefusal ?? undefined}
                 title={splitRefusal ?? 'Split between categories'}
-                className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-[17px] text-[var(--ph-ink)] active:bg-[var(--ph-fill)] disabled:opacity-40"
+                className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-body text-[var(--ph-ink)] active:bg-[var(--ph-fill)] disabled:opacity-40"
               >
                 Split between categories
               </button>
             )}
-            <Link to="/categories" onClick={onClose} className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-[17px] text-[var(--ph-ink)] active:bg-[var(--ph-fill)]">
+            <Link to="/categories" onClick={onClose} className="ph-focus-inset flex min-h-[46px] w-full items-center justify-center text-body text-[var(--ph-ink)] active:bg-[var(--ph-fill)]">
               Manage categories
             </Link>
           </div>

@@ -8,6 +8,7 @@ import {
   type RatioKey,
   householdEmergencyMonths,
   monthPeriod,
+  passiveIncomePercent,
   periodMonthOf,
   type PeriodFlows,
   type RatioStatus,
@@ -76,6 +77,24 @@ export function ratioDisplay(ratio: HealthRatio): RatioDisplay {
   const value = ratio.unit === 'months' ? `${oneDecimal(ratio.value)} months` : `${oneDecimal(ratio.value)}%`;
   const gaugePercent = Math.max(0, Math.min(100, (ratio.value / ratio.max) * 100));
   return { value, statusLabel: STATUS_LABELS[ratio.status], gaugePercent, targetPercent };
+}
+
+/** The Passive income card's figure and bar (6.2a): no grade, so no status word and no guide mark. */
+export interface PassiveIncomeCard {
+  value: string;
+  /** Width of the bar's fill, 0 to 100: the bar is the whole way to all income being passive. */
+  gaugePercent: number;
+}
+
+/**
+ * The card, from a year of passive income (the Passive income page's `yearMinor`) and the last 12 months' income.
+ * Null while either is unknown, and with no income in the 12 months: the card is then not shown at all.
+ */
+export function passiveIncomeCard(passiveMinor: number | null, incomeMinor: number | null): PassiveIncomeCard | null {
+  if (passiveMinor === null || incomeMinor === null) return null;
+  const percent = passiveIncomePercent(passiveMinor, incomeMinor);
+  if (percent === null) return null;
+  return { value: `${oneDecimal(percent)}%`, gaugePercent: Math.max(0, Math.min(100, percent)) };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { isExchangeResultKey, isNotCountedKey } from '@expanses/core';
+import { isExchangeResultKey, isNotCountedKey, isReimbursementKey } from '@expanses/core';
 import type { TransactionView } from '@expanses/db';
 
 export type TransactionType = 'expense' | 'income' | 'transfer' | 'opening' | 'correction';
@@ -68,7 +68,10 @@ export function classify(tx: TransactionView): Classified {
     return { type: 'income', amountMinor: -incomes.reduce((s, e) => s + e.amountMinor, 0), currency: incomes[0]!.currency, categoryIds: incomes.map((e) => e.accountId), moneyAccountNames: names };
   }
   const into = money.find((e) => e.amountMinor > 0) ?? money[0] ?? tx.entries[0]!;
-  const isOpening = equity.length > 0 && money.length === 1;
+  // Money a Business or Work workspace paid back (reimbursement, 0.5.16) comes from its Reimbursement equity account: a
+  // transfer from that workspace into the owner's money, never an opening balance, spending or income.
+  const isReimbursement = equity.length > 0 && money.length === 1 && equity.every((e) => isReimbursementKey(e.accountSystemKey));
+  const isOpening = equity.length > 0 && money.length === 1 && !isReimbursement;
   // A balance fixed to what was counted posts against equity too, but it is no opening balance: it says so.
   const isCorrection = isOpening && equity.some((e) => e.accountSystemKey === 'balance_correction');
   return { type: isCorrection ? 'correction' : isOpening ? 'opening' : 'transfer', amountMinor: Math.abs(into.amountMinor), currency: into.currency, categoryIds: [], moneyAccountNames: names };

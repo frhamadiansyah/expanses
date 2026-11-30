@@ -30,7 +30,7 @@ async function setUp(page: Page) {
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Superindo', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '250000' });
   await addTransaction(page, { description: 'Warung Steak', paidWith: 'BCA Tahapan', category: 'Restaurants', amount: '500000' });
-  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'BCA Tahapan', category: 'Salary, wage, or pay', amount: '30000000' });
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'BCA Tahapan', category: 'Salary & wages', amount: '30000000' });
   // A budget, so the card has its Against budget page.
   await page.goto('/budget');
   await setBudget(page, 'Food & beverage', '300000');
@@ -120,7 +120,7 @@ test('the current page’s bar opens and closes its own list, by tap or by key',
   await chart.getByRole('button', { name: 'Page 2 of 3: Against budget' }).click();
   await chart.getByRole('button', { name: 'Show categories against budget' }).click();
   const food = chart.getByTestId('report-row').filter({ hasText: 'Food & beverage' });
-  await expect(food).toContainText(/Rp\s?200\.000 over/);
+  await expect(food).toContainText(/−Rp\s?200\.000/);
   await expect(chart.getByRole('button', { name: 'Hide categories against budget' })).toHaveAttribute('aria-expanded', 'true');
   await chart.getByRole('button', { name: 'Hide categories against budget' }).click();
   await expect(chart.getByTestId('report-row')).toHaveCount(0);

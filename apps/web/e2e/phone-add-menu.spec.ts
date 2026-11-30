@@ -5,7 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
  * Show the menu, press and hold opens a small menu of the other ways in. The hold is driven with touch pointer events,
  * the way a finger on a phone sends it.
  */
-const plus = (page: Page) => page.getByRole('button', { name: 'Add a transaction' });
+const plus = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add a transaction' });
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Add' });
 const touch = { pointerType: 'touch', isPrimary: true };
 

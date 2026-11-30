@@ -56,6 +56,8 @@ describe('a category mark in the chosen palette', () => {
     row('vet', 'pets', null),
     row('pay', null, 'income.salary', 'income'),
     row('side', null, null, 'income'),
+    row('dividends', null, 'income.investment', 'income'),
+    row('coupons', 'dividends', null, 'income'),
   ];
   const nusantara = { palette: 'nusantara' as const, dark: false };
 
@@ -82,9 +84,20 @@ describe('a category mark in the chosen palette', () => {
     expect(categoryMark('vet', accounts, undefined, nusantara).colour).toBe(colour);
   });
 
-  it('keeps income in the income colour, the owner’s own income categories too', () => {
-    expect(categoryMark('pay', accounts, undefined, nusantara).colour).toBe(CATEGORY_COLOURS.income);
-    expect(categoryMark('side', accounts, undefined, nusantara).colour).toBe(CATEGORY_COLOURS.income);
+  it('draws each income category in a money-in colour of the palette, the owner’s own income categories too (1b)', () => {
+    const moneyIn = categoryPalette('nusantara').chart.light.sources;
+    expect(moneyIn).toContain(categoryMark('pay', accounts, undefined, nusantara).colour);
+    expect(moneyIn).toContain(categoryMark('side', accounts, undefined, nusantara).colour);
+  });
+
+  it('draws Investment income, and what is under it, in the palette’s passive income colour (Bd)', () => {
+    expect(categoryMark('dividends', accounts, undefined, nusantara).colour).toBe(categoryPalette('nusantara').chart.light.income);
+    expect(categoryMark('coupons', accounts, undefined, nusantara).colour).toBe(categoryPalette('nusantara').chart.light.income);
+    expect(categoryMarkColour('dividends', accounts, undefined, { palette: 'iphone', dark: true })).toBe(categoryPalette('iphone').chart.dark.income);
+    // The flow's source takes the same colour as the ring's slice and the mark.
+    const look = { palette: 'soft' as const, dark: false };
+    const flow = flowBarColours([{ key: 'src:dividends', name: 'Investment income', amountMinor: 1, kind: 'source', categoryId: 'dividends' }], (id) => categoryMarkColour(id, accounts, undefined, look));
+    expect(flow.get('src:dividends')).toBe('#b07cf0');
   });
 });
 
@@ -96,6 +109,7 @@ describe('the money flow’s bars', () => {
       [
         node('src:pay', 'source', { categoryId: 'pay' }),
         node('src:side', 'source', { categoryId: 'side' }),
+        node('src:other', 'source', { categoryId: null }),
         node('part:essential', 'part', { part: 'essential' }),
         node('cat:food', 'category', { categoryId: 'food' }),
         node('cat:school', 'category', { categoryId: 'school' }),
@@ -110,8 +124,10 @@ describe('the money flow’s bars', () => {
     expect(colours.get('cat:school')).toBe('colour-of-school');
     expect(colours.get('cat:set')).toBe('var(--flow-others)');
     expect(colours.get('others')).toBe('var(--flow-others)');
-    expect(colours.get('src:pay')).toBe('var(--flow-src-1)');
-    expect(colours.get('src:side')).toBe('var(--flow-src-2)');
+    // An income source is its category's colour, as on the income ring (Bd); Other income is grey.
+    expect(colours.get('src:pay')).toBe('colour-of-pay');
+    expect(colours.get('src:side')).toBe('colour-of-side');
+    expect(colours.get('src:other')).toBe('var(--flow-others)');
     expect(colours.get('part:essential')).toBe('var(--flow-essential)');
     expect(colours.get('savings')).toBe('var(--flow-savings)');
     expect(colours.get('not-spent')).toBe('var(--flow-not-spent)');

@@ -65,7 +65,7 @@ test('an emergency fund keeps its working and its target when Due by moves; its 
 
   // Set aside from the page's round button opens a full-height sheet, as Tag a purchase does.
   const again = await goalCard(page, 'Emergency fund');
-  await again.getByRole('button', { name: 'Reserve', exact: true }).click();
+  await again.getByRole('button', { name: 'Reserve', exact: true }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Reserve', exact: true });
   await expect(sheet).toBeVisible();
   // Its rows by kind of account, as Tag a purchase has by kind of holding: All, then the kinds there are.

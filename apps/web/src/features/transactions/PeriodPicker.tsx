@@ -57,7 +57,7 @@ function Choice({ on, future, onClick, children, label }: { on: boolean; future:
       aria-pressed={on}
       aria-label={label}
       onClick={onClick}
-      className={cx('h-11 rounded-lg text-sm font-medium', on ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800', future && 'opacity-35')}
+      className={cx('h-11 rounded-lg text-subheadline font-medium', on ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800', future && 'opacity-35')}
     >
       {children}
     </button>
@@ -88,7 +88,7 @@ function Stepper({
       >
         <ChevronLeft size={18} aria-hidden />
       </button>
-      <b className="text-sm" data-testid="period-stepper">
+      <b className="text-subheadline" data-testid="period-stepper">
         {label}
       </b>
       <button
@@ -114,10 +114,10 @@ function DateEnd({ label, value, min, max, onChange }: { label: string; value: s
   const id = useId();
   return (
     <div className="flex h-11 items-center justify-between px-3.5 [&+&]:border-t [&+&]:border-slate-200">
-      <label htmlFor={id} className="text-[15px] text-slate-900">
+      <label htmlFor={id} className="text-subheadline text-slate-900">
         {label}
       </label>
-      <span className="relative flex h-8 w-[124px] shrink-0 items-center justify-center rounded-lg bg-slate-200/70 text-sm text-slate-900 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ph-focus)]">
+      <span className="relative flex h-8 w-[124px] shrink-0 items-center justify-center rounded-lg bg-slate-200/70 text-subheadline text-slate-900 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ph-focus)]">
         <span aria-hidden data-testid={`range-${label.toLowerCase()}`}>
           {dayText(value)}
         </span>
@@ -135,7 +135,7 @@ function DateEnd({ label, value, min, max, onChange }: { label: string; value: s
               // A browser that will not show its picker on a click still takes the keyboard.
             }
           }}
-          className="absolute inset-0 h-full w-full min-w-0 cursor-pointer appearance-none rounded-lg text-base opacity-0 outline-none"
+          className="absolute inset-0 h-full w-full min-w-0 cursor-pointer appearance-none rounded-lg text-body opacity-0 outline-none"
         />
       </span>
     </div>
@@ -189,7 +189,7 @@ export function PeriodPicker({ value, years, onPick, onClose }: { value: string;
               role="tab"
               aria-selected={tab === item.tab}
               onClick={() => setTab(item.tab)}
-              className={cx('min-h-9 flex-1 rounded-md text-xs font-medium', tab === item.tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}
+              className={cx('min-h-9 flex-1 rounded-md text-footnote font-medium', tab === item.tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}
             >
               {item.label}
             </button>
@@ -233,10 +233,10 @@ export function PeriodPicker({ value, years, onPick, onClose }: { value: string;
                       aria-pressed={on}
                       onClick={() => pick(week.value)}
                       data-testid="period-week"
-                      className={cx('flex h-9 items-center justify-between rounded-lg px-3 text-sm', on ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800', future && 'opacity-35')}
+                      className={cx('flex h-9 items-center justify-between rounded-lg px-3 text-subheadline', on ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800', future && 'opacity-35')}
                     >
                       <span>{weekText(week.from!, week.to!)}</span>
-                      <span className={cx('text-xs', on ? 'text-white/70' : 'text-slate-500')}>Week {Number(week.value.slice(6))}</span>
+                      <span className={cx('text-footnote', on ? 'text-white/70' : 'text-slate-500')}>Week {Number(week.value.slice(6))}</span>
                     </button>
                   );
                 })}
@@ -254,7 +254,7 @@ export function PeriodPicker({ value, years, onPick, onClose }: { value: string;
               />
               <div className="grid grid-cols-[44px_repeat(4,1fr)] items-center gap-2">
                 {Array.from({ length: QUARTER_YEARS }, (_, index) => quarterEnd - QUARTER_YEARS + 1 + index).map((y) => [
-                  <span key={y} className="text-xs font-semibold text-slate-500">
+                  <span key={y} className="text-footnote font-semibold text-slate-500">
                     {y}
                   </span>,
                   ...[1, 2, 3, 4].map((q) => {
@@ -305,14 +305,14 @@ export function PeriodPicker({ value, years, onPick, onClose }: { value: string;
                       type="button"
                       aria-pressed={range === value}
                       onClick={() => pick(range)}
-                      className={cx('h-9 rounded-lg px-1 text-[13px]', range === value ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800')}
+                      className={cx('h-9 rounded-lg px-1 text-footnote', range === value ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-800')}
                     >
                       {label}
                     </button>
                   );
                 })}
               </div>
-              <Button className="mt-auto min-h-11 w-full rounded-xl text-[15px] font-semibold" disabled={!parsePeriod(`${from}..${to}`)} onClick={() => pick(`${from}..${to}`)}>
+              <Button className="mt-auto min-h-11 w-full rounded-xl text-subheadline font-semibold" disabled={!parsePeriod(`${from}..${to}`)} onClick={() => pick(`${from}..${to}`)}>
                 Show this period
               </Button>
             </>

@@ -176,3 +176,16 @@ export const BUDGET_FUNDS_MIN_APP_VERSION = '0.5.14';
  * same version.
  */
 export const GOAL_KEPT_IN_MIN_APP_VERSION = '0.5.15';
+
+/**
+ * The first app version that knows Work workspaces and Counts as (reimbursement and Business, 0143, owner 30 Nov
+ * 2026): a book of kind 'work' and the `category_counts` rows. The owner's own linked devices share both (Link my
+ * devices): an older build has no 'work' kind to show or choose, and no table for Counts as, so it holds every change of
+ * data version 0143 until it updates. So while any linked device of the owner says an older version
+ * (`self_devices.app_version`), a Work workspace cannot be made or chosen and Counts as cannot be saved (`createBook`,
+ * `setBookKind`, `saveCountsAs`, refused with REIMBURSEMENT_DEVICES_BEHIND, naming them). Household sharing keeps a
+ * book's kind on each phone and carries no Counts as, so it is not involved.
+ *
+ * Ship order: every build that says 0.5.16 must contain migration 0143. The Mac ships at the same version.
+ */
+export const REIMBURSEMENT_MIN_APP_VERSION = '0.5.16';

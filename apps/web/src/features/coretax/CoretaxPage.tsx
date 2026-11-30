@@ -234,7 +234,7 @@ export function CoretaxPage() {
                   onClick={() => !busy && void saveWho({ npwp: npwp.trim(), taxpayerName: taxpayerName.trim() })}
                 />
               </InsetGroup>
-              {savedWho && <p className="mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-up)]">Saved</p>}
+              {savedWho && <p className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-up)]">Saved</p>}
             </>
           )}
 
@@ -260,7 +260,7 @@ export function CoretaxPage() {
               ))}
             </InsetGroup>
           ) : (
-            <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Nothing missing. Every row has what its table asks for.</p>
+            <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">Nothing missing. Every row has what its table asks for.</p>
           )}
 
           <KmkRates taxYear={taxYear} />
@@ -273,7 +273,7 @@ export function CoretaxPage() {
             <SectionTable key={section.section} section={section} carry={carry} />
           ))}
 
-          <p className="px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+          <p className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
             {joint
               ? `With one tax ID, each item shared goes to ${partners.join(' and ') || 'the partner'}'s phone with its row here — its code, figures and the details its table asks for. The NPWP and anything typed into the report stay on this device, and nothing is filed automatically.`
               : 'Everything here stays on this device. The report holds the NPWP, NIK and account numbers, so nothing is sent anywhere and nothing is filed automatically.'}

@@ -386,7 +386,7 @@ export function AssetsPage() {
             />
           )}
           {shares.below.length > 0 && (
-            <p data-testid="assets-below-zero" className="text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+            <p data-testid="assets-below-zero" className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
               {shares.below.map((segment, index) => (
                 <span key={segment.key}>
                   {index > 0 && ' · '}
@@ -402,13 +402,13 @@ export function AssetsPage() {
       {/* An estimate gone stale (a house, a car) has no price to fetch: it is named here, and its own page updates it. */}
       {estimatesStale.length > 0 && (
         <Panel header="Needs a fresh figure">
-          <p className="text-[13px] leading-[17px] text-[var(--ph-warn)]">{staleNote(estimatesStale)}</p>
+          <p className="text-footnote leading-[17px] text-[var(--ph-warn)]">{staleNote(estimatesStale)}</p>
         </Panel>
       )}
 
       {/* Nothing of its own and nothing shared: said once every read has settled (done or failed), never left blank. */}
       {live.length === 0 && onlyHere.length === 0 && sharedGroups.length === 0 && !values.isPending && !profiles.isPending && !accounts.isPending && !sharedNw.isPending && (
-        <Empty>No assets yet. Add a bank account, fund, gold or property to see it here.</Empty>
+        <Empty action={{ label: 'Add asset', to: '/net-worth/assets/new' }}>No assets yet. Add a bank account, fund, gold or property to see it here.</Empty>
       )}
       {live
         .filter((group) => active === null || group.group === active)

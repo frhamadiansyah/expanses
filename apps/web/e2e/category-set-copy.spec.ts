@@ -30,7 +30,7 @@ test('a set made in Personal can be copied to another workspace, where it shows 
 
   await page.goto('/categories/sets');
   answerPrompts(page, ['Wedding', 'Catering', 'Venue']);
-  await page.getByRole('button', { name: 'Add set' }).click();
+  await page.getByRole('button', { name: 'Add set' }).first().click();
   await expect(page.getByTestId('set-Wedding')).toBeVisible();
   await page.getByRole('button', { name: 'Add a category to Wedding' }).click();
   await page.getByRole('button', { name: 'Add a category to Wedding' }).click();

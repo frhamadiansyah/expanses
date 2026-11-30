@@ -48,7 +48,7 @@ export function Panel({
       >
         {children}
       </div>
-      {footer && <p className="px-[4px] pt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{footer}</p>}
+      {footer && <p className="px-[4px] pt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{footer}</p>}
     </section>
   );
 }
@@ -57,9 +57,9 @@ export function Panel({
 export function PanelHeader({ title, trailing }: { title: ReactNode; trailing?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 px-[4px] pb-[6px]">
-      <h2 className="text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{title}</h2>
+      <h2 className="text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{title}</h2>
       {trailing && (
-        <span className="tabular shrink-0 text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{trailing}</span>
+        <span className="tabular shrink-0 text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">{trailing}</span>
       )}
     </div>
   );

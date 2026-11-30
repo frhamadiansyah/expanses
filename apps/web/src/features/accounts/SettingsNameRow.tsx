@@ -58,7 +58,7 @@ export function SettingsNameRow({ accountId, info, position }: GroupChild & { ac
       }}
     >
       <BankNameRow bank={shownBank} onBank={setBank} name={shownName} onName={setName} offersBanks={ws.baseCurrency === 'IDR'} info={info} position={position} />
-      {error ? <div className="px-4 pb-2 text-[13px]">{errorHint(error)}</div> : null}
+      {error ? <div className="px-4 pb-2 text-footnote">{errorHint(error)}</div> : null}
     </div>
   );
 }

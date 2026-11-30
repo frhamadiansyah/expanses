@@ -1,4 +1,4 @@
-import { compareWithinDay, dayNet, formatMinor, isExchangeResultKey, isNotCountedKey, isUncategorisedKey, matchesSearch, parsePeriod, transferName, transferSideOf } from '@expanses/core';
+import { compareWithinDay, dayNet, formatMinor, isExchangeResultKey, isNotCountedKey, isReimbursementKey, isUncategorisedKey, matchesSearch, parsePeriod, transferName, transferSideOf } from '@expanses/core';
 import type { AccountRow, CardRow, DraftRow, InstalmentRepayment, SharedTransferRow, SpreadLine, TransactionEntryView, TransactionView } from '@expanses/db';
 import type { PurchasePoints } from '../../lib/purchase-points';
 import { formatPoints } from '../cards/format-points';
@@ -84,6 +84,11 @@ export interface ListRow {
   sidesLast4?: string[];
   /** What a transfer is called when its two accounts say so: "Cash withdrawal", "Credit card payment", "Bank transfer"… Absent otherwise. */
   transferName?: string;
+  /**
+   * Money a Business or Work workspace paid back (reimbursement, 0.5.16): a transfer named "Reimbursement", counted in no
+   * total, listed on that workspace's Cashflow (`ListFilters.reimbursements`) and on the account it landed in.
+   */
+  reimbursement?: true;
   /** A transfer's fee in the row's currency, read under its amount ("+ Rp 10.000"); absent on anything else. */
   feeMinor?: number;
   /** The currency the fee was charged in, when it is not the row's (a transfer between two currencies). */
@@ -323,6 +328,11 @@ export interface ListFilters {
    * moved: hidden unless asked for, so the month's spending is not buried under them.
    */
   showOpening?: boolean;
+  /**
+   * A Business or Work workspace's Cashflow (owner, 30 Nov 2026): what it paid back is listed there too, drawn as a
+   * transfer and counted in no total. Never in Personal or Family, where none is filed anyway.
+   */
+  reimbursements?: boolean;
 }
 
 export const EMPTY_FILTERS: ListFilters = { q: '', paid: '', cat: '', type: 'all', month: 'all', showDeleted: false, onlyDrafts: false, needsCategory: false };
@@ -512,7 +522,8 @@ export function buildRows(
     // Named by the two accounts the money moved between; a fee or an exchange spread beside them is not a side.
     const moved = type === 'transfer' && money.length === 2 ? [...money].sort((a, b) => a.amountMinor - b.amountMinor) : [];
     // A household placeholder side is read as the partner's item it stands for, never as its own 'cash' (`transferSideOf`).
-    const named = moved.length === 2 ? transferName(transferSideOf(moved[0]!), transferSideOf(moved[1]!)) : null;
+    const reimbursed = type === 'transfer' && tx.entries.some((e) => e.accountKind === 'equity' && isReimbursementKey(e.accountSystemKey));
+    const named = reimbursed ? 'Reimbursement' : moved.length === 2 ? transferName(transferSideOf(moved[0]!), transferSideOf(moved[1]!)) : null;
     // Signed, so money back on a purchase (a refund credits its category) takes away from spending rather than adding to it.
     // `counted` leaves out the lines switched to Exclude from report on their own (0096), which the day's total must not add.
     // An exchange's gain or loss is never one of its lines: it counts nowhere (owner, 17 Nov 2026).
@@ -543,6 +554,7 @@ export function buildRows(
       ...(paid.pocketCurrency ? { pocketCurrency: paid.pocketCurrency } : {}),
       ...(paid.sidesLast4 ? { sidesLast4: paid.sidesLast4 } : {}),
       ...(named ? { transferName: named } : {}),
+      ...(reimbursed ? { reimbursement: true as const } : {}),
       ...(c.feeMinor ? { feeMinor: c.feeMinor, ...(c.feeCurrency ? { feeCurrency: c.feeCurrency } : {}) } : {}),
       holderName: card?.holderName ?? null,
       deleted: tx.status === 'void',
@@ -606,7 +618,7 @@ function withinCategory(categoryId: string | null, wanted: string, byId: Map<str
 export function filterRows(rows: readonly ListRow[], f: ListFilters, accounts: readonly AccountRow[], cashflow = false): ListRow[] {
   const byId = new Map(accounts.map((account) => [account.id, account]));
   return rows.filter((row) => {
-    if (cashflow && !countsInOrOut(row)) return false;
+    if (cashflow && !countsInOrOut(row) && !(f.reimbursements && row.reimbursement)) return false;
     if (f.onlyDrafts && row.kind !== 'draft') return false;
     if (row.deleted && !f.showDeleted) return false;
     if (row.type === 'opening' && !f.showOpening) return false;

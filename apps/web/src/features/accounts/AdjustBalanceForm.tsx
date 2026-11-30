@@ -71,8 +71,8 @@ export function AdjustBalanceForm({
       </InsetGroup>
       {differs && (
         <section className="rounded-[11px] bg-[var(--ph-surface)] px-[13px] py-[11px]" data-testid="adjust-difference">
-          <p className="text-[15px] leading-[20px] text-[var(--ph-ink)]">
-            <span className={cx('font-semibold', difference < 0 ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-up)]')}>{differenceWords(difference, currency)}</span>
+          <p className="text-subheadline leading-[20px] text-[var(--ph-ink)]">
+            <span className={cx('font-semibold', difference < 0 ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-up-tone)]')}>{differenceWords(difference, currency)}</span>
             {' than the balance.'}
           </p>
           <div role="radiogroup" aria-label="What the difference was" className="mt-[10px] flex flex-col gap-[10px]">
@@ -86,9 +86,9 @@ export function AdjustBalanceForm({
                   onChange={() => setAs(choice.value)}
                   className="mt-[2px] h-[18px] w-[18px] shrink-0 accent-[var(--ph-tint)]"
                 />
-                <span className="min-w-0 text-[15px] leading-[20px] text-[var(--ph-ink)]">
+                <span className="min-w-0 text-subheadline leading-[20px] text-[var(--ph-ink)]">
                   {choice.label}
-                  <small className="block text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{choice.detail}</small>
+                  <small className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">{choice.detail}</small>
                 </span>
               </label>
             ))}

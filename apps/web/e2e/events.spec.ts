@@ -35,7 +35,9 @@ test('an event is planned as a list of things to pay, and suggests what to tag',
   await expect(page.getByTestId('event-plan-card')).toContainText('3.000.000');
   await page.getByTestId('event-sheet').getByRole('button', { name: 'Against the plan' }).click();
   await showPlan(page);
-  await expect(page.getByTestId('event-sheet')).toContainText('Over the plan by');
+  // Over reads as the Budget page reads it (6.2c): what is left, with a "−" once past the plan.
+  await expect(page.getByTestId('event-sheet')).toContainText('Left of the plan');
+  await expect(page.getByTestId('event-sheet')).toContainText(/−Rp.1\.200\.000/);
   await expect(page.getByTestId('event-sheet')).toContainText('Not planned');
 });
 

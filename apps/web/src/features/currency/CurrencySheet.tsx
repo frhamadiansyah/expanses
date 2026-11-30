@@ -7,7 +7,7 @@ import { readRecentCurrencies, recentCurrencies, rememberCurrency } from '../tra
 import { currencyMatches, currencySections, readFavoriteCurrencies, toggleFavoriteCurrency } from './currency-list';
 
 /** A group header, outside and above its group, as the kit draws one. */
-const KICKER = 'px-1 pb-[6px] text-[15px] font-semibold text-[var(--ph-ink-3)]';
+const KICKER = 'px-1 pb-[6px] text-subheadline font-semibold text-[var(--ph-ink-3)]';
 const GROUP =
   'overflow-hidden rounded-[18px] border-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-surface)]';
 
@@ -64,13 +64,13 @@ export function CurrencySheet({
           aria-current={info.code === value}
           className="ph-focus-inset flex min-w-0 flex-1 items-center gap-3 text-left"
         >
-          <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-[15px] font-semibold leading-none text-[var(--ph-ink)]" aria-hidden>
+          <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-subheadline font-semibold leading-none text-[var(--ph-ink)]" aria-hidden>
             {info.symbol}
           </span>
           <span className="ph-row-body flex min-h-[56px] min-w-0 flex-1 items-center gap-2">
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[17px] leading-[22px] font-medium text-[var(--ph-ink)]">{info.code}</span>
-              <span className="block truncate text-[14px] leading-[18px] text-[var(--ph-ink-3)]">{info.name}</span>
+              <span className="block truncate text-body leading-[22px] font-medium text-[var(--ph-ink)]">{info.code}</span>
+              <span className="block truncate text-subheadline leading-[18px] text-[var(--ph-ink-3)]">{info.name}</span>
             </span>
             <Check size={20} strokeWidth={2.2} className={cx('shrink-0 text-[var(--ph-ink)]', info.code === value ? '' : 'invisible')} aria-hidden />
           </span>
@@ -100,14 +100,14 @@ export function CurrencySheet({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search currency or country"
-            className="min-w-0 flex-1 bg-transparent text-base text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none md:text-[15px]"
+            className="min-w-0 flex-1 bg-transparent text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none md:text-subheadline"
           />
         </label>
         {searching ? (
           matches.length > 0 ? (
             <div className={GROUP}>{matches.map((c) => row(c, 'found'))}</div>
           ) : (
-            <p className="px-1 text-[15px] text-[var(--ph-ink-3)]">No currency matches.</p>
+            <p className="px-1 text-subheadline text-[var(--ph-ink-3)]">No currency matches.</p>
           )
         ) : (
           sections.map((section) => (

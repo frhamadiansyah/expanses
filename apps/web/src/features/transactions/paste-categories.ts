@@ -226,7 +226,7 @@ export async function pastedCategories(
   rows: readonly { cells: PastedCells; values: QuickValues }[],
   ctx: {
     remembered: (text: string) => string | null;
-    history: (description: string) => Promise<string | null>;
+    history: (description: string, accountId: string | null) => Promise<string | null>;
     offered: (categoryId: string) => boolean;
     rememberedPaid?: (text: string) => string | null;
     offeredPaid?: (key: string) => boolean;
@@ -246,7 +246,7 @@ async function pastedCategory({ cells, values }: { cells: PastedCells; values: Q
     if (!link) return { values, mark: { text } };
   }
   const description = values.description.trim();
-  const guess = description ? await ctx.history(description).catch(() => null) : null;
+  const guess = description ? await ctx.history(description, values.accountId || null).catch(() => null) : null;
   const mark: PasteMark = link ? { text: link } : {};
   return guess && ctx.offered(guess) ? { values: { ...values, categoryId: guess }, mark: { ...mark, guessed: { categoryId: guess, how: 'history' } } } : { values, mark };
 }

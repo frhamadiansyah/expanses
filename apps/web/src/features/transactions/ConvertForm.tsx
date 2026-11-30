@@ -47,8 +47,8 @@ export function ConvertForm({
 
   return (
     <Card className="space-y-3">
-      <h3 className="text-sm font-semibold">This was a purchase</h3>
-      <p className="text-xs text-slate-500">
+      <h3 className="text-subheadline font-semibold">This was a purchase</h3>
+      <p className="text-footnote text-slate-500">
         The amount, the date and the account that paid stay as they are. It stops counting as spending and starts counting as a holding.
       </p>
       <div className="grid gap-3 md:grid-cols-3">

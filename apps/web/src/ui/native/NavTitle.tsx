@@ -118,7 +118,7 @@ function MenuLine({ action }: { action: CornerAction }) {
       ) : null}
       <span className="flex-1">
         <span className="block">{action.label}</span>
-        {action.detail && <span className="block max-w-[240px] text-[12.5px] leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{action.detail}</span>}
+        {action.detail && <span className="block max-w-[240px] text-footnote leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{action.detail}</span>}
       </span>
       {/* The tick of a choice in force, trailing, as a native menu ticks the one of several that is on. */}
       {action.checked !== undefined && <Check size={16} aria-hidden className={cx('shrink-0', action.checked ? 'text-[var(--ph-ink)]' : 'invisible')} />}
@@ -187,7 +187,7 @@ export function CornerMenu({
           >
             {actions.map((action) => {
               const item = cx(
-                'ph-focus-inset flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-sm whitespace-nowrap',
+                'ph-focus-inset flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-subheadline whitespace-nowrap',
                 action.disabled ? 'text-[var(--ph-ink-3)]' : action.destructive ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink)]',
               );
               // An action that is a journey stays a link behind the `…` too, for the same reason it does in the corner.
@@ -251,7 +251,7 @@ export function LargeTitle(props: Parameters<typeof SectionTitle>[0]) {
   return (
     <>
       <PushedTitle title={title} back={back} onBack={onBack} backTo={backTo} backParams={backParams} backSearch={backSearch} actions={actions} max={max} />
-      {subtitle && <p className="-mt-[6px] mb-[14px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">{subtitle}</p>}
+      {subtitle && <p className="-mt-[6px] mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">{subtitle}</p>}
     </>
   );
 }
@@ -329,16 +329,16 @@ function SectionTitle({
       <h1
         title={oneLine ? title : undefined}
         className={cx(
-          // Semibold, the weight Cashflow's title has always carried: a page's name is not a figure, and the
-          // screen whose title people see most should not be the only one that draws it this way.
-          'font-semibold tracking-tight text-[var(--ph-ink)] md:text-[24px] md:leading-[30px]',
-          steps ? 'text-[22px] leading-[36px]' : 'text-[30px] leading-[36px]',
+          // Apple's large title, 34 bold (owner, 28 Nov 2026, 5b); a long name a size down, on the same line height so
+          // the page below it does not move. The wide screen keeps its 24 semibold.
+          'tracking-tight text-[var(--ph-ink)] md:text-[24px] md:leading-[30px] md:font-semibold',
+          steps ? 'text-[24px] leading-[41px] font-bold' : 'text-large-title',
           oneLine && 'truncate',
         )}
       >
         {title}
       </h1>
-      {!copy && subtitle && <p className="mt-[2px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">{subtitle}</p>}
+      {!copy && subtitle && <p className="mt-[2px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">{subtitle}</p>}
     </>
   );
   const corners = (plan.inline.length > 0 || plan.overflow.length > 0) && (
@@ -430,7 +430,8 @@ function SectionTitle({
             overflow={plan.overflow}
           />
         ))}
-      {back ? backRow : titleRow(false)}
+      {/* Never both: while the bar is up the big row keeps its space but is not seen or tapped. */}
+      <div style={folded && !field ? { visibility: 'hidden' } : undefined}>{back ? backRow : titleRow(false)}</div>
     </header>
   );
 }
@@ -517,7 +518,7 @@ function PhonePushedTitle({
         />
       )}
       {/* The same 8 px of air the large title's row has, so a corner sits at the same height on both bars. */}
-      <div className="flex items-center gap-[8px]" style={{ paddingTop: 8 }}>
+      <div className="flex items-center gap-[8px]" style={{ paddingTop: 8, visibility: folded && !field ? 'hidden' : undefined }}>
         {field ? (
           <div className="min-w-0 flex-1">{field}</div>
         ) : (
@@ -527,8 +528,8 @@ function PhonePushedTitle({
                 <ChevronLeft size={22} aria-hidden />
               </CornerButton>
             </div>
-            {/* A name that does not fit steps down to an ellipsis rather than wrapping: the bar is one line tall. */}
-            <h1 className="min-w-0 truncate text-center text-[22px] font-semibold leading-[28px] tracking-tight text-[var(--ph-ink)]">{title}</h1>
+            {/* Apple's bar title, 17 semibold (5b). A name that does not fit ends in an ellipsis rather than wrapping: the bar is one line tall. */}
+            <h1 className="min-w-0 truncate text-center text-title text-[var(--ph-ink)]">{title}</h1>
             <div className="flex flex-1 items-center justify-end gap-[8px]">
               {plan.inline.map((action) =>
                 action.menu ? (

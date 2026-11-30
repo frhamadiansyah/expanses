@@ -79,7 +79,7 @@ export function useCardPage(cardId: string): { page: CardPage | null; gate: Reac
   // The ledger fills the cycles the pages show, then reports the balance.
   const ledger = useCardLedger(data.data?.program?.id, [data.data?.current?.cycle ?? null, data.data?.previous?.cycle ?? null], today);
   if (accounts.isSuccess && !card) return { page: null, gate: <Empty>Card not found.</Empty> };
-  if (!card || !data.data) return { page: null, gate: <p className="text-sm text-slate-500">Loading…</p> };
+  if (!card || !data.data) return { page: null, gate: <p className="text-subheadline text-slate-500">Loading…</p> };
   const cp = data.data;
   const isDebit = card.subtype !== 'credit_card';
   return {

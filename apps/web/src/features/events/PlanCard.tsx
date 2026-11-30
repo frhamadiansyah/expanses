@@ -58,7 +58,7 @@ export function PlanCard({ eventId, plan, bookId, inPanel = false }: {
     <div data-testid="event-plan-card">
       {plan.hasPlan && inPanel && (
         // The group's own header, drawn inside the card at the card's padding, under a hairline like Where it went's rows.
-        <div className="mt-2 flex items-baseline justify-between gap-3 border-t-[0.5px] border-[var(--ph-hair)] pt-3 pb-[2px] text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+        <div className="mt-2 flex items-baseline justify-between gap-3 border-t-[0.5px] border-[var(--ph-hair)] pt-3 pb-[2px] text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
           <span>Plan</span>
           <span>{`${rp(totals.plannedSpentMinor)} of ${rp(totals.plannedMinor)}`}</span>
         </div>
@@ -84,7 +84,7 @@ export function PlanCard({ eventId, plan, bookId, inPanel = false }: {
                 value={
                   <span className="block text-right">
                     <span className="block">{rp(row.plannedMinor)}</span>
-                    <span className="block text-[11.5px] leading-[14px] font-semibold text-[var(--ph-ink-3)]">planned</span>
+                    <span className="block text-smallest leading-[14px] font-semibold text-[var(--ph-ink-3)]">planned</span>
                   </span>
                 }
                 valueTone="ink"

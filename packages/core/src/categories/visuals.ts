@@ -1,4 +1,4 @@
-import { categoryPalette, DEFAULT_PALETTE_LOOK, PALETTE_KEY_ORDER, paletteColourFor, type PaletteLook } from './palettes';
+import { categoryPalette, chartRoles, DEFAULT_PALETTE_LOOK, INCOME_KEY_ORDER, incomeColourFor, PALETTE_KEY_ORDER, paletteColourFor, type PaletteLook } from './palettes';
 import { isUncategorisedKey } from './uncategorised';
 
 /**
@@ -9,17 +9,17 @@ import { isUncategorisedKey } from './uncategorised';
  * no entry here and borrows its parent's look.
  */
 
-/**
- * Colours that are a meaning rather than a palette's pick, the same whichever palette is chosen: income's green, and
- * the two top-level expenses that are not spending of a kind.
- */
+/** The one colour that is a meaning rather than a palette's pick, the same whichever palette is chosen. */
 const FIXED_COLOURS: Readonly<Record<string, string>> = {
   // Exchange loss is a top-level expense (withdrawal rate §5): the transfer slate, since it is what a transfer cost.
   'expense.exchange_loss': '#475569',
-  // Card cashback (Cashback & rewards into a credit card) is money back, drawn as Income › Cashback & rewards is.
-  'expense.cashback': '#059669',
-  income: '#059669',
 };
+
+/** Card cashback (Cashback & rewards into a credit card) is money back, drawn as Income › Cashback & rewards is. */
+const CARD_CASHBACK_KEY = 'expense.cashback';
+
+/** Investment income — dividends, interest, coupons — is passive income, so it wears the palette's passive income colour. */
+export const PASSIVE_INCOME_KEY = 'income.investment';
 
 /**
  * The default colour of each top-level category: the default palette's (iPhone colours, on a light page), with the
@@ -28,6 +28,9 @@ const FIXED_COLOURS: Readonly<Record<string, string>> = {
 export const CATEGORY_COLOURS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(PALETTE_KEY_ORDER.map((key, index) => [key, categoryPalette('iphone').light[index]!])),
   ...FIXED_COLOURS,
+  ...Object.fromEntries(INCOME_KEY_ORDER.map((key) => [key, incomeColourFor(key, null)])),
+  [CARD_CASHBACK_KEY]: incomeColourFor('income.cashback', null),
+  [PASSIVE_INCOME_KEY]: chartRoles(DEFAULT_PALETTE_LOOK).income,
 };
 
 export const CATEGORY_ICONS: Readonly<Record<string, string>> = {
@@ -70,7 +73,7 @@ export const CATEGORY_ICONS: Readonly<Record<string, string>> = {
   business: 'briefcase',
   'income.salary': 'banknote', 'income.bonus': 'trophy', 'income.investment': 'trending-up', 'income.realized_gains': 'chart-line',
   'income.cashback': 'badge-percent', 'income.gifts': 'gift', 'income.freelance': 'laptop', 'income.affiliate': 'link',
-  'income.side_business': 'store', 'income.other': 'circle-plus',
+  'income.side_business': 'store', 'income.profit_payout': 'shopping-bag', 'income.personal_sales': 'tag', 'income.other': 'circle-plus',
   'income.exchange_gain': 'arrow-left-right', 'expense.exchange_loss': 'arrow-left-right',
   'expense.cashback': 'badge-percent',
 };
@@ -81,7 +84,7 @@ export const UNKNOWN_VISUAL = { icon: 'circle-help', colour: '#64748b' } as cons
 /**
  * The look of a category from its own key and its top-level parent's key.
  *
- * Income categories all share the income colour. A category without an icon of its own takes its
+ * Each income category takes its own money-in colour of the palette, but Investment income, which is passive income's. A category without an icon of its own takes its
  * parent's, so one the owner added under Household still reads as Household. The colour is the chosen palette's
  * (`look`, iPhone colours on a light page when not given); `root` says which top-level category it is when that one has
  * no key — one the owner made — so it still takes a palette colour of its own, and whether it is an income one.
@@ -98,7 +101,11 @@ export function categoryVisual(
 }
 
 function topColour(top: string | null, look: PaletteLook, root?: { id: string | null; income?: boolean }): string {
-  if (root?.income || top?.startsWith('income')) return FIXED_COLOURS.income!;
+  // Owner, 28 Nov 2026 (Bd): one colour on the income ring, the money flow and the Passive income page alike.
+  if (top === PASSIVE_INCOME_KEY) return chartRoles(look).income;
+  // Owner, 29 Nov 2026 (1b): each income category its own money-in colour from the palette.
+  if (top === CARD_CASHBACK_KEY) return incomeColourFor('income.cashback', null, look);
+  if (root?.income || top?.startsWith('income')) return incomeColourFor(top, root?.id, look);
   if (top && FIXED_COLOURS[top]) return FIXED_COLOURS[top]!;
   if (top && isUncategorisedKey(top)) return UNKNOWN_VISUAL.colour;
   return paletteColourFor(top, top ? null : root?.id, look) ?? UNKNOWN_VISUAL.colour;

@@ -82,7 +82,7 @@ export function PlanTab({
     <>
       <Panel className="space-y-3" testId="take-home-card">
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Take-home</p>
+          <p className="text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">Take-home</p>
           <button type="button" onClick={onTakeHome} aria-label="Take-home" className="ph-focus flex max-w-full flex-col items-start text-left" data-testid="income-line">
             <span className="flex max-w-full items-baseline gap-[6px]">
               <span className="tabular truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="card-figure">
@@ -92,9 +92,9 @@ export function PlanTab({
                 {'›'}
               </span>
             </span>
-            {sheet.incomeOverridden && <span className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]">Just this month</span>}
+            {sheet.incomeOverridden && <span className="text-footnote leading-[18px] text-[var(--ph-ink-3)]">Just this month</span>}
             {sheet.incomeFromLastMonth && (
-              <span className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="take-home-from-last-month">
+              <span className="text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="take-home-from-last-month">
                 From last month&apos;s income
               </span>
             )}
@@ -109,12 +109,12 @@ export function PlanTab({
         </span>
         <ul className="divide-y-[0.5px] divide-[var(--ph-hair)]" data-testid="plan-legend">
           {box.rows.map((row) => (
-            <li key={row.key} className="flex items-center justify-between gap-3 py-[6px] text-[15px] leading-[20px]" data-testid={ROW_TEST_IDS[row.key]}>
-              <span className={cx('flex items-center gap-[8px]', row.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')}>
+            <li key={row.key} className="flex items-center justify-between gap-3 py-[6px] text-subheadline leading-[20px]" data-testid={ROW_TEST_IDS[row.key]}>
+              <span className={cx('flex items-center gap-[8px]', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')}>
                 <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PART_COLOURS[row.key] }} />
                 {row.label}
               </span>
-              <span className={cx('tabular', row.warn ? 'text-[var(--ph-warn)]' : 'text-[var(--ph-ink)]')}>{leftFigure(row.minor, (minor) => bareFigure(minor, currency))}</span>
+              <span className={cx('tabular', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')}>{leftFigure(row.minor, (minor) => bareFigure(minor, currency))}</span>
             </li>
           ))}
         </ul>

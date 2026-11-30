@@ -17,15 +17,21 @@ import { TwoPersonMark } from './TwoPersonMark';
  * one thing in this file that is not negotiable by a caller.
  */
 
-/** Tokens, as the class strings that reach for them. Colours only ever arrive from `tokens.css`. */
+/**
+ * Tokens, as the class strings that reach for them. Colours only ever arrive from `tokens.css`.
+ *
+ * `alarm` and `gain` are what money means — out, owed, late, down; in, paid, up — so they are the palette's bad and good
+ * (owner, 28 Nov 2026, R2), as the charts are. A destructive action or an error is not a tone: it is drawn in the kit's
+ * own fixed red (`--ph-alarm`) wherever it is, whatever the palette.
+ */
 const TONE: Record<Tone, string> = {
   ink: 'text-[var(--ph-ink)]',
   'ink-2': 'text-[var(--ph-ink-2)]',
   'ink-3': 'text-[var(--ph-ink-3)]',
-  alarm: 'text-[var(--ph-alarm)]',
+  alarm: 'text-[var(--ph-alarm-tone)]',
   warn: 'text-[var(--ph-warn)]',
   tint: 'text-[var(--ph-tint)]',
-  gain: 'text-[var(--ph-up)]',
+  gain: 'text-[var(--ph-up-tone)]',
 };
 
 export function toneClass(tone: Tone): string {
@@ -35,7 +41,7 @@ export function toneClass(tone: Tone): string {
 /** The chevron. Drawn as a glyph rather than an icon so it sits on the text's own baseline, as iOS's does. */
 function Chevron() {
   return (
-    <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+    <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
       {'›'}
     </span>
   );
@@ -47,7 +53,7 @@ export interface GroupChild {
 }
 
 /** The small grey caps of a group's header; anything drawn as one outside a group takes this too. */
-export const GROUP_HEADER_CLASS = 'text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase';
+export const GROUP_HEADER_CLASS = 'text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase';
 
 /**
  * The header above a group: 11.5px / 600 / 0.06em / uppercase, outside the group, with an optional figure.
@@ -76,12 +82,12 @@ function GroupHeader({ title, progress, trailing, info }: { title: string; progr
         )}
       </span>
       {(header.trailing ?? trailing) && (
-        <span className="tabular shrink-0 text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+        <span className="tabular shrink-0 text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
           {header.trailing ?? trailing}
         </span>
       )}
     </div>
-    {info && explained && <div className="pt-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{info}</div>}
+    {info && explained && <div className="pt-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{info}</div>}
     </div>
   );
 }
@@ -158,7 +164,7 @@ export function InsetGroup({
       <div className="overflow-hidden bg-[var(--ph-surface)]" style={{ borderRadius: GROUP_RADIUS }}>
         {items.map((child, index) => cloneElement(child, { position: positions[index] }))}
       </div>
-      {footer && <p className="px-[4px] pt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{footer}</p>}
+      {footer && <p className="px-[4px] pt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{footer}</p>}
     </section>
   );
 }
@@ -310,9 +316,9 @@ export function InsetRow({
   const tint = iconColour ? iconTint(iconColour) : null;
 
   const body = destructive ? (
-    <span className="w-full text-center text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] font-normal text-[var(--ph-alarm)]">{title}</span>
+    <span className="w-full text-center text-body leading-[22px] md:text-subheadline md:leading-[20px] font-normal text-[var(--ph-alarm)]">{title}</span>
   ) : action ? (
-    <span className="w-full text-center text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] font-normal text-[var(--ph-ink)]">{title}</span>
+    <span className="w-full text-center text-body leading-[22px] md:text-subheadline md:leading-[20px] font-normal text-[var(--ph-ink)]">{title}</span>
   ) : (
     <>
       {icon &&
@@ -330,11 +336,11 @@ export function InsetRow({
         ))}
       <span className="min-w-0 flex-1 text-left">
         {/* A row down a tree is a size smaller than a row at the top, as a drawer's kinds are: a long name still fits. */}
-        <span className={cx('block truncate text-[var(--ph-ink)]', depth > 0 ? 'text-[15px] leading-[20px] font-normal' : 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', plain ? 'font-normal' : 'font-medium')}>{title}</span>
-        {subtitle && <span className="mt-[2px] block truncate text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{subtitle}</span>}
+        <span className={cx('block truncate text-[var(--ph-ink)]', depth > 0 ? 'text-subheadline leading-[20px] font-normal' : 'text-body leading-[22px] md:text-subheadline md:leading-[20px]', plain ? 'font-normal' : 'font-medium')}>{title}</span>
+        {subtitle && <span className="mt-[2px] block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{subtitle}</span>}
       </span>
       {value !== undefined && value !== null && (
-        <span className={cx('tabular shrink-0 whitespace-nowrap', depth > 0 ? 'text-[15px] leading-[20px]' : 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]', TONE[valueTone])}>{value}</span>
+        <span className={cx('tabular shrink-0 whitespace-nowrap', depth > 0 ? 'text-subheadline leading-[20px]' : 'text-body leading-[22px] md:text-subheadline md:leading-[20px]', TONE[valueTone])}>{value}</span>
       )}
       {points && <Chevron />}
     </>

@@ -4,6 +4,7 @@ import { openAccount, openCard, walletCard, openFace } from './accounts';
 import { addItem, chooseCategory, moneyIn, planFor, showPlanCard } from './event-plan';
 import { addTransaction, addTransfer, saveButton } from './add-transaction';
 import { cardPage, saveCardTerms } from './card-section';
+import { openCategory } from './categories';
 import { openWorkspacePage, workspaceLine } from './workspace-page';
 
 /**
@@ -127,7 +128,7 @@ test('a Business workspace starts with the business categories, and Personal kee
   const card = page.getByRole('dialog', { name: 'Add a transaction' });
   await card.getByRole('button', { name: 'Category' }).click();
   const picker = page.getByRole('dialog', { name: 'Select category' });
-  await expect(picker.getByRole('button', { name: 'Supplies', exact: true })).toHaveCount(1);
+  await expect(picker.getByRole('button', { name: 'Product cost', exact: true })).toHaveCount(1);
   await expect(picker.getByRole('button', { name: 'Groceries', exact: true })).toHaveCount(0);
   await picker.getByRole('button', { name: 'Close' }).click();
   await card.getByRole('radio', { name: 'Income' }).click();
@@ -143,8 +144,7 @@ test('a Business workspace starts with the business categories, and Personal kee
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await card.getByRole('button', { name: 'Category' }).click();
   await expect(picker.getByRole('button', { name: 'Groceries', exact: true })).toHaveCount(1);
-  await expect(picker.getByRole('button', { name: 'Supplies', exact: true })).toHaveCount(1); // Household > Supplies
-  await expect(picker.getByRole('button', { name: 'Equipment', exact: true })).toHaveCount(0);
+  await expect(picker.getByRole('button', { name: 'Product cost', exact: true })).toHaveCount(0);
 });
 
 /** A Business workspace made with Empty categories can take the business list later, from its page, after agreeing to it. */
@@ -173,7 +173,86 @@ test('a Business workspace’s page offers the Business list, and Not now change
   await page.goto('/transactions');
   await page.getByRole('button', { name: 'Add transaction' }).click();
   await page.getByRole('dialog', { name: 'Add a transaction' }).getByRole('button', { name: 'Category' }).click();
-  await expect(page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Equipment', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Product cost', exact: true })).toHaveCount(1);
+});
+
+const SHOTS = process.env.E2E_SHOTS;
+
+/** Opens New workspace from the Account page, names it, and picks its kind. */
+async function openNewWorkspace(page: Page, name: string, kind: string) {
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
+  await page.getByTestId('add-workspace').click();
+  await page.getByTestId('new-workspace').click();
+  const sheet = page.getByRole('dialog', { name: 'New workspace' });
+  await sheet.getByLabel('Name', { exact: true }).fill(name);
+  await sheet.getByRole('group', { name: 'Kind' }).getByRole('button', { name: kind, exact: true }).click();
+  return sheet;
+}
+
+/**
+ * A Business that sells services gets Service cost and not Product cost; each category says what it counts as in
+ * profit (Income tax: Tax), and a change is kept. No Spending row: that is a household's question. A Work workspace
+ * starts with the five Work groups.
+ */
+test('a Business of services starts with Service cost, Counts as is kept, and Work starts with the Work list', async ({ page }) => {
+  await page.goto('/');
+  const sheet = await openNewWorkspace(page, 'Studio', 'Business');
+  await expect(sheet.getByLabel('Categories')).toHaveValue('business');
+  await expect(sheet.getByLabel('Kind of business')).toHaveValue('both');
+  await sheet.getByLabel('Kind of business').selectOption({ label: 'Services' });
+  if (SHOTS) await sheet.screenshot({ path: `${SHOTS}/task7-new-workspace-business.png` });
+  // Empty or Same as Personal brings no Business list, so there is nothing to sell to ask about.
+  await sheet.getByLabel('Categories').selectOption({ label: 'Empty' });
+  await expect(sheet.getByLabel('Kind of business')).toHaveCount(0);
+  await sheet.getByLabel('Categories').selectOption({ label: 'Business' });
+  await expect(sheet.getByLabel('Kind of business')).toHaveValue('services');
+  await sheet.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(page.getByRole('button', { name: 'Workspace', exact: true })).toContainText('Studio');
+
+  await page.goto('/transactions');
+  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const card = page.getByRole('dialog', { name: 'Add a transaction' });
+  await card.getByRole('button', { name: 'Category' }).click();
+  const picker = page.getByRole('dialog', { name: 'Select category' });
+  await expect(picker.getByRole('button', { name: 'Service cost', exact: true })).toHaveCount(1);
+  await expect(picker.getByRole('button', { name: 'Product cost', exact: true })).toHaveCount(0);
+  await picker.getByRole('button', { name: 'Close' }).click();
+  await card.getByRole('button', { name: 'Cancel' }).click();
+
+  // Income tax counts as Tax, from the list; changed to OPEX, it stays OPEX after a reload.
+  await openCategory(page, 'Income tax');
+  const counts = page.getByRole('combobox', { name: 'Counts as for Income tax' });
+  await expect(counts).toHaveValue('tax');
+  await expect(page.getByTestId('counts-as-value')).toHaveText('Tax');
+  await expect(page.getByRole('combobox', { name: 'Spending for Income tax' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'About Counts as' }).click();
+  await expect(page.getByText("COGS: cost of what was sold. OPEX: running costs. Tax: taken from profit. Pass-through: client money, not the business's.")).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/task7-category-counts-as.png` });
+  await counts.selectOption('opex');
+  await expect(page.getByTestId('counts-as-value')).toHaveText('OPEX');
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Counts as for Income tax' })).toHaveValue('opex');
+
+  // An income is nothing or Pass-through.
+  await openCategory(page, 'Service fees', 'income');
+  const income = page.getByRole('combobox', { name: 'Counts as for Service fees' });
+  await expect(income).toHaveValue('none');
+  await expect(income.locator('option')).toHaveText(['None', 'Pass-through']);
+
+  // Work: no copying, and the five Work groups.
+  const work = await openNewWorkspace(page, 'Office', 'Work');
+  await expect(work.getByLabel('Starts with')).toHaveCount(0);
+  await expect(work.getByLabel('Categories')).toHaveCount(0);
+  await work.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(page.getByRole('button', { name: 'Workspace', exact: true })).toContainText('Office');
+  await page.goto('/categories');
+  const tree = page.getByTestId('category-tree');
+  for (const group of ['Transport', 'Stay & meals', 'Work tools', 'Client costs', 'Fees & other']) await expect(tree.getByRole('link', { name: group, exact: true })).toHaveCount(1);
+  await expect(tree.getByRole('link', { name: 'Service cost', exact: true })).toHaveCount(0);
+  // A Work category asks neither Spending nor Counts as.
+  await openCategory(page, 'Transport');
+  await expect(page.getByTestId('counts-as')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Spending for Transport' })).toHaveCount(0);
 });
 
 /**

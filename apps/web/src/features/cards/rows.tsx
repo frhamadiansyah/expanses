@@ -24,8 +24,8 @@ function Separator({ show, left = ROW_PAD_X }: { show: boolean | undefined; left
 const ROW_BOX = (subtitle: boolean): CSSProperties => ({ minHeight: rowHeight(subtitle), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px` });
 
 /** Text in a row's title and subtitle inks, for the free-form rows below. */
-export const TITLE = 'text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]';
-export const SUBTITLE = 'text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]';
+export const TITLE = 'text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]';
+export const SUBTITLE = 'text-footnote leading-[16px] text-[var(--ph-ink-3)]';
 
 /**
  * A row whose inside is the caller's: the kit's padding, height and separator around content no primitive draws.
@@ -83,7 +83,7 @@ export function Line({
 export function TextLine({ position, children, tone = 'ink-2' }: GroupChild & { children: ReactNode; tone?: Tone }) {
   return (
     <Line position={position}>
-      <p className={cx('text-[14px] leading-[19px]', toneClass(tone))}>{children}</p>
+      <p className={cx('text-subheadline leading-[19px]', toneClass(tone))}>{children}</p>
     </Line>
   );
 }
@@ -156,7 +156,7 @@ export function SubmitRow({ position, label, disabled = false, name }: GroupChil
         type="submit"
         name={name}
         disabled={disabled}
-        className="ph-focus-inset block w-full text-left text-[15px] leading-[20px] font-medium text-[var(--ph-tint)] disabled:text-[var(--ph-ink-3)]"
+        className="ph-focus-inset block w-full text-left text-subheadline leading-[20px] font-medium text-[var(--ph-tint)] disabled:text-[var(--ph-ink-3)]"
         style={ROW_BOX(false)}
       >
         {label}
@@ -201,7 +201,7 @@ export function StepperRow({
       <Separator show={position?.separator} />
       <div className="flex items-center gap-1 px-[4px]" style={{ minHeight: TAP }}>
         <GlyphButton {...earlier} />
-        <span className="tabular min-w-0 flex-1 truncate text-center text-[15px] leading-[20px] font-medium text-[var(--ph-ink)]" data-testid={testId}>
+        <span className="tabular min-w-0 flex-1 truncate text-center text-subheadline leading-[20px] font-medium text-[var(--ph-ink)]" data-testid={testId}>
           {children}
         </span>
         <GlyphButton {...later} glyph={<ChevronRight size={20} aria-hidden />} disabled={laterDisabled} />
@@ -224,7 +224,7 @@ export function SearchField({ label, value, onChange, placeholder }: { label: st
         placeholder={placeholder}
         aria-label={label}
         autoComplete="off"
-        className="ph-focus h-[36px] w-full rounded-[10px] bg-[var(--ph-track)] pr-[10px] pl-[32px] text-[16px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-[15px]"
+        className="ph-focus h-[36px] w-full rounded-[10px] bg-[var(--ph-track)] pr-[10px] pl-[32px] text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-subheadline"
       />
     </label>
   );
@@ -232,7 +232,7 @@ export function SearchField({ label, value, onChange, placeholder }: { label: st
 
 /** A setup step, named above the group it belongs to: the tint line iOS puts over a header that is a stage. */
 export function Step({ children }: { children: ReactNode }) {
-  return <p className="px-[4px] pb-[4px] text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-tint)] uppercase">{children}</p>;
+  return <p className="px-[4px] pb-[4px] text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-tint)] uppercase">{children}</p>;
 }
 
 /** A small capsule button for a choice inside a row — a statement to jump to, a fix to apply. Never a dark box. */
@@ -254,7 +254,7 @@ export function Capsule({
       aria-label={label}
       aria-pressed={selected}
       className={cx(
-        'ph-focus ph-tap rounded-full px-[10px] py-[4px] text-[13px] leading-[18px] font-medium',
+        'ph-focus ph-tap rounded-full px-[10px] py-[4px] text-footnote leading-[18px] font-medium',
         selected ? 'bg-[var(--ph-tint)] text-[var(--ph-surface)]' : 'bg-[var(--ph-fill)] text-[var(--ph-tint)]',
       )}
       style={{ '--ph-tap-y': '9px' } as CSSProperties}
@@ -269,7 +269,7 @@ export function HrefRow({ position, href, label }: GroupChild & { href: string; 
   return (
     <div className="relative">
       <Separator show={position?.separator} />
-      <a href={href} className="ph-focus-inset block w-full text-[15px] leading-[20px] font-medium text-[var(--ph-tint)]" style={ROW_BOX(false)}>
+      <a href={href} className="ph-focus-inset block w-full text-subheadline leading-[20px] font-medium text-[var(--ph-tint)]" style={ROW_BOX(false)}>
         {label}
       </a>
     </div>
@@ -288,7 +288,7 @@ export function ChoiceRow({ position, label, selected, onClick }: GroupChild & {
         type="button"
         aria-pressed={selected}
         onClick={onClick}
-        className={cx('ph-focus-inset flex w-full items-center gap-3 text-left text-[15px] leading-[20px]', selected ? 'font-medium text-[var(--ph-ink)]' : 'text-[var(--ph-ink)]')}
+        className={cx('ph-focus-inset flex w-full items-center gap-3 text-left text-subheadline leading-[20px]', selected ? 'font-medium text-[var(--ph-ink)]' : 'text-[var(--ph-ink)]')}
         style={ROW_BOX(false)}
       >
         <span className="min-w-0 flex-1">{label}</span>
@@ -309,7 +309,7 @@ export function FigureRow({ position, title, value, children, testId }: GroupChi
     <Line position={position} testId={testId}>
       <div className="flex items-baseline justify-between gap-3">
         <span className={cx('min-w-0', TITLE)}>{title}</span>
-        <span className="tabular shrink-0 text-right text-[15px] leading-[20px] whitespace-nowrap text-[var(--ph-ink-2)]">{value}</span>
+        <span className="tabular shrink-0 text-right text-subheadline leading-[20px] whitespace-nowrap text-[var(--ph-ink-2)]">{value}</span>
       </div>
       {children}
     </Line>
@@ -329,7 +329,7 @@ export function Meter({ fraction, tone = 'tint', label }: { fraction: number; to
       aria-valuemin={label ? 0 : undefined}
       aria-valuemax={label ? 100 : undefined}
     >
-      <div className="h-full" style={{ width: `${percent}%`, borderRadius: 99, background: tone === 'warn' ? 'var(--ph-warn)' : 'var(--ph-up)' }} />
+      <div className="h-full" style={{ width: `${percent}%`, borderRadius: 99, background: tone === 'warn' ? 'var(--mean-warn)' : 'var(--mean-good)' }} />
     </div>
   );
 }
@@ -385,7 +385,7 @@ export function ColumnGroup({
           );
         })}
       </div>
-      {footer && <p className="px-[4px] pt-[6px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{footer}</p>}
+      {footer && <p className="px-[4px] pt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{footer}</p>}
     </section>
     {submit && <InsetGroup>{submit}</InsetGroup>}
     </>

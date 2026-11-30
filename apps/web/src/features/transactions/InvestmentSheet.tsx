@@ -59,11 +59,11 @@ export function InvestmentSheet({
             )}
           </span>
           <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 pr-[13px]">
-            <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-ink)]">
+            <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">
               <Marked text={choice.label} typed={search} />
             </span>
             {choice.heldAt ? (
-              <span aria-hidden className="max-w-[45%] shrink-0 truncate text-[12.5px] text-[var(--ph-ink-3)]">
+              <span aria-hidden className="max-w-[45%] shrink-0 truncate text-footnote text-[var(--ph-ink-3)]">
                 <Marked text={choice.heldAt} typed={search} />
               </span>
             ) : null}
@@ -108,15 +108,15 @@ export function InvestmentSheet({
       <div onTouchMove={() => (document.activeElement as HTMLElement | null)?.blur()} data-testid="investment-sections">
         {sections.map((section) => (
           <section key={section.key} aria-label={section.title}>
-            <h3 className="px-[14px] pt-[10px] pb-[6px] text-[12px] tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">{section.title}</h3>
+            <h3 className="px-[14px] pt-[10px] pb-[6px] text-caption tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">{section.title}</h3>
             <ul className={LIST}>{section.rows.map(row)}</ul>
           </section>
         ))}
         {searching && sections.length === 0 ? (
-          <p className="px-4 pt-3 text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Nothing here matches “{search.trim()}”.</p>
+          <p className="px-4 pt-3 text-center text-footnote leading-[17px] text-[var(--ph-ink-3)]">Nothing here matches “{search.trim()}”.</p>
         ) : null}
         {!searching && sections.length === 0 ? (
-          <p className="px-4 pt-3 text-center text-[13px] leading-[17px] text-[var(--ph-ink-3)]">No investments yet.</p>
+          <p className="px-4 pt-3 text-center text-footnote leading-[17px] text-[var(--ph-ink-3)]">No investments yet.</p>
         ) : null}
         {/* A group of its own at the foot, as Add account is under Paid with: inside the last kind it would read as adding gold. */}
         {onNew ? (
@@ -134,7 +134,7 @@ export function InvestmentSheet({
                   <Plus size={16} />
                 </span>
                 <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center pr-[13px]">
-                  <span className="min-w-0 flex-1 truncate text-[15px] text-[var(--ph-tint)]">New investment</span>
+                  <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-tint)]">New investment</span>
                 </span>
               </button>
             </li>

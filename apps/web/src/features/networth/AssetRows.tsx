@@ -6,9 +6,9 @@ import { type GroupChild, PickerRow, ROW_PAD_X, TAP } from '../../ui/native';
 import { CurrencySheet } from '../transactions/CurrencySheet';
 import { type AcquiredParts, daysIn, MONTHS } from './acquired';
 
-const LABEL = 'shrink-0 text-[17px] leading-[22px] md:text-[15px] md:leading-[20px] text-[var(--ph-ink)]';
+const LABEL = 'shrink-0 text-body leading-[22px] md:text-subheadline md:leading-[20px] text-[var(--ph-ink)]';
 /** 16 px below md, so iOS does not zoom the page when one of these takes focus — as every form row keeps. */
-const FIELD = 'ph-focus rounded bg-transparent text-[17px] leading-[22px] md:leading-[20px] text-[var(--ph-ink)] md:text-[15px] placeholder:text-[var(--ph-ink-3)]';
+const FIELD = 'ph-focus rounded bg-transparent text-body leading-[22px] md:leading-[20px] text-[var(--ph-ink)] md:text-subheadline placeholder:text-[var(--ph-ink-3)]';
 
 /** One line of a wheel, and how many show: the chosen one in the middle, two either side. */
 const ITEM = 36;
@@ -134,7 +134,7 @@ export function AcquiredRow({ label = 'Acquired', value, onChange, position }: G
             <Wheel label="Month" items={months} value={draft.month} onChange={(month) => change({ month })} />
             <Wheel label="Day" items={days} value={draft.day} onChange={(day) => change({ day })} disabled={draft.month === ''} />
           </div>
-          <p className="px-[16px] pb-[12px] text-center text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+          <p className="px-[16px] pb-[12px] text-center text-footnote leading-[16px] text-[var(--ph-ink-3)]">
             Leave month and day at — when only the year is known.
           </p>
         </Sheet>
@@ -175,7 +175,7 @@ export function MoneyRow({
   const [picking, setPicking] = useState(false);
   const prompt = placeholder ?? 'Amount';
   const symbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? currency;
-  const symbolText = 'shrink-0 text-[17px] leading-[22px] md:leading-[20px] text-[var(--ph-ink)] md:text-[15px]';
+  const symbolText = 'shrink-0 text-body leading-[22px] md:leading-[20px] text-[var(--ph-ink)] md:text-subheadline';
   return (
     <div className="relative">
       <Separator position={position} />
@@ -199,8 +199,8 @@ export function MoneyRow({
            * As wide as what it shows, an unseen copy of the text setting the width, so the symbol sits a space from
            * the figure however long it is.
            */}
-          <span className="inline-grid min-w-0 text-[17px] tabular md:text-[15px]">
-            <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre text-[17px] leading-[22px] md:leading-[20px] tabular md:text-[15px]">
+          <span className="inline-grid min-w-0 text-body tabular md:text-subheadline">
+            <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre text-body leading-[22px] md:leading-[20px] tabular md:text-subheadline">
               {value || prompt}
             </span>
             <input

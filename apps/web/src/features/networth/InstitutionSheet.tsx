@@ -8,7 +8,7 @@ import { SuggestRow } from '../ownables/CashAccountForm';
 
 const LIST = 'overflow-hidden rounded-[11px] bg-[var(--ph-surface)] [&>*+*]:border-t-[0.5px] [&>*+*]:border-[var(--ph-hair)]';
 const OPTION = 'ph-focus-inset flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left';
-const HEADING = 'mb-1.5 px-4 text-[12px] leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase';
+const HEADING = 'mb-1.5 px-4 text-caption leading-[16px] font-medium tracking-[0.04em] text-[var(--ph-ink-3)] uppercase';
 
 /** What a fund's or bond's Institution is: a broker's cash account it links to, a place typed by name, or nothing. */
 export type InstitutionChoice = { accountId: string } | { name: string } | null;
@@ -74,7 +74,7 @@ export function InstitutionSheet({
           <h3 className={HEADING}>Brokers</h3>
           <div className={LIST}>
             {brokers.length === 0 ? (
-              <p className="px-4 py-3 text-[15px] text-[var(--ph-ink-3)]">No broker accounts yet</p>
+              <p className="px-4 py-3 text-subheadline text-[var(--ph-ink-3)]">No broker accounts yet</p>
             ) : (
               brokers.map((broker) => (
                 <button
@@ -85,8 +85,8 @@ export function InstitutionSheet({
                   className={OPTION}
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[15px] text-[var(--ph-ink)]">{broker.name}</span>
-                    {bankOf(broker.id) && <span className="truncate text-[12.5px] leading-4 text-[var(--ph-ink-3)]">{bankOf(broker.id)}</span>}
+                    <span className="truncate text-subheadline text-[var(--ph-ink)]">{broker.name}</span>
+                    {bankOf(broker.id) && <span className="truncate text-footnote leading-4 text-[var(--ph-ink-3)]">{bankOf(broker.id)}</span>}
                   </span>
                   {broker.id === linkedId && <Check size={18} aria-hidden className="text-[var(--ph-tint)]" />}
                 </button>
@@ -96,11 +96,11 @@ export function InstitutionSheet({
         </section>
         <div className={LIST}>
           <button type="button" aria-pressed={otherNow} onClick={() => setTyping(otherNow ? typedName : '')} className={OPTION}>
-            <span className="flex-1 text-[15px] text-[var(--ph-ink)]">Other place…</span>
-            {otherNow && <span className="max-w-[50%] truncate text-[15px] text-[var(--ph-ink-3)]">{typedName}</span>}
+            <span className="flex-1 text-subheadline text-[var(--ph-ink)]">Other place…</span>
+            {otherNow && <span className="max-w-[50%] truncate text-subheadline text-[var(--ph-ink-3)]">{typedName}</span>}
           </button>
           <button type="button" aria-pressed={!linkedId && typedName === ''} onClick={() => onPick(null)} className={OPTION}>
-            <span className="flex-1 text-[15px] text-[var(--ph-ink)]">None</span>
+            <span className="flex-1 text-subheadline text-[var(--ph-ink)]">None</span>
             {!linkedId && typedName === '' && <Check size={18} aria-hidden className="text-[var(--ph-tint)]" />}
           </button>
         </div>

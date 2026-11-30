@@ -46,7 +46,7 @@ test('the charts draw in the chosen palette: iPhone blue by default, Nusantara n
   test.setTimeout(240_000);
   await openAccount(page, { subtype: 'bank', name: 'Bank Satu', balance: '25000000' });
   await page.goto('/transactions');
-  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary, wage, or pay', amount: '18000000' });
+  await addTransaction(page, { mode: 'Income', description: 'Monthly pay', paidWith: 'Bank Satu', category: 'Salary & wages', amount: '18000000' });
   await addTransaction(page, { description: 'Market run', paidWith: 'Bank Satu', category: 'Groceries', amount: '1200000' });
   await page.goto('/budget');
   await setBudget(page, 'Groceries', '4000000');

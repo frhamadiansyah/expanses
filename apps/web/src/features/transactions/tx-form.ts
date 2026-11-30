@@ -25,10 +25,11 @@ import {
   transferWithFeeLines,
   yourShare,
 } from '@expanses/core';
-import { cardTopsUpWallet, isPastDefault, NetWorthError, TOP_UP_KEY, type AccountRow, type MemberTransferInput, type PaidFrom, type PostTransactionInput, type RecordTradeInput, type SplitBillInput, type TaggedTransferInput, type TransactionView } from '@expanses/db';
+import { cardTopsUpWallet, isPastDefault, NetWorthError, TOP_UP_KEY, type AccountRow, type MemberTransferInput, type PaidFrom, type PostTransactionInput, type RecordReimbursementInput, type RecordTradeInput, type SplitBillInput, type TaggedTransferInput, type TransactionView } from '@expanses/db';
 import { emptyPurchaseDraft, type PurchaseDraft, purchaseDraftToInput } from './buy-in-form';
 import { classify } from './classify';
 import { isEditable } from './draft';
+import { reimbursedFrom, reimbursementBookIn, reimbursementFrom } from './reimbursement-form';
 import { postedAgainstPlaceholder } from '../sharing/sharing-copy';
 import { currentOriginals, type ForeignTotal, needsSettling, overTotal, settleRest, splitTotal } from './split-rest';
 import { mirrorPref } from '../../lib/synced-prefs';
@@ -1146,7 +1147,9 @@ export type FormPost =
   | { kind: 'post'; input: PostTransactionInput }
   | { kind: 'split'; input: SplitBillInput }
   | { kind: 'transfer-goal'; input: TaggedTransferInput }
-  | { kind: 'trade'; input: RecordTradeInput };
+  | { kind: 'trade'; input: RecordTradeInput }
+  /** Money a Business or Work workspace paid back: From is its Reimbursement (`recordReimbursement`; an edit adds the id). */
+  | { kind: 'reimbursement'; input: RecordReimbursementInput };
 
 /**
  * Validates the draft and builds what the screen has to send, and to whom. Throws a user-readable Error on
@@ -1166,6 +1169,25 @@ export function formToPost(draft: FormDraft, accounts: readonly AccountRow[]): F
         // it: the rows were computed and never drawn. The trade's own fields stay `purchase`'s.
         excludedFromReport: draft.excluded,
         photoIds: draft.photoIds,
+      },
+    };
+  }
+
+  // A workspace paying back: its Reimbursement account is the ledger's to make, so From names the workspace, not an account.
+  const paysBack = draft.mode === 'transfer' ? reimbursementBookIn(draft.moneyId) : null;
+  if (paysBack) {
+    const to = accounts.find((a) => a.id === draft.toId);
+    if (!to?.currency) throw new Error('Choose the To account');
+    const note = draft.description.trim();
+    return {
+      kind: 'reimbursement',
+      input: {
+        bookId: paysBack,
+        intoAccountId: to.id,
+        // In the base currency, which is the To account's: the ledger refuses any other.
+        amountMinor: positive(draft.amount, to.currency, 'Amount'),
+        date: draft.occurredOn,
+        ...(note ? { note } : {}),
       },
     };
   }
@@ -1612,6 +1634,22 @@ export function formFromTransaction(tx: TransactionView, accounts: readonly Acco
     // The whole figure that posted (B2): cents are shown only while they are being typed. The exact figure, when the
     // amount was typed with them, rides along with the texts it belongs to, so a save that leaves them alone keeps it.
     return withOpened({ ...base, mode: c.type, moneyId: payment.accountId, categoryId: only.accountId, ...foreign(payment, total) }, tx, accounts);
+  }
+
+  // Paid back by a workspace: From is that workspace's Reimbursement, To the one account it landed in.
+  const paysBack = c.type === 'transfer' ? reimbursedFrom(tx) : null;
+  if (paysBack && money.length === 1) {
+    const into = money[0]!;
+    return withOpened({
+      ...base,
+      mode: 'transfer',
+      moneyId: reimbursementFrom(paysBack),
+      toId: into.accountId,
+      currency: settledOf(into),
+      amount: minorToMajorString(Math.abs(into.amountMinor), into.currency),
+      // The note the ledger wrote when none was typed reads as no note.
+      description: tx.description === 'Reimbursement' ? '' : tx.description,
+    }, tx, accounts);
   }
 
   const from = money.find((e) => e.amountMinor < 0);

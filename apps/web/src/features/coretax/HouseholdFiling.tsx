@@ -147,7 +147,7 @@ function FilingBody({ bookId, reviewDue }: { bookId: string; reviewDue: boolean 
             },
           }}
         >
-          <p className="text-[15px] leading-[20px]">Every item leaves the others’ phones. The workspace stays shared as it is.</p>
+          <p className="text-subheadline leading-[20px]">Every item leaves the others’ phones. The workspace stays shared as it is.</p>
         </Sheet>
       ) : null}
     </div>

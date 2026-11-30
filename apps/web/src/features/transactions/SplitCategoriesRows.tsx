@@ -91,8 +91,8 @@ export function SplitCategoriesRows({
                 </>
               )}
             </span>
-            <span className={cx('min-w-0 flex-1 truncate text-[15px] leading-5 md:text-[14px]', row.categoryId || notCounted ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>{name}</span>
-            <span data-testid="split-part-amount" className="tabular ml-[10px] shrink-0 text-[15px] leading-5 text-[var(--ph-ink-2)] md:text-[14px]">
+            <span className={cx('min-w-0 flex-1 truncate text-subheadline leading-5 md:text-[14px]', row.categoryId || notCounted ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>{name}</span>
+            <span data-testid="split-part-amount" className="tabular ml-[10px] shrink-0 text-subheadline leading-5 text-[var(--ph-ink-2)] md:text-[14px]">
               {minor === null ? '—' : groupedMajorString(minor, currency)}
             </span>
           </div>

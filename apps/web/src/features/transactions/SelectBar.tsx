@@ -74,7 +74,7 @@ export function SelectBar({
       <button type="button" aria-label="Done" onClick={onCancel} className={`${circle} text-[var(--ph-ink-2)]`}>
         <X size={19} aria-hidden />
       </button>
-      <span aria-live="polite" className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold text-[var(--ph-ink)]">
+      <span aria-live="polite" className="min-w-0 flex-1 truncate text-center text-body font-semibold text-[var(--ph-ink)]">
         {count === 0 ? 'None selected' : `${count} selected`}
       </span>
       <button
@@ -88,7 +88,7 @@ export function SelectBar({
         <Ellipsis size={22} aria-hidden />
       </button>
       {menu && (
-        <div role="menu" aria-label="Actions" className="absolute top-full right-4 w-64 overflow-hidden rounded-[13px] bg-[var(--ph-surface)] text-[16px] shadow-[0_10px_34px_rgb(0_0_0/0.22)]">
+        <div role="menu" aria-label="Actions" className="absolute top-full right-4 w-64 overflow-hidden rounded-[13px] bg-[var(--ph-surface)] text-subheadline shadow-[0_10px_34px_rgb(0_0_0/0.22)]">
           <button type="button" role="menuitem" onClick={pick(onSelectAll)} className={item}>
             {allSelected ? 'Deselect All' : 'Select All'}
           </button>

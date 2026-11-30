@@ -54,26 +54,26 @@ export function GoldChartSheet({
         <SegmentedControl label="Range" segments={GOLD_RANGES.map((row) => ({ key: row.key, label: row.key }))} value={range} onChange={(key) => setRange(key as GoldRange)} />
         <Panel testId="gold-chart">
           {series.isPending ? (
-            <p className="flex items-center justify-center text-[13px] text-[var(--ph-ink-3)]" style={{ height: PLOT_HEIGHT }}>
+            <p className="flex items-center justify-center text-footnote text-[var(--ph-ink-3)]" style={{ height: PLOT_HEIGHT }}>
               Loading…
             </p>
           ) : series.isError ? (
-            <p className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="gold-chart-note">
+            <p className="text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="gold-chart-note">
               {/* A refusal or an empty answer is the service's; anything else never reached it. */}
               {String(series.error).includes('Frankfurter') || String(series.error).includes('No world gold') ? `No world price in ${currency} for this range.` : 'The price history needs a connection.'}
             </p>
           ) : series.data.length === 0 ? (
-            <p className="text-[13px] leading-[18px] text-[var(--ph-ink-3)]" data-testid="gold-chart-note">
+            <p className="text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="gold-chart-note">
               No world price in {currency} for this range.
             </p>
           ) : (
             <>
               <GoldLine series={series.data} dots={dots} from={from} to={today} currency={currency} />
-              <div className="mt-[2px] flex justify-between text-[11px] leading-[14px] text-[var(--ph-ink-3)]">
+              <div className="mt-[2px] flex justify-between text-smallest leading-[14px] text-[var(--ph-ink-3)]">
                 <span>{ago}</span>
                 <span>today</span>
               </div>
-              <div className="mt-[10px] flex items-center justify-between gap-3 border-t-[1px] border-dashed border-[var(--ph-hair)] pt-[10px] text-[12px] leading-[16px] text-[var(--ph-ink-3)]">
+              <div className="mt-[10px] flex items-center justify-between gap-3 border-t-[1px] border-dashed border-[var(--ph-hair)] pt-[10px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                 <span data-testid="gold-chart-legend">
                   <span aria-hidden className="text-[var(--mean-good)]">●</span> bought · <span aria-hidden className="text-[var(--mean-bad)]">●</span> sold
                 </span>

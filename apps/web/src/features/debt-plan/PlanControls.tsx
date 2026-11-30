@@ -51,7 +51,7 @@ export function MethodControl({ model, saved, save, width }: { model: DebtPlanMo
         value={model.method}
         onChange={(key) => save(withMethod(model, saved, key as PayoffMethod))}
       />
-      <div className="mt-[10px] mb-[12px] px-[4px] text-[13px] leading-[18px]" data-testid="plan-method-lines">
+      <div className="mt-[10px] mb-[12px] px-[4px] text-footnote leading-[18px]" data-testid="plan-method-lines">
         {LINES.map((line) => (
           <p key={line.method} className={line.method === model.method ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]'}>
             <span className={line.method === model.method ? 'font-bold' : 'font-semibold'}>{line.name}:</span> {line.text}
@@ -59,7 +59,7 @@ export function MethodControl({ model, saved, save, width }: { model: DebtPlanMo
         ))}
       </div>
       {suggestion && (
-        <p data-testid="plan-suggestion" className="mb-[18px] rounded-[12px] bg-[var(--ph-info-panel)] px-[14px] py-[10px] text-[13px] leading-[18px] text-[var(--ph-info-ink)]">
+        <p data-testid="plan-suggestion" className="mb-[18px] rounded-[12px] bg-[var(--ph-info-panel)] px-[14px] py-[10px] text-footnote leading-[18px] text-[var(--ph-info-ink)]">
           {suggestion}
         </p>
       )}
@@ -123,12 +123,12 @@ export function ExtraControls({ model, saved, save, baseCurrency }: { model: Deb
         value={
           <span>
             <span className="font-semibold text-[var(--ph-ink)]">{plan.debtFreeMonth ? longMonth(plan.debtFreeMonth) : 'Unknown'}</span>
-            {differs && <span className="ml-[6px] text-[13px] text-[var(--ph-ink-3)]">not {monthYearLabel(baseline.debtFreeMonth!)}</span>}
+            {differs && <span className="ml-[6px] text-footnote text-[var(--ph-ink-3)]">not {monthYearLabel(baseline.debtFreeMonth!)}</span>}
           </span>
         }
       />
       {model.extraMinor > 0 && interestSavedMinor !== null && interestSavedMinor > 0 && (
-        <InsetRow title="Interest saved" testId="plan-interest-saved" value={<Money minor={interestSavedMinor} currency={baseCurrency} className="font-semibold text-[var(--ph-up)]" />} />
+        <InsetRow title="Interest saved" testId="plan-interest-saved" value={<Money minor={interestSavedMinor} currency={baseCurrency} className="font-semibold text-[var(--ph-up-tone)]" />} />
       )}
     </InsetGroup>
   );

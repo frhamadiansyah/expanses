@@ -24,7 +24,7 @@ function Total({ broker, base, rates, left }: { broker: BrokerRow; base: string;
   return (
     <div className={cx('flex flex-col', left ? 'items-start text-left' : 'items-center text-center')} style={{ marginBottom: 18 }}>
       <p className="text-[22px] leading-[28px] font-extrabold tracking-[-0.03em] text-[var(--ph-warn)]">{groupedFigure(broker.total, base).text}</p>
-      <p className="mt-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">so the holdings here can't be added up. Each figure below is exact.</p>
+      <p className="mt-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">so the holdings here can't be added up. Each figure below is exact.</p>
     </div>
   );
 }

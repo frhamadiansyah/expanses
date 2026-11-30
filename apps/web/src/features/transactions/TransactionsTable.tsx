@@ -28,7 +28,8 @@ export interface TableHandlers {
    * `marks` (the desk's) say, row by row, how a category was guessed and which unmatched name it had.
    */
   keepPasted: (rows: QuickValues[], marks?: PasteMark[], onMade?: (ids: string[]) => void) => Promise<string[] | null>;
-  guessCategory: (description: string) => Promise<string | null>;
+  /** The category history files this note under, paid with this account first when one is chosen. */
+  guessCategory: (description: string, accountId: string | null) => Promise<string | null>;
   /** Saves a recorded row's cells. An edit replaces the row: `onSaved` hears the new row's id. */
   saveRecorded: (id: string, values: QuickValues, onSaved?: (replacement: string) => void) => Promise<boolean>;
   /** `onRecorded` hears the transaction a Record posted (the desk's toast takes it back with Undo). */
@@ -221,7 +222,7 @@ export function TypingRow({
         onDescriptionBlur={() => {
           const description = values.description.trim();
           if (!description || values.categoryId) return;
-          void handlers.guessCategory(description).then((categoryId) => {
+          void handlers.guessCategory(description, values.accountId || null).then((categoryId) => {
             if (!categoryId) return;
             setValues((v) => (v.categoryId ? v : { ...v, categoryId }));
             setGuessed(true);
@@ -474,7 +475,7 @@ function LockedRow({ row, today, handlers }: { row: ListRow; today: string; hand
         <span className="truncate px-2">
           {row.description}
         </span>
-        <span className={cx('tabular truncate px-2 text-right font-medium', (row.type === 'income' || row.refund) && 'text-emerald-700', kind && 'text-slate-500')}>
+        <span className={cx('tabular truncate px-2 text-right font-medium', (row.type === 'income' || row.refund) && 'text-[var(--ph-up-tone)]', kind && 'text-slate-500')}>
           {sign}
           {formatMinor(Math.abs(row.amountMinor), row.currency)}
         </span>

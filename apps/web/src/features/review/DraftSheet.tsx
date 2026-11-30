@@ -96,7 +96,7 @@ export function DraftSheet({
           <button
             type="button"
             onClick={onDiscard}
-            className="ph-focus min-h-11 w-full rounded-full text-[15px] font-semibold text-[var(--ph-alarm)] active:bg-[var(--ph-fill)]"
+            className="ph-focus min-h-11 w-full rounded-full text-subheadline font-semibold text-[var(--ph-alarm)] active:bg-[var(--ph-fill)]"
           >
             Discard
           </button>
@@ -127,7 +127,7 @@ function CaptureStrip({ draft, source, onView }: { draft: DraftRow; source: Capt
         </RowGlyph>
       </RowLead>
       <span className={ROW_BODY}>
-        <span className="min-w-0 flex-1 truncate text-[17px] leading-[22px] text-[var(--ph-ink)] md:text-[15px] md:leading-5">{word}</span>
+        <span className="min-w-0 flex-1 truncate text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-5">{word}</span>
         {viewable && <Chevron />}
       </span>
     </>

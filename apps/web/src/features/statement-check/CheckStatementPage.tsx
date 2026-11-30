@@ -259,7 +259,7 @@ function CheckBody({ card, accounts, initial, batch }: { card: AccountRow; accou
           </InsetGroup>
         ) : (
           <section className="mb-[18px]" aria-label="Screenshots">
-            <h2 className="mb-[6px] flex justify-between px-[4px] text-[11.5px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
+            <h2 className="mb-[6px] flex justify-between px-[4px] text-caption leading-[14px] font-semibold tracking-[0.06em] text-[var(--ph-ink-3)] uppercase">
               <span>Screenshots</span>
               <span>{shots.length}</span>
             </h2>
@@ -300,12 +300,12 @@ function CheckBody({ card, accounts, initial, batch }: { card: AccountRow; accou
             </div>
           </section>
         )}
-        <p className="mx-[4px] mb-[14px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">
+        <p className="mx-[4px] mb-[14px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
           Add every page of transactions. Add the summary with the new balance too. Overlapping screenshots are fine. A row seen twice counts once. The screenshots are
           read on this phone and deleted after the check.
         </p>
         {progress && (
-          <p role="status" className="mb-[10px] text-center text-[15px] text-[var(--ph-ink-2)]">
+          <p role="status" className="mb-[10px] text-center text-subheadline text-[var(--ph-ink-2)]">
             Reading {progress.at} of {progress.of} on this phone…
           </p>
         )}
@@ -333,15 +333,15 @@ function CheckBody({ card, accounts, initial, batch }: { card: AccountRow; accou
           />
         </InsetGroup>
       )}
-      <Button data-testid="record-all" className="min-h-12 w-full text-[17px]" disabled={busy || !ready} onClick={() => void record()}>
+      <Button data-testid="record-all" className="min-h-12 w-full text-body" disabled={busy || !ready} onClick={() => void record()}>
         {missing.length === 0 ? 'Finish the check' : recordLabel(missing.length, gaps, wallets)}
       </Button>
       {prepared.needsPreviousBalance && !decisions.paidOff && (
-        <p data-testid="needs-previous" className="mt-[6px] px-[4px] text-[12.5px] text-[var(--ph-warn)]">
+        <p data-testid="needs-previous" className="mt-[6px] px-[4px] text-footnote text-[var(--ph-warn)]">
           {NO_PREVIOUS_BALANCE_MESSAGE}
         </p>
       )}
-      {asksOpen && <p className="mt-[6px] px-[4px] text-[12.5px] text-[var(--ph-warn)]">Choose the recorded transaction for each alike row first.</p>}
+      {asksOpen && <p className="mt-[6px] px-[4px] text-footnote text-[var(--ph-warn)]">Choose the recorded transaction for each alike row first.</p>}
       {/* Once the statement is read, only recording sets an error: it shows by the button pressed. */}
       {error !== null && (
         <div data-testid="record-error" className="mt-[8px]">
@@ -427,10 +427,10 @@ function CheckBody({ card, accounts, initial, batch }: { card: AccountRow; accou
 
       {guard && prepared.previousMinor !== null && !decisions.paidOff && (
         <Sheet title="Before this card's start" onClose={() => setGuard(false)}>
-          <p className="mb-[14px] text-[15px] text-[var(--ph-ink)]">
+          <p className="mb-[14px] text-subheadline text-[var(--ph-ink)]">
             Start this card on {dayYear(prepared.period.start)} with {formatMinor(prepared.previousMinor, currency)} owed?
           </p>
-          <p className="mb-[14px] text-[12.5px] text-[var(--ph-ink-3)]">The balance today stays as it is; the history before the current start is filled from this statement.</p>
+          <p className="mb-[14px] text-footnote text-[var(--ph-ink-3)]">The balance today stays as it is; the history before the current start is filled from this statement.</p>
           <div className="flex flex-col gap-[8px]">
             <Button
               className="min-h-12"

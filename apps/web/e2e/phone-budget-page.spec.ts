@@ -32,7 +32,7 @@ test('a budget row leads with what is left or over, then what was spent and its 
 
   const food = page.getByTestId('report-row').filter({ hasText: 'Food & beverage' });
   // How far past the budget leads the row; under it, what was spent and its share of the budget.
-  await expect(food).toContainText(/Rp\s?200\.000 over/);
+  await expect(food).toContainText(/−Rp\s?200\.000/);
   await expect(food).toContainText(/Spent Rp\s?500\.000/);
   await expect(food).toContainText(/167% of Rp\s?300\.000/);
 

@@ -52,7 +52,7 @@ function BoxFace({
   // Measured against the space, not the screen: a box under a quarter of the width has no room for a name.
   const words = w >= 24 && h >= 22;
   const marks = w >= 11 && h >= 14;
-  const pale = PALE.has((within?.parent ?? segment).className);
+  const pale = PALE.has((within?.parent ?? segment).className ?? '');
   return (
     <span
       className={cx(
@@ -66,15 +66,15 @@ function BoxFace({
       style={within ? { backgroundColor: `rgb(255 255 255 / ${within.shade})`, boxShadow: 'inset 0 0 0 0.5px rgb(255 255 255 / 0.6)' } : undefined}
     >
       {marks && (
-        <span className="flex items-start justify-between gap-1 text-[12px] leading-[14px] font-semibold">
+        <span className="flex items-start justify-between gap-1 text-footnote leading-[14px] font-semibold">
           <Glyph size={16} strokeWidth={2.2} aria-hidden className="shrink-0" />
           {words && <span className={cx('tabular', room && 'mr-[18px]')}>{share}</span>}
         </span>
       )}
       {words && (
         <span className="block min-w-0">
-          <span className="block truncate text-[12px] leading-[15px] font-semibold opacity-95">{segment.label}</span>
-          <span className="tabular block truncate text-[13px] leading-[17px] font-bold">{formatMinor(segment.minor, currency)}</span>
+          <span className="block truncate text-footnote leading-[15px] font-semibold opacity-95">{segment.label}</span>
+          <span className="tabular block truncate text-footnote leading-[17px] font-bold">{formatMinor(segment.minor, currency)}</span>
         </span>
       )}
     </span>

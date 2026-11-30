@@ -2,6 +2,7 @@ import { formatMinor } from '@expanses/core';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx, Money } from '../../ui';
+import { leftFigure } from '../budget/budget-tree';
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
@@ -30,9 +31,9 @@ export function ShareLine({
     <span className="flex w-full items-center gap-2.5">
       <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colour }} aria-hidden />
       {/* Money back with a category of its own (Cashback & rewards) is no share of the spending: its column stays empty. */}
-      <span className="tabular w-9 shrink-0 text-center text-[13px] font-semibold">{amountMinor < 0 ? '' : `${share(amountMinor, wholeMinor)}%`}</span>
-      <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
-      {figure ?? <Money minor={amountMinor} currency={currency} className="shrink-0 text-sm font-semibold" />}
+      <span className="tabular w-9 shrink-0 text-center text-footnote font-semibold">{amountMinor < 0 ? '' : `${share(amountMinor, wholeMinor)}%`}</span>
+      <span className="min-w-0 flex-1 truncate text-subheadline font-medium">{name}</span>
+      {figure ?? <Money minor={amountMinor} currency={currency} className="shrink-0 text-subheadline font-semibold" />}
       {chevron && <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-300" />}
     </span>
   );
@@ -66,22 +67,23 @@ export function CapLine({
   return (
     <>
       {/*
-        One style a line (owner, 27 Nov 2026): the figure and its "left"/"over" read as the name does, and the share as
-        "Spent" does. The bar is the category's colour, over or not (owner, 28 Nov 2026, S3c): "over" is in the words.
+        One style a line (owner, 27 Nov 2026): the figure and its "left" read as the name does, and the share as "Spent"
+        does. The bar is the category's colour, over or not (owner, 28 Nov 2026, S3c): over is the "−" figure.
         No colour square: the gauge has no slices for it to name.
       */}
       <span className="flex w-full items-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
+        <span className="min-w-0 flex-1 truncate text-subheadline font-medium">{name}</span>
         {capped ? (
-          <span className="tabular shrink-0 text-sm font-medium">
-            {formatMinor(Math.abs(capMinor - amountMinor), currency)} {over ? 'over' : 'left'}
+          // Over reads as the Budget page reads it (owner, 28 Nov 2026, 6.1b): a "−" figure, no word; the share says it is past.
+          <span className="tabular shrink-0 text-subheadline font-medium">
+            {over ? leftFigure(capMinor - amountMinor, (minor) => formatMinor(minor, currency)) : `${formatMinor(capMinor - amountMinor, currency)} left`}
           </span>
         ) : (
-          <span className="shrink-0 text-xs text-slate-500">{noCap}</span>
+          <span className="shrink-0 text-footnote text-slate-500">{noCap}</span>
         )}
         {chevron && <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-300" />}
       </span>
-      <span className={cx('tabular mt-1 flex items-baseline gap-2 text-xs text-slate-500', chevron ? 'mr-7' : 'mr-0')}>
+      <span className={cx('tabular mt-1 flex items-baseline gap-2 text-footnote text-slate-500', chevron ? 'mr-7' : 'mr-0')}>
         <span>Spent {formatMinor(amountMinor, currency)}</span>
         {capped && (
           <span className="ml-auto">

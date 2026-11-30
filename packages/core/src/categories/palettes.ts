@@ -44,6 +44,8 @@ export interface CategoryPalette {
   dark: readonly string[];
   /** The palette's colours for every other chart (owner, 28 Nov 2026): light, and lifted for a dark page as `dark` is. */
   chart: { light: ChartRoles; dark: ChartRoles };
+  /** Which of `light` are greys: grey reads as "the smaller ones", so a colour handed out by order skips them. */
+  greys: readonly string[];
 }
 
 /**
@@ -117,13 +119,22 @@ const liftRoles = (roles: ChartRoles, lift: (hex: string) => string): ChartRoles
   return { sources: sources.map(lift), ...(Object.fromEntries(Object.entries(one).map(([role, hex]) => [role, lift(hex)])) as Omit<ChartRoles, 'sources'>) };
 };
 
-const palette = (id: CategoryPaletteId, name: string, description: string, light: readonly string[], chart: ChartRoles, dark: (hex: string) => string = liftForDark): CategoryPalette => ({
+const palette = (
+  id: CategoryPaletteId,
+  name: string,
+  description: string,
+  light: readonly string[],
+  greys: readonly string[],
+  chart: ChartRoles,
+  dark: (hex: string) => string = liftForDark,
+): CategoryPalette => ({
   id,
   name,
   description,
   light,
   dark: light.map(dark),
   chart: { light: chart, dark: liftRoles(chart, dark) },
+  greys,
 });
 
 /** A palette's chart colours, written in one line apiece below. */
@@ -140,6 +151,7 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
     'iPhone colours',
     'clean, matches the phone',
     ['#ff3b30', '#ff9500', '#34c759', '#00c7be', '#32ade6', '#007aff', '#5856d6', '#af52de', '#ff5fa2', '#a2845e', '#8e8e93', '#ffcc00', '#30b0c7', '#ff6f61', '#a4d65e', '#b19cd9', '#5f6b7a'],
+    ['#8e8e93', '#5f6b7a'],
     // I1 · Apple blue (owner, 28 Nov 2026): blue the main colour, green the goals, indigo passive income.
     roles(
       ['#007aff', '#30b0c7', '#5856d6', '#af52de', '#32ade6'],
@@ -154,6 +166,7 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
     'Balanced',
     'classic chart colours, even',
     ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac', '#a0cbe8', '#ffbe7d', '#8cd17d', '#499894', '#86bcb6', '#d37295', '#79706e'],
+    ['#bab0ac', '#79706e'],
     // Mauve the main colour, orange the goals, blue passive income.
     roles(
       ['#4e79a7', '#76b7b2', '#b07aa1', '#a0cbe8', '#86bcb6'],
@@ -167,6 +180,7 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
     'Soft',
     "light, today's flow chart",
     ['#ff8a1a', '#ff6090', '#ff9ec8', '#5a5ae6', '#96c8f0', '#94a647', '#c98a5a', '#b07cf0', '#22c3c3', '#c04ac0', '#2b8ae6', '#7b61ff', '#3fa7d6', '#f6a83a', '#9aa0a6', '#e8590c', '#00a5a0'],
+    ['#9aa0a6'],
     // Pink the main colour, teal the goals, lavender passive income.
     roles(
       ['#5a5ae6', '#96c8f0', '#b07cf0', '#3fa7d6', '#2b8ae6'],
@@ -181,6 +195,7 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
     'calm, batik and earth',
     // Blue first (owner, 28 Nov 2026, B2+): navy, light sky, teal and pale slate lead; steel and slate gave way to the two light blues.
     ['#283f7a', '#7fb3d5', '#1f6f8b', '#9fb0c8', '#d9a441', '#2e8b72', '#c0623b', '#6b4c8a', '#5f7a3a', '#8b3a3a', '#c9a227', '#b5838d', '#9c6b3f', '#4a5d23', '#a0522d', '#7d5a50', '#7a7a7a'],
+    ['#7a7a7a'],
     // Navy the main colour, olive the goals, saffron passive income.
     roles(
       ['#283f7a', '#7fb3d5', '#556b8d', '#9fb0c8', '#3a7ca5'],
@@ -236,6 +251,68 @@ export const chartRoles = (look: PaletteLook): ChartRoles => {
   const chosen = categoryPalette(look.palette).chart;
   return look.dark ? chosen.dark : chosen.light;
 };
+
+/**
+ * Where in a palette's seventeen the colours of a shared event's own categories come from (owner, 28 Nov 2026, Ac2 with
+ * 1b and 2b): the palette's first ten colours that are not grey, in reverse — the same family as the month's own
+ * categories, starting from the other end — less the palette's trip colour (the whole event, on every other screen)
+ * and its bad colour (overspent), so neither means two things.
+ */
+function eventColourPlaces(id: CategoryPaletteId): number[] {
+  const chosen = categoryPalette(id);
+  const { trip, bad } = chosen.chart.light;
+  return chosen.light
+    .map((hex, at) => ({ hex, at }))
+    .filter(({ hex }) => !chosen.greys.includes(hex))
+    .slice(0, 10)
+    .reverse()
+    .filter(({ hex }) => hex !== trip && hex !== bad)
+    .map(({ at }) => at);
+}
+
+/**
+ * The colours a shared event's categories are drawn in, in their list order: `count` of them, starting again from the
+ * first once the palette's run out. The same rule colours anything else handed colours by order (Passive income's
+ * "Who pays it"). Light or dark as `look` is.
+ */
+export function eventColours(look: PaletteLook, count: number): string[] {
+  const places = eventColourPlaces(look.palette);
+  const colours = paletteColours(look);
+  return Array.from({ length: Math.max(0, count) }, (_, i) => colours[places[i % places.length]!]!);
+}
+
+/**
+ * The built-in income categories in the order they take the palette's money-in colours (owner, 29 Nov 2026, 1b): the
+ * usual biggest sources first, so the few a person has get the most different colours. Investment income is not here:
+ * it wears passive income's colour.
+ */
+export const INCOME_KEY_ORDER: readonly string[] = [
+  'income.salary',
+  'income.freelance',
+  'income.bonus',
+  'income.side_business',
+  'income.gifts',
+  'income.affiliate',
+  'income.cashback',
+  'income.realized_gains',
+  'income.other',
+  // Added 30 Nov 2026, after the rest, so no older income category changes colour.
+  'income.profit_payout',
+  'income.personal_sales',
+];
+
+/**
+ * An income category's colour (owner, 29 Nov 2026, 1b): each takes the palette's money-in colours (the money flow's
+ * sources) less passive income's, so none looks like Investment income. A built-in one by its place in
+ * `INCOME_KEY_ORDER`, one the owner made by a stable hash, starting again from the first once they run out.
+ */
+export function incomeColourFor(rootKey: string | null | undefined, rootId: string | null | undefined, look: PaletteLook = DEFAULT_PALETTE_LOOK): string {
+  const roles = chartRoles(look);
+  const colours = roles.sources.filter((hex) => hex !== roles.income);
+  const at = rootKey ? INCOME_KEY_ORDER.indexOf(rootKey) : -1;
+  const seed = rootKey ?? rootId ?? '';
+  return colours[(at >= 0 ? at : hash(seed)) % colours.length]!;
+}
 
 /** `a` mixed into `b`, `amount` (0 to 1) of the way: 0 is `b`, 1 is `a`. */
 export function mixColours(a: string, b: string, amount: number): string {

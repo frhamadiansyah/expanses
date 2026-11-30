@@ -86,6 +86,7 @@ import { useShareCategoryIds } from './queries';
 import { WaitingBox } from './WaitingBox';
 import { Sheet } from '../../app/Sheet';
 import { type ReportKind, SpendingReport } from './SpendingReport';
+import { PaidBackCard } from './PaidBackCard';
 import { SidewaysTable } from './SidewaysTable';
 import { DesktopCashflow, type DeskRowHelpers } from './DesktopCashflow';
 import { DESK_SORT, type Selection, type SelectionAction, selectionReducer, sortDesk, waitingOrder } from './cashflow-desk-model';
@@ -152,7 +153,7 @@ function monthOptions(current: string, thisMonth: string): ChipOption[] {
 /** One active filter, said in words, with ✕ to take it off. */
 function FilterChip({ label, clearLabel, onClear }: { label: ReactNode; clearLabel?: string; onClear: () => void }) {
   return (
-    <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-slate-900 py-1 pr-1 pl-3 text-sm text-white">
+    <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-slate-900 py-1 pr-1 pl-3 text-subheadline text-white">
       {label}
       <button type="button" aria-label={clearLabel ?? `Clear ${typeof label === 'string' ? label.toLowerCase() : 'filter'}`} onClick={onClear} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15">
         <X size={14} aria-hidden />
@@ -172,7 +173,7 @@ const SHOW_OPENING_KEY = 'transactions-show-opening';
 function WorkspaceGlyph({ letter, trip }: { letter: string; trip: boolean }) {
   return (
     <span className="relative flex h-full w-full items-center justify-center">
-      <span aria-hidden className="text-[18px] leading-none font-semibold uppercase">
+      <span aria-hidden className="text-body leading-none font-semibold uppercase">
         {letter}
       </span>
       {trip && <EventModeDot className="right-[-4px] bottom-[-4px]" />}
@@ -188,7 +189,10 @@ export function TransactionsPage() {
   // "Month starts on" (0118): the workspace's months, the calendar's until it is set. Today's month is the one holding today.
   const monthStart = useMonthStart();
   const thisMonth = periodMonthOf(isoDate(), monthStart);
-  const month = search.month ?? thisMonth;
+  const openBook = useOpenBook();
+  const workBook = openBook?.kind === 'work';
+  // A Work workspace has no month header: its Paid back card is over all months, so its list is every month too.
+  const month = search.month ?? (workBook ? 'all' : thisMonth);
   const accountsQuery = useAccounts();
   const accounts = accountsQuery.data ?? [];
   // Category pickers and filters on this page read the open book; money accounts are every book's.
@@ -289,7 +293,6 @@ export function TransactionsPage() {
   const [choosingWorkspace, setChoosingWorkspace] = useState(false);
   // Event mode on (2E): a small purple round on the workspace button's corner, and nothing else on the page.
   const eventMode = useShownEventMode();
-  const openBook = useOpenBook();
   /** The row whose "this is another workspace's" line is showing, because somebody tried to edit it. */
   const [elsewhereId, setElsewhereId] = useState<string | null>(null);
   // By day, as a diary, or by category, as a bill of what the month went on.
@@ -563,11 +566,13 @@ export function TransactionsPage() {
    * account — its own history, archived or not, a loan's or a person's — lists every row, as its statement does.
    */
   const inCashflow = !search.account;
-  const listed = { ...filters, month, monthStart, showOpening };
+  // A Business or Work workspace lists what it paid back too (owner, 30 Nov 2026): a grey transfer, in no total.
+  const reimbursements = openBook?.kind === 'business' || openBook?.kind === 'work';
+  const listed = { ...filters, month, monthStart, showOpening, reimbursements };
   // A wide screen reads oldest at the top, the row typed last at the bottom (`sortDesk`); a phone newest first.
   const shown = (desk ? sortDesk : sortRows)(filterRows(rows, listed, accounts, inCashflow), sort);
   // Nothing Cashflow could list in the period at all — only transfers, say — reads as an empty period, not as a filter.
-  const listable = inCashflow ? rows.filter(countsInOrOut) : rows;
+  const listable = inCashflow ? rows.filter((row) => countsInOrOut(row) || (reimbursements && !!row.reimbursement)) : rows;
   const sum = totals(shown);
   const outNote = notMonthlyOut ? notMonthlyNote(notMonthlyOutCount(shown)) : null;
   /*
@@ -1088,7 +1093,7 @@ export function TransactionsPage() {
             close();
           });
         }}
-        className={cx('rounded-lg px-2 py-1 text-xs font-medium', armed === id ? 'bg-red-700 text-white' : 'text-red-700 hover:bg-red-50')}
+        className={cx('rounded-lg px-2 py-1 text-footnote font-medium', armed === id ? 'bg-red-700 text-white' : 'text-red-700 hover:bg-red-50')}
       >
         {armed === id ? armedLabel : label}
       </button>
@@ -1097,7 +1102,7 @@ export function TransactionsPage() {
 
   function editHint(children: ReactNode, actions: ReactNode) {
     return (
-      <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-0.5 text-xs text-slate-500">
+      <p className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-0.5 text-footnote text-slate-500">
         <span>{children}</span>
         <span className="flex flex-wrap items-center gap-1">{actions}</span>
       </p>
@@ -1135,7 +1140,7 @@ export function TransactionsPage() {
               Not recorded yet · fill what is missing, then <b className="text-slate-700">Record</b> · <kbd>Enter</kbd> records when complete · <kbd>Esc</kbd> closes
             </>,
             <>
-              <button type="button" disabled={busy === row.id} onClick={() => void saveDraft(row.id, values, false)} className="rounded-lg px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">
+              <button type="button" disabled={busy === row.id} onClick={() => void saveDraft(row.id, values, false)} className="rounded-lg px-2 py-1 text-footnote font-medium text-slate-700 hover:bg-slate-100">
                 Save for later
               </button>
               {twoTap(row.id, 'Discard this row', 'Click again to discard', () => dismissDraft(database, ws, row.id))}
@@ -1159,14 +1164,14 @@ export function TransactionsPage() {
         <CategoryIcon categoryId={row.categoryId} accounts={accounts} />
         <div className="min-w-0 flex-1">
           {/* The first line is the category, as on every other row; without one it says so. */}
-          <div className="truncate text-sm font-medium">{row.categoryName || 'Uncategorised'}</div>
-          <div className="truncate text-xs text-slate-500">
+          <div className="truncate text-subheadline font-medium">{row.categoryName || 'Uncategorised'}</div>
+          <div className="truncate text-footnote text-slate-500">
             {/* The row already shows what it is missing: "Uncategorised", "—" for the amount, no description,
                 no date in its own group. Only the account it was paid with has nowhere else to show. */}
             <DraftSubtitle row={row} />
           </div>
         </div>
-        <div className={cx('tabular text-sm font-semibold whitespace-nowrap', row.type === 'income' ? 'text-emerald-700' : 'text-red-700')}>
+        <div className={cx('tabular text-subheadline font-semibold whitespace-nowrap', row.type === 'income' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}>
           {row.amountMinor > 0 ? formatMinor(row.amountMinor, row.currency) : '—'}
         </div>
       </li>
@@ -1182,7 +1187,7 @@ export function TransactionsPage() {
           close();
           setConverting(tx.id);
         }}
-        className="rounded-lg px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">
+        className="rounded-lg px-2 py-1 text-footnote font-medium text-slate-700 hover:bg-slate-100">
         This was a purchase
       </button>
     );
@@ -1190,7 +1195,7 @@ export function TransactionsPage() {
     const mayDuplicate = duplicable(tx) && !tradeByTransaction.has(tx.id) && !readOnly && filingKnown && !elsewhereOf(tx.id);
     const toDuplicate = () => void navigate({ to: '/transactions/$transactionId/duplicate', params: { transactionId: tx.id } });
     const duplicateButton = mayDuplicate && (
-      <button type="button" onClick={toDuplicate} className="rounded-lg px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">
+      <button type="button" onClick={toDuplicate} className="rounded-lg px-2 py-1 text-footnote font-medium text-slate-700 hover:bg-slate-100">
         Duplicate
       </button>
     );
@@ -1231,7 +1236,7 @@ export function TransactionsPage() {
                   setEditing(null);
                   setEditingId(tx.id);
                 }}
-                className="rounded-lg px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                className="rounded-lg px-2 py-1 text-footnote font-medium text-slate-700 hover:bg-slate-100">
                 Open in form
               </button>
               {purchaseButton}
@@ -1389,7 +1394,7 @@ export function TransactionsPage() {
     recordTyped,
     keepTyped,
     keepPasted,
-    guessCategory: (description) => guessCategoryFromHistory(database, ws, description),
+    guessCategory: (description, accountId) => guessCategoryFromHistory(database, ws, description, 'expense', accountId),
     saveRecorded,
     saveDraft,
     unrecord,
@@ -1430,7 +1435,7 @@ export function TransactionsPage() {
           className={cx(
             // A phone draws this as the grouping switcher's twin — the same 28px segment in the same 32px track,
             // with the same 15px glyph. A wide screen has room for each segment's label, so the box widens for it.
-            'inline-flex h-7 w-8 items-center justify-center gap-1.5 rounded-md text-sm font-medium sm:w-auto sm:px-3',
+            'inline-flex h-7 w-8 items-center justify-center gap-1.5 rounded-md text-subheadline font-medium sm:w-auto sm:px-3',
             view === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900',
           )}
         >
@@ -1448,14 +1453,14 @@ export function TransactionsPage() {
         <CategoryIcon categoryId={null} accounts={accounts} transfer />
         <div className="min-w-0 flex-1">
           {/* Named by its accounts ("Cash withdrawal"), the note moves to the grey line, where one repeating the title is not (`transferNote`). */}
-          <div className="truncate text-sm font-medium">{row.transferName ?? (row.description ? `Transfer · ${row.description}` : 'Transfer')}</div>
+          <div className="truncate text-subheadline font-medium">{row.transferName ?? (row.description ? `Transfer · ${row.description}` : 'Transfer')}</div>
           {(withDate || row.accountLabel || (row.transferName && transferNote(row))) && (
-            <div className="truncate text-xs text-slate-500">
+            <div className="truncate text-footnote text-slate-500">
               {[withDate ? row.date : '', row.transferName ? transferNote(row) : '', row.accountLabel].filter(Boolean).join(' · ')}
             </div>
           )}
         </div>
-        <div className="tabular text-sm font-semibold whitespace-nowrap text-slate-500">{formatMinor(row.amountMinor, row.currency)}</div>
+        <div className="tabular text-subheadline font-semibold whitespace-nowrap text-slate-500">{formatMinor(row.amountMinor, row.currency)}</div>
       </li>
     );
   }
@@ -1485,7 +1490,7 @@ export function TransactionsPage() {
         subtitle={
           <>
             {row.description}{' '}
-            <span data-testid="instalment-pill" className="tabular rounded-full bg-[var(--ph-fill)] px-[6px] text-[12px] text-[var(--ph-ink-2)]">
+            <span data-testid="instalment-pill" className="tabular rounded-full bg-[var(--ph-fill)] px-[6px] text-footnote text-[var(--ph-ink-2)]">
               {plan.number} of {plan.of}
             </span>
             {row.accountLabel ? ` · ${row.accountLabel}` : ''}
@@ -1760,7 +1765,7 @@ export function TransactionsPage() {
         }
       />
       {tipOn && phone && (
-        <div data-testid="sideways-tip" className="-mt-2 flex items-center justify-between gap-2 px-0.5 text-sm text-slate-500">
+        <div data-testid="sideways-tip" className="-mt-2 flex items-center justify-between gap-2 px-0.5 text-subheadline text-slate-500">
           Turn sideways for the table
           <button type="button" aria-label="Dismiss" onClick={dismissTip} className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             <X size={14} aria-hidden />
@@ -1799,7 +1804,7 @@ export function TransactionsPage() {
               placeholder="Search description, category, card digits or amount"
               aria-label="Search transactions"
               autoComplete="off"
-              className="h-9 w-full rounded-lg border border-slate-300 bg-white pr-2.5 pl-8 text-base md:text-sm focus:border-slate-900 focus:outline-none"
+              className="h-9 w-full rounded-lg border border-slate-300 bg-white pr-2.5 pl-8 text-body md:text-sm focus:border-slate-900 focus:outline-none"
             />
           </label>
           )}
@@ -1812,7 +1817,7 @@ export function TransactionsPage() {
                 title={filters.onlyDrafts ? 'Show everything again' : 'Show only rows not recorded yet'}
                 onClick={() => setFilter('onlyDrafts', !filters.onlyDrafts)}
                 className={cx(
-                  'inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold ring-1',
+                  'inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-subheadline font-semibold ring-1',
                   filters.onlyDrafts ? 'bg-amber-700 text-white ring-amber-700' : 'bg-amber-50 text-amber-800 ring-amber-300 hover:bg-amber-100',
                 )}
               >
@@ -1821,7 +1826,7 @@ export function TransactionsPage() {
               </button>
             )}
             {scope && (
-              <span className="inline-flex h-9 items-center gap-1 rounded-lg bg-slate-900 pr-1 pl-2.5 text-sm text-slate-300">
+              <span className="inline-flex h-9 items-center gap-1 rounded-lg bg-slate-900 pr-1 pl-2.5 text-subheadline text-slate-300">
                 Only <b className="font-semibold text-white">{scope.subtype === 'category' ? categoryPath(accounts, scope.id) : scope.name}</b>
                 <button type="button" aria-label="Show every account" onClick={() => setSearch({ account: undefined })} className="rounded p-1 hover:bg-slate-700">
                   <X size={14} aria-hidden />
@@ -1857,19 +1862,19 @@ export function TransactionsPage() {
               onPick={(value) => setFilter('type', value as ListFilters['type'])}
               shown={filters.type !== 'all' && <b className="font-semibold text-white">{TYPES.find((t) => t.value === filters.type)?.label}</b>}
             />
-            <label className="inline-flex items-center gap-1.5 px-1 text-sm text-slate-700">
+            <label className="inline-flex items-center gap-1.5 px-1 text-subheadline text-slate-700">
               <input type="checkbox" checked={filters.showDeleted} onChange={(event) => setFilter('showDeleted', event.target.checked)} />
               Show deleted
             </label>
             {narrowed && (
-              <button type="button" onClick={clearAll} className="px-1.5 py-1 text-xs text-slate-500 underline underline-offset-2 hover:text-slate-900">
+              <button type="button" onClick={clearAll} className="px-1.5 py-1 text-footnote text-slate-500 underline underline-offset-2 hover:text-slate-900">
                 Clear
               </button>
             )}
           </div>
         </div>
 {!chartShown && (
-        <p className="px-0.5 text-xs text-slate-500" aria-live="polite">
+        <p className="px-0.5 text-footnote text-slate-500" aria-live="polite">
           <b className="font-semibold text-slate-900">{sum.count}</b> transaction{sum.count === 1 ? '' : 's'}
           {sum.spentMinor > 0 && (
             <>
@@ -1890,8 +1895,10 @@ export function TransactionsPage() {
 
       {/* A trip running now or starting within a week: an entry to its page, not part of the ring or the history. */}
       {chartShown && !search.account && <TravelRows today={today} />}
+      {/* A Work workspace has no chart and no tabs (owner, 30 Nov 2026, 3h): what is still owed, then the list. */}
+      {chartShown && workBook && <PaidBackCard />}
       {/* The chart leads the list, over whatever period is chosen. */}
-      {chartShown && (
+      {chartShown && !workBook && (
         <SpendingReport
           month={month}
           kind={kind}
@@ -1936,7 +1943,15 @@ export function TransactionsPage() {
         <>
           {list.isSuccess && shown.length === 0 &&
             (listable.length === 0 ? (
-              <Empty>No transactions in this period.</Empty>
+              <Empty
+                action={
+                  readOnly
+                    ? undefined
+                    : { label: 'Add a transaction', run: () => (phone || eventMode?.shared ? void navigate({ to: '/transactions/new' }) : setAdding(true)) }
+                }
+              >
+                No transactions in this period.
+              </Empty>
             ) : (
               <Empty>
                 Nothing matches{filters.q && ` “${filters.q}”`}.{' '}
@@ -1949,7 +1964,7 @@ export function TransactionsPage() {
           {shown.length > 0 && (
             <div className="flex items-center justify-end gap-2">
               {/* Names the list under the chart, bold and in its own words, level with the boxes beside it (owner 2026-11-15). */}
-              <h2 className="mr-auto text-[20px] leading-[25px] font-bold tracking-[-0.01em] text-[var(--ph-ink)] md:text-[18px] md:leading-[23px]">Transactions</h2>
+              <h2 className="mr-auto text-title font-bold text-[var(--ph-ink)] md:text-[18px] md:leading-[23px]">Transactions</h2>
               {/* Grouping is the view switcher's twin: the same 28px segment, the same 32px track, the same glyph. */}
               <div role="group" aria-label="Group by" className="inline-flex gap-0.5 rounded-lg bg-slate-200 p-0.5">
                 {(
@@ -2019,14 +2034,14 @@ export function TransactionsPage() {
           )}
           {/* Said once over the list, small and grey: the month's figures leave these out, the year's count them. */}
           {shown.length > 0 && outNote && (
-            <p data-testid="not-monthly-note" className="-mt-2 px-0.5 text-right text-[12px] leading-4 text-[var(--ph-ink-3)]">
+            <p data-testid="not-monthly-note" className="-mt-2 px-0.5 text-right text-footnote leading-4 text-[var(--ph-ink-3)]">
               {outNote}
             </p>
           )}
 
           {sort.key === 'amount' && grouping === 'date' && shown.length > 0 ? (
             <>
-              <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 py-0.5 pr-1 pl-3 text-xs text-slate-700">
+              <div className="inline-flex items-center gap-2 rounded-full bg-slate-100 py-0.5 pr-1 pl-3 text-footnote text-slate-700">
                 Sorted by amount, {sort.dir === 'asc' ? 'smallest' : 'largest'} first
                 <button type="button" onClick={() => setSort({ key: 'date', dir: 'desc' })} className="rounded-full bg-white px-2 py-0.5 ring-1 ring-slate-300 hover:bg-slate-900 hover:text-white">
                   Back to dates
@@ -2058,16 +2073,16 @@ export function TransactionsPage() {
                       >
                         <CategoryIcon categoryId={group.id} accounts={accounts} transfer={group.id === null} />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{group.name}</span>
-                          <span className="block text-xs text-slate-500">
+                          <span className="block truncate text-subheadline font-medium">{group.name}</span>
+                          <span className="block text-footnote text-slate-500">
                             {group.rows.length} transaction{group.rows.length === 1 ? '' : 's'}
                           </span>
                         </span>
                         <span className="text-right">
                           {/* Less than nothing is money back on the whole: green, as money in. */}
-                          <Money minor={group.totalMinor} currency={listCurrency} className={cx('block text-sm font-semibold', group.totalMinor < 0 && 'text-emerald-700')} />
+                          <Money minor={group.totalMinor} currency={listCurrency} className={cx('block text-subheadline font-semibold', group.totalMinor < 0 && 'text-[var(--ph-up-tone)]')} />
                           {whole > 0 && group.totalMinor !== 0 && (
-                            <span className="block text-xs text-slate-500">{Math.round((group.totalMinor / whole) * 100)}%</span>
+                            <span className="block text-footnote text-slate-500">{Math.round((group.totalMinor / whole) * 100)}%</span>
                           )}
                         </span>
                         <ChevronDown size={16} aria-hidden className={cx('shrink-0 text-slate-400 transition-transform', open && 'rotate-180')} />

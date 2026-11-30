@@ -105,11 +105,11 @@ export function Keypad({
       >
         <div className="flex items-center justify-between px-1">
           {label ? (
-            <span data-testid="keypad-label" className="text-[13px] font-semibold text-[var(--ph-tint)]">
+            <span data-testid="keypad-label" className="text-footnote font-semibold text-[var(--ph-tint)]">
               {label}
             </span>
           ) : (
-            <span className="text-[12px] text-[var(--ph-ink-3)]">{currency}</span>
+            <span className="text-footnote text-[var(--ph-ink-3)]">{currency}</span>
           )}
           <button
             type="button"
@@ -132,7 +132,7 @@ export function Keypad({
               className={cx(
                 'ph-focus-inset flex h-12 items-center justify-center rounded-[10px] text-[20px] font-medium',
                 key === 'DONE'
-                  ? 'row-span-2 h-auto bg-[var(--ph-ink)] text-[15px] font-bold text-[var(--ph-surface)]'
+                  ? 'row-span-2 h-auto bg-[var(--ph-ink)] text-subheadline font-bold text-[var(--ph-surface)]'
                   : OPERATORS.has(key)
                     ? 'bg-[var(--ph-fill)] text-[var(--ph-ink-2)] active:bg-[var(--ph-track)]'
                     : 'bg-[var(--ph-fill)] text-[var(--ph-ink)] active:bg-[var(--ph-track)]',

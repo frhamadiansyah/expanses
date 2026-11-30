@@ -1,7 +1,7 @@
 import { formatMinor, groupTypedAmount, parseGroupedMajor } from '@expanses/core';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { type GroupChild, DestructiveRow, InsetGroup, InsetRow, TextRow } from '../../ui/native';
 import { CalculatorButton } from '../calculators/emergency-fields';
 import { CurrencySheet } from '../transactions/CurrencySheet';
@@ -107,11 +107,13 @@ export function PaymentSheet({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
+  const dirty = useChanged([draft]);
   const patch = (part: Partial<StageDraft>) => setDraft((was) => ({ ...was, ...part }));
   return (
     <Sheet
       title={isNew ? 'Add a payment' : 'Payment'}
       onClose={onClose}
+      dirty={dirty}
       grouped
       confirm={{
         label: 'Save payment',

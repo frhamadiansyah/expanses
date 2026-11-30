@@ -19,7 +19,7 @@ const accounts = [
   account('groceries', 'expense', 'category', { name: 'Groceries' }),
   account('internet', 'expense', 'category', { name: 'Internet' }),
   account('hotel', 'expense', 'category', { name: 'Hotel' }),
-  account('salary', 'income', 'category', { name: 'Salary, wage, or pay', systemKey: 'income.salary' }),
+  account('salary', 'income', 'category', { name: 'Salary & wages', systemKey: 'income.salary' }),
   account('bonus', 'income', 'category', { name: 'Thirteenth month', parentId: 'salary' }),
   account('freelance', 'income', 'category', { name: 'Freelance & consulting', systemKey: 'income.freelance' }),
   account('fixed', 'equity', 'equity', { name: 'Balance correction', systemKey: 'balance_correction' }),

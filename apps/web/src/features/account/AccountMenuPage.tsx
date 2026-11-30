@@ -59,7 +59,7 @@ function WorkspaceLine({
         <span className="flex w-7 shrink-0 justify-center">
           <WorkspaceDot book={book} size={28} />
         </span>
-        <span className="block min-w-0 flex-1 truncate text-[17px] leading-[22px] font-medium text-[var(--ph-ink)] md:text-[15px] md:leading-[20px]">{book.name}</span>
+        <span className="block min-w-0 flex-1 truncate text-body leading-[22px] font-medium text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">{book.name}</span>
         {current && <Check size={18} aria-label="Open" className="shrink-0 text-[var(--ph-tint)]" />}
       </button>
       <Link
@@ -70,7 +70,7 @@ function WorkspaceLine({
         className="ph-focus-inset flex shrink-0 items-center justify-end"
         style={{ minWidth: TAP, paddingRight: ROW_PAD_X }}
       >
-        <span aria-hidden className="shrink-0 text-[17px] leading-none text-[var(--ph-chevron)]">
+        <span aria-hidden className="shrink-0 text-body leading-none text-[var(--ph-chevron)]">
           {'›'}
         </span>
       </Link>
@@ -128,7 +128,7 @@ function PhoneAccountPage() {
     if (to === '/review' && pending > 0) return `${pending} waiting`;
     if (to === '/net-worth/plan') {
       const late = lateNote(lateDebts);
-      return late ? <span className="text-[var(--ph-alarm)]">{late}</span> : undefined;
+      return late ? <span className="text-[var(--ph-alarm-tone)]">{late}</span> : undefined;
     }
     if (to === '/settings/default') {
       if (!storedDefault.isSuccess || !payable.ready) return undefined;
@@ -147,7 +147,7 @@ function PhoneAccountPage() {
           <UserRound size={42} strokeWidth={1.7} />
         </span>
         {/* The phone's Account tab; on a wide screen the sidebar's Settings (and the Mac app's Settings… ⌘,) opens it. */}
-        <h1 className="mt-[10px] text-[24px] leading-[30px] font-semibold tracking-tight text-[var(--ph-ink)]">{phone ? 'Account' : 'Settings'}</h1>
+        <h1 className="mt-[10px] text-title text-[var(--ph-ink)]">{phone ? 'Account' : 'Settings'}</h1>
       </div>
 
       <ErrorBox error={error} />

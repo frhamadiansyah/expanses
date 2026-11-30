@@ -26,7 +26,7 @@ import { tradeRatesForSave } from './trade-money';
  */
 
 /** A row's text, as the kit's form rows draw it: 17 px on a phone (never under 16, or iOS zooms a field), 15 px on md. */
-const ROW_TEXT = 'text-[17px] leading-[22px] md:text-[15px] md:leading-[20px]';
+const ROW_TEXT = 'text-body leading-[22px] md:text-subheadline md:leading-[20px]';
 
 /** A gain with its sign, as the page writes one: +Rp 11.840, −Rp 110.000. */
 export const signedMinor = (minor: number, currency: string) => `${minor < 0 ? '−' : '+'}${formatMinor(Math.abs(minor), currency)}`;
@@ -62,7 +62,7 @@ export function InfoButton({ label, open, onToggle }: { label: string; open: boo
   );
 }
 
-export const Explained =({ children }: { children: ReactNode }) => <p className="px-[13px] pb-[8px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">{children}</p>;
+export const Explained =({ children }: { children: ReactNode }) => <p className="px-[13px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{children}</p>;
 
 /**
  * A row typed into: the label (with an ⓘ when it has one) at the left, the figure at the right, and — on a sell — an
@@ -105,7 +105,7 @@ export function TypedRow({
             aria-pressed={pill.on}
             onClick={pill.run}
             className={cx(
-              'ph-focus shrink-0 rounded-full px-[10px] py-[3px] text-[13px] leading-[18px] font-semibold',
+              'ph-focus shrink-0 rounded-full px-[10px] py-[3px] text-footnote leading-[18px] font-semibold',
               pill.on ? 'bg-[var(--ph-tint)] text-[var(--ph-surface)]' : 'bg-[var(--ph-fill)] text-[var(--ph-tint)]',
             )}
           >

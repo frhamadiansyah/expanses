@@ -142,9 +142,9 @@ export function KeyboardStrip({
             onClick={cell.onPick}
             className={`ph-focus-inset flex min-h-[48px] flex-col items-center justify-center px-2 py-1 text-center active:bg-[var(--ph-fill)] ${scroll ? 'min-w-[56px] shrink-0' : 'min-w-0 flex-1'}`}
           >
-            {cell.caption && <span className="w-full truncate text-[11px] leading-[14px] text-[var(--ph-ink-3)]">{cell.caption}</span>}
-            <span className={`w-full truncate text-[15px] leading-5 text-[var(--ph-ink)]${cell.caption ? ' tabular font-semibold' : ''}`}>{cell.title}</span>
-            {cell.detail && <span className="w-full truncate text-[11px] leading-[14px] text-[var(--ph-ink-3)]">{cell.detail}</span>}
+            {cell.caption && <span className="w-full truncate text-smallest leading-[14px] text-[var(--ph-ink-3)]">{cell.caption}</span>}
+            <span className={`w-full truncate text-subheadline leading-5 text-[var(--ph-ink)]${cell.caption ? ' tabular font-semibold' : ''}`}>{cell.title}</span>
+            {cell.detail && <span className="w-full truncate text-smallest leading-[14px] text-[var(--ph-ink-3)]">{cell.detail}</span>}
           </button>
         </Fragment>
       ))}
@@ -181,10 +181,10 @@ export function KeyboardStrip({
             >
               {item.mark && <span className="shrink-0 text-[var(--ph-ink-3)]">{item.mark}</span>}
               <span className="min-w-0 flex-1 leading-[1.25]">
-                <span className="block truncate text-[13.5px] font-medium text-[var(--ph-ink)]">{item.title}</span>
-                <span className="block truncate text-[11.5px] text-[var(--ph-ink-3)]">{item.detail}</span>
+                <span className="block truncate text-footnote font-medium text-[var(--ph-ink)]">{item.title}</span>
+                <span className="block truncate text-smallest text-[var(--ph-ink-3)]">{item.detail}</span>
               </span>
-              <span className="tabular shrink-0 text-[14px] font-semibold text-[var(--ph-ink)]">{item.figure}</span>
+              <span className="tabular shrink-0 text-subheadline font-semibold text-[var(--ph-ink)]">{item.figure}</span>
             </button>
           ))}
         </div>

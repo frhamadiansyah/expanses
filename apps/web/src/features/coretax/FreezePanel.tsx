@@ -79,15 +79,15 @@ export function FreezePanel({
     <Panel header={`Freezing ${taxYear}`} pad={false}>
       {status === 'draft' && (
         <>
-          <p className="mb-[10px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+          <p className="mb-[10px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
             While this is a draft it follows the ledger, so it changes whenever something dated in {taxYear} is recorded. Freeze it when the figures are the ones meant for filing: the
             rows are copied, and anything changed afterwards shows up here instead of moving quietly.
           </p>
-          <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">
+          <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">
             Before freezing, make sure every holding has a price for 31 December {taxYear}, and that anything held in another currency has its KMK rate.
           </p>
           {warning && (
-            <p data-testid="freeze-joint-warning" className="mb-[10px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-warn)]">
+            <p data-testid="freeze-joint-warning" className="mb-[10px] px-[4px] text-footnote leading-[17px] text-[var(--ph-warn)]">
               {warning}
             </p>
           )}
@@ -99,11 +99,11 @@ export function FreezePanel({
 
       {status === 'frozen' && (
         <>
-          <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">
+          <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
             Frozen. The rows below are the copy; the ledger can move without touching them.
           </p>
           {differenceRows.length === 0 && (
-            <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Nothing has changed in the ledger since it was frozen.</p>
+            <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">Nothing has changed in the ledger since it was frozen.</p>
           )}
           {differenceRows.length > 0 && (
             <InsetGroup header="The ledger has moved since">
@@ -132,12 +132,12 @@ export function FreezePanel({
           <InsetGroup>
             <InsetRow title="Mark as filed" action disabled={busy} onClick={() => void run(() => markFiled(database, ws, taxYear, filedOn))} />
           </InsetGroup>
-          <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-3)]">Marking it filed makes it read-only, and next year carries over from it.</p>
+          <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">Marking it filed makes it read-only, and next year carries over from it.</p>
         </>
       )}
 
       {status === 'filed' && (
-        <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-ink-2)]">Filed, and read-only. Next year's report carries over from these rows.</p>
+        <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">Filed, and read-only. Next year's report carries over from these rows.</p>
       )}
 
       {rows.length > 0 && (
@@ -177,12 +177,12 @@ export function FreezePanel({
       )}
 
       {!npwp && rows.length > 0 && (
-        <p className="mb-[18px] px-[4px] text-[13px] leading-[17px] text-[var(--ph-alarm)]">
+        <p className="mb-[18px] px-[4px] text-footnote leading-[17px] text-[var(--ph-alarm)]">
           The converter sheet starts with the NPWP, so add it to the report before building a file.
         </p>
       )}
       {rows.length > 0 && (
-        <p className="px-[4px] text-[12.5px] leading-[16px] text-[var(--ph-ink-3)]">CSV columns: {csvColumns(hartaSections[0] ?? 'kas').join(', ')}</p>
+        <p className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">CSV columns: {csvColumns(hartaSections[0] ?? 'kas').join(', ')}</p>
       )}
 
       <ErrorBox error={error} />

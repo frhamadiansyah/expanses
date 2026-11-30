@@ -186,7 +186,7 @@ export function DebtForm({
                     key={name}
                     type="button"
                     onClick={() => nameTyped(name)}
-                    className="ph-focus rounded-full bg-[var(--ph-fill)] px-[10px] py-[4px] text-[13px] leading-[18px] text-[var(--ph-ink)]"
+                    className="ph-focus rounded-full bg-[var(--ph-fill)] px-[10px] py-[4px] text-footnote leading-[18px] text-[var(--ph-ink)]"
                   >
                     {name}
                   </button>
@@ -252,7 +252,7 @@ export function DebtForm({
                         key={loan.accountId}
                         type="button"
                         onClick={() => set({ reason: loan.reason, existingAccountId: loan.accountId })}
-                        className="ph-focus rounded-full bg-[var(--ph-fill)] px-[10px] py-[4px] text-[13px] leading-[18px] text-[var(--ph-ink)]"
+                        className="ph-focus rounded-full bg-[var(--ph-fill)] px-[10px] py-[4px] text-footnote leading-[18px] text-[var(--ph-ink)]"
                       >
                         {loan.label}
                       </button>
@@ -312,7 +312,7 @@ export function DebtForm({
         type="button"
         aria-expanded={detailsOpen}
         onClick={() => setDetailsOpen((open) => !open)}
-        className="ph-focus mb-[18px] flex min-h-11 w-full items-center justify-center rounded-full text-[15px] font-medium text-[var(--ph-ink-2)]"
+        className="ph-focus mb-[18px] flex min-h-11 w-full items-center justify-center rounded-full text-subheadline font-medium text-[var(--ph-ink-2)]"
       >
         {detailsToggleLabel(detailsOpen)}
       </button>

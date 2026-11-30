@@ -41,7 +41,7 @@ async function markFoodLifestyle(page: Page) {
 }
 
 function emergencyCard(page: Page) {
-  return page.locator('section', { has: page.getByRole('heading', { name: 'Emergency fund', exact: true }) }).last();
+  return page.locator('section', { has: page.getByRole('heading', { name: 'Liquidity ratio', exact: true }) }).last();
 }
 
 /** Adds a goal from a template and leaves the browser on the goal's own page, where its working is read. */
@@ -96,7 +96,9 @@ test('row 7 — a weekly line overridden for one month keeps its unit, and next 
   await sheet.getByLabel('Just this month').uncheck();
   await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('500.000');
   await expect(sheet.getByLabel('Every')).toHaveValue('weekly');
+  // Closed with the switch turned off and not saved: the sheet asks, and Discard changes leaves the month's figure.
   await sheet.getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('discard-changes').click();
 
   // Next month on Spending (the Plan tab has no month): the week again, not this month's own figure.
   await page.getByRole('button', { name: 'Next month' }).click();
