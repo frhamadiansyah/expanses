@@ -246,3 +246,16 @@ Owner: bank SMS only says "GRAB* <code>"; Grab Car is paid with CC 1002, Grab Fo
 - Same-account step: among matches (same key, same kind, same skips as today) whose money line is on `accountId`, the newest wins outright (no 3-agree rule for this step). No same-account match → the existing rule unchanged.
 - [ ] Tests (db): history Grab→Transport on card A (older) and Grab→Food & beverage on card B (newer): capture on card A → Transport; on card B → Food & beverage; on card C (no Grab) → Food & beverage (newest overall, existing rule); Add-form guess with Paid with A → Transport. Existing entry/capture tests stay green.
 - [ ] Commit `A remembered category looks at the card first: the same note on the same card decides`.
+
+### Task 14: New Personal income names (owner "build", 2026-11-30; runs before Task 10)
+
+**Spec:** `docs/mockups/2026-11-30-income-names.html` on `feat/budget-mockups` (all picked: 5c, 3a, 4b with Gifts & grants). Personal and Family (non-business) books only; the Business/Work income lists are untouched.
+
+Final list, in this order: Salary & wages · Bonus & benefits · Investment income · Realized gains · Cashback & rewards · Gifts & grants · Freelance & consulting · Affiliate commission · Business earnings · Profit payout · Personal sales · Other income.
+
+- Renames (keys unchanged, transactions stay): `income.salary` "Salary, wage, or pay" → **"Salary & wages"**; `income.gifts` "Gifts, awards, or grants" → **"Gifts & grants"**; `income.side_business` "Side business & selling" → **"Business earnings"**. Follow the existing rename pattern exactly: `FORMER_DEFAULT_NAMES` in `packages/core/src/categories/defaults.ts` gains the old names, and a new migration **`0144_income_names.sql`** renames a row still holding a former default name (a row the owner renamed keeps its own), like 0132/0133/0134/0139.
+- New keyed defaults: `income.profit_payout` **"Profit payout"** (icon: shopping bag), `income.personal_sales` **"Personal sales"** (icon: tag). Added to existing books exactly the way d60fb905 added Freelance & consulting / Affiliate commission (`packages/db/src/repos/categories.ts`: own open books holding an open top-level Salary get them once under the book-derived id; same-name top-level income category gets keyed instead; placed after Business earnings, Other income stays last). Visuals/icon sections/palettes like d60fb905.
+- Task 11 income types: `income.profit_payout` → **Earned**; `income.personal_sales` → **Other**.
+- Grep the repo for the three old names (tests, e2e, tax report mapping, Mac code, seeds) and update.
+- Tests: core defaults order; db: rename migration (untouched row renamed, owner-renamed row kept), new defaults added once on open, no duplicate on a second open, same-name keyed, shared-book sync like `test/sync/income-categories.test.ts`; money-flow type test for the two new keys.
+- Commit `Income names: Salary & wages, Gifts & grants, Business earnings, plus Profit payout and Personal sales`.
