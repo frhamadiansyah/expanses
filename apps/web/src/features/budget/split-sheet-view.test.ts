@@ -1,65 +1,54 @@
+import { essentialSplit } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
 import { splitSheetView } from './split-sheet-view';
 
-describe('the Essential and lifestyle sheet', () => {
-  // Invented: groceries Rp 320.000 (essential) and a restaurant Rp 200.000 (lifestyle) on a card, then Rp 75.000 promo
-  // cashback onto it. The budget sheet counts the cashback in what was spent and with Debts & savings.
-  const withCashback = { spendingActualMinor: 445_000, essentialActualMinor: 320_000, lifestyleActualMinor: 200_000, debtsSavingsActualMinor: -75_000, cashbackActualMinor: -75_000 };
+/*
+ * The Mac Budget's Essential · Lifestyle · Debts & savings box reads the one split every other place reads (owner,
+ * 1 Dec 2026, D1): shares of the take-home, Debts & savings what was put away or paid on debts, Not spent yet the rest in
+ * grey. Invented figures: the mockup month.
+ */
+const needs = { rent: 'essential', cafe: 'lifestyle', loan: 'debts_savings' } as const;
+const month = (putAwayMinor: number, extra = 0) =>
+  essentialSplit({
+    incomeMinor: 15_000_000,
+    spending: [
+      { accountId: 'rent', amountBaseMinor: 1_750_000 + extra },
+      { accountId: 'cafe', amountBaseMinor: 280_000 },
+      { accountId: 'loan', amountBaseMinor: 500_000 },
+    ],
+    needs,
+    putAwayMinor,
+  });
 
-  it('shows shares of what was bought, the cashback on its own line and Spent after it', () => {
-    const view = splitSheetView(withCashback);
-    expect(view.boughtMinor).toBe(520_000);
+describe('the Mac split box', () => {
+  it('reads the shared split: 12 · 2 · 10 and 76% not spent yet', () => {
+    const view = splitSheetView(month(1_000_000), 0);
+    expect(view.incomeMinor).toBe(15_000_000);
     expect(view.rows.map((row) => [row.key, row.percent, row.amountMinor])).toEqual([
-      ['essential', '62%', 320_000],
-      ['lifestyle', '38%', 200_000],
-      ['debtsSavings', '0%', 0],
+      ['essential', '12%', 1_750_000],
+      ['lifestyle', '2%', 280_000],
+      ['debtsSavings', '10%', 1_500_000],
+      ['notSpent', '76%', 11_470_000],
     ]);
-    expect(view.cashbackMinor).toBe(-75_000);
-    expect(view.spentMinor).toBe(445_000);
-    expect(view.bar).toEqual({ essential: (320 / 520) * 100, lifestyle: (200 / 520) * 100, debtsSavings: 0 });
-  });
-
-  it('never makes Debts & savings negative from cashback, and the shares add up to 100', () => {
-    const view = splitSheetView({ ...withCashback, spendingActualMinor: 545_000, debtsSavingsActualMinor: 25_000, cashbackActualMinor: -75_000 });
-    // Rp 100.000 of insurance bought; Rp 620.000 in all.
-    expect(view.rows.find((row) => row.key === 'debtsSavings')!.amountMinor).toBe(100_000);
-    expect(view.rows.map((row) => row.percent)).toEqual(['52%', '32%', '16%']);
-    const sum = view.rows.reduce((total, row) => total + Number.parseInt(row.percent, 10), 0);
-    expect(sum).toBe(100);
-    for (const row of view.rows) expect(row.amountMinor).toBeGreaterThanOrEqual(0);
-  });
-
-  it('rounds to 100 even when each share alone would not', () => {
-    // A third each: 33 + 33 + 34.
-    const view = splitSheetView({ spendingActualMinor: 300, essentialActualMinor: 100, lifestyleActualMinor: 100, debtsSavingsActualMinor: 100, cashbackActualMinor: 0 });
-    expect(view.rows.reduce((total, row) => total + Number.parseInt(row.percent, 10), 0)).toBe(100);
-  });
-
-  it('with no cashback is the month as before: no cashback line, and Spent is what was bought', () => {
-    const view = splitSheetView({ spendingActualMinor: 3_000_000, essentialActualMinor: 2_000_000, lifestyleActualMinor: 1_000_000, debtsSavingsActualMinor: 0, cashbackActualMinor: 0 });
+    expect(view.bar!.notSpent).toBeCloseTo((11_470_000 / 15_000_000) * 100);
     expect(view.cashbackMinor).toBeNull();
-    expect(view.boughtMinor).toBe(3_000_000);
-    expect(view.spentMinor).toBe(3_000_000);
-    expect(view.rows.map((row) => row.percent)).toEqual(['67%', '33%', '0%']);
   });
 
-  it('has no shares and no bar when nothing was bought', () => {
-    const view = splitSheetView({ spendingActualMinor: 0, essentialActualMinor: 0, lifestyleActualMinor: 0, debtsSavingsActualMinor: 0, cashbackActualMinor: 0 });
-    expect(view.rows.map((row) => row.percent)).toEqual(['—', '—', '—']);
+  it('shows Not spent yet below nought with no share, and no row at nought', () => {
+    const over = splitSheetView(month(1_000_000, 13_000_000), 0);
+    expect(over.rows.at(-1)).toEqual({ key: 'notSpent', percent: '—', amountMinor: -1_530_000 });
+    const even = essentialSplit({ incomeMinor: 1_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_000_000 }], needs });
+    expect(splitSheetView(even, 0).rows.map((row) => row.key)).toEqual(['essential', 'lifestyle', 'debtsSavings']);
+  });
+
+  it('keeps the month\'s cashback as its own line', () => {
+    expect(splitSheetView(month(0), -75_000).cashbackMinor).toBe(-75_000);
+  });
+
+  it('has no shares and no bar with no take-home', () => {
+    const none = essentialSplit({ incomeMinor: 0, spending: [{ accountId: 'rent', amountBaseMinor: 200_000 }], needs });
+    const view = splitSheetView(none, 0);
     expect(view.bar).toBeNull();
-  });
-
-  it('keeps cashback the only thing that month as its own line, with no shares to give', () => {
-    const view = splitSheetView({ spendingActualMinor: -75_000, essentialActualMinor: 0, lifestyleActualMinor: 0, debtsSavingsActualMinor: -75_000, cashbackActualMinor: -75_000 });
-    expect(view.rows.map((row) => [row.percent, row.amountMinor])).toEqual([['—', 0], ['—', 0], ['—', 0]]);
-    expect(view.cashbackMinor).toBe(-75_000);
-    expect(view.spentMinor).toBe(-75_000);
-  });
-
-  it('gives a refund-heavy part its own sign, and the bar only the parts above nought', () => {
-    // Lifestyle refunded more than it bought this month: −Rp 50.000 against Rp 250.000 of essentials.
-    const view = splitSheetView({ spendingActualMinor: 200_000, essentialActualMinor: 250_000, lifestyleActualMinor: -50_000, debtsSavingsActualMinor: 0, cashbackActualMinor: 0 });
-    expect(view.rows.map((row) => row.percent)).toEqual(['125%', '-25%', '0%']);
-    expect(view.bar).toEqual({ essential: 100, lifestyle: 0, debtsSavings: 0 });
+    expect(view.rows.every((row) => row.percent === '—')).toBe(true);
   });
 });

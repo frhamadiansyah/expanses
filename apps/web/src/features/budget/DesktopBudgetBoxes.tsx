@@ -1,9 +1,9 @@
-import { formatMinor } from '@expanses/core';
+import { type EssentialSplit, formatMinor } from '@expanses/core';
 import type { AccountRow, BudgetSheetResult } from '@expanses/db';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
 import { CategoryIcon } from '../categories/CategoryIcon';
-import { SPLIT_COLOURS, SPLIT_TITLE } from '../essential-split/split-view';
+import { NOT_SPENT_COLOUR, signedMoney, SPLIT_COLOURS, SPLIT_TITLE } from '../essential-split/split-view';
 import { BOX, BoxHead } from '../transactions/CashflowBoxes';
 import { BudgetGauge } from '../transactions/BudgetGauge';
 import type { DeskGauge, LookLine } from './budget-desk-model';
@@ -78,26 +78,27 @@ export function MonthBudgetBox({ title, gauge, currency, month, today, monthStar
   );
 }
 
-const SPLIT_WORDS: Record<SplitSheetKey, { label: string; testId: string }> = {
+const SPLIT_WORDS: Record<Exclude<SplitSheetKey, 'notSpent'>, { label: string; testId: string }> = {
   essential: { label: 'Essential', testId: 'essential-spent' },
   lifestyle: { label: 'Lifestyle', testId: 'lifestyle-spent' },
   debtsSavings: { label: 'Debts & savings', testId: 'debts-savings-spent' },
 };
+const SPLIT_PARTS: readonly SplitSheetKey[] = ['essential', 'lifestyle', 'debtsSavings', 'notSpent'];
+const partColour = (key: SplitSheetKey) => (key === 'notSpent' ? NOT_SPENT_COLOUR : SPLIT_COLOURS[key]);
 
-/** What the month went on, as shares of what was bought (Budget › Essential and lifestyle on the phone), cashback beneath. */
-export function SplitBox({ sheet, currency }: { sheet: BudgetSheetResult; currency: string }) {
-  const view = splitSheetView(sheet);
+/**
+ * Where the month's take-home went, as the phone's box and Cashflow's Income page 2 read it (owner, 1 Dec 2026, D1): the
+ * one split — Debts & savings what was put away or paid on debts, Not spent yet the rest in grey, below nought with a
+ * real minus in plain ink. The month's cashback beneath, on a line of its own.
+ */
+export function SplitBox({ split, cashbackMinor, notSpentLabel, currency }: { split: EssentialSplit; cashbackMinor: number; notSpentLabel: string; currency: string }) {
+  const view = splitSheetView(split, cashbackMinor);
+  const money = (minor: number) => signedMoney(minor, (value) => formatMinor(value, currency));
   return (
     <section className={BOX} aria-label={SPLIT_TITLE} data-testid="split-box">
       <BoxHead title={SPLIT_TITLE} />
       <span aria-hidden data-testid="split-bar" className="mx-[14px] mt-[4px] mb-[8px] flex h-[8px] overflow-hidden rounded-[4px] bg-[var(--ph-track)]">
-        {view.bar && (
-          <>
-            <span className="block h-full" style={{ width: `${view.bar.essential}%`, background: SPLIT_COLOURS.essential }} />
-            <span className="block h-full" style={{ width: `${view.bar.lifestyle}%`, background: SPLIT_COLOURS.lifestyle }} />
-            <span className="block h-full" style={{ width: `${view.bar.debtsSavings}%`, background: SPLIT_COLOURS.debtsSavings }} />
-          </>
-        )}
+        {view.bar && SPLIT_PARTS.map((key) => <span key={key} className="block h-full" style={{ width: `${view.bar![key]}%`, background: partColour(key) }} />)}
       </span>
       <div>
         {view.rows.map((row) => (
@@ -105,20 +106,20 @@ export function SplitBox({ sheet, currency }: { sheet: BudgetSheetResult; curren
             key={row.key}
             label={
               <span className="inline-flex items-center gap-[7px]">
-                <i aria-hidden className="block h-[8px] w-[8px] rounded-[2px]" style={{ background: SPLIT_COLOURS[row.key] }} />
-                {SPLIT_WORDS[row.key].label}
+                <i aria-hidden className="block h-[8px] w-[8px] rounded-[2px]" style={{ background: partColour(row.key) }} />
+                {row.key === 'notSpent' ? notSpentLabel : SPLIT_WORDS[row.key].label}
               </span>
             }
             value={
               <>
                 <span className="text-[var(--ph-ink-3)]">{row.percent} · </span>
-                {formatMinor(row.amountMinor, currency)}
+                {money(row.amountMinor)}
               </>
             }
-            testId={SPLIT_WORDS[row.key].testId}
+            testId={row.key === 'notSpent' ? 'not-spent-yet' : SPLIT_WORDS[row.key].testId}
           />
         ))}
-        {view.cashbackMinor !== null && <Line label="Cashback & rewards" value={formatMinor(view.cashbackMinor, currency)} tone="text-[var(--ph-ink-3)]" testId="cashback-total" />}
+        {view.cashbackMinor !== null && <Line label="Cashback & rewards" value={money(view.cashbackMinor)} tone="text-[var(--ph-ink-3)]" testId="cashback-total" />}
       </div>
     </section>
   );

@@ -1,16 +1,16 @@
 import { DeskNotices } from '../../app/DeskNotices';
-import { addMonths, type BudgetLine, capsByNeed, formatMinor, isoDate, monthPeriod, needsPlan, periodMonthOf } from '@expanses/core';
+import { addMonths, type BudgetLine, capsByNeed, formatMinor, isoDate, monthPeriod, needsPlan, notSpentYet, periodMonthOf } from '@expanses/core';
 import { leftWords as cardLeft, type NeedCard, needCards } from './budget-v1-model';
 import { BudgetError, type BudgetRow, saveBudgets } from '@expanses/db';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Heart, House, LayoutList, type LucideIcon, Plus, Shield } from 'lucide-react';
+import { Heart, Hourglass, House, LayoutList, type LucideIcon, Plus, Shield } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { useEssentialSplit, useResolvedNeeds } from '../essential-split/queries';
-import { SPLIT_LABELS, type SplitKey } from '../essential-split/split-view';
+import { notSpentName, SPLIT_LABELS, type SplitKey } from '../essential-split/split-view';
 import { bareFigure } from '../networth/debt-rows';
 import { countsAs as countsAsOf } from '../transactions/cashflow-desk-model';
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
@@ -27,7 +27,8 @@ import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { macV2 } from '../../ui/mac-detail';
 import { DeskMonthPill } from '../bills/DeskMonthPill';
-import { budgetTiles } from './budget-tiles';
+import { budgetTiles, notSpentTile } from './budget-tiles';
+import { UseBar } from './budget-rows';
 import { CARD, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, type IconColour, PILL, PILL_BLUE, Seg, StatTile, TileRow, tileMoney, Track } from '../../ui/desk';
 import { PEEK_ROOM } from '../../ui/native/panel-frame';
 
@@ -48,8 +49,13 @@ const TILE_LOOK: Record<SplitKey, { icon: LucideIcon; colour: IconColour; tag: '
 };
 
 /** A tile's tag. The kit's `Tag` has no pink, so the Lifestyle tag is drawn here on v1's pink pastel. */
-function TileTag({ look, children }: { look: 'blue' | 'pink' | 'green' | 'red'; children: ReactNode }) {
-  const colours = look === 'pink' ? { background: 'var(--mk-p-pink)', color: 'var(--mk-c-pink)' } : { background: `var(--mk-t-${look}-bg)`, color: `var(--mk-t-${look})` };
+function TileTag({ look, children }: { look: 'blue' | 'pink' | 'green' | 'plain'; children: ReactNode }) {
+  const colours =
+    look === 'pink'
+      ? { background: 'var(--mk-p-pink)', color: 'var(--mk-c-pink)' }
+      : look === 'plain'
+        ? { background: 'var(--mk-pill)', color: 'var(--mk-ink)' }
+        : { background: `var(--mk-t-${look}-bg)`, color: `var(--mk-t-${look})` };
   return (
     <span className="inline-flex shrink-0 items-center rounded-full px-[9px] py-[1px] text-[11.5px] leading-[17px] font-bold whitespace-nowrap tabular-nums" style={colours}>
       {children}
@@ -123,9 +129,13 @@ export function DesktopBudget() {
   const incomeHistory = useIncomeHistory(month, currency);
   const needs = useResolvedNeeds().data;
   // The three tiles: the phone's Essential · Lifestyle · Debts & savings box (`needsPlan`), over the budget's own month.
-  const split = useEssentialSplit(monthPeriod(month, monthStart)).data;
+  // Events kept out come off the take-home first, as on the phone's box, Cashflow and Health (owner, 28 Nov 2026).
+  const split = useEssentialSplit(monthPeriod(month, monthStart), { eventsApart: true }).data;
   const splitCurrency = split?.currency ?? currency;
   const tiles = sheet && split && needs ? budgetTiles(needsPlan(split.split, capsByNeed(sheet.lines, needs), sheet.incomePlanMinor), splitCurrency) : null;
+  // The fourth tile (D1): what the take-home has not gone to yet, as the phone's box reads it.
+  const notSpent = sheet && split ? notSpentTile(notSpentYet(split.split, sheet.incomePlanMinor), splitCurrency) : null;
+  const notSpentLabel = notSpentName(monthPeriod(month, monthStart));
 
   const table = sheet ? deskTable(sheet.lines, budgets ?? []) : null;
   const [folded, setFolded] = useState<Set<string>>(readFolds);
@@ -302,7 +312,7 @@ export function DesktopBudget() {
         <Unconverted missing={sheet?.unconverted ?? []} currency={currency} />
         {tiles && (
           <div className="[&>div]:mb-0">
-            <TileRow count={3} testId="budget-tiles">
+            <TileRow count={notSpent ? 4 : 3} testId="budget-tiles">
               {tiles.map((tile) => (
                 <StatTile
                   key={tile.key}
@@ -312,9 +322,16 @@ export function DesktopBudget() {
                   colour={TILE_LOOK[tile.key].colour}
                   value={tileMoney(tile.usedMinor, splitCurrency)}
                   label={tile.plannedMinor === null ? SPLIT_LABELS[tile.key] : `${SPLIT_LABELS[tile.key]} · of ${tileMoney(tile.plannedMinor, splitCurrency)}`}
-                  badge={tile.tag && <TileTag look={tile.tag.tone === 'over' ? 'red' : TILE_LOOK[tile.key].tag}>{tile.tag.text}</TileTag>}
+                  // Over in plain ink, never red or orange (owner, 1 Dec 2026, O1).
+                  badge={tile.tag && <TileTag look={tile.tag.tone === 'over' ? 'plain' : TILE_LOOK[tile.key].tag}>{tile.tag.text}</TileTag>}
+                  // The tile's own colour up to its plan, the part over darker and striped (O1).
+                  footer={tile.share !== null && <UseBar share={tile.share} height={4} colour={`var(--mk-c-${TILE_LOOK[tile.key].colour})`} label={`${SPLIT_LABELS[tile.key]} of its plan`} />}
                 />
               ))}
+              {notSpent && (
+                // Grey, as the phone's line: what is left of the take-home, below nought with a real minus, plain ink.
+                <StatTile testId="tile-not-spent" valueTestId="tile-not-spent-value" icon={Hourglass} colour="grey" value={notSpent.value} label={notSpentLabel} />
+              )}
             </TileRow>
           </div>
         )}
@@ -325,7 +342,7 @@ export function DesktopBudget() {
             {tab === 'spending' ? (
               <>
                 <MonthBudgetBox title={thisMonth ? 'This month’s budget' : `${monthLabel(month)} budget`} gauge={gaugeOf(table)} currency={currency} month={month} today={today} monthStart={monthStart} daysNote={daysNote} />
-                <SplitBox sheet={sheet} currency={currency} />
+                {split && <SplitBox split={split.split} cashbackMinor={sheet.cashbackActualMinor} notSpentLabel={notSpentLabel} currency={splitCurrency} />}
                 <LookBox lines={look} currency={currency} daysNote={daysNote} accounts={accounts} onOpen={setPeekId} onSet={setFirst} />
               </>
             ) : (

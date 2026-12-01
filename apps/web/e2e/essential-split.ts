@@ -128,13 +128,17 @@ export async function checkBudgetBox(page: Page, shot?: string) {
   await setBudget(page, 'Groceries', '8000000');
   await setBudget(page, 'Food & beverage', '6000000');
   if ((await page.getByTestId('budget-page').getAttribute('data-desk')) === 'true') {
-    // A wide screen's box is the month's split as shares of what was bought (the phone's ⋯ Essential and lifestyle).
+    // A wide screen's box reads the one split (owner, 1 Dec 2026, D1): shares of the take-home, nothing put away, the
+    // Rp 6.000.000 left as Not spent yet in grey.
     const split = page.getByTestId('split-box');
-    await expect(split.getByTestId('essential-spent')).toContainText('64%');
+    await expect(split.getByTestId('essential-spent')).toContainText('45%');
     await expect(split.getByTestId('essential-spent')).toContainText(money('9.000.000'));
-    await expect(split.getByTestId('lifestyle-spent')).toContainText('36%');
+    await expect(split.getByTestId('lifestyle-spent')).toContainText('25%');
     await expect(split.getByTestId('lifestyle-spent')).toContainText(money('5.000.000'));
     await expect(split.getByTestId('debts-savings-spent')).toContainText('0%');
+    await expect(split.getByTestId('not-spent-yet')).toContainText('Not spent yet');
+    await expect(split.getByTestId('not-spent-yet')).toContainText('30%');
+    await expect(split.getByTestId('not-spent-yet')).toContainText(money('6.000.000'));
     if (shot) await page.screenshot({ path: shot });
     return;
   }

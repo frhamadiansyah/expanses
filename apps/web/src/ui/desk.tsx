@@ -166,12 +166,15 @@ export function StatTile({
   search,
   onClick,
   valueTestId,
+  footer,
 }: {
   icon: LucideIcon;
   colour: IconColour;
   value: ReactNode;
   label: ReactNode;
   badge?: ReactNode;
+  /** Under the label: a thin bar, when the tile is measured against something. */
+  footer?: ReactNode;
   testId?: string;
   valueTestId?: string;
   to?: LinkProps['to'];
@@ -189,6 +192,7 @@ export function StatTile({
         {value}
       </span>
       <span className="block truncate text-[13px] text-[var(--mk-ink-2)]">{label}</span>
+      {footer && <span className="mt-[10px] block">{footer}</span>}
     </>
   );
   const box = cx(CARD, 'block min-w-0 px-[20px] py-[18px] text-left');
