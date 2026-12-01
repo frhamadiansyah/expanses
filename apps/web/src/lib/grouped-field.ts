@@ -47,15 +47,16 @@ export const countFace = (plain: string): string => groupTypedNumber(plain, unde
  * of "1.250.000" does not send the caret to the end. Only when it was not at the end already: there the field's own
  * redraw leaves it where it belongs.
  */
-export function keepCaret(input: HTMLInputElement, typed: string): void {
-  const at = input.selectionStart;
+export function keepCaret(input: HTMLInputElement, typed: string, at: number | null = input.selectionStart): void {
   if (at === null || at >= typed.length) return;
   const before = typed.slice(0, at);
   const digits = before.replace(/\D/g, '').length;
   // Just after a decimal mark typed: after the comma it became, not before it.
   const afterMark = /[.,]$/.test(before);
-  requestAnimationFrame(() => {
-    if (document.activeElement !== input) return;
+  // After the redraw this change makes, which React finishes before the event is done, and before anything else can
+  // move the caret: a frame later would undo a selection made in between (a select-all to type over the figure).
+  queueMicrotask(() => {
+    if (document.activeElement !== input || input.value === typed) return;
     const shown = input.value;
     let seen = 0;
     let i = 0;
@@ -78,8 +79,10 @@ const field = (face: string, change: (typed: string, face: string) => string, se
   value: face,
   onChange: (event) => {
     const typed = event.target.value;
-    keepCaret(event.target, typed);
+    const at = event.target.selectionStart;
     set(change(typed, face));
+    // Queued after the redraw `set` asks for, so it runs once the figure is drawn.
+    keepCaret(event.target, typed, at);
   },
 });
 
