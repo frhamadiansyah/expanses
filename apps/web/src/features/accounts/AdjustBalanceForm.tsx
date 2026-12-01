@@ -2,6 +2,7 @@ import { formatMinor, isoDate, parseMajor } from '@expanses/core';
 import { type AccountRow, type AdjustAs, adjustBalance } from '@expanses/db';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useApp } from '../../app/context';
+import { amountInput } from '../../lib/grouped-field';
 import { useBalances, useInvalidateAll, useResolveRates } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
 import { InsetGroup, ReadOnlyRow, TextRow } from '../../ui/native';
@@ -66,7 +67,7 @@ export function AdjustBalanceForm({
       <ErrorBox error={error ?? balances.error} />
       <InsetGroup className="!mb-0">
         <ReadOnlyRow label="Balance" value={inApp === null ? null : formatMinor(inApp, currency)} />
-        <TextRow label="Actual" inputMode="decimal" placeholder="Amount" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <TextRow label="Actual" inputMode="decimal" placeholder="Amount" {...amountInput(typed, currency, setTyped, { negative: true })} />
         <TextRow label="As of" type="date" value={onDate} max={today} onChange={(e) => setOnDate(e.target.value)} />
       </InsetGroup>
       {differs && (

@@ -271,7 +271,7 @@ test('an item is bought at the real price, and one receipt can answer three', as
   await expect(page.getByRole('heading', { name: 'Pay Crib' })).toBeVisible();
   await expect(buying).toContainText('Filled in from the estimate');
   await expect(buying.getByLabel('Remarks')).toHaveValue('Crib');
-  await expect(buying.getByLabel('Amount', { exact: true })).toHaveValue('7500000');
+  await expect(buying.getByLabel('Amount', { exact: true })).toHaveValue('7.500.000');
   await expect(buying.getByRole('button', { name: /^Category/ })).toContainText('Food & beverage');
   await expect(buying.getByRole('button', { name: 'Event', exact: true })).toContainText('Newborn');
   await buying.getByRole('button', { name: /^Payment method/ }).click();

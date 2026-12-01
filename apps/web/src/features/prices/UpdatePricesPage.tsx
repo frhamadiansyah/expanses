@@ -1,4 +1,4 @@
-import { formatPriceMicro, formatUnits, isoDate, parsePriceMicro } from '@expanses/core';
+import { formatPriceMicro, formatUnits, groupTypedNumber, isoDate, parsePriceMicro } from '@expanses/core';
 import { recordListedCloses, upsertPrice, upsertSecurityPrice } from '@expanses/db';
 import { Check, Download, Info } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { catchesIdxInApp, catchIdxSummary } from './idx-native';
 import { type BoardRow, type IdxPreview, idxPreview, priceBoard } from './price-board';
 import { SOURCE_LABELS } from './price-sources';
 import { useLatestOwnPrices, useLatestSecurityPrices } from './queries';
+import { isPaste } from '../../lib/grouped-field';
 
 /** A price as it is typed: digits and marks, no currency sign. */
 const typedForm = (micro: number, currency: string) => formatPriceMicro(micro, currency).replace(/[^\d.,]/g, '');
@@ -157,7 +158,7 @@ export function UpdatePricesPage() {
       label={row.title}
       hint={lastLine(row)}
       value={typed[row.key] ?? ''}
-      onChange={(e) => setTyped({ ...typed, [row.key]: e.target.value })}
+      onChange={(e) => setTyped({ ...typed, [row.key]: groupTypedNumber(e.target.value, typed[row.key] ?? '', row.decimals, isPaste(e)) })}
       inputMode="decimal"
       placeholder={row.latest ? typedForm(row.latest.priceMicro, row.currency) : 'Price'}
     />

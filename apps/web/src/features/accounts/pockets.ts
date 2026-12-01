@@ -1,4 +1,4 @@
-import { CASH_ITEMS, CURRENCIES, currencyInfo, evaluateAmount, exchangeCost, type ExchangeCost, formatMinor, impliedRate, isoDate, parseMajor, sumToBase } from '@expanses/core';
+import { CASH_ITEMS, CURRENCIES, currencyInfo, evaluateAmount, exchangeCost, type ExchangeCost, formatMinor, groupTypedAmount, impliedRate, isoDate, parseMajor, sumToBase } from '@expanses/core';
 import { type AccountRow, SPENDABLE_SUBTYPES, pocketParentIds, spendingSwitchOn } from '@expanses/db';
 import { typedNameOf } from '../../lib/account-name';
 import { keptForSpending } from '../../lib/account-types';
@@ -134,23 +134,13 @@ export function figurePlaceholder(currency: string): string {
 }
 
 /**
- * What a Move field's typing means, back in the draft's plain form, so the save reads it exactly as before. A comma is
- * the decimal mark and a dot a thousands mark, as the field writes them — except a dot just typed at the end, or one
- * lone dot after more than three digits (a pasted "1000.00"), which is the decimal mark: a decimal pad shows a dot or
- * a comma by the phone's language. Cents beyond the currency's own are dropped; a currency with none takes none.
+ * What a Move field's typing means, back in the draft's plain form, so the save reads it exactly as before. The field
+ * keeps the one rule every amount field keeps (`groupTypedAmount`): its dots are its own, and a dot typed by hand is
+ * the field's own where there are no cents and the decimal point where there are, a comma is the decimal mark, and a
+ * paste (`pasted`, from the input event) is read whole by `parseMajor`; any other change is read in the field's marks.
  */
-export function figureFromTyped(raw: string, currency: string): string {
-  const { exponent } = currencyInfo(currency);
-  const text = raw.replace(/[^\d.,]/g, '');
-  let mark = text.indexOf(',');
-  if (mark < 0 && exponent > 0) {
-    const dots = text.split('.').length - 1;
-    const last = text.lastIndexOf('.');
-    if (last >= 0 && (last === text.length - 1 || (dots === 1 && last > 3))) mark = last;
-  }
-  const whole = (mark < 0 ? text : text.slice(0, mark)).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-  if (mark < 0 || exponent === 0) return whole;
-  return `${whole || '0'}.${text.slice(mark + 1).replace(/\D/g, '').slice(0, exponent)}`;
+export function figureFromTyped(raw: string, currency: string, previous?: string, pasted = false): string {
+  return groupTypedAmount(raw, currency, previous, undefined, pasted).replace(/\./g, '').replace(',', '.');
 }
 
 /** "1 pocket", "3 pockets". */

@@ -1,4 +1,4 @@
-import { type BrokerFees, parseMajor, parsePercentPpm, ppmPercent } from '@expanses/core';
+import { type BrokerFees, groupTypedAmount, parseMajor, parsePercentPpm, ppmPercent } from '@expanses/core';
 import { brokerFeesOf, saveBrokerFees } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -65,7 +65,7 @@ function FeeRows({ accountId, fees }: { accountId: string; fees: BrokerFees }) {
         <TextRow
           label="Minimum fee per day"
           value={minimum}
-          onChange={(e) => setMinimum(e.target.value)}
+          onChange={(e) => setMinimum(groupTypedAmount(e.target.value, 'IDR', minimum))}
           onBlur={() => void save()}
           inputMode="numeric"
           placeholder="None"

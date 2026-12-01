@@ -242,7 +242,7 @@ describe('a Move figure, grouped as it is typed', () => {
   /** Each key added to what the field shows, as a thumb types it: the draft's text and the field's after every key. */
   const keyed = (keys: string, currency: string) => {
     let draft = '';
-    for (const key of keys) draft = figureFromTyped(figureFace(draft, currency) + key, currency);
+    for (const key of keys) draft = figureFromTyped(figureFace(draft, currency) + key, currency, figureFace(draft, currency));
     return { draft, face: figureFace(draft, currency) };
   };
 
@@ -264,18 +264,22 @@ describe('a Move figure, grouped as it is typed', () => {
   it('keeps the draft in the plain form the save reads, key by key', () => {
     expect(keyed('1000', 'USD')).toEqual({ draft: '1000', face: '1.000' });
     expect(keyed('20700000', 'IDR')).toEqual({ draft: '20700000', face: '20.700.000' });
-    // A dot typed after the figure is the decimal mark (a decimal pad shows a dot or a comma by the phone's language).
+    // A dot typed is the decimal point in a currency with cents, and the field's own in one without (ruling, 1 Dec 2026).
     expect(keyed('100.50', 'USD')).toEqual({ draft: '100.50', face: '100,50' });
+    expect(keyed('1.500', 'USD')).toEqual({ draft: '1.50', face: '1,50' });
+    expect(keyed('250.000', 'IDR')).toEqual({ draft: '250000', face: '250.000' });
     expect(keyed('100,50', 'USD')).toEqual({ draft: '100.50', face: '100,50' });
     expect(keyed('1.630.000', 'IDR')).toEqual({ draft: '1630000', face: '1.630.000' });
     expect(keyed('1,234', 'USD')).toEqual({ draft: '1.23', face: '1,23' });
   });
 
-  it('reads a dot between groups as a thousands mark, and a pasted plain figure as it is', () => {
+  it('reads a dot between groups as a thousands mark, and a pasted figure whole', () => {
     // ⌫ on 1.000 leaves 1.00: a hundred, not one.
-    expect(figureFromTyped('1.00', 'USD')).toBe('100');
-    expect(figureFromTyped('1.000,5', 'USD')).toBe('1000.5');
+    expect(figureFromTyped('1.00', 'USD', '1.000')).toBe('100');
+    expect(figureFromTyped('1.000,5', 'USD', '1.000,')).toBe('1000.5');
+    // Pasted (or given whole): read as parseMajor reads it.
     expect(figureFromTyped('1000.00', 'USD')).toBe('1000.00');
+    expect(figureFromTyped('1,500.00', 'USD', '', true)).toBe('1500.00');
     expect(figureFromTyped('20.700.000,00', 'IDR')).toBe('20700000');
     expect(figureFromTyped('007', 'IDR')).toBe('7');
     expect(figureFromTyped('', 'IDR')).toBe('');
@@ -285,8 +289,8 @@ describe('a Move figure, grouped as it is typed', () => {
     const toIdr = moveDraft('book', usd, idr, '2026-09-21');
     let amount = '';
     let toAmount = '';
-    for (const key of '1000,50') amount = figureFromTyped(figureFace(amount, 'USD') + key, 'USD');
-    for (const key of '16300000') toAmount = figureFromTyped(figureFace(toAmount, 'IDR') + key, 'IDR');
+    for (const key of '1000,50') amount = figureFromTyped(figureFace(amount, 'USD') + key, 'USD', figureFace(amount, 'USD'));
+    for (const key of '16300000') toAmount = figureFromTyped(figureFace(toAmount, 'IDR') + key, 'IDR', figureFace(toAmount, 'IDR'));
     const post = formToPost({ ...toIdr, amount, toAmount }, accounts);
     if (post.kind !== 'post') throw new Error('expected a plain posting');
     expect(post.input.lines.find((line) => line.accountId === usd.id)).toMatchObject({ amountMinor: -100_050 });

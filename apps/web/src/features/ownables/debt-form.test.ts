@@ -1,7 +1,7 @@
 import { CATALOG } from '@expanses/catalog';
 import { describe, expect, it } from 'vitest';
-import { calculatorLoan, type LoanCalcInput } from '@expanses/core';
-import { type CalculatorPrefill, calculatorStageSpans, cardAccountName, stageSpanText, draftFromCalculator, emptyDebtItemDraft, emptyNewCardDraft, firstPaymentFor, issuerInName, type NewCardDraft, planNewCard, planNewDebt, readCalculatorPrefill, splitCardName } from './debt-form';
+import { calculatorLoan, groupTypedAmount, type LoanCalcInput } from '@expanses/core';
+import { type CalculatorPrefill, calculatorStageSpans, cardAccountName, stageSpanText, draftFromCalculator, emptyDebtItemDraft, emptyNewCardDraft, firstPaymentFor, issuerInName, type NewCardDraft, planNewCard, planNewDebt, readCalculatorPrefill, refacedAmount, splitCardName } from './debt-form';
 
 const draft = (id: string, patch: Record<string, string>) => ({ ...emptyDebtItemDraft(id, '2026-09-18'), ...patch });
 
@@ -312,3 +312,28 @@ describe('a stage’s lines under Rate', () => {
     expect(stageSpanText([{ rateBps: 0, kind: 'fixed', fromMonth: '2026-12', toMonth: '2027-05' }], 0, 'zero', 'month').title).toBe('No interest');
   });
 });
+
+describe('Owed now when the currency is picked after the figure', () => {
+  const typed = (keys: string, currency: string) => {
+    let face = '';
+    for (const key of keys) face = groupTypedAmount(face + key, currency, face);
+    return face;
+  };
+
+  it('keeps the figure typed: 250,75 typed while the row reads IDR is US$250,75, not 25.075', () => {
+    const face = typed('250,75', 'IDR');
+    expect(face).toBe('250,75');
+    const usd = refacedAmount(face, 'USD');
+    expect(usd).toBe('250,75');
+    expect(planNewDebt(draft('multi_purpose_loan', { owed: usd, lender: 'Bank Teduh', name: 'Renovasi' }), 'USD', '2026-12-01').account).toMatchObject({ openingBalanceMinor: 25_075 });
+  });
+
+  it('cuts only cents the new currency cannot hold, and keeps the thousands', () => {
+    // Cents a rupiah cannot hold go with the comma.
+    expect(refacedAmount('1.500,00', 'IDR')).toBe('1.500');
+    expect(refacedAmount('5.000.000', 'USD')).toBe('5.000.000');
+    expect(refacedAmount('1.234,567', 'USD')).toBe('1.234,56');
+    expect(refacedAmount('', 'USD')).toBe('');
+  });
+});
+

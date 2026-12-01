@@ -35,6 +35,7 @@ describe('IDX file caught in the iOS sheet', () => {
         priceMicro: 6_250_000_000,
         source: 'manual',
       },
+      decimals: 0,
     };
     const preview = idxPreview(summary!, [held]);
     expect(preview.rows).toEqual([

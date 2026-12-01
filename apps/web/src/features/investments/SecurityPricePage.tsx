@@ -1,4 +1,4 @@
-import { formatPriceMicro, isoDate } from '@expanses/core';
+import { formatPriceMicro, groupTypedNumber, isoDate } from '@expanses/core';
 import { upsertSecurityPrice } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -9,6 +9,7 @@ import { InsetGroup, InsetRow, LargeTitle, SCREEN, TextRow } from '../../ui/nati
 import { dayLabel, priceChangeLines } from './portfolio-view';
 import { usePortfolio, useSecurityPrices } from './queries';
 import { changeText, lastPriceOnOrBefore, planPriceSave, typedPrice } from './security-price';
+import { isPaste, priceDecimals } from '../../lib/grouped-field';
 
 /** One price per security: typed once here, it values every broker that holds it (spec §3.1, §7.3). */
 export function SecurityPricePage() {
@@ -50,7 +51,7 @@ export function SecurityPricePage() {
     <form className={SCREEN} onSubmit={save}>
       <LargeTitle title={`${label} · price per share`} back={label} backTo="/net-worth/investments/security/$securityId" backParams={{ securityId }} oneLine />
       <InsetGroup footer={last ? `Last set ${dayLabel(last.onDate)} at ${formatPriceMicro(last.priceMicro, currency)}.` : undefined}>
-        <TextRow label={`Price (${currency})`} value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" required />
+        <TextRow label={`Price (${currency})`} value={price} onChange={(e) => setPrice(groupTypedNumber(e.target.value, price, priceDecimals(currency), isPaste(e)))} inputMode="decimal" required />
         <TextRow label="As of" type="date" value={onDate} max={isoDate()} onChange={(e) => setOnDate(e.target.value)} required />
       </InsetGroup>
       {stock && typed !== null && (

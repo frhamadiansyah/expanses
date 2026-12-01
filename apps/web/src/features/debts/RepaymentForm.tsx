@@ -13,6 +13,7 @@ import { spendingDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 import { repaymentWord } from './lend-borrow-view';
 import { emptyRepaymentDraft, type RepaymentDraft, repaymentDraftToInput } from './debts-form';
+import { rateInput } from '../../lib/grouped-field';
 
 /**
  * Money coming back on one loan, or going back on one: the amount, any interest, the day and the account.
@@ -172,9 +173,8 @@ export function RepaymentForm({
           <TextRow
             label={`Rate: ${ws.baseCurrency} per 1 ${currency}`}
             hint={ratePreview(manualRate, currency, ws.baseCurrency) ?? 'No rate is stored for this day. Leave empty to fetch it.'}
-            value={manualRate}
+            {...rateInput(manualRate, setManualRate)}
             inputMode="decimal"
-            onChange={(e) => setManualRate(e.target.value)}
             placeholder="Rate"
           />
         ) : null}

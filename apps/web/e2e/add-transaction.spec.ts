@@ -234,12 +234,12 @@ test('a desktop types the amount into a real input, and the keyboard does what t
   // Leaving the field evaluates it, as DONE does on the dock.
   await amount.fill('85000+15000');
   await page.getByLabel('Remarks').click();
-  await expect(amount).toHaveValue('100000');
+  await expect(amount).toHaveValue('100.000');
 
   // And so does Enter, without saving on the same press.
   await amount.fill('272400+5000');
   await amount.press('Enter');
-  await expect(amount).toHaveValue('277400');
+  await expect(amount).toHaveValue('277.400');
   await expect(page.getByRole('heading', { name: 'New transaction' })).toBeVisible();
 });
 
@@ -321,7 +321,7 @@ test('a transfer offers no currency of its own, and moves the figure its row sho
   await form.getByRole('button', { name: 'Currency' }).click();
   await page.getByRole('dialog', { name: 'Currency' }).getByRole('button', { name: 'USD US Dollar' }).first().click();
   await form.getByLabel('Amount', { exact: true }).fill('100');
-  await expect(form.getByLabel('Charged in IDR')).toHaveValue('1600000');
+  await expect(form.getByLabel('Charged in IDR')).toHaveValue('1.600.000');
   // The figure is this form's own guess at the day's rate, and the ≈ in front of its code is what says so.
   await expect(form.getByText('≈ IDR', { exact: true })).toBeVisible();
 
@@ -422,8 +422,8 @@ test('a transfer from a rupiah bank to a dollar account takes a fee in rupiah: t
   await page.getByTestId('transaction-row').filter({ hasText: 'To Wise' }).getByRole('link').first().click();
   await page.getByRole('button', { name: 'Edit this transaction' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit transaction' });
-  await expect(edit.getByLabel('Fee in IDR')).toHaveValue('25000');
-  await expect(edit.getByLabel('Received amount (USD)')).toHaveValue('100.00');
+  await expect(edit.getByLabel('Fee in IDR')).toHaveValue('25.000');
+  await expect(edit.getByLabel('Received amount (USD)')).toHaveValue('100,00');
 });
 
 test('a transfer tagged For goal parks the money against the goal', async ({ page }) => {
@@ -477,11 +477,11 @@ test('"Charged in" opens filled in at the rate this device stored for the day', 
   // Now the day has a rate, so the row opens with the estimate already in it — and it is a figure worked out
   // from the rate, not the figure typed: CNY 100 at 2.200 is Rp 220.000, and CNY 250 is Rp 550.000.
   await typeForeign('100');
-  await expect(page.getByLabel('Charged in IDR')).toHaveValue('220000');
+  await expect(page.getByLabel('Charged in IDR')).toHaveValue('220.000');
   await expect(page.getByText('≈ IDR', { exact: true })).toBeVisible();
 
   await typeForeign('250');
-  await expect(page.getByLabel('Charged in IDR')).toHaveValue('550000');
+  await expect(page.getByLabel('Charged in IDR')).toHaveValue('550.000');
 });
 
 /**
@@ -512,11 +512,11 @@ test('the charged row follows an amount typed a digit at a time, and that figure
 
   // ¥1 · ¥12 · ¥120 at 2.270 — each keystroke a whole amount in its own right, and the row keeps up with it.
   await amount.pressSequentially('1');
-  await expect(charged).toHaveValue('2270');
+  await expect(charged).toHaveValue('2.270');
   await amount.pressSequentially('2');
-  await expect(charged).toHaveValue('27240');
+  await expect(charged).toHaveValue('27.240');
   await amount.pressSequentially('0');
-  await expect(charged).toHaveValue('272400');
+  await expect(charged).toHaveValue('272.400');
 
   // And down as well as up: a conversion of an amount that is no longer on screen is the same lie backwards.
   await amount.fill('');
@@ -525,10 +525,10 @@ test('the charged row follows an amount typed a digit at a time, and that figure
   // Once the user writes in the row it is theirs, and no later keystroke in the amount may overwrite it — the
   // figure the bank actually took is the whole reason the row is editable.
   await amount.pressSequentially('120');
-  await expect(charged).toHaveValue('272400');
+  await expect(charged).toHaveValue('272.400');
   await charged.fill('275000');
   await amount.fill('130');
-  await expect(charged).toHaveValue('275000');
+  await expect(charged).toHaveValue('275.000');
 
   // The money. Typed the way a person types it, saved without re-reading the row, and read back off the ledger.
   //
@@ -1495,7 +1495,7 @@ test('the keyboard alone records a purchase, and evaluating is not saving', asyn
    * write takes, so `expect(form).toBeVisible()` passes for a save already in flight — which it did, under the
    * mutation that made Enter submit. "No such row yet" cannot pass that way.
    */
-  await expect(amount).toHaveValue('100000');
+  await expect(amount).toHaveValue('100.000');
   // Save is still pressable, which a card mid-submit's is not — `busy` disables it the instant a save starts.
   await expect(form.getByRole('button', { name: 'Save' })).toBeEnabled();
   await expect(page.getByTestId('transaction-row').filter({ hasText: 'Superindo' })).toHaveCount(0);
@@ -1514,7 +1514,7 @@ test('the keyboard alone records a purchase, and evaluating is not saving', asyn
   const second = form.getByLabel('Amount', { exact: true });
   await second.fill('85000+15000');
   await second.press('Tab');
-  await expect(second).toHaveValue('100000');
+  await expect(second).toHaveValue('100.000');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId('transaction-row').filter({ hasText: 'Ranch Market' })).toContainText('100.000');
@@ -1652,11 +1652,11 @@ test('a transfer with a fee is one transfer, the account paying both and the fee
   await page.getByRole('button', { name: 'Edit this transaction' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit transaction' });
   await expect(edit.getByRole('radio', { name: 'Transfer', exact: true })).toBeChecked();
-  await expect(edit.getByLabel(/^Fee in /)).toHaveValue('10000');
+  await expect(edit.getByLabel(/^Fee in /)).toHaveValue('10.000');
   // The Amount row is the amount alone; the fee is its own row under it, its category on the left.
   const feeRow = edit.getByTestId('fee-row');
   await expect(feeRow.getByRole('button', { name: 'Fee category' })).toContainText('Fees & charges');
-  await expect(feeRow.getByLabel(/^Fee in /)).toHaveValue('10000');
+  await expect(feeRow.getByLabel(/^Fee in /)).toHaveValue('10.000');
   // Not under Add more details any more.
   await edit.getByRole('button', { name: 'Add more details' }).click();
   await expect(edit.getByRole('region', { name: 'More details' }).getByRole('button', { name: 'Fee category' })).toHaveCount(0);

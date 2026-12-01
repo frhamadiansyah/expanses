@@ -64,11 +64,11 @@ describe('typing a row', () => {
     expect(typedMinor('', 'IDR')).toBeNull();
   });
 
-  it('groups as it goes, and a last dot in a currency with cents is the decimal mark', () => {
+  it('groups as it goes; a typed dot is the decimal point in dollars and the field’s own in rupiah', () => {
     expect(typedText('2750000', 'IDR')).toBe('2.750.000');
-    expect(typedText('2.000.', 'USD')).toBe('2.000,');
-    expect(typedText('2.000,5', 'USD')).toBe('2.000,5');
-    expect(typedText('2.000.', 'IDR')).toBe('2.000');
+    expect(typedText('2.000.', 'USD', '2.000')).toBe('2.000,');
+    expect(typedText('2.000,5', 'USD', '2.000,')).toBe('2.000,5');
+    expect(typedText('2.000.', 'IDR', '2.000')).toBe('2.000');
   });
 
   it('reads a figure pasted with zero cents into a rupiah row as its whole units', () => {

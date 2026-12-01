@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useApp } from '../../app/context';
+import { countInput } from '../../lib/grouped-field';
 import { cx, ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, PanelHeader, ReadOnlyRow, TextRow, toneClass } from '../../ui/native';
 import { bonusProgressRows } from './BonusProgress';
@@ -341,7 +342,7 @@ function ActualForm({
               {diff !== null && (diff === 0 ? ' Statement matches exactly.' : ` Statement shows ${diff > 0 ? '+' : ''}${formatPoints(diff)} vs projection.`)}
             </TextLine>
           )}
-          <TextRow label={perPurchase ? 'Bonus points credited' : `Actual ${unit} on statement`} value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" required />
+          <TextRow label={perPurchase ? 'Bonus points credited' : `Actual ${unit} on statement`} {...countInput(value, setValue)} inputMode="decimal" required />
         </InsetGroup>
         <InsetGroup>
           <SubmitRow label="Save" />

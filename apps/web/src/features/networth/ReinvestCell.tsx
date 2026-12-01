@@ -1,5 +1,6 @@
 import { minorToMajorString, parseMajor } from '@expanses/core';
 import type { TradeRow } from '@expanses/db';
+import { amountInput } from '../../lib/grouped-field';
 import { type FormEvent, useState } from 'react';
 import { Button, Input, Select } from '../../ui';
 
@@ -34,8 +35,7 @@ export function ReinvestCell({
     <form onSubmit={submit} className="flex items-center gap-1">
       <Input
         aria-label={`Reinvested from ${trade.occurredOn}`}
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
+        {...amountInput(amount, currency, setAmount)}
         inputMode="decimal"
         placeholder="reinvested"
         className="w-24"

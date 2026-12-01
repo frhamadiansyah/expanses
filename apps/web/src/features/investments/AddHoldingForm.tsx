@@ -23,6 +23,7 @@ import {
   emptyHoldingDraft, emptyHoldingPurchase, type HoldingDraft, holdingPayer, type HoldingPurchase, NEW_BROKER, type Picked, planAddHolding, planHoldingBuy,
   type PlannedHoldingBuy, securityOf, totalOf,
 } from './add-holding';
+import { rateInput } from '../../lib/grouped-field';
 
 /**
  * A foreign share's purchase: the rate its cost is filed at and that cost in the workspace's money, read-only from the
@@ -252,8 +253,7 @@ export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker, c
                   key={currency}
                   label={rateLabelOf(index)(currency)}
                   hint={ratePreview(typed[currency] ?? '', currency, ws.baseCurrency) ?? `${ws.baseCurrency} per 1 ${currency}`}
-                  value={typed[currency] ?? ''}
-                  onChange={(e) => setTypedRates((was) => ({ ...was, [index]: { ...(was[index] ?? {}), [currency]: e.target.value } }))}
+                  {...rateInput(typed[currency] ?? '', (rate) => setTypedRates((was) => ({ ...was, [index]: { ...(was[index] ?? {}), [currency]: rate } })))}
                   inputMode="decimal"
                   placeholder="Rate"
                 />

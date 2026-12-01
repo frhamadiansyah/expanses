@@ -7,6 +7,7 @@ import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { keptForSpending } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useBalances, useInvalidateAll, useResolveRates } from '../../lib/queries';
+import { rateInput } from '../../lib/grouped-field';
 import { ratePreview, ratesForSave } from '../../lib/rates';
 import { useSuggestedDraft } from '../../lib/suggested-draft';
 import { Empty, ErrorBox } from '../../ui';
@@ -98,8 +99,7 @@ function useRateForPayment(currency: string, onDate: string) {
       <TextRow
         label={`Rate: ${ws.baseCurrency} per 1 ${currency}`}
         hint={ratePreview(typed, currency, ws.baseCurrency) ?? `No ${currency} rate is stored for this day. Leave empty to fetch it.`}
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
+        {...rateInput(typed, setTyped)}
         inputMode="decimal"
         placeholder="Rate"
       />
@@ -471,7 +471,8 @@ function PayOffSheet({ accountId, currency, balanceMinor, onClose }: { accountId
         <TypedRow
           label="Early settlement fee"
           value={fee}
-          onChange={(e) => setFee(e.target.value)}
+          // An amount is grouped as it is typed; a share of what is owed is a percentage, as typed.
+          onChange={(e) => setFee(asShare ? e.target.value : groupTypedAmount(e.target.value, currency, fee))}
           inputMode="decimal"
           placeholder={asShare ? '% of owed' : 'None'}
           pill={{ label: '%', on: asShare, run: () => setAsShare((was) => !was) }}

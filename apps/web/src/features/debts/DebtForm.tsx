@@ -16,6 +16,7 @@ import { useSetAside } from '../goals/SetAsideQuestion';
 import { type DebtDraft, debtDraftFor, debtDetailsFilled, debtDraftReady, debtDraftToInput, lentOutflowMinor, loanMoneyAccounts, loanNamed, openLoansWith, personSuggestions, subCategories } from './debts-form';
 import { counterpartyLabel } from './lend-borrow-view';
 import { useDebtProfiles, usePeopleDebts } from './queries';
+import { rateInput } from '../../lib/grouped-field';
 
 /**
  * Records money handed to a person, or taken from one — which of the two is the screen's to say, not the form's:
@@ -230,8 +231,7 @@ export function DebtForm({
           <TextRow
             label={`Rate: ${ws.baseCurrency} per 1 ${currency}`}
             hint={ratePreview(manualRate, currency, ws.baseCurrency) ?? `No ${currency} rate is stored for this day. Leave empty to fetch it.`}
-            value={manualRate}
-            onChange={(e) => setManualRate(e.target.value)}
+            {...rateInput(manualRate, setManualRate)}
             inputMode="decimal"
             placeholder="Rate"
           />

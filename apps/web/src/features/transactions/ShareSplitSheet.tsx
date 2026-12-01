@@ -2,6 +2,7 @@ import { formatMinor } from '@expanses/core';
 import type { SharedEventView } from '@expanses/db';
 import { Check } from 'lucide-react';
 import { Sheet } from '../../app/Sheet';
+import { amountInput } from '../../lib/grouped-field';
 import { SegmentedControl } from '../../ui/native';
 import { type SharedExpenseDraft, splitPreview } from './shared-expense-form';
 
@@ -81,10 +82,9 @@ export function ShareSplitSheet({
                   <input
                     aria-label={`${p.name}'s share`}
                     className="ph-focus-inset tabular w-28 shrink-0 rounded-lg bg-[var(--ph-fill)] px-2 py-1 text-right text-body text-[var(--ph-ink)] md:text-subheadline"
-                    value={draft.amounts[p.personId] ?? ''}
+                    {...amountInput(draft.amounts[p.personId] ?? '', draft.currency, (amount) => set({ amounts: { ...draft.amounts, [p.personId]: amount } }), { expressions: true })}
                     inputMode="decimal"
                     placeholder="Amount"
-                    onChange={(e) => set({ amounts: { ...draft.amounts, [p.personId]: e.target.value } })}
                   />
                 </span>
               </li>

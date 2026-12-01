@@ -4,6 +4,7 @@ import { clearTransactionPointActual, recordTransactionPointActual, saveMerchant
 import { Link } from '@tanstack/react-router';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { useApp } from '../../app/context';
+import { countInput } from '../../lib/grouped-field';
 import { cx } from '../../ui';
 import { Sheet } from '../../app/Sheet';
 import { useAccounts, useCategoryColours } from '../../lib/queries';
@@ -72,8 +73,7 @@ function ActualCell({ programId, transactionId, description, actual, unit, run }
       <input
         aria-label={`Actual ${unit} for ${description}`}
         placeholder="Bank"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
+        {...countInput(value, setValue)}
         inputMode="decimal"
         className="ph-focus tabular h-[32px] w-[64px] rounded-[8px] bg-[var(--ph-fill)] px-[8px] text-right text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] md:text-[14px]"
       />
