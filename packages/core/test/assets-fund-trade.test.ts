@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, parsePriceMicro, parseUnits, sellBasisMinor } from '../src/index';
+import { fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, groupTypedNumber, parsePriceMicro, parseRate, parseUnits, sellBasisMinor } from '../src/index';
 
 const NAV = parsePriceMicro('1.843,2715', 'IDR');
 
@@ -138,5 +138,66 @@ describe('what else a fund’s sheet needs', () => {
     // Typing more is not deleting: the dot just typed is still the decimal mark.
     expect(groupTypedAmount('753.', 'USD', '753')).toBe('753,');
     expect(groupTypedAmount('7.53', 'USD', '7.5')).toBe('7,53');
+  });
+
+  it('takes more or fewer decimals than the currency has when the field asks for them', () => {
+    // The one rupiah amount that takes cents (a charge of 12.500,30).
+    expect(groupTypedAmount('12500,30', 'IDR', undefined, 2)).toBe('12.500,30');
+    expect(groupTypedAmount('12500.3', 'IDR', undefined, 2)).toBe('12.500,3');
+    expect(groupTypedAmount('12.500', 'IDR', undefined, 2)).toBe('12.500');
+    expect(groupTypedAmount('12500,305', 'IDR', undefined, 2)).toBe('12.500,30');
+    // Without the override the rupiah still takes none.
+    expect(groupTypedAmount('12500,30', 'IDR')).toBe('1.250.030');
+  });
+});
+
+describe('a figure with decimals of its own, as it is typed', () => {
+  it('groups the whole part and keeps every decimal after a comma', () => {
+    expect(groupTypedNumber('16250')).toBe('16.250');
+    expect(groupTypedNumber('16250,5')).toBe('16.250,5');
+    expect(groupTypedNumber('16.250,5')).toBe('16.250,5');
+    expect(groupTypedNumber('0,0000613')).toBe('0,0000613');
+    expect(groupTypedNumber(',5')).toBe('0,5');
+    expect(groupTypedNumber('007')).toBe('7');
+    expect(groupTypedNumber('')).toBe('');
+    expect(groupTypedNumber('5000000')).toBe('5.000.000');
+  });
+
+  it('reads a dot just typed as the decimal mark, and the dots it grouped with as thousands', () => {
+    expect(groupTypedNumber('16.', '16')).toBe('16,');
+    expect(groupTypedNumber('16.250.', '16.250')).toBe('16.250,');
+    // A digit typed after a grouped figure: its dots stay thousands, though one dot with four digits after it would be a decimal pasted.
+    expect(groupTypedNumber('16.2505', '16.250')).toBe('162.505');
+    expect(groupTypedNumber('1.6250', '1.625')).toBe('16.250');
+    // A digit typed in the middle.
+    expect(groupTypedNumber('16.2950', '16.250')).toBe('162.950');
+    // Characters taken away never make a decimal of a dot.
+    expect(groupTypedNumber('16.50', '16.250')).toBe('1.650');
+    // A dot typed after the comma adds nothing.
+    expect(groupTypedNumber('16,5.', '16,5')).toBe('16,5');
+  });
+
+  it('reads a figure pasted or given whole as parseUnits does: one dot not followed by three digits is the decimal mark', () => {
+    expect(groupTypedNumber('16250.5')).toBe('16.250,5');
+    expect(groupTypedNumber('16250.5', '')).toBe('16.250,5');
+    expect(groupTypedNumber('16.250')).toBe('16.250');
+    expect(groupTypedNumber('1.000.000')).toBe('1.000.000');
+    expect(groupTypedNumber('0.0000613')).toBe('0,0000613');
+    expect(groupTypedNumber('.', '16.250')).toBe('0,');
+  });
+
+  it('keeps no more decimals than it is given, and none for a count', () => {
+    expect(groupTypedNumber('1843,2715999', undefined, 6)).toBe('1.843,271599');
+    expect(groupTypedNumber('5000000', undefined, 0)).toBe('5.000.000');
+    expect(groupTypedNumber('5000,5', undefined, 0)).toBe('5.000');
+    expect(groupTypedNumber('50.', '50', 0)).toBe('50');
+    expect(groupTypedNumber('1.000.0005', '1.000.000', 0)).toBe('10.000.005');
+  });
+
+  it('gives a rate that parseRate reads back exactly once its marks are made plain', () => {
+    const plain = (face: string) => face.replace(/\./g, '').replace(',', '.');
+    expect(parseRate(plain(groupTypedNumber('16250')))).toBe(16250);
+    expect(parseRate(plain(groupTypedNumber('16250,5')))).toBe(16250.5);
+    expect(parseRate(plain(groupTypedNumber('0.0000613')))).toBe(0.0000613);
   });
 });

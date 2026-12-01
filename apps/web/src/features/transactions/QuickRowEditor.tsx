@@ -3,6 +3,7 @@ import type { AccountRow, CardRow } from '@expanses/db';
 import type { ReactNode } from 'react';
 import { moneyHolders } from '../../lib/queries';
 import { offeredCategories } from '../categories/offered';
+import { amountInput } from '../../lib/grouped-field';
 import { cx } from '../../ui';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { CellCombo, type ComboOption } from './CellCombo';
@@ -152,8 +153,7 @@ export function QuickRowEditor({
         autoComplete="off"
         inputMode="decimal"
         placeholder="Amount"
-        value={values.amount}
-        onChange={(event) => onChange({ amount: event.target.value })}
+        {...amountInput(values.amount, currency, (amount) => onChange({ amount }))}
         className={cx(CELL, 'tabular text-right', missing('amount') && MISSING)}
       />
       <CellCombo

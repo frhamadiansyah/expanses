@@ -86,9 +86,12 @@ export function fundNavText(priceMicro: number, currency: string): string {
  *
  * `previous` is the field's text before this change. A change that only took characters away never turns a dot into
  * the decimal mark: deleting the 4 of "1.234" is 123, not 1,23.
+ *
+ * `places` stands in for the currency's own cents where a field takes another number of them: the one rupiah amount
+ * that takes cents (a charge of 12.500,30) passes 2.
  */
-export function groupTypedAmount(raw: string, currency: string, previous?: string): string {
-  const { exponent } = currencyInfo(currency);
+export function groupTypedAmount(raw: string, currency: string, previous?: string, places?: number): string {
+  const exponent = places ?? currencyInfo(currency).exponent;
   // A currency with no cents: a figure pasted with its zero cents ("50.000,00") keeps its whole units, rather than
   // the noughts joining them (5.000.000). Only noughts, one or two of them, after the last comma: "50,000" pasted
   // with an English thousands comma is still fifty thousand.
@@ -99,6 +102,54 @@ export function groupTypedAmount(raw: string, currency: string, previous?: strin
   if (mark < 0) return grouped;
   const cents = typed.slice(mark + 1).replace(/\D/g, '').slice(0, exponent);
   return `${grouped || '0'},${cents}`;
+}
+
+/**
+ * A figure with decimals of its own — an exchange rate, a price, a count of points — as it is being typed, grouped in
+ * id-ID as an amount is: a dot every three, and one decimal comma with up to `places` digits after it (as many as are
+ * typed by default; none for a whole count, whose decimals are dropped). "16250,5" is "16.250,5".
+ *
+ * A comma always is the decimal mark. A dot is one when it was just typed into what the field showed — an English
+ * keypad offers only a dot — and every dot the field grouped with stays a thousands mark, so a digit typed after
+ * "16.250" is 162.505. A figure not typed into the field's own text (given whole, or pasted over it) is read as
+ * `parseUnits` reads one: its only dot is the decimal mark unless exactly three digits follow it — "16250.5" is
+ * 16.250,5, "16.250" sixteen thousand two hundred and fifty. A change that only took characters away never turns a dot
+ * into the decimal mark.
+ *
+ * The text given back is not what `parseRate` reads ("16.250" is 16,25 there): a rate field makes it plain first —
+ * thousands dots out, the comma a dot.
+ */
+export function groupTypedNumber(raw: string, previous?: string, places = Number.POSITIVE_INFINITY): string {
+  const mark = numberMarkAt(raw, previous);
+  const whole = (mark >= 0 ? raw.slice(0, mark) : raw).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (mark < 0 || places <= 0) return grouped;
+  return `${grouped || '0'},${raw.slice(mark + 1).replace(/\D/g, '').slice(0, places)}`;
+}
+
+/** Where the decimal mark of a typed figure stands, or -1 for none (`groupTypedNumber`). */
+function numberMarkAt(raw: string, previous: string | undefined): number {
+  const comma = raw.indexOf(',');
+  if (comma >= 0) return comma;
+  if (previous !== undefined) {
+    if (onlyDeleted(previous, raw)) return -1;
+    const added = insertedInto(previous, raw);
+    if (added && added.text === '.') return added.at;
+    if (added && !added.text.includes('.')) return -1;
+  }
+  const dot = raw.indexOf('.');
+  if (dot < 0 || dot !== raw.lastIndexOf('.')) return -1;
+  return raw.slice(dot + 1).replace(/\D/g, '').length === 3 ? -1 : dot;
+}
+
+/** What was put into `previous`, in one place and with nothing taken out, to make `next`; null for any other change. */
+function insertedInto(previous: string, next: string): { at: number; text: string } | null {
+  if (next.length <= previous.length) return null;
+  let same = 0;
+  while (same < previous.length && next[same] === previous[same]) same += 1;
+  const tail = previous.slice(same);
+  if (!next.endsWith(tail)) return null;
+  return { at: same, text: next.slice(same, next.length - tail.length) };
 }
 
 /**
