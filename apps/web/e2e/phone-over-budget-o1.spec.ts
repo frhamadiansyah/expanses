@@ -96,6 +96,19 @@ test('by thumb: over budget keeps its own colour, a tick and a darker striped pa
   await expect(box.getByTestId('needs-not-spent-figure')).toHaveText(/^Rp\s?5\.900\.000$/);
   await shot(page, 'default');
 
+  // The rings a step smaller inside (owner, 1 Dec 2026): the share at 6.5px ("100%" 5.5px), the triangle 10px and thin.
+  const food = page.getByTestId('budget-box-Food & beverage').getByTestId('box-ring-percent');
+  await expect(food).toHaveText('100%');
+  expect(await food.evaluate((el) => getComputedStyle(el).fontSize)).toBe('5.5px');
+  const triangle = page.getByTestId('budget-box-Household').getByTestId('box-ring-triangle');
+  expect(Math.round((await triangle.boundingBox())!.width)).toBe(10);
+  expect(await triangle.getAttribute('stroke-width')).toBe('1.8');
+  if (SHOTS) {
+    const left = (await page.getByTestId('budget-box-Household').boundingBox())!;
+    const right = (await page.getByTestId('budget-box-Food & beverage').boundingBox())!;
+    await page.screenshot({ path: `${SHOTS}/ring-small.png`, clip: { x: left.x, y: left.y, width: right.x + right.width - left.x, height: Math.max(left.height, right.height) } });
+  }
+
   await pick(page, 'Nusantara');
   box = await spending(page);
   await checkOver(page, box);
