@@ -132,6 +132,8 @@ describe('capture: rows edited in place', () => {
 
   it('a new category emits every field', async () => {
     const { database, ws, groceries } = await sharedHousehold();
+    // A new sub-category goes after its siblings (ac2b30de): one past the last of them, which is what travels.
+    const [last] = await database.db.values<[number]>(sql`SELECT max(sort_order) FROM accounts WHERE workspace_id = ${ws.workspaceId} AND parent_id = ${groceries.parentId} AND subtype = 'category'`);
     const snacks = await createAccount(database, ws, { name: 'Snacks', kind: 'expense', subtype: 'category', currency: null, parentId: groceries.parentId });
     expect(await outboxOps(database)).toEqual([
       {
@@ -146,7 +148,7 @@ describe('capture: rows edited in place', () => {
           currency: null,
           icon: null,
           systemKey: null,
-          sortOrder: 0,
+          sortOrder: Number(last![0]) + 1,
           archivedAt: null,
         },
       },

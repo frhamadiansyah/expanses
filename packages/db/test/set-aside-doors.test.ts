@@ -1,5 +1,5 @@
 // packages/db/test/set-aside-doors.test.ts
-import { expenseLines } from '@expanses/core';
+import { expenseLines, isoDate } from '@expanses/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   type AccountRow, archiveGoal, categoryIdsByKeyTx, confirmDraft, convertToPurchase, createAccount, createCardAccount, createDraft, type Database,
@@ -81,7 +81,8 @@ describe('every door forwards the answer', () => {
 
 describe('moving money for a goal', () => {
   it('takes the goal\'s own promise with a tagged transfer, and nets its month to nought', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    // The phone's own day, the one a set-aside change is logged on (not UTC's: 00:30 on 1 Dec in Jakarta is 30 Nov UTC).
+    const today = isoDate();
     // saveEarmark already logged Umrah's 7.500.000 today, so the move is read as what it adds to the month: nothing.
     const before = (await goalContributionsFor(database, ws, today.slice(0, 7)))[umrahId] ?? 0;
     await recordTaggedTransfer(database, ws, { occurredOn: today, description: 'To broker', amountMinor: 7_500_000, fromAccountId: jenius.id, toAccountId: broker.id, goalId: umrahId });
