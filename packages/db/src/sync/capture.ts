@@ -16,6 +16,7 @@ import { reserveAndSplit } from './split';
 import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION } from './events/version';
 import { type PurchaseSpread, purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { holderLineageId } from './held';
+import { fundAccountOut } from './private-fund';
 import type { ChangeSet, Op } from './types';
 
 /*
@@ -1296,7 +1297,12 @@ async function deriveFields(tx: Db, before: RowState | null, after: RowState, fi
       const memberId = books.find((b) => b.bookId === after.bookId)!.memberId;
       fields.payer = await payerOf(tx, String(values[0]), memberId);
     }
-    if (after.entity.entity === 'budget_amount' && name === 'fund') fields.fund = budgetFundField(values);
+    if (after.entity.entity === 'budget_amount' && name === 'fund') {
+      // Its account is one of this person's own, which never leaves their phones (Q2 option a): said as whose it is.
+      const fund = budgetFundField(values);
+      const memberId = books.find((b) => b.bookId === after.bookId)!.memberId;
+      fields.fund = fund ? { ...fund, accountId: await fundAccountOut(tx, fund.accountId, memberId) } : null;
+    }
   }
 }
 
