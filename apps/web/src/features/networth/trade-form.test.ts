@@ -166,6 +166,7 @@ describe('a trade split between goals', () => {
     cashAccountId: 'rdn',
     spendCategoryId: '',
     mcc: '',
+    cardId: '',
     goalId: SPLIT,
     parts: [
       { goalId: 'emergency', amount: '500' },
@@ -219,3 +220,4 @@ describe('a buy paid by credit card', () => {
     expect(draftToInput({ ...card, spendCategoryId: '', mcc: '' }, 'IDR', TODAY, false, true)).toMatchObject({ spendCategoryId: null, mcc: null });
   });
 });
+

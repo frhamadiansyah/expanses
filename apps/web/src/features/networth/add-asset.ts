@@ -34,13 +34,15 @@ export interface PurchaseDraft {
   /** A card purchase: the category it counts under for points, and its merchant code. */
   spendCategoryId: string;
   mcc: string;
+  /** Which of the card account's cards paid, when it has two or more; empty otherwise. */
+  cardId: string;
   /** What left the paying account in its own currency, when that is not the holding's. */
   charged: string;
 }
 
 /** A purchase row as first drawn: bought today, paid with what the one above it was paid with (or nothing yet). */
 export const emptyPurchase = (today: string, moneyId = ''): PurchaseDraft => ({
-  on: partsOf(today, 'day'), units: '', cost: '', fee: '', moneyId, spendCategoryId: '', mcc: '', charged: '',
+  on: partsOf(today, 'day'), units: '', cost: '', fee: '', moneyId, spendCategoryId: '', mcc: '', cardId: '', charged: '',
 });
 
 /** Whether Paid with names an account (not "Not recorded", not nothing yet). */
@@ -234,6 +236,7 @@ export function planPurchase(draft: NewAssetDraft, index: number, today: string,
       parts: [],
       spendCategoryId: purchase.spendCategoryId,
       mcc: purchase.mcc,
+      cardId: purchase.cardId,
     },
     draft.currency,
     today,

@@ -134,7 +134,7 @@ describe('on the card statement', () => {
   it('names the holding it bought, for its icon and kind', async () => {
     const h = await harbor();
     const { transactionId } = await h.buy({ cardId: h.rina.id });
-    expect((await h.line(transactionId)).holding).toEqual({ accountId: h.bond.id, code: '0305' });
+    expect((await h.line(transactionId)).holding).toEqual({ accountId: h.bond.id, name: 'Retail bond 2029', code: '0305' });
   });
 
   it('a payment onto the card is no card charge', async () => {

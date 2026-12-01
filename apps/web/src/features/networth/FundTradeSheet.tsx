@@ -79,7 +79,7 @@ export function FundTradeSheet({
   const trade = buy ?? (sell && !sell.tooMany ? sell : null);
   const typedInput: RecordTradeInput | null =
     trade && occurredOn <= today && side.ready
-      ? { accountId: holding.accountId, kind, occurredOn, unitsMicro: trade.unitsMicro, grossMinor: trade.grossMinor, feeMinor: 0, taxMinor: 0, cashAccountId: side.cashAccountId, goalId: null }
+      ? { accountId: holding.accountId, kind, occurredOn, unitsMicro: trade.unitsMicro, grossMinor: trade.grossMinor, feeMinor: 0, taxMinor: 0, cashAccountId: side.cashAccountId, goalId: null, ...(side.cardId ? { cardId: side.cardId } : {}) }
       : null;
   const cashCurrency = side.cashAccount?.currency ?? undefined;
   const details = useTradeDetails({ holdingCurrency: currency, card: side.isCard && kind === 'buy', cashCurrency, byMoney: byMoney !== null, ...(kind === 'buy' ? { buyFrom: side.cashAccountId } : {}) });
@@ -110,7 +110,7 @@ export function FundTradeSheet({
         {/* Trade's rows (owner, 13 Nov 2026): Paid with, the amount with All on a sell, the fund, the day. A fund is
             bought by money, so there is no units row: what the amount comes to at the NAV is worked out under it. */}
         <FormRows>
-          <TradeMoneyRow kind={kind} value={side.past ? pastWord(kind) : (side.cashAccount?.name ?? '')} onClick={() => setPicking(true)} />
+          <TradeMoneyRow kind={kind} value={side.past ? pastWord(kind) : (side.label ?? '')} onClick={() => setPicking(true)} />
           <FigureRow
             field={{ which: 'amount', label: 'Amount', value: shownAmount, currency }}
             flag={currencyFlag(currency)}

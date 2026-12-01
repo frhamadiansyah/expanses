@@ -13,7 +13,10 @@ import { FigureRow } from '../transactions/AmountRow';
 import { pastWord, payRowText, type TradeSide } from '../transactions/buy-rows';
 import { DateRow } from '../transactions/CardRows';
 import { FieldRow, FormRows } from '../transactions/FormRow';
+import { shownTradeCard, tradeMoneyText } from '../transactions/buy-in-form';
 import { PaymentSheet } from '../transactions/PaymentSheet';
+import { paymentOptions } from '../transactions/quick-row';
+import { useCards } from '../cards/card-queries';
 import { DetailsToggle, TradeDetailRows, TradeHoldingRow, TradeMoneyRow, TradeTaxField, TradeUnitsRow } from '../transactions/TradeRows';
 import { GoalParts } from './GoalParts';
 import { SPLIT } from './goal-parts-form';
@@ -99,6 +102,8 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   const cardPaid = draft.kind === 'buy' && cashAccount?.subtype === 'credit_card';
   const payers = cashAccounts.filter((account) => account.subtype !== 'credit_card' || draft.kind === 'buy');
   const allAccounts = useAccounts().data ?? [];
+  // A card account with two or more cards offers each card on a buy, as Add expense does (owner, 1 Dec 2026).
+  const allCards = useCards().data ?? [];
   // An opening position pays from Opening Balances, which moves in the holding's own currency.
   const cashCurrency = cashAccount ? (cashAccount.currency ?? ws.baseCurrency) : currency;
   const needs = tradeRateNeeds(currency, cashCurrency, ws.baseCurrency);
@@ -134,7 +139,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   useEffect(() => {
     if (cardFilled.current || !editing || !postedCard) return;
     cardFilled.current = true;
-    setDraft((current) => ({ ...current, spendCategoryId: postedCard.spendCategoryId ?? '', mcc: postedCard.mcc ?? '' }));
+    setDraft((current) => ({ ...current, spendCategoryId: postedCard.spendCategoryId ?? '', mcc: postedCard.mcc ?? '', cardId: postedCard.cardId ?? '' }));
   }, [editing, postedCard]);
   const waitingForPosted = waitingForPostedMoney(!!editing, posted.isPending);
 
@@ -229,7 +234,11 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
       */}
       <FormRows>
         {draft.kind !== 'unit_change' && (
-          <TradeMoneyRow kind={side} value={draft.cashAccountId === '' ? pastWord(side) : (cashAccount?.name ?? '')} onClick={() => setPicking(true)} />
+          <TradeMoneyRow
+            kind={side}
+            value={draft.cashAccountId === '' ? pastWord(side) : cashAccount ? tradeMoneyText(cashAccount, cardPaid ? draft.cardId : '', allCards) : ''}
+            onClick={() => setPicking(true)}
+          />
         )}
         {draft.kind !== 'unit_change' && (
           <FigureRow field={{ which: 'amount', label: amountLabel, value: draft.gross, currency }} flag={currencyFlag(currency)} onChange={(gross) => change({ gross })} />
@@ -313,11 +322,13 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
       {picking && (
         <PaymentSheet
           title={payRowText(side).label}
-          options={payers.map((account) => ({ accountId: account.id, cardId: null, accountName: account.name, last4: null, holderName: null }))}
+          options={paymentOptions(payers, draft.kind === 'buy' ? allCards : [])}
           accounts={allAccounts}
           chosenAccountId={draft.cashAccountId}
+          chosenCardId={cardPaid ? shownTradeCard(draft.cashAccountId, draft.cardId, allCards) : ''}
+          cards={draft.kind === 'buy'}
           onPick={(option) => {
-            change({ cashAccountId: option.accountId });
+            change({ cashAccountId: option.accountId, cardId: option.cardId ?? '' });
             // What was charged was charged to the account it was typed against.
             setCharged('');
           }}

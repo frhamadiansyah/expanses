@@ -148,6 +148,25 @@ describe('tradeMoneyChoices', () => {
   it('lands a sell in money, never on a card', () => {
     expect(tradeMoneyChoices(accounts, 'sell', '').map((option) => option.accountId)).toEqual(['bca']);
   });
+  it('offers each card of an account with two cards on a buy, as Add expense does (invented cards)', () => {
+    const cards = [
+      { id: 'rina', accountId: 'visa', last4: '4821', holderName: 'Rina', isPrimary: true },
+      { id: 'adi', accountId: 'visa', last4: '7730', holderName: 'Adi', isPrimary: false },
+    ];
+    expect(tradeMoneyChoices(accounts, 'buy', '', undefined, cards).map((option) => [option.accountId, option.cardId, option.last4, option.holderName])).toEqual([
+      ['bca', null, null, null],
+      ['visa', 'rina', '4821', 'Rina'],
+      ['visa', 'adi', '7730', 'Adi'],
+    ]);
+    // A sell lands in money, so no card is offered however many there are.
+    expect(tradeMoneyChoices(accounts, 'sell', '', undefined, cards).map((option) => option.cardId)).toEqual([null]);
+  });
+  it('carries the card picked for a buy paid by card, and none otherwise', () => {
+    const onCard = purchaseDraftToInput(draft({ accountId: 'gold', units: '2', amount: '3.980.000', moneyId: 'visa', moneyIsCard: true, cardId: 'adi' }), 'IDR', TODAY);
+    expect(onCard.cardId).toBe('adi');
+    const onBank = purchaseDraftToInput(draft({ accountId: 'gold', units: '2', amount: '3.980.000', moneyId: 'bca', moneyIsCard: false, cardId: 'adi' }), 'IDR', TODAY);
+    expect(onBank.cardId).toBeUndefined();
+  });
   it('leaves out an account this device does not list, unless the trade names it', () => {
     const listed = new Set(['visa']);
     expect(tradeMoneyChoices(accounts, 'buy', '', listed).map((option) => option.accountId)).toEqual(['visa']);

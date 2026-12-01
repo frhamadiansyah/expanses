@@ -21,6 +21,8 @@ export interface TradeDraft {
   /** A buy paid by credit card: the purchase's category (so points count) and its merchant code. */
   spendCategoryId: string;
   mcc: string;
+  /** …and which of the card account's cards made it, when it has two or more. Empty: none said. */
+  cardId: string;
 }
 
 export const emptyTradeDraft = (accountId: string, cashAccountId: string, today: string): TradeDraft => ({
@@ -36,6 +38,7 @@ export const emptyTradeDraft = (accountId: string, cashAccountId: string, today:
   parts: [],
   spendCategoryId: '',
   mcc: '',
+  cardId: '',
 });
 
 /**
@@ -119,6 +122,8 @@ export function draftToInput(draft: TradeDraft, currency: string, today: string,
     cashAccountId: draft.cashAccountId || null,
     // What the points engine needs of a card purchase, as the full form sends it (buy-in-form).
     ...(card && draft.kind === 'buy' ? { spendCategoryId: draft.spendCategoryId || null, mcc: draft.mcc.trim() || null } : {}),
+    // The card that made it: none said leaves a one-card account to name its card, and an edit the card it had.
+    ...(card && draft.kind === 'buy' && draft.cardId ? { cardId: draft.cardId } : {}),
     ...(draft.goalId === SPLIT
       ? { goalId: null, goalParts: partsFromTyped(draft.parts, byMoney ? draft.gross : draft.units, byMoney, currency) }
       : { goalId: draft.goalId || null }),

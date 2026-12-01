@@ -56,7 +56,7 @@ export function GoldTradeSheet({
   const unitsMicro = kind === 'buy' ? typed : sold && !sold.tooMany ? sold.unitsMicro : null;
   const typedInput: RecordTradeInput | null =
     unitsMicro && moneyMinor && occurredOn <= today && side.ready
-      ? { accountId: holding.accountId, kind, occurredOn, unitsMicro, grossMinor: moneyMinor, feeMinor: 0, taxMinor: 0, cashAccountId: side.cashAccountId, goalId: null }
+      ? { accountId: holding.accountId, kind, occurredOn, unitsMicro, grossMinor: moneyMinor, feeMinor: 0, taxMinor: 0, cashAccountId: side.cashAccountId, goalId: null, ...(side.cardId ? { cardId: side.cardId } : {}) }
       : null;
   const cashCurrency = side.cashAccount?.currency ?? undefined;
   const details = useTradeDetails({ holdingCurrency: currency, card: side.isCard && kind === 'buy', cashCurrency, ...(kind === 'buy' ? { buyFrom: side.cashAccountId } : {}) });
@@ -84,7 +84,7 @@ export function GoldTradeSheet({
       <div className="mb-[18px] flex flex-col gap-[10px]">
         {/* Trade's rows (owner, 13 Nov 2026): Paid with, the receipt's total, the holding, Grams, the day. */}
         <FormRows>
-          <TradeMoneyRow kind={kind} value={side.past ? pastWord(kind) : (side.cashAccount?.name ?? '')} onClick={() => setPicking(true)} />
+          <TradeMoneyRow kind={kind} value={side.past ? pastWord(kind) : (side.label ?? '')} onClick={() => setPicking(true)} />
           <FigureRow field={{ which: 'amount', label: kind === 'buy' ? 'Total paid' : 'Received', value: money, currency }} flag={currencyFlag(currency)} onChange={setMoney} />
           <TradeHoldingRow glyph={icon} name={holding.name} />
           <TradeUnitsRow

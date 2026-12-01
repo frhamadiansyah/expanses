@@ -8,7 +8,8 @@ import { useSetAside } from '../goals/SetAsideQuestion';
 import { keptGoalFor } from '../goals/goal-monthly';
 import { useEarmarks, useGoals } from '../goals/queries';
 import { assetKindTile } from '../ownables/catalogue-view';
-import { tradeMoneyChoices } from '../transactions/buy-in-form';
+import { useCards } from '../cards/card-queries';
+import { shownTradeCard, tradeMoneyChoices, tradeMoneyText } from '../transactions/buy-in-form';
 import { PastBadge } from '../transactions/PastBadge';
 import { PaymentSheet } from '../transactions/PaymentSheet';
 import { type AcquiredParts, acquiredOn } from './acquired';
@@ -50,8 +51,10 @@ export function PayerGlyph({ account, past }: { account: AccountRow | undefined;
 }
 
 /** A purchase's Paid with row: the account (its icon, ✓ when past), "Not recorded", or nothing chosen yet. */
-export function PaidWithRow({ moneyId, payer, past, index, hint, onOpen, position }: GroupChild & {
+export function PaidWithRow({ moneyId, cardId = '', payer, past, index, hint, onOpen, position }: GroupChild & {
   moneyId: string;
+  /** The card picked of the paying card account's two or more, read with its digits ("Harbor Visa ···· 4821"). */
+  cardId?: string;
   payer: AccountRow | undefined;
   past: boolean;
   /** Which purchase: the row's test id. */
@@ -59,10 +62,11 @@ export function PaidWithRow({ moneyId, payer, past, index, hint, onOpen, positio
   hint?: string;
   onOpen: () => void;
 }) {
+  const cards = useCards().data ?? [];
   return (
     <PickerRow
       label="Paid with"
-      value={moneyId === NOT_RECORDED ? 'Not recorded' : (payer?.name ?? null)}
+      value={moneyId === NOT_RECORDED ? 'Not recorded' : payer ? tradeMoneyText(payer, cardId, cards) : null}
       placeholder="Account"
       lead={moneyId === NOT_RECORDED || payer ? <PayerGlyph account={payer} past={past} /> : undefined}
       hint={hint}
@@ -78,20 +82,25 @@ export function PaidWithRow({ moneyId, payer, past, index, hint, onOpen, positio
  * Paid with's sheet: what Trade's Buy offers, cards included, and "Not recorded" at its foot — no account paid:
  * owned long ago, a gift, an inheritance. `onPick` is handed the account id or `NOT_RECORDED`.
  */
-export function PaidWithSheet({ moneyId, accounts, onPick, onClose }: {
+export function PaidWithSheet({ moneyId, cardId = '', accounts, onPick, onClose }: {
   moneyId: string;
+  cardId?: string;
   accounts: readonly AccountRow[];
-  onPick: (moneyId: string, isCard: boolean) => void;
+  /** `cardId`: which of a card account's two or more cards paid, as Add expense offers each card; empty otherwise. */
+  onPick: (moneyId: string, isCard: boolean, cardId: string) => void;
   onClose: () => void;
 }) {
+  const cards = useCards().data ?? [];
   return (
     <PaymentSheet
       title="Paid with"
-      options={tradeMoneyChoices(accounts, 'buy', moneyId)}
+      options={tradeMoneyChoices(accounts, 'buy', moneyId, undefined, cards)}
       accounts={accounts}
       chosenAccountId={moneyId}
-      onPick={(option) => onPick(option.accountId, accounts.find((a) => a.id === option.accountId)?.subtype === 'credit_card')}
-      notRecorded={{ chosen: moneyId === NOT_RECORDED, onPick: () => onPick(NOT_RECORDED, false) }}
+      chosenCardId={shownTradeCard(moneyId, cardId, cards)}
+      cards
+      onPick={(option) => onPick(option.accountId, accounts.find((a) => a.id === option.accountId)?.subtype === 'credit_card', option.cardId ?? '')}
+      notRecorded={{ chosen: moneyId === NOT_RECORDED, onPick: () => onPick(NOT_RECORDED, false, '') }}
       onClose={onClose}
     />
   );

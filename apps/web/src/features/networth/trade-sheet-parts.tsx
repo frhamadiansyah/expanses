@@ -12,7 +12,10 @@ import { useGoals, useKeptGoalPrefill } from '../goals/queries';
 import { tradeDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 import { CategoryOptions } from '../cards/options';
+import { useCards } from '../cards/card-queries';
+import { shownTradeCard, tradeMoneyText } from '../transactions/buy-in-form';
 import { PaymentSheet } from '../transactions/PaymentSheet';
+import { paymentOptions } from '../transactions/quick-row';
 import { FieldRow, FormRows } from '../transactions/FormRow';
 import { DetailsToggle, TradeDetailRows } from '../transactions/TradeRows';
 import { GoalParts } from './GoalParts';
@@ -152,34 +155,47 @@ export function useCashSide(defaultOf: string | null | ((choices: readonly Accou
   const accounts = useAccounts();
   // A buy may also be charged to a credit card, as the full Buy form allows (`canTradeCashWith`).
   const choices: AccountRow[] = moneyHolders(accounts.data ?? []).filter((account) => canTradeCashWith(account, kind));
+  // A buy on a card account with two or more cards names the card, as Add expense does (owner, 1 Dec 2026).
+  const cards = useCards().data ?? [];
   const [picked, setPicked] = useState('');
+  const [pickedCard, setPickedCard] = useState('');
   // Owned before the app: recorded against Opening Balances, so no account's balance moves (an empty cash account).
   const [past, setPast] = useState(false);
   const defaultId = typeof defaultOf === 'function' ? defaultOf(choices) : defaultOf;
   const chosen = picked || (defaultId && choices.some((a) => a.id === defaultId) ? defaultId : '');
   const cashAccountId = past ? '' : chosen;
   const cashAccount = past ? undefined : choices.find((account) => account.id === cashAccountId);
+  const isCard = cashAccount?.subtype === 'credit_card';
+  const cardId = isCard ? shownTradeCard(cashAccountId, pickedCard, cards) : '';
   return {
     accounts: accounts.data ?? [],
     choices,
+    /** The rows the list offers: each card of a card account with two or more on a buy. */
+    options: paymentOptions(choices, kind === 'buy' ? cards : []),
+    cards: kind === 'buy',
     cashAccountId,
     cashAccount,
+    /** The card picked of the paying card account's two or more; empty otherwise. */
+    cardId,
+    /** What the Paid with row reads: the account, with the card's digits when one is picked. */
+    label: cashAccount ? tradeMoneyText(cashAccount, cardId, cards) : null,
     /** The paying account is a credit card: the purchase then asks its category for points, and an MCC. */
-    isCard: cashAccount?.subtype === 'credit_card',
+    isCard,
     past,
     setPast,
     /** An account to move, or a past trade that moves none. */
     ready: past || cashAccountId !== '',
-    pick: (id: string) => {
+    pick: (id: string, card: string | null = null) => {
       setPast(false);
       setPicked(id);
+      setPickedCard(card ?? '');
     },
   };
 }
 
 /** "Paid from" or "To": the account, opening the list of them. */
 export function CashRow({ label, side, onOpen, position }: GroupChild & { label: string; side: ReturnType<typeof useCashSide>; onOpen: () => void }) {
-  return <PickerRow position={position} label={label} value={side.past ? (label === 'To' ? 'Past sale' : 'Past purchase') : (side.cashAccount?.name ?? null)} placeholder="Account" onOpen={onOpen} />;
+  return <PickerRow position={position} label={label} value={side.past ? (label === 'To' ? 'Past sale' : 'Past purchase') : side.label} placeholder="Account" onOpen={onOpen} />;
 }
 
 /** The list of accounts in a sheet of its own, as a transaction's Paid with — drawn outside the groups. */
@@ -187,10 +203,12 @@ export function CashSheet({ title, side, onClose }: { title: string; side: Retur
   return (
     <PaymentSheet
       title={title}
-      options={side.choices.map((account) => ({ accountId: account.id, cardId: null, accountName: account.name, last4: null, holderName: null }))}
+      options={side.options}
       accounts={side.accounts}
       chosenAccountId={side.cashAccountId}
-      onPick={(option) => side.pick(option.accountId)}
+      chosenCardId={side.cardId}
+      cards={side.cards}
+      onPick={(option) => side.pick(option.accountId, option.cardId)}
       onClose={onClose}
     />
   );
