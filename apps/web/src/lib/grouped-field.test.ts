@@ -1,6 +1,6 @@
 import { evaluateExact, parseMajor, parseRate } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { amountFace, plainFace, plainFigure, rateInput, typedAmount, typedCount } from './grouped-field';
+import { amountFace, amountInput, plainFace, plainFigure, rateInput, typedAmount, typedCount } from './grouped-field';
 
 /** Types `keys` one at a time into a field that shows `face(plain)`, as a person at a keyboard does. */
 function typeInto(keys: string, change: (typed: string, face: string) => string, face: (plain: string) => string = plainFace) {
@@ -51,7 +51,7 @@ describe('a plain figure behind a grouped field', () => {
     expect(parseMajor(rupiah.plain, 'IDR')).toBe(250);
     expect(() => parseMajor(typeInto('250,75', (typed, face) => typedAmount(typed, face, 'IDR')).plain, 'IDR')).toThrow();
     // A paste is read whole: "1,500.00" into a rupiah field is 1.500.
-    expect(typedAmount('1,500.00', '', 'IDR')).toBe('1500');
+    expect(typedAmount('1,500.00', '', 'IDR', {}, true)).toBe('1500');
     // A three-decimal currency: plain, the dinar's 1234 is never read as 1,234.
     const kwd = typeInto('1234', (typed, face) => typedAmount(typed, face, 'KWD'));
     expect(kwd).toEqual({ plain: '1234', face: '1.234' });
@@ -65,7 +65,8 @@ describe('a plain figure behind a grouped field', () => {
   });
 
   it('leaves a sum being typed as it is, and works it out to the same figure', () => {
-    expect(typedAmount('5.000.000+', '5.000.000', 'IDR', { expressions: true })).toBe('5.000.000+');
+    // Kept as the plain expression the evaluator reads.
+    expect(typedAmount('5.000.000+', '5.000.000', 'IDR', { expressions: true })).toBe('5000000+');
     expect(evaluateExact('5.000.000+250000', 'IDR')?.minor).toBe(5_250_000);
     // Back to a plain figure once the sum is taken away.
     expect(typedAmount('5.000.000', '5.000.000+', 'IDR', { expressions: true })).toBe('5000000');
@@ -107,3 +108,35 @@ describe('a plain figure behind a grouped field', () => {
     expect(amountFace('1.234', 'KWD')).toBe('1,234');
   });
 });
+
+describe('re-review, 1 Dec 2026', () => {
+  it('a selection replaced by one key is typing: "34" of US$1.234 replaced by 5 is 125', () => {
+    expect(typedAmount('1.25', '1.234', 'USD')).toBe('125');
+  });
+
+  it('only a paste, by its input event, is read whole', () => {
+    let held = '';
+    const field = amountInput('', 'IDR', (plain) => (held = plain));
+    field.onChange({ target: { value: '1,500.00', selectionStart: 8 }, nativeEvent: { inputType: 'insertFromPaste' } } as never);
+    expect(held).toBe('1500');
+    // The same text typed (or filled in) is read in the field's marks: the comma is rupiah cents, two at most.
+    field.onChange({ target: { value: '1,500.00', selectionStart: 8 }, nativeEvent: { inputType: 'insertText' } } as never);
+    expect(held).toBe('1.50');
+  });
+
+  it('a sum keeps the field’s marks out of what the evaluator reads: 1234 dinar then +1 is 1.235, not 2,234', () => {
+    const sum = typeInto('1234+1', (typed, face) => typedAmount(typed, face, 'KWD', { expressions: true }), (plain) => amountInput(plain, 'KWD', () => undefined, { expressions: true }).value);
+    expect(sum).toEqual({ plain: '1234+1', face: '1.234+1' });
+    expect(evaluateExact(sum.plain, 'KWD')?.minor).toBe(1_235_000);
+    // Dollars: a typed dot is the decimal point in each figure of the sum.
+    const dollars = typeInto('1234.5+2.25', (typed, face) => typedAmount(typed, face, 'USD', { expressions: true }), (plain) => amountInput(plain, 'USD', () => undefined, { expressions: true }).value);
+    expect(dollars).toEqual({ plain: '1234.5+2.25', face: '1.234,5+2,25' });
+    expect(evaluateExact(dollars.plain, 'USD')?.minor).toBe(123_675);
+    // Rupiah: the dot typed by habit is the field's.
+    const rupiah = typeInto('85.000+15.000', (typed, face) => typedAmount(typed, face, 'IDR', { expressions: true }), (plain) => amountInput(plain, 'IDR', () => undefined, { expressions: true }).value);
+    expect(rupiah).toEqual({ plain: '85000+15000', face: '85.000+15.000' });
+    // Taking the sum away leaves the figure in the field's marks.
+    expect(typedAmount('1.234', '1.234+', 'KWD', { expressions: true })).toBe('1234');
+  });
+});
+

@@ -1,4 +1,4 @@
-import { currencyInfo, groupTypedAmount, groupTypedNumber, isSupportedCurrency, shownRate, typedRate } from '@expanses/core';
+import { currencyInfo, groupTypedAmount, groupTypedNumber, groupTypedSum, isSupportedCurrency, plainSum, shownRate, typedRate } from '@expanses/core';
 import type { ChangeEvent } from 'react';
 import { figureFace } from '../features/accounts/pockets';
 
@@ -36,20 +36,30 @@ export function amountFace(value: string, currency: string, places?: number): st
 /** A sum still being typed: an operator anywhere after a leading minus. */
 const isSum = (text: string) => /[+\-−*/×÷xX]/.test(text.trim().replace(/^[-−]/, ''));
 
+type AmountOptions = { negative?: boolean; expressions?: boolean; places?: number };
+
 /**
  * What typing into an amount field that shows `face` leaves in its plain figure, grouped by `groupTypedAmount`.
- * `negative` keeps a minus typed first (a balance below nothing, a refund); `expressions` leaves a sum being typed
- * exactly as it stands for the evaluator to work out; `places` gives a field more cents than its currency has.
+ * `negative` keeps a minus typed first (a balance below nothing, a refund); `expressions` lets a sum be typed, kept as
+ * the plain expression the evaluator reads (`groupTypedSum`, `plainSum`); `places` gives a field more cents than its
+ * currency has. `pasted` — from the input event — is the one change read whole; any other is read in the field's marks.
  */
-export function typedAmount(typed: string, face: string, currency: string, options: { negative?: boolean; expressions?: boolean; places?: number } = {}): string {
-  if (options.expressions && isSum(typed)) return typed;
+export function typedAmount(typed: string, face: string, currency: string, options: AmountOptions = {}, pasted = false): string {
+  if (options.expressions && isSum(typed)) return plainSum(groupTypedSum(typed, currency, face, options.places));
   const body = typed.replace(/^\s*[-−]/, '');
   const minus = options.negative && body !== typed ? '-' : '';
-  return minus + plainFigure(groupTypedAmount(body, currency, isSum(face) ? undefined : face.replace(/^-/, ''), options.places));
+  return minus + plainFigure(groupTypedAmount(body, currency, face.replace(/^-/, ''), options.places, pasted));
 }
 
+/** A sum the field holds plain ("1234.5+2"), as it shows it: each figure grouped in the field's marks ("1.234,5+2"). */
+const sumFace = (plain: string): string =>
+  plain
+    .split(/([+\-−*/×÷xX])/)
+    .map((part, i) => (i % 2 === 1 ? part : plainFace(part)))
+    .join('');
+
 /** What typing into a count of points that shows `face` leaves in its plain figure: whole, digits only. */
-export const typedCount = (typed: string, face: string): string => plainFigure(groupTypedNumber(typed, face, 0));
+export const typedCount = (typed: string, face: string, pasted = false): string => plainFigure(groupTypedNumber(typed, face, 0, pasted));
 
 /**
  * A count of points as its field shows it: "5000" is "5.000", and a comma typed stays ("50." is "50,"), so the next
@@ -91,23 +101,26 @@ export function keepCaret(input: HTMLInputElement, typed: string, at: number | n
 
 type FieldProps = { value: string; onChange: (event: ChangeEvent<HTMLInputElement>) => void };
 
-const field = (face: string, change: (typed: string, face: string) => string, set: (plain: string) => void): FieldProps => ({
+/** Whether the change is a paste or a drop, by the input event: the one change read whole, never by the text's shape. */
+export const isPaste = (event: ChangeEvent<HTMLInputElement>): boolean => /^insertFrom(Paste|Drop)$/.test((event.nativeEvent as InputEvent | undefined)?.inputType ?? '');
+
+const field = (face: string, change: (typed: string, face: string, pasted: boolean) => string, set: (plain: string) => void): FieldProps => ({
   value: face,
   onChange: (event) => {
     const typed = event.target.value;
     const at = event.target.selectionStart;
-    set(change(typed, face));
+    set(change(typed, face, isPaste(event)));
     // Queued after the redraw `set` asks for, so it runs once the figure is drawn.
     keepCaret(event.target, typed, at);
   },
 });
 
 /** An amount input's `value` and `onChange` over the plain figure `plain`: shown grouped, held plain. */
-export function amountInput(plain: string, currency: string, set: (plain: string) => void, options: { negative?: boolean; expressions?: boolean; places?: number } = {}): FieldProps {
+export function amountInput(plain: string, currency: string, set: (plain: string) => void, options: AmountOptions = {}): FieldProps {
   // No currency yet (no account picked): nothing to group by, so the figure is shown as typed.
   if (!isSupportedCurrency(currency)) return { value: plain, onChange: (event) => set(event.target.value) };
-  const face = options.expressions && isSum(plain) ? plain : amountFace(plain, currency, options.places);
-  return field(face, (typed, shown) => typedAmount(typed, shown, currency, options), set);
+  const face = options.expressions && isSum(plain) ? sumFace(plain) : amountFace(plain, currency, options.places);
+  return field(face, (typed, shown, pasted) => typedAmount(typed, shown, currency, options, pasted), set);
 }
 
 /**

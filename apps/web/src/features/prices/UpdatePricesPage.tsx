@@ -15,6 +15,7 @@ import { catchesIdxInApp, catchIdxSummary } from './idx-native';
 import { type BoardRow, type IdxPreview, idxPreview, priceBoard } from './price-board';
 import { SOURCE_LABELS } from './price-sources';
 import { useLatestOwnPrices, useLatestSecurityPrices } from './queries';
+import { isPaste } from '../../lib/grouped-field';
 
 /** A price as it is typed: digits and marks, no currency sign. */
 const typedForm = (micro: number, currency: string) => formatPriceMicro(micro, currency).replace(/[^\d.,]/g, '');
@@ -157,7 +158,7 @@ export function UpdatePricesPage() {
       label={row.title}
       hint={lastLine(row)}
       value={typed[row.key] ?? ''}
-      onChange={(e) => setTyped({ ...typed, [row.key]: groupTypedNumber(e.target.value, typed[row.key] ?? '', 6, row.currency) })}
+      onChange={(e) => setTyped({ ...typed, [row.key]: groupTypedNumber(e.target.value, typed[row.key] ?? '', 6, isPaste(e)) })}
       inputMode="decimal"
       placeholder={row.latest ? typedForm(row.latest.priceMicro, row.currency) : 'Price'}
     />

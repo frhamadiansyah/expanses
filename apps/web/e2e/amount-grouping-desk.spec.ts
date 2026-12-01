@@ -46,9 +46,9 @@ test('Add expense: a digit typed in the middle keeps the caret there, and a sum 
   await expect(amount).toHaveValue('1.295.000');
   await amount.press('4');
   await expect(amount).toHaveValue('12.945.000');
-  // A sum is left as it is typed until it is worked out, then grouped.
+  // A sum shows each of its figures grouped until it is worked out.
   await amount.fill('85000+15000');
-  await expect(amount).toHaveValue('85000+15000');
+  await expect(amount).toHaveValue('85.000+15.000');
   await addForm(page).getByLabel('Remarks').click();
   await expect(amount).toHaveValue('100.000');
 });
@@ -143,4 +143,53 @@ test('Add expense in dollars: a dot typed is the decimal point, so "1.5" is US$1
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId('transaction-row').filter({ hasText: 'Permen karet' })).toContainText('1,50');
+});
+
+test('a sum in dinar: 1234 then +1 is 1.235 dinar — the field’s grouping dot is never read as decimals', async ({ page }) => {
+  await page.route('https://api.frankfurter.dev/**', (route) => void route.abort());
+  await openAccount(page, { subtype: 'bank', name: 'Dinar Sejuk', currency: 'KWD', balance: '5000', rate: '53000' });
+  await page.goto('/transactions');
+  await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
+  const form = addForm(page);
+  await form.getByRole('button', { name: /^Payment method/ }).click();
+  await choosePayment(page, 'Dinar Sejuk');
+  const amount = form.getByLabel('Amount', { exact: true });
+  await amount.click();
+  await amount.pressSequentially('1234', { delay: 20 });
+  await expect(amount).toHaveValue('1.234');
+  await amount.pressSequentially('+1', { delay: 20 });
+  await expect(amount).toHaveValue('1.234+1');
+  await form.getByLabel('Remarks').click();
+  await expect(amount).toHaveValue('1.235,000');
+  await form.getByRole('button', { name: /^Category/ }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
+  await form.getByLabel('Remarks').fill('Kurma');
+  await saveButton(form).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId('transaction-row').filter({ hasText: 'Kurma' })).toContainText('1.235,000');
+});
+
+test('dollars: "34" of 1.234 selected and replaced by 5 is 125 — a key over a selection is typing, not a paste', async ({ page }) => {
+  await page.route('https://api.frankfurter.dev/**', (route) => void route.abort());
+  await openAccount(page, { subtype: 'bank', name: 'Dollar Sejuk', currency: 'USD', balance: '5000', rate: '16250' });
+  await page.goto('/transactions');
+  await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
+  const form = addForm(page);
+  await form.getByRole('button', { name: /^Payment method/ }).click();
+  await choosePayment(page, 'Dollar Sejuk');
+  const amount = form.getByLabel('Amount', { exact: true });
+  await amount.click();
+  await amount.pressSequentially('1234', { delay: 20 });
+  await expect(amount).toHaveValue('1.234');
+  await amount.evaluate((input: HTMLInputElement) => input.setSelectionRange(3, 5));
+  await amount.press('5');
+  await expect(amount).toHaveValue('125');
+  await form.getByLabel('Remarks').click();
+  await expect(amount).toHaveValue('125,00');
+  await form.getByRole('button', { name: /^Category/ }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
+  await form.getByLabel('Remarks').fill('Sepatu');
+  await saveButton(form).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId('transaction-row').filter({ hasText: 'Sepatu' })).toContainText('125,00');
 });

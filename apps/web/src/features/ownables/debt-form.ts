@@ -1,5 +1,5 @@
 import type { CatalogEntry } from '@expanses/catalog';
-import { addMonths, calculatorLoan, debtItem, groupTypedAmount, type LoanCalcStage, type LoanMethod, MAX_LOAN_MONTHS, MAX_LOAN_RATE_BPS, monthOf, parseMajor, paymentDate, rateBpsFromTyped } from '@expanses/core';
+import { addMonths, calculatorLoan, debtItem, refaceTypedAmount, type LoanCalcStage, type LoanMethod, MAX_LOAN_MONTHS, MAX_LOAN_RATE_BPS, monthOf, parseMajor, paymentDate, rateBpsFromTyped } from '@expanses/core';
 import { memberLevelsOf } from '../cards/catalog-picker';
 import { longMonth } from '../debt-plan/plan-view';
 import { rateTextPer } from '../loans/loan-view';
@@ -520,4 +520,4 @@ export function planNewCard(draft: NewCardDraft, entry: CatalogEntry | null, bas
  * comma the decimals, whatever the currency) and written for the new one, cents it cannot hold cut. Never re-read as
  * digits run together: 250,75 is 250,75 in dollars, not 25.075.
  */
-export const refacedAmount = (face: string, currency: string): string => (face.trim() === '' ? face : groupTypedAmount(face, currency, face));
+export const refacedAmount = (face: string, currency: string): string => refaceTypedAmount(face, currency);

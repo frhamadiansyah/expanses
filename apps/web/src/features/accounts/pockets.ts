@@ -135,12 +135,12 @@ export function figurePlaceholder(currency: string): string {
 
 /**
  * What a Move field's typing means, back in the draft's plain form, so the save reads it exactly as before. The field
- * keeps the one rule every amount field keeps (`groupTypedAmount`): its dots are its own, so a dot typed by hand is
- * ignored, a comma is the decimal mark, and a paste (anything but one key typed against `previous`, the field's text
- * before) is read whole by `parseMajor`.
+ * keeps the one rule every amount field keeps (`groupTypedAmount`): its dots are its own, and a dot typed by hand is
+ * the field's own where there are no cents and the decimal point where there are, a comma is the decimal mark, and a
+ * paste (`pasted`, from the input event) is read whole by `parseMajor`; any other change is read in the field's marks.
  */
-export function figureFromTyped(raw: string, currency: string, previous?: string): string {
-  return groupTypedAmount(raw, currency, previous).replace(/\./g, '').replace(',', '.');
+export function figureFromTyped(raw: string, currency: string, previous?: string, pasted = false): string {
+  return groupTypedAmount(raw, currency, previous, undefined, pasted).replace(/\./g, '').replace(',', '.');
 }
 
 /** "1 pocket", "3 pockets". */

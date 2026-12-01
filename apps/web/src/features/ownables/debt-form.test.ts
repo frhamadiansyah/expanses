@@ -329,7 +329,8 @@ describe('Owed now when the currency is picked after the figure', () => {
   });
 
   it('cuts only cents the new currency cannot hold, and keeps the thousands', () => {
-    expect(refacedAmount('1.500,00', 'IDR')).toBe('1.500,00');
+    // Cents a rupiah cannot hold go with the comma.
+    expect(refacedAmount('1.500,00', 'IDR')).toBe('1.500');
     expect(refacedAmount('5.000.000', 'USD')).toBe('5.000.000');
     expect(refacedAmount('1.234,567', 'USD')).toBe('1.234,56');
     expect(refacedAmount('', 'USD')).toBe('');

@@ -279,7 +279,7 @@ describe('a Move figure, grouped as it is typed', () => {
     expect(figureFromTyped('1.000,5', 'USD', '1.000,')).toBe('1000.5');
     // Pasted (or given whole): read as parseMajor reads it.
     expect(figureFromTyped('1000.00', 'USD')).toBe('1000.00');
-    expect(figureFromTyped('1,500.00', 'USD', '')).toBe('1500.00');
+    expect(figureFromTyped('1,500.00', 'USD', '', true)).toBe('1500.00');
     expect(figureFromTyped('20.700.000,00', 'IDR')).toBe('20700000');
     expect(figureFromTyped('007', 'IDR')).toBe('7');
     expect(figureFromTyped('', 'IDR')).toBe('');
