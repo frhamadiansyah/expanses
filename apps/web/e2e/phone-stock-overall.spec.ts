@@ -36,7 +36,7 @@ test('Assets lists a stock once: at one broker its holding, at two one row openi
   // A price typed on one holding values both; each row then reads its own gain, one up and one down.
   await page.getByTestId('held-at-row').filter({ hasText: 'Ajaib' }).tap();
   await expect(page).toHaveURL(HOLDING);
-  await typePrice(page, '9.120');
+  await typePrice(page, '9120');
   // Two brokers: one row for the stock, at both holdings together, where the holdings' rows were.
   await openAssets(page);
   const bbca = page.getByTestId('assets-stock-row');
