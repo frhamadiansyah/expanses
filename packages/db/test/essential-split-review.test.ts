@@ -161,6 +161,30 @@ describe('1b. a fund\'s savings account that holds general savings too', () => {
     expect(split.notSpentMinor).toBe(5_000_000);
   });
 
+  it('takes off the month less what the fund paid: 5.000.000 in, a 1.500.000 bill paid from the fund, 4.500.000 put away', async () => {
+    // 1.500.000 every three months, due in December: 500.000 a month, December's bill paid from the fund.
+    await saveBudgetAmounts(database, ws, { categoryAccountId: household.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 3, startsIn: '2026-12', fund: { accountId: pot.id } }] }, '2026-09-20');
+    await move('2026-12-02', bank.id, pot.id, 5_000_000);
+    await post('2026-12-15', household.id, 1_500_000, pot.id);
+    const saved = await savedAndInvestedIn(database, ws, { from: DECEMBER[0], to: DECEMBER[1] }, { today: '2026-12-20' });
+    const { split, putAway } = await read();
+    expect(saved.savingsParts.intoSavingsMinor).toBe(3_500_000);
+    expect(putAway.savingsMinor).toBe(4_500_000);
+    // The fund's month is Essential: the bill 1.500.000 with the fund's row of 500.000 − 1.500.000.
+    expect(split.essentialMinor).toBe(500_000);
+    expect(saved.savingsParts.intoFundAccountsMinor).toBe(-1_000_000);
+    expect(split.debtsSavingsMinor).toBe(4_500_000);
+  });
+
+  it('a fund-only account that paid its bill puts nothing away and takes nothing away', async () => {
+    await saveBudgetAmounts(database, ws, { categoryAccountId: household.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 3, startsIn: '2026-12', fund: { accountId: pot.id } }] }, '2026-09-20');
+    await move('2026-12-02', bank.id, pot.id, 500_000);
+    await post('2026-12-15', household.id, 1_500_000, pot.id);
+    await move('2026-12-16', bank.id, deposit.id, 1_000_000);
+    const { split } = await read();
+    expect(split.debtsSavingsMinor).toBe(1_000_000);
+  });
+
   it('takes off no more than came in: 200.000 moved in against a 500.000 month leaves nothing put away, never less', async () => {
     await saveBudgetAmounts(database, ws, { categoryAccountId: household.id, amounts: [{ amountMinor: 3_000_000, frequency: 'months', every: 6, startsIn: '2027-05', fund: { accountId: pot.id } }] }, '2026-11-20');
     await move('2026-12-02', bank.id, pot.id, 200_000);

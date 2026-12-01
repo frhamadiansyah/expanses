@@ -400,8 +400,11 @@ export async function eventTotalsIn(
 /**
  * The same money as `categoryTotalsIn`, added up by day instead of by category: the bars on the Cashflow card.
  *
- * It stands on the same rows, so the days of a month add up to what its donut says it came to. Under `billMonths` a
- * bill counts on the day it is attributed to, not the day it was paid.
+ * It stands on the same rows. Spending's days add up to what the month's donut says it came to. Income's days carry
+ * each top-level income category apart (`byGroup`), and a bar floors each category at nought over its own days only
+ * (owner, 1 Dec 2026): a week, a month or a year bar reads what the ring and the split read, but a day bar does not net
+ * a loss on another day, so when there is a loss a month's day bars can add up to more than its ring (12.0M of day
+ * bars against a ring of 11.7M). Under `billMonths` a bill counts on the day it is attributed to, not the day it was paid.
  */
 export async function dailyTotalsIn(
   database: Database,

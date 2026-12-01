@@ -39,7 +39,7 @@ export interface SavedAndInvested {
   /**
    * What made up `savingsMinor` before it was held at nought (each may be below nought). `intoFundAccountsMinor` is the
    * funds' share of `intoSavingsMinor` on savings accounts a budget's sinking fund is kept in — at most what those funds
-   * marked, at most what came in — which the Essential · Lifestyle · Debts & savings split counts as spending in the
+   * marked less what they paid, at most what came in — which the Essential · Lifestyle · Debts & savings split counts as spending in the
    * funds' categories, so it leaves that part out (`putAwayFor`).
    */
   savingsParts: { intoSavingsMinor: number; intoFundAccountsMinor: number; goalReservesMinor: number; fundReservesMinor: number; billFundReservesMinor: number };
@@ -194,7 +194,7 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   // Each whole month of the period up to today: the month's mark less what the fund paid in it, for a fund marked on an
   // everyday account (one in a savings account is in the money moved there).
   let fundReservesMinor = 0;
-  // The savings accounts budgets' sinking funds are kept in, with what those funds marked over the same months.
+  // The savings accounts budgets' sinking funds are kept in, with what those funds marked less what they paid, over the same months.
   const fundMarks = new Map<string, number>();
   if (await budgetFundColumnsExist(database.db)) {
     const startDay = await monthStartFor(database, ws);
@@ -210,7 +210,7 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
       for (const budget of await listBudgets(database, ws, month)) {
         for (const amount of budget.amounts) {
           const read = amount.fundRead?.month;
-          if (amount.fund && isSavings(amount.fund.accountId)) fundMarks.set(amount.fund.accountId, (fundMarks.get(amount.fund.accountId) ?? 0) + (read?.markMinor ?? 0));
+          if (amount.fund && isSavings(amount.fund.accountId)) fundMarks.set(amount.fund.accountId, (fundMarks.get(amount.fund.accountId) ?? 0) + (read?.markMinor ?? 0) - (read?.paidMinor ?? 0));
           if (!read || !amount.fund || !isEveryday(amount.fund.accountId)) continue;
           if ((byId.get(amount.fund.accountId)?.currency ?? money.currency) !== money.currency) continue;
           fundReservesMinor += read.markMinor - read.paidMinor;
@@ -241,9 +241,10 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   }
 
   /*
-   * The fund's share of what moved into its savings account (owner re-review, 1 Dec 2026): no more than its funds marked
-   * over the months, never more than the account's net inflow — the rest is general savings, put away as any other. An
-   * account that only gave money (a bill paid from its fund) gives its outflow back here, as the fund's month is spending.
+   * The fund's share of what moved through its savings account (owner re-review, 1 Dec 2026): what its funds marked less
+   * what they paid over the months, never more than the account's net inflow — the rest is general savings, put away as
+   * any other. A bill paid from the fund comes back here (the share goes below nought), since the fund's month is already
+   * spending: 5.000.000 in, a 500.000 month and a 1.500.000 bill paid from the fund leave 4.500.000 put away.
    */
   let intoFundAccountsMinor = 0;
   for (const [accountId, marked] of fundMarks) intoFundAccountsMinor += Math.min(marked, intoByAccount.get(accountId) ?? 0);
