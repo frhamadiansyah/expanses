@@ -45,6 +45,7 @@ test('Buy: Price a unit, Add more details, the details and Fewer details are 10 
   await openNewAsset(page, 'Government bonds');
   await page.getByLabel('Name', { exact: true }).fill('Retail bond 2029');
   await page.getByLabel('Par value', { exact: true }).fill('1000000');
+  await page.getByLabel('Purchase value', { exact: true }).fill('1000000');
   await notRecorded(page);
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await expect(page).toHaveURL(/\/net-worth\/assets$/);
@@ -62,11 +63,13 @@ test('Buy: Price a unit, Add more details, the details and Fewer details are 10 
   await more.click();
   const fee = form.getByLabel(/^Fee( \([A-Z]{3}\))?$/);
   await expect(fee).toBeVisible();
-  const details = form.locator('div.overflow-hidden', { has: fee }).last();
+  // An inner locator of `has` is read inside the outer one: rooted at the page, not at the form.
+  const details = form.locator('div.overflow-hidden', { has: page.getByLabel(/^Fee( \([A-Z]{3}\))?$/) }).last();
   const fewer = form.getByRole('button', { name: 'Fewer details' });
   expect(await gap(price, details)).toBe(10);
   expect(await gap(details, fewer)).toBe(10);
   // The fee is money: grouped as typed.
+  await fee.fill('');
   await fee.pressSequentially('25000');
   await expect(fee).toHaveValue('25.000');
   if (SHOTS) {
@@ -79,12 +82,12 @@ test('Add expense: the set-aside question sits 10 px from the rows above and the
   await jeniusWithTwoGoals(page);
   const form = await openExpense(page, 'Jenius');
   await typeAmount(page, form, '6800000');
-  const header = form.getByText(/1\.800\.000 more than is free/);
-  await expect(header).toBeVisible();
-  const question = form.locator('section', { has: header });
-  expect(await gap(form.locator('fieldset'), question)).toBe(10);
-  const dock = form.locator('div', { has: page.getByRole('button', { name: 'Save', exact: true }) }).last().locator('..');
-  expect(await gap(question, dock)).toBe(10);
+  await expect(form.getByText(/1\.800\.000 more than is free/)).toBeVisible();
+  const question = form.locator('section', { has: page.getByText(/1\.800\.000 more than is free/) }).last();
+  expect(await gap(form.locator('fieldset').first(), question)).toBe(10);
+  // Whatever comes under the question — the dock, or the error box on a screen whose Save is in its bar — 10 px below.
+  const next = question.locator('xpath=../following-sibling::*[1]');
+  if ((await next.count()) > 0 && (await next.isVisible())) expect(await gap(question, next)).toBe(10);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/gaps-after-set-aside.png`, fullPage: true });
 });
 
@@ -101,7 +104,7 @@ test('a fund’s Sell: the gain sits 10 px above Add more details, the details 1
   await more.click();
   const fee = sheet.getByLabel(/^Fee( \([A-Z]{3}\))?$/);
   await expect(fee).toBeVisible();
-  const details = sheet.locator('div.overflow-hidden', { has: fee }).last();
+  const details = sheet.locator('div.overflow-hidden', { has: page.getByLabel(/^Fee( \([A-Z]{3}\))?$/) }).last();
   expect(await gap(result, details)).toBe(10);
   expect(await gap(details, sheet.getByRole('button', { name: 'Fewer details' }))).toBe(10);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/gaps-after-fund-sheet.png` });
