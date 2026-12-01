@@ -30,6 +30,8 @@ const RING_W = 3.5;
 const STRIP_ICON = 22;
 const STRIP_GLYPH = 13;
 
+/** The over triangle inside the ring: about 70% of the 14px it was (owner, 1 Dec 2026). */
+const RING_TRIANGLE = 10;
 /** The gap at the budget's end on an over ring, each side, in the ring's units. */
 const RING_GAP = 1.6;
 
@@ -73,10 +75,12 @@ function Ring({ fraction, percent, over, limit, colour }: { fraction: number; pe
       </svg>
       <span className="absolute inset-0 flex items-center justify-center">
         {over ? (
-          <TriangleAlert size={Math.round(RING * 0.42)} strokeWidth={2.2} className="text-[var(--ph-ink-3)]" />
+          // Smaller and thinner (owner, 1 Dec 2026): about 70% of the old 14px, a fine line.
+          <TriangleAlert size={RING_TRIANGLE} strokeWidth={1.8} className="text-[var(--ph-ink-3)]" data-testid="box-ring-triangle" />
         ) : (
-          // Small and regular in the grey (owner, 28 Nov 2026), clear of the ring's inner edge: "100%" a size down.
-          <span className={cx('tabular leading-none font-normal text-[var(--ph-ink-3)]', percent.length > 3 ? 'text-[7px] tracking-[-0.04em]' : 'text-[8.5px] tracking-[-0.02em]')} data-testid="box-ring-percent">
+          // Small and regular in the grey (owner, 28 Nov 2026), a clear step smaller again (1 Dec 2026: about three
+          // quarters of 8.5px), centred well clear of the ring's inner edge: "100%" a size down.
+          <span className={cx('tabular leading-none font-normal text-[var(--ph-ink-3)]', percent.length > 3 ? 'text-[5.5px] tracking-[-0.02em]' : 'text-[6.5px] tracking-[-0.01em]')} data-testid="box-ring-percent">
             {percent}
           </span>
         )}
