@@ -18,6 +18,7 @@ import {
   saveCategoryNeed,
   setCategoryColour,
   setCategoryIcon,
+  setCategoryOrder,
 } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
@@ -69,6 +70,11 @@ export function useCategoryActions() {
     resetMcc: (c: AccountRow) => run(() => clearCategoryMcc(database, ws, c.id)),
     // Chosen in a sheet with ✓, so nothing is asked again here. Each resolves true once written.
     move: (c: AccountRow, parentId: string | null) => run(() => moveCategory(database, ws, c.id, parentId)),
+    // Reorder mode's ✓: each list of siblings in its new order, one transaction each. Resolves true once all are kept.
+    order: (lists: readonly (readonly string[])[]) =>
+      run(async () => {
+        for (const ids of lists) await setCategoryOrder(database, ws, ids);
+      }),
     setIcon: (c: AccountRow, icon: string | null) => run(() => setCategoryIcon(database, ws, c.id, icon)),
     setColour: (c: AccountRow, colour: string | null) => run(() => setCategoryColour(database, ws, c.id, colour)),
     markNeed: (c: AccountRow, need: CategoryNeed) => void run(() => saveCategoryNeed(database, ws, c.id, need)),

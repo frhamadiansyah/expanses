@@ -209,3 +209,29 @@ input[list]::-webkit-list-button {
     animation: none;
   }
 }
+
+/*
+ * Settings › Categories' reorder mode (owner's B4, 1 Dec 2026): every row wiggles gently, as the home screen's icons
+ * do, every other one the other way round. The lifted row stands still under the finger. With reduced motion nothing
+ * moves; the handles still say the list can be reordered.
+ */
+@keyframes ph-wiggle {
+  0%, 100% { transform: rotate(-0.4deg); }
+  50% { transform: rotate(0.4deg); }
+}
+.ph-wiggle {
+  animation: ph-wiggle 280ms ease-in-out infinite;
+  transform-origin: 50% 50%;
+}
+.ph-wiggle-alt {
+  animation-direction: reverse;
+  animation-delay: -90ms;
+}
+[data-reorder-lifted] .ph-wiggle {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ph-wiggle {
+    animation: none;
+  }
+}
