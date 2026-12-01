@@ -25,7 +25,7 @@ test('breaks a deposit early with a penalty: the rest lands and the deposit clos
   await expect(sheet.getByLabel('Into')).toHaveValue(/.+/);
   await expect(sheet).toContainText(s.payoutName);
   await expect(sheet.getByLabel('Date')).toHaveValue('2026-09-01');
-  await expect(sheet.getByLabel('Principal')).toHaveValue('50000000');
+  await expect(sheet.getByLabel('Principal')).toHaveValue('50.000.000');
   await expect(sheet.getByLabel('Interest', { exact: true })).toHaveValue('0');
   await expect(sheet.getByLabel('Tax withheld')).toHaveCount(0);
   await expect(sheet).toContainText('The penalty is posted as an expense under Fees & charges. The deposit is closed.');
@@ -53,9 +53,9 @@ test('withdraws a matured deposit with its interest, less the tax withheld', asy
   await page.getByRole('button', { name: 'Withdraw' }).click();
 
   const sheet = page.getByRole('dialog', { name: 'Withdraw' });
-  await expect(sheet.getByLabel('Principal')).toHaveValue('50000000');
-  await expect(sheet.getByLabel('Interest', { exact: true })).toHaveValue('535616');
-  await expect(sheet.getByLabel('Tax withheld')).toHaveValue('107123');
+  await expect(sheet.getByLabel('Principal')).toHaveValue('50.000.000');
+  await expect(sheet.getByLabel('Interest', { exact: true })).toHaveValue('535.616');
+  await expect(sheet.getByLabel('Tax withheld')).toHaveValue('107.123');
   await expect(sheet.getByLabel('Penalty fee')).toHaveCount(0);
   await expect(sheet).toContainText('Interest is income; the tax goes to the tax report. The deposit is closed.');
   await expect(sheet.getByTestId('money-out-lands')).toContainText('50.428.493');
