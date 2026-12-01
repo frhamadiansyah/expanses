@@ -7,6 +7,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { useInvalidateAll, useResolveRates } from '../../lib/queries';
+import { rateInput } from '../../lib/grouped-field';
 import { openingRateFor, ratePreview } from '../../lib/rates';
 import { ErrorBox } from '../../ui';
 import { type GroupChild, InsetGroup, InsetRow, PickerRow, PushedTitle, SCREEN, SelectRow, TAP, TextRow } from '../../ui/native';
@@ -185,14 +186,13 @@ function DebtItemForm({ item, prefill }: { item: string; prefill: CalculatorPref
       >
         {/* A person's debt is filed under their name, so there is nothing else to call it. */}
         {!owedToAPerson && <TextRow label="Name" value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Loan name" />}
-        <TextRow label="Owed now" value={draft.owed} onChange={(e) => set({ owed: e.target.value })} inputMode="decimal" placeholder="Amount" required />
+        <TextRow label="Owed now" value={draft.owed} onChange={(e) => set({ owed: groupTypedAmount(e.target.value, currency, draft.owed) })} inputMode="decimal" placeholder="Amount" required />
         <PickerRow label="Currency" value={currency} onOpen={() => setPickingCurrency(true)} />
         {opensLoan && foreign && (
           <TextRow
             label={`Rate: ${ws.baseCurrency} per 1 ${currency}`}
             hint={ratePreview(manualRate, currency, ws.baseCurrency) ?? 'Leave empty to fetch the daily rate.'}
-            value={manualRate}
-            onChange={(e) => setManualRate(e.target.value)}
+            {...rateInput(manualRate, setManualRate)}
             inputMode="decimal"
           />
         )}
@@ -465,7 +465,7 @@ export function NewCardForm({
           <TextRow label="Last 4 digits" value={last4} onChange={(e) => setLast4(e.target.value)} inputMode="numeric" maxLength={4} placeholder="••••" />
           {/* A catalogue card is issued in one currency and fixes it; a card typed by hand picks its own on the balance, as an account does. */}
           {entry ? (
-            <TextRow label="Current balance" prefix={cardCurrency} value={owed} onChange={(e) => setOwed(e.target.value)} inputMode="decimal" placeholder="Amount" />
+            <TextRow label="Current balance" prefix={cardCurrency} value={owed} onChange={(e) => setOwed(groupTypedAmount(e.target.value, cardCurrency, owed))} inputMode="decimal" placeholder="Amount" />
           ) : (
             <MoneyRow
               label="Current balance"
@@ -490,8 +490,7 @@ export function NewCardForm({
             <TextRow
               label={`Rate: ${ws.baseCurrency} per 1 ${currency}`}
               hint={ratePreview(manualRate, currency, ws.baseCurrency) ?? 'Leave empty to fetch the daily rate.'}
-              value={manualRate}
-              onChange={(e) => setManualRate(e.target.value)}
+              {...rateInput(manualRate, setManualRate)}
               inputMode="decimal"
             />
           )}

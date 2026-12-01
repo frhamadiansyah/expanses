@@ -4,6 +4,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
+import { amountInput, rateInput } from '../../lib/grouped-field';
 import { openingRateFor, ratePreview } from '../../lib/rates';
 import { Empty, ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, LargeTitle, PickerRow, SCREEN, TextRow } from '../../ui/native';
@@ -105,14 +106,13 @@ export function AddCurrencyForm({
       <ErrorBox error={error} />
       <InsetGroup className="!mb-0">
         <PickerRow label="Currency" value={code} onOpen={() => setPickingCurrency(true)} />
-        <TextRow label={`Opening ${code}`} value={balance} onChange={(e) => setBalance(e.target.value)} inputMode="decimal" placeholder="Amount" />
+        <TextRow label={`Opening ${code}`} {...amountInput(balance, code, setBalance)} inputMode="decimal" placeholder="Amount" />
         {code !== ws.baseCurrency && (
           <TextRow
             label={`Rate: ${ws.baseCurrency} per 1 ${code}`}
             info="Leave it blank and the rate for the opening date is used."
             hint={ratePreview(rate, code, ws.baseCurrency) ?? undefined}
-            value={rate}
-            onChange={(e) => setRate(e.target.value)}
+            {...rateInput(rate, setRate)}
             inputMode="decimal"
             placeholder="Auto"
           />
