@@ -131,7 +131,12 @@ function pastedAmount(raw: string, currency: string, exponent: number, own: numb
   const text = figureText(raw);
   if (text === null) return raw.trim() === '' ? '' : null;
   try {
-    if (exponent === own) return figureOf(parseMajor(text, currency), own);
+    if (exponent === own) {
+      const minor = parseMajor(text, currency);
+      // Cents written only when the figure has some, or was given with them ("1,500.00"): a lone "2" is 2, not 2,00.
+      const withCents = own > 0 && (minor % 10 ** own !== 0 || /[.,]\d{1,2}$/.test(text));
+      return withCents ? figureOf(minor, own) : figureOf(Math.trunc(minor / 10 ** own), 0);
+    }
     // A rupiah field that takes cents: read to the hundredth, cents shown only when there are some.
     const { minor, exactHundredths } = parseFractionalMajor(text, currency, 'down');
     return exactHundredths === null ? figureOf(minor, 0) : figureOf(exactHundredths, exponent);

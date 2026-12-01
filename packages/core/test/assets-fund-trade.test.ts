@@ -182,6 +182,14 @@ describe('an amount as it is typed: the field puts the dots in, a comma is the d
     expect(groupTypedAmount('1.500,75', 'IDR', '12')).toBe('12');
   });
 
+  it('a first key into a field with no previous text is the digit it is, not a figure with cents', () => {
+    let face = groupTypedAmount('2', 'USD');
+    expect(face).toBe('2');
+    for (const key of '00') face = groupTypedAmount(face + key, 'USD', face);
+    expect(face).toBe('200');
+    expect(groupTypedAmount('1500', 'USD', '')).toBe('1.500');
+  });
+
   it('reads a figure given whole (no previous text) the same way', () => {
     expect(groupTypedAmount('1234.56', 'USD')).toBe('1.234,56');
     expect(groupTypedAmount('20700000', 'IDR')).toBe('20.700.000');
