@@ -189,3 +189,15 @@ export const GOAL_KEPT_IN_MIN_APP_VERSION = '0.5.15';
  * Ship order: every build that says 0.5.16 must contain migration 0143. The Mac ships at the same version.
  */
 export const REIMBURSEMENT_MIN_APP_VERSION = '0.5.16';
+
+/**
+ * The first app version that withholds a budget fund's private account (Q2 option a, 1 Dec 2026): a fund kept in one of
+ * the owner's own accounts travels in a shared book as `private:<member id>` (sync/private-fund.ts), and a phone of that
+ * owner never lets such a marker replace the real account it holds — whether it comes in the book's log or over Link my
+ * devices. An older build of the same owner (a Mac on 0.5.16) would store a marker of hers over her real account and copy
+ * it to her other devices, so the marker is sent, and R14 resends funds, only while every linked device of the owner
+ * says this version or later (`self_devices.app_version`). Until then the account goes out as it always did.
+ *
+ * Ship order: the iPhone and the Mac ship at the same version.
+ */
+export const PRIVATE_FUND_MIN_APP_VERSION = '0.5.17';

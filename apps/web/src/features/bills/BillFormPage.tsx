@@ -15,7 +15,7 @@ import { useExpenseTemplates } from '../transactions/queries';
 import { PaidFromSheet, usePaidFromLabels } from './PaidFromSheet';
 import { fundPreview } from './bill-view';
 import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
-import { billFundWords, fundAccountsOf, fundLineWords } from '../funds/fund-words';
+import { billFundWords, fundAccountHeld, fundAccountName, fundAccountsOf, fundLineWords } from '../funds/fund-words';
 import { useBudgetFundClaims, useSinkingFunds } from './queries';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -355,7 +355,13 @@ export function BillFormPage({ billId }: { billId?: string }) {
           {/* One row, as on a budget's sheet (owner, 27 Nov 2026, mockup "Sinking funds"): None or an account, and the grey
               line of what each month sets aside. */}
           {(repeat === 'yearly' || repeat === 'months') && (
-            <SinkingFundRow accountName={fundOn ? (fundAccounts.find((a) => a.id === fundAccountId)?.name ?? null) : null} line={fundWords} onOpen={() => setPickingFund(true)} />
+            <SinkingFundRow
+              accountName={fundOn ? fundAccountName(accounts.data ?? [], fundAccountId) : null}
+              line={fundWords}
+              onOpen={() => setPickingFund(true)}
+              // A partner's own account (Q2 option a): named, never changed from here.
+              disabled={!fundAccountHeld(accounts.data ?? [], fundAccountId || null)}
+            />
           )}
 
           <InsetGroup>

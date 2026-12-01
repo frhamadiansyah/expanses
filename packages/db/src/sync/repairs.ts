@@ -7,7 +7,7 @@ import { eventBookOfEventTx } from '../repos/shared-event-records';
 import { moveIntoSharedEvent, refundMatchedByName } from '../repos/shared-event-moves';
 import { TRIP_TRANSFERS_MIN_APP_VERSION } from '../repos/shared-event-transfers';
 import { partnerPurchaseRefusalTx, sharedRowTx, untagSharedRowsTx } from '../repos/shared-workspace-rows';
-import { budgetAmountsCrossedKey, budgetAmountsWaitTx, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
+import { budgetAmountsCrossedKey, budgetAmountsWaitTx, budgetFundField, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
 import { purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { memberOfDeviceTx } from './apply';
 import { itemsWithStaleFaceTx, sendSummariesTx } from './net-worth/summaries';
@@ -17,6 +17,8 @@ import { uuidv5 } from './uuidv5';
 import { meetsVersion, TRIP_SWITCHES_MIN_APP_VERSION } from './events/version';
 import { MONTH_START_MIN_APP_VERSION, monthStartColumnTx, resendMonthStartTx } from './month-start';
 import { resendBudgetAmountsTx } from './budget-amounts';
+import { devicesBehindPrivateFund, privateFundAccount } from './private-fund';
+import { budgetFundColumnsExist } from '../repos/share-tables';
 import { PAYDAY_MIN_APP_VERSION, PAYDAY_POT_MIN_APP_VERSION, paydayColumnsTx, paydayPotColumnTx, resendPaydayPotTx, resendPaydayTx } from './until-payday';
 
 /** Where a repair move's expense id is named from. Fixed for ever: an id worked out under it may already be on a phone. */
@@ -95,6 +97,13 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  * clock kept here as if sent. As R8, each time every other phone is first seen at that version or later — and again for
  * each phone that joins at it — this phone sends every such list it holds at the clock it holds it at.
  *
+ * R14 private fund accounts (Q2 option a, 1 Dec 2026): a budget's sinking fund kept in one of this person's own accounts
+ * went out, before this build, with that account's id, which the partner's phone stored and never could read. Once per
+ * shared book, this phone sends each such fund again with its account said as the marker of its owner
+ * (`privateFundAccount`) — once every linked device of this owner is at PRIVATE_FUND_MIN_APP_VERSION — at a fresh clock — after a full pull, so it is this phone's merged value — and the partner's
+ * phone, of any build, stores the marker over the id. Only the `fund` field wins; the amount's other fields go along
+ * (not `changed`) so a phone without the row can still make it.
+ *
  * R4 card faces (fix/sync-card-tier): a joint account's summary now carries what its card face is drawn from (its bank,
  * its card tier, its number's last four: `ItemFace`). An account given a tier before this build sent none, and its
  * summary would not go again until its period ended or a line moved it. Once now, this phone sends the items whose sent
@@ -153,6 +162,7 @@ async function crossedTx(tx: Db, bookId: string, key = crossedKey(bookId)): Prom
 }
 
 const EVENT_TAGS = 'event-tags';
+const PRIVATE_FUNDS = 'private-fund-accounts';
 const CARD_FACES = 'card-faces';
 const CREDIT_CARD_FACES = 'credit-card-faces';
 const NOTICE_PREFIX = 'repair.notice.v1.';
@@ -226,6 +236,8 @@ export interface RepairReport {
   planSpreads?: number | null;
   /** R13: budget amounts sent (upserts and deletes); null while a phone in the book cannot read one, or none had newly crossed. */
   budgetAmounts?: number | null;
+  /** R14: funds kept in an own account sent again with the account withheld; null when it had run already. */
+  privateFunds?: number | null;
 }
 
 /** The shared book here, active and with its members known; null for anything else. */
@@ -542,6 +554,26 @@ async function resendPlanSpreadsTx(tx: Tx, database: Database, book: SharedBook)
  * relay's latest. A repair that throws leaves its marker unwritten (it runs again next time) and is rethrown after the
  * others have had their turn, for the caller to log; nothing it wrote half-way stays (each step is one db transaction).
  */
+/** R14: each budget fund of the book kept in one of this phone's own accounts, its account said as this member's marker. */
+async function resendPrivateFundsTx(tx: Tx, database: Database, book: SharedBook): Promise<number> {
+  const rows = await tx.values<[string, string, number, number, string | null, number | null, string, number | null, string | null, string | null, string | null, string, string | null, number, string | null]>(sql`
+    SELECT a.id, a.budget_id, a.sort_order, a.amount_minor, a.share_basis, a.share_bp, a.frequency, a.every_n, a.starts_on, a.starts_in, a.copied_from_template_id,
+      a.fund_account_id, a.fund_started_month, a.fund_opening_minor, a.fund_marks
+    FROM budget_amounts a
+    WHERE a.budget_id IN (SELECT b.id FROM budgets b JOIN book_categories bc ON bc.category_account_id = b.category_account_id WHERE bc.book_id = ${book.bookId})
+      AND a.fund_account_id IN (SELECT id FROM accounts WHERE id NOT IN (SELECT account_id FROM book_member_accounts))
+    ORDER BY a.budget_id, a.sort_order, a.id`);
+  const ops: Op[] = [];
+  for (const [id, budgetId, sortOrder, amountMinor, shareBasis, shareBp, frequency, every, startsOn, startsIn, copiedFromTemplateId, ...fundColumns] of rows) {
+    const fund = budgetFundField(fundColumns);
+    if (!fund) continue;
+    const fields = { budgetId, sortOrder, amountMinor, shareBasis, shareBp, frequency, every, startsOn, startsIn, copiedFromTemplateId, fund: { ...fund, accountId: privateFundAccount(book.memberId) } };
+    ops.push({ entity: 'budget_amount', id, op: 'upsert', fields, changed: ['fund'] });
+  }
+  await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
+  return ops.length;
+}
+
 export async function runSharedBookRepairs(database: Database, bookId: string, options: { fetcher?: RateFetcher; today?: string } = {}): Promise<RepairReport> {
   const report: RepairReport = { billLinks: null, devicesBelow: [], workspace: false, eventTags: null, tripTransfers: null, cardFaces: null };
   const today = options.today ?? isoDate();
@@ -789,6 +821,19 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       const sent = await resendSeveralBillsTx(tx, database, book);
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${severalBillsCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+      return sent;
+    });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    report.privateFunds = await database.transaction(async (tx) => {
+      const book = await activeBookTx(tx, bookId);
+      if (!book || !(await budgetFundColumnsExist(tx)) || (await doneTx(tx, PRIVATE_FUNDS, bookId))) return null;
+      // Not while a linked device of this owner is on an older build (PRIVATE_FUND_MIN_APP_VERSION): asked again later.
+      if ((await devicesBehindPrivateFund(tx)).length > 0) return null;
+      const sent = await resendPrivateFundsTx(tx, database, book);
+      await markDoneTx(tx, PRIVATE_FUNDS, bookId);
       return sent;
     });
   } catch (error) {
