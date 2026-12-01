@@ -1,4 +1,4 @@
-import { formatUnits, type Position, parseMajor, parseUnits, priceMicroFrom, sellBasisMinor, type TradeKind } from '@expanses/core';
+import { formatUnits, groupTypedAmount, type Position, parseMajor, parseUnits, priceMicroFrom, sellBasisMinor, type TradeKind } from '@expanses/core';
 import type { RecordTradeInput, TradeRow } from '@expanses/db';
 import { bareFigure } from './debt-rows';
 import { type PartDraft, partsFromTyped, partsToTyped, SPLIT } from './goal-parts-form';
@@ -46,6 +46,15 @@ export const emptyTradeDraft = (accountId: string, cashAccountId: string, today:
  * the raw `10447125`. `parseMajor` reads it back to the same figure.
  */
 export const typedAmount = (minor: number, currency: string): string => bareFigure(minor, currency);
+
+/**
+ * The units row as typed. A par value is money (a bond's face, in its currency), so it is grouped as typed —
+ * "5.000.000" — as Add asset's Par value is (owner, 1 Dec 2026); grams and fund units keep their decimals as typed.
+ * `parseUnits` reads either back to the same figure.
+ */
+export function typedUnits(text: string, previous: string, byPar: boolean, currency: string): string {
+  return byPar ? groupTypedAmount(text, currency, previous) : text;
+}
 
 /** An edit opens with the trade's own figures, each in the app's number format. */
 export function draftFromTrade(

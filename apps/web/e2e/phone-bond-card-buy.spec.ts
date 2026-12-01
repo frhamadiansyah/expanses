@@ -75,6 +75,8 @@ test('a bond bought on ···· 7730 sits under that card, is ticked into Pay an
   for (const digit of '5000000') await keypad.getByRole('button', { name: digit, exact: true }).click();
   await keypad.getByRole('button', { name: 'DONE' }).click();
   await form.getByLabel('Par value', { exact: true }).pressSequentially('5000000');
+  // Par value is money: grouped as typed, as Add asset's is.
+  await expect(form.getByLabel('Par value', { exact: true })).toHaveValue('5.000.000');
   await recordTrade(page);
 
   // The statement: the bond under Supplementary ···· 7730; the earlier buy under Card not recorded.

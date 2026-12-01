@@ -22,7 +22,7 @@ import { GoalParts } from './GoalParts';
 import { SPLIT } from './goal-parts-form';
 import { currencyFlag } from '../transactions/tx-form';
 import { usePostedTradeMoney } from './queries';
-import { draftToInput, emptyTradeDraft, prefillCharged, pricePreview, sellPreview, tradeFormReady, type TradeDraft, waitingForPostedMoney } from './trade-form';
+import { draftToInput, emptyTradeDraft, prefillCharged, typedUnits, pricePreview, sellPreview, tradeFormReady, type TradeDraft, waitingForPostedMoney } from './trade-form';
 import { tradeRatesForSave, withCharged } from './trade-money';
 import { ResultRow } from './trade-sheet-parts';
 
@@ -45,9 +45,11 @@ export interface TradeFormProps {
   /** The holding's kind, drawn in the holding row, and the word its units are counted in (Grams, Par value…). */
   glyph: ReactNode;
   unitLabel: string;
+  /** Counted by par value (a bond): money, so the figure is grouped as typed ("5.000.000"). */
+  byPar?: boolean;
 }
 
-export function TradeForm({ holdings, goals, cashAccounts, positions, editing, initial, templateId, onSaved, formRef, onReady, glyph, unitLabel }: TradeFormProps) {
+export function TradeForm({ holdings, goals, cashAccounts, positions, editing, initial, templateId, onSaved, formRef, onReady, glyph, unitLabel, byPar = false }: TradeFormProps) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const resolveRates = useResolveRates();
@@ -253,7 +255,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
         )}
         <TradeHoldingRow glyph={glyph} name={holding?.name ?? ''} />
         {draft.kind !== 'income' && (
-          <TradeUnitsRow label={unitLabel} value={draft.units} onChange={(units) => change({ units })} placeholder={holding?.byMoney ? 'Optional' : 'Quantity'} />
+          <TradeUnitsRow label={unitLabel} value={draft.units} onChange={(units) => change({ units: typedUnits(units, draft.units, byPar, currency) })} placeholder={holding?.byMoney ? 'Optional' : 'Quantity'} />
         )}
         {draft.kind === 'income' && <TradeTaxField label={`Tax withheld (${currency})`} value={draft.tax} onChange={(tax) => change({ tax })} />}
         <DateRow on={draft.occurredOn} onChange={(occurredOn) => change({ occurredOn })} max={today} />

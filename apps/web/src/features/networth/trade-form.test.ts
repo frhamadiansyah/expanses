@@ -1,6 +1,6 @@
 import { positionAfter, type TradeRecord } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { draftFromTrade, draftToInput, emptyTradeDraft, prefillCharged, pricePreview, sellPreview, tradeFormReady, type TradeDraft, typedAmount, waitingForPostedMoney } from './trade-form';
+import { draftFromTrade, draftToInput, emptyTradeDraft, prefillCharged, pricePreview, sellPreview, tradeFormReady, type TradeDraft, typedAmount, typedUnits, waitingForPostedMoney } from './trade-form';
 import { SPLIT } from './goal-parts-form';
 
 const TODAY = '2026-09-12';
@@ -221,3 +221,20 @@ describe('a buy paid by credit card', () => {
   });
 });
 
+describe('typedUnits', () => {
+  it('groups a par value as it is typed, as Add asset does, and reads back the same figure', () => {
+    expect(typedUnits('5000000', '500000', true, 'IDR')).toBe('5.000.000');
+    expect(typedUnits('5.000.0000', '5.000.000', true, 'IDR')).toBe('50.000.000');
+    const draft = { ...emptyTradeDraft('bond', 'bank', '2026-12-01'), units: typedUnits('5000000', '', true, 'IDR'), gross: '5.000.000' };
+    expect(draftToInput(draft, 'IDR', '2026-12-01').unitsMicro).toBe(5_000_000 * 1_000_000);
+  });
+  it('a USD par value keeps its cents', () => {
+    expect(typedUnits('1000,5', '1000,', true, 'USD')).toBe('1.000,5');
+  });
+  it('leaves grams and fund units as typed, decimals and all', () => {
+    expect(typedUnits('2,5', '2,', false, 'IDR')).toBe('2,5');
+    expect(typedUnits('1234.5678', '1234.567', false, 'IDR')).toBe('1234.5678');
+    const gold = { ...emptyTradeDraft('gold', 'bank', '2026-12-01'), units: typedUnits('1,25', '1,2', false, 'IDR'), gross: '2.500.000' };
+    expect(draftToInput(gold, 'IDR', '2026-12-01').unitsMicro).toBe(1_250_000);
+  });
+});
