@@ -1,4 +1,4 @@
-import { readReceiptLines } from '@expanses/core';
+import { readReceiptLines, shownRate, typedRate } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { Camera, EyeOff, Hash, Plane, ShoppingCart, Split, Users } from 'lucide-react';
@@ -158,8 +158,9 @@ export function MoreDetails({
     );
   }
 
+  // The details, the refusal under them and the missing rate sit the form's 10 px apart (owner, 1 Dec 2026).
   return (
-    <>
+    <div className="flex flex-col gap-[10px]">
       <FormRows>
         {lead}
         {rows.includes('event') && <FormRow icon={glyph(<Plane size={15} />)} label="Event" value={eventName} onClick={() => setSheet('event')} />}
@@ -193,7 +194,7 @@ export function MoreDetails({
 
       {/* The words themselves, under the group the greyed row is in — drawn the way the rate row's hint is. */}
       {(splitRefusal ?? withRefusal) && (
-        <div className="mt-1">
+        <div>
           <RowHint>{splitRefusal ?? withRefusal}</RowHint>
         </div>
       )}
@@ -207,9 +208,10 @@ export function MoreDetails({
           <FormRows>
             <InputRow
               label={`Rate: ${missingRate.to} per 1 ${missingRate.from}`}
-              value={draft.manualRate}
+              // Shown grouped ("16.250,5"), kept plain ("16250.5") for every rate reader.
+              value={shownRate(draft.manualRate)}
               inputMode="decimal"
-              onChange={(e) => set({ manualRate: e.target.value })}
+              onChange={(e) => set({ manualRate: typedRate(e.target.value, draft.manualRate) })}
             />
           </FormRows>
           <RowHint>{ratePreview(draft.manualRate, missingRate.from, missingRate.to) ?? `Type the rate the bank used for ${missingRate.onDate}.`}</RowHint>
@@ -229,6 +231,6 @@ export function MoreDetails({
       {sheet === 'photos' && <PhotosSheet draft={draft} onChange={onChange} onClose={() => setSheet(null)} onAttached={onPhotos} />}
       {sheet === 'mcc' && <McSheet draft={draft} onChange={onChange} accounts={accounts} onClose={() => setSheet(null)} />}
       {sheet === 'channel' && <ChannelSheet value={draft.channel} onPick={(channel) => set({ channel })} onClose={() => setSheet(null)} />}
-    </>
+    </div>
   );
 }

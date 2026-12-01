@@ -350,7 +350,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
               <InsetGroup header={index === 0 ? 'Purchase' : `Purchase ${index + 1}`} footer={card ? 'Paid with a card: the card owes it now; paying the card later is a transfer.' : undefined}>
                 <AcquiredRow label="Date" value={purchase.on} onChange={(on) => setPurchase(index, { on })} />
                 {/* What pays comes before the figures: its currency is the one they are typed in. */}
-                <PaidWithRow moneyId={purchase.moneyId} payer={payer} past={pay?.past === true} index={index} hint={goalHints[index]} onOpen={() => setPaying(index)} />
+                <PaidWithRow moneyId={purchase.moneyId} cardId={purchase.cardId} payer={payer} past={pay?.past === true} index={index} hint={goalHints[index]} onOpen={() => setPaying(index)} />
                 {/* A fund tracked by money is bought by amount: its units only if the fund app shows them. */}
                 <TextRow
                   label={byMoney ? 'Units' : byPar ? 'Par value' : 'How much'}
@@ -443,7 +443,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
             // A broker's cash picked is where the first purchase is paid from, unless Paid with already says. It is
             // offered then even when it is not kept for spending, as an account already chosen always is (`canPayWith`).
             if (choice && 'accountId' in choice && draft.purchases[0] && !draft.purchases[0].moneyId) {
-              setPurchase(0, { moneyId: choice.accountId, charged: '', spendCategoryId: '', mcc: '' });
+              setPurchase(0, { moneyId: choice.accountId, cardId: '', charged: '', spendCategoryId: '', mcc: '' });
             }
           }}
           onClose={() => setPickingPlace(false)}
@@ -452,12 +452,13 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
       {paying !== null && draft.purchases[paying] && (
         <PaidWithSheet
           moneyId={draft.purchases[paying].moneyId}
+          cardId={draft.purchases[paying].cardId}
           accounts={accounts}
           // Another account starts its charged figure and its card facts over, as Trade's Paid with does; a new answer
           // clears what the last save said was missing ("Choose what paid for it").
-          onPick={(moneyId, isCard) => {
+          onPick={(moneyId, isCard, cardId) => {
             setError(null);
-            setPurchase(paying, { moneyId, charged: '', ...(isCard ? {} : { spendCategoryId: '', mcc: '' }) });
+            setPurchase(paying, { moneyId, cardId, charged: '', ...(isCard ? {} : { spendCategoryId: '', mcc: '' }) });
           }}
           onClose={() => setPaying(null)}
         />

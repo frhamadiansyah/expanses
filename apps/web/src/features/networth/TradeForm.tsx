@@ -1,4 +1,4 @@
-import { formatPriceMicro, isoDate, type Position, tradeCashMovedMinor, tradeRateNeeds } from '@expanses/core';
+import { formatPriceMicro, isoDate, type Position, shownRate, tradeCashMovedMinor, tradeRateNeeds, typedRate } from '@expanses/core';
 import { type AccountRow, type RecordTradeInput, recordTrade, replaceTrade, type TradeRow } from '@expanses/db';
 import { type FormEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
@@ -13,13 +13,16 @@ import { FigureRow } from '../transactions/AmountRow';
 import { pastWord, payRowText, type TradeSide } from '../transactions/buy-rows';
 import { DateRow } from '../transactions/CardRows';
 import { FieldRow, FormRows } from '../transactions/FormRow';
+import { shownTradeCard, tradeMoneyText } from '../transactions/buy-in-form';
 import { PaymentSheet } from '../transactions/PaymentSheet';
+import { paymentOptions } from '../transactions/quick-row';
+import { useCards } from '../cards/card-queries';
 import { DetailsToggle, TradeDetailRows, TradeHoldingRow, TradeMoneyRow, TradeTaxField, TradeUnitsRow } from '../transactions/TradeRows';
 import { GoalParts } from './GoalParts';
 import { SPLIT } from './goal-parts-form';
 import { currencyFlag } from '../transactions/tx-form';
 import { usePostedTradeMoney } from './queries';
-import { draftToInput, emptyTradeDraft, prefillCharged, pricePreview, sellPreview, tradeFormReady, type TradeDraft, waitingForPostedMoney } from './trade-form';
+import { draftToInput, emptyTradeDraft, prefillCharged, typedUnits, pricePreview, sellPreview, tradeFormReady, type TradeDraft, waitingForPostedMoney } from './trade-form';
 import { tradeRatesForSave, withCharged } from './trade-money';
 import { ResultRow } from './trade-sheet-parts';
 
@@ -42,9 +45,11 @@ export interface TradeFormProps {
   /** The holding's kind, drawn in the holding row, and the word its units are counted in (Grams, Par value…). */
   glyph: ReactNode;
   unitLabel: string;
+  /** Counted by par value (a bond): money, so the figure is grouped as typed ("5.000.000"). */
+  byPar?: boolean;
 }
 
-export function TradeForm({ holdings, goals, cashAccounts, positions, editing, initial, templateId, onSaved, formRef, onReady, glyph, unitLabel }: TradeFormProps) {
+export function TradeForm({ holdings, goals, cashAccounts, positions, editing, initial, templateId, onSaved, formRef, onReady, glyph, unitLabel, byPar = false }: TradeFormProps) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const resolveRates = useResolveRates();
@@ -99,6 +104,8 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   const cardPaid = draft.kind === 'buy' && cashAccount?.subtype === 'credit_card';
   const payers = cashAccounts.filter((account) => account.subtype !== 'credit_card' || draft.kind === 'buy');
   const allAccounts = useAccounts().data ?? [];
+  // A card account with two or more cards offers each card on a buy, as Add expense does (owner, 1 Dec 2026).
+  const allCards = useCards().data ?? [];
   // An opening position pays from Opening Balances, which moves in the holding's own currency.
   const cashCurrency = cashAccount ? (cashAccount.currency ?? ws.baseCurrency) : currency;
   const needs = tradeRateNeeds(currency, cashCurrency, ws.baseCurrency);
@@ -134,7 +141,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   useEffect(() => {
     if (cardFilled.current || !editing || !postedCard) return;
     cardFilled.current = true;
-    setDraft((current) => ({ ...current, spendCategoryId: postedCard.spendCategoryId ?? '', mcc: postedCard.mcc ?? '' }));
+    setDraft((current) => ({ ...current, spendCategoryId: postedCard.spendCategoryId ?? '', mcc: postedCard.mcc ?? '', cardId: postedCard.cardId ?? '' }));
   }, [editing, postedCard]);
   const waitingForPosted = waitingForPostedMoney(!!editing, posted.isPending);
 
@@ -149,7 +156,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   })();
   const editedTransactionId = editing?.transactionId ?? null;
   const saved = useSetAsideChoiceOf(editedTransactionId);
-  const setAside = useSetAside(door, { excludeTransactionId: editedTransactionId, initial: saved.data ?? null });
+  const setAside = useSetAside(door, { excludeTransactionId: editedTransactionId, initial: saved.data ?? null, flush: true });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -211,8 +218,9 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
       label="Rate that day"
       // Always a line under it, so the field is never redrawn (and its typing lost) as the preview appears.
       hint={ratePreview(manualRate, needsRate, ws.baseCurrency) ?? `${ws.baseCurrency} per 1 ${needsRate}`}
-      value={manualRate}
-      onChange={setManualRate}
+      // Shown grouped ("16.250,5"), kept plain ("16250.5") for every rate reader.
+      value={shownRate(manualRate)}
+      onChange={(typed) => setManualRate(typedRate(typed, manualRate))}
       inputMode="decimal"
       placeholder="Rate"
     />
@@ -229,7 +237,11 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
       */}
       <FormRows>
         {draft.kind !== 'unit_change' && (
-          <TradeMoneyRow kind={side} value={draft.cashAccountId === '' ? pastWord(side) : (cashAccount?.name ?? '')} onClick={() => setPicking(true)} />
+          <TradeMoneyRow
+            kind={side}
+            value={draft.cashAccountId === '' ? pastWord(side) : cashAccount ? tradeMoneyText(cashAccount, cardPaid ? draft.cardId : '', allCards) : ''}
+            onClick={() => setPicking(true)}
+          />
         )}
         {draft.kind !== 'unit_change' && (
           <FigureRow field={{ which: 'amount', label: amountLabel, value: draft.gross, currency }} flag={currencyFlag(currency)} onChange={(gross) => change({ gross })} />
@@ -244,16 +256,17 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
         )}
         <TradeHoldingRow glyph={glyph} name={holding?.name ?? ''} />
         {draft.kind !== 'income' && (
-          <TradeUnitsRow label={unitLabel} value={draft.units} onChange={(units) => change({ units })} placeholder={holding?.byMoney ? 'Optional' : 'Quantity'} />
+          <TradeUnitsRow label={unitLabel} value={draft.units} onChange={(units) => change({ units: typedUnits(units, draft.units, byPar, currency) })} placeholder={holding?.byMoney ? 'Optional' : 'Quantity'} />
         )}
-        {draft.kind === 'income' && <TradeTaxField label={`Tax withheld (${currency})`} value={draft.tax} onChange={(tax) => change({ tax })} />}
+        {draft.kind === 'income' && <TradeTaxField label={`Tax withheld (${currency})`} value={draft.tax} onChange={(tax) => change({ tax })} currency={currency} />}
         <DateRow on={draft.occurredOn} onChange={(occurredOn) => change({ occurredOn })} max={today} />
       </FormRows>
       {/* Said only when it matters: a sale whose fees took all of it leaves nothing to type as charged. */}
       {asksCharged && nothingReaches && <RowHint>{`Nothing reaches ${where}: the fees take all of the sale, so leave this empty.`}</RowHint>}
 
       {(price !== null && draft.kind !== 'income') || sell ? (
-        <InsetGroup>
+        // The form's own 10 px is the gap below it (owner, 1 Dec 2026, G2): no group gap of its own on top.
+        <InsetGroup className="!mb-0">
           {price !== null && draft.kind !== 'income' ? <ResultRow testId="trade-price" label="Price a unit" value={formatPriceMicro(price, currency)} /> : null}
           {sell ? <ResultRow testId="trade-cost" label="Cost given up" value={<Money minor={sell.basisMinor} currency={currency} />} /> : null}
           {sell ? <ResultRow testId="trade-gain" label="Gain" value={<Money minor={sell.realizedMinor} currency={currency} tone="auto" />} /> : null}
@@ -276,10 +289,10 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
                   },
                 }
               : {})}
-            {...(buyOrSell ? { fee: { label: `Fee (${currency})`, value: draft.fee, onChange: (fee: string) => change({ fee }) } } : {})}
+            {...(buyOrSell ? { fee: { label: `Fee (${currency})`, value: draft.fee, onChange: (fee: string) => change({ fee }), currency } } : {})}
             // Tax withheld is a sell's; a buy keeps one typed before in view, so it is never hidden.
             {...(draft.kind === 'sell' || (draft.kind === 'buy' && typedTax)
-              ? { tax: { label: `Tax withheld (${currency})`, value: draft.tax, onChange: (tax: string) => change({ tax }) } }
+              ? { tax: { label: `Tax withheld (${currency})`, value: draft.tax, onChange: (tax: string) => change({ tax }), currency } }
               : {})}
             past={{
               label: pastWord(side),
@@ -313,11 +326,12 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
       {picking && (
         <PaymentSheet
           title={payRowText(side).label}
-          options={payers.map((account) => ({ accountId: account.id, cardId: null, accountName: account.name, last4: null, holderName: null }))}
+          options={paymentOptions(payers, draft.kind === 'buy' ? allCards : [])}
           accounts={allAccounts}
           chosenAccountId={draft.cashAccountId}
+          chosenCardId={cardPaid ? shownTradeCard(draft.cashAccountId, draft.cardId, allCards) : ''}
           onPick={(option) => {
-            change({ cashAccountId: option.accountId });
+            change({ cashAccountId: option.accountId, cardId: option.cardId ?? '' });
             // What was charged was charged to the account it was typed against.
             setCharged('');
           }}

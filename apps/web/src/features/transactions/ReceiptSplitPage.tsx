@@ -4,7 +4,7 @@ import { ArrowRight, Check, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
 import { cx } from '../../ui';
-import { DestructiveRow, InsetGroup, PushedTitle, ReadOnlyRow, SCREEN, SelectRow, SubmitRow, TextRow } from '../../ui/native';
+import { DestructiveRow, GROUP_GAP, InsetGroup, PushedTitle, ReadOnlyRow, SCREEN, SelectRow, SubmitRow, TextRow } from '../../ui/native';
 import { PeopleRow } from './PeopleRow';
 import { heldForm, holdForm, releaseForm } from './receipt-split-hold';
 import {
@@ -124,8 +124,9 @@ export function ReceiptSplitPage() {
           onBack={() => setStep('who')}
           actions={[{ key: 'use', label: finishLabel, glyph: <Check size={20} aria-hidden />, run: finish }]}
         />
-        <div className="space-y-3 md:max-w-2xl">
-          <div className={cx(SURFACE, RULED)} data-testid="receipt-totals">
+        {/* Every block one group's gap from the next: an InsetGroup brings its own, the rest are given it (as ReceiptPage). */}
+        <div className="md:max-w-2xl">
+          <div className={cx(SURFACE, RULED)} data-testid="receipt-totals" style={{ marginBottom: GROUP_GAP }}>
             {names.map((name, i) => (
               <div key={i} data-testid="receipt-person" data-person={name} className="flex min-h-[60px] items-center gap-3 px-[14px]">
                 <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--ph-fill)] text-body font-semibold text-[var(--ph-ink-2)]">
@@ -168,12 +169,12 @@ export function ReceiptSplitPage() {
         onBack={() => leave()}
         actions={[{ key: 'totals', label: 'Totals', glyph: <ArrowRight size={20} aria-hidden />, disabled: !ready, run: () => setStep('totals') }]}
       />
-      <div className="space-y-3 md:max-w-2xl">
+      <div className="md:max-w-2xl">
         <InsetGroup>
           <ReadOnlyRow label="Receipt total" value={money(memo.printedTotal ?? billOf(memo))} testId="receipt-printed" />
         </InsetGroup>
         {gap !== null && gap !== 0 && (
-          <div className={cx(SURFACE, 'flex min-h-12 items-center gap-3 px-[13px]')} data-testid="receipt-mismatch">
+          <div className={cx(SURFACE, 'flex min-h-12 items-center gap-3 px-[13px]')} data-testid="receipt-mismatch" style={{ marginBottom: GROUP_GAP }}>
             <span className="min-w-0 flex-1 text-subheadline leading-5 text-[var(--ph-ink)]">
               {memo.useTotal ? `Other ${money(gap)} added` : `Items differ from the total by ${money(Math.abs(gap))}`}
             </span>
@@ -187,7 +188,7 @@ export function ReceiptSplitPage() {
           </div>
         )}
 
-        <section>
+        <section style={{ marginBottom: GROUP_GAP }}>
           <h2 className={HEADER}>Items</h2>
           <div className={cx(SURFACE, RULED)}>
             {memo.items.map((item) => {
@@ -220,7 +221,7 @@ export function ReceiptSplitPage() {
           </div>
         </section>
 
-        <section>
+        <section style={{ marginBottom: GROUP_GAP }}>
           <div className="flex items-baseline justify-between pr-[13px]">
             <h2 className={HEADER} data-testid="receipt-who-header">{chosen ? chosen.name || 'Item' : 'Select an item'}</h2>
             {chosen && (
@@ -277,7 +278,7 @@ export function ReceiptSplitPage() {
 
       {sheet && (
         <Sheet grouped title={sheet.id ? 'Item' : 'New item'} onClose={() => setSheet(null)} confirm={{ label: 'Done', run: applySheet }}>
-          <div className="space-y-3 pb-2">
+          <div className="pb-2">
             <InsetGroup>
               <TextRow label="Name" value={sheet.name} placeholder="Name" onChange={(e) => setSheet({ ...sheet, name: e.target.value })} />
               <TextRow
@@ -293,7 +294,7 @@ export function ReceiptSplitPage() {
               />
               <TextRow label="Quantity" value={sheet.quantity} inputMode="numeric" placeholder="Quantity" onChange={(e) => setSheet({ ...sheet, quantity: e.target.value.replace(/\D/g, '') })} />
             </InsetGroup>
-            {amountError && <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">{amountError}</p>}
+            {amountError && <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]" style={{ marginBottom: GROUP_GAP }}>{amountError}</p>}
             {sheet.id && (
               <InsetGroup>
                 <DestructiveRow

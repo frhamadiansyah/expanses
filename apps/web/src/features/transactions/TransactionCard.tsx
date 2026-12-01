@@ -1,4 +1,4 @@
-import { CARD_CASHBACK, CASH_ITEMS, fitTypedCents, groupedMajorString, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
+import { CARD_CASHBACK, CASH_ITEMS, fitTypedCents, groupedMajorString, groupTypedAmount, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
 import {
   type AccountRow,
   type CardRow,
@@ -73,7 +73,7 @@ import { useOpenBook, useReimbursementSources } from '../workspaces/queries';
 import { reimbursedFrom, reimbursementBookIn, reimbursementFrom, reimbursementLanding, reimbursementName, reimbursementRefusal } from './reimbursement-form';
 import { WorkspaceSheet } from '../workspaces/WorkspaceSheet';
 import { AmountRow, FeeRow, FigureRow } from './AmountRow';
-import { buyChoices, emptyPurchaseDraft, type PurchaseDraft, tradeMoneyChoices, transferTargets } from './buy-in-form';
+import { buyChoices, emptyPurchaseDraft, type PurchaseDraft, shownTradeCard, tradeMoneyChoices, tradeMoneyText, transferTargets } from './buy-in-form';
 import { InvestmentSheet } from './InvestmentSheet';
 import { amountRowText, chargedRowText, feeRowText, holdingFace, holdingRowText, payRowText, unitsRowText } from './buy-rows';
 import { DateRow, NoteRow } from './CardRows';
@@ -607,7 +607,7 @@ function CardBody({
     },
   });
   // Buy is paid with what a purchase may be paid with, cards included; Sell's money lands in a bank or cash account.
-  const tradeMoneyOptions: PaymentOption[] = tradeMoneyChoices(accounts, purchase.mode, purchase.moneyId, listedIds);
+  const tradeMoneyOptions: PaymentOption[] = tradeMoneyChoices(accounts, purchase.mode, purchase.moneyId, listedIds, allCards as CardRow[]);
   /*
    * The holding's currency once one is chosen. Before that, the paying or receiving account's (owner, 28 Nov 2026: a USD
    * account Paid with still showed rupiah), so a USD payer reads in USD alone and no "Charged in" row is asked for.
@@ -661,7 +661,7 @@ function CardBody({
   // Money that left before its account was added draws on no goal: the question is not asked (the ledger agrees).
   const fromKept = keptSides.includes(draft.moneyId);
   const saved = useSetAsideChoiceOf(initial?.id ?? null);
-  const setAside = useSetAside(finish?.rowOnly || fromKept || sh ? null : door, { excludeTransactionId: initial?.id ?? null, initial: saved.data ?? null, toName: toAccount?.name });
+  const setAside = useSetAside(finish?.rowOnly || fromKept || sh ? null : door, { excludeTransactionId: initial?.id ?? null, initial: saved.data ?? null, toName: toAccount?.name, flush: true });
 
   /*
    * One list per question, because the label asks three different things. A purchase is paid with money you can spend
@@ -1310,16 +1310,16 @@ function CardBody({
   const holdingLinks = useHoldingLinks();
   // The cash account the form put there itself for a broker's share: when the next holding keeps none, it goes with it.
   const autoCash = useRef('');
-  const brokerCash = (accountId: string): { moneyId: string; moneyIsCard: boolean; charged: string } | Record<string, never> => {
+  const brokerCash = (accountId: string): { moneyId: string; moneyIsCard: boolean; cardId: string; charged: string } | Record<string, never> => {
     const broker = holdingLinks.data?.find((link) => link.accountId === accountId)?.brokerAccountId;
     if (broker) {
       autoCash.current = broker;
-      return { moneyId: broker, moneyIsCard: false, charged: '' };
+      return { moneyId: broker, moneyIsCard: false, cardId: '', charged: '' };
     }
     // No broker for this one: a cash account chosen by the form for the last one is let go; one chosen by hand stays.
     if (autoCash.current && purchase.moneyId === autoCash.current) {
       autoCash.current = '';
-      return { moneyId: '', moneyIsCard: false, charged: '' };
+      return { moneyId: '', moneyIsCard: false, cardId: '', charged: '' };
     }
     return {};
   };
@@ -1347,6 +1347,8 @@ function CardBody({
         ...emptyPurchaseDraft(purchase.accountId, moneyId, draft.occurredOn),
         amount: draft.amount,
         moneyIsCard: byId.get(moneyId)?.subtype === 'credit_card',
+        // The card the charge was made on goes with it.
+        cardId: draft.mode === 'expense' ? draft.cardId : purchase.moneyId === moneyId ? purchase.cardId : '',
         ...(purchase.accountId ? { lotSize: purchase.lotSize, useLots: purchase.useLots, units: purchase.units, lots: purchase.lots } : {}),
       },
       eventId: '',
@@ -1466,7 +1468,13 @@ function CardBody({
           <FormRows className="rounded-none">
             <TradeMoneyRow
               kind={purchase.mode}
-              value={purchaseMoney ? (placeholders.has(purchaseMoney.id) ? placeholderLabel(purchaseMoney.name) : purchaseMoney.name) : ''}
+              value={
+                purchaseMoney
+                  ? placeholders.has(purchaseMoney.id)
+                    ? placeholderLabel(purchaseMoney.name)
+                    : tradeMoneyText(purchaseMoney, purchase.cardId, allCards as CardRow[])
+                  : ''
+              }
               onClick={() => setSheet('tradeMoney')}
             />
             <FigureRow
@@ -1488,7 +1496,10 @@ function CardBody({
               caption={unitsRow.caption}
               placeholder={unitsRow.placeholder}
               value={purchase.useLots ? purchase.lots : purchase.units}
-              onChange={(text) => setPurchase(purchase.useLots ? { lots: text } : { units: text })}
+              // A par value is money, grouped as typed; grams, units and lots keep their decimals as typed.
+              onChange={(text) =>
+                setPurchase(purchase.useLots ? { lots: text } : { units: chosen?.byPar ? groupTypedAmount(text, purchaseCurrency, purchase.units) : text })
+              }
             />
             <DateRow on={purchase.occurredOn} onChange={(occurredOn) => setPurchase({ occurredOn })} max={isoDate()} />
           </FormRows>
@@ -1760,7 +1771,8 @@ function CardBody({
                   placeholder="Fee"
                   inputMode="decimal"
                   value={draft.fee}
-                  onChange={setFee}
+                  // In the card's own currency, as a top-up is charged: grouped as typed.
+                  onChange={(fee) => setFee(groupTypedAmount(fee, byId.get(draft.moneyId)?.currency ?? ws.baseCurrency, draft.fee))}
                 />
               </>
             )}
@@ -1846,7 +1858,7 @@ function CardBody({
                         },
                       }
                     : {})}
-                  fee={{ label: feeRow.label, value: purchase.fee, onChange: (fee) => setPurchase({ fee }) }}
+                  fee={{ label: feeRow.label, value: purchase.fee, onChange: (fee) => setPurchase({ fee }), currency: purchaseCurrency }}
                 />
               ) : undefined
             }
@@ -2023,7 +2035,8 @@ function CardBody({
           accounts={accounts}
           placeholders={placeholders}
           chosenAccountId={purchase.moneyId}
-          onPick={(option) => setPurchase({ moneyId: option.accountId, moneyIsCard: byId.get(option.accountId)?.subtype === 'credit_card', charged: '' })}
+          chosenCardId={shownTradeCard(purchase.moneyId, purchase.cardId, allCards as CardRow[])}
+          onPick={(option) => setPurchase({ moneyId: option.accountId, moneyIsCard: byId.get(option.accountId)?.subtype === 'credit_card', cardId: option.cardId ?? '', charged: '' })}
           onClose={() => setSheet(null)}
         />
       )}

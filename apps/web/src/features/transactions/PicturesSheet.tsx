@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Sheet } from '../../app/Sheet';
-import { InsetGroup, InsetRow } from '../../ui/native';
+import { GROUP_GAP, InsetGroup, InsetRow } from '../../ui/native';
 
 /**
  * Several pictures chosen from the Amount row's camera: what they are is asked before anything is attached. One
@@ -26,8 +26,9 @@ export function PicturesSheet({
   useEffect(() => () => urls.forEach((url) => url && URL.revokeObjectURL(url)), [urls]);
   return (
     <Sheet grouped title={`${files.length} pictures`} onClose={onClose}>
-      <div className="space-y-3 pb-2">
-        <div className="flex justify-around gap-2" data-testid="pictures-thumbs">
+      {/* One group's gap between blocks: the group brings its own, the thumbnails are given it. */}
+      <div className="pb-2">
+        <div className="flex justify-around gap-2" data-testid="pictures-thumbs" style={{ marginBottom: GROUP_GAP }}>
           {urls.slice(0, 4).map((url, i) => (
             <span key={i} className="h-16 w-16 shrink-0 overflow-hidden rounded-[12px] bg-[var(--ph-fill)]">
               {url && <img src={url} alt="" className="h-full w-full object-cover" />}

@@ -322,6 +322,9 @@ async function filedBooksTx(tx: Db, ws: WorkspaceContext, id: string): Promise<s
   return filed ? [filed.bookId] : splitBooksOfTx(tx, id);
 }
 
+/** What a trade's holding is: something bought and owned, not money. */
+const HOLDING_SUBTYPES: readonly string[] = ['investment', 'property', 'vehicle'];
+
 /**
  * The card a purchase that names none was made with, when there is no question which: a purchase spent under a category
  * and charged to one credit-card account, which has exactly one card in use. Paid with offers such an account as one row
@@ -329,7 +332,8 @@ async function filedBooksTx(tx: Db, ws: WorkspaceContext, id: string): Promise<s
  * leaves the card to this. An account with no card names none; one with two or more leaves the card for the owner to say.
  */
 async function onlyCardOfPurchaseTx(tx: Db, ws: WorkspaceContext, found: readonly { id: string; kind: string; subtype: string }[]): Promise<string | null> {
-  if (!found.some((account) => account.kind === 'expense')) return null;
+  // A holding bought on the card (a bond, gold, a fund) is a purchase on it too, though not spending (owner, 1 Dec 2026).
+  if (!found.some((account) => account.kind === 'expense' || (account.kind === 'asset' && HOLDING_SUBTYPES.includes(account.subtype)))) return null;
   const onCard = found.filter((account) => account.subtype === 'credit_card');
   if (onCard.length !== 1) return null;
   // Cards came with 0034: a database stopped before it has none to name.

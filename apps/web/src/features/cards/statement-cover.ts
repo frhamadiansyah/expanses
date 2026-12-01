@@ -1,4 +1,4 @@
-import type { CardStatement, StatementLine } from '@expanses/db';
+import { type CardStatement, isCardCharge, type StatementLine } from '@expanses/db';
 
 /** How much of one charge on a statement its payments have covered. */
 export interface LineCover {
@@ -47,7 +47,7 @@ export function paidCountText(paid: number, of: number): string | null {
  * off before the app, not a plan's instalment or a purchase turned into one, and not covered whole by a payment.
  */
 export const payableLine = (line: StatementLine, cover: ReadonlyMap<string, LineCover>) =>
-  line.owedMinor > 0 && line.spending && !line.paidBy && !line.paidOff && !line.instalment && !line.convertedTo && cover.get(line.key)?.whole !== true;
+  line.owedMinor > 0 && isCardCharge(line) && !line.paidBy && !line.paidOff && !line.instalment && !line.convertedTo && cover.get(line.key)?.whole !== true;
 
 const shortDay = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 

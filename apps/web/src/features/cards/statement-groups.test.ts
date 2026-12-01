@@ -1,6 +1,6 @@
 import type { CardRow, StatementLine } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { groupStatementLines } from './statement-groups';
+import { groupStatementLines, shownStatementLine } from './statement-groups';
 
 const cards: CardRow[] = [
   { id: 'spouse', accountId: 'bonvoy', last4: '8802', holderName: 'Dewi', isPrimary: false },
@@ -31,11 +31,30 @@ describe('groupStatementLines', () => {
     ]);
   });
 
+  it('puts a holding bought on the card under its card, or Card not recorded, as any purchase (S1)', () => {
+    const bond = { ...line('bond', 'primary', 5_000_000, false), trade: true as const };
+    const fund = { ...line('fund', null, 1_000_000, false), trade: true as const };
+    const groups = groupStatementLines([line('fuel', 'primary', 390_000), bond, fund, line('payment', null, -2_088_000, false)], cards);
+    expect(groups.map((group) => [group.title, group.lines.map((l) => l.key)])).toEqual([
+      ['Primary', ['fuel', 'bond']],
+      ['Card not recorded', ['fund']],
+      ['Payment', ['payment']],
+    ]);
+  });
+
   it('names the account’s own section Account once it holds a charge, as when the statement keeps payments off it', () => {
     const groups = groupStatementLines([line('fuel', 'primary', 390_000), line('cash', null, 500_000, false)], cards);
     expect(groups.map((group) => [group.title, group.lines.map((l) => l.key)])).toEqual([
       ['Primary', ['fuel']],
       ['Account', ['cash']],
     ]);
+  });
+});
+
+describe('shownStatementLine', () => {
+  it('names a holding bought on the card by the holding, and leaves a purchase as it is', () => {
+    const bond = { ...line('bond', 'primary', 5_000_000, false), description: 'Bought 5.000.000 Retail bond 2029', trade: true as const, holding: { accountId: 'h', name: 'Retail bond 2029', code: '0305' } };
+    expect(shownStatementLine(bond).description).toBe('Retail bond 2029');
+    expect(shownStatementLine(line('fuel', 'primary', 390_000)).description).toBe('fuel');
   });
 });

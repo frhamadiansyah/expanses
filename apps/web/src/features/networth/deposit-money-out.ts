@@ -1,5 +1,6 @@
-import { depositInterest, dueDepositEvents, formatMinor, minorToMajorString, parseMajor, withholdTax } from '@expanses/core';
+import { depositInterest, dueDepositEvents, formatMinor, parseMajor, withholdTax } from '@expanses/core';
 import type { AccountRow, DepositAutomationRow, DepositTermsRow } from '@expanses/db';
+import { bareFigure } from './debt-rows';
 
 /** Before the maturity the bank breaks the deposit; on or after it, or with no maturity known, the money is withdrawn. */
 export type MoneyOutMode = 'early' | 'withdraw';
@@ -64,9 +65,10 @@ export function moneyOutDraft(o: {
   return {
     intoAccountId: o.intoAccountId,
     occurredOn: o.today,
-    principal: minorToMajorString(o.balanceMinor, o.currency),
-    interest: minorToMajorString(grossMinor, o.currency),
-    tax: minorToMajorString(taxMinor, o.currency),
+    // Written as the fields group what is typed ("50.000.000", "1.000,50"), so an edit groups on from it.
+    principal: bareFigure(o.balanceMinor, o.currency),
+    interest: bareFigure(grossMinor, o.currency),
+    tax: bareFigure(taxMinor, o.currency),
     penalty: '',
   };
 }
