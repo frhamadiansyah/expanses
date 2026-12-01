@@ -69,10 +69,11 @@ test('the table quick row groups its amount as it is typed, and records the same
     await cell.press('Enter');
   }
   await expect(amount).toHaveValue('5.000.000');
-  await typing.getByLabel('Row description').press('Enter');
-  const row = page.getByTestId('table-row').filter({ has: page.locator('input[aria-label="Row description"][value="Kulkas kecil"]') });
+  // The Mac's typing row records with ⌘Return (Return moves on, as in a table); the row lands in the list above it.
+  await typing.getByLabel('Row description').press('Meta+Enter');
+  const row = page.getByRole('list', { name: 'Transactions' }).getByRole('listitem').filter({ hasText: 'Kulkas kecil' });
   await expect(row).toHaveCount(1);
-  await expect(row.getByLabel('Row amount (IDR)')).toHaveValue('5.000.000');
+  await expect(row).toContainText('5.000.000');
 });
 
 test('Add expense in rupiah: "250,00" is 250 — its noughts never join the whole — and settles to 250 when left', async ({ page }) => {
