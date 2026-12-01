@@ -141,8 +141,10 @@ export function CategoriesPage() {
   };
   const done = async () => {
     const lists = toKeep();
-    setWiggling(false);
+    // Saved first, then out of the wiggle: what shows ＋ again is the order already kept, and a refused save stays in
+    // reorder mode to try again.
     if (lists.length > 0 && !(await actions.order(lists))) return;
+    setWiggling(false);
     setChosen({});
   };
   const moved = (key: ListKey) => (_movedId: string, order: string[]) => setChosen((was) => ({ ...was, [key]: order }));
