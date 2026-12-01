@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useRemembered } from '../../lib/page-memory';
 import { cx } from '../index';
 import { RowIcon } from './InsetList';
-import { NESTED_ICON, nestedPad, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, ROW_PAD_Y, rowHeight } from './metrics';
+import { NESTED_ICON, nestedPad, ROW_ICON, ROW_ICON_GAP, ROW_PAD_X, ROW_PAD_Y, rowHeight, TAP } from './metrics';
 import { type TreePlace, TreeLines, TreeStem } from './TreeLines';
 
 /**
@@ -54,6 +54,7 @@ export function Drawer({
   onToggle,
   stem = false,
   tree,
+  tight = false,
 }: {
   /** The kind's own glyph, in the circle a row draws one in, so a drawer and the rows under it line up. */
   icon?: ReactNode;
@@ -77,7 +78,11 @@ export function Drawer({
   stem?: boolean;
   /** Itself a child in an open tree (a section's kind): its place on the tree line. */
   tree?: TreePlace;
+  /** A one-line row 44 pt tall (8 pt above and below the circle) rather than 60: the phone's Net worth lists. */
+  tight?: boolean;
 }) {
+  // One line beside a circle: 8 pt above and below it makes 44. With a count under the name the row is taller and keeps 11.
+  const padY = tight && icon && under === undefined ? (TAP - (depth > 0 ? NESTED_ICON : ROW_ICON)) / 2 : ROW_PAD_Y;
   return (
     <div className="relative">
       {separator && (
@@ -94,7 +99,7 @@ export function Drawer({
         aria-expanded={open}
         data-testid={testId}
         className="ph-focus-inset relative flex w-full items-center gap-[10px] text-left"
-        style={{ minHeight: rowHeight(true), padding: `${ROW_PAD_Y}px ${ROW_PAD_X}px ${ROW_PAD_Y}px ${nestedPad(depth)}px` }}
+        style={{ minHeight: tight ? rowHeight(under !== undefined) : rowHeight(true), padding: `${padY}px ${ROW_PAD_X}px ${padY}px ${nestedPad(depth)}px` }}
       >
         {icon && <RowIcon size={depth > 0 ? NESTED_ICON : undefined}>{icon}</RowIcon>}
         {/* The tree line's start: from under the icon to the foot of the row, where the first child picks it up. */}

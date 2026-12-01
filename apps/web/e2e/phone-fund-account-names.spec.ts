@@ -120,18 +120,17 @@ test('a fund account is its custodian bank among money, its broker on its page, 
   await shot(page, 'stock-settings', true);
 });
 
-test('two brokers at one custodian bank say their broker under the bank', async ({ page }) => {
+test('two brokers at one custodian bank are two rows at a phone, each one line (the broker is on its own page)', async ({ page }) => {
   await addFund(page, 'Sekuritas Satu', 'Bank Kustodian', '10500000');
   await addFund(page, 'Sekuritas Tiga', 'Bank Kustodian', '2750000');
   await page.goto('/net-worth/assets');
   await openDrawers(page);
   await expect(moneyRow(page, 'Bank Kustodian')).toHaveCount(2);
-  await expect(page.getByRole('main').getByText('Sekuritas Satu', { exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText('Sekuritas Tiga', { exact: true })).toBeVisible();
+  // One line each (owner, 1 Dec): the broker is no longer a second line on the list.
+  await expect(page.getByRole('main').getByText('Sekuritas Satu', { exact: true })).toHaveCount(0);
   await shot(page, 'money-list-same-bank', true);
   await page.goto('/net-worth');
   await openDrawers(page);
   await expect(moneyRow(page, 'Bank Kustodian')).toHaveCount(2);
-  await expect(page.getByRole('main').getByText('Sekuritas Tiga', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

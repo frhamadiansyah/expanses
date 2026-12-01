@@ -174,6 +174,8 @@ export interface InsetRowProps extends GroupChild {
   tree?: TreePlace;
   /** A tinted circular icon: a 12 % wash of `colour`, with the glyph in `colour` itself. */
   icon?: ReactNode;
+  /** A one-line row with a circle at 44 pt (8 pt above and below the 28 pt circle) instead of 50: the Net worth lists. */
+  tight?: boolean;
   iconColour?: string;
   /**
    * A ring round the icon circle, in this colour: whose the row is, in a household's Net worth (joint-net-worth §8.2;
@@ -282,6 +284,7 @@ export function RowIcon({ tint, ring, size = 28, mark = false, children }: { tin
 
 export function InsetRow({
   icon,
+  tight = false,
   iconColour,
   iconRing,
   iconMark = false,
@@ -347,7 +350,8 @@ export function InsetRow({
   );
 
   const treeLine = tree && depth > 0 ? <TreeLines depth={depth} tree={tree} /> : null;
-  const padding = `${ROW_PAD_Y}px ${detail ? ROW_ICON_GAP : ROW_PAD_X}px ${ROW_PAD_Y}px ${nestedPad(depth)}px`;
+  const padY = tight && icon && !subtitle && (below === undefined || below === null) ? (TAP - (depth > 0 ? NESTED_ICON : ROW_ICON)) / 2 : ROW_PAD_Y;
+  const padding = `${padY}px ${detail ? ROW_ICON_GAP : ROW_PAD_X}px ${padY}px ${nestedPad(depth)}px`;
   const inner =
     below === undefined || below === null ? (
       <span

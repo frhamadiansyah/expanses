@@ -5,6 +5,7 @@ import { ChartCandlestick, ChartColumn, ChartLine, ChevronRight, Gauge, type Luc
 import { type ReactNode, useEffect, useState } from 'react';
 import { useApp } from '../../app/context';
 import { Empty, ErrorBox, Money, cx } from '../../ui';
+import { usePhone } from '../../app/use-phone';
 import { CHILD_ROW, type CornerAction, Drawer, Hero, InsetGroup, InsetRow, LargeTitle, Panel, PanelHeader, PHONE_WIDTH, SCREEN, SegmentedControl, useDrawers, iconCentre, type TreePlace } from '../../ui/native';
 import { assetKindTile, assetSectionTile, debtKindTile } from '../ownables/catalogue-view';
 import type { BarMonth } from './bar-chart';
@@ -156,6 +157,7 @@ function SheetColumn({
   /** Rows with no base figure (a received item with no rate): drawn in their own currency, their totals blank. */
   unrated?: ReadonlySet<string>;
 }) {
+  const phone = usePhone();
   const together = useOwnedTogether();
   return (
     // `min-w-0`: a column in a grid is as wide as its widest row unless it is told it may be narrower, and a row whose
@@ -180,10 +182,11 @@ function SheetColumn({
                    line is what tells one section from the next. */
                 separator={index > 0}
                 testId={`type-drawer-section-${group.key}`}
+                tight={phone}
                 onToggle={() => onToggle(key)}
               />,
               /* Marked by its own key, so a spec can say which section a row was drawn in. */
-              ...(shown ? [<div key={`${key}:rows`} data-testid={`sheet-section-${group.key}`}>{fold(group, kindOf, tileOf, open, onToggle, currency, ownerOf, unrated, linkOf, 1, together)}</div>] : []),
+              ...(shown ? [<div key={`${key}:rows`} data-testid={`sheet-section-${group.key}`}>{fold(group, kindOf, tileOf, open, onToggle, currency, ownerOf, unrated, linkOf, 1, together, phone)}</div>] : []),
             ];
           })}
         </InsetGroup>
@@ -195,7 +198,7 @@ function SheetColumn({
             /* Marked by its own key, so a spec can say which section a row was drawn in. */
             <div key={group.key} data-testid={`sheet-section-${group.key}`}>
               <InsetGroup wide header={oneGroupOnly ? undefined : group.label} trailing={oneGroupOnly ? undefined : <SheetFigure minor={figureOf(group.totalMinor, group.rows.map((row) => row.accountId), unrated)} currency={currency} />}>
-                {fold(group, kindOf, tileOf, open, onToggle, currency, ownerOf, unrated, linkOf, 0, together)}
+                {fold(group, kindOf, tileOf, open, onToggle, currency, ownerOf, unrated, linkOf, 0, together, phone)}
               </InsetGroup>
             </div>
           ),
@@ -237,7 +240,7 @@ type OwnerOf = (accountId: string) => RowOwner | null;
  * with no name and no date under it — and a screen reader hears whose it is. One's own rows are ringed in one's own
  * colour too, so every row says whose it is. The other's item opens its own page.
  */
-function sheetLine(row: SheetRow, currency: string, icon: ReactNode, owner: RowOwner | null, link?: AccountDestination, depth = 0, tree?: TreePlace, together = false) {
+function sheetLine(row: SheetRow, currency: string, icon: ReactNode, owner: RowOwner | null, link?: AccountDestination, depth = 0, tree?: TreePlace, together = false, phone = false) {
   const shared = owner?.received === true;
   const shownMinor = owner?.native?.minor ?? row.amountMinor;
   const shownCurrency = owner?.native?.currency ?? currency;
@@ -246,6 +249,7 @@ function sheetLine(row: SheetRow, currency: string, icon: ReactNode, owner: RowO
   const drawn = !tree || owner ? icon : undefined;
   return (
     <InsetRow
+      tight={phone}
       key={row.accountId}
       icon={drawn}
       iconRing={owner?.ring ?? undefined}
@@ -261,7 +265,7 @@ function sheetLine(row: SheetRow, currency: string, icon: ReactNode, owner: RowO
           row.name
         )
       }
-      subtitle={row.note ?? undefined}
+      subtitle={phone ? undefined : row.note ?? undefined}
       depth={depth}
       tree={tree}
       // An account under its open kind: a line above it, the first one's under the kind, from where its name starts.
@@ -303,6 +307,7 @@ function fold(
   depth = 0,
   /** Owned together: the two-person mark on the row's icon (2026-11-13). */
   together: (accountId: string) => boolean = () => false,
+  phone = false,
 ) {
   const drawers = sheetDrawers(group.rows, (row) => kindOf(group.key, row));
   return drawers.flatMap((drawer, index) => {
@@ -328,6 +333,7 @@ function fold(
         // kind with no section above it (what is owed) starts the line itself.
         {...(depth > 0 ? { tree: { first: index === 0, last: index === drawers.length - 1 } } : {})}
         stem={shown && drawer.rows.length > 0}
+        tight={phone}
       />,
       ...(shown
         ? drawer.rows.map((row, at) =>
@@ -343,6 +349,7 @@ function fold(
               // drawn and sized as the assets' accounts are — owner, 23 Oct).
               { first: at === 0, last: at === drawer.rows.length - 1, rails: depth > 0 && index !== drawers.length - 1 ? [iconCentre(depth - 1)] : [] },
               together(row.accountId),
+              phone,
             ),
           )
         : []),
