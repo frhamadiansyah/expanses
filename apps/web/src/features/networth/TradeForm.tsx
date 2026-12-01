@@ -264,7 +264,8 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
       {asksCharged && nothingReaches && <RowHint>{`Nothing reaches ${where}: the fees take all of the sale, so leave this empty.`}</RowHint>}
 
       {(price !== null && draft.kind !== 'income') || sell ? (
-        <InsetGroup>
+        // The form's own 10 px is the gap below it (owner, 1 Dec 2026, G2): no group gap of its own on top.
+        <InsetGroup className="!mb-0">
           {price !== null && draft.kind !== 'income' ? <ResultRow testId="trade-price" label="Price a unit" value={formatPriceMicro(price, currency)} /> : null}
           {sell ? <ResultRow testId="trade-cost" label="Cost given up" value={<Money minor={sell.basisMinor} currency={currency} />} /> : null}
           {sell ? <ResultRow testId="trade-gain" label="Gain" value={<Money minor={sell.realizedMinor} currency={currency} tone="auto" />} /> : null}
