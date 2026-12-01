@@ -78,8 +78,8 @@ export function fundNavText(priceMicro: number, currency: string): string {
  * One rule for every field a figure is typed into (owner review and ruling, 1 Dec 2026). The field shows the app's
  * marks: a dot every three digits, which the field puts in itself, and a comma before the decimals. A comma typed is
  * always the decimal mark. A dot typed is the decimal point only in a currency that has cents (a dollar, a euro: an
- * English keypad offers only a dot, owner 28 Nov); in a whole-unit currency (the rupiah, the yen) and in a rate it is
- * ignored, so "250.000" typed by habit stays two hundred and fifty thousand. A second decimal mark is ignored.
+ * English keypad offers only a dot, owner 28 Nov); in a whole-unit currency (the rupiah, the yen) it is ignored (a
+ * rate keeps its own reading, `groupTypedRate`, P2-I1), so "250.000" typed by habit stays two hundred and fifty thousand. A second decimal mark is ignored.
  * A field that takes no decimals keeps the comma and two digits after it, which never join the whole: "250,00" is 250 when it is read, and
  * "250,75" is refused there (`parseMajor` / `parseGroupedMajor`: "IDR allows 0 decimal places"), never 25.075.
  *
@@ -234,15 +234,11 @@ const RATE_DECIMALS = 8;
  * `plainRate` writes it ("16250.5") and shows it with `shownRate`: every reader of the rate is left as it was.
  */
 export function groupTypedRate(raw: string, previous?: string): string {
-  // A key typed: the dots are the field's own, a typed dot is ignored (a rate's quote is the rupiah, ruling 1 Dec
-  // 2026), and the decimals go after a comma. Text pasted or given whole is read as before.
-  const keyed = previous !== undefined && oneKey(previous, raw);
-  const text = keyed ? keyedMarks(raw, previous, false) : raw;
-  const mark = keyed ? text.indexOf(',') : rateMarkAt(text, previous);
-  const whole = (mark >= 0 ? text.slice(0, mark) : text).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const mark = rateMarkAt(raw, previous);
+  const whole = (mark >= 0 ? raw.slice(0, mark) : raw).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   if (mark < 0) return grouped;
-  return `${grouped || '0'},${text.slice(mark + 1).replace(/\D/g, '').slice(0, RATE_DECIMALS)}`;
+  return `${grouped || '0'},${raw.slice(mark + 1).replace(/\D/g, '').slice(0, RATE_DECIMALS)}`;
 }
 
 /**

@@ -104,9 +104,9 @@ describe('groupTypedRate', () => {
     expect(shownRate('16250')).toBe('16.250');
     expect(shownRate('')).toBe('');
   });
-  it('one keystroke after another: 1, 16, … 16250, then a comma and a 5', () => {
+  it('one keystroke after another: 1, 16, … 16250, then a dot and a 5', () => {
     let plain = '';
-    for (const key of '16250,5') plain = typedRate(shownRate(plain) + key, plain);
+    for (const key of '16250.5') plain = typedRate(shownRate(plain) + key, plain);
     expect(plain).toBe('16250.5');
     expect(shownRate(plain)).toBe('16.250,5');
     // Deleting the 5 and the decimal mark gives back the whole figure.
@@ -157,15 +157,7 @@ describe('a dot typed by hand (ruling, 1 Dec 2026): the decimal point where ther
     expect(parsePriceMicro(typeNumber('12.5', 6, 'USD'), 'USD')).toBe(parsePriceMicro('12,50', 'USD'));
   });
 
-  it('a rate ignores a typed dot, its quote being rupiah: "16.250" is 16250, decimals after a comma', () => {
-    let plain = '';
-    for (const key of '16.250') plain = typedRate(shownRate(plain) + key, plain);
-    expect(plain).toBe('16250');
-    expect(shownRate(plain)).toBe('16.250');
-    expect(parseRate(plain)).toBe(16250);
-    for (const key of ',5') plain = typedRate(shownRate(plain) + key, plain);
-    expect(plain).toBe('16250.5');
-  });
+
 });
 
 describe('an amount as it is typed: the field puts the dots in, a comma is the decimal mark', () => {

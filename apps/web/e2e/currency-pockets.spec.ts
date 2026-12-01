@@ -488,25 +488,24 @@ test('Add a pocket says so when the account already holds every currency (P2-M5)
   await expect(page.getByRole('dialog', { name: 'Add a currency' }).getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
 });
 
-test('Add asset reads a rate typed key by key, "16.500", as 16.500: a typed dot in a rate is the field’s own (ruling, 1 Dec 2026)', async ({ page }) => {
+test('Add asset reads a typed rate of 16.500 as 16,5, key by key (P2-I1)', async ({ page }) => {
   await page.route('https://api.frankfurter.dev/**', (route) => void route.abort());
   // Money is an account, not an asset: a fund account in USD, opened at a rate typed as a person types it.
-  // P2-I1 (parseRate reads a lone "16.500" as 16,5) still holds for stored or pasted text; a rate typed into the field
-  // groups as it goes, so the dot typed by habit is the thousands dot the field shows.
   await openAccount(page, {
     subtype: 'fund',
     name: 'Broker Cash',
     currency: 'USD',
     balance: '10000',
     rate: '16.500',
+    // The preview is the old reader's failure, checked where the rate is typed.
     extra: async (page) => {
-      await expect(page.getByLabel(/^Rate:/)).toHaveValue('16.500');
-      await expect(page.getByText('Reads as 1 USD = 16.500 IDR')).toBeVisible();
+      await expect(page.getByText('Reads as 1 USD = 16,5 IDR')).toBeVisible();
     },
   });
-  // $10.000 at 16.500 is Rp 165.000.000.
+  // $10.000 at 16,5 is Rp 165.000. The old reader took "16.500" as 16500: Rp 165.000.000.
   await page.goto('/net-worth');
-  await expect(page.getByTestId('net-worth')).toContainText('165.000.000');
+  await expect(page.getByTestId('net-worth')).toContainText('165.000');
+  await expect(page.getByTestId('net-worth')).not.toContainText('165.000.000');
 });
 
 test('Add asset with a blank foreign rate takes the day’s rate', async ({ page }) => {
