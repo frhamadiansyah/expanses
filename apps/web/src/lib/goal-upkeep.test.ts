@@ -1,3 +1,4 @@
+import { isoDate } from '@expanses/core';
 import { createAccount, createDatabase, createWorkspace, type Database, listEarmarks, migrate, saveGoal, saveGoalMonthly, type WorkspaceContext } from '@expanses/db';
 import { createNodeExecutor } from '@expanses/db/node';
 import { sql } from 'drizzle-orm';
@@ -16,7 +17,9 @@ let kirana: string;
 let cempaka: string;
 let hajj: string;
 let umrah: string;
-const TODAY = new Date().toISOString().slice(0, 10);
+// The phone's own day, as the upkeep reads it (isoDate): UTC's is still last month just after midnight on the 1st in
+// Jakarta, which set the Monthly up a month early and owed two months.
+const TODAY = isoDate();
 
 beforeEach(async () => {
   database = createDatabase(createNodeExecutor());

@@ -5,7 +5,7 @@
  */
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { expenseLines, transferLines } from '@expanses/core';
+import { expenseLines, isoDate, transferLines } from '@expanses/core';
 import {
   type AccountRow,
   archiveGoal,
@@ -296,7 +296,8 @@ describe('the whole history, for a reader that looks past the six a card shows (
     for (const minor of [7_600_000, 7_700_000, 7_800_000, 7_900_000, 8_000_000, 8_100_000, 8_200_000]) {
       await saveEarmark(database, ws, { goalId: umrahId, accountId: jenius.id, amountMinor: minor });
     }
-    const today = new Date().toISOString().slice(0, 10);
+    // The phone's own day, the one a set-aside change is logged on (not UTC's: 00:30 on 1 Dec in Jakarta is 30 Nov UTC).
+    const today = isoDate();
     // The first 7.500.000 and seven raises: eight changes.
     expect((await goalHistory(database, ws, today))[umrahId]).toHaveLength(6);
     expect((await goalHistory(database, ws, today, { limit: null }))[umrahId]).toHaveLength(8);

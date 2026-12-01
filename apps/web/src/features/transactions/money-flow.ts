@@ -1,6 +1,6 @@
 import { currencyInfo, essentialSplit } from '@expanses/core';
 import type { SplitKey } from '../essential-split/split-view';
-import { layoutTreeSankey, type TreeColumnNode, type TreeLink } from './tree-sankey';
+import type { TreeColumnNode } from './tree-sankey';
 
 /** A figure short enough to sit beside a bar — `12M`, `900K`, `45` — with no currency, since every bar shares one. */
 export function compactMinor(amountMinor: number, currency: string): string {
@@ -389,11 +389,18 @@ export interface OverviewLayout {
 }
 
 /**
- * The flow laid out as a tree (`layoutTreeSankey`, owner, 30 Nov 2026): one scale, a small fixed gap, every column the
- * same height as far as money runs through it, and each bar with one parent starting level with where it comes from. A
- * band that skips a column — Overspent and Rollover past the types — keeps a pass there, at the column's foot, so the
- * column is as tall as the rest and the band never crosses a bar. A pass is shared by the bands of the one bar on its
- * near side: Overspent's own, or Rollover's.
+ * The flow laid out with its outer columns filling the same height, top line to foot line, and the middle two centred
+ * between them (owner, 1 Dec 2026: "i want them to be same"; "for the 2nd and 3rd bar, if it will be not as tall as the
+ * 1st and 4th bar, put it in the middle"). One scale for every column, so a bar is its money times it wherever it stands;
+ * the scale is the largest that lets the column needing the most room — its money and the smallest gap between each two
+ * of its bars — fit the height. The sources and the right-hand column spread what they have left over evenly into the
+ * gaps between their bars (at least the smallest gap each), so the first bar starts on the top line and the last ends on
+ * the foot line; the right-hand column, short by the events kept apart, the same way. The types and the parts keep the
+ * smallest gap and stand in the middle, as much room above as below. A column of one bar stands in the middle too.
+ *
+ * A band that skips a column — Overspent and Rollover past the types, Not spent past the parts — keeps a pass there, at
+ * the column's foot, spaced as a bar is, so the band never crosses a bar. A pass is shared by the bands of the one bar on
+ * its near side: Overspent's own, Rollover's, or Not spent's.
  */
 export function layoutOverview(flow: OverviewFlow, { height, gap = 3 }: { height: number; gap?: number }): OverviewLayout {
   const columnOf = new Map<string, number>();
@@ -401,13 +408,8 @@ export function layoutOverview(flow: OverviewFlow, { height, gap = 3 }: { height
   const kindOf = new Map(flow.columns.flat().map((node) => [node.key, node.kind]));
   const passes: TreeColumnNode[][] = flow.columns.map(() => []);
   const passMinor = new Map<string, number>();
-  const hops = new Map<string, TreeLink>();
-  const hop = (from: string, to: string, minor: number) => {
-    const key = `${from}|${to}`;
-    const had = hops.get(key);
-    if (had) had.minor += minor;
-    else hops.set(key, { from, to, minor });
-  };
+  const into = new Map<string, number>();
+  const out = new Map<string, number>();
   const routes = new Map<string, string[]>();
   for (const link of flow.links) {
     const from = columnOf.get(link.source);
@@ -422,34 +424,44 @@ export function layoutOverview(flow: OverviewFlow, { height, gap = 3 }: { height
       route.push(key);
     }
     route.push(link.target);
-    for (let i = 1; i < route.length; i += 1) hop(route[i - 1]!, route[i]!, link.amountMinor);
+    for (let i = 1; i < route.length; i += 1) {
+      out.set(route[i - 1]!, (out.get(route[i - 1]!) ?? 0) + link.amountMinor);
+      into.set(route[i]!, (into.get(route[i]!) ?? 0) + link.amountMinor);
+    }
     routes.set(`${link.source}|${link.target}`, route);
   }
-  const columns = flow.columns.map((column, c) => [
-    ...column.map((node) => ({ id: node.key, minor: node.amountMinor })),
-    ...passes[c]!.map((pass) => ({ id: pass.id, minor: passMinor.get(pass.id)! })),
-  ]);
-  const links = [...hops.values()];
-  const biggest = Math.max(0, ...columns.map((column) => column.reduce((sum, node) => sum + node.minor, 0)));
+  // A bar is as tall as the most money that meets it on either side, so its bands always fit on it.
+  const columns: TreeColumnNode[][] = flow.columns.map((column, c) =>
+    [...column.map((node) => ({ id: node.key, minor: node.amountMinor })), ...passes[c]!.map((pass) => ({ id: pass.id, minor: passMinor.get(pass.id)! }))].map((node) => ({
+      id: node.id,
+      minor: Math.max(node.minor, into.get(node.id) ?? 0, out.get(node.id) ?? 0),
+    })),
+  );
 
-  /*
-   * The gaps, and a bar pushed down to start level with where it comes from, add to a column's height; the flow is laid
-   * out again a little shorter until the tallest column ends at the foot.
-   */
-  let room = height;
-  let laid = layoutTreeSankey(columns, links, { height: room, gap });
-  for (let i = 0; i < 8; i += 1) {
-    const foot = Math.max(0, ...laid.nodes.map((node) => node.y + node.h));
-    if (foot <= height + 0.25 || room <= 1) break;
-    room = Math.max(1, room - (foot - height));
-    laid = layoutTreeSankey(columns, links, { height: room, gap });
+  // The scale the tightest column allows: its money and its smallest gaps exactly the height.
+  let scale = Infinity;
+  for (const column of columns) {
+    const money = column.reduce((sum, node) => sum + node.minor, 0);
+    if (money > 0) scale = Math.min(scale, Math.max(0, height - (column.length - 1) * gap) / money);
   }
-  const columnAt = new Map(columns.flatMap((column, c) => column.map((node) => [node.id, c] as const)));
-  return {
-    nodes: laid.nodes.map((node) => ({ key: node.id, column: columnAt.get(node.id)!, y: node.y, h: node.h, pass: node.id.startsWith('pass:') })),
-    routes,
-    scale: biggest > 0 ? room / biggest : 0,
-  };
+  if (!Number.isFinite(scale)) scale = 0;
+
+  const nodes: FlowPlace[] = [];
+  const outer = (c: number) => c === 0 || c === columns.length - 1;
+  columns.forEach((column, c) => {
+    const drawn = column.reduce((sum, node) => sum + node.minor * scale, 0);
+    // The outer columns share what their bars leave of the height evenly between them; the middle ones keep the smallest
+    // gap and stand in the middle, as one bar alone does anywhere.
+    const spread = column.length > 1 && outer(c) ? (height - drawn) / (column.length - 1) : gap;
+    const tall = drawn + (column.length - 1) * spread;
+    let y = (height - tall) / 2;
+    for (const node of column) {
+      const h = node.minor * scale;
+      nodes.push({ key: node.id, column: c, y, h, pass: node.id.startsWith('pass:') });
+      y += h + spread;
+    }
+  });
+  return { nodes, routes, scale };
 }
 
 /** Nothing came in and nothing went out: no flow to draw. */

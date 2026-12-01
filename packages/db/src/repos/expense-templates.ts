@@ -161,8 +161,9 @@ const toRow = (
   dayOfMonth: row.dayOfMonth,
   active: row.active === 1,
   payByDay: window?.payByDay ?? null,
-  // An older database has no windows: the month the bill was made is the nearest honest answer.
-  startsMonth: window?.startsMonth ?? row.createdAt.slice(0, 7),
+  // An older database has no windows: the month the bill was made is the nearest honest answer — on this phone's
+  // calendar, as 0044 fills it ('localtime'), not UTC's (a bill made at 00:30 on 1 Dec in Jakarta is 30 Nov UTC).
+  startsMonth: window?.startsMonth ?? isoDate(new Date(row.createdAt)).slice(0, 7),
   currency,
   repeat: repeatFacts?.repeat ?? 'monthly',
   repeatMonth: repeatFacts?.month ?? null,
