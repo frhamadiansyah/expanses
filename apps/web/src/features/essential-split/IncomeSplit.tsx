@@ -33,14 +33,15 @@ function ZoneBar({ view, faded, onGuide }: { view: SplitView; faded: (key: strin
 }
 
 /** One legend line: dot, name, share in its own column, amount, and a chevron's room so every amount ends in one place. */
-function Line({ colour, label, percent, amount, amountCh, warn, chevron }: { colour: string; label: string; percent: string | null; amount: string; amountCh: number; warn?: boolean; chevron?: boolean }) {
+function Line({ colour, label, percent, amount, amountCh, chevron }: { colour: string; label: string; percent: string | null; amount: string; amountCh: number; chevron?: boolean }) {
   return (
     <>
       <span aria-hidden className="h-[10px] w-[10px] shrink-0 rounded-full" style={{ background: colour }} />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       <span className="tabular w-[44px] shrink-0 text-right text-subheadline text-[var(--ph-ink-3)]">{percent}</span>
       {/* As wide as the longest amount in the legend, so a short amount never pulls its share out of line. */}
-      <span className={cx('tabular shrink-0 text-right', warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')} style={{ minWidth: `${amountCh * 0.56}em` }}>{amount}</span>
+      {/* Plain ink always: nothing here is said in a colour (owner, 1 Dec 2026, O1). */}
+      <span className="tabular shrink-0 text-right text-[var(--ph-ink)]" style={{ minWidth: `${amountCh * 0.56}em` }}>{amount}</span>
       <span aria-hidden className="-ml-[4px] flex w-[14px] shrink-0 justify-end text-[var(--ph-chevron)]">
         {chevron && <ChevronRight size={14} strokeWidth={2.5} />}
       </span>
@@ -84,7 +85,7 @@ export function IncomeSplit({
       <ZoneBar view={view} faded={faded} onGuide={onGuide} />
       <div>
         {view.rows.map((row) => {
-          const inner = <Line colour={row.colour} label={row.label} percent={row.percent} amount={formatMinor(row.amountMinor, currency)} amountCh={amountCh} warn={row.warn} />;
+          const inner = <Line colour={row.colour} label={row.label} percent={row.percent} amount={formatMinor(row.amountMinor, currency)} amountCh={amountCh} />;
           const className = cx(rowClass, 'transition-opacity', faded(row.key) && 'opacity-40');
           return row.filters ? (
             <button
@@ -118,7 +119,7 @@ export function IncomeSplit({
         </div>
       )}
       {view.overspentMinor > 0 && (
-        <p className="mt-[2px] text-footnote leading-[16px] text-[var(--ph-warn-tone)]" data-testid="split-overspent">
+        <p className="mt-[2px] text-footnote leading-[16px] text-[var(--ph-ink)]" data-testid="split-overspent">
           Spent {formatMinor(view.overspentMinor, currency)} more than earned
         </p>
       )}

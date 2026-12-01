@@ -233,7 +233,7 @@ export interface NeedsPlanRow {
   usedMinor: number;
   /** Null when no cap is set at all: the row shows what was used and nothing to measure it against. */
   plannedMinor: number | null;
-  /** Spending past its plan, or Debts & savings below nought. */
+  /** Past its plan: more used than planned (owner, 1 Dec 2026, O1, one rule for all three). */
   warn: boolean;
   /** How full the bar is, 0 to 1. */
   fill: number;
@@ -261,14 +261,13 @@ export function needsPlan(
   const lifestylePlan = sidePlan(caps.capped?.lifestyle, caps.lifestyleMinor);
   const debtsSavingsPlan = caps.any && income > 0 ? income - caps.essentialMinor - caps.lifestyleMinor : null;
   const debtsSavingsUsed = split.debtsSavingsMinor;
-  // Flagged when Essential and Lifestyle alone took more than the take-home: nothing of it is left to put away.
-  // Not flagged before any take-home: a month not yet paid is not a month in the red.
-  const room = takeHomeOf(split, incomePlanMinor) - split.apartMinor - split.essentialMinor - split.lifestyleMinor;
+  // One plain rule for all three (owner, 1 Dec 2026, O1): a part is over once it used more than its plan. Spending past
+  // the take-home no longer eats Debts & savings (D1); it shows as Not spent yet below nought (`notSpentYet`).
   const fillOf = (used: number, plan: number | null) => (plan === null ? 0 : plan > 0 ? Math.max(0, Math.min(1, used / plan)) : used > 0 ? 1 : 0);
   return [
     { key: 'essential', usedMinor: split.essentialMinor, plannedMinor: essentialPlan, warn: essentialPlan !== null && split.essentialMinor > essentialPlan, fill: fillOf(split.essentialMinor, essentialPlan) },
     { key: 'lifestyle', usedMinor: split.lifestyleMinor, plannedMinor: lifestylePlan, warn: lifestylePlan !== null && split.lifestyleMinor > lifestylePlan, fill: fillOf(split.lifestyleMinor, lifestylePlan) },
-    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: income > 0 && room < 0, fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
+    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: debtsSavingsPlan !== null && debtsSavingsUsed > debtsSavingsPlan, fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
   ];
 }
 
@@ -280,11 +279,11 @@ const takeHomeOf = (split: EssentialSplit, incomePlanMinor: number) => (split.in
 
 /**
  * The Budget box's Not spent yet: the month's income (`takeHomeOf`) less events kept apart, Essential, Lifestyle and
- * Debts & savings — the split's own `notSpentMinor` once anything has come in. Never below nought; null with no
- * take-home at all.
+ * Debts & savings — the split's own `notSpentMinor` once anything has come in. Below nought when more went out than came
+ * in (owner, 1 Dec 2026: shown with a real minus, in plain ink); null with no take-home at all.
  */
 export function notSpentYet(split: EssentialSplit, incomePlanMinor: number): number | null {
   const income = takeHomeOf(split, incomePlanMinor);
   if (income <= 0) return null;
-  return Math.max(0, income - split.apartMinor - split.essentialMinor - split.lifestyleMinor - split.debtsSavingsMinor);
+  return income - split.apartMinor - split.essentialMinor - split.lifestyleMinor - split.debtsSavingsMinor;
 }

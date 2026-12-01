@@ -1,11 +1,12 @@
-import { capsByNeed, monthPeriod, needsPlan, notSpentYet } from '@expanses/core';
+import { capsByNeed, formatMinor, monthPeriod, needsPlan, notSpentYet } from '@expanses/core';
 import type { BudgetSheetResult } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { cx, Money } from '../../ui';
 import { type GroupChild, InsetGroup } from '../../ui/native';
+import { OverFill } from '../budget/budget-rows';
 import { useMonthStart } from '../workspaces/queries';
 import { useEssentialSplit, useResolvedNeeds } from './queries';
-import { apartRow, type NeedsBoxRow, needsBoxRows, notSpentName, type SplitApartRow, SPLIT_TITLE } from './split-view';
+import { apartRow, type NeedsBoxRow, needsBoxRows, notSpentName, signedMoney, type SplitApartRow, SPLIT_TITLE } from './split-view';
 
 function Rows({
   rows,
@@ -22,7 +23,8 @@ function Rows({
           <span key={row.key} className="block" data-testid={`needs-${row.key}`}>
             <span className="mb-[6px] flex items-baseline justify-between gap-3 text-subheadline leading-[20px]">
               <span className="text-[var(--ph-ink)]">{row.label}</span>
-              <span className={cx('tabular text-right text-footnote leading-[18px]', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink-3)]')} data-testid={`needs-${row.key}-figure`}>
+              {/* Past its plan the figure is plain ink, not grey and never a colour (owner, 1 Dec 2026, O1). */}
+              <span className={cx('tabular text-right text-footnote leading-[18px]', row.warn ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')} data-testid={`needs-${row.key}-figure`} data-over={row.warn || undefined}>
                 <Money minor={row.usedMinor} currency={currency} />
                 {row.plannedMinor !== null && (
                   <>
@@ -34,7 +36,7 @@ function Rows({
             </span>
             {row.plannedMinor !== null && (
               <span aria-hidden className="block h-[6px] w-full overflow-hidden rounded-full bg-[var(--ph-track)]">
-                <span className="block h-full rounded-full" style={{ width: `${row.fill}%`, background: row.colour }} />
+                {row.overShare !== null ? <OverFill share={row.overShare} colour={row.colour} /> : <span className="block h-full rounded-full" style={{ width: `${row.fill}%`, background: row.colour }} />}
               </span>
             )}
           </span>
@@ -46,8 +48,9 @@ function Rows({
         {notSpent && (
           <span className="flex items-baseline justify-between gap-3 border-t border-[var(--ph-hair)] pt-[10px] text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="needs-not-spent">
             <span>{notSpent.label}</span>
-            <span className="tabular text-right" data-testid="needs-not-spent-figure">
-              <Money minor={notSpent.amountMinor} currency={currency} />
+            {/* Below nought, more went out than came in: a real minus, in plain ink, no colour (owner, 1 Dec 2026). */}
+            <span className={cx('tabular text-right whitespace-nowrap', notSpent.amountMinor < 0 && 'text-[var(--ph-ink)]')} data-testid="needs-not-spent-figure">
+              {signedMoney(notSpent.amountMinor, (minor) => formatMinor(minor, currency))}
             </span>
           </span>
         )}

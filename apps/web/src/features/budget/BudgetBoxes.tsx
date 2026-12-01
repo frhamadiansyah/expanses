@@ -3,7 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { cx } from '../../ui';
 import { GROUP_GAP, GROUP_RADIUS, iconTint, PanelHeader, RowIcon } from '../../ui/native';
-import { UseBar } from './budget-rows';
+import { overDark, UseBar } from './budget-rows';
 import { boxFigure, boxLines, budgetCount, ringDash } from './budget-boxes';
 import { toggleBudgetFold } from './budget-fold';
 import { type BudgetGroup, sumsOf } from './budget-tree';
@@ -30,13 +30,37 @@ const RING_W = 3.5;
 const STRIP_ICON = 22;
 const STRIP_GLYPH = 13;
 
-/** The share in the ring, or once over a warning triangle in the share's own grey (ink-3, never red; owner, 28 Nov 2026); the ring then full in the category's colour (S3c). */
-function Ring({ fraction, percent, over, colour }: { fraction: number; percent: string; over: boolean; colour: string }) {
+/** The gap at the budget's end on an over ring, each side, in the ring's units. */
+const RING_GAP = 1.6;
+
+/**
+ * The share in the ring, or once over a warning triangle in the share's own grey (ink-3, never red; owner, 28 Nov 2026).
+ * Over, the ring is the category's colour up to where the budget ended, a small gap, then the part over in the same
+ * colour, darker (owner, 1 Dec 2026, O1); with no budget to end at, all of it in the category's colour (S3c).
+ */
+function Ring({ fraction, percent, over, limit, colour }: { fraction: number; percent: string; over: boolean; limit: number | null; colour: string }) {
   const centre = RING / 2;
+  const round = 2 * Math.PI * RING_R;
+  const upTo = (limit ?? 1) * round;
   return (
     <span aria-hidden className="relative block shrink-0" style={{ width: RING, height: RING }} data-testid="box-ring" data-over={over || undefined}>
       <svg viewBox={`0 0 ${RING} ${RING}`} width={RING} height={RING} className="block -rotate-90">
-        {over ? (
+        {over && limit !== null ? (
+          <>
+            <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} strokeDasharray={`${Math.max(0, upTo - RING_GAP)} ${round}`} data-testid="box-ring-full" />
+            <circle
+              cx={centre}
+              cy={centre}
+              r={RING_R}
+              fill="none"
+              stroke={overDark(colour)}
+              strokeWidth={RING_W}
+              strokeDasharray={`${Math.max(0, round - upTo - RING_GAP)} ${round}`}
+              strokeDashoffset={-upTo}
+              data-testid="box-ring-past"
+            />
+          </>
+        ) : over ? (
           <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} data-testid="box-ring-full" />
         ) : (
           <>
@@ -109,8 +133,8 @@ function BoxLine({ line, text, colour, onOpen, testId }: { line: BudgetLine; tex
         </span>
       </span>
       <span className="mt-[3px] block">
-        {/* The line's own category colour, fine or over: full once over, and the "−" figure says so. */}
-        <UseBar share={share} height={3} segments={[{ share: Math.min(1, Math.max(0, share)), colour }]} />
+        {/* The line's own category colour, fine or over: past its budget the part over darker and striped (O1). */}
+        <UseBar share={share} height={3} colour={colour} />
       </span>
     </button>
   );
@@ -138,7 +162,7 @@ function BudgetBox({
   const text = groupText(group);
   const figure = boxFigure(sumsOf(group.outer), format);
   const lines = boxLines(group);
-  const ring = <Ring fraction={figure.fraction} percent={figure.percent} over={figure.over} colour={mark.colour} />;
+  const ring = <Ring fraction={figure.fraction} percent={figure.percent} over={figure.over} limit={figure.limit} colour={mark.colour} />;
   const card = 'overflow-hidden bg-[var(--ph-surface)]';
 
   // The parent's budget with nothing under it: the whole box opens its sheet.

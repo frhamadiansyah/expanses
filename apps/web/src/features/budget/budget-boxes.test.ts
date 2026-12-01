@@ -36,12 +36,12 @@ describe('a parent box', () => {
 
   it('reads the share inside the ring and "of" the budget under what is left', () => {
     const figure = boxFigure(sumsOf(homeBox!.outer), dots);
-    expect(figure).toEqual({ over: false, fraction: 1_590_000 / 5_000_000, percent: '32%', ofLine: 'of 5.000.000' });
+    expect(figure).toEqual({ over: false, fraction: 1_590_000 / 5_000_000, limit: null, percent: '32%', ofLine: 'of 5.000.000' });
   });
 
-  it('once over, says the share in the grey line and fills the ring', () => {
+  it('once over, says the share in the grey line and fills the ring, the budget ending at budget ÷ spent', () => {
     const figure = boxFigure(sumsOf([line('Coffee', 420_000, 350_000)]), dots);
-    expect(figure).toEqual({ over: true, fraction: 1, percent: '120%', ofLine: '120% of 350.000' });
+    expect(figure).toEqual({ over: true, fraction: 1, limit: 350_000 / 420_000, percent: '120%', ofLine: '120% of 350.000' });
   });
 
   it('spent to the rupiah is full and not over', () => {
@@ -53,7 +53,7 @@ describe('a parent box', () => {
   });
 
   it('a budget of nothing with spending is over, with no share to give', () => {
-    expect(boxFigure(sumsOf([line('Books', 75_000, 0)]), dots)).toEqual({ over: true, fraction: 0, percent: '0%', ofLine: 'of 0' });
+    expect(boxFigure(sumsOf([line('Books', 75_000, 0)]), dots)).toEqual({ over: true, fraction: 0, limit: null, percent: '0%', ofLine: 'of 0' });
   });
 });
 

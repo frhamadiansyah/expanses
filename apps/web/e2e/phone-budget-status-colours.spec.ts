@@ -51,7 +51,8 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
   const red = await token(page, '--ph-alarm');
   const green = await token(page, '--ph-up');
 
-  // Transportation is over: the triangle, the "−" and "…% of …" say so; the ring is full in Transportation's colour.
+  // Transportation is over: the triangle, the "−" and "…% of …" say so; the ring is Transportation's colour up to the
+  // budget and the part over darker (owner, 1 Dec 2026, O1) — never red, never orange.
   const box = page.getByTestId('budget-box-Transportation');
   await expect(box.getByTestId('box-ring')).toHaveAttribute('data-over', 'true');
   await expect(box.getByTestId('budget-figure').first()).toHaveText('−200.000');
@@ -59,10 +60,17 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
   const ring = box.getByTestId('box-ring-full');
   expect(await strokeOf(ring)).toBe(transport);
   expect(await strokeOf(ring)).not.toBe(red);
-  // Its Fuel cost line: full, in its own mark's colour, which follows Transportation's.
-  const over = page.getByTestId('line-Fuel cost').getByTestId('use-bar-fill');
+  const orange = await token(page, '--chart-lifestyle');
+  expect(await strokeOf(box.getByTestId('box-ring-past'))).not.toBe(transport);
+  expect(await strokeOf(box.getByTestId('box-ring-past'))).not.toBe(orange);
+  // Its Fuel cost line: its own mark's colour, which follows Transportation's, up to the budget (1.500.000 of
+  // 1.700.000), a tick, then the part over striped darker.
+  const line = page.getByTestId('line-Fuel cost');
+  const over = line.getByTestId('use-bar-fill');
   expect(await fillOf(over)).toBe(transport);
-  expect(await over.evaluate((el) => el.style.width)).toBe('100%');
+  expect(await over.evaluate((el) => el.style.width)).toMatch(/^calc\(88\.23\d*% - 1px\)$/);
+  await expect(line.getByTestId('use-bar-limit')).toHaveCount(1);
+  expect(await line.getByTestId('use-bar-past').evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('repeating-linear-gradient');
   // The figures stay ink.
   const ink = await token(page, '--ph-ink');
   expect(await page.getByTestId('line-Fuel cost').getByTestId('budget-figure').evaluate((el) => getComputedStyle(el).color)).toBe(ink);

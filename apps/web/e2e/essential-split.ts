@@ -130,9 +130,13 @@ export async function checkBudgetBox(page: Page, shot?: string) {
   const box = page.locator('section', { has: page.getByTestId('needs-essential') });
   await expect(box).toContainText('Essential · Lifestyle · Debts & savings');
   await expect(box.getByTestId('needs-essential-figure')).toHaveText(/Rp\s?9\.000\.000 of Rp\s?8\.000\.000/);
-  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/ph-warn-tone/);
+  // Past its plan: plain ink, never orange (owner, 1 Dec 2026, O1); the bar's part over darker and striped.
+  await expect(box.getByTestId('needs-essential-figure')).toHaveAttribute('data-over', 'true');
+  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/ph-ink\)/);
+  await expect(box.getByTestId('needs-essential-figure')).not.toHaveClass(/warn/);
+  await expect(box.getByTestId('needs-essential').getByTestId('use-bar-past')).toHaveCount(1);
   await expect(box.getByTestId('needs-lifestyle-figure')).toHaveText(/Rp\s?5\.000\.000 of Rp\s?6\.000\.000/);
-  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveClass(/ph-warn-tone/);
+  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveAttribute('data-over');
   // Nothing put away yet, of the Rp 6.000.000 plan; the Rp 6.000.000 left is the grey Not spent yet line.
   await expect(box.getByTestId('needs-debtsSavings-figure')).toHaveText(/Rp\s?0 of Rp\s?6\.000\.000/);
   await expect(box.getByTestId('needs-not-spent')).toContainText('Not spent yet');

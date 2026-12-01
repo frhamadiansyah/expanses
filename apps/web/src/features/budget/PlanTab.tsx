@@ -3,7 +3,6 @@ import type { BudgetRow, BudgetSheetResult, PlanDebtPayment } from '@expanses/db
 import { CreditCard, Landmark, Receipt, Target } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { cx } from '../../ui';
 import { InsetGroup, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
 import { toggleFixedFold, useBudgetFold, useFixedFold } from './budget-fold';
@@ -117,11 +116,12 @@ export function PlanTab({
         <ul className="divide-y-[0.5px] divide-[var(--ph-hair)]" data-testid="plan-legend">
           {box.rows.map((row) => (
             <li key={row.key} className="flex items-center justify-between gap-3 py-[6px] text-subheadline leading-[20px]" data-testid={ROW_TEST_IDS[row.key]}>
-              <span className={cx('flex items-center gap-[8px]', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')}>
+              {/* Past the plan is said by the "−" figure in plain ink, never a colour (owner, 1 Dec 2026, O1). */}
+              <span className="flex items-center gap-[8px] text-[var(--ph-ink)]" data-over={row.warn || undefined}>
                 <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PART_COLOURS[row.key] }} />
                 {row.label}
               </span>
-              <span className={cx('tabular', row.warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')}>{leftFigure(row.minor, (minor) => bareFigure(minor, currency))}</span>
+              <span className="tabular text-[var(--ph-ink)]">{leftFigure(row.minor, (minor) => bareFigure(minor, currency))}</span>
             </li>
           ))}
         </ul>

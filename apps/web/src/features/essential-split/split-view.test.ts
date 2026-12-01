@@ -1,6 +1,6 @@
 import { capsByNeed, DEFAULT_SPENDING_GUIDE, essentialSplit, needsPlan } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { draftOf, guideText, NOT_SPENT_COLOUR, needsBoxRows, notSpentName, readDraft, splitCard, splitView } from './split-view';
+import { draftOf, guideText, NOT_SPENT_COLOUR, needsBoxRows, notSpentName, readDraft, signedMoney, splitCard, splitView } from './split-view';
 
 // Invented month: Rp 24.800.000 in.
 const needs = { rent: 'essential', dining: 'lifestyle' } as const;
@@ -70,11 +70,10 @@ describe('Cashflow Income page 2', () => {
     expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, [{ eventId: 'ev-9', name: null, amountMinor: 10_000 }]).apart).toMatchObject({ kind: 'event', label: 'Event' });
   });
 
-  it('flags Debts & savings when Essential and Lifestyle took more than came in, with the overspend named and no Not spent yet row', () => {
+  it('with more spent than came in: the overspend named, Debts & savings at 0%, no Not spent yet row', () => {
     const view = splitView(month(9_000_000, 7_100_000, 2_650_000), DEFAULT_SPENDING_GUIDE);
     const kept = view.rows[2]!;
     expect(kept.amountMinor).toBe(0);
-    expect(kept.warn).toBe(true);
     expect(kept.percent).toBe('0%');
     expect(view.rows.map((row) => row.key)).toEqual(['essential', 'lifestyle', 'debtsSavings']);
     expect(view.bar!.find((part) => part.key === 'debtsSavings')!.width).toBe(0);
@@ -143,8 +142,17 @@ describe('the Budget box', () => {
       ['Lifestyle', 6_000_000, 8_000_000, false],
       ['Debts & savings', 1_000_000, 5_000_000, false],
     ]);
-    expect(rows[0]!.colour).toBe('var(--mean-warn)');
+    // Over keeps the part's own colour (O1, never orange); the bar's limit sits at 12.000.000 of 12.900.000.
+    expect(rows[0]!.colour).toBe('var(--chart-essential)');
+    expect(rows[0]!.overShare).toBeCloseTo(12_900_000 / 12_000_000);
+    expect(rows[1]!.overShare).toBeNull();
     expect(rows[1]!.fill).toBe(75);
+  });
+
+  it('writes a figure below nought with a real minus', () => {
+    const plain = (minor: number) => `Rp ${minor}`;
+    expect(signedMoney(-1_800_000, plain)).toBe('−Rp 1800000');
+    expect(signedMoney(4_400_000, plain)).toBe('Rp 4400000');
   });
 });
 

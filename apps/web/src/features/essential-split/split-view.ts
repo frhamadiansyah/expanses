@@ -30,8 +30,6 @@ export interface SplitRowView {
   /** "52%", or null with no income to divide by. */
   percent: string | null;
   amountMinor: number;
-  /** Essential and Lifestyle together took more than the income: nothing of it was left to put away. */
-  warn: boolean;
   /**
    * Essential and Lifestyle filter the list; Debts & savings is spending marked so and money put away (moves, reserves,
    * buys that are no one's spending), and Not spent yet no spending at all, so neither filters.
@@ -89,18 +87,16 @@ function barOf(split: EssentialSplit): SplitView['bar'] {
  */
 export function splitView(split: EssentialSplit, guide: SpendingGuide, events: readonly SplitEvent[] = [], notSpentLabel = 'Not spent yet'): SplitView {
   const amounts: Record<SplitKey, number> = { essential: split.essentialMinor, lifestyle: split.lifestyleMinor, debtsSavings: split.debtsSavingsMinor };
-  const short = split.baseMinor - split.essentialMinor - split.lifestyleMinor < 0;
   const rows: SplitRowView[] = SPLIT_KEYS.map((key) => ({
     key,
     label: SPLIT_LABELS[key],
     colour: SPLIT_COLOURS[key],
     percent: split.percents ? `${split.percents[key]}%` : null,
     amountMinor: amounts[key],
-    warn: key === 'debtsSavings' && split.incomeMinor > 0 && short,
     filters: key !== 'debtsSavings',
   }));
   if (split.notSpentMinor > 0) {
-    rows.push({ key: 'notSpent', label: notSpentLabel, colour: NOT_SPENT_COLOUR, percent: split.percents ? `${split.percents.notSpent}%` : null, amountMinor: split.notSpentMinor, warn: false, filters: false });
+    rows.push({ key: 'notSpent', label: notSpentLabel, colour: NOT_SPENT_COLOUR, percent: split.percents ? `${split.percents.notSpent}%` : null, amountMinor: split.notSpentMinor, filters: false });
   }
   return {
     incomeMinor: split.incomeMinor,
@@ -145,9 +141,13 @@ export interface NeedsBoxRow {
   label: string;
   usedMinor: number;
   plannedMinor: number | null;
+  /** Past its plan: the figure in plain ink, the bar's part over darker and striped (owner, 1 Dec 2026, O1). */
   warn: boolean;
   /** 0 to 100. */
   fill: number;
+  /** Used ÷ planned once past a plan above nought, for the bar's limit tick; null otherwise. */
+  overShare: number | null;
+  /** The part's own colour, fine or over: no orange, no new colour (O1). */
   colour: string;
 }
 
@@ -160,9 +160,13 @@ export function needsBoxRows(rows: readonly NeedsPlanRow[]): NeedsBoxRow[] {
     plannedMinor: row.plannedMinor,
     warn: row.warn,
     fill: row.fill * 100,
-    colour: row.warn ? 'var(--mean-warn)' : SPLIT_COLOURS[row.key],
+    overShare: row.warn && row.plannedMinor !== null && row.plannedMinor > 0 ? row.usedMinor / row.plannedMinor : null,
+    colour: SPLIT_COLOURS[row.key],
   }));
 }
+
+/** A figure that may go below nought, with a real minus ("−Rp 1.800.000"), never a hyphen. */
+export const signedMoney = (minor: number, format: (minor: number) => string): string => (minor < 0 ? `−${format(-minor)}` : format(minor));
 
 export type GuideDraft = Record<SplitKey, string>;
 

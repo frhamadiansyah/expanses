@@ -208,7 +208,12 @@ describe('the budget box', () => {
     const split = essentialSplit({ incomeMinor: 5_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 6_000_000 }], needs: marks });
     const planned = needsPlan(split, { essentialMinor: 4_000_000, lifestyleMinor: 0, any: true }, 0);
     expect(planned[2]!.plannedMinor).toBe(1_000_000);
-    expect(planned[2]!.warn).toBe(true);
+    // Spending past the income is not Debts & savings over its plan (O1): it is Not spent yet below nought.
+    expect(planned[2]!.warn).toBe(false);
+    expect(notSpentYet(split, 0)).toBe(-1_000_000);
+    // A part is over only past its own plan, one rule for all three.
+    const saved = essentialSplit({ incomeMinor: 5_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_000_000 }], needs: marks, putAwayMinor: 1_500_000 });
+    expect(needsPlan(saved, { essentialMinor: 4_000_000, lifestyleMinor: 0, any: true }, 0)[2]).toMatchObject({ usedMinor: 1_500_000, plannedMinor: 1_000_000, warn: true, fill: 1 });
     const bare = needsPlan(split, { essentialMinor: 0, lifestyleMinor: 0, any: false }, 0);
     expect(bare.map((row) => row.plannedMinor)).toEqual([null, null, null]);
   });
