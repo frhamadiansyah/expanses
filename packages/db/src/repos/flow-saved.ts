@@ -36,8 +36,12 @@ export interface SavedAndInvested {
    * accounts, and a reserve that moved with its money into a savings account, count nothing.
    */
   savingsMinor: number;
-  /** What made up `savingsMinor` before it was held at nought (each may be below nought). */
-  savingsParts: { intoSavingsMinor: number; goalReservesMinor: number; fundReservesMinor: number; billFundReservesMinor: number };
+  /**
+   * What made up `savingsMinor` before it was held at nought (each may be below nought). `intoFundAccountsMinor` is the
+   * part of `intoSavingsMinor` on savings accounts a budget's sinking fund is kept in: the Essential · Lifestyle · Debts &
+   * savings split counts that fund's month as spending in its category, so it leaves that part out (`putAwayFor`).
+   */
+  savingsParts: { intoSavingsMinor: number; intoFundAccountsMinor: number; goalReservesMinor: number; fundReservesMinor: number; billFundReservesMinor: number };
   /**
    * What was bought in the period (bonds, shares, funds, gold…, its fee and tax included, goal or no goal) less what
    * sales brought back to cash, never below nought.
@@ -117,19 +121,29 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
     })
     .from(investmentTrades)
     .where(and(eq(investmentTrades.workspaceId, ws.workspaceId), eq(investmentTrades.status, 'active'), gte(investmentTrades.occurredOn, range.from), lte(investmentTrades.occurredOn, range.to)));
-  const perTransaction = new Map<string, { savingsMinor: number; leftOut: boolean }>();
+  // A sale whose cash landed in a savings account or a time deposit is money moving from investments into savings, not
+  // new money put away (owner review, 1 Dec 2026): it is left out of both Savings here and what was sold below.
+  const saleIntoSavings = new Set(trades.filter((trade) => trade.kind === 'sell' && trade.transactionId && trade.cashAccountId && isSavings(trade.cashAccountId)).map((trade) => trade.transactionId!));
+  const perTransaction = new Map<string, { savingsMinor: number; byAccount: Map<string, number>; leftOut: boolean }>();
   for (const row of rows) {
-    const roll = perTransaction.get(row.transactionId) ?? { savingsMinor: 0, leftOut: false };
+    const roll = perTransaction.get(row.transactionId) ?? { savingsMinor: 0, byAccount: new Map<string, number>(), leftOut: saleIntoSavings.has(row.transactionId) };
     // An opening balance or a correction (equity) is no money moving, and a loan or a payable taken out is borrowed money.
     if (row.kind === 'equity') roll.leftOut = true;
     if (row.kind === 'liability' && (row.subtype === 'loan' || row.subtype === 'payable') && row.amountBaseMinor < 0) roll.leftOut = true;
     if (isSavings(row.accountId)) {
-      roll.savingsMinor += (money.converts ? money.convert(row.amountMinor, row.currency, row.occurredOn) : row.amountBaseMinor) ?? 0;
+      const amount = (money.converts ? money.convert(row.amountMinor, row.currency, row.occurredOn) : row.amountBaseMinor) ?? 0;
+      roll.savingsMinor += amount;
+      roll.byAccount.set(row.accountId, (roll.byAccount.get(row.accountId) ?? 0) + amount);
     }
     perTransaction.set(row.transactionId, roll);
   }
   let intoSavingsMinor = 0;
-  for (const [transactionId, roll] of perTransaction) if (!roll.leftOut) intoSavingsMinor += roll.savingsMinor;
+  const intoByAccount = new Map<string, number>();
+  for (const roll of perTransaction.values()) {
+    if (roll.leftOut) continue;
+    intoSavingsMinor += roll.savingsMinor;
+    for (const [accountId, amount] of roll.byAccount) intoByAccount.set(accountId, (intoByAccount.get(accountId) ?? 0) + amount);
+  }
 
   // ── Reserved on everyday accounts for goals, net ───────────────────────────────────────────────────────────────
   // A reserve on a savings account is already in the move that brought the money there; one on broker cash or a holding
@@ -179,6 +193,8 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   // Each whole month of the period up to today: the month's mark less what the fund paid in it, for a fund marked on an
   // everyday account (one in a savings account is in the money moved there).
   let fundReservesMinor = 0;
+  // The savings accounts budgets' sinking funds are kept in, over the same months.
+  const fundAccounts = new Set<string>();
   if (await budgetFundColumnsExist(database.db)) {
     const startDay = await monthStartFor(database, ws);
     const today = opts.today ?? isoDate();
@@ -192,6 +208,7 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
     for (const month of months) {
       for (const budget of await listBudgets(database, ws, month)) {
         for (const amount of budget.amounts) {
+          if (amount.fund && isSavings(amount.fund.accountId)) fundAccounts.add(amount.fund.accountId);
           const read = amount.fundRead?.month;
           if (!read || !amount.fund || !isEveryday(amount.fund.accountId)) continue;
           if ((byId.get(amount.fund.accountId)?.currency ?? money.currency) !== money.currency) continue;
@@ -210,7 +227,7 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   // old dates). A buy costs its amount with fee and tax; a sale gives back what came to cash (its gain included: that
   // is Realized gains income on the left as well). What the period's income does not cover is the flow's Rollover. A
   // fund switch (a sell and a buy sharing one transaction) is money that stayed invested: neither half counts. A sale's
-  // cash landing in a savings account is Savings above as well.
+  // cash landing in a savings account or a time deposit stayed put away too: neither sold here nor Savings above.
   const perTrade = new Map<string, number>();
   for (const trade of trades) if (trade.transactionId) perTrade.set(trade.transactionId, (perTrade.get(trade.transactionId) ?? 0) + 1);
   let boughtMinor = 0;
@@ -219,12 +236,15 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
     if (trade.transactionId && (perTrade.get(trade.transactionId) ?? 0) > 1) continue;
     const currency = byId.get(trade.accountId)?.currency ?? null;
     if (trade.kind === 'buy') boughtMinor += readIn(trade.grossMinor + trade.feeMinor + trade.taxMinor, currency, trade.occurredOn);
-    if (trade.kind === 'sell') soldMinor += readIn(trade.grossMinor - trade.feeMinor - trade.taxMinor, currency, trade.occurredOn);
+    if (trade.kind === 'sell' && !(trade.transactionId && saleIntoSavings.has(trade.transactionId))) soldMinor += readIn(trade.grossMinor - trade.feeMinor - trade.taxMinor, currency, trade.occurredOn);
   }
+
+  let intoFundAccountsMinor = 0;
+  for (const accountId of fundAccounts) intoFundAccountsMinor += intoByAccount.get(accountId) ?? 0;
 
   return {
     savingsMinor: Math.max(0, intoSavingsMinor + goalReservesMinor + fundReservesMinor + billFundReservesMinor),
-    savingsParts: { intoSavingsMinor, goalReservesMinor, fundReservesMinor, billFundReservesMinor },
+    savingsParts: { intoSavingsMinor, intoFundAccountsMinor, goalReservesMinor, fundReservesMinor, billFundReservesMinor },
     investmentsMinor: Math.max(0, boughtMinor - soldMinor),
     investmentParts: { boughtMinor, soldMinor },
     currency: money.currency,

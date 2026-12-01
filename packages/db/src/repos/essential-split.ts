@@ -13,6 +13,7 @@ import {
 } from '@expanses/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
+import { books } from '../schema-books';
 import type { Database } from '../database';
 import { calculatorInputs } from '../schema-health';
 import type { Unconverted } from './book-currency';
@@ -25,6 +26,13 @@ import { type SavedAndInvested, savedAndInvestedIn } from './flow-saved';
 
 export interface EssentialSplitResult {
   split: EssentialSplit;
+  /**
+   * What the split counted as put away (`split.putAwayMinor`), told apart as the money flow draws it: Savings and
+   * Investments. Both 0 in a business book.
+   */
+  putAway: { savingsMinor: number; investmentsMinor: number };
+  /** The rows the split was read from: the income categories, and the spending ones with any sinking funds' months. */
+  rows: { income: { accountId: string; amountBaseMinor: number }[]; spending: { accountId: string; amountBaseMinor: number }[] };
   currency: string;
   missing: Unconverted[];
   /** The events taken off the income first (`eventsApart`), biggest first; empty when none were. */
@@ -97,20 +105,28 @@ export async function essentialSplitIn(
     opts.paidAccountId ? [] : fundRowsOver(database, ws, from, to),
     savedAndInvestedIn(database, ws, { from, to }),
   ]);
+  // A business book puts nothing away (owner review, 1 Dec 2026): accounts belong to the whole workspace, so its moves into
+  // savings are the household's, not the business's — as Cashflow's business Overview already reads it.
+  const business = ws.bookId ? (await database.db.select({ kind: books.kind }).from(books).where(eq(books.id, ws.bookId)))[0]?.kind === 'business' : false;
+  const putAway = business ? { savingsMinor: 0, investmentsMinor: 0 } : putAwayFor(saved, funds.length > 0);
   const extra = funds.length > 0 && opts.leaveOutNotMonthly ? await paymentsUnderFunds(database, ws, from, to, read, spending.rows, funds) : [];
   const missing = new Map<string, string>();
   for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? []), ...saved.missing]) {
     const held = missing.get(row.currency);
     if (!held || row.onDate < held) missing.set(row.currency, row.onDate);
   }
+  const spendingRows = (funds.length > 0 ? [...spending.rows, ...extra, ...funds] : spending.rows).map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
+  const incomeRows = income.rows.map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
   return {
     split: essentialSplit({
-      incomeMinor: income.rows.reduce((sum, row) => sum + row.amountBaseMinor, 0),
-      spending: funds.length > 0 ? [...spending.rows, ...extra, ...funds] : spending.rows,
+      incomeMinor: incomeRows.reduce((sum, row) => sum + row.amountBaseMinor, 0),
+      spending: spendingRows,
       needs,
       apartMinor: (events?.events ?? []).reduce((sum, event) => sum + event.amountMinor, 0),
-      putAwayMinor: putAwayFor(saved, funds.length > 0),
+      putAwayMinor: putAway.savingsMinor + putAway.investmentsMinor,
     }),
+    putAway,
+    rows: { income: incomeRows, spending: spendingRows },
     currency: spending.currency,
     missing: [...missing].map(([currency, onDate]) => ({ currency, onDate })),
     events: events?.events ?? [],
@@ -118,13 +134,15 @@ export async function essentialSplitIn(
 }
 
 /**
- * What the split counts as put away: the money flow's Savings and Investments, less what budgets' sinking funds
- * reserved when their months are already counted in their categories (`fundsCounted`), so no fund counts twice.
+ * What the split counts as put away: Savings and Investments as `savedAndInvestedIn` reads them, less what budgets'
+ * sinking funds hold when their months are already counted as spending in their categories (`fundsCounted`), so a fund
+ * counts once (owner review, 1 Dec 2026): the reserve on an everyday account, and the money moved into the savings
+ * account a fund is kept in, are not put away again.
  */
-export function putAwayFor(saved: SavedAndInvested, fundsCounted: boolean): number {
+export function putAwayFor(saved: SavedAndInvested, fundsCounted: boolean): { savingsMinor: number; investmentsMinor: number } {
   const parts = saved.savingsParts;
-  const savings = fundsCounted ? Math.max(0, parts.intoSavingsMinor + parts.goalReservesMinor + parts.billFundReservesMinor) : saved.savingsMinor;
-  return savings + saved.investmentsMinor;
+  const savingsMinor = fundsCounted ? Math.max(0, parts.intoSavingsMinor - parts.intoFundAccountsMinor + parts.goalReservesMinor + parts.billFundReservesMinor) : saved.savingsMinor;
+  return { savingsMinor, investmentsMinor: saved.investmentsMinor };
 }
 
 /** Every fund row of the months the period counts (`fundMonthsIn`), in one list. */
