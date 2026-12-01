@@ -2,6 +2,7 @@ import { type EarnRule, groupedMajorString, groupTypedAmount, parseGroupedMajor 
 import { type AccountRow, saveEarnRule } from '@expanses/db';
 import { type FormEvent, useState } from 'react';
 import { useApp } from '../../app/context';
+import { countInput } from '../../lib/grouped-field';
 import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, SelectRow, SwitchRow, TextRow } from '../../ui/native';
@@ -110,7 +111,7 @@ export function RuleForm({
           <InsetGroup header="Limits and validity">
             <TextRow label="Priority" hint="Higher runs first. Put bonus rules above the base rule." value={priority} onChange={(e) => setPriority(e.target.value)} inputMode="numeric" />
             <TextRow label="Bonus cap: spend per cycle" prefix={currency} hint="Spend beyond this falls through to lower rules." value={capSpend} onChange={(e) => setCapSpend(groupTypedAmount(e.target.value, currency, capSpend))} inputMode="decimal" placeholder="Amount" />
-            <TextRow label="Cap: points per cycle" value={capPoints} onChange={(e) => setCapPoints(e.target.value)} inputMode="numeric" />
+            <TextRow label="Cap: points per cycle" {...countInput(capPoints, setCapPoints)} inputMode="numeric" />
             <TextRow label="Minimum transaction" prefix={currency} value={minTx} onChange={(e) => setMinTx(groupTypedAmount(e.target.value, currency, minTx))} inputMode="decimal" placeholder="Amount" />
             <SelectRow label="Rounding" hint="Check the card terms: most floor each transaction." value={rounding} onChange={(e) => setRounding(e.target.value as EarnRule['rounding'])}>
               <option value="per_transaction_floor">Round down each transaction</option>

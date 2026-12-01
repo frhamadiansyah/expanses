@@ -1,4 +1,4 @@
-import { formatMinor, formatPriceMicro, formatUnits, groupedMajorString, groupTypedAmount, isoDate, parseGroupedMajor, parsePriceMicro, type UnitKind, unitsValueMinor } from '@expanses/core';
+import { formatMinor, formatPriceMicro, formatUnits, groupedMajorString, groupTypedAmount, groupTypedNumber, isoDate, parseGroupedMajor, parsePriceMicro, type UnitKind, unitsValueMinor } from '@expanses/core';
 import { editValuation, recordValuation, type TradeRow, upsertPrice, type ValuationWithNote } from '@expanses/db';
 import { type ReactNode, useRef, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
@@ -89,7 +89,8 @@ export function PriceSheet({
         <TextRow
           label={unitKind ? PRICE_WORDS[unitKind] : 'Price a unit'}
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+          // Grouped as typed, with up to the six decimals a price is read to.
+          onChange={(e) => setTyped(groupTypedNumber(e.target.value, typed, 6))}
           onKeyDown={(e) => e.key === 'Enter' && void save()}
           inputMode="decimal"
           placeholder="Amount"

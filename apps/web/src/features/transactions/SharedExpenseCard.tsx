@@ -21,6 +21,7 @@ import { ShareSplitSheet } from './ShareSplitSheet';
 import { emptyForm, type FormDraft } from './tx-form';
 import { TwoTapDelete } from './TwoTapDelete';
 import { sharedDraftReady, useEventRate, useSaveSharedExpense } from './use-shared-expense';
+import { plainFace, typedRate } from '../../lib/grouped-field';
 
 /**
  * A shared event's expense, opened to be changed (shared events §6): who paid (fixed once recorded, R11/R13), the
@@ -203,9 +204,10 @@ export function SharedExpenseCard({
                 caption={`${view.currency} per 1 ${draft.currency}`}
                 placeholder="Rate"
                 inputMode="decimal"
-                value={draft.rate}
+                // Shown grouped, held plain for `parseRate`; this row hands back text, not an event, so the rate is worked here.
+                value={plainFace(draft.rate)}
                 disabled={!!locked}
-                onChange={(rate) => set({ rate })}
+                onChange={(typed) => set({ rate: typedRate(typed, plainFace(draft.rate)) })}
               />
             )}
 

@@ -8,6 +8,7 @@ import { useKeyboardInset } from '../../ui/native/KeyboardStrip';
 import { GoalParts } from './GoalParts';
 import { SPLIT } from './goal-parts-form';
 import { Explained, InfoButton, type TradeDetailsState } from './trade-sheet-parts';
+import { rateInput } from '../../lib/grouped-field';
 
 /*
  * The rows of the listed share's Buy / Sell sheet that no other trade sheet has: a plain row that is typed into when
@@ -303,8 +304,7 @@ export function GoalBox({
           <TextRow
             label="Rate that day"
             hint={ratePreview(draft.rate, pair.from, pair.to) ?? `${pair.to} per 1 ${pair.from}`}
-            value={draft.rate}
-            onChange={(e) => change({ rate: e.target.value })}
+            {...rateInput(draft.rate, (rate) => change({ rate }))}
             inputMode="decimal"
             placeholder="Rate"
           />
@@ -313,8 +313,7 @@ export function GoalBox({
           <TextRow
             label={details.dayRateLabel}
             hint={ratePreview(details.dayRate, needsRate, baseCurrency) ?? `${baseCurrency} per 1 ${needsRate}`}
-            value={details.dayRate}
-            onChange={(e) => details.setDayRate(e.target.value)}
+            {...rateInput(details.dayRate, details.setDayRate)}
             inputMode="decimal"
             placeholder="Rate"
           />

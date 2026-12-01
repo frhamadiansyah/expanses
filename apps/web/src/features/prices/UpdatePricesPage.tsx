@@ -1,4 +1,4 @@
-import { formatPriceMicro, formatUnits, isoDate, parsePriceMicro } from '@expanses/core';
+import { formatPriceMicro, formatUnits, groupTypedNumber, isoDate, parsePriceMicro } from '@expanses/core';
 import { recordListedCloses, upsertPrice, upsertSecurityPrice } from '@expanses/db';
 import { Check, Download, Info } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
@@ -157,7 +157,7 @@ export function UpdatePricesPage() {
       label={row.title}
       hint={lastLine(row)}
       value={typed[row.key] ?? ''}
-      onChange={(e) => setTyped({ ...typed, [row.key]: e.target.value })}
+      onChange={(e) => setTyped({ ...typed, [row.key]: groupTypedNumber(e.target.value, typed[row.key] ?? '', 6) })}
       inputMode="decimal"
       placeholder={row.latest ? typedForm(row.latest.priceMicro, row.currency) : 'Price'}
     />

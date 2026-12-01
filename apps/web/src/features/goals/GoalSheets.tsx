@@ -17,6 +17,7 @@ import { DUE_DAYS } from './goal-monthly';
 import { FundPickerSheet } from '../funds/FundRows';
 import { upkeepWaitsForPull } from '../../lib/goal-upkeep';
 import { useGoalDue } from './queries';
+import { rateInput } from '../../lib/grouped-field';
 
 
 /** A typed figure in a currency, with its thousand dots, or null while it is not one yet. */
@@ -144,8 +145,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
           <TextRow
             label={`Rate: ${ws.baseCurrency} per 1 ${currency}`}
             hint={ratePreview(rateText, currency, ws.baseCurrency) ?? `No ${currency} rate is stored for this day. Leave empty to fetch it.`}
-            value={rateText}
-            onChange={(e) => setRateText(e.target.value)}
+            {...rateInput(rateText, setRateText)}
             inputMode="decimal"
             placeholder="Rate"
           />

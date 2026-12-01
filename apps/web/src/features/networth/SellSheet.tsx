@@ -12,6 +12,7 @@ import { ChoiceSheet } from '../transactions/ChoiceSheet';
 import { useGoals } from '../goals/queries';
 import { AmountRow, FeeRow, FigureRow, ReadRow, RecordRow } from './listed-trade-parts';
 import { type SellDraft, sellFigures, signedGain } from './sell-model';
+import { rateInput } from '../../lib/grouped-field';
 
 /**
  * Sell, for an asset valued by an estimate (a car, a house, land), from its Settings. The first box: the asset, what it
@@ -105,7 +106,7 @@ export function SellSheet({
           ))}
         </SelectRow>
         {foreign && (
-          <TextRow label="Rate that day" value={rate} onChange={(e) => setRate(e.target.value)} inputMode="decimal" placeholder="Rate" hint={`${ws.baseCurrency} per 1 ${currency}`} />
+          <TextRow label="Rate that day" {...rateInput(rate, setRate)} inputMode="decimal" placeholder="Rate" hint={`${ws.baseCurrency} per 1 ${currency}`} />
         )}
       </InsetGroup>
 

@@ -2,6 +2,7 @@ import { formatMinor } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { useRef, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
+import { amountInput } from '../../lib/grouped-field';
 import { Camera, Smile, X } from 'lucide-react';
 import { SearchPill, SegmentedControl } from '../../ui/native';
 import { useRecentPeople } from '../debts/queries';
@@ -243,9 +244,8 @@ export function WithSheet({
                       <input
                         aria-label={`What ${row.name || 'they'} owe`}
                         className="ph-focus-inset tabular w-28 shrink-0 rounded-lg bg-[var(--ph-fill)] px-2 py-1 text-right text-body text-[var(--ph-ink)] md:text-subheadline"
-                        value={row.amount}
+                        {...amountInput(row.amount, currency, (amount) => onChange({ ...draft, with: people.map((r, j) => (j === i ? { ...r, amount } : r)) }), { expressions: true })}
                         inputMode="decimal"
-                        onChange={(e) => onChange({ ...draft, with: people.map((r, j) => (j === i ? { ...r, amount: e.target.value } : r)) })}
                       />
                     )}
                     <button

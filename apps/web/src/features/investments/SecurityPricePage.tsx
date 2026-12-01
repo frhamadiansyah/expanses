@@ -1,4 +1,4 @@
-import { formatPriceMicro, isoDate } from '@expanses/core';
+import { formatPriceMicro, groupTypedNumber, isoDate } from '@expanses/core';
 import { upsertSecurityPrice } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -50,7 +50,7 @@ export function SecurityPricePage() {
     <form className={SCREEN} onSubmit={save}>
       <LargeTitle title={`${label} · price per share`} back={label} backTo="/net-worth/investments/security/$securityId" backParams={{ securityId }} oneLine />
       <InsetGroup footer={last ? `Last set ${dayLabel(last.onDate)} at ${formatPriceMicro(last.priceMicro, currency)}.` : undefined}>
-        <TextRow label={`Price (${currency})`} value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" required />
+        <TextRow label={`Price (${currency})`} value={price} onChange={(e) => setPrice(groupTypedNumber(e.target.value, price, 6))} inputMode="decimal" required />
         <TextRow label="As of" type="date" value={onDate} max={isoDate()} onChange={(e) => setOnDate(e.target.value)} required />
       </InsetGroup>
       {stock && typed !== null && (

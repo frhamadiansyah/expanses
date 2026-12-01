@@ -25,6 +25,7 @@ import { type InstitutionChoice, InstitutionSheet } from './InstitutionSheet';
 import { institutionChoices } from './institutions';
 import { useAssetProfiles } from './queries';
 import { brokerNameOf } from '../../lib/account-name';
+import { rateInput } from '../../lib/grouped-field';
 
 /** Everything the five families name, so what is left over in `ASSET_ITEMS` is the legacy entry alone. */
 const IN_A_FAMILY = new Set(ASSET_FAMILIES.flatMap((family) => family.items.map((item) => item.id)));
@@ -245,8 +246,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
           ratePreview(draft.openingRate, draft.currency, ws.baseCurrency) ??
           `What one ${draft.currency} was worth when this was acquired. The ledger needs it to hold one running total; the tax report uses the KMK rate instead.`
         }
-        value={draft.openingRate}
-        onChange={(e) => change({ openingRate: e.target.value })}
+        {...rateInput(draft.openingRate, (openingRate) => change({ openingRate }))}
         inputMode="decimal"
         placeholder="Rate"
       />
@@ -262,8 +262,7 @@ export function AddAssetForm({ onDone, itemId, onConfirm, payWith, payCost, payO
         key={currency}
         label={rateLabelOf(index)(currency)}
         hint={ratePreview(typed[currency] ?? '', currency, ws.baseCurrency) ?? `What one ${currency} was worth that day. Left empty, it is looked up.`}
-        value={typed[currency] ?? ''}
-        onChange={(e) => setDayRates((was) => ({ ...was, [index]: { ...(was[index] ?? {}), [currency]: e.target.value } }))}
+        {...rateInput(typed[currency] ?? '', (rate) => setDayRates((was) => ({ ...was, [index]: { ...(was[index] ?? {}), [currency]: rate } })))}
         inputMode="decimal"
         placeholder="Rate"
       />

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { Check, CircleEllipsis, Pencil } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useApp } from '../../app/context';
+import { amountInput } from '../../lib/grouped-field';
 import { useInvalidateAll } from '../../lib/queries';
 import { Empty, ErrorBox } from '../../ui';
 import { DestructiveRow, GROUP_RADIUS, InsetGroup, InsetRow, PushedTitle, ReadOnlyRow, SwitchRow, TextRow, type CornerAction } from '../../ui/native';
@@ -415,7 +416,7 @@ export function SharedCostLinkPage() {
       )}
       {expenseId ? (
         <InsetGroup>
-          <TextRow label="Its part" value={part} onChange={(e) => setPart(e.target.value)} inputMode="decimal" placeholder="Amount" prefix={currency} />
+          <TextRow label="Its part" {...amountInput(part, currency, setPart)} inputMode="decimal" placeholder="Amount" prefix={currency} />
         </InsetGroup>
       ) : null}
     </>,
