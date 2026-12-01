@@ -3,7 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { cx } from '../../ui';
 import { GROUP_GAP, GROUP_RADIUS, iconTint, PanelHeader, RowIcon } from '../../ui/native';
-import { overDark, UseBar } from './budget-rows';
+import { overDark, overShareOf, UseBar } from './budget-rows';
 import { boxFigure, boxLines, budgetCount, ringDash } from './budget-boxes';
 import { toggleBudgetFold } from './budget-fold';
 import { type BudgetGroup, sumsOf } from './budget-tree';
@@ -47,7 +47,10 @@ function Ring({ fraction, percent, over, limit, colour }: { fraction: number; pe
   return (
     <span aria-hidden className="relative block shrink-0" style={{ width: RING, height: RING }} data-testid="box-ring" data-over={over || undefined}>
       <svg viewBox={`0 0 ${RING} ${RING}`} width={RING} height={RING} className="block -rotate-90">
-        {over && limit !== null ? (
+        {over && limit === 0 ? (
+          // Nothing budgeted: all of the ring is the part over, no gap (owner review, 1 Dec 2026).
+          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={overDark(colour)} strokeWidth={RING_W} data-testid="box-ring-past" />
+        ) : over && limit !== null ? (
           <>
             <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} strokeDasharray={`${Math.max(0, upTo - RING_GAP)} ${round}`} data-testid="box-ring-full" />
             <circle
@@ -127,7 +130,7 @@ const FIGURE_CLASS = 'flex w-full items-center gap-[6px]';
 function BoxLine({ line, text, colour, onOpen, testId }: { line: BudgetLine; text: TreeRowText; colour: string; onOpen: () => void; testId: string }) {
   const sums = sumsOf([line]);
   const over = sums.leftMinor < 0;
-  const share = sums.capMinor > 0 ? sums.spentMinor / sums.capMinor : over ? 1 : 0;
+  const share = over && sums.capMinor <= 0 ? Number.POSITIVE_INFINITY : overShareOf(sums.spentMinor, sums.capMinor);
   return (
     <button type="button" onClick={onOpen} aria-label={text.label} data-testid={testId} className="ph-focus-inset block w-full bg-transparent pt-[9px] text-left">
       <span className="flex items-baseline justify-between gap-[4px] text-footnote leading-[16px]">

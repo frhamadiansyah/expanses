@@ -5,11 +5,9 @@ import { useCategoryColours } from '../../lib/queries';
 import { cx } from '../../ui';
 import { type GroupChild, ROW_PAD_X, ROW_PAD_Y, rowHeight } from '../../ui/native';
 import { categoryMark } from '../categories/CategoryIcon';
+import { overStripes } from './over-bar';
 
-/** The part over a limit (owner, 1 Dec 2026, O1): the same colour, darker. */
-export const overDark = (colour: string): string => `color-mix(in srgb, ${colour} 62%, #000)`;
-/** …and striped, so it never reads as another part's colour in any palette. */
-export const overStripes = (colour: string): string => `repeating-linear-gradient(135deg, ${overDark(colour)} 0 2.5px, ${colour} 2.5px 5px)`;
+export { overDark, overShareOf, overStripes } from './over-bar';
 
 /**
  * What a bar holds once it is past its limit (owner, 1 Dec 2026, O1): the bar's own colour up to the limit, a thin tick
@@ -17,6 +15,14 @@ export const overStripes = (colour: string): string => `repeating-linear-gradien
  * `share` is used ÷ limit, above 1. The limit sits at 1 ÷ `share` of the bar.
  */
 export function OverFill({ share, colour }: { share: number; colour: string }) {
+  // A limit of nought: no budget to reach, so no own-colour part and no tick — all of it is over.
+  if (!Number.isFinite(share)) {
+    return (
+      <span className="flex h-full w-full" data-testid="use-bar-over">
+        <span className="block h-full flex-1" style={{ background: overStripes(colour) }} data-testid="use-bar-past" />
+      </span>
+    );
+  }
   const limit = (1 / share) * 100;
   return (
     <span className="flex h-full w-full" data-testid="use-bar-over">
@@ -53,7 +59,7 @@ export function UseBar({
     <span
       role={label ? 'progressbar' : undefined}
       aria-label={label}
-      aria-valuenow={label ? Math.round(share * 100) : undefined}
+      aria-valuenow={label && Number.isFinite(share) ? Math.round(share * 100) : undefined}
       aria-valuemin={label ? 0 : undefined}
       aria-valuemax={label ? 100 : undefined}
       aria-hidden={label ? undefined : true}

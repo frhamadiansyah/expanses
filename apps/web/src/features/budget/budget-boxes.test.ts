@@ -52,8 +52,8 @@ describe('a parent box', () => {
     expect(boxFigure(sumsOf([line('Gifts', -50_000, 200_000)]), dots)).toMatchObject({ over: false, fraction: 0, percent: '0%' });
   });
 
-  it('a budget of nothing with spending is over, with no share to give', () => {
-    expect(boxFigure(sumsOf([line('Books', 75_000, 0)]), dots)).toEqual({ over: true, fraction: 0, limit: null, percent: '0%', ofLine: 'of 0' });
+  it('a budget of nothing with spending is over, with no share to give, and all of its ring is the part over', () => {
+    expect(boxFigure(sumsOf([line('Books', 75_000, 0)]), dots)).toEqual({ over: true, fraction: 0, limit: 0, percent: '0%', ofLine: 'of 0' });
   });
 });
 

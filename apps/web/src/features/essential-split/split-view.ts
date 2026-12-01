@@ -1,4 +1,5 @@
 import { type EssentialSplit, gradeSplit, guideLeft, isoDate, isValidGuide, type NeedsPlanRow, type RatioStatus, type SpendingGuide } from '@expanses/core';
+import { overShareOf } from '../budget/over-bar';
 import { STATUS_LABELS } from '../networth/health-cards';
 
 export type SplitKey = 'essential' | 'lifestyle' | 'debtsSavings';
@@ -83,7 +84,7 @@ function barOf(split: EssentialSplit): SplitView['bar'] {
 
 /**
  * Cashflow's Income page 2. `events`: what was taken off the income first (`essentialSplitIn`'s `eventsApart`).
- * `notSpentLabel`: the fourth row's name, `notSpentName` of the period. That row is there only when something is left.
+ * `notSpentLabel`: the fourth row's name, `notSpentName` of the period. That row is there whenever it is not nought.
  */
 export function splitView(split: EssentialSplit, guide: SpendingGuide, events: readonly SplitEvent[] = [], notSpentLabel = 'Not spent yet'): SplitView {
   const amounts: Record<SplitKey, number> = { essential: split.essentialMinor, lifestyle: split.lifestyleMinor, debtsSavings: split.debtsSavingsMinor };
@@ -95,8 +96,11 @@ export function splitView(split: EssentialSplit, guide: SpendingGuide, events: r
     amountMinor: amounts[key],
     filters: key !== 'debtsSavings',
   }));
-  if (split.notSpentMinor > 0) {
-    rows.push({ key: 'notSpent', label: notSpentLabel, colour: NOT_SPENT_COLOUR, percent: split.percents ? `${split.percents.notSpent}%` : null, amountMinor: split.notSpentMinor, filters: false });
+  // Not spent yet whenever it is not nought (owner review, 1 Dec 2026): below nought too — more went out than came in, or
+  // money of earlier months was put away — with no share of the income then, as on the Budget box.
+  if (split.notSpentMinor !== 0) {
+    const percent = split.percents && split.notSpentMinor > 0 ? `${split.percents.notSpent}%` : null;
+    rows.push({ key: 'notSpent', label: notSpentLabel, colour: NOT_SPENT_COLOUR, percent, amountMinor: split.notSpentMinor, filters: false });
   }
   return {
     incomeMinor: split.incomeMinor,
@@ -145,7 +149,7 @@ export interface NeedsBoxRow {
   warn: boolean;
   /** 0 to 100. */
   fill: number;
-  /** Used ÷ planned once past a plan above nought, for the bar's limit tick; null otherwise. */
+  /** Used ÷ planned once past its plan, for the bar's limit tick (infinite past a plan of nought: no tick); null otherwise. */
   overShare: number | null;
   /** The part's own colour, fine or over: no orange, no new colour (O1). */
   colour: string;
@@ -160,7 +164,7 @@ export function needsBoxRows(rows: readonly NeedsPlanRow[]): NeedsBoxRow[] {
     plannedMinor: row.plannedMinor,
     warn: row.warn,
     fill: row.fill * 100,
-    overShare: row.warn && row.plannedMinor !== null && row.plannedMinor > 0 ? row.usedMinor / row.plannedMinor : null,
+    overShare: row.warn && row.plannedMinor !== null ? overShareOf(row.usedMinor, row.plannedMinor) : null,
     colour: SPLIT_COLOURS[row.key],
   }));
 }

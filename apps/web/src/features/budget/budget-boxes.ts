@@ -21,7 +21,7 @@ export interface BoxFigure {
   fraction: number;
   /**
    * Once over, where round the ring the budget ended, 0 to 1 (budget ÷ spent): the ring is the category's colour up to
-   * there and the part over darker (owner, 1 Dec 2026, O1). Null when not over, or with no budget to end at.
+   * there and the part over darker (owner, 1 Dec 2026, O1). 0 with a budget of nothing; null when not over.
    */
   limit: number | null;
   /** Inside the ring when not over: "28%". */
@@ -37,7 +37,8 @@ export function boxFigure(sums: BudgetSums, format: (minor: number) => string): 
   return {
     over,
     fraction,
-    limit: over && sums.capMinor > 0 && sums.spentMinor > 0 ? sums.capMinor / sums.spentMinor : null,
+    // A budget of nothing with spending: the budget ends at the very start, all of the ring is over.
+    limit: !over ? null : sums.capMinor > 0 && sums.spentMinor > 0 ? sums.capMinor / sums.spentMinor : sums.capMinor <= 0 ? 0 : null,
     percent: `${percent}%`,
     ofLine: over && sums.capMinor > 0 ? `${percent}% of ${format(sums.capMinor)}` : `of ${format(sums.capMinor)}`,
   };

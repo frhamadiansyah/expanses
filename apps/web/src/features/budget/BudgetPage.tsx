@@ -11,7 +11,7 @@ import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
 import { Unconverted } from '../workspaces/Unconverted';
 import { NeedsBox } from '../essential-split/NeedsBox';
 import { bareFigure } from '../networth/debt-rows';
-import { UseBar, useCategoryMarks } from './budget-rows';
+import { overShareOf, UseBar, useCategoryMarks } from './budget-rows';
 import { toggleNoBudgetOpen, useBudgetFold, useNoBudgetOpen } from './budget-fold';
 import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups, sumsOf } from './budget-tree';
 import { daysLeft, findLine, spendingView } from './budget-view';
@@ -212,7 +212,7 @@ export function BudgetPage() {
             more={{ label: 'Month so far', content: <MonthSoFar sheet={sheet} currency={currency} /> }}
           >
             {/* No category, so neutral grey, fine or over (S3c): past the budget the part over darker and striped (O1). */}
-            <UseBar share={sheet.capsTotalMinor > 0 ? view.spentMinor / sheet.capsTotalMinor : view.spentMinor > 0 ? 2 : 0} height={6} label="Spent of the budget" colour="var(--ph-ink-3)" />
+            <UseBar share={overShareOf(view.spentMinor, sheet.capsTotalMinor)} height={6} label="Spent of the budget" colour="var(--ph-ink-3)" />
             <span className="flex items-baseline justify-between gap-3 text-footnote leading-[18px] text-[var(--ph-ink-3)]">
               <span data-testid="spent-of-budget">
                 Spent <Money minor={view.spentMinor} currency={currency} /> of <Money minor={sheet.capsTotalMinor} currency={currency} />

@@ -1,4 +1,4 @@
-import { capsByNeed, DEFAULT_SPENDING_GUIDE, essentialSplit, needsPlan } from '@expanses/core';
+import { capsByNeed, DEFAULT_SPENDING_GUIDE, essentialSplit, needsPlan, notSpentYet } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
 import { draftOf, guideText, NOT_SPENT_COLOUR, needsBoxRows, notSpentName, readDraft, signedMoney, splitCard, splitView } from './split-view';
 
@@ -70,15 +70,28 @@ describe('Cashflow Income page 2', () => {
     expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, [{ eventId: 'ev-9', name: null, amountMinor: 10_000 }]).apart).toMatchObject({ kind: 'event', label: 'Event' });
   });
 
-  it('with more spent than came in: the overspend named, Debts & savings at 0%, no Not spent yet row', () => {
+  it('with more spent than came in: the overspend named, Debts & savings at 0%, Not spent yet below nought with no share', () => {
     const view = splitView(month(9_000_000, 7_100_000, 2_650_000), DEFAULT_SPENDING_GUIDE);
     const kept = view.rows[2]!;
     expect(kept.amountMinor).toBe(0);
     expect(kept.percent).toBe('0%');
-    expect(view.rows.map((row) => row.key)).toEqual(['essential', 'lifestyle', 'debtsSavings']);
+    expect(view.rows.map((row) => row.key)).toEqual(['essential', 'lifestyle', 'debtsSavings', 'notSpent']);
+    expect(view.rows[3]).toMatchObject({ amountMinor: -750_000, percent: null });
     expect(view.bar!.find((part) => part.key === 'debtsSavings')!.width).toBe(0);
     expect(view.bar!.find((part) => part.key === 'notSpent')!.width).toBe(0);
     expect(view.overspentMinor).toBe(750_000);
+  });
+
+  it('shows Not spent yet below nought as its own row, a real minus, matching the Budget box (owner review, 1 Dec 2026)', () => {
+    // 10.000.000 in, 9.000.000 essential, 3.000.000 put away from earlier money: 2.000.000 below nought.
+    const split = month(10_000_000, 9_000_000, 0, 3_000_000);
+    const view = splitView(split, DEFAULT_SPENDING_GUIDE);
+    const row = view.rows.find((each) => each.key === 'notSpent')!;
+    expect(row.amountMinor).toBe(-2_000_000);
+    expect(row.amountMinor).toBe(notSpentYet(split, 0));
+    expect(row.percent).toBeNull();
+    // Nothing at all left: no row.
+    expect(splitView(month(10_000_000, 10_000_000, 0), DEFAULT_SPENDING_GUIDE).rows.map((each) => each.key)).not.toContain('notSpent');
   });
 
   it('names the fourth row by the period: Not spent yet while it runs, Not spent once it has ended', () => {
@@ -146,6 +159,9 @@ describe('the Budget box', () => {
     expect(rows[0]!.colour).toBe('var(--chart-essential)');
     expect(rows[0]!.overShare).toBeCloseTo(12_900_000 / 12_000_000);
     expect(rows[1]!.overShare).toBeNull();
+    // Past a plan of nought: all of the bar is the part over (owner review, 1 Dec 2026).
+    const nothing = needsBoxRows(needsPlan(month(22_000_000, 0, 400_000), capsByNeed([{ id: 'dining', capMinor: 0, children: [] }], needs), 25_000_000));
+    expect(nothing[1]!.overShare).toBe(Number.POSITIVE_INFINITY);
     expect(rows[1]!.fill).toBe(75);
   });
 

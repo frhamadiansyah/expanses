@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
-import type { SplitView } from './split-view';
+import { signedMoney, type SplitView } from './split-view';
 
 /**
  * The guide behind the month: three pale zones as wide as the guide's shares, with the month's three parts drawn on top
@@ -85,7 +85,7 @@ export function IncomeSplit({
       <ZoneBar view={view} faded={faded} onGuide={onGuide} />
       <div>
         {view.rows.map((row) => {
-          const inner = <Line colour={row.colour} label={row.label} percent={row.percent} amount={formatMinor(row.amountMinor, currency)} amountCh={amountCh} />;
+          const inner = <Line colour={row.colour} label={row.label} percent={row.percent} amount={signedMoney(row.amountMinor, (minor) => formatMinor(minor, currency))} amountCh={amountCh} />;
           const className = cx(rowClass, 'transition-opacity', faded(row.key) && 'opacity-40');
           return row.filters ? (
             <button
