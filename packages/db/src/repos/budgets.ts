@@ -642,7 +642,9 @@ export async function pastMonthsKept(database: Database, ws: WorkspaceContext, c
     .select({ id: budgets.id, categoryAccountId: budgets.categoryAccountId, createdAt: budgets.createdAt })
     .from(budgets)
     .where(and(eq(budgets.workspaceId, ws.workspaceId), inArray(budgets.categoryAccountId, [...new Set(categoryIds)])));
-  const made = new Map(rows.map((row) => [row.id, periodMonthOf(row.createdAt.slice(0, 10), monthStart)]));
+  // The day it was made on this phone's calendar, as `today` is: the UTC day of a budget made just after midnight on
+  // the 1st (WIB is UTC+7) is still last month, and would keep a month the budget never had.
+  const made = new Map(rows.map((row) => [row.id, periodMonthOf(isoDate(new Date(row.createdAt)), monthStart)]));
   const first = [...made.values()].reduce((a, b) => (a < b ? a : b), current);
   const kept: KeptMonth[] = [];
   let month = first < addMonths(current, -MAX_MONTHS_BACK) ? addMonths(current, -MAX_MONTHS_BACK) : first;

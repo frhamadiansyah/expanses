@@ -98,6 +98,28 @@ describe('a budget change counts from this month on', () => {
     expect(await overrideMonths(database)).toEqual([]);
   });
 
+  it('a budget made just after midnight on the 1st is this month\'s, not last month\'s by UTC (1 Dec 2026)', async () => {
+    // Made at 00:30 on 1 Dec in Jakarta, which is still 30 Nov in UTC. Changing it that morning has no past to keep:
+    // before the fix it was read as made in November and wrote a November override the budget never had.
+    const tz = process.env.TZ;
+    process.env.TZ = 'Asia/Jakarta';
+    try {
+      const { database, ws, food } = await withCategories();
+      await saveBudget(database, ws, { categoryAccountId: food.id, amountMinor: 3_000_000 }, '2026-12-01');
+      await database.db
+        .update(budgets)
+        .set({ createdAt: '2026-11-30T17:30:00.000Z' })
+        .where(and(eq(budgets.workspaceId, ws.workspaceId), eq(budgets.categoryAccountId, food.id)));
+
+      await saveBudget(database, ws, { categoryAccountId: food.id, amountMinor: 3_500_000 }, '2026-12-01');
+
+      expect(await overrideMonths(database)).toEqual([]);
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
+  });
+
   it('keeps a budget by weeks at what it counted in each past month', async () => {
     const { database, ws, food } = await withCategories();
     await saveBudget(database, ws, { categoryAccountId: food.id, amountMinor: 100_000, frequency: 'weekly' }, TODAY);
