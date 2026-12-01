@@ -17,6 +17,18 @@ const HOLD_MS = 400;
 const SLOP = 8;
 /** A click straight after a drop is the drop's own release, never a tap on the row. */
 const CLICK_AFTER_DROP_MS = 400;
+/** How near the top or bottom of the screen a lifted row starts the list scrolling, and how fast at most (px a frame). */
+const EDGE = 80;
+const EDGE_SPEED = 14;
+
+/** The nearest ancestor that scrolls up and down, or the page itself. */
+function scrollerOf(el: Element): Element {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && at.scrollHeight > at.clientHeight) return at;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
 
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -31,6 +43,23 @@ export function movedBy(ids: readonly string[], id: string, by: -1 | 1): string[
   next.splice(from, 1);
   next.splice(to, 0, id);
   return next;
+}
+
+/**
+ * Where the row at `from`, dragged `dy` pixels, would land among `rows` (their places as laid out). It passes a row once
+ * its leading edge is past that row's middle: its top going up, its bottom going down. (Its centre would do for rows of
+ * one height, but a tall group of categories could never pass a short one above it.)
+ */
+export function landingIndex(rows: readonly { top: number; height: number }[], from: number, dy: number): number {
+  const top = rows[from]!.top + dy;
+  const bottom = top + rows[from]!.height;
+  let to = from;
+  for (const [i, row] of rows.entries()) {
+    const middle = row.top + row.height / 2;
+    if (i < from && top < middle) to = Math.min(to, i);
+    if (i > from && bottom > middle) to = Math.max(to, i);
+  }
+  return to;
 }
 
 /** Whether a row in the scope is lifted right now: what the scope's one touch listener reads. */
@@ -95,17 +124,31 @@ interface Drag {
   to: number;
   minDy: number;
   maxDy: number;
+  /** The space between two rows (a list of cards has one), so a row stepping aside steps by the lifted one and it. */
+  gap: number;
+  /** What scrolls the list, and how far it had scrolled at the lift: a drag near an edge scrolls it on (`EDGE`). */
+  scroller: Element;
+  startScroll: number;
+  /** Where the pointer is now, for the scroll to follow while the finger stays still near the edge. */
+  lastY: number;
+  frame: number;
 }
 
 export function DayReorder({
   enabled,
   phone,
+  hold = phone,
+  onLift,
   onMove,
   className,
   children,
 }: {
   enabled: boolean;
   phone: boolean;
+  /** Whether pressing and holding a row lifts it, with a finger or a mouse alike. A phone's way by default; a handle always lifts. */
+  hold?: boolean;
+  /** A row was lifted, by its handle or a hold: the Categories list starts its reorder mode on it. */
+  onLift?: (id: string) => void;
   /** The moved row and the day's movable rows in their new order. Called once per drop that changed something. */
   onMove: (movedId: string, order: string[]) => void;
   className?: string;
@@ -153,6 +196,7 @@ export function DayReorder({
     const moved = items[from]!;
     const first = items[0]!;
     const last = items[items.length - 1]!;
+    const second = items[1]!;
     drag.current = {
       pointerId,
       startX: clientX,
@@ -163,7 +207,14 @@ export function DayReorder({
       to: from,
       minDy: first.top - moved.top,
       maxDy: last.top + last.height - (moved.top + moved.height),
+      gap: Math.max(0, second.top - (first.top + first.height)),
+      scroller: scrollerOf(ul),
+      startScroll: 0,
+      lastY: clientY,
+      frame: 0,
     };
+    drag.current.startScroll = drag.current.scroller.scrollTop;
+    drag.current.frame = requestAnimationFrame(edgeScroll);
     try {
       ul.setPointerCapture(pointerId);
     } catch {
@@ -179,22 +230,42 @@ export function DayReorder({
     moved.el.style.transform = still ? '' : 'scale(1.02)';
     lifted.current = true;
     if (phone) navigator.vibrate?.(10);
+    onLift?.(moved.id);
+  };
+
+  /**
+   * While a row is lifted: near the screen's top or bottom edge the list scrolls on, faster the nearer, and the row
+   * stays under the finger. A long list's group can go from the bottom to the top in one drag.
+   */
+  const edgeScroll = () => {
+    const d = drag.current;
+    if (!d) return;
+    const view = d.scroller === document.scrollingElement || d.scroller === document.documentElement ? { top: 0, bottom: window.innerHeight } : d.scroller.getBoundingClientRect();
+    const speed =
+      d.lastY < view.top + EDGE ? -Math.ceil(((view.top + EDGE - d.lastY) / EDGE) * EDGE_SPEED) : d.lastY > view.bottom - EDGE ? Math.ceil(((d.lastY - (view.bottom - EDGE)) / EDGE) * EDGE_SPEED) : 0;
+    if (speed !== 0) {
+      const was = d.scroller.scrollTop;
+      d.scroller.scrollTop = was + speed;
+      if (d.scroller.scrollTop !== was) follow(d.lastY);
+    }
+    d.frame = requestAnimationFrame(edgeScroll);
   };
 
   const follow = (clientY: number) => {
     const d = drag.current;
     if (!d) return;
-    const dy = Math.max(d.minDy, Math.min(d.maxDy, clientY - d.startY));
+    d.lastY = clientY;
+    // In the list's own terms: what the pointer moved plus what the list scrolled under it since the lift.
+    const dy = Math.max(d.minDy, Math.min(d.maxDy, clientY - d.startY + (d.scroller.scrollTop - d.startScroll)));
     const moved = d.items[d.from]!;
-    const centre = moved.top + moved.height / 2 + dy;
-    let to = 0;
-    for (const [i, it] of d.items.entries()) if (i !== d.from && it.top + it.height / 2 < centre) to += 1;
+    const to = landingIndex(d.items, d.from, dy);
     d.to = to;
     moved.el.style.transform = `translateY(${dy}px)${reducedMotion() ? '' : ' scale(1.02)'}`;
     // The gap: the rows between where it was and where it would land step aside by its height.
     for (const [i, it] of d.items.entries()) {
       if (i === d.from) continue;
-      const shift = d.from < to && i > d.from && i <= to ? -moved.height : to < d.from && i >= to && i < d.from ? moved.height : 0;
+      const step = moved.height + d.gap;
+      const shift = d.from < to && i > d.from && i <= to ? -step : to < d.from && i >= to && i < d.from ? step : 0;
       it.el.style.transform = shift ? `translateY(${shift}px)` : '';
     }
   };
@@ -203,6 +274,7 @@ export function DayReorder({
     const d = drag.current;
     drag.current = null;
     if (!d) return;
+    cancelAnimationFrame(d.frame);
     lifted.current = false;
     droppedAt.current = Date.now();
     if (d.to === d.from) {
@@ -222,6 +294,7 @@ export function DayReorder({
     const d = drag.current;
     drag.current = null;
     if (!d) return;
+    cancelAnimationFrame(d.frame);
     lifted.current = false;
     try {
       list.current?.releasePointerCapture(d.pointerId);
@@ -246,7 +319,7 @@ export function DayReorder({
       lift(item, event.pointerId, event.clientX, event.clientY, event.timeStamp);
       return;
     }
-    if (!phone) return;
+    if (!hold) return;
     cancelPress();
     const { pointerId, clientX, clientY } = event;
     press.current = {
@@ -266,8 +339,8 @@ export function DayReorder({
     <ul
       ref={list}
       className={className}
-      // On a phone a long press would otherwise select the row's words or open the system's menu over it.
-      style={enabled && phone ? { WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none' } : undefined}
+      // A long press would otherwise select the row's words or open the system's menu over it.
+      style={enabled && hold ? { WebkitUserSelect: 'none', userSelect: 'none', WebkitTouchCallout: 'none' } : undefined}
       onPointerDownCapture={start}
       onPointerMoveCapture={(event) => {
         const d = drag.current;
@@ -300,7 +373,7 @@ export function DayReorder({
         }
       }}
       onContextMenu={(event) => {
-        if (enabled && phone) event.preventDefault();
+        if (enabled && hold) event.preventDefault();
       }}
     >
       {children}

@@ -1,7 +1,7 @@
 import { type BudgetAmount, type BudgetLine, currencyInfo, formatBp } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { bareFigure, dayMonth } from '../networth/debt-rows';
-import { type BudgetGroup, budgetGroups, inTreeOrder } from './budget-tree';
+import { type BudgetGroup, budgetGroups, bySpot, inTreeOrder } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { FREQUENCY_WORDS } from './frequency-form';
 import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
@@ -330,6 +330,8 @@ export function addBudgetGroups(
   history: ReadonlyMap<string, SpendHistory> | null,
   currency: string,
   search = '',
+  /** Where each category stands in the category list (`categoryRank`): roots and children in that order. Without it, A–Z. */
+  rank?: ReadonlyMap<string, number>,
 ): AddGroup[] {
   const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
   const valueOf = (line: BudgetLine): AddRowValue => {
@@ -341,10 +343,11 @@ export function addBudgetGroups(
   const rowOf = (line: BudgetLine): AddRow => ({ id: line.id, name: line.name, value: valueOf(line) });
   const wanted = search.trim().toLowerCase();
   const matches = (line: BudgetLine) => line.name.toLowerCase().includes(wanted);
+  const byName = (a: BudgetLine, b: BudgetLine) => a.name.localeCompare(b.name);
   return [...lines]
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort(rank ? bySpot(rank) : byName)
     .flatMap((root) => {
-      const under = treeOrder(root.children).map(({ line }) => line);
+      const under = rank ? inTreeOrder(root.children, rank).map(({ line }) => line) : treeOrder(root.children).map(({ line }) => line);
       if (!wanted || matches(root)) return [{ root: rowOf(root), children: under.map(rowOf) }];
       const found = under.filter(matches);
       return found.length > 0 ? [{ root: rowOf(root), children: found.map(rowOf) }] : [];

@@ -6,6 +6,7 @@ import { useApp } from '../../app/context';
 import { useRemembered, useScrollMemory } from '../../lib/page-memory';
 import { useAccounts } from '../../lib/queries';
 import { Empty, ErrorBox, Money } from '../../ui';
+import { usePhone } from '../../app/use-phone';
 import { CHILD_ROW, type CornerAction, Drawer, Figure, groupedFigure, GroupedRow, Hero, InsetGroup, InsetRow, Panel, PushedTitle, SCREEN, useDrawers, type TreePlace } from '../../ui/native';
 import { assetKindTile, assetSectionTile } from '../ownables/catalogue-view';
 import { pocketCount } from '../accounts/pockets';
@@ -38,6 +39,7 @@ function KindIcon({ section, kind }: { section: string; kind: string }) {
  * the name then sits level with the kind's.
  */
 function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: AssetRow; baseCurrency: string; money: Set<string>; nested?: boolean; tree?: TreePlace; mark?: OwnerMark }) {
+  const phone = usePhone();
   // Under its open kind a row is a child: a line above it, the first one's under the kind, from where its name starts.
   const position = nested ? CHILD_ROW : undefined;
   // While the household files jointly every row keeps its circle, because the ring round it says whose it is.
@@ -58,7 +60,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
   // The other's account with pockets: one row at their total, as on its owner's phone, opening to the pockets read-only.
   if (row.received && row.pockets !== null)
     return (
-      <GroupedRow
+      <GroupedRow tight={phone}
         to="/net-worth/shared/$itemId"
         params={{ itemId: row.accountId }}
         testId={`assets-shared-${row.accountId}`}
@@ -75,7 +77,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
   // The other's shared item opens what they shared, read-only: never a page of this phone's.
   if (row.received)
     return (
-      <InsetRow
+      <InsetRow tight={phone}
         to="/net-worth/shared/$itemId"
         params={{ itemId: row.accountId }}
         testId={`assets-shared-${row.accountId}`}
@@ -94,7 +96,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
   // ≈ on its figure only when a pocket is held in another currency.
   if (row.pockets !== null)
     return (
-      <GroupedRow
+      <GroupedRow tight={phone}
         to="/accounts/$accountId"
         params={{ accountId: row.accountId }}
         icon={icon}
@@ -114,7 +116,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
    */
   if (row.person !== null)
     return (
-      <InsetRow
+      <InsetRow tight={phone}
         to="/net-worth/lend-borrow"
         search={{ person: row.person }}
         icon={icon}
@@ -124,7 +126,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         position={position}
         tree={tree}
         title={title}
-        subtitle={rowSubtitle(row)}
+        subtitle={phone ? undefined : rowSubtitle(row)}
         value={<Money minor={row.valueMinor} currency={row.currency} />}
         valueTone="ink"
       />
@@ -136,7 +138,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
    */
   const to = money.has(row.accountId) ? ('/accounts/$accountId' as const) : ('/net-worth/assets/$accountId' as const);
   return (
-    <InsetRow
+    <InsetRow tight={phone}
       to={to}
       params={{ accountId: row.accountId }}
       icon={icon}
@@ -146,7 +148,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
       position={position}
       tree={tree}
       title={title}
-      subtitle={rowSubtitle(row)}
+      subtitle={phone ? undefined : rowSubtitle(row)}
       value={<StaleMark stale={row.stale && !row.sold}><Money minor={row.valueMinor} currency={row.currency} /></StaleMark>}
       valueTone="ink"
     />
@@ -177,8 +179,9 @@ function StaleMark({ stale, children }: { stale: boolean; children: ReactNode })
  * "Same fund as" is drawn the same way, one row for the fund.
  */
 function StockRowAcross({ stock, tree, mark, section, kind }: { stock: StockLine; tree?: TreePlace; mark?: OwnerMark; section: string; kind: string }) {
+  const phone = usePhone();
   return (
-    <InsetRow
+    <InsetRow tight={phone}
       to="/net-worth/investments/security/$securityId"
       params={{ securityId: stock.securityId }}
       testId={`assets-${stock.kind}-row`}
@@ -188,7 +191,7 @@ function StockRowAcross({ stock, tree, mark, section, kind }: { stock: StockLine
       icon={mark ? <KindIcon section={section} kind={kind} /> : undefined}
       iconRing={mark?.ring ?? undefined}
       title={stock.title}
-      subtitle={stock.subtitle}
+      subtitle={phone ? undefined : stock.subtitle}
       value={<StaleMark stale={stock.stale}><Money minor={stock.valueMinor} currency={stock.currency} /></StaleMark>}
       valueTone="ink"
     />
@@ -213,6 +216,7 @@ function DrawerFigure({ drawer, baseCurrency }: { drawer: AssetDrawer; baseCurre
  * nothing but gold must still say that what is in it is gold.
  */
 function Group({ group, baseCurrency, money, stocks, opened = false, kindKey, after, markOf }: { group: AssetGroup; baseCurrency: string; money: Set<string>; stocks: ByStockInputs; opened?: boolean; kindKey?: string | null; after?: ReactNode; markOf?: (owner: string | undefined) => OwnerMark | undefined }) {
+  const phone = usePhone();
   // A group picked on the chart above is shown with everything in it, not as drawers still to open.
   const drawers = useDrawers(opened ? group.drawers.map((drawer) => `${group.group}:${drawer.key}`) : [], `assets:${group.group}:${opened}:${kindKey ?? ''}`);
   const trailing = group.totalMinor === null ? <Figure tone="warn">{`No ${group.missing.join(', ')} rate yet`}</Figure> : <Money minor={group.totalMinor} currency={baseCurrency} />;
@@ -225,6 +229,7 @@ function Group({ group, baseCurrency, money, stocks, opened = false, kindKey, af
         const lines = shown ? linesByStock(drawer.key, drawer.rows, stocks) : [];
         return [
           <Drawer
+            tight={phone}
             key={key}
             icon={<KindIcon section={group.group} kind={drawer.key} />}
             label={drawer.label}
@@ -252,6 +257,7 @@ function Group({ group, baseCurrency, money, stocks, opened = false, kindKey, af
 }
 
 export function AssetsPage() {
+  const phone = usePhone();
   const { ws } = useApp();
   const values = useAssetValues();
   const profiles = useAssetProfiles();
@@ -429,6 +435,7 @@ export function AssetsPage() {
                 // Drawn as the kinds above it are drawn — the same glyph circle, 15 px medium name and ›, no second line — so it
                 // reads as one more line of the section rather than a row of another size.
                 <Drawer
+                  tight={phone}
                   icon={<ArrowLeftRight size={16} aria-hidden />}
                   label="All trades"
                   open={false}

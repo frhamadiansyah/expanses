@@ -1,3 +1,4 @@
+import { usePhone } from '../../app/use-phone';
 import { formatMinor, isoDate } from '@expanses/core';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { Plus, Target } from 'lucide-react';
@@ -79,8 +80,10 @@ function subtitleOf(row: DebtRow): string {
 
 /** A debt's own line: the drawing its kind wears, its name, what it is, and what is owed. */
 function DebtItem({ row, kind, baseCurrency, rates, nested = false, tree, mark }: { row: DebtRow; kind: string; baseCurrency: string; rates: Record<string, number>; nested?: boolean; tree?: TreePlace; mark?: OwnerMark }) {
+  const phone = usePhone();
   return (
     <InsetRow
+      tight={phone}
       {...destination(row)}
       testId={`debt-row-${row.key}`}
       // Inside its kind's open drawer: one step in, no circle, the name level with the kind's — except on the
@@ -100,7 +103,7 @@ function DebtItem({ row, kind, baseCurrency, rates, nested = false, tree, mark }
           row.name
         )
       }
-      subtitle={subtitleOf(row) || undefined}
+      subtitle={phone ? undefined : subtitleOf(row) || undefined}
       value={<RowFigure row={row} baseCurrency={baseCurrency} rates={rates} />}
       valueTone="ink"
     />
@@ -118,6 +121,7 @@ function Total({ debts }: { debts: DebtSheet }) {
 }
 
 export function DebtsPage() {
+  const phone = usePhone();
   const { ws } = useApp();
   const today = isoDate();
   const baseCurrency = ws.baseCurrency;
@@ -300,7 +304,8 @@ export function DebtsPage() {
                     key={key}
                     icon={<KindIcon kind={drawer.key} />}
                     label={drawer.label}
-                    under={`${drawer.rows.length} ${drawer.rows.length === 1 ? 'debt' : 'debts'}`}
+                    tight={phone}
+                    under={phone ? undefined : `${drawer.rows.length} ${drawer.rows.length === 1 ? 'debt' : 'debts'}`}
                     figure={<DrawerFigure drawer={drawer} baseCurrency={baseCurrency} />}
                     open={shown}
                     stem={shown && drawer.rows.length > 0}

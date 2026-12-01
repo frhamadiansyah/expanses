@@ -16,8 +16,8 @@ export interface FlowSourceInput {
   /** The category a tap opens: the key itself when left out, null for a set. */
   categoryId?: string | null;
   /**
-   * Where it stands among the sources whatever its size, lowest first: Salary & wages, Business earnings, Freelance &
-   * consulting, Profit payout, Affiliate commission (owner, 1 Dec 2026); left out, a source follows those, biggest first.
+   * Where it stands among the sources whatever its size, lowest first: its place in the category list, as Settings ›
+   * Categories orders it (owner's B4, 1 Dec 2026). Left out (a set), a source follows those, biggest first.
    */
   rank?: number;
   /** Its top-level category's built-in key (`income.salary`), which tells its type; null or left out for one of the owner's own. */
@@ -167,7 +167,7 @@ function keepTop<T>(items: readonly T[], top: number): { kept: T[]; rest: T[] } 
 
 /**
  * The Overview page of Cashflow's card: one flow, left to right, in four columns (owner, 26 and 30 Nov 2026) — the
- * income categories, the salary first, into Earned · Passive · Other, those into Essential · Lifestyle · Debts &
+ * income categories in the category list's order, into Earned · Passive · Other, those into Essential · Lifestyle · Debts &
  * savings, and those into the biggest
  * spending categories, the rest folded into Others. What was not spent has no bar among the parts (owner, 1 Dec 2026, B3):
  * its band runs from the types past them, to a bar at the foot of the right-hand column. No money account appears anywhere: this is what the money was for, not
@@ -180,7 +180,7 @@ function keepTop<T>(items: readonly T[], top: number): { kept: T[]; rest: T[] } 
  * share, ending there.
  *
  * Money in is money out, so every column is drawn to one scale. When more went out than came in, an "Overspent" bar under
- * the income categories makes up the difference: the sources fill the parts from the top down, salary first, and what
+ * the income categories makes up the difference: the sources fill the parts from the top down, the first source first, and what
  * they could not cover comes from it.
  *
  * What was left is told apart (owner, 28 Nov 2026, mockup c): Savings (moved into savings accounts and deposits, and
@@ -196,7 +196,7 @@ export function overviewFlow(
   options: OverviewFlowOptions,
 ): OverviewFlow {
   // Refunds larger than what was spent would be bars of negative height: a category or part below nought is left out.
-  // Grouped by type, Earned first, so no band into the types crosses another; in a type, by rank, then biggest first.
+  // Grouped by type, Earned first, so no band into the types crosses another; in a type, in the category list's order, then biggest first.
   const typeRank = (source: FlowSourceInput) => INCOME_TYPE_ORDER.indexOf(incomeTypeOf(source.systemKey));
   const sourcesAll = sourcesIn
     .filter((source) => source.amountMinor > 0)
