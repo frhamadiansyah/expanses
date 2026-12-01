@@ -1,10 +1,10 @@
 import { capsByNeed, DEFAULT_SPENDING_GUIDE, essentialSplit, needsPlan } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { draftOf, guideText, needsBoxRows, readDraft, splitCard, splitView } from './split-view';
+import { draftOf, guideText, NOT_SPENT_COLOUR, needsBoxRows, notSpentName, readDraft, splitCard, splitView } from './split-view';
 
 // Invented month: Rp 24.800.000 in.
 const needs = { rent: 'essential', dining: 'lifestyle' } as const;
-const month = (income: number, rent: number, dining: number) =>
+const month = (income: number, rent: number, dining: number, putAwayMinor = 0) =>
   essentialSplit({
     incomeMinor: income,
     spending: [
@@ -12,16 +12,22 @@ const month = (income: number, rent: number, dining: number) =>
       { accountId: 'dining', amountBaseMinor: dining },
     ],
     needs,
+    putAwayMinor,
   });
 
 describe('Cashflow Income page 2', () => {
-  it('lists the three parts with their shares, Essential and Lifestyle filtering the list', () => {
-    const view = splitView(month(24_800_000, 12_900_000, 7_440_000), DEFAULT_SPENDING_GUIDE);
+  it('lists the three parts and what is not spent yet with their shares, Essential and Lifestyle filtering the list', () => {
+    const view = splitView(month(24_800_000, 12_900_000, 7_440_000, 2_480_000), DEFAULT_SPENDING_GUIDE);
     expect(view.rows.map((row) => [row.label, row.percent, row.amountMinor, row.filters])).toEqual([
       ['Essential', '52%', 12_900_000, true],
       ['Lifestyle', '30%', 7_440_000, true],
-      ['Debts & savings', '18%', 4_460_000, false],
+      ['Debts & savings', '10%', 2_480_000, false],
+      ['Not spent yet', '8%', 1_980_000, false],
     ]);
+    // Grey, on the row and at the bar's end.
+    expect(view.rows[3]!.colour).toBe(NOT_SPENT_COLOUR);
+    expect(view.bar!.map((part) => part.key)).toEqual(['essential', 'lifestyle', 'debtsSavings', 'notSpent']);
+    expect(view.bar![3]!.colour).toBe(NOT_SPENT_COLOUR);
     expect(view.zones.map((zone) => [zone.key, zone.width])).toEqual([
       ['essential', 50],
       ['lifestyle', 30],
@@ -46,8 +52,8 @@ describe('Cashflow Income page 2', () => {
     const view = splitView(split, DEFAULT_SPENDING_GUIDE, [{ eventId: 'ev-1', name: 'Bali trip', amountMinor: 4_000_000 }]);
     expect(view.incomeMinor).toBe(20_000_000);
     expect(view.apart).toEqual({ kind: 'event', eventId: 'ev-1', label: 'Bali trip', amountMinor: 4_000_000 });
-    expect(view.rows.map((row) => row.percent)).toEqual(['56%', '31%', '13%']);
-    expect(view.bar!.map((part) => part.key)).toEqual(['essential', 'lifestyle', 'debtsSavings']);
+    expect(view.rows.map((row) => row.percent)).toEqual(['56%', '31%', '0%', '13%']);
+    expect(view.bar!.map((part) => part.key)).toEqual(['essential', 'lifestyle', 'debtsSavings', 'notSpent']);
     expect(view.bar!.reduce((sum, part) => sum + part.width, 0)).toBeCloseTo(100);
   });
 
@@ -64,14 +70,22 @@ describe('Cashflow Income page 2', () => {
     expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, [{ eventId: 'ev-9', name: null, amountMinor: 10_000 }]).apart).toMatchObject({ kind: 'event', label: 'Event' });
   });
 
-  it('shows debts & savings below nought in the warn colour, with the overspend named and no share of the bar', () => {
+  it('flags Debts & savings when Essential and Lifestyle took more than came in, with the overspend named and no Not spent yet row', () => {
     const view = splitView(month(9_000_000, 7_100_000, 2_650_000), DEFAULT_SPENDING_GUIDE);
     const kept = view.rows[2]!;
-    expect(kept.amountMinor).toBe(-750_000);
+    expect(kept.amountMinor).toBe(0);
     expect(kept.warn).toBe(true);
     expect(kept.percent).toBe('0%');
+    expect(view.rows.map((row) => row.key)).toEqual(['essential', 'lifestyle', 'debtsSavings']);
     expect(view.bar!.find((part) => part.key === 'debtsSavings')!.width).toBe(0);
+    expect(view.bar!.find((part) => part.key === 'notSpent')!.width).toBe(0);
     expect(view.overspentMinor).toBe(750_000);
+  });
+
+  it('names the fourth row by the period: Not spent yet while it runs, Not spent once it has ended', () => {
+    expect(notSpentName({ from: '2026-12-01', to: '2026-12-31' }, '2026-12-04')).toBe('Not spent yet');
+    expect(notSpentName({ from: '2026-11-01', to: '2026-11-30' }, '2026-12-04')).toBe('Not spent');
+    expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, [], 'Not spent').rows[3]!.label).toBe('Not spent');
   });
 
   it('shows amounts only, with no bar, when nothing came in', () => {
@@ -82,15 +96,29 @@ describe('Cashflow Income page 2', () => {
 });
 
 describe('the Financial health card', () => {
-  it('reads three shares, the guide, and on track once debts & savings reaches it', () => {
-    const card = splitCard(month(20_000_000, 11_000_000, 5_000_000), DEFAULT_SPENDING_GUIDE);
+  it('reads three shares, the guide, and on track once what was put away reaches it', () => {
+    const card = splitCard(month(20_000_000, 11_000_000, 5_000_000, 4_000_000), DEFAULT_SPENDING_GUIDE);
     expect(card.value).toBe('55 · 25 · 20');
     expect(card.benchmark).toBe('50 · 30 · 20');
     expect(card.statusLabel).toBe('On track');
   });
 
+  it('grades on what was put away, not on what was left: the mockup month is Act now, its not spent yet grey on the bar', () => {
+    // 15.000.000 take-home; Essential 1.750.000, Lifestyle 280.000; 1.500.000 put away or paid.
+    const card = splitCard(month(15_000_000, 1_750_000, 280_000, 1_500_000), DEFAULT_SPENDING_GUIDE);
+    expect(card.value).toBe('12 · 2 · 10');
+    expect(card.statusLabel).toBe('Act now');
+    expect(card.bar!.map((part) => [part.key, Math.round(part.width)])).toEqual([
+      ['essential', 12],
+      ['lifestyle', 2],
+      ['debtsSavings', 10],
+      ['notSpent', 76],
+    ]);
+    expect(card.explanation).not.toMatch(/\byou(r)?\b/i);
+  });
+
   it('follows a changed guide for its grade and its guide line', () => {
-    const split = month(20_000_000, 12_000_000, 5_000_000);
+    const split = month(20_000_000, 12_000_000, 5_000_000, 3_000_000);
     expect(splitCard(split, DEFAULT_SPENDING_GUIDE).statusLabel).toBe('Act now');
     const card = splitCard(split, { essential: 60, lifestyle: 25, debtsSavings: 15 });
     expect(card.statusLabel).toBe('On track');
@@ -109,11 +137,11 @@ describe('the Budget box', () => {
       { id: 'rent', capMinor: 12_000_000, children: [] },
       { id: 'dining', capMinor: 8_000_000, children: [] },
     ];
-    const rows = needsBoxRows(needsPlan(month(22_000_000, 12_900_000, 6_000_000), capsByNeed(lines, needs), 25_000_000));
+    const rows = needsBoxRows(needsPlan(month(22_000_000, 12_900_000, 6_000_000, 1_000_000), capsByNeed(lines, needs), 25_000_000));
     expect(rows.map((row) => [row.label, row.usedMinor, row.plannedMinor, row.warn])).toEqual([
       ['Essential', 12_900_000, 12_000_000, true],
       ['Lifestyle', 6_000_000, 8_000_000, false],
-      ['Debts & savings', 3_100_000, 5_000_000, false],
+      ['Debts & savings', 1_000_000, 5_000_000, false],
     ]);
     expect(rows[0]!.colour).toBe('var(--mean-warn)');
     expect(rows[1]!.fill).toBe(75);

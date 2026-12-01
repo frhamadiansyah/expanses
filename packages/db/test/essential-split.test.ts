@@ -82,7 +82,7 @@ async function monthWithTrips() {
 describe('essentialSplitIn with events kept apart', () => {
   const august = ['2026-08-01', '2026-08-31'] as const;
 
-  it('takes the event spending paid in the month off the income first; Debts & savings no longer holds it', async () => {
+  it('takes the event spending paid in the month off the income first; Not spent yet no longer holds it', async () => {
     const { database, ws, bali } = await monthWithTrips();
     const plain = await essentialSplitIn(database, ws, ...august, { excludeEvents: true });
     const apart = await essentialSplitIn(database, ws, ...august, { excludeEvents: true, eventsApart: true });
@@ -94,15 +94,18 @@ describe('essentialSplitIn with events kept apart', () => {
     expect(apart.split.baseMinor).toBe(18_600_000 - 2_450_000);
     expect(apart.split.essentialMinor).toBe(plain.split.essentialMinor);
     expect(apart.split.lifestyleMinor).toBe(plain.split.lifestyleMinor);
-    expect(apart.split.debtsSavingsMinor).toBe(plain.split.debtsSavingsMinor - 2_450_000);
-    const { essential, lifestyle, debtsSavings } = apart.split.percents!;
-    expect(essential + lifestyle + debtsSavings).toBe(100);
+    expect(apart.split.debtsSavingsMinor).toBe(plain.split.debtsSavingsMinor);
+    expect(apart.split.notSpentMinor).toBe(plain.split.notSpentMinor - 2_450_000);
+    const { essential, lifestyle, debtsSavings, notSpent } = apart.split.percents!;
+    expect(essential + lifestyle + debtsSavings + notSpent).toBe(100);
     expect(essential).toBe(Math.round((plain.split.essentialMinor / apart.split.baseMinor) * 100));
 
     // Without the ask, the reading is today's: Budget and Financial health read it so.
     expect(plain.events).toEqual([]);
     expect(plain.split.apartMinor).toBe(0);
-    expect(plain.split.debtsSavingsMinor).toBe(18_600_000 - 1_270_000 + 170_000 - 2_340_000);
+    // The 5.000.000 moved to the pot is put away; the rest is not spent yet.
+    expect(plain.split.debtsSavingsMinor).toBe(5_000_000);
+    expect(plain.split.notSpentMinor).toBe(18_600_000 - 1_270_000 + 170_000 - 2_340_000 - 5_000_000);
   });
 
   it('counts a flight in the month it was bought', async () => {
@@ -155,14 +158,16 @@ describe('essentialSplitIn', () => {
     expect(currency).toBe('IDR');
     expect(split.incomeMinor).toBe(earned.rows.reduce((sum, row) => sum + row.amountBaseMinor, 0));
     expect(split.spendingMinor).toBe(spent.rows.reduce((sum, row) => sum + row.amountBaseMinor, 0));
-    // The refund nets against its own category; the move to the pot is no one's spending.
+    // The refund nets against its own category; the move to the pot is no one's spending, it is put away.
     expect(split.lifestyleMinor).toBe(1_100_000);
     expect(split.essentialMinor).toBe(2_340_000);
-    expect(split.debtsSavingsMinor).toBe(18_600_000 - 1_100_000 - 2_340_000);
-    expect(split.percents).toEqual({ essential: 13, lifestyle: 6, debtsSavings: 81 });
+    expect(split.putAwayMinor).toBe(5_000_000);
+    expect(split.debtsSavingsMinor).toBe(5_000_000);
+    expect(split.notSpentMinor).toBe(18_600_000 - 1_100_000 - 2_340_000 - 5_000_000);
+    expect(split.percents).toEqual({ essential: 12, lifestyle: 6, debtsSavings: 27, notSpent: 55 });
   });
 
-  it('moves a category marked Debts & savings out of Essential and into what is kept', async () => {
+  it('moves a category marked Debts & savings out of Essential and into Debts & savings', async () => {
     const { database, ws, groceries } = await month();
     const before = (await essentialSplitIn(database, ws, '2026-08-01', '2026-08-31', { excludeEvents: true })).split;
     await saveCategoryNeed(database, ws, groceries, 'debts_savings');

@@ -1,13 +1,20 @@
-import { capsByNeed, monthPeriod, needsPlan } from '@expanses/core';
+import { capsByNeed, monthPeriod, needsPlan, notSpentYet } from '@expanses/core';
 import type { BudgetSheetResult } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { cx, Money } from '../../ui';
 import { type GroupChild, InsetGroup } from '../../ui/native';
 import { useMonthStart } from '../workspaces/queries';
 import { useEssentialSplit, useResolvedNeeds } from './queries';
-import { apartRow, type NeedsBoxRow, needsBoxRows, type SplitApartRow, SPLIT_TITLE } from './split-view';
+import { apartRow, type NeedsBoxRow, needsBoxRows, notSpentName, type SplitApartRow, SPLIT_TITLE } from './split-view';
 
-function Rows({ rows, currency, apart, label, onOpen }: GroupChild & { rows: readonly NeedsBoxRow[]; currency: string; apart: SplitApartRow | null; label: string; onOpen: () => void }) {
+function Rows({
+  rows,
+  currency,
+  apart,
+  notSpent,
+  label,
+  onOpen,
+}: GroupChild & { rows: readonly NeedsBoxRow[]; currency: string; apart: SplitApartRow | null; notSpent: { label: string; amountMinor: number } | null; label: string; onOpen: () => void }) {
   return (
     <button type="button" aria-label={label} onClick={onOpen} data-testid="needs-box" className="ph-focus ph-tap flex w-full items-center gap-[10px] py-[14px] pr-[14px] pl-[16px] text-left">
       <span className="min-w-0 flex-1 space-y-[14px]">
@@ -32,7 +39,19 @@ function Rows({ rows, currency, apart, label, onOpen }: GroupChild & { rows: rea
             )}
           </span>
         ))}
-        {/* What events cost, taken off the take-home before the three share it: why Debts & savings reads lower. */}
+        {/*
+          What is not spent yet (owner, 1 Dec 2026, D1): the take-home less the three, on its own grey line under them, as
+          a hair-lined foot inside the box. No bar: it is what is left, not a part with a plan.
+        */}
+        {notSpent && (
+          <span className="flex items-baseline justify-between gap-3 border-t border-[var(--ph-hair)] pt-[10px] text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="needs-not-spent">
+            <span>{notSpent.label}</span>
+            <span className="tabular text-right" data-testid="needs-not-spent-figure">
+              <Money minor={notSpent.amountMinor} currency={currency} />
+            </span>
+          </span>
+        )}
+        {/* What events cost, taken off the take-home before the three share it: why Not spent yet reads lower. */}
         {apart && (
           <span className="block text-footnote leading-[18px] text-[var(--ph-ink-3)]" data-testid="needs-apart">
             {apart.label} <Money minor={apart.amountMinor} currency={currency} /> · kept out
@@ -52,7 +71,8 @@ const monthName = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDa
  * The Budget page's Essential · Lifestyle · Debts & savings box: what each used this month of what the caps plan for
  * it. Used is the figure Cashflow's Income page 2 shows for the month, read the same way (owner, 28 Nov 2026): events
  * kept out taken off the take-home first, a sinking fund's month as its mark. Planned is the caps under each mark, and
- * Debts & savings the take-home (or the income so far) less both. A tap opens that Cashflow page for the month.
+ * Debts & savings the take-home (or the income so far) less both. Debts & savings used is what was put away or paid on
+ * debts so far; Not spent yet is a grey line under the three (owner, 1 Dec 2026, D1). A tap opens that Cashflow page.
  */
 export function NeedsBox({ sheet, month }: { sheet: BudgetSheetResult; month: string }) {
   // The budget's own month: the workspace's ("Month starts on"), so the box and the caps above it count the same days.
@@ -62,11 +82,13 @@ export function NeedsBox({ sheet, month }: { sheet: BudgetSheetResult; month: st
   const navigate = useNavigate();
   if (!split.data || !needs.data) return null;
   const rows = needsBoxRows(needsPlan(split.data.split, capsByNeed(sheet.lines, needs.data), sheet.incomePlanMinor));
+  const left = notSpentYet(split.data.split, sheet.incomePlanMinor);
+  const notSpent = left === null ? null : { label: notSpentName(range), amountMinor: left };
   // Cashflow › Income › "Where … went", on this month, with its ‹ back to Budget.
   const open = () => void navigate({ to: '/transactions', search: { month, page: 'split', from: 'budget' } });
   return (
     <InsetGroup header={SPLIT_TITLE}>
-      <Rows rows={rows} currency={split.data.currency} apart={apartRow(split.data.events)} label={`Where the take-home went, ${monthName(month)}`} onOpen={open} />
+      <Rows rows={rows} currency={split.data.currency} apart={apartRow(split.data.events)} notSpent={notSpent} label={`Where the take-home went, ${monthName(month)}`} onOpen={open} />
     </InsetGroup>
   );
 }

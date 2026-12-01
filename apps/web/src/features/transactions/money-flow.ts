@@ -157,6 +157,11 @@ export interface OverviewFlowOptions {
   topSources?: number;
   /** What was put away rather than spent; left out, everything left is Not spent. */
   putAway?: FlowPutAwayInput | null;
+  /**
+   * The foot bar's name (and so its aria-label): "Not spent yet" while the period is still running, "Not spent" once it
+   * has ended (split-view `notSpentName`, owner 1 Dec 2026). Left out, "Not spent".
+   */
+  notSpentName?: string;
 }
 
 /** The biggest `top`, and the rest; a rest of one stands as itself rather than as a group of one. */
@@ -229,8 +234,8 @@ export function overviewFlow(
   const partAmounts: Record<SplitKey, number> = { ...partTotals, debtsSavings: partTotals.debtsSavings + putAwayMinor };
 
   /*
-   * The shares are Income page 2's own, read by the same function: Essential and Lifestyle as it rounds them, and its
-   * Debts & savings told apart into what was spent under that mark and what was left, the two adding back up to it.
+   * The shares are Income page 2's own, read by the same function with the same meaning (owner, 1 Dec 2026, D1): Debts &
+   * savings is what was spent under that mark and what was put away, Not spent what is left, the four adding up to 100.
    */
   const split = essentialSplit({
     incomeMinor,
@@ -241,11 +246,12 @@ export function overviewFlow(
     ],
     needs: { e: 'essential', l: 'lifestyle', d: 'debts_savings' },
     apartMinor,
+    putAwayMinor,
   });
   const percents = split.percents;
   const ofBase = (minor: number) => Math.round((minor / split.baseMinor) * 100);
-  // Put-away money from earlier months has no share of this period's income: the part is at most what was left of it.
-  const debtsSpentPercent = percents ? (notSpentMinor > 0 || rolloverMinor > 0 ? Math.min(percents.debtsSavings, ofBase(partAmounts.debtsSavings)) : ofBase(partAmounts.debtsSavings)) : null;
+  // Put-away money from earlier months has no share of this period's income: the split holds the part at what was left.
+  const debtsSpentPercent = percents?.debtsSavings ?? null;
   // Spent more than earned: the parts are shares of what was spent (events apart left out), adding up to 100%, never
   // more; the overspend is told by the Overspent bar and the line under the flow (owner, 26 Nov 2026).
   const overspent = overMinor > 0 && spentMinor > 0;
@@ -256,7 +262,7 @@ export function overviewFlow(
         lifestyle: percents?.lifestyle ?? null,
         debtsSavings: debtsSpentPercent,
       };
-  const notSpentPercent = percents && debtsSpentPercent !== null ? percents.debtsSavings - debtsSpentPercent : null;
+  const notSpentPercent = percents?.notSpent ?? null;
   const shown = (value: number | null) => (value === null ? null : `${value}%`);
 
   // Left: the income categories, then what went out past them.
@@ -306,7 +312,7 @@ export function overviewFlow(
    * Not spent, as B3 has it (owner, 1 Dec 2026): no bar among the parts; its band runs from the types past them, straight
    * to a bar of its own at the foot of the right-hand column, after Savings and Investments.
    */
-  const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
+  const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: options.notSpentName ?? 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
 
   // Right: the biggest categories, grouped by the part each mostly counts under, then Others, Savings and Investments.
   const { kept, rest } = keepTop(spending, options.topCategories);

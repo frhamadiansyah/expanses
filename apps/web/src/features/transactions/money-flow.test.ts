@@ -146,11 +146,10 @@ describe('overviewFlow', () => {
 
   it('keeps each part\'s share of the income for the bars\' names, Debts & savings told apart from Not spent', () => {
     const flow = overviewFlow(pay, month, null, { topCategories: 5 });
-    // Income page 2 reads 40 / 20 / 40 for this month; its 40 is 5 spent under the mark and 35 not spent.
-    expect(node(flow, partKey('essential'))!.percent).toBe('40%');
-    expect(node(flow, partKey('lifestyle'))!.percent).toBe('20%');
-    expect(node(flow, partKey('debtsSavings'))!.percent).toBe('5%');
-    expect(node(flow, NOT_SPENT_KEY)!.percent).toBe('35%');
+    // Income page 2's own four shares (owner, 1 Dec 2026, D1), rounded together to add up to 100: 4.5% spent under the
+    // mark reads 4 so the four make 100.
+    const shares = [partKey('essential'), partKey('lifestyle'), partKey('debtsSavings'), NOT_SPENT_KEY].map((key) => node(flow, key)!.percent);
+    expect(shares).toEqual(['40%', '20%', '4%', '36%']);
   });
 
   it('keeps the biggest categories, each beside its main part, and folds the rest into Others', () => {
@@ -286,8 +285,11 @@ describe('overviewFlow: Savings and Investments out of Not spent', () => {
     const flow = overviewFlow(pay, month, null, opts(2_650_000, 5_300_000));
     expect(node(flow, SAVINGS_KEY)!.percent).toBe('10%');
     expect(node(flow, INVESTMENTS_KEY)!.percent).toBe('20%');
-    expect(node(flow, partKey('debtsSavings'))!.percent).toBe('35%');
-    expect(node(flow, NOT_SPENT_KEY)!.percent).toBe('5%');
+    // Debts & savings and Not spent are Income page 2's own (D1), rounded with Essential and Lifestyle to 100.
+    const debts = Number.parseInt(node(flow, partKey('debtsSavings'))!.percent!, 10);
+    const left = Number.parseInt(node(flow, NOT_SPENT_KEY)!.percent!, 10);
+    expect([debts, left]).toEqual([34, 6]);
+    expect(debts + left).toBe(40);
   });
 
   it('owner case: Rp 3.000.000 into savings and a Rp 2.000.000 bill paid from it is Savings 1.000.000, the bill in its category', () => {
@@ -545,5 +547,12 @@ describe('compactMinor', () => {
   it('writes a short figure without the currency', () => {
     expect(compactMinor(12_000_000, 'IDR')).toBe('12M');
     expect(compactMinor(950_000, 'IDR')).toBe('950K');
+  });
+});
+
+describe('overviewFlow: the foot bar\'s name', () => {
+  it('is "Not spent yet" while the period runs, as the caller names it, and "Not spent" left unnamed', () => {
+    expect(node(overviewFlow(pay, month, null, { topCategories: 5, notSpentName: 'Not spent yet' }), NOT_SPENT_KEY)!.name).toBe('Not spent yet');
+    expect(node(overviewFlow(pay, month, null, { topCategories: 5 }), NOT_SPENT_KEY)!.name).toBe('Not spent');
   });
 });

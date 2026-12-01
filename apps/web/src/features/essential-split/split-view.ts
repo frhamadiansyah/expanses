@@ -1,4 +1,4 @@
-import { type EssentialSplit, gradeSplit, guideLeft, isValidGuide, type NeedsPlanRow, type RatioStatus, type SpendingGuide } from '@expanses/core';
+import { type EssentialSplit, gradeSplit, guideLeft, isoDate, isValidGuide, type NeedsPlanRow, type RatioStatus, type SpendingGuide } from '@expanses/core';
 import { STATUS_LABELS } from '../networth/health-cards';
 
 export type SplitKey = 'essential' | 'lifestyle' | 'debtsSavings';
@@ -11,21 +11,30 @@ export const SPLIT_LABELS: Record<SplitKey, string> = { essential: 'Essential', 
  */
 export const SPLIT_COLOURS: Record<SplitKey, string> = { essential: 'var(--chart-essential)', lifestyle: 'var(--chart-lifestyle)', debtsSavings: 'var(--chart-debts)' };
 export const SPLIT_TITLE = 'Essential · Lifestyle · Debts & savings';
+/** What was not spent: the money flow's grey, beside the three parts wherever they are drawn (owner, 1 Dec 2026, D1). */
+export const NOT_SPENT_COLOUR = 'var(--flow-not-spent)';
+
+/**
+ * One plain rule for the name (owner, 1 Dec 2026): "Not spent yet" while the period is still running — today inside it —
+ * and "Not spent" for a period that has ended (or not begun).
+ */
+export const notSpentName = (range: { from: string; to: string }, today: string = isoDate()): string => (range.from <= today && today <= range.to ? 'Not spent yet' : 'Not spent');
 
 /** "50 / 30 / 20" on Cashflow, "50 · 30 · 20" on the health card. */
 export const guideText = (guide: SpendingGuide, separator = ' / '): string => [guide.essential, guide.lifestyle, guide.debtsSavings].join(separator);
 
 export interface SplitRowView {
-  key: SplitKey;
+  key: SplitKey | 'notSpent';
   label: string;
+  colour: string;
   /** "52%", or null with no income to divide by. */
   percent: string | null;
   amountMinor: number;
-  /** Debts & savings below nought. */
+  /** Essential and Lifestyle together took more than the income: nothing of it was left to put away. */
   warn: boolean;
   /**
-   * Essential and Lifestyle filter the list; Debts & savings is what was not spent on either (spending marked Debts &
-   * savings included), so it filters nothing.
+   * Essential and Lifestyle filter the list; Debts & savings is spending marked so and money put away (moves, reserves,
+   * buys that are no one's spending), and Not spent yet no spending at all, so neither filters.
    */
   filters: boolean;
 }
@@ -46,8 +55,8 @@ export type SplitApartRow = { kind: 'event'; eventId: string; label: string; amo
 export interface SplitView {
   incomeMinor: number;
   rows: SplitRowView[];
-  /** The bar's three widths, 0 to 100, or null with no income. */
-  bar: { key: SplitKey; width: number; colour: string }[] | null;
+  /** The bar's widths, 0 to 100 — the three parts, then Not spent yet in grey — or null with no income. */
+  bar: { key: SplitKey | 'notSpent'; width: number; colour: string }[] | null;
   /** The guide drawn as the bar's background: three pale zones, each as wide as its share of the guide, 0 to 100. */
   zones: { key: SplitKey; width: number; colour: string }[];
   /** The events taken off first, or null when none spent in the period. */
@@ -68,20 +77,35 @@ export function apartRow(events: readonly SplitEvent[]): SplitApartRow | null {
   return { kind: 'events', label: `${spent.length} events`, amountMinor: spent.reduce((sum, event) => sum + event.amountMinor, 0) };
 }
 
-/** Cashflow's Income page 2. `events`: what was taken off the income first (`essentialSplitIn`'s `eventsApart`). */
-export function splitView(split: EssentialSplit, guide: SpendingGuide, events: readonly SplitEvent[] = []): SplitView {
+/** The bar's parts: the three, then what is not spent yet in grey (owner, 1 Dec 2026, D1). */
+function barOf(split: EssentialSplit): SplitView['bar'] {
+  if (!split.bar) return null;
+  return [...SPLIT_KEYS.map((key) => ({ key, width: split.bar![key] * 100, colour: SPLIT_COLOURS[key] })), { key: 'notSpent' as const, width: split.bar.notSpent * 100, colour: NOT_SPENT_COLOUR }];
+}
+
+/**
+ * Cashflow's Income page 2. `events`: what was taken off the income first (`essentialSplitIn`'s `eventsApart`).
+ * `notSpentLabel`: the fourth row's name, `notSpentName` of the period. That row is there only when something is left.
+ */
+export function splitView(split: EssentialSplit, guide: SpendingGuide, events: readonly SplitEvent[] = [], notSpentLabel = 'Not spent yet'): SplitView {
   const amounts: Record<SplitKey, number> = { essential: split.essentialMinor, lifestyle: split.lifestyleMinor, debtsSavings: split.debtsSavingsMinor };
+  const short = split.baseMinor - split.essentialMinor - split.lifestyleMinor < 0;
+  const rows: SplitRowView[] = SPLIT_KEYS.map((key) => ({
+    key,
+    label: SPLIT_LABELS[key],
+    colour: SPLIT_COLOURS[key],
+    percent: split.percents ? `${split.percents[key]}%` : null,
+    amountMinor: amounts[key],
+    warn: key === 'debtsSavings' && split.incomeMinor > 0 && short,
+    filters: key !== 'debtsSavings',
+  }));
+  if (split.notSpentMinor > 0) {
+    rows.push({ key: 'notSpent', label: notSpentLabel, colour: NOT_SPENT_COLOUR, percent: split.percents ? `${split.percents.notSpent}%` : null, amountMinor: split.notSpentMinor, warn: false, filters: false });
+  }
   return {
     incomeMinor: split.incomeMinor,
-    rows: SPLIT_KEYS.map((key) => ({
-      key,
-      label: SPLIT_LABELS[key],
-      percent: split.percents ? `${split.percents[key]}%` : null,
-      amountMinor: amounts[key],
-      warn: key === 'debtsSavings' && split.debtsSavingsMinor < 0,
-      filters: key !== 'debtsSavings',
-    })),
-    bar: split.bar ? SPLIT_KEYS.map((key) => ({ key, width: split.bar![key] * 100, colour: SPLIT_COLOURS[key] })) : null,
+    rows,
+    bar: barOf(split),
     zones: SPLIT_KEYS.map((key) => ({ key, width: guide[key], colour: zoneColour(key) })),
     apart: apartRow(events),
     overspentMinor: split.overspentMinor,
@@ -95,7 +119,7 @@ export interface SplitCardView {
   status: RatioStatus;
   statusLabel: string;
   benchmark: string;
-  bar: { key: SplitKey; width: number; colour: string }[] | null;
+  bar: { key: SplitKey | 'notSpent'; width: number; colour: string }[] | null;
   marks: [number, number];
   explanation: string;
 }
@@ -110,9 +134,9 @@ export function splitCard(split: EssentialSplit | undefined, guide: SpendingGuid
     status,
     statusLabel: STATUS_LABELS[status],
     benchmark: guideText(guide, ' · '),
-    bar: split?.bar ? SPLIT_KEYS.map((key) => ({ key, width: split.bar![key] * 100, colour: SPLIT_COLOURS[key] })) : null,
+    bar: split ? barOf(split) : null,
     marks: [guide.essential, guide.essential + guide.lifestyle],
-    explanation: `Share of take-home pay over the period, by each category’s mark (unmarked counts as Essential). Debts & savings is what was not spent on Essential or Lifestyle, donations and loan interest marked so included; on track at ${guide.debtsSavings}% or more.`,
+    explanation: `Share of take-home pay over the period, by each category’s mark (unmarked counts as Essential). Debts & savings is what was put away or paid on debts, as on the money flow; grey is not spent yet. On track at ${guide.debtsSavings}% or more.`,
   };
 }
 

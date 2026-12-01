@@ -86,7 +86,9 @@ describe('a bill with a sinking fund in the Essential · Lifestyle · Debts & sa
     const cashflow = await essentialSplitIn(database, ws, ...JAN, { excludeEvents: true, leaveOutNotMonthly: true, eventsApart: true });
     // Market 1.100.000 + the club's mark 750.000; the car tax (no fund) stays left out, as Cashflow leaves it out.
     expect(cashflow.split.essentialMinor).toBe(1_850_000);
-    expect(cashflow.split.debtsSavingsMinor).toBe(9_000_000 - 1_850_000);
+    // Nothing put away beside the fund, whose reserve is its mark above: not counted twice.
+    expect(cashflow.split.debtsSavingsMinor).toBe(0);
+    expect(cashflow.split.notSpentMinor).toBe(9_000_000 - 1_850_000);
     // February: nothing paid, the 250.000 mark is the month's share of the club.
     const february = await essentialSplitIn(database, ws, ...FEB, { excludeEvents: true, leaveOutNotMonthly: true, eventsApart: true });
     expect(february.split.essentialMinor).toBe(250_000);
@@ -126,8 +128,9 @@ describe('events kept out, in the Budget box as on Cashflow', () => {
     const box = await essentialSplitIn(database, ws, ...FEB, { excludeEvents: true, eventsApart: true });
     expect(box.split.apartMinor).toBe(1_400_000);
     expect(box.events).toMatchObject([{ name: 'Lombok trip', amountMinor: 1_400_000 }]);
-    // 9.000.000 in, the trip off first, the club's 250.000 mark: what is left is kept.
-    expect(box.split.debtsSavingsMinor).toBe(9_000_000 - 1_400_000 - 250_000);
+    // 9.000.000 in, the trip off first, the club's 250.000 mark: what is left is not spent yet.
+    expect(box.split.debtsSavingsMinor).toBe(0);
+    expect(box.split.notSpentMinor).toBe(9_000_000 - 1_400_000 - 250_000);
   });
 });
 

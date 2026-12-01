@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
-import { SPLIT_COLOURS, type SplitView } from './split-view';
+import type { SplitView } from './split-view';
 
 /**
  * The guide behind the month: three pale zones as wide as the guide's shares, with the month's three parts drawn on top
@@ -52,7 +52,8 @@ function Line({ colour, label, percent, amount, amountCh, warn, chevron }: { col
  * Cashflow's Income page 2: where the period's income went. Essential and Lifestyle filter the list below, as a ring
  * slice does — the picked row stays, the others fade, and the same row again lets go. When the workspace leaves events
  * out of Cashflow, what they cost in the period was taken off the income first: it is a row of its own under a line,
- * with no share and no part of the bar, leading to the event (or, for several, to the events list).
+ * with no share and no part of the bar, leading to the event (or, for several, to the events list). What is not spent yet
+ * is a grey fourth row and the bar's grey end (owner, 1 Dec 2026, D1).
  */
 export function IncomeSplit({
   view,
@@ -83,7 +84,7 @@ export function IncomeSplit({
       <ZoneBar view={view} faded={faded} onGuide={onGuide} />
       <div>
         {view.rows.map((row) => {
-          const inner = <Line colour={SPLIT_COLOURS[row.key]} label={row.label} percent={row.percent} amount={formatMinor(row.amountMinor, currency)} amountCh={amountCh} warn={row.warn} />;
+          const inner = <Line colour={row.colour} label={row.label} percent={row.percent} amount={formatMinor(row.amountMinor, currency)} amountCh={amountCh} warn={row.warn} />;
           const className = cx(rowClass, 'transition-opacity', faded(row.key) && 'opacity-40');
           return row.filters ? (
             <button

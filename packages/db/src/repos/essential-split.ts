@@ -21,6 +21,7 @@ import { healthTablesExist } from './health-tables';
 import { type FundRow, fundRowsIn } from './budgets';
 import { monthStartFor } from './month-start';
 import { categoryTotalsIn, type CategoryTotalsOptions, type EventTotal, eventTotalsIn } from './reports';
+import { type SavedAndInvested, savedAndInvestedIn } from './flow-saved';
 
 export interface EssentialSplitResult {
   split: EssentialSplit;
@@ -67,6 +68,11 @@ export function fundMonthsIn(from: string, to: string, monthStart: MonthStartDay
  * not-monthly bill's payment out (`leaveOutNotMonthly`), the payments under a funded category are read back in first,
  * so the fund's row replaces them exactly as on the Budget page; elsewhere a not-monthly payment stays left out. A Paid
  * with filter reads what one account paid, and a mark is paid by no account: no fund rows then.
+ *
+ * Debts & savings is what was put away or paid on debts (owner, 1 Dec 2026, D1): the spending marked so, and Savings
+ * and Investments exactly as Cashflow › Overview's money flow reads them (`savedAndInvestedIn`, over the same period
+ * and workspace, not narrowed by Paid with or Not monthly, as the flow does). A budget's sinking fund already counts
+ * its month's mark in its category here, so what that fund reserved is not counted again as put away (`putAwayFor`).
  */
 export async function essentialSplitIn(
   database: Database,
@@ -83,16 +89,17 @@ export async function essentialSplitIn(
 ): Promise<EssentialSplitResult> {
   const read = { excludeEvents: opts.excludeEvents, billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly };
   const apart = opts.eventsApart === true && opts.excludeEvents;
-  const [income, spending, needs, events, funds] = await Promise.all([
+  const [income, spending, needs, events, funds, saved] = await Promise.all([
     categoryTotalsIn(database, ws, 'income', from, to, read),
     categoryTotalsIn(database, ws, 'expense', from, to, read),
     resolvedCategoryNeeds(database.db, ws),
     apart ? eventTotalsIn(database, ws, from, to, { billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly }) : null,
     opts.paidAccountId ? [] : fundRowsOver(database, ws, from, to),
+    savedAndInvestedIn(database, ws, { from, to }),
   ]);
   const extra = funds.length > 0 && opts.leaveOutNotMonthly ? await paymentsUnderFunds(database, ws, from, to, read, spending.rows, funds) : [];
   const missing = new Map<string, string>();
-  for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? [])]) {
+  for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? []), ...saved.missing]) {
     const held = missing.get(row.currency);
     if (!held || row.onDate < held) missing.set(row.currency, row.onDate);
   }
@@ -102,11 +109,22 @@ export async function essentialSplitIn(
       spending: funds.length > 0 ? [...spending.rows, ...extra, ...funds] : spending.rows,
       needs,
       apartMinor: (events?.events ?? []).reduce((sum, event) => sum + event.amountMinor, 0),
+      putAwayMinor: putAwayFor(saved, funds.length > 0),
     }),
     currency: spending.currency,
     missing: [...missing].map(([currency, onDate]) => ({ currency, onDate })),
     events: events?.events ?? [],
   };
+}
+
+/**
+ * What the split counts as put away: the money flow's Savings and Investments, less what budgets' sinking funds
+ * reserved when their months are already counted in their categories (`fundsCounted`), so no fund counts twice.
+ */
+export function putAwayFor(saved: SavedAndInvested, fundsCounted: boolean): number {
+  const parts = saved.savingsParts;
+  const savings = fundsCounted ? Math.max(0, parts.intoSavingsMinor + parts.goalReservesMinor + parts.billFundReservesMinor) : saved.savingsMinor;
+  return savings + saved.investmentsMinor;
 }
 
 /** Every fund row of the months the period counts (`fundMonthsIn`), in one list. */

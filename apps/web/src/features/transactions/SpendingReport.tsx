@@ -24,7 +24,7 @@ import { useMonthStart, useOpenBook } from '../workspaces/queries';
 import { GuideSheet } from '../essential-split/GuideSheet';
 import { IncomeSplit } from '../essential-split/IncomeSplit';
 import { useEssentialSplit, useResolvedNeeds, useSpendingGuide } from '../essential-split/queries';
-import { type SplitKey, splitView } from '../essential-split/split-view';
+import { notSpentName, type SplitKey, splitView } from '../essential-split/split-view';
 import { usePhone } from '../../app/use-phone';
 import { type FlowSpendingInput, isEmptyFlow, overviewFlow } from './money-flow';
 import { OverviewFlowPage } from './MoneyFlow';
@@ -411,7 +411,9 @@ export function SpendingReport({
     enabled: businessOverview && !!ws.bookId,
     queryFn: () => businessMonth(database, ws, ws.bookId!, { from, to }),
   });
-  const incomeSplit = split.data ? splitView(split.data.split, guide, split.data.events) : null;
+  // "Not spent yet" while the period runs, "Not spent" once it has ended: Income page 2's row and the flow's foot alike.
+  const notSpentLabel = notSpentName({ from, to });
+  const incomeSplit = split.data ? splitView(split.data.split, guide, split.data.events, notSpentLabel) : null;
   /** A category's budget, or what its children were budgeted between them, each against only the spending they cover. */
   const caps = capReadings(budgets.data?.lines ?? []);
   const membership = useCategorySetMembership().data ?? {};
@@ -484,7 +486,7 @@ export function SpendingReport({
             }),
           ],
           incomeSplit?.apart ? { label: incomeSplit.apart.label, amountMinor: incomeSplit.apart.amountMinor } : null,
-          { topCategories: phone ? FLOW_TOP_ON_PHONE : FLOW_TOP_ON_WIDE, putAway: putAway.data },
+          { topCategories: phone ? FLOW_TOP_ON_PHONE : FLOW_TOP_ON_WIDE, putAway: putAway.data, notSpentName: notSpentLabel },
         )
       : null;
   const businessFlow = businessOverview && business.data ? buildBusinessFlow(business.data, currency) : null;
