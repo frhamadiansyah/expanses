@@ -15,6 +15,16 @@ export { overDark, overShareOf, overStripes } from './over-bar';
  * `share` is used ÷ limit, above 1. The limit sits at 1 ÷ `share` of the bar.
  */
 export function OverFill({ share, colour }: { share: number; colour: string }) {
+  // Nothing to draw (nought, below nought, not a number): an empty bar, never a width it cannot hold.
+  if (Number.isNaN(share) || share <= 0) return <span className="flex h-full w-full" data-testid="use-bar-over" />;
+  // Up to the limit only: the own colour, no tick.
+  if (share <= 1) {
+    return (
+      <span className="flex h-full w-full" data-testid="use-bar-over">
+        <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: colour }} data-testid="use-bar-fill" />
+      </span>
+    );
+  }
   // A limit of nought: no budget to reach, so no own-colour part and no tick — all of it is over.
   if (!Number.isFinite(share)) {
     return (

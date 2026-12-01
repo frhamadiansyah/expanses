@@ -596,6 +596,7 @@ export {
   type EssentialSplitShares,
   debtsSavingsShareMinor,
   notSpentYet,
+  takeHomeMinor,
 } from './budget/essential-split';
 export { emergencyMonthsFor, type Household, HOUSEHOLDS, INCOME_STABILITIES, type IncomeStability } from './budget/emergency-months';
 export { COMPULSORY_KINDS, type GoalClass, fundingOrder, goalClass } from './goals/classes';

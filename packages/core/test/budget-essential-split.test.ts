@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capsByNeed, debtsSavingsShareMinor, DEFAULT_SPENDING_GUIDE, essentialSplit, gradeSplit, guideLeft, isValidGuide, needsPlan, notSpentYet, readGuide } from '../src/index';
+import { capsByNeed, debtsSavingsShareMinor, DEFAULT_SPENDING_GUIDE, essentialSplit, gradeSplit, guideLeft, isValidGuide, needsPlan, notSpentYet, readGuide, takeHomeMinor } from '../src/index';
 
 // Invented month: Rp 31.400.000 in, rent and groceries essential, dining lifestyle, one category never marked.
 const needs = { rent: 'essential', groceries: 'essential', dining: 'lifestyle', hobbies: 'lifestyle' } as const;
@@ -404,5 +404,21 @@ describe('Saved so far (owner, 1 Dec 2026, D1)', () => {
     expect(split.notSpentMinor).toBe(-1_000_000);
     expect(split.overspentMinor).toBe(0);
     expect(split.percents).toEqual({ essential: 80, lifestyle: 0, debtsSavings: 20, notSpent: 0 });
+  });
+});
+
+describe('take-home and a plan below nought (re-review, 1 Dec 2026)', () => {
+  it('counts each income category at nought at least: a realized loss is not negative pay', () => {
+    expect(takeHomeMinor([10_000_000, -500_000, 1_700_000])).toBe(11_700_000);
+    expect(takeHomeMinor([])).toBe(0);
+  });
+
+  it('reads a Debts & savings plan below nought as a limit of nought', () => {
+    const marks = { rent: 'essential', dining: 'lifestyle' } as const;
+    const caps = capsByNeed([{ id: 'rent', capMinor: 8_000_000, children: [] }, { id: 'dining', capMinor: 3_000_000, children: [] }], marks);
+    const idle = essentialSplit({ incomeMinor: 10_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_000_000 }], needs: marks });
+    expect(needsPlan(idle, caps, 10_000_000)[2]).toMatchObject({ plannedMinor: -1_000_000, warn: false, fill: 0 });
+    const saved = essentialSplit({ incomeMinor: 10_000_000, spending: [], needs: marks, putAwayMinor: 1 });
+    expect(needsPlan(saved, caps, 10_000_000)[2]).toMatchObject({ warn: true, fill: 1 });
   });
 });

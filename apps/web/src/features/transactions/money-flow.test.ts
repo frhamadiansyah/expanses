@@ -1,6 +1,6 @@
-import { DEFAULT_SPENDING_GUIDE, essentialSplit, needsPlan, notSpentYet } from '@expanses/core';
+import { DEFAULT_SPENDING_GUIDE, essentialSplit, needsPlan, notSpentYet, takeHomeMinor } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { splitCard, splitView } from '../essential-split/split-view';
+import { apartRow, splitCard, splitView } from '../essential-split/split-view';
 import {
   APART_KEY,
   categoryKey,
@@ -613,5 +613,51 @@ describe('overviewFlow from the one split', () => {
     expect(flow.notSpentMinor).toBe(split.notSpentMinor);
     expect(card.value).toBe(`${split.percents!.essential} · ${split.percents!.lifestyle} · ${split.percents!.debtsSavings}`);
     expect(node(flow, partKey('essential'))!.percent).toBe(`${split.percents!.essential}%`);
+  });
+});
+
+/*
+ * Re-review (1 Dec 2026): a realized loss and an event refund. Income categories count at nought at least (a loss is not
+ * negative pay); events net (a refund lowers the trip), the flow's Events bar the split's own apartMinor.
+ */
+describe('overviewFlow from the one split: a realized loss and an event refund', () => {
+  const needs = { groceries: 'essential' } as const;
+  const income = [
+    { key: 'salary', name: 'Salary', amountMinor: 10_000_000, systemKey: 'income.salary' },
+    { key: 'gains', name: 'Realized gains', amountMinor: -500_000, systemKey: 'income.realized_gains' },
+  ];
+  const events = [
+    { eventId: 'trip', name: 'Bali trip', amountMinor: 4_000_000 },
+    { eventId: 'gig', name: 'Concert', amountMinor: 1_000_000 },
+    { eventId: 'refund', name: 'Cancelled tour', amountMinor: -2_000_000 },
+  ];
+  const apartMinor = events.reduce((sum, event) => sum + event.amountMinor, 0);
+  const split = essentialSplit({
+    incomeMinor: takeHomeMinor(income.map((source) => source.amountMinor)),
+    spending: [{ accountId: 'groceries', amountBaseMinor: 2_000_000 }],
+    needs,
+    apartMinor,
+  });
+  const page = splitView(split, DEFAULT_SPENDING_GUIDE, events);
+  const flow = overviewFlow(income, [{ key: 'household', name: 'Household', parts: { essential: 2_000_000 }, categoryId: 'household' }], page.apart, {
+    topCategories: 5,
+    putAway: { savingsMinor: 0, investmentsMinor: 0 },
+    split,
+  });
+
+  it('reads take-home as each income category at nought at least, the same on the flow', () => {
+    expect(split.incomeMinor).toBe(10_000_000);
+    expect(flow.incomeMinor).toBe(split.incomeMinor);
+    expect(page.incomeMinor).toBe(split.incomeMinor);
+    expectFullColumns(flow);
+  });
+
+  it('nets the events: the refund lowers them, the two spent drawn in proportion, the total the split\'s', () => {
+    expect(split.apartMinor).toBe(3_000_000);
+    expect(page.apart).toEqual({ kind: 'events', label: '2 events', amountMinor: 3_000_000 });
+    expect(node(flow, APART_KEY)!.amountMinor).toBe(split.apartMinor);
+    expect(apartRow(events, split.apartMinor)).toEqual(page.apart);
+    expect(apartRow([{ eventId: 'refund', name: 'Cancelled tour', amountMinor: -2_000_000 }], 0)).toBeNull();
+    expect(flow.notSpentMinor).toBe(split.notSpentMinor);
   });
 });

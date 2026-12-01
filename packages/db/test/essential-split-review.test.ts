@@ -145,3 +145,43 @@ describe('4. a sale landing in savings is not new money put away', () => {
     expect(split.debtsSavingsMinor).toBe(3_000_000);
   });
 });
+
+/*
+ * Re-review (1 Dec 2026): a fund's account that also holds general savings, income below nought, and an event refund.
+ */
+describe('1b. a fund\'s savings account that holds general savings too', () => {
+  it('takes off no more than the fund\'s month: 5.000.000 moved in, 500.000 of it the fund\'s, 4.500.000 put away', async () => {
+    await saveBudgetAmounts(database, ws, { categoryAccountId: household.id, amounts: [{ amountMinor: 3_000_000, frequency: 'months', every: 6, startsIn: '2027-05', fund: { accountId: pot.id } }] }, '2026-11-20');
+    await move('2026-12-02', bank.id, pot.id, 5_000_000);
+    const { split } = await read();
+    expect(split.essentialMinor).toBe(500_000);
+    expect(split.debtsSavingsMinor).toBe(4_500_000);
+    expect(split.notSpentMinor).toBe(5_000_000);
+  });
+
+  it('takes off no more than came in: 200.000 moved in against a 500.000 month leaves nothing put away, never less', async () => {
+    await saveBudgetAmounts(database, ws, { categoryAccountId: household.id, amounts: [{ amountMinor: 3_000_000, frequency: 'months', every: 6, startsIn: '2027-05', fund: { accountId: pot.id } }] }, '2026-11-20');
+    await move('2026-12-02', bank.id, pot.id, 200_000);
+    await move('2026-12-03', bank.id, deposit.id, 1_000_000);
+    const { split } = await read();
+    expect(split.debtsSavingsMinor).toBe(1_000_000);
+  });
+});
+
+describe('2b. take-home: each income category at nought at least', () => {
+  it('a realized loss is not negative pay: a category below nought counts nought; a parent nets its own children', async () => {
+    const losses = await createAccount(database, ws, { name: 'Realized gains', kind: 'income', subtype: 'category', currency: null });
+    const investing = await createAccount(database, ws, { name: 'Investment income', kind: 'income', subtype: 'category', currency: null });
+    const dividends = await createAccount(database, ws, { name: 'Dividends', kind: 'income', subtype: 'category', currency: null, parentId: investing.id });
+    const sold = await createAccount(database, ws, { name: 'Sold at a loss', kind: 'income', subtype: 'category', currency: null, parentId: investing.id });
+    await post('2026-12-10', losses.id, 500_000);
+    await post('2026-12-11', dividends.id, -2_000_000);
+    await post('2026-12-12', sold.id, 300_000);
+    const { split, rows } = await read();
+    // Pay 10.000.000, Realized gains −500.000 counted nought, Investment income 2.000.000 − 300.000.
+    expect(split.incomeMinor).toBe(11_700_000);
+    expect(rows.income.reduce((sum, row) => sum + row.amountBaseMinor, 0)).toBe(split.incomeMinor);
+    // Realized gains is left out whole; Investment income keeps both its rows, netting to 1.700.000.
+    expect(rows.income.map((row) => row.accountId)).not.toContain(losses.id);
+  });
+});

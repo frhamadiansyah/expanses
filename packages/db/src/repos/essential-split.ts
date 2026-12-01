@@ -116,9 +116,10 @@ export async function essentialSplitIn(
     if (!held || row.onDate < held) missing.set(row.currency, row.onDate);
   }
   const spendingRows = (funds.length > 0 ? [...spending.rows, ...extra, ...funds] : spending.rows).map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
-  const incomeRows = income.rows.map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
+  const incomeRows = await takeHomeRows(database, ws, income.rows);
   return {
     split: essentialSplit({
+      // Take-home: the rows already hold each top-level category at nought at least (`takeHomeRows`).
       incomeMinor: incomeRows.reduce((sum, row) => sum + row.amountBaseMinor, 0),
       spending: spendingRows,
       needs,
@@ -143,6 +144,31 @@ export function putAwayFor(saved: SavedAndInvested, fundsCounted: boolean): { sa
   const parts = saved.savingsParts;
   const savingsMinor = fundsCounted ? Math.max(0, parts.intoSavingsMinor - parts.intoFundAccountsMinor + parts.goalReservesMinor + parts.billFundReservesMinor) : saved.savingsMinor;
   return { savingsMinor, investmentsMinor: saved.investmentsMinor };
+}
+
+/**
+ * The income rows take-home is read from (owner re-review, 1 Dec 2026): each top-level income category at nought at
+ * least — a loss on a sale is not negative pay. A top-level category whose rows, its own and its children's, come to
+ * below nought is left out whole; one at nought or above keeps its rows, a child below nought netting inside it, as
+ * Cashflow's ring and money flow draw it. So the rows add up to take-home (`takeHomeMinor` of the top-level totals).
+ */
+async function takeHomeRows(database: Database, ws: WorkspaceContext, rows: readonly { accountId: string; amountBaseMinor: number }[]): Promise<{ accountId: string; amountBaseMinor: number }[]> {
+  if (rows.every((row) => row.amountBaseMinor >= 0)) return rows.map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
+  const parents = new Map(
+    await database.db.values<[string, string | null]>(sql`SELECT id, parent_id FROM accounts WHERE workspace_id = ${ws.workspaceId} AND kind = 'income'`),
+  );
+  const rootOf = (id: string) => {
+    let at = id;
+    for (let steps = 0; steps < 32; steps += 1) {
+      const parent = parents.get(at);
+      if (!parent) break;
+      at = parent;
+    }
+    return at;
+  };
+  const totals = new Map<string, number>();
+  for (const row of rows) totals.set(rootOf(row.accountId), (totals.get(rootOf(row.accountId)) ?? 0) + row.amountBaseMinor);
+  return rows.filter((row) => (totals.get(rootOf(row.accountId)) ?? 0) >= 0).map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
 }
 
 /** Every fund row of the months the period counts (`fundMonthsIn`), in one list. */

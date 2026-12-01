@@ -69,11 +69,16 @@ export interface SplitView {
 export const zoneColour = (key: SplitKey): string => `color-mix(in srgb, ${SPLIT_COLOURS[key]} 18%, var(--ph-surface))`;
 
 /** The events taken off first, as one row: Cashflow's Income page 2 and the Budget box. */
-export function apartRow(events: readonly SplitEvent[]): SplitApartRow | null {
+export function apartRow(events: readonly SplitEvent[], netMinor: number = Math.max(0, events.reduce((sum, event) => sum + event.amountMinor, 0))): SplitApartRow | null {
+  /*
+   * Events net (owner re-review, 1 Dec 2026): a refund lowers what the trips cost, so the row is the split's own
+   * `apartMinor` — the events' total, never below nought. Events at nought or below are not named; those that spent are,
+   * their figures drawn down together in proportion to that net total.
+   */
   const spent = events.filter((event) => event.amountMinor > 0);
-  if (spent.length === 0) return null;
-  if (spent.length === 1) return { kind: 'event', eventId: spent[0]!.eventId, label: spent[0]!.name?.trim() || 'Event', amountMinor: spent[0]!.amountMinor };
-  return { kind: 'events', label: `${spent.length} events`, amountMinor: spent.reduce((sum, event) => sum + event.amountMinor, 0) };
+  if (spent.length === 0 || netMinor <= 0) return null;
+  if (spent.length === 1) return { kind: 'event', eventId: spent[0]!.eventId, label: spent[0]!.name?.trim() || 'Event', amountMinor: netMinor };
+  return { kind: 'events', label: `${spent.length} events`, amountMinor: netMinor };
 }
 
 /** The bar's parts: the three, then what is not spent yet in grey (owner, 1 Dec 2026, D1). */
@@ -107,7 +112,7 @@ export function splitView(split: EssentialSplit, guide: SpendingGuide, events: r
     rows,
     bar: barOf(split),
     zones: SPLIT_KEYS.map((key) => ({ key, width: guide[key], colour: zoneColour(key) })),
-    apart: apartRow(events),
+    apart: apartRow(events, split.apartMinor),
     overspentMinor: split.overspentMinor,
     guide: guideText(guide),
   };

@@ -58,7 +58,8 @@ describe('Cashflow Income page 2', () => {
   });
 
   it('gathers two or more events into one row with their total, leading to the events list', () => {
-    const view = splitView(month(20_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, [
+    const split = essentialSplit({ incomeMinor: 20_000_000, spending: [], needs, apartMinor: 5_250_000 });
+    const view = splitView(split, DEFAULT_SPENDING_GUIDE, [
       { eventId: 'ev-1', name: 'Bali trip', amountMinor: 4_000_000 },
       { eventId: 'ev-2', name: 'Wedding', amountMinor: 1_250_000 },
     ]);
@@ -67,7 +68,8 @@ describe('Cashflow Income page 2', () => {
 
   it('draws no event row when no event spent in the period, and names an event it cannot read plainly', () => {
     expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, []).apart).toBeNull();
-    expect(splitView(month(1_000_000, 0, 0), DEFAULT_SPENDING_GUIDE, [{ eventId: 'ev-9', name: null, amountMinor: 10_000 }]).apart).toMatchObject({ kind: 'event', label: 'Event' });
+    const withEvent = essentialSplit({ incomeMinor: 1_000_000, spending: [], needs, apartMinor: 10_000 });
+    expect(splitView(withEvent, DEFAULT_SPENDING_GUIDE, [{ eventId: 'ev-9', name: null, amountMinor: 10_000 }]).apart).toMatchObject({ kind: 'event', label: 'Event' });
   });
 
   it('with more spent than came in: the overspend named, Debts & savings at 0%, Not spent yet below nought with no share', () => {

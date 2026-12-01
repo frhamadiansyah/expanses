@@ -12,5 +12,8 @@ export const overStripes = (colour: string): string => `repeating-linear-gradien
  * How full a bar is against its limit: used ÷ limit; nothing used is nought; something used against a limit of nought is
  * wholly over (infinite), drawn as all part-over with no tick (owner review, 1 Dec 2026).
  */
-export const overShareOf = (usedMinor: number, limitMinor: number): number =>
-  limitMinor > 0 ? usedMinor / limitMinor : usedMinor > 0 ? Number.POSITIVE_INFINITY : 0;
+export const overShareOf = (usedMinor: number, limitMinor: number): number => {
+  if (!Number.isFinite(usedMinor) || Number.isNaN(limitMinor) || usedMinor <= 0) return 0;
+  // A limit of nought or below (caps above the take-home) is a limit of nought (owner re-review, 1 Dec 2026).
+  return limitMinor > 0 ? usedMinor / limitMinor : Number.POSITIVE_INFINITY;
+};

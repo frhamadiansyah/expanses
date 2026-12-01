@@ -211,7 +211,7 @@ export function overviewFlow(
   const sourcesAll = sourcesIn
     .filter((source) => source.amountMinor > 0)
     .sort((a, b) => typeRank(a) - typeRank(b) || (a.rank ?? 99) - (b.rank ?? 99) || b.amountMinor - a.amountMinor);
-  const apartMinor = Math.max(0, apartIn?.amountMinor ?? 0);
+  const apartGiven = Math.max(0, apartIn?.amountMinor ?? 0);
   const apartName = apartIn?.label ?? 'Events';
   const incomeMinor = sourcesAll.reduce((sum, source) => sum + source.amountMinor, 0);
   // Savings and Investments whole; what the period left could not cover rolls over from earlier periods.
@@ -243,9 +243,11 @@ export function overviewFlow(
         { accountId: 'd', amountBaseMinor: drawn.debtsSavings },
       ],
       needs: { e: 'essential', l: 'lifestyle', d: 'debts_savings' },
-      apartMinor,
+      apartMinor: apartGiven,
       putAwayMinor,
     });
+  // The events' bar is the split's own net total (owner re-review, 1 Dec 2026): a refund lowers the trips.
+  const apartMinor = split.apartMinor;
   // What each part spent as the split counts it: a refund or cashback nets inside its part, so a 500.000 instalment and
   // 75.000 cashback are 425.000 of Debts & savings.
   const partTotals: Record<SplitKey, number> = {

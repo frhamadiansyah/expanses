@@ -44,8 +44,16 @@ export function readGuide(value: unknown): SpendingGuide {
   return isValidGuide(guide) ? guide : DEFAULT_SPENDING_GUIDE;
 }
 
+/**
+ * Take-home over a period: every income category's total, each at nought at least (owner review, 1 Dec 2026) — a loss
+ * on a sale is not negative pay. One rule for the split and for Cashflow's money flow, which draws no income below nought.
+ */
+export function takeHomeMinor(categories: readonly number[]): number {
+  return categories.reduce((sum, minor) => sum + Math.max(0, minor), 0);
+}
+
 export interface EssentialSplitInput {
-  /** What Cashflow counts as income over the period. */
+  /** What Cashflow counts as income over the period: take-home, each income category at nought at least (`takeHomeMinor`). */
   incomeMinor: number;
   /** What Cashflow counts as spending over the period, by category, signed: a refund lowers its category. */
   spending: readonly { accountId: string; amountBaseMinor: number }[];
@@ -267,7 +275,8 @@ export function needsPlan(
   return [
     { key: 'essential', usedMinor: split.essentialMinor, plannedMinor: essentialPlan, warn: essentialPlan !== null && split.essentialMinor > essentialPlan, fill: fillOf(split.essentialMinor, essentialPlan) },
     { key: 'lifestyle', usedMinor: split.lifestyleMinor, plannedMinor: lifestylePlan, warn: lifestylePlan !== null && split.lifestyleMinor > lifestylePlan, fill: fillOf(split.lifestyleMinor, lifestylePlan) },
-    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: debtsSavingsPlan !== null && debtsSavingsUsed > debtsSavingsPlan, fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
+    // A plan of nought or less (caps above the take-home) is a limit of nought: over once anything is put away.
+    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: debtsSavingsPlan !== null && debtsSavingsUsed > Math.max(0, debtsSavingsPlan), fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
   ];
 }
 

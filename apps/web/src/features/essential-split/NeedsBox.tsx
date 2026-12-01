@@ -29,7 +29,8 @@ function Rows({
                 {row.plannedMinor !== null && (
                   <>
                     {' of '}
-                    <Money minor={row.plannedMinor} currency={currency} />
+                    {/* A plan below nought (caps above the take-home) with a real minus, never a hyphen. */}
+                    <span className="tabular whitespace-nowrap">{signedMoney(row.plannedMinor, (minor) => formatMinor(minor, currency))}</span>
                   </>
                 )}
               </span>
@@ -91,7 +92,7 @@ export function NeedsBox({ sheet, month }: { sheet: BudgetSheetResult; month: st
   const open = () => void navigate({ to: '/transactions', search: { month, page: 'split', from: 'budget' } });
   return (
     <InsetGroup header={SPLIT_TITLE}>
-      <Rows rows={rows} currency={split.data.currency} apart={apartRow(split.data.events)} notSpent={notSpent} label={`Where the take-home went, ${monthName(month)}`} onOpen={open} />
+      <Rows rows={rows} currency={split.data.currency} apart={apartRow(split.data.events, split.data.split.apartMinor)} notSpent={notSpent} label={`Where the take-home went, ${monthName(month)}`} onOpen={open} />
     </InsetGroup>
   );
 }
