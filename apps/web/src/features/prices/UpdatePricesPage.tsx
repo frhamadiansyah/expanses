@@ -157,7 +157,7 @@ export function UpdatePricesPage() {
       label={row.title}
       hint={lastLine(row)}
       value={typed[row.key] ?? ''}
-      onChange={(e) => setTyped({ ...typed, [row.key]: groupTypedNumber(e.target.value, typed[row.key] ?? '', 6) })}
+      onChange={(e) => setTyped({ ...typed, [row.key]: groupTypedNumber(e.target.value, typed[row.key] ?? '', 6, row.currency) })}
       inputMode="decimal"
       placeholder={row.latest ? typedForm(row.latest.priceMicro, row.currency) : 'Price'}
     />

@@ -75,10 +75,12 @@ export function fundNavText(priceMicro: number, currency: string): string {
 }
 
 /*
- * One rule for every field a figure is typed into (owner review, 1 Dec 2026). The field shows the app's marks: a dot
- * every three digits, which the field puts in itself, and a comma before the decimals. So a dot typed by hand is
- * ignored — never a decimal point, in any currency — and a comma is the decimal mark. A field that takes no decimals
- * keeps the comma and two digits after it, which never join the whole: "250,00" is 250 when it is read, and
+ * One rule for every field a figure is typed into (owner review and ruling, 1 Dec 2026). The field shows the app's
+ * marks: a dot every three digits, which the field puts in itself, and a comma before the decimals. A comma typed is
+ * always the decimal mark. A dot typed is the decimal point only in a currency that has cents (a dollar, a euro: an
+ * English keypad offers only a dot, owner 28 Nov); in a whole-unit currency (the rupiah, the yen) and in a rate it is
+ * ignored, so "250.000" typed by habit stays two hundred and fifty thousand. A second decimal mark is ignored.
+ * A field that takes no decimals keeps the comma and two digits after it, which never join the whole: "250,00" is 250 when it is read, and
  * "250,75" is refused there (`parseMajor` / `parseGroupedMajor`: "IDR allows 0 decimal places"), never 25.075.
  *
  * A key typed or keys taken away follow that rule. Anything else — a paste, a whole figure given with no `previous` —
@@ -101,7 +103,20 @@ export function groupTypedAmount(raw: string, currency: string, previous?: strin
     if (previous !== undefined && /\d/.test(raw)) return previous;
   }
   // No cents of its own: the comma and two digits stay, read as the whole units they follow (or refused).
-  return typedFace(raw, exponent === 0 ? 2 : exponent);
+  return typedFace(keyedMarks(raw, previous, own > 0), exponent === 0 ? 2 : exponent);
+}
+
+/**
+ * One key typed as a decimal mark, settled: a comma, or a dot where `dotIsDecimal`, becomes the field's comma; a dot
+ * anywhere else is left for `typedFace` to drop; a second decimal mark, of either kind, is ignored.
+ */
+function keyedMarks(raw: string, previous: string | undefined, dotIsDecimal: boolean): string {
+  if (previous === undefined) return raw;
+  const added = insertedInto(previous, raw);
+  if (!added || (added.text !== '.' && added.text !== ',')) return raw;
+  if (previous.includes(',')) return previous;
+  if (added.text === '.' && !dotIsDecimal) return previous;
+  return `${raw.slice(0, added.at)},${raw.slice(added.at + 1)}`;
 }
 
 /** A figure typed by hand in the field's marks: the dots ignored, digits grouped, a comma and up to `places` decimals. */
@@ -159,13 +174,14 @@ function oneKey(previous: string, next: string): boolean {
  * (`places` 0) keeps a comma typed but takes no digits after it, so nothing joins its whole. A paste is read whole by
  * `parseUnits`, or refused: "1,500.00" pasted as a price leaves the field as it was.
  */
-export function groupTypedNumber(raw: string, previous?: string, places = Number.POSITIVE_INFINITY): string {
+export function groupTypedNumber(raw: string, previous?: string, places = Number.POSITIVE_INFINITY, currency?: string): string {
   if (previous === undefined || !oneKey(previous, raw)) {
     const read = pastedNumber(raw, places);
     if (read !== null) return read;
     if (previous !== undefined && /\d/.test(raw)) return previous;
   }
-  return typedFace(raw, places);
+  // A price's dot is its decimal point only in a currency with cents; a count has none.
+  return typedFace(keyedMarks(raw, previous, currency !== undefined && currencyInfo(currency).exponent > 0), places);
 }
 
 /** A pasted price or count read by `parseUnits`, in the field's marks: decimals as many as it has, up to `places`. */
@@ -218,11 +234,15 @@ const RATE_DECIMALS = 8;
  * `plainRate` writes it ("16250.5") and shows it with `shownRate`: every reader of the rate is left as it was.
  */
 export function groupTypedRate(raw: string, previous?: string): string {
-  const mark = rateMarkAt(raw, previous);
-  const whole = (mark >= 0 ? raw.slice(0, mark) : raw).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  // A key typed: the dots are the field's own, a typed dot is ignored (a rate's quote is the rupiah, ruling 1 Dec
+  // 2026), and the decimals go after a comma. Text pasted or given whole is read as before.
+  const keyed = previous !== undefined && oneKey(previous, raw);
+  const text = keyed ? keyedMarks(raw, previous, false) : raw;
+  const mark = keyed ? text.indexOf(',') : rateMarkAt(text, previous);
+  const whole = (mark >= 0 ? text.slice(0, mark) : text).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   if (mark < 0) return grouped;
-  return `${grouped || '0'},${raw.slice(mark + 1).replace(/\D/g, '').slice(0, RATE_DECIMALS)}`;
+  return `${grouped || '0'},${text.slice(mark + 1).replace(/\D/g, '').slice(0, RATE_DECIMALS)}`;
 }
 
 /**

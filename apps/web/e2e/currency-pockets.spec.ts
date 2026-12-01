@@ -18,8 +18,8 @@ const VALAS = {
   // Shown everywhere with its bank in front; stored, and typed in Settings, as "Valas Plus".
   shown: 'Bank One Valas Plus',
   pockets: [
-    { currency: 'USD', balance: '2400,00', rate: '16250' },
-    { currency: 'SGD', balance: '1150,00' }, // blank: resolved from the (mocked) daily rate
+    { currency: 'USD', balance: '2400.00', rate: '16250' },
+    { currency: 'SGD', balance: '1150.00' }, // blank: resolved from the (mocked) daily rate
     { currency: 'IDR', balance: '5400000' },
   ],
 };
@@ -276,7 +276,7 @@ test('a blank rate that cannot be resolved stops the save, names the currency, a
   await page.getByLabel('Name', { exact: true }).pressSequentially('Nowhere Valas');
   await page.getByLabel('Multi-currency', { exact: true }).check();
   await setCurrency(currencyRow(page, 'Pocket 2'), 'SGD');
-  await page.getByLabel('Opening SGD').pressSequentially('10,00');
+  await page.getByLabel('Opening SGD').pressSequentially('10.00');
   await page.getByRole('button', { name: 'Add account' }).click();
   await expect(page.getByRole('alert')).toContainText('No SGD→IDR rate available. Enter it manually.');
   await page.goto('/wallet');
@@ -337,7 +337,7 @@ test('USD → IDR between pockets reads each side at its own exponent, keystroke
   await walletCard(page, 'Bank One Valas Plus').click();
   await page.getByRole('link', { name: 'Move', exact: true }).click();
   await pickPocket(page, 'To', 'IDR');
-  await page.getByLabel('Leaves USD').pressSequentially('100,50');
+  await page.getByLabel('Leaves USD').pressSequentially('100.50');
   await page.getByLabel('Arrives IDR').pressSequentially('1.630.000');
   await expect(page.getByLabel('Arrives IDR')).toHaveValue('1.630.000');
   await page.getByRole('button', { name: 'Move', exact: true }).click();

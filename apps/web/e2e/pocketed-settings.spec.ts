@@ -11,8 +11,8 @@ const VALAS = {
   bank: 'Bank One',
   shown: 'Bank One Valas Plus',
   pockets: [
-    { currency: 'USD', balance: '2400,00', rate: '16250' },
-    { currency: 'SGD', balance: '1150,00' },
+    { currency: 'USD', balance: '2400.00', rate: '16250' },
+    { currency: 'SGD', balance: '1150.00' },
   ],
 };
 

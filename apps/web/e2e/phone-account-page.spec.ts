@@ -19,7 +19,7 @@ test('by thumb: an account page adds from itself, and a pocket goes back to its 
   await page.goBack();
   await expect(page).toHaveURL(/\/accounts\/[^/]+$/);
 
-  await openWithPockets(page, { name: 'Valas Plus', pockets: [{ currency: 'USD', balance: '2400,00', rate: '16250' }, { currency: 'SGD', balance: '1150,00' }] });
+  await openWithPockets(page, { name: 'Valas Plus', pockets: [{ currency: 'USD', balance: '2400.00', rate: '16250' }, { currency: 'SGD', balance: '1150.00' }] });
   await walletCard(page, 'Valas Plus').tap();
   await page.getByTestId('pocket-SGD').tap();
   await expect(page.getByRole('heading', { name: 'Valas Plus · SGD' })).toBeVisible();
@@ -72,7 +72,7 @@ test('by thumb: cash is counted and withdrawn into, a wallet topped up, and a cu
 
 test('by thumb: a bank with pockets has Spend, Receive, Move and Adjust; Adjust asks which pocket and Spend opens Add with the tabs', async ({ page }) => {
   await mockRates(page, { SGD: 12_680 });
-  await openWithPockets(page, { name: 'Valas Plus', pockets: [{ currency: 'USD', balance: '2400,00', rate: '16250' }, { currency: 'SGD', balance: '1150,00' }] });
+  await openWithPockets(page, { name: 'Valas Plus', pockets: [{ currency: 'USD', balance: '2400.00', rate: '16250' }, { currency: 'SGD', balance: '1150.00' }] });
   await walletCard(page, 'Valas Plus').tap();
   await expect(page.getByRole('group', { name: 'Actions' }).locator('button, a')).toHaveText(['Spend', 'Receive', 'Move', 'Adjust']);
   await page.getByRole('button', { name: 'Adjust', exact: true }).tap();

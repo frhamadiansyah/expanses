@@ -74,7 +74,7 @@ test('a current account takes a second currency and becomes one with pockets, ke
 
 test('Spend and Receive on a bank with pockets open the Add screen with the pocket in the workspace’s own currency', async ({ page }) => {
   await mockRates(page, { USD: 16_250 });
-  await openWithPockets(page, { name: 'Valas Plus', pockets: [{ currency: 'USD', balance: '300,00', rate: '16250' }, { currency: 'IDR', balance: '5000000' }] });
+  await openWithPockets(page, { name: 'Valas Plus', pockets: [{ currency: 'USD', balance: '300.00', rate: '16250' }, { currency: 'IDR', balance: '5000000' }] });
   await openMoney(page, 'Valas Plus');
   await page.getByRole('button', { name: 'Spend', exact: true }).click();
   // The Add screen itself, as ＋ opens it, with the account filled in: its tabs are there, Expense on.
@@ -366,7 +366,7 @@ test('cash and a current account draw the balance as one card with the month beh
 
 test('an account with pockets lists them, and a pocket opens its own page with the parent as the way back', async ({ page }) => {
   await mockRates(page, { SGD: 12_680 });
-  await openWithPockets(page, { name: 'Valas Plus', bank: 'Bank One', shown: 'Bank One Valas Plus', pockets: [{ currency: 'USD', balance: '2400,00', rate: '16250' }, { currency: 'SGD', balance: '1150,00' }] });
+  await openWithPockets(page, { name: 'Valas Plus', bank: 'Bank One', shown: 'Bank One Valas Plus', pockets: [{ currency: 'USD', balance: '2400.00', rate: '16250' }, { currency: 'SGD', balance: '1150.00' }] });
   await openMoney(page, 'Bank One Valas Plus');
   await showBalance(page);
   await expect(page.getByText('Balance, all pockets')).toBeVisible();

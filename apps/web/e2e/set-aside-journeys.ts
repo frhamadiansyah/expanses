@@ -200,7 +200,7 @@ export const JOURNEYS: Journey[] = [
       await addMoneyAccount(page, 'Wise USD', 'bank', '10', 'USD', '16000');
       const form = await openTransfer(page, 'Jenius', 'Wise USD (USD)');
       await typeAmount(page, form, '20000000');
-      await typeSecondFigure(page, form, /^Received amount/, '1234,65');
+      await typeSecondFigure(page, form, /^Received amount/, '1234.65');
       await expect(form.getByText(/15\.000\.000 more than is free/)).toBeVisible();
       await form.getByRole('button', { name: 'Take from Emergency fund' }).click();
       await form.getByRole('button', { name: 'Move the promise to Wise USD' }).click();
@@ -352,11 +352,11 @@ export const JOURNEYS: Journey[] = [
     run: async (page) => {
       await addMoneyAccount(page, 'Wise USD', 'bank', '500,03', 'USD', '16000');
       await addGoal(page, 'Education', '10000000');
-      await setAside(page, 'Education', 'Wise USD (USD)', '100,03');
+      await setAside(page, 'Education', 'Wise USD (USD)', '100.03');
       // US$400,00 free. The keypad has no decimal key, so the phone goes over by a dollar and the desktop by a cent.
       const phone = isPhone(page);
       const form = await openExpense(page, 'Wise USD');
-      await typeAmount(page, form, phone ? '401' : '400,01');
+      await typeAmount(page, form, phone ? '401' : '400.01');
       await expect(form.getByText(phone ? /US\$.?1,00 more than is free/ : /US\$.?0,01 more than is free/)).toBeVisible();
       await form.getByRole('button', { name: 'Take from Education' }).click();
       await form.getByRole('button', { name: 'No — borrowing from it' }).click();

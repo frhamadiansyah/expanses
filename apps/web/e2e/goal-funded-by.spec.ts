@@ -17,7 +17,7 @@ test('a multicurrency account is one Funded-by row that opens to its currencies'
   await openWithPockets(page, {
     name: 'Kas Valas',
     pockets: [
-      { currency: 'USD', balance: '900,00', rate: '15900' },
+      { currency: 'USD', balance: '900.00', rate: '15900' },
       { currency: 'IDR', balance: '6000000' },
     ],
   });
@@ -25,7 +25,7 @@ test('a multicurrency account is one Funded-by row that opens to its currencies'
   await addGoal(page, 'Hajj 2031', '150000000');
 
   // One currency alone stays its own row, under its own name.
-  await setAside(page, 'Hajj 2031', 'Kas Valas · USD (USD)', '500,00');
+  await setAside(page, 'Hajj 2031', 'Kas Valas · USD (USD)', '500.00');
   let hajj = await goalCard(page, 'Hajj 2031');
   await expect(hajj.getByTestId('goal-link').filter({ hasText: 'Kas Valas · USD' })).toBeVisible();
   await expect(hajj.getByTestId('goal-link-account')).toHaveCount(0);

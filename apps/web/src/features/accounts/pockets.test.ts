@@ -264,9 +264,10 @@ describe('a Move figure, grouped as it is typed', () => {
   it('keeps the draft in the plain form the save reads, key by key', () => {
     expect(keyed('1000', 'USD')).toEqual({ draft: '1000', face: '1.000' });
     expect(keyed('20700000', 'IDR')).toEqual({ draft: '20700000', face: '20.700.000' });
-    // A dot typed by hand is ignored: the field puts its own thousands dots in, and a comma is the decimal mark.
-    expect(keyed('100.50', 'USD')).toEqual({ draft: '10050', face: '10.050' });
-    expect(keyed('1.500', 'USD')).toEqual({ draft: '1500', face: '1.500' });
+    // A dot typed is the decimal point in a currency with cents, and the field's own in one without (ruling, 1 Dec 2026).
+    expect(keyed('100.50', 'USD')).toEqual({ draft: '100.50', face: '100,50' });
+    expect(keyed('1.500', 'USD')).toEqual({ draft: '1.50', face: '1,50' });
+    expect(keyed('250.000', 'IDR')).toEqual({ draft: '250000', face: '250.000' });
     expect(keyed('100,50', 'USD')).toEqual({ draft: '100.50', face: '100,50' });
     expect(keyed('1.630.000', 'IDR')).toEqual({ draft: '1630000', face: '1.630.000' });
     expect(keyed('1,234', 'USD')).toEqual({ draft: '1.23', face: '1,23' });

@@ -90,7 +90,7 @@ export function PriceSheet({
           label={unitKind ? PRICE_WORDS[unitKind] : 'Price a unit'}
           value={typed}
           // Grouped as typed, with up to the six decimals a price is read to.
-          onChange={(e) => setTyped(groupTypedNumber(e.target.value, typed, 6))}
+          onChange={(e) => setTyped(groupTypedNumber(e.target.value, typed, 6, currency))}
           onKeyDown={(e) => e.key === 'Enter' && void save()}
           inputMode="decimal"
           placeholder="Amount"

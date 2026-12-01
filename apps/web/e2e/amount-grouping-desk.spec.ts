@@ -97,7 +97,27 @@ test('Add expense in rupiah: "250,00" is 250 — its noughts never join the whol
   await expect(row).not.toContainText('25.000');
 });
 
-test('Add expense in dollars: a dot typed by hand is the field’s thousands dot, so "1.500" is fifteen hundred dollars', async ({ page }) => {
+test('Add expense in rupiah: "250.000" typed by habit is two hundred and fifty thousand — the dots are the field’s', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Sejuk', balance: '90000000' });
+  await page.goto('/transactions');
+  await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
+  const form = addForm(page);
+  const amount = form.getByLabel('Amount', { exact: true });
+  await amount.click();
+  await amount.pressSequentially('250.000', { delay: 20 });
+  await expect(amount).toHaveValue('250.000');
+  await form.getByRole('button', { name: /^Payment method/ }).click();
+  await choosePayment(page, 'Bank Sejuk');
+  await expect(amount).toHaveValue('250.000');
+  await form.getByRole('button', { name: /^Category/ }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
+  await form.getByLabel('Remarks').fill('Belanja mingguan');
+  await saveButton(form).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId('transaction-row').filter({ hasText: 'Belanja mingguan' })).toContainText('250.000');
+});
+
+test('Add expense in dollars: a dot typed is the decimal point, so "1.5" is US$1,50 — and "1.500" is 1,50 too', async ({ page }) => {
   await page.route('https://api.frankfurter.dev/**', (route) => void route.abort());
   await openAccount(page, { subtype: 'bank', name: 'Dollar Sejuk', currency: 'USD', balance: '5000', rate: '16250' });
   await page.goto('/transactions');
@@ -108,14 +128,19 @@ test('Add expense in dollars: a dot typed by hand is the field’s thousands dot
   const amount = form.getByLabel('Amount', { exact: true });
   await amount.click();
   await amount.pressSequentially('1.500', { delay: 20 });
-  await expect(amount).toHaveValue('1.500');
+  // The second decimal place is the last a dollar takes.
+  await expect(amount).toHaveValue('1,50');
+  await amount.selectText();
+  await amount.press('Backspace');
+  await amount.pressSequentially('1.5', { delay: 20 });
+  await expect(amount).toHaveValue('1,5');
   await form.getByLabel('Remarks').click();
-  // Left: still fifteen hundred, written with the dollar's cents.
-  await expect(amount).toHaveValue('1.500,00');
+  // Left: written with the dollar's cents.
+  await expect(amount).toHaveValue('1,50');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
-  await form.getByLabel('Remarks').fill('Sepeda');
+  await form.getByLabel('Remarks').fill('Permen karet');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
-  await expect(page.getByTestId('transaction-row').filter({ hasText: 'Sepeda' })).toContainText('1.500,00');
+  await expect(page.getByTestId('transaction-row').filter({ hasText: 'Permen karet' })).toContainText('1,50');
 });

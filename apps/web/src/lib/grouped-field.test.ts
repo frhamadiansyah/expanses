@@ -42,9 +42,9 @@ describe('a plain figure behind a grouped field', () => {
     const usd = typeInto('1234,56', (typed, face) => typedAmount(typed, face, 'USD'));
     expect(usd).toEqual({ plain: '1234.56', face: '1.234,56' });
     expect(parseMajor(usd.plain, 'USD')).toBe(123_456);
-    // A dot typed by hand is the field's own thousands mark, never a decimal point: US$1.500 is fifteen hundred.
-    const thousand = typeInto('1.500', (typed, face) => typedAmount(typed, face, 'USD'));
-    expect(thousand).toEqual({ plain: '1500', face: '1.500' });
+    // A dot typed is the decimal point in dollars (ruling, 1 Dec 2026): "1.500" is 1,50; in rupiah it is the field's own.
+    expect(typeInto('1.500', (typed, face) => typedAmount(typed, face, 'USD'))).toEqual({ plain: '1.50', face: '1,50' });
+    expect(typeInto('250.000', (typed, face) => typedAmount(typed, face, 'IDR'))).toEqual({ plain: '250000', face: '250.000' });
     // A rupiah's "250,00" is 250 and never 25.000; "250,75" is refused by the reader, never 25.075.
     const rupiah = typeInto('250,00', (typed, face) => typedAmount(typed, face, 'IDR'));
     expect(rupiah).toEqual({ plain: '250.00', face: '250,00' });
@@ -80,7 +80,7 @@ describe('a plain figure behind a grouped field', () => {
   });
 
   it('groups a rate and keeps it plain for parseRate', () => {
-    const rate = typeRate('16250.5');
+    const rate = typeRate('16250,5');
     expect(rate).toEqual({ plain: '16250.5', face: '16.250,5' });
     expect(parseRate(rate.plain)).toBe(16250.5);
     const whole = typeRate('16250');

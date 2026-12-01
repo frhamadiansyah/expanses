@@ -43,7 +43,8 @@ describe('a rate typed into a grouped field, as each reader reads it', () => {
   it('parseRate (Move, a deposit proposal, Rate that day on a listed trade): 16250', () => {
     expect(parseRate(typed.plain)).toBe(16250);
     expect(parseRate(typeRate('16250,5').plain)).toBe(16250.5);
-    expect(parseRate(typeRate('16250.5').plain)).toBe(16250.5);
+    // A dot typed is ignored in a rate (its quote is the rupiah): "16.250" is 16250, and decimals go after a comma.
+    expect(parseRate(typeRate('16.250').plain)).toBe(16250);
   });
 
   it('openingRateFor (Add pocket, an account, a debt, a card, an asset, a sell, a trade’s day rates): 16250, stored so', async () => {
@@ -71,9 +72,11 @@ describe('a rate typed into a grouped field, as each reader reads it', () => {
     expect(kmkRateOf(typeRate('15416,25').plain)).toBe(15416.25);
   });
 
-  it('a lone "16.500" typed key by key is still 16,5, as parseRate has always read it (P2-I1)', () => {
-    const lone = typeRate('16.500');
-    expect(lone.face).toBe('16,500');
-    expect(parseRate(lone.plain)).toBe(16.5);
+  it('"16.500" typed key by key is 16500, the dot being the field’s; parseRate still reads a lone "16.500" as 16,5 (P2-I1)', () => {
+    const typedOnce = typeRate('16.500');
+    expect(typedOnce).toEqual({ plain: '16500', face: '16.500' });
+    expect(parseRate(typedOnce.plain)).toBe(16500);
+    // Stored or pasted text keeps its old reading.
+    expect(parseRate('16.500')).toBe(16.5);
   });
 });
