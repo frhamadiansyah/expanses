@@ -44,11 +44,15 @@ async function settled(target: Locator) {
 }
 
 /**
- * Pointer down on `from`, held (a hold starts reorder mode; a grip lifts at once), moved in steps up to `toY`, and,
- * unless `keepDown`, released. Returns once the pointer is where it was sent.
+ * Pointer down on `from`, held (a hold starts reorder mode; a grip lifts at once), moved in steps up to `toY`, and
+ * released (after `beforeUp`).
  */
-async function drag(page: Page, from: Locator, toY: number, opts: { hold: boolean; keepDown?: boolean; beforeUp?: () => Promise<void> }) {
+async function drag(page: Page, from: Locator, to: Locator | number, opts: { hold: boolean; beforeUp?: () => Promise<void> }) {
+  // A wiggling row is never still, so Playwright's own scroll would wait for it forever.
+  await from.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const start = await settled(from);
+  // Above a row: its top, measured once the list stands where the drag starts.
+  const toY = typeof to === 'number' ? to : (await settled(to)).y + 4;
   const x = start.x + start.width / 2;
   const y = start.y + start.height / 2;
   await page.mouse.move(x, y);
@@ -57,6 +61,13 @@ async function drag(page: Page, from: Locator, toY: number, opts: { hold: boolea
   for (let step = 1; step <= 14; step += 1) await page.mouse.move(x, y + ((toY - y) * step) / 14);
   await opts.beforeUp?.();
   await page.mouse.up();
+}
+
+/** The install and backup banners off the top, so the shots show the list. They come in a moment after the page. */
+async function dismissBanners(page: Page) {
+  const dismiss = page.getByRole('button', { name: 'Dismiss' });
+  await dismiss.first().waitFor({ timeout: 3_000 }).catch(() => undefined);
+  for (let i = 0; i < 4 && (await dismiss.count()) > 0; i += 1) await dismiss.first().click();
 }
 
 const done = (page: Page) => page.getByRole('button', { name: 'Done', exact: true });
@@ -78,19 +89,16 @@ test('by thumb: hold to wiggle, drag a group and a sub-category, switch to Incom
   await expect(sources.nth(0)).toHaveAttribute('aria-label', /^Salary & wages:/);
 
   await page.goto('/categories');
-  // The install and backup banners off the top, so the shots show the list.
-  const dismiss = page.getByRole('button', { name: 'Dismiss' });
-  for (let i = 0; i < 4 && (await dismiss.count()) > 0; i += 1) await dismiss.first().click();
   await expect(add(page)).toBeVisible();
   await expect(done(page)).toHaveCount(0);
   await expect(line(page, 'Food & beverage')).toBeVisible();
+  await dismissBanners(page);
   const before = await groupNames(page);
   expect(before.indexOf('Household')).toBeLessThan(before.indexOf('Food & beverage'));
   await shot(page, '1-normal');
 
   // Hold Food & beverage: the list wiggles, the corner is one ✓, and the held group follows the finger above Household.
-  const household = await settled(group(page, 'Household').first());
-  await drag(page, line(page, 'Food & beverage').first(), household.y + 4, {
+  await drag(page, line(page, 'Food & beverage').first(), group(page, 'Household').first(), {
     hold: true,
     beforeUp: async () => {
       await expect(done(page)).toBeVisible();
@@ -113,8 +121,7 @@ test('by thumb: hold to wiggle, drag a group and a sub-category, switch to Incom
   await expect(page).toHaveURL(/\/categories$/);
 
   // A sub-category by its grip, inside its own group: Cafe & dessert above Takeaways.
-  const takeaways = await settled(line(page, 'Takeaways').first());
-  await drag(page, line(page, 'Cafe & dessert').first().getByTestId('reorder-handle'), takeaways.y + 4, { hold: false });
+  await drag(page, line(page, 'Cafe & dessert').first().getByTestId('reorder-handle'), line(page, 'Takeaways').first(), { hold: false });
   await expect.poll(() => childNames(page, 'Food & beverage')).toEqual(['Cafe & dessert', ...kids.filter((name) => name !== 'Cafe & dessert')]);
 
   // Income still switches while wiggling; Business earnings by its grip to the top.
@@ -123,8 +130,14 @@ test('by thumb: hold to wiggle, drag a group and a sub-category, switch to Incom
   await expect(done(page)).toBeVisible();
   const incomeBefore = await groupNames(page);
   expect(incomeBefore[0]).toBe('Salary & wages');
-  const first = await settled(tree(page).getByTestId('category-group').first());
-  await drag(page, line(page, 'Business earnings').first().getByTestId('reorder-handle'), first.y + 4, { hold: false });
+  // Ninth in the list, below the fold: held near the top edge, the list scrolls up under it until it is first.
+  await drag(page, line(page, 'Business earnings').first().getByTestId('reorder-handle'), 30, {
+    hold: false,
+    beforeUp: async () => {
+      await expect.poll(() => page.evaluate(() => (document.scrollingElement?.scrollTop ?? 0) + Math.max(...[...document.querySelectorAll('*')].map((el) => (el as HTMLElement).scrollTop)))).toBe(0);
+      await page.waitForTimeout(200);
+    },
+  });
   await expect.poll(() => groupNames(page)).toEqual(['Business earnings', ...incomeBefore.filter((name) => name !== 'Business earnings')]);
 
   // ✓: the wiggle stops, ＋ and search come back, the order stays.
@@ -163,6 +176,7 @@ test('by thumb: hold to wiggle, drag a group and a sub-category, switch to Incom
   await expect(sources).toHaveCount(2);
   await expect(sources.nth(0)).toHaveAttribute('aria-label', /^Business earnings:/);
   await expect(sources.nth(1)).toHaveAttribute('aria-label', /^Salary & wages:/);
+  await dismissBanners(page);
   await flow.scrollIntoViewIfNeeded();
   await shot(page, '4-overview');
 });
