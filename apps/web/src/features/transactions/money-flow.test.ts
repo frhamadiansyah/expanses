@@ -116,6 +116,21 @@ describe('overviewFlow', () => {
     expectFullColumns(flow);
   });
 
+  it('stands the sources in the category list order (rank), each type together, whatever their size (B4)', () => {
+    // Business earnings moved to the top of Settings › Categories: it leads Earned, ahead of a bigger salary.
+    const sources = [
+      { key: 'salary', name: 'Salary & wages', amountMinor: 20_000_000, rank: 1, systemKey: 'income.salary' },
+      { key: 'business', name: 'Business earnings', amountMinor: 4_000_000, rank: 0, systemKey: 'income.side_business' },
+      { key: 'dividends', name: 'Investment income', amountMinor: 900_000, rank: 2, systemKey: 'income.investment' },
+      { key: 'freelance', name: 'Freelance & consulting', amountMinor: 6_000_000, rank: 5, systemKey: 'income.freelance' },
+    ];
+    const flow = overviewFlow(sources, month, null, { topCategories: 5 });
+    // Earned in list order (Business earnings, Salary, Freelance), then Passive: the types stay grouped first.
+    expect(flow.columns[0].map((each) => each.name)).toEqual(['Business earnings', 'Salary & wages', 'Freelance & consulting', 'Investment income']);
+    expect(flow.links[0]).toEqual({ source: sourceKey('business'), target: typeKey('earned'), amountMinor: 4_000_000 });
+    expectFullColumns(flow);
+  });
+
   it('ends what was not spent at the foot of the right-hand column, past the parts, fed from the types (B3)', () => {
     const flow = overviewFlow(pay, month, null, { topCategories: 5 });
     expect(flow.columns[3].at(-1)).toMatchObject({ key: NOT_SPENT_KEY, kind: 'notSpent' });

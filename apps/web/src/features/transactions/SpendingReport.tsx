@@ -30,10 +30,7 @@ import { type FlowSpendingInput, isEmptyFlow, overviewFlow } from './money-flow'
 import { OverviewFlowPage } from './MoneyFlow';
 import { buildBusinessFlow } from './business-flow';
 import { BusinessFlowPage } from './BusinessFlow';
-
-/** The money flow's sources in the owner's order (26 Nov 2026): salary, freelance, affiliate, side business; then the rest by size. */
-// Salary & wages, Business earnings, Freelance & consulting, Profit payout, then Affiliate commission (owner, 1 Dec 2026).
-const SOURCE_RANK: Record<string, number> = { 'income.salary': 0, 'income.side_business': 1, 'income.freelance': 2, 'income.profit_payout': 3, 'income.affiliate': 4 };
+import { categoryRank } from '../budget/budget-tree';
 
 /** How many spending categories stand on their own in the Overview's flow before the rest fold into Others. */
 const FLOW_TOP_ON_PHONE = 5;
@@ -457,6 +454,7 @@ export function SpendingReport({
    */
   const needs = useResolvedNeeds(personalOverview).data;
   const incomeTrees = personalOverview ? treesOf('income', incomeTotals.data?.rows ?? []) : null;
+  const listRank = categoryRank(accounts);
   const partOf = (id: string): SplitKey => {
     const need = needs?.[id];
     return need === 'lifestyle' ? 'lifestyle' : need === 'debts_savings' ? 'debtsSavings' : 'essential';
@@ -470,9 +468,10 @@ export function SpendingReport({
     personalOverview && totals.data && incomeTrees && incomeTotals.data && needs && split.data && putAway.data
       ? overviewFlow(
           [
+            // The sources stand in the category list's order (Settings › Categories, owner's B4, 1 Dec 2026), each in its type.
             ...incomeTrees.tree.map((node) => {
               const systemKey = accounts.find((a) => a.id === node.id)?.systemKey ?? null;
-              return { key: node.id, name: node.name, amountMinor: node.totalMinor, rank: SOURCE_RANK[systemKey ?? ''], systemKey };
+              return { key: node.id, name: node.name, amountMinor: node.totalMinor, rank: listRank.get(node.id), systemKey };
             }),
             ...incomeTrees.setGroups.map((group) => ({ key: `set:${group.set.id}`, name: group.set.name, amountMinor: group.tree.reduce((sum, node) => sum + node.totalMinor, 0), categoryId: null })),
           ],

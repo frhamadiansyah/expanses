@@ -15,7 +15,7 @@ export function categoryRank(accounts: readonly { id: string }[]): ReadonlyMap<s
 }
 
 /** Siblings in the category list's order; one the list does not hold goes after, A–Z. */
-function bySpot(rank: ReadonlyMap<string, number>) {
+export function bySpot(rank: ReadonlyMap<string, number>) {
   return (a: BudgetLine, b: BudgetLine) => {
     const ra = rank.get(a.id) ?? Number.POSITIVE_INFINITY;
     const rb = rank.get(b.id) ?? Number.POSITIVE_INFINITY;

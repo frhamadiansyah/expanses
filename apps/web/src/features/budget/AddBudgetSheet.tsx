@@ -9,6 +9,7 @@ import { useCategoryMarks } from './budget-rows';
 import type { SpendHistory } from './budget-view';
 import { BudgetTreeRow, type TreeRowText } from './BudgetTree';
 import { type AddRow, addBudgetGroups } from './plan-view';
+import { categoryRank } from './budget-tree';
 
 /**
  * A row's right end, style "i" (owner, 26 Nov 2026): the budget in ink, last month lighter after its mark, or a dash.
@@ -64,7 +65,7 @@ export function AddBudgetSheet({
   const phone = usePhone();
   const [finding, setFinding] = useState(false);
   const markOf = useCategoryMarks(accounts);
-  const groups = addBudgetGroups(lines, budgets, history, currency, search);
+  const groups = addBudgetGroups(lines, budgets, history, currency, search, categoryRank(accounts));
   return (
     <Sheet
       grouped

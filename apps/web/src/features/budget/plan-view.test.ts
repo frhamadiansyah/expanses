@@ -297,6 +297,16 @@ describe('the ＋ Add a budget tree', () => {
     ]);
   });
 
+  it('with the category list order (Settings › Categories), roots and children follow it instead of A–Z', () => {
+    const rank = new Map(['Food', 'Cafe', 'Household', 'Supplies', 'Soap', 'Groceries', 'Home repair', 'Education'].map((id, index) => [id, index]));
+    const groups = addBudgetGroups(lines, budgets, history, 'IDR', '', rank);
+    expect(groups.map((group) => [group.root.name, group.children.map((child) => child.name)])).toEqual([
+      ['Food', ['Cafe']],
+      ['Household', ['Supplies', 'Soap', 'Groceries', 'Home repair']],
+      ['Education', []],
+    ]);
+  });
+
   it('a budgeted row shows its budget, an unbudgeted one last month, and neither a dash', () => {
     const groups = addBudgetGroups(lines, budgets, history, 'IDR');
     const value = (name: string) => groups.flatMap((group) => [group.root, ...group.children]).find((row) => row.name === name)!.value;
