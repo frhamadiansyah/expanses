@@ -5,13 +5,17 @@ import type { CategoryNeed } from './needs';
  * Essential · Lifestyle · Debts & savings: where a period's income went.
  *
  * Income and spending are the figures Cashflow already shows for the period; each spending category counts under its
- * resolved mark (unmarked is essential, as on the budget sheet and the emergency fund). Debts & savings is what is
- * left of the income once Essential and Lifestyle are taken off, so the three always add back to the income — and it
- * can go below nought, when more went out than came in. Spending in a category marked Debts & savings (donations, loan
- * interest) is neither Essential nor Lifestyle: it stays inside that remainder.
+ * resolved mark (unmarked is essential, as on the budget sheet and the emergency fund).
  *
- * Cashflow's Income page, the Budget box and the Financial health card all read this one function, through one reader
- * (db `essentialSplitIn`): events kept out taken off the income first, a sinking fund's month counted as its mark.
+ * Debts & savings is money actually put away or paid on debts in the period (owner, 1 Dec 2026, D1 "Saved so far") —
+ * what Cashflow › Overview's money flow draws under it: spending in categories marked Debts & savings (a loan's
+ * instalment, a donation) and what was put away (`putAwayMinor`: moved into savings accounts and time deposits,
+ * reserved for goals and sinking funds, investments bought less sold). Not spent yet is what is left: the income less
+ * Essential, Lifestyle and Debts & savings, so the four always add back to the income.
+ *
+ * Cashflow's Income page 2, the Budget box and the Financial health card all read this one function, through one reader
+ * (db `essentialSplitIn`): events kept out taken off the income first, a sinking fund's month counted as its mark, and
+ * what was put away read as the money flow reads it. The money flow itself rounds its shares with it too.
  */
 
 /** The share of income each part is held against, in whole percent. The three add up to 100. */
@@ -53,6 +57,11 @@ export interface EssentialSplitInput {
    * share what is left.
    */
   apartMinor?: number;
+  /**
+   * What was put away in the period rather than spent: Savings (into savings accounts and time deposits, reserved for
+   * goals and sinking funds) and Investments (bought less sold), as the money flow reads them. Counted in Debts & savings.
+   */
+  putAwayMinor?: number;
 }
 
 export interface EssentialSplitParts {
@@ -61,26 +70,42 @@ export interface EssentialSplitParts {
   debtsSavings: number;
 }
 
+/** The three parts and what is not spent yet: the four shares of the income. */
+export interface EssentialSplitShares extends EssentialSplitParts {
+  notSpent: number;
+}
+
 export interface EssentialSplit {
   incomeMinor: number;
   /** What was taken off the income before the three parts (`apartMinor`), 0 when nothing was. */
   apartMinor: number;
-  /** What the three parts share: the income less `apartMinor`. The percents and the bar are of this. */
+  /** What the parts share: the income less `apartMinor`. The percents and the bar are of this. */
   baseMinor: number;
   /** Every category's spending, Debts & savings marked ones included. */
   spendingMinor: number;
   /** The part of the spending in categories marked Debts & savings: inside `debtsSavingsMinor`, never beside it. */
   debtsSavingsSpentMinor: number;
+  /** What was put away (`putAwayMinor`, never below nought): inside `debtsSavingsMinor`, never beside it. */
+  putAwayMinor: number;
   essentialMinor: number;
   lifestyleMinor: number;
-  /** The base less both kinds of spending. Below nought when more was spent than earned. */
+  /** Put away or paid on debts: the spending marked Debts & savings (above nought) and what was put away. */
   debtsSavingsMinor: number;
+  /**
+   * The base less Essential, Lifestyle and Debts & savings. Below nought when more went out than came in, or when money
+   * of earlier periods was put away (the money flow's Rollover).
+   */
+  notSpentMinor: number;
   /** How much more was spent than earned, all spending counted (what was kept apart too), or 0. */
   overspentMinor: number;
-  /** Whole percents of the base, or null with no base to divide by. Debts & savings is 0 when it went below nought. */
-  percents: EssentialSplitParts | null;
-  /** How much of the bar each part takes, 0 to 1, or null with no base. Adds up to 1 whenever anything was spent or kept. */
-  bar: EssentialSplitParts | null;
+  /**
+   * Whole percents of the base, or null with no base to divide by. Debts & savings is at most what Essential and
+   * Lifestyle left of the base (money of earlier periods has no share of this one); Not spent yet is what is left after
+   * it, never below nought. The four add up to 100 whenever Essential and Lifestyle stayed inside the base.
+   */
+  percents: EssentialSplitShares | null;
+  /** How much of the bar each part takes, 0 to 1, or null with no base. Adds up to 1 whenever anything was spent, kept or left. */
+  bar: EssentialSplitShares | null;
 }
 
 /** Whole percents that add up to `total`, each as close to its exact share as the total allows. */
@@ -109,35 +134,44 @@ export function essentialSplit(input: EssentialSplitInput): EssentialSplit {
   const spendingMinor = essentialMinor + lifestyleMinor + debtsSavingsSpentMinor;
   const incomeMinor = input.incomeMinor;
   const apartMinor = Math.max(0, input.apartMinor ?? 0);
+  const putAwayMinor = Math.max(0, input.putAwayMinor ?? 0);
   const baseMinor = incomeMinor - apartMinor;
-  const debtsSavingsMinor = baseMinor - essentialMinor - lifestyleMinor;
+  // Card cashback sits under the Debts & savings mark as spending below nought: money back is not money put away, so the
+  // marked spending counts only above nought, as on the money flow, and the cashback stays in Not spent yet.
+  const debtsSavingsMinor = Math.max(0, debtsSavingsSpentMinor) + putAwayMinor;
+  const notSpentMinor = baseMinor - essentialMinor - lifestyleMinor - debtsSavingsMinor;
   const overspentMinor = Math.max(0, spendingMinor + apartMinor - incomeMinor);
-  const base = { incomeMinor, apartMinor, baseMinor, spendingMinor, debtsSavingsSpentMinor, essentialMinor, lifestyleMinor, debtsSavingsMinor, overspentMinor };
+  const base = { incomeMinor, apartMinor, baseMinor, spendingMinor, debtsSavingsSpentMinor, putAwayMinor, essentialMinor, lifestyleMinor, debtsSavingsMinor, notSpentMinor, overspentMinor };
   if (baseMinor <= 0) return { ...base, percents: null, bar: null };
 
-  const essential = Math.max(0, essentialMinor);
-  const lifestyle = Math.max(0, lifestyleMinor);
-  // Debts & savings on the bar: what was kept — which holds the spending marked so — or, when more went out than came
-  // in, at least that spending, so the bar is the income when something was kept and what went out when not.
-  const kept = Math.max(0, debtsSavingsMinor, debtsSavingsSpentMinor);
-  const whole = essential + lifestyle + kept;
-  const bar = whole > 0 ? { essential: essential / whole, lifestyle: lifestyle / whole, debtsSavings: kept / whole } : { essential: 0, lifestyle: 0, debtsSavings: 0 };
+  // The bar is what went out and what is left: the income when something is left, what went out when not.
+  const parts = [essentialMinor, lifestyleMinor, debtsSavingsMinor, notSpentMinor].map((part) => Math.max(0, part));
+  const whole = parts.reduce((sum, part) => sum + part, 0);
+  const [be, bl, bd, bn] = parts.map((part) => (whole > 0 ? part / whole : 0));
+  const bar = { essential: be!, lifestyle: bl!, debtsSavings: bd!, notSpent: bn! };
 
-  const exact = [essentialMinor, lifestyleMinor, debtsSavingsMinor].map((part) => (part / baseMinor) * 100);
-  const percents =
-    debtsSavingsMinor >= 0 && essentialMinor >= 0 && lifestyleMinor >= 0
-      ? (([e, l, d]) => ({ essential: e!, lifestyle: l!, debtsSavings: d! }))(roundTo(exact, 100))
-      : { essential: Math.round(exact[0]!), lifestyle: Math.round(exact[1]!), debtsSavings: Math.max(0, Math.round(exact[2]!)) };
-  return { ...base, percents, bar };
+  const room = baseMinor - essentialMinor - lifestyleMinor;
+  const kept = debtsSavingsShareMinor(base);
+  const exact = [essentialMinor, lifestyleMinor, kept, Math.max(0, room - kept)].map((part) => (part / baseMinor) * 100);
+  const [e, l, d, n] = essentialMinor >= 0 && lifestyleMinor >= 0 && room >= 0 ? roundTo(exact, 100) : exact.map(Math.round);
+  return { ...base, percents: { essential: e!, lifestyle: l!, debtsSavings: d!, notSpent: n! }, bar };
 }
 
 /**
- * The Financial health card's grade: on track once Debts & savings reaches the guide's share, then the same watch band
- * every other "at least" ratio uses. Nothing to grade without income.
+ * Debts & savings as a share of this period's base: what was put away or paid on debts, at most what Essential and
+ * Lifestyle left of it — money of earlier periods put away now has no share of this one — and never below nought.
+ */
+export function debtsSavingsShareMinor(split: Pick<EssentialSplit, 'baseMinor' | 'essentialMinor' | 'lifestyleMinor' | 'debtsSavingsMinor'>): number {
+  return Math.max(0, Math.min(split.debtsSavingsMinor, split.baseMinor - split.essentialMinor - split.lifestyleMinor));
+}
+
+/**
+ * The Financial health card's grade: on track once what was put away or paid on debts reaches the guide's share of the
+ * take-home, then the same watch band every other "at least" ratio uses. Nothing to grade without income.
  */
 export function gradeSplit(split: EssentialSplit, guide: SpendingGuide): RatioStatus {
   if (split.percents === null) return 'unknown';
-  const kept = (split.debtsSavingsMinor / split.baseMinor) * 100;
+  const kept = (debtsSavingsShareMinor(split) / split.baseMinor) * 100;
   if (kept >= guide.debtsSavings) return 'good';
   return kept >= guide.debtsSavings / WATCH_BAND ? 'watch' : 'act';
 }
@@ -210,6 +244,9 @@ export interface NeedsPlanRow {
  * to; Debts & savings plans the rest of the month's income — the take-home typed on the plan, else what came in so far.
  * Caps on Debts & savings categories are already inside that rest (`capsByNeed`). Before any take-home — none typed and
  * nothing in yet — Debts & savings has no plan (owner, 28 Nov 2026): a rest of nought less the caps is no plan at all.
+ *
+ * Debts & savings used is what was put away or paid on debts so far (`debtsSavingsMinor`, owner 1 Dec 2026, D1); what
+ * is not spent yet is a line of its own under the box (`notSpentYet`).
  */
 export function needsPlan(
   split: EssentialSplit,
@@ -223,15 +260,31 @@ export function needsPlan(
   const essentialPlan = sidePlan(caps.capped?.essential, caps.essentialMinor);
   const lifestylePlan = sidePlan(caps.capped?.lifestyle, caps.lifestyleMinor);
   const debtsSavingsPlan = caps.any && income > 0 ? income - caps.essentialMinor - caps.lifestyleMinor : null;
-  // Before anything has come in this month, what is left for Debts & savings is read from the take-home the plan reads
-  // (typed, or last month's income), not from nought: a month not yet paid is not a month in the red (owner, 26 Nov 2026).
-  const debtsSavingsUsed =
-    split.incomeMinor <= 0 && incomePlanMinor > 0 ? incomePlanMinor - split.apartMinor - split.essentialMinor - split.lifestyleMinor : split.debtsSavingsMinor;
+  const debtsSavingsUsed = split.debtsSavingsMinor;
+  // Flagged when Essential and Lifestyle alone took more than the take-home: nothing of it is left to put away.
+  // Not flagged before any take-home: a month not yet paid is not a month in the red.
+  const room = takeHomeOf(split, incomePlanMinor) - split.apartMinor - split.essentialMinor - split.lifestyleMinor;
   const fillOf = (used: number, plan: number | null) => (plan === null ? 0 : plan > 0 ? Math.max(0, Math.min(1, used / plan)) : used > 0 ? 1 : 0);
   return [
     { key: 'essential', usedMinor: split.essentialMinor, plannedMinor: essentialPlan, warn: essentialPlan !== null && split.essentialMinor > essentialPlan, fill: fillOf(split.essentialMinor, essentialPlan) },
     { key: 'lifestyle', usedMinor: split.lifestyleMinor, plannedMinor: lifestylePlan, warn: lifestylePlan !== null && split.lifestyleMinor > lifestylePlan, fill: fillOf(split.lifestyleMinor, lifestylePlan) },
-    // Not flagged before any take-home either: a month not yet paid is not a month in the red.
-    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: income > 0 && debtsSavingsUsed < 0, fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
+    { key: 'debtsSavings', usedMinor: debtsSavingsUsed, plannedMinor: debtsSavingsPlan, warn: income > 0 && room < 0, fill: fillOf(debtsSavingsUsed, debtsSavingsPlan) },
   ];
+}
+
+/**
+ * The month's income as the Budget box reads it: what came in; before anything has come in, the take-home the plan
+ * reads (typed, or last month's income), not nought — a month not yet paid is not a month in the red (owner, 26 Nov 2026).
+ */
+const takeHomeOf = (split: EssentialSplit, incomePlanMinor: number) => (split.incomeMinor <= 0 && incomePlanMinor > 0 ? incomePlanMinor : split.incomeMinor);
+
+/**
+ * The Budget box's Not spent yet: the month's income (`takeHomeOf`) less events kept apart, Essential, Lifestyle and
+ * Debts & savings — the split's own `notSpentMinor` once anything has come in. Never below nought; null with no
+ * take-home at all.
+ */
+export function notSpentYet(split: EssentialSplit, incomePlanMinor: number): number | null {
+  const income = takeHomeOf(split, incomePlanMinor);
+  if (income <= 0) return null;
+  return Math.max(0, income - split.apartMinor - split.essentialMinor - split.lifestyleMinor - split.debtsSavingsMinor);
 }
