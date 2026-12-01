@@ -9,8 +9,9 @@ import { addGoal, setAside } from './set-aside';
  * Cashflow's chart card opens on Overview: the switch reads Overview · Expense · Income, and Overview's one page is the
  * money flow in four columns — income categories, the salary first, into the kind of income each is (Earned · Passive ·
  * Other, owner 30 Nov 2026), on into Essential · Lifestyle · Debts & savings and into the biggest spending categories,
- * with Not spent the last bar of the right-hand column, fed from the types past the parts, as B3 has it. One scale, each bar
- * level with where it comes from; the right-hand column as high as the parts (no events apart here). Names only on the chart, no legend, no line under it, no column names. The card is
+ * with Not spent the last bar of the right-hand column, fed from the types past the parts, as B3 has it. One scale,
+ * the sources and the right-hand column from the same top line to the same foot line, the types and parts in the middle
+ * between them (owner, 1 Dec 2026). Names only on the chart, no legend, no line under it, no column names. The card is
  * the same height on every tab and page (owner, 26 Nov 2026).
  *
  * Invented month: Rp 20.000.000 pay and Rp 2.000.000 from a side job in; Rp 9.000.000 on groceries (essential),
@@ -108,12 +109,26 @@ test('by thumb: Cashflow opens on Overview, its money flow, one card height on e
   await expect(flow.locator('[data-testid^="flow-band-not-spent|"]')).toHaveCount(0);
   await expect(flow.getByTestId('flow-band-type:earned|not-spent')).toHaveCount(1);
   // One scale: the sources, the types, the parts (Not spent's band passes beside them) and the right-hand column, Not spent last, add up to the same height.
-  // Essential starts level with Earned, where it comes from.
   const sourcesHigh = await columnHeight(sources);
   expect(Math.abs((await columnHeight(types)) - sourcesHigh)).toBeLessThanOrEqual(0.5);
   expect(Math.abs((await columnHeight(parts)) + (await barOf(flow.getByTestId('flow-target-not-spent'))).h - sourcesHigh)).toBeLessThanOrEqual(0.5);
   expect(Math.abs((await columnHeight(targets)) - sourcesHigh)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs((await barOf(flow.getByTestId('flow-part-part:essential'))).y - (await barOf(flow.getByTestId('flow-type-type:earned'))).y)).toBeLessThanOrEqual(0.5);
+  // The sources and the right-hand column start on one top line and end on one foot line; the types and the parts stand in the middle between (owner, 1 Dec 2026).
+  const ends = async (groups: Locator) => {
+    const first = await barOf(groups.first());
+    const last = await barOf(groups.last());
+    return [first.y, last.y + last.h] as const;
+  };
+  const [topLine, footLine] = await ends(sources);
+  const [targetsTop, targetsFoot] = await ends(targets);
+  expect(Math.abs(targetsTop - topLine)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(targetsFoot - footLine)).toBeLessThanOrEqual(0.5);
+  // The parts with Not spent's band, which passes under Debts & savings the smallest gap below it, as far from both lines.
+  const [partsTop, partsFoot] = await ends(parts);
+  const notSpentBar = await barOf(flow.getByTestId('flow-target-not-spent'));
+  expect(Math.abs(partsTop - topLine - (footLine - (partsFoot + 3 + notSpentBar.h)))).toBeLessThanOrEqual(0.5);
+  const earned = await barOf(flow.getByTestId('flow-type-type:earned'));
+  expect(Math.abs(earned.y - topLine - (footLine - earned.y - earned.h))).toBeLessThanOrEqual(0.5);
   // Names only: no figure, no share, no currency anywhere on the chart.
   const words = (await flow.getByTestId('flow-chart').textContent()) ?? '';
   expect(words).toContain('Salary');

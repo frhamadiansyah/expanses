@@ -444,23 +444,82 @@ describe('layoutOverview', () => {
     ['an overspent month', overviewFlow([{ key: 'salary', name: 'Salary', amountMinor: 10_000_000, systemKey: 'income.salary' }], month, { label: 'Bali trip', amountMinor: 1_000_000 }, { topCategories: 5 })],
   ];
 
-  it.each(cases)('%s: one height to the parts, the right-hand column shorter by the events only (B3), at most the height given, each part level with or under the type feeding it', (_, flow) => {
+  it.each(cases)('%s: sources and the right-hand column from the top line to the foot line, the types and parts centred between (owner, 1 Dec 2026), one scale, the tightest column at the smallest gap', (_, flow) => {
     const layout = layoutOverview(flow, { height: 240 });
-    const heights = [0, 1, 2, 3].map((c) => layout.nodes.filter((place) => place.column === c).reduce((sum, place) => sum + place.h, 0));
-    // Not spent's pass fills the parts' column (it is in the column's nodes), so the first three stand level.
-    for (const height of heights.slice(0, 3)) expect(height).toBeCloseTo(heights[0]!, 6);
-    expect(heights[3]).toBeCloseTo(heights[0]! - flow.apartMinor * layout.scale, 6);
-    for (const place of layout.nodes) {
-      expect(place.y).toBeGreaterThanOrEqual(0);
-      expect(place.y + place.h).toBeLessThanOrEqual(240 + 0.25);
-    }
     const at = new Map(layout.nodes.map((place) => [place.key, place]));
-    for (const part of flow.columns[2]) {
-      const feeding = flow.links.filter((link) => link.target === part.key && columnOf(flow, link.source) === 1).map((link) => at.get(link.source)!.y);
-      if (feeding.length > 0) expect(at.get(part.key)!.y).toBeGreaterThanOrEqual(Math.min(...feeding) - 1e-9);
+    const tightest: number[] = [];
+    for (const c of [0, 1, 2, 3]) {
+      const column = layout.nodes.filter((place) => place.column === c);
+      const top = column[0]!.y;
+      const foot = column.at(-1)!.y + column.at(-1)!.h;
+      if (c === 0 || c === 3) {
+        // The outer two start on the top line and end on the foot line.
+        expect(column.length).toBeGreaterThan(1);
+        expect(top).toBeCloseTo(0, 6);
+        expect(foot).toBeCloseTo(240, 6);
+      } else {
+        // The middle two stand in the middle: as much room above as below.
+        expect(top).toBeGreaterThanOrEqual(-1e-9);
+        expect(top).toBeCloseTo(240 - foot, 6);
+      }
+      // Top down, never overlapping (a pass neither), each gap at least the smallest and all a column's gaps alike; the middle two at the smallest.
+      const gaps = column.slice(1).map((place, i) => place.y - (column[i]!.y + column[i]!.h));
+      for (const each of gaps) {
+        expect(each).toBeGreaterThanOrEqual(3 - 1e-9);
+        expect(each).toBeCloseTo(gaps[0]!, 6);
+        if (c === 1 || c === 2) expect(each).toBeCloseTo(3, 6);
+      }
+      // How much room the column needed beyond its bars; the one that needed the most fills the height exactly.
+      if (gaps.length > 0) tightest.push(c === 1 || c === 2 ? top * 2 : (gaps[0]! - 3) * gaps.length);
     }
-    // One scale: a bar is its money times it.
+    expect(Math.min(...tightest)).toBeCloseTo(0, 6);
+    // One scale: a bar is its money times it, in every column.
     for (const each of flow.columns.flat()) expect(at.get(each.key)!.h).toBeCloseTo(each.amountMinor * layout.scale, 6);
+    // Money in is money out: the parts (with Not spent's pass) as tall as the sources; the right-hand column shorter by the events only, its gaps the wider for it.
+    const drawn = (c: number) => layout.nodes.filter((place) => place.column === c).reduce((sum, place) => sum + place.h, 0);
+    for (const c of [1, 2]) expect(drawn(c)).toBeCloseTo(drawn(0), 6);
+    expect(drawn(3)).toBeCloseTo(drawn(0) - flow.apartMinor * layout.scale, 6);
+    // Every band fits on the bars and passes it joins.
+    for (const [key, route] of layout.routes) {
+      const [source, target] = key.split('|') as [string, string];
+      const minor = flow.links.find((link) => link.source === source && link.target === target)!.amountMinor;
+      for (const stop of route) expect(at.get(stop)!.h + 1e-9).toBeGreaterThanOrEqual(minor * layout.scale);
+    }
+  });
+
+  it('stands the types in the middle: Earned alone, as tall as its money, as much room above as below', () => {
+    const flow = overviewFlow(pay, month, null, { topCategories: 3 });
+    expect(flow.columns[1]!.map((each) => each.key)).toEqual([typeKey('earned')]);
+    const layout = layoutOverview(flow, { height: 240 });
+    const earned = layout.nodes.find((place) => place.key === typeKey('earned'))!;
+    expect(layout.nodes.filter((place) => place.column === 1)).toHaveLength(1);
+    expect(earned.h).toBeCloseTo(flow.incomeMinor * layout.scale, 6);
+    expect(earned.h).toBeLessThan(240);
+    expect(earned.y).toBeCloseTo((240 - earned.h) / 2, 6);
+    // The outer two still reach both lines.
+    for (const c of [0, 3]) {
+      const column = layout.nodes.filter((place) => place.column === c);
+      expect(column[0]!.y).toBeCloseTo(0, 6);
+      expect(column.at(-1)!.y + column.at(-1)!.h).toBeCloseTo(240, 6);
+    }
+  });
+
+  it('keeps Overspent\'s and Rollover\'s passes beside the types at the foot, apart, as tall as their bars', () => {
+    const flow = overviewFlow([{ key: 'salary', name: 'Salary', amountMinor: 10_000_000, systemKey: 'income.salary' }], month, null, {
+      topCategories: 5,
+      putAway: { savingsMinor: 2_000_000, investmentsMinor: 0 },
+    });
+    expect(flow.overMinor).toBeGreaterThan(0);
+    expect(flow.rolloverMinor).toBeGreaterThan(0);
+    const layout = layoutOverview(flow, { height: 240 });
+    const at = new Map(layout.nodes.map((place) => [place.key, place]));
+    const types = layout.nodes.filter((place) => place.column === 1);
+    expect(types.map((place) => place.key)).toEqual([typeKey('earned'), `pass:${OVER_KEY}@1`, `pass:${ROLLOVER_KEY}@1`]);
+    // At the foot of the types, under Earned, the smallest gap apart, each as tall as its own bar.
+    expect(types[1]!.y).toBeCloseTo(types[0]!.y + types[0]!.h + 3, 6);
+    expect(types[2]!.y).toBeCloseTo(types[1]!.y + types[1]!.h + 3, 6);
+    for (const key of [OVER_KEY, ROLLOVER_KEY]) expect(at.get(`pass:${key}@1`)!.h).toBeCloseTo(at.get(key)!.h, 6);
+    expect(layout.routes.get(`${ROLLOVER_KEY}|${partKey('debtsSavings')}`)).toEqual([ROLLOVER_KEY, `pass:${ROLLOVER_KEY}@1`, partKey('debtsSavings')]);
   });
 
   it('keeps a slot beside the types for Overspent, its bands routed through it, and for Not spent a pass in the parts\' column, its bar ending the right-hand one (B3)', () => {

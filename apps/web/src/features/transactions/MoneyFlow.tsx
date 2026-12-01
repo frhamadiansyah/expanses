@@ -133,9 +133,9 @@ interface Label {
  * spent last (B3, its band passing the parts) — with the bands between them, drawn into exactly the size it is given (the donut's), so the
  * card never changes height between Overview, Expense and Income.
  *
- * Plain SVG, as every chart in the app is. Laid out as a tree (`layoutOverview`, owner, 30 Nov 2026): one scale, every
- * column the same height as far as money runs through it (the categories shorter by the events and Not spent), each bar
- * level with where it comes from. A band is one filled shape — a cubic out, a straight edge, a cubic back — whose two
+ * Plain SVG, as every chart in the app is. Laid out by `layoutOverview` (owner, 1 Dec 2026): one scale, the sources and
+ * the categories from the same top line to the same foot line (fewer bars, or less money, spread into wider gaps), the
+ * types and the parts, at the smallest gap, in the middle between. A band is one filled shape — a cubic out, a straight edge, a cubic back — whose two
  * ends are the heights it takes on the two bars it joins; one that skips a column (Overspent and Rollover past the
  * types) runs straight through the pass kept for it there.
  * Each bar has its own vivid colour and each band fades from the colour it leaves to the colour it reaches. The bars
