@@ -48,7 +48,8 @@ export function useStatementPay(address: StatementPayAddress | null) {
 export function PayingPurchases({ purchases, currency }: { purchases: readonly StatementPayPurchase[]; currency: string; amount?: string }) {
   return (
     <div data-testid="paying-purchases">
-      <InsetGroup wide header={`Paying ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}`}>
+      {/* The form's 10 px is the gap to the dock under it: no group gap of its own on top. */}
+      <InsetGroup wide className="!mb-0" header={`Paying ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}`}>
         {purchases.map((p) => (
           <InsetRow key={p.transactionId} plain title={p.description} value={formatMinor(p.leftMinor, currency)} />
         ))}

@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts } from '../../lib/queries';
-import { InsetGroup, InsetRow, PushedTitle, SCREEN, SearchPill } from '../../ui/native';
+import { GROUP_GAP, InsetGroup, InsetRow, PushedTitle, SCREEN, SearchPill } from '../../ui/native';
 import { resolveDefaultPaidWith, usePayableOptions, useStoredDefaultPaidWith } from '../account/default-paid-with';
 import { useRecentPeople } from '../debts/queries';
 import { PeopleRow } from './PeopleRow';
@@ -96,8 +96,9 @@ export function ReceiptSplitStartPage() {
   return (
     <div className={SCREEN}>
       <PushedTitle title="Split a receipt" back="Account" backTo="/account" actions={[]} />
-      <div className="space-y-3 md:max-w-2xl">
-        <section>
+      {/* Every block one group's gap from the next: an InsetGroup brings its own, the rest are given it (as ReceiptPage). */}
+      <div className="md:max-w-2xl">
+        <section style={{ marginBottom: GROUP_GAP }}>
           <h2 className={HEADER}>Who is sharing</h2>
           <div className="flex flex-col gap-[10px]">
             <SearchPill value={search} onChange={setSearch} onClose={() => setSearch('')} placeholder="Search or add a person" label="Search or add a person" onEnter={addTyped} enterKeyHint="done" />

@@ -107,6 +107,11 @@ describe('investmentSections', () => {
     expect(sections[0]!.rows.map((row) => row.accountId)).toEqual(['sbr', 'ori']);
   });
 
+  it('marks a holding counted by par value, whose figure is money and grouped as typed; grams and units are not', () => {
+    const { buys } = buyChoices(held, kinds);
+    expect(Object.fromEntries(buys.map((choice) => [choice.accountId, choice.byPar]))).toEqual({ bbri: false, sbr: true, gold: false, ori: true, rdpu: false });
+  });
+
   it('says where each is held, and nothing when the name already says it or none is typed', () => {
     const { buys } = buyChoices([...held, value({ accountId: 'twice', name: 'RDPU · Bibit', mode: 'market' })], [...kinds, profile('twice', { assetKind: 'fund', coretaxFields: { inst: 'Bibit' } })]);
     const by = (id: string) => buys.find((choice) => choice.accountId === id)!;
@@ -147,6 +152,25 @@ describe('tradeMoneyChoices', () => {
   });
   it('lands a sell in money, never on a card', () => {
     expect(tradeMoneyChoices(accounts, 'sell', '').map((option) => option.accountId)).toEqual(['bca']);
+  });
+  it('offers each card of an account with two cards on a buy, as Add expense does (invented cards)', () => {
+    const cards = [
+      { id: 'rina', accountId: 'visa', last4: '4821', holderName: 'Rina', isPrimary: true },
+      { id: 'adi', accountId: 'visa', last4: '7730', holderName: 'Adi', isPrimary: false },
+    ];
+    expect(tradeMoneyChoices(accounts, 'buy', '', undefined, cards).map((option) => [option.accountId, option.cardId, option.last4, option.holderName])).toEqual([
+      ['bca', null, null, null],
+      ['visa', 'rina', '4821', 'Rina'],
+      ['visa', 'adi', '7730', 'Adi'],
+    ]);
+    // A sell lands in money, so no card is offered however many there are.
+    expect(tradeMoneyChoices(accounts, 'sell', '', undefined, cards).map((option) => option.cardId)).toEqual([null]);
+  });
+  it('carries the card picked for a buy paid by card, and none otherwise', () => {
+    const onCard = purchaseDraftToInput(draft({ accountId: 'gold', units: '2', amount: '3.980.000', moneyId: 'visa', moneyIsCard: true, cardId: 'adi' }), 'IDR', TODAY);
+    expect(onCard.cardId).toBe('adi');
+    const onBank = purchaseDraftToInput(draft({ accountId: 'gold', units: '2', amount: '3.980.000', moneyId: 'bca', moneyIsCard: false, cardId: 'adi' }), 'IDR', TODAY);
+    expect(onBank.cardId).toBeUndefined();
   });
   it('leaves out an account this device does not list, unless the trade names it', () => {
     const listed = new Set(['visa']);

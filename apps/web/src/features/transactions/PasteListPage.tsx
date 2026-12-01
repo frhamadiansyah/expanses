@@ -13,7 +13,7 @@ import { Sheet } from '../../app/Sheet';
 import { canPayWith } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useInvalidateAll, useIsBookShared, useResolveRates } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
-import { InsetGroup, PickerRow, PushedTitle, ReadOnlyRow, SCREEN, TextRow, DestructiveRow } from '../../ui/native';
+import { GROUP_GAP, InsetGroup, PickerRow, PushedTitle, ReadOnlyRow, SCREEN, TextRow, DestructiveRow } from '../../ui/native';
 import { showToast } from '../../ui/Toast';
 import { useOpeningDay } from '../accounts/queries';
 import { useCards } from '../cards/card-queries';
@@ -340,17 +340,18 @@ export function PasteListPage() {
         actions={[{ key: 'save', label: 'Save list', glyph: <Check size={20} aria-hidden />, disabled: !canSave(rows) || busy || modeWaiting, run: () => void save() }]}
       />
       <form
-        className="space-y-3 md:max-w-2xl"
+        // Every block one group's gap from the next: an InsetGroup brings its own, the rest are given it (as ReceiptPage).
+        className="md:max-w-2xl"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           void save();
         }}
       >
         {rows.length === 0 ? (
-          <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]">No lines left</p>
+          <p className="py-8 text-center text-subheadline text-[var(--ph-ink-3)]" style={{ marginBottom: GROUP_GAP }}>No lines left</p>
         ) : (
           <>
-            <section>
+            <section style={{ marginBottom: GROUP_GAP }}>
               {dayGroups(read).map((group) => (
                 <div key={group.date} data-testid="review-day" data-date={group.date} className={cx(SURFACE, 'mb-3 last:mb-0')}>
                   <div className="px-[14px] pt-3 pb-1">
@@ -361,7 +362,7 @@ export function PasteListPage() {
               ))}
             </section>
             {unread.length > 0 && (
-              <section>
+              <section style={{ marginBottom: GROUP_GAP }}>
                 <h2 className={HEADER}>Not read</h2>
                 <div className={cx(SURFACE, '[&>*+*>button>.ph-row-body]:border-t-[0.5px] [&>*+*>button>.ph-row-body]:border-[var(--ph-hair)]')}>{unread.map(rowButton)}</div>
               </section>
@@ -376,7 +377,7 @@ export function PasteListPage() {
 
       {editingRow && draft && !picking && (
         <Sheet grouped title={editingRow.amountMinor === null ? 'Not read' : 'Purchase'} onClose={closeSheet} confirm={{ label: 'Done', run: apply }}>
-          <div className="space-y-3 pb-2">
+          <div className="pb-2">
             <InsetGroup>
               <TextRow label="Note" value={draft.note} placeholder="Note" onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
               <TextRow
@@ -392,10 +393,12 @@ export function PasteListPage() {
               />
               <PickerRow label="Category" value={draft.categoryId ? nameOf(draft.categoryId) : ''} placeholder="Choose a category" onOpen={() => setPicking(true)} />
             </InsetGroup>
-            {amountError && <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]">{amountError}</p>}
-            <FormRows>
-              <DateRow on={draft.occurredOn} onChange={(occurredOn) => setDraft({ ...draft, occurredOn })} />
-            </FormRows>
+            {amountError && <p role="alert" className="px-[13px] text-footnote leading-4 text-[var(--ph-alarm-ink)]" style={{ marginBottom: GROUP_GAP }}>{amountError}</p>}
+            <div style={{ marginBottom: GROUP_GAP }}>
+              <FormRows>
+                <DateRow on={draft.occurredOn} onChange={(occurredOn) => setDraft({ ...draft, occurredOn })} />
+              </FormRows>
+            </div>
             <InsetGroup>
               <DestructiveRow
                 label="Remove"

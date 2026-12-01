@@ -1,5 +1,5 @@
-import { formatMinor, matchesSearch, statementCycleFor } from '@expanses/core';
-import { type AccountRow, billOnNextStatement, cardPaymentSource, cardStatement, cardStatementLines, type CardRow, carriesPaidOffMark, setPlanPaidSoFar, setPostedOn, setSettledBeforeApp, setTransactionsCard, type StatementLine } from '@expanses/db';
+import { assetItemOfCode, formatMinor, matchesSearch, statementCycleFor } from '@expanses/core';
+import { type AccountRow, billOnNextStatement, cardPaymentSource, cardStatement, cardStatementLines, type CardRow, carriesPaidOffMark, isCardCharge, setPlanPaidSoFar, setPostedOn, setSettledBeforeApp, setTransactionsCard, type StatementLine } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowDown, Banknote, CalendarArrowUp, CalendarRange, Check, CircleCheck, CircleX, CreditCard, Receipt, RotateCcw, Undo2, X } from 'lucide-react';
@@ -12,12 +12,13 @@ import { cx, ErrorBox } from '../../ui';
 import { ToastCard, UndoToast } from '../../ui/UndoToast';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
 import { ActionRow, EARLIER, GlyphButton, Line, StepperRow, SUBTITLE, TITLE } from './rows';
-import { CategoryIcon } from '../categories/CategoryIcon';
+import { CategoryIcon, MarkChip } from '../categories/CategoryIcon';
+import { ASSET_TILES } from '../ownables/catalogue-view';
 import { NameWithMarks, WorkspaceBadge } from '../workspaces/WorkspaceBadge';
 import { useWorkspaceBadges } from '../workspaces/queries';
 import { StatementBand } from './StatementBand';
 import { cycleBack } from './statement-dates';
-import { groupStatementLines } from './statement-groups';
+import { groupStatementLines, shownStatementLine } from './statement-groups';
 import { isCharge, type LineCover, paidCountText, paidHowText, payableLine, showsPaid, statementCover } from './statement-cover';
 import { statementPayLink } from './card-pay';
 import { CardSheet } from './CardSheet';
@@ -26,6 +27,9 @@ import { isPaymentLine, type PaidEntry, paidFootText, statementPaid } from './st
 import { SELECT_CIRCLE, SelectBarFrame } from '../transactions/SelectBar';
 import { formatPoints } from './useCardPoints';
 import { takeCheckedNote } from '../statement-check/batch';
+
+/** The tint of a holding bought on the card: its circle on the statement, beside the purchases' category colours. */
+const HOLDING_COLOUR = '#0a84a8';
 
 /** Points worked out for one purchase, with its merchant category code, for the statement's points column. */
 export interface StatementPoints {
@@ -170,11 +174,11 @@ export function StatementPanel({
   // Billed a statement late: the bank's posting date put it on a later statement than its purchase date.
   const lateOf = (line: StatementLine) => line.postedOn !== null && line.occurredOn < cycle.start;
   // Whether the fix that moves a purchase to the next statement applies: the phone's icon, the table's and the ⋯ agree.
-  const billableNext = (line: StatementLine) => line.spending && line.owedMinor > 0 && !lateOf(line) && !line.instalment && !line.convertedTo;
+  const billableNext = (line: StatementLine) => isCardCharge(line) && line.owedMinor > 0 && !lateOf(line) && !line.instalment && !line.convertedTo;
   // Whether Assign card applies: the account has more than one card, and this purchase names none of them.
   // A plan bought before the card's records has no purchase here to set a card on (TF 136).
-  const assignable = (line: StatementLine) => line.spending && !line.instalment?.noPurchase && plastic.length > 1 && !plastic.some((piece) => piece.id === line.cardId);
-  const lines = statement.data?.lines ?? [];
+  const assignable = (line: StatementLine) => isCardCharge(line) && !line.instalment?.noPurchase && plastic.length > 1 && !plastic.some((piece) => piece.id === line.cardId);
+  const lines = useMemo(() => (statement.data?.lines ?? []).map(shownStatementLine), [statement.data]);
   const chosen = lines.filter((line) => selected.has(line.transactionId) && payable(line));
   // What is left to pay of each, as Pay counts it: a purchase a payment covered in part owes only the rest.
   const chosenTotal = chosen.reduce((total, line) => total + (cover.get(line.key)?.leftMinor ?? line.owedMinor), 0);
@@ -262,6 +266,7 @@ export function StatementPanel({
   const currentEnd = cycleBack(today, statementDay, 0).end;
   const found = searching
     ? (everything.data ?? [])
+        .map(shownStatementLine)
         .filter((line) => line.statementOn <= currentEnd)
         .filter((line) =>
           matchesSearch(
@@ -384,7 +389,13 @@ export function StatementPanel({
   const rowIcon = (line: StatementLine, id?: string) => {
     const categoryId = line.instalment ? (line.instalment.categoryId ?? null) : (line.categoryId ?? null);
     const book = badgeOf(line.transactionId);
-    const icon = <CategoryIcon categoryId={categoryId} accounts={accounts} transfer={categoryId === null && !line.spending} size="row" />;
+    // A holding bought on the card wears its kind's drawing (a bond, gold, a fund), as the Assets list draws it (S1).
+    const holding = !line.instalment && line.holding ? line.holding : null;
+    const icon = holding ? (
+      <MarkChip Glyph={ASSET_TILES[assetItemOfCode(holding.code)?.id ?? ''] ?? ASSET_TILES.fund!} colour={HOLDING_COLOUR} size="row" />
+    ) : (
+      <CategoryIcon categoryId={categoryId} accounts={accounts} transfer={categoryId === null && !line.spending} size="row" />
+    );
     return (
       <span id={id} className="relative inline-flex shrink-0">
         {icon}
@@ -402,7 +413,11 @@ export function StatementPanel({
     if (line.instalment) out.push(categoryNameOf(line.instalment.categoryId) ?? 'instalment');
     // Every other row names its category too, right after the date (owner, 28 Nov 2026: 5b), unless its name already
     // says it. A row with no category (a payment, money moved onto the card) keeps the date only.
-    else if (!line.splitCategories) {
+    else if (line.holding) {
+      // A holding bought on the card names its kind ("Government bonds"), where a purchase names its category.
+      const kind = assetItemOfCode(line.holding.code)?.label;
+      if (kind) out.push(<span data-testid="statement-category">{kind}</span>);
+    } else if (!line.splitCategories) {
       const name = categoryNameOf(line.categoryId);
       if (name && name !== line.description) out.push(<span data-testid="statement-category">{name}</span>);
     }

@@ -118,7 +118,9 @@ test('a USD sell whose fee took all of it records with nothing reaching the rupi
   // The fee waits under Add more details.
   await openTradeDetails(tradeForm(page));
   await page.getByLabel('Fee (USD)').fill('');
-  await page.getByLabel('Fee (USD)').pressSequentially('1.500,00');
+  // The fee is grouped as typed: 1500,00 reads 1.500,00.
+  await page.getByLabel('Fee (USD)').pressSequentially('1500,00');
+  await expect(page.getByLabel('Fee (USD)')).toHaveValue('1.500,00');
   await expect(page.getByText(/Nothing reaches BCA Tahapan/)).toBeVisible();
   const form = tradeForm(page);
   await form.getByRole('button', { name: 'Record', exact: true }).click();

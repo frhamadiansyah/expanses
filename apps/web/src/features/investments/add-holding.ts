@@ -39,6 +39,8 @@ export interface HoldingPurchase {
   /** Bought on a credit card: the category it counts under for points, and its merchant code. */
   spendCategoryId: string;
   mcc: string;
+  /** Which of the card account's cards paid, when it has two or more; empty otherwise. */
+  cardId: string;
 }
 
 export interface HoldingDraft {
@@ -52,7 +54,7 @@ export interface HoldingDraft {
 
 /** A purchase as first drawn: bought today, paid with what the one above it was (the broker's cash for the first). */
 export const emptyHoldingPurchase = (today: string, moneyId = ''): HoldingPurchase => ({
-  on: partsOf(today, 'day'), quantity: '', price: '', fee: '', moneyId, charged: '', goalId: '', spendCategoryId: '', mcc: '',
+  on: partsOf(today, 'day'), quantity: '', price: '', fee: '', moneyId, charged: '', goalId: '', spendCategoryId: '', mcc: '', cardId: '',
 });
 
 export const emptyHoldingDraft = (today: string, currency: string): HoldingDraft => ({
@@ -157,7 +159,8 @@ export function planHoldingBuy(picked: Picked, draft: HoldingDraft, index: numbe
   if (feeMinor < 0) throw new Error('A fee cannot be negative');
   const cashAccountId = moves ? payer : null;
   // What the points engine needs of a card purchase, as Trade's Buy sends it.
-  const cardFacts = moves && pay?.isCard ? { spendCategoryId: purchase.spendCategoryId || null, mcc: purchase.mcc.trim() || null } : {};
+  const cardFacts =
+    moves && pay?.isCard ? { spendCategoryId: purchase.spendCategoryId || null, mcc: purchase.mcc.trim() || null, ...(purchase.cardId ? { cardId: purchase.cardId } : {}) } : {};
   const cashCurrency = moves ? (pay?.cashCurrency ?? security.currency) : security.currency;
   const { accountId: _account, kind: _kind, ...buy } = withCharged(
     { accountId: '', kind: 'buy', occurredOn, unitsMicro, grossMinor, feeMinor, taxMinor: 0, cashAccountId, goalId: purchase.goalId || (moves ? pay?.goalId : null) || null, ...cardFacts },

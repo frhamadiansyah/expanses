@@ -13,7 +13,7 @@ const INTENT: Record<SetAsideIntent, { title: (to: string) => string; hint: (to:
   move: { title: (to) => `Move the promise to ${to}`, hint: (to) => `The goal keeps its money, now in ${to}` },
 };
 
-function SetAsideQuestion({ check, currency, accountName, door, answer, onAnswer, toName }: {
+function SetAsideQuestion({ check, currency, accountName, door, answer, onAnswer, toName, flush }: {
   check: Extract<SetAsideCheck, { kind: 'ask' }>;
   currency: string;
   accountName: string;
@@ -21,10 +21,14 @@ function SetAsideQuestion({ check, currency, accountName, door, answer, onAnswer
   answer: SetAsideAnswer | null;
   onAnswer: (answer: SetAsideAnswer) => void;
   toName: string;
+  /** In a form that spaces its blocks itself: the groups bring no gap of their own, and sit the form's 10 px apart. */
+  flush: boolean;
 }) {
-  return (
+  const own = flush ? '!mb-0' : undefined;
+  const groups = (
     <>
       <InsetGroup
+        className={own}
         header={`${formatMinor(check.overMinor, currency)} more than is free`}
         footer={`${accountName} has ${formatMinor(check.freeMinor, currency)} free. The rest has to come out of money reserved.`}
       >
@@ -43,7 +47,7 @@ function SetAsideQuestion({ check, currency, accountName, door, answer, onAnswer
         ))}
       </InsetGroup>
       {answer && door.intents.length > 1 && (
-        <InsetGroup header="Is this what the goal is for?">
+        <InsetGroup className={own} header="Is this what the goal is for?">
           {door.intents.map((intent) => (
             <InsetRow
               key={intent}
@@ -60,6 +64,7 @@ function SetAsideQuestion({ check, currency, accountName, door, answer, onAnswer
       )}
     </>
   );
+  return flush ? <div className="flex flex-col gap-[10px]">{groups}</div> : groups;
 }
 
 export interface SetAsideState {
@@ -77,7 +82,10 @@ export interface SetAsideState {
  * An edit passes its own transaction as `excludeTransactionId`, so it asks about the account as if it were not there,
  * and `initial` so it opens on the answer it was saved with.
  */
-export function useSetAside(door: Door | null, opts: { excludeTransactionId?: string | null; initial?: SetAsideChoice | null; toName?: string } = {}): SetAsideState {
+export function useSetAside(
+  door: Door | null,
+  opts: { excludeTransactionId?: string | null; initial?: SetAsideChoice | null; toName?: string; /** See `SetAsideQuestion`'s `flush`. */ flush?: boolean } = {},
+): SetAsideState {
   const view = useSetAsideView(door?.accountId || null, opts.excludeTransactionId ?? null);
   const wholeness = useGoalWholeness();
   const [touched, setTouched] = useState<SetAsideAnswer | undefined>(undefined);
@@ -93,7 +101,7 @@ export function useSetAside(door: Door | null, opts: { excludeTransactionId?: st
   const ready = !waiting && (door ? readyOf(check, answer, door) : true);
   const node =
     door && view.data && check.kind === 'ask' ? (
-      <SetAsideQuestion check={check} currency={view.data.currency} accountName={view.data.name} door={door} answer={answer} onAnswer={setTouched} toName={opts.toName ?? ''} />
+      <SetAsideQuestion check={check} currency={view.data.currency} accountName={view.data.name} door={door} answer={answer} onAnswer={setTouched} toName={opts.toName ?? ''} flush={opts.flush === true} />
     ) : null;
   return { check, choice, ready, node };
 }

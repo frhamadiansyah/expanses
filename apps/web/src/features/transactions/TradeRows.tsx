@@ -1,3 +1,4 @@
+import { groupTypedAmount } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { CreditCard, Hash, History, Landmark, Layers, Percent, Receipt, Tag, Target } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -103,6 +104,7 @@ export function TradeFigureField({
   onChange,
   placeholder,
   inputMode = 'decimal',
+  currency,
 }: {
   glyph: ReactNode;
   label: string;
@@ -111,6 +113,8 @@ export function TradeFigureField({
   onChange: (text: string) => void;
   placeholder?: string;
   inputMode?: 'decimal' | 'numeric';
+  /** The figure is money in this currency: grouped as typed ("5.000.000"), as every amount field is. */
+  currency?: string;
 }) {
   return (
     <FieldRow
@@ -118,7 +122,7 @@ export function TradeFigureField({
       label={label}
       caption={value.trim() === '' ? undefined : caption}
       value={value}
-      onChange={onChange}
+      onChange={(text) => onChange(currency ? groupTypedAmount(text, currency, value) : text)}
       placeholder={placeholder ?? caption}
       inputMode={inputMode}
     />
@@ -126,8 +130,8 @@ export function TradeFigureField({
 }
 
 /** The tax a payment had withheld, on the payment's own card: a coupon's tax is half of what the payment is. */
-export function TradeTaxField({ label, value, onChange }: { label: string; value: string; onChange: (text: string) => void }) {
-  return <TradeFigureField glyph={<Receipt size={15} />} label={label} caption="Tax withheld" value={value} onChange={onChange} />;
+export function TradeTaxField({ label, value, onChange, currency }: { label: string; value: string; onChange: (text: string) => void; currency?: string }) {
+  return <TradeFigureField glyph={<Receipt size={15} />} label={label} caption="Tax withheld" value={value} onChange={onChange} currency={currency} />;
 }
 
 export interface TradeGoalChoice {
@@ -168,8 +172,9 @@ export function TradeDetailRows({
   kind: TradeSide;
   goal?: TradeGoalChoice;
   points?: TradePoints;
-  fee?: { label: string; value: string; onChange: (text: string) => void };
-  tax?: { label: string; value: string; onChange: (text: string) => void };
+  /** `currency`: the figure is grouped as typed in it. */
+  fee?: { label: string; value: string; onChange: (text: string) => void; currency?: string };
+  tax?: { label: string; value: string; onChange: (text: string) => void; currency?: string };
   /** A trade made before the app, recorded against Opening Balances with no account moving. */
   past?: { label: string; on: boolean; set: (on: boolean) => void; info: string };
   children?: ReactNode;
@@ -228,8 +233,8 @@ export function TradeDetailRows({
           />
         </>
       )}
-      {fee && <TradeFigureField glyph={<Percent size={15} />} label={fee.label} caption="Fee" value={fee.value} onChange={fee.onChange} />}
-      {tax && <TradeTaxField label={tax.label} value={tax.value} onChange={tax.onChange} />}
+      {fee && <TradeFigureField glyph={<Percent size={15} />} label={fee.label} caption="Fee" value={fee.value} onChange={fee.onChange} currency={fee.currency} />}
+      {tax && <TradeTaxField label={tax.label} value={tax.value} onChange={tax.onChange} currency={tax.currency} />}
       {past && (
         <SwitchRow
           icon={

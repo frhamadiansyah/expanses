@@ -18,7 +18,7 @@ import {
 } from '@expanses/db';
 import { createNodeExecutor } from '@expanses/db/node';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type LineCover, paidCountText, paidHowText, showsPaid, statementCover } from './statement-cover';
+import { type LineCover, paidCountText, paidHowText, payableLine, showsPaid, statementCover } from './statement-cover';
 import { statementTotals } from './statement-totals';
 
 /* Invented figures and names throughout. A card with a statement on the 20th: August is 21 Jul – 20 Aug. */
@@ -201,5 +201,19 @@ describe('the words that say how a paid line was paid', () => {
   it('says settled for an annual fee’s money back, and for the fee row added beside one before the app (owner, 22 Nov 2026)', () => {
     expect(paidHowText(line({ feeSettled: true, owedMinor: -800_000, countedMinor: -800_000 }), none)).toBe('Settled');
     expect(paidHowText(line({ feeSettled: true, paidOff: true, countedMinor: 0 }), none)).toBe('Settled');
+  });
+});
+
+describe('payableLine', () => {
+  const charge = (partial: Partial<StatementLine>): StatementLine => ({
+    key: 'k', transactionId: 'k', occurredOn: '2026-08-01', postedOn: null, statementOn: '2026-08-01', description: 'Retail bond 2029', cardId: null, owedMinor: 5_000_000,
+    countedMinor: 5_000_000, instalment: null, convertedTo: null, spending: false, originalCurrency: null, originalAmountMinor: null, paidBy: null, settles: 0, paidOff: false,
+    balancing: false, ...partial,
+  });
+  it('ticks a holding bought on the card to pay, as any purchase (S1)', () => {
+    expect(payableLine(charge({ trade: true }), new Map())).toBe(true);
+  });
+  it('never ticks money moved onto the card', () => {
+    expect(payableLine(charge({}), new Map())).toBe(false);
   });
 });

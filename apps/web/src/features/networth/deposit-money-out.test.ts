@@ -49,7 +49,9 @@ describe('what the sheet opens with', () => {
 
   it('withdraws with the interest and its tax, and breaks early with none', () => {
     const base = { balanceMinor: 50_000_000, currency: 'IDR', terms, settings, intoAccountId: 'bca', today: '2026-10-20' };
-    expect(moneyOutDraft({ ...base, mode: 'withdraw' })).toEqual({ intoAccountId: 'bca', occurredOn: '2026-10-20', principal: '50000000', interest: '535616', tax: '107123', penalty: '' });
+    expect(moneyOutDraft({ ...base, mode: 'withdraw' })).toEqual({ intoAccountId: 'bca', occurredOn: '2026-10-20', principal: '50.000.000', interest: '535.616', tax: '107.123', penalty: '' });
+    // Written as the fields group what is typed, so an edit of the figure groups on from it; cents with a comma.
+    expect(moneyOutDraft({ ...base, mode: 'early', balanceMinor: 100_050, currency: 'USD' }).principal).toBe('1.000,50');
     expect(moneyOutDraft({ ...base, mode: 'withdraw', settings: { ...settings, taxExempt: true } }).tax).toBe('0');
     expect(moneyOutDraft({ ...base, mode: 'early' })).toMatchObject({ interest: '0', tax: '0' });
   });
