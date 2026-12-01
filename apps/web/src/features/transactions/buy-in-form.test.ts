@@ -107,6 +107,11 @@ describe('investmentSections', () => {
     expect(sections[0]!.rows.map((row) => row.accountId)).toEqual(['sbr', 'ori']);
   });
 
+  it('marks a holding counted by par value, whose figure is money and grouped as typed; grams and units are not', () => {
+    const { buys } = buyChoices(held, kinds);
+    expect(Object.fromEntries(buys.map((choice) => [choice.accountId, choice.byPar]))).toEqual({ bbri: false, sbr: true, gold: false, ori: true, rdpu: false });
+  });
+
   it('says where each is held, and nothing when the name already says it or none is typed', () => {
     const { buys } = buyChoices([...held, value({ accountId: 'twice', name: 'RDPU · Bibit', mode: 'market' })], [...kinds, profile('twice', { assetKind: 'fund', coretaxFields: { inst: 'Bibit' } })]);
     const by = (id: string) => buys.find((choice) => choice.accountId === id)!;

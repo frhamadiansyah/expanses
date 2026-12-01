@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, parsePriceMicro, parseUnits, sellBasisMinor } from '../src/index';
+import { fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, groupTypedRate, plainRate, shownRate, typedRate, parsePriceMicro, parseUnits, sellBasisMinor } from '../src/index';
 
 const NAV = parsePriceMicro('1.843,2715', 'IDR');
 
@@ -138,5 +138,39 @@ describe('what else a fund’s sheet needs', () => {
     // Typing more is not deleting: the dot just typed is still the decimal mark.
     expect(groupTypedAmount('753.', 'USD', '753')).toBe('753,');
     expect(groupTypedAmount('7.53', 'USD', '7.5')).toBe('7,53');
+  });
+});
+
+describe('groupTypedRate', () => {
+  it('groups the whole part as typed and keeps the decimals a rate has, written with a comma', () => {
+    expect(groupTypedRate('16250')).toBe('16.250');
+    expect(groupTypedRate('16.250,5')).toBe('16.250,5');
+    expect(groupTypedRate('16250.5')).toBe('16.250,5');
+    expect(groupTypedRate('1.')).toBe('1,');
+    expect(groupTypedRate('1,0856')).toBe('1,0856');
+    expect(groupTypedRate('0,0000571')).toBe('0,0000571');
+  });
+  it('a dot before three digits groups, as in an amount; deleting never turns one into the decimal', () => {
+    expect(groupTypedRate('1.234')).toBe('1.234');
+    expect(groupTypedRate('1.23', '1.234')).toBe('123');
+  });
+  it('is kept plain, so every rate reader reads the same rate, and shown grouped', async () => {
+    const { parseRate } = await import('../src/index');
+    for (const [typed, rate] of [['16250', 16250], ['16250.5', 16250.5], ['1.0856', 1.0856], ['15800,25', 15800.25]] as const) {
+      expect(parseRate(plainRate(groupTypedRate(typed)))).toBe(rate);
+    }
+    expect(shownRate('16250.5')).toBe('16.250,5');
+    expect(shownRate('16250')).toBe('16.250');
+    expect(shownRate('')).toBe('');
+  });
+  it('one keystroke after another: 1, 16, … 16250, then a dot and a 5', () => {
+    let plain = '';
+    for (const key of '16250.5') plain = typedRate(shownRate(plain) + key, plain);
+    expect(plain).toBe('16250.5');
+    expect(shownRate(plain)).toBe('16.250,5');
+    // Deleting the 5 and the decimal mark gives back the whole figure.
+    plain = typedRate('16.250,', plain);
+    plain = typedRate('16.250', plain);
+    expect(plain).toBe('16250');
   });
 });

@@ -15,6 +15,8 @@ export interface BuyChoice {
   /** 100 for an IDX stock, 1 for a US stock, null when the holding has no lots. */
   lotSize: number | null;
   unitLabel: string;
+  /** Counted by par value (a bond): its figure is money, grouped as typed ("5.000.000"). */
+  byPar: boolean;
   /** The holding's kind, which heading the Investment sheet lists it under; null for one with no profile. */
   kind: AssetKind | null;
   /** Where it is held (a bond's or a fund's Held at), when its name does not already say it. */
@@ -36,6 +38,7 @@ export function buyChoices(values: AssetValueRow[], profiles: AssetProfileRow[])
       mode,
       lotSize: profile?.lotSize ?? null,
       unitLabel: unitWord(profile?.unitKind),
+      byPar: profile?.unitKind === 'face',
       kind: profile?.assetKind ?? null,
       // "RDPU · Bibit" already says where it is: the place is never said twice.
       heldAt: inst && !value.name.toLowerCase().includes(inst.toLowerCase()) ? inst : null,

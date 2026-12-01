@@ -66,6 +66,9 @@ test('Buy: Price a unit, Add more details, the details and Fewer details are 10 
   const fewer = form.getByRole('button', { name: 'Fewer details' });
   expect(await gap(price, details)).toBe(10);
   expect(await gap(details, fewer)).toBe(10);
+  // The fee is money: grouped as typed.
+  await fee.pressSequentially('25000');
+  await expect(fee).toHaveValue('25.000');
   if (SHOTS) {
     await page.screenshot({ path: `${SHOTS}/buy-form-after-open.png` });
     await page.screenshot({ path: `${SHOTS}/gaps-after-buy-form.png` });

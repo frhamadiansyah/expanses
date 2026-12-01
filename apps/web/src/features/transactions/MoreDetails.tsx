@@ -1,4 +1,4 @@
-import { readReceiptLines } from '@expanses/core';
+import { readReceiptLines, shownRate, typedRate } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { Camera, EyeOff, Hash, Plane, ShoppingCart, Split, Users } from 'lucide-react';
@@ -208,9 +208,10 @@ export function MoreDetails({
           <FormRows>
             <InputRow
               label={`Rate: ${missingRate.to} per 1 ${missingRate.from}`}
-              value={draft.manualRate}
+              // Shown grouped ("16.250,5"), kept plain ("16250.5") for every rate reader.
+              value={shownRate(draft.manualRate)}
               inputMode="decimal"
-              onChange={(e) => set({ manualRate: e.target.value })}
+              onChange={(e) => set({ manualRate: typedRate(e.target.value, draft.manualRate) })}
             />
           </FormRows>
           <RowHint>{ratePreview(draft.manualRate, missingRate.from, missingRate.to) ?? `Type the rate the bank used for ${missingRate.onDate}.`}</RowHint>

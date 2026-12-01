@@ -1,4 +1,4 @@
-import { isoDate, parseRate } from '@expanses/core';
+import { groupTypedAmount, isoDate, parseRate, shownRate, typedRate } from '@expanses/core';
 import { type DepositAutomationRow, type DepositTermsRow, upsertRate, withdrawDeposit } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
@@ -165,18 +165,19 @@ function MoneyOutSheet({
         label={`Rate: ${ws.baseCurrency} per 1 ${currency}`}
         hint={ratePreview(manualRate, currency, ws.baseCurrency) ?? undefined}
         inputMode="decimal"
-        value={manualRate}
-        onChange={(e) => setManualRate(e.target.value)}
+        // Shown grouped ("16.250,5"), kept plain ("16250.5") for every rate reader.
+        value={shownRate(manualRate)}
+        onChange={(e) => setManualRate(typedRate(e.target.value, manualRate))}
       />,
     );
   }
   const pays = [
-    <TextRow key="principal" label="Principal" inputMode="decimal" value={draft.principal} onChange={(e) => set({ principal: e.target.value })} />,
-    <TextRow key="interest" label="Interest" inputMode="decimal" value={draft.interest} onChange={(e) => set({ interest: e.target.value })} />,
+    <TextRow key="principal" label="Principal" inputMode="decimal" value={draft.principal} onChange={(e) => set({ principal: groupTypedAmount(e.target.value, currency, draft.principal) })} />,
+    <TextRow key="interest" label="Interest" inputMode="decimal" value={draft.interest} onChange={(e) => set({ interest: groupTypedAmount(e.target.value, currency, draft.interest) })} />,
     mode === 'withdraw' ? (
-      <TextRow key="tax" label="Tax withheld" inputMode="decimal" value={draft.tax} onChange={(e) => set({ tax: e.target.value })} />
+      <TextRow key="tax" label="Tax withheld" inputMode="decimal" value={draft.tax} onChange={(e) => set({ tax: groupTypedAmount(e.target.value, currency, draft.tax) })} />
     ) : (
-      <TextRow key="penalty" label="Penalty fee" inputMode="decimal" placeholder="Amount" value={draft.penalty} onChange={(e) => set({ penalty: e.target.value })} />
+      <TextRow key="penalty" label="Penalty fee" inputMode="decimal" placeholder="Amount" value={draft.penalty} onChange={(e) => set({ penalty: groupTypedAmount(e.target.value, currency, draft.penalty) })} />
     ),
     <InsetRow
       key="lands"

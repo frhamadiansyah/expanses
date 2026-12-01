@@ -1,4 +1,4 @@
-import { formatMinor, groupTypedAmount, parseMajor } from '@expanses/core';
+import { formatMinor, groupTypedAmount, parseMajor, shownRate, typedRate } from '@expanses/core';
 import { type AccountRow, type RecordTradeInput, recordTrade } from '@expanses/db';
 import { Info } from 'lucide-react';
 import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useState } from 'react';
@@ -372,8 +372,9 @@ export function SheetTradeDetails({
                   label="Rate that day"
                   // Always a line under it, so the field is never redrawn (and its typing lost) as the preview appears.
                   hint={ratePreview(draft.rate, pair.from, pair.to) ?? `${pair.to} per 1 ${pair.from}`}
-                  value={draft.rate}
-                  onChange={(rate) => change({ rate })}
+                  // Shown grouped ("16.250,5"), kept plain ("16250.5") for every rate reader.
+                  value={shownRate(draft.rate)}
+                  onChange={(rate) => change({ rate: typedRate(rate, draft.rate) })}
                   inputMode="decimal"
                   placeholder="Rate"
                 />
@@ -382,8 +383,8 @@ export function SheetTradeDetails({
                 <FieldRow
                   label={details.dayRateLabel}
                   hint={ratePreview(details.dayRate, needsRate, ws.baseCurrency) ?? `${ws.baseCurrency} per 1 ${needsRate}`}
-                  value={details.dayRate}
-                  onChange={details.setDayRate}
+                  value={shownRate(details.dayRate)}
+                  onChange={(typed) => details.setDayRate(typedRate(typed, details.dayRate))}
                   inputMode="decimal"
                   placeholder="Rate"
                 />

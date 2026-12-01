@@ -1,4 +1,4 @@
-import { formatPriceMicro, isoDate, type Position, tradeCashMovedMinor, tradeRateNeeds } from '@expanses/core';
+import { formatPriceMicro, isoDate, type Position, shownRate, tradeCashMovedMinor, tradeRateNeeds, typedRate } from '@expanses/core';
 import { type AccountRow, type RecordTradeInput, recordTrade, replaceTrade, type TradeRow } from '@expanses/db';
 import { type FormEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
@@ -218,8 +218,9 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
       label="Rate that day"
       // Always a line under it, so the field is never redrawn (and its typing lost) as the preview appears.
       hint={ratePreview(manualRate, needsRate, ws.baseCurrency) ?? `${ws.baseCurrency} per 1 ${needsRate}`}
-      value={manualRate}
-      onChange={setManualRate}
+      // Shown grouped ("16.250,5"), kept plain ("16250.5") for every rate reader.
+      value={shownRate(manualRate)}
+      onChange={(typed) => setManualRate(typedRate(typed, manualRate))}
       inputMode="decimal"
       placeholder="Rate"
     />
@@ -257,7 +258,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
         {draft.kind !== 'income' && (
           <TradeUnitsRow label={unitLabel} value={draft.units} onChange={(units) => change({ units: typedUnits(units, draft.units, byPar, currency) })} placeholder={holding?.byMoney ? 'Optional' : 'Quantity'} />
         )}
-        {draft.kind === 'income' && <TradeTaxField label={`Tax withheld (${currency})`} value={draft.tax} onChange={(tax) => change({ tax })} />}
+        {draft.kind === 'income' && <TradeTaxField label={`Tax withheld (${currency})`} value={draft.tax} onChange={(tax) => change({ tax })} currency={currency} />}
         <DateRow on={draft.occurredOn} onChange={(occurredOn) => change({ occurredOn })} max={today} />
       </FormRows>
       {/* Said only when it matters: a sale whose fees took all of it leaves nothing to type as charged. */}
@@ -288,10 +289,10 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
                   },
                 }
               : {})}
-            {...(buyOrSell ? { fee: { label: `Fee (${currency})`, value: draft.fee, onChange: (fee: string) => change({ fee }) } } : {})}
+            {...(buyOrSell ? { fee: { label: `Fee (${currency})`, value: draft.fee, onChange: (fee: string) => change({ fee }), currency } } : {})}
             // Tax withheld is a sell's; a buy keeps one typed before in view, so it is never hidden.
             {...(draft.kind === 'sell' || (draft.kind === 'buy' && typedTax)
-              ? { tax: { label: `Tax withheld (${currency})`, value: draft.tax, onChange: (tax: string) => change({ tax }) } }
+              ? { tax: { label: `Tax withheld (${currency})`, value: draft.tax, onChange: (tax: string) => change({ tax }), currency } }
               : {})}
             past={{
               label: pastWord(side),

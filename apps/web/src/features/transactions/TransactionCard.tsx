@@ -1,4 +1,4 @@
-import { CARD_CASHBACK, CASH_ITEMS, fitTypedCents, groupedMajorString, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
+import { CARD_CASHBACK, CASH_ITEMS, fitTypedCents, groupedMajorString, groupTypedAmount, isoDate, type MoneyAccountSubtype, type PaymentOption, statementCycleFor, tradeRateNeeds } from '@expanses/core';
 import {
   type AccountRow,
   type CardRow,
@@ -1492,7 +1492,10 @@ function CardBody({
               caption={unitsRow.caption}
               placeholder={unitsRow.placeholder}
               value={purchase.useLots ? purchase.lots : purchase.units}
-              onChange={(text) => setPurchase(purchase.useLots ? { lots: text } : { units: text })}
+              // A par value is money, grouped as typed; grams, units and lots keep their decimals as typed.
+              onChange={(text) =>
+                setPurchase(purchase.useLots ? { lots: text } : { units: chosen?.byPar ? groupTypedAmount(text, purchaseCurrency, purchase.units) : text })
+              }
             />
             <DateRow on={purchase.occurredOn} onChange={(occurredOn) => setPurchase({ occurredOn })} max={isoDate()} />
           </FormRows>
@@ -1764,7 +1767,8 @@ function CardBody({
                   placeholder="Fee"
                   inputMode="decimal"
                   value={draft.fee}
-                  onChange={setFee}
+                  // In the card's own currency, as a top-up is charged: grouped as typed.
+                  onChange={(fee) => setFee(groupTypedAmount(fee, byId.get(draft.moneyId)?.currency ?? ws.baseCurrency, draft.fee))}
                 />
               </>
             )}
@@ -1850,7 +1854,7 @@ function CardBody({
                         },
                       }
                     : {})}
-                  fee={{ label: feeRow.label, value: purchase.fee, onChange: (fee) => setPurchase({ fee }) }}
+                  fee={{ label: feeRow.label, value: purchase.fee, onChange: (fee) => setPurchase({ fee }), currency: purchaseCurrency }}
                 />
               ) : undefined
             }
