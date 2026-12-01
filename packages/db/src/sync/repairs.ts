@@ -17,7 +17,7 @@ import { uuidv5 } from './uuidv5';
 import { meetsVersion, TRIP_SWITCHES_MIN_APP_VERSION } from './events/version';
 import { MONTH_START_MIN_APP_VERSION, monthStartColumnTx, resendMonthStartTx } from './month-start';
 import { resendBudgetAmountsTx } from './budget-amounts';
-import { privateFundAccount } from './private-fund';
+import { devicesBehindPrivateFund, privateFundAccount } from './private-fund';
 import { budgetFundColumnsExist } from '../repos/share-tables';
 import { PAYDAY_MIN_APP_VERSION, PAYDAY_POT_MIN_APP_VERSION, paydayColumnsTx, paydayPotColumnTx, resendPaydayPotTx, resendPaydayTx } from './until-payday';
 
@@ -100,7 +100,7 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  * R14 private fund accounts (Q2 option a, 1 Dec 2026): a budget's sinking fund kept in one of this person's own accounts
  * went out, before this build, with that account's id, which the partner's phone stored and never could read. Once per
  * shared book, this phone sends each such fund again with its account said as the marker of its owner
- * (`privateFundAccount`), at a fresh clock — after a full pull, so it is this phone's merged value — and the partner's
+ * (`privateFundAccount`) — once every linked device of this owner is at PRIVATE_FUND_MIN_APP_VERSION — at a fresh clock — after a full pull, so it is this phone's merged value — and the partner's
  * phone, of any build, stores the marker over the id. Only the `fund` field wins; the amount's other fields go along
  * (not `changed`) so a phone without the row can still make it.
  *
@@ -830,6 +830,8 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
     report.privateFunds = await database.transaction(async (tx) => {
       const book = await activeBookTx(tx, bookId);
       if (!book || !(await budgetFundColumnsExist(tx)) || (await doneTx(tx, PRIVATE_FUNDS, bookId))) return null;
+      // Not while a linked device of this owner is on an older build (PRIVATE_FUND_MIN_APP_VERSION): asked again later.
+      if ((await devicesBehindPrivateFund(tx)).length > 0) return null;
       const sent = await resendPrivateFundsTx(tx, database, book);
       await markDoneTx(tx, PRIVATE_FUNDS, bookId);
       return sent;

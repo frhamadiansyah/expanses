@@ -9,11 +9,13 @@ import { defineConfig } from 'vitest/config';
  * test/self/ (link my devices) writes raw rows into byte copies of one database to test the self channel, which no
  * household share is part of, so it too runs only in the default suite. fee-before-app-pair.test.ts does the same for
  * its two linked-devices cases (byte copies with a shared book and no sync device), so it runs only in the default suite.
+ * private-fund-gate.test.ts sends a fund's account id on purpose — the behaviour kept while one of the owner's own
+ * devices is on an older build (PRIVATE_FUND_MIN_APP_VERSION) — which the privacy check rightly calls a leak.
  */
 export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
-    exclude: ['test/sync/capture.test.ts', 'test/sync/capture-harness.test.ts', 'test/sync/net-worth-tax-slice.test.ts', 'test/self/**', 'test/fee-before-app-pair.test.ts'],
+    exclude: ['test/sync/capture.test.ts', 'test/sync/capture-harness.test.ts', 'test/sync/net-worth-tax-slice.test.ts', 'test/self/**', 'test/fee-before-app-pair.test.ts', 'test/sync/private-fund-gate.test.ts'],
     setupFiles: ['test/sync/capture-setup.ts'],
     // The watch is judged after every test: over a long history (2,000 transactions) that takes longer than a hook's
     // default 10 s on a loaded machine (G8).
