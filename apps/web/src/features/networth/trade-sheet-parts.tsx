@@ -172,7 +172,6 @@ export function useCashSide(defaultOf: string | null | ((choices: readonly Accou
     choices,
     /** The rows the list offers: each card of a card account with two or more on a buy. */
     options: paymentOptions(choices, kind === 'buy' ? cards : []),
-    cards: kind === 'buy',
     cashAccountId,
     cashAccount,
     /** The card picked of the paying card account's two or more; empty otherwise. */
@@ -207,7 +206,6 @@ export function CashSheet({ title, side, onClose }: { title: string; side: Retur
       accounts={side.accounts}
       chosenAccountId={side.cashAccountId}
       chosenCardId={side.cardId}
-      cards={side.cards}
       onPick={(option) => side.pick(option.accountId, option.cardId)}
       onClose={onClose}
     />

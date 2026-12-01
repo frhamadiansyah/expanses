@@ -2028,7 +2028,6 @@ function CardBody({
           placeholders={placeholders}
           chosenAccountId={purchase.moneyId}
           chosenCardId={shownTradeCard(purchase.moneyId, purchase.cardId, allCards as CardRow[])}
-          cards={purchase.mode === 'buy'}
           onPick={(option) => setPurchase({ moneyId: option.accountId, moneyIsCard: byId.get(option.accountId)?.subtype === 'credit_card', cardId: option.cardId ?? '', charged: '' })}
           onClose={() => setSheet(null)}
         />

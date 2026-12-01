@@ -98,7 +98,6 @@ export function PaidWithSheet({ moneyId, cardId = '', accounts, onPick, onClose 
       accounts={accounts}
       chosenAccountId={moneyId}
       chosenCardId={shownTradeCard(moneyId, cardId, cards)}
-      cards
       onPick={(option) => onPick(option.accountId, accounts.find((a) => a.id === option.accountId)?.subtype === 'credit_card', option.cardId ?? '')}
       notRecorded={{ chosen: moneyId === NOT_RECORDED, onPick: () => onPick(NOT_RECORDED, false, '') }}
       onClose={onClose}

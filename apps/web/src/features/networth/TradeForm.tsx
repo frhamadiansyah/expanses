@@ -328,7 +328,6 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
           accounts={allAccounts}
           chosenAccountId={draft.cashAccountId}
           chosenCardId={cardPaid ? shownTradeCard(draft.cashAccountId, draft.cardId, allCards) : ''}
-          cards={draft.kind === 'buy'}
           onPick={(option) => {
             change({ cashAccountId: option.accountId, cardId: option.cardId ?? '' });
             // What was charged was charged to the account it was typed against.
