@@ -67,7 +67,7 @@ test('the Cashflow card counts the month’s bills', async ({ page }) => {
 
   // The card counts it before anything is done about it. It is the phone's Cashflow (Mac Cashflow D has none).
   await phoneCashflow(page);
-  await expect(page.getByTestId('recurring-card')).toContainText('0 of 1 bill paid');
+  await expect(page.getByTestId('recurring-card')).toContainText('Recurring bills');
   await expect(page.getByTestId('recurring-card')).toContainText('150.000');
 });
 
@@ -186,7 +186,7 @@ test('a bill that is out is paid from its row, and the month is settled', async 
   await expect(page.getByRole('heading', { name: 'Phone' })).toBeVisible();
 
   await phoneCashflow(page);
-  await expect(page.getByTestId('recurring-card')).toContainText('1 of 1 bill paid');
+  await expect(page.getByTestId('recurring-card')).toContainText('1 of 1 paid');
   await expect(page.getByRole('listitem').filter({ hasText: 'Phone' }).first()).toBeVisible();
 });
 
@@ -253,7 +253,7 @@ test('several bills are ticked and recorded together, on the day they were paid'
   await expect(toast(page)).toContainText('Paid 2 bills');
   await expect(page.getByRole('heading', { name: 'Bills', level: 1 })).toBeVisible();
   await phoneCashflow(page);
-  await expect(page.getByTestId('recurring-card')).toContainText('2 of 2 bills paid');
+  await expect(page.getByTestId('recurring-card')).toContainText('2 of 2 paid');
 });
 
 test('Pay several: Paid with makes one account pay every ticked bill, and the default leaves each bill with its own', async ({ page }) => {

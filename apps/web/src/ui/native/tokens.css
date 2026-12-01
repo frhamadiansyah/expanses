@@ -186,7 +186,7 @@
 
   /*
    * The charts' colours besides a category's own (owner, 28 Nov 2026), in the palette chosen in Settings › Categories ›
-   * Colours. These are iPhone colours', so the first frame is right; `features/categories/chart-colours.ts` writes the
+   * Colours. These are the Default palette's, so the first frame is right; `features/categories/chart-colours.ts` writes the
    * chosen palette's over them, from the same table in core (`chartVariables`). A test holds the two the same.
    */
   --chart-src-1: #007aff;
@@ -375,7 +375,7 @@
     --owner-brown: #ac8e68;
     --owner-magenta: #ec5c91;
 
-    /* The charts' iPhone colours as iOS lifts them for a dark ground; the payday tints mixed into the dark card. */
+    /* The charts' Default colours as iOS lifts them for a dark ground; the payday tints mixed into the dark card. */
     --chart-src-1: #0a84ff;
     --chart-src-2: #40c8e0;
     --chart-src-3: #5e5ce6;

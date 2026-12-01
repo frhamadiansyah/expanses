@@ -397,7 +397,7 @@ export function RowFace({
       {/* At most 40% of the row, so the longest line under an amount — a foreign figure and points in a long unit —
           never squeezes the category and the note to a sliver at a phone's width; the points give way first. */}
       <span className="min-w-0 max-w-[40%] shrink-0 text-right">
-        <span className={cx('tabular block text-subheadline font-semibold whitespace-nowrap', amountClassName)}>{amount}</span>
+        <span className={cx('tabular block text-subheadline font-medium whitespace-nowrap', amountClassName)}>{amount}</span>
         {amountExtra}
       </span>
       {trailing}

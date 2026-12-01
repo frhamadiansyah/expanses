@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { Sheet } from '../../app/Sheet';
+import { usePhone } from '../../app/use-phone';
 import { InsetGroup, InsetRow, SearchPill } from '../../ui/native';
 
 /** One thing the list can be narrowed to: an account, or one card on an account carrying two. */
@@ -33,6 +34,9 @@ export function matchesPaidChoice(choice: PaidChoice, typed: string): boolean {
  */
 export function PaidWithSheet({ choices, value, onPick, onClose }: { choices: readonly PaidChoice[]; value: string; onPick: (value: string) => void; onClose: () => void }) {
   const [typed, setTyped] = useState('');
+  // A phone's search is the pill at the sheet's foot, and the sheet opens at half height; a wide screen keeps it on top.
+  const phone = usePhone();
+  const [finding, setFinding] = useState(false);
   const shown = choices.filter((choice) => matchesPaidChoice(choice, typed));
   const pick = (next: string) => {
     onPick(next);
@@ -40,10 +44,18 @@ export function PaidWithSheet({ choices, value, onPick, onClose }: { choices: re
   };
   const tick = <Check size={18} aria-hidden />;
   return (
-    <Sheet grouped tall expanded title="Payment method" onClose={onClose}>
-      <div className="mb-3">
-        <SearchPill value={typed} onChange={setTyped} onClose={() => setTyped('')} placeholder="Name or last digits" label="Find an account" />
-      </div>
+    <Sheet
+      grouped
+      tall
+      title="Payment method"
+      onClose={onClose}
+      search={{ value: typed, onChange: setTyped, active: finding, onActive: setFinding, placeholder: 'Name or last digits', label: 'Find an account' }}
+    >
+      {!phone && (
+        <div className="mb-3">
+          <SearchPill value={typed} onChange={setTyped} onClose={() => setTyped('')} placeholder="Name or last digits" label="Find an account" />
+        </div>
+      )}
       <InsetGroup>
         {!typed.trim() && <InsetRow title="All" value={value === '' ? tick : undefined} chevron={false} onClick={() => pick('')} />}
         {shown.map((choice) => (

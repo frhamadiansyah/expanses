@@ -1,6 +1,6 @@
-import type { AccountRow, CardRow, PurchasePayer, TransactionView } from '@expanses/db';
+import type { AccountRow, CardRow, PaidWithItem, PurchasePayer, TransactionView } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { payerLine, payerToShow } from '../sharing/sharing-copy';
+import { payerLine, payerToShow, withPartnerDigits } from '../sharing/sharing-copy';
 import { buildRows, paidWithLook } from './list-model';
 
 /*
@@ -89,5 +89,36 @@ describe('a purchase in a shared workspace that keeps the payer’s label', () =
 
   it('and no line at all when the purchase heads no shared purchase', () => {
     expect(payerToShow(null, purchase('teduh'), known)).toBeNull();
+  });
+});
+
+/*
+ * Partner paid-with (owner, 1 Dec 2026): a purchase this member paid from the partner's shared account is posted here
+ * against the partner's placeholder, and named its whole name ("Andi Payroll"). Once the partner's phone sends the
+ * account's last four digits, the row reads them, as a row paid from an account of one's own does.
+ */
+describe('a purchase this member paid from the partner’s shared account', () => {
+  const andi = (itemId: string, name: string, last4?: string) =>
+    ({ itemId, owner: 'm-andi', ownerName: 'Andi', subtype: 'bank', name, currency: 'IDR', ...(last4 ? { face: { last4 } } : {}) }) as PaidWithItem;
+  const items = [andi('i-payroll', 'Andi Payroll', '2290'), andi('i-plain', 'Andi Kas'), andi('i-card', 'Andi Card ···· 7744')];
+  const fromItem = (itemId: string): PurchasePayer => ({ ...mine('Andi Payroll'), paidFrom: { owner: 'm-andi', itemId } });
+
+  it('reads the item’s digits, its name no more', () => {
+    const shown = withPartnerDigits(payerToShow(fromItem('i-payroll'), purchase('ph-rina'), known), items);
+    expect(payerLine(shown!)).toBe('2290');
+    // A card's digits, which its name still carries.
+    expect(payerLine(withPartnerDigits(fromItem('i-card'), items)!)).toBe('7744');
+  });
+
+  it('keeps the name when no digits are known, or the item is no longer shared', () => {
+    expect(withPartnerDigits(fromItem('i-plain'), items)).toEqual(fromItem('i-plain'));
+    expect(withPartnerDigits(fromItem('i-gone'), items)).toEqual(fromItem('i-gone'));
+  });
+
+  it('leaves another member’s purchase, and one paid from no item, as they were', () => {
+    const others = { ...theirs('Andi Payroll'), paidFrom: { owner: 'm-andi', itemId: 'i-payroll' } };
+    expect(withPartnerDigits(others, items)).toEqual(others);
+    expect(withPartnerDigits(mine('Bank Teduh Harian'), items)).toEqual(mine('Bank Teduh Harian'));
+    expect(withPartnerDigits(null, items)).toBeNull();
   });
 });

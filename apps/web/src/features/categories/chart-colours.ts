@@ -5,7 +5,7 @@ import { type CategoryPaletteId, chartVariables } from '@expanses/core';
  * goals' bars, passive income, an asset's value line, and the good, watch and bad of the gauge, net worth and payday
  * days (owner, 28 Nov 2026) — draw in the palette this device picked, through CSS custom properties.
  *
- * `tokens.css` holds iPhone colours' values, so the first frame is right before this runs; this sheet then holds the
+ * `tokens.css` holds Default' values, so the first frame is right before this runs; this sheet then holds the
  * chosen palette's, light and dark, and the system's appearance switches between them as it does every other token.
  * Written as a sheet rather than one element's style, so a change of appearance needs nothing of this code.
  */

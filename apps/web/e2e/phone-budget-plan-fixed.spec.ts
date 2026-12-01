@@ -69,12 +69,29 @@ test('Plan: Fixed budget lists the month’s bills, Flexible budget is the budge
   await expect(headings).toHaveText(['Debt payments', 'Fixed budget', 'Flexible budget']);
   await expect(page.getByText(grouped(fixedMinor), { exact: true }).first()).toBeVisible();
   await expect(page.getByText('5.200.000', { exact: true }).first()).toBeVisible();
-  // The bills soonest first, each by its due day; the fund's set-aside on the 1st.
+  // Grouped like No budget yet (owner, 1 Dec 2026, 2a): each parent category in the category list's order with its
+  // bills added, its bills under it soonest first, each by its due day; the fund's set-aside on the 1st.
+  const headingsOf = page.locator('[data-testid^="plan-fixed-group-"][data-testid$="-name"]');
+  await expect(headingsOf).toHaveText(['Personal care', 'Government & taxes', 'Utilities']);
+  await expect(page.getByTestId('plan-fixed-group-Personal care').getByTestId('budget-figure')).toHaveText('350.000');
+  await expect(page.getByTestId('plan-fixed-group-Government & taxes').getByTestId('budget-figure')).toHaveText(grouped(reservedMinor));
+  await expect(page.getByTestId('plan-fixed-group-Utilities').getByTestId('budget-figure')).toHaveText('1.300.000');
   const rows = page.locator('[data-testid^="plan-bill-"][data-testid$="-name"]');
-  await expect(rows).toHaveText(['Car tax · reserved', 'Indihome · 5 Nov', 'Gym · 15 Nov', 'PLN · 20 Nov']);
+  await expect(rows).toHaveText(['Gym · 15 Nov', 'Car tax · reserved', 'Indihome · 5 Nov', 'PLN · 20 Nov']);
   await expect(page.getByTestId('plan-bill-PLN · 20 Nov')).toContainText('900.000');
-  // The budget rows keep the whole budget.
-  await expect(page.getByTestId('plan-budget-Utilities')).toContainText('1.500.000');
+  // A heading folds its bills and opens them again; its figure stays.
+  await page.getByTestId('plan-fixed-group-Utilities').tap();
+  await expect(page.getByTestId('plan-fixed-group-Utilities')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('plan-bill-PLN · 20 Nov')).toHaveCount(0);
+  await expect(page.getByTestId('plan-fixed-group-Utilities').getByTestId('budget-figure')).toHaveText('1.300.000');
+  // Folding a category's bills leaves its budget in Flexible budget as it was.
+  await expect(page.getByTestId('plan-budget-Utilities')).toBeVisible();
+  await page.getByTestId('plan-fixed-group-Utilities').tap();
+  await expect(page.getByTestId('plan-bill-PLN · 20 Nov')).toBeVisible();
+  // Flexible budget's rows show what is left after the bills (owner, 1 Dec 2026, 1a): Utilities 200.000, Groceries whole,
+  // adding up to the header.
+  await expect(page.getByTestId('plan-budget-Utilities').getByTestId('budget-figure')).toHaveText('200.000');
+  await expect(page.getByTestId('plan-budget-Groceries').getByTestId('budget-figure')).toHaveText('5.000.000');
   await page.getByRole('button', { name: 'About Flexible budget' }).tap();
   await expect(page.getByText('Budgets less the bills already in Fixed budget.')).toBeVisible();
   if (process.env.PLAN_SHOTS) {

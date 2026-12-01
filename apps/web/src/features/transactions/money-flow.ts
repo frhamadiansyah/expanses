@@ -16,8 +16,8 @@ export interface FlowSourceInput {
   /** The category a tap opens: the key itself when left out, null for a set. */
   categoryId?: string | null;
   /**
-   * Where it stands among the sources whatever its size, lowest first: salary, freelance, affiliate, side business
-   * (owner, 26 Nov 2026); left out, a source follows those, biggest first.
+   * Where it stands among the sources whatever its size, lowest first: Salary & wages, Business earnings, Freelance &
+   * consulting, Profit payout, Affiliate commission (owner, 1 Dec 2026); left out, a source follows those, biggest first.
    */
   rank?: number;
   /** Its top-level category's built-in key (`income.salary`), which tells its type; null or left out for one of the owner's own. */
@@ -114,7 +114,7 @@ export interface OverviewFlow {
   /**
    * What the sources and the parts each add up to: the income, or what went out when more went out than came in, and
    * Rollover. The types are this less Overspent and Rollover, whose bands pass beside them straight into the parts; the
-   * categories on the right are this less the events and Not spent, which end in the parts' column (P1).
+   * categories on the right are this less the events, which end in the parts' column; Not spent ends on the right (B3).
    */
   totalMinor: number;
   incomeMinor: number;
@@ -139,9 +139,9 @@ export const OVER_KEY = 'over';
 export const ROLLOVER_KEY = 'rollover';
 export const SAVINGS_KEY = 'savings';
 export const INVESTMENTS_KEY = 'investments';
-/** What was not spent: one bar under the parts, fed from the types, ending there (owner, 30 Nov 2026, P1). */
+/** What was not spent: fed from the types, past the parts, to a bar at the foot of the right-hand column (owner, 1 Dec 2026, B3). */
 export const NOT_SPENT_KEY = 'not-spent';
-/** What events kept apart cost: one bar under the parts, ending there, as Not spent does. */
+/** What events kept apart cost: one bar under the parts, ending there. */
 export const APART_KEY = 'apart';
 export const OTHERS_KEY = 'others';
 export const OTHER_INCOME_KEY = 'src:other-income';
@@ -169,15 +169,15 @@ function keepTop<T>(items: readonly T[], top: number): { kept: T[]; rest: T[] } 
  * The Overview page of Cashflow's card: one flow, left to right, in four columns (owner, 26 and 30 Nov 2026) — the
  * income categories, the salary first, into Earned · Passive · Other, those into Essential · Lifestyle · Debts &
  * savings, and those into the biggest
- * spending categories, the rest folded into Others. What was not spent ends in the parts' column (owner, 30 Nov 2026, P1):
- * a bar under the parts, fed from the types, with nothing after it. No money account appears anywhere: this is what the money was for, not
+ * spending categories, the rest folded into Others. What was not spent has no bar among the parts (owner, 1 Dec 2026, B3):
+ * its band runs from the types past them, to a bar at the foot of the right-hand column. No money account appears anywhere: this is what the money was for, not
  * where it sat.
  *
  * The figures are the ones the rings and Income page 2 read — the same category totals over the same period — so the
  * shares here are Income page 2's, with its Debts & savings (what was not spent on Essential or Lifestyle) told apart
  * into what was spent in categories marked Debts & savings and what was not spent at all. Events the workspace keeps out
  * of Cashflow are kept apart as Income page 2 keeps them: a bar of their own beside the parts, with the event's name and no
- * share, ending there as Not spent does.
+ * share, ending there.
  *
  * Money in is money out, so every column is drawn to one scale. When more went out than came in, an "Overspent" bar under
  * the income categories makes up the difference: the sources fill the parts from the top down, salary first, and what
@@ -303,12 +303,10 @@ export function overviewFlow(
   }));
   if (apartMinor > 0) parts.push({ key: APART_KEY, name: apartName, amountMinor: apartMinor, kind: 'apart' });
   /*
-   * Then Not spent, as P1 has it (owner, 30 Nov 2026): a bar of its own under the parts and the events, fed from the
-   * types, and the end of its money. Like the events, it has no category after it, so nothing on the right carries it
-   * on and the right-hand column is that much shorter.
+   * Not spent, as B3 has it (owner, 1 Dec 2026): no bar among the parts; its band runs from the types past them, straight
+   * to a bar of its own at the foot of the right-hand column, after Savings and Investments.
    */
   const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
-  if (notSpent) parts.push(notSpent);
 
   // Right: the biggest categories, grouped by the part each mostly counts under, then Others, Savings and Investments.
   const { kept, rest } = keepTop(spending, options.topCategories);
@@ -329,13 +327,14 @@ export function overviewFlow(
   const shareOfIncome = (minor: number) => (percents ? `${Math.min(ofBase(minor), 100)}%` : null);
   if (savingsMinor > 0) targets.push({ key: SAVINGS_KEY, name: 'Savings', amountMinor: savingsMinor, kind: 'savings', part: 'debtsSavings', percent: shareOfIncome(savingsMinor) });
   if (investmentsMinor > 0) targets.push({ key: INVESTMENTS_KEY, name: 'Investments', amountMinor: investmentsMinor, kind: 'investments', part: 'debtsSavings', percent: shareOfIncome(investmentsMinor) });
+  if (notSpent) targets.push(notSpent);
 
   // The types fill the parts, the events and then Not spent from the top down, each type used up before the next, and
   // Overspent what they could not. Rollover feeds Debts & savings alone, after the income's own share of it.
   const links: FlowLink[] = [...typeLinks];
   const givers = [...types, ...sources.filter((node) => node.kind === 'over')].map((node) => ({ key: node.key, left: node.amountMinor }));
   let giver = 0;
-  for (const taker of parts) {
+  for (const taker of notSpent ? [...parts, notSpent] : parts) {
     const rolled = taker.key === partKey('debtsSavings') ? rolloverMinor : 0;
     let need = taker.amountMinor - rolled;
     while (need > 0 && giver < givers.length) {

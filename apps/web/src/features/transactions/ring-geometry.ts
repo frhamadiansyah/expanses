@@ -1,8 +1,6 @@
-import type { RingShape } from '../categories/ring-shape';
-
 /**
  * The ring's arithmetic, kept apart from its drawing so it can be checked: how many slices it draws, which of them are
- * named, how much of the circle each gets in either shape, and where the names go so two never sit on each other.
+ * named, how much of the circle each gets, and where the names go so two never sit on each other.
  */
 
 /** The categories a ring draws in their own colours; the rest are gathered into one grey slice (owner, 28 Nov 2026). */
@@ -44,7 +42,7 @@ export function pillSweeps(shares: readonly number[], round: number, least: numb
 
 /** How a ring of one shape is drawn: its radius and thickness in the drawing's units, and its angles in radians. */
 export interface RingLook {
-  shape: RingShape;
+  shape: 'pills';
   radius: number;
   width: number;
   /** The air between two slices. */
@@ -56,44 +54,24 @@ export interface RingLook {
   linecap: 'round' | 'butt';
 }
 
-/** The big ring's outer edge, in the drawing's units: the same in either shape, so the names sit in the same place. */
+/** The big ring's outer edge, in the drawing's units, so the names sit in the same place. */
 const EDGE = 100;
-/** Today's thickness; Thin is twelve fifteenths of it. */
+/** The ring's thickness. */
 const PILL_WIDTH = 24;
-/** The small picture of the ring on the Colours page (a 90-unit square), as R2 draws it. */
-const SMALL = { pills: { radius: 30, width: 8, air: 4, floorPad: 3 }, thin: { radius: 31, width: 6, air: 1.6 } } as const;
 
-/**
- * The ring's look in a shape. `count` is how many slices it draws — a lone slice is the whole circle, with no air to
- * leave — and `size` is the Cashflow-sized ring or the Colours page's small picture of it.
- */
-export function ringLook(shape: RingShape, count = 2, size: 'large' | 'small' = 'large'): RingLook {
+/** The ring's look. `count` is how many slices it draws: a lone slice is the whole circle, with no air to leave. */
+export function ringLook(count = 2): RingLook {
   const many = count > 1;
-  if (size === 'small') {
-    if (shape === 'thin') {
-      const { radius, width, air } = SMALL.thin;
-      return { shape, radius, width, air: many ? air / radius : 0, cap: 0, floor: 0, linecap: 'butt' };
-    }
-    const { radius, width, air, floorPad } = SMALL.pills;
-    return { shape, radius, width, air: many ? air / radius : 0, cap: width / 2 / radius, floor: many ? (width + floorPad) / radius : 0, linecap: 'round' };
-  }
-  if (shape === 'thin') {
-    // One continuous ring: thinner, butt ends, and gaps of about 2.4 units at a radius of 66 (D1b) — the same angle here.
-    const width = (PILL_WIDTH * 12) / 15;
-    return { shape, radius: EDGE - width / 2, width, air: many ? 2.4 / 66 : 0, cap: 0, floor: 0, linecap: 'butt' };
-  }
   const radius = EDGE - PILL_WIDTH / 2;
   // Every slice keeps the same air around it, and is pulled in by its own round cap so a tiny one cannot spill into its
   // neighbour; the shortest pill is a little longer than the ring is thick.
-  return { shape, radius, width: PILL_WIDTH, air: many ? 7 / radius : 0, cap: PILL_WIDTH / 2 / radius, floor: many ? (PILL_WIDTH + 6) / radius : 0, linecap: 'round' };
+  return { shape: 'pills', radius, width: PILL_WIDTH, air: many ? 7 / radius : 0, cap: PILL_WIDTH / 2 / radius, floor: many ? (PILL_WIDTH + 6) / radius : 0, linecap: 'round' };
 }
 
-/** How much of the circle each slice gets, its air left out: lifted to the shortest pill in Pills, true to size in Thin. */
+/** How much of the circle each slice gets, its air left out: lifted to the shortest pill. */
 export function ringSweeps(shares: readonly number[], look: RingLook): number[] {
   const round = Math.PI * 2 - look.air * shares.length;
-  if (look.floor > 0) return pillSweeps(shares, round, look.floor);
-  const sum = shares.reduce((total, share) => total + share, 0);
-  return shares.map((share) => (sum > 0 ? (share / sum) * round : 0));
+  return pillSweeps(shares, round, look.floor);
 }
 
 /** The slices named against the ring, by place: the eight biggest that are not the grey "smaller categories" slice. */

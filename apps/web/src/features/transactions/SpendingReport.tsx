@@ -32,7 +32,8 @@ import { buildBusinessFlow } from './business-flow';
 import { BusinessFlowPage } from './BusinessFlow';
 
 /** The money flow's sources in the owner's order (26 Nov 2026): salary, freelance, affiliate, side business; then the rest by size. */
-const SOURCE_RANK: Record<string, number> = { 'income.salary': 0, 'income.freelance': 1, 'income.affiliate': 2, 'income.side_business': 3 };
+// Salary & wages, Business earnings, Freelance & consulting, Profit payout, then Affiliate commission (owner, 1 Dec 2026).
+const SOURCE_RANK: Record<string, number> = { 'income.salary': 0, 'income.side_business': 1, 'income.freelance': 2, 'income.profit_payout': 3, 'income.affiliate': 4 };
 
 /** How many spending categories stand on their own in the Overview's flow before the rest fold into Others. */
 const FLOW_TOP_ON_PHONE = 5;

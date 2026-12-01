@@ -598,9 +598,9 @@ test('Paid with narrows to what is typed in its search, and says when nothing ma
   const sheet = page.getByRole('dialog', { name: 'Payment method' });
   const search = sheet.getByRole('searchbox', { name: 'Search payment method' });
 
-  // No field on the list until ⌕ in the header asks for one.
-  await expect(search).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Search', exact: true }).click();
+  // The search is the pill at the sheet's foot, always there; a tap on it brings the keyboard.
+  await expect(sheet.getByRole('button', { name: 'Search', exact: true })).toHaveCount(0);
+  await search.click();
   await expect(search).toBeFocused();
   await search.fill('jago');
   await expect(sheet.getByRole('button', { name: 'Jago Syariah', exact: true })).toBeVisible();
@@ -672,25 +672,19 @@ test('Paid with has tabs for accounts and cards, and its search looks across bot
   await expect(sheet.getByRole('button', { name: 'BCA Tahapan', exact: true })).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: 'Add credit card' })).toBeVisible();
 
-  // ⌕ in the header puts the search where the tabs were; it looks across both, under their headings. Its ✕ closes
-  // it, and the tab that was open comes back.
-  const list = sheet.getByTestId('payment-sections');
-  const before = (await list.boundingBox())!.y - (await sheet.boundingBox())!.y;
-  await sheet.getByRole('button', { name: 'Search', exact: true }).click();
+  // A tap on the search pill at the foot hides the title row and the tabs, and stands the sheet at full height for the
+  // keyboard; the search looks across both, under their headings. Its round ✕ ends it, and the tab that was open comes back.
+  const field = sheet.getByRole('searchbox', { name: 'Search payment method' });
+  await field.click();
   await expect(tabs).toHaveCount(0);
-  // The field takes the tabs' own row, so the list does not move, and the sheet stays at the detent it was left at;
-  // only one ✕ is on the sheet, the field's.
-  await expect(sheet).toHaveAttribute('data-detent', 'medium');
-  await expect.poll(async () => (await list.boundingBox())!.y - (await sheet.boundingBox())!.y).toBe(before);
-  // And the field spans the row, edge to edge with the list under it.
-  const pill = sheet.getByRole('searchbox', { name: 'Search payment method' }).locator('xpath=..');
-  expect(Math.round((await pill.boundingBox())!.width)).toBe(Math.round((await list.boundingBox())!.width));
+  await expect(sheet).toHaveAttribute('data-detent', 'large');
   await expect(sheet.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
-  await sheet.getByRole('searchbox', { name: 'Search payment method' }).fill('bca');
+  await field.fill('bca');
   await expect(sheet.getByRole('heading', { name: 'Bank accounts' })).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Credit cards' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close search' }).click();
-  await expect(sheet.getByRole('searchbox', { name: 'Search payment method' })).toHaveCount(0);
+  await expect(field).toHaveValue('');
+  await expect(sheet).toHaveAttribute('data-detent', 'medium');
   await expect(sheet.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(tabs.getByRole('radio', { name: 'Credit cards' })).toBeChecked();
   await expect(sheet.getByRole('button', { name: 'BCA Tahapan', exact: true })).toHaveCount(0);
@@ -849,15 +843,19 @@ test('Paid with opens at the medium detent, drags up to large and back, and clos
 
   await drag(-300);
   await expect(sheet).toHaveAttribute('data-detent', 'large');
+  // Let it finish growing, so the next drag starts on the header where it now stands.
+  await page.waitForTimeout(400);
   await drag(300);
   await expect(sheet).toHaveAttribute('data-detent', 'medium');
   // Let the sheet settle at its detent before tapping in its header.
   await page.waitForTimeout(400);
-  // A tap on the header's buttons is still a tap, and opening the search leaves the sheet where it was.
-  await sheet.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(sheet.getByRole('searchbox', { name: 'Search payment method' })).toBeVisible();
-  await expect(sheet).toHaveAttribute('data-detent', 'medium');
+  // A tap in the header is still a tap: its ✕ closes, nothing drags. Searching stands the sheet at full height, and
+  // ending the search brings it back to where it was.
+  await sheet.getByRole('searchbox', { name: 'Search payment method' }).click();
+  await expect(sheet).toHaveAttribute('data-detent', 'large');
   await sheet.getByRole('button', { name: 'Close search' }).click();
+  await expect(sheet).toHaveAttribute('data-detent', 'medium');
+  await page.waitForTimeout(400);
   await drag(700);
   await expect(sheet).toHaveCount(0);
 });

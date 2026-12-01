@@ -151,13 +151,13 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
-  // Plan: one line, the average month with ≈ before it.
+  // Plan: one line with ≈ before it — the average month, 500.000, less this month's Swimming lessons bill in its
+  // category (owner, 1 Dec 2026, 1a): the row and Flexible budget both 250.000.
   await page.goto('/budget?tab=plan');
   const plan = page.getByTestId(`plan-budget-${CLUB}`);
-  await expect(plan).toContainText('500.000');
+  await expect(plan.getByTestId('budget-figure')).toHaveText('≈250.000');
   await expect(plan.getByTestId('budget-approx')).toBeVisible();
-  await expect(plan).toHaveAttribute('aria-label', 'After school club, 250.000 a month and 1.500.000 every 6 months, about 500.000 a month');
-  // Flexible budget (owner, 28 Nov 2026): the budget less this month's Swimming lessons bill in its category, 250.000.
+  await expect(plan).toHaveAttribute('aria-label', 'After school club, 250.000 a month and 1.500.000 every 6 months, about 500.000 a month, 250.000 after bills');
   await expect(page.getByTestId('caps-total')).toContainText('250.000');
   await plan.scrollIntoViewIfNeeded();
   await shot(page, '6-plan');

@@ -25,7 +25,7 @@ function memory(): Storage {
 }
 
 describe('the palette this device keeps', () => {
-  it('reads iPhone colours until another is picked, and keeps the pick', () => {
+  it('reads Default until another is picked, and keeps the pick', () => {
     const storage = memory();
     expect(readCategoryPalette(storage)).toBe('iphone');
     writeCategoryPalette('nusantara', storage);
@@ -35,14 +35,14 @@ describe('the palette this device keeps', () => {
     expect(storage.getItem(CATEGORY_PALETTE_KEY)).toBeNull();
   });
 
-  it('reads anything it does not know as iPhone colours', () => {
+  it('reads anything it does not know as Default', () => {
     const storage = memory();
     storage.setItem(CATEGORY_PALETTE_KEY, 'nordic');
     expect(readCategoryPalette(storage)).toBe('iphone');
     expect(readCategoryPalette({ getItem: () => { throw new Error('blocked'); } })).toBe('iphone');
   });
 
-  it('draws in iPhone colours on a light page with nothing chosen', () => {
+  it('draws in Default on a light page with nothing chosen', () => {
     expect(currentCategoryLook()).toEqual({ palette: 'iphone', dark: false });
   });
 });

@@ -5,7 +5,7 @@ import { openPlan, setBudget } from './budget';
 
 /*
  * The charts besides a category's own colour follow the palette too (owner, 28 Nov 2026, mockup
- * 2026-11-28-all-charts-palette): iPhone colours draw the trend bars Apple blue; Nusantara draws them navy, Essential
+ * 2026-11-28-all-charts-palette): Default draw the trend bars Apple blue; Nusantara draws them navy, Essential
  * terracotta on the split bar, Goal funding olive on the Plan bar and the gauge's arc jade.
  * Invented figures: Rp 18.000.000 pay, Rp 1.200.000 at the market, a Rp 4.000.000 Groceries budget.
  */
@@ -39,7 +39,7 @@ async function trendBar(page: Page) {
 async function pick(page: Page, name: string) {
   await page.goto('/categories/colours');
   await page.getByRole('button', { name, exact: true }).click();
-  await expect(page.getByTestId(`palette-${name === 'iPhone colours' ? 'iphone' : name.toLowerCase()}`).getByTestId('palette-ticked')).toBeVisible();
+  await expect(page.getByTestId(`palette-${name === 'Default' ? 'iphone' : name.toLowerCase()}`).getByTestId('palette-ticked')).toBeVisible();
 }
 
 test('the charts draw in the chosen palette: iPhone blue by default, Nusantara navy, terracotta, olive and jade', async ({ page }) => {
@@ -51,7 +51,7 @@ test('the charts draw in the chosen palette: iPhone blue by default, Nusantara n
   await page.goto('/budget');
   await setBudget(page, 'Groceries', '4000000');
 
-  // iPhone colours, the default: the trend bars are Apple blue.
+  // Default, the default: the trend bars are Apple blue.
   await expectColour(await trendBar(page), 'fill', IPHONE_BLUE);
 
   await pick(page, 'Nusantara');
@@ -77,9 +77,9 @@ test('the charts draw in the chosen palette: iPhone blue by default, Nusantara n
   await expectColour(page.getByTestId('goals-line').locator('span[aria-hidden]').first(), 'backgroundColor', OLIVE);
   await expectColour(page.getByTestId('caps-total').locator('span[aria-hidden]').first(), 'backgroundColor', NAVY);
 
-  // Kept after a reload, and iPhone colours brings Apple blue back.
+  // Kept after a reload, and Default brings Apple blue back.
   await page.reload();
   await expectColour(await trendBar(page), 'fill', NAVY);
-  await pick(page, 'iPhone colours');
+  await pick(page, 'Default');
   await expectColour(await trendBar(page), 'fill', IPHONE_BLUE);
 });

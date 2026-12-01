@@ -2,6 +2,7 @@ import { Check, Search, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { currencyInfo, type CurrencyInfo } from '@expanses/core';
 import { Sheet } from '../../app/Sheet';
+import { usePhone } from '../../app/use-phone';
 import { cx } from '../../ui';
 import { readRecentCurrencies, recentCurrencies, rememberCurrency } from '../transactions/tx-form';
 import { currencyMatches, currencySections, readFavoriteCurrencies, toggleFavoriteCurrency } from './currency-list';
@@ -38,6 +39,10 @@ export function CurrencySheet({
   only?: readonly string[];
 }) {
   const [query, setQuery] = useState('');
+  // A phone opens the list at half height, Favorites first, with the search at the sheet's foot; a wide screen keeps
+  // the field on top of the list.
+  const phone = usePhone();
+  const [finding, setFinding] = useState(false);
   const [favorites, setFavorites] = useState(() => readFavoriteCurrencies(baseCurrency));
   // Read once on open: a pick rewrites the store, and a list that reordered itself under the finger would move
   // the row being aimed at.
@@ -91,8 +96,16 @@ export function CurrencySheet({
   };
 
   return (
-    <Sheet grouped largeTitle tall expanded title="Currency" onClose={onClose}>
+    <Sheet
+      grouped
+      largeTitle
+      tall
+      title="Currency"
+      onClose={onClose}
+      search={{ value: query, onChange: setQuery, active: finding, onActive: setFinding, placeholder: 'Search currency or country', label: 'Search currencies' }}
+    >
       <div className="flex flex-col gap-4">
+        {!phone && (
         <label className="flex h-11 items-center gap-2 rounded-full bg-[var(--ph-track)] px-4">
           <Search size={18} aria-hidden className="shrink-0 text-[var(--ph-ink-3)]" />
           <input
@@ -103,6 +116,7 @@ export function CurrencySheet({
             className="min-w-0 flex-1 bg-transparent text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none md:text-subheadline"
           />
         </label>
+        )}
         {searching ? (
           matches.length > 0 ? (
             <div className={GROUP}>{matches.map((c) => row(c, 'found'))}</div>

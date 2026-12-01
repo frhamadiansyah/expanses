@@ -286,7 +286,7 @@ describe('the Cashflow row from what is already read', () => {
     for (const day of ['2026-11-16', '2026-11-17']) {
       const full = input(day);
       const bills = full.bills.map(({ row, currency }) => ({ bill: { ...row.bill, window: row.window, state: row.state, estimateMinor: row.estimateMinor }, currency, cover: null }));
-      const pick = (row: ReturnType<typeof dueRow>) => row && { title: row.title, subtitle: row.subtitle, tone: row.tone, rest: row.rest, key: row.item.key, minor: row.item.minor, pay: row.item.pay };
+      const pick = (row: ReturnType<typeof dueRow>) => row && { kind: row.kind, name: row.name, when: row.when, more: row.more, tone: row.tone, rest: row.rest, key: row.item.key, minor: row.item.minor, pay: row.item.pay };
       expect(pick(dueRow(dueItems({ debts: full.debts, loanFacts: full.loanFacts, bills, today: day }), day))).toEqual(pick(dueRow(monthItems(full), day)));
     }
   });
@@ -302,19 +302,20 @@ describe('the Cashflow row from what is already read', () => {
 describe('dueRow', () => {
   const on = (day: string, kredit?: LoanPlanFact) => monthItems(input(day, kredit ? { kredit } : {}));
   it('the most late first, then what falls due within three days', () => {
-    expect(dueRow(on('2026-11-16'), '2026-11-16')).toMatchObject({ title: 'Kredit instalment', subtitle: '15 days late · +1 due in 2 days', tone: 'alarm', rest: 1 });
-    expect(dueRow(on('2026-11-17'), '2026-11-17')).toMatchObject({ subtitle: '16 days late · +2 more', rest: 2 });
+    expect(dueRow(on('2026-11-16'), '2026-11-16')).toMatchObject({ kind: 'Instalment', name: 'Kredit', when: '15 days late', more: '+1 more', tone: 'alarm', rest: 1 });
+    expect(dueRow(on('2026-11-17'), '2026-11-17')).toMatchObject({ when: '16 days late', more: '+2 more', rest: 2 });
   });
-  it('one more late item reads +1 late', () => {
+  it('one more late item reads +1 more', () => {
     const fact = kreditFact('2026-11-04');
     const missedOct = { ...fact, instalments: fact.instalments.map((i) => (i.number === 3 ? { ...i, status: 'late' as const, paidOn: null, paymentId: null, paidMinor: null, fromMessage: false, daysLate: 34 } : i)) };
     const items = monthItems(input('2026-11-04', { kredit: missedOct })).filter((i) => i.kind === 'loan');
-    expect(dueRow(items, '2026-11-04')).toMatchObject({ title: 'Kredit instalment', subtitle: '34 days late · +1 late' });
+    expect(dueRow(items, '2026-11-04')).toMatchObject({ kind: 'Instalment', when: '34 days late', more: '+1 more' });
   });
   it('nothing late: the soonest due', () => {
     const paid = kreditFact('2026-11-17');
     const allPaid = { ...paid, instalments: paid.instalments.map((i) => ({ ...i, status: 'paid' as const, paidOn: i.dueOn, paymentId: `p${i.number}`, paidMinor: 1, daysLate: 0 })) };
-    expect(dueRow(on('2026-11-17', allPaid), '2026-11-17')).toMatchObject({ title: 'BCA Visa statement', subtitle: 'Due tomorrow · +1 due in 3 days', tone: 'warn' });
+    expect(dueRow(on('2026-11-17', allPaid), '2026-11-17')).toMatchObject({ kind: 'Credit card', name: 'BCA Visa', when: 'Due tomorrow', more: '+1 more', tone: 'warn' });
+    expect(dueRow(on('2026-11-04', allPaid).filter((i) => i.kind === 'card'), '2026-11-04')).toBeNull();
     expect(dueRow(on('2026-11-04', allPaid).filter((i) => i.kind !== 'loan'), '2026-11-04')).toBeNull();
   });
 });

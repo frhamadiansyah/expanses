@@ -2,7 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { incomeHistoryOf } from './budget-view';
-import { addBudgetGroups, fixedBillTitle, flexibleBudgetMinor, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor } from './plan-view';
+import { addBudgetGroups, fixedBillGroups, fixedBillTitle, flexibleBudgetMinor, flexiblePlan, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor } from './plan-view';
 import { shareBaseOf, shareRowLabel } from './share-form';
 import { withAmounts } from './test-rows';
 
@@ -89,6 +89,123 @@ describe('Flexible budget: the budgets less the bills in Fixed budget (owner, 28
   it('names a bill by its due day, a fund\'s set-aside as it is', () => {
     expect(fixedBillTitle({ name: 'Electricity', dueOn: '2026-11-20' })).toBe('Electricity · 20 Nov');
     expect(fixedBillTitle({ name: 'Car tax · reserved', dueOn: '2026-11-01' })).toBe('Car tax · reserved');
+  });
+});
+
+describe('Flexible budget lists what is left of each budget after its bills (owner, 1 Dec 2026, 1a)', () => {
+  // The mockup's invented month.
+  const lines = [
+    line('Utilities', [line('Electricity'), line('Internet'), line('Mobile')]),
+    line('Household', [line('Groceries')]),
+    line('Food', [line('Restaurants')]),
+    line('Transport', [line('Fuel'), line('Car tax')]),
+    line('Entertainment', [line('Music'), line('Video')]),
+    line('Personal care', [line('Gym')]),
+  ];
+  const rank = new Map(['Household', 'Groceries', 'Food', 'Restaurants', 'Transport', 'Fuel', 'Car tax', 'Utilities', 'Electricity', 'Internet', 'Mobile', 'Entertainment', 'Music', 'Video', 'Personal care', 'Gym'].map((id, index) => [id, index]));
+  const bill = (categoryId: string | undefined, minor: number) => ({ categoryId, minor });
+  const budgets = [
+    budget('Utilities', { amountAsSetMinor: 1_600_000 }),
+    budget('Groceries', { amountAsSetMinor: 4_000_000 }),
+    budget('Restaurants', { amountAsSetMinor: 1_500_000 }),
+    budget('Fuel', { amountAsSetMinor: 1_200_000 }),
+    budget('Entertainment', { amountAsSetMinor: 200_000 }),
+  ];
+  const bills = [bill('Electricity', 850_000), bill('Internet', 420_000), bill('Mobile', 150_000), bill('Music', 65_000), bill('Video', 135_000), bill('Gym', 350_000), bill(undefined, 400_000)];
+  const shown = (plan: ReturnType<typeof flexiblePlan>) => plan.rows.map((row) => [row.id, row.figure]);
+  const outerSum = (plan: ReturnType<typeof flexiblePlan>) => plan.groups.reduce((total, group) => total + group.outer.reduce((sum, outer) => sum + plan.rows.find((row) => row.id === outer.id)!.minor, 0), 0);
+
+  it('a budget with bills in it shows what is left; one all in bills is not listed; the rows add up to the header', () => {
+    const plan = flexiblePlan(lines, budgets, 'IDR', bills, rank);
+    expect(shown(plan)).toEqual([
+      ['Groceries', '4.000.000'],
+      ['Restaurants', '1.500.000'],
+      ['Fuel', '1.200.000'],
+      // 1.600.000 less the three bills (1.420.000) in its sub-categories.
+      ['Utilities', '180.000'],
+    ]);
+    expect(plan.rows.find((row) => row.id === 'Utilities')!.label).toBe('Utilities, 1.600.000 a month, 180.000 after bills');
+    expect(plan.minor).toBe(6_880_000);
+    expect(outerSum(plan)).toBe(plan.minor);
+    expect(flexibleBudgetMinor(lines, budgets, 'IDR', bills)).toBe(plan.minor);
+    // Headings add the figures under them.
+    expect(plan.groups.map((group) => [group.root.id, plan.groupMinor(group)])).toEqual([
+      ['Household', 4_000_000],
+      ['Food', 1_500_000],
+      ['Transport', 1_200_000],
+      ['Utilities', 180_000],
+    ]);
+  });
+
+  it('a bill in a sub-category takes its part of the parent budget; one more than the budget leaves nought and is not listed', () => {
+    const plan = flexiblePlan(lines, [budget('Utilities', { amountAsSetMinor: 1_000_000 }), budget('Groceries', { amountAsSetMinor: 2_000_000 })], 'IDR', [bill('Internet', 400_000), bill('Groceries', 2_500_000)], rank);
+    expect(shown(plan)).toEqual([['Utilities', '600.000']]);
+    expect(plan.minor).toBe(600_000);
+  });
+
+  it('a parent budget and a child budget each show what is left; only the parent counts towards the header', () => {
+    const nested = [budget('Transport', { amountAsSetMinor: 3_000_000 }), budget('Car tax', { amountAsSetMinor: 1_000_000 }), budget('Fuel', { amountAsSetMinor: 1_200_000 })];
+    const plan = flexiblePlan(lines, nested, 'IDR', [bill('Car tax', 200_000), bill('Transport', 300_000)], rank);
+    expect(shown(plan)).toEqual([
+      ['Transport', '2.500.000'],
+      ['Fuel', '1.200.000'],
+      ['Car tax', '800.000'],
+    ]);
+    expect(plan.minor).toBe(2_500_000);
+    expect(outerSum(plan)).toBe(plan.minor);
+  });
+
+  it('a child budget all in bills leaves the list, its parent stays with what is left', () => {
+    const nested = [budget('Transport', { amountAsSetMinor: 3_000_000 }), budget('Car tax', { amountAsSetMinor: 1_000_000 })];
+    const plan = flexiblePlan(lines, nested, 'IDR', [bill('Car tax', 1_000_000)], rank);
+    expect(shown(plan)).toEqual([['Transport', '2.000.000']]);
+    expect(plan.groups).toEqual([expect.objectContaining({ single: true })]);
+  });
+
+  it('a parent budget all in bills takes the budgets inside it off the list too, so the rows still add up', () => {
+    const nested = [budget('Transport', { amountAsSetMinor: 500_000 }), budget('Fuel', { amountAsSetMinor: 1_200_000 })];
+    const plan = flexiblePlan(lines, nested, 'IDR', [bill('Car tax', 500_000)], rank);
+    expect(plan.rows).toEqual([]);
+    expect(plan.minor).toBe(0);
+  });
+
+  it('two sub-category budgets under a parent with none: the heading adds what is left of each', () => {
+    const two = [budget('Electricity', { amountAsSetMinor: 1_000_000 }), budget('Internet', { amountAsSetMinor: 500_000 })];
+    const plan = flexiblePlan(lines, two, 'IDR', [bill('Electricity', 850_000)], rank);
+    expect(shown(plan)).toEqual([
+      ['Electricity', '150.000'],
+      ['Internet', '500.000'],
+    ]);
+    expect(plan.groupMinor(plan.groups[0]!)).toBe(650_000);
+    expect(plan.minor).toBe(650_000);
+  });
+
+  it('a budget of nought with no bills stays listed, so it can still be opened', () => {
+    const plan = flexiblePlan(lines, [budget('Groceries', { amountAsSetMinor: 0 })], 'IDR', [], rank);
+    expect(shown(plan)).toEqual([['Groceries', '0']]);
+  });
+});
+
+describe('Fixed budget grouped like No budget yet (owner, 1 Dec 2026, 2a)', () => {
+  const lines = [line('Utilities', [line('Electricity'), line('Internet')]), line('Personal care', [line('Gym')]), line('Entertainment', [line('Music'), line('Video')])];
+  const rank = new Map(['Entertainment', 'Music', 'Video', 'Utilities', 'Electricity', 'Internet', 'Personal care', 'Gym'].map((id, index) => [id, index]));
+  const bill = (id: string, categoryId: string | undefined, minor: number) => ({ id, categoryId, minor });
+
+  it('puts each bill under its parent category, the headings in the category list\'s order, the bills as given, Other last', () => {
+    const bills = [bill('fibre', 'Internet', 420_000), bill('music', 'Music', 65_000), bill('gym', 'Gym', 350_000), bill('cleaner', undefined, 400_000), bill('power', 'Electricity', 850_000), bill('video', 'Video', 135_000), bill('stray', 'Gone', 10_000)];
+    const groups = fixedBillGroups(bills, lines, rank);
+    expect(groups.map((group) => [group.name, group.minor, group.bills.map((one) => one.id)])).toEqual([
+      ['Entertainment', 200_000, ['music', 'video']],
+      ['Utilities', 1_270_000, ['fibre', 'power']],
+      ['Personal care', 350_000, ['gym']],
+      ['Other', 410_000, ['cleaner', 'stray']],
+    ]);
+    expect(groups.reduce((total, group) => total + group.minor, 0)).toBe(bills.reduce((total, one) => total + one.minor, 0));
+  });
+
+  it('a bill on a parent category itself goes under that parent; no Other without a bill for it', () => {
+    const groups = fixedBillGroups([bill('rates', 'Utilities', 100_000)], lines, rank);
+    expect(groups.map((group) => [group.id, group.bills.length])).toEqual([['Utilities', 1]]);
   });
 });
 

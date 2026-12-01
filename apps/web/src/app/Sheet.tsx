@@ -1,10 +1,11 @@
 import { Check, ChevronLeft, Plus, Search, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { type PointerEvent, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { type PointerEvent, type RefObject, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActionMenu } from '../ui/native/ActionMenu';
-import { StripRoom, useKeyboardInset } from '../ui/native/KeyboardStrip';
+import { StripRoom, useKeyboardDock, useKeyboardInset } from '../ui/native/KeyboardStrip';
 import { KEYPAD_TYPING_ATTR, useKeypadDock } from './keypad-dock';
-import { type Detent, landing } from './sheet-detents';
+import { type Detent, landing, listDragHeight, listDragMovesSheet, wheelGrows } from './sheet-detents';
+import { SHEET_SEARCH_ROOM, type SheetSearch } from './sheet-search';
 import { usePhone, useSideways } from './use-phone';
 import { useEscape } from './use-escape';
 
@@ -64,6 +65,7 @@ export function Sheet({
   closeOnly = false,
   largeTitle = false,
   dirty = false,
+  search,
 }: {
   /**
    * The header without the ✓: the sheet's own last row records, as the listed Buy / Sell. Every header is now the one
@@ -114,13 +116,24 @@ export function Sheet({
   tall?: boolean;
   /** Go to large and stay there while true: a search that brings the keyboard, a form that needs the room. */
   expanded?: boolean;
+  /**
+   * A picker's search, on a phone only (owner, 1 Dec 2026): a pill at the sheet's foot rather than ⌕ in its corner. The
+   * sheet then stands at half height with detents, and its list moves the sheet first: pushed up it lifts the sheet to
+   * full height before it scrolls, pulled down from its top it brings the sheet back. A tap on the pill hides the title
+   * row and brings the keyboard, with the pill on it and a round ✕ beside it that ends the search. A wide screen
+   * ignores this, and keeps whatever search the caller draws.
+   */
+  search?: SheetSearch;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const phone = usePhone();
   const sideways = useSideways();
   // A wide screen (the Mac) draws every sheet as the v1 panel on the right (option C): the page stays in sight and in use.
   const wide = !phone && !sideways;
-  const detents = tall && phone;
+  /** The search at the foot: a phone's only. */
+  const bottom = phone && search ? search : null;
+  const searching = !!bottom?.active;
+  const detents = (tall || !!search) && phone;
   const [detent, setDetent] = useState<Detent>(expanded ? 'large' : 'medium');
   const [dragged, setDragged] = useState<number | null>(null);
   /** How far a sheet without detents is being pulled down, while a finger is on its grabber or header. */
@@ -249,6 +262,118 @@ export function Sheet({
   const scrimDown = useRef(false);
 
   /*
+   * The search at the foot. A tap on its pill hides the title row and stands the sheet at large for the keyboard; its
+   * round ✕ empties it, puts the keyboard away and brings the sheet back to the height it had before.
+   */
+  const searchField = useRef<HTMLInputElement>(null);
+  const beforeSearch = useRef<Detent>('medium');
+  const startSearch = () => {
+    if (!bottom || bottom.active) return;
+    beforeSearch.current = detent;
+    setDetent('large');
+    bottom.onActive(true);
+  };
+  const endSearch = () => {
+    if (!bottom) return;
+    bottom.onChange('');
+    bottom.onActive(false);
+    searchField.current?.blur();
+    if (!expanded) setDetent(beforeSearch.current);
+  };
+
+  /*
+   * A picker's list moves the sheet before it scrolls, as on iOS: at half height a push up lifts the sheet with the
+   * finger, and past full height the same push scrolls the list on; at full height a pull down from the list's top
+   * brings the sheet down, to half height or, pulled far enough, closed. Let go, it lands as a dragged grabber does.
+   * A wheel turned down at half height grows it to full. While searching the list only scrolls, and any scroll puts
+   * the keyboard away so the rows it covered can be reached. Read through a ref, so the listeners are added once.
+   */
+  const live = useRef({ detent, searching, expanded, close: requestClose });
+  live.current = { detent, searching, expanded, close: requestClose };
+  const hasBottom = bottom !== null;
+  useEffect(() => {
+    const here = panel.current;
+    if (!here || !hasBottom) return;
+    const notList = (target: EventTarget | null) => target instanceof Element && !!target.closest('[data-sheet-search], [data-testid="sheet-drag"]');
+    const keyboardAway = () => {
+      if (document.activeElement === searchField.current) searchField.current?.blur();
+    };
+    type Drag = { x: number; y: number; mode: 'undecided' | 'sheet' | 'list'; start: number; anchor: number; height: number; scroll: number; last: number; at: number; prevY: number; prevAt: number };
+    let drag: Drag | null = null;
+    const toSheet = (d: Drag, y: number) => {
+      d.mode = 'sheet';
+      d.start = here.getBoundingClientRect().height;
+      d.anchor = y;
+    };
+    const start = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      drag = e.touches.length === 1 && touch && !notList(e.target) ? { x: touch.clientX, y: touch.clientY, mode: 'undecided', start: 0, anchor: 0, height: 0, scroll: 0, last: touch.clientY, at: e.timeStamp, prevY: touch.clientY, prevAt: e.timeStamp } : null;
+    };
+    const move = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (!drag || !touch) return;
+      const { detent, searching } = live.current;
+      if (searching) keyboardAway();
+      if (drag.mode === 'undecided') {
+        const dx = touch.clientX - drag.x;
+        const dy = touch.clientY - drag.y;
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        if (Math.abs(dy) > Math.abs(dx) && !searching && listDragMovesSheet({ detent, scrollTop: here.scrollTop, dy })) toSheet(drag, touch.clientY);
+        else drag.mode = 'list';
+      } else if (drag.mode === 'list' && !searching && e.cancelable && here.scrollTop <= 0 && touch.clientY > drag.last) {
+        // Scrolled back to the top and still pulled down: the sheet takes over from there.
+        toSheet(drag, touch.clientY);
+      }
+      if (drag.mode === 'sheet') {
+        if (e.cancelable) e.preventDefault();
+        const next = listDragHeight({ start: drag.start, up: drag.anchor - touch.clientY, large: px('large') });
+        drag.height = next.height;
+        drag.scroll = next.scroll;
+        setDragged(next.height);
+        if (next.scroll > 0) here.scrollTop = next.scroll;
+      }
+      drag.prevY = drag.last;
+      drag.prevAt = drag.at;
+      drag.last = touch.clientY;
+      drag.at = e.timeStamp;
+    };
+    const end = () => {
+      const d = drag;
+      drag = null;
+      if (!d || d.mode !== 'sheet') return;
+      const velocity = (d.last - d.prevY) / Math.max(1, d.at - d.prevAt);
+      // Pushed on past full height, the list has scrolled: the sheet stays at full height under it.
+      const to = d.scroll > 0 ? 'large' : landing({ height: d.height, velocity, medium: px('medium'), large: px('large') });
+      setDragged(null);
+      if (to === 'close') live.current.close();
+      else setDetent(live.current.expanded ? 'large' : to);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (notList(e.target)) return;
+      const { detent, searching } = live.current;
+      if (searching) keyboardAway();
+      else if (wheelGrows({ detent, deltaY: e.deltaY })) {
+        e.preventDefault();
+        setDetent('large');
+      }
+    };
+    here.addEventListener('touchstart', start, { passive: true });
+    here.addEventListener('touchmove', move, { passive: false });
+    here.addEventListener('touchend', end);
+    here.addEventListener('touchcancel', end);
+    here.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      here.removeEventListener('touchstart', start);
+      here.removeEventListener('touchmove', move);
+      here.removeEventListener('touchend', end);
+      here.removeEventListener('touchcancel', end);
+      here.removeEventListener('wheel', wheel);
+    };
+    // px reads the window afresh each time; everything else comes through `live`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasBottom]);
+
+  /*
    * The keyboard is the sheet's to make room for, not WebKit's. Left to itself, iOS scrolls the window to reveal a
    * field it focuses — but only a field its own heuristic agrees to reveal, and the window is not what holds the
    * sheet: the sheet is fixed to the bottom of the layout viewport, which the keyboard covers. A field WebKit chose
@@ -314,6 +439,8 @@ export function Sheet({
 
   const reveal = (field: Element | null) => {
     if ((keyboard === 0 && strip === 0) || !(field instanceof HTMLElement) || field === panel.current || !panel.current?.contains(field)) return;
+    // The search at the foot stands on the keyboard by itself; there is nothing to scroll to.
+    if (field.closest('[data-sheet-search]')) return;
     // `nearest` moves the sheet's list only as far as the field needs. The panel's scroll padding is what the keyboard and
     // its strip cover, and the stylesheet's scroll margin keeps the row after the field in view as well.
     field.scrollIntoView({ block: 'nearest' });
@@ -360,6 +487,8 @@ export function Sheet({
   const covered = Math.max(keyboard, dock);
   /** How far up from the panel's foot its rows are hidden: under the keyboard (or past it) and under a strip on it. */
   const hidden = (riding ? BELOW_KEYBOARD : covered) + strip;
+  /** The search pill's strip at the foot, which the rows also leave room for. */
+  const footRoom = bottom ? SHEET_SEARCH_ROOM : 0;
 
   useEscape(requestClose);
 
@@ -519,7 +648,8 @@ export function Sheet({
           // afterwards (as this once waited for the sheet to stand) left the field without a keyboard, so it could not be
           // typed in at all. Blurred first, since iOS may already have focused the read-only field, and a focus on an
           // element already focused does nothing.
-          grown.current = true;
+          // The search at the foot is the sheet's own to end (its ✕): leaving its field by a scroll keeps the sheet up.
+          if (!field.closest('[data-sheet-search]')) grown.current = true;
           setDetent('large');
           if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.readOnly = false;
           delete field.dataset.sheetLock;
@@ -538,7 +668,7 @@ export function Sheet({
             if (!expanded) setDetent('medium');
           }, 120);
         }}
-        className={`${detents ? (dragged === null ? 'transition-[height] duration-300 ease-out' : '') : `${tall ? 'h-[85dvh] md:h-[80dvh]' : ''} ${pull === null ? 'transition-transform duration-300 ease-out' : ''}`} ${detents ? '' : 'max-h-[85dvh]'} w-full overflow-y-auto rounded-t-2xl ${grouped ? 'bg-[var(--ph-ground)]' : 'bg-[var(--ph-surface)]'} p-4 text-[var(--ph-ink)] shadow-xl outline-none md:max-w-2xl md:rounded-2xl`}
+        className={`${detents ? (dragged === null ? 'transition-[height] duration-300 ease-out' : '') : `${tall ? 'h-[85dvh] md:h-[80dvh]' : ''} ${pull === null ? 'transition-transform duration-300 ease-out' : ''}`} ${detents ? '' : 'max-h-[85dvh]'} w-full ${bottom && detent === 'medium' && covered === 0 ? 'overflow-y-hidden' : 'overflow-y-auto'} ${bottom ? 'overscroll-y-contain' : ''} rounded-t-2xl ${grouped ? 'bg-[var(--ph-ground)]' : 'bg-[var(--ph-surface)]'} p-4 text-[var(--ph-ink)] shadow-xl outline-none md:max-w-2xl md:rounded-2xl`}
         style={{
           /*
            * The sheet keeps its place and its height when the keyboard comes, as an iOS sheet does: the keyboard rises
@@ -547,9 +677,10 @@ export function Sheet({
            * between the two whenever the measured keyboard ran taller than the one drawn.
            */
           // A strip at the foot with no keyboard under it already counts the home indicator's room in its own height.
-          paddingBottom: hidden > 0 ? `calc(1rem + ${hidden}px)` : 'calc(1rem + env(safe-area-inset-bottom))',
+          // The search at the foot takes its own room too, so the list's last row can be scrolled clear of it.
+          paddingBottom: hidden > 0 ? `calc(1rem + ${hidden + footRoom}px)` : `calc(1rem + ${footRoom}px + env(safe-area-inset-bottom))`,
           // What a field is scrolled clear of when it is revealed: the part of the panel the keyboard and the strip cover.
-          scrollPaddingBottom: hidden > 0 ? `${hidden}px` : undefined,
+          scrollPaddingBottom: hidden + footRoom > 0 ? `${hidden + footRoom}px` : undefined,
           // Riding the keyboard, the sheet is never taller than the part of the window above it (and the room it runs on
           // below): a taller one went off the top of the screen, ✕ and ✓ with it, rather than scrolling.
           ...(riding ? { maxHeight: `min(85dvh, ${view!.height + BELOW_KEYBOARD - 8}px)` } : {}),
@@ -559,6 +690,8 @@ export function Sheet({
           ...(pull ? { transform: `translateY(${pull}px)` } : {}),
           // The colour of the header's round buttons (SHEET_CIRCLE): they always stand off the sheet's own ground.
           ['--sheet-corner' as string]: grouped ? 'var(--ph-corner)' : 'var(--ph-fill)',
+          // The sheet's own ground, which the rows fade to under the search pill at its foot.
+          ['--sheet-ground' as string]: grouped ? 'var(--ph-ground)' : 'var(--ph-surface)',
         }}
         data-detent={detents ? detent : undefined}
       >
@@ -570,6 +703,8 @@ export function Sheet({
            * step that goes back), the title in the middle, and at the right ✓ for a sheet that saves, in the same round
            * button, or a list's ⌕ and ＋. A search field drawn in the title's place spans the header instead.
            */}
+          {/* While the search at the foot is in use the title row goes, so the results start under the grabber. */}
+          {!searching && (
           <div className="mb-3 flex min-h-11 items-center gap-2">
             {(left || !heading) && <div className={heading ? 'shrink-0' : 'flex flex-1 basis-0 items-center justify-start'}>{left}</div>}
             {heading ? (
@@ -586,8 +721,10 @@ export function Sheet({
               )}
             </div>
           </div>
+          )}
         </div>
         <StripRoom.Provider value={stripRoom}>{children}</StripRoom.Provider>
+        {bottom && <FootSearch search={bottom} field={searchField} onStart={startSearch} onEnd={endSearch} />}
       </div>
       {asking && (
         <ActionMenu
@@ -613,13 +750,90 @@ export function useChanged(values: readonly unknown[]): boolean {
   return now !== first.current;
 }
 
+/** The see-through look the foot's pill and its round ✕ share. */
+const GLASS = 'border-[0.5px] border-[var(--ph-hair)] bg-[var(--ph-chrome)] shadow-[0_2px_12px_rgb(0_0_0/0.10)] backdrop-blur-xl';
+
 /**
- * ⌕ at the right of a list sheet's header: the way a search is asked for, so no field sits on the list until then
- * (Paid with, Select category). The same round button as the ✕.
+ * The search at a picker sheet's foot on a phone (`Sheet`'s `search`): a see-through pill always there, floating over the
+ * list, whose rows scroll on under it (owner's 2a, 1 Dec 2026). Tapped, it stands on the keyboard with a round ✕ beside
+ * it that ends the search; an ⓧ inside it empties what is typed and keeps the keyboard.
+ */
+function FootSearch({ search, field, onStart, onEnd }: { search: SheetSearch; field: RefObject<HTMLInputElement | null>; onStart: () => void; onEnd: () => void }) {
+  const { inset, shown } = useKeyboardDock();
+  // A press on the ⓧ keeps the focus in the field, so the keyboard stays up while what was typed goes.
+  const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
+  return (
+    <div
+      data-sheet-search
+      className="pointer-events-none fixed inset-x-0 z-10 flex items-center gap-2 px-4 pt-2"
+      style={{
+        bottom: shown ? inset : 0,
+        paddingBottom: shown ? 8 : 'calc(8px + env(safe-area-inset-bottom))',
+        // The rows fade a little as they pass under the pill, as under an iOS floating bar.
+        background: 'linear-gradient(to bottom, transparent, color-mix(in srgb, var(--sheet-ground) 70%, transparent))',
+      }}
+    >
+      <label
+        className={`pointer-events-auto flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full px-4 ${GLASS}`}
+      >
+        <Search size={17} className="shrink-0 text-[var(--ph-ink-3)]" aria-hidden />
+        <input
+          ref={field}
+          type="search"
+          value={search.value}
+          onChange={(event) => search.onChange(event.target.value)}
+          onFocus={onStart}
+          placeholder={search.placeholder ?? 'Search'}
+          aria-label={search.label}
+          autoComplete="off"
+          enterKeyHint={search.enterKeyHint ?? 'search'}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            // Enter runs the list's own answer to it, or else just puts the keyboard away over the results.
+            if (search.onEnter) search.onEnter();
+            else event.currentTarget.blur();
+          }}
+          className="min-w-0 flex-1 bg-transparent text-body text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-cancel-button]:appearance-none"
+        />
+        {search.value && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onPointerDown={keepFocus}
+            onMouseDown={keepFocus}
+            onClick={() => search.onChange('')}
+            className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center"
+          >
+            <span aria-hidden className="flex h-[17px] w-[17px] items-center justify-center rounded-full bg-[var(--ph-ink-3)] text-[var(--ph-surface)]">
+              <X size={11} strokeWidth={3} />
+            </span>
+          </button>
+        )}
+      </label>
+      {search.active && (
+        <button
+          type="button"
+          aria-label="Close search"
+          onClick={onEnd}
+          className={`ph-focus pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ph-ink)] ${GLASS}`}
+        >
+          <X size={18} aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * ⌕ at the right of a list sheet's header on a wide screen: the way a search is asked for, so no field sits on the list
+ * until then (Paid with, Select category). The same round button as the ✕. A phone has no ⌕: its search is the pill at
+ * the sheet's foot (`Sheet`'s `search`).
  */
 export function SheetSearchButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  const phone = usePhone();
   // While the search bar shows it stands in for the magnifier; the bar's own ✕ closes the search and brings this back.
-  if (open) return null;
+  if (open || phone) return null;
   return (
     <button
       type="button"

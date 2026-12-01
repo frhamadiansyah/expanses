@@ -1,10 +1,11 @@
-import { ArrowLeftRight, CircleDashed, CreditCard, Landmark, Plus, User } from 'lucide-react';
+import { ArrowLeftRight, CircleDashed, CreditCard, Plus, User } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../../ui';
 import { OWNED_TOGETHER, SearchPill, type Segment, SegmentedControl, TreeLines, TreeStem, TwoPersonMark } from '../../ui/native';
 import { currencyInfo, formatMinor, type MoneyAccountSubtype, type PaymentOption } from '@expanses/core';
 import type { AccountRow, CardRow, PaidWithItem } from '@expanses/db';
 import { Sheet, SheetSearchButton } from '../../app/Sheet';
+import { usePhone } from '../../app/use-phone';
 import { type FormStep, NewCardForm } from '../ownables/AddDebtPage';
 import { CashAccountForm } from '../ownables/CashAccountForm';
 import { paymentKey, placeholderLabel } from './quick-row';
@@ -12,7 +13,9 @@ import type { FormDraft } from './tx-form';
 import { useAccountNumberLast4, useWalletLast4 } from '../cards/card-queries';
 import { assetKindTile } from '../ownables/catalogue-view';
 import { useBalances } from '../../lib/queries';
-import { accountTreeSections, isCardOption, openingParent, paymentLabel, type TreeRow } from './account-tree';
+import { accountTreeSections, isCardOption, openingParent, paymentLabel, TREE_SECTIONS, type TreeRow, type TreeSection, type TreeSectionKey, treeKindOf } from './account-tree';
+import { splitLast4 } from '../wallet/wallet-joint';
+import { partnerItemDigits } from '../sharing/sharing-copy';
 import { reimbursementLabel } from './reimbursement-form';
 
 export { isCardOption, paymentLabel };
@@ -93,7 +96,7 @@ export function openingPaymentTab(options: readonly PaymentOption[], accounts: r
   return isCardOption(chosen, accounts.find((a) => a.id === chosen.accountId)) ? 'cards' : 'accounts';
 }
 
-/** A partner's shared items, under their name: "Rina's, shared" (joint net worth §7.1). */
+/** A partner's shared items, under their name: "Rina's, shared with Home" on a transfer's From and To (§7.2). */
 export interface SharedPaymentSection {
   key: string;
   title: string;
@@ -104,9 +107,37 @@ export interface SharedPaymentSection {
 export const sharedTitle = (ownerName: string | null): string => (ownerName ? `${ownerName}’s, shared` : 'Shared in the household');
 
 /**
- * The partner's shared items Paid with offers (§7.1, D14), one section per owner after this person's own accounts: only
- * when the form's workspace is the net-worth group's (`groupWorkspaceBookId`), never in another. A tab narrows to its
- * own kind — a credit card on Credit cards, the rest on Accounts — and a search looks across both, as the own rows do.
+ * How a partner's shared item reads on a row, as one's own does: its name, and the digits it is known by apart from it
+ * — the four its owner's phone sends (`face.last4`), else a card's, which an older build still sends inside the name
+ * ("Rina Card ···· 5678"). A pocket is named by its account, its currency at the row's end, as one's own pocket is.
+ */
+export function sharedItemLook(item: PaidWithItem): { name: string; last4: string | null } {
+  return { name: item.pocketOf?.name ?? splitLast4(item.name).name, last4: partnerItemDigits(item) };
+}
+
+/** The group a partner's item is drawn under, by the rule one's own are (`treeKindOf`): a credit card under Credit cards. */
+export const sharedKindOf = (item: Pick<PaidWithItem, 'subtype'>): TreeSectionKey => (item.subtype === 'credit_card' ? 'cards' : treeKindOf(item.subtype));
+
+/** Whether a partner's item answers what was typed, as one's own row does (`accountTreeSections`): its name, digits or currency. */
+function sharedMatches(item: PaidWithItem, typed: string): boolean {
+  const wanted = typed.trim().toLowerCase();
+  if (!wanted) return true;
+  const look = sharedItemLook(item);
+  return [look.name, item.name, look.last4 ?? '', item.currency].some((text) => text.toLowerCase().includes(wanted));
+}
+
+/** Whether the form can offer the partner's items at all: only in the net-worth group's workspace (§7.1, D14). */
+const sharedHere = (where: { formBookId: string; groupWorkspaceBookId: string | null | undefined }) =>
+  Boolean(where.groupWorkspaceBookId) && where.formBookId === where.groupWorkspaceBookId;
+
+/** A tab narrows to its kind — a credit card on Credit cards, the rest on Accounts; a search looks across both. */
+const sharedOnTab = (item: PaidWithItem, tab: PaymentTab | null, typed: string) =>
+  typed.trim() !== '' || tab === null || (item.subtype === 'credit_card' ? 'cards' : 'accounts') === tab;
+
+/**
+ * Transfer's From and To (§7.2): the partner's shared items, one section per owner after this person's own accounts,
+ * only in the net-worth group's workspace. A tab narrows to its own kind and a search looks across both, as the own
+ * rows do.
  */
 export function sharedPaymentSections(
   items: readonly PaidWithItem[],
@@ -115,18 +146,70 @@ export function sharedPaymentSections(
   typed: string,
 ): SharedPaymentSection[] {
   const titleOf = where.title ?? sharedTitle;
-  if (!where.groupWorkspaceBookId || where.formBookId !== where.groupWorkspaceBookId) return [];
-  const wanted = typed.trim().toLowerCase();
-  const onTab = (item: PaidWithItem) => wanted !== '' || tab === null || (item.subtype === 'credit_card' ? 'cards' : 'accounts') === tab;
-  const matches = (item: PaidWithItem) => !wanted || [item.name, item.ownerName ?? '', item.currency].some((text) => text.toLowerCase().includes(wanted));
+  if (!sharedHere(where)) return [];
   const sections: SharedPaymentSection[] = [];
   for (const item of items) {
-    if (!onTab(item) || !matches(item)) continue;
+    if (!sharedOnTab(item, tab, typed) || !sharedMatches(item, typed)) continue;
     let section = sections.find((s) => s.key === item.owner);
     if (!section) sections.push((section = { key: item.owner, title: titleOf(item.ownerName), items: [] }));
     section.items.push(item);
   }
   return sections;
+}
+
+/** A partner's item as a row among one's own (`mixedPaymentSections`). */
+export interface SharedRow {
+  type: 'shared';
+  item: PaidWithItem;
+}
+
+/** A group of Paid with's rows: one's own (`TreeRow`), then the partner's (`SharedRow`). */
+export interface MixedSection {
+  key: TreeSectionKey;
+  title: string;
+  rows: (TreeRow | SharedRow)[];
+}
+
+/**
+ * The partner's items in the order their owner's own sheet lists them: those placed by Reorder cards first, by place
+ * (`sortOrder`), then the rest by name; a pocket at its account's place. Several owners keep the order they came in.
+ */
+function inOwnersOrder(items: readonly PaidWithItem[]): PaidWithItem[] {
+  const owners = [...new Set(items.map((item) => item.owner))];
+  const placed = (item: PaidWithItem) => ((item.sortOrder ?? 0) > 0 ? 0 : 1);
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...items].sort(
+    (a, b) =>
+      owners.indexOf(a.owner) - owners.indexOf(b.owner) ||
+      placed(a) - placed(b) ||
+      (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+      cmp(sharedItemLook(a).name, sharedItemLook(b).name) ||
+      cmp(a.currency, b.currency) ||
+      cmp(a.itemId, b.itemId),
+  );
+}
+
+/**
+ * Paid with's groups with the partner's shared items among one's own (owner, 1 Dec 2026, 1b-iv): each under the group
+ * of its kind, by the rule one's own are (`sharedKindOf`), after one's own rows, in its owner's order
+ * (`inOwnersOrder`). No heading or mark says whose a row is; the names do. Only in the net-worth group's workspace
+ * (`where`); a tab narrows to its kind and a search finds a partner's row as it finds one's own.
+ */
+export function mixedPaymentSections(
+  own: readonly TreeSection[],
+  shared: { items: readonly PaidWithItem[]; formBookId: string; groupWorkspaceBookId: string | null | undefined } | undefined,
+  tab: PaymentTab | null,
+  typed: string,
+): MixedSection[] {
+  const theirs = shared && sharedHere(shared) ? inOwnersOrder(shared.items.filter((item) => sharedOnTab(item, tab, typed) && sharedMatches(item, typed))) : [];
+  return TREE_SECTIONS.map(({ key, title }): MixedSection => ({
+    key,
+    title,
+    rows: [
+      ...(own.find((section) => section.key === key)?.rows ?? []),
+      ...theirs.filter((item) => sharedKindOf(item) === key).map((item): SharedRow => ({ type: 'shared', item })),
+    ],
+  })).filter((section) => section.rows.length > 0);
 }
 
 /** The label with the typed words marked, as search in Mail marks them. */
@@ -199,8 +282,9 @@ export function PaymentSheet({
   /** To: the From's currency, whose pocket is listed first within an account, so a same-currency move is one tap. */
   leadCurrency?: string | null;
   /**
-   * Joint net worth §7.1: the partner's shared items that can pay, offered under "Rina's, shared" when the form's
-   * workspace is the group's. `chosenItemId` is the one Paid with names now, which no own row then does.
+   * Joint net worth §7.1: the partner's shared items that can pay, offered when the form's workspace is the group's —
+   * among one's own rows, each in its kind's group (1b-iv), or, with a `title`, in a section of their own (a transfer's
+   * From and To). `chosenItemId` is the one Paid with names now, which no own row then does.
    */
   shared?: {
     items: readonly PaidWithItem[];
@@ -208,7 +292,7 @@ export function PaymentSheet({
     groupWorkspaceBookId: string | null | undefined;
     chosenItemId: string | null;
     onPick: (item: PaidWithItem) => void;
-    /** The heading over an owner's items: "Rina’s, shared" unless the caller says otherwise (Transfer, §7.2). */
+    /** A transfer's (§7.2): the heading over an owner's items, which keeps them in a section of their own. */
     title?: (ownerName: string | null) => string;
   };
   /**
@@ -250,14 +334,23 @@ export function PaymentSheet({
     .filter((option) => !placeholders.has(option.accountId) || option.accountId === chosenAccountId)
     .map((option) => ({ ...option, last4: digitsOf(option) }));
   const [search, setSearch] = useState('');
-  // D of the search mockup: no field on screen until ⌕ in the header asks for one; it then takes the tabs' row.
+  // D of the search mockup: no field on screen until ⌕ in the header asks for one; it then takes the tabs' row. A phone
+  // has the pill at the sheet's foot instead (the sheet's `search`), and the tabs go while it is in use.
   const [finding, setFinding] = useState(false);
+  const phone = usePhone();
   const [tab, setTab] = useState<PaymentTab>(() => openingPaymentTab(options, accounts, chosenAccountId, chosenCardId));
   const searching = search.trim() !== '';
   // Tabs wherever a card can pay, even with no card yet: the Credit cards tab is where one is added.
   const tabbed = cards;
-  const sections = accountTreeSections(options, accounts, { tab: tabbed ? tab : null, typed: search, leadCurrency });
-  const sharedSections = shared ? sharedPaymentSections(shared.items, shared, tabbed ? tab : null, search) : [];
+  // Paid with: the partner's shared items among one's own, each in its kind's group (1b-iv). A transfer's From and To
+  // keep them in a section of their own (`shared.title`): moving money to a partner is not paying with one's own.
+  const sections = mixedPaymentSections(
+    accountTreeSections(options, accounts, { tab: tabbed ? tab : null, typed: search, leadCurrency }),
+    shared && !shared.title ? shared : undefined,
+    tabbed ? tab : null,
+    search,
+  );
+  const sharedSections = shared?.title ? sharedPaymentSections(shared.items, shared, tabbed ? tab : null, search) : [];
   // Money is always under its kind's heading; Credit cards only where another kind shares the screen with it.
   const headed = (key: string) => key !== 'cards' || sections.length > 1 || sharedSections.length > 0;
   // One account open at a time: the one holding the chosen pocket opens by itself.
@@ -402,16 +495,23 @@ export function PaymentSheet({
     ];
   };
 
-  const rowsOf = (row: TreeRow) => (row.type === 'parent' ? parentRows(row) : [single(row.option, row.parent)]);
+  const rowsOf = (row: TreeRow | SharedRow) =>
+    row.type === 'shared' ? [sharedRow(row.item)] : row.type === 'parent' ? parentRows(row) : [single(row.option, row.parent)];
 
-  const sharedRow = (item: PaidWithItem) => {
-    const Glyph = item.subtype === 'credit_card' ? CreditCard : Landmark;
+  /**
+   * A partner's shared item, drawn as one's own row of its kind: its kind's icon, its name, and its digits and currency
+   * at the row's end. Only an account owned together carries a mark, the two-person one. On a transfer's From and To
+   * the row is read out with whose it is, which there is its section's heading.
+   */
+  function sharedRow(item: PaidWithItem) {
+    const Glyph = item.subtype === 'credit_card' ? CreditCard : assetKindTile('liquid', item.subtype);
     const isPicked = shared?.chosenItemId === item.itemId;
+    const look = sharedItemLook(item);
     return (
       <li key={`shared:${item.itemId}`}>
         <button
           type="button"
-          aria-label={`${item.name}, ${(shared?.title ?? sharedTitle)(item.ownerName)}`}
+          aria-label={shared?.title ? `${look.name}, ${shared.title(item.ownerName)}` : look.name}
           aria-current={isPicked ? 'true' : undefined}
           onClick={() => {
             shared?.onPick(item);
@@ -428,17 +528,17 @@ export function PaymentSheet({
           </span>
           <span className="ph-row-body flex min-h-12 min-w-0 flex-1 items-center gap-2 pr-[13px]">
             <span className="min-w-0 flex-1 truncate text-subheadline text-[var(--ph-ink)]">
-              <Marked text={item.name} typed={search} />
+              <Marked text={look.name} typed={search} />
             </span>
             {item.joint ? <span className="sr-only">{OWNED_TOGETHER}</span> : null}
-            <span aria-hidden className="shrink-0 text-footnote text-[var(--ph-ink-3)]">
-              {item.currency}
+            <span aria-hidden className="tabular shrink-0 text-footnote text-[var(--ph-ink-3)]">
+              {[look.last4 ? `···· ${look.last4}` : null, item.currency].filter(Boolean).join(' · ')}
             </span>
           </span>
         </button>
       </li>
     );
-  };
+  }
 
   const wantedSource = search.trim().toLowerCase();
   const sources = (reimbursement?.sources ?? []).filter((source) => !wantedSource || reimbursementLabel(source.bookName).toLowerCase().includes(wantedSource));
@@ -528,6 +628,7 @@ export function PaymentSheet({
     </li>
   ) : null;
 
+  const searchLabel = `Search ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
   const searchField = (
     <SearchPill
       value={search}
@@ -538,7 +639,7 @@ export function PaymentSheet({
       }}
       compact
       placeholder="Search"
-      label={`Search ${title.charAt(0).toLowerCase()}${title.slice(1)}`}
+      label={searchLabel}
     />
   );
 
@@ -572,6 +673,7 @@ export function PaymentSheet({
           : {
               closeHidden: finding,
               heading: !tabbed && finding ? searchField : undefined,
+              search: { value: search, onChange: setSearch, active: finding, onActive: setFinding, label: searchLabel },
               action: (
                 <SheetSearchButton
                   open={finding}
@@ -591,7 +693,7 @@ export function PaymentSheet({
       <>
       {/* One row of a fixed 32 px for the tabs or the search that replaces them, so opening the search moves no row
           below it. A sheet with no tabs takes the search in its header instead, in the title's place. */}
-      {tabbed ? (
+      {tabbed && !(phone && finding) ? (
         <div className="mb-3 flex h-8 items-center">
           {finding ? <div className="w-full">{searchField}</div> : <SegmentedControl segments={TABS} value={tab} onChange={(key) => setTab(key as PaymentTab)} label={`${title}: which kind`} className="w-full" />}
         </div>
@@ -620,7 +722,8 @@ export function PaymentSheet({
             <ul className={LIST}>{sources.map(sourceRow)}</ul>
           </section>
         ) : null}
-        {/* The partner's shared items, after one's own and the way to add one (§7.1): whose they are is the heading. */}
+        {/* A transfer's From and To: the partner's shared items after one's own and the way to add one (§7.2), whose
+            they are the heading. */}
         {sharedSections.map((section) => (
           <section key={`shared:${section.key}`} aria-label={section.title}>
             <h3 className="px-[14px] pt-[10px] pb-[6px] text-caption tracking-[0.04em] text-[var(--ph-ink-3)] uppercase">{section.title}</h3>

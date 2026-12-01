@@ -31,7 +31,7 @@ test('an expense saved with its category left for later waits under Uncategorise
   // The box above the history counts every one, whatever the period on show.
   await expect(row(page, 'Mystery stall')).toHaveCount(0);
   const waiting = page.getByTestId('needs-category-card');
-  await expect(waiting).toContainText('1 needs a category');
+  await expect(waiting).toContainText('Uncategorised');
   // Tapping the line lists all of them.
   await waiting.click();
   // No pill is added: the line itself carries a ✕ in place of its ›, and the ✕ puts the list back to all.

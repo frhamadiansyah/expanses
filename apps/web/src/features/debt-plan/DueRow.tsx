@@ -20,10 +20,18 @@ export function DueRow() {
         <CircleAlert size={18} strokeWidth={2.2} aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-subheadline font-medium">{row.title}</span>
-        <span className={`block truncate text-footnote ${row.tone === 'alarm' ? 'text-[var(--ph-alarm-tone)]' : 'text-slate-500'}`}>{row.subtitle}</span>
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="truncate text-subheadline font-medium">{row.kind}</span>
+          {item.minor !== null && <span className="tabular shrink-0 text-subheadline font-semibold">{formatMinor(item.minor, item.currency)}</span>}
+        </span>
+        <span className="flex items-baseline justify-between gap-3 text-footnote">
+          <span className="min-w-0 flex-1 truncate text-slate-500">{row.name}</span>
+          <span className={`shrink-0 whitespace-nowrap ${row.tone === 'alarm' && row.item.status === 'late' ? 'text-[var(--ph-alarm-tone)]' : 'text-slate-500'}`}>
+            {row.when}
+            {row.more && <span className="text-slate-500"> · {row.more}</span>}
+          </span>
+        </span>
       </span>
-      {item.minor !== null && <span className="tabular shrink-0 text-subheadline font-semibold">{formatMinor(item.minor, item.currency)}</span>}
       <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-300" />
     </PayLink>
   );

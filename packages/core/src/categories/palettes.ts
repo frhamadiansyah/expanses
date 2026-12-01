@@ -36,8 +36,6 @@ export const PALETTE_KEY_ORDER: readonly string[] = [
 export interface CategoryPalette {
   id: CategoryPaletteId;
   name: string;
-  /** A few words on how it looks, written beside its name. */
-  description: string;
   /** Seventeen colours in `PALETTE_KEY_ORDER`, for a light page. */
   light: readonly string[];
   /** The same seventeen, lifted for a dark page. */
@@ -122,7 +120,6 @@ const liftRoles = (roles: ChartRoles, lift: (hex: string) => string): ChartRoles
 const palette = (
   id: CategoryPaletteId,
   name: string,
-  description: string,
   light: readonly string[],
   greys: readonly string[],
   chart: ChartRoles,
@@ -130,7 +127,6 @@ const palette = (
 ): CategoryPalette => ({
   id,
   name,
-  description,
   light,
   dark: light.map(dark),
   chart: { light: chart, dark: liftRoles(chart, dark) },
@@ -148,8 +144,7 @@ const roles = (
 export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
   palette(
     'iphone',
-    'iPhone colours',
-    'clean, matches the phone',
+    'Default',
     ['#ff3b30', '#ff9500', '#34c759', '#00c7be', '#32ade6', '#007aff', '#5856d6', '#af52de', '#ff5fa2', '#a2845e', '#8e8e93', '#ffcc00', '#30b0c7', '#ff6f61', '#a4d65e', '#b19cd9', '#5f6b7a'],
     ['#8e8e93', '#5f6b7a'],
     // I1 · Apple blue (owner, 28 Nov 2026): blue the main colour, green the goals, indigo passive income.
@@ -164,7 +159,6 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
   palette(
     'balanced',
     'Balanced',
-    'classic chart colours, even',
     ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac', '#a0cbe8', '#ffbe7d', '#8cd17d', '#499894', '#86bcb6', '#d37295', '#79706e'],
     ['#bab0ac', '#79706e'],
     // Mauve the main colour, orange the goals, blue passive income.
@@ -178,7 +172,6 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
   palette(
     'soft',
     'Soft',
-    "light, today's flow chart",
     ['#ff8a1a', '#ff6090', '#ff9ec8', '#5a5ae6', '#96c8f0', '#94a647', '#c98a5a', '#b07cf0', '#22c3c3', '#c04ac0', '#2b8ae6', '#7b61ff', '#3fa7d6', '#f6a83a', '#9aa0a6', '#e8590c', '#00a5a0'],
     ['#9aa0a6'],
     // Pink the main colour, teal the goals, lavender passive income.
@@ -192,7 +185,6 @@ export const CATEGORY_PALETTES: readonly CategoryPalette[] = [
   palette(
     'nusantara',
     'Nusantara',
-    'calm, batik and earth',
     // Blue first (owner, 28 Nov 2026, B2+): navy, light sky, teal and pale slate lead; steel and slate gave way to the two light blues.
     ['#283f7a', '#7fb3d5', '#1f6f8b', '#9fb0c8', '#d9a441', '#2e8b72', '#c0623b', '#6b4c8a', '#5f7a3a', '#8b3a3a', '#c9a227', '#b5838d', '#9c6b3f', '#4a5d23', '#a0522d', '#7d5a50', '#7a7a7a'],
     ['#7a7a7a'],

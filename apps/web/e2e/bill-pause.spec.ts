@@ -46,6 +46,6 @@ test('a paused bill is not counted by Cashflow', async ({ page }) => {
   // The month's bills line is the phone's Cashflow (a wide screen's Cashflow D has Bills in the sidebar instead).
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/transactions');
-  await expect(page.getByTestId('recurring-card')).toContainText('0 of 1 bill paid');
+  await expect(page.getByTestId('recurring-card')).toContainText('Recurring bills');
   await expect(page.getByTestId('recurring-card')).toContainText('150.000');
 });

@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Check, Tag } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Sheet, SheetAddButton, SheetSearchButton } from '../../app/Sheet';
+import { usePhone } from '../../app/use-phone';
 import { useAccounts, useInOpenBook } from '../../lib/queries';
 import { cx } from '../../ui';
 import { SearchPill, SegmentedControl, type TreePlace, TreeLines, TreeStem } from '../../ui/native';
@@ -298,6 +299,8 @@ export function CategoryPicker({
   const [search, setSearch] = useState('');
   // ⌕ in the header opens the search in the tabs' row, the same as Paid with: no field on the list until asked for.
   const [finding, setFinding] = useState(false);
+  // A phone's search is the pill at the sheet's foot; the tabs go while it is in use.
+  const phone = usePhone();
   const [making, setMaking] = useState(false);
   const set = showing === 'expense' ? setId : null;
   const groups = pickerGroups(accounts, showing, membership, inOpenBook, search, set);
@@ -357,6 +360,7 @@ export function CategoryPicker({
         : {
             closeHidden: finding,
             heading: lockKind && finding ? searchField : undefined,
+            search: { value: search, onChange: setSearch, active: finding, onActive: setFinding, label: 'Search categories' },
             action: (
               <>
                 {/* Making the category you meant, when none of the rows is it: in the corner, out of the list's way. */}
@@ -385,7 +389,7 @@ export function CategoryPicker({
         {header}
         {/* The tabs and the search that replaces them share one fixed 32 px row, so nothing below moves. With no
             tabs (a sheet locked to one kind), the search takes the title's place in the header instead. */}
-        {!lockKind && (
+        {!lockKind && !(phone && finding) && (
           <div className="flex h-8 items-center">
             {finding ? (
               <div className="w-full">{searchField}</div>

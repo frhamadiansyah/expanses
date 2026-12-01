@@ -33,13 +33,14 @@ export function NotRecorded({ drafts }: { drafts: readonly DraftRow[] }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-subheadline font-medium whitespace-nowrap">To review</span>
-        <span className="block truncate text-footnote text-slate-500">{drafts.length} not recorded</span>
       </span>
-      {read && total && total.minor > 0 && (
+      {read && total && total.minor > 0 ? (
         <span className="shrink-0 text-subheadline font-semibold">
           {total.approximate && '~'}
           <Money minor={total.minor} currency={read.currency} />
         </span>
+      ) : (
+        <span className="shrink-0 text-footnote text-slate-500">{drafts.length}</span>
       )}
       <ChevronRight size={16} aria-hidden className="shrink-0 text-slate-300" />
     </Link>

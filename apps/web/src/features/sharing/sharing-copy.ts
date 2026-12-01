@@ -5,6 +5,7 @@ import {
   LastOwnerError,
   LeaveIncompleteError,
   type MemberSilence,
+  type PaidWithItem,
   type PurchasePayer,
   removedFromBook,
   type SharedBookMember,
@@ -12,6 +13,7 @@ import {
   SILENT_NOTE_DAYS,
   SyncTransportError,
 } from '@expanses/db';
+import { splitLast4 } from '../wallet/wallet-joint';
 
 /*
  * What the sharing screens say (household sharing spec §11), worked out away from the screens so every sentence can
@@ -180,6 +182,27 @@ export function payerLine(payer: PurchasePayer): string {
 export function payerToShow(payer: PurchasePayer | null, tx: Parameters<typeof postedAgainstPlaceholder>[0], known: ReadonlySet<string>): PurchasePayer | null {
   if (!payer) return null;
   return payer.mine && known.size > 0 && !postedAgainstPlaceholder(tx, known) ? null : payer;
+}
+
+/**
+ * The digits a partner's shared item is known by: the four its owner's phone sends (`face.last4`), else a card's, which
+ * its name still carries ("Rina Card ···· 5678"). Null when neither is known.
+ */
+export function partnerItemDigits(item: Pick<PaidWithItem, 'name' | 'face'>): string | null {
+  return item.face?.last4 ?? splitLast4(item.name).last4;
+}
+
+/**
+ * The payer a row shows (`payerToShow`), with a purchase this member paid from a partner's shared item read by that
+ * item's digits ("2290"), as a row paid from an account of one's own is — never the item's whole name — once its owner's
+ * phone has sent them (partner paid-with, 1 Dec 2026). Anything else is left as it is.
+ */
+export function withPartnerDigits(payer: PurchasePayer | null, items: readonly PaidWithItem[]): PurchasePayer | null {
+  if (!payer?.mine || !payer.paidFrom) return payer;
+  const { owner, itemId } = payer.paidFrom;
+  const item = items.find((each) => each.owner === owner && each.itemId === itemId);
+  const digits = item ? partnerItemDigits(item) : null;
+  return digits ? { ...payer, paidLabel: digits } : payer;
 }
 
 /** The currency refusal, word for word as §8.2 says it: the book's currency first, then this app's. */

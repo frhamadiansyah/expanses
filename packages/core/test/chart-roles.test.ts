@@ -31,7 +31,7 @@ describe('chart roles', () => {
     expect(nusantara.warn).toBe('#d9a441');
   });
 
-  it('unknown palettes draw in iPhone colours', () => {
+  it('unknown palettes draw in Default', () => {
     expect(chartRoles({ palette: 'nope' as never, dark: false })).toEqual(chartRoles({ palette: 'iphone', dark: false }));
   });
 });

@@ -113,7 +113,8 @@ import { formFromTransaction, formToPost } from './tx-form';
 import { needWords } from './need-words';
 import { ratesForSave } from './tx-save';
 import { useOpenBookReadOnly, usePurchasePayers } from '../sharing/queries';
-import { payerLine, payerToShow, postedAgainstPlaceholder } from '../sharing/sharing-copy';
+import { payerLine, payerToShow, postedAgainstPlaceholder, withPartnerDigits } from '../sharing/sharing-copy';
+import { useActiveNetWorthGroup, usePaidWithItems } from '../sharing/net-worth-queries';
 
 const route = getRouteApi('/transactions');
 
@@ -459,7 +460,9 @@ export function TransactionsPage() {
   const onPlaceholder = (tx: TransactionView) => postedAgainstPlaceholder(tx, knownAccounts);
   // The payer line a row shows instead of its own Paid with: never on a purchase paid from this member's own account,
   // which reads by its digits as in a private workspace.
-  const payerShown = (tx: TransactionView) => payerToShow(payerOf(tx.id), tx, knownAccounts);
+  // One paid from the partner's shared item reads its digits, as one paid from an own account does (partner paid-with).
+  const partnerItems = usePaidWithItems(useActiveNetWorthGroup().data?.workspaceBookId ?? '').data ?? [];
+  const payerShown = (tx: TransactionView) => withPartnerDigits(payerToShow(payerOf(tx.id), tx, knownAccounts), partnerItems);
   // Whether a row's second line names what paid (`showsPaidWith`): a transfer to a partner names both sides.
   const paidWithShown = (tx: TransactionView, row: ListRow) => showsPaidWith(row, onPlaceholder(tx));
   const paidByOther = (tx: TransactionView) => {
@@ -1171,7 +1174,7 @@ export function TransactionsPage() {
             <DraftSubtitle row={row} />
           </div>
         </div>
-        <div className={cx('tabular text-subheadline font-semibold whitespace-nowrap', row.type === 'income' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}>
+        <div className={cx('tabular text-subheadline font-medium whitespace-nowrap', row.type === 'income' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}>
           {row.amountMinor > 0 ? formatMinor(row.amountMinor, row.currency) : '—'}
         </div>
       </li>
@@ -1460,7 +1463,7 @@ export function TransactionsPage() {
             </div>
           )}
         </div>
-        <div className="tabular text-subheadline font-semibold whitespace-nowrap text-slate-500">{formatMinor(row.amountMinor, row.currency)}</div>
+        <div className="tabular text-subheadline font-medium whitespace-nowrap text-slate-500">{formatMinor(row.amountMinor, row.currency)}</div>
       </li>
     );
   }
