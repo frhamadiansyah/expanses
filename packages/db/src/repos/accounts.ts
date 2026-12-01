@@ -412,6 +412,13 @@ export async function createAccountTx(tx: Db, ws: WorkspaceContext, input: Creat
         .where(and(eq(accounts.id, row.parentId), eq(accounts.workspaceId, ws.workspaceId)));
       if (!parent || parent.kind !== row.kind) throw new AccountError('Parent must be an account of the same kind');
       if (row.kind === 'asset' || row.kind === 'liability') await checkPocketTx(tx, ws, row, parent);
+      // A new sub-category goes after its siblings (a top-level one does already: 0 is drawn after the placed ones).
+      if ((row.kind === 'income' || row.kind === 'expense') && input.sortOrder === undefined) {
+        const [last] = await tx.values<[number | null]>(
+          sql`SELECT max(sort_order) FROM accounts WHERE workspace_id = ${ws.workspaceId} AND parent_id = ${row.parentId} AND subtype = 'category'`,
+        );
+        row.sortOrder = Number(last?.[0] ?? -1) + 1;
+      }
     }
     await withCapture(tx, { entity: 'category', id: row.id }, async () => {
       await tx.insert(accounts).values(row);

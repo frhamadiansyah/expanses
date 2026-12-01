@@ -4,7 +4,7 @@ import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
 import { accounts } from '../schema';
 import { categoryColours } from '../schema-category-colours';
-import { categorySetMembers } from '../schema-category-sets';
+import { categorySetMembers, NOT_IN_A_SET } from '../schema-category-sets';
 import { writeAccountAuditTx, type AccountRow } from './accounts';
 import { bookOfCategory, hasBooks } from './books';
 import { withCapture } from '../sync/capture';
@@ -37,6 +37,8 @@ export class CategoryLookError extends Error {
       | 'BAD_ICON'
       | 'BAD_COLOUR'
       | 'NOT_TOP_LEVEL'
+      | 'NOT_SIBLINGS'
+      | 'LISTED_TWICE'
       | 'NO_TABLES',
     message: string,
   ) {
@@ -111,8 +113,11 @@ export async function moveCategory(database: Database, ws: WorkspaceContext, cat
       }
     }
 
+    // It goes after its new siblings: under a parent, one past the last of them; at the top, 0, which the list draws
+    // after every top-level category that has a place (`listAccounts`).
+    const sortOrder = parentId === null ? 0 : await nextChildSortTx(tx, ws, parentId);
     await withCapture(tx, { entity: 'category', id: categoryId }, () =>
-      tx.update(accounts).set({ parentId }).where(and(eq(accounts.id, categoryId), eq(accounts.workspaceId, ws.workspaceId))),
+      tx.update(accounts).set({ parentId, sortOrder }).where(and(eq(accounts.id, categoryId), eq(accounts.workspaceId, ws.workspaceId))),
     );
     if (parentId !== null && (await categoryColoursExist(tx))) {
       await withCapture(tx, { entity: 'category_colour', id: categoryId }, () =>
@@ -170,4 +175,102 @@ export async function listCategoryColours(database: Database, ws: WorkspaceConte
     .from(categoryColours)
     .where(eq(categoryColours.workspaceId, ws.workspaceId));
   return Object.fromEntries(rows.map((row) => [row.id, row.colour]));
+}
+
+/** One past the highest place among `parentId`'s sub-categories: where a newcomer under it goes, after them all. */
+export async function nextChildSortTx(tx: Db, ws: WorkspaceContext, parentId: string): Promise<number> {
+  const [row] = await tx.values<[number | null]>(
+    sql`SELECT max(sort_order) FROM accounts WHERE workspace_id = ${ws.workspaceId} AND parent_id = ${parentId} AND subtype = 'category'`,
+  );
+  return Number(row?.[0] ?? -1) + 1;
+}
+
+/** A sibling as the order reads it: its place, its name, and whether it is top-level. */
+export interface SiblingPlace {
+  id: string;
+  parentId: string | null;
+  name: string;
+  sortOrder: number;
+}
+
+/**
+ * The order the category list draws siblings in, as `listAccounts` sorts them: a top-level category at 0 has never
+ * been given a place (Wallet's rule, which categories share) and comes after the rest; then by place, then by name.
+ */
+export function listedOrder<T extends SiblingPlace>(siblings: readonly T[]): T[] {
+  const unplaced = (row: SiblingPlace) => (row.parentId === null && row.sortOrder === 0 ? 1 : 0);
+  return [...siblings].sort((a, b) => unplaced(a) - unplaced(b) || a.sortOrder - b.sortOrder || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/**
+ * The new place of every sibling once `order` — some of them, in the order chosen — is put in: the chosen ones fill
+ * the spots they held between them, in the new order, and the rest (archived, or not shown) keep theirs. Every
+ * sibling is then numbered 1, 2, 3… — from 1, so a top-level category never lands on the 0 that means "no place"
+ * (`listedOrder`), and an older app, sorting the same way, draws the same order. Only the ones whose number changes
+ * are returned.
+ */
+export function renumberedSiblings(siblings: readonly SiblingPlace[], order: readonly string[]): Map<string, number> {
+  const listed = listedOrder(siblings);
+  const chosen = new Set(order);
+  const queue = [...order];
+  const next = listed.map((row) => (chosen.has(row.id) ? queue.shift()! : row.id));
+  const was = new Map(siblings.map((row) => [row.id, row.sortOrder]));
+  const changed = new Map<string, number>();
+  next.forEach((id, index) => {
+    if (was.get(id) !== index + 1) changed.set(id, index + 1);
+  });
+  return changed;
+}
+
+/**
+ * Settings › Categories' order (owner's B4, 1 Dec 2026): `orderedIds`, siblings all — top-level categories of one
+ * kind, or the sub-categories of one parent — in the order chosen. A group keeps its sub-categories, which hang off it
+ * by id; a sub-category is never moved to another group here (that is Move to, `moveCategory`). One transaction: the
+ * siblings of the open book are numbered 1… in the new order (`renumberedSiblings`), each changed row captured as a
+ * category edit, so the order reaches a shared book's other phones and the owner's own devices as a rename would.
+ * Writing the same order again writes nothing. Refused: an id listed twice, one that is not a live category of the
+ * open book, a set's category, or ids that are not siblings.
+ */
+export async function setCategoryOrder(database: Database, ws: WorkspaceContext, orderedIds: readonly string[]): Promise<void> {
+  const ids = [...orderedIds];
+  if (new Set(ids).size !== ids.length) throw new CategoryLookError('LISTED_TWICE', 'A category is listed twice');
+  if (ids.length === 0) return;
+  await database.transaction(async (tx) => {
+    const rows: AccountRow[] = [];
+    for (const id of ids) rows.push(await liveCategory(tx, ws, id));
+    const first = rows[0]!;
+    for (const row of rows) {
+      if (await inASet(tx, row.id)) throw new CategoryLookError('IN_A_SET', `${row.name} belongs to a set, and is ordered there`);
+      if (row.kind !== first.kind || (row.parentId ?? null) !== (first.parentId ?? null)) {
+        throw new CategoryLookError('NOT_SIBLINGS', `${row.name} is not in the same list as ${first.name}; Move to puts a category under another one`);
+      }
+    }
+    const bookId = (await hasBooks(tx)) ? await bookOfCategory(tx, first.id) : null;
+    const siblings = await tx
+      .select({ id: accounts.id, parentId: accounts.parentId, name: accounts.name, sortOrder: accounts.sortOrder })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.workspaceId, ws.workspaceId),
+          eq(accounts.subtype, 'category'),
+          eq(accounts.kind, first.kind),
+          first.parentId === null ? isNull(accounts.parentId) : eq(accounts.parentId, first.parentId),
+          NOT_IN_A_SET,
+          bookId === null ? undefined : sql`${accounts.id} IN (SELECT category_account_id FROM book_categories WHERE book_id = ${bookId})`,
+        ),
+      );
+    const changed = renumberedSiblings(siblings, ids);
+    if (changed.size === 0) return;
+    const changedIds = [...changed.keys()];
+    await withCapture(
+      tx,
+      changedIds.map((id) => ({ entity: 'category' as const, id })),
+      async () => {
+        for (const [id, sortOrder] of changed) {
+          await tx.update(accounts).set({ sortOrder }).where(and(eq(accounts.id, id), eq(accounts.workspaceId, ws.workspaceId)));
+        }
+      },
+    );
+    await writeAccountAuditTx(tx, ws, 'category_order', first.id, { parentId: first.parentId, kind: first.kind, order: ids });
+  });
 }
