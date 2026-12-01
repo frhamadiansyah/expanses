@@ -32,6 +32,11 @@ describe('Update prices', () => {
     expect(staleLines([...board.stocks, ...board.others], '2026-09-30', 7)).toBe(3);
   });
 
+  it('says how many decimals each line’s price takes: none for an IDX share or rupiah gold, four for a NAV or a dollar share', () => {
+    const decimals = Object.fromEntries([...board.stocks, ...board.others, ...board.held].map((row) => [row.title, row.decimals]));
+    expect(decimals).toEqual({ BBCA: 0, AAPL: 4, 'Reksadana Pasar Uang': 4, 'Antam gold bars': 0 });
+  });
+
   it('previews an IDX file against the shares held, keeping a price typed for its day', () => {
     const summary = { tradeDate: '2026-09-29', closes: new Map([['BBCA', 6_150], ['BBRI', 3_170], ['TLKM', 2_370]]) };
     expect(idxPreview(summary, board.stocks)).toEqual({

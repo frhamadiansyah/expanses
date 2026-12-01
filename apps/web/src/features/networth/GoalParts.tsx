@@ -1,4 +1,4 @@
-import { formatMinor, formatUnits } from '@expanses/core';
+import { formatMinor, formatUnits, groupTypedAmount } from '@expanses/core';
 import { Plus, X } from 'lucide-react';
 import { cx } from '../../ui';
 import { type PartDraft, placed } from './goal-parts-form';
@@ -50,7 +50,8 @@ export function GoalParts({
           <input
             aria-label={`${byMoney ? 'Amount' : 'Units'} for goal ${index + 1}`}
             value={part.amount}
-            onChange={(e) => set(index, { amount: e.target.value })}
+            // An amount is grouped as it is typed; units keep their decimals as typed.
+            onChange={(e) => set(index, { amount: byMoney ? groupTypedAmount(e.target.value, currency, part.amount) : e.target.value })}
             inputMode="decimal"
             placeholder={byMoney ? 'Amount' : 'Units'}
             className="ph-focus tabular w-28 shrink-0 bg-transparent py-1 text-right text-subheadline text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)]"

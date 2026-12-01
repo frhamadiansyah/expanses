@@ -7,6 +7,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 import { useApp } from '../../app/context';
 import { SPENDABLE_SUBTYPES } from '../../lib/account-types';
 import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
+import { rateInput } from '../../lib/grouped-field';
 import { openingRateFor, ratePreview } from '../../lib/rates';
 import { ErrorBox } from '../../ui';
 import { type GroupChild, InsetGroup, InsetRow, ROW_PAD_X, SelectRow, SwitchRow, TAP, TextRow } from '../../ui/native';
@@ -212,8 +213,7 @@ function RateField({ label, value, onChange }: { label: string; value: string; o
     <>
       <input
         aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        {...rateInput(value, onChange)}
         inputMode="decimal"
         placeholder="Rate"
         className="ph-focus min-w-[56px] flex-1 rounded bg-transparent text-right text-body leading-[22px] text-[var(--ph-ink-2)] tabular placeholder:text-[var(--ph-ink-3)] md:text-subheadline"
@@ -329,8 +329,7 @@ export function MoneyRow({
               <input
                 id={rateId}
                 aria-label={rateLabel}
-                value={rate}
-                onChange={(e) => onRate(e.target.value)}
+                {...rateInput(rate, onRate)}
                 inputMode="decimal"
                 placeholder={`${base} per 1 ${currency}`}
                 className="ph-focus min-w-0 flex-1 rounded bg-transparent text-right text-body leading-[22px] text-[var(--ph-ink)] tabular placeholder:text-[var(--ph-ink-3)] md:text-subheadline md:leading-[20px]"
@@ -360,7 +359,7 @@ export function MoneyRow({
         <input
           aria-label={amountLabel}
           value={balance}
-          onChange={(e) => onBalance(e.target.value)}
+          onChange={(e) => onBalance(groupTypedAmount(e.target.value, currency, balance))}
           inputMode="decimal"
           placeholder="Amount"
           style={{ width: amountWidth(balance) }}

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
+import { countInput } from '../../lib/grouped-field';
 import { Sheet } from '../../app/Sheet';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { Empty, ErrorBox } from '../../ui';
@@ -221,7 +222,7 @@ function MonthSheet({
       <InsetGroup>
         <ReadOnlyRow label="Statement closed" value={dayMonthYear(month.end)} />
         <ReadOnlyRow label="Estimated from purchases" value={estimated === null ? '…' : `${formatPoints(estimated)} ${unit}`} />
-        <TextRow label={perPurchase ? 'Bonus points credited' : 'Points on the statement'} value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder={unit} />
+        <TextRow label={perPurchase ? 'Bonus points credited' : 'Points on the statement'} {...countInput(value, setValue)} inputMode="decimal" placeholder={unit} />
       </InsetGroup>
       {month.typed !== null && (
         <InsetGroup>

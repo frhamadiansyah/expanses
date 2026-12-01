@@ -1,4 +1,4 @@
-import { CURRENCIES, eventCurrency, groupTypedAmount, isoDate, minorToMajorString, parseMajor } from '@expanses/core';
+import { CURRENCIES, eventCurrency, groupTypedAmount, isoDate, minorToMajorString, parseMajor, refaceTypedAmount } from '@expanses/core';
 import { listEventItems, removeEventItem, saveEventItem } from '@expanses/db';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
@@ -208,12 +208,11 @@ export function ItemFormPage({ eventId, tab, itemId }: { eventId: string; tab?: 
   const converter = usePlanConverter(currency === home ? [] : [currency, home]).data;
   const inHome = currency === home ? estimateMinor : (converter?.convert(estimateMinor, currency, home, isoDate()) ?? null);
   const estimateText = currency === home ? spacedMinor(estimateMinor, currency) : inHome === null ? spacedMinor(estimateMinor, currency) : `≈ ${spacedMinor(inHome, home)}`;
-  // A price typed in cents is regrouped for the currency picked, so its decimal comma never outlives a currency without cents.
+  // A price typed is read in the field's own marks and regrouped for the currency picked: US$1.500 is 1.500 dinar,
+  // never 1,5, and cents go with the comma where the new currency has none (95,50 in rupiah is 95, not 9.550).
   const pickCurrency = (code: string) => {
     setPicked(code);
-    const regrouped = groupTypedAmount(price, code);
-    // Cents dropped with the comma, not folded into the whole: 95,50 in rupiah is 95, not 9.550.
-    setPrice(price.includes(',') && !regrouped.includes(',') ? groupTypedAmount(price.split(',')[0] ?? '', code) : regrouped);
+    setPrice(refaceTypedAmount(price, code));
   };
   const chosen = planCategories.find((account) => account.id === categoryId);
   const chosenName = chosen ? planName(chosen.id, chosen.name) : null;

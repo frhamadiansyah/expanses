@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, groupTypedRate, plainRate, shownRate, typedRate, parsePriceMicro, parseUnits, sellBasisMinor } from '../src/index';
+import { parseGroupedMajor } from '../src/index';
+import { fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, groupTypedNumber, groupTypedRate, refaceTypedAmount, plainRate, shownRate, typedRate, parsePriceMicro, parseRate, parseUnits, sellBasisMinor } from '../src/index';
 
 const NAV = parsePriceMicro('1.843,2715', 'IDR');
 
@@ -60,54 +61,6 @@ describe('what else a fund’s sheet needs', () => {
     expect(fundUnitsText(1_500_000_000_000)).toBe('1.500.000,0000');
   });
 
-  it('groups a money amount as it is typed', () => {
-    expect(groupTypedAmount('1000000', 'IDR')).toBe('1.000.000');
-    expect(groupTypedAmount('1.000.0005', 'IDR')).toBe('10.000.005');
-    expect(groupTypedAmount('Rp 2,5', 'IDR')).toBe('25');
-    expect(groupTypedAmount('', 'IDR')).toBe('');
-    expect(groupTypedAmount('007', 'IDR')).toBe('7');
-    expect(groupTypedAmount('1234,567', 'USD')).toBe('1.234,56');
-    expect(groupTypedAmount('1234,', 'USD')).toBe('1.234,');
-  });
-
-  it('drops zero cents pasted into a currency without cents, and keeps them in one with cents', () => {
-    expect(groupTypedAmount('50.000,00', 'IDR')).toBe('50.000');
-    expect(groupTypedAmount('50.000,0', 'IDR')).toBe('50.000');
-    expect(groupTypedAmount('50000,00', 'IDR')).toBe('50.000');
-    // An English thousands comma is three digits, not zero cents: still fifty thousand.
-    expect(groupTypedAmount('50,000', 'IDR')).toBe('50.000');
-    expect(groupTypedAmount('50.000,00', 'USD')).toBe('50.000,00');
-    expect(groupTypedAmount('50.000,5', 'USD')).toBe('50.000,5');
-  });
-
-  it('reads a typed dot as the decimal mark in a currency with cents, unless three digits follow it', () => {
-    // An English keypad offers only a dot: typed one key at a time, the dot turns into the comma at once.
-    expect(groupTypedAmount('612.', 'USD')).toBe('612,');
-    expect(groupTypedAmount('612,4', 'USD')).toBe('612,4');
-    expect(groupTypedAmount('612,48', 'USD')).toBe('612,48');
-    // Pasted whole.
-    expect(groupTypedAmount('612.48', 'USD')).toBe('612,48');
-    expect(groupTypedAmount('612.4', 'USD')).toBe('612,4');
-    expect(groupTypedAmount('4321.7', 'USD')).toBe('4.321,7');
-    expect(groupTypedAmount('4.321.7', 'USD')).toBe('4.321,7');
-    expect(groupTypedAmount('4,321.75', 'USD')).toBe('4.321,75');
-    expect(groupTypedAmount('$ 73.06', 'USD')).toBe('73,06');
-    // Three digits after a dot are a thousands group, as the field writes them.
-    expect(groupTypedAmount('4.321', 'USD')).toBe('4.321');
-    expect(groupTypedAmount('4.3217', 'USD')).toBe('43.217');
-    expect(groupTypedAmount('4.321.', 'USD')).toBe('4.321,');
-    // No more cents than the currency has.
-    expect(groupTypedAmount('612,489', 'USD')).toBe('612,48');
-    // A dot typed after the comma adds nothing.
-    expect(groupTypedAmount('612,4.', 'USD')).toBe('612,4');
-    // A three-decimal currency: three digits after a dot still group.
-    expect(groupTypedAmount('5.25', 'KWD')).toBe('5,25');
-    expect(groupTypedAmount('5.250', 'KWD')).toBe('5.250');
-    // A currency without cents is as it was: a dot only groups.
-    expect(groupTypedAmount('612.48', 'IDR')).toBe('61.248');
-    expect(groupTypedAmount('612.', 'IDR')).toBe('612');
-  });
-
   it('cuts the cents a figure cannot keep in the currency its field moved to', () => {
     // To a currency without cents: the whole units stay as typed, the cents go.
     expect(fitTypedCents('612,48', 'IDR')).toBe('612');
@@ -127,18 +80,6 @@ describe('what else a fund’s sheet needs', () => {
     expect(fitTypedCents('85+15,5', 'IDR')).toBe('85+15,5');
   });
 
-  it('never makes a decimal out of a dot when characters were only taken away', () => {
-    // The last 1 of "7.531" deleted: 753, not 7,53.
-    expect(groupTypedAmount('7.53', 'USD', '7.531')).toBe('753');
-    expect(groupTypedAmount('17.531.46', 'USD', '17.531.462')).toBe('1.753.146');
-    // A digit taken from the middle.
-    expect(groupTypedAmount('7.31', 'USD', '7.531')).toBe('731');
-    // Cents deleted keep their comma.
-    expect(groupTypedAmount('7.531,4', 'USD', '7.531,46')).toBe('7.531,4');
-    // Typing more is not deleting: the dot just typed is still the decimal mark.
-    expect(groupTypedAmount('753.', 'USD', '753')).toBe('753,');
-    expect(groupTypedAmount('7.53', 'USD', '7.5')).toBe('7,53');
-  });
 });
 
 describe('groupTypedRate', () => {
@@ -174,3 +115,191 @@ describe('groupTypedRate', () => {
     expect(plain).toBe('16250');
   });
 });
+
+/** Each key added to what the field shows, as a person types it: what the field shows after the last key. */
+const typeAmount = (keys: string, currency: string, places?: number) => {
+  let face = '';
+  for (const key of keys) face = groupTypedAmount(face + key, currency, face, places);
+  return face;
+};
+const typeNumber = (keys: string, places?: number) => {
+  let face = '';
+  for (const key of keys) face = groupTypedNumber(face + key, face, places);
+  return face;
+};
+
+describe('a dot typed by hand (ruling, 1 Dec 2026): the decimal point where there are cents, ignored where there are none', () => {
+  it('in rupiah a dot is the field’s own: "250.000" is two hundred and fifty thousand, never 250', () => {
+    expect(typeAmount('250.000', 'IDR')).toBe('250.000');
+    expect(parseGroupedMajor(typeAmount('250.000', 'IDR'), 'IDR')).toBe(250_000);
+    // A rupiah field that takes cents keeps the comma for them; a dot there is still the field's.
+    expect(typeAmount('250.000', 'IDR', 2)).toBe('250.000');
+    expect(typeAmount('12500,30', 'IDR', 2)).toBe('12.500,30');
+  });
+
+  it('in dollars a dot is the decimal point: "1.5" is 1,50 and "1.500" is 1,50 too', () => {
+    expect(typeAmount('1.5', 'USD')).toBe('1,5');
+    expect(parseGroupedMajor(typeAmount('1.5', 'USD'), 'USD')).toBe(150);
+    expect(typeAmount('1.500', 'USD')).toBe('1,50');
+    expect(typeAmount('2400.00', 'USD')).toBe('2.400,00');
+    // After the field grouped a figure, a dot typed at its end is still the decimal point.
+    expect(typeAmount('1500.25', 'USD')).toBe('1.500,25');
+    // A second decimal mark is ignored, a dot or a comma.
+    expect(typeAmount('1.5.2', 'USD')).toBe('1,52');
+    expect(typeAmount('1,5,2', 'USD')).toBe('1,52');
+    expect(typeAmount('1,5.2', 'USD')).toBe('1,52');
+  });
+
+
+
+
+});
+
+describe('an amount as it is typed: the field puts the dots in, a comma is the decimal mark', () => {
+  it('groups digits as they come', () => {
+    expect(typeAmount('5000000', 'IDR')).toBe('5.000.000');
+    expect(typeAmount('007', 'IDR')).toBe('7');
+    expect(typeAmount('612,48', 'USD')).toBe('612,48');
+    // No more cents than the currency has.
+    expect(typeAmount('612,489', 'USD')).toBe('612,48');
+  });
+
+  it('a dot typed in a whole-unit currency is ignored; in dollars it is the decimal point', () => {
+    expect(typeAmount('1.630.000', 'IDR')).toBe('1.630.000');
+    expect(typeAmount('612.48', 'USD')).toBe('612,48');
+    expect(typeAmount('612.', 'USD')).toBe('612,');
+    // A dot after the comma adds nothing.
+    expect(typeAmount('612,4.', 'USD')).toBe('612,4');
+  });
+
+  it('a whole-unit currency keeps the comma and two digits after it, and they never join the whole (finding 2)', () => {
+    expect(typeAmount('250,00', 'IDR')).toBe('250,00');
+    expect(parseGroupedMajor(typeAmount('250,00', 'IDR'), 'IDR')).toBe(250);
+    // Cents that are not nought are refused when the figure is read: never 25.075.
+    expect(typeAmount('250,75', 'IDR')).toBe('250,75');
+    expect(() => parseGroupedMajor(typeAmount('250,75', 'IDR'), 'IDR')).toThrow();
+    expect(typeAmount('250,755', 'JPY')).toBe('250,75');
+  });
+
+  it('a field that takes cents in a whole-unit currency takes two', () => {
+    expect(typeAmount('12500,30', 'IDR', 2)).toBe('12.500,30');
+    expect(typeAmount('12500,305', 'IDR', 2)).toBe('12.500,30');
+  });
+
+  it('never makes a decimal out of a dot when characters were only taken away', () => {
+    expect(groupTypedAmount('7.53', 'USD', '7.531')).toBe('753');
+    expect(groupTypedAmount('7.31', 'USD', '7.531')).toBe('731');
+    expect(groupTypedAmount('7.531,4', 'USD', '7.531,46')).toBe('7.531,4');
+    expect(groupTypedAmount('', 'USD', '7')).toBe('');
+  });
+
+  it('reads a paste whole, as parseMajor reads it, and refuses one it cannot read', () => {
+    expect(groupTypedAmount('1,500.00', 'IDR', '', undefined, true)).toBe('1.500');
+    expect(groupTypedAmount('1,500.00', 'USD', '', undefined, true)).toBe('1.500,00');
+    expect(groupTypedAmount('1.500,00', 'USD', '', undefined, true)).toBe('1.500,00');
+    expect(groupTypedAmount('Rp 1.500.000', 'IDR', '', undefined, true)).toBe('1.500.000');
+    expect(groupTypedAmount('50.000,00', 'IDR', '', undefined, true)).toBe('50.000');
+    expect(groupTypedAmount('$ 73.06', 'USD', '', undefined, true)).toBe('73,06');
+    // Pasted over what was there.
+    expect(groupTypedAmount('2400.00', 'USD', '12,50', undefined, true)).toBe('2.400,00');
+    // Cents a rupiah cannot hold: refused, the field keeps what it had.
+    expect(groupTypedAmount('1.500,75', 'IDR', '12', undefined, true)).toBe('12');
+  });
+
+  it('a first key into a field with no previous text is the digit it is, not a figure with cents', () => {
+    let face = groupTypedAmount('2', 'USD');
+    expect(face).toBe('2');
+    for (const key of '00') face = groupTypedAmount(face + key, 'USD', face);
+    expect(face).toBe('200');
+    expect(groupTypedAmount('1500', 'USD', '')).toBe('1.500');
+  });
+
+  it('reads a figure given whole (no previous text) the same way', () => {
+    expect(groupTypedAmount('1234.56', 'USD')).toBe('1.234,56');
+    expect(groupTypedAmount('20700000', 'IDR')).toBe('20.700.000');
+    expect(groupTypedAmount('1234,56', 'USD')).toBe('1.234,56');
+    expect(groupTypedAmount('', 'IDR')).toBe('');
+  });
+});
+
+describe('a price or a count as it is typed', () => {
+  it('a price groups as typed, its decimals after a comma (finding 1, as P2-I1 has it since)', () => {
+    expect(typeNumber('1843,2715', 6)).toBe('1.843,2715');
+    expect(typeNumber('1843,27159999', 6)).toBe('1.843,271599');
+    expect(typeNumber('0,5', 6)).toBe('0,5');
+    expect(typeNumber('1843000', 6)).toBe('1.843.000');
+    expect(parsePriceMicro(typeNumber('1843000', 6), 'IDR')).toBe(1_843_000_000_000);
+  });
+
+
+  it('a pasted price is read whole by parseUnits, or refused (finding 4)', () => {
+    expect(groupTypedNumber('1,500.00', '', 6, true)).toBe('');
+    expect(groupTypedNumber('1,500.00', '12', 6, true)).toBe('12');
+    expect(groupTypedNumber('1.843,27', '', 6, true)).toBe('1.843,27');
+    expect(groupTypedNumber('16250.5', '', 6, true)).toBe('16.250,5');
+    expect(groupTypedNumber('1.500.000', '', 6, true)).toBe('1.500.000');
+  });
+
+  it('a count is whole: a comma takes no digits after it, and nothing joins the whole', () => {
+    expect(typeNumber('5000000', 0)).toBe('5.000.000');
+    expect(typeNumber('50,5', 0)).toBe('50,');
+    expect(typeNumber('50.5', 0)).toBe('505');
+  });
+});
+
+describe('re-review, 1 Dec 2026: typing is told from pasting by the input event, and prices take a dot as decimals', () => {
+  it('a selection replaced by one key is read in the field’s marks, not as a paste: "34" of US$1.234 replaced by 5 is 125', () => {
+    expect(groupTypedAmount('1.25', 'USD', '1.234')).toBe('125');
+    expect(parseGroupedMajor(groupTypedAmount('1.25', 'USD', '1.234'), 'USD')).toBe(12_500);
+    // A whole figure typed over a selection (or filled in) is typed too, the dot rule applied to what came in.
+    expect(groupTypedAmount('1000.00', 'USD', '12,50')).toBe('1.000,00');
+    expect(groupTypedAmount('80.000', 'IDR', '5')).toBe('80.000');
+    // The comma of the selection replaced goes with it, so a new one may come in.
+    expect(groupTypedAmount('12.5', 'USD', '12,34')).toBe('12,5');
+  });
+
+  it('only a paste is read whole by parseMajor', () => {
+    expect(groupTypedAmount('1,500.00', 'IDR', '', undefined, true)).toBe('1.500');
+    expect(groupTypedAmount('1,500.00', 'USD', '7', undefined, true)).toBe('1.500,00');
+    expect(groupTypedAmount('Rp 1.500.000', 'IDR', '', undefined, true)).toBe('1.500.000');
+    expect(groupTypedAmount('1.500,75', 'IDR', '12', undefined, true)).toBe('12');
+  });
+
+  it('a price takes a typed dot as its decimal mark where it has decimals, and as the field’s own where it has none', () => {
+    const price = (keys: string) => {
+      let face = '';
+      for (const key of keys) face = groupTypedNumber(face + key, face, 6);
+      return face;
+    };
+    expect(price('100.5')).toBe('100,5');
+    expect(price('1843.2715')).toBe('1.843,2715');
+    // A price with no decimals (an IDX share, rupiah gold: `places` 0) takes the dot as the field's own.
+    const whole = (keys: string) => {
+      let face = '';
+      for (const key of keys) face = groupTypedNumber(face + key, face, 0);
+      return face;
+    };
+    expect(whole('9.775')).toBe('9.775');
+    expect(parsePriceMicro(whole('9.775'), 'IDR')).toBe(parsePriceMicro('9775', 'IDR'));
+    expect(whole('1.843.000')).toBe('1.843.000');
+    expect(parsePriceMicro(whole('1.843.000'), 'IDR')).toBe(1_843_000_000_000);
+    expect(parsePriceMicro(price('1843.2715'), 'IDR')).toBe(parsePriceMicro('1.843,2715', 'IDR'));
+    // A count keeps no decimals: its dot is the field's own.
+    let count = '';
+    for (const key of '5.000') count = groupTypedNumber(count + key, count, 0);
+    expect(count).toBe('5.000');
+    // A paste is read whole.
+    expect(groupTypedNumber('1,500.00', '', 6, true)).toBe('');
+    expect(groupTypedNumber('1.843,27', '', 6, true)).toBe('1.843,27');
+  });
+
+  it('a typed figure moved to another currency is read in the field’s marks: US$1.500 is 1.500 dinar, not 1,5', () => {
+    expect(refaceTypedAmount('1.500', 'KWD')).toBe('1.500');
+    expect(parseGroupedMajor(refaceTypedAmount('1.500', 'KWD'), 'KWD')).toBe(1_500_000);
+    expect(refaceTypedAmount('250,75', 'USD')).toBe('250,75');
+    // Cents a currency without them cannot hold go with the comma: 95,50 in rupiah is 95, never 9.550.
+    expect(refaceTypedAmount('95,50', 'IDR')).toBe('95');
+    expect(refaceTypedAmount('', 'USD')).toBe('');
+  });
+});
+

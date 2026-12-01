@@ -2,6 +2,7 @@ import { type BonusTier, type CycleBonus, groupedMajorString, groupTypedAmount, 
 import { type AccountRow, saveCycleBonus } from '@expanses/db';
 import { type FormEvent, useState } from 'react';
 import { useApp } from '../../app/context';
+import { countInput } from '../../lib/grouped-field';
 import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { DestructiveRow, InsetGroup, TextRow } from '../../ui/native';
@@ -121,8 +122,7 @@ export function BonusForm({
               <TextRow
                 label={`Pays (${unit})`}
                 aria-label={`Tier ${index + 1} bonus`}
-                value={tier.bonus}
-                onChange={(e) => setTier(index, { bonus: e.target.value })}
+                {...countInput(tier.bonus, (bonus) => setTier(index, { bonus }))}
                 inputMode="numeric"
                 placeholder="Points"
               />

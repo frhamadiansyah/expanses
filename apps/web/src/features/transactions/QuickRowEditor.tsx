@@ -3,6 +3,7 @@ import type { AccountRow, CardRow } from '@expanses/db';
 import { type ReactNode, useState } from 'react';
 import { moneyHolders } from '../../lib/queries';
 import { offeredCategories } from '../categories/offered';
+import { amountInput } from '../../lib/grouped-field';
 import { cx } from '../../ui';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { cellCorner, cellLook, cellMarks, type CellPick } from './cell-look';
@@ -205,7 +206,10 @@ export function QuickRowEditor({
   const hint = (word: string) => (inTable && !placeholders ? undefined : word);
   const [amountFocused, setAmountFocused] = useState(false);
   const amountMinor = inTable && !amountFocused ? parseLooseAmount(values.amount, currency) : null;
-  const amountShown = amountMinor !== null && values.amount.trim() !== '' ? formatMinor(amountMinor, currency) : values.amount;
+  // Typed, the figure groups as it goes ("250.000"), held plain ("250000") for every reader, as main's amount fields do
+  // (`amountInput`; the typed-dot rule: in rupiah a "." is ignored, in a cents currency it is the decimal).
+  const grouped = amountInput(values.amount, currency, (amount) => onChange({ amount }));
+  const amountShown = amountMinor !== null && values.amount.trim() !== '' ? formatMinor(amountMinor, currency) : grouped.value;
   const date = (
     <input
       key="date"
@@ -242,7 +246,7 @@ export function QuickRowEditor({
       value={amountShown}
       onFocus={() => setAmountFocused(true)}
       onBlur={() => setAmountFocused(false)}
-      onChange={(event) => onChange({ amount: event.target.value })}
+      onChange={grouped.onChange}
       className={cx(CELL_, 'tabular text-right', missing('amount') && MISSING)}
     />
   );

@@ -18,6 +18,7 @@ import { Sheet } from '../../app/Sheet';
 import { usePhone } from '../../app/use-phone';
 import { useAccounts, useInOpenBook, useInvalidateAll, useIsBookShared, useResolveRates } from '../../lib/queries';
 import { useOpenBook } from '../workspaces/queries';
+import { amountInput } from '../../lib/grouped-field';
 import { cx } from '../../ui';
 import { InsetGroup, TextRow } from '../../ui/native';
 import { payableOptions, resolveDefaultPaidWith, useStoredDefaultPaidWith } from '../account/default-paid-with';
@@ -436,11 +437,10 @@ export function useOneLine() {
                 <TextRow
                   label="Amount"
                   prefix={preview.currency}
-                  value={amountText}
+                  {...amountInput(amountText, preview.currency, setAmountText, { expressions: true })}
                   inputMode="decimal"
                   placeholder="Amount"
                   autoFocus
-                  onChange={(e) => setAmountText(e.target.value)}
                 />
               </InsetGroup>
             </form>

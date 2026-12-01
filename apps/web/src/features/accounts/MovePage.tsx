@@ -15,6 +15,8 @@ import { ratesForSave } from '../transactions/tx-save';
 import { currencyName, figureFace, figurePlaceholder, figureFromTyped, moveDescription, moveDraft, moveView, pocketsOf, swapPockets, withPockets } from './pockets';
 import { MovePocketRow } from './MovePocketRow';
 import { useHeldRates } from './queries';
+import { rateInput } from '../../lib/grouped-field';
+import { isPaste } from '../../lib/grouped-field';
 
 export function MovePage() {
   const { accountId = '' } = useParams({ strict: false }) as { accountId?: string };
@@ -110,7 +112,7 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
             'aria-label': `Leaves ${view.leaves.currency}`,
             value: figureFace(view.leaves.value, view.leaves.currency),
             placeholder: figurePlaceholder(view.leaves.currency),
-            onChange: (e) => set({ amount: figureFromTyped(e.target.value, view.leaves.currency) }),
+            onChange: (e) => set({ amount: figureFromTyped(e.target.value, view.leaves.currency, figureFace(view.leaves.value, view.leaves.currency), isPaste(e)) }),
             onBlur: () => settle('amount', view.leaves.value, view.leaves.currency),
           }}
         />
@@ -138,7 +140,7 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
                   'aria-label': `Arrives ${view.arrives.currency}`,
                   value: figureFace(view.arrives.value, view.arrives.currency),
                   placeholder: figurePlaceholder(view.arrives.currency),
-                  onChange: (e) => set({ toAmount: figureFromTyped(e.target.value, view.arrives!.currency) }),
+                  onChange: (e) => set({ toAmount: figureFromTyped(e.target.value, view.arrives!.currency, figureFace(view.arrives!.value, view.arrives!.currency), isPaste(e)) }),
                   onBlur: () => settle('toAmount', view.arrives!.value, view.arrives!.currency),
                 }
               : null
@@ -149,7 +151,7 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
         <ReadOnlyRow label="Rate" value={view.rateText} />
         <TextRow label="Date" type="date" value={draft.occurredOn} onChange={(e) => set({ occurredOn: e.target.value })} />
         {needsRate && (
-          <TextRow label={`Rate: ${ws.baseCurrency} per 1 ${needsRate}`} value={draft.manualRate} onChange={(e) => set({ manualRate: e.target.value })} inputMode="decimal" />
+          <TextRow label={`Rate: ${ws.baseCurrency} per 1 ${needsRate}`} {...rateInput(draft.manualRate, (manualRate) => set({ manualRate }))} inputMode="decimal" />
         )}
       </InsetGroup>
       {setAside.node}

@@ -6,6 +6,8 @@ import type { AccountRow } from '@expanses/db';
 import { useApp } from '../../app/context';
 import { usePhone } from '../../app/use-phone';
 import { useStoredRates } from '../../lib/queries';
+import { currencyInfo, isSupportedCurrency } from '@expanses/core';
+import { amountInput } from '../../lib/grouped-field';
 import { cx } from '../../ui';
 import { CurrencySheet } from './CurrencySheet';
 import { Chevron, ROW_BODY_FLUSH, RowGlyph, RowLead } from './FormRow';
@@ -146,15 +148,18 @@ function MoneyField({
       </button>
     );
   }
+  // The figure is grouped as it is typed, as the phone's face draws it; what the draft holds stays the plain figure (or
+  // the sum being typed) the evaluator reads. A whole-unit currency's one field that takes cents takes two here too.
+  const typed = amountInput(value, currency, onChange, { negative: true, expressions: true, places: fractional && isSupportedCurrency(currency) && currencyInfo(currency).exponent === 0 ? 2 : undefined });
   return (
     <input
       ref={inputRef}
       aria-label={label}
       aria-invalid={invalid || undefined}
       inputMode="decimal"
-      value={value}
+      value={typed.value}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={typed.onChange}
       onBlur={() => {
         const { text } = amountAfterEnter(value, currency, refund, fractional);
         if (text !== value) onChange(text);

@@ -1,4 +1,4 @@
-import { categoryPath, currencyInfo, groupedMajorString, groupTypedAmount, isNotMonthlyRepeat, isoDate, monthName, ordinal, parseGroupedMajor, WEEKS_EVERY_MAX, WEEKS_EVERY_MIN, weeklyStartOn } from '@expanses/core';
+import { categoryPath, currencyInfo, groupedMajorString, groupTypedAmount, isNotMonthlyRepeat, isoDate, monthName, ordinal, parseGroupedMajor, refaceTypedAmount, WEEKS_EVERY_MAX, WEEKS_EVERY_MIN, weeklyStartOn } from '@expanses/core';
 import { deleteExpenseTemplate, saveExpenseTemplate } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
@@ -384,9 +384,9 @@ export function BillFormPage({ billId }: { billId?: string }) {
           baseCurrency={ws.baseCurrency}
           // Picking the paying account's own currency goes back to following it, so a later change of account carries the bill along.
           onPick={(code) => {
-            // The typed figure is regrouped for the new currency, so a currency without cents drops them.
-            const regroup = (typed: string) => groupTypedAmount(currencyInfo(code).exponent === 0 ? typed.split(',')[0]! : typed, code);
-            setAmount(regroup);
+            // The typed figure is read in the field's own marks and regrouped for the new currency (US$1.500 is 1.500
+            // dinar, not 1,5); a currency without cents drops them.
+            setAmount((typed: string) => refaceTypedAmount(typed, code));
             setCurrency(code === payerCurrency ? '' : code);
           }}
           onClose={() => setPickingCurrency(false)}

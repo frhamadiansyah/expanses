@@ -130,7 +130,8 @@ export function useSetAside(goal: GoalRow | undefined, earmarks: readonly Earmar
     neededWithout,
     setText: (id: string, raw: string) => {
       const account = byId(id);
-      setTyped((was) => ({ ...was, [id]: account ? typedText(raw, currencyOf(account), was[id]) : raw }));
+      // Against what the row shows, typed or not yet: a first key is one key, never a figure read whole.
+      setTyped((was) => ({ ...was, [id]: account ? typedText(raw, currencyOf(account), was[id] ?? textOf(account)) : raw }));
     },
     typedText: (id: string) => typed[id],
     /** Everything typed so far, to put back when a sheet over the form is closed without Done. */

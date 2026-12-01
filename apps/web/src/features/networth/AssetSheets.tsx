@@ -1,4 +1,4 @@
-import { formatMinor, formatPriceMicro, formatUnits, groupedMajorString, groupTypedAmount, isoDate, parseGroupedMajor, parsePriceMicro, type UnitKind, unitsValueMinor } from '@expanses/core';
+import { formatMinor, formatPriceMicro, formatUnits, groupedMajorString, groupTypedAmount, groupTypedNumber, isoDate, parseGroupedMajor, parsePriceMicro, type UnitKind, unitsValueMinor } from '@expanses/core';
 import { editValuation, recordValuation, type TradeRow, upsertPrice, type ValuationWithNote } from '@expanses/db';
 import { type ReactNode, useRef, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
@@ -15,6 +15,7 @@ import { useAssetProfiles, usePositions, useTrades } from './queries';
 import { tradeCashDefault } from './trade-cash-default';
 import { TradeForm } from './TradeForm';
 import type { TradeDraft } from './trade-form';
+import { isPaste, priceDecimals } from '../../lib/grouped-field';
 
 /**
  * A bond is priced per unit of face, but read and typed as a share of it: 102 is a price of 1,02. Everything else is
@@ -89,7 +90,8 @@ export function PriceSheet({
         <TextRow
           label={unitKind ? PRICE_WORDS[unitKind] : 'Price a unit'}
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+          // Grouped as typed; a NAV, a bond's % of par and a price in a currency with cents take decimals, a whole-rupiah price none.
+          onChange={(e) => setTyped(groupTypedNumber(e.target.value, typed, priceDecimals(currency, unitKind === 'units' ? 'nav' : unitKind === 'face' ? 'percent' : undefined), isPaste(e)))}
           onKeyDown={(e) => e.key === 'Enter' && void save()}
           inputMode="decimal"
           placeholder="Amount"

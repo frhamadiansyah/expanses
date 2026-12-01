@@ -3,6 +3,7 @@ import { confirmDepositEvent, type DepositProposal, upsertRate } from '@expanses
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
+import { amountInput, rateInput } from '../../lib/grouped-field';
 import { checkManualRate, ratePreview } from '../../lib/rates';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, TextRow } from '../../ui/native';
@@ -79,13 +80,13 @@ function ProposalBody({ proposal: p, onClosed }: { proposal: DepositProposal; on
   const shown = cardFigures(p, draft);
   const rows = editing
     ? [
-        <TextRow key="gross" label="Interest before tax" inputMode="decimal" value={draft.gross} onChange={(e) => setDraft({ ...draft, gross: e.target.value })} />,
+        <TextRow key="gross" label="Interest before tax" inputMode="decimal" {...amountInput(draft.gross, p.currency, (gross) => setDraft({ ...draft, gross }))} />,
         ...(p.settings.taxExempt
           ? []
-          : [<TextRow key="tax" label="Tax withheld" inputMode="decimal" value={draft.tax} onChange={(e) => setDraft({ ...draft, tax: e.target.value })} />]),
+          : [<TextRow key="tax" label="Tax withheld" inputMode="decimal" {...amountInput(draft.tax, p.currency, (tax) => setDraft({ ...draft, tax }))} />]),
         <ReadOnlyRow key="lands" label="Lands" value={landsText(p, draft)} />,
         ...(closing(p)
-          ? [<TextRow key="principal" label="Principal" inputMode="decimal" value={draft.principal} onChange={(e) => setDraft({ ...draft, principal: e.target.value })} />]
+          ? [<TextRow key="principal" label="Principal" inputMode="decimal" {...amountInput(draft.principal, p.currency, (principal) => setDraft({ ...draft, principal }))} />]
           : [<ReadOnlyRow key="principal" label="Principal" value={formatMinor(p.principalMinor, p.currency)} />]),
         ...(rolling(p)
           ? [
@@ -115,8 +116,7 @@ function ProposalBody({ proposal: p, onClosed }: { proposal: DepositProposal; on
         label={`Rate: ${ws.baseCurrency} per 1 ${p.currency}`}
         hint={ratePreview(manualRate, p.currency, ws.baseCurrency) ?? undefined}
         inputMode="decimal"
-        value={manualRate}
-        onChange={(e) => setManualRate(e.target.value)}
+        {...rateInput(manualRate, setManualRate)}
       />,
     );
   }

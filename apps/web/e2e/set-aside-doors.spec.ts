@@ -477,7 +477,7 @@ test('closing the sheet records nothing, and the typed row keeps what was typed'
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(tableRow(page, 'Laptop')).toHaveCount(0);
-  await expect(typing.getByLabel('Row amount (IDR)')).toHaveValue('6800000');
+  await expect(typing.getByLabel('Row amount (IDR)')).toHaveValue('6.800.000');
   await expect(typing.getByLabel('Row description')).toHaveValue('Laptop');
 });
 

@@ -77,7 +77,7 @@ test('a recorded row is corrected cell by cell on its account’s table, and sav
   const row = page.getByTestId('table-row').filter({ has: page.locator('input[value="Superindo"]') });
   await row.getByLabel('Row amount (IDR)').fill('475000');
   await row.getByRole('button', { name: 'Save' }).click();
-  await expect(row.getByLabel('Row amount (IDR)')).toHaveValue('475000');
+  await expect(row.getByLabel('Row amount (IDR)')).toHaveValue('475.000');
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
 
   await page.goto('/spending');

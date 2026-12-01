@@ -13,6 +13,7 @@ import {
 } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
+import { countInput } from '../../lib/grouped-field';
 import { Sheet } from '../../app/Sheet';
 import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
@@ -354,7 +355,7 @@ export function ConvertSheet({
       >
         <ErrorBox error={error} />
         <InsetGroup>
-          <TextRow label={`${unitWord(programme.unit)} used`} value={points} onChange={(e) => setPoints(e.target.value)} inputMode="decimal" placeholder={unitWord(programme.unit)} required />
+          <TextRow label={`${unitWord(programme.unit)} used`} {...countInput(points, setPoints)} inputMode="decimal" placeholder={unitWord(programme.unit)} required />
           {typed && <TextRow label="What for" value={what} onChange={(e) => setWhat(e.target.value)} placeholder="Voucher" />}
           <TextRow label="What it fetched" prefix={ws.baseCurrency} hint="Leave empty if it had no cash value." value={fetched} onChange={(e) => setFetched(groupTypedAmount(e.target.value, ws.baseCurrency, fetched))} inputMode="decimal" placeholder="Amount" />
           <TextRow label="Date" type="date" value={on} onChange={(e) => setOn(e.target.value)} required />
@@ -407,8 +408,7 @@ export function ConvertSheet({
       <InsetGroup footer="Taken from the points that expire soonest. What arrived starts a batch of its own, expiring under the other programme's policy.">
         <TextRow
           label={`${unitWord(programme.unit)} converted`}
-          value={points}
-          onChange={(e) => setPoints(e.target.value)}
+          {...countInput(points, setPoints)}
           inputMode="decimal"
           placeholder={unitWord(programme.unit)}
           hint={estimate?.note ?? undefined}
@@ -416,8 +416,7 @@ export function ConvertSheet({
         />
         <TextRow
           label={`${unitWord(targetUnit)} received`}
-          value={shownReceived}
-          onChange={(e) => setReceived(e.target.value)}
+          {...countInput(shownReceived, setReceived)}
           inputMode="decimal"
           placeholder={unitWord(targetUnit)}
           hint={estimate && received === null && estimate.received > 0 ? 'At the partner ratio. Change it to what arrived.' : undefined}
@@ -456,7 +455,7 @@ export function BalanceSheet({ programme, today, onClose }: { programme: Program
     >
       <ErrorBox error={error} />
       <InsetGroup footer="The difference from the balance here is recorded as one correction, so the history still shows what the cards earned.">
-        <TextRow label="Actual balance" value={balance} onChange={(e) => setBalance(e.target.value)} inputMode="decimal" placeholder={unitWord(programme.unit)} required />
+        <TextRow label="Actual balance" {...countInput(balance, setBalance)} inputMode="decimal" placeholder={unitWord(programme.unit)} required />
         <TextRow
           label="Earned around"
           hint="Roughly when those points were earned, which decides when they expire. Empty counts them as earned today."

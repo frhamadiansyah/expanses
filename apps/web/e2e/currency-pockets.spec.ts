@@ -301,7 +301,7 @@ test('one currency twice cannot be chosen: the two pockets swap, each keeping it
   await setCurrency(currencyRow(page, 'Pocket 2'), 'IDR');
   await expect(currencyRow(page, 'Pocket 1')).toHaveAccessibleName('Pocket 1: USD');
   await expect(page.getByLabel('Opening IDR')).toHaveCount(1);
-  await expect(page.getByLabel('Opening IDR')).toHaveValue('5400000');
+  await expect(page.getByLabel('Opening IDR')).toHaveValue('5.400.000');
   await page.getByRole('button', { name: 'Add account' }).click();
   await openFace(walletCard(page, 'Twice'));
   await expect(page.getByTestId('pocket-IDR')).toContainText('5.400.000');
