@@ -56,7 +56,7 @@ export function GoldTradeSheet({
   const unitsMicro = kind === 'buy' ? typed : sold && !sold.tooMany ? sold.unitsMicro : null;
   const typedInput: RecordTradeInput | null =
     unitsMicro && moneyMinor && occurredOn <= today && side.ready
-      ? { accountId: holding.accountId, kind, occurredOn, unitsMicro, grossMinor: moneyMinor, feeMinor: 0, taxMinor: 0, cashAccountId: side.cashAccountId, goalId: null }
+      ? { accountId: holding.accountId, kind, occurredOn, unitsMicro, grossMinor: moneyMinor, feeMinor: 0, taxMinor: 0, cashAccountId: side.cashAccountId, goalId: null, ...(side.cardId ? { cardId: side.cardId } : {}) }
       : null;
   const cashCurrency = side.cashAccount?.currency ?? undefined;
   const details = useTradeDetails({ holdingCurrency: currency, card: side.isCard && kind === 'buy', cashCurrency, ...(kind === 'buy' ? { buyFrom: side.cashAccountId } : {}) });
@@ -84,7 +84,7 @@ export function GoldTradeSheet({
       <div className="mb-[18px] flex flex-col gap-[10px]">
         {/* Trade's rows (owner, 13 Nov 2026): Paid with, the receipt's total, the holding, Grams, the day. */}
         <FormRows>
-          <TradeMoneyRow kind={kind} value={side.past ? pastWord(kind) : (side.cashAccount?.name ?? '')} onClick={() => setPicking(true)} />
+          <TradeMoneyRow kind={kind} value={side.past ? pastWord(kind) : (side.label ?? '')} onClick={() => setPicking(true)} />
           <FigureRow field={{ which: 'amount', label: kind === 'buy' ? 'Total paid' : 'Received', value: money, currency }} flag={currencyFlag(currency)} onChange={setMoney} />
           <TradeHoldingRow glyph={icon} name={holding.name} />
           <TradeUnitsRow
@@ -113,6 +113,12 @@ export function GoldTradeSheet({
           <DateRow on={occurredOn} onChange={setOccurredOn} max={today} />
         </FormRows>
         {sold?.tooMany && <RowHint>{`More than the ${formatUnits(heldMicro)} g held`}</RowHint>}
+        {/* What the sale gained sits above Add more details, the form's 10 px from both (owner, 1 Dec 2026, G2). */}
+        {gain !== null && (
+          <InsetGroup className="!mb-0">
+            <ResultRow testId="gold-gain" label="Gain" value={signedMinor(gain, currency)} valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'} />
+          </InsetGroup>
+        )}
 
         <SheetTradeDetails
           past={{ on: side.past, set: side.setPast }}
@@ -125,12 +131,6 @@ export function GoldTradeSheet({
           {...(side.isCard && kind === 'buy' ? { points: { accounts: side.accounts } } : {})}
         />
       </div>
-
-      {gain !== null && (
-        <InsetGroup>
-          <ResultRow testId="gold-gain" label="Gain" value={signedMinor(gain, currency)} valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'} />
-        </InsetGroup>
-      )}
 
       {saving.setAside.node}
       <ErrorBox error={saving.error} />

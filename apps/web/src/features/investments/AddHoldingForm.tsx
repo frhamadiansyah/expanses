@@ -227,6 +227,7 @@ export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker, c
               {/* With nothing to pay from yet — a broker not opened yet has no cash — ✓ waits on this row, so it says so. */}
               <PaidWithRow
                 moneyId={payerIds[index]!}
+                cardId={purchase.cardId}
                 payer={payer}
                 past={pay?.past === true}
                 index={index}
@@ -280,12 +281,13 @@ export function AddHoldingForm({ picked, brokers, heldAt, onConfirm, onTicker, c
       {paying !== null && draft.purchases[paying] && (
         <PaidWithSheet
           moneyId={payerIds[paying]!}
+          cardId={draft.purchases[paying].cardId}
           accounts={accounts}
           // Another account starts its charged figure and its card facts over, as Trade's Paid with does.
-          onPick={(moneyId, isCard) => {
+          onPick={(moneyId, isCard, cardId) => {
             setError(null);
             setMissingRates((was) => ({ ...was, [paying]: [] }));
-            setPurchase(paying, { moneyId, charged: '', ...(isCard ? {} : { spendCategoryId: '', mcc: '' }) });
+            setPurchase(paying, { moneyId, cardId, charged: '', ...(isCard ? {} : { spendCategoryId: '', mcc: '' }) });
           }}
           onClose={() => setPaying(null)}
         />

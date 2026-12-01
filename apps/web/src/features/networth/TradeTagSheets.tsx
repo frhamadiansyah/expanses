@@ -4,7 +4,7 @@ import { Sheet } from '../../app/Sheet';
 import { useApp } from '../../app/context';
 import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
-import { InsetGroup, InsetRow, SelectRow } from '../../ui/native';
+import { GROUP_GAP, InsetGroup, InsetRow, SelectRow } from '../../ui/native';
 import { useGoals } from '../goals/queries';
 import { GoalParts } from './GoalParts';
 import { type PartDraft, partsFromTyped, partsToTyped, SPLIT } from './goal-parts-form';
@@ -83,8 +83,11 @@ export function TradeGoalsSheet({ trade, holding, onDone, onClose }: { trade: Tr
         </SelectRow>
       </InsetGroup>
       {splitting !== null && (
-        <div className="mb-[18px] space-y-2">
-          <GoalParts parts={splitting} onChange={setSplitting} goals={goalOptions} whole={whole} byMoney={holding.byMoney} currency={holding.currency} unitLabel={holding.unitLabel} />
+        // One group's gap between the parts and Save goals, as between every group of the sheet.
+        <div>
+          <div style={{ marginBottom: GROUP_GAP }}>
+            <GoalParts parts={splitting} onChange={setSplitting} goals={goalOptions} whole={whole} byMoney={holding.byMoney} currency={holding.currency} unitLabel={holding.unitLabel} />
+          </div>
           <InsetGroup>
             <InsetRow
               title="Save goals"

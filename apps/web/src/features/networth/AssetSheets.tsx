@@ -193,7 +193,8 @@ export function TradeSheet({
           trades: trades.data ?? [],
         });
   const Glyph = assetKindTile('invest', (accounts.data ?? []).find((account) => account.id === holding.accountId)?.subtype ?? '');
-  const unitLabel = holding.unitLabel ?? unitWord((profiles.data ?? []).find((profile) => profile.accountId === holding.accountId)?.unitKind);
+  const unitKind = (profiles.data ?? []).find((profile) => profile.accountId === holding.accountId)?.unitKind;
+  const unitLabel = holding.unitLabel ?? unitWord(unitKind);
   // The trades and profiles are waited for too: the form reads its first account once, as it opens.
   const loaded = accounts.isSuccess && positions.isSuccess && trades.isSuccess && profiles.isSuccess && links.isSuccess;
   return (
@@ -219,6 +220,7 @@ export function TradeSheet({
           onReady={setReady}
           glyph={holding.icon ?? <Glyph size={15} />}
           unitLabel={unitLabel}
+          byPar={unitKind === 'face'}
         />
       )}
     </Sheet>

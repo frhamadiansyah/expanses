@@ -73,6 +73,12 @@ export interface RecordTradeInput {
   spendCategoryId?: string | null;
   /** Merchant category code of that card purchase: gold and jewellery shops are 5944. */
   mcc?: string | null;
+  /**
+   * Which of the paying credit card account's cards made a buy, as a purchase names one (owner, 1 Dec 2026). Left out on
+   * an account with one card in use, which names it by itself; left out on an edit, the buy keeps the card it had.
+   * Never on a sell, which cannot be paid onto a card.
+   */
+  cardId?: string | null;
   /** Money that left the cash account, when it is in another currency. */
   cashMinor?: number;
   templateId?: string | null;
@@ -278,6 +284,8 @@ export interface PostedTradeMoney {
   /** A buy paid by credit card: the purchase category on the card's line and the transaction's MCC, so an edit keeps them. */
   spendCategoryId?: string | null;
   mcc?: string | null;
+  /** …and which of the account's cards it was made on. */
+  cardId?: string | null;
 }
 
 /**
@@ -315,11 +323,11 @@ export async function postedTradeMoney(database: Database, ws: WorkspaceContext,
   const money = await postedMoneyTx(database.db, row.transactionId, tradeAccounts, row.kind);
   if (row.kind !== 'buy' || !row.cashAccountId) return money;
   const [card] = await database.db
-    .select({ spendCategoryId: entries.spendCategoryId, mcc: transactions.mcc })
+    .select({ spendCategoryId: entries.spendCategoryId, mcc: transactions.mcc, cardId: transactions.cardId })
     .from(entries)
     .innerJoin(transactions, eq(transactions.id, entries.transactionId))
     .where(and(eq(entries.transactionId, row.transactionId), eq(entries.accountId, row.cashAccountId)));
-  return card ? { ...money, spendCategoryId: card.spendCategoryId ?? null, mcc: card.mcc ?? null } : money;
+  return card ? { ...money, spendCategoryId: card.spendCategoryId ?? null, mcc: card.mcc ?? null, cardId: card.cardId ?? null } : money;
 }
 
 /**
@@ -378,6 +386,19 @@ export interface TradeFrom {
   replacesTransactionId?: string;
 }
 
+/**
+ * The card a buy names: one of the paying account's cards in use, or nothing said (undefined), which leaves an account
+ * with one card to name it by itself. A card on another account, or a card named for a buy not paid by a card, is refused.
+ */
+async function tradeCardTx(tx: Db, ws: WorkspaceContext, input: RecordTradeInput): Promise<string | null | undefined> {
+  if (input.cardId == null) return input.cardId;
+  const rows = input.cashAccountId
+    ? await tx.values(sql`SELECT 1 FROM cards WHERE id = ${input.cardId} AND workspace_id = ${ws.workspaceId} AND account_id = ${input.cashAccountId} AND archived_at IS NULL`)
+    : [];
+  if (rows.length === 0) throw new AssetError('That card is not on the account that paid');
+  return input.cardId;
+}
+
 /** Writes a trade and its ledger transaction inside an open database transaction. */
 /**
  * `saved` is an edit's original answer (replaceTrade): kept when `input.setAside` is undefined and it still pays from the
@@ -422,6 +443,7 @@ export async function writeTradeTx(
       if (cash?.subtype === 'credit_card') throw new AssetError('Choose a bank or cash account for the proceeds');
     }
   }
+  const cardId = input.kind === 'buy' ? await tradeCardTx(tx, ws, input) : undefined;
   const tradeInput: TradeInput = byMoney ? { ...toInput(input), byMoney: basisMinor === null ? {} : { basisMinor } } : toInput(input);
   const lines = tradePostings(tradeInput, position, tradeAccounts).map((line) =>
     // The card line carries the purchase category, so points are computed without it being spending.
@@ -435,6 +457,7 @@ export async function writeTradeTx(
     lines,
     ratesToBase: input.ratesToBase,
     mcc: input.mcc ?? null,
+    ...(cardId !== undefined ? { cardId } : {}),
     // A trade carries the two facts §4 scopes to "always", the same way every other way in does.
     excludedFromReport: input.excludedFromReport,
     photoIds: input.photoIds,
@@ -626,6 +649,12 @@ async function retire(tx: Db, ws: WorkspaceContext, tradeId: string, status: 're
   return toRow(row);
 }
 
+/** The card a posted transaction names, if any. */
+async function cardOfTx(tx: Db, ws: WorkspaceContext, transactionId: string): Promise<string | null> {
+  const [row] = await tx.select({ cardId: transactions.cardId }).from(transactions).where(and(eq(transactions.id, transactionId), eq(transactions.workspaceId, ws.workspaceId)));
+  return row?.cardId ?? null;
+}
+
 /** Records a buy, sell, income or unit change with its ledger transaction, in one database transaction. */
 export function recordTrade(database: Database, ws: WorkspaceContext, input: RecordTradeInput): Promise<TradeResult> {
   return database.transaction((tx) => writeTradeTx(tx, ws, input, null));
@@ -648,6 +677,12 @@ export function replaceTrade(database: Database, ws: WorkspaceContext, tradeId: 
         savedLowerings.push(await loweringOfTx(tx, ws, prior.transactionId, goalId, prior.cashAccountId, shareOf));
       }
     }
+    // A buy still charged to the same card account keeps the card it named, unless the edit names one.
+    const keptCard =
+      input.cardId === undefined && input.kind === 'buy' && prior?.transactionId && prior.cashAccountId && prior.cashAccountId === input.cashAccountId
+        ? await cardOfTx(tx, ws, prior.transactionId)
+        : null;
+    if (keptCard) input = { ...input, cardId: keptCard };
     const old = await retire(tx, ws, tradeId, 'replaced');
     // A borrow from a goal the buy is now for is its own money, and a goal archived or no longer set aside there
     // is dropped rather than refused — the rules convertToPurchase and replaceTransaction follow.

@@ -74,6 +74,8 @@ export interface StatementLine {
   spending: boolean;
   /** An investment bought with the card (a bond, a stock, a fund): a charge on the card, never spending. */
   trade?: true;
+  /** For such a line: the holding it bought and its catalogue code, for the row's icon and kind. */
+  holding?: { accountId: string; name: string; code: string | null };
   /** The currency and amount the merchant charged, when the card converted it. */
   originalCurrency: string | null;
   originalAmountMinor: number | null;
@@ -157,7 +159,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const BEFORE_APP = 'before-app:';
 
 async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): Promise<StatementLine[]> {
-  const rows = await db.values<[string, string, string | null, string, string | null, number, number, string | null, string | null, string | null, number | null, number, string | null, number, string | null]>(sql`
+  const rows = await db.values<[string, string, string | null, string, string | null, number, number, string | null, string | null, string | null, number | null, number, string | null, number, string | null, string | null, string | null, string | null]>(sql`
     SELECT t.id, t.occurred_on, p.posted_on, t.description, t.card_id,
       -SUM(e.amount_minor),
       EXISTS (SELECT 1 FROM entries x JOIN accounts xa ON xa.id = x.account_id WHERE x.transaction_id = t.id AND xa.kind IN ('expense', 'income'))
@@ -169,7 +171,10 @@ async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): P
       COALESCE(
         (SELECT c.account_id FROM entries c JOIN accounts ca ON ca.id = c.account_id
           WHERE c.transaction_id = t.id AND ca.kind IN ('expense', 'income') ORDER BY ABS(c.amount_minor) DESC, c.rowid LIMIT 1),
-        (SELECT c.spend_category_id FROM entries c WHERE c.transaction_id = t.id AND c.spend_category_id IS NOT NULL ORDER BY ABS(c.amount_minor) DESC, c.rowid LIMIT 1))
+        (SELECT c.spend_category_id FROM entries c WHERE c.transaction_id = t.id AND c.spend_category_id IS NOT NULL ORDER BY ABS(c.amount_minor) DESC, c.rowid LIMIT 1)),
+      (SELECT it.account_id FROM investment_trades it WHERE it.transaction_id = t.id LIMIT 1),
+      (SELECT ha.name FROM investment_trades it JOIN accounts ha ON ha.id = it.account_id WHERE it.transaction_id = t.id LIMIT 1),
+      (SELECT ap.coretax_code FROM investment_trades it JOIN asset_profiles ap ON ap.account_id = it.account_id WHERE it.transaction_id = t.id LIMIT 1)
     FROM transactions t
     JOIN entries e ON e.transaction_id = t.id AND e.account_id = ${cardAccountId}
     LEFT JOIN card_postings p ON p.transaction_id = t.id
@@ -201,7 +206,7 @@ async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): P
   const feePairs = new Set(rows.flatMap((row) => (row[12]?.startsWith(FEE_BEFORE_APP_REF) ? [row[0]] : [])));
   const netsNothing = (id: string, ref: string | null) => feePairs.has(id) || (ref?.startsWith(BEFORE_APP) === true && feePairs.has(ref.slice(BEFORE_APP.length)));
   return rows
-    .map(([transactionId, occurredOn, postedOn, description, cardId, owed, spending, paymentId, paidOn, originalCurrency, originalAmount, settles, ref, trade, categoryId]) => ({
+    .map(([transactionId, occurredOn, postedOn, description, cardId, owed, spending, paymentId, paidOn, originalCurrency, originalAmount, settles, ref, trade, categoryId, holdingId, holdingName, holdingCode]) => ({
       transactionId,
       occurredOn,
       postedOn,
@@ -225,6 +230,7 @@ async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): P
       ...(ref?.startsWith(PLAN_OWED_REF) ? { owedOf: ref.slice(PLAN_OWED_REF.length) } : {}),
       ...(partNames.has(transactionId) ? { splitCategories: partNames.get(transactionId)! } : {}),
       ...(Number(trade) === 1 ? { trade: true as const } : {}),
+      ...(Number(trade) === 1 && holdingId ? { holding: { accountId: holdingId, name: holdingName ?? description, code: holdingCode } } : {}),
       ...(feePairs.has(transactionId) ? { feeSettled: true as const } : {}),
     }))
     .sort((a, b) => a.statementOn.localeCompare(b.statementOn) || a.occurredOn.localeCompare(b.occurredOn) || a.transactionId.localeCompare(b.transactionId));
@@ -397,6 +403,16 @@ export async function cardPaymentSource(database: Database, ws: WorkspaceContext
 }
 
 /**
+ * Whether a line is something charged to the card (owner, 1 Dec 2026, S1): a purchase or a refund, and a holding bought
+ * on the card (a bond, gold, a fund). Such a buy is never spending — Cashflow, Budget and the split leave it out — but on
+ * the statement it is a purchase like any other: under its card, ticked to pay, paid off. The one rule every statement
+ * question reads (its sections, Assign card, Pay, Paid off, Bill next statement); `spending` itself stays as it is.
+ */
+export function isCardCharge(line: Pick<StatementLine, 'spending' | 'trade' | 'owedMinor'>): boolean {
+  return line.spending || (line.trade === true && line.owedMinor > 0);
+}
+
+/**
  * Whether a line can carry the paid-off mark (`setSettledBeforeApp`), or already does: a purchase there is still
  * something to pay for, or money back (a refund) whose credit was used up — left standing, it would sit on the card as
  * a credit for ever. Never a payment, a purchase a recorded payment settled, an instalment row or a purchase converted
@@ -405,7 +421,7 @@ export async function cardPaymentSource(database: Database, ws: WorkspaceContext
 export function carriesPaidOffMark(line: StatementLine): boolean {
   // An annual fee's money back, and the fee row added beside one before the app, are settled on their own: a mark there
   // would post a settlement and change what the card owes.
-  return line.spending && line.owedMinor !== 0 && !line.paidBy && !line.instalment && !line.convertedTo && !line.feeSettled;
+  return isCardCharge(line) && line.owedMinor !== 0 && !line.paidBy && !line.instalment && !line.convertedTo && !line.feeSettled;
 }
 
 /** The receipt's question about one transaction: a refund rather than a purchase, and whether the mark stands. */

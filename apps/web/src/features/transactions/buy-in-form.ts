@@ -1,5 +1,5 @@
 import { type AssetKind, parseMajor, parseUnits, type PaymentOption, unitsFromLots } from '@expanses/core';
-import type { AccountRow, AssetProfileRow, AssetValueRow, RecordTradeInput } from '@expanses/db';
+import type { AccountRow, AssetProfileRow, AssetValueRow, CardRow, RecordTradeInput } from '@expanses/db';
 import { canPayWith } from '../../lib/account-types';
 import { moneyHolders } from '../../lib/queries';
 import { withCharged } from '../networth/trade-money';
@@ -15,6 +15,8 @@ export interface BuyChoice {
   /** 100 for an IDX stock, 1 for a US stock, null when the holding has no lots. */
   lotSize: number | null;
   unitLabel: string;
+  /** Counted by par value (a bond): its figure is money, grouped as typed ("5.000.000"). */
+  byPar: boolean;
   /** The holding's kind, which heading the Investment sheet lists it under; null for one with no profile. */
   kind: AssetKind | null;
   /** Where it is held (a bond's or a fund's Held at), when its name does not already say it. */
@@ -36,6 +38,7 @@ export function buyChoices(values: AssetValueRow[], profiles: AssetProfileRow[])
       mode,
       lotSize: profile?.lotSize ?? null,
       unitLabel: unitWord(profile?.unitKind),
+      byPar: profile?.unitKind === 'face',
       kind: profile?.assetKind ?? null,
       // "RDPU · Bibit" already says where it is: the place is never said twice.
       heldAt: inst && !value.name.toLowerCase().includes(inst.toLowerCase()) ? inst : null,
@@ -83,14 +86,40 @@ export function investmentSections(choices: readonly BuyChoice[], typed: string)
  * What a trade's money can be — Trade's Paid with on a buy, Proceeds into on a sell — the one list Trade and Add
  * asset's New purchase both offer: what can pay (`canPayWith`), cards included, on a buy; money held, never a card,
  * on a sell. An account this device does not list (`listed`, a placeholder of household sharing) is left out unless
- * it is the one the trade already names.
+ * it is the one the trade already names. On a buy a card account with two or more cards offers each card, as Add
+ * expense does (`paymentOptions`), so the buy lands under the card that made it (owner, 1 Dec 2026).
  */
-export function tradeMoneyChoices(accounts: readonly AccountRow[], mode: 'buy' | 'sell', current: string, listed?: ReadonlySet<string>): PaymentOption[] {
+export function tradeMoneyChoices(
+  accounts: readonly AccountRow[],
+  mode: 'buy' | 'sell',
+  current: string,
+  listed?: ReadonlySet<string>,
+  cards: readonly CardRow[] = [],
+): PaymentOption[] {
   const options = paymentOptions(
     moneyHolders(accounts).filter((a) => canPayWith(a, current) && (mode === 'buy' || a.kind === 'asset' || a.id === current)),
-    [],
+    mode === 'buy' ? cards : [],
   );
   return listed ? withoutPlaceholders(options, listed, current) : options;
+}
+
+/**
+ * The card a trade's Paid with names as the sheet offers it: one of the account's cards when it has two or more, else
+ * none — a one-card account is one row naming no card (`paymentOptions`), though the buy saved names its card.
+ */
+export function shownTradeCard(accountId: string, cardId: string | null | undefined, cards: readonly Pick<CardRow, 'id' | 'accountId'>[]): string {
+  const own = cards.filter((card) => card.accountId === accountId);
+  return cardId && own.length >= 2 && own.some((card) => card.id === cardId) ? cardId : '';
+}
+
+/**
+ * What a trade's Paid with row reads: the account, and the card's digits when it is one of two or more cards on it
+ * ("Harbor Visa ···· 4821"), as Add expense names a card.
+ */
+export function tradeMoneyText(account: { id: string; name: string }, cardId: string | null | undefined, cards: readonly Pick<CardRow, 'id' | 'accountId' | 'last4'>[]): string {
+  const shown = shownTradeCard(account.id, cardId, cards);
+  const card = shown ? cards.find((row) => row.id === shown) : undefined;
+  return card ? `${account.name} ···· ${card.last4 ?? '????'}` : account.name;
 }
 
 export interface PurchaseDraft {
@@ -107,6 +136,8 @@ export interface PurchaseDraft {
   /** Bank, cash, savings — or a credit card on a purchase. */
   moneyId: string;
   moneyIsCard: boolean;
+  /** Which of the card account's cards paid, when it has two or more; empty otherwise. */
+  cardId: string;
   goalId: string;
   /** Category of a card purchase, so points still count. */
   spendCategoryId: string;
@@ -127,6 +158,7 @@ export const emptyPurchaseDraft = (accountId: string, moneyId: string, today: st
   fee: '0',
   moneyId,
   moneyIsCard: false,
+  cardId: '',
   goalId: '',
   spendCategoryId: '',
   mcc: '',
@@ -189,6 +221,8 @@ export function purchaseDraftToInput(draft: PurchaseDraft, currency: string, tod
     goalId: draft.goalId || null,
     spendCategoryId: draft.moneyIsCard && draft.spendCategoryId ? draft.spendCategoryId : null,
     mcc: draft.moneyIsCard && draft.mcc.trim() !== '' ? draft.mcc.trim() : null,
+    // The card that paid; none named leaves a one-card account to name its card, and an edit its card as it was.
+    ...(draft.moneyIsCard && draft.mode === 'buy' && draft.cardId ? { cardId: draft.cardId } : {}),
   };
   return withCharged(input, draft.charged, currency, cashCurrency);
 }
