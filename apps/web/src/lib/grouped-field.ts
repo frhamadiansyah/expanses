@@ -1,4 +1,4 @@
-import { groupTypedAmount, groupTypedNumber, isSupportedCurrency } from '@expanses/core';
+import { currencyInfo, groupTypedAmount, groupTypedNumber, isSupportedCurrency, shownRate, typedRate } from '@expanses/core';
 import type { ChangeEvent } from 'react';
 import { figureFace } from '../features/accounts/pockets';
 
@@ -18,6 +18,21 @@ export function plainFace(plain: string): string {
   return negative ? `-${face}` : face;
 }
 
+/**
+ * An amount field's text as it shows it, whichever way its owner keeps it: a plain figure ("776000", "12.50") is
+ * grouped, and text already grouped (`bareFigure`'s "776.000", "1.500,00" — `parseMajor` reads both) is shown as it
+ * stands. A comma, or more than one dot, is grouped text; so is one dot with three digits after it where the field
+ * takes fewer than three decimals, since no cents are three digits long there.
+ */
+export function amountFace(value: string, currency: string, places?: number): string {
+  const body = value.replace(/^-/, '');
+  if (!/^[\d.]*$/.test(body)) return value;
+  const dots = body.split('.').length - 1;
+  const decimals = places ?? currencyInfo(currency).exponent;
+  if (dots > 1 || (dots === 1 && body.length - body.indexOf('.') - 1 === 3 && decimals < 3)) return value;
+  return plainFace(value);
+}
+
 /** A sum still being typed: an operator anywhere after a leading minus. */
 const isSum = (text: string) => /[+\-−*/×÷xX]/.test(text.trim().replace(/^[-−]/, ''));
 
@@ -32,9 +47,6 @@ export function typedAmount(typed: string, face: string, currency: string, optio
   const minus = options.negative && body !== typed ? '-' : '';
   return minus + plainFigure(groupTypedAmount(body, currency, isSum(face) ? undefined : face.replace(/^-/, ''), options.places));
 }
-
-/** What typing into a rate field that shows `face` leaves in its plain figure: any number of decimals (`groupTypedNumber`). */
-export const typedRate = (typed: string, face: string): string => plainFigure(groupTypedNumber(typed, face));
 
 /** What typing into a count of points that shows `face` leaves in its plain figure: whole, digits only. */
 export const typedCount = (typed: string, face: string): string => plainFigure(groupTypedNumber(typed, face, 0));
@@ -90,12 +102,17 @@ const field = (face: string, change: (typed: string, face: string) => string, se
 export function amountInput(plain: string, currency: string, set: (plain: string) => void, options: { negative?: boolean; expressions?: boolean; places?: number } = {}): FieldProps {
   // No currency yet (no account picked): nothing to group by, so the figure is shown as typed.
   if (!isSupportedCurrency(currency)) return { value: plain, onChange: (event) => set(event.target.value) };
-  const face = options.expressions && isSum(plain) ? plain : plainFace(plain);
+  const face = options.expressions && isSum(plain) ? plain : amountFace(plain, currency, options.places);
   return field(face, (typed, shown) => typedAmount(typed, shown, currency, options), set);
 }
 
-/** An exchange rate input's `value` and `onChange` over its plain figure, which `parseRate` reads: shown grouped. */
-export const rateInput = (plain: string, set: (plain: string) => void): FieldProps => field(plainFace(plain), typedRate, set);
+/**
+ * An exchange rate input's `value` and `onChange` over its plain figure ("16250.5"), shown grouped ("16.250,5") by
+ * core's `shownRate` / `typedRate`: every rate reader (`parseRate`, which reads a lone "16.500" as 16,5 — P2-I1) gets
+ * the plain figure, never the face.
+ */
+export const rateInput = (plain: string, set: (plain: string) => void): FieldProps =>
+  field(shownRate(plain), (typed) => typedRate(typed, plain), set);
 
 /** A count of points' `value` and `onChange` over its plain digits: shown grouped. */
 export const countInput = (plain: string, set: (plain: string) => void): FieldProps => field(countFace(plain), typedCount, set);

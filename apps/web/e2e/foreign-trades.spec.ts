@@ -114,7 +114,8 @@ test('a USD sell whose fee took all of it records with nothing reaching the rupi
   await openTradeForm(page, 'sell', 'AAPL');
   await pickTradeCash(page, tradeForm(page), 'Deposit method', 'BCA Tahapan');
   await page.getByLabel('Shares', { exact: true }).pressSequentially('1');
-  await page.getByLabel(/Proceeds, before fees/).pressSequentially('1.500,00');
+  // The field puts the thousands dot in itself; a dot typed after "1" is a decimal mark in dollars.
+  await page.getByLabel(/Proceeds, before fees/).pressSequentially('1500,00');
   // The fee waits under Add more details.
   await openTradeDetails(tradeForm(page));
   await page.getByLabel('Fee (USD)').fill('');

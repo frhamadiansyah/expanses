@@ -25,7 +25,7 @@ test('Buy gold bars: grams and the receipt’s total, and the holding gains both
   await expect(page.getByRole('button', { name: 'Record buy' })).toBeDisabled();
   await sheet.getByLabel('Grams', { exact: true }).fill('5');
   await sheet.getByLabel('Total paid', { exact: true }).pressSequentially('9850000');
-  await expect(sheet.getByLabel('Total paid', { exact: true })).toHaveValue('9850000');
+  await expect(sheet.getByLabel('Total paid', { exact: true })).toHaveValue('9.850.000');
   // The code before the figure, as Expense's amount row writes it.
   await expect(sheet.getByText('IDR', { exact: true })).toBeVisible();
   // Nothing to work out on a buy.

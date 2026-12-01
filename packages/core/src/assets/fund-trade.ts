@@ -166,6 +166,57 @@ export function fitTypedCents(text: string, currency: string): string {
   return text.replace(/,(\d*)(\s*)$/, (_, cents: string, tail: string) => `,${cents.slice(0, exponent)}${tail}`);
 }
 
+/** The most decimals a typed rate keeps: rates go to millionths and beyond (0,0000571). */
+const RATE_DECIMALS = 8;
+
+/**
+ * An exchange rate as it is being typed, grouped as an amount is (`groupTypedAmount`): the whole part dotted every three
+ * — "16.250" — and the decimals a rate has after one comma, "16.250,5". The decimal mark is found the way an amount's
+ * is: a comma always; a dot when it was just typed, or when anything but three digits follow it.
+ *
+ * Only what the field shows. `parseRate` reads a lone "16.500" as 16,5 (P2-I1), so a field keeps the rate as
+ * `plainRate` writes it ("16250.5") and shows it with `shownRate`: every reader of the rate is left as it was.
+ */
+export function groupTypedRate(raw: string, previous?: string): string {
+  const mark = rateMarkAt(raw, previous);
+  const whole = (mark >= 0 ? raw.slice(0, mark) : raw).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (mark < 0) return grouped;
+  return `${grouped || '0'},${raw.slice(mark + 1).replace(/\D/g, '').slice(0, RATE_DECIMALS)}`;
+}
+
+/**
+ * Where a typed rate's decimal mark is, or -1. A comma always is one. A dot already in the field before this keystroke
+ * was shown there as a thousands dot, so it stays one ("1.625" then a 0 is 16.250, not 1,6250); a dot typed or pasted
+ * now is the decimal mark unless exactly three digits follow it, as in an amount. Taking characters away never makes one.
+ */
+function rateMarkAt(raw: string, previous: string | undefined): number {
+  const comma = raw.lastIndexOf(',');
+  if (comma >= 0) return comma;
+  const dot = raw.lastIndexOf('.');
+  if (dot < 0 || (previous !== undefined && onlyDeleted(previous, raw))) return -1;
+  if (previous !== undefined && previous.slice(0, dot + 1) === raw.slice(0, dot + 1)) return -1;
+  return raw.slice(dot + 1).replace(/\D/g, '').length === 3 ? -1 : dot;
+}
+
+/** A grouped rate (`groupTypedRate`) as the plain figure every rate reader takes: "16.250,5" is "16250.5". */
+export function plainRate(grouped: string): string {
+  return grouped.replace(/\./g, '').replace(',', '.');
+}
+
+/** A plain rate ("16250.5", as `plainRate` keeps it) as its field shows it: "16.250,5". */
+export function shownRate(plain: string): string {
+  return plain === '' ? '' : groupTypedRate(plain.replace('.', ','));
+}
+
+/**
+ * One keystroke in a rate field: what was typed, grouped against what the field showed, kept plain. A field shows
+ * `shownRate(value)` and sets `typedRate(text, value)`.
+ */
+export function typedRate(typed: string, plainBefore: string): string {
+  return plainRate(groupTypedRate(typed, shownRate(plainBefore)));
+}
+
 /** Where the decimal mark of a typed amount in a currency with cents stands, or -1 for none (`groupTypedAmount`). */
 function decimalMarkAt(typed: string, exponent: number, deleting: boolean): number {
   const comma = typed.lastIndexOf(',');

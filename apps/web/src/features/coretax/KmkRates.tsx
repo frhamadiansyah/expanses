@@ -7,6 +7,9 @@ import { InsetGroup, InsetRow, TextRow } from '../../ui/native';
 import { useForeignCurrencies, useKmkRates } from './queries';
 import { rateInput } from '../../lib/grouped-field';
 
+/** The rate its field holds: the plain figure ("16250.5"), shown grouped as it is typed (`rateInput`). */
+export const kmkRateOf = (typed: string): number => Number(typed.trim());
+
 /**
  * The Menteri Keuangan rate for each currency the year holds.
  *
@@ -39,8 +42,7 @@ export function KmkRates({ taxYear }: { taxYear: number }) {
     setSaved('');
     try {
       const draft = draftOf(currency);
-      // The field holds the plain figure ("16250.5"), shown grouped as it is typed.
-      const rate = Number(draft.rate.trim());
+      const rate = kmkRateOf(draft.rate);
       if (!(rate > 0)) throw new Error(`Enter the rate for ${currency} as the decree states it`);
       await setKmkRate(database, ws, taxYear, { currency, rate, note: draft.note });
       await invalidate();

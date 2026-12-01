@@ -1,12 +1,24 @@
 import { evaluateExact, parseMajor, parseRate } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { plainFace, plainFigure, typedAmount, typedCount, typedRate } from './grouped-field';
+import { amountFace, plainFace, plainFigure, rateInput, typedAmount, typedCount } from './grouped-field';
 
 /** Types `keys` one at a time into a field that shows `face(plain)`, as a person at a keyboard does. */
 function typeInto(keys: string, change: (typed: string, face: string) => string, face: (plain: string) => string = plainFace) {
   let plain = '';
   for (const key of keys) plain = change(face(plain) + key, face(plain));
   return { plain, face: face(plain) };
+}
+
+/** Types `keys` one at a time into a rate field (`rateInput`), as a thumb does: what it holds, and what it shows. */
+function typeRate(keys: string) {
+  let plain = '';
+  const set = (next: string) => (plain = next);
+  for (const key of keys) {
+    const { value, onChange } = rateInput(plain, set);
+    const typed = value + key;
+    onChange({ target: { value: typed, selectionStart: typed.length } } as never);
+  }
+  return { plain, face: rateInput(plain, set).value };
 }
 
 describe('a plain figure behind a grouped field', () => {
@@ -58,17 +70,30 @@ describe('a plain figure behind a grouped field', () => {
   });
 
   it('groups a rate and keeps it plain for parseRate', () => {
-    const rate = typeInto('16250.5', typedRate);
+    const rate = typeRate('16250.5');
     expect(rate).toEqual({ plain: '16250.5', face: '16.250,5' });
     expect(parseRate(rate.plain)).toBe(16250.5);
-    const whole = typeInto('16250', typedRate);
+    const whole = typeRate('16250');
     expect(whole).toEqual({ plain: '16250', face: '16.250' });
     expect(parseRate(whole.plain)).toBe(16250);
-    expect(parseRate(typeInto('0,0000613', typedRate).plain)).toBe(0.0000613);
+    expect(parseRate(typeRate('0,0000613').plain)).toBe(0.0000613);
   });
 
   it('groups a count of points, whole', () => {
     expect(typeInto('5000000', typedCount)).toEqual({ plain: '5000000', face: '5.000.000' });
     expect(typeInto('50.5', typedCount)).toEqual({ plain: '505', face: '505' });
+  });
+
+  it('shows an amount kept grouped by its owner as it stands, and groups one kept plain', () => {
+    // A fund sheet keeps `bareFigure`'s grouped text; the Add form keeps the plain figure.
+    expect(amountFace('776.000', 'IDR')).toBe('776.000');
+    expect(amountFace('1.500,00', 'USD')).toBe('1.500,00');
+    expect(amountFace('1.234.567', 'USD')).toBe('1.234.567');
+    expect(amountFace('776000', 'IDR')).toBe('776.000');
+    expect(amountFace('1500.00', 'USD')).toBe('1.500,00');
+    expect(amountFace('12500.30', 'IDR', 2)).toBe('12.500,30');
+    expect(amountFace('-500000', 'IDR')).toBe('-500.000');
+    // A three-decimal currency's plain figure: its three decimals are cents, not a thousands group.
+    expect(amountFace('1.234', 'KWD')).toBe('1,234');
   });
 });

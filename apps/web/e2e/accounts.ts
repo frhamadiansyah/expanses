@@ -282,8 +282,9 @@ export async function openLoan(page: Page, o: NewLoan) {
   await page.goto('/debts/new');
   await page.getByRole('button', { name: o.kind }).click();
   await page.getByLabel('Name', { exact: true }).fill(o.name);
-  if (o.owed) await page.getByLabel('Owed now').fill(o.owed);
+  // The currency first, so the figure is grouped in it: a dollar figure's cents typed while the row reads IDR are lost.
   if (o.currency && o.currency !== 'IDR') await setCurrency(currencyRow(page), o.currency);
+  if (o.owed) await page.getByLabel('Owed now').fill(o.owed);
   if (o.rate) await page.getByLabel(/^Rate:/).pressSequentially(o.rate);
   if (o.lender) await page.getByLabel('Lender').fill(o.lender);
   if (o.interestRate) await page.getByLabel('Interest rate').fill(o.interestRate);
