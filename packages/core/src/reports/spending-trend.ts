@@ -1,3 +1,4 @@
+import { takeHomeMinor } from '../budget/essential-split';
 import { daysInMonth } from './periods';
 import { type Period, parsePeriod, stepPeriod, weekOf } from './view-period';
 
@@ -14,6 +15,11 @@ export type TrendUnit = 'day' | 'week' | 'month' | 'year';
 export interface DayTotal {
   date: string;
   amountMinor: number;
+  /**
+   * Income only: the day's amount by top-level income category. A bar or a comparison then reads take-home over its own
+   * days — each top-level category at nought at least (`takeHomeMinor`), as the split does (owner, 1 Dec 2026).
+   */
+  byGroup?: Readonly<Record<string, number>>;
 }
 
 export interface TrendBar {
@@ -131,8 +137,17 @@ function named(unit: TrendUnit, from: string, to: string, inWeek: boolean): { la
 /** What was spent between two days, both included. */
 function sumBetween(days: readonly DayTotal[], from: string, to: string): number {
   let total = 0;
-  for (const day of days) if (day.date >= from && day.date <= to) total += day.amountMinor;
-  return total;
+  // Days told apart by top-level income category: summed per category over the stretch, then each held at nought.
+  const groups = new Map<string, number>();
+  for (const day of days) {
+    if (day.date < from || day.date > to) continue;
+    if (!day.byGroup) {
+      total += day.amountMinor;
+      continue;
+    }
+    for (const [group, minor] of Object.entries(day.byGroup)) groups.set(group, (groups.get(group) ?? 0) + minor);
+  }
+  return total + takeHomeMinor([...groups.values()]);
 }
 
 /** The period's bars, oldest first, each holding what was spent across its days. */

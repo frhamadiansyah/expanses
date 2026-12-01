@@ -25,6 +25,7 @@ import { GuideSheet } from '../essential-split/GuideSheet';
 import { IncomeSplit } from '../essential-split/IncomeSplit';
 import { useEssentialSplit, useResolvedNeeds, useSpendingGuide } from '../essential-split/queries';
 import { notSpentName, type SplitKey, splitView } from '../essential-split/split-view';
+import { ringTotalMinor } from './ring-total';
 import { usePhone } from '../../app/use-phone';
 import { type FlowSpendingInput, isEmptyFlow, overviewFlow } from './money-flow';
 import { OverviewFlowPage } from './MoneyFlow';
@@ -423,7 +424,8 @@ export function SpendingReport({
   };
   const countById = new Map((totals.data?.rows ?? []).map((row) => [row.accountId, row.transactions]));
   const { tree, setGroups } = treesOf(side, totals.data?.rows ?? []);
-  const total = [tree, ...setGroups.map((group) => group.tree)].flat().reduce((s, n) => s + n.totalMinor, 0);
+  // Income's total is take-home, each top-level category at nought at least, as the split and the bars read it.
+  const total = ringTotalMinor(side, [tree, ...setGroups.map((group) => group.tree)].flat().map((node) => node.totalMinor));
   /** How many transactions sit under a category, its children included. */
   const countIn = (node: CategoryTreeNode): number => (countById.get(node.id) ?? 0) + node.children.reduce((sum, child) => sum + countIn(child), 0);
   const transactions = tree.reduce((sum, node) => sum + countIn(node), 0) + setGroups.flatMap((g) => g.tree).reduce((sum, node) => sum + countIn(node), 0);

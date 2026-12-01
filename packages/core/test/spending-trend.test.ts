@@ -229,3 +229,27 @@ describe('trendWindow', () => {
     expect(trendWindow(period('all'), { today: '2026-10-03', first: null })).toBeNull();
   });
 });
+
+describe('income bars: each top-level income category at nought at least (owner, 1 Dec 2026)', () => {
+  // Invented: pay 10.000.000; a bond sold at a 500.000 loss (Realized gains, its own top-level category); later in the
+  // month dividends of 2.000.000 and a 300.000 loss under one Investment income parent.
+  const days: DayTotal[] = [
+    { date: '2026-09-01', amountMinor: 10_000_000, byGroup: { pay: 10_000_000 } },
+    { date: '2026-09-05', amountMinor: -500_000, byGroup: { gains: -500_000 } },
+    { date: '2026-09-10', amountMinor: 2_000_000, byGroup: { investing: 2_000_000 } },
+    { date: '2026-09-20', amountMinor: -300_000, byGroup: { investing: -300_000 } },
+  ];
+
+  it('a bar floors each top-level category over its own days: a loss is not negative pay, a parent nets its children', () => {
+    const september = spendingTrend(period('2026'), days, past).bars.find((bar) => bar.from === '2026-09-01')!;
+    expect(september.totalMinor).toBe(10_000_000 + 1_700_000);
+    // A day with only the loss is a bar of nought, not below it.
+    const week = spendingTrend(period('2026-W36'), days, past).bars.find((bar) => bar.from === '2026-09-05')!;
+    expect(week.totalMinor).toBe(0);
+  });
+
+  it('the comparison reads the period the same way', () => {
+    const [previous] = spendingComparisons(period('2026-10'), days, { today: '2026-10-31', first: '2024-01-01' });
+    expect(previous!.againstMinor).toBe(11_700_000);
+  });
+});

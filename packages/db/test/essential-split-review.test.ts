@@ -3,6 +3,7 @@ import {
   type AccountRow,
   createAccount,
   createBook,
+  dailyTotalsIn,
   type Database,
   essentialSplitIn,
   inBook,
@@ -15,6 +16,7 @@ import {
   savedAndInvestedIn,
   type WorkspaceContext,
 } from '../src/index';
+import { parsePeriod, spendingTrend } from '@expanses/core';
 import { setupDb } from './helpers';
 
 /*
@@ -183,5 +185,30 @@ describe('2b. take-home: each income category at nought at least', () => {
     expect(rows.income.reduce((sum, row) => sum + row.amountBaseMinor, 0)).toBe(split.incomeMinor);
     // Realized gains is left out whole; Investment income keeps both its rows, netting to 1.700.000.
     expect(rows.income.map((row) => row.accountId)).not.toContain(losses.id);
+  });
+});
+
+describe('2c. Cashflow\'s income bars read take-home the same way', () => {
+  it('pay 10.000.000 and Realized gains −500.000 read 10.000.000 on the bars as in the split', async () => {
+    const losses = await createAccount(database, ws, { name: 'Realized gains', kind: 'income', subtype: 'category', currency: null });
+    await post('2026-12-10', losses.id, 500_000);
+    const daily = await dailyTotalsIn(database, ws, 'income', ...DECEMBER, { excludeEvents: true, billMonths: true });
+    const bars = spendingTrend(parsePeriod('2026')!, daily.days, { today: '2026-12-20', first: '2026-01-01' }).bars;
+    const { split } = await read();
+    expect(split.incomeMinor).toBe(10_000_000);
+    expect(bars.find((bar) => bar.from === '2026-12-01')!.totalMinor).toBe(split.incomeMinor);
+  });
+
+  it('a parent nets its own children on the bars too: dividends 2.000.000 less a 300.000 loss', async () => {
+    const investing = await createAccount(database, ws, { name: 'Investment income', kind: 'income', subtype: 'category', currency: null });
+    const dividends = await createAccount(database, ws, { name: 'Dividends', kind: 'income', subtype: 'category', currency: null, parentId: investing.id });
+    const sold = await createAccount(database, ws, { name: 'Sold at a loss', kind: 'income', subtype: 'category', currency: null, parentId: investing.id });
+    await post('2026-12-11', dividends.id, -2_000_000);
+    await post('2026-12-12', sold.id, 300_000);
+    const daily = await dailyTotalsIn(database, ws, 'income', ...DECEMBER, { excludeEvents: true, billMonths: true });
+    const bars = spendingTrend(parsePeriod('2026')!, daily.days, { today: '2026-12-20', first: '2026-01-01' }).bars;
+    const { split } = await read();
+    expect(split.incomeMinor).toBe(11_700_000);
+    expect(bars.find((bar) => bar.from === '2026-12-01')!.totalMinor).toBe(split.incomeMinor);
   });
 });

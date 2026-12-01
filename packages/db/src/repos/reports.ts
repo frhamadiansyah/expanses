@@ -416,6 +416,47 @@ export async function dailyTotalsIn(
   const { where, onDate } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
 
   const byDay = new Map<string, number>();
+  if (kind === 'income') {
+    /*
+     * Income: each day told apart by top-level income category (owner, 1 Dec 2026), so a bar or a comparison reads
+     * take-home over its own days — each top-level category at nought at least — as the split does (core `DayTotal`).
+     */
+    const parents = new Map(
+      await database.db.values<[string, string | null]>(sql`SELECT id, parent_id FROM accounts WHERE workspace_id = ${ws.workspaceId} AND kind = 'income'`),
+    );
+    const rootOf = (id: string) => {
+      let at = id;
+      for (let steps = 0; steps < 32; steps += 1) {
+        const parent = parents.get(at);
+        if (!parent) break;
+        at = parent;
+      }
+      return at;
+    };
+    const rows = await database.db
+      .select({ onDate, accountId: entries.accountId, amountMinor: entries.amountMinor, currency: entries.currency, amountBaseMinor: entries.amountBaseMinor })
+      .from(entries)
+      .innerJoin(transactions, eq(entries.transactionId, transactions.id))
+      .innerJoin(accounts, eq(entries.accountId, accounts.id))
+      .where(where);
+    const groups = new Map<string, Map<string, number>>();
+    for (const row of rows) {
+      const minor = money.converts ? money.convert(displayAmount(kind, Number(row.amountMinor)), row.currency, row.onDate) : displayAmount(kind, Number(row.amountBaseMinor));
+      if (minor === null) continue; // left out, and named by money.missing()
+      byDay.set(row.onDate, (byDay.get(row.onDate) ?? 0) + minor);
+      const day = groups.get(row.onDate) ?? new Map<string, number>();
+      day.set(rootOf(row.accountId), (day.get(rootOf(row.accountId)) ?? 0) + minor);
+      groups.set(row.onDate, day);
+    }
+    return {
+      days: [...byDay]
+        .filter(([date]) => [...(groups.get(date)?.values() ?? [])].some((minor) => minor !== 0))
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, amountMinor]) => ({ date, amountMinor, byGroup: Object.fromEntries(groups.get(date) ?? []) })),
+      currency: money.currency,
+      missing: money.converts ? money.missing() : [],
+    };
+  }
   if (!money.converts) {
     const rows = await database.db
       .select({ onDate, total: sql<number>`sum(${entries.amountBaseMinor})` })
