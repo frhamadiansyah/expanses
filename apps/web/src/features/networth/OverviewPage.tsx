@@ -7,7 +7,6 @@ import { useApp } from '../../app/context';
 import { usePhone, useSideways } from '../../app/use-phone';
 import { DesktopNetWorth } from './DesktopNetWorth';
 import { Empty, ErrorBox, Money, cx } from '../../ui';
-import { usePhone } from '../../app/use-phone';
 import { CHILD_ROW, type CornerAction, Drawer, Hero, InsetGroup, InsetRow, LargeTitle, Panel, PanelHeader, PHONE_WIDTH, SCREEN, SegmentedControl, useDrawers, iconCentre, type TreePlace } from '../../ui/native';
 import { assetKindTile, assetSectionTile, debtKindTile } from '../ownables/catalogue-view';
 import type { BarMonth } from './bar-chart';
