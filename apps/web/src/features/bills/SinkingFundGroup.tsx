@@ -50,7 +50,7 @@ export function SinkingFundGroup({ fund }: { fund: SinkingFundView }) {
  * "X of Y · Z a month · paid in Month", opening the account. A budget's fund keeps no History or extras of its own: what
  * it marks is worked out each month, and it shows on Budget.
  */
-export function BudgetFundGroup({ claim, accountName }: { claim: BudgetFundClaim; accountName: string }) {
+export function BudgetFundGroup({ claim, accountName, held = true }: { claim: BudgetFundClaim; accountName: string; held?: boolean }) {
   const navigate = useNavigate();
   const share = useSetAsideView(claim.accountId).data?.funds.find((each) => each.key === claim.amountId);
   return (
@@ -62,7 +62,8 @@ export function BudgetFundGroup({ claim, accountName }: { claim: BudgetFundClaim
         coveredMinor={share?.coveredMinor ?? claim.heldMinor}
         shortMinor={share?.shortMinor ?? 0}
         targetMinor={claim.targetMinor}
-        onClick={() => void navigate({ to: '/accounts/$accountId', params: { accountId: claim.accountId } })}
+        // A partner's own account (Q2 option a) is not on this phone: nothing to open.
+        onClick={held ? () => void navigate({ to: '/accounts/$accountId', params: { accountId: claim.accountId } }) : undefined}
       />
     </InsetGroup>
   );

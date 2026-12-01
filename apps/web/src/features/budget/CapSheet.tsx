@@ -11,7 +11,7 @@ import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { useBillTemplates, useSinkingFunds } from '../bills/queries';
 import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
-import { fundAccountsOf, fundLineWords } from '../funds/fund-words';
+import { fundAccountHeld, fundAccountName, fundAccountsOf, fundLineWords } from '../funds/fund-words';
 import { bareFigure } from '../networth/debt-rows';
 import {
   AMOUNT_UNITS,
@@ -306,6 +306,7 @@ function FundSection({
   currency,
   billFund,
   accountName,
+  accountHeld,
   onOpen,
 }: {
   form: CapForm;
@@ -314,6 +315,8 @@ function FundSection({
   /** The bill the amount was copied from, when that bill still has a fund of its own. */
   billFund: SinkingFundView | null;
   accountName: (id: string) => string;
+  /** False for an account this phone does not hold: the row then only reads. */
+  accountHeld: (id: string | null) => boolean;
   onOpen: () => void;
 }) {
   if (!takesFund(form)) return null;
@@ -338,7 +341,7 @@ function FundSection({
     const openingMinor = stored?.fund ? stored.fund.openingMinor : billFund && !form.fundPicked ? billFund.savedMinor : 0;
     return fundLineWords(budgetFundLine({ amountMinor: minor, every, startsIn: form.startsIn, startedMonth, openingMinor, currency }, thisMonth, () => 0), currency);
   })();
-  return <SinkingFundRow accountName={accountId ? accountName(accountId) : null} line={line} onOpen={onOpen} />;
+  return <SinkingFundRow accountName={accountId ? accountName(accountId) : null} line={line} onOpen={onOpen} disabled={!accountHeld(accountId)} />;
 }
 
 /** The line being edited inside a budget of several amounts: its place in the list (the list's length for a new one). */
@@ -413,8 +416,10 @@ export function CapSheet({
   const currencyOf = (id: string) => accounts.find((account) => account.id === id)?.currency ?? null;
   const billFunds = useSinkingFunds(today).data ?? [];
   const billFundOf = (form: CapForm) => (form.copiedFrom ? (billFunds.find((fund) => fund.billId === form.copiedFrom) ?? null) : null);
-  // A fund kept in an account this phone does not hold (a partner's, in a shared workspace) is named as such.
-  const accountName = (id: string) => accounts.find((account) => account.id === id)?.name ?? 'Another account';
+  // A fund kept in an account this phone does not hold (a partner's own, in a shared workspace) is named as such, and
+  // stays where it is: which account is theirs to say (Q2 option a).
+  const accountName = (id: string) => fundAccountName(accounts, id);
+  const accountHeld = (id: string | null) => fundAccountHeld(accounts, id);
   const chips = figureChips(history, line, currency);
   const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' });
   const monthLong = new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -564,6 +569,7 @@ export function CapSheet({
           currency={currency}
           billFund={billFundOf(editing.draft)}
           accountName={accountName}
+          accountHeld={accountHeld}
           onOpen={() => setPickingFund(true)}
         />
         <ErrorBox error={error} />
@@ -700,7 +706,7 @@ export function CapSheet({
         {row && <SwitchRow label="Just this month" checked={form.thisMonthOnly} onChange={(on) => setLines((was) => [switchMonth(was[0]!, on, row, base, currency)])} />}
       </AmountFields>
       {/* One row under the amount (owner, 27 Nov 2026, mockup "Sinking funds"): only for an amount every few months. */}
-      <FundSection form={form} row={row} currency={currency} billFund={billFundOf(form)} accountName={accountName} onOpen={() => setPickingFund(true)} />
+      <FundSection form={form} row={row} currency={currency} billFund={billFundOf(form)} accountName={accountName} accountHeld={accountHeld} onOpen={() => setPickingFund(true)} />
       {/* A button like Remove budget (owner, 27 Nov 2026), not a line of tint text. */}
       {!form.thisMonthOnly && (
         <InsetGroup>
