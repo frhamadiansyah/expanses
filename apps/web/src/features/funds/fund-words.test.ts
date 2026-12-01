@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountLetters, billFundWords, fundBarParts, fundLineWords, fundProgressWords } from './fund-words';
+import { accountLetters, billFundWords, fundAccountHeld, fundAccountName, fundBarParts, fundLineWords, fundProgressWords } from './fund-words';
 
 /* A sinking fund's words (owner, 27 Nov 2026, mockup "Sinking funds"). Invented figures. */
 describe('a fund in words', () => {
@@ -21,5 +21,15 @@ describe('a fund in words', () => {
     expect(accountLetters('BCA Tahapan')).toBe('BCA');
     expect(accountLetters('Tabungan Tagihan')).toBe('TT');
     expect(accountLetters('Jenius')).toBe('J');
+  });
+  it("names a partner's own account Private account, an id it cannot look up Another account, and only a held one opens", () => {
+    const accounts = [{ id: 'acc-1', name: 'Tabungan Tagihan' }];
+    expect(fundAccountName(accounts, 'acc-1')).toBe('Tabungan Tagihan');
+    expect(fundAccountName(accounts, 'private:member-x')).toBe('Private account');
+    expect(fundAccountName(accounts, 'acc-gone')).toBe('Another account');
+    expect(fundAccountHeld(accounts, 'acc-1')).toBe(true);
+    expect(fundAccountHeld(accounts, null)).toBe(true);
+    expect(fundAccountHeld(accounts, 'private:member-x')).toBe(false);
+    expect(fundAccountHeld(accounts, 'acc-gone')).toBe(false);
   });
 });

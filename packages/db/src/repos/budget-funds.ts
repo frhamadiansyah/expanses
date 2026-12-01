@@ -20,6 +20,7 @@ import { bookOfCategory, hasBooks, listBooks } from './books';
 import { monthStartFor } from './month-start';
 import { categoryTotalsIn } from './reports';
 import { budgetFundColumnsExist } from './share-tables';
+import { fundAccountRead, ownFundMarker } from '../sync/private-fund';
 
 /*
  * A budget's sinking fund (0140), read: the account, the month it was set up in, what it carried over, and the months
@@ -90,7 +91,7 @@ export function pinsText(pins: FundPins): string | null {
 export async function storedBudgetFunds(db: Db, ws: WorkspaceContext): Promise<Map<string, StoredFund>> {
   if (!(await budgetFundColumnsExist(db))) return new Map();
   const rows = await db.values<[string, string | null, string | null, number | null, string | null]>(
-    sql`SELECT id, fund_account_id, fund_started_month, fund_opening_minor, fund_marks FROM budget_amounts
+    sql`SELECT id, ${fundAccountRead(sql`fund_account_id`)}, fund_started_month, fund_opening_minor, fund_marks FROM budget_amounts
         WHERE workspace_id = ${ws.workspaceId} AND ((fund_account_id IS NOT NULL AND fund_started_month IS NOT NULL) OR fund_marks IS NOT NULL)`,
   );
   return new Map(
@@ -281,7 +282,7 @@ export async function budgetFundClaims(database: Database, ws: WorkspaceContext,
     JOIN budgets b ON b.id = a.budget_id AND b.workspace_id = ${ws.workspaceId}
     JOIN accounts c ON c.id = b.category_account_id
     LEFT JOIN accounts f ON f.id = a.fund_account_id
-    WHERE a.workspace_id = ${ws.workspaceId} AND a.fund_account_id IS NOT NULL AND a.fund_started_month IS NOT NULL
+    WHERE a.workspace_id = ${ws.workspaceId} AND a.fund_account_id IS NOT NULL AND a.fund_started_month IS NOT NULL AND NOT ${ownFundMarker(sql`a.fund_account_id`)}
     ORDER BY c.name, a.id`);
   if (rows.length === 0) return [];
   const spent = fundSpendingReader(database, owner, excludeTransactionId);
@@ -324,7 +325,7 @@ export interface BillBudgetAmount {
 export async function budgetAmountCopiedFrom(db: Db, ws: WorkspaceContext, billId: string): Promise<BillBudgetAmount | null> {
   if (!(await budgetFundColumnsExist(db))) return null;
   const [row] = await db.values<[string, string, string, string | null, string | null, number | null, string | null]>(sql`
-    SELECT a.id, a.budget_id, b.category_account_id, a.fund_account_id, a.fund_started_month, a.fund_opening_minor, a.fund_marks
+    SELECT a.id, a.budget_id, b.category_account_id, ${fundAccountRead(sql`a.fund_account_id`)}, a.fund_started_month, a.fund_opening_minor, a.fund_marks
     FROM budget_amounts a JOIN budgets b ON b.id = a.budget_id
     WHERE a.workspace_id = ${ws.workspaceId} AND a.copied_from_template_id = ${billId} AND a.frequency = 'months' AND a.starts_in IS NOT NULL AND a.share_basis IS NULL
     ORDER BY a.created_at, a.id LIMIT 1`);

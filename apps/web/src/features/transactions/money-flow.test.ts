@@ -1,4 +1,6 @@
+import { DEFAULT_SPENDING_GUIDE, essentialSplit, needsPlan, notSpentYet, takeHomeMinor } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
+import { apartRow, splitCard, splitView } from '../essential-split/split-view';
 import {
   APART_KEY,
   categoryKey,
@@ -146,11 +148,10 @@ describe('overviewFlow', () => {
 
   it('keeps each part\'s share of the income for the bars\' names, Debts & savings told apart from Not spent', () => {
     const flow = overviewFlow(pay, month, null, { topCategories: 5 });
-    // Income page 2 reads 40 / 20 / 40 for this month; its 40 is 5 spent under the mark and 35 not spent.
-    expect(node(flow, partKey('essential'))!.percent).toBe('40%');
-    expect(node(flow, partKey('lifestyle'))!.percent).toBe('20%');
-    expect(node(flow, partKey('debtsSavings'))!.percent).toBe('5%');
-    expect(node(flow, NOT_SPENT_KEY)!.percent).toBe('35%');
+    // Income page 2's own four shares (owner, 1 Dec 2026, D1), rounded together to add up to 100: 4.5% spent under the
+    // mark reads 4 so the four make 100.
+    const shares = [partKey('essential'), partKey('lifestyle'), partKey('debtsSavings'), NOT_SPENT_KEY].map((key) => node(flow, key)!.percent);
+    expect(shares).toEqual(['40%', '20%', '4%', '36%']);
   });
 
   it('keeps the biggest categories, each beside its main part, and folds the rest into Others', () => {
@@ -286,8 +287,11 @@ describe('overviewFlow: Savings and Investments out of Not spent', () => {
     const flow = overviewFlow(pay, month, null, opts(2_650_000, 5_300_000));
     expect(node(flow, SAVINGS_KEY)!.percent).toBe('10%');
     expect(node(flow, INVESTMENTS_KEY)!.percent).toBe('20%');
-    expect(node(flow, partKey('debtsSavings'))!.percent).toBe('35%');
-    expect(node(flow, NOT_SPENT_KEY)!.percent).toBe('5%');
+    // Debts & savings and Not spent are Income page 2's own (D1), rounded with Essential and Lifestyle to 100.
+    const debts = Number.parseInt(node(flow, partKey('debtsSavings'))!.percent!, 10);
+    const left = Number.parseInt(node(flow, NOT_SPENT_KEY)!.percent!, 10);
+    expect([debts, left]).toEqual([34, 6]);
+    expect(debts + left).toBe(40);
   });
 
   it('owner case: Rp 3.000.000 into savings and a Rp 2.000.000 bill paid from it is Savings 1.000.000, the bill in its category', () => {
@@ -545,5 +549,115 @@ describe('compactMinor', () => {
   it('writes a short figure without the currency', () => {
     expect(compactMinor(12_000_000, 'IDR')).toBe('12M');
     expect(compactMinor(950_000, 'IDR')).toBe('950K');
+  });
+});
+
+describe('overviewFlow: the foot bar\'s name', () => {
+  it('is "Not spent yet" while the period runs, as the caller names it, and "Not spent" left unnamed', () => {
+    expect(node(overviewFlow(pay, month, null, { topCategories: 5, notSpentName: 'Not spent yet' }), NOT_SPENT_KEY)!.name).toBe('Not spent yet');
+    expect(node(overviewFlow(pay, month, null, { topCategories: 5 }), NOT_SPENT_KEY)!.name).toBe('Not spent');
+  });
+});
+
+/*
+ * Review (owner, 1 Dec 2026): the flow reads the one Essential · Lifestyle · Debts & savings result the other three places
+ * read. Invented month: Rp 10.000.000 pay; groceries 1.000.000 and a sinking fund's month of 500.000 (both Essential);
+ * a 500.000 loan instalment and 75.000 cashback (both Debts & savings, netting to 425.000); 1.000.000 moved into savings.
+ */
+describe('overviewFlow from the one split', () => {
+  const needs = { groceries: 'essential', club: 'essential', loan: 'debts_savings', cashback: 'debts_savings' } as const;
+  const rows = [
+    { accountId: 'groceries', amountBaseMinor: 1_000_000 },
+    { accountId: 'club', amountBaseMinor: 500_000 },
+    { accountId: 'loan', amountBaseMinor: 500_000 },
+    { accountId: 'cashback', amountBaseMinor: -75_000 },
+  ];
+  const split = essentialSplit({ incomeMinor: 10_000_000, spending: rows, needs, putAwayMinor: 1_000_000 });
+  const spendingIn = [
+    { key: 'household', name: 'Household', parts: { essential: 1_500_000 }, categoryId: 'household' },
+    { key: 'loan', name: 'Loan instalment', parts: { debtsSavings: 500_000 }, categoryId: 'loan' },
+    { key: 'cashback', name: 'Cashback & rewards', parts: { debtsSavings: -75_000 }, categoryId: 'cashback' },
+  ];
+  const flow = overviewFlow([{ key: 'salary', name: 'Salary', amountMinor: 10_000_000, systemKey: 'income.salary' }], spendingIn, null, {
+    topCategories: 5,
+    putAway: { savingsMinor: 1_000_000, investmentsMinor: 0 },
+    split,
+  });
+
+  it('draws the split\'s own parts and Not spent: the instalment and cashback net to 425.000', () => {
+    expect(split.debtsSavingsMinor).toBe(1_425_000);
+    expect(node(flow, partKey('essential'))!.amountMinor).toBe(split.essentialMinor);
+    expect(node(flow, partKey('debtsSavings'))!.amountMinor).toBe(split.debtsSavingsMinor);
+    expect(flow.notSpentMinor).toBe(split.notSpentMinor);
+    expect(node(flow, partKey('debtsSavings'))!.percent).toBe(`${split.percents!.debtsSavings}%`);
+    expect(node(flow, NOT_SPENT_KEY)!.percent).toBe(`${split.percents!.notSpent}%`);
+    expectFullColumns(flow);
+  });
+
+  it('reads the same four figures as Income page 2, the Budget box and the health card', () => {
+    const page = splitView(split, DEFAULT_SPENDING_GUIDE);
+    const box = needsPlan(split, { essentialMinor: 0, lifestyleMinor: 0, any: false }, 0);
+    const card = splitCard(split, DEFAULT_SPENDING_GUIDE);
+    const amounts = (key: string) => page.rows.find((row) => row.key === key)!.amountMinor;
+    for (const [key, minor] of [
+      ['essential', split.essentialMinor],
+      ['lifestyle', split.lifestyleMinor],
+      ['debtsSavings', split.debtsSavingsMinor],
+    ] as const) {
+      expect(amounts(key)).toBe(minor);
+      expect(box.find((row) => row.key === key)!.usedMinor).toBe(minor);
+      expect(node(flow, partKey(key))?.amountMinor ?? 0).toBe(minor);
+    }
+    expect(amounts('notSpent')).toBe(split.notSpentMinor);
+    expect(notSpentYet(split, 0)).toBe(split.notSpentMinor);
+    expect(flow.notSpentMinor).toBe(split.notSpentMinor);
+    expect(card.value).toBe(`${split.percents!.essential} · ${split.percents!.lifestyle} · ${split.percents!.debtsSavings}`);
+    expect(node(flow, partKey('essential'))!.percent).toBe(`${split.percents!.essential}%`);
+  });
+});
+
+/*
+ * Re-review (1 Dec 2026): a realized loss and an event refund. Income categories count at nought at least (a loss is not
+ * negative pay); events net (a refund lowers the trip), the flow's Events bar the split's own apartMinor.
+ */
+describe('overviewFlow from the one split: a realized loss and an event refund', () => {
+  const needs = { groceries: 'essential' } as const;
+  const income = [
+    { key: 'salary', name: 'Salary', amountMinor: 10_000_000, systemKey: 'income.salary' },
+    { key: 'gains', name: 'Realized gains', amountMinor: -500_000, systemKey: 'income.realized_gains' },
+  ];
+  const events = [
+    { eventId: 'trip', name: 'Bali trip', amountMinor: 4_000_000 },
+    { eventId: 'gig', name: 'Concert', amountMinor: 1_000_000 },
+    { eventId: 'refund', name: 'Cancelled tour', amountMinor: -2_000_000 },
+  ];
+  const apartMinor = events.reduce((sum, event) => sum + event.amountMinor, 0);
+  const split = essentialSplit({
+    incomeMinor: takeHomeMinor(income.map((source) => source.amountMinor)),
+    spending: [{ accountId: 'groceries', amountBaseMinor: 2_000_000 }],
+    needs,
+    apartMinor,
+  });
+  const page = splitView(split, DEFAULT_SPENDING_GUIDE, events);
+  const flow = overviewFlow(income, [{ key: 'household', name: 'Household', parts: { essential: 2_000_000 }, categoryId: 'household' }], page.apart, {
+    topCategories: 5,
+    putAway: { savingsMinor: 0, investmentsMinor: 0 },
+    split,
+  });
+
+  it('reads take-home as each income category at nought at least, the same on the flow', () => {
+    expect(split.incomeMinor).toBe(10_000_000);
+    expect(flow.incomeMinor).toBe(split.incomeMinor);
+    expect(page.incomeMinor).toBe(split.incomeMinor);
+    expectFullColumns(flow);
+  });
+
+  it('nets the events: the refund lowers them, the two spent drawn in proportion, the total the split\'s', () => {
+    expect(split.apartMinor).toBe(3_000_000);
+    expect(page.apart).toEqual({ kind: 'events', label: '2 events', amountMinor: 3_000_000 });
+    expect(node(flow, APART_KEY)!.amountMinor).toBe(split.apartMinor);
+    expect(apartRow(events, split.apartMinor)).toEqual(page.apart);
+    expect(apartRow([{ eventId: 'refund', name: 'Cancelled tour', amountMinor: -2_000_000 }], 0)).toBeNull();
+    expect(flow.notSpentMinor).toBe(split.notSpentMinor);
   });
 });

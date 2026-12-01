@@ -5,12 +5,49 @@ import { useCategoryColours } from '../../lib/queries';
 import { cx } from '../../ui';
 import { type GroupChild, ROW_PAD_X, ROW_PAD_Y, rowHeight } from '../../ui/native';
 import { categoryMark } from '../categories/CategoryIcon';
+import { overStripes } from './over-bar';
+
+export { overDark, overShareOf, overStripes } from './over-bar';
+
+/**
+ * What a bar holds once it is past its limit (owner, 1 Dec 2026, O1): the bar's own colour up to the limit, a thin tick
+ * in the card's colour at it, then the part over in the same colour, darker and striped. No new colour, no orange.
+ * `share` is used ÷ limit, above 1. The limit sits at 1 ÷ `share` of the bar.
+ */
+export function OverFill({ share, colour }: { share: number; colour: string }) {
+  // Nothing to draw (nought, below nought, not a number): an empty bar, never a width it cannot hold.
+  if (Number.isNaN(share) || share <= 0) return <span className="flex h-full w-full" data-testid="use-bar-over" />;
+  // Up to the limit only: the own colour, no tick.
+  if (share <= 1) {
+    return (
+      <span className="flex h-full w-full" data-testid="use-bar-over">
+        <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: colour }} data-testid="use-bar-fill" />
+      </span>
+    );
+  }
+  // A limit of nought: no budget to reach, so no own-colour part and no tick — all of it is over.
+  if (!Number.isFinite(share)) {
+    return (
+      <span className="flex h-full w-full" data-testid="use-bar-over">
+        <span className="block h-full flex-1" style={{ background: overStripes(colour) }} data-testid="use-bar-past" />
+      </span>
+    );
+  }
+  const limit = (1 / share) * 100;
+  return (
+    <span className="flex h-full w-full" data-testid="use-bar-over">
+      <span className="block h-full" style={{ width: `calc(${limit}% - 1px)`, background: colour }} data-testid="use-bar-fill" />
+      <span className="block h-full w-[2px] shrink-0 bg-[var(--ph-surface)]" data-testid="use-bar-limit" />
+      <span className="block h-full flex-1" style={{ background: overStripes(colour) }} data-testid="use-bar-past" />
+    </span>
+  );
+}
 
 /**
  * A thin bar of what is used: the tint, or the warn colour once it is full and past (or when `warn` says so).
- * With `colour` the bar is that colour whether fine or over — Budget's bars, which say "over" with the "−" figure and
- * never with green or red (owner, 28 Nov 2026, S3c). With `segments` the one bar is cut into consecutive parts from
- * the left, each its own colour; `share` then only says how far the bar is read as full.
+ * With `colour` the bar is that colour whether fine or over — Budget's bars, which never say over with green, red or
+ * orange (owner, 28 Nov 2026, S3c): past its limit it is `OverFill` (O1, 1 Dec 2026). With `segments` the one bar is
+ * cut into consecutive parts from the left, each its own colour; `share` then only says how far the bar is read as full.
  */
 export function UseBar({
   share,
@@ -32,14 +69,16 @@ export function UseBar({
     <span
       role={label ? 'progressbar' : undefined}
       aria-label={label}
-      aria-valuenow={label ? Math.round(share * 100) : undefined}
+      aria-valuenow={label && Number.isFinite(share) ? Math.round(share * 100) : undefined}
       aria-valuemin={label ? 0 : undefined}
       aria-valuemax={label ? 100 : undefined}
       aria-hidden={label ? undefined : true}
       className="block w-full overflow-hidden rounded-full bg-[var(--ph-track)]"
       style={{ height }}
     >
-      {segments ? (
+      {colour && !segments && share > 1 ? (
+        <OverFill share={share} colour={colour} />
+      ) : segments ? (
         <span className="flex h-full w-full">
           {segments.map((segment, index) => (
             <span key={index} className="block h-full" style={{ width: `${Math.min(1, Math.max(0, segment.share)) * 100}%`, background: segment.colour }} data-testid="use-bar-fill" />

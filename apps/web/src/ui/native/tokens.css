@@ -251,7 +251,9 @@
   --flow-src-3: var(--chart-src-3);
   --flow-src-4: var(--chart-src-4);
   --flow-src-5: var(--chart-src-5);
-  --flow-over: var(--chart-over);
+  /* Overspent (owner, 1 Dec 2026, O1): no longer the palette's over orange, which is Lifestyle's own colour in every
+     palette — a neutral grey, its bar striped darker as every "past the limit" part is. */
+  --flow-over: #8e8e93;
   --flow-essential: var(--chart-essential);
   --flow-lifestyle: var(--chart-lifestyle);
   --flow-debts: var(--chart-debts);
@@ -406,6 +408,7 @@
     --flow-not-spent: #8e949a;
     --flow-others: #8e949a;
     --flow-rollover: #b6bcc2;
+    --flow-over: #98989d;
     --flow-band-opacity: 0.45;
     --biz-cogs: #ac8e68;
     --biz-opex: #40c8e0;

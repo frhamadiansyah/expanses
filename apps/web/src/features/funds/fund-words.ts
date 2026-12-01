@@ -1,5 +1,5 @@
 import { type FundLine, monthName } from '@expanses/core';
-import type { AccountRow } from '@expanses/db';
+import { type AccountRow, isPrivateFundAccount } from '@expanses/db';
 import { SPENDABLE_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders } from '../../lib/queries';
 import { bareFigure } from '../networth/debt-rows';
@@ -29,6 +29,20 @@ export function fundProgressWords(savedMinor: number, targetMinor: number, dueMo
   if (monthlyMinor != null && monthlyMinor > 0) parts.push(`${bareFigure(monthlyMinor, currency)} a month`);
   if (dueMonth) parts.push(`paid in ${monthName(dueMonth, 'long')}`);
   return parts.join(' · ');
+}
+
+/**
+ * The name of the account a fund is kept in, as this phone can say it: the account's own name when it is held here; a
+ * partner's own account in a shared workspace, which never leaves their phones, "Private account" (Q2 option a); an id
+ * from before that, which this phone cannot look up, "Another account".
+ */
+export function fundAccountName(accounts: readonly Pick<AccountRow, 'id' | 'name'>[], accountId: string): string {
+  return accounts.find((account) => account.id === accountId)?.name ?? (isPrivateFundAccount(accountId) ? 'Private account' : 'Another account');
+}
+
+/** Whether a fund's account is one held on this phone: only then can it be opened or changed from here. */
+export function fundAccountHeld(accounts: readonly Pick<AccountRow, 'id'>[], accountId: string | null): boolean {
+  return accountId === null || accounts.some((account) => account.id === accountId);
 }
 
 /** The accounts a fund can be set aside in: money held for spending or saving (no card, no loan), in `currency`. */

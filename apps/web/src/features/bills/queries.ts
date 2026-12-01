@@ -2,6 +2,7 @@ import { budgetFundClaims, billChoicesForPurchase, billDetail, billLinkCandidate
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useAccounts } from '../../lib/queries';
+import { fundAccountName } from '../funds/fund-words';
 import { asMonthlyBill } from './bills-desk-model';
 
 export function useMonthlyBills(today: string) {
@@ -82,7 +83,7 @@ export function useBillFunds(today: string): BillFund[] {
 
 function useAccountNames(): (id: string) => string {
   const accounts = useAccounts().data ?? [];
-  return (id) => accounts.find((account) => account.id === id)?.name ?? 'Another account';
+  return (id) => fundAccountName(accounts, id);
 }
 
 /** The purchases that could settle one month of a bill (see `billLinkCandidates`). */

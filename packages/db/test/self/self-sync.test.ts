@@ -11,6 +11,7 @@ import {
   renameAccount,
   replaceTransaction,
   saveBudget,
+  saveBudgetAmounts,
   setBudgetOverride,
   voidTransaction,
 } from '../../src/index';
@@ -69,6 +70,48 @@ describe('capture: what one device does reaches the other as it is', () => {
     expect(op).toMatchObject({ t: 'accounts', k: [bankId], c: { name: 'Test Bank Gold' } });
     expect(Object.keys(op.c!)).toEqual(['name']);
     expect(op.i).toBeUndefined();
+  });
+
+  it("sends a budget's sinking fund with its own account, which a partner's phone never gets (Q2 option a)", async () => {
+    const { phone, mac, bankId } = await withBank();
+    const groceries = await categoryId(phone, 'Groceries');
+    await saveBudgetAmounts(phone.database, phone.ws, { categoryAccountId: groceries, amounts: [{ amountMinor: 1_200_000, frequency: 'months', every: 6, startsIn: '2027-01', fund: { accountId: bankId } }] }, '2026-11-27');
+
+    await exchange(phone, mac);
+
+    expect(await one(mac, sql`SELECT fund_account_id, fund_started_month FROM budget_amounts WHERE fund_account_id IS NOT NULL`)).toEqual([bankId, '2026-11']);
+    expect(await sameRows(phone, mac)).toEqual([]);
+  });
+
+  it("never lets her own marker, or a fund left with no account, replace the account a fund is kept in here", async () => {
+    const { phone, mac, bankId } = await withBank();
+    const groceries = await categoryId(phone, 'Groceries');
+    await saveBudgetAmounts(phone.database, phone.ws, { categoryAccountId: groceries, amounts: [{ amountMinor: 1_200_000, frequency: 'months', every: 6, startsIn: '2027-01', fund: { accountId: bankId } }] }, '2026-11-27');
+    await exchange(phone, mac);
+    // Her member in a book shared here (stopped, so this test needs no household): what her marker names.
+    const [book] = await phone.database.db.values<[string]>(sql`SELECT id FROM books WHERE kind = 'personal' LIMIT 1`);
+    await phone.database.db.run(sql`INSERT INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${book![0]}, 'relay-x', 1, 'member-her', 'needs_invite', '2026-11-01T00:00:00.000Z')`);
+    const fund = async (d: Device) => one(d, sql`SELECT fund_account_id, fund_started_month FROM budget_amounts WHERE fund_started_month IS NOT NULL OR fund_marks IS NOT NULL`);
+
+    // An older build of hers stored her marker over the account: the phone keeps the account.
+    await mac.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = 'private:member-her' WHERE fund_account_id IS NOT NULL`);
+    await send(mac, phone);
+    expect(await fund(phone)).toEqual([bankId, '2026-11']);
+    // A device that met her marker with no account of hers wrote none, the start kept: the account stays here too.
+    await mac.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = NULL WHERE fund_started_month IS NOT NULL`);
+    await send(mac, phone);
+    expect(await fund(phone)).toEqual([bankId, '2026-11']);
+    // Another member's marker, a move to another account, and an end (no account, no start) arrive as they are.
+    const other = await createAccount(mac.database, mac.ws, { name: 'Test Savings', kind: 'asset', subtype: 'savings', currency: 'IDR' });
+    await mac.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = ${other.id} WHERE fund_started_month IS NOT NULL`);
+    await send(mac, phone);
+    expect(await fund(phone)).toEqual([other.id, '2026-11']);
+    await mac.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = 'private:member-him' WHERE fund_started_month IS NOT NULL`);
+    await send(mac, phone);
+    expect(await fund(phone)).toEqual(['private:member-him', '2026-11']);
+    await mac.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = NULL, fund_started_month = NULL, fund_marks = '{}' WHERE fund_started_month IS NOT NULL`);
+    await send(mac, phone);
+    expect(await fund(phone)).toEqual([null, null]);
   });
 
   it('sends a row taken away as a removal', async () => {

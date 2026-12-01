@@ -471,8 +471,11 @@ export async function eventTotalsIn(
 /**
  * The same money as `categoryTotalsIn`, added up by day instead of by category: the bars on the Cashflow card.
  *
- * It stands on the same rows, so the days of a month add up to what its donut says it came to. Under `billMonths` a
- * bill counts on the day it is attributed to, not the day it was paid.
+ * It stands on the same rows. Spending's days add up to what the month's donut says it came to. Income's days carry
+ * each top-level income category apart (`byGroup`), and a bar floors each category at nought over its own days only
+ * (owner, 1 Dec 2026): a week, a month or a year bar reads what the ring and the split read, but a day bar does not net
+ * a loss on another day, so when there is a loss a month's day bars can add up to more than its ring (12.0M of day
+ * bars against a ring of 11.7M). Under `billMonths` a bill counts on the day it is attributed to, not the day it was paid.
  */
 export async function dailyTotalsIn(
   database: Database,
@@ -487,6 +490,47 @@ export async function dailyTotalsIn(
   const { where, onDate } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
 
   const byDay = new Map<string, number>();
+  if (kind === 'income') {
+    /*
+     * Income: each day told apart by top-level income category (owner, 1 Dec 2026), so a bar or a comparison reads
+     * take-home over its own days — each top-level category at nought at least — as the split does (core `DayTotal`).
+     */
+    const parents = new Map(
+      await database.db.values<[string, string | null]>(sql`SELECT id, parent_id FROM accounts WHERE workspace_id = ${ws.workspaceId} AND kind = 'income'`),
+    );
+    const rootOf = (id: string) => {
+      let at = id;
+      for (let steps = 0; steps < 32; steps += 1) {
+        const parent = parents.get(at);
+        if (!parent) break;
+        at = parent;
+      }
+      return at;
+    };
+    const rows = await database.db
+      .select({ onDate, accountId: entries.accountId, amountMinor: entries.amountMinor, currency: entries.currency, amountBaseMinor: entries.amountBaseMinor })
+      .from(entries)
+      .innerJoin(transactions, eq(entries.transactionId, transactions.id))
+      .innerJoin(accounts, eq(entries.accountId, accounts.id))
+      .where(where);
+    const groups = new Map<string, Map<string, number>>();
+    for (const row of rows) {
+      const minor = money.converts ? money.convert(displayAmount(kind, Number(row.amountMinor)), row.currency, row.onDate) : displayAmount(kind, Number(row.amountBaseMinor));
+      if (minor === null) continue; // left out, and named by money.missing()
+      byDay.set(row.onDate, (byDay.get(row.onDate) ?? 0) + minor);
+      const day = groups.get(row.onDate) ?? new Map<string, number>();
+      day.set(rootOf(row.accountId), (day.get(rootOf(row.accountId)) ?? 0) + minor);
+      groups.set(row.onDate, day);
+    }
+    return {
+      days: [...byDay]
+        .filter(([date]) => [...(groups.get(date)?.values() ?? [])].some((minor) => minor !== 0))
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, amountMinor]) => ({ date, amountMinor, byGroup: Object.fromEntries(groups.get(date) ?? []) })),
+      currency: money.currency,
+      missing: money.converts ? money.missing() : [],
+    };
+  }
   if (!money.converts) {
     const rows = await database.db
       .select({ onDate, total: sql<number>`sum(${entries.amountBaseMinor})` })

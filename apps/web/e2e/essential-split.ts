@@ -8,7 +8,7 @@ import { addEvent, recordIntoEvent } from './event-plan';
 /**
  * Essential · Lifestyle · Debts & savings, walked once for both shapes. Invented month: Rp 20.000.000 in; Rp 9.000.000
  * on groceries (never marked, so essential) and Rp 5.000.000 at restaurants (Food & beverage marked lifestyle) —
- * 45 / 25 / 30.
+ * 45 / 25 / 0, nothing put away, and Rp 6.000.000 (30%) not spent yet (owner, 1 Dec 2026, D1).
  */
 export async function seedMonth(page: Page) {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -39,13 +39,17 @@ export async function checkIncomePage(page: Page, shot?: string) {
   await expect(split.getByTestId('split-row-essential')).toContainText(money('9.000.000'));
   await expect(split.getByTestId('split-row-lifestyle')).toContainText('25%');
   await expect(split.getByTestId('split-row-lifestyle')).toContainText(money('5.000.000'));
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('30%');
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('6.000.000'));
+  // Nothing put away and no debt paid: Debts & savings is 0; what is left is not spent yet, a grey fourth row.
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('0%');
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('0'));
+  await expect(split.getByTestId('split-row-notSpent')).toContainText('Not spent yet');
+  await expect(split.getByTestId('split-row-notSpent')).toContainText('30%');
+  await expect(split.getByTestId('split-row-notSpent')).toContainText(money('6.000.000'));
   await expect(split.getByTestId('split-guide')).toHaveAttribute('aria-label', 'Guide 50 / 30 / 20');
   // No event spent this month: no row under the three.
   await expect(split.getByTestId('split-row-apart')).toHaveCount(0);
-  // Debts & savings is what was not spent: nothing to list, so it is no button.
-  await expect(split.getByRole('button', { name: /Debts & savings/ })).toHaveCount(0);
+  // Debts & savings and Not spent yet list no spending of their own, so neither is a button.
+  await expect(split.getByRole('button', { name: /Debts & savings|Not spent/ })).toHaveCount(0);
   if (shot) await page.screenshot({ path: shot });
 
   // Essential narrows the list to essential spending; the row stays lit, the others fade, and no chip is drawn.
@@ -97,11 +101,11 @@ export async function checkGuideSheet(page: Page, shot?: string) {
   split = await openIncomeSplit(page);
   await expect(split.getByTestId('split-guide')).toHaveAttribute('aria-label', 'Guide 60 / 15 / 25');
 
-  // The Health card reads the same guide: its line and its grade (30% kept against 25 is on track).
+  // The Health card reads the same guide: its line and its grade (nothing put away against 25 is Act now).
   await page.goto('/net-worth/health');
   const card = page.getByTestId('split-card');
   await expect(card.getByTestId('split-card-guide')).toHaveText('Guide: 60 · 15 · 25');
-  await expect(card.getByTestId('split-card-status')).toHaveText(/on track/i);
+  await expect(card.getByTestId('split-card-status')).toHaveText(/act now/i);
 
   // Which categories are Essential leads to the categories list, where each mark is set.
   split = await openIncomeSplit(page);
@@ -137,10 +141,17 @@ export async function checkBudgetBox(page: Page, shot?: string) {
   const box = page.locator('section', { has: page.getByTestId('needs-essential') });
   await expect(box).toContainText('Essential · Lifestyle · Debts & savings');
   await expect(box.getByTestId('needs-essential-figure')).toHaveText(/Rp\s?9\.000\.000 of Rp\s?8\.000\.000/);
-  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/ph-warn-tone/);
+  // Past its plan: plain ink, never orange (owner, 1 Dec 2026, O1); the bar's part over darker and striped.
+  await expect(box.getByTestId('needs-essential-figure')).toHaveAttribute('data-over', 'true');
+  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/ph-ink\)/);
+  await expect(box.getByTestId('needs-essential-figure')).not.toHaveClass(/warn/);
+  await expect(box.getByTestId('needs-essential').getByTestId('use-bar-past')).toHaveCount(1);
   await expect(box.getByTestId('needs-lifestyle-figure')).toHaveText(/Rp\s?5\.000\.000 of Rp\s?6\.000\.000/);
-  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveClass(/ph-warn-tone/);
-  await expect(box.getByTestId('needs-debtsSavings-figure')).toHaveText(/Rp\s?6\.000\.000 of Rp\s?6\.000\.000/);
+  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveAttribute('data-over');
+  // Nothing put away yet, of the Rp 6.000.000 plan; the Rp 6.000.000 left is the grey Not spent yet line.
+  await expect(box.getByTestId('needs-debtsSavings-figure')).toHaveText(/Rp\s?0 of Rp\s?6\.000\.000/);
+  await expect(box.getByTestId('needs-not-spent')).toContainText('Not spent yet');
+  await expect(box.getByTestId('needs-not-spent-figure')).toHaveText(/^Rp\s?6\.000\.000$/);
   if (shot) {
     await box.scrollIntoViewIfNeeded();
     await page.screenshot({ path: shot });
@@ -151,9 +162,10 @@ export async function checkHealthCard(page: Page, shot?: string) {
   await page.goto('/net-worth/health');
   const card = page.getByTestId('split-card');
   await expect(card).toContainText('Essential · Lifestyle · Debts & savings');
-  await expect(card.getByTestId('split-card-value')).toHaveText('45 · 25 · 30');
+  // Nothing put away: Debts & savings 0%, graded Act now; the 30% not spent yet is grey on the bar, not graded.
+  await expect(card.getByTestId('split-card-value')).toHaveText('45 · 25 · 0');
   await expect(card.getByTestId('split-card-guide')).toHaveText('Guide: 50 · 30 · 20');
-  await expect(card.getByTestId('split-card-status')).toHaveText(/on track/i);
+  await expect(card.getByTestId('split-card-status')).toHaveText(/act now/i);
   // Right after Savings ratio.
   const names = await page.locator('h3').allInnerTexts();
   expect(names[names.indexOf('Savings ratio') + 1]).toBe('Essential · Lifestyle · Debts & savings');
@@ -165,7 +177,7 @@ export async function checkHealthCard(page: Page, shot?: string) {
 
 /**
  * The third mark: Groceries given Debts & savings on its page leaves Essential on Cashflow's Income page 2 and is
- * counted in what was kept — 0 / 25 / 75 — and the Essential filter no longer lists it.
+ * counted in Debts & savings — 0 / 25 / 45, 30% not spent yet — and the Essential filter no longer lists it.
  */
 export async function checkThirdMark(page: Page, shot?: string) {
   await markNeed(page, 'Groceries', 'Debts & savings');
@@ -174,9 +186,10 @@ export async function checkThirdMark(page: Page, shot?: string) {
   await expect(split.getByTestId('split-row-essential')).toContainText('0%');
   await expect(split.getByTestId('split-row-lifestyle')).toContainText('25%');
   await expect(split.getByTestId('split-row-lifestyle')).toContainText(money('5.000.000'));
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('75%');
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('15.000.000'));
-  // Still no button: what was kept lists nothing.
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('45%');
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('9.000.000'));
+  await expect(split.getByTestId('split-row-notSpent')).toContainText('30%');
+  // Still no button: Debts & savings filters nothing.
   await expect(split.getByRole('button', { name: /Debts & savings/ })).toHaveCount(0);
   if (shot) await page.screenshot({ path: shot });
   await split.getByTestId('split-row-essential').click();
@@ -187,7 +200,7 @@ export async function checkThirdMark(page: Page, shot?: string) {
 
 /**
  * A trip paid this month (invented, on the seeded month): Rp 4.000.000 for a Bali trip is left out of Cashflow, so it is
- * taken off the income first and the three share the other Rp 16.000.000 — 56 / 31 / 13. The trip is a row of its own
+ * taken off the income first and the parts share the other Rp 16.000.000 — 56 / 31 / 0, 13% not spent yet. The trip is a row of its own
  * under a line, with no share, and leads to its event. A second event makes the row "2 events", leading to the list.
  */
 export async function checkEventApart(page: Page, shot?: string) {
@@ -199,9 +212,10 @@ export async function checkEventApart(page: Page, shot?: string) {
   await expect(split.getByTestId('split-row-essential')).toContainText(money('9.000.000'));
   await expect(split.getByTestId('split-row-lifestyle')).toContainText('31%');
   await expect(split.getByTestId('split-row-lifestyle')).toContainText(money('5.000.000'));
-  // What was kept no longer holds the trip's money.
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('13%');
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('2.000.000'));
+  // Not spent yet no longer holds the trip's money.
+  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('0%');
+  await expect(split.getByTestId('split-row-notSpent')).toContainText('13%');
+  await expect(split.getByTestId('split-row-notSpent')).toContainText(money('2.000.000'));
   const trip = split.getByTestId('split-row-apart');
   await expect(trip).toContainText('Bali trip');
   await expect(trip).toContainText(money('4.000.000'));
@@ -216,8 +230,8 @@ export async function checkEventApart(page: Page, shot?: string) {
   split = await openIncomeSplit(page);
   await expect(split.getByTestId('split-row-essential')).toContainText('60%');
   await expect(split.getByTestId('split-row-lifestyle')).toContainText('33%');
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText('7%');
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('1.000.000'));
+  await expect(split.getByTestId('split-row-notSpent')).toContainText('7%');
+  await expect(split.getByTestId('split-row-notSpent')).toContainText(money('1.000.000'));
   await expect(split.getByTestId('split-row-apart')).toContainText('2 events');
   await expect(split.getByTestId('split-row-apart')).toContainText(money('5.000.000'));
   await split.getByTestId('split-row-apart').click();

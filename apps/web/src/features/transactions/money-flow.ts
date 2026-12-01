@@ -1,4 +1,4 @@
-import { currencyInfo, essentialSplit } from '@expanses/core';
+import { currencyInfo, type EssentialSplit, essentialSplit } from '@expanses/core';
 import type { SplitKey } from '../essential-split/split-view';
 import type { TreeColumnNode } from './tree-sankey';
 
@@ -157,6 +157,16 @@ export interface OverviewFlowOptions {
   topSources?: number;
   /** What was put away rather than spent; left out, everything left is Not spent. */
   putAway?: FlowPutAwayInput | null;
+  /**
+   * The period's Essential · Lifestyle · Debts & savings result (`essentialSplitIn`), the one every other place reads: the
+   * parts, Not spent and the shares are drawn from it. `putAway` is then its Savings and Investments.
+   */
+  split?: EssentialSplit;
+  /**
+   * The foot bar's name (and so its aria-label): "Not spent yet" while the period is still running, "Not spent" once it
+   * has ended (split-view `notSpentName`, owner 1 Dec 2026). Left out, "Not spent".
+   */
+  notSpentName?: string;
 }
 
 /** The biggest `top`, and the rest; a rest of one stands as itself rather than as a group of one. */
@@ -201,51 +211,88 @@ export function overviewFlow(
   const sourcesAll = sourcesIn
     .filter((source) => source.amountMinor > 0)
     .sort((a, b) => typeRank(a) - typeRank(b) || (a.rank ?? 99) - (b.rank ?? 99) || b.amountMinor - a.amountMinor);
-  const spending = spendingIn
-    .map((category) => {
-      const parts: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
-      for (const part of PART_ORDER) parts[part] = Math.max(0, category.parts[part] ?? 0);
-      return { ...category, parts, totalMinor: parts.essential + parts.lifestyle + parts.debtsSavings };
-    })
-    .filter((category) => category.totalMinor > 0)
-    .sort((a, b) => b.totalMinor - a.totalMinor);
-  const apartMinor = Math.max(0, apartIn?.amountMinor ?? 0);
+  const apartGiven = Math.max(0, apartIn?.amountMinor ?? 0);
   const apartName = apartIn?.label ?? 'Events';
-
   const incomeMinor = sourcesAll.reduce((sum, source) => sum + source.amountMinor, 0);
-  const partTotals: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
-  for (const category of spending) for (const part of PART_ORDER) partTotals[part] += category.parts[part];
-  const spentMinor = partTotals.essential + partTotals.lifestyle + partTotals.debtsSavings;
-  const outMinor = spentMinor + apartMinor;
-  const leftMinor = Math.max(0, incomeMinor - outMinor);
-  const overMinor = Math.max(0, outMinor - incomeMinor);
   // Savings and Investments whole; what the period left could not cover rolls over from earlier periods.
   const investmentsMinor = Math.max(0, options.putAway?.investmentsMinor ?? 0);
   const savingsMinor = Math.max(0, options.putAway?.savingsMinor ?? 0);
   const putAwayMinor = savingsMinor + investmentsMinor;
+
+  // Each category's parts as drawn: a bar cannot be below nought.
+  const spending = spendingIn.map((category) => {
+    const parts: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
+    for (const part of PART_ORDER) parts[part] = Math.max(0, category.parts[part] ?? 0);
+    return { ...category, parts, totalMinor: 0 };
+  });
+  const drawn: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
+  for (const category of spending) for (const part of PART_ORDER) drawn[part] += category.parts[part];
+
+  /*
+   * The one Essential · Lifestyle · Debts & savings reading (owner review, 1 Dec 2026): Cashflow hands the flow the very
+   * result Income page 2, the Budget box and Financial health read (`essentialSplitIn`), so the parts, Not spent and every
+   * share are that result's. Without one, it is read here from the categories by the same function.
+   */
+  const split =
+    options.split ??
+    essentialSplit({
+      incomeMinor,
+      spending: [
+        { accountId: 'e', amountBaseMinor: drawn.essential },
+        { accountId: 'l', amountBaseMinor: drawn.lifestyle },
+        { accountId: 'd', amountBaseMinor: drawn.debtsSavings },
+      ],
+      needs: { e: 'essential', l: 'lifestyle', d: 'debts_savings' },
+      apartMinor: apartGiven,
+      putAwayMinor,
+    });
+  // The events' bar is the split's own net total (owner re-review, 1 Dec 2026): a refund lowers the trips.
+  const apartMinor = split.apartMinor;
+  // What each part spent as the split counts it: a refund or cashback nets inside its part, so a 500.000 instalment and
+  // 75.000 cashback are 425.000 of Debts & savings.
+  const partTotals: Record<SplitKey, number> = {
+    essential: Math.max(0, split.essentialMinor),
+    lifestyle: Math.max(0, split.lifestyleMinor),
+    debtsSavings: Math.max(0, split.debtsSavingsMinor - split.putAwayMinor),
+  };
+  /*
+   * The categories carry exactly their part's figure: where refunds or cashback took a part below what its categories
+   * spent, each category's share of it is drawn smaller in proportion (the biggest takes the rounding); where the split
+   * counts more than the categories drawn, the rest is Others'.
+   */
+  const extraOthers: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
+  for (const part of PART_ORDER) {
+    const target = partTotals[part];
+    const have = drawn[part];
+    if (have <= target) {
+      extraOthers[part] = target - have;
+      continue;
+    }
+    let given = 0;
+    let biggest: (typeof spending)[number] | null = null;
+    for (const category of spending) {
+      const was = category.parts[part];
+      if (was <= 0) continue;
+      if (!biggest || was > biggest.parts[part]) biggest = category;
+      category.parts[part] = Math.floor((was * target) / have);
+      given += category.parts[part];
+    }
+    if (biggest) biggest.parts[part] += target - given;
+  }
+  for (const category of spending) category.totalMinor = category.parts.essential + category.parts.lifestyle + category.parts.debtsSavings;
+  const shownSpending = spending.filter((category) => category.totalMinor > 0).sort((a, b) => b.totalMinor - a.totalMinor);
+
+  const spentMinor = partTotals.essential + partTotals.lifestyle + partTotals.debtsSavings;
+  const outMinor = spentMinor + apartMinor;
+  const leftMinor = Math.max(0, incomeMinor - outMinor);
+  const overMinor = Math.max(0, outMinor - incomeMinor);
   const rolloverMinor = Math.max(0, putAwayMinor - leftMinor);
   const notSpentMinor = Math.max(0, leftMinor - putAwayMinor);
   // The Debts & savings bar: what was spent under that mark, and what was put away.
   const partAmounts: Record<SplitKey, number> = { ...partTotals, debtsSavings: partTotals.debtsSavings + putAwayMinor };
 
-  /*
-   * The shares are Income page 2's own, read by the same function: Essential and Lifestyle as it rounds them, and its
-   * Debts & savings told apart into what was spent under that mark and what was left, the two adding back up to it.
-   */
-  const split = essentialSplit({
-    incomeMinor,
-    spending: [
-      { accountId: 'e', amountBaseMinor: partTotals.essential },
-      { accountId: 'l', amountBaseMinor: partTotals.lifestyle },
-      { accountId: 'd', amountBaseMinor: partTotals.debtsSavings },
-    ],
-    needs: { e: 'essential', l: 'lifestyle', d: 'debts_savings' },
-    apartMinor,
-  });
   const percents = split.percents;
   const ofBase = (minor: number) => Math.round((minor / split.baseMinor) * 100);
-  // Put-away money from earlier months has no share of this period's income: the part is at most what was left of it.
-  const debtsSpentPercent = percents ? (notSpentMinor > 0 || rolloverMinor > 0 ? Math.min(percents.debtsSavings, ofBase(partAmounts.debtsSavings)) : ofBase(partAmounts.debtsSavings)) : null;
   // Spent more than earned: the parts are shares of what was spent (events apart left out), adding up to 100%, never
   // more; the overspend is told by the Overspent bar and the line under the flow (owner, 26 Nov 2026).
   const overspent = overMinor > 0 && spentMinor > 0;
@@ -254,9 +301,9 @@ export function overviewFlow(
     : {
         essential: percents?.essential ?? null,
         lifestyle: percents?.lifestyle ?? null,
-        debtsSavings: debtsSpentPercent,
+        debtsSavings: percents?.debtsSavings ?? null,
       };
-  const notSpentPercent = percents && debtsSpentPercent !== null ? percents.debtsSavings - debtsSpentPercent : null;
+  const notSpentPercent = percents?.notSpent ?? null;
   const shown = (value: number | null) => (value === null ? null : `${value}%`);
 
   // Left: the income categories, then what went out past them.
@@ -306,11 +353,11 @@ export function overviewFlow(
    * Not spent, as B3 has it (owner, 1 Dec 2026): no bar among the parts; its band runs from the types past them, straight
    * to a bar of its own at the foot of the right-hand column, after Savings and Investments.
    */
-  const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
+  const notSpent: FlowNode | null = notSpentMinor > 0 ? { key: NOT_SPENT_KEY, name: options.notSpentName ?? 'Not spent', amountMinor: notSpentMinor, kind: 'notSpent', percent: shown(notSpentPercent) } : null;
 
   // Right: the biggest categories, grouped by the part each mostly counts under, then Others, Savings and Investments.
-  const { kept, rest } = keepTop(spending, options.topCategories);
-  const mainPart = (category: (typeof spending)[number]) => PART_ORDER.reduce((best, part) => (category.parts[part] > category.parts[best] ? part : best), 'essential' as SplitKey);
+  const { kept, rest } = keepTop(shownSpending, options.topCategories);
+  const mainPart = (category: (typeof shownSpending)[number]) => PART_ORDER.reduce((best, part) => (category.parts[part] > category.parts[best] ? part : best), 'essential' as SplitKey);
   const ordered = [...kept].sort((a, b) => PART_ORDER.indexOf(mainPart(a)) - PART_ORDER.indexOf(mainPart(b)) || b.totalMinor - a.totalMinor);
   const targets: FlowNode[] = ordered.map((category) => ({
     key: categoryKey(category.key),
@@ -322,6 +369,7 @@ export function overviewFlow(
   }));
   const othersParts: Record<SplitKey, number> = { essential: 0, lifestyle: 0, debtsSavings: 0 };
   for (const category of rest) for (const part of PART_ORDER) othersParts[part] += category.parts[part];
+  for (const part of PART_ORDER) othersParts[part] += extraOthers[part];
   const othersMinor = othersParts.essential + othersParts.lifestyle + othersParts.debtsSavings;
   if (othersMinor > 0) targets.push({ key: OTHERS_KEY, name: 'Others', amountMinor: othersMinor, kind: 'others' });
   const shareOfIncome = (minor: number) => (percents ? `${Math.min(ofBase(minor), 100)}%` : null);

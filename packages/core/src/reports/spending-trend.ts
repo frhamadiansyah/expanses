@@ -1,3 +1,4 @@
+import { takeHomeMinor } from '../budget/essential-split';
 import { daysInMonth } from './periods';
 import { type Period, parsePeriod, stepPeriod, weekOf } from './view-period';
 
@@ -14,6 +15,12 @@ export type TrendUnit = 'day' | 'week' | 'month' | 'year';
 export interface DayTotal {
   date: string;
   amountMinor: number;
+  /**
+   * Income only: the day's amount by top-level income category. A bar or a comparison then reads take-home over its own
+   * days — each top-level category at nought at least (`takeHomeMinor`), as the split does over the same days (owner,
+   * 1 Dec 2026). Day bars do not net a loss on another day, so with a loss they need not add up to the month's.
+   */
+  byGroup?: Readonly<Record<string, number>>;
 }
 
 export interface TrendBar {
@@ -128,11 +135,24 @@ function named(unit: TrendUnit, from: string, to: string, inWeek: boolean): { la
   }
 }
 
-/** What was spent between two days, both included. */
+/**
+ * What was spent (or came in) between two days, both included. Income days told apart by top-level category are summed
+ * per category over this stretch only, then each held at nought (owner, 1 Dec 2026): a week, month or year reads as the
+ * ring and the split do, but a loss on a day outside the stretch does not net — so with a loss, a month's day bars can
+ * add up to more than the month's bar.
+ */
 function sumBetween(days: readonly DayTotal[], from: string, to: string): number {
   let total = 0;
-  for (const day of days) if (day.date >= from && day.date <= to) total += day.amountMinor;
-  return total;
+  const groups = new Map<string, number>();
+  for (const day of days) {
+    if (day.date < from || day.date > to) continue;
+    if (!day.byGroup) {
+      total += day.amountMinor;
+      continue;
+    }
+    for (const [group, minor] of Object.entries(day.byGroup)) groups.set(group, (groups.get(group) ?? 0) + minor);
+  }
+  return total + takeHomeMinor([...groups.values()]);
 }
 
 /** The period's bars, oldest first, each holding what was spent across its days. */

@@ -44,6 +44,7 @@ import { withCapture } from '../sync/capture';
 import { archiveSinkingFund, awaitingBudgetFunds, markAdopted, moveSinkingFund } from './sinking-funds';
 import { sinkingFundOf, sinkingFundViews } from './sinking-views';
 import { phonesBehindBudgetFunds } from '../sync/weekly-bills';
+import { isPrivateFundAccount } from '../sync/private-fund';
 import { budgetAmountCopiedFrom, type BudgetAmountFund, type BudgetFundRead, type FundPins, fundFactsOf, fundSpendingReader, pinsBefore, pinsText, readBudgetFund, type StoredFund, storedBudgetFunds, writeBudgetFundTx } from './budget-funds';
 
 export class BudgetError extends Error {
@@ -442,6 +443,15 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
     (a?.fund?.openingMinor ?? 0) === (b.fund?.openingMinor ?? 0) &&
     pinsText(a?.pins ?? {}) === pinsText(b.pins);
   const fundChanged = checked.amounts.some((_, index) => !sameFund(wasOf(index), funds[index]!));
+  // A fund kept in a partner's own account (Q2 option a): only its owner moves or ends it, so neither is done from here.
+  // (This phone's own marker reads as no account — `fundAccountRead` — so its owner can always pick the account again.)
+  const fromPrivate = checked.amounts.some((_, index) => {
+    const was = wasOf(index)?.fund?.accountId ?? null;
+    return isPrivateFundAccount(was) && (funds[index]!.fund?.accountId ?? null) !== was;
+  });
+  if (fromPrivate) {
+    throw new BudgetError('FUND_ACCOUNT_PRIVATE', 'This sinking fund is kept in a private account: only its owner can move or end it', checked.categoryAccountId);
+  }
   // A fund is read by every phone sharing the workspace (BUDGET_FUNDS_MIN_APP_VERSION): set, moved or ended there only
   // while none of them is on an older build.
   if (fundChanged) {

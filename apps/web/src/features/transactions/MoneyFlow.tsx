@@ -324,7 +324,8 @@ export function FlowChart({
         ))}
       </text>
     );
-  const rect = (p: Placed) => <rect x={p.x} y={p.y} width={bar} height={Math.max(1.5, p.h)} fill={p.colour} />;
+  // Overspent's bar striped darker, as every part past its limit is (owner, 1 Dec 2026, O1); its bands stay plain grey.
+  const rect = (p: Placed) => <rect x={p.x} y={p.y} width={bar} height={Math.max(1.5, p.h)} fill={p.node?.kind === 'over' ? `url(#${ids}-over)` : p.colour} />;
   const named = (node: FlowNode) => `${node.name}: ${formatMinor(node.amountMinor, currency)}${node.percent ? `, ${node.percent}` : ''}`;
   const columnOf = (column: number, testId: string, labels: Label[], x: number, anchor: 'start' | 'end', tap: (node: FlowNode) => string | null | undefined) =>
     flow.columns[column]!.map((node, index) => (
@@ -345,6 +346,10 @@ export function FlowChart({
       data-testid="flow-chart"
     >
       <defs>
+        <pattern id={`${ids}-over`} patternUnits="userSpaceOnUse" width={5} height={5} patternTransform="rotate(45)" data-testid="flow-over-stripes">
+          <rect width={5} height={5} style={{ fill: 'var(--flow-over)' }} />
+          <rect width={2.5} height={5} style={{ fill: 'color-mix(in srgb, var(--flow-over) 62%, #000)' }} />
+        </pattern>
         {bands.map((band) => (
           <linearGradient key={band.gradient} id={band.gradient} x1="0" x2="1" y1="0" y2="0">
             <stop offset="0%" style={{ stopColor: band.from }} />

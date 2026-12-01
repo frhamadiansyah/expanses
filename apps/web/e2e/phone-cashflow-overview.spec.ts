@@ -15,8 +15,8 @@ import { addGoal, setAside } from './set-aside';
  * the same height on every tab and page (owner, 26 Nov 2026).
  *
  * Invented month: Rp 20.000.000 pay and Rp 2.000.000 from a side job in; Rp 9.000.000 on groceries (essential),
- * Rp 5.000.000 at restaurants (lifestyle) and Rp 1.000.000 to charity (Debts & savings). Income page 2 reads
- * 41 / 23 / 36; the flow tells its 36 apart into 5 spent under the mark and 31 not spent.
+ * Rp 5.000.000 at restaurants (lifestyle) and Rp 1.000.000 to charity (Debts & savings). Income page 2 and the flow
+ * read the same four shares (owner, 1 Dec 2026, D1): 41 / 23 / 4, and 32 not spent yet — the month is still running.
  */
 
 const SHOTS = '../../docs/mockups/2026-11-26-cashflow-overview-shots';
@@ -93,7 +93,7 @@ test('by thumb: Cashflow opens on Overview, its money flow, one card height on e
   await expect(parts).toHaveCount(3);
   await expect(flow.getByTestId('flow-part-part:essential')).toHaveAttribute('aria-label', new RegExp(`^Essential: ${money('9.000.000')}, 41%$`));
   await expect(flow.getByTestId('flow-part-part:lifestyle')).toHaveAttribute('aria-label', new RegExp(`^Lifestyle: ${money('5.000.000')}, 23%$`));
-  await expect(flow.getByTestId('flow-part-part:debtsSavings')).toHaveAttribute('aria-label', new RegExp(`^Debts & savings: ${money('1.000.000')}, 5%$`));
+  await expect(flow.getByTestId('flow-part-part:debtsSavings')).toHaveAttribute('aria-label', new RegExp(`^Debts & savings: ${money('1.000.000')}, 4%$`));
   await expect(flow.getByTestId('flow-part-not-spent')).toHaveCount(0);
   await expect(flow.locator('[data-testid^="flow-band-not-spent|"]')).toHaveCount(0);
   await expect(flow.getByTestId('flow-part-part:essential')).toHaveText('Essential');
@@ -104,8 +104,9 @@ test('by thumb: Cashflow opens on Overview, its money flow, one card height on e
   await expect(targets.nth(1)).toHaveAttribute('aria-label', new RegExp(`^Food & beverage: ${money('5.000.000')}$`));
   await expect(targets.nth(2)).toHaveAttribute('aria-label', new RegExp(`^Donation: ${money('1.000.000')}$`));
   await expect(targets.nth(3)).toHaveAttribute('data-testid', 'flow-target-not-spent');
-  await expect(flow.getByTestId('flow-target-not-spent')).toHaveAttribute('aria-label', new RegExp(`^Not spent: ${money('7.000.000')}, 31%$`));
-  await expect(flow.getByTestId('flow-target-not-spent')).toHaveText('Not spent');
+  // "Not spent yet" while the period still runs ("Not spent" once it has ended).
+  await expect(flow.getByTestId('flow-target-not-spent')).toHaveAttribute('aria-label', new RegExp(`^Not spent yet: ${money('7.000.000')}, 32%$`));
+  await expect(flow.getByTestId('flow-target-not-spent')).toHaveText('Not spent yet');
   await expect(flow.locator('[data-testid^="flow-band-not-spent|"]')).toHaveCount(0);
   await expect(flow.getByTestId('flow-band-type:earned|not-spent')).toHaveCount(1);
   // One scale: the sources, the types, the parts (Not spent's band passes beside them) and the right-hand column, Not spent last, add up to the same height.
@@ -320,7 +321,7 @@ test('by thumb: a savings transfer, a goal reserve and a bond buy leave Not spen
   await expect(targets).toHaveCount(6);
   await expect(targets.nth(3)).toHaveAttribute('aria-label', new RegExp(`^Savings: ${money('2.500.000')}, 11%$`));
   await expect(targets.nth(4)).toHaveAttribute('aria-label', new RegExp(`^Investments: ${money('2.000.000')}, 9%$`));
-  await expect(flow.getByTestId('flow-target-not-spent')).toHaveAttribute('aria-label', new RegExp(`^Not spent: ${money('2.500.000')}, 11%$`));
+  await expect(flow.getByTestId('flow-target-not-spent')).toHaveAttribute('aria-label', new RegExp(`^Not spent yet: ${money('2.500.000')}, 11%$`));
   await expect(flow.getByTestId('flow-target-savings')).toHaveText('Savings');
   await expect(flow.getByTestId('flow-target-investments')).toHaveText('Investments');
   // Both fed from Debts & savings; neither opens anything (nobody's category), as Not spent does not.

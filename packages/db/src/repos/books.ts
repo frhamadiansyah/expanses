@@ -26,6 +26,7 @@ import { monthStartColumnExists, monthStartsOf } from './month-start';
 
 export { monthStartFor } from './month-start';
 import { isBookShared } from '../sync/placeholder';
+import { ownFundMarker } from '../sync/private-fund';
 
 /** 'work' (0.5.16): expenses paid for an employer and claimed back; its own starter list (`WORK_GROUPS`). */
 export type BookKind = 'personal' | 'business' | 'family' | 'shared' | 'work';
@@ -410,7 +411,7 @@ export async function setBookBaseCurrency(database: Database, ws: WorkspaceConte
       SELECT c.name FROM budget_amounts a JOIN budgets b ON b.id = a.budget_id JOIN accounts c ON c.id = b.category_account_id
       JOIN book_categories bc ON bc.category_account_id = b.category_account_id AND bc.book_id = ${bookId}
       LEFT JOIN accounts f ON f.id = a.fund_account_id
-      WHERE a.fund_account_id IS NOT NULL AND a.fund_started_month IS NOT NULL AND coalesce(f.currency, ${ws.baseCurrency}) <> ${currency}
+      WHERE a.fund_account_id IS NOT NULL AND a.fund_started_month IS NOT NULL AND NOT ${ownFundMarker(sql`a.fund_account_id`)} AND coalesce(f.currency, ${ws.baseCurrency}) <> ${currency}
       ORDER BY c.name LIMIT 1`);
     if (held) throw new BookError('FUND_CURRENCY', `${held[0]} has a sinking fund in ${book.baseCurrency}: set it to None, or to an account in ${currency}, first`);
   }

@@ -36,7 +36,7 @@ describe('Cashback & rewards into a credit card', () => {
     expect(needOf('cb', [{ id: 'cb', parentId: null, systemKey: CARD_CASHBACK.key }], {})).toEqual({ need: 'debts_savings', source: 'default' });
   });
 
-  it('lowers what was spent without lowering Essential or Lifestyle, and the three still add back to the income', () => {
+  it('lowers what was spent without lowering Essential or Lifestyle, and the four still add back to the income', () => {
     // Invented: income 1.000.000; groceries 320.000 (essential); cashback −75.000 onto the card.
     const split = essentialSplit({
       incomeMinor: 1_000_000,
@@ -49,8 +49,10 @@ describe('Cashback & rewards into a credit card', () => {
     expect(split.spendingMinor).toBe(245_000);
     expect(split.essentialMinor).toBe(320_000);
     expect(split.lifestyleMinor).toBe(0);
-    expect(split.debtsSavingsMinor).toBe(680_000);
-    expect(split.essentialMinor + split.lifestyleMinor + split.debtsSavingsMinor).toBe(split.incomeMinor);
+    // Money back is not money put away: Debts & savings stays at nought, the cashback is not spent yet.
+    expect(split.debtsSavingsMinor).toBe(0);
+    expect(split.notSpentMinor).toBe(680_000);
+    expect(split.essentialMinor + split.lifestyleMinor + split.debtsSavingsMinor + split.notSpentMinor).toBe(split.incomeMinor);
     expect(split.essentialMinor + split.lifestyleMinor + split.debtsSavingsSpentMinor).toBe(split.spendingMinor);
   });
 
