@@ -1,4 +1,4 @@
-import { closePriceMicro, type IdxSummary, isIdxListing, priceAgeDays } from '@expanses/core';
+import { closePriceMicro, type IdxSummary, isIdxListing, priceAgeDays, priceDecimals } from '@expanses/core';
 import type { AssetValueRow, HoldingLinkRow, SecurityRow, SourcedPrice } from '@expanses/db';
 
 /** One line of Update prices: a security (its price values every holding of it) or a holding priced on its own. */
@@ -12,6 +12,8 @@ export interface BoardRow {
   /** The ticker IDX's file names it by, for a share IDX lists; null otherwise. */
   idxTicker: string | null;
   latest: SourcedPrice | null;
+  /** How many decimals its price takes (`priceDecimals`): a typed dot is its decimal mark only where it has some. */
+  decimals: number;
 }
 
 /** The kinds Update prices lists as shares and funds; anything else priced by the unit — gold, a bond — is `held`. */
@@ -52,10 +54,13 @@ export function priceBoard(o: {
         currency: security.currency,
         idxTicker: idx ? security.ticker!.toUpperCase() : null,
         latest: o.latestBySecurity[security.id] ?? null,
+        decimals: priceDecimals(security.currency),
       });
       continue;
     }
-    (LISTED_KINDS.has(o.kinds[value.accountId] ?? '') ? others : held).push({ key: value.accountId, securityId: null, accountId: value.accountId, title: value.name, currency: value.currency, idxTicker: null, latest: o.latestOwn[value.accountId] ?? null });
+    const kind = o.kinds[value.accountId] ?? '';
+    const decimals = priceDecimals(value.currency, kind === 'fund' ? 'nav' : kind === 'bond' ? 'percent' : undefined);
+    (LISTED_KINDS.has(kind) ? others : held).push({ key: value.accountId, securityId: null, accountId: value.accountId, title: value.name, currency: value.currency, idxTicker: null, latest: o.latestOwn[value.accountId] ?? null, decimals });
   }
   const byTitle = (a: BoardRow, b: BoardRow) => a.title.localeCompare(b.title);
   return { stocks: stocks.sort(byTitle), others: others.sort(byTitle), held: held.sort(byTitle) };

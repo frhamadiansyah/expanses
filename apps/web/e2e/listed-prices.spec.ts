@@ -102,7 +102,7 @@ test('a price typed on Update prices is today’s, and a file that is not IDX’
   await routeYahoo(page, 'offline');
   await holdBbca(page);
   await page.goto('/net-worth/prices');
-  await page.getByLabel('BBCA', { exact: true }).fill('6300');
+  await page.getByLabel('BBCA', { exact: true }).fill('6.300');
   await page.getByRole('button', { name: 'Save prices' }).click();
   await expect(page.getByText(/Last Rp\s?6\.300 · \d{1,2} \w{3} \d{4} · Typed/)).toBeVisible();
 

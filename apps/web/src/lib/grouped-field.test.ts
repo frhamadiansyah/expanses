@@ -1,6 +1,6 @@
 import { evaluateExact, parseMajor, parseRate } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { amountFace, amountInput, plainFace, plainFigure, rateInput, typedAmount, typedCount } from './grouped-field';
+import { amountFace, amountInput, plainFace, priceDecimals, plainFigure, rateInput, typedAmount, typedCount } from './grouped-field';
 
 /** Types `keys` one at a time into a field that shows `face(plain)`, as a person at a keyboard does. */
 function typeInto(keys: string, change: (typed: string, face: string) => string, face: (plain: string) => string = plainFace) {
@@ -137,6 +137,16 @@ describe('re-review, 1 Dec 2026', () => {
     expect(rupiah).toEqual({ plain: '85000+15000', face: '85.000+15.000' });
     // Taking the sum away leaves the figure in the field's marks.
     expect(typedAmount('1.234', '1.234+', 'KWD', { expressions: true })).toBe('1234');
+  });
+});
+
+describe('how many decimals a price field takes', () => {
+  it('none for an IDX share or rupiah gold, four for a NAV, a bond’s % of par or a price in a currency with cents', () => {
+    expect(priceDecimals('IDR')).toBe(0);
+    expect(priceDecimals('IDR', 'nav')).toBe(4);
+    expect(priceDecimals('IDR', 'percent')).toBe(4);
+    expect(priceDecimals('USD')).toBe(4);
+    expect(priceDecimals('JPY')).toBe(0);
   });
 });
 

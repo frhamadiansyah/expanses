@@ -45,7 +45,7 @@ test('1–4: BBCA at two brokers is one stock, one price values both, and adding
   await expect(page.getByTestId('held-at-row')).toHaveCount(2);
   await page.getByTestId('held-at-row').filter({ hasText: 'Stockbit' }).click();
   await expect(page).toHaveURL(/\/net-worth\/assets\/[^/]+$/);
-  await typePrice(page, '9775');
+  await typePrice(page, '9.775');
   await expect(page.getByTestId('card-figure')).toContainText('14.662.500'); // Stockbit 1.500 × 9.775
   await openAssets(page);
   await expect(bbca).toContainText('19.550.000'); // 2.000 × 9.775

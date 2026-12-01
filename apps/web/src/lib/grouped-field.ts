@@ -1,5 +1,7 @@
 import { currencyInfo, groupTypedAmount, groupTypedNumber, groupTypedSum, isSupportedCurrency, plainSum, shownRate, typedRate } from '@expanses/core';
 import type { ChangeEvent } from 'react';
+
+export { priceDecimals } from '@expanses/core';
 import { figureFace } from '../features/accounts/pockets';
 
 /*

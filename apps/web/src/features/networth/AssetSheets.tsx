@@ -15,7 +15,7 @@ import { useAssetProfiles, usePositions, useTrades } from './queries';
 import { tradeCashDefault } from './trade-cash-default';
 import { TradeForm } from './TradeForm';
 import type { TradeDraft } from './trade-form';
-import { isPaste } from '../../lib/grouped-field';
+import { isPaste, priceDecimals } from '../../lib/grouped-field';
 
 /**
  * A bond is priced per unit of face, but read and typed as a share of it: 102 is a price of 1,02. Everything else is
@@ -90,8 +90,8 @@ export function PriceSheet({
         <TextRow
           label={unitKind ? PRICE_WORDS[unitKind] : 'Price a unit'}
           value={typed}
-          // Grouped as typed, with up to the six decimals a price is read to.
-          onChange={(e) => setTyped(groupTypedNumber(e.target.value, typed, 6, isPaste(e)))}
+          // Grouped as typed; a NAV, a bond's % of par and a price in a currency with cents take decimals, a whole-rupiah price none.
+          onChange={(e) => setTyped(groupTypedNumber(e.target.value, typed, priceDecimals(currency, unitKind === 'units' ? 'nav' : unitKind === 'face' ? 'percent' : undefined), isPaste(e)))}
           onKeyDown={(e) => e.key === 'Enter' && void save()}
           inputMode="decimal"
           placeholder="Amount"

@@ -738,7 +738,7 @@ export {
   brokerFeeDefaults, type BrokerFees, DEFAULT_BROKER_FEES, IDX_SALE_TAX_PPM, type IdxCharge, idxCharge, idxTickSize, isIdxTick, parsePercentPpm, ppmOf, ppmPercent, stepIdxPrice,
 } from './assets/idx-trade';
 export {
-  FUND_UNIT_DECIMALS, type FundSell, type FundTrade, fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, groupTypedNumber, groupTypedRate, groupTypedSum, plainRate, plainSum, refaceTypedAmount, shownRate, typedRate,
+  FUND_UNIT_DECIMALS, type FundSell, type FundTrade, fundBuy, fundNavText, fundSell, fundUnitsMicro, fundUnitsText, fitTypedCents, groupTypedAmount, groupTypedNumber, groupTypedRate, groupTypedSum, plainRate, plainSum, priceDecimals, refaceTypedAmount, shownRate, typedRate,
 } from './assets/fund-trade';
 export {
   GOLD_BAR_SIZES, type GoldBrand, goldBarSizes, goldBrandOf, goldGainMinor, goldSellGrams, gramsMicro, gramsText, typedGramsMicro,

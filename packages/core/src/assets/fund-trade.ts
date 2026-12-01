@@ -1,4 +1,4 @@
-import { currencyInfo } from '../money/currencies';
+import { currencyInfo, isSupportedCurrency } from '../money/currencies';
 import { MoneyError, parseFractionalMajor, parseMajor } from '../money/money';
 import { divRound, formatUnits, parseUnits, PRICE_SCALE, UNITS_SCALE, unitsValueMinor } from './units';
 
@@ -253,6 +253,17 @@ export function groupTypedNumber(raw: string, previous?: string, places = Number
   // A price's typed dot is its decimal mark, whatever the currency (P2-I1: an English keypad has only a dot, and a
   // bond's 100,5 or a NAV's 1.843,2715 needs decimals); a count has none, so its dot is the field's own.
   return typedFace(typedMarks(raw, previous, places > 0), places);
+}
+
+/**
+ * How many decimals a price field takes, which is also whether a dot typed there is its decimal mark
+ * (`groupTypedNumber`): four for a fund's NAV and a bond's % of par, which carry decimals whatever the currency, and
+ * for any price in a currency with cents (a US share's 182,50); none for a price in whole units — an IDX share (its
+ * ticks are whole rupiah) or rupiah gold — so "9.775" typed by habit is nine thousand seven hundred and seventy-five.
+ */
+export function priceDecimals(currency: string, kind?: 'nav' | 'percent'): number {
+  if (kind) return 4;
+  return isSupportedCurrency(currency) && currencyInfo(currency).exponent > 0 ? 4 : 0;
 }
 
 /** A pasted price or count read by `parseUnits`, in the field's marks: decimals as many as it has, up to `places`. */

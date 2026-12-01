@@ -265,7 +265,7 @@ describe('re-review, 1 Dec 2026: typing is told from pasting by the input event,
     expect(groupTypedAmount('1.500,75', 'IDR', '12', undefined, true)).toBe('12');
   });
 
-  it('a price takes a typed dot as its decimal mark, whatever the currency (P2-I1)', () => {
+  it('a price takes a typed dot as its decimal mark where it has decimals, and as the field’s own where it has none', () => {
     const price = (keys: string) => {
       let face = '';
       for (const key of keys) face = groupTypedNumber(face + key, face, 6);
@@ -273,9 +273,16 @@ describe('re-review, 1 Dec 2026: typing is told from pasting by the input event,
     };
     expect(price('100.5')).toBe('100,5');
     expect(price('1843.2715')).toBe('1.843,2715');
-    // Typed key by key as rupiah habit has it, it is 1,843 — accepted: the field shows "1,843000" at once.
-    expect(price('1.843.000')).toBe('1,843000');
-    expect(parsePriceMicro(price('1.843.000'), 'IDR')).toBe(parsePriceMicro('1,843', 'IDR'));
+    // A price with no decimals (an IDX share, rupiah gold: `places` 0) takes the dot as the field's own.
+    const whole = (keys: string) => {
+      let face = '';
+      for (const key of keys) face = groupTypedNumber(face + key, face, 0);
+      return face;
+    };
+    expect(whole('9.775')).toBe('9.775');
+    expect(parsePriceMicro(whole('9.775'), 'IDR')).toBe(parsePriceMicro('9775', 'IDR'));
+    expect(whole('1.843.000')).toBe('1.843.000');
+    expect(parsePriceMicro(whole('1.843.000'), 'IDR')).toBe(1_843_000_000_000);
     expect(parsePriceMicro(price('1843.2715'), 'IDR')).toBe(parsePriceMicro('1.843,2715', 'IDR'));
     // A count keeps no decimals: its dot is the field's own.
     let count = '';
