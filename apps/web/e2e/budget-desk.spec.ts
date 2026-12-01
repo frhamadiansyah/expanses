@@ -132,13 +132,28 @@ test('Edit budgets still sets any budget, and the table shows it', async ({ page
   await expect(budgetCells(page, 'Food & beverage').budget).toHaveText('700.000');
   await expect(budgetCells(page, 'Food & beverage').left).toHaveText('200.000');
 
-  // Over its budget, a sub-category's Left is "… over", in red, and takes its group's Left down with it.
+  // Over its budget, a sub-category's Left is "… over" and takes its group's Left down with it — in plain ink, normal
+  // weight, never red (owner, 1 Dec 2026, O1). Its bar is its own colour up to the budget, a tick, then the part over
+  // darker and striped; no green, orange or red anywhere.
   await typeBudget(page, 'Restaurants', '300000');
   const restaurants = budgetCells(page, 'Restaurants');
   await expect(restaurants.left).toHaveText('200.000 over');
-  await expect(restaurants.left).toHaveClass(/mk-t-red/);
+  await expect(restaurants.left).not.toHaveClass(/red|alarm|warn|font-semibold/);
+  await expect(restaurants.row.getByTestId('use-bar-limit')).toHaveCount(1);
+  expect(await restaurants.row.getByTestId('use-bar-past').evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('repeating-linear-gradient');
+  const fill = await restaurants.row.getByTestId('use-bar-fill').evaluate((el) => getComputedStyle(el).backgroundColor);
+  // The bar is the category's own mark colour (Food & beverage's red in Default is its own, not a status red).
+  const mark = await restaurants.row.getByTestId('category-mark').first().evaluate((el) => getComputedStyle(el).color);
+  expect(fill).toBe(mark);
+  // Groceries, under its budget: its own colour, no part over.
+  await expect(budgetCells(page, 'Groceries').row.getByTestId('use-bar-past')).toHaveCount(0);
+  // Needs a look: the over figure in plain ink with a real minus.
+  const overLine = page.getByTestId('needs-a-look').getByRole('button', { name: /Restaurants over/ });
+  await expect(overLine).toContainText(/−Rp\s200\.000/);
+  expect(await overLine.locator('span').last().evaluate((el) => el.className)).not.toMatch(/alarm|red|warn/);
   await expect(budgetCells(page, 'Food & beverage').left).toHaveText('200.000 over');
   await expect(page.getByTestId('total-left')).toHaveText('200.000 over');
+  await expect(page.getByTestId('total-left')).not.toHaveClass(/red|alarm|warn/);
 });
 
 test('a category’s name opens its side peek: the month’s figures and transactions, stepped with ↓ and closed with Esc', async ({ page }) => {

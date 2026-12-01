@@ -10,12 +10,16 @@ import { basisOfRow, changesOf, editGroups, type EditState, initialState, keptOf
  * without a page. A cell saves exactly what Edit budgets would save for that one row (`changesOf`).
  */
 
-/** From this share of its budget on, a category reads orange; past the whole of it, red. */
+/** From this share of its budget on, a category is nearly there (Needs a look lists it); past the whole of it, over. */
 export const NEAR_SHARE = 0.85;
 
+/**
+ * Where a figure stands against its budget. A fact, not a colour (owner, 1 Dec 2026, O1): every bar is drawn in its
+ * category's own colour, the part over darker and striped, and every figure in plain ink — never green, orange or red.
+ */
 export type Tone = 'ok' | 'near' | 'over';
 
-/** How far through its budget a figure is: green, orange from 85%, red once over. Null with no budget. */
+/** How far through its budget a figure is: ok, near from 85%, over once past it. Null with no budget. */
 export function toneOf(budgetMinor: number | null, spentMinor: number): Tone | null {
   if (budgetMinor === null) return null;
   if (spentMinor > budgetMinor) return 'over';

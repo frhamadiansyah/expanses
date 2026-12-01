@@ -73,4 +73,14 @@ test('the Mac Budget over budget: the tile says so in plain ink, its bar striped
   // Not spent yet: 15 − 7,4 − 0,28 − 1,5 = Rp 5,82 jt.
   await expect(page.getByTestId('tile-not-spent-value')).toHaveText(money('5,82 jt'));
   await shot(page, 'mac-o1-budget.png');
+  // The Categories table (O1): Groceries and Household "600.000 over" in plain ink, their bars in Household's own colour
+  // up to the budget, a tick, then darker and striped.
+  const groceries = page.getByTestId('budget-row-Groceries');
+  await expect(groceries.getByTestId('left-cell')).toHaveText('600.000 over');
+  await expect(groceries.getByTestId('left-cell')).not.toHaveClass(/red|alarm|warn/);
+  await expect(groceries.getByTestId('use-bar-past')).toHaveCount(1);
+  if (SHOTS) {
+    await page.getByText('Categories', { exact: true }).first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.screenshot({ path: `${SHOTS}/mac-o1-table.png` });
+  }
 });

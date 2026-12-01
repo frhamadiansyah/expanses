@@ -158,9 +158,11 @@ export function LookBox({ lines, currency, daysNote, accounts, onOpen, onSet }: 
             </span>
           );
           return line.kind === 'over' ? (
-            <Line key={line.categoryId} label={name} value={`−${formatMinor(line.overMinor, currency)}`} tone="text-[var(--ph-alarm)]" onClick={() => onOpen(line.categoryId)} />
+            // Over in plain ink with a real minus, never red (owner, 1 Dec 2026, O1).
+            <Line key={line.categoryId} label={name} value={`−${formatMinor(line.overMinor, currency)}`} onClick={() => onOpen(line.categoryId)} />
           ) : (
-            <Line key={line.categoryId} label={name} value={daysNote ?? ''} tone="text-[var(--ph-warn)]" onClick={() => onOpen(line.categoryId)} />
+            // Nearly there: the days left in the quiet grey, not the over orange (O1).
+            <Line key={line.categoryId} label={name} value={daysNote ?? ''} tone="text-[var(--ph-ink-3)]" onClick={() => onOpen(line.categoryId)} />
           );
         })}
       </div>

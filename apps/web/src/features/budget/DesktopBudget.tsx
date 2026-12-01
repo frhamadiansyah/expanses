@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
-import { CategoryIcon } from '../categories/CategoryIcon';
+import { CategoryIcon, useCategoryMarkColour } from '../categories/CategoryIcon';
 import { useEssentialSplit, useResolvedNeeds } from '../essential-split/queries';
 import { notSpentName, SPLIT_LABELS, type SplitKey } from '../essential-split/split-view';
 import { bareFigure } from '../networth/debt-rows';
@@ -21,15 +21,15 @@ import { daysLeft, findLine } from './budget-view';
 import { TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
 import { budgetSignature } from './cap-sheet-state';
-import { CategoryPeek, TONE_COLOUR } from './CategoryPeek';
+import { CategoryPeek } from './CategoryPeek';
 import { useBudgets, useBudgetSheet, useIncomeHistory, useSpendingHistory } from './queries';
 import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { macV2 } from '../../ui/mac-detail';
 import { DeskMonthPill } from '../bills/DeskMonthPill';
 import { budgetTiles, notSpentTile } from './budget-tiles';
-import { UseBar } from './budget-rows';
-import { CARD, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, type IconColour, PILL, PILL_BLUE, Seg, StatTile, TileRow, tileMoney, Track } from '../../ui/desk';
+import { OverFill, overShareOf, UseBar } from './budget-rows';
+import { CARD, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, type IconColour, PILL, PILL_BLUE, Seg, StatTile, TileRow, tileMoney } from '../../ui/desk';
 import { PEEK_ROOM } from '../../ui/native/panel-frame';
 
 function monthLabel(month: string) {
@@ -94,7 +94,7 @@ function parentNameOf(lines: readonly BudgetLine[], id: string): string | null {
   return null;
 }
 
-/** Left as v1 reads it: "1.200.000", or "110.000 over" once past the budget (red where it is drawn). */
+/** Left as v1 reads it: "1.200.000", or "110.000 over" once past the budget (plain ink, owner 1 Dec 2026, O1). */
 const leftWords = (minor: number, currency: string) => (minor < 0 ? `${bareFigure(-minor, currency)} over` : bareFigure(minor, currency));
 
 /**
@@ -459,7 +459,7 @@ export function DesktopBudget() {
                       {!compact && <td />}
                       {tab === 'spending' && <td data-testid="total-budget" className="px-[10px] py-[9px] text-right tabular-nums">{bareFigure(table.total.budgetMinor, currency)}</td>}
                       <td data-testid="total-spent" className="px-[10px] py-[9px] text-right tabular-nums">{bareFigure(table.total.spentMinor, currency)}</td>
-                      <td data-testid="total-left" className={cx('px-[10px] py-[9px] text-right tabular-nums', table.total.leftMinor < 0 && 'text-[var(--mk-t-red)]')}>
+                      <td data-testid="total-left" className="px-[10px] py-[9px] text-right tabular-nums">
                         {leftWords(table.total.leftMinor, currency)}
                       </td>
                       {!compact && <td />}
@@ -565,11 +565,12 @@ function NeedCards({
                 <span className="mb-[8px] flex items-center gap-[10px]">
                   <CategoryIcon categoryId={row.categoryId} accounts={accounts} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--mk-ink)]">{row.label}</span>
-                  <span data-testid="budget-card-left" className={cx('shrink-0 text-[13.5px] font-semibold tabular-nums', left.over ? 'text-[var(--mk-c-red)]' : 'text-[var(--mk-ink)]')}>
+                  {/* Over in plain ink, never red (O1); the bar the card's colour, the part over darker and striped. */}
+                  <span data-testid="budget-card-left" className="shrink-0 text-[13.5px] font-semibold tabular-nums text-[var(--mk-ink)]" data-over={left.over || undefined}>
                     {left.text}
                   </span>
                 </span>
-                <Track share={row.share} colour={left.over ? 'var(--mk-c-red)' : NEED_DOT[card.need]} />
+                <OverTrack share={overShareOf(row.spentMinor, row.budgetMinor ?? 0)} colour={NEED_DOT[card.need]} />
                 <span data-testid="budget-card-of" className="mt-[6px] block truncate text-[12px] text-[var(--mk-ink-2)] tabular-nums">
                   {money(row.spentMinor)} of {money(row.budgetMinor ?? 0)}
                   {row.percent ? ` · ${row.percent}` : ''}
@@ -580,6 +581,18 @@ function NeedCards({
         </section>
       ))}
     </div>
+  );
+}
+
+/**
+ * The Mac's thin bar (the kit's `Track`) past a budget by the phone's own rule (owner, 1 Dec 2026, O1): its colour up to
+ * the budget, a tick, then the part over in the same colour, darker and striped (`OverFill`).
+ */
+function OverTrack({ share, colour }: { share: number; colour: string }) {
+  return (
+    <span aria-hidden className="block h-[6px] overflow-hidden rounded-[3px] bg-[var(--mk-track)]">
+      <OverFill share={share} colour={colour} />
+    </span>
   );
 }
 
@@ -632,6 +645,7 @@ function BudgetTableRow({
   onCancel: () => void;
   onArrow: (by: -1 | 1) => void;
 }) {
+  const colourOf = useCategoryMarkColour();
   const group = row.kind === 'group';
   const strong = group ? 'font-semibold' : '';
   // A budgeted root reads as a heading of its own, as a group does; its figures stay plain.
@@ -740,12 +754,14 @@ function BudgetTableRow({
       <td data-testid="spent-cell" className={cx(cell, 'text-right tabular-nums', strong)}>
         {bareFigure(row.spentMinor, currency)}
       </td>
-      <td data-testid="left-cell" className={cx(cell, 'text-right tabular-nums', strong, row.leftMinor !== null && row.leftMinor < 0 && 'font-semibold text-[var(--mk-t-red)]')}>
+      {/* Over reads "… over" in plain ink, normal weight, never red (owner, 1 Dec 2026, O1). */}
+      <td data-testid="left-cell" className={cx(cell, 'text-right tabular-nums', strong)}>
         {row.leftMinor === null ? <span className="text-[var(--mk-ink-3)]">—</span> : leftWords(row.leftMinor, currency)}
       </td>
       {!compact && (
       <td className={cell}>
-        {row.tone && <Track share={Math.min(1, row.share)} colour={TONE_COLOUR[row.tone]} />}
+        {/* The category's own colour up to its budget, the part over darker and striped (O1): no green, orange or red. */}
+        {row.budgetMinor !== null && <OverTrack share={overShareOf(row.spentMinor, row.budgetMinor)} colour={colourOf(row.categoryId)} />}
       </td>
       )}
     </tr>

@@ -4,14 +4,12 @@ import { useNavigate } from '@tanstack/react-router';
 import { useOpenReceipt } from '../transactions/ReceiptPeekHost';
 import { cx } from '../../ui';
 import { PEEK_BUTTON, SidePeek } from '../../ui/native/SidePeek';
-import { CategoryIcon } from '../categories/CategoryIcon';
+import { CategoryIcon, useCategoryMarkColour } from '../categories/CategoryIcon';
 import { bareFigure, dayMonth } from '../networth/debt-rows';
 import { flatten, type SpendHistory } from './budget-view';
-import { type Tone, toneOf } from './budget-desk-model';
+import { OverFill, overShareOf } from './budget-rows';
 import { FREQUENCY_WORDS } from './frequency-form';
 import { useCategoryItems } from './queries';
-
-export const TONE_COLOUR: Record<Tone, string> = { ok: 'var(--ph-up)', near: 'var(--ph-warn)', over: 'var(--ph-alarm)' };
 
 /** How the budget was set, in words: "Rp 500.000 a week", "20% of Food", "November only". */
 function budgetWords(stored: BudgetRow | undefined, parentName: string | null, month: string, currency: string): string {
@@ -62,9 +60,8 @@ export function CategoryPeek({
   const openReceipt = useOpenReceipt();
   const ids = flatten([line]).map((each) => each.id);
   const items = useCategoryItems(ids, month);
-  const tone = toneOf(line.capMinor, line.totalMinor);
+  const colourOf = useCategoryMarkColour();
   const left = line.capMinor === null ? null : line.capMinor - line.totalMinor;
-  const share = line.capMinor === null ? 0 : line.capMinor > 0 ? line.totalMinor / line.capMinor : line.totalMinor > 0 ? 1 : 0;
   const rows: { label: string; value: string; muted?: boolean }[] = [
     { label: 'Budget', value: budgetWords(stored, parentName, month, currency), muted: !stored },
     { label: 'Counts as', value: countsAs || '—', muted: true },
@@ -95,12 +92,14 @@ export function CategoryPeek({
         <div data-testid="peek-amount" className="text-[22px] font-semibold text-[var(--ph-ink)] tabular-nums">
           {formatMinor(line.totalMinor, currency)}
         </div>
-        <div data-testid="peek-left" className={cx('mt-[2px] text-[13px]', left !== null && left < 0 ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink-3)]')}>
+        {/* Over in plain ink, never red (owner, 1 Dec 2026, O1). */}
+        <div data-testid="peek-left" className={cx('mt-[2px] text-[13px]', left !== null && left < 0 ? 'text-[var(--ph-ink)]' : 'text-[var(--ph-ink-3)]')}>
           {left === null ? 'No budget' : left < 0 ? `${formatMinor(-left, currency)} over ${formatMinor(line.capMinor!, currency)}` : `${formatMinor(left, currency)} left of ${formatMinor(line.capMinor!, currency)}`}
         </div>
-        {tone && (
+        {/* The category's own colour up to its budget, the part over darker and striped (O1): no green, orange or red. */}
+        {line.capMinor !== null && (
           <div aria-hidden className="mt-[8px] h-[6px] overflow-hidden rounded-full bg-[var(--ph-track)]">
-            <div className="h-full rounded-full" style={{ width: `${Math.min(1, share) * 100}%`, background: TONE_COLOUR[tone] }} />
+            <OverFill share={overShareOf(line.totalMinor, line.capMinor)} colour={colourOf(line.id)} />
           </div>
         )}
       </div>
