@@ -1,5 +1,5 @@
 import { categoryTree, type CategoryTreeNode, formatMinor, isoDate, parsePeriod, periodLabel, stepPeriod } from '@expanses/core';
-import { budgetSheetFor, businessMonth, categoryTotalsIn, firstTransactionDate, savedAndInvestedIn } from '@expanses/db';
+import { budgetSheetFor, businessMonth, categoryTotalsIn, firstTransactionDate } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -24,7 +24,8 @@ import { useMonthStart, useOpenBook } from '../workspaces/queries';
 import { GuideSheet } from '../essential-split/GuideSheet';
 import { IncomeSplit } from '../essential-split/IncomeSplit';
 import { useEssentialSplit, useResolvedNeeds, useSpendingGuide } from '../essential-split/queries';
-import { type SplitKey, splitView } from '../essential-split/split-view';
+import { notSpentName, type SplitKey, splitView } from '../essential-split/split-view';
+import { ringTotalMinor } from './ring-total';
 import { usePhone } from '../../app/use-phone';
 import { type FlowSpendingInput, isEmptyFlow, overviewFlow } from './money-flow';
 import { OverviewFlowPage } from './MoneyFlow';
@@ -368,18 +369,6 @@ export function SpendingReport({
     queryFn: () => categoryTotalsIn(database, ws, which, from, to, { excludeEvents: !eventsInCaps, billMonths: true, paidAccountId, leaveOutNotMonthly }),
   });
   const totals = useQuery(totalsQuery(side, true));
-  // The Overview's income categories: the same totals Income's ring reads.
-  const incomeTotals = useQuery(totalsQuery('income', personalOverview));
-  /*
-   * What the Overview's flow tells apart from Not spent (owner, 28 Nov 2026): Savings and Investments over the same
-   * period, in the same workspace's currency. They are facts about accounts and trades, so the Paid with filter and
-   * Not monthly (which narrow spending) do not narrow them.
-   */
-  const putAway = useQuery({
-    queryKey: ['saved-and-invested', ws.workspaceId, ws.bookId ?? null, month, monthStart],
-    enabled: personalOverview,
-    queryFn: () => savedAndInvestedIn(database, ws, { from, to }),
-  });
   const budgets = useQuery({
     queryKey: ['budget-sheet', ws.workspaceId, ws.bookId ?? null, month],
     enabled: side === 'expense' && isMonth,
@@ -387,7 +376,6 @@ export function SpendingReport({
   });
   // A workspace reads its chart in its own currency; the owner's is the answer until the first read arrives.
   const currency = totals.data?.currency ?? ws.baseCurrency;
-  const missing = mergeUnconverted([...(totals.data?.missing ?? []), ...(overview ? [...(incomeTotals.data?.missing ?? []), ...(putAway.data?.missing ?? [])] : [])], alsoMissing);
   const progress = budgetProgress(budgets.data?.lines ?? []);
   // The gauge adds up the budget sheet's own figures, so it is labelled in the currency that sheet answered in.
   const gaugeCurrency = budgets.data?.currency ?? currency;
@@ -411,7 +399,11 @@ export function SpendingReport({
     enabled: businessOverview && !!ws.bookId,
     queryFn: () => businessMonth(database, ws, ws.bookId!, { from, to }),
   });
-  const incomeSplit = split.data ? splitView(split.data.split, guide, split.data.events) : null;
+  // "Not spent yet" while the period runs, "Not spent" once it has ended: Income page 2's row and the flow's foot alike.
+  const notSpentLabel = notSpentName({ from, to });
+  const incomeSplit = split.data ? splitView(split.data.split, guide, split.data.events, notSpentLabel) : null;
+  // The Overview reads its income, its Savings and Investments and its parts from that same split, so their rates count too.
+  const missing = mergeUnconverted([...(totals.data?.missing ?? []), ...(personalOverview ? (split.data?.missing ?? []) : [])], alsoMissing);
   /** A category's budget, or what its children were budgeted between them, each against only the spending they cover. */
   const caps = capReadings(budgets.data?.lines ?? []);
   const membership = useCategorySetMembership().data ?? {};
@@ -432,7 +424,8 @@ export function SpendingReport({
   };
   const countById = new Map((totals.data?.rows ?? []).map((row) => [row.accountId, row.transactions]));
   const { tree, setGroups } = treesOf(side, totals.data?.rows ?? []);
-  const total = [tree, ...setGroups.map((group) => group.tree)].flat().reduce((s, n) => s + n.totalMinor, 0);
+  // Income's total is take-home, each top-level category at nought at least, as the split and the bars read it.
+  const total = ringTotalMinor(side, [tree, ...setGroups.map((group) => group.tree)].flat().map((node) => node.totalMinor));
   /** How many transactions sit under a category, its children included. */
   const countIn = (node: CategoryTreeNode): number => (countById.get(node.id) ?? 0) + node.children.reduce((sum, child) => sum + countIn(child), 0);
   const transactions = tree.reduce((sum, node) => sum + countIn(node), 0) + setGroups.flatMap((g) => g.tree).reduce((sum, node) => sum + countIn(node), 0);
@@ -453,7 +446,18 @@ export function SpendingReport({
    * into the parts its categories count under.
    */
   const needs = useResolvedNeeds(personalOverview).data;
-  const incomeTrees = personalOverview ? treesOf('income', incomeTotals.data?.rows ?? []) : null;
+  /*
+   * The flow's columns are built from the very rows the split was read from (owner review, 1 Dec 2026): its income, and its
+   * spending with any sinking funds' months — so the flow, Income page 2, the Budget box and Financial health cannot
+   * disagree. Savings and Investments are the split's too (a fund's own savings account left out, nothing in a business).
+   */
+  const summed = (rows: readonly { accountId: string; amountBaseMinor: number }[]) => {
+    const by = new Map<string, number>();
+    for (const row of rows) by.set(row.accountId, (by.get(row.accountId) ?? 0) + row.amountBaseMinor);
+    return [...by].map(([accountId, amountBaseMinor]) => ({ accountId, amountBaseMinor }));
+  };
+  const incomeTrees = personalOverview && split.data ? treesOf('income', summed(split.data.rows.income)) : null;
+  const flowTrees = personalOverview && split.data ? treesOf('expense', summed(split.data.rows.spending)) : null;
   const listRank = categoryRank(accounts);
   const partOf = (id: string): SplitKey => {
     const need = needs?.[id];
@@ -465,7 +469,7 @@ export function SpendingReport({
     return into;
   };
   const flow =
-    personalOverview && totals.data && incomeTrees && incomeTotals.data && needs && split.data && putAway.data
+    personalOverview && incomeTrees && flowTrees && needs && split.data
       ? overviewFlow(
           [
             // The sources stand in the category list's order (Settings › Categories, owner's B4, 1 Dec 2026), each in its type.
@@ -476,15 +480,15 @@ export function SpendingReport({
             ...incomeTrees.setGroups.map((group) => ({ key: `set:${group.set.id}`, name: group.set.name, amountMinor: group.tree.reduce((sum, node) => sum + node.totalMinor, 0), categoryId: null })),
           ],
           [
-            ...tree.map((node): FlowSpendingInput => ({ key: node.id, name: node.name, parts: partsUnder(node), categoryId: node.id })),
-            ...setGroups.map((group): FlowSpendingInput => {
+            ...flowTrees.tree.map((node): FlowSpendingInput => ({ key: node.id, name: node.name, parts: partsUnder(node), categoryId: node.id })),
+            ...flowTrees.setGroups.map((group): FlowSpendingInput => {
               const parts: Partial<Record<SplitKey, number>> = {};
               for (const node of group.tree) partsUnder(node, parts);
               return { key: `set:${group.set.id}`, name: group.set.name, parts, categoryId: null };
             }),
           ],
           incomeSplit?.apart ? { label: incomeSplit.apart.label, amountMinor: incomeSplit.apart.amountMinor } : null,
-          { topCategories: phone ? FLOW_TOP_ON_PHONE : FLOW_TOP_ON_WIDE, putAway: putAway.data },
+          { topCategories: phone ? FLOW_TOP_ON_PHONE : FLOW_TOP_ON_WIDE, putAway: split.data.putAway, split: split.data.split, notSpentName: notSpentLabel },
         )
       : null;
   const businessFlow = businessOverview && business.data ? buildBusinessFlow(business.data, currency) : null;

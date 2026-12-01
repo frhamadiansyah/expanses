@@ -119,11 +119,11 @@ describe('Cashback & rewards into a credit card', () => {
     await expect(saveCategoryNeed(database, ws, cashback, 'lifestyle')).rejects.toMatchObject({ code: 'NOT_A_CATEGORY' });
   });
 
-  it('is neither Essential nor Lifestyle on Cashflow’s split, and the three still add up to the income', async () => {
+  it('is neither Essential nor Lifestyle on Cashflow’s split, money back is not put away, and the four still add up to the income', async () => {
     const { database, ws } = await november();
     const { split } = await essentialSplitIn(database, ws, '2026-11-01', '2026-11-30', { excludeEvents: false });
-    expect(split).toMatchObject({ incomeMinor: 1_000_000, spendingMinor: 245_000, essentialMinor: 320_000, lifestyleMinor: 0, debtsSavingsMinor: 680_000 });
-    expect(split.essentialMinor + split.lifestyleMinor + split.debtsSavingsMinor).toBe(split.incomeMinor);
+    expect(split).toMatchObject({ incomeMinor: 1_000_000, spendingMinor: 245_000, essentialMinor: 320_000, lifestyleMinor: 0, debtsSavingsMinor: 0, notSpentMinor: 680_000 });
+    expect(split.essentialMinor + split.lifestyleMinor + split.debtsSavingsMinor + split.notSpentMinor).toBe(split.incomeMinor);
   });
 
   it('earns no points and takes none back: it is no purchase and no refund of one', async () => {

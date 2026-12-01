@@ -169,10 +169,10 @@ describe('Investments: things bought', () => {
     expect((await read()).investmentsMinor).toBe(0);
   });
 
-  it('a sale landing in a savings account is Savings there', async () => {
+  it('a sale landing in a savings account stayed put away: neither sold nor new Savings (owner review, 1 Dec 2026)', async () => {
     await buyBond('2026-09-05', 2_000_000, bca.id);
     await sellBond('2026-09-25', 1_000_000, 1_000_000, tagihan.id);
-    expect(await read()).toMatchObject({ investmentsMinor: 1_000_000, savingsMinor: 1_000_000 });
+    expect(await read()).toMatchObject({ investmentsMinor: 2_000_000, savingsMinor: 0, investmentParts: { boughtMinor: 2_000_000, soldMinor: 0 } });
   });
 });
 

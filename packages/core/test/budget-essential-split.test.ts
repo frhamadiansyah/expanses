@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capsByNeed, DEFAULT_SPENDING_GUIDE, essentialSplit, gradeSplit, guideLeft, isValidGuide, needsPlan, readGuide } from '../src/index';
+import { capsByNeed, debtsSavingsShareMinor, DEFAULT_SPENDING_GUIDE, essentialSplit, gradeSplit, guideLeft, isValidGuide, needsPlan, notSpentYet, readGuide, takeHomeMinor } from '../src/index';
 
 // Invented month: Rp 31.400.000 in, rent and groceries essential, dining lifestyle, one category never marked.
 const needs = { rent: 'essential', groceries: 'essential', dining: 'lifestyle', hobbies: 'lifestyle' } as const;
@@ -18,17 +18,18 @@ describe('essentialSplit with events kept apart', () => {
     expect(split.baseMinor).toBe(16_000_000);
     expect(split.essentialMinor).toBe(9_000_000);
     expect(split.lifestyleMinor).toBe(5_000_000);
-    // The trip's money is no longer read as kept.
-    expect(split.debtsSavingsMinor).toBe(2_000_000);
-    expect(split.percents).toEqual({ essential: 56, lifestyle: 31, debtsSavings: 13 });
-    expect(split.bar!.essential + split.bar!.lifestyle + split.bar!.debtsSavings).toBeCloseTo(1);
+    // The trip's money is not read as left over; nothing was put away.
+    expect(split.debtsSavingsMinor).toBe(0);
+    expect(split.notSpentMinor).toBe(2_000_000);
+    expect(split.percents).toEqual({ essential: 56, lifestyle: 31, debtsSavings: 0, notSpent: 13 });
+    expect(split.bar!.essential + split.bar!.lifestyle + split.bar!.debtsSavings + split.bar!.notSpent).toBeCloseTo(1);
   });
 
-  it('adds the three shares to exactly 100 of what is left', () => {
+  it('adds the four shares to exactly 100 of what is left', () => {
     const split = essentialSplit({ incomeMinor: 7_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_000_000 }, { accountId: 'dining', amountBaseMinor: 1_000_000 }], needs, apartMinor: 1_000_000 });
-    const { essential, lifestyle, debtsSavings } = split.percents!;
-    expect(essential + lifestyle + debtsSavings).toBe(100);
-    expect(split.percents).toEqual({ essential: 17, lifestyle: 17, debtsSavings: 66 });
+    const { essential, lifestyle, debtsSavings, notSpent } = split.percents!;
+    expect(essential + lifestyle + debtsSavings + notSpent).toBe(100);
+    expect(split.percents).toEqual({ essential: 17, lifestyle: 17, debtsSavings: 0, notSpent: 66 });
   });
 
   it('reads exactly as before with nothing kept apart', () => {
@@ -36,16 +37,19 @@ describe('essentialSplit with events kept apart', () => {
     const none = essentialSplit({ incomeMinor: 20_000_000, spending, needs, apartMinor: 0 });
     expect(none).toEqual(before);
     expect(before.baseMinor).toBe(20_000_000);
-    expect(before.debtsSavingsMinor).toBe(6_000_000);
-    expect(before.percents).toEqual({ essential: 45, lifestyle: 25, debtsSavings: 30 });
+    expect(before.debtsSavingsMinor).toBe(0);
+    expect(before.notSpentMinor).toBe(6_000_000);
+    expect(before.percents).toEqual({ essential: 45, lifestyle: 25, debtsSavings: 0, notSpent: 30 });
   });
 
-  it('counts the trip in what was spent past the income, and keeps Debts & savings at 0% of the bar below nought', () => {
+  it('counts the trip in what was spent past the income, with nothing not spent', () => {
     const split = essentialSplit({ incomeMinor: 16_000_000, spending, needs, apartMinor: 4_000_000 });
-    expect(split.debtsSavingsMinor).toBe(-2_000_000);
+    expect(split.notSpentMinor).toBe(-2_000_000);
     expect(split.overspentMinor).toBe(2_000_000);
     expect(split.percents!.debtsSavings).toBe(0);
+    expect(split.percents!.notSpent).toBe(0);
     expect(split.bar!.debtsSavings).toBe(0);
+    expect(split.bar!.notSpent).toBe(0);
   });
 
   it('has no shares when the events took the whole income', () => {
@@ -57,7 +61,7 @@ describe('essentialSplit with events kept apart', () => {
 });
 
 describe('essentialSplit', () => {
-  it('splits spending by each category’s mark and keeps the rest as debts & savings', () => {
+  it('splits spending by each category’s mark and keeps the rest as not spent yet', () => {
     const split = essentialSplit({
       incomeMinor: 31_400_000,
       spending: [
@@ -69,10 +73,11 @@ describe('essentialSplit', () => {
     });
     expect(split.essentialMinor).toBe(13_370_000);
     expect(split.lifestyleMinor).toBe(6_830_000);
-    expect(split.debtsSavingsMinor).toBe(11_200_000);
+    expect(split.debtsSavingsMinor).toBe(0);
+    expect(split.notSpentMinor).toBe(11_200_000);
     expect(split.overspentMinor).toBe(0);
-    expect(split.percents).toEqual({ essential: 42, lifestyle: 22, debtsSavings: 36 });
-    expect(split.bar!.essential + split.bar!.lifestyle + split.bar!.debtsSavings).toBeCloseTo(1);
+    expect(split.percents).toEqual({ essential: 42, lifestyle: 22, debtsSavings: 0, notSpent: 36 });
+    expect(split.bar!.essential + split.bar!.lifestyle + split.bar!.notSpent).toBeCloseTo(1);
   });
 
   it('counts an unmarked category as essential', () => {
@@ -91,10 +96,10 @@ describe('essentialSplit', () => {
       needs,
     });
     expect(split.lifestyleMinor).toBe(2_020_000);
-    expect(split.debtsSavingsMinor).toBe(7_980_000);
+    expect(split.notSpentMinor).toBe(7_980_000);
   });
 
-  it('rounds the three shares so they add up to exactly 100', () => {
+  it('rounds the four shares so they add up to exactly 100', () => {
     const split = essentialSplit({
       incomeMinor: 3_000_000,
       spending: [
@@ -103,11 +108,11 @@ describe('essentialSplit', () => {
       ],
       needs,
     });
-    const { essential, lifestyle, debtsSavings } = split.percents!;
-    expect(essential + lifestyle + debtsSavings).toBe(100);
+    const { essential, lifestyle, debtsSavings, notSpent } = split.percents!;
+    expect(essential + lifestyle + debtsSavings + notSpent).toBe(100);
   });
 
-  it('lets debts & savings go negative, at 0% of the bar', () => {
+  it('lets not spent go negative, at 0% of the bar', () => {
     const split = essentialSplit({
       incomeMinor: 8_000_000,
       spending: [
@@ -116,10 +121,11 @@ describe('essentialSplit', () => {
       ],
       needs,
     });
-    expect(split.debtsSavingsMinor).toBe(-1_600_000);
+    expect(split.notSpentMinor).toBe(-1_600_000);
     expect(split.overspentMinor).toBe(1_600_000);
-    expect(split.percents).toEqual({ essential: 81, lifestyle: 39, debtsSavings: 0 });
+    expect(split.percents).toEqual({ essential: 81, lifestyle: 39, debtsSavings: 0, notSpent: 0 });
     expect(split.bar!.debtsSavings).toBe(0);
+    expect(split.bar!.notSpent).toBe(0);
     expect(split.bar!.essential + split.bar!.lifestyle).toBeCloseTo(1);
   });
 
@@ -128,7 +134,7 @@ describe('essentialSplit', () => {
     expect(split.percents).toBeNull();
     expect(split.bar).toBeNull();
     expect(split.essentialMinor).toBe(2_000_000);
-    expect(split.debtsSavingsMinor).toBe(-2_000_000);
+    expect(split.notSpentMinor).toBe(-2_000_000);
   });
 });
 
@@ -148,13 +154,19 @@ describe('the guide', () => {
     expect(readGuide({ essential: 55, lifestyle: 25, debtsSavings: 20 })).toEqual({ essential: 55, lifestyle: 25, debtsSavings: 20 });
   });
 
-  it('grades debts & savings against the guide, with the ratios’ watch band', () => {
-    const at = (kept: number) => essentialSplit({ incomeMinor: 10_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 10_000_000 - kept }], needs });
+  it('grades what was put away or paid on debts against the guide, with the ratios’ watch band', () => {
+    const at = (kept: number) => essentialSplit({ incomeMinor: 10_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 5_000_000 }], needs, putAwayMinor: kept });
     expect(gradeSplit(at(2_000_000), DEFAULT_SPENDING_GUIDE)).toBe('good');
     expect(gradeSplit(at(1_700_000), DEFAULT_SPENDING_GUIDE)).toBe('watch');
     expect(gradeSplit(at(1_500_000), DEFAULT_SPENDING_GUIDE)).toBe('act');
     expect(gradeSplit(at(1_500_000), { essential: 55, lifestyle: 30, debtsSavings: 15 })).toBe('good');
-    expect(gradeSplit(at(-500_000), DEFAULT_SPENDING_GUIDE)).toBe('act');
+    // Left unspent is not put away: half the income not spent yet, nothing put away, still Act now.
+    expect(gradeSplit(at(0), DEFAULT_SPENDING_GUIDE)).toBe('act');
+    // Money of earlier months put away now counts only up to what this month left.
+    const over = essentialSplit({ incomeMinor: 10_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 9_000_000 }], needs, putAwayMinor: 5_000_000 });
+    expect(debtsSavingsShareMinor(over)).toBe(1_000_000);
+    expect(gradeSplit(over, DEFAULT_SPENDING_GUIDE)).toBe('act');
+    expect(gradeSplit(essentialSplit({ incomeMinor: 10_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 10_500_000 }], needs }), DEFAULT_SPENDING_GUIDE)).toBe('act');
     expect(gradeSplit(essentialSplit({ incomeMinor: 0, spending: [], needs }), DEFAULT_SPENDING_GUIDE)).toBe('unknown');
   });
 });
@@ -180,34 +192,46 @@ describe('the budget box', () => {
         { accountId: 'dining', amountBaseMinor: 1_100_000 },
       ],
       needs: marks,
+      putAwayMinor: 600_000,
     });
     const rows = needsPlan(split, capsByNeed(lines, marks), 16_000_000);
     expect(rows.map((row) => [row.key, row.usedMinor, row.plannedMinor, row.warn])).toEqual([
       ['essential', 9_800_000, 9_500_000, true],
       ['lifestyle', 1_100_000, 3_800_000, false],
-      ['debtsSavings', 1_100_000, 2_700_000, false],
+      ['debtsSavings', 600_000, 2_700_000, false],
     ]);
+    // What came in less the three.
+    expect(notSpentYet(split, 16_000_000)).toBe(500_000);
   });
 
   it('falls back to the income so far when no take-home is planned, and shows amounts only with no caps', () => {
     const split = essentialSplit({ incomeMinor: 5_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 6_000_000 }], needs: marks });
     const planned = needsPlan(split, { essentialMinor: 4_000_000, lifestyleMinor: 0, any: true }, 0);
     expect(planned[2]!.plannedMinor).toBe(1_000_000);
-    expect(planned[2]!.warn).toBe(true);
+    // Spending past the income is not Debts & savings over its plan (O1): it is Not spent yet below nought.
+    expect(planned[2]!.warn).toBe(false);
+    expect(notSpentYet(split, 0)).toBe(-1_000_000);
+    // A part is over only past its own plan, one rule for all three.
+    const saved = essentialSplit({ incomeMinor: 5_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_000_000 }], needs: marks, putAwayMinor: 1_500_000 });
+    expect(needsPlan(saved, { essentialMinor: 4_000_000, lifestyleMinor: 0, any: true }, 0)[2]).toMatchObject({ usedMinor: 1_500_000, plannedMinor: 1_000_000, warn: true, fill: 1 });
     const bare = needsPlan(split, { essentialMinor: 0, lifestyleMinor: 0, any: false }, 0);
     expect(bare.map((row) => row.plannedMinor)).toEqual([null, null, null]);
   });
 
-  it('before any income this month, reads Debts & savings from the planned take-home rather than from nought', () => {
-    const split = essentialSplit({ incomeMinor: 0, spending: [{ accountId: 'rent', amountBaseMinor: 1_250_000 }, { accountId: 'dining', amountBaseMinor: 450_000 }], needs: marks });
+  it('before any income this month, reads Not spent yet from the planned take-home rather than from nought', () => {
+    const split = essentialSplit({ incomeMinor: 0, spending: [{ accountId: 'rent', amountBaseMinor: 1_250_000 }, { accountId: 'dining', amountBaseMinor: 450_000 }], needs: marks, putAwayMinor: 300_000 });
     const rows = needsPlan(split, capsByNeed(lines, marks), 26_500_000);
-    // 26,5 jt less what Essential and Lifestyle used so far; planned is 26,5 jt less both caps.
-    expect(rows[2]).toMatchObject({ usedMinor: 24_800_000, plannedMinor: 13_200_000, warn: false });
-    // With no take-home either: what was spent, and no plan to hold it against — no negative "of", no bar, no flag.
-    expect(needsPlan(split, capsByNeed(lines, marks), 0)[2]).toEqual({ key: 'debtsSavings', usedMinor: -1_700_000, plannedMinor: null, warn: false, fill: 0 });
+    // What was put away so far, of 26,5 jt less both caps; not flagged before payday.
+    expect(rows[2]).toMatchObject({ usedMinor: 300_000, plannedMinor: 13_200_000, warn: false });
+    // 26,5 jt less what Essential, Lifestyle and Debts & savings used so far.
+    expect(notSpentYet(split, 26_500_000)).toBe(24_500_000);
+    // With no take-home either: no plan, no flag, and no Not spent yet to show.
+    expect(needsPlan(split, capsByNeed(lines, marks), 0)[2]).toEqual({ key: 'debtsSavings', usedMinor: 300_000, plannedMinor: null, warn: false, fill: 0 });
+    expect(notSpentYet(split, 0)).toBeNull();
     // Once income has come in, the month's own income is read, as before.
     const paid = essentialSplit({ incomeMinor: 5_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_250_000 }], needs: marks });
-    expect(needsPlan(paid, capsByNeed(lines, marks), 26_500_000)[2]!.usedMinor).toBe(3_750_000);
+    expect(notSpentYet(paid, 26_500_000)).toBe(3_750_000);
+    expect(notSpentYet(paid, 26_500_000)).toBe(paid.notSpentMinor);
   });
 
   it('before any take-home (none typed, nothing in), plans no Debts & savings while Essential and Lifestyle keep their caps', () => {
@@ -239,14 +263,14 @@ describe('the budget box', () => {
     expect(rows.map((row) => [row.key, row.usedMinor, row.plannedMinor])).toEqual([
       ['essential', 9_800_000, 9_500_000],
       ['lifestyle', 0, 3_800_000],
-      // 16 jt less the essential and lifestyle caps; the premium is inside what is used here, not beside it.
-      ['debtsSavings', 2_200_000, 2_700_000],
+      // 16 jt less the essential and lifestyle caps; the premium is what is used here.
+      ['debtsSavings', 1_150_000, 2_700_000],
     ]);
   });
 });
 
 describe('the third mark', () => {
-  it('leaves Debts & savings spending out of Essential and Lifestyle, inside the remainder', () => {
+  it('counts Debts & savings spending in Debts & savings, the rest not spent yet', () => {
     const split = essentialSplit({
       incomeMinor: 20_000_000,
       spending: [
@@ -261,10 +285,10 @@ describe('the third mark', () => {
     expect(split.lifestyleMinor).toBe(3_000_000);
     expect(split.debtsSavingsSpentMinor).toBe(2_000_000);
     expect(split.spendingMinor).toBe(12_000_000);
-    // Unchanged formula: income less Essential and Lifestyle.
-    expect(split.debtsSavingsMinor).toBe(10_000_000);
-    expect(split.essentialMinor + split.lifestyleMinor + split.debtsSavingsMinor).toBe(split.incomeMinor);
-    expect(split.percents).toEqual({ essential: 35, lifestyle: 15, debtsSavings: 50 });
+    expect(split.debtsSavingsMinor).toBe(2_000_000);
+    expect(split.notSpentMinor).toBe(8_000_000);
+    expect(split.essentialMinor + split.lifestyleMinor + split.debtsSavingsMinor + split.notSpentMinor).toBe(split.incomeMinor);
+    expect(split.percents).toEqual({ essential: 35, lifestyle: 15, debtsSavings: 10, notSpent: 40 });
     expect(split.overspentMinor).toBe(0);
   });
 
@@ -277,14 +301,17 @@ describe('the third mark', () => {
       ],
       needs: { ...needs, cover: 'debts_savings' },
     });
-    expect(split.debtsSavingsMinor).toBe(1_000_000);
+    expect(split.debtsSavingsMinor).toBe(1_300_000);
+    expect(split.notSpentMinor).toBe(-300_000);
     expect(split.overspentMinor).toBe(300_000);
-    // The bar is what went out: the premium's Rp 1,3 jt on the Debts & savings part, not the Rp 1 jt left of income.
+    // Its share is at most what Essential left of the income.
+    expect(split.percents).toEqual({ essential: 80, lifestyle: 0, debtsSavings: 20, notSpent: 0 });
+    // The bar is what went out: the premium's Rp 1,3 jt on the Debts & savings part.
     expect(split.bar!.essential).toBeCloseTo(4_000_000 / 5_300_000);
     expect(split.bar!.debtsSavings).toBeCloseTo(1_300_000 / 5_300_000);
   });
 
-  it('keeps the bar on the income while what was kept covers the Debts & savings spending', () => {
+  it('keeps the bar on the income, what is not spent yet a part of its own', () => {
     const split = essentialSplit({
       incomeMinor: 10_000_000,
       spending: [
@@ -293,7 +320,7 @@ describe('the third mark', () => {
       ],
       needs: { ...needs, cover: 'debts_savings' },
     });
-    expect(split.bar).toEqual({ essential: 0.6, lifestyle: 0, debtsSavings: 0.4 });
+    expect(split.bar).toEqual({ essential: 0.6, lifestyle: 0, debtsSavings: 0.1, notSpent: 0.3 });
   });
 
   it('plans neither Essential nor Lifestyle at nought when only Debts & savings categories have caps', () => {
@@ -320,5 +347,78 @@ describe('the third mark', () => {
       ['lifestyle', 2_000_000, false],
       ['debtsSavings', 10_000_000, false],
     ]);
+  });
+});
+
+describe('Saved so far (owner, 1 Dec 2026, D1)', () => {
+  // The mockup's invented month: Rp 15.000.000 take-home, Essential 1.750.000, Lifestyle 280.000, Rp 1.000.000 moved
+  // into a savings account, a Rp 500.000 loan instalment in a category marked Debts & savings.
+  const marks = { rent: 'essential', dining: 'lifestyle', loan: 'debts_savings' } as const;
+  const month = (putAwayMinor?: number) =>
+    essentialSplit({
+      incomeMinor: 15_000_000,
+      spending: [
+        { accountId: 'rent', amountBaseMinor: 1_750_000 },
+        { accountId: 'dining', amountBaseMinor: 280_000 },
+        { accountId: 'loan', amountBaseMinor: 500_000 },
+      ],
+      needs: marks,
+      putAwayMinor,
+    });
+
+  it('counts what was put away and the debt paid, the rest not spent yet', () => {
+    const split = month(1_000_000);
+    expect(split.putAwayMinor).toBe(1_000_000);
+    expect(split.debtsSavingsMinor).toBe(1_500_000);
+    expect(split.notSpentMinor).toBe(11_470_000);
+    expect(split.percents).toEqual({ essential: 12, lifestyle: 2, debtsSavings: 10, notSpent: 76 });
+    expect(split.essentialMinor + split.lifestyleMinor + split.debtsSavingsMinor + split.notSpentMinor).toBe(split.incomeMinor);
+    expect(split.bar!.notSpent).toBeCloseTo(11_470_000 / 15_000_000);
+    expect(gradeSplit(split, DEFAULT_SPENDING_GUIDE)).toBe('act');
+  });
+
+  it('reads the Budget box as the mockup: 1.500.000 of 6.500.000, and 11.470.000 not spent yet', () => {
+    const split = month(1_000_000);
+    const caps = capsByNeed(
+      [
+        { id: 'rent', capMinor: 6_800_000, children: [] },
+        { id: 'dining', capMinor: 1_700_000, children: [] },
+      ],
+      marks,
+    );
+    expect(needsPlan(split, caps, 15_000_000)[2]).toMatchObject({ usedMinor: 1_500_000, plannedMinor: 6_500_000, warn: false });
+    expect(notSpentYet(split, 15_000_000)).toBe(11_470_000);
+  });
+
+  it('with nothing put away and no Debts & savings spending, Debts & savings is 0 and the rest is not spent yet', () => {
+    const split = essentialSplit({ incomeMinor: 15_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_750_000 }, { accountId: 'dining', amountBaseMinor: 280_000 }], needs: marks });
+    expect(split.debtsSavingsMinor).toBe(0);
+    expect(split.notSpentMinor).toBe(12_970_000);
+    expect(split.percents!.debtsSavings).toBe(0);
+    expect(split.percents!.notSpent).toBe(86);
+  });
+
+  it('reads put away from earlier months whole, with no share past what this month left', () => {
+    const split = essentialSplit({ incomeMinor: 10_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 8_000_000 }], needs: marks, putAwayMinor: 3_000_000 });
+    expect(split.debtsSavingsMinor).toBe(3_000_000);
+    expect(split.notSpentMinor).toBe(-1_000_000);
+    expect(split.overspentMinor).toBe(0);
+    expect(split.percents).toEqual({ essential: 80, lifestyle: 0, debtsSavings: 20, notSpent: 0 });
+  });
+});
+
+describe('take-home and a plan below nought (re-review, 1 Dec 2026)', () => {
+  it('counts each income category at nought at least: a realized loss is not negative pay', () => {
+    expect(takeHomeMinor([10_000_000, -500_000, 1_700_000])).toBe(11_700_000);
+    expect(takeHomeMinor([])).toBe(0);
+  });
+
+  it('reads a Debts & savings plan below nought as a limit of nought', () => {
+    const marks = { rent: 'essential', dining: 'lifestyle' } as const;
+    const caps = capsByNeed([{ id: 'rent', capMinor: 8_000_000, children: [] }, { id: 'dining', capMinor: 3_000_000, children: [] }], marks);
+    const idle = essentialSplit({ incomeMinor: 10_000_000, spending: [{ accountId: 'rent', amountBaseMinor: 1_000_000 }], needs: marks });
+    expect(needsPlan(idle, caps, 10_000_000)[2]).toMatchObject({ plannedMinor: -1_000_000, warn: false, fill: 0 });
+    const saved = essentialSplit({ incomeMinor: 10_000_000, spending: [], needs: marks, putAwayMinor: 1 });
+    expect(needsPlan(saved, caps, 10_000_000)[2]).toMatchObject({ warn: true, fill: 1 });
   });
 });

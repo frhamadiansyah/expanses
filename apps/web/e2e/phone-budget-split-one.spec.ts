@@ -9,7 +9,8 @@ import { seedMonth } from './essential-split';
  * page for the same month, with a ‹ back to Budget. A tap on Left to spend opens Month so far inside the card.
  *
  * Invented month (seedMonth): Rp 20.000.000 in; groceries Rp 9.000.000 (essential), restaurants Rp 5.000.000
- * (lifestyle); then a Bali trip of Rp 4.000.000 kept out of Cashflow. Debts & savings: 20 − 4 − 9 − 5 = Rp 2.000.000.
+ * (lifestyle); then a Bali trip of Rp 4.000.000 kept out of Cashflow. Nothing put away, so Debts & savings is Rp 0 and
+ * Not spent yet 20 − 4 − 9 − 5 = Rp 2.000.000 (owner, 1 Dec 2026, D1).
  */
 
 const SHOTS = '../../docs/mockups/2026-11-28-split-one-built';
@@ -44,7 +45,9 @@ test('by thumb: the Budget box opens Cashflow Income page 2 on its month and bac
   await expect(box).toBeVisible();
   await expect(box.getByTestId('needs-essential-figure')).toHaveText(/^Rp\s?9\.000\.000 of Rp\s?8\.000\.000$/);
   await expect(box.getByTestId('needs-lifestyle-figure')).toHaveText(/^Rp\s?5\.000\.000 of Rp\s?6\.000\.000$/);
-  await expect(box.getByTestId('needs-debtsSavings-figure')).toHaveText(/^Rp\s?2\.000\.000 of Rp\s?6\.000\.000$/);
+  await expect(box.getByTestId('needs-debtsSavings-figure')).toHaveText(/^Rp\s?0 of Rp\s?6\.000\.000$/);
+  await expect(box.getByTestId('needs-not-spent')).toContainText('Not spent yet');
+  await expect(box.getByTestId('needs-not-spent-figure')).toHaveText(/^Rp\s?2\.000\.000$/);
   await expect(box.getByTestId('needs-apart')).toHaveText(/^Bali trip Rp\s?4\.000\.000 · kept out$/);
 
   // Left to spend, closed by default: a › and no Month so far.
@@ -78,7 +81,7 @@ test('by thumb: the Budget box opens Cashflow Income page 2 on its month and bac
   await expect(split).toBeInViewport();
   await expect(split.getByTestId('split-row-essential')).toContainText(money('9.000.000'));
   await expect(split.getByTestId('split-row-lifestyle')).toContainText(money('5.000.000'));
-  await expect(split.getByTestId('split-row-debtsSavings')).toContainText(money('2.000.000'));
+  await expect(split.getByTestId('split-row-notSpent')).toContainText(money('2.000.000'));
   await expect(split.getByTestId('split-row-apart')).toContainText('Bali trip');
   await expect(page.getByRole('button', { name: `${month}, choose a period` })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}-cashflow.png` });

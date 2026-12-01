@@ -5,13 +5,13 @@ import { type ReactNode, useState } from 'react';
 import type { BudgetRow } from '@expanses/db';
 import { useApp } from '../../app/context';
 import { useAccounts } from '../../lib/queries';
-import { cx, ErrorBox, Money } from '../../ui';
+import { ErrorBox, Money } from '../../ui';
 import { InsetGroup, InsetRow, LargeTitle, Panel, SCREEN, SegmentedControl } from '../../ui/native';
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
 import { Unconverted } from '../workspaces/Unconverted';
 import { NeedsBox } from '../essential-split/NeedsBox';
 import { bareFigure } from '../networth/debt-rows';
-import { UseBar, useCategoryMarks } from './budget-rows';
+import { overShareOf, UseBar, useCategoryMarks } from './budget-rows';
 import { toggleNoBudgetOpen, useBudgetFold, useNoBudgetOpen } from './budget-fold';
 import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups, sumsOf } from './budget-tree';
 import { daysLeft, findLine, spendingView } from './budget-view';
@@ -92,7 +92,8 @@ function FigureCard({
               {label}
               <span className="sr-only">, {more.label}</span>
             </span>
-            <span className={cx('tabular block truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em]', warn ? 'text-[var(--ph-warn-tone)]' : 'text-[var(--ph-ink)]')} data-testid="card-figure">
+            {/* Over is said in plain ink, never in a colour (owner, 1 Dec 2026, O1): "Over by …" and the bar's striped end. */}
+            <span className="tabular block truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="card-figure" data-over={warn || undefined}>
               {figure}
             </span>
           </span>
@@ -210,8 +211,8 @@ export function BudgetPage() {
             testId="left-to-spend"
             more={{ label: 'Month so far', content: <MonthSoFar sheet={sheet} currency={currency} /> }}
           >
-            {/* No category, so neutral grey, fine or over (S3c): over is said by the figure above it. */}
-            <UseBar share={sheet.capsTotalMinor > 0 ? view.spentMinor / sheet.capsTotalMinor : view.spentMinor > 0 ? 2 : 0} height={6} label="Spent of the budget" colour="var(--ph-ink-3)" />
+            {/* No category, so neutral grey, fine or over (S3c): past the budget the part over darker and striped (O1). */}
+            <UseBar share={overShareOf(view.spentMinor, sheet.capsTotalMinor)} height={6} label="Spent of the budget" colour="var(--ph-ink-3)" />
             <span className="flex items-baseline justify-between gap-3 text-footnote leading-[18px] text-[var(--ph-ink-3)]">
               <span data-testid="spent-of-budget">
                 Spent <Money minor={view.spentMinor} currency={currency} /> of <Money minor={sheet.capsTotalMinor} currency={currency} />
