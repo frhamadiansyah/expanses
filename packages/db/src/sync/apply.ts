@@ -318,9 +318,10 @@ async function columnValues(tx: Db, ctx: BookContext, entity: RowEntity, fields:
     // A budget amount's sinking fund (0140): all four columns from the one field, so they always come from one word.
     else if (entity.entity === 'budget_amount' && field === 'fund') {
       const fund = value as { accountId: string | null; startedMonth: string | null; openingMinor: number; marks: string | null } | null;
-      // Kept in this member's own account (Q2 option a): the account the row holds here stays, whatever else changed.
+      // Kept in this phone's own account (Q2 option a): the account the row holds here stays, whatever else changed;
+      // its own marker is never stored (no account here: none, and the owner picks it again).
       const [stored] = exists ? await tx.values<[string | null]>(sql`SELECT fund_account_id FROM budget_amounts WHERE ${where}`) : [];
-      const accountId = await fundAccountIn(tx, fund?.accountId ?? null, stored?.[0] ?? null, ctx.memberId);
+      const accountId = await fundAccountIn(tx, fund?.accountId ?? null, stored?.[0] ?? null);
       out.push(['fund_account_id', accountId], ['fund_started_month', fund?.startedMonth ?? null], ['fund_opening_minor', fund?.openingMinor ?? 0], ['fund_marks', fund?.marks ?? null]);
     }
   }

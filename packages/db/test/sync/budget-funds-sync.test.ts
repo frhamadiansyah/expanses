@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { BudgetError, createAccount, isPrivateFundAccount, listAccounts, listBudgets, listExpenseTemplates, phonesBehindBudgetFunds, runSharedBookRepairs, saveBudgetAmounts, saveExpenseTemplate } from '../../src/index';
+import { fundAccountIn } from '../../src/sync/private-fund';
 import { type Device, Household, skipsOf } from './household';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -58,31 +59,27 @@ describe('a budget with a sinking fund in a shared workspace', () => {
     expect(await rowOn(wife, club, '2027-01')).toMatchObject({ planMinor: 1_500_000, setAsideMinor: 0 });
   });
 
-  it('two phones changing the fund at once end with one phone\'s whole fund, never a mix', async () => {
+  it('two phones changing the fund at once end with one phone\'s whole fund, never a mix; her account stays hers', async () => {
     const { home, wife, husband, club, tagihan } = await household(BUILD);
     await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [amount({ accountId: tagihan })] }, '2026-11-27');
     await home.settle();
     const id = (await rowOn(wife, club, '2026-12'))!.amounts[0]!.id;
     const bca = await createAccount(wife.database, wife.ws, { name: 'BCA Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR' });
-    // Not yet in step: she moves it to another account; he ends it in February (which keeps December and January).
+    // Not yet in step: she moves it to another account; he changes its figure in February (which keeps December and
+    // January as they were). Only she can move or end it (FUND_ACCOUNT_PRIVATE); a figure is anyone's.
     await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [{ id, ...amount({ accountId: bca.id }) }] }, '2026-12-05');
-    await saveBudgetAmounts(husband.database, husband.ws, { categoryAccountId: club, amounts: [{ id, ...amount(null) }] }, '2027-02-10');
+    const marker = `private:${wife.memberId}`;
+    await saveBudgetAmounts(husband.database, husband.ws, { categoryAccountId: club, amounts: [{ id, ...amount({ accountId: marker }), amountMinor: 1_800_000 }] }, '2027-02-10');
     await home.settle();
     const columns = async (d: Device) =>
       d.database.db.values(sql`SELECT fund_account_id, fund_started_month, fund_opening_minor, fund_marks FROM budget_amounts WHERE id = ${id}`);
     const [hers, his] = [await columns(wife), await columns(husband)];
-    // The same on both but the account, which is hers: on his phone only whose it is.
+    // One word won for all four (her move, no months kept; or his figure, the months kept): the same on both but the
+    // account, which is hers — the one she moved it to, whichever word won — and on his phone only whose it is.
     expect(hers[0]!.slice(1)).toEqual(his[0]!.slice(1));
-    const [accountId, startedMonth, , marks] = hers[0] as [string | null, string | null, number, string | null];
-    // One word won for all four: her move (account and start, no months kept), or his end (no account, the months kept).
-    if (accountId === null) {
-      expect(his[0]![0]).toBeNull();
-      expect(startedMonth).toBeNull();
-      expect(marks).not.toBeNull();
-    } else {
-      expect([accountId, startedMonth, marks]).toEqual([bca.id, '2026-11', null]);
-      expect(his[0]![0]).toBe(`private:${wife.memberId}`);
-    }
+    expect(hers[0]![0]).toBe(bca.id);
+    expect(his[0]![0]).toBe(marker);
+    expect(hers[0]![1]).toBe('2026-11');
     expect(await skipsOf(wife.database)).toEqual([]);
     expect(await skipsOf(husband.database)).toEqual([]);
   });
@@ -140,7 +137,7 @@ describe('a budget with a sinking fund in a shared workspace', () => {
     expect(await skipsOf(wife.database)).toEqual([]);
   });
 
-  it("he cannot move her fund to an account of his: the save is refused and nothing changes", async () => {
+  it("he cannot move her fund to an account of his, nor end it: each save is refused and nothing changes", async () => {
     const { home, wife, husband, club, tagihan } = await household(BUILD);
     await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [amount({ accountId: tagihan })] }, '2026-11-27');
     await home.settle();
@@ -149,6 +146,8 @@ describe('a budget with a sinking fund in a shared workspace', () => {
     const refused = await saveBudgetAmounts(husband.database, husband.ws, { categoryAccountId: club, amounts: [{ id, ...amount({ accountId: his.id }) }] }, '2026-11-28').catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(BudgetError);
     expect(refused).toMatchObject({ code: 'FUND_ACCOUNT_PRIVATE' });
+    const ended = await saveBudgetAmounts(husband.database, husband.ws, { categoryAccountId: club, amounts: [{ id, ...amount(null) }] }, '2026-11-28').catch((e: unknown) => e);
+    expect(ended).toMatchObject({ code: 'FUND_ACCOUNT_PRIVATE' });
     expect((await rowOn(husband, club, '2026-12'))!.amounts[0]!.fund?.accountId).toBe(`private:${wife.memberId}`);
     await home.settle();
     expect((await rowOn(wife, club, '2026-12'))!.amounts[0]!.fund?.accountId).toBe(tagihan);
@@ -170,5 +169,49 @@ describe('a budget with a sinking fund in a shared workspace', () => {
     for (const d of [wife, husband]) expect(await rowOn(d, club, '2026-12')).toMatchObject({ planMinor: 750_000, setAsideMinor: 750_000 });
     // Once: the next sync sends nothing again.
     expect((await runSharedBookRepairs(wife.database, home.bookId)).privateFunds).toBeNull();
+  });
+
+  it("her own marker is never stored on her phone: it keeps her account, else reads as none, and she can pick one again", async () => {
+    const { wife, club, tagihan } = await household(BUILD);
+    const marker = `private:${wife.memberId}`;
+    const db = wife.database.db;
+    // As apply writes a received fund: her account kept; with none here (a restored older copy, a fresh device, her own
+    // earlier op replayed) no account rather than the marker; another member's marker, and anything else, as it came.
+    expect(await fundAccountIn(db, marker, tagihan)).toBe(tagihan);
+    expect(await fundAccountIn(db, marker, null)).toBeNull();
+    expect(await fundAccountIn(db, marker, marker)).toBeNull();
+    expect(await fundAccountIn(db, marker, 'gone-account')).toBeNull();
+    expect(await fundAccountIn(db, 'private:member-Husband', tagihan)).toBe('private:member-Husband');
+    expect(await fundAccountIn(db, tagihan, null)).toBe(tagihan);
+    // A marker of hers already on her phone (an older build's write) reads as no account: none, and offered again.
+    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [amount({ accountId: tagihan })] }, '2026-11-27');
+    await wife.database.execScript(`UPDATE budget_amounts SET fund_account_id = '${marker}' WHERE fund_account_id IS NOT NULL`);
+    const stored = (await rowOn(wife, club, '2026-12'))!.amounts[0]!;
+    expect(stored.fund).toBeNull();
+    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [{ id: stored.id, ...amount({ accountId: tagihan }) }] }, '2026-11-28');
+    expect((await rowOn(wife, club, '2026-12'))!.amounts[0]!.fund?.accountId).toBe(tagihan);
+  });
+
+  it("she ends her fund while he changes its figure: his later word brings the fund back on her phone with no account, never her marker", async () => {
+    const { home, wife, husband, club, tagihan } = await household(BUILD);
+    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [amount({ accountId: tagihan })] }, '2026-11-27');
+    await home.settle();
+    const id = (await rowOn(wife, club, '2026-12'))!.amounts[0]!.id;
+    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [{ id, ...amount(null) }] }, '2026-12-05');
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await saveBudgetAmounts(husband.database, husband.ws, { categoryAccountId: club, amounts: [{ id, ...amount({ accountId: `private:${wife.memberId}` }), amountMinor: 1_800_000 }] }, '2027-02-10');
+    await home.settle();
+    const [hers] = await wife.database.db.values<[string | null, string | null]>(sql`SELECT fund_account_id, fund_started_month FROM budget_amounts WHERE id = ${id}`);
+    const [his] = await husband.database.db.values<[string | null, string | null]>(sql`SELECT fund_account_id, fund_started_month FROM budget_amounts WHERE id = ${id}`);
+    // His figure carried the whole fund at a later clock: his phone keeps it; hers has its months but no account.
+    expect(his).toEqual([`private:${wife.memberId}`, '2026-11']);
+    expect(hers).toEqual([null, '2026-11']);
+    // Her sheet reads it as none, and she picks her account again: his phone sees it kept privately once more.
+    expect((await rowOn(wife, club, '2027-03'))!.amounts[0]!.fund).toBeNull();
+    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [{ id, ...amount({ accountId: tagihan }), amountMinor: 1_800_000 }] }, '2027-02-11');
+    await home.settle();
+    expect((await rowOn(wife, club, '2027-03'))!.amounts[0]!.fund?.accountId).toBe(tagihan);
+    expect((await rowOn(husband, club, '2027-03'))!.amounts[0]!.fund?.accountId).toBe(`private:${wife.memberId}`);
+    expect(await skipsOf(wife.database)).toEqual([]);
   });
 });

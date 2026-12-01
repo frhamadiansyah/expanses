@@ -11,6 +11,7 @@ import { compareHlc, decodeHlc, localTick, receiveHlc } from '../sync/hlc';
 import { stableId } from './stable-id';
 import { CLASH_RULES, type ClashRule, isUniqueFailure, uniqueKeysOf, type UniqueKey } from './clashes';
 import { SELF_TABLES } from './tables';
+import { keepOwnFundAccountTx } from '../sync/private-fund';
 
 export { installSelfCapture, removeSelfCapture } from './triggers';
 
@@ -478,6 +479,8 @@ async function applyOpNow(run: Run, op: SelfOp): Promise<void> {
   await throughAliases(run.tx, meta, values);
   for (const { column, parent } of MERGE_CHILDREN.get(op.t) ?? []) if (column in values) values[column] = await parentAlias(run.tx, parent, values[column]);
   const row = await readRow(run.tx, meta, key);
+  // A budget fund's own account is never replaced by its owner's marker, from whichever device it came (Q2 option a).
+  if (op.t === 'budget_amounts') await keepOwnFundAccountTx(run.tx, values, row);
   // A budget's amount whose budget was merged into another went with it (clashes.ts `drop`).
   if (!row && (await droppedWithParent(run.tx, op.t, values))) return;
   if (!row) {
