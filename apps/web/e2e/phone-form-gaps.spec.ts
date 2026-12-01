@@ -1,12 +1,16 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { notRecorded, openNewAsset } from './add-asset';
+import { fillFigure } from './add-transaction';
+import { fundByMoney } from './fund-trade';
+import { jeniusWithTwoGoals, openExpense, typeAmount } from './set-aside';
 import { openTradeForm, pickTradeCash } from './trades';
 
 /*
  * One gap between the blocks of a form (owner, 1 Dec 2026, G2): every gap in the Buy form is its own 10 px — Price a unit,
- * Add more details, the opened details, Fewer details. Invented names and figures. With GAPS_SHOTS set to a folder, the
- * Buy form (closed and open) is saved there.
+ * Add more details, the opened details, Fewer details — and the set-aside question sits 10 px from the rows above it
+ * and the dock below. Invented names and figures. With GAPS_SHOTS set to a folder, the Buy form (closed and open), Add
+ * expense with the question, the fund's Sell sheet and Split a receipt are saved there.
  */
 const SHOTS = process.env.GAPS_SHOTS;
 
@@ -66,4 +70,46 @@ test('Buy: Price a unit, Add more details, the details and Fewer details are 10 
     await page.screenshot({ path: `${SHOTS}/buy-form-after-open.png` });
     await page.screenshot({ path: `${SHOTS}/gaps-after-buy-form.png` });
   }
+});
+
+test('Add expense: the set-aside question sits 10 px from the rows above and the dock below', async ({ page }) => {
+  await jeniusWithTwoGoals(page);
+  const form = await openExpense(page, 'Jenius');
+  await typeAmount(page, form, '6800000');
+  const header = form.getByText(/1\.800\.000 more than is free/);
+  await expect(header).toBeVisible();
+  const question = form.locator('section', { has: header });
+  expect(await gap(form.locator('fieldset'), question)).toBe(10);
+  const dock = form.locator('div', { has: page.getByRole('button', { name: 'Save', exact: true }) }).last().locator('..');
+  expect(await gap(question, dock)).toBe(10);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/gaps-after-set-aside.png`, fullPage: true });
+});
+
+test('a fund’s Sell: the gain sits 10 px above Add more details, the details 10 px under it', async ({ page }) => {
+  await fundByMoney(page);
+  await page.getByRole('button', { name: 'Sell', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await fillFigure(sheet, 'Amount', '500000');
+  await pickTradeCash(page, sheet, 'Deposit method', 'BCA');
+  const result = sheet.locator('section', { has: page.getByTestId('fund-gain') });
+  await expect(result).toBeVisible();
+  const more = sheet.getByRole('button', { name: 'Add more details' });
+  expect(await gap(result, more)).toBe(10);
+  await more.click();
+  const fee = sheet.getByLabel(/^Fee( \([A-Z]{3}\))?$/);
+  await expect(fee).toBeVisible();
+  const details = sheet.locator('div.overflow-hidden', { has: fee }).last();
+  expect(await gap(result, details)).toBe(10);
+  expect(await gap(details, sheet.getByRole('button', { name: 'Fewer details' }))).toBe(10);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/gaps-after-fund-sheet.png` });
+});
+
+test('Split a receipt: the people and the photo group are one group’s gap apart', async ({ page }) => {
+  await page.goto('/account');
+  await page.getByRole('link', { name: /^Split a receipt/ }).click();
+  await expect(page.getByRole('heading', { name: 'Split a receipt' })).toBeVisible();
+  const people = page.locator('section', { has: page.getByTestId('split-start-people') });
+  const photo = page.locator('section', { has: page.getByTestId('split-start-photo') });
+  expect(await gap(people, photo)).toBe(18);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/gaps-after-receipt.png`, fullPage: true });
 });

@@ -113,6 +113,12 @@ export function GoldTradeSheet({
           <DateRow on={occurredOn} onChange={setOccurredOn} max={today} />
         </FormRows>
         {sold?.tooMany && <RowHint>{`More than the ${formatUnits(heldMicro)} g held`}</RowHint>}
+        {/* What the sale gained sits above Add more details, the form's 10 px from both (owner, 1 Dec 2026, G2). */}
+        {gain !== null && (
+          <InsetGroup className="!mb-0">
+            <ResultRow testId="gold-gain" label="Gain" value={signedMinor(gain, currency)} valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'} />
+          </InsetGroup>
+        )}
 
         <SheetTradeDetails
           past={{ on: side.past, set: side.setPast }}
@@ -125,12 +131,6 @@ export function GoldTradeSheet({
           {...(side.isCard && kind === 'buy' ? { points: { accounts: side.accounts } } : {})}
         />
       </div>
-
-      {gain !== null && (
-        <InsetGroup>
-          <ResultRow testId="gold-gain" label="Gain" value={signedMinor(gain, currency)} valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'} />
-        </InsetGroup>
-      )}
 
       {saving.setAside.node}
       <ErrorBox error={saving.error} />

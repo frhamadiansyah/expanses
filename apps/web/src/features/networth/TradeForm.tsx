@@ -156,7 +156,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   })();
   const editedTransactionId = editing?.transactionId ?? null;
   const saved = useSetAsideChoiceOf(editedTransactionId);
-  const setAside = useSetAside(door, { excludeTransactionId: editedTransactionId, initial: saved.data ?? null });
+  const setAside = useSetAside(door, { excludeTransactionId: editedTransactionId, initial: saved.data ?? null, flush: true });
 
   async function submit(event: FormEvent) {
     event.preventDefault();

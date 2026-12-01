@@ -137,6 +137,42 @@ export function FundTradeSheet({
           <TradeHoldingRow glyph={icon} name={holding.name} />
           <DateRow on={occurredOn} onChange={setOccurredOn} max={today} />
         </FormRows>
+        {/* What it comes to — units, the gain — sits above Add more details, the form's 10 px from both (owner, 1 Dec 2026, G2). */}
+        {worked && byMoney && gain !== null && (
+          <InsetGroup className="!mb-0">
+            <ResultRow
+              testId="fund-gain"
+              label="Gain"
+              info={MONEY_SELL_INFO}
+              value={signedMinor(gain, currency)}
+              valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'}
+            />
+          </InsetGroup>
+        )}
+        {worked && byMoney && sell?.tooMany && (
+          <InsetGroup className="!mb-0" footer="A sell can take up to what the fund is worth. If the fund app shows more, update its value first.">
+            <ResultRow testId="fund-worth" label="Worth" value={formatMinor(byMoney.valueMinor, currency)} />
+          </InsetGroup>
+        )}
+
+        {worked && !byMoney && (
+          <InsetGroup className="!mb-0" footer={sell?.tooMany ? `More than the ${fundUnitsText(heldMicro)} units held` : undefined}>
+            <ResultRow
+              testId="fund-units"
+              label={kind === 'buy' ? 'Units' : 'Units sold'}
+              info={kind === 'buy' ? BUY_INFO : SELL_INFO}
+              value={`≈ ${fundUnitsText(worked.unitsMicro)}`}
+            />
+            {gain !== null && (
+              <ResultRow
+                testId="fund-gain"
+                label="Gain"
+                value={signedMinor(gain, currency)}
+                valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'}
+              />
+            )}
+          </InsetGroup>
+        )}
 
         <SheetTradeDetails
           past={{ on: side.past, set: side.setPast }}
@@ -150,42 +186,6 @@ export function FundTradeSheet({
           {...(side.isCard && kind === 'buy' ? { points: { accounts: side.accounts } } : {})}
         />
       </div>
-
-      {worked && byMoney && gain !== null && (
-        <InsetGroup>
-          <ResultRow
-            testId="fund-gain"
-            label="Gain"
-            info={MONEY_SELL_INFO}
-            value={signedMinor(gain, currency)}
-            valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'}
-          />
-        </InsetGroup>
-      )}
-      {worked && byMoney && sell?.tooMany && (
-        <InsetGroup footer="A sell can take up to what the fund is worth. If the fund app shows more, update its value first.">
-          <ResultRow testId="fund-worth" label="Worth" value={formatMinor(byMoney.valueMinor, currency)} />
-        </InsetGroup>
-      )}
-
-      {worked && !byMoney && (
-        <InsetGroup footer={sell?.tooMany ? `More than the ${fundUnitsText(heldMicro)} units held` : undefined}>
-          <ResultRow
-            testId="fund-units"
-            label={kind === 'buy' ? 'Units' : 'Units sold'}
-            info={kind === 'buy' ? BUY_INFO : SELL_INFO}
-            value={`≈ ${fundUnitsText(worked.unitsMicro)}`}
-          />
-          {gain !== null && (
-            <ResultRow
-              testId="fund-gain"
-              label="Gain"
-              value={signedMinor(gain, currency)}
-              valueClass={gain > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink)]'}
-            />
-          )}
-        </InsetGroup>
-      )}
 
       {saving.setAside.node}
       <ErrorBox error={saving.error} />

@@ -189,7 +189,8 @@ function MoneyOutSheet({
 
   return (
     <Sheet grouped title={MONEY_OUT_TITLE[mode]} onClose={onClose} confirm={{ label: MONEY_OUT_TITLE[mode], disabled: busy, run: () => void post() }}>
-      <div className="flex flex-col gap-4">
+      {/* A sheet's groups sit one group's gap apart, each bringing its own 18: no container gap on top. */}
+      <div>
         <InsetGroup>{where}</InsetGroup>
         <InsetGroup header="What the bank pays" footer={MONEY_OUT_FOOTER[mode]}>
           {pays}

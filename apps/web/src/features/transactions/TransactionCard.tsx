@@ -657,7 +657,7 @@ function CardBody({
   // Money that left before its account was added draws on no goal: the question is not asked (the ledger agrees).
   const fromKept = keptSides.includes(draft.moneyId);
   const saved = useSetAsideChoiceOf(initial?.id ?? null);
-  const setAside = useSetAside(finish?.rowOnly || fromKept || sh ? null : door, { excludeTransactionId: initial?.id ?? null, initial: saved.data ?? null, toName: toAccount?.name });
+  const setAside = useSetAside(finish?.rowOnly || fromKept || sh ? null : door, { excludeTransactionId: initial?.id ?? null, initial: saved.data ?? null, toName: toAccount?.name, flush: true });
 
   /*
    * One list per question, because the label asks three different things. A purchase is paid with money you can spend
