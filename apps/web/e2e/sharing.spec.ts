@@ -1196,6 +1196,8 @@ test('the partner’s joint account and joint card are cards in Wallet, counted 
   await expect(paidWith.getByRole('button', { name: 'Harbor Everyday', exact: true })).toBeVisible();
   await expect(group('Bank accounts').getByRole('button')).toHaveCount(1);
   if (pictures) await paidWith.screenshot({ path: join(pictures, 'ppw-built-search-4821.png') });
+  // Back to Wallet, where the rest of the journey reads Andi's cards.
+  await andi.goto('/wallet');
 
   // The grid prints whose each is after its type, in the card's own type line, and the Balance counts both.
   await pickView(andi, 'Grid');
