@@ -11,6 +11,7 @@ import {
   renameAccount,
   replaceTransaction,
   saveBudget,
+  saveBudgetAmounts,
   setBudgetOverride,
   voidTransaction,
 } from '../../src/index';
@@ -69,6 +70,17 @@ describe('capture: what one device does reaches the other as it is', () => {
     expect(op).toMatchObject({ t: 'accounts', k: [bankId], c: { name: 'Test Bank Gold' } });
     expect(Object.keys(op.c!)).toEqual(['name']);
     expect(op.i).toBeUndefined();
+  });
+
+  it("sends a budget's sinking fund with its own account, which a partner's phone never gets (Q2 option a)", async () => {
+    const { phone, mac, bankId } = await withBank();
+    const groceries = await categoryId(phone, 'Groceries');
+    await saveBudgetAmounts(phone.database, phone.ws, { categoryAccountId: groceries, amounts: [{ amountMinor: 1_200_000, frequency: 'months', every: 6, startsIn: '2027-01', fund: { accountId: bankId } }] }, '2026-11-27');
+
+    await exchange(phone, mac);
+
+    expect(await one(mac, sql`SELECT fund_account_id, fund_started_month FROM budget_amounts WHERE fund_account_id IS NOT NULL`)).toEqual([bankId, '2026-11']);
+    expect(await sameRows(phone, mac)).toEqual([]);
   });
 
   it('sends a row taken away as a removal', async () => {
