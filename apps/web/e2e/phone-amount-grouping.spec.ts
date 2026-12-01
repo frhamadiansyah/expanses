@@ -144,7 +144,7 @@ test('an exchange rate groups as it is typed, decimals and all, and the account 
   await page.getByLabel('Name', { exact: true }).pressSequentially('Valas Teduh');
   await page.getByLabel('Multi-currency', { exact: true }).check();
   await setCurrency(currencyRow(page, 'Pocket 1'), 'USD');
-  await page.getByLabel('Opening USD', { exact: true }).pressSequentially('2400.00');
+  await page.getByLabel('Opening USD', { exact: true }).pressSequentially('2400,00');
   await expect(page.getByLabel('Opening USD', { exact: true })).toHaveValue('2.400,00');
   const rate = page.getByLabel(/^Rate: \w+ per 1 USD$/);
   await typeGrouped(rate, '16250,5', '16.250,5');
@@ -153,7 +153,7 @@ test('an exchange rate groups as it is typed, decimals and all, and the account 
   await rate.fill('');
   await typeGrouped(rate, '16250.5', '16.250,5');
   await setCurrency(currencyRow(page, 'Pocket 2'), 'SGD');
-  await page.getByLabel('Opening SGD', { exact: true }).pressSequentially('1150.00');
+  await page.getByLabel('Opening SGD', { exact: true }).pressSequentially('1150,00');
   await page.getByRole('button', { name: 'Add account' }).click();
   await expect(page).toHaveURL(/\/wallet$/);
   await page.goto('/net-worth/assets');

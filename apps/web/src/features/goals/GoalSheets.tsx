@@ -128,7 +128,7 @@ export function UseSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; earma
       confirm={{ label: 'Save', disabled: saving.busy || !(typed !== null && typed > 0) || !categoryId || !from, run: () => void save() }}
     >
       <InsetGroup>
-        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} inputMode="decimal" placeholder="Amount" />
         <TextRow label="What for" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" />
         <SelectRow label="From" value={fromId} onChange={(e) => setFromId(e.target.value)}>
           {payable.map((account) => (
@@ -220,7 +220,7 @@ function MonthlySheetBody({ plan, saved, onClose }: { plan: GoalPlanRow; saved: 
   return (
     <Sheet grouped title="Monthly" onClose={onClose} dirty={dirty} confirm={{ label: 'Save', disabled: saving.busy || !valid, run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="Each month" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" id="monthly-amount" />
+        <TextRow label="Each month" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} inputMode="decimal" placeholder="Amount" id="monthly-amount" />
         <PickerRow label="Kept in" value={keptName ?? 'None'} onOpen={() => setPicking(true)} testId="monthly-kept-in" />
         <SelectRow label="On the" id="monthly-day" value={day} onChange={(e) => setDay(Number(e.target.value))}>
           {DUE_DAYS.map((option) => (
@@ -260,7 +260,7 @@ export function TakeBackSheet({ plan, earmarks, onClose }: { plan: GoalPlanRow; 
   return (
     <Sheet grouped title={`Take back from ${plan.goal.name}`} onClose={onClose} dirty={dirty} confirm={{ label: 'Save', disabled: saving.busy || !(takenMinor > 0), run: () => void save() }}>
       <InsetGroup>
-        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+        <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} inputMode="decimal" placeholder="Amount" />
         {setAsides.length > 1 && (
           <SelectRow label="From" value={fromId} onChange={(e) => setFromId(e.target.value)}>
             {setAsides.map((row) => (
@@ -368,7 +368,7 @@ export function MoveSheet({ plan, others, earmarks, onClose }: { plan: GoalPlanR
           </SelectRow>
         )}
         {source?.kind === 'set-aside' && (
-          <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency))} inputMode="decimal" placeholder="Amount" />
+          <TextRow label="Amount" value={amount} onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} inputMode="decimal" placeholder="Amount" />
         )}
         <SelectRow label="To goal" value={toId} onChange={(e) => setToId(e.target.value)}>
           {others.map((row) => (

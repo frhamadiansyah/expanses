@@ -91,7 +91,7 @@ test('by hand: a move is kept, and the plan’s Pay first row says By hand', asy
 test('a loan with no terms makes the debt-free month unknown, named, and has no Pay', async ({ page }) => {
   await page.clock.setSystemTime(at('2026-11-11'));
   await bank(page);
-  await openAccount(page, { subtype: 'loan', name: 'Dollar car loan', currency: 'USD', balance: '1000.00', rate: '16250' });
+  await openAccount(page, { subtype: 'loan', name: 'Dollar car loan', currency: 'USD', balance: '1000,00', rate: '16250' });
   await page.goto('/net-worth/plan');
   await expect(page.getByTestId('plan-debt-free')).toHaveText('Unknown');
   await expect(page.getByTestId('plan-debt-free-why')).toHaveText('No terms on Dollar car loan yet');

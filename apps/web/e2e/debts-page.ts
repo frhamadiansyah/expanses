@@ -37,7 +37,7 @@ export async function oneOfEach(page: Page) {
   await page.getByRole('button', { name: 'Add debt' }).click();
   await expect(page).toHaveURL(/\/net-worth\/loans$/);
 
-  await openAccount(page, { subtype: 'loan', name: 'Dollar car loan', currency: 'USD', balance: '1000.00', rate: '16250' });
+  await openAccount(page, { subtype: 'loan', name: 'Dollar car loan', currency: 'USD', balance: '1000,00', rate: '16250' });
 
   await openCard(page, { name: 'BCA Visa' });
   await page.goto('/wallet');

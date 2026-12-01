@@ -74,7 +74,7 @@ test('the card opens face up again each time: nothing is remembered', async ({ p
 
 test('an account with pockets keeps its balance line on the back: all pockets, and how many currencies', async ({ page }) => {
   await mockRates(page, { USD: 16_250 });
-  await openWithPockets(page, { name: 'Valas Plus', bank: 'Bank One', shown: 'Bank One Valas Plus', pockets: [{ currency: 'USD', balance: '300.00', rate: '16250' }, { currency: 'IDR', balance: '5000000' }] });
+  await openWithPockets(page, { name: 'Valas Plus', bank: 'Bank One', shown: 'Bank One Valas Plus', pockets: [{ currency: 'USD', balance: '300,00', rate: '16250' }, { currency: 'IDR', balance: '5000000' }] });
   await openWalletAccount(page, 'Bank One Valas Plus');
   await expect(page.getByText('Balance, all pockets')).toBeHidden();
   await showBalance(page);

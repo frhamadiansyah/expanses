@@ -111,7 +111,7 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
             'aria-label': `Leaves ${view.leaves.currency}`,
             value: figureFace(view.leaves.value, view.leaves.currency),
             placeholder: figurePlaceholder(view.leaves.currency),
-            onChange: (e) => set({ amount: figureFromTyped(e.target.value, view.leaves.currency) }),
+            onChange: (e) => set({ amount: figureFromTyped(e.target.value, view.leaves.currency, figureFace(view.leaves.value, view.leaves.currency)) }),
             onBlur: () => settle('amount', view.leaves.value, view.leaves.currency),
           }}
         />
@@ -139,7 +139,7 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
                   'aria-label': `Arrives ${view.arrives.currency}`,
                   value: figureFace(view.arrives.value, view.arrives.currency),
                   placeholder: figurePlaceholder(view.arrives.currency),
-                  onChange: (e) => set({ toAmount: figureFromTyped(e.target.value, view.arrives!.currency) }),
+                  onChange: (e) => set({ toAmount: figureFromTyped(e.target.value, view.arrives!.currency, figureFace(view.arrives!.value, view.arrives!.currency)) }),
                   onBlur: () => settle('toAmount', view.arrives!.value, view.arrives!.currency),
                 }
               : null

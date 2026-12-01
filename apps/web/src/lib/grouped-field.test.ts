@@ -39,9 +39,19 @@ describe('a plain figure behind a grouped field', () => {
     const idr = typeInto('5000000', (typed, face) => typedAmount(typed, face, 'IDR'));
     expect(idr).toEqual({ plain: '5000000', face: '5.000.000' });
     expect(parseMajor(idr.plain, 'IDR')).toBe(5_000_000);
-    const usd = typeInto('1234.56', (typed, face) => typedAmount(typed, face, 'USD'));
+    const usd = typeInto('1234,56', (typed, face) => typedAmount(typed, face, 'USD'));
     expect(usd).toEqual({ plain: '1234.56', face: '1.234,56' });
     expect(parseMajor(usd.plain, 'USD')).toBe(123_456);
+    // A dot typed by hand is the field's own thousands mark, never a decimal point: US$1.500 is fifteen hundred.
+    const thousand = typeInto('1.500', (typed, face) => typedAmount(typed, face, 'USD'));
+    expect(thousand).toEqual({ plain: '1500', face: '1.500' });
+    // A rupiah's "250,00" is 250 and never 25.000; "250,75" is refused by the reader, never 25.075.
+    const rupiah = typeInto('250,00', (typed, face) => typedAmount(typed, face, 'IDR'));
+    expect(rupiah).toEqual({ plain: '250.00', face: '250,00' });
+    expect(parseMajor(rupiah.plain, 'IDR')).toBe(250);
+    expect(() => parseMajor(typeInto('250,75', (typed, face) => typedAmount(typed, face, 'IDR')).plain, 'IDR')).toThrow();
+    // A paste is read whole: "1,500.00" into a rupiah field is 1.500.
+    expect(typedAmount('1,500.00', '', 'IDR')).toBe('1500');
     // A three-decimal currency: plain, the dinar's 1234 is never read as 1,234.
     const kwd = typeInto('1234', (typed, face) => typedAmount(typed, face, 'KWD'));
     expect(kwd).toEqual({ plain: '1234', face: '1.234' });

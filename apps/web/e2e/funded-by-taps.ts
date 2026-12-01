@@ -15,7 +15,7 @@ export async function fundedByOneTap(page: Page) {
   await openWithPockets(page, {
     name: 'Kas Valas',
     pockets: [
-      { currency: 'USD', balance: '900.00', rate: '15900' },
+      { currency: 'USD', balance: '900,00', rate: '15900' },
       { currency: 'IDR', balance: '6000000' },
     ],
   });
@@ -33,7 +33,7 @@ export async function fundedByOneTap(page: Page) {
   await page.getByRole('button', { name: 'Save goal' }).last().click();
   await expect(goalRow(page, 'Hajj 2031')).toBeVisible();
   await setAside(page, 'Hajj 2031', 'Tabungan Harian', '3000000');
-  await setAside(page, 'Hajj 2031', 'Kas Valas · USD', '500.00');
+  await setAside(page, 'Hajj 2031', 'Kas Valas · USD', '500,00');
   await setAside(page, 'Hajj 2031', 'Kas Valas · IDR', '4000000');
 
   let hajj = await goalCard(page, 'Hajj 2031');

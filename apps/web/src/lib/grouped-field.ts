@@ -51,8 +51,12 @@ export function typedAmount(typed: string, face: string, currency: string, optio
 /** What typing into a count of points that shows `face` leaves in its plain figure: whole, digits only. */
 export const typedCount = (typed: string, face: string): string => plainFigure(groupTypedNumber(typed, face, 0));
 
-/** A count of points as its field shows it: "5000" is "5.000". */
-export const countFace = (plain: string): string => groupTypedNumber(plain, undefined, 0);
+/**
+ * A count of points as its field shows it: "5000" is "5.000", and a comma typed stays ("50." is "50,"), so the next
+ * digit is not taken for one more of the whole. A count given grouped ("12.345", as `formatPoints` writes it) is read
+ * whole.
+ */
+export const countFace = (plain: string): string => (/^\d*\.?$/.test(plain) ? plainFace(plain) : groupTypedNumber(plain, undefined, 0));
 
 /**
  * Puts the caret back among the same digits after a figure is regrouped, so a digit typed or deleted in the middle

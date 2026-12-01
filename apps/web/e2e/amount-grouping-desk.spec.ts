@@ -74,3 +74,48 @@ test('the table quick row groups its amount as it is typed, and records the same
   await expect(row).toHaveCount(1);
   await expect(row.getByLabel('Row amount (IDR)')).toHaveValue('5.000.000');
 });
+
+test('Add expense in rupiah: "250,00" is 250 — its noughts never join the whole — and settles to 250 when left', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Sejuk', balance: '90000000' });
+  await page.goto('/transactions');
+  await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
+  const form = addForm(page);
+  const amount = form.getByLabel('Amount', { exact: true });
+  await amount.click();
+  await amount.pressSequentially('250,00', { delay: 20 });
+  await expect(amount).toHaveValue('250,00');
+  await form.getByRole('button', { name: /^Payment method/ }).click();
+  await choosePayment(page, 'Bank Sejuk');
+  await expect(amount).toHaveValue('250');
+  await form.getByRole('button', { name: /^Category/ }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
+  await form.getByLabel('Remarks').fill('Permen');
+  await saveButton(form).click();
+  await expect(form).toHaveCount(0);
+  const row = page.getByTestId('transaction-row').filter({ hasText: 'Permen' });
+  await expect(row).toContainText(/Rp\s?250(?![.\d])/);
+  await expect(row).not.toContainText('25.000');
+});
+
+test('Add expense in dollars: a dot typed by hand is the field’s thousands dot, so "1.500" is fifteen hundred dollars', async ({ page }) => {
+  await page.route('https://api.frankfurter.dev/**', (route) => void route.abort());
+  await openAccount(page, { subtype: 'bank', name: 'Dollar Sejuk', currency: 'USD', balance: '5000', rate: '16250' });
+  await page.goto('/transactions');
+  await page.getByRole('button', { name: /^Add (a )?transaction$/ }).first().click();
+  const form = addForm(page);
+  await form.getByRole('button', { name: /^Payment method/ }).click();
+  await choosePayment(page, 'Dollar Sejuk');
+  const amount = form.getByLabel('Amount', { exact: true });
+  await amount.click();
+  await amount.pressSequentially('1.500', { delay: 20 });
+  await expect(amount).toHaveValue('1.500');
+  await form.getByLabel('Remarks').click();
+  // Left: still fifteen hundred, written with the dollar's cents.
+  await expect(amount).toHaveValue('1.500,00');
+  await form.getByRole('button', { name: /^Category/ }).click();
+  await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Groceries', exact: true }).click();
+  await form.getByLabel('Remarks').fill('Sepeda');
+  await saveButton(form).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId('transaction-row').filter({ hasText: 'Sepeda' })).toContainText('1.500,00');
+});

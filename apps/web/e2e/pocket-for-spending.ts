@@ -19,7 +19,7 @@ const CASH = {
   kind: 'Cash banknotes and coins',
   pockets: [
     { currency: 'IDR', balance: '2000000' },
-    { currency: 'TRY', balance: '1000.00', rate: '480' },
+    { currency: 'TRY', balance: '1000,00', rate: '480' },
   ],
 };
 

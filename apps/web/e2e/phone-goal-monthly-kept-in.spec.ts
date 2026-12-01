@@ -100,7 +100,7 @@ test('phone: Monthly kept in a USD account — reserved by itself, red until the
   await openAmount(convert);
   await fillAmount(page, convert, '2300000');
   await chooseTo(convert, 'Bank Kirana USD (USD)');
-  await typeSecondFigure(page, convert, /^Received amount/, '143.75');
+  await typeSecondFigure(page, convert, /^Received amount/, '143,75');
   await convert.getByLabel('Remarks').fill('To dollars');
   await saveButton(convert).click();
   await expect(convert).toHaveCount(0);

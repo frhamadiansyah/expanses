@@ -16,13 +16,13 @@ test('moving between pockets asks only when it takes promised money, and the pro
   await openWithPockets(page, {
     name: 'Valas Plus',
     pockets: [
-      { currency: 'USD', balance: '2400.00', rate: '16250' },
-      { currency: 'SGD', balance: '1150.00' },
+      { currency: 'USD', balance: '2400,00', rate: '16250' },
+      { currency: 'SGD', balance: '1150,00' },
     ],
   });
   await addGoal(page, 'Umrah 2027', '40000000');
   // US$2.000,00 of the US$2.400,00 promised: US$400,00 free.
-  await setAside(page, 'Umrah 2027', 'Valas Plus · USD (USD)', '2000.00');
+  await setAside(page, 'Umrah 2027', 'Valas Plus · USD (USD)', '2000,00');
 
   await page.goto('/wallet');
   await walletCard(page, 'Valas Plus').click();

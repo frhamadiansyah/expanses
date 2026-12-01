@@ -9,8 +9,8 @@ test('by thumb: open the account, a pocket, and move between pockets one key at 
   await openWithPockets(page, {
     name: 'Valas Plus',
     pockets: [
-      { currency: 'USD', balance: '2400.00', rate: '16250' },
-      { currency: 'SGD', balance: '1150.00' },
+      { currency: 'USD', balance: '2400,00', rate: '16250' },
+      { currency: 'SGD', balance: '1150,00' },
     ],
   });
   await walletCard(page, 'Valas Plus').tap();
@@ -32,7 +32,7 @@ test('by thumb: Move is one box — From/To above the currencies, each balance a
   await openWithPockets(page, {
     name: 'Valas Plus',
     pockets: [
-      { currency: 'GBP', balance: '1500.00', rate: '21000' },
+      { currency: 'GBP', balance: '1500,00', rate: '21000' },
       { currency: 'IDR', balance: '5000000' },
     ],
   });
@@ -87,7 +87,7 @@ test('by thumb: Move is one box — From/To above the currencies, each balance a
 test('the account page reads in the dark', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await mockRates(page, { SGD: 12_680 });
-  await openWithPockets(page, { name: 'Night Valas', pockets: [{ currency: 'USD', balance: '10.00', rate: '16250' }, { currency: 'SGD', balance: '10.00' }] });
+  await openWithPockets(page, { name: 'Night Valas', pockets: [{ currency: 'USD', balance: '10,00', rate: '16250' }, { currency: 'SGD', balance: '10,00' }] });
   await walletCard(page, 'Night Valas').tap();
   const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(ground).not.toBe('rgb(255, 255, 255)');
@@ -95,7 +95,7 @@ test('the account page reads in the dark', async ({ page }) => {
 
 test('by thumb: add a pocket, then see the account once on Assets at its ≈ total', async ({ page }) => {
   await mockRates(page, { SGD: 12_680 });
-  await openWithPockets(page, { name: 'Thumb Valas', pockets: [{ currency: 'USD', balance: '2400.00', rate: '16250' }, { currency: 'SGD', balance: '1150.00' }] });
+  await openWithPockets(page, { name: 'Thumb Valas', pockets: [{ currency: 'USD', balance: '2400,00', rate: '16250' }, { currency: 'SGD', balance: '1150,00' }] });
   // Two rows and nothing under them, on a phone too.
   await expect(page.getByText(/across 1 account/)).toHaveCount(0);
   await walletCard(page, 'Thumb Valas').tap();
@@ -131,8 +131,8 @@ test('by thumb: the Move page swaps the pockets and picks one from the sheet', a
   await openWithPockets(page, {
     name: 'Valas Plus',
     pockets: [
-      { currency: 'USD', balance: '2400.00', rate: '16250' },
-      { currency: 'SGD', balance: '1150.00' },
+      { currency: 'USD', balance: '2400,00', rate: '16250' },
+      { currency: 'SGD', balance: '1150,00' },
       { currency: 'IDR', balance: '5400000' },
     ],
   });

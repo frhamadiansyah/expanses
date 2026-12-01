@@ -29,6 +29,7 @@ import {
   planNewCard,
   planNewDebt,
   readCalculatorPrefill,
+  refacedAmount,
   splitCardName,
   stageSpanText,
 } from './debt-form';
@@ -186,8 +187,9 @@ function DebtItemForm({ item, prefill }: { item: string; prefill: CalculatorPref
       >
         {/* A person's debt is filed under their name, so there is nothing else to call it. */}
         {!owedToAPerson && <TextRow label="Name" value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Loan name" />}
-        <TextRow label="Owed now" value={draft.owed} onChange={(e) => set({ owed: groupTypedAmount(e.target.value, currency, draft.owed) })} inputMode="decimal" placeholder="Amount" required />
+        {/* The currency first, so the figure is typed in it (owner review, 1 Dec 2026). */}
         <PickerRow label="Currency" value={currency} onOpen={() => setPickingCurrency(true)} />
+        <TextRow label="Owed now" value={draft.owed} onChange={(e) => set({ owed: groupTypedAmount(e.target.value, currency, draft.owed) })} inputMode="decimal" placeholder="Amount" required />
         {opensLoan && foreign && (
           <TextRow
             label={`Rate: ${ws.baseCurrency} per 1 ${currency}`}
@@ -246,7 +248,18 @@ function DebtItemForm({ item, prefill }: { item: string; prefill: CalculatorPref
         {/* `requestSubmit` rather than calling `submit` straight: the browser still checks `required` first. */}
         <InsetRow title="Add debt" action onClick={() => !busy && form.current?.requestSubmit()} className={busy ? 'opacity-40' : undefined} />
       </InsetGroup>
-      {pickingCurrency && <CurrencySheet value={currency} baseCurrency={ws.baseCurrency} onPick={setCurrency} onClose={() => setPickingCurrency(false)} />}
+      {pickingCurrency && (
+        <CurrencySheet
+          value={currency}
+          baseCurrency={ws.baseCurrency}
+          onPick={(code) => {
+            // What is typed keeps its figure in the new currency: 250,75 typed before USD is picked is US$250,75.
+            set({ owed: refacedAmount(draft.owed, code) });
+            setCurrency(code);
+          }}
+          onClose={() => setPickingCurrency(false)}
+        />
+      )}
     </form>
   );
 }
@@ -472,7 +485,10 @@ export function NewCardForm({
               currencyLabel="Currency"
               amountLabel="Current balance"
               currency={currency}
-              onCurrency={setCurrency}
+              onCurrency={(code) => {
+                setOwed((was) => refacedAmount(was, code));
+                setCurrency(code);
+              }}
               balance={owed}
               onBalance={setOwed}
               base={ws.baseCurrency}

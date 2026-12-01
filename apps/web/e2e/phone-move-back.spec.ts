@@ -4,7 +4,7 @@ import { mockRates, openWithPockets } from './pockets';
 
 test('by thumb: Move, back to the account, then ✕ lands on Wallet, not on Move again', async ({ page }) => {
   await mockRates(page, { SGD: 12_680 });
-  await openWithPockets(page, { name: 'Valas Plus', pockets: [{ currency: 'USD', balance: '2400.00', rate: '16250' }, { currency: 'SGD', balance: '1150.00' }] });
+  await openWithPockets(page, { name: 'Valas Plus', pockets: [{ currency: 'USD', balance: '2400,00', rate: '16250' }, { currency: 'SGD', balance: '1150,00' }] });
   await walletCard(page, 'Valas Plus').tap();
   await page.getByRole('link', { name: 'Move', exact: true }).tap();
   await expect(page).toHaveURL(/\/accounts\/[^/]+\/move$/);
