@@ -1,4 +1,5 @@
 import { formatMinor } from '@expanses/core';
+import { capFor, ringWidth, useChartShape } from '../../ui/chart-shape';
 import { leftFigure } from '../budget/budget-tree';
 import { daysLeft } from '../budget/budget-view';
 import type { BudgetProgress } from './budget-progress';
@@ -71,7 +72,11 @@ export function BudgetGauge({
   const centre = size / 2;
   const middle = 152;
   const radius = 112;
-  const width = 12;
+  // The device's chart shape (Settings › Categories › Colours): a round-ended arc with a round knob in Pills; a thinner,
+  // square-ended one in Thin, where the knob is a short tick across the arc.
+  const shape = useChartShape();
+  const width = ringWidth(shape, 12);
+  const cap = capFor(shape);
   // Nine o'clock, over the top, round to three: the arc opens downwards, where the figures sit.
   const from = -Math.PI / 2;
   const span = Math.PI;
@@ -80,7 +85,10 @@ export function BudgetGauge({
   // Red is for the month as a whole being over, not for one category: a single overspend is said in its own row.
   // In the chosen palette's good and bad (owner, 28 Nov 2026): the arc, its knob and the big figure; nothing else.
   const tone = left < 0 ? 'var(--mean-bad)' : 'var(--mean-good)';
-  const [knobX, knobY] = point(centre, middle, radius, from + used * span);
+  const at = from + used * span;
+  const [knobX, knobY] = point(centre, middle, radius, at);
+  const [tickInX, tickInY] = point(centre, middle, radius - width / 2 - 4, at);
+  const [tickOutX, tickOutY] = point(centre, middle, radius + width / 2 + 4, at);
 
   return (
     <div>
@@ -90,9 +98,21 @@ export function BudgetGauge({
         role="img"
         aria-label={left < 0 ? `${words.over} ${formatMinor(-left, currency)}` : `${formatMinor(left, currency)} ${words.left.toLowerCase()}`}
       >
-        <path d={arc(centre, middle, radius, from, from + span)} stroke="#e8ecf1" strokeWidth={width} strokeLinecap="round" fill="none" />
-        <path d={arc(centre, middle, radius, from, from + Math.max(0.02, used * span))} stroke={tone} strokeWidth={width} strokeLinecap="round" fill="none" />
-        <circle cx={knobX} cy={knobY} r={7.5} fill="#ffffff" stroke={tone} strokeWidth={4} />
+        <path d={arc(centre, middle, radius, from, from + span)} stroke="#e8ecf1" strokeWidth={width} strokeLinecap={cap} fill="none" />
+        <path
+          d={arc(centre, middle, radius, from, from + Math.max(0.02, used * span))}
+          stroke={tone}
+          strokeWidth={width}
+          strokeLinecap={cap}
+          fill="none"
+          data-testid="gauge-arc"
+          data-shape={shape}
+        />
+        {shape === 'thin' ? (
+          <line x1={tickInX} y1={tickInY} x2={tickOutX} y2={tickOutY} stroke="var(--ph-ink)" strokeWidth={3} strokeLinecap="butt" data-testid="gauge-tick" />
+        ) : (
+          <circle cx={knobX} cy={knobY} r={7.5} fill="#ffffff" stroke={tone} strokeWidth={4} data-testid="gauge-knob" />
+        )}
         {/* Over reads as the Budget page reads it (owner, 28 Nov 2026, 6.2c): what is left, a "−" once past; the arc says the rest. */}
         <text x={centre} y={middle - 44} textAnchor="middle" className="fill-slate-500 text-[11.5px]">
           {words.left}

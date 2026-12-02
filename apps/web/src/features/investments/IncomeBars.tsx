@@ -1,4 +1,5 @@
 import type { DividendMonth } from '@expanses/core';
+import { barThickness, cornerFor, useChartShape } from '../../ui/chart-shape';
 
 /** The drawing's box: the Cashflow trend's width, at well under half its height — twelve bars with nothing on them need no more. */
 const WIDTH = 400;
@@ -24,9 +25,11 @@ const initialOf = (month: number) => new Intl.DateTimeFormat('en', { month: 'nar
 export function IncomeBars({ months, onOpen }: { months: readonly DividendMonth[]; onOpen: () => void }) {
   const base = HEIGHT - TICK_ROOM;
   const step = WIDTH / 12;
-  const gap = step * 0.28;
-  const width = step - gap;
-  const rx = Math.min(4, width / 3);
+  // The device's chart shape: Thin bars are narrower with square tops, centred where the Pills bar stood.
+  const shape = useChartShape();
+  const width = barThickness(shape, step - step * 0.28);
+  const gap = step - width;
+  const rx = cornerFor(shape, Math.min(4, width / 3));
   const peak = Math.max(0, ...months.map((m) => m.paidMinor + m.toComeMinor));
   const height = (minor: number) => (peak > 0 ? Math.max(minor > 0 ? 2 : 0, (minor / peak) * (base - TOP)) : 0);
 

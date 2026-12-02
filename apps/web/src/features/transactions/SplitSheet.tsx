@@ -18,6 +18,7 @@ import { useBooks, useCategoryBooks } from '../workspaces/queries';
 import { excludedWhole, type FormDraft, isNotCountedRow, NOT_COUNTED, splitBasis, splitCentsRefusal, type SplitRow, splitTotalMinor, typedCurrency, withPartExcluded, withSplitCategory } from './tx-form';
 import { useBillChoices, useBillTemplates } from '../bills/queries';
 import { billChoicesForPart, billLabel, partBillLabel, withPartBill } from './split-bills';
+import { barRadius, barThickness, pieceGap, useChartShape } from '../../ui/chart-shape';
 
 /**
  * "None", or "2" — what the Split categories row says without being opened: how many parts there are. The total is
@@ -186,6 +187,7 @@ export function SplitSheet({
   currency: string;
   onClose: () => void;
 }) {
+  const shape = useChartShape();
   const { ws } = useApp();
   const splits = draft.splits;
   const setSplits = (next: SplitRow[]) => onChange({ ...draft, splits: next });
@@ -280,7 +282,13 @@ export function SplitSheet({
             {formatMinor(foreign.total, foreign.currency)}
           </p>
         )}
-        <div aria-hidden data-testid="split-bar" className="mt-[10px] flex h-[8px] gap-[2px] overflow-hidden rounded-full bg-[var(--ph-fill)]">
+        <div
+          aria-hidden
+          data-testid="split-bar"
+          data-shape={shape}
+          className="mt-[10px] flex overflow-hidden bg-[var(--ph-fill)]"
+          style={{ height: barThickness(shape, 8), gap: pieceGap(shape, 2), borderRadius: barRadius(shape, 99) }}
+        >
           {splits.map((row, i) => (
             <i key={i} style={{ width: `${(shares[i] ?? 0) * 100}%`, background: isNotCountedRow(row) ? OTHER_COLOUR : colourOf(row.categoryId || null) }} />
           ))}

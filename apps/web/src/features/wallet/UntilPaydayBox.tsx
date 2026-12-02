@@ -4,6 +4,7 @@ import { cx } from '../../ui';
 import { heroFigure } from '../../ui/native';
 import { daysLeftLine, stripEnds } from './until-payday-model';
 import type { UntilPaydayView } from './until-payday-queries';
+import { cornerFor, pieceGap, useChartShape } from '../../ui/chart-shape';
 
 /** A day's block, by how it went: within its share, over it, or still to come. */
 const DAY_FILL: Record<PaydayDay['state'], string> = { under: 'var(--ph-day-under)', over: 'var(--ph-day-over)', ahead: 'var(--ph-day-ahead)' };
@@ -23,14 +24,17 @@ export function stripSummary(days: readonly PaydayDay[]): string {
  * taller than it needs (Wallet's two pages share one height), the blocks grow to fill it rather than leave a gap.
  */
 export function DayStrip({ days }: { days: readonly PaydayDay[] }) {
+  // The device's chart shape: Thin blocks are square with hairline gaps.
+  const shape = useChartShape();
   const [first, last] = stripEnds(days[0]!.on, days[days.length - 1]!.on);
   return (
     <div className="mt-[10px] flex flex-1 flex-col">
       <div
         role="img"
         aria-label={stripSummary(days)}
-        className="grid flex-1 gap-[4px]"
-        style={{ gridTemplateColumns: `repeat(${stripColumns(days.length)}, minmax(0, 1fr))`, gridAutoRows: 'minmax(18px, 1fr)' }}
+        className="grid flex-1"
+        data-shape={shape}
+        style={{ gap: pieceGap(shape, 4), gridTemplateColumns: `repeat(${stripColumns(days.length)}, minmax(0, 1fr))`, gridAutoRows: 'minmax(18px, 1fr)' }}
         data-testid="payday-strip"
       >
         {days.map((day) => (
@@ -39,8 +43,8 @@ export function DayStrip({ days }: { days: readonly PaydayDay[] }) {
             aria-hidden
             data-state={day.state}
             data-today={day.today || undefined}
-            className="relative block min-h-[18px] rounded-[4px]"
-            style={{ background: DAY_FILL[day.state] }}
+            className="relative block min-h-[18px]"
+            style={{ background: DAY_FILL[day.state], borderRadius: cornerFor(shape, 4) }}
           >
             {day.today && <span className="absolute top-1/2 left-1/2 h-[6px] w-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--ph-ink-2)]" />}
           </i>

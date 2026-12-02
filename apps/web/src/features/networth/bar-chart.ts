@@ -1,72 +1,12 @@
+import { barThickness, type ChartShape } from '../../ui/chart-shape';
 import { textWidth } from '../../ui/native';
+import { spreadLabels } from '../transactions/ring-geometry';
 import { type ChartPoint, type ChartTick, gridStep } from './value-chart';
 
 /** One family's share of a month: what it is worth then. Nothing about how it is drawn. */
 export interface BarSlice {
   key: string;
   minor: number;
-}
-
-/** One thing the key names: what it is called, and the key the blocks and the swatch are both found by. */
-export interface KeyEntry {
-  key: string;
-  label: string;
-}
-
-/** Where a key entry is drawn: the swatch's own corner, and the baseline its name sits on beside it. */
-export interface KeyMark {
-  key: string;
-  label: string;
-  x: number;
-  y: number;
-  baseline: number;
-}
-
-export interface KeyLayout {
-  marks: KeyMark[];
-  /** How tall the key is, which is what the drawing above it gives up. */
-  height: number;
-}
-
-/*
- * The key's own figures, in the drawing's coordinates: an 8 px swatch, a hair of air beside it, and the name at the
- * size the rows and legends elsewhere in the app are set in.
- */
-const KEY_SIZE = 12.5;
-/** The swatch's size and the air beside it, which a component drawing the key needs as well as this layout does. */
-export const KEY_SWATCH = 8;
-export const KEY_SWATCH_GAP = 6;
-const KEY_GAP = 16;
-const KEY_ROW = 17;
-const KEY_TOP = 8;
-
-/**
- * The key under the stacks, laid out inside the drawing rather than beside it.
- *
- * Inside, because the two views are one box of one height at every width: a drawing that scales with the screen and a
- * key set in fixed pixels beside it are a box that grows when the view is switched on a wide screen and not on a
- * phone. Laid out here, the key is part of the drawing — it scales with it, and the drawing above it is given the
- * height the key needs, whatever that comes to.
- *
- * The entries wrap into rows as they come, so the key is one line for four families and two for seven, and the
- * drawing above is shorter by exactly what the key took.
- */
-export function stackKeyLayout(keys: readonly KeyEntry[], options: { width: number }): KeyLayout {
-  const marks: KeyMark[] = [];
-  let row = 0;
-  let x = 0;
-  for (const entry of keys) {
-    const wide = KEY_SWATCH + KEY_SWATCH_GAP + textWidth(entry.label, KEY_SIZE);
-    // A row that is already holding something gives up rather than letting a name run off the drawing.
-    if (x > 0 && x + wide > options.width) {
-      row += 1;
-      x = 0;
-    }
-    const baseline = KEY_TOP + row * KEY_ROW + KEY_SIZE;
-    marks.push({ key: entry.key, label: entry.label, x, y: baseline - KEY_SWATCH + 1, baseline });
-    x += wide + KEY_GAP;
-  }
-  return { marks, height: marks.length === 0 ? 0 : KEY_TOP + (row + 1) * KEY_ROW };
 }
 
 /**
@@ -95,6 +35,8 @@ export interface BarRect {
    * less than nothing, and it hangs under the line with what is owed.
    */
   side: 'asset' | 'liability';
+  /** Which month it belongs to, by place. */
+  month: number;
 }
 
 export interface BarOptions {
@@ -107,6 +49,17 @@ export interface BarOptions {
   bottom?: number;
   /** How wide one month may get: the rest of the slot stays white, as a bar with air around it. */
   barWidth?: number;
+  /** The chart shape (Settings › Categories › Colours): Thin stacks are narrower, centred in the same slot. */
+  shape?: ChartShape;
+}
+
+/** One month's whole stack, top of what is owned to the foot of what is owed: what Pills rounds the ends of. */
+export interface BarColumn {
+  index: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface BarGeometry {
@@ -126,6 +79,8 @@ export interface BarGeometry {
   ticks: ChartTick[];
   /** Every block, assets first, in the order they are stacked. */
   rects: BarRect[];
+  /** Each month's stack as one outline, for a month with any blocks. */
+  columns: BarColumn[];
   /**
    * The figure over the stacks, one polyline per run of months that have one.
    *
@@ -184,10 +139,12 @@ export function barGeometry(months: readonly BarMonth[], options: BarOptions = {
   const up = (minor: number) => (minor / upScale) * (zeroY - top);
   const down = (minor: number) => (minor / downScale) * (plotBottom - zeroY);
 
-  const pitch = months.length === 0 ? 0 : (width - left - right) / months.length;
-  const barWidth = Math.min(widest, pitch * 0.62);
+  // Never less than nothing: a gutter wider than the drawing leaves the bars no room, not a width inside out.
+  const pitch = months.length === 0 ? 0 : Math.max(0, width - left - right) / months.length;
+  const barWidth = barThickness(options.shape ?? 'pills', Math.min(widest, pitch * 0.62));
 
   const rects: BarRect[] = [];
+  const columns: BarColumn[] = [];
   const points: (ChartPoint | null)[] = [];
   const centres: number[] = [];
   months.forEach((month, index) => {
@@ -199,22 +156,23 @@ export function barGeometry(months: readonly BarMonth[], options: BarOptions = {
       const block = up(Math.max(0, slice.minor));
       if (block <= 0) continue;
       standing -= block;
-      rects.push({ key: slice.key, x, y: standing, width: barWidth, height: block, side: 'asset' });
+      rects.push({ key: slice.key, x, y: standing, width: barWidth, height: block, side: 'asset', month: index });
     }
     let hanging = zeroY;
     for (const slice of month.liabilities) {
       const block = down(Math.max(0, slice.minor));
       if (block <= 0) continue;
-      rects.push({ key: slice.key, x, y: hanging, width: barWidth, height: block, side: 'liability' });
+      rects.push({ key: slice.key, x, y: hanging, width: barWidth, height: block, side: 'liability', month: index });
       hanging += block;
     }
     // A family worth less than nothing, at the foot of what is owed: an overdrawn pocket is money you do not have.
     for (const slice of month.assets) {
       const block = down(Math.max(0, -slice.minor));
       if (block <= 0) continue;
-      rects.push({ key: slice.key, x, y: hanging, width: barWidth, height: block, side: 'asset' });
+      rects.push({ key: slice.key, x, y: hanging, width: barWidth, height: block, side: 'asset', month: index });
       hanging += block;
     }
+    if (standing < hanging) columns.push({ index, x, y: standing, width: barWidth, height: hanging - standing });
     const net = month.netWorthMinor;
     points.push(net === null ? null : { x: centre, y: net >= 0 ? zeroY - up(net) : zeroY + down(-net), value: net, label: month.label });
   });
@@ -253,10 +211,84 @@ export function barGeometry(months: readonly BarMonth[], options: BarOptions = {
     guides,
     ticks,
     rects,
+    columns,
     runs,
     points,
     last: [...points].reverse().find((point) => point !== null) ?? null,
     plotRight: width - right,
     plotBottom,
   };
+}
+
+/*
+ * The newest month names its own parts (owner, 2 Dec 2026, K1): no key under the bars; beside the right-most stack, each
+ * part's name in its colour, level with the middle of its block. Names that would touch are pushed apart, and never past
+ * the drawing's top or foot.
+ */
+
+/** The names' type size, the least distance between two of them, and the air between the stack and its names. */
+export const NAME_SIZE = 11;
+export const NAME_GAP = 11;
+export const NAME_AIR = 5;
+
+/** One part's name beside the newest stack: where it starts, and the middle of the line it is written on. */
+export interface StackName {
+  key: string;
+  label: string;
+  x: number;
+  y: number;
+}
+
+/**
+ * The names beside the newest stack, and how far the longest runs past the drawing's right edge (nought or less when
+ * they all fit), so the caller can make room for them by giving the bars less width. Only the families that month holds
+ * are named.
+ */
+export function stackNames(
+  chart: Pick<BarGeometry, 'columns' | 'rects' | 'width' | 'height'>,
+  labelOf: (key: string) => string,
+  // The names are semibold, which the regular-weight estimate runs short of: a tenth more keeps the longest whole.
+  widthOf: (text: string) => number = (text) => textWidth(text, NAME_SIZE) * 1.1,
+): { names: StackName[]; overflow: number } {
+  const newest = chart.columns.at(-1);
+  if (!newest) return { names: [], overflow: 0 };
+  const parts = chart.rects
+    .filter((rect) => rect.month === newest.index)
+    .map((rect) => ({ key: rect.key, label: labelOf(rect.key), y: rect.y + rect.height / 2 }))
+    .sort((a, b) => a.y - b.y);
+  const x = newest.x + newest.width + NAME_AIR;
+  const ys = spreadLabels(
+    parts.map((part) => ({ y: part.y, right: true })),
+    { gap: NAME_GAP, top: NAME_SIZE / 2, bottom: chart.height - NAME_SIZE / 2 },
+  );
+  const names = parts.map((part, index) => ({ key: part.key, label: part.label, x, y: ys[index]! }));
+  const overflow = Math.max(-Infinity, ...names.map((name) => name.x + widthOf(name.label) - (chart.width - 2)));
+  return { names, overflow: names.length === 0 ? 0 : overflow };
+}
+
+/**
+ * The bars with room for the newest stack's names: drawn first with the usual gutter, then — when a name would run off
+ * the right edge — again with that much more gutter on the right, so the bars get narrower rather than the names cut.
+ */
+export function barsWithNames(
+  months: readonly BarMonth[],
+  options: BarOptions,
+  labelOf: (key: string) => string,
+  widthOf?: (text: string) => number,
+): { chart: BarGeometry; names: StackName[] } {
+  let right = options.right ?? 6;
+  let chart = barGeometry(months, { ...options, right });
+  let named = stackNames(chart, labelOf, widthOf);
+  /*
+   * The bars keep at least half the drawing whatever the names ask: a name longer than that is cut at the edge rather
+   * than squeezing the stacks to nothing.
+   */
+  const most = Math.max(right, (chart.width - (options.left ?? 6)) / 2);
+  // Narrower bars move the newest stack left as well, so a second look settles what the first leaves over.
+  for (let pass = 0; pass < 4 && named.overflow > 0.5 && right < most; pass += 1) {
+    right = Math.min(most, right + named.overflow);
+    chart = barGeometry(months, { ...options, right });
+    named = stackNames(chart, labelOf, widthOf);
+  }
+  return { chart, names: named.names };
 }

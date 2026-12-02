@@ -1,5 +1,6 @@
 import { formatMinor } from '@expanses/core';
 import { useEffect, useState } from 'react';
+import { capFor, dotRadius, joinFor, lineWidth, useChartShape } from '../../ui/chart-shape';
 import { dayLabel } from '../networth/asset-page';
 import { ChartAnnouncement, ChartReading, useChartReading } from '../networth/chart-reading';
 import { dayMonth } from '../networth/debt-rows';
@@ -74,6 +75,10 @@ export function BalanceSpark({
   const colour = today.minor < 0 ? 'var(--mean-bad)' : 'var(--mean-good)';
   const price = formatMinor(today.minor, currency);
   const points = series.map((day, index) => ({ x: x(index), y: y(day.minor), value: day.minor, label: dayLabel(day.on) }));
+  // The device's chart shape: Thin is a finer line with sharp corners and square ends, and a smaller last dot.
+  const shape = useChartShape();
+  const line = { strokeWidth: lineWidth(shape, 2), strokeLinejoin: joinFor(shape), strokeLinecap: capFor(shape), 'data-shape': shape } as const;
+  const lastDot = dotRadius(shape, 3);
   const { reading, svgProps } = useChartReading(points, width, { label: 'Balance over the last 30 days. Tap a day to read it, or use the arrow keys.', hover: true });
 
   return (
@@ -89,18 +94,18 @@ export function BalanceSpark({
         {throughZero && <line x1="0" y1={y(0)} x2={width} y2={y(0)} stroke="var(--ph-hair)" strokeWidth="1" strokeDasharray="2 3" />}
         {flat ? (
           <>
-            <polyline fill="none" stroke={colour} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={series.map((_, index) => at(index)).join(' ')} />
-            <circle cx={x(series.length - 1)} cy={y(today.minor)} r="3" fill={colour} />
+            <polyline fill="none" stroke={colour} {...line} points={series.map((_, index) => at(index)).join(' ')} />
+            <circle cx={x(series.length - 1)} cy={y(today.minor)} r={lastDot} fill={colour} />
           </>
         ) : (
           <>
-            <polyline fill="none" stroke="var(--mean-good)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={green.join(' ')} />
-            <polyline fill="none" stroke="var(--mean-bad)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" points={red.join(' ')} />
+            <polyline fill="none" stroke="var(--mean-good)" {...line} points={green.join(' ')} />
+            <polyline fill="none" stroke="var(--mean-bad)" {...line} points={red.join(' ')} />
             <circle cx={crossed!.x} cy={crossed!.y} r="4" fill="var(--mean-bad)" stroke="var(--ph-surface)" strokeWidth="1.5" />
             <text x={Math.min(Math.max(crossed!.x, 18), width - 18)} y={paper - 3} textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--mean-bad-ink)">
               {dayMonth(crossing!.on)}
             </text>
-            <circle cx={x(series.length - 1)} cy={y(today.minor)} r="3" fill="var(--mean-bad)" />
+            <circle cx={x(series.length - 1)} cy={y(today.minor)} r={lastDot} fill="var(--mean-bad)" />
           </>
         )}
         {/* The whole drawing is the target when it can be read: a thumb is wider than the line. */}

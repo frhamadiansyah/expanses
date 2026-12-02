@@ -6,6 +6,7 @@ import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState 
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { cx, Empty, ErrorBox } from '../../ui';
+import { capFor, ringWidth, useChartShape } from '../../ui/chart-shape';
 import { InsetGroup, InsetRow, type CornerAction, PushedTitle } from '../../ui/native';
 import { GROUP_RADIUS } from '../../ui/native/metrics';
 import { MINUS } from '../budget/budget-tree';
@@ -156,6 +157,9 @@ export function PlanHeroBody({
     return () => observer.disconnect();
   });
   const circumference = 2 * Math.PI * 45;
+  // The device's chart shape: Thin draws the ring thinner with a square end.
+  const shape = useChartShape();
+  const ring = ringWidth(shape, 10);
   // 9 of the ring's 100 units, but never fewer than 8 rendered pixels: a small ring scales the text up.
   const countSize = Math.max(9, 800 / size);
   const base = (text: string | null, id: string) =>
@@ -168,7 +172,7 @@ export function PlanHeroBody({
         <div className="px-[14px] py-[14px]">
           <div className="flex items-start gap-[14px]">
             <svg data-testid="plan-ring" role="img" aria-label={`${percent} percent paid, ${count}`} width={size} height={size} viewBox="0 0 100 100" className="shrink-0">
-              <circle cx="50" cy="50" r="45" fill="none" stroke="var(--ph-track)" strokeWidth="10" />
+              <circle cx="50" cy="50" r="45" fill="none" stroke="var(--ph-track)" strokeWidth={ring} />
               {percent > 0 && (
                 <circle
                   cx="50"
@@ -176,8 +180,9 @@ export function PlanHeroBody({
                   r="45"
                   fill="none"
                   stroke="var(--mean-good)"
-                  strokeWidth="10"
-                  strokeLinecap="round"
+                  strokeWidth={ring}
+                  strokeLinecap={capFor(shape)}
+                  data-shape={shape}
                   strokeDasharray={circumference}
                   strokeDashoffset={circumference * (1 - percent / 100)}
                   transform="rotate(-90 50 50)"

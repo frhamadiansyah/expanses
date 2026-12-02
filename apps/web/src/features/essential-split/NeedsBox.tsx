@@ -2,6 +2,7 @@ import { capsByNeed, formatMinor, monthPeriod, needsPlan, notSpentYet } from '@e
 import type { BudgetSheetResult } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { cx, Money } from '../../ui';
+import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
 import { type GroupChild, InsetGroup } from '../../ui/native';
 import { OverFill } from '../budget/budget-rows';
 import { useMonthStart } from '../workspaces/queries';
@@ -16,6 +17,9 @@ function Rows({
   label,
   onOpen,
 }: GroupChild & { rows: readonly NeedsBoxRow[]; currency: string; apart: SplitApartRow | null; notSpent: { label: string; amountMinor: number } | null; label: string; onOpen: () => void }) {
+  // The device's chart shape: the three bars follow it.
+  const shape = useChartShape();
+  const radius = barRadius(shape, 99);
   return (
     <button type="button" aria-label={label} onClick={onOpen} data-testid="needs-box" className="ph-focus ph-tap flex w-full items-center gap-[10px] py-[14px] pr-[14px] pl-[16px] text-left">
       <span className="min-w-0 flex-1 space-y-[14px]">
@@ -36,8 +40,8 @@ function Rows({
               </span>
             </span>
             {row.plannedMinor !== null && (
-              <span aria-hidden className="block h-[6px] w-full overflow-hidden rounded-full bg-[var(--ph-track)]">
-                {row.overShare !== null ? <OverFill share={row.overShare} colour={row.colour} /> : <span className="block h-full rounded-full" style={{ width: `${row.fill}%`, background: row.colour }} />}
+              <span aria-hidden className="block w-full overflow-hidden bg-[var(--ph-track)]" style={{ height: barThickness(shape, 6), borderRadius: radius }} data-shape={shape}>
+                {row.overShare !== null ? <OverFill share={row.overShare} colour={row.colour} /> : <span className="block h-full" style={{ width: `${row.fill}%`, background: row.colour, borderRadius: radius }} />}
               </span>
             )}
           </span>

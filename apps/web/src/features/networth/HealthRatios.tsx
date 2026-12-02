@@ -1,5 +1,6 @@
 import { DEFAULT_EMERGENCY_BASE, healthRatios, householdEmergencyMonths, type PeriodFlows, type RatioStatus, type SheetTotals } from '@expanses/core';
 import { usePhone } from '../../app/use-phone';
+import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
 import { Panel, type Segment, SegmentedControl } from '../../ui/native';
 import { useGoalCalculators, useGoals } from '../goals/queries';
 import { EMPTY_FLOWS, emergencyGoalBase, passiveIncomeCard, periodChoices, periodRange, type RatioPeriod, ratioDisplay, withEmergencyLoading, withJointRatios } from './health-cards';
@@ -61,6 +62,10 @@ export function HealthRatios({
   // What the emergency fund counts and the debt guide, as set on this screen's Settings page (the ⚙ in the corner).
   // The base stays unset until it is switched: until then it is the emergency goal's own.
   const settings = useHealthSettings();
+  // The device's chart shape: the ratio bars follow it.
+  const shape = useChartShape();
+  const barStyle = { height: barThickness(shape, 6), borderRadius: barRadius(shape, 99) };
+  const fillRadius = { borderRadius: barRadius(shape, 99) };
   const phone = usePhone();
   // Q5: the card grades against the household's own months, read from its emergency goal — never a copy of them.
   // Called whether or not the totals are there: hooks run on every render.
@@ -155,10 +160,12 @@ export function HealthRatios({
                 {ratio.companion && ' · companion to the savings ratio'}
               </div>
               <div
-                className="relative h-1.5 rounded-full bg-[var(--ph-track)]"
+                className="relative bg-[var(--ph-track)]"
+                style={barStyle}
+                data-shape={shape}
                 title={`Guide: ${ratio.lowerBetter ? 'at most' : 'at least'} ${ratio.target}${ratio.unit === 'percent' ? '%' : ' months'}`}
               >
-                <i className={`absolute top-0 bottom-0 left-0 rounded-full ${STATUS_BAR[ratio.status]}`} style={{ width: `${display.gaugePercent}%` }} />
+                <i className={`absolute top-0 bottom-0 left-0 ${STATUS_BAR[ratio.status]}`} style={{ width: `${display.gaugePercent}%`, ...fillRadius }} />
                 <b className="absolute -top-1 h-3.5 w-0.5 bg-[var(--ph-ink)] opacity-60" style={{ left: `calc(${display.targetPercent}% - 1px)` }} />
               </div>
               <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{ratio.guide}</p>
@@ -175,8 +182,8 @@ export function HealthRatios({
                   {passiveCard.value}
                 </div>
                 <div className="text-footnote leading-[16px] text-[var(--ph-ink-2)]">Of all income, last 12 months</div>
-                <div className="relative h-1.5 rounded-full bg-[var(--ph-track)]">
-                  <i className="absolute top-0 bottom-0 left-0 rounded-full bg-[var(--chart-income)]" style={{ width: `${passiveCard.gaugePercent}%` }} />
+                <div className="relative bg-[var(--ph-track)]" style={barStyle}>
+                  <i className="absolute top-0 bottom-0 left-0 bg-[var(--chart-income)]" style={{ width: `${passiveCard.gaugePercent}%`, ...fillRadius }} />
                 </div>
                 <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                   Dividends and coupons a year at today's holdings, as on the Passive income page, ÷ all income. 100% is all income passive.
@@ -201,7 +208,7 @@ export function HealthRatios({
               <div className="text-footnote leading-[16px] text-[var(--ph-ink-2)]" data-testid="split-card-guide">
                 Guide: {card.benchmark}
               </div>
-              {card.bar ? <SplitBar parts={card.bar} marks={card.marks} height={6} /> : <div className="h-1.5 rounded-full bg-[var(--ph-track)]" />}
+              {card.bar ? <SplitBar parts={card.bar} marks={card.marks} height={6} /> : <div className="bg-[var(--ph-track)]" style={barStyle} />}
               <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{card.explanation}</p>
             </Panel>,
           ];

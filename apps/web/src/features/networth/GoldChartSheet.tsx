@@ -1,6 +1,7 @@
 import { formatMinor, isoDate, PRICE_SCALE } from '@expanses/core';
 import { useState } from 'react';
 import { Sheet } from '../../app/Sheet';
+import { capFor, dotRadius, joinFor, lineWidth, useChartShape } from '../../ui/chart-shape';
 import type { GoldDay } from '../../lib/fx-client';
 import { InsetGroup, Panel, ReadOnlyRow, SegmentedControl } from '../../ui/native';
 import { useShownWidth } from '../accounts/BalanceSpark';
@@ -112,6 +113,8 @@ function GoldLine({ series, dots, from, to, currency }: { series: readonly GoldD
   const points = series.map((day) => ({ x: x(day.on), y: y(day.minor), value: Math.round(day.minor), label: dayLabel(day.on) }));
   const { reading, svgProps } = useChartReading(points, width, { label: 'World gold price per gram. Tap a day to read it, or use the arrow keys.', hover: true });
   const last = points.at(-1)!;
+  // The device's chart shape: Thin is a finer line with sharp corners and square ends. The buy and sell marks stay.
+  const shape = useChartShape();
 
   return (
     <div ref={setBox}>
@@ -119,12 +122,13 @@ function GoldLine({ series, dots, from, to, currency }: { series: readonly GoldD
         <polyline
           fill="none"
           stroke="var(--ph-ink-2)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
+          strokeWidth={lineWidth(shape, 2)}
+          strokeLinejoin={joinFor(shape)}
+          strokeLinecap={capFor(shape)}
+          data-shape={shape}
           points={points.map((point) => `${point.x},${point.y}`).join(' ')}
         />
-        <circle cx={last.x} cy={last.y} r="3" fill="var(--ph-ink-2)" />
+        <circle cx={last.x} cy={last.y} r={dotRadius(shape, 3)} fill="var(--ph-ink-2)" />
         {dots.map((dot) => (
           <circle
             key={dot.id}

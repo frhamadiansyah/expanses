@@ -2,6 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { cx } from '../../ui';
+import { capFor, pieceGap, ringWidth, useChartShape } from '../../ui/chart-shape';
 import { GROUP_GAP, GROUP_RADIUS, iconTint, PanelHeader, RowIcon } from '../../ui/native';
 import { overDark, overShareOf, UseBar } from './budget-rows';
 import { boxFigure, boxLines, budgetCount, ringDash } from './budget-boxes';
@@ -25,15 +26,16 @@ const PAD_X = 10;
 /** The ring: no taller than the two lines beside it. */
 const RING = 34;
 const RING_R = 14;
-const RING_W = 3.5;
+/** The ring's thickness in Pills; Thin draws it thinner (chart shape). */
+const PILLS_RING_W = 3.5;
 /** The strip's small white icon circle and the glyph in it. */
 const STRIP_ICON = 22;
 const STRIP_GLYPH = 13;
 
 /** The over triangle inside the ring: about 70% of the 14px it was (owner, 1 Dec 2026). */
 const RING_TRIANGLE = 10;
-/** The gap at the budget's end on an over ring, each side, in the ring's units. */
-const RING_GAP = 1.6;
+/** The gap at the budget's end on an over ring, each side, in the ring's units, in Pills; a hairline in Thin. */
+const PILLS_RING_GAP = 1.6;
 
 /**
  * The share in the ring, or once over a warning triangle in the share's own grey (ink-3, never red; owner, 28 Nov 2026).
@@ -44,34 +46,38 @@ function Ring({ fraction, percent, over, limit, colour }: { fraction: number; pe
   const centre = RING / 2;
   const round = 2 * Math.PI * RING_R;
   const upTo = (limit ?? 1) * round;
+  // The device's chart shape: Thin is a thinner ring with a square end and a hairline gap at the budget's end.
+  const shape = useChartShape();
+  const ringW = ringWidth(shape, PILLS_RING_W);
+  const gap = pieceGap(shape, PILLS_RING_GAP);
   return (
-    <span aria-hidden className="relative block shrink-0" style={{ width: RING, height: RING }} data-testid="box-ring" data-over={over || undefined}>
+    <span aria-hidden className="relative block shrink-0" style={{ width: RING, height: RING }} data-testid="box-ring" data-over={over || undefined} data-shape={shape}>
       <svg viewBox={`0 0 ${RING} ${RING}`} width={RING} height={RING} className="block -rotate-90">
         {over && limit === 0 ? (
           // Nothing budgeted: all of the ring is the part over, no gap (owner review, 1 Dec 2026).
-          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={overDark(colour)} strokeWidth={RING_W} data-testid="box-ring-past" />
+          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={overDark(colour)} strokeWidth={ringW} data-testid="box-ring-past" />
         ) : over && limit !== null ? (
           <>
-            <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} strokeDasharray={`${Math.max(0, upTo - RING_GAP)} ${round}`} data-testid="box-ring-full" />
+            <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={ringW} strokeDasharray={`${Math.max(0, upTo - gap)} ${round}`} data-testid="box-ring-full" />
             <circle
               cx={centre}
               cy={centre}
               r={RING_R}
               fill="none"
               stroke={overDark(colour)}
-              strokeWidth={RING_W}
-              strokeDasharray={`${Math.max(0, round - upTo - RING_GAP)} ${round}`}
+              strokeWidth={ringW}
+              strokeDasharray={`${Math.max(0, round - upTo - gap)} ${round}`}
               strokeDashoffset={-upTo}
               data-testid="box-ring-past"
             />
           </>
         ) : over ? (
-          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} data-testid="box-ring-full" />
+          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={ringW} data-testid="box-ring-full" />
         ) : (
           <>
-            <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke="var(--ph-track)" strokeWidth={RING_W} />
+            <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke="var(--ph-track)" strokeWidth={ringW} />
             {fraction > 0 && (
-              <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={RING_W} strokeLinecap="round" strokeDasharray={ringDash(fraction, RING_R)} />
+              <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={ringW} strokeLinecap={capFor(shape)} strokeDasharray={ringDash(fraction, RING_R)} data-testid="box-ring-used" />
             )}
           </>
         )}

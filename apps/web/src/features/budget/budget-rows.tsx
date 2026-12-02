@@ -3,6 +3,7 @@ import { Info } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useCategoryColours } from '../../lib/queries';
 import { cx } from '../../ui';
+import { barRadius, barThickness, pieceGap, useChartShape } from '../../ui/chart-shape';
 import { type GroupChild, ROW_PAD_X, ROW_PAD_Y, rowHeight } from '../../ui/native';
 import { categoryMark } from '../categories/CategoryIcon';
 import { overStripes } from './over-bar';
@@ -15,13 +16,15 @@ export { overDark, overShareOf, overStripes } from './over-bar';
  * `share` is used ÷ limit, above 1. The limit sits at 1 ÷ `share` of the bar.
  */
 export function OverFill({ share, colour }: { share: number; colour: string }) {
+  // The device's chart shape: a round-ended fill and a 2px tick in Pills, a square one and a hairline tick in Thin.
+  const shape = useChartShape();
   // Nothing to draw (nought, below nought, not a number): an empty bar, never a width it cannot hold.
   if (Number.isNaN(share) || share <= 0) return <span className="flex h-full w-full" data-testid="use-bar-over" />;
   // Up to the limit only: the own colour, no tick.
   if (share <= 1) {
     return (
       <span className="flex h-full w-full" data-testid="use-bar-over">
-        <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: colour }} data-testid="use-bar-fill" />
+        <span className="block h-full" style={{ width: `${share * 100}%`, background: colour, borderRadius: barRadius(shape, 99) }} data-testid="use-bar-fill" />
       </span>
     );
   }
@@ -36,8 +39,8 @@ export function OverFill({ share, colour }: { share: number; colour: string }) {
   const limit = (1 / share) * 100;
   return (
     <span className="flex h-full w-full" data-testid="use-bar-over">
-      <span className="block h-full" style={{ width: `calc(${limit}% - 1px)`, background: colour }} data-testid="use-bar-fill" />
-      <span className="block h-full w-[2px] shrink-0 bg-[var(--ph-surface)]" data-testid="use-bar-limit" />
+      <span className="block h-full" style={{ width: `calc(${limit}% - ${pieceGap(shape, 2) / 2}px)`, background: colour }} data-testid="use-bar-fill" />
+      <span className="block h-full shrink-0 bg-[var(--ph-surface)]" style={{ width: pieceGap(shape, 2) }} data-testid="use-bar-limit" />
       <span className="block h-full flex-1" style={{ background: overStripes(colour) }} data-testid="use-bar-past" />
     </span>
   );
@@ -65,6 +68,9 @@ export function UseBar({
   segments?: readonly { share: number; colour: string }[];
 }) {
   const over = share > 1 || warn;
+  // The device's chart shape: Thin draws the bar thinner with square ends.
+  const shape = useChartShape();
+  const thick = barThickness(shape, height);
   return (
     <span
       role={label ? 'progressbar' : undefined}
@@ -73,8 +79,10 @@ export function UseBar({
       aria-valuemin={label ? 0 : undefined}
       aria-valuemax={label ? 100 : undefined}
       aria-hidden={label ? undefined : true}
-      className="block w-full overflow-hidden rounded-full bg-[var(--ph-track)]"
-      style={{ height }}
+      className="block w-full overflow-hidden bg-[var(--ph-track)]"
+      style={{ height: thick, borderRadius: barRadius(shape, 99) }}
+      data-testid="use-bar"
+      data-shape={shape}
     >
       {colour && !segments && share > 1 ? (
         <OverFill share={share} colour={colour} />
@@ -86,8 +94,8 @@ export function UseBar({
         </span>
       ) : (
         <span
-          className="block h-full rounded-full"
-          style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%`, background: colour ?? (over ? 'var(--mean-warn)' : 'var(--mean-good)') }}
+          className="block h-full"
+          style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%`, background: colour ?? (over ? 'var(--mean-warn)' : 'var(--mean-good)'), borderRadius: barRadius(shape, 99) }}
           data-testid="use-bar-fill"
         />
       )}

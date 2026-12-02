@@ -3,6 +3,7 @@ import type { AccountRow } from '@expanses/db';
 import { Check } from 'lucide-react';
 import { Sheet } from '../../app/Sheet';
 import { useBalances } from '../../lib/queries';
+import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
 import { InsetGroup, InsetRow, PickerRow, RowIcon } from '../../ui/native';
 import { useSetAsideViews } from '../goals/queries';
 import { bareFigure } from '../networth/debt-rows';
@@ -115,8 +116,16 @@ export function FundBar({
   colour?: string;
 }) {
   const { saved, missing } = fundBarParts(coveredMinor, shortMinor, targetMinor);
+  // The device's chart shape: Thin draws the bar thinner with square ends.
+  const shape = useChartShape();
   return (
-    <span aria-hidden className="mt-[4px] flex h-[4px] w-full overflow-hidden rounded-full bg-[var(--ph-track)]" data-testid="fund-bar">
+    <span
+      aria-hidden
+      className="mt-[4px] flex w-full overflow-hidden bg-[var(--ph-track)]"
+      style={{ height: barThickness(shape, 4), borderRadius: barRadius(shape, 99) }}
+      data-testid="fund-bar"
+      data-shape={shape}
+    >
       <span className="block h-full" style={{ width: `${saved * 100}%`, background: colour }} data-testid="fund-bar-saved" />
       {missing > 0 && <span className="block h-full" style={{ width: `${missing * 100}%`, background: 'var(--mean-bad)' }} data-testid="fund-bar-missing" />}
     </span>

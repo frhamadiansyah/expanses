@@ -285,20 +285,36 @@ test('draws the same months as stacks when the view is switched, and keeps the c
   await expect(bars.locator('rect[data-key="liquid"]').first()).toBeVisible();
   await expect(bars.locator('rect[data-key="credit_card"]').first()).toBeVisible();
   await expect(page.getByTestId('net-worth-bar-line').first()).toBeVisible();
-  // And the key says which colour is which, naming only what is drawn.
-  await expect(page.getByText('Cash & equivalents').first()).toBeVisible();
-  await expect(page.getByText('Credit card').first()).toBeVisible();
-  await expect(page.getByText('Payables')).toHaveCount(0);
+  // No key under the stacks (K1): the newest stack names its own parts beside it, only what it holds.
+  await expect(page.getByTestId('net-worth-bars-key')).toHaveCount(0);
+  const names = page.getByTestId('net-worth-bars-names');
+  await expect(names.locator('text[data-key="liquid"]')).toHaveText('Cash & equivalents');
+  await expect(names.locator('text[data-key="credit_card"]')).toHaveText('Credit card');
+  await expect(names.locator('text[data-key="payable"]')).toHaveCount(0);
 
-  // The same box, to the pixel: the key under the stacks is inside it, not under it.
+  // The same box, to the pixel.
   const barsBox = (await box.boundingBox())!;
   expect(Math.abs(barsBox.height - lineBox.height)).toBeLessThanOrEqual(1);
 
-  // A tap on the stacks reads a month exactly as a tap on the line does.
+  // A tap on the stacks floats the month's bubble (K4): its figure and its parts, owed with a minus.
   const plot = page.getByTestId('net-worth-plot');
   const scale = (await plot.boundingBox())!;
   await plot.click({ position: { x: scale.width - 6, y: scale.height / 2 } });
-  await expect(page.getByTestId('net-worth-reading')).toContainText(/Rp/);
+  const bubble = page.getByTestId('net-worth-bubble');
+  await expect(bubble).toContainText(/Rp/);
+  await expect(bubble.locator('[data-testid="net-worth-bubble-row"][data-key="liquid"]')).toContainText('50.000.000');
+  await expect(bubble.locator('[data-testid="net-worth-bubble-row"][data-key="credit_card"]')).toContainText('−10.000.000');
+  // The bubble is for the eye; the live line says the same, parts and all.
+  await expect(page.getByTestId('net-worth-bars-box').locator('[aria-live]')).toContainText(/Cash & equivalents 50\.000\.000, .*Credit card −10\.000\.000/);
+  // The mouse leaving the chart lets go of it, as on the line.
+  await page.mouse.move(scale.x + scale.width / 2, scale.y + scale.height + 150);
+  await expect(bubble).toHaveCount(0);
+  // The keyboard reads it too: an arrow opens the month, Escape closes it.
+  await page.getByTestId('net-worth-bars').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(bubble).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bubble).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByRole('group', { name: 'Chart view' }).getByRole('button', { name: 'Bars' })).toHaveAttribute('aria-pressed', 'true');

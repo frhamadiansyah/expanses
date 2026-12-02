@@ -28,6 +28,7 @@ import { type DueFee, useAnnualFees, useUpcomingFees } from '../cards/fee-due';
 import { FeeRow } from './FeeRow';
 import { Unconverted } from '../workspaces/Unconverted';
 import { type ToastIcon, UndoToast } from '../../ui/UndoToast';
+import { barRadius, barThickness, pieceGap, useChartShape } from '../../ui/chart-shape';
 
 const PAGE_KEY = 'recurring-page';
 
@@ -46,6 +47,8 @@ const PAID_COLOUR = 'var(--mean-good)';
  * and the key under the bar naming each part's money. Every state keeps that shape, so the box never changes size.
  */
 function StillToPay({ summary, currency, note }: { summary: BillSummary; currency: string; note?: string }) {
+  // The device's chart shape: the bar follows it.
+  const shape = useChartShape();
   // One shape in every state (owner, 22 Nov 2026): all paid, all paused and no bills at all keep the label, the figure,
   // the bar and the key, so the box never changes size or look. All paid is Rp 0 over a full green bar; with nothing
   // to pay the bar is an empty track and the key says why in one line.
@@ -74,7 +77,12 @@ function StillToPay({ summary, currency, note }: { summary: BillSummary; currenc
           <span aria-hidden className="block h-[17px]" />
         )}
       </div>
-      <span aria-hidden className="flex w-full gap-[2px] overflow-hidden rounded-full bg-[var(--ph-track)]" style={{ height: 8 }}>
+      <span
+        aria-hidden
+        className="flex w-full overflow-hidden bg-[var(--ph-track)]"
+        style={{ height: barThickness(shape, 8), gap: pieceGap(shape, 2), borderRadius: barRadius(shape, 99) }}
+        data-shape={shape}
+      >
         {summary.paidMinor > 0 && <span className="block h-full" style={{ width: `${(summary.paidMinor / total) * 100}%`, background: PAID_COLOUR }} />}
         {summary.parts.map((part) => (
           <span key={part.key} className="block h-full" style={{ width: `${(part.minor / total) * 100}%`, background: PART_COLOUR[part.key] }} />
