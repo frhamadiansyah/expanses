@@ -138,6 +138,18 @@ describe('re-review, 1 Dec 2026', () => {
     // Taking the sum away leaves the figure in the field's marks.
     expect(typedAmount('1.234', '1.234+', 'KWD', { expressions: true })).toBe('1234');
   });
+
+  it('a percentage typed on the desktop is kept for the evaluator, as the keypad’s % is (owner, 2 Dec 2026)', () => {
+    const field = (currency: string) => (plain: string) => amountInput(plain, currency, () => undefined, { expressions: true }).value;
+    const off = typeInto('200000-10%', (typed, face) => typedAmount(typed, face, 'IDR', { expressions: true }), field('IDR'));
+    expect(off).toEqual({ plain: '200000-10%', face: '200.000-10%' });
+    expect(evaluateExact(off.plain, 'IDR')?.minor).toBe(180_000);
+    const tip = typeInto('19,99+15%', (typed, face) => typedAmount(typed, face, 'USD', { expressions: true }), field('USD'));
+    expect(tip).toEqual({ plain: '19.99+15%', face: '19,99+15%' });
+    expect(evaluateExact(tip.plain, 'USD')?.minor).toBe(2299);
+    // A % in the middle of a figure is a stray key, dropped; at its end it stays.
+    expect(typedAmount('10%0', '100', 'IDR', { expressions: true })).toBe('100');
+  });
 });
 
 describe('how many decimals a price field takes', () => {

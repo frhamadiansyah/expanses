@@ -120,10 +120,11 @@ test('the form refuses to record a purchase abroad until the charge is typed, wh
   await expect(record).toBeDisabled();
 
   await charged.click();
-  await expect(page.getByTestId('keypad-label')).toHaveText('Charged in IDR');
+  // The form marks the figure being typed with its cursor (K5b's dock has no header to name it).
+  await expect(charged.getByTestId('typing-mark')).toHaveCount(1);
   const keypad = page.getByTestId('keypad');
   for (const key of '1045000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(charged).toHaveText('1.045.000');
   await expect(record).toBeEnabled();
   await record.click();

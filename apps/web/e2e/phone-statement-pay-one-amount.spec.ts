@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount, openCard } from './accounts';
-import { addTransaction, fillAmount, openAmount, saveButton } from './add-transaction';
+import { addTransaction, retypeAmount, saveButton } from './add-transaction';
 import { cardPage, chooseCardPayFrom, openStatementPay, paidTick } from './card-section';
 
 /*
@@ -35,9 +35,7 @@ async function payTyped(page: Page, what: string, amount: string, opensWith: Reg
   const button = form.getByRole('button', { name: 'Amount', exact: true });
   await expect(button).toHaveText(opensWith);
   await expect(button).toBeEnabled();
-  await form.getByRole('button', { name: 'Clear amount' }).click();
-  await openAmount(form);
-  await fillAmount(page, form, amount);
+  await retypeAmount(page, form, amount);
   await chooseCardPayFrom(form, 'Bank Contoh');
   return form;
 }

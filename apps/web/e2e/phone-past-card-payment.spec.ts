@@ -39,8 +39,9 @@ test('Pay credit card dated before the bank was added: a ✓ on the bank says so
   await openCardPage(page);
   const form = await openCardPay(page);
   await chooseCardPayFrom(form, 'Bank Contoh');
-  await form.getByRole('button', { name: 'Clear amount' }).click();
+  // The phone's Amount row has no ✕ (K5b): the keypad's C clears the figure.
   await openAmount(form);
+  await page.getByTestId('keypad').getByRole('button', { name: 'C', exact: true }).click();
   await fillAmount(page, form, '1710000');
   // On or after the bank's day: no ✓.
   await form.getByLabel('Date').fill('2026-11-21');

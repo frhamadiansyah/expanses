@@ -122,7 +122,7 @@ test('money back on the card reads Settled on its receipt and in its ⋯', async
   await openAmount(form);
   const keypad = page.getByTestId('keypad');
   for (const key of ['−', ...'500000']) await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: /^Into/ }).click();
   await choosePayment(page, 'BCA Visa', 'Into');
   await form.getByRole('button', { name: /^Category/ }).click();

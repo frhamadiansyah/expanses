@@ -54,7 +54,7 @@ import { PaymentSheet } from './PaymentSheet';
 import { useShareCategoryIds } from './queries';
 import { paymentKey } from './quick-row';
 import { PaidWith, TransactionRow } from './TransactionRow';
-import { formToPost, rateDateFor, settledAmount, withCategoryLater } from './tx-form';
+import { formToPost, keypadBottom, rateDateFor, settledAmount, withCategoryLater } from './tx-form';
 import { ratesForSave } from './tx-save';
 import { moveAfterSave, postTag } from './shared-move';
 import { EventChip, useEventModeState } from '../events/EventMode';
@@ -422,6 +422,8 @@ export function useOneLine() {
             replaceFirst={replaceAmount}
             onFirstKey={() => setReplaceAmount(false)}
             onChange={setAmountText}
+            // One line types an expense, and takes no refund: +/− stands where it does on Expense, disabled.
+            bottom={keypadBottom('expense', false)}
             onClose={closeAmount}
           />
         ) : (

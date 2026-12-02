@@ -37,7 +37,7 @@ async function keypadAmount(page: Page, button: Locator, digits: string) {
   const keypad = page.getByTestId('keypad');
   await keypad.waitFor({ state: 'visible' });
   for (const digit of digits) await keypad.getByRole('button', { name: digit, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
 }
 
 test('Buy: Price a unit, Add more details, the details and Fewer details are 10 px apart', async ({ page }) => {

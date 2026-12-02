@@ -468,6 +468,28 @@ export function refundAllowed(draft: FormDraft): boolean {
   return draft.mode === 'expense' && draft.splits.length === 0 && (draft.editing || peopleOn(draft).length === 0);
 }
 
+/** A figure without the minus it starts with. */
+const withoutMinus = (text: string) => text.replace(MINUS_FIRST, '');
+
+/**
+ * The form with a leading minus taken off its figures once a refund is no longer allowed — another tab, a split or a
+ * person added after the minus — so a refund's minus never sits on an Income, a Transfer or a shared bill, where +/−
+ * is disabled and could not take it off. The charged-in figure loses its minus with the amount's; the same draft when
+ * there is nothing to take off.
+ */
+export function withoutStrayRefund(draft: FormDraft): FormDraft {
+  if (refundAllowed(draft) || !MINUS_FIRST.test(draft.amount)) return draft;
+  return { ...draft, amount: withoutMinus(draft.amount), chargedAmount: withoutMinus(draft.chargedAmount) };
+}
+
+/**
+ * The charged-in figure after the amount went from `before` to `after`: its own minus goes when the amount's minus
+ * did (+/− toggled off), otherwise it is left as typed.
+ */
+export function withoutRefundMinusFrom(before: string, after: string, charged: string): string {
+  return MINUS_FIRST.test(before) && !MINUS_FIRST.test(after) ? withoutMinus(charged) : charged;
+}
+
 /** Money back on a purchase: an expense whose figure was typed with a minus first ("−450.000"). */
 export function isRefund(draft: Pick<FormDraft, 'mode' | 'amount'>): boolean {
   return draft.mode === 'expense' && MINUS_FIRST.test(draft.amount);
@@ -1727,14 +1749,14 @@ export function duplicateDraft(tx: TransactionView, accounts: readonly AccountRo
  * read at all.
  *
  * This is the **one** reader of a typed figure in the whole kit. The desktop field's blur and Enter and the
- * phone's DONE all come through here, so the keypad cannot drift into a second, weaker arithmetic of its own:
+ * phone's = all come through here, so the keypad cannot drift into a second, weaker arithmetic of its own:
  * a copy of these two lines is exactly how a 100x error lives on a path no test walks.
  */
 export function settledAmount(value: string, currency: string, refund = false, fractional?: RoundDirection): string | null {
   const read = evaluateExact(value, currency, { refund, fractional });
   if (read === null) return null;
   // Cents on a whole-unit currency stay on screen until the save, written in hundredths the same reader reads back
-  // to the same figure ("12500.30"): the save rounds them, never DONE.
+  // to the same figure ("12500.30"): the save rounds them, never =.
   return read.exactHundredths === null ? minorToMajorString(read.minor, currency) : hundredthsText(read.exactHundredths, read.minor < 0);
 }
 
@@ -1744,7 +1766,7 @@ const hundredthsText = (exact: number, negative: boolean) => `${negative ? '-' :
 /**
  * The desktop amount field's Enter: work the expression out, and hold the save back until it stops changing.
  *
- * An expression that cannot be read leaves what was typed alone rather than clearing it, the same bargain DONE
+ * An expression that cannot be read leaves what was typed alone rather than clearing it, the same bargain =
  * makes on the phone, and lets the form submit so a plainly typed figure is never trapped behind an Enter that
  * does nothing.
  */
@@ -1755,7 +1777,7 @@ export function amountAfterEnter(value: string, currency: string, refund = false
 }
 
 /**
- * The keypad's DONE: a readable expression writes the row and closes the dock; one that cannot be read leaves
+ * The keypad's =: a readable expression writes the row and closes the dock; one that cannot be read leaves
  * both alone, so the expression stays on screen to be fixed rather than the figure being thrown away.
  *
  * `close` is not `amountAfterEnter`'s `submit`: a figure already in its final form — `100000` — must still
@@ -1771,12 +1793,14 @@ export function amountAfterDone(value: string, currency: string, refund = false,
  * "120,00" — as the approved mockup draws it (B2). Display only: the text in the draft is untouched, so what is
  * parsed on Save is exactly what was typed.
  *
- * Only a **settled** figure is grouped — one `settledAmount` would write back unchanged. An expression still being
- * typed ("120000+35000"), or anything that cannot be read, is shown exactly as it stands, so the keypad never
- * shows a figure other than the one it is holding.
+ * Only a **settled** figure is grouped as money — one `settledAmount` would write back unchanged. A figure or a sum
+ * still being typed is never worked out here: it is drawn as it stands, each figure grouped and the operators spaced
+ * ("−450.000", "120.000 + 35.000", "200.000 − 10%"), as the K5b mockup draws it (owner, 2 Dec 2026), so the keypad
+ * never shows a figure other than the one it is holding. Anything else is shown exactly as it stands.
  */
 export function amountFace(value: string, currency: string, refund = false, fractional?: RoundDirection): string {
-  if (value === '' || !currency || settledAmount(value, currency, refund, fractional) !== value) return value;
+  if (value === '' || !currency) return value;
+  if (settledAmount(value, currency, refund, fractional) !== value) return TYPED_ON_DOCK.test(value) ? sumFace(value) : value;
   const read = evaluateExact(value, currency, { refund, fractional });
   if (read === null) return value;
   // A figure with cents on a whole-unit currency is drawn with them, as typed: they are on screen until the save.
@@ -1786,33 +1810,131 @@ export function amountFace(value: string, currency: string, refund = false, frac
   return read.minor < 0 ? `−${face}` : face;
 }
 
-/** The dock's keys, read left to right, top to bottom: the digits in the iPhone's order, 1 2 3 on top (owner, 22 Nov 2026). DONE spans two rows; there is deliberately no Save. */
-export const KEYPAD_KEYS = ['C', '÷', '×', '⌫', '1', '2', '3', '−', '4', '5', '6', '+', '7', '8', '9', 'DONE', '0', '000', '00'] as const;
+/** The operators of a sum as the phone types them, and as text typed elsewhere may hold them. */
+const SUM_OPERATORS = /([+\-−–×÷*/xX])/;
 
-export type KeypadKey = (typeof KEYPAD_KEYS)[number] | ',';
+/** Text the dock could have typed — digits, marks, operators, % — rather than something unreadable ("12a"). */
+const TYPED_ON_DOCK = /^[\s\d.,%+\-−–×÷*/xX]+$/;
+
+/** How each operator is drawn in a sum's face: the true minus, times and divide signs. */
+const OPERATOR_FACE: Record<string, string> = { '-': '−', '–': '−', '*': '×', x: '×', X: '×', '/': '÷' };
 
 /**
- * The dock's keys for one currency. A currency with cents — dollars, euros — trades the 00 key for a decimal comma,
- * the separator the app writes amounts with; one without (the rupiah) keeps 00, which is how rupiah amounts are
- * typed — except on the one field that takes cents (`MoneyFieldSpec.fractional`), the single amount, where the
- * comma is how a charge of 12.500,30 is typed at all.
+ * One figure of what the row holds, grouped for the face: the dock types a comma for decimals; a figure = wrote back
+ * has a dot before its one or two cents ("12.50"); text that came in grouped has dots between thousands ("500.000").
+ * Display only — a figure it cannot read is left as it stands.
  */
-export function keypadKeys(currency: string, fractional?: RoundDirection): readonly KeypadKey[] {
-  return currencyInfo(currency).exponent > 0 || fractional ? KEYPAD_KEYS.map((key) => (key === '00' ? ',' : key)) : KEYPAD_KEYS;
+function figureFace(part: string): string {
+  const typed = /^([\d.]*)(?:,(\d*))?(%?)$/.exec(part);
+  if (!typed) return part;
+  const [, body = '', comma, percent] = typed;
+  const written = comma === undefined ? /^(\d*)\.(\d{1,2})$/.exec(body) : null;
+  const whole = (written ? written[1]! : body).replace(/\./g, '');
+  const cents = written ? written[2] : comma;
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${cents === undefined ? '' : `,${cents}`}${percent}`;
 }
 
-/** What one key does to the typed text. DONE is not here; `amountAfterDone` is what DONE does. */
-export function keypadPress(value: string, key: Exclude<KeypadKey, 'DONE'>): string {
+/** A figure or a sum as the row draws it while it is typed: each figure grouped (`figureFace`), each operator between spaces. */
+function sumFace(value: string): string {
+  const lead = MINUS_FIRST.test(value) ? '−' : '';
+  const parts = value.replace(MINUS_FIRST, '').split(SUM_OPERATORS);
+  const face = parts.map((part, i) => (i % 2 === 1 ? ` ${OPERATOR_FACE[part] ?? part} ` : figureFace(part)));
+  return `${lead}${face.join('')}`.trimEnd();
+}
+
+/**
+ * The dock's keys, read left to right, top to bottom, in the iPhone calculator's order and with 7 8 9 on top (owner,
+ * 2 Dec 2026, K5b — it was 1 2 3 on top from 22 Nov). `bottom` is the one slot whose key depends on the field
+ * (`KeypadBottom`); = works the sum out and puts the dock away. There is deliberately no Save.
+ */
+export const KEYPAD_LAYOUT = ['⌫', 'C', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', 'bottom', '0', ',', '='] as const;
+
+/** Every key the dock can draw: the layout's, with its bottom-left slot filled by +/− (`±`), 000 or 00. */
+export type KeypadKey = Exclude<(typeof KEYPAD_LAYOUT)[number], 'bottom'> | '±' | '000' | '00';
+
+/**
+ * What the bottom-left key is, said by the caller rather than guessed by the dock: `sign` is +/−, the refund minus on
+ * an expense's figure; `sign-off` is the same key drawn disabled where a refund may not be typed (a split, a bill shared
+ * with people, a capture under review, One line); `zeros` is 000 or 00 by the currency, where there is no refund at all.
+ */
+export type KeypadBottom = 'sign' | 'sign-off' | 'zeros';
+
+/**
+ * The bottom-left key for a field of a form in `mode`: +/− on an expense — live where the refund minus may be typed,
+ * disabled where it may not — and 000 / 00 on income, a transfer and a trade, which have no refund (owner, 2 Dec 2026,
+ * S3 and T1c).
+ */
+export function keypadBottom(mode: FormMode, refund: boolean): KeypadBottom {
+  if (mode !== 'expense') return 'zeros';
+  return refund ? 'sign' : 'sign-off';
+}
+
+/** One key as the dock draws it: what it does, what is printed on it (and is its accessible name), and whether it is disabled. */
+export interface KeypadFace {
+  key: KeypadKey;
+  label: string;
+  off: boolean;
+}
+
+/** Whether a figure in this currency takes the comma: a currency with cents, or the one field that takes cents (`fractional`). */
+const takesComma = (currency: string, fractional?: RoundDirection) => currencyInfo(currency).exponent > 0 || !!fractional;
+
+/**
+ * The dock's twenty keys for one field. The comma always stands in its own slot, disabled where the figure takes no
+ * cents — a transfer in rupiah — rather than another key put in its place. The bottom-left key is the caller's
+ * `bottom`: +/− (disabled for `sign-off`), or, for `zeros`, 000 in a currency with no minor unit (rupiah, yen, won,
+ * dong) and 00 in one with cents — which swaps at once when the currency does.
+ */
+export function keypadKeys(currency: string, bottom: KeypadBottom, fractional?: RoundDirection): readonly KeypadFace[] {
+  return KEYPAD_LAYOUT.map((slot): KeypadFace => {
+    if (slot === 'bottom') {
+      if (bottom !== 'zeros') return { key: '±', label: '+/−', off: bottom === 'sign-off' };
+      const zeros = currencyInfo(currency).exponent === 0 ? '000' : '00';
+      return { key: zeros, label: zeros, off: false };
+    }
+    return { key: slot, label: slot, off: slot === ',' && !takesComma(currency, fractional) };
+  });
+}
+
+/** The operators a figure of a sum is parted by, as the dock types them. */
+const KEYPAD_OPERATOR = /[+−×÷]/;
+
+/**
+ * What one key that only types does to the text: no currency, no refund, no sum worked out — `keypadAction` is where
+ * those are decided. A percentage closes its figure: % goes only after a digit, once, and nothing more is typed into
+ * that figure until an operator starts the next.
+ */
+export function keypadPress(value: string, key: Exclude<KeypadKey, '=' | '±'>, decimals = 2): string {
   if (key === 'C') return '';
   if (key === '⌫') return value.slice(0, -1);
+  if (KEYPAD_OPERATOR.test(key)) return value + key;
+  // The figure being typed is what follows the last operator.
+  const current = value.split(KEYPAD_OPERATOR).pop() ?? '';
+  if (current.endsWith('%')) return value;
+  if (key === '%') return /\d$/.test(current) ? `${value}%` : value;
   if (key === ',') {
-    // One comma per figure: the figure being typed is what follows the last operator.
-    const current = value.split(/[+−×÷]/).pop() ?? '';
+    // One comma per figure.
     if (current.includes(',')) return value;
     return value + (current === '' ? '0,' : ',');
   }
-  return value + key;
+  // No figure grows past fifteen digits: far inside the safe range, and nothing longer is ever an amount.
+  const digits = current.replace(/\D/g, '').length;
+  if (key === '00' || key === '000') {
+    // Nothing to put zeros after: an empty or nought figure stays as it is.
+    if (/^0*$/.test(current)) return value;
+    const comma = current.indexOf(',');
+    // After the decimal comma, only as many zeros as the field still has room for decimals.
+    const room = comma < 0 ? key.length : Math.min(key.length, decimals - (current.length - comma - 1));
+    if (room <= 0) return value;
+    return digits + room > MAX_FIGURE_DIGITS ? value : value + '0'.repeat(room);
+  }
+  // A nought typed on a lone nought stays one nought.
+  if (key === '0' && current === '0') return value;
+  return digits >= MAX_FIGURE_DIGITS ? value : value + key;
 }
+
+/** The most digits one figure of a sum may hold. */
+const MAX_FIGURE_DIGITS = 15;
 
 /**
  * What any one key does to the dock: the row's new text, and whether the dock is finished.
@@ -1820,10 +1942,21 @@ export function keypadPress(value: string, key: Exclude<KeypadKey, 'DONE'>): str
  * The whole decision lives here rather than in the component, so `Keypad.tsx` holds no arithmetic of its own —
  * it holds one call. A keypad that decides anything for itself is a second money path, and a second money path
  * is where a 100x error sits untested for as long as nobody mounts it.
+ *
+ * = is `amountAfterDone`, the same reader the desktop field runs on blur and Enter. +/− puts the refund minus in front
+ * of the figure, or takes it off, only where `refund` says a minus first may make it money back; anywhere else it does
+ * nothing, as the comma does on a figure that takes no cents.
  */
 export function keypadAction(value: string, currency: string, key: KeypadKey, refund = false, fractional?: RoundDirection): { text: string; close: boolean } {
-  if (key === 'DONE') return amountAfterDone(value, currency, refund, fractional);
-  return { text: keypadPress(value, key), close: false };
+  if (key === '=') return amountAfterDone(value, currency, refund, fractional);
+  if (key === '±') {
+    if (!refund) return { text: value, close: false };
+    return { text: MINUS_FIRST.test(value) ? value.replace(MINUS_FIRST, '') : `−${value}`, close: false };
+  }
+  if (key === ',' && !takesComma(currency, fractional)) return { text: value, close: false };
+  // How many decimals this field takes: its currency's cents, or two on the one field that takes cents without them.
+  const decimals = currencyInfo(currency).exponent || (fractional ? 2 : 0);
+  return { text: keypadPress(value, key, decimals), close: false };
 }
 
 /**

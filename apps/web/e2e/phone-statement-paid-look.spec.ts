@@ -63,7 +63,7 @@ test('every paid purchase wears one green ✓, and a tap on it says how it was p
   await openAmount(form);
   const keypad = page.getByTestId('keypad');
   for (const key of ['−', ...'120000']) await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: /^Into/ }).click();
   await choosePayment(page, 'Kartu Contoh', 'Into');
   await form.getByRole('button', { name: /^Category/ }).click();
