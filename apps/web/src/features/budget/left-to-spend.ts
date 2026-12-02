@@ -63,5 +63,7 @@ export function leftToSpend(lines: readonly BudgetLine[], bills: readonly MonthB
     .filter((bill) => !bill.paid && !bill.settled && !!bill.categoryId && covered.has(bill.categoryId))
     .filter((bill) => !period || (bill.dueOn >= period.from && bill.dueOn <= period.to))
     .reduce((sum, bill) => sum + Math.max(0, bill.minor), 0);
-  return { ...progress, billsToPayMinor, leftMinor: progress.capsMinor - progress.spentMinor - billsToPayMinor };
+  // Refunds above the month's spending are nothing spent, as the gauge draws it (`gaugeSpent`).
+  const spentMinor = Math.max(0, progress.spentMinor);
+  return { ...progress, spentMinor, billsToPayMinor, leftMinor: progress.capsMinor - spentMinor - billsToPayMinor };
 }

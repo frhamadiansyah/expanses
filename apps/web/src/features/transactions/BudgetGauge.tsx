@@ -5,7 +5,7 @@ import { leftFigure } from '../budget/budget-tree';
 import { daysLeft } from '../budget/budget-view';
 import { overDark } from '../budget/over-bar';
 import type { BudgetProgress } from './budget-progress';
-import { type GaugePiece, gaugePieces } from './gauge-pieces';
+import { gaugeLeft, type GaugePiece, gaugePieces, gaugeSpent } from './gauge-pieces';
 
 /** Where a point sits on a circle, measured clockwise from twelve. */
 function point(cx: number, cy: number, r: number, angle: number): [number, number] {
@@ -41,11 +41,6 @@ const MONTH_WORDS: GaugeWords = {
   set: 'Budgeted',
   spent: 'Spent',
 };
-
-/** What the gauge's figures come to: left is what was set less what is spent and the bills still to pay. */
-export function gaugeLeft(progress: Pick<BudgetProgress, 'capsMinor' | 'spentMinor' | 'billsToPayMinor'>): number {
-  return progress.capsMinor - progress.spentMinor - (progress.billsToPayMinor ?? 0);
-}
 
 /**
  * The month against everything budgeted, V4b (owner, 2 Dec 2026), the one gauge Budget › Spending and Cashflow ›
@@ -184,7 +179,7 @@ export function BudgetGauge({
       <div className="flex text-center">
         {[
           [words.set, formatMinor(progress.capsMinor, currency)],
-          [words.spent, formatMinor(progress.spentMinor, currency)],
+          [words.spent, formatMinor(gaugeSpent(progress), currency)],
           last ? [last.label, last.value] : ['Left in month', leftInMonth(month, today, monthStart)],
         ].map(([label, value]) => (
           <div key={label} className="flex-1 px-1 not-first:border-l not-first:border-slate-200">

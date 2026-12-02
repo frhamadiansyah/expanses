@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gaugePieces } from './gauge-pieces';
+import { gaugeLeft, gaugePieces, gaugeSpent } from './gauge-pieces';
 
 /*
  * The gauge's one arc, V4b (owner, 2 Dec 2026): from the left, green (left to spend), one gap, then the bills still to pay
@@ -93,5 +93,15 @@ describe('the gauge’s pieces (V4b)', () => {
 
   it('draws nothing with nothing budgeted and nothing spent', () => {
     expect(gaugePieces({ capsMinor: 0, spentMinor: 0 }, look)).toEqual({ over: false, left: null, bills: null, spent: null, past: null, limit: null, knob: null });
+  });
+
+  it('with refunds above spending (Spent below nought) the figure and the arc agree: nothing spent, 100.000 over', () => {
+    const figures = { capsMinor: 1_000_000, spentMinor: -200_000, billsToPayMinor: 1_100_000 };
+    expect(gaugeLeft(figures)).toBe(-100_000);
+    expect(gaugeSpent(figures)).toBe(0);
+    const pieces = gaugePieces(figures, look);
+    expect(pieces.over).toBe(true);
+    expect(pieces.spent).toBeNull();
+    close(pieces.past!.to, (100_000 / 1_100_000) * (SPAN - look.tick));
   });
 });

@@ -18,6 +18,15 @@ export interface GaugeFigures {
   billsToPayMinor?: number;
 }
 
+/**
+ * What the gauge counts as spent: never below nought. Refunds above the month's spending are nothing spent, not money
+ * added to the budget, so the figure under the arc, the figure in its bow and the arc itself all read the same.
+ */
+export const gaugeSpent = (figures: Pick<GaugeFigures, 'spentMinor'>): number => Math.max(0, figures.spentMinor);
+
+/** What the gauge says is left: what was set less what is spent (`gaugeSpent`) and the bills still to pay. */
+export const gaugeLeft = (figures: GaugeFigures): number => figures.capsMinor - gaugeSpent(figures) - (figures.billsToPayMinor ?? 0);
+
 export interface GaugePiece {
   from: number;
   to: number;
@@ -70,7 +79,7 @@ function shares(values: readonly number[], room: number, sliver: number): number
 export function gaugePieces(figures: GaugeFigures, look: GaugeLook): GaugePieces {
   const span = look.span ?? Math.PI;
   const budget = Math.max(0, figures.capsMinor);
-  const spent = Math.max(0, figures.spentMinor);
+  const spent = gaugeSpent(figures);
   const bills = Math.max(0, figures.billsToPayMinor ?? 0);
   const out = spent + bills;
   const none: GaugePieces = { over: false, left: null, bills: null, spent: null, past: null, limit: null, knob: null };

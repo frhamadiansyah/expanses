@@ -138,4 +138,9 @@ describe('Left to spend (J2)', () => {
   it('with no budgets at all has nothing to measure', () => {
     expect(leftToSpend([line({ id: 'food', totalMinor: 100_000 })], [], DECEMBER)).toMatchObject({ capsMinor: 0, spentMinor: 0, billsToPayMinor: 0, leftMinor: 0, any: false });
   });
+
+  it('reads refunds above spending as nothing spent, so Left to spend is Budgeted − 0 − Bills still to pay', () => {
+    const lines = [line({ id: 'utilities', capMinor: 1_000_000, totalMinor: -200_000, children: [line({ id: 'internet' })] })];
+    expect(leftToSpend(lines, [bill({ categoryId: 'internet', minor: 1_100_000 })], DECEMBER)).toMatchObject({ spentMinor: 0, billsToPayMinor: 1_100_000, leftMinor: -100_000 });
+  });
 });
