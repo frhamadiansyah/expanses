@@ -1,5 +1,5 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import { engineStartError, guardPoolFolders, probeSlots, retryable, withRetries } from './engine-start';
+import { engineStartError, guardPoolFolders, probeSlots, retryable, trackStarts, withRetries } from './engine-start';
 import { fatalKind, messageOf } from './fatal';
 import { checkLeftJournalSafely, safetyFolderDeps } from './journal-check';
 import { JOURNAL_FILE } from './journal';
@@ -103,8 +103,6 @@ async function startOnce() {
  * cache for life — forgotten when it fails, so a later request starts again. What a request is told when it
  * does fail carries `ENGINE_START`, so the opener can say "could not start" and not "damaged".
  */
-/** Whether anything has asked for the engine yet: a `close` that comes first has nothing to close and starts nothing. */
-let asked = false;
 /** Set by `close`: the worker answers nothing more. */
 let closed = false;
 
@@ -113,6 +111,8 @@ const engine = retryable(() =>
     throw engineStartError(error);
   }),
 );
+/** Requests start the engine through this; a `close` only ever waits for what they started (see `trackStarts`). */
+const starts = trackStarts(engine);
 
 const reply = (message: unknown, transfer: Transferable[] = []) => postMessage(message, { transfer });
 
@@ -121,8 +121,9 @@ self.onmessage = async (event: MessageEvent<Request>) => {
   if (closed) return;
   if (req.op === 'close') {
     closed = true;
-    // Behind the start, if one is running, so it lands after every request that was already waiting for it.
-    const running = asked ? await engine().catch(() => null) : null;
+    // Behind the start a request made, if one is running, so it lands after every request already waiting for it.
+    // Never a start of its own: after a failed start there is nothing to close, and the page is about to go.
+    const running = await starts.forClose();
     try {
       running?.db.close();
     } catch {
@@ -131,9 +132,8 @@ self.onmessage = async (event: MessageEvent<Request>) => {
     reply({ id: req.id, result: null });
     return;
   }
-  asked = true;
   try {
-    const state = await engine();
+    const state = await starts.start();
     if (req.op === 'query') {
       const bind = req.params.length ? (req.params as never) : undefined;
       if (req.method === 'run') {
