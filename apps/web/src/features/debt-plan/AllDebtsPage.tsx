@@ -11,6 +11,7 @@ import { Hair } from './ByHandList';
 import { debtDestination } from './PayFirstRowView';
 import type { PlanDebt } from './plan-inputs';
 import { useDebtPlan } from './queries';
+import { barLook, useChartShape } from '../../ui/chart-shape';
 
 const CHIPS: { key: DebtFilter; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -60,6 +61,7 @@ function SortMenu({ sort, onSort }: { sort: DebtSort; onSort: (sort: DebtSort) =
 }
 
 function DebtLine({ debt, today, first }: { debt: PlanDebt; today: string; first: boolean }) {
+  const bar = barLook(useChartShape(), 4);
   const percent = repaidPercent(debt.borrowedMinor, debt.leftMinor);
   return (
     <li data-testid="all-debts-row" data-name={debt.name} className="relative">
@@ -80,9 +82,10 @@ function DebtLine({ debt, today, first }: { debt: PlanDebt; today: string; first
               aria-valuenow={percent}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="mt-[6px] block h-[4px] overflow-hidden rounded-full bg-[var(--ph-track)]"
+              className="mt-[6px] block overflow-hidden bg-[var(--ph-track)]"
+              style={bar.track}
             >
-              <span className={`block h-full rounded-full ${debt.late ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-up-tone)]'}`} style={{ width: `${percent}%` }} />
+              <span className={`block h-full ${debt.late ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-up-tone)]'}`} style={{ width: `${percent}%`, ...bar.fill }} />
             </span>
           )}
           <span className="mt-[4px] flex min-w-0 items-center gap-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
@@ -101,6 +104,7 @@ function DebtLine({ debt, today, first }: { debt: PlanDebt; today: string; first
  * opening the plan's page. The figure is a month's under Fixed each month and what is owed under No fixed amount.
  */
 function GroupLine({ row, first }: { row: GroupedDebtRow; first: boolean }) {
+  const bar = barLook(useChartShape(), 4);
   const percent = Math.min(100, Math.round((row.progress.current / Math.max(1, row.progress.target)) * 100));
   const look = 'ph-focus flex items-center gap-3 px-[16px] py-[11px]';
   const body = (
@@ -119,9 +123,10 @@ function GroupLine({ row, first }: { row: GroupedDebtRow; first: boolean }) {
             aria-valuenow={percent}
             aria-valuemin={0}
             aria-valuemax={100}
-            className="mt-[6px] block h-[4px] overflow-hidden rounded-full bg-[var(--ph-track)]"
+            className="mt-[6px] block overflow-hidden bg-[var(--ph-track)]"
+            style={bar.track}
           >
-            <span className={`block h-full rounded-full ${row.late ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-up-tone)]'}`} style={{ width: `${percent}%` }} />
+            <span className={`block h-full ${row.late ? 'bg-[var(--ph-alarm-tone)]' : 'bg-[var(--ph-up-tone)]'}`} style={{ width: `${percent}%`, ...bar.fill }} />
           </span>
           <span className="mt-[4px] flex min-w-0 items-center gap-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
             {row.late && <span className="shrink-0 rounded-[4px] bg-[var(--ph-alarm-tone-panel)] px-[5px] font-semibold text-[var(--ph-alarm-tone)]">Late</span>}

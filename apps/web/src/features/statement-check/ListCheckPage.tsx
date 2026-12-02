@@ -30,6 +30,7 @@ import {
   toggled,
   withEdit,
 } from './list-model';
+import { barThickness, cornerFor, pieceGap, useChartShape } from '../../ui/chart-shape';
 
 /** `/statement/list?account&batch`: the account the list belongs to, and lines already read (the picker, the share sheet). */
 export interface ListSearch {
@@ -90,6 +91,7 @@ export function ListCheckPage() {
 }
 
 function ListBody({ account, accounts, batch }: { account: AccountRow; accounts: AccountRow[]; batch?: string }) {
+  const shape = useChartShape();
   const { database, ws } = useApp();
   const openingDay = useOpeningDay(account);
   const navigate = useNavigate();
@@ -385,7 +387,12 @@ function ListBody({ account, accounts, batch }: { account: AccountRow; accounts:
               </span>
             </div>
             {bar.length > 0 && (
-              <div aria-hidden className="mt-[10px] flex h-[10px] gap-[2px] overflow-hidden rounded-[5px]">
+              <div
+                aria-hidden
+                className="mt-[10px] flex overflow-hidden"
+                style={{ height: barThickness(shape, 10), gap: pieceGap(shape, 2), borderRadius: cornerFor(shape, 5) }}
+                data-shape={shape}
+              >
                 {bar.map((part) => (
                   <i key={part.tone} className="block h-full" style={{ width: `${(part.n / rows.length) * 100}%`, background: part.tone }} />
                 ))}

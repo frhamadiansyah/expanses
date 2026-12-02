@@ -1,8 +1,11 @@
 import { formatMinor } from '@expanses/core';
+import { dotRadius, joinFor, lineWidth, useChartShape } from '../../ui/chart-shape';
 import { type ChartPoint, chartGeometry, shortMoney } from './value-chart';
 
 /** Month-end values as a small area chart. Hand-drawn SVG: no chart library in this app. */
 export function ValueChart({ values, labels, currency }: { values: number[]; labels: string[]; currency: string }) {
+  // The device's chart shape: Thin is a finer line with sharp corners and a smaller dot on the last month.
+  const shape = useChartShape();
   if (values.length === 0) return null;
   const chart = chartGeometry(values, labels);
   // Every month of a value has a figure — the gaps are a net-worth thing — so the geometry hands back one run.
@@ -26,9 +29,18 @@ export function ValueChart({ values, labels, currency }: { values: number[]; lab
         <path key={`area-${index}`} d={area} fill="var(--chart-main)" fillOpacity={0.12} stroke="none" />
       ))}
       {chart.runs.map((run, index) => (
-        <polyline key={`run-${index}`} points={run} fill="none" stroke="var(--chart-main)" strokeWidth={2} />
+        <polyline
+          key={`run-${index}`}
+          points={run}
+          fill="none"
+          stroke="var(--chart-main)"
+          strokeWidth={lineWidth(shape, 2)}
+          strokeLinejoin={shape === 'thin' ? joinFor(shape) : undefined}
+          data-testid="value-chart-line"
+          data-shape={shape}
+        />
       ))}
-      {chart.last && <circle cx={chart.last.x} cy={chart.last.y} r={4} fill="var(--chart-main)" stroke="var(--ph-surface)" strokeWidth={2} />}
+      {chart.last && <circle cx={chart.last.x} cy={chart.last.y} r={dotRadius(shape, 4)} fill="var(--chart-main)" stroke="var(--ph-surface)" strokeWidth={2} />}
       {points.map((point) => (
         <title key={`t-${point.label}`}>{`${point.label}: ${formatMinor(point.value, currency)}`}</title>
       ))}

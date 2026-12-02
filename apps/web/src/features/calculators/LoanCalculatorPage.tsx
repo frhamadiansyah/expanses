@@ -41,6 +41,7 @@ import {
   yearlyCostWarning,
 } from './loan-calc-view';
 import { refusal } from './parts';
+import { barLook, barRadius, barThickness, pieceGap, swatchRadius, useChartShape } from '../../ui/chart-shape';
 
 export type LoanView = 'result' | 'schedule';
 export interface LoanSearch {
@@ -494,8 +495,16 @@ function CostsSheet({ title, costs, onChange, onClose }: { title: string; costs:
 
 /** A two-or-more part bar: each part its share of the whole, a hair of gap between. */
 function SplitBar({ parts, label }: { parts: { minor: number; colour: string }[]; label: string }) {
+  // The device's chart shape: Thin is thinner, square-ended, with hairline gaps.
+  const shape = useChartShape();
   return (
-    <div role="img" aria-label={label} className="flex h-[12px] gap-[2px] overflow-hidden rounded-full">
+    <div
+      role="img"
+      aria-label={label}
+      className="flex overflow-hidden"
+      style={{ height: barThickness(shape, 12), gap: pieceGap(shape, 2), borderRadius: barRadius(shape, 99) }}
+      data-shape={shape}
+    >
       {parts
         .filter((part) => part.minor > 0)
         .map((part, index) => (
@@ -509,7 +518,10 @@ function SplitBar({ parts, label }: { parts: { minor: number; colour: string }[]
 const BLUE = 'var(--owner-blue)';
 const ORANGE = 'var(--ph-warn)';
 const GREY = 'var(--ph-ink-3)';
-const Dot = ({ colour }: { colour: string }) => <span aria-hidden className="mr-[5px] inline-block h-[8px] w-[8px] rounded-full align-[1px]" style={{ background: colour }} />;
+function Dot({ colour }: { colour: string }) {
+  const shape = useChartShape();
+  return <span aria-hidden className="mr-[5px] inline-block h-[8px] w-[8px] align-[1px]" style={{ background: colour, borderRadius: swatchRadius(shape, 8) }} />;
+}
 
 /** A tinted note inside the card: amber for a warning, red for an alarm, blue for an explanation. */
 function Note({ tone, children, testId }: { tone: 'warn' | 'alarm' | 'info'; children: ReactNode; testId?: string }) {
@@ -538,6 +550,7 @@ function ResultPage({
   onTable: () => void;
   onSave: () => void;
 }) {
+  const shareBar = barLook(useChartShape(), 5);
   const { ws } = useApp();
   const currency = ws.baseCurrency;
   const result = loanResult(input);
@@ -670,8 +683,8 @@ function ResultPage({
                   {share.tag}
                 </span>
               </div>
-              <div className="mt-[5px] h-[5px] overflow-hidden rounded-full bg-[var(--ph-track)]">
-                <i className="block h-full rounded-full" style={{ width: `${share.widthPercent}%`, background: `var(--mean-${bandColour})` }} />
+              <div className="mt-[5px] overflow-hidden bg-[var(--ph-track)]" style={shareBar.track}>
+                <i className="block h-full" style={{ width: `${share.widthPercent}%`, background: `var(--mean-${bandColour})`, ...shareBar.fill }} />
               </div>
               <p className="mt-[6px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">{share.note}</p>
             </div>

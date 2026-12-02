@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  barLook,
   barRadius,
   barThickness,
   capFor,
@@ -7,6 +8,8 @@ import {
   CHART_SHAPE_KEY,
   currentChartShape,
   dotAt,
+  dotRadius,
+  guideWidth,
   joinFor,
   lineWidth,
   pieceGap,
@@ -90,6 +93,8 @@ describe('the look each shape asks for', () => {
     expect(cornerFor('pills', 5)).toBe(5);
     expect(pieceGap('pills', 3)).toBe(3);
     expect(swatchRadius('pills', 8)).toBe(4);
+    expect(dotRadius('pills', 3.5)).toBe(3.5);
+    expect(guideWidth('pills', 1.5)).toBe(1.5);
     expect([0, 1, 2].map((index) => dotAt('pills', index, 3))).toEqual([true, true, true]);
   });
 
@@ -106,12 +111,21 @@ describe('the look each shape asks for', () => {
     expect(pieceGap('thin', 3)).toBe(1);
     expect(pieceGap('thin', 0)).toBe(0);
     expect(swatchRadius('thin', 8)).toBe(0);
+    expect(dotRadius('thin', 3.5)).toBe(2.3);
+    expect(guideWidth('thin', 1.5)).toBeCloseTo(1.2, 6);
+    expect(guideWidth('thin', 1)).toBe(1);
     expect([0, 1, 2].map((index) => dotAt('thin', index, 3))).toEqual([false, false, true]);
+  });
+
+  it('gives a bar of boxes its track and fill in the shape', () => {
+    expect(barLook('pills', 7)).toEqual({ track: { height: 7, borderRadius: 49.5 }, fill: { borderRadius: 49.5 } });
+    expect(barLook('thin', 8)).toEqual({ track: { height: 5, borderRadius: 0 }, fill: { borderRadius: 0 } });
   });
 
   it('never draws a Thin bar thinner than 2 so it still reads as a bar', () => {
     expect(barThickness('thin', 3)).toBe(2);
     expect(barThickness('thin', 4)).toBe(2.5);
-    for (const pills of [2, 3, 4, 5, 6, 7, 8, 10, 12, 24]) expect(barThickness('thin', pills)).toBeLessThanOrEqual(pills);
+    expect(barThickness('thin', 1.5)).toBe(1.5);
+    for (const pills of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 24]) expect(barThickness('thin', pills)).toBeLessThanOrEqual(pills);
   });
 });

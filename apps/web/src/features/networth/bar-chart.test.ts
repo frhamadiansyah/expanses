@@ -69,6 +69,25 @@ describe('barGeometry', () => {
     // Nothing owed and nothing held is still a figure of nothing, drawn in the middle of the drawing's own room.
     expect(empty.points[0]).toMatchObject({ value: 0, y: empty.zeroY });
   });
+  it('outlines the whole stack of each month, top of what is owned to the foot of what is owed', () => {
+    const chart = barGeometry([month('Apr', [100, 200], [300]), month('May', [], [])], box);
+    expect(chart.columns).toHaveLength(1);
+    const [column] = chart.columns;
+    const top = Math.min(...chart.rects.map((rect) => rect.y));
+    const foot = Math.max(...chart.rects.map((rect) => rect.y + rect.height));
+    expect(column).toMatchObject({ index: 0, x: chart.rects[0]!.x, width: chart.rects[0]!.width });
+    expect(column!.y).toBeCloseTo(top, 6);
+    expect(column!.y + column!.height).toBeCloseTo(foot, 6);
+  });
+
+  it('draws Thin stacks narrower, centred in the same slot', () => {
+    const months = [month('Apr', [300], [100]), month('May', [300], [100])];
+    const pills = barGeometry(months, box);
+    const thin = barGeometry(months, { ...box, shape: 'thin' });
+    expect(thin.rects[0]!.width).toBeLessThan(pills.rects[0]!.width * 0.7);
+    expect(thin.rects[0]!.x + thin.rects[0]!.width / 2).toBeCloseTo(pills.rects[0]!.x + pills.rects[0]!.width / 2, 6);
+    expect(thin.points).toEqual(pills.points);
+  });
 });
 
 describe('stackKeyLayout', () => {

@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { dotRadius, guideWidth, joinFor, useChartShape } from '../../ui/chart-shape';
 import { KEY_SWATCH, KEY_SWATCH_GAP, barGeometry, type BarMonth, stackKeyLayout } from './bar-chart';
 import { ChartRuling } from './chart-ruling';
 import { ChartAnnouncement, ChartReading, READING_ROOM, useChartReading } from './chart-reading';
@@ -31,7 +33,10 @@ export function NetWorthBars({ months, keys, currency, height }: { months: reado
     keys.filter((entry) => held.has(entry.key)),
     { width: WIDTH - KEY_MARGIN * 2 },
   );
-  const chart = barGeometry(months, { width: WIDTH, height, left: 6, right: 6, top: READING_ROOM, bottom: 12 + key.height });
+  // The device's chart shape: Pills stacks have round ends, Thin ones are narrower and square, with a finer figure line.
+  const shape = useChartShape();
+  const clipId = `net-worth-stacks-${useId().replace(/:/g, '')}`;
+  const chart = barGeometry(months, { width: WIDTH, height, left: 6, right: 6, top: READING_ROOM, bottom: 12 + key.height, shape });
   const { reading, svgProps } = useChartReading(chart.points, chart.width);
   if (chart.rects.length === 0 && chart.points.every((point) => point === null)) return null;
   const fillOf = new Map(keys.map((entry) => [entry.key, entry.fill]));
@@ -46,7 +51,17 @@ export function NetWorthBars({ months, keys, currency, height }: { months: reado
          */}
         <ChartRuling guides={chart.guides} ticks={chart.ticks} width={chart.width} height={chart.height} zeroY={chart.zeroY} />
         {/* One block a family, in the family's own colour — the same colours the sheet's own bars are drawn in. */}
-        <g aria-hidden>
+        {shape === 'pills' && (
+          <defs>
+            {/* Each month's whole stack, top to foot, with fully round ends: the blocks are cut to it. */}
+            <clipPath id={clipId}>
+              {chart.columns.map((column) => (
+                <rect key={column.index} x={column.x} y={column.y} width={column.width} height={column.height} rx={column.width / 2} />
+              ))}
+            </clipPath>
+          </defs>
+        )}
+        <g aria-hidden clipPath={shape === 'pills' ? `url(#${clipId})` : undefined} data-testid="net-worth-stacks" data-shape={shape}>
           {chart.rects.map((rect, index) => (
             <rect
               key={`${rect.key}-${index}`}
@@ -65,11 +80,22 @@ export function NetWorthBars({ months, keys, currency, height }: { months: reado
          */}
         <g aria-hidden>
           {chart.runs.map((run, index) => (
-            <polyline key={`run-${index}`} data-testid="net-worth-bar-line" points={run} fill="none" stroke="var(--ph-ink)" strokeWidth={1.5} strokeDasharray="3 3" strokeOpacity={0.55} />
+            <polyline
+              key={`run-${index}`}
+              data-testid="net-worth-bar-line"
+              data-shape={shape}
+              points={run}
+              fill="none"
+              stroke="var(--ph-ink)"
+              strokeWidth={guideWidth(shape, 1.5)}
+              strokeLinejoin={joinFor(shape)}
+              strokeDasharray="3 3"
+              strokeOpacity={0.55}
+            />
           ))}
           {chart.points.map((point, index) =>
             point === null ? null : (
-              <circle key={`dot-${index}`} cx={point.x} cy={point.y} r={3.5} fill={point.value < 0 ? 'var(--mean-bad)' : 'var(--mean-good)'} stroke="var(--ph-surface)" strokeWidth={1.5} />
+              <circle key={`dot-${index}`} cx={point.x} cy={point.y} r={dotRadius(shape, 3.5)} fill={point.value < 0 ? 'var(--mean-bad)' : 'var(--mean-good)'} stroke="var(--ph-surface)" strokeWidth={1.5} />
             ),
           )}
         </g>

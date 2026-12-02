@@ -1,3 +1,4 @@
+import { barThickness, type ChartShape } from '../../ui/chart-shape';
 import { textWidth } from '../../ui/native';
 import { type ChartPoint, type ChartTick, gridStep } from './value-chart';
 
@@ -107,6 +108,17 @@ export interface BarOptions {
   bottom?: number;
   /** How wide one month may get: the rest of the slot stays white, as a bar with air around it. */
   barWidth?: number;
+  /** The chart shape (Settings › Categories › Colours): Thin stacks are narrower, centred in the same slot. */
+  shape?: ChartShape;
+}
+
+/** One month's whole stack, top of what is owned to the foot of what is owed: what Pills rounds the ends of. */
+export interface BarColumn {
+  index: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface BarGeometry {
@@ -126,6 +138,8 @@ export interface BarGeometry {
   ticks: ChartTick[];
   /** Every block, assets first, in the order they are stacked. */
   rects: BarRect[];
+  /** Each month's stack as one outline, for a month with any blocks. */
+  columns: BarColumn[];
   /**
    * The figure over the stacks, one polyline per run of months that have one.
    *
@@ -185,9 +199,10 @@ export function barGeometry(months: readonly BarMonth[], options: BarOptions = {
   const down = (minor: number) => (minor / downScale) * (plotBottom - zeroY);
 
   const pitch = months.length === 0 ? 0 : (width - left - right) / months.length;
-  const barWidth = Math.min(widest, pitch * 0.62);
+  const barWidth = barThickness(options.shape ?? 'pills', Math.min(widest, pitch * 0.62));
 
   const rects: BarRect[] = [];
+  const columns: BarColumn[] = [];
   const points: (ChartPoint | null)[] = [];
   const centres: number[] = [];
   months.forEach((month, index) => {
@@ -215,6 +230,7 @@ export function barGeometry(months: readonly BarMonth[], options: BarOptions = {
       rects.push({ key: slice.key, x, y: hanging, width: barWidth, height: block, side: 'asset' });
       hanging += block;
     }
+    if (standing < hanging) columns.push({ index, x, y: standing, width: barWidth, height: hanging - standing });
     const net = month.netWorthMinor;
     points.push(net === null ? null : { x: centre, y: net >= 0 ? zeroY - up(net) : zeroY + down(-net), value: net, label: month.label });
   });
@@ -253,6 +269,7 @@ export function barGeometry(months: readonly BarMonth[], options: BarOptions = {
     guides,
     ticks,
     rects,
+    columns,
     runs,
     points,
     last: [...points].reverse().find((point) => point !== null) ?? null,

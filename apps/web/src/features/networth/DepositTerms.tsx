@@ -9,6 +9,7 @@ import { daysLeftLabel, maturityLabel, maturityProgress, rateBpsFrom, rateInputT
 import { termLabel } from './maturity-settings';
 import { useDepositAutomation, useDepositTerms } from './queries';
 import { type GroupChild, InsetGroup, SelectRow, TextRow } from '../../ui/native';
+import { barLook, useChartShape } from '../../ui/chart-shape';
 
 /**
  * A time deposit's own facts, inside its balance card: the day the money comes back, how far through its term it is,
@@ -22,6 +23,7 @@ import { type GroupChild, InsetGroup, SelectRow, TextRow } from '../../ui/native
  * estimate.
  */
 export function DepositMaturityBlock({ accountId, balanceMinor, currency }: { accountId: string; balanceMinor?: number; currency?: string }) {
+  const maturityBar = barLook(useChartShape(), 4);
   const deposits = useDepositTerms();
   const automation = useDepositAutomation(accountId);
   const terms = (deposits.data ?? []).find((row) => row.accountId === accountId);
@@ -71,9 +73,10 @@ export function DepositMaturityBlock({ accountId, balanceMinor, currency }: { ac
         aria-valuenow={Math.round(progress.fraction * 100)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="mt-[10px] h-[4px] w-full overflow-hidden rounded-full bg-[var(--ph-track)]"
+        className="mt-[10px] w-full overflow-hidden bg-[var(--ph-track)]"
+        style={maturityBar.track}
       >
-        <div className="h-full rounded-full bg-[var(--ph-up)]" style={{ width: `${progress.fraction * 100}%` }} />
+        <div className="h-full bg-[var(--ph-up)]" style={{ width: `${progress.fraction * 100}%`, ...maturityBar.fill }} />
       </div>
       <p className="tabular mt-[8px] text-footnote leading-[17px] text-[var(--ph-ink-3)]">{line.join(' · ')}</p>
       {sheet}

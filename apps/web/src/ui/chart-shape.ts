@@ -93,9 +93,10 @@ export const lineWidth = (shape: ChartShape, pills: number): number => (shape ==
 
 /**
  * A bar's thickness — the height of a bar across the page, the width of a bar up a chart: about three fifths of the
- * Pills one in Thin (8 → 5, 24 → 14.5), to the half unit, and never under 2 so it still reads as a bar.
+ * Pills one in Thin (8 → 5, 24 → 14.5), to the half unit, never under 2 so it still reads as a bar, and never wider
+ * than the Pills one.
  */
-export const barThickness = (shape: ChartShape, pills: number): number => (shape === 'thin' ? Math.max(2, Math.round(pills * 0.6 * 2) / 2) : pills);
+export const barThickness = (shape: ChartShape, pills: number): number => (shape === 'thin' ? Math.min(pills, Math.max(2, Math.round(pills * 0.6 * 2) / 2)) : pills);
 
 /** How round a bar's ends are, for a bar `thickness` thick: fully round in Pills, square in Thin. */
 export const barRadius = (shape: ChartShape, thickness: number): number => (shape === 'thin' ? 0 : thickness / 2);
@@ -108,6 +109,21 @@ export const pieceGap = (shape: ChartShape, pills: number): number => (shape ===
 
 /** How round a key's colour swatch is, `size` across: a dot in Pills, a square in Thin. */
 export const swatchRadius = (shape: ChartShape, size: number): number => (shape === 'thin' ? 0 : size / 2);
+
+/** A dot's radius on a chart's line: the Pills one, or about two thirds of it in Thin. */
+export const dotRadius = (shape: ChartShape, pills: number): number => (shape === 'thin' ? Math.round(pills * 0.65 * 10) / 10 : pills);
+
+/** A guide's thickness — a dashed figure over bars, an average: a little finer in Thin, never under a hairline. */
+export const guideWidth = (shape: ChartShape, pills: number): number => (shape === 'thin' ? Math.max(1, Math.min(pills, pills * 0.8)) : pills);
+
+/**
+ * A bar across the page drawn `pills` high in Pills, fully rounded: the track's and the fill's styles in the shape, for a
+ * bar drawn out of boxes rather than paint.
+ */
+export function barLook(shape: ChartShape, pills: number): { track: { height: number; borderRadius: number }; fill: { borderRadius: number } } {
+  const radius = barRadius(shape, 99);
+  return { track: { height: barThickness(shape, pills), borderRadius: radius }, fill: { borderRadius: radius } };
+}
 
 /** Whether a line's point at `index` of `count` gets a dot: every one in Pills, the last only in Thin. */
 export const dotAt = (shape: ChartShape, index: number, count: number): boolean => shape === 'pills' || index === count - 1;

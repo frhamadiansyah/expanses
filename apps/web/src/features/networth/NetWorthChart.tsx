@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { dotRadius, joinFor, lineWidth, useChartShape } from '../../ui/chart-shape';
 import { ChartRuling } from './chart-ruling';
 import { ChartAnnouncement, ChartReading, READING_ROOM, useChartReading } from './chart-reading';
 import { chartGeometry } from './value-chart';
@@ -17,6 +18,9 @@ import { chartGeometry } from './value-chart';
  */
 export function NetWorthChart({ values, labels, currency, height }: { values: readonly (number | null)[]; labels: readonly string[]; currency: string; height: number }) {
   const id = useId();
+  // The device's chart shape: a 2-unit line with round corners in Pills; a fine one with sharp corners and a dot on its
+  // last month in Thin.
+  const shape = useChartShape();
   const chart = chartGeometry(values, labels, {
     width: 390,
     /* The box decides how tall this is, not the drawing: the two views are the same height so the page below them
@@ -63,10 +67,30 @@ export function NetWorthChart({ values, labels, currency, height }: { values: re
               <path key={`area-${index}`} d={area} fill={half.colour} fillOpacity={0.16} stroke="none" />
             ))}
             {chart.runs.map((run, index) => (
-              <polyline key={`run-${index}`} data-testid="net-worth-line" points={run} fill="none" stroke={half.colour} strokeWidth={2} strokeLinejoin="round" />
+              <polyline
+                key={`run-${index}`}
+                data-testid="net-worth-line"
+                data-shape={shape}
+                points={run}
+                fill="none"
+                stroke={half.colour}
+                strokeWidth={lineWidth(shape, 2)}
+                strokeLinejoin={joinFor(shape)}
+              />
             ))}
           </g>
         ))}
+        {shape === 'thin' && chart.last && (
+          <circle
+            cx={chart.last.x}
+            cy={chart.last.y}
+            r={dotRadius(shape, 4)}
+            fill={chart.last.value < 0 ? 'var(--mean-bad)' : 'var(--mean-good)'}
+            stroke="var(--ph-surface)"
+            strokeWidth={1.5}
+            data-testid="net-worth-last-dot"
+          />
+        )}
         {/* The whole drawing is the target, not the line's own two pixels: a thumb is wider than a stroke. */}
         <rect data-testid="net-worth-plot" x={0} y={0} width={chart.width} height={chart.height} fill="transparent" />
         {reading && <ChartReading point={reading} currency={currency} width={chart.width} />}

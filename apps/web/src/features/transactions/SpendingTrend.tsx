@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
 import { cx, Money } from '../../ui';
+import { barThickness, cornerFor, useChartShape } from '../../ui/chart-shape';
 import { textWidth } from '../../ui/native';
 import { ChartAnnouncement, ChartReading, READING_ROOM, useChartReading } from '../networth/chart-reading';
 import { type ChartPoint, nearestIndex } from '../networth/value-chart';
@@ -96,8 +97,11 @@ export function TrendBars({
   // The figures line sits clear of the switch above the card's chart (owner, 26 Nov 2026), so the bars start lower too.
   const top = READING_ROOM + 16;
   const step = WIDTH / Math.max(1, bars.length);
-  const gap = bars.length > 20 ? 3 : step * 0.28;
-  const width = step - gap;
+  // The device's chart shape: Thin bars are narrower, centred where the Pills bar stood, with square tops.
+  const shape = useChartShape();
+  const pillWidth = step - (bars.length > 20 ? 3 : step * 0.28);
+  const width = barThickness(shape, pillWidth);
+  const gap = step - width;
   const peak = Math.max(0, ...bars.map((bar) => bar.totalMinor ?? 0));
   const height = (minor: number) => (peak > 0 ? Math.max(minor > 0 ? 2 : 0, (minor / peak) * (base - top)) : 0);
   const points: (ChartPoint | null)[] = bars.map((bar, index) =>
@@ -154,7 +158,8 @@ export function TrendBars({
               y={base - height(bar.totalMinor)}
               width={width}
               height={height(bar.totalMinor)}
-              rx={Math.min(4, width / 3)}
+              rx={cornerFor(shape, Math.min(4, width / 3))}
+              data-shape={shape}
               fill="var(--chart-main)"
               fillOpacity={0.9 * (picked >= 0 && picked !== index ? 0.45 : 1)}
             />
