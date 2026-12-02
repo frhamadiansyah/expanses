@@ -56,6 +56,21 @@ book's log until every other phone says 0.5.18 (`putAwayWaitsTx`, clocks kept); 
 do — an older build never meets the unknown entity, so no refusal-skip. Link my devices: data version 0145 is held by an
 older device until it updates; the Business switch Off is refused meanwhile.
 
+## Editing 0145 in place (re-review item 4)
+- The migration runner (packages/db/src/migrations.ts `migrate`) keeps only `version` and `name` in schema_migrations —
+  no checksum of the SQL. A recorded version with the same name is skipped; one with another name is re-run. So an
+  edited 0145 is simply what every database that has not run 0145 yet runs.
+- 0145 has never shipped: it exists only on fix/workspace-put-away (main 3cca3a7c, the latest shipped, has no 0145).
+  Only a local test database that ran the first version would keep the narrower kind CHECK; none of the owner's do.
+
+## Second re-review (2 Dec)
+- refreshAllPutAway runs the transaction rows and the reserve rows each in its own try/catch (both log); the open
+  fingerprint is kept only when both went through.
+- The fingerprint also reads each workspace's month start and goal earmarks.
+- The open path reads a lineage household sharing knows of (sync_lineage head, or a held root) with
+  lineageOfTransaction, as the flush does: one row per remapped lineage. Item ids now hash under a fixed namespace, and
+  reserve ids under namespaceOf(book id) (a 0042 'book-…' Personal id is no uuid).
+
 ## Tests after the review fixes and the merge of main 3cca3a7c (clean merge, no conflicts)
 - packages/db default 4970 pass / 8 fail (the known 8); capture config 4782 pass / 10 fail (all 10 fail on main too).
 - core 2373/2373; web vitest 4089/4089; tsc clean for db and web (core: the 2 known test-file errors).
