@@ -26,6 +26,8 @@ type Request =
    * caller in the app passes it.
    */
   | { id: number; op: 'import'; bytes: Uint8Array; latestVersion?: number }
+  /** The one full `integrity_check` per device (`data-check.ts`). Never fatal: what it finds is recorded, nothing more. */
+  | { id: number; op: 'integrity-check' }
   | { id: number; op: 'wipe' };
 
 const FILE = '/expanses.sqlite3';
@@ -214,6 +216,12 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         throw error;
       }
       reply({ id: req.id, result: null });
+    } else if (req.op === 'integrity-check') {
+      // Between transactions, like a copy: inside one it would judge a file half way through a change.
+      if (!state.sqlite3.capi.sqlite3_get_autocommit(state.db)) throw new Error('busy');
+      const rows = state.db.exec({ sql: 'PRAGMA integrity_check(100)', rowMode: 'array', returnValue: 'resultRows' }) as unknown[][];
+      const lines = rows.map((row) => String(row[0]));
+      reply({ id: req.id, result: { ok: lines.length === 1 && lines[0] === 'ok', lines } });
     } else if (req.op === 'wipe') {
       // Only ever reached from "Start fresh", after the user has said so twice. Every slot the pool owns
       // goes, not just the database file, so what opens next is a device that has never run Expanses.

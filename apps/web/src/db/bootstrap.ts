@@ -34,7 +34,9 @@ import { standbyStep } from '../sync/standby-step';
 import { photos } from '../photos/store';
 import { hydratePrefs, setPrefDatabase } from '../lib/synced-prefs';
 import { type OpenResult, type OpenStage, openSafely, type RecoveryReason, type Safety, say } from './open';
-import { opfsSnapshots } from './snapshots';
+import { buildName, recordNote } from '../features/recovery/failure-record';
+import { DATA_CHECK_FILE, runDataCheckOnce, whenQuiet } from './data-check';
+import { opfsSnapshots, readSafetyFile, writeSafetyFile } from './snapshots';
 import { createWorkerExecutor } from './worker-executor';
 
 /** What the open did to the schema on the way in, and what it chose not to do. Read by the card above the page. */
@@ -317,6 +319,22 @@ export async function bootstrap(onStage: (stage: OpenStage) => void, deps: Boots
        * answer for each of them; from this line the app is holding the engine, and §3.4 applies.
        */
       executor.arm();
+      /*
+       * Once per device, long after the first screen and only when the page is in front and idle: the full
+       * `integrity_check` that `quick_check` is not (data-check.ts). The answer is a note in the failure log and a
+       * line on Settings › Backup; a busy engine is asked again at the next open.
+       */
+      if (!deps.spawn) {
+        whenQuiet(() =>
+          runDataCheckOnce({
+            run: () => executor.dataCheck(),
+            read: () => readSafetyFile(DATA_CHECK_FILE),
+            write: (bytes) => writeSafetyFile(DATA_CHECK_FILE, bytes),
+            record: recordNote,
+            build: buildName,
+          }),
+        );
+      }
       /*
        * The same terminate the strike does, asked for rather than triggered.
        *

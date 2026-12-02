@@ -1,6 +1,7 @@
 import { LATEST_VERSION, type SqlExecutor } from '@expanses/db';
 import { forgetLastFigures } from '../features/networth/last-figures';
 import { type FatalKind, fatalKind, fatalReason, messageOf } from './fatal';
+import type { DataCheckResult } from './data-check';
 import type { CheckedSnapshot } from './live-health';
 import type { RecoveryReason } from './open';
 import { rebuildError, type SqliteErrorFields } from './sqlite-error';
@@ -26,6 +27,8 @@ export interface SnapshotExecutor extends SqlExecutor {
    * the way `snapshotBytes` does, and like it is never fatal: a refusal skips the copy, nothing more.
    */
   checkedSnapshot(since: number): Promise<CheckedSnapshot>;
+  /** The full `integrity_check` (`data-check.ts`), between transactions. Never fatal. */
+  dataCheck(): Promise<DataCheckResult>;
   /**
    * Registers the one handler that hears a failure this session cannot carry on past (spec §3.4).
    *
@@ -323,6 +326,7 @@ export function createWorkerExecutor(worker: Worker): SnapshotExecutor {
     exportBytes: async () => (await call({ op: 'export' })) as Uint8Array,
     snapshotBytes: () => outlastingTransactions(async () => (await call({ op: 'snapshot' })) as Uint8Array),
     checkedSnapshot: (since) => outlastingTransactions(async () => (await call({ op: 'checked-snapshot', since })) as CheckedSnapshot),
+    dataCheck: () => outlastingTransactions(async () => (await call({ op: 'integrity-check' })) as DataCheckResult),
     importBytes: async (bytes) => {
       // Net worth's last figures were the replaced database's: the next open waits for the new one's.
       forgetLastFigures();
