@@ -1,6 +1,8 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { engineStartError, guardPoolFolders, probeSlots, retryable, withRetries } from './engine-start';
 import { fatalKind, messageOf } from './fatal';
+import { checkLeftJournal, safetyFolderDeps } from './journal-check';
+import { JOURNAL_FILE } from './journal';
 import { liveProblem } from './live-health';
 import { NEWER_DATABASE } from './newer-database';
 import { sqliteErrorFields } from './sqlite-error';
@@ -27,6 +29,8 @@ type Request =
   | { id: number; op: 'wipe' };
 
 const FILE = '/expanses.sqlite3';
+/** SQLite's rollback journal for FILE, a pool file of its own while a write transaction is open (or was cut off). */
+const JOURNAL = JOURNAL_FILE;
 
 // Before anything else in this worker can touch OPFS: see `guardPoolFolders` for what it stops.
 guardPoolFolders((globalThis as { FileSystemDirectoryHandle?: { prototype: Parameters<typeof guardPoolFolders>[0] } }).FileSystemDirectoryHandle?.prototype);
@@ -52,6 +56,24 @@ async function startOnce() {
     // `guardPoolFolders` above still refuses that removal, for a build of the library that ignores the option.
     const options = { name: 'expanses', forceReinitIfPreviouslyFailed: true, preserveOnInitFailure: true } as Parameters<Sqlite3['installOpfsSAHPoolVfs']>[0];
     installed = await sqlite3.installOpfsSAHPoolVfs(options);
+    /*
+     * Before SQLite first opens the file: a journal 3.53 left in the pool is kept only if it is this file's, and
+     * set aside (copied to the safety folder) otherwise — rolled back onto a file a Restore put there since, it would
+     * corrupt it. Once per device; see `journal-check.ts`. Never throws.
+     */
+    const pool = installed;
+    const root = await navigator.storage.getDirectory().catch(() => null);
+    if (root) {
+      const result = await checkLeftJournal({
+        names: () => pool.getFileNames(),
+        read: (name) => pool.exportFile(name),
+        unlink: (name) => {
+          pool.unlink(name);
+        },
+        ...safetyFolderDeps(root as unknown as Parameters<typeof safetyFolderDeps>[0]),
+      });
+      if (result.outcome === 'kept' || result.outcome === 'set-aside') console.warn(`Journal left in the pool: ${result.outcome} (${result.reason})`);
+    }
   }
   const pool = installed;
   const open = () => {
@@ -134,10 +156,28 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         reply({ id: req.id, result: { changes, bytes } }, [bytes.buffer]);
       }
     } else if (req.op === 'import') {
+      /*
+       * One read first: a journal a cut-off commit left is rolled back by it, so `previous` is a whole file and not
+       * the torn one. An error is ignored — a file that will not read is still the one to put back.
+       */
+      try {
+        state.db.selectValue('SELECT count(*) FROM sqlite_master');
+      } catch {
+        // the file the restore is replacing does not read; it is still kept as it is
+      }
       // Keep the current database so a failed or foreign file restores the previous state instead of an empty one.
       const previous = await state.pool.exportFile(FILE);
       state.db.close();
+      /*
+       * And no journal may be left beside the bytes about to go in: SQLite would roll it back onto them on the first
+       * read and write the old file's pages over the restored one. With the database closed there is no transaction
+       * a journal could belong to. Before each `importDb`, the put-back of `previous` below included.
+       */
+      const dropJournal = () => {
+        state.pool.unlink(JOURNAL);
+      };
       try {
+        dropJournal();
         await state.pool.importDb(FILE, req.bytes);
         state.db = state.open();
         const hasSchema = state.db.selectValue("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'");
@@ -168,6 +208,7 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         } catch {
           // already closed
         }
+        dropJournal();
         await state.pool.importDb(FILE, previous);
         state.db = state.open();
         throw error;
