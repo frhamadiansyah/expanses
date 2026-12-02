@@ -279,3 +279,15 @@ describe('a percentage', () => {
     expect(evaluateAmount('%', 'IDR')).toBeNull();
   });
 });
+
+describe('a figure too long to be a number (review, 2 Dec 2026)', () => {
+  const huge = '9'.repeat(400);
+  it('is never read, and never throws', () => {
+    for (const expression of [`1×${huge}`, `1÷${huge}`, `${huge}`, `${huge}+1`, `1+${huge}%`, `${huge}×${huge}`]) {
+      expect(() => evaluateAmount(expression, 'IDR')).not.toThrow();
+      expect(() => evaluateAmount(expression, 'USD')).not.toThrow();
+      expect(() => evaluateExact(expression, 'IDR', { fractional: 'up' })).not.toThrow();
+      expect(evaluateAmount(expression, 'IDR')).toBeNull();
+    }
+  });
+});

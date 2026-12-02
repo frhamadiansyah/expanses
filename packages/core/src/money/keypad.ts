@@ -35,9 +35,13 @@ function readable(read: () => number): number | null {
   }
 }
 
-/** A plain count — how many of a thing, not an amount of money, so it is a whole number and never parsed as money. */
-function count(text: string): number | null {
-  return /^\d+$/.test(text) ? Number(text) : null;
+/**
+ * A plain count — how many of a thing, not an amount of money, so it is a whole number and never parsed as money.
+ * Read straight to a BigInt: through a Number, a figure of some 309 digits became Infinity and `BigInt(Infinity)` threw
+ * a RangeError, which is not a MoneyError and crashed the screen that was drawing the sum.
+ */
+function count(text: string): bigint | null {
+  return /^\d+$/.test(text) ? BigInt(text) : null;
 }
 
 export interface AmountOptions {
@@ -199,7 +203,7 @@ function combine(normalised: string, read: (text: string) => number | null, perM
       // The operand after × or ÷ is a count of things, so it is read as a whole number — or a percentage. Reading it
       // as money would multiply a dollar amount by 300 when the user typed 3.
       const whole = count(text);
-      const by = share ?? (whole === null ? null : ratio(BigInt(whole)));
+      const by = share ?? (whole === null ? null : ratio(whole));
       if (by === null) return null;
       const last = values.length - 1;
       if (operator === '/') {
