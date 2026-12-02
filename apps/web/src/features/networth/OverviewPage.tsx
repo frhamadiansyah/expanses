@@ -1,4 +1,4 @@
-import { balanceSheet, formatMinor, isoDate, lastNMonths, monthOf, type SheetGroup, type SheetLiability, type SheetRow, type SheetSectionKey } from '@expanses/core';
+import { balanceSheet, formatMinor, isoDate, lastNMonths, monthOf, type SheetAsset, type SheetGroup, type SheetLiability, type SheetRow, type SheetSectionKey, sheetSectionOf } from '@expanses/core';
 import type { AccountSubtype, LiabilityKind } from '@expanses/db';
 import { Link } from '@tanstack/react-router';
 import { ChartCandlestick, ChartColumn, ChartLine, ChevronRight, Gauge, type LucideIcon } from 'lucide-react';
@@ -289,6 +289,53 @@ function sheetLine(row: SheetRow, currency: string, icon: ReactNode, owner: RowO
   );
 }
 
+/**
+ * A Business workspace's own accounts, assets and debts (0145), apart from the owner's: one list under a Business
+ * heading, each row what it is worth (a debt below nought), added to the net worth figure above. Several Business
+ * workspaces each have a box of their own, under its name. Shown only while that Business's Net worth switch is on.
+ */
+function BusinessColumn({
+  assets,
+  debts,
+  currency,
+  linkOf,
+  phone,
+}: {
+  assets: readonly SheetAsset[];
+  debts: readonly SheetLiability[];
+  currency: string;
+  linkOf: (accountId: string) => AccountDestination | undefined;
+  phone: boolean;
+}) {
+  const byBusiness = new Map<string, { name: string; rows: { row: SheetRow; icon: ReactNode }[] }>();
+  const add = (bookId: string, name: string, row: SheetRow, icon: ReactNode) => {
+    const box = byBusiness.get(bookId) ?? { name, rows: [] };
+    box.rows.push({ row, icon });
+    byBusiness.set(bookId, box);
+  };
+  for (const asset of assets) {
+    if (!asset.business) continue;
+    const section = sheetSectionOf(asset);
+    add(asset.business.bookId, asset.business.name, { accountId: asset.accountId, name: asset.name, amountMinor: asset.valueMinor, note: null, code: asset.code ?? null }, <TileIcon tile={assetSectionTile(section)} />);
+  }
+  for (const debt of debts) {
+    if (!debt.business) continue;
+    add(debt.business.bookId, debt.business.name, { accountId: debt.accountId, name: debt.name, amountMinor: -debt.balanceMinor, note: null }, <TileIcon tile={debtKindTile(debt.item ?? (debt.subtype === 'credit_card' ? 'credit_card' : debt.subtype === 'payable' ? 'payable' : 'other_loans'))} />);
+  }
+  if (byBusiness.size === 0) return null;
+  const several = byBusiness.size > 1;
+  return (
+    <div className="min-w-0" data-testid="sheet-business">
+      <PanelHeader title="Business" />
+      {[...byBusiness].map(([bookId, box]) => (
+        <InsetGroup key={bookId} wide header={several ? box.name : undefined}>
+          {box.rows.map(({ row, icon }) => sheetLine(row, currency, icon, null, linkOf(row.accountId), 0, undefined, false, phone))}
+        </InsetGroup>
+      ))}
+    </div>
+  );
+}
+
 /** A group's rows, folded by kind: every section says which kinds it holds, even where it holds only one. */
 function fold(
   group: SheetGroup,
@@ -359,6 +406,7 @@ function fold(
 
 export function OverviewPage() {
   const { ws } = useApp();
+  const phone = usePhone();
   const today = isoDate();
   /*
    * The range is chosen first because it decides how much is read: a snapshot a month, so six months are six of them
@@ -425,9 +473,17 @@ export function OverviewPage() {
   const sheetMissing = joint ? joint.missing : (sheetInputs.data?.missing ?? []);
   const unchartable = [...new Set(points.flatMap((point) => point.missing))].sort();
   const readSheet = joint ? balanceSheet(joint.assets, joint.liabilities) : balanceSheet(sheetInputs.data?.assets ?? [], sheetInputs.data?.liabilities ?? []);
+  /*
+   * A Business workspace's own rows (0145) count in the figure and the two totals, but are listed apart, in a Business
+   * group under the owner's: the columns are read from the rest.
+   */
+  const ownAssets = (sheetInputs.data?.assets ?? []).filter((row) => !row.business);
+  const ownDebts = (sheetInputs.data?.liabilities ?? []).filter((row) => !row.business);
+  const hasBusiness = !joint && (ownAssets.length !== (sheetInputs.data?.assets ?? []).length || ownDebts.length !== (sheetInputs.data?.liabilities ?? []).length);
+  const columnSheet = hasBusiness ? balanceSheet(ownAssets, ownDebts) : readSheet;
   // A broker's cash is named by its custodian bank here too, as on Assets and in every list of money (owner, 25 Nov).
   const shownAccountRows = accountsForNames.data ?? [];
-  const sheet = { ...readSheet, assetGroups: readSheet.assetGroups.map((group) => ({ ...group, rows: withCustodianNames(group.rows, shownAccountRows) })) };
+  const sheet = { ...readSheet, assetGroups: columnSheet.assetGroups.map((group) => ({ ...group, rows: withCustodianNames(group.rows, shownAccountRows) })), debts: columnSheet.debts };
   // The partner's accounts with pockets fold to one row each, as this phone's own do: the row is the account's.
   const theirPockets = joint ? receivedPocketAccounts(joint.received, joint.rows, ws.baseCurrency) : { pockets: new Map(), parents: new Map() };
   const owners = new Map([...(joint?.rows ?? []), ...theirPockets.parents.values()].map((row) => [row.accountId, row]));
@@ -750,6 +806,7 @@ export function OverviewPage() {
             linkOf={linkOf}
             unrated={unrated}
           />
+          {hasBusiness && <BusinessColumn assets={sheetInputs.data?.assets ?? []} debts={sheetInputs.data?.liabilities ?? []} currency={ws.baseCurrency} linkOf={linkOf} phone={phone} />}
         </div>
         </>
         )}
