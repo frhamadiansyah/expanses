@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAccount, inBook, listAccounts, paydayPotFor, personalBook, planBillsFor, plannedBillsBetween, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate } from '../src/index';
+import { budgetSheetFor, createAccount, inBook, listAccounts, paydayPotFor, personalBook, planBillsFor, plannedBillsBetween, recordBillPayments, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate } from '../src/index';
 import { setupDb, type TestDb } from './helpers';
 
 /*
@@ -32,7 +32,7 @@ async function setup() {
   const club = (await createAccount(database, ws, { name: 'After school club', kind: 'expense', subtype: 'category', currency: null })).id;
   await saveBudgetAmounts(database, ws, { categoryAccountId: club, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', fund: { accountId: savings } }] }, '2026-10-10');
   await saveExpectedIncome(database, ws, 8_000_000);
-  return { database, ws, internet, carTax, internetCategory };
+  return { database, ws, internet, carTax, internetCategory, bank };
 }
 
 describe('the bills the plan counts', () => {
@@ -64,5 +64,26 @@ describe('the bills the plan counts', () => {
     expect(pot.period).toEqual({ from: '2026-12-01', to: '2026-12-31' });
     expect(pot.bills).toEqual(month.bills);
     expect(pot.billsMinor).toBe(month.minor);
+  });
+
+  it('says which bills are paid already, and still counts them for the Plan and the pot', async () => {
+    const { database, ws, internet } = await setup();
+    vi.setSystemTime(new Date('2026-11-15T12:00:00'));
+    const before = await planBillsFor(database, ws, { today: '2026-11-15' });
+    expect(before.bills.find((bill) => bill.billId === internet)?.paid).toBe(false);
+    // Paid for less than planned: still the planned 310.000 on the Plan; Left to spend reads `paid` to leave it out.
+    await recordBillPayments(database, ws, { paidOn: '2026-11-12', payments: [{ templateId: internet, billMonth: '2026-11', amountMinor: 250_000 }] });
+    const after = await planBillsFor(database, ws, { today: '2026-11-15' });
+    expect(after.bills.find((bill) => bill.billId === internet)).toMatchObject({ paid: true, minor: 310_000 });
+    expect(after.minor).toBe(before.minor);
+  });
+
+  it("reads the month from a sheet already read, the same as reading it itself", async () => {
+    const { database, ws } = await setup();
+    vi.setSystemTime(new Date('2026-11-15T12:00:00'));
+    const sheet = await budgetSheetFor(database, ws, '2026-11');
+    const own = await planBillsFor(database, ws, { month: '2026-11', today: '2026-11-15' });
+    const given = await planBillsFor(database, ws, { month: '2026-11', today: '2026-11-15', sheet });
+    expect(given).toEqual(own);
   });
 });

@@ -62,7 +62,8 @@ test('the charts draw in the chosen palette: iPhone blue by default, Nusantara n
   await page.getByRole('button', { name: 'Against budget' }).click();
   const gauge = page.locator('svg[role="img"]').filter({ hasText: 'Left to spend' }).first();
   await expect(gauge).toBeVisible();
-  await expectColour(gauge.locator('path').nth(1), 'stroke', JADE);
+  // The green of Left to spend (V4b): the palette's good.
+  await expectColour(gauge.getByTestId('gauge-arc'), 'stroke', JADE);
 
   // Cashflow › Income's split: Essential terracotta, the money flow's own Essential.
   await show(page, 'Income');

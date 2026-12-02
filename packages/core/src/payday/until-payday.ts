@@ -227,6 +227,11 @@ export interface PeriodBill {
   settled?: 'skipped' | 'paused' | null;
   /** The bill's category: a budget's sinking fund on it (or above it) pays it in the month it is due. */
   categoryId?: string;
+  /**
+   * Paid for this occurrence already (Budget's Left to spend, J2, 2 Dec 2026: only the ones still to pay are taken off).
+   * The pot and the Plan count a paid bill all the same.
+   */
+  paid?: boolean;
 }
 
 /** The bills due inside the period (skipped and paused ones left out), soonest first, and what they come to. */

@@ -10,7 +10,7 @@ import { Button, Card, Empty, Money } from '../../ui';
 import { SegmentedControl } from '../../ui/native';
 import { useCategoryMarkColour } from '../categories/CategoryIcon';
 import { useCategorySetMembership, useCategorySets } from '../categories/set-queries';
-import { budgetProgress, type CapReading, capReadings } from './budget-progress';
+import { type CapReading, capReadings } from './budget-progress';
 import { BudgetGauge } from './BudgetGauge';
 import { OTHER_COLOUR, ringSlices, shade } from './category-colours';
 import { CapLine, ShareLine } from './CategoryLines';
@@ -32,6 +32,7 @@ import { OverviewFlowPage } from './MoneyFlow';
 import { buildBusinessFlow } from './business-flow';
 import { BusinessFlowPage } from './BusinessFlow';
 import { categoryRank } from '../budget/budget-tree';
+import { useLeftToSpend } from '../budget/queries';
 
 /** How many spending categories stand on their own in the Overview's flow before the rest fold into Others. */
 const FLOW_TOP_ON_PHONE = 5;
@@ -376,11 +377,13 @@ export function SpendingReport({
   });
   // A workspace reads its chart in its own currency; the owner's is the answer until the first read arrives.
   const currency = totals.data?.currency ?? ws.baseCurrency;
-  const progress = budgetProgress(budgets.data?.lines ?? []);
+  // Left to spend, J2 (owner, 2 Dec 2026): the Budget page's own reckoning, its month's bills still to pay taken off.
+  // Null until the sheet and its bills are both in: no Against budget page before then, as before the sheet was read.
+  const progress = useLeftToSpend(month, budgets, side === 'expense' && isMonth);
   // The gauge adds up the budget sheet's own figures, so it is labelled in the currency that sheet answered in.
   const gaugeCurrency = budgets.data?.currency ?? currency;
   // The budget page exists only where there is a budget to measure, and only for money going out.
-  const hasBudgets = side === 'expense' && isMonth && progress.any;
+  const hasBudgets = side === 'expense' && isMonth && progress !== null && progress.any;
   const pageNames: readonly ('ring' | 'budget' | 'trend')[] = hasBudgets ? ['ring', 'budget', 'trend'] : ['ring', 'trend'];
   const page = Math.max(0, pageNames.indexOf(pageName));
   const onBudgets = pageNames[page] === 'budget';
@@ -613,7 +616,7 @@ export function SpendingReport({
               caps={onBudgets ? caps : undefined}
               budgeted={budgets.data?.lines ?? []}
               header={header}
-              second={hasBudgets ? <BudgetGauge progress={progress} currency={gaugeCurrency} month={month} today={isoDate()} monthStart={monthStart} /> : undefined}
+              second={hasBudgets && progress ? <BudgetGauge progress={progress} currency={gaugeCurrency} month={month} today={isoDate()} monthStart={monthStart} /> : undefined}
               thirdLabel={kind === 'income' ? 'Essential, lifestyle, debts and savings' : undefined}
               third={
                 kind === 'income' ? (
