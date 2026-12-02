@@ -180,7 +180,7 @@ function ShowColumnMenu({ layout, onLayout, at }: { layout: DeskLayout; onLayout
         onClick={() => !locked && onLayout(toggleColumn(layout, column))}
         className={cx('flex h-[26px] w-full items-center gap-[8px] rounded-[5px] px-[8px] text-left text-[13px] whitespace-nowrap', locked ? 'cursor-default' : 'hover:bg-[var(--mk-pill)]')}
       >
-        <span className="inline-flex w-[16px] justify-center text-[var(--mk-ink-3)]">{TYPE_ICON[COLUMN_KIND[column]]}</span>
+        <span aria-hidden className="inline-flex w-[16px] justify-center text-[var(--mk-ink-3)]">{TYPE_ICON[COLUMN_KIND[column]]}</span>
         <span className="flex-1 pr-[18px]">{COLUMN_TITLE[column]}</span>
         <span aria-label={shown ? 'Shown' : 'Hidden'} className={cx('inline-flex', locked ? 'text-[var(--mk-ink-3)] opacity-45' : 'text-[var(--mk-ink-2)]')}>
           {shown ? EYE : EYE_OFF}

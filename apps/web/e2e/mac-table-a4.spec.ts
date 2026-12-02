@@ -140,14 +140,14 @@ test('Hide column and Show column ›: rows that never move, an eye that flips, 
   const menu = await openMenu(page, 'description', 'Note');
   await menu.getByRole('menuitem', { name: /Show column/ }).hover();
   const show = page.getByRole('menu', { name: 'Show column' });
-  await expect(show.getByRole('menuitemcheckbox')).toHaveText(['Date', 'Note', 'Category', 'Payment method', 'Amount', 'Workspace', 'Event', 'Goal', 'Balance']);
+  expect(await show.getByRole('menuitemcheckbox').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.colRow))).toEqual(['date', 'description', 'category', 'paid', 'amount', 'workspace', 'event', 'goal', 'balance']);
   await expect(show.getByRole('menuitemcheckbox', { name: /Category/ })).toHaveAttribute('aria-checked', 'false');
   await show.getByRole('menuitemcheckbox', { name: /Category/ }).click();
   await show.getByRole('menuitemcheckbox', { name: /Balance/ }).click();
   await show.getByRole('menuitemcheckbox', { name: /Workspace/ }).click();
   // Date and Amount's eyes stay.
   await show.getByRole('menuitemcheckbox', { name: /Date/ }).click();
-  await expect(show.getByRole('menuitemcheckbox')).toHaveText(['Date', 'Note', 'Category', 'Payment method', 'Amount', 'Workspace', 'Event', 'Goal', 'Balance']);
+  expect(await show.getByRole('menuitemcheckbox').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.colRow))).toEqual(['date', 'description', 'category', 'paid', 'amount', 'workspace', 'event', 'goal', 'balance']);
   await page.keyboard.press('Escape');
   expect(await titles(page)).toEqual(['date', 'description', 'category', 'paid', 'amount', 'balance', 'workspace']);
 
@@ -253,7 +253,11 @@ test('every kind of filter: Note’s words, Amount’s and Balance’s figures, 
   expect(await notes(page)).toEqual(['Grab Ride', 'Grab Food']);
   await condition(pop, 'on or after');
   expect(await notes(page)).toEqual(['Apotek Contoh', 'Toko Contoh']);
+  // Between keeps the day picked as its first side: from 3 Oct to 9 Oct.
   await condition(pop, 'between');
+  await expect(pop.getByRole('button', { name: 'From date' })).toHaveText('9 Oct 2026');
+  await pop.getByRole('button', { name: 'From date' }).click();
+  await pop.getByRole('button', { name: '3 Oct 2026', exact: true }).click();
   await pop.getByRole('button', { name: 'To date' }).click();
   await pop.getByRole('button', { name: '9 Oct 2026', exact: true }).click();
   expect(await notes(page)).toEqual(['Grab Ride', 'Grab Food', 'Apotek Contoh']);
