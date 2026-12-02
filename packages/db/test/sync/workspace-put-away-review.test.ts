@@ -11,6 +11,8 @@ import {
   postTransaction,
   recordTrade,
   refreshAllPutAway,
+  refreshPutAwayReserves,
+  setBookMonthStart,
   saveAssetProfile,
   saveBudgetAmounts,
   saveEarmark,
@@ -199,6 +201,24 @@ describe('opening the app: the two refreshes stand apart', () => {
     await a.database.execScript(`DROP TRIGGER savings_fail;`);
     await refreshAllPutAway(a.database);
     expect(await rowsOn(a)).toEqual([['goal_reserve', 1_500_000], ['savings', 300_000]]);
+  });
+});
+
+describe('the reserves fingerprint', () => {
+  it('nothing changed: nothing worked out; a new month start: worked out again', async () => {
+    const home = new Household();
+    const a = await home.device('Fandri', undefined, 'IDR', BUILD);
+    const b = await home.device('Dewi', undefined, 'IDR', BUILD);
+    const bookId = await home.share(a);
+    await home.join(b, a);
+    await home.settle();
+    const goalId = await saveGoal(a.database, a.ws, { name: 'School fees', kind: 'education', growthBps: 0, returnBps: 0, stages: [{ name: 'School fees', targetMinor: 30_000_000, targetMonths: null, dueOn: '2029-06-01' }] });
+    await shareGoal(a.database, a.ws, goalId, bookId);
+    await saveEarmark(a.database, a.ws, { goalId, accountId: a.bank, amountMinor: 1_500_000 });
+    expect(await refreshPutAwayReserves(a.database, bookId)).toBeGreaterThan(0);
+    expect(await refreshPutAwayReserves(a.database, bookId)).toBe(0);
+    await setBookMonthStart(a.database, a.ws, bookId, 25);
+    expect(await refreshPutAwayReserves(a.database, bookId)).toBeGreaterThan(0);
   });
 });
 

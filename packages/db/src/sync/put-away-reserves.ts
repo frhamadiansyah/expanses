@@ -30,7 +30,8 @@ const OPEN_KEY = 'sync.put-away-open';
 
 /**
  * A cheap fingerprint of everything put-away is worked out from: transactions, trades, redacted transfers, rows, goal
- * reserves and shares, sinking funds, budget funds, workspaces shared. Two equal fingerprints: nothing to do.
+ * reserves, earmarks and shares, sinking funds, budget funds, workspaces shared and the day each one's months start on.
+ * Two equal fingerprints: nothing to do.
  */
 async function fingerprintOf(db: Db, today: string): Promise<string> {
   const part = async (query: ReturnType<typeof sql>) => {
@@ -56,6 +57,9 @@ async function fingerprintOf(db: Db, today: string): Promise<string> {
     await part(sql`SELECT count(*) || ':' || coalesce(max(rowid), 0) FROM sinking_fund_entries`),
     await part(sql`SELECT group_concat(coalesce(fund_account_id, '') || coalesce(fund_started_month, '') || amount_minor) FROM budget_amounts WHERE fund_account_id IS NOT NULL`),
     await part(sql`SELECT count(*) FROM bill_payments`),
+    // The day each workspace's months start on: every month row is cut by it.
+    await part(sql`SELECT group_concat(id || ':' || month_start_day) FROM books`),
+    await part(sql`SELECT count(*) || ':' || coalesce(sum(amount_minor), 0) || ':' || coalesce(max(rowid), 0) FROM goal_earmarks`),
   ].join('|');
 }
 
