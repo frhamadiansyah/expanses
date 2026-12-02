@@ -54,7 +54,8 @@ export function NetWorthChart({ values, labels, currency, height }: { values: re
   return (
     <>
       {/* The class the reading hands over carries the tap behaviour; what is added here is where the drawing sits. */}
-      <svg data-testid="net-worth-line-view" viewBox={`0 0 ${chart.width} ${chart.height}`} {...svgProps} className={`mt-[6px] h-auto w-full ${svgProps.className}`}>
+      {/* How many months are drawn, so a spec can tell the range's own months have arrived. */}
+      <svg data-testid="net-worth-line-view" data-months={values.length} viewBox={`0 0 ${chart.width} ${chart.height}`} {...svgProps} className={`mt-[6px] h-auto w-full ${svgProps.className}`}>
         <defs>
           <linearGradient id={fadeAbove} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={highest} y2={chart.zeroY}>
             <stop offset={0} stopColor="var(--mean-good)" stopOpacity={0.35} />

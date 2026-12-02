@@ -52,7 +52,7 @@ export function NetWorthBars({ months, keys, currency, height }: { months: reado
 
   return (
     <div ref={holder} className="relative mt-[6px]" data-testid="net-worth-bars-box">
-      <svg data-testid="net-worth-bars" viewBox={`0 0 ${chart.width} ${chart.height}`} {...svgProps} className={`h-auto w-full ${svgProps.className}`}>
+      <svg data-testid="net-worth-bars" data-months={months.length} viewBox={`0 0 ${chart.width} ${chart.height}`} {...svgProps} className={`h-auto w-full ${svgProps.className}`}>
         {/*
          * The ruling behind the bars, and the line they stand on: the same dotted gridlines and solid month hairlines
          * the line view draws, plus nothing itself — the stacks are read from that line outwards, so it is the one

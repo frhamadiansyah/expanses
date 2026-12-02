@@ -9,6 +9,7 @@ import { fillDay, openNewAsset, notRecorded } from './add-asset';
 import { addForm, addTransaction, addTransfer, choosePayment, fillAmount, openAmount, saveButton } from './add-transaction';
 import { cardPage, chooseCatalogueCard, saveCardTerms } from './card-section';
 import { openDrawers } from './drawers';
+import { expectOneHeight, readChartBoxPerRange } from './net-worth-chart-box';
 import { openWithPockets } from './pockets';
 import { pickView } from './wallet';
 import { openMemberPage, openSharePage, openWorkspacePage, openWorkspaceSharePage, putOffShareList, renameWorkspace, shareWorkspace } from './workspace-page';
@@ -663,6 +664,50 @@ async function accountReads(page: Page, name: string, figure: string) {
     await expect(walletCard(page, name)).toHaveAccessibleName(new RegExp(figure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), { timeout: 2_000 });
   });
 }
+
+/*
+ * The household's chart is one height for every range (owner, 2 Dec 2026). A partner's phone sends 24 month-ends, so a
+ * household's 3Y and 5Y start on a month with no figure and have no change to show under the figure: the line it
+ * would have taken is kept, rather than the box shrinking by it and the chart jumping up. Both views, all six ranges.
+ */
+test('a household’s Net worth chart is one height for every range, in the line and in the bars', async ({ page, browser }, info) => {
+  test.setTimeout(300_000);
+  page.on('dialog', (dialog) => void dialog.accept());
+  const dewi = await secondDevice(browser, info);
+  await openAccount(page, { subtype: 'bank', name: 'Fandri Bank', balance: '10000000' });
+  await openAccount(dewi, { subtype: 'bank', name: 'Dewi Bank', balance: '5000000' });
+  await page.goto('/transactions');
+  await shareAndJoin(page, dewi);
+  await filesTogether(page, dewi, info, 'height');
+  await netWorthReads(page, '15.000.000', null);
+
+  // ALL starts at the first month with something in it: this one.
+  expectOneHeight(await readChartBoxPerRange(page, { all: 1 }));
+
+  // 5Y has no change (its first month is older than the partner's month-ends): the change line's room stays.
+  const ranges = page.getByRole('radiogroup', { name: 'Range' });
+  await ranges.getByRole('radio', { name: '5Y' }).click();
+  await expect(page.getByTestId('net-worth-line-view')).toHaveAttribute('data-months', '60', { timeout: 30_000 });
+  await expect(page.getByTestId('net-worth')).not.toContainText(/[▲▼]/);
+  await expect(page.getByTestId('hero-change-room')).toHaveCount(1);
+  await ranges.getByRole('radio', { name: '1Y' }).click();
+  await expect(page.getByTestId('net-worth-line-view')).toHaveAttribute('data-months', '12', { timeout: 30_000 });
+  await expect(page.getByTestId('net-worth')).toContainText(/▲ Up Rp/);
+  await expect(page.getByTestId('hero-change-room')).toHaveCount(0);
+
+  // The pictures the owner compares: 1Y and 5Y, the line view, light.
+  if (process.env.MOCK_SHOTS && phoneProject(info)) {
+    const dir = fileURLToPath(new URL('../../../docs/mockups/2026-12-02-networth-chart-height/', import.meta.url));
+    mkdirSync(dir, { recursive: true });
+    for (const range of ['1Y', '5Y']) {
+      await ranges.getByRole('radio', { name: range }).click();
+      await expect(page.getByTestId('net-worth-line-view')).toHaveAttribute('data-months', range === '1Y' ? '12' : '60', { timeout: 30_000 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: join(dir, `after-line-${range}.png`) });
+    }
+  }
+});
 
 test('two people share their net worth: one tax ID, pay with the other’s card, a transfer, separate, don’t share, leave', async ({ page, browser }, info) => {
   test.setTimeout(900_000);
