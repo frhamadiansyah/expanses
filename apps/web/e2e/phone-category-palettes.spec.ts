@@ -34,7 +34,7 @@ test('by thumb: pick Nusantara in Categories › Colours, every mark follows, ke
   for (const name of ['Default', 'Balanced', 'Soft', 'Nusantara']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
   await expect(page.getByTestId('palette-iphone').getByTestId('palette-ticked')).toBeVisible();
   await expect(page.getByTestId('palette-preview')).toHaveCount(0);
-  await expect(page.getByTestId('ring-shape')).toHaveCount(0);
+  await expect(page.getByTestId('chart-shape')).toContainText('Chart shape');
 
   // Nusantara: the ✓ moves.
   await page.getByRole('button', { name: 'Nusantara', exact: true }).click();
