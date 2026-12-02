@@ -49,7 +49,8 @@ export function backgroundCopier(
       const found = await safety.checked(since);
       if (!found.bytes) return 'unchanged';
       lastTried = now();
-      await safety.snapshots.write(found.bytes, 'background', safety.schemaVersion);
+      // Handed over, not copied: nothing here reads the bytes again, and the app is on its way to the background.
+      await safety.snapshots.write(found.bytes, 'background', safety.schemaVersion, { consume: true });
       since = found.changes;
       return 'taken';
     } catch (error) {

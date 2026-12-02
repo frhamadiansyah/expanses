@@ -50,7 +50,8 @@ interface Manifest {
  */
 interface Slot {
   read(file: string): Promise<Uint8Array | null>;
-  write(file: string, bytes: Uint8Array): Promise<void>;
+  /** `consume`: the bytes may be handed to the writer without a copy. */
+  write(file: string, bytes: Uint8Array, consume?: boolean): Promise<void>;
   remove(file: string): Promise<void>;
   /** The size of `file` and its first 32 bytes (`HEADER`), without reading the rest; null when it is not there. */
   probe(file: string): Promise<{ size: number; head: Uint8Array } | null>;
@@ -72,9 +73,11 @@ interface Slot {
  * off, silently, on precisely the device that has just been through a recovery. A file *shorter* than its
  * own header claims is a different matter: that one is truncated, and is refused.
  */
-function whatIsWrongWith(bytes: Uint8Array, expected: number): string | null {
-  if (bytes.length !== expected) return `the copy is ${bytes.length} bytes where the database was ${expected}`;
-  return headerProblem(bytes);
+function whatIsWrongWith(found: { size: number; head: Uint8Array }, expected: number): string | null {
+  if (found.size !== expected) return `the copy is ${found.size} bytes where the database was ${expected}`;
+  if (found.size < Math.max(HEADER, MIN_COPY_BYTES) || found.head.length < HEADER) return 'the copy is too short to be a database';
+  if (new TextDecoder().decode(found.head.subarray(0, 16)) !== MAGIC) return 'the copy does not begin like a SQLite file';
+  return shortOfItsHeader(found.head.subarray(0, HEADER), found.size);
 }
 
 /** The header half of {@link whatIsWrongWith}: everything that can be asked of bytes with no expected length. */
@@ -253,7 +256,7 @@ function storeOver(slot: Slot, options: StoreOptions = {}): SnapshotStore {
       return bytes;
     },
 
-    write: async (bytes, reason: SnapshotReason, schemaVersion) => {
+    write: async (bytes, reason: SnapshotReason, schemaVersion, writeOptions) => {
       /*
        * `prune-first` says there is room for this copy but not for three. It does NOT mean "delete first":
        * a copy is never deleted before its replacement is on the device and has been read back, or a
@@ -288,18 +291,24 @@ function storeOver(slot: Slot, options: StoreOptions = {}): SnapshotStore {
 
       const takenAt = new Date().toISOString();
       const file = snapshotName(takenAt, schemaVersion, reason);
-      await slot.write(file, bytes);
+      // Taken before the write: bytes that are consumed come back empty.
+      const size = bytes.length;
+      await slot.write(file, bytes, writeOptions?.consume);
 
-      // Read back off the device, not trusted because the write resolved.
-      const written = await slot.read(file).catch(() => null);
-      const wrong = written ? whatIsWrongWith(written, bytes.length) : 'the copy could not be read back';
+      /*
+       * Read back off the device, not trusted because the write resolved: its size and its header, which is all the
+       * check below ever asked of it. Not the whole file — that held a second copy of the database in memory just as
+       * the app went to the background, for nothing the size and the header do not already say.
+       */
+      const written = await slot.probe(file).catch(() => null);
+      const wrong = written ? whatIsWrongWith(written, size) : 'the copy could not be read back';
       if (wrong) {
         // A bad copy must never be advertised as a good one: it goes, and the manifest is left untouched.
         await slot.remove(file).catch(() => undefined);
         throw new Error(`The safety copy did not verify, so it was not kept: ${wrong}`);
       }
 
-      const info: SnapshotInfo = { file, reason, schemaVersion, bytes: bytes.length, takenAt };
+      const info: SnapshotInfo = { file, reason, schemaVersion, bytes: size, takenAt };
       // Written first, pruned second, so there is never a moment with zero copies on the device.
       const { valid, invalid } = await survey();
       const others = valid.filter((snapshot) => snapshot.file !== file);
@@ -389,7 +398,9 @@ export async function writeWhole(
   dir: Pick<FileSystemDirectoryHandle, 'getFileHandle' | 'removeEntry'>,
   file: string,
   bytes: Uint8Array,
-  fallback: (folder: string, file: string, bytes: Uint8Array) => Promise<void> = writeInSafetyWorker,
+  fallback: (folder: string, file: string, bytes: Uint8Array, transfer?: boolean) => Promise<void> = writeInSafetyWorker,
+  /** The caller is done with `bytes`: the fallback worker may take them rather than a copy. */
+  consume = false,
 ): Promise<void> {
   const existed = await dir.getFileHandle(file).then(
     () => true,
@@ -398,7 +409,7 @@ export async function writeWhole(
   const handle = await dir.getFileHandle(file, { create: true });
   try {
     if (!hasCreateWritable(handle)) {
-      await fallback(SAFETY_DIR, file, bytes);
+      await fallback(SAFETY_DIR, file, bytes, consume);
       return;
     }
     const writable = await handle.createWritable();
@@ -487,7 +498,7 @@ function opfsSlot(): Slot {
       const found = await handle?.getFile().catch(() => null);
       return found ? { size: found.size, head: new Uint8Array(await found.slice(0, HEADER).arrayBuffer()) } : null;
     },
-    write: async (file, bytes) => writeWhole(await safetyDirectory(), file, bytes),
+    write: async (file, bytes, consume) => writeWhole(await safetyDirectory(), file, bytes, writeInSafetyWorker, consume),
     remove: async (file) => {
       const dir = await safetyDirectory();
       await dir.removeEntry(file);
