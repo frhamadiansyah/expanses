@@ -471,6 +471,7 @@ export function FilterPopover({
           </div>
         )}
         {kind === 'date' &&
+          needsValue &&
           (f.op === 'relative' ? (
             <div role="menu" aria-label="Relative date">
               {RELATIVES.map((rel) => (

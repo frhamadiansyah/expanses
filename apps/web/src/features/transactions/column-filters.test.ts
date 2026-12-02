@@ -190,3 +190,20 @@ describe('This month and Last month follow the workspace’s month start', () =>
     expect(passesFilters({ date: f({ op: 'relative', rel: 'lastmonth' }) }, row({ date: '2026-11-20' }), TODAY, 25)).toBe(true);
   });
 });
+
+describe('a row whose date could not be read', () => {
+  it('matches no day asked for — not by comparing its words — and only Date is empty finds it', () => {
+    for (const bad of ['', 'someday', '31/02', '2026-13-45x', 'zzz']) {
+      const r = row({ date: bad });
+      expect(passesFilter('date', f({ op: 'before', v1: '2026-12-04' }), r, TODAY)).toBe(false);
+      expect(passesFilter('date', f({ op: 'after', v1: '2026-12-04' }), r, TODAY)).toBe(false);
+      expect(passesFilter('date', f({ op: 'onafter', v1: '2000-01-01' }), r, TODAY)).toBe(false);
+      expect(passesFilter('date', f({ op: 'between', v1: '2026-01-01' }), r, TODAY)).toBe(false);
+      expect(passesFilter('date', f({ op: 'between', v2: '2026-12-31' }), r, TODAY)).toBe(false);
+      expect(passesFilter('date', f({ op: 'relative', rel: 'thismonth' }), r, TODAY)).toBe(false);
+      expect(passesFilter('date', f({ op: 'empty' }), r, TODAY)).toBe(true);
+    }
+    expect(passesFilter('date', f({ op: 'empty' }), row(), TODAY)).toBe(false);
+    expect(pillText('date', f({ op: 'empty' }), { currency: 'IDR', nameOf: (_, v) => v })).toBe('Date: is empty');
+  });
+});

@@ -10,7 +10,7 @@ import { COLUMN_KIND, COLUMN_TITLE, type ColumnKind, type DeskColumn } from './d
 
 export type TextOp = 'contains' | 'ncontains' | 'is' | 'isnot' | 'starts' | 'empty' | 'nempty';
 export type NumberOp = 'eq' | 'ne' | 'gt' | 'lt' | 'ge' | 'le' | 'between' | 'empty';
-export type DateOp = 'is' | 'before' | 'after' | 'onbefore' | 'onafter' | 'between' | 'relative';
+export type DateOp = 'is' | 'before' | 'after' | 'onbefore' | 'onafter' | 'between' | 'relative' | 'empty';
 export type ListOp = 'anyof' | 'noneof' | 'empty';
 export type FilterOp = TextOp | NumberOp | DateOp | ListOp;
 export type Relative = 'today' | 'yesterday' | 'past7' | 'thismonth' | 'lastmonth';
@@ -30,7 +30,7 @@ export type ColumnFilters = Partial<Record<DeskColumn, ColumnFilter>>;
 export const OPS: Record<ColumnKind, readonly FilterOp[]> = {
   text: ['contains', 'ncontains', 'is', 'isnot', 'starts', 'empty', 'nempty'],
   number: ['eq', 'ne', 'gt', 'lt', 'ge', 'le', 'between', 'empty'],
-  date: ['is', 'before', 'after', 'onbefore', 'onafter', 'between', 'relative'],
+  date: ['is', 'before', 'after', 'onbefore', 'onafter', 'between', 'relative', 'empty'],
   list: ['anyof', 'noneof', 'empty'],
 };
 
@@ -143,6 +143,13 @@ export function figureIssue(column: DeskColumn, text: string, currency: string):
 /** A side of a number filter as it is applied: null when left empty or when it cannot be used (`figureIssue`). */
 const readNumber = (column: DeskColumn, text: string, currency: string) => (text.trim() && !figureIssue(column, text, currency) ? readFigure(text, currency) : null);
 
+/** A real day, YYYY-MM-DD with a month and a day that exist. */
+function isDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const d = new Date(`${text}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+}
+
 /**
  * Whether the filter narrows anything yet: a condition that needs a value says nothing until it has one, and a figure
  * that cannot be used (`figureIssue`, read in `currency`) narrows nothing either — its field says why.
@@ -221,8 +228,10 @@ export function passesFilter(column: DeskColumn, filter: ColumnFilter | undefine
     }
   }
   if (kind === 'date') {
-    const d = row.date;
-    // A row with no date yet (a draft not read) matches no date asked for.
+    // A row whose date was never read (a waiting row's words) matches no day asked for — never by comparing its words —
+    // and only "is empty" finds it.
+    const d = isDay(row.date) ? row.date : '';
+    if (filter.op === 'empty') return d === '';
     if (!d) return false;
     if (filter.op === 'relative') {
       const [from, to] = relativeRange(filter.rel as Relative, today, monthStart);
