@@ -1,4 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm';
+import { forgetBookPutAwayTx } from '../sync/put-away';
 import { inBook, type WorkspaceContext } from '../context';
 import type { Database, Db, Tx } from '../database';
 import { capturePostedTx, projectPurchase, withCaptureSuspended } from '../sync/capture';
@@ -685,6 +686,8 @@ export async function eraseBookTx(tx: Db, ws: WorkspaceContext, bookId: string):
       if (personal && personal !== bookId) await tx.run(sql`UPDATE settings SET value = ${personal} WHERE key = ${key}`);
       else await tx.run(sql`DELETE FROM settings WHERE key = ${key}`);
     }
+    // Its trades, accounts and put_away rows (0145, review I3).
+    await forgetBookPutAwayTx(tx, ws.workspaceId, bookId);
     await tx.run(sql`DELETE FROM books WHERE id = ${bookId} AND workspace_id = ${ws.workspaceId}`);
     await tx.run(sql`DELETE FROM ${ERASE}`);
     return { transactions: posted.length, categories: Number(openCategories), budgets };

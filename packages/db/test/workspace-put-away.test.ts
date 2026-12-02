@@ -5,9 +5,13 @@ import {
   type AccountRow,
   assetValuesAt,
   bookInNetWorth,
+  coretaxInputsFor,
   createAccount,
   createBook,
   type Database,
+  deleteBook,
+  replaceTrade,
+  replaceTransaction,
   essentialSplitIn,
   inBook,
   listTrades,
@@ -153,6 +157,18 @@ describe("a Business workspace's Net worth switch", () => {
     expect((await netWorthAt(database, personal, '2026-12-20', {})).netWorthMinor).toBe(105_000_000);
   });
 
+  it('off: the Coretax harta and utang leave them out too (a separate company); on, they are there', async () => {
+    const ids = async () => {
+      const inputs = await coretaxInputsFor(database, personal, 2026);
+      return [...inputs.cash, ...inputs.debts].map((row) => row.accountId);
+    };
+    expect(await ids()).toEqual(expect.arrayContaining([shop.id, shopLoan.id]));
+    await setBookInNetWorth(database, root, business.bookId!, false);
+    expect(await ids()).not.toContain(shop.id);
+    expect(await ids()).not.toContain(shopLoan.id);
+    expect(await ids()).toContain(bank.id);
+  });
+
   it('only a Business workspace has the switch', async () => {
     await expect(setBookInNetWorth(database, root, personal.bookId!, false)).rejects.toThrow(/Business/);
   });
@@ -161,5 +177,43 @@ describe("a Business workspace's Net worth switch", () => {
     await setBookInNetWorth(database, root, business.bookId!, false);
     const later = await createAccount(database, personal, { name: 'Bank Sepuluh', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 1_000_000, openedOn: '2026-12-01' });
     expect((await sheetInputsAt(database, personal, '2026-12-20')).assets.map((row) => row.accountId)).toContain(later.id);
+  });
+});
+
+describe('I3: a workspace deleted', () => {
+  it('its trades are Personal’s, its accounts the owner’s', async () => {
+    await buy(business, 4_000_000);
+    const shop = await createAccount(database, business, { name: 'Studio account', kind: 'asset', subtype: 'bank', currency: 'IDR' });
+    expect(await database.db.values(sql`SELECT account_id FROM book_accounts`)).toEqual([[shop.id]]);
+    await deleteBook(database, root, business.bookId!);
+    expect((await listTrades(database, root)).map((t) => t.bookId)).toEqual([personal.bookId]);
+    expect(await database.db.values(sql`SELECT count(*) FROM book_accounts`)).toEqual([[0]]);
+    expect((await read(personal)).investmentsMinor).toBe(4_000_000);
+  });
+
+  it('an edit of a trade whose workspace is gone takes the open one', async () => {
+    const { tradeId } = await buy(business, 2_000_000);
+    await database.db.run(sql`UPDATE investment_trades SET book_id = 'gone-workspace' WHERE id = ${tradeId}`);
+    await replaceTrade(database, personal, tradeId, { accountId: bond.id, kind: 'buy', occurredOn: '2026-12-04', unitsMicro: 2_000_000, grossMinor: 2_000_000, feeMinor: 0, taxMinor: 0, cashAccountId: bank.id });
+    expect((await listTrades(database, root)).map((t) => t.bookId)).toEqual([personal.bookId]);
+  });
+});
+
+describe('M3: a buy moved to another workspace', () => {
+  it('its trade follows its money: the buy counts in the workspace it was moved to', async () => {
+    const { tradeId, transactionId } = await buy(personal, 3_000_000);
+    await replaceTransaction(database, personal, transactionId!, {
+      occurredOn: '2026-12-04',
+      description: 'Bought Retail bond 2031',
+      lines: transferLines({ fromAccountId: bank.id, toAccountId: bond.id, amountMinor: 3_000_000, currency: 'IDR' }),
+      moveToBook: true,
+      toBookId: business.bookId!,
+    });
+    const [trade] = await listTrades(database, root);
+    expect(trade).toMatchObject({ id: tradeId, bookId: business.bookId });
+    expect(trade!.transactionId).not.toBe(transactionId);
+    expect(await database.db.values(sql`SELECT status FROM transactions WHERE id = ${trade!.transactionId}`)).toEqual([['posted']]);
+    expect((await read(business)).investmentsMinor).toBe(3_000_000);
+    expect((await read(personal)).investmentsMinor).toBe(0);
   });
 });
