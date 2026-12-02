@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { textWidth } from '../../ui/native';
 import { dotRadius } from '../../ui/chart-shape';
-import { type ChartPoint, chartGeometry, DOT_ROOM, nearestIndex, READING_DOT } from './value-chart';
+import { type ChartPoint, chartGeometry, DOT_ROOM, dotCentre, nearestIndex, READING_DOT } from './value-chart';
 
 const MONTHS = ['Oct', 'Nov', 'Dec', 'Jan'];
 const pointsOf = (chart: ReturnType<typeof chartGeometry>) => chart.points.filter((point): point is ChartPoint => point !== null);
@@ -133,32 +133,48 @@ describe('nearestIndex', () => {
   });
 });
 
-describe('the Net worth line keeps its dots whole', () => {
-  // As NetWorthChart draws it: no gutter but a dot's room each side, full width of the phone's drawing.
+describe('the Net worth line runs the full width and keeps its dots whole', () => {
+  // As NetWorthChart draws it: no gutter and no inset, edge to edge of the phone's drawing.
   const lineChart = (values: readonly (number | null)[]) =>
-    chartGeometry(values, values.map((_, index) => `M${index}`), { width: 390, height: 220, left: DOT_ROOM, right: DOT_ROOM, top: 54, bottom: 12, throughZero: true, fillTo: 'zero' });
+    chartGeometry(values, values.map((_, index) => `M${index}`), { width: 390, height: 220, left: 0, right: 0, top: 54, bottom: 12, throughZero: true, fillTo: 'zero' });
   const tapDot = READING_DOT.radius + READING_DOT.stroke / 2;
   // NetWorthChart's Thin dot on the last month: the Pills 4 at two thirds, with a 1.5 ring.
   const thinDot = dotRadius('thin', 4) + 1.5 / 2;
+  const xsOf = (run: string) => run.split(' ').map((pair) => Number(pair.split(',')[0]));
 
-  it('leaves room for the biggest dot at the first and the last month', () => {
+  it('has room for the biggest dot', () => {
     expect(DOT_ROOM).toBeGreaterThanOrEqual(tapDot);
     expect(DOT_ROOM).toBeGreaterThanOrEqual(thinDot);
+  });
+
+  it('pulls only a dot in from the edge, never a dot already inside', () => {
+    expect(dotCentre(0, 390)).toBe(DOT_ROOM);
+    expect(dotCentre(390, 390)).toBe(390 - DOT_ROOM);
+    expect(dotCentre(120, 390)).toBe(120);
   });
 
   it.each([
     ['six months', [5_000_000, 6_000_000, 5_500_000, 7_000_000, 6_800_000, 7_300_000]],
     ['one month', [7_300_000]],
-    ['a late start', [null, null, null, null, 2_000_000, 2_400_000]],
     ['all below nothing', [-3_000_000, -2_500_000, -2_000_000]],
     ['nothing at all', [0, 0, 0]],
-  ])('%s: every dot sits whole inside the drawing', (_, values) => {
+  ])('%s: the line starts at the left edge, ends at the right, and every dot sits whole', (_, values) => {
     const chart = lineChart(values);
+    const xs = xsOf(chart.runs[0]!);
+    expect(xs[0]).toBe(0);
+    if (values.length > 1) expect(xs[xs.length - 1]).toBe(chart.width);
+    expect(chart.areas[0]!.startsWith('M0,')).toBe(true);
     for (const point of pointsOf(chart)) {
       expect(Number.isFinite(point.x) && Number.isFinite(point.y)).toBe(true);
-      expect(point.x - tapDot).toBeGreaterThanOrEqual(0);
-      expect(point.x + tapDot).toBeLessThanOrEqual(chart.width);
+      expect(dotCentre(point.x, chart.width) - tapDot).toBeGreaterThanOrEqual(0);
+      expect(dotCentre(point.x, chart.width) + tapDot).toBeLessThanOrEqual(chart.width);
     }
-    expect(chart.last!.x + thinDot).toBeLessThanOrEqual(chart.width);
+    expect(dotCentre(chart.last!.x, chart.width) + thinDot).toBeLessThanOrEqual(chart.width);
+  });
+
+  it('a late start still ends at the right edge', () => {
+    const chart = lineChart([null, null, null, null, 2_000_000, 2_400_000]);
+    const xs = xsOf(chart.runs[0]!);
+    expect(xs[xs.length - 1]).toBe(chart.width);
   });
 });
