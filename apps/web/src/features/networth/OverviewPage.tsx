@@ -696,7 +696,8 @@ function PhoneNetWorth() {
             ) : sheetMissing.length > 0 ? (
               <p className="py-6 text-center text-subheadline leading-[20px] text-[var(--ph-warn)]">No {sheetMissing.join(', ')} rate yet, so net worth cannot be added up.</p>
             ) : (
-              <Hero minor={sheet.netWorthMinor} currency={ws.baseCurrency} change={rangeChange(shown)} caption={covered} />
+              /* The change line keeps its room when a range has none, so the box and the chart in it are one height for every range. */
+              <Hero minor={sheet.netWorthMinor} currency={ws.baseCurrency} change={rangeChange(shown)} keepChangeRoom caption={covered} />
             )}
           </div>
         </div>

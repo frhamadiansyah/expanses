@@ -85,6 +85,7 @@ export function Hero({
   approximate = false,
   empty = '—',
   change,
+  keepChangeRoom = false,
   caption,
   progress,
   align = 'start',
@@ -113,6 +114,13 @@ export function Hero({
    * months, months and not a number worked out twice.
    */
   change?: { fromMinor: number; toMinor: number } | null;
+  /**
+   * Keep the change line's room when there is no change to show, so the block is one height whatever the range. Net
+   * worth reads its figure over a range, and a range whose first month has no figure (a household's 3Y and 5Y reach
+   * back past the 24 month-ends a partner's phone sends) has no change: without the room, the chart under it jumped
+   * up 22 px and its box shrank (owner, 2 Dec 2026).
+   */
+  keepChangeRoom?: boolean;
   caption?: ReactNode;
   /** The bar under the figure, when the figure is part of the way to something. */
   progress?: { targetMinor: number; label: string };
@@ -155,6 +163,8 @@ export function Hero({
           {move.percent && ` · ${move.percent}`}
         </p>
       )}
+      {/* The change line's own box, empty: the same margin and line height, so nothing under it moves. */}
+      {!move && keepChangeRoom && <p aria-hidden data-testid="hero-change-room" className="mt-[2px] h-[20px]" />}
       {caption && <p className="mt-[1px] text-[15px] leading-[20px] text-[var(--ph-ink-3)]">{caption}</p>}
       {progress && minor !== null && (
         <ProgressBar
