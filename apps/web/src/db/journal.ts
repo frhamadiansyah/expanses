@@ -123,6 +123,12 @@ export function scanJournal(bytes: Uint8Array): JournalScan | null {
 export interface JournalVerdict {
   /** True: leave it, SQLite rolls it back onto this database. False: set it aside before SQLite sees it. */
   keep: boolean;
+  /**
+   * True only when the journal is definitely another file's: the page sizes differ, or page 1 is in it and does not
+   * fit the database (counter neither equal nor one past, page 1 changed with the counter equal, or page 1's settled
+   * header bytes differ). The rule run at every start sets aside only these; one it cannot match is left to SQLite.
+   */
+  foreign: boolean;
   /** Plain words for the failure log. */
   reason: string;
 }
@@ -130,33 +136,55 @@ export interface JournalVerdict {
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /**
+ * Page 1's header bytes no commit of this app moves: page size, file format versions, reserved space and payload
+ * fractions (16-23), and schema format, default cache size, largest root page, text encoding, user version,
+ * incremental vacuum, application id and the reserved zeros (44-91).
+ *
+ * Left out on purpose: the change counter (24-27), page count (28-31), freelist (32-39) and version-valid-for (92-95),
+ * which a commit moves; the schema cookie (40-43), which a migration's commit moves; and the library version (96-99),
+ * which changes when the first commit after this very upgrade writes page 1 — counting either of those last two would
+ * set aside a genuine journal from exactly the commits most worth rolling back.
+ */
+const SETTLED_HEADER: [number, number][] = [
+  [16, 24],
+  [44, 92],
+];
+
+const settledHeaderMatches = (a: Uint8Array, b: Uint8Array) => SETTLED_HEADER.every(([from, to]) => sameBytes(a.subarray(from, to), b.subarray(from, to)));
+
+/**
  * Whether a journal left in the pool is the database's own, from a commit cut off part way, and so safe — and
  * right — for SQLite to roll back. `db` needs at least the database's first page.
  *
  * SQLite raises the change counter in page 1 on every commit, and a commit's first write of page 1 carries the new
  * value. The journal holds page 1 as it was. So the database's counter is the journal's (page 1 not written yet —
- * and then page 1 is still byte for byte the journal's copy) or the journal's plus one (page 1 written). Any other
- * counter means the file was replaced after the journal was left: on 3.53 any later commit rewrote the journal, so
- * only a Restore can have done it, and rolling the journal back would corrupt the restored file.
+ * and then page 1 is still byte for byte the journal's copy) or the journal's plus one (page 1 written, and its
+ * settled header bytes unchanged). Any other counter means the file was replaced after the journal was left: on 3.53
+ * any later commit rewrote the journal, so only a Restore can have done it, and rolling the journal back would
+ * corrupt the restored file.
  *
- * Kept only when that can be shown. A journal without page 1, of another page size, or with no records is set aside
- * (the copy is kept, nothing is lost), which is what 3.53 did with every journal anyway.
+ * Kept only when that can be shown. A journal without page 1, of another page size, or with no records is not kept
+ * (the copy is kept, nothing is lost), which is what 3.53 did with every journal anyway. `foreign` says which of the
+ * ones not kept are certainly another file's.
  */
 export function judgeJournal(db: Uint8Array, journal: Uint8Array): JournalVerdict {
   const header = readDbHeader(db);
-  if (!header) return { keep: false, reason: 'the database beside it has no readable header' };
+  if (!header) return { keep: false, foreign: false, reason: 'the database beside it has no readable header' };
   const scan = scanJournal(journal);
-  if (!scan?.magicOk) return { keep: false, reason: 'it does not start like a rollback journal' };
-  if (scan.pageSize !== header.pageSize) return { keep: false, reason: `its pages are ${scan.pageSize} bytes, the database's ${header.pageSize}` };
-  if (!scan.page1) return { keep: false, reason: `it holds no copy of page 1 (${scan.records} records), so it cannot be matched to the database` };
+  if (!scan?.magicOk) return { keep: false, foreign: false, reason: 'it does not start like a rollback journal' };
+  if (scan.pageSize !== header.pageSize) return { keep: false, foreign: true, reason: `its pages are ${scan.pageSize} bytes, the database's ${header.pageSize}` };
+  if (!scan.page1) return { keep: false, foreign: false, reason: `it holds no copy of page 1 (${scan.records} records), so it cannot be matched to the database` };
   const was = view(scan.page1).getUint32(24);
   const now = header.changeCounter;
   if (now === was) {
-    if (db.length >= header.pageSize && sameBytes(db.subarray(0, header.pageSize), scan.page1)) return { keep: true, reason: `change counter ${now}, page 1 not yet written` };
-    return { keep: false, reason: `change counter ${now} matches but page 1 differs` };
+    if (db.length >= header.pageSize && sameBytes(db.subarray(0, header.pageSize), scan.page1)) return { keep: true, foreign: false, reason: `change counter ${now}, page 1 not yet written` };
+    return { keep: false, foreign: true, reason: `change counter ${now} matches but page 1 differs` };
   }
-  if (now === ((was + 1) >>> 0)) return { keep: true, reason: `change counter ${now}, one past the journal's ${was}` };
-  return { keep: false, reason: `the database's change counter is ${now}, the journal's ${was}: the database was replaced after the journal was left` };
+  if (now === ((was + 1) >>> 0)) {
+    if (settledHeaderMatches(db, scan.page1)) return { keep: true, foreign: false, reason: `change counter ${now}, one past the journal's ${was}` };
+    return { keep: false, foreign: true, reason: `change counter ${now} is one past the journal's, but page 1's settled header bytes differ` };
+  }
+  return { keep: false, foreign: true, reason: `the database's change counter is ${now}, the journal's ${was}: the database was replaced after the journal was left` };
 }
 
 /** One line for the failure log: what the database header says. */

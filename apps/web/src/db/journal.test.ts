@@ -91,6 +91,47 @@ describe('reading the headers', () => {
   });
 });
 
+describe('a journal that is definitely another file’s (the rule run at every start)', () => {
+  const p1 = page1(41, 3);
+  const one = (data: Uint8Array) => journal([{ records: [{ pgno: 1, data }] }]);
+
+  it('is foreign when the counter is neither equal nor one past, or the page sizes differ', () => {
+    expect(judgeJournal(database(page1(380, 3)), one(page1(500, 3))).foreign).toBe(true);
+    expect(judgeJournal(database(page1(42, 3)), journal([{ records: [{ pgno: 1, data: page1(41, 3, 4096) }] }], { pageSize: 4096 })).foreign).toBe(true);
+  });
+
+  it('is foreign when the counter matches but page 1 differs', () => {
+    expect(judgeJournal(database(page1(41, 3, PAGE, 8)), one(p1)).foreign).toBe(true);
+  });
+
+  it('is foreign one past the counter when page 1’s settled header bytes differ (M2)', () => {
+    const later = page1(42, 4);
+    later[21] = 32; // max embedded payload fraction: never moves for one file
+    const verdict = judgeJournal(database(later), one(p1));
+    expect(verdict.keep).toBe(false);
+    expect(verdict.foreign).toBe(true);
+    const textEncoding = page1(42, 4);
+    new DataView(textEncoding.buffer).setUint32(56, 2);
+    expect(judgeJournal(database(textEncoding), one(p1)).foreign).toBe(true);
+  });
+
+  it('one past keeps a journal whose page 1 only moved in the fields a commit moves', () => {
+    const later = page1(42, 4);
+    const v = new DataView(later.buffer);
+    v.setUint32(32, 7); // freelist trunk
+    v.setUint32(36, 2); // freelist count
+    v.setUint32(40, 9); // schema cookie: a migration's commit moves it
+    v.setUint32(96, 3054001); // the library that wrote it: 3.54 after 3.53
+    expect(judgeJournal(database(later), one(p1))).toMatchObject({ keep: true, foreign: false });
+  });
+
+  it('is not called foreign when it cannot be matched at all: no page 1, no magic, no database header', () => {
+    expect(judgeJournal(database(page1(42, 3)), journal([{ records: [{ pgno: 2, data: otherPage(2) }] }])).foreign).toBe(false);
+    expect(judgeJournal(database(page1(42, 3)), one(p1).fill(0, 0, 8)).foreign).toBe(false);
+    expect(judgeJournal(new Uint8Array(0), one(p1)).foreign).toBe(false);
+  });
+});
+
 describe('whether a journal left in the pool is the database’s own', () => {
   it('keeps one cut off after page 1 was written: the database is one change past the journal', () => {
     const before = page1(41, 3);
@@ -105,7 +146,7 @@ describe('whether a journal left in the pool is the database’s own', () => {
 
   it('sets aside one with the same counter but a different page 1', () => {
     const verdict = judgeJournal(database(page1(41, 3, PAGE, 8)), journal([{ records: [{ pgno: 1, data: page1(41, 3) }] }]));
-    expect(verdict).toEqual({ keep: false, reason: 'change counter 41 matches but page 1 differs' });
+    expect(verdict).toEqual({ keep: false, foreign: true, reason: 'change counter 41 matches but page 1 differs' });
   });
 
   it('sets aside one left before a Restore put an older or newer file there', () => {
