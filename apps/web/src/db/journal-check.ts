@@ -117,6 +117,41 @@ export async function checkLeftJournalSafely(deps: JournalCheckDeps): Promise<{ 
   }
 }
 
+/**
+ * Unlinks the journal, keeping a copy of it in the safety folder first: for the restore, which must leave no journal
+ * beside the bytes it puts in, but must not lose one either. If the read the restore makes first could not roll it
+ * back, the file being replaced is torn and this journal is what would mend it. Resolves with the copy's name, or null
+ * when there was no journal or the copy could not be written (it is unlinked all the same, and the log says so).
+ * Throws only if the unlink itself does.
+ */
+export async function dropJournalKeepingACopy(deps: Pick<JournalCheckDeps, 'names' | 'read' | 'unlink' | 'keepAside' | 'record' | 'now'>, why: string): Promise<string | null> {
+  let names: string[] = [];
+  try {
+    names = deps.names();
+  } catch {
+    // not listed: unlinked below all the same
+  }
+  if (!names.includes(JOURNAL_FILE)) {
+    deps.unlink(JOURNAL_FILE);
+    return null;
+  }
+  const at = (deps.now?.() ?? new Date()).toISOString();
+  const file = `journal-before-restore-${compact(at)}Z.sqlite3-journal`;
+  let kept: string | null = null;
+  let detail: string;
+  try {
+    const bytes = deps.read(JOURNAL_FILE);
+    await deps.keepAside(file, bytes);
+    kept = file;
+    detail = `A journal left in the pool was removed ${why} and kept as ${file} in ${SAFETY_FOLDER} (${describeJournalHeader(readJournalHeader(bytes))}).`;
+  } catch (error) {
+    detail = `A journal left in the pool was removed ${why}; it was NOT kept, the copy failed: ${String(error)}.`;
+  }
+  deps.unlink(JOURNAL_FILE);
+  await deps.record({ at, kind: 'journal-set-aside', detail, midSession: false, build: null, latestVersion: 0, slots: [], copies: [] }).catch(() => undefined);
+  return kept;
+}
+
 type Root = Parameters<typeof writeWithSyncHandle>[0] & {
   getDirectoryHandle(name: string, options?: { create: boolean }): Promise<{ getFileHandle(name: string, options?: { create: boolean }): Promise<unknown> }>;
 };

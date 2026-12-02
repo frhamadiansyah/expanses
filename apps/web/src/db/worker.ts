@@ -1,7 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { engineStartError, guardPoolFolders, probeSlots, retryable, trackStarts, withRetries } from './engine-start';
 import { fatalKind, messageOf } from './fatal';
-import { checkLeftJournalSafely, safetyFolderDeps } from './journal-check';
+import { checkLeftJournalSafely, dropJournalKeepingACopy, safetyFolderDeps } from './journal-check';
 import { JOURNAL_FILE } from './journal';
 import { liveProblem } from './live-health';
 import { NEWER_DATABASE } from './newer-database';
@@ -190,7 +190,9 @@ self.onmessage = async (event: MessageEvent<Request>) => {
     } else if (req.op === 'import') {
       /*
        * One read first: a journal a cut-off commit left is rolled back by it, so `previous` is a whole file and not
-       * the torn one. An error is ignored — a file that will not read is still the one to put back.
+       * the torn one. An error is not fatal here — a file that will not read is still the one to put back — and in
+       * that case the journal that could not be rolled back is the one thing that can still mend `previous`, so the
+       * unlink below keeps a copy of it in the safety folder first (I2).
        */
       try {
         state.db.selectValue('SELECT count(*) FROM sqlite_master');
@@ -205,11 +207,26 @@ self.onmessage = async (event: MessageEvent<Request>) => {
        * read and write the old file's pages over the restored one. With the database closed there is no transaction
        * a journal could belong to. Before each `importDb`, the put-back of `previous` below included.
        */
-      const dropJournal = () => {
-        state.pool.unlink(JOURNAL);
+      const root = await navigator.storage.getDirectory().catch(() => null);
+      const dropJournal = async (why: string) => {
+        if (!root) {
+          state.pool.unlink(JOURNAL);
+          return;
+        }
+        await dropJournalKeepingACopy(
+          {
+            names: () => state.pool.getFileNames(),
+            read: (name) => state.pool.exportFile(name),
+            unlink: (name) => {
+              state.pool.unlink(name);
+            },
+            ...safetyFolderDeps(root as unknown as Parameters<typeof safetyFolderDeps>[0]),
+          },
+          why,
+        );
       };
       try {
-        dropJournal();
+        await dropJournal('before a restore');
         await state.pool.importDb(FILE, req.bytes);
         state.db = state.open();
         const hasSchema = state.db.selectValue("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'");
@@ -240,7 +257,8 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         } catch {
           // already closed
         }
-        dropJournal();
+        // Never in the way of putting the old file back.
+        await dropJournal('before the replaced file was put back').catch(() => undefined);
         await state.pool.importDb(FILE, previous);
         state.db = state.open();
         throw error;

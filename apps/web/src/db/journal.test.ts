@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeSlot, type FailureEntry, formatFailureLog } from './failure-log';
 import { DB_FILE, JOURNAL_FILE, judgeJournal, readDbHeader, scanJournal } from './journal';
-import { checkLeftJournal, checkLeftJournalSafely, type JournalCheckDeps, SAFETY_FOLDER } from './journal-check';
+import { checkLeftJournal, checkLeftJournalSafely, dropJournalKeepingACopy, type JournalCheckDeps, SAFETY_FOLDER } from './journal-check';
 import { SAFETY_DIR } from './snapshots';
 
 /*
@@ -330,5 +330,38 @@ describe('the failure log’s look at a slot', () => {
   it('prints notes without a slot survey', () => {
     const note: FailureEntry = { at: '2026-12-02T09:30:00.000Z', kind: 'journal-set-aside', detail: 'set aside', midSession: false, build: null, latestVersion: 0, slots: [], copies: [] };
     expect(formatFailureLog([note])).toBe('2026-12-02T09:30:00.000Z · journal-set-aside\nset aside');
+  });
+});
+
+describe('the journal a restore removes (I2)', () => {
+  const left = journal([{ records: [{ pgno: 2, data: otherPage(2) }, { pgno: 1, data: page1(500, 3) }] }]);
+
+  it('is copied to the safety folder before it is unlinked, and the copy is noted', async () => {
+    const files = new Map([
+      [DB_FILE, database(page1(501, 4))],
+      [JOURNAL_FILE, left],
+    ]);
+    const { deps, safety, log } = fakeDeps(files);
+    expect(await dropJournalKeepingACopy(deps, 'before a restore')).toBe('journal-before-restore-20261202T093000Z.sqlite3-journal');
+    expect(files.has(JOURNAL_FILE)).toBe(false);
+    expect(safety.get('journal-before-restore-20261202T093000Z.sqlite3-journal')).toEqual(left);
+    expect(log.map((e) => e.kind)).toEqual(['journal-set-aside']);
+    expect(log[0]!.detail).toContain('before a restore');
+  });
+
+  it('is still unlinked when the copy cannot be written, and says so', async () => {
+    const files = new Map([[JOURNAL_FILE, left]]);
+    const { deps, log } = fakeDeps(files, { keepAside: async () => Promise.reject(new Error('QuotaExceededError')) });
+    expect(await dropJournalKeepingACopy(deps, 'before a restore')).toBeNull();
+    expect(files.has(JOURNAL_FILE)).toBe(false);
+    expect(log[0]!.detail).toContain('NOT kept');
+  });
+
+  it('does nothing when there is no journal', async () => {
+    const files = new Map([[DB_FILE, database(page1(1, 3))]]);
+    const { deps, safety, log } = fakeDeps(files);
+    expect(await dropJournalKeepingACopy(deps, 'before a restore')).toBeNull();
+    expect(safety.size).toBe(0);
+    expect(log).toEqual([]);
   });
 });
