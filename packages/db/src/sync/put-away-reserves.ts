@@ -181,7 +181,22 @@ export async function refreshAllPutAway(database: Database, opts: { today?: stri
       lineages.set(head, rootOf.get(id) ?? id);
     }
   }
-  if (live.size > 0) await database.transaction((tx) => refreshPutAwayTx(tx, books.map(([bookId, memberId]) => ({ bookId, memberId })), live, lineages));
-  for (const [bookId] of books) await refreshPutAwayReserves(database, bookId, { today });
-  await setSettingTx(database.db, OPEN_KEY, await fingerprintOf(database.db, today));
+  // The rows of transactions and the reserve rows are two jobs: one failing never stops the other, and the
+  // fingerprint is kept only when both went through, so the next open tries again (review, 2 Dec 2026).
+  let failed = false;
+  try {
+    if (live.size > 0) await database.transaction((tx) => refreshPutAwayTx(tx, books.map(([bookId, memberId]) => ({ bookId, memberId })), live, lineages));
+  } catch (error) {
+    failed = true;
+    console.warn('Shared put-away rows of transactions were not brought up to date', error);
+  }
+  for (const [bookId] of books) {
+    try {
+      await refreshPutAwayReserves(database, bookId, { today });
+    } catch (error) {
+      failed = true;
+      console.warn('Shared put-away reserve rows were not brought up to date', error);
+    }
+  }
+  if (!failed) await setSettingTx(database.db, OPEN_KEY, await fingerprintOf(database.db, today));
 }

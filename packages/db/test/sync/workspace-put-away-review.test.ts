@@ -177,6 +177,31 @@ describe('I4: a put-away failure never undoes the save', () => {
   });
 });
 
+describe('opening the app: the two refreshes stand apart', () => {
+  it('rows of transactions failing still lets the reserve rows through, and the next open tries again', async () => {
+    const home = new Household();
+    const a = await home.device('Fandri', undefined, 'IDR', BUILD);
+    const b = await home.device('Dewi', undefined, 'IDR', BUILD);
+    const bookId = await home.share(a);
+    await home.join(b, a);
+    await home.settle();
+    const { vault } = await withBond(a);
+    const goalId = await saveGoal(a.database, a.ws, { name: 'School fees', kind: 'education', growthBps: 0, returnBps: 0, stages: [{ name: 'School fees', targetMinor: 30_000_000, targetMonths: null, dueOn: '2029-06-01' }] });
+    await shareGoal(a.database, a.ws, goalId, bookId);
+    await home.settle();
+    await saveEarmark(a.database, a.ws, { goalId, accountId: a.bank, amountMinor: 1_500_000 });
+    await postTransaction(a.database, inBook(a.ws, bookId), { occurredOn: TODAY, description: 'Put away', fileTransfer: true, lines: transferLines({ fromAccountId: a.bank, toAccountId: vault, amountMinor: 300_000, currency: 'IDR' }) });
+    await a.database.db.run(sql`DELETE FROM shared_put_away`);
+    await a.database.db.run(sql`DELETE FROM settings WHERE key LIKE 'sync.put-away-%'`);
+    await a.database.execScript(`CREATE TEMP TRIGGER savings_fail BEFORE INSERT ON shared_put_away WHEN NEW.kind = 'savings' BEGIN SELECT RAISE(ABORT, 'invented failure'); END;`);
+    await refreshAllPutAway(a.database);
+    expect(await rowsOn(a)).toEqual([['goal_reserve', 1_500_000]]);
+    await a.database.execScript(`DROP TRIGGER savings_fail;`);
+    await refreshAllPutAway(a.database);
+    expect(await rowsOn(a)).toEqual([['goal_reserve', 1_500_000], ['savings', 300_000]]);
+  });
+});
+
 describe('M2: opening the app over a long history', () => {
   it('2.000 moves into savings in a shared workspace: well under a second, and nothing at all the next time', async () => {
     const home = new Household();
