@@ -15,6 +15,7 @@ import {
 } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../../context';
+import { leftOutOfNetWorthTx } from '../../repos/business-net-worth';
 import type { Database, Db } from '../../database';
 import { assetValueSeries } from '../../repos/asset-values';
 import { accountBanksTx, BALANCE_SUBTYPES } from '../../repos/accounts';
@@ -81,6 +82,8 @@ async function isItem(tx: Db, account: AccountRow | null): Promise<boolean> {
   if (!(BALANCE_SUBTYPES[account.kind] as readonly string[]).includes(account.subtype)) return false;
   if ((await tx.values(sql`SELECT 1 FROM book_member_accounts WHERE account_id = ${account.id}`)).length > 0) return false;
   if ((await tx.values(sql`SELECT 1 FROM accounts WHERE parent_id = ${account.id} AND kind = 'asset' LIMIT 1`)).length > 0) return false;
+  // A Business workspace switched out of net worth (0145): its accounts are no item of the household's either.
+  if (await leftOutOfNetWorthTx(tx, account.id)) return false;
   return true;
 }
 

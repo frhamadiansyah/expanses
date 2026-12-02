@@ -1,6 +1,7 @@
 import { type AccountKind, BANK_NAMED_SUBTYPES, currencyInfo, CUSTODIAN_NAMED_SUBTYPES, openingBalanceLines, uuidv7 } from '@expanses/core';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
+import { belongToOpenBusinessTx } from './business-net-worth';
 import type { Database, Db } from '../database';
 import { accounts, auditLog, entries, transactions } from '../schema';
 import { bookCategories } from '../schema-books';
@@ -428,6 +429,8 @@ export async function createAccountTx(tx: Db, ws: WorkspaceContext, input: Creat
         if (bookId) await tx.insert(bookCategories).values({ categoryAccountId: row.id, workspaceId: ws.workspaceId, bookId });
       }
     });
+    // Added in a Business workspace, it is that Business's (0145): its Net worth switch decides where it counts.
+    if (row.kind === 'asset' || row.kind === 'liability') await belongToOpenBusinessTx(tx, ws, row.id, row.parentId);
     const opening = input.openingBalanceMinor ?? 0;
     if (opening !== 0 && (row.kind === 'asset' || row.kind === 'liability')) {
       await postTransactionTx(tx, ws, {
