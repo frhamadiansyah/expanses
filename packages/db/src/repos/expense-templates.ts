@@ -1161,7 +1161,7 @@ export async function billsDueBetween(
     const minor = convert(row.estimateMinor, row.bill.currency ?? payers.get(row.bill.moneyAccountId) ?? ws.baseCurrency, dueOn);
     if (minor === null) continue;
     const settled = row.state === 'skipped' || row.state === 'paused' ? row.state : null;
-    bills.push({ id: `${row.bill.id}|${row.month}`, name: row.bill.name, dueOn, minor, settled, categoryId: row.bill.categoryAccountId });
+    bills.push({ id: `${row.bill.id}|${row.month}`, name: row.bill.name, dueOn, minor, settled, categoryId: row.bill.categoryAccountId, paid: row.state === 'paid' });
   }
   return { bills, currency: money.currency, missing: money.missing() };
 }

@@ -120,11 +120,16 @@ export async function plannedBillsBetween(
  * The Plan tab's Fixed budget (owner, 28 Nov 2026): every bill due in the workspace's month holding `today` (or
  * `month`), counted as the pot counts a pay period's — less the budgets' own funds, which its budgets already hold.
  */
-export async function planBillsFor(database: Database, ws: WorkspaceContext, input: { month?: string; today?: string } = {}): Promise<PlannedBillsRead> {
+export async function planBillsFor(
+  database: Database,
+  ws: WorkspaceContext,
+  /** `sheet`: the month's sheet when the caller has read it already (Left to spend), so it is not read a second time. */
+  input: { month?: string; today?: string; sheet?: BudgetSheetResult } = {},
+): Promise<PlannedBillsRead> {
   const today = input.today ?? isoDate();
   const start = await monthStartFor(database, ws);
   const month = input.month ?? periodMonthOf(today, start);
-  const read = await plannedBillsBetween(database, ws, { month, ...monthPeriod(month, start), today });
+  const read = await plannedBillsBetween(database, ws, { month, ...monthPeriod(month, start), today, ...(input.sheet ? { sheet: input.sheet } : {}) });
   const bills = read.bills.filter((bill) => !bill.budgetFund);
   return { ...read, bills, minor: bills.reduce((sum, bill) => sum + bill.minor, 0) };
 }

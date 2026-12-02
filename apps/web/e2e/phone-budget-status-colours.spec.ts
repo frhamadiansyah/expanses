@@ -80,9 +80,9 @@ test('an over budget keeps its category colour on its ring and bar, never red; L
   expect(await fillOf(fine)).toBe(household);
   expect(await fillOf(fine)).not.toBe(green);
 
-  // Left to spend has no category: a neutral grey bar.
-  const grey = await token(page, '--ph-ink-3');
-  expect(await fillOf(page.getByTestId('left-to-spend').getByTestId('use-bar-fill'))).toBe(grey);
+  // Left to spend has no category: the gauge's spent part a neutral grey (V4b, owner 2 Dec 2026).
+  const grey = await token(page, '--gauge-spent');
+  expect(await strokeOf(page.getByTestId('left-to-spend').locator('[data-piece="spent"]'))).toBe(grey);
 
   // Night: the same rule in the dark lifts.
   await page.emulateMedia({ colorScheme: 'dark' });

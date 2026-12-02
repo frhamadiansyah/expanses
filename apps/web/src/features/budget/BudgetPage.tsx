@@ -1,27 +1,28 @@
-import { addMonths, formatMinor, isoDate, periodMonthOf } from '@expanses/core';
+import { addMonths, isoDate, periodMonthOf } from '@expanses/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import type { BudgetRow } from '@expanses/db';
 import { useApp } from '../../app/context';
 import { useAccounts } from '../../lib/queries';
-import { ErrorBox, Money } from '../../ui';
+import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, LargeTitle, Panel, SCREEN, SegmentedControl } from '../../ui/native';
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
 import { Unconverted } from '../workspaces/Unconverted';
-import { NeedsBox } from '../essential-split/NeedsBox';
 import { bareFigure } from '../networth/debt-rows';
-import { overShareOf, UseBar, useCategoryMarks } from './budget-rows';
+import { useCategoryMarks } from './budget-rows';
 import { toggleNoBudgetOpen, useBudgetFold, useNoBudgetOpen } from './budget-fold';
 import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups, sumsOf } from './budget-tree';
-import { daysLeft, findLine, spendingView } from './budget-view';
+import { findLine } from './budget-view';
 import { BudgetHeading, BudgetTreeRow, type TreeRowText } from './BudgetTree';
 import { BudgetBoxes } from './BudgetBoxes';
 import { TakeHomeSheet } from './BudgetSheets';
 import { MonthSoFar } from './MonthSoFar';
 import { CapSheet } from './CapSheet';
 import { dependantsOf, shareBaseOf } from './share-form';
-import { useBudgets, useBudgetSheet, useIncomeHistory, usePlanDebtPayments, useSpendingHistory } from './queries';
+import { useBudgets, useBudgetSheet, useIncomeHistory, useLeftToSpend, usePlanDebtPayments, useSpendingHistory } from './queries';
+import type { LeftToSpend } from './left-to-spend';
+import { BudgetGauge } from '../transactions/BudgetGauge';
 import { AddBudgetSheet } from './AddBudgetSheet';
 import { PlanTab } from './PlanTab';
 import { planGoalRows } from './plan-view';
@@ -40,11 +41,11 @@ function monthLabel(month: string) {
 type Tab = 'spending' | 'plan';
 type Open = { kind: 'cap'; id: string } | { kind: 'take-home' } | { kind: 'add' } | null;
 
-/** ‹ October 2026 ›, as Cashflow steps its months. */
+/** ‹ October 2026 ›, as Cashflow steps its months: at the top of the Left to spend card (owner, 2 Dec 2026, M2). */
 function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
   const arrow = 'ph-focus flex h-11 w-11 items-center justify-center rounded-full text-[var(--ph-ink-2)]';
   return (
-    <div className="mb-3 flex w-full items-center justify-between md:max-w-2xl">
+    <div className="relative z-10 -mx-2 -mt-2 flex items-center justify-between" data-testid="budget-month-picker">
       <button type="button" className={arrow} aria-label="Previous month" onClick={() => onMonth(addMonths(month, -1))}>
         <ChevronLeft size={20} aria-hidden />
       </button>
@@ -59,51 +60,37 @@ function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: strin
 }
 
 /**
- * The figure card at the head of Spending: a small label, one large figure, and what explains it under that. A tap opens
- * `more` inside the card under the figure, and a second tap closes it (owner, 28 Nov 2026): the › turns ⌄ while open.
+ * The head of Spending (owner, 2 Dec 2026): ‹ month › at the top of the card (M2), then the Left to spend gauge — the
+ * one Cashflow's Against budget draws, J2's figures in V4b's look. A tap on the gauge opens Month so far inside the card
+ * under it, and a second tap closes it (owner, 28 Nov 2026).
  */
-function FigureCard({
-  label,
-  figure,
-  warn = false,
-  testId,
-  children,
+function LeftToSpendCard({
+  month,
+  onMonth,
+  reading,
+  currency,
+  today,
+  monthStart,
   more,
 }: {
-  label: string;
-  figure: string;
-  warn?: boolean;
-  testId: string;
-  children: ReactNode;
-  more: { label: string; content: ReactNode };
+  month: string;
+  onMonth: (month: string) => void;
+  reading: LeftToSpend;
+  currency: string;
+  today: string;
+  monthStart: number;
+  more: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <Panel testId={testId}>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((was) => !was)}
-        className="ph-focus ph-tap block w-full space-y-3 text-left"
-      >
-        <span className="flex items-start justify-between gap-3">
-          <span className="min-w-0">
-            <span className="block text-caption font-semibold tracking-[0.08em] text-[var(--ph-ink-3)] uppercase">
-              {label}
-              <span className="sr-only">, {more.label}</span>
-            </span>
-            {/* Over is said in plain ink, never in a colour (owner, 1 Dec 2026, O1): "Over by …" and the bar's striped end. */}
-            <span className="tabular block truncate text-[26px] leading-[32px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="card-figure" data-over={warn || undefined}>
-              {figure}
-            </span>
-          </span>
-          <span aria-hidden className="shrink-0 pt-[1px] text-[var(--ph-chevron)]" data-testid={`${testId}-chevron`}>
-            {open ? <ChevronDown size={17} strokeWidth={2.4} /> : <ChevronRight size={17} strokeWidth={2.4} />}
-          </span>
-        </span>
-        {children}
+    <Panel testId="left-to-spend">
+      <MonthPicker month={month} onMonth={onMonth} />
+      {/* Drawn up under the month by the arc's own empty top, the month's buttons kept above it. */}
+      <button type="button" aria-expanded={open} onClick={() => setOpen((was) => !was)} className="ph-focus ph-tap relative -mt-5 block w-full text-left" data-testid="left-to-spend-toggle">
+        <span className="sr-only">Month so far, </span>
+        <BudgetGauge progress={reading} currency={currency} month={month} today={today} monthStart={monthStart} />
       </button>
-      {open && <div className="mt-3">{more.content}</div>}
+      {open && <div className="mt-3">{more}</div>}
     </Panel>
   );
 }
@@ -138,7 +125,6 @@ export function BudgetPage() {
   const planReady = useBooks().isSuccess;
   const currency = sheet?.currency ?? planCurrency;
 
-  const view = sheet ? spendingView(sheet.lines) : null;
   const history = useSpendingHistory(month, currency);
   const incomeHistory = useIncomeHistory(month, currency);
   const debts = usePlanDebtPayments(thisMonth).data ?? [];
@@ -178,14 +164,15 @@ export function BudgetPage() {
     };
   };
 
-  const left = sheet && view ? sheet.capsTotalMinor - view.spentMinor : 0;
-  const days = daysLeft(month, today, monthStart);
+  // Left to spend, J2: Budgeted − Spent − Bills still to pay, as Cashflow's Against budget reads it.
+  // Null until the sheet and its bills are both read: Spending waits for both, as it always waited for the sheet.
+  const reading = useLeftToSpend(month, sheetQuery, tab === 'spending');
 
   return (
     <div className={SCREEN} data-testid="budget-page">
       {/* No ⋯ (owner, 28 Nov 2026): Month so far opens in the Left to spend card, and the box under it opens Cashflow. */}
       <LargeTitle title="Budget" />
-      {/* The tabs above the month: the month arrows belong to Spending alone (owner, 26 Nov 2026). */}
+      {/* The tabs, then on Spending the card with the month at its top (M2): the month belongs to Spending alone. */}
       <div className="mb-3 w-full md:max-w-2xl">
         <SegmentedControl
           label="Budget view"
@@ -197,32 +184,24 @@ export function BudgetPage() {
           onChange={(key) => setTab(key as Tab)}
         />
       </div>
-      {tab === 'spending' && <MonthPicker month={month} onMonth={setMonth} />}
 
       <ErrorBox error={sheetQuery.error} />
       <Unconverted missing={sheet?.unconverted ?? []} currency={currency} />
 
-      {sheet && view && tab === 'spending' && (
+      {sheet && reading && tab === 'spending' && (
         <>
-          <FigureCard
-            label="Left to spend"
-            figure={left < 0 ? `Over by ${formatMinor(-left, currency)}` : formatMinor(left, currency)}
-            warn={left < 0}
-            testId="left-to-spend"
-            more={{ label: 'Month so far', content: <MonthSoFar sheet={sheet} currency={currency} /> }}
-          >
-            {/* No category, so neutral grey, fine or over (S3c): past the budget the part over darker and striped (O1). */}
-            <UseBar share={overShareOf(view.spentMinor, sheet.capsTotalMinor)} height={6} label="Spent of the budget" colour="var(--ph-ink-3)" />
-            <span className="flex items-baseline justify-between gap-3 text-footnote leading-[18px] text-[var(--ph-ink-3)]">
-              <span data-testid="spent-of-budget">
-                Spent <Money minor={view.spentMinor} currency={currency} /> of <Money minor={sheet.capsTotalMinor} currency={currency} />
-              </span>
-              {days !== null && <span className="shrink-0">{days === 1 ? '1 day left' : `${days} days left`}</span>}
-            </span>
-          </FigureCard>
+          <LeftToSpendCard
+            month={month}
+            onMonth={setMonth}
+            reading={reading}
+            currency={currency}
+            today={today}
+            monthStart={monthStart}
+            more={<MonthSoFar sheet={sheet} currency={currency} />}
+          />
 
-          {/* Essential · Lifestyle · Debts & savings: the month's split against what the caps plan for each. */}
-          <NeedsBox sheet={sheet} month={month} />
+          {/* The Essential · Lifestyle · Debts & savings box is not on Spending (owner, 2 Dec 2026): it stays on Cashflow ›
+              Income's second page and on Health. */}
 
           {/* One box per parent, two to a row, in the category list's order (owner, 28 Nov 2026, C6e): the parent's
               strip folds its budget lines away, and the fold is Plan's too. */}

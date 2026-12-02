@@ -5,10 +5,10 @@ export async function budgetTab(page: Page, tab: 'Spending' | 'Plan') {
   await page.getByRole('radiogroup', { name: 'Budget view' }).getByRole('radio', { name: tab }).click();
 }
 
-/** Month so far: what came in and went out, and what is left — opened inside the Left to spend card, once. */
+/** Month so far: what came in and went out, and what is left — opened by a tap on the Left to spend gauge, once. */
 export async function monthSoFar(page: Page) {
   await page.keyboard.press('Escape');
-  const card = page.getByTestId('left-to-spend').getByRole('button').first();
+  const card = page.getByTestId('left-to-spend-toggle');
   await expect(card).toBeVisible();
   if ((await card.getAttribute('aria-expanded')) === 'false') await card.click();
   await expect(page.getByTestId('month-so-far')).toBeVisible();
