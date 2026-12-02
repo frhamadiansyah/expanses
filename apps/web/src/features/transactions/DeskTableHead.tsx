@@ -743,16 +743,20 @@ export function DeskTableHead({
                 // A keyboard's Return or Space (no pointer press before it) opens the menu here.
                 if (event.detail === 0) openMenu(column, event.currentTarget.parentElement as HTMLElement);
               }}
+              // Named apart from the column's own name (said by the title beside it), so a field called "Category" or
+              // "Payment method" elsewhere on the page is never mistaken for it.
+              aria-label="Column menu"
+              aria-describedby={`desk-title-${column}`}
+              data-head-menu={column}
               className="absolute inset-0 cursor-default rounded-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--mac-accent)]"
-            >
-              <span className="sr-only">{title}</span>
-            </button>
-            <span aria-hidden className="pointer-events-none relative min-w-0 truncate">
+            />
+            <span id={`desk-title-${column}`} className="pointer-events-none relative min-w-0 truncate">
               {title}
             </span>
             <button
               type="button"
-              aria-label={`${title} filter`}
+              aria-label="Column filter"
+              aria-describedby={`desk-title-${column}`}
               aria-pressed={on}
               title={`${title} filter`}
               data-filter-icon={column}

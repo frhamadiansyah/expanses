@@ -45,7 +45,7 @@ test('Show, Filter and the Amount header narrow and sort the table, and Clear pu
 
   // Payment method is filtered from its own column now (A4): Jago ticked, a pill on the Transactions line; the Filter
   // button counts it.
-  await page.getByTestId('table-head').getByRole('button', { name: 'Payment method filter', exact: true }).click();
+  await page.getByTestId('table-head').locator('[data-filter-icon="paid"]').click();
   const pop = page.getByRole('dialog', { name: 'Payment method filter' });
   await pop.getByLabel('Find').fill('jago');
   await pop.getByRole('menuitemcheckbox', { name: /Jago/ }).click();

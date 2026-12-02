@@ -34,8 +34,11 @@ export async function openMenu(page: Page, column: string, name: string): Promis
   return menu;
 }
 /** Opens a column's filter popover from its icon. */
+const KEYS: Record<string, string> = { Date: 'date', Note: 'description', Category: 'category', 'Payment method': 'paid', Amount: 'amount', Workspace: 'workspace', Event: 'event', Goal: 'goal', Balance: 'balance' };
+/** A column's filter icon (named "Column filter", described by its title). */
+export const filterIcon = (page: Page, name: string) => head(page).locator(`[data-filter-icon="${KEYS[name]}"]`);
 export async function openFilter(page: Page, name: string): Promise<Locator> {
-  await head(page).getByRole('button', { name: `${name} filter`, exact: true }).click();
+  await filterIcon(page, name).click();
   const pop = page.getByRole('dialog', { name: `${name} filter` });
   await expect(pop).toBeVisible();
   return pop;

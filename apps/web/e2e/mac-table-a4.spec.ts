@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
-import { condition, head, openFilter, openMenu, rows, title, titles } from './mac-table-a4';
+import { condition, filterIcon, head, openFilter, openMenu, rows, title, titles } from './mac-table-a4';
 import { addChecked, notes, recordAll } from './table-extras';
 
 /*
@@ -145,8 +145,9 @@ test('Hide column and Show column ›: rows that never move, an eye that flips, 
   await show.getByRole('menuitemcheckbox', { name: /Category/ }).click();
   await show.getByRole('menuitemcheckbox', { name: /Balance/ }).click();
   await show.getByRole('menuitemcheckbox', { name: /Workspace/ }).click();
-  // Date and Amount's eyes stay.
-  await show.getByRole('menuitemcheckbox', { name: /Date/ }).click();
+  // Date and Amount's eyes are locked: always shown.
+  await expect(show.locator('[data-col-row="date"]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(show.locator('[data-col-row="amount"]')).toHaveAttribute('aria-checked', 'true');
   expect(await show.getByRole('menuitemcheckbox').evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.colRow))).toEqual(['date', 'description', 'category', 'paid', 'amount', 'workspace', 'event', 'goal', 'balance']);
   await page.keyboard.press('Escape');
   expect(await titles(page)).toEqual(['date', 'description', 'category', 'paid', 'amount', 'balance', 'workspace']);
@@ -226,7 +227,7 @@ test('every kind of filter: Note’s words, Amount’s and Balance’s figures, 
   await expect(rows(page)).toHaveCount(2);
   await expect(total).toContainText('2 shown');
   await expect(total).toContainText(/Rp\s?210\.500/);
-  await expect(head(page).getByRole('button', { name: 'Amount filter', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(filterIcon(page, 'Amount')).toHaveAttribute('aria-pressed', 'true');
   await condition(pop, 'between');
   await pop.getByLabel('From').fill('30000');
   await pop.getByLabel('To').fill('100000');
@@ -239,7 +240,7 @@ test('every kind of filter: Note’s words, Amount’s and Balance’s figures, 
   expect(await notes(page)).toEqual(['Apotek Contoh']);
   await pop.getByRole('button', { name: 'Clear' }).click();
   await page.keyboard.press('Escape');
-  await expect(head(page).getByRole('button', { name: 'Amount filter', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(filterIcon(page, 'Amount')).toHaveAttribute('aria-pressed', 'false');
 
   // Date: no day until one is picked (the field's shape in grey), a calendar to pick it.
   pop = await openFilter(page, 'Date');

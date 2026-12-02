@@ -49,7 +49,7 @@ test('Cashflow: picked Amount cells say their sum, the foot says the total shown
   await expect(titleOf('amount')).not.toHaveAttribute('aria-sort');
 
   // Amount's filter (over Rp 50.000 is Amount > 50.000 now): the rows over it, the foot following them; ✕ on its pill takes it off.
-  await head.getByRole('button', { name: 'Amount filter', exact: true }).click();
+  await head.locator('[data-filter-icon="amount"]').click();
   const pop = page.getByRole('dialog', { name: 'Amount filter' });
   await pop.getByRole('button', { name: /^Condition:/ }).click();
   await pop.getByRole('menu', { name: 'Condition' }).getByRole('menuitemradio', { name: '>', exact: true }).click();
