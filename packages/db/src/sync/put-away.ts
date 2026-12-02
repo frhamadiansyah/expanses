@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
 import { BookReadOnlyError, captureConfigOf, lineageOfTransaction, rowUpsertsTx, seatIsElsewhere, type SharedBook, withCapture, writeChangeSetsTx } from './capture';
 import type { Op } from './types';
+import { uuidv5 } from './uuidv5';
 
 /*
  * What a workspace put away, by where it was recorded (0145, owner 2 Dec 2026: "each workspace's chart shows only what
@@ -70,6 +71,14 @@ export async function putAwayBookOfTx(tx: Db, transactionId: string): Promise<st
 }
 
 /**
+ * A row's id: one-way from the recorder's own transaction lineage, so the partner learns no local id (joint net worth
+ * §10), and the same for every version of the transaction, so an edit changes the same row.
+ */
+function itemIdOf(lineageId: string, part: string): Promise<string> {
+  return uuidv5(lineageId, `put-away:${part}`);
+}
+
+/**
  * One posted transaction's put-away, read from this phone's own accounts, under its lineage's ids (so an edit changes
  * the same rows): what came into savings accounts and time deposits less what left them, by currency, and — for a buy
  * or a sale — what was bought (with its fee and tax) or what the sale brought back. The same rules as
@@ -102,7 +111,7 @@ export async function itemsOfTransactionTx(tx: Db, lineageId: string, transactio
     const byCurrency = new Map<string, number>();
     for (const [id, amount, currency] of lines) if (savingsIds.has(id)) byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + Number(amount));
     for (const [currency, amountMinor] of [...byCurrency].sort(([a], [b]) => a.localeCompare(b))) {
-      if (amountMinor !== 0) out.push({ itemId: `${lineageId}:savings:${currency}`, occurredOn, kind: 'savings', amountMinor, currency });
+      if (amountMinor !== 0) out.push({ itemId: await itemIdOf(lineageId, `savings:${currency}`), occurredOn, kind: 'savings', amountMinor, currency });
     }
   }
   if (trades.length === 1) {
@@ -111,7 +120,7 @@ export async function itemsOfTransactionTx(tx: Db, lineageId: string, transactio
     const [ws] = await tx.values<[string]>(sql`SELECT w.base_currency FROM workspaces w JOIN transactions t ON t.workspace_id = w.id WHERE t.id = ${transactionId}`);
     const currency = holding?.[0] ?? ws?.[0] ?? 'IDR';
     const amountMinor = kind === 'buy' ? Number(gross) + Number(fee) + Number(tax) : kind === 'sell' ? -(Number(gross) - Number(fee) - Number(tax)) : 0;
-    if (amountMinor !== 0) out.push({ itemId: `${lineageId}:investment`, occurredOn, kind: 'investment', amountMinor, currency });
+    if (amountMinor !== 0) out.push({ itemId: await itemIdOf(lineageId, 'investment'), occurredOn, kind: 'investment', amountMinor, currency });
   }
   return out;
 }
@@ -169,8 +178,21 @@ export async function refreshPutAwayTx(tx: Db, books: readonly Pick<SharedBook, 
   if (books.length === 0 || !(await putAwayTablesExist(tx))) return;
   const memberOf = new Map(books.map((book) => [book.bookId, book.memberId]));
   const members = new Set(books.map((book) => book.memberId));
+  // Only a transaction that touches a savings account or a time deposit, or carries a trade, can put anything away —
+  // or ever have: a void or an edit still has its lines. Everything else (most writes) costs these queries alone.
+  const ids = [...new Set(transactionIds)];
+  const relevant = new Set<string>();
+  for (let at = 0; at < ids.length; at += 400) {
+    const slice = ids.slice(at, at + 400);
+    const rows = await tx.values<[string]>(sql`
+      SELECT DISTINCT e.transaction_id FROM entries e JOIN accounts a ON a.id = e.account_id
+      WHERE e.transaction_id IN ${slice} AND a.kind = 'asset' AND a.subtype IN ${SAVINGS_SUBTYPES}
+      UNION SELECT transaction_id FROM investment_trades WHERE transaction_id IN ${slice}`);
+    for (const [id] of rows) relevant.add(id);
+  }
   const heads = new Map<string, string | null>();
-  for (const transactionId of transactionIds) {
+  for (const transactionId of ids) {
+    if (!relevant.has(transactionId)) continue;
     const lineageId = await lineageOfTransaction(tx, transactionId);
     const [row] = await tx.values<[string]>(sql`SELECT status FROM transactions WHERE id = ${transactionId}`);
     if (row?.[0] === 'posted') heads.set(lineageId, transactionId);

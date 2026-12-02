@@ -151,7 +151,7 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
    */
   const bookOfTrade = new Map<string, string | null>();
   const bookOfTx = new Map<string, string>();
-  if (scope && !scope.shared) {
+  if (scope) {
     for (const [id, bookId] of await database.db.values<[string, string | null]>(sql`
       SELECT id, book_id FROM investment_trades WHERE workspace_id = ${ws.workspaceId} AND status = 'active' AND occurred_on >= ${range.from} AND occurred_on <= ${range.to}`)) {
       bookOfTrade.set(id, bookId ?? scope.personalId);
@@ -164,8 +164,11 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
     for (const [id, bookId] of await database.db.values<[string, string]>(sql`SELECT transaction_id, book_id FROM book_transactions WHERE transaction_id IN (${inRange})`)) bookOfTx.set(id, bookId);
     for (const trade of trades) if (trade.transactionId) bookOfTx.set(trade.transactionId, bookOfTrade.get(trade.id) ?? scope.personalId ?? '');
   }
-  /** Whether a transaction counts in the workspace read: always, with none open. A shared one reads its rows instead. */
-  const txHere = (transactionId: string) => !scope || (!scope.shared && (bookOfTx.get(transactionId) ?? scope.personalId) === scope.bookId);
+  /**
+   * Whether a transaction is the workspace's: always, with none open. A shared workspace counts its savings from its rows
+   * instead; its own transactions are still read here for what a budget's fund kept in a savings account took of them.
+   */
+  const txHere = (transactionId: string) => !scope || (bookOfTx.get(transactionId) ?? scope.personalId) === scope.bookId;
   const tradeHere = (tradeId: string) => !scope || (!scope.shared && (bookOfTrade.get(tradeId) ?? scope.personalId) === scope.bookId);
   // A sale whose cash landed in a savings account or a time deposit is money moving from investments into savings, not
   // new money put away (owner review, 1 Dec 2026): it is left out of both Savings here and what was sold below.
@@ -188,7 +191,7 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   const intoByAccount = new Map<string, number>();
   for (const roll of perTransaction.values()) {
     if (roll.leftOut) continue;
-    intoSavingsMinor += roll.savingsMinor;
+    if (!scope?.shared) intoSavingsMinor += roll.savingsMinor;
     for (const [accountId, amount] of roll.byAccount) intoByAccount.set(accountId, (intoByAccount.get(accountId) ?? 0) + amount);
   }
   // A shared workspace: every member's moves into and out of savings, as they recorded them (put_away rows).
