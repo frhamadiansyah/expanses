@@ -39,11 +39,30 @@ export function NetWorthChart({ values, labels, currency, height }: { values: re
 
   const above = `${id}-above`;
   const below = `${id}-below`;
+  /*
+   * The wash under the line fades (owner, 2 Dec 2026): the line's colour strongest just under it, nothing at the far end,
+   * so it melts into the card by day and by night. Above nothing it fades from the highest month down to nothing; below
+   * nothing, from the lowest month back up to nothing. Measured in the drawing's own units, so each half fades over its
+   * own side whatever the other holds.
+   */
+  const ys = chart.points.flatMap((point) => (point ? [point.y] : []));
+  const highest = Math.min(chart.zeroY - 1, ...ys);
+  const lowest = Math.max(chart.zeroY + 1, ...ys);
+  const fadeAbove = `${id}-fade-above`;
+  const fadeBelow = `${id}-fade-below`;
   return (
     <>
       {/* The class the reading hands over carries the tap behaviour; what is added here is where the drawing sits. */}
       <svg data-testid="net-worth-line-view" viewBox={`0 0 ${chart.width} ${chart.height}`} {...svgProps} className={`mt-[6px] h-auto w-full ${svgProps.className}`}>
         <defs>
+          <linearGradient id={fadeAbove} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={highest} y2={chart.zeroY}>
+            <stop offset={0} stopColor="var(--mean-good)" stopOpacity={0.35} />
+            <stop offset={1} stopColor="var(--mean-good)" stopOpacity={0} />
+          </linearGradient>
+          <linearGradient id={fadeBelow} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={lowest} y2={chart.zeroY}>
+            <stop offset={0} stopColor="var(--mean-bad)" stopOpacity={0.35} />
+            <stop offset={1} stopColor="var(--mean-bad)" stopOpacity={0} />
+          </linearGradient>
           {/* Nothing is the line the figure is read against, so the wash is cut there. */}
           <clipPath id={above}>
             <rect x={0} y={0} width={chart.plotRight} height={Math.max(0, chart.zeroY)} />
@@ -59,12 +78,12 @@ export function NetWorthChart({ values, labels, currency, height }: { values: re
          */}
         <ChartRuling guides={chart.guides} ticks={chart.ticks} width={chart.width} height={chart.height} />
         {[
-          { clip: above, colour: 'var(--mean-good)' },
-          { clip: below, colour: 'var(--mean-bad)' },
+          { clip: above, colour: 'var(--mean-good)', fade: fadeAbove },
+          { clip: below, colour: 'var(--mean-bad)', fade: fadeBelow },
         ].map((half) => (
           <g key={half.clip} clipPath={`url(#${half.clip})`}>
             {chart.areas.map((area, index) => (
-              <path key={`area-${index}`} d={area} fill={half.colour} fillOpacity={0.16} stroke="none" />
+              <path key={`area-${index}`} data-testid="net-worth-wash" d={area} fill={`url(#${half.fade})`} stroke="none" />
             ))}
             {chart.runs.map((run, index) => (
               <polyline
