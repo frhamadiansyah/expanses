@@ -11,6 +11,7 @@ import {
   personalBook,
   postTransaction,
   recordTrade,
+  refreshAllPutAway,
   replaceTrade,
   runSharedBookRepairs,
   saveAssetProfile,
@@ -152,6 +153,24 @@ describe('a shared Family workspace on two phones', () => {
     await h.home.settle();
     expect((await figures(h.dewi, h.fam(h.dewi))).investmentsMinor).toBe(0);
     expect((await figures(h.fandri, h.mine)).investmentsMinor).toBe(6_000_000);
+  });
+});
+
+describe('on opening the app', () => {
+  it('a row this phone missed is written again, and reaches her phone', async () => {
+    const h = await household();
+    await buy(h, 7_000_000, h.family);
+    await move(h.fandri, h.fam(h.fandri), h.fandri.bank, h.vault, 400_000);
+    await h.home.settle();
+    // As a phone that recorded them while another device kept the workspace in step: no rows here.
+    await h.fandri.database.db.run(sql`DELETE FROM shared_put_away`);
+    await refreshAllPutAway(h.fandri.database);
+    expect(await h.fandri.database.db.values(sql`SELECT kind, amount_minor FROM shared_put_away WHERE void = 0 ORDER BY kind`)).toEqual([
+      ['investment', 7_000_000],
+      ['savings', 400_000],
+    ]);
+    await h.home.settle();
+    expect(await figures(h.dewi, h.fam(h.dewi))).toEqual({ savingsMinor: 400_000, investmentsMinor: 7_000_000 });
   });
 });
 

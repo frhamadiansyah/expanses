@@ -233,7 +233,9 @@ export async function refreshAllPutAway(database: Database): Promise<void> {
   for (const [bookId] of books) {
     const rows = await database.db.values<[string]>(sql`
       SELECT transaction_id FROM investment_trades WHERE book_id = ${bookId} AND status = 'active' AND transaction_id IS NOT NULL
-      UNION SELECT transaction_id FROM book_transactions WHERE book_id = ${bookId}
+      UNION SELECT bt.transaction_id FROM book_transactions bt
+        WHERE bt.book_id = ${bookId} AND EXISTS (SELECT 1 FROM entries e JOIN accounts a ON a.id = e.account_id
+          WHERE e.transaction_id = bt.transaction_id AND a.kind = 'asset' AND a.subtype IN ${SAVINGS_SUBTYPES})
       UNION SELECT transaction_id FROM shared_transfers WHERE book_id = ${bookId} AND void = 0 AND transaction_id IS NOT NULL
       UNION SELECT source_id FROM shared_put_away WHERE book_id = ${bookId} AND void = 0 AND source_id IS NOT NULL`);
     for (const [id] of rows) ids.add(id);
