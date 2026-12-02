@@ -486,7 +486,16 @@ test('a database that goes wrong while the app is open swaps the app for the rec
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/backup');
 
-  await expect(page.getByRole('heading', { name: CORRUPT_HEADLINE, exact: true })).toBeVisible({ timeout: 45_000 });
+  /*
+   * Where the phone's Backup page itself reads nothing of the ledger, the strike waits for the next screen: a link
+   * pressed, like anybody would. Either way it is a running query that fails, never the open.
+   */
+  const headline = page.getByRole('heading', { name: CORRUPT_HEADLINE, exact: true });
+  await page.getByRole('heading', { name: 'Backup', level: 1 }).or(headline).first().waitFor();
+  if (!(await headline.isVisible())) {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Transactions', exact: true }).click({ timeout: 5_000 }).catch(() => undefined);
+  }
+  await expect(headline).toBeVisible({ timeout: 45_000 });
   /*
    * The sentence that proves this came the mid-session way and not through the opener: the screen the user
    * was on is gone, their money is not. A screen reached by a failed open never says it.
