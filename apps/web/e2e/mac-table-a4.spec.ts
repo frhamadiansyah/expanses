@@ -425,7 +425,7 @@ test('Export…: CSV or Excel of the columns as on screen, the rows shown when a
   const [csv] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Export' }).click()]);
   expect(csv.suggestedFilename()).toBe('Cashflow October 2026.csv');
   const text = await readFile((await csv.path())!, 'utf8');
-  expect(text).toBe('﻿Amount,Currency,Date,Note,Category,Payment method\r\n-38000,IDR,2026-10-03,Grab Ride,Uncategorised,Bank Contoh\r\n-92500,IDR,2026-10-05,Grab Food,Uncategorised,Bank Contoh\r\n');
+  expect(text).toBe('﻿Amount,Currency,Left out,Date,Note,Category,Payment method\r\n-38000,IDR,,2026-10-03,Grab Ride,Uncategorised,Bank Contoh\r\n-92500,IDR,,2026-10-05,Grab Food,Uncategorised,Bank Contoh\r\n');
 
   // Excel, every row (Only rows shown unticked).
   await page.getByRole('button', { name: 'More for the table' }).click();

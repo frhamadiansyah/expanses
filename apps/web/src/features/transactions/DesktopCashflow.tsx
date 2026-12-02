@@ -17,7 +17,7 @@ import { type BulkActions, type RecordMany, SelectionPeek } from './CashflowPeek
 import type { ChipOption } from './ChipMenu';
 import { categoryButtonLabel, type ListFilters, type ListRow, paidWithLook, type Sort } from './list-model';
 import { ExportSheet } from './ExportSheet';
-import type { ExportRow } from './table-export';
+import { exportFigure, type ExportRow } from './table-export';
 import { PeriodPicker, yearsSince } from './PeriodPicker';
 import { DESK_GRID, DeskColumnsContext, type RowOptions, useDeskColumns } from './QuickRowEditor';
 import { cellCorner, cellLook, cellMarks, type CellPick } from './cell-look';
@@ -959,14 +959,15 @@ export function DesktopCashflow({
   const [exporting, setExporting] = useState(false);
   const exportRow = (row: ListRow): ExportRow => {
     const extras = helpers.extras(row);
-    const amount = deskAmount(row);
+    const figure = exportFigure(row);
     const look = paidWithLook(row);
     return {
       date: row.date,
       description: row.description,
       category: helpers.kindLabel(row) ?? row.categoryName ?? 'Uncategorised',
       paid: look.last4 ? `${look.name} ···· ${look.last4}` : look.name,
-      amount: { minor: amount.sign === '+' ? amount.minor : -amount.minor, currency: row.currency },
+      amount: figure.amount,
+      leftOut: figure.leftOut,
       workspace: extras.workspace?.name ?? '',
       event: extras.event?.name ?? '',
       goal: extras.goal?.name ?? '',

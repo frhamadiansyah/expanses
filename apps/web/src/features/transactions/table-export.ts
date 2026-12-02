@@ -1,6 +1,7 @@
 import { currencyInfo } from '@expanses/core';
 import { zipStore } from '../../lib/zip-store';
 import { COLUMN_TITLE, type DeskColumn } from './desk-columns';
+import { type ListRow, wholeLeftOut } from './list-model';
 
 /*
  * Export… (E5, owner 2026-12-02): the Mac Cashflow table as a CSV or an Excel (.xlsx) file — the columns as on screen,
@@ -20,6 +21,18 @@ export interface ExportRow {
   event: string;
   goal: string;
   balance: { minor: number; currency: string } | null;
+  /** Left out of the report (marked so): its real amount is still in the file, and "Yes" in Left out says so. */
+  leftOut: boolean;
+}
+
+/**
+ * A row's Amount as the file holds it: the real amount the bank moved — spending below zero, money in (income, money
+ * back on a purchase) above — a row left out of the report included, and marked Left out, so the file matches the bank.
+ */
+export function exportFigure(row: Pick<ListRow, 'amountMinor' | 'currency' | 'type' | 'excluded' | 'deleted'> & { refund?: boolean }): { amount: { minor: number; currency: string }; leftOut: boolean } {
+  const moneyIn = row.type === 'income' || !!row.refund;
+  const size = Math.abs(row.amountMinor);
+  return { amount: { minor: moneyIn ? size : size === 0 ? 0 : -size, currency: row.currency }, leftOut: wholeLeftOut(row, 'report') };
 }
 
 export type ExportCell = { text: string } | { number: number } | { date: string } | null;
@@ -45,7 +58,7 @@ export function exportTable(columns: readonly DeskColumn[], rows: readonly Expor
   const headers: string[] = [];
   for (const column of columns) {
     headers.push(COLUMN_TITLE[column]);
-    if (column === 'amount') headers.push('Currency');
+    if (column === 'amount') headers.push('Currency', 'Left out');
     if (column === 'balance') headers.push('Balance currency');
   }
   const cells = rows.map((row) => {
@@ -55,6 +68,7 @@ export function exportTable(columns: readonly DeskColumn[], rows: readonly Expor
         const figure = row[column];
         out.push(figure ? { number: majorOf(figure.minor, figure.currency) } : null);
         out.push(figure ? { text: figure.currency } : null);
+        if (column === 'amount') out.push(row.leftOut ? { text: 'Yes' } : null);
       } else if (column === 'date') out.push(row.date ? { date: row.date } : null);
       else out.push(row[column] ? { text: row[column] } : null);
     }

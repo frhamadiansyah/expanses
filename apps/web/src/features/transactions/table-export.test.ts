@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { crc32, unzipStore, zipStore } from '../../lib/zip-store';
-import { columnLetters, excelDay, exportFileName, exportTable, type ExportRow, majorOf, toCsv, toXlsx } from './table-export';
+import { columnLetters, excelDay, exportFigure, exportFileName, exportTable, type ExportRow, majorOf, toCsv, toXlsx } from './table-export';
 
 // Invented rows: places, figures and dates are made up.
 const ROWS: ExportRow[] = [
@@ -14,6 +14,7 @@ const ROWS: ExportRow[] = [
     event: '',
     goal: '',
     balance: { minor: 18_088_000, currency: 'IDR' },
+    leftOut: false,
   },
   {
     date: '2026-12-05',
@@ -25,8 +26,9 @@ const ROWS: ExportRow[] = [
     event: 'Anniversary',
     goal: '',
     balance: null,
+    leftOut: true,
   },
-  { date: '2026-12-06', description: '=SUM(A1)', category: '', paid: '', amount: { minor: 150_000, currency: 'IDR' }, workspace: 'Family', event: '', goal: 'Holiday fund', balance: null },
+  { date: '2026-12-06', description: '=SUM(A1)', category: '', paid: '', amount: { minor: 150_000, currency: 'IDR' }, workspace: 'Family', event: '', goal: 'Holiday fund', balance: null, leftOut: false },
 ];
 
 describe('Export…: CSV', () => {
@@ -34,16 +36,16 @@ describe('Export…: CSV', () => {
     const csv = toCsv(exportTable(['date', 'description', 'category', 'paid', 'amount'], ROWS));
     expect(csv).toBe(
       '﻿' +
-        'Date,Note,Category,Payment method,Amount,Currency\r\n' +
-        '2026-12-04,Groceries at Toko Sinar,Groceries,Bank Harapan,-412500,IDR\r\n' +
-        '2026-12-05,"Dinner, ""anniversary""",Restaurants,Harapan Visa ···· 4821,-264.5,USD\r\n' +
-        "2026-12-06,'=SUM(A1),,,150000,IDR\r\n",
+        'Date,Note,Category,Payment method,Amount,Currency,Left out\r\n' +
+        '2026-12-04,Groceries at Toko Sinar,Groceries,Bank Harapan,-412500,IDR,\r\n' +
+        '2026-12-05,"Dinner, ""anniversary""",Restaurants,Harapan Visa ···· 4821,-264.5,USD,Yes\r\n' +
+        "2026-12-06,'=SUM(A1),,,150000,IDR,\r\n",
     );
   });
 
   it('follows the columns moved and the extra ones shown', () => {
     const csv = toCsv(exportTable(['amount', 'date', 'balance', 'goal'], ROWS.slice(0, 1).concat(ROWS[2]!)));
-    expect(csv.split('\r\n')).toEqual(['﻿Amount,Currency,Date,Balance,Balance currency,Goal', '-412500,IDR,2026-12-04,18088000,IDR,', '150000,IDR,2026-12-06,,,Holiday fund', '']);
+    expect(csv.split('\r\n')).toEqual(['﻿Amount,Currency,Left out,Date,Balance,Balance currency,Goal', '-412500,IDR,,2026-12-04,18088000,IDR,', '150000,IDR,,2026-12-06,,,Holiday fund', '']);
   });
 
   it('reads minor units in the currency’s own figure', () => {
@@ -62,6 +64,8 @@ describe('Export…: Excel (.xlsx)', () => {
     const sheet = new TextDecoder().decode(parts.find((part) => part.name === 'xl/worksheets/sheet1.xml')!.data);
     expect(sheet).toContain('<c r="A1" t="inlineStr" s="1"><is><t xml:space="preserve">Date</t></is></c>');
     expect(sheet).toContain('<c r="D1" t="inlineStr" s="1"><is><t xml:space="preserve">Currency</t></is></c>');
+    expect(sheet).toContain('<c r="E1" t="inlineStr" s="1"><is><t xml:space="preserve">Left out</t></is></c>');
+    expect(sheet).toContain('<c r="E3" t="inlineStr"><is><t xml:space="preserve">Yes</t></is></c>');
     expect(sheet).toContain(`<c r="A2" s="2"><v>${excelDay('2026-12-04')}</v></c>`);
     expect(sheet).toContain('<c r="C2" s="3"><v>-412500</v></c>');
     expect(sheet).toContain('Dinner, &quot;anniversary&quot;');
@@ -79,6 +83,16 @@ describe('Export…: Excel (.xlsx)', () => {
     expect(columnLetters(0)).toBe('A');
     expect(columnLetters(25)).toBe('Z');
     expect(columnLetters(26)).toBe('AA');
+  });
+});
+
+describe('a row’s figure in the file', () => {
+  it('is the real amount, spending below zero and money in above, a row left out of the report included and marked', () => {
+    expect(exportFigure({ amountMinor: 412_500, currency: 'IDR', type: 'expense', excluded: false, deleted: false })).toEqual({ amount: { minor: -412_500, currency: 'IDR' }, leftOut: false });
+    expect(exportFigure({ amountMinor: 264_000, currency: 'IDR', type: 'expense', excluded: true, deleted: false })).toEqual({ amount: { minor: -264_000, currency: 'IDR' }, leftOut: true });
+    expect(exportFigure({ amountMinor: 9_000_000, currency: 'IDR', type: 'income', excluded: true, deleted: false })).toEqual({ amount: { minor: 9_000_000, currency: 'IDR' }, leftOut: true });
+    // Money back on a purchase (a refund) is money in.
+    expect(exportFigure({ amountMinor: -50_000, currency: 'IDR', type: 'expense', refund: true, excluded: false, deleted: false })).toEqual({ amount: { minor: 50_000, currency: 'IDR' }, leftOut: false });
   });
 });
 
