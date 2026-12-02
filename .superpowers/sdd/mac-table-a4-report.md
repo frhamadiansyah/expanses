@@ -137,3 +137,18 @@ grey "dd mmm yyyy" date field + Monday calendar with today ringed, list ticks on
 Clear foot, A4b pills wrapping on the Transactions line, Amount title left with figures right. Dark mode reads with the
 app's mk tokens. Differences from the mockup: the app's own page chrome (tiles, title bar) and Record column stay; the
 pills use the app's blue-on-pale tokens.
+
+## Review fixes (after the coordinator's review; on top of the merge 9be0041d)
+1. d6b2aa0b — number filters read signed figures (`readFigure` on `parseMajor`): Balance `< 0`, `< −100.000`, between
+   −500.000 and 0 work; Amount takes 0 and marks a figure below zero (or words) as invalid (red outline, nothing applied,
+   no pill). A Balance filter lets rows through while balances are still read (`balance: undefined`).
+2. 0b7b85d2 — Export: a row left out of the report keeps its real amount (sign by direction: spending −, income and
+   money back +) and a "Left out" column (Yes/blank) follows Currency.
+3. 49d5e6d6 — Balance walk memoised once per read; accounts by Map.
+4. 287b8189 — Paste check sheet: no cancel on a backdrop click; Cancel and Esc only (e2e checks both and that picks stay).
+5. 43fd0ab1 — This month / Last month use the workspace's month start (`monthPeriod`/`periodMonthOf`); tests at 25.
+6. e64c233b — Balance walked exactly as the account page's (`buildRows` order, `moveOf`, zero moves skipped,
+   `balancesAfter`); old `runningBalances`/`movesOn` removed; same-day test against the page's own functions.
+7. 14ada2c3 — an unreadable date matches no before/after/between/relative filter; Date gains "is empty" which finds it.
+Results: tsc clean; vitest 428 files / 4638 tests pass; e2e chromium mac-table-a4, mac-table-a4-look, cashflow-desk,
+table-extras(-keys,-more), review-cells/desk/filter/queue: 41 passed, 0 failed.
