@@ -18,7 +18,7 @@ const row = (page: Page, what: string) => page.getByTestId('transaction-row').fi
 async function typeAmount(page: Page, keys: string | readonly string[]) {
   const keypad = page.getByTestId('keypad');
   for (const key of keys) await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
 }
 
 test('cashback into a credit card is Cashback & rewards: total spent drops, Groceries stays whole, the receipt says it lowers spending', async ({ page }) => {

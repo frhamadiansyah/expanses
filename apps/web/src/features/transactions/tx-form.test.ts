@@ -899,8 +899,12 @@ describe("the amount row's face on a phone", () => {
     expect(amountFace('1234,5×3', 'USD')).toBe('1.234,5 × 3');
     // A figure = wrote back with a dot, then carried on from.
     expect(amountFace('12.50+2,5%', 'USD')).toBe('12,50 + 2,5%');
-    // A refund's minus stays against its figure.
+    // A refund's minus stays against its figure, before = as after it.
     expect(amountFace('−500000+50000', 'IDR', true)).toBe('−500.000 + 50.000');
+    expect(amountFace('−450000', 'IDR', true)).toBe('−450.000');
+    // A figure with its comma just typed, and dollars not yet written with cents.
+    expect(amountFace('1234,', 'USD')).toBe('1.234,');
+    expect(amountFace('1234', 'USD')).toBe('1.234');
   });
 });
 

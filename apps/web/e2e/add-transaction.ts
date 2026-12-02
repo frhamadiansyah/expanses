@@ -59,7 +59,7 @@ export async function fillFigure(form: Locator, label: string | RegExp, amount: 
   const keypad = form.page().getByTestId('keypad');
   await keypad.waitFor({ state: 'visible' });
   for (const digit of amount) await keypad.getByRole('button', { name: digit, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(keypad).toHaveCount(0);
 }
 
@@ -382,7 +382,7 @@ export async function fillAmount(page: Page, form: Locator, amount: string, keyB
   if (await keypad.isVisible()) {
     if (!/^\d+$/.test(amount)) throw new Error(`The keypad types digits: ${amount} has to be typed on a desktop`);
     for (const digit of amount) await keypad.getByRole('button', { name: digit, exact: true }).click();
-    await keypad.getByRole('button', { name: 'DONE' }).click();
+    await keypad.getByRole('button', { name: '=', exact: true }).click();
     return;
   }
   const input = form.getByLabel('Amount', { exact: true });

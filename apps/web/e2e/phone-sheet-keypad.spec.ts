@@ -28,10 +28,10 @@ test('phone: the keypad never covers the amount it types into, in a sheet that s
   await sheet.evaluate((panel) => panel.scrollTo(0, panel.scrollHeight));
   const toggle = sheet.getByRole('button', { name: 'Add more details' });
   await expect.poll(async () => (await clearOfKeypad(page, toggle)).clear).toBe(true);
-  // Typed figures still land, and DONE puts the dock away and the sheet back.
+  // Typed figures still land, and = puts the dock away and the sheet back.
   const keypad = page.getByTestId('keypad');
   for (const digit of '25000') await keypad.getByRole('button', { name: digit, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(keypad).toHaveCount(0);
   await expect(amount).toContainText('25.000');
 });

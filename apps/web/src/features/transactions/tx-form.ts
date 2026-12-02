@@ -1771,14 +1771,14 @@ export function amountAfterDone(value: string, currency: string, refund = false,
  * "120,00" — as the approved mockup draws it (B2). Display only: the text in the draft is untouched, so what is
  * parsed on Save is exactly what was typed.
  *
- * Only a **settled** figure is grouped as money — one `settledAmount` would write back unchanged. A sum still being
- * typed is never worked out here: it is drawn as it stands, each figure grouped and the operators spaced
- * ("120.000 + 35.000", "200.000 − 10%"), as the K5b mockup draws it (owner, 2 Dec 2026), so the keypad never shows a
- * figure other than the one it is holding. Anything else that cannot be read is shown exactly as it stands.
+ * Only a **settled** figure is grouped as money — one `settledAmount` would write back unchanged. A figure or a sum
+ * still being typed is never worked out here: it is drawn as it stands, each figure grouped and the operators spaced
+ * ("−450.000", "120.000 + 35.000", "200.000 − 10%"), as the K5b mockup draws it (owner, 2 Dec 2026), so the keypad
+ * never shows a figure other than the one it is holding. Anything else is shown exactly as it stands.
  */
 export function amountFace(value: string, currency: string, refund = false, fractional?: RoundDirection): string {
   if (value === '' || !currency) return value;
-  if (settledAmount(value, currency, refund, fractional) !== value) return isTypedSum(value) ? sumFace(value) : value;
+  if (settledAmount(value, currency, refund, fractional) !== value) return TYPED_ON_DOCK.test(value) ? sumFace(value) : value;
   const read = evaluateExact(value, currency, { refund, fractional });
   if (read === null) return value;
   // A figure with cents on a whole-unit currency is drawn with them, as typed: they are on screen until the save.
@@ -1791,8 +1791,8 @@ export function amountFace(value: string, currency: string, refund = false, frac
 /** The operators of a sum as the phone types them, and as text typed elsewhere may hold them. */
 const SUM_OPERATORS = /([+\-−–×÷*/xX])/;
 
-/** A sum being typed: an operator after the refund's leading minus, or a percentage. */
-const isTypedSum = (value: string) => SUM_OPERATORS.test(value.replace(MINUS_FIRST, '')) || value.includes('%');
+/** Text the dock could have typed — digits, marks, operators, % — rather than something unreadable ("12a"). */
+const TYPED_ON_DOCK = /^[\s\d.,%+\-−–×÷*/xX]+$/;
 
 /** How each operator is drawn in a sum's face: the true minus, times and divide signs. */
 const OPERATOR_FACE: Record<string, string> = { '-': '−', '–': '−', '*': '×', x: '×', X: '×', '/': '÷' };

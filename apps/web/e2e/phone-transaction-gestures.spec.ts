@@ -306,10 +306,10 @@ test('a foreign purchase opens the same Add screen, with both of its figures', a
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
   const keypad = page.getByTestId('keypad');
   for (const key of '100') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Charged in IDR' }).click();
   for (const key of '1600000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
   await form.getByLabel('Remarks').fill('Blue Bottle');
@@ -400,7 +400,7 @@ test('the edit screen shows the receipt the transaction already has', async ({ p
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
   const keypad = page.getByTestId('keypad');
   for (const key of '120000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Payment method' }).click();
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: /^Category/ }).click();

@@ -31,10 +31,10 @@ test('a foreign card purchase is two lines on each side, the card named "4417"',
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
   const keypad = page.getByTestId('keypad');
   for (const key of '86') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Charged in IDR' }).click();
   for (const key of '1390000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
   await form.getByLabel('Remarks').fill('Lantern Noodle Bar');
@@ -87,10 +87,10 @@ test('a foreign purchase that earns cashback shows the foreign amount alone unde
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
   const keypad = page.getByTestId('keypad');
   for (const key of '1234,56') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Charged in IDR' }).click();
   for (const key of '1234500') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Category' }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();
   await form.getByLabel('Remarks').fill('Harbour Lantern Brasserie');

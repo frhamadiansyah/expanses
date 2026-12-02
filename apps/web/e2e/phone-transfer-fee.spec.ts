@@ -81,8 +81,8 @@ test('a transfer for a goal takes a fee on its own row: the account pays both, t
   await editFee.click();
   const keypad = page.getByTestId('keypad');
   await keypad.getByRole('button', { name: 'C', exact: true }).click();
-  // Nothing to settle: the dock is put away by its ✕.
-  await keypad.getByRole('button', { name: 'Close keypad' }).click();
+  // Nothing to settle: the dock is put away by Escape (K5b's dock has no ✕).
+  await page.keyboard.press('Escape');
   await expect(keypad).toBeHidden();
   await expect(editFee).toHaveText('Fee');
   await saveButton(edit).click();

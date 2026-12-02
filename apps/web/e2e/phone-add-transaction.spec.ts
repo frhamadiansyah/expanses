@@ -24,15 +24,15 @@ test('the phone types money on the dock, and has four ways off it', async ({ pag
   const keypad = page.getByTestId('keypad');
   await expect(keypad).toBeHidden();
 
-  // The ✕ in the dock's corner.
+  // No ✕ in the dock's corner any more (K5b): its ways out are =, Escape, the page behind and the row itself. = with
+  // nothing typed has nothing to work out, so the dock stays.
   await amount.click();
   await expect(keypad).toBeVisible();
-  await keypad.getByRole('button', { name: 'Close keypad' }).click();
-  await expect(keypad).toBeHidden();
+  await expect(keypad.getByRole('button', { name: 'Close keypad' })).toHaveCount(0);
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
+  await expect(keypad).toBeVisible();
 
   // Escape.
-  await amount.click();
-  await expect(keypad).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(keypad).toBeHidden();
 
@@ -52,7 +52,7 @@ test('the phone types money on the dock, and has four ways off it', async ({ pag
   // And what it is all for: the digits land on the row, in the row's own currency.
   await amount.click();
   for (const digit of '450000') await keypad.getByRole('button', { name: digit, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(keypad).toBeHidden();
   await expect(amount).toHaveText('450.000');
 });
@@ -114,7 +114,7 @@ test('a photograph attached by thumb is on the receipt', async ({ page }) => {
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
   const keypad = page.getByTestId('keypad');
   for (const digit of '85000') await keypad.getByRole('button', { name: digit, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Payment method' }).click();
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: 'Category' }).click();
@@ -138,7 +138,7 @@ test('a photograph attached by thumb is on the receipt', async ({ page }) => {
 const TAP = 44;
 
 /**
- * The dock does the arithmetic, DONE puts it away, and **the dock never saves**.
+ * The dock does the arithmetic, = puts it away, and **the dock never saves**.
  *
  * `120000+35000` goes in one key at a time, which is what a thumb does: the expression is built on the row and
  * read once, by `amountAfterDone` — the same `settledAmount` the desktop field runs on blur and on Enter. A
@@ -164,11 +164,11 @@ test('the dock adds up what a thumb types, and has no Save key of its own', asyn
   await expect(keypad.getByRole('button', { name: /^Recent/ })).toHaveCount(0);
 
   for (const key of '120000+35000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  // Still the expression, unread: DONE is what reads it, and a dock that evaluated as it went would show
-  // 155000 here — the same difference the desktop's two keystrokes keep.
-  await expect(amount).toHaveText('120000+35000');
+  // Still the expression, unread — drawn grouped, as the K5b mockup draws a sum: = is what reads it, and a dock that
+  // evaluated as it went would show 155000 here — the same difference the desktop's two keystrokes keep.
+  await expect(amount).toHaveText('120.000 + 35.000');
 
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(keypad).toBeHidden();
   await expect(amount).toHaveText('155.000');
 
@@ -196,17 +196,17 @@ test('tapping from the typed figure to the charged one shows the move, and the b
 
   const keypad = page.getByTestId('keypad');
   await page.getByRole('button', { name: 'Amount', exact: true }).click();
-  // The dock says which figure it is typing into, and only that figure carries the mark under it.
-  await expect(page.getByTestId('keypad-label')).toHaveText('Amount in CNY');
+  // The form says which figure the dock is typing into: only that figure carries the cursor (K5b has no header).
   await expect(page.getByTestId('typing-mark')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Amount', exact: true }).getByTestId('typing-mark')).toHaveCount(1);
   for (const key of '120') await keypad.getByRole('button', { name: key, exact: true }).click();
 
   const charged = page.getByRole('button', { name: 'Charged in IDR' });
   await expect(charged).toHaveText('272.400');
   // Straight from one figure to the other, the dock still open: it says so, and the first digit starts afresh.
   await charged.click();
-  await expect(page.getByTestId('keypad-label')).toHaveText('Charged in IDR');
   await expect(page.getByTestId('typing-mark')).toHaveCount(1);
+  await expect(charged.getByTestId('typing-mark')).toHaveCount(1);
   for (const key of '275000') await keypad.getByRole('button', { name: key, exact: true }).click();
   await expect(charged).toHaveText('275.000');
   await expect(page.getByText('≈ IDR', { exact: true })).toHaveCount(0);
@@ -253,7 +253,7 @@ test('the flag brings the charged row, pre-filled at the day’s rate, and takes
   await amount.click();
   const keypad = page.getByTestId('keypad');
   for (const key of '120') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
 
   /*
    * The row is here, and the rate behind it is the one this device stored: ¥120 at 2.270 is Rp 272.400.
@@ -292,7 +292,7 @@ test('the flag brings the charged row, pre-filled at the day’s rate, and takes
   // The row is a suggestion, not the answer: what the bank really took is typed over it, on its own dock.
   await charged.click();
   for (const key of 'C275000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(charged).toHaveText('275.000');
   // Typed by hand, so it is no longer a guess and stops being marked as one — the code stays, the ≈ goes.
   await expect(page.getByText('≈ IDR', { exact: true })).toHaveCount(0);
@@ -340,7 +340,7 @@ test('Channel, a photograph and Exclude all reach the receipt from the phone', a
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
   const keypad = page.getByTestId('keypad');
   for (const key of '85000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: 'Payment method' }).click();
   await choosePayment(page, 'BCA Tahapan');
   await form.getByRole('button', { name: 'Category' }).click();
@@ -396,7 +396,7 @@ test('every row on the card is big enough for a thumb', async ({ page }) => {
    * a thumb that misses the figure lands on.
    */
   await page.getByRole('button', { name: 'Amount', exact: true }).click();
-  for (const key of ['7', 'DONE', '000']) {
+  for (const key of ['7', '=', '+/−']) {
     const box = (await page.getByTestId('keypad').getByRole('button', { name: key, exact: true }).boundingBox())!;
     expect(box.height, `the ${key} key is under ${TAP}px`).toBeGreaterThanOrEqual(TAP);
   }
@@ -410,7 +410,7 @@ test('Paid with adds an account as a step of its own sheet, and the transaction 
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
   const keypad = page.getByTestId('keypad');
   for (const digit of '85000') await keypad.getByRole('button', { name: digit, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByLabel('Remarks').fill('Superindo');
 
   // Not on the list yet: the list's own last row turns the same sheet into New account — no page, no second sheet.
@@ -616,7 +616,7 @@ test('Paid with narrows to what is typed in its search, and says when nothing ma
   await expect(form.getByRole('button', { name: 'Payment method' })).toContainText('Jago Syariah');
 });
 
-test('the dock has a decimal comma for dollars and for a rupiah single amount, and keeps 00 for a rupiah transfer', async ({ page }) => {
+test('the dock has a decimal comma for dollars and for a rupiah single amount, and a disabled one for a rupiah transfer', async ({ page }) => {
   await addWallet(page);
   await openAccount(page, { subtype: 'bank', name: 'Wise USD', currency: 'USD' });
   await page.goto('/transactions');
@@ -624,26 +624,25 @@ test('the dock has a decimal comma for dollars and for a rupiah single amount, a
   const form = addForm(page);
   const keypad = page.getByTestId('keypad');
 
-  // A transfer's figure is whole in rupiah: the dock keeps its 00.
+  // A transfer's figure is whole in rupiah: the comma stays in its slot, disabled, and 000 stands bottom left (K5b).
   await form.getByRole('radio', { name: 'Transfer', exact: true }).click();
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
-  await expect(keypad.getByRole('button', { name: '00', exact: true })).toBeVisible();
-  await expect(keypad.getByRole('button', { name: ',', exact: true })).toHaveCount(0);
-  await keypad.getByRole('button', { name: 'Close keypad' }).click();
+  await expect(keypad.getByRole('button', { name: ',', exact: true })).toBeDisabled();
+  await expect(keypad.getByRole('button', { name: '000', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
 
-  // An expense's single amount takes cents in rupiah too (spec 2026-10-14): the comma stands where 00 was.
+  // An expense's single amount takes cents in rupiah too (spec 2026-10-14): the comma is live.
   await form.getByRole('radio', { name: 'Expense', exact: true }).click();
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
-  await expect(keypad.getByRole('button', { name: ',', exact: true })).toBeVisible();
-  await expect(keypad.getByRole('button', { name: '00', exact: true })).toHaveCount(0);
-  await keypad.getByRole('button', { name: 'Close keypad' }).click();
+  await expect(keypad.getByRole('button', { name: ',', exact: true })).toBeEnabled();
+  await page.keyboard.press('Escape');
 
   await form.getByRole('button', { name: 'Payment method' }).click();
   await choosePayment(page, 'Wise USD');
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
-  await expect(keypad.getByRole('button', { name: '00', exact: true })).toHaveCount(0);
+  await expect(keypad.getByRole('button', { name: ',', exact: true })).toBeEnabled();
   for (const key of ['1', '2', ',', '5', '0']) await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(form.getByRole('button', { name: 'Amount', exact: true })).toContainText('12,50');
 });
 
