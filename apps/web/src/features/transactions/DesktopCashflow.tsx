@@ -15,13 +15,15 @@ import { BOX, DailyBox, MonthBox, RingBox } from './CashflowBoxes';
 import { cashflowFigure, cashflowLine, clickAction, DESK_SORT, deskAmount, discardedLine, monthFigures, recordedCount, pageShortcut, peekKey, recordable, recordedToast, recordTickedLabel, ringLegend, type Selection, type SelectionAction, skippedLine, tickClick, waitingOrder, waitingSpan } from './cashflow-desk-model';
 import { type BulkActions, type RecordMany, SelectionPeek } from './CashflowPeek';
 import type { ChipOption } from './ChipMenu';
-import { categoryButtonLabel, type ListFilters, type ListRow, type Sort } from './list-model';
+import { categoryButtonLabel, type ListFilters, type ListRow, paidWithLook, type Sort } from './list-model';
+import { ExportSheet } from './ExportSheet';
+import type { ExportRow } from './table-export';
 import { PeriodPicker, yearsSince } from './PeriodPicker';
 import { DESK_GRID, DeskColumnsContext, type RowOptions, useDeskColumns } from './QuickRowEditor';
 import { cellCorner, cellLook, cellMarks, type CellPick } from './cell-look';
 import { stickyHead, useFits, useStuck } from './sticky-head';
 import { figureText, sumFigures, totalFoot } from './table-figures';
-import { anyFilterOn, blankFilter, type ColumnFilter, type ColumnFilters, type FilterRow, filtersOn, passesFilters } from './column-filters';
+import { blankFilter, type ColumnFilter, type ColumnFilters, type FilterRow, filtersOn, passesFilters, pillText } from './column-filters';
 import { type DeskColumn, type DeskLayout, defaultLayout, EXTRA_COLUMNS, gridTemplate, loadLayout, saveLayout, tableMinWidth, visibleColumns } from './desk-columns';
 import { DeskTableHead, FilterPills, FilterPopover, frozenStyle, type ListChoice } from './DeskTableHead';
 import { type RowBalance, useRunningBalances } from './use-running-balances';
@@ -951,6 +953,25 @@ export function DesktopCashflow({
     );
   const toast = recorded ? recordedToast(recorded.items.map((item) => item.month), recorded.skipped) : null;
   const at = selected ? peekIds.indexOf(selected.id) : -1;
+  // Export… (E5): the rows recorded, the columns as on screen; a row's figures signed (money in above zero).
+  const [exporting, setExporting] = useState(false);
+  const exportRow = (row: ListRow): ExportRow => {
+    const extras = helpers.extras(row);
+    const amount = deskAmount(row);
+    const look = paidWithLook(row);
+    return {
+      date: row.date,
+      description: row.description,
+      category: helpers.kindLabel(row) ?? row.categoryName ?? 'Uncategorised',
+      paid: look.last4 ? `${look.name} ···· ${look.last4}` : look.name,
+      amount: { minor: amount.sign === '+' ? amount.minor : -amount.minor, currency: row.currency },
+      workspace: extras.workspace?.name ?? '',
+      event: extras.event?.name ?? '',
+      goal: extras.goal?.name ?? '',
+      balance: balanceOf(row),
+    };
+  };
+  const exportable = (list: readonly ListRow[]) => list.filter((row) => row.kind === 'tx' && !row.deleted).map(exportRow);
   // Clear search and filters takes every column's filter off too.
   const clearAll = () => {
     setColFilters({});
@@ -1227,7 +1248,7 @@ export function DesktopCashflow({
                   {recordTickedLabel(ticked.length)}
                 </button>
               )}
-              <TableMore groupBy={groupBy} onGroupBy={setGroupBy} onFind={() => setFinding((was) => was ?? NO_FIND)} />
+              <TableMore groupBy={groupBy} onGroupBy={setGroupBy} onFind={() => setFinding((was) => was ?? NO_FIND)} onExport={() => setExporting(true)} />
             </span>
           </h2>
           {finding && (
@@ -1406,6 +1427,17 @@ export function DesktopCashflow({
         <NewPaidPeek key={`${adding.kind}:${adding.text}`} top={peekTop} choice={adding} onClose={() => setAdding(null)} onCreated={(accountId) => void addedPaid(adding, accountId)} />
       )}
       {cells.picker}
+      {exporting && (
+        <ExportSheet
+          columns={columns}
+          shown={() => exportable(filtered)}
+          all={() => exportable(listedRows)}
+          filtered={columnsOn.length > 0 || narrowed}
+          filterLine={columnsOn.length > 0 ? columnsOn.map((column) => pillText(column, colFilters[column]!, filterWords)).join(' · ') : null}
+          period={periodLabel(month)}
+          onClose={() => setExporting(false)}
+        />
+      )}
       {checking && (
         <PasteCheckSheet
           rows={checking}
@@ -1683,8 +1715,8 @@ function DeskRow({
   );
 }
 
-/** The table's ⋯ (owner 2026-11-25): Group by — None, Category, Payment method, Day — and Find and replace. */
-function TableMore({ groupBy, onGroupBy, onFind }: { groupBy: GroupBy; onGroupBy: (by: GroupBy) => void; onFind: () => void }) {
+/** The table's ⋯ (owner 2026-11-25): Group by — None, Category, Payment method, Day — Find and replace, and Export… (E5). */
+function TableMore({ groupBy, onGroupBy, onFind, onExport }: { groupBy: GroupBy; onGroupBy: (by: GroupBy) => void; onFind: () => void; onExport: () => void }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   return (
@@ -1694,7 +1726,7 @@ function TableMore({ groupBy, onGroupBy, onFind }: { groupBy: GroupBy; onGroupBy
         type="button"
         aria-label="More for the table"
         aria-expanded={open}
-        title="Group by, Find and replace"
+        title="Group by, Find and replace, Export"
         onClick={() => setOpen((was) => !was)}
         className={cx('flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full text-[var(--mk-ink-2)] hover:bg-[var(--mk-pill)]', (open || groupBy !== 'none') && 'bg-[var(--mk-pill)] text-[var(--mk-ink)]')}
       >
@@ -1727,6 +1759,16 @@ function TableMore({ groupBy, onGroupBy, onFind }: { groupBy: GroupBy; onGroupBy
               className="flex w-full items-center justify-between gap-[16px] rounded-[8px] px-[8px] py-[5px] text-left whitespace-nowrap font-normal hover:bg-[var(--mk-pill)]"
             >
               Find and replace…<span className="text-[12px] text-[var(--mk-ink-2)]">⇧⌘H</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onExport();
+              }}
+              className="flex w-full items-center justify-between gap-[16px] rounded-[8px] px-[8px] py-[5px] text-left whitespace-nowrap font-normal hover:bg-[var(--mk-pill)]"
+            >
+              Export…
             </button>
           </div>
         </HeadPopover>
