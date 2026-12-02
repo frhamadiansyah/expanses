@@ -539,7 +539,19 @@ export class CaptureSession {
     if (!this.enabled || this.dirtyTransactions.size === 0) return;
     const books = await this.sharedBooks();
     if (books.length === 0) return;
-    await refreshPutAwayTx(this.tx, books, [...this.dirtyTransactions]);
+    // Never the save's undoing (review I4): in a savepoint of its own, and on any failure only its own writes and the
+    // ops it captured go — the save commits as it would have, and the app's next open writes the rows again.
+    const slots = this.slots.length;
+    await this.tx.run(sql`SAVEPOINT put_away_refresh`);
+    try {
+      await refreshPutAwayTx(this.tx, books, [...this.dirtyTransactions]);
+      await this.tx.run(sql`RELEASE put_away_refresh`);
+    } catch (error) {
+      await this.tx.run(sql`ROLLBACK TO put_away_refresh`);
+      await this.tx.run(sql`RELEASE put_away_refresh`);
+      this.slots.length = slots;
+      console.warn('Saved; the shared workspace put-away rows wait for the next open', error);
+    }
   }
 
   /** Resolves the lineages, cuts the ops into change-sets, puts them in the outbox, and writes the clocks. */

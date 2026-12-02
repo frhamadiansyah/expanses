@@ -123,10 +123,13 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
       })
       // A plan with no purchase keeps its shared row in step with the card's records (0123): a moved opening balance.
       .then(() => refreshPlanSpreads(app.database, app.ws))
-      // A shared workspace's put-away rows (0145) in step with this phone's own buys and moves into savings there.
-      .then(() => refreshAllPutAway(app.database))
       .catch((error: unknown) => console.warn('Instalment plans were not linked', error));
   }, [app.database, app.ws, queryClient]);
+  // A shared workspace's put-away rows (0145) in step with this phone's own buys, moves into savings and reserves
+  // there. Its own failure is its own: nothing else waits on it, and the next open tries again.
+  useEffect(() => {
+    void refreshAllPutAway(app.database).catch((error: unknown) => console.warn('Shared put-away rows were not brought up to date', error));
+  }, [app.database]);
   // The day's safety copy, queued for the first idle moment after this screen has painted. It never
   // blocks a paint, and it is what stands behind "Restore the last good copy" on a device that has not
   // had an update in months.
