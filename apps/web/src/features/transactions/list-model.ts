@@ -354,8 +354,11 @@ export function countsInOrOut(row: ListRow): boolean {
 }
 
 export interface Sort {
-  /** The phone sorts by date or amount; the Mac table's column names sort by any of its columns (owner 2026-11-25). */
-  key: 'date' | 'amount' | 'description' | 'category' | 'paid';
+  /**
+   * The phone sorts by date or amount; the Mac table's column names sort by any of its columns (owner 2026-11-25), its
+   * extra ones too (A4: Workspace, Event, Goal, Balance — read by date here, then put in order by the table, which knows them).
+   */
+  key: 'date' | 'amount' | 'description' | 'category' | 'paid' | 'workspace' | 'event' | 'goal' | 'balance';
   dir: 'asc' | 'desc';
 }
 
