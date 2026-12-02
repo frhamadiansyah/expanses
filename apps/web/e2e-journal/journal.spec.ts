@@ -25,6 +25,7 @@ type Probe = {
   journalRecords(): Promise<number>;
   killDuringCommits(afterMs: number, count: number, kind: 'grow' | 'mixed' | 'big'): Promise<void>;
   trim(maxRows: number): Promise<void>;
+  closeThenKill(count: number): Promise<void>;
   exportBytes(): Promise<Uint8Array>;
   importBytes(bytes: Uint8Array): Promise<unknown>;
   restoreLike353(bytes: Uint8Array): Promise<void>;
@@ -100,6 +101,27 @@ for (const engine of chosen) {
         // The kills did land inside commits, or this test proves nothing.
         expect(journals).toBeGreaterThan(0);
         expect(Object.keys(await page.evaluate(() => window.probe.safetyFiles()))).toContain('journal-check.json');
+      } finally {
+        await done();
+      }
+    });
+
+    test('a terminate after the close op finds every queued commit done and no journal left', async ({ baseURL }) => {
+      const { page, done } = await open(engine, baseURL!);
+      try {
+        const before = await page.evaluate(async () => {
+          window.probe.start();
+          await window.probe.setup();
+          const [[n]] = (await window.probe.all('SELECT n FROM meta')) as [[number]];
+          await window.probe.closeThenKill(20);
+          return n;
+        });
+        expect(await page.evaluate(() => window.probe.journalRecords())).toBe(-1);
+        const after = await page.evaluate(async () => {
+          window.probe.start();
+          return window.probe.check();
+        });
+        expect(after).toMatchObject({ ok: true, n: before + 20 });
       } finally {
         await done();
       }

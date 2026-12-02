@@ -17,6 +17,7 @@ import { DestructiveRow, InsetGroup, InsetRow, LargeTitle, Panel, SCREEN } from 
 import { formatBytes, formatWhen } from '../recovery/recovery-copy';
 import { ICloudGroup } from './icloud/ICloudGroup';
 import { copyReasonWords, daysSince, getLastBackupAt, isSqliteFile, setLastBackupAt } from './backupState';
+import { reloadAfterClosing } from '../../db/engine-close';
 
 interface PendingRestore {
   bytes: Uint8Array;
@@ -239,7 +240,7 @@ export function BackupPage() {
     setBusy(true);
     try {
       await putBack(pending);
-      window.location.reload();
+      await reloadAfterClosing();
     } catch (e) {
       /*
        * A file from a newer build is refused before it is adopted, so this device's data is exactly where

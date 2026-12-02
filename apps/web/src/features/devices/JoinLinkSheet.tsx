@@ -14,6 +14,7 @@ import { setLastBackupAt } from '../backup/backupState';
 import { partsLine, replaceWarning, sharesHere } from './devices-copy';
 import { Digits } from './Digits';
 import { usePoll } from './use-self';
+import { reloadAfterClosing } from '../../db/engine-close';
 
 type Step =
   | { kind: 'code' }
@@ -123,7 +124,7 @@ export function JoinLinkSheet({ onClose }: { onClose: () => void }) {
           });
         },
       });
-      window.location.reload();
+      await reloadAfterClosing();
     } catch (e) {
       setError(e);
       setStep({ kind: 'ended', line: "This device's data is as it was. Try again from the other device." });

@@ -240,6 +240,13 @@ async function killDuringCommits(afterMs: number, count: number, kind: 'grow' | 
   kill();
 }
 
+/** Queues `count` big commits, then the close the app now sends before a reload or a terminate, then terminates. */
+async function closeThenKill(count: number): Promise<void> {
+  for (let i = 0; i < count; i += 1) void script(BIG).catch(() => undefined);
+  await send({ op: 'close' });
+  kill();
+}
+
 /** Keeps the file from growing for ever across rounds: one commit, never cut off. */
 async function trim(maxRows: number): Promise<void> {
   const [[rows]] = (await all('SELECT count(*) FROM t')) as [[number]];
@@ -261,6 +268,7 @@ const probe = {
   removeSafetyFile,
   wipe,
   killDuringCommits,
+  closeThenKill,
   trim,
   setup: () => script(SCHEMA),
   grow: (times: number) => script(Array.from({ length: times }, () => GROW).join('\n')),

@@ -28,7 +28,13 @@ type Request =
   | { id: number; op: 'import'; bytes: Uint8Array; latestVersion?: number }
   /** The one full `integrity_check` per device (`data-check.ts`). Never fatal: what it finds is recorded, nothing more. */
   | { id: number; op: 'integrity-check' }
-  | { id: number; op: 'wipe' };
+  | { id: number; op: 'wipe' }
+  /**
+   * Asked for before the app reloads itself or terminates this worker: answered after every message posted before it
+   * has run, with the database closed, so nothing is cut off part way through a commit. Everything after it is
+   * dropped unanswered — the page is going.
+   */
+  | { id: number; op: 'close' };
 
 const FILE = '/expanses.sqlite3';
 /** SQLite's rollback journal for FILE, a pool file of its own while a write transaction is open (or was cut off). */
@@ -92,6 +98,11 @@ async function startOnce() {
  * cache for life — forgotten when it fails, so a later request starts again. What a request is told when it
  * does fail carries `ENGINE_START`, so the opener can say "could not start" and not "damaged".
  */
+/** Whether anything has asked for the engine yet: a `close` that comes first has nothing to close and starts nothing. */
+let asked = false;
+/** Set by `close`: the worker answers nothing more. */
+let closed = false;
+
 const engine = retryable(() =>
   withRetries(startOnce).catch((error: unknown) => {
     throw engineStartError(error);
@@ -102,6 +113,20 @@ const reply = (message: unknown, transfer: Transferable[] = []) => postMessage(m
 
 self.onmessage = async (event: MessageEvent<Request>) => {
   const req = event.data;
+  if (closed) return;
+  if (req.op === 'close') {
+    closed = true;
+    // Behind the start, if one is running, so it lands after every request that was already waiting for it.
+    const running = asked ? await engine().catch(() => null) : null;
+    try {
+      running?.db.close();
+    } catch {
+      // already closed, or never opened
+    }
+    reply({ id: req.id, result: null });
+    return;
+  }
+  asked = true;
   try {
     const state = await engine();
     if (req.op === 'query') {

@@ -566,3 +566,65 @@ describe('a failure the session cannot carry on past', () => {
     await expect(executor.query('select 1', [], 'all')).rejects.toThrow(/SQLite worker failed/);
   });
 });
+
+describe('closing before a reload or a terminate', () => {
+  /** A worker that holds every reply until `flush`, so a test can see what is still running when the close is asked. */
+  function heldWorker() {
+    const posted: { id: number; op: string }[] = [];
+    const worker = {
+      onmessage: null as ((event: MessageEvent<unknown>) => void) | null,
+      onerror: null as ((event: ErrorEvent) => void) | null,
+      postMessage(message: { id: number; op: string }) {
+        posted.push(message);
+      },
+    };
+    // The worker answers in the order it was asked, as the real one does.
+    const flush = () => {
+      for (const m of posted.splice(0)) worker.onmessage?.({ data: { id: m.id, result: m.op === 'query' ? [] : null } } as MessageEvent<unknown>);
+    };
+    return { worker, posted, flush };
+  }
+
+  it('waits for the worker to answer the close, which it does after what was posted before it', async () => {
+    const { worker, posted, flush } = heldWorker();
+    const executor = createWorkerExecutor(worker as unknown as Worker);
+    const write = executor.execScript('BEGIN; COMMIT;');
+    let closed = false;
+    const closing = executor.closeQuietly().then(() => {
+      closed = true;
+    });
+    expect(posted.map((m) => m.op)).toEqual(['script', 'close']);
+    await Promise.resolve();
+    expect(closed).toBe(false);
+    flush();
+    await closing;
+    await write;
+    expect(closed).toBe(true);
+  });
+
+  it('is answered even after a release, which rejected what the app was waiting on', async () => {
+    const { worker, flush } = heldWorker();
+    const executor = createWorkerExecutor(worker as unknown as Worker);
+    void executor.execScript('BEGIN; COMMIT;').catch(() => undefined);
+    executor.release();
+    const closing = executor.closeQuietly();
+    flush();
+    await expect(closing).resolves.toBeUndefined();
+  });
+
+  it('gives up after the grace, and at once on a worker that died', async () => {
+    vi.useFakeTimers();
+    const { worker } = heldWorker();
+    const executor = createWorkerExecutor(worker as unknown as Worker);
+    let closed = false;
+    void executor.closeQuietly(2_000).then(() => {
+      closed = true;
+    });
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(closed).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(closed).toBe(true);
+    worker.onerror?.({ message: 'gone' } as ErrorEvent);
+    await expect(executor.closeQuietly(60_000)).resolves.toBeUndefined();
+  });
+});

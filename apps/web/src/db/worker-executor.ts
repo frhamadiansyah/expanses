@@ -66,7 +66,17 @@ export interface SnapshotExecutor extends SqlExecutor {
    * case; called once the restore has stopped writing, or after `RESTORE_GRACE_MS`, when one is.
    */
   release(letGo?: () => void): void;
+  /**
+   * Asks the worker to finish what it was already asked and close the database, before the page reloads or the
+   * worker is terminated: a terminate that lands part way through a commit is how a commit gets cut off. Resolves when
+   * the worker says it has closed, or after `ms`, or at once when the worker is already dead. Never rejects, and goes
+   * past the strike and `release()`: what the worker is still running was posted before either.
+   */
+  closeQuietly(ms?: number): Promise<void>;
 }
+
+/** How long a reload or a terminate waits for the worker to finish what it is running and close the database. */
+export const CLOSE_GRACE_MS = 2_000;
 
 /**
  * How long a strike waits for a restore that is already writing the file, in milliseconds.
@@ -174,6 +184,10 @@ export function createWorkerExecutor(worker: Worker): SnapshotExecutor {
   let fatal: RecoveryReason | null = null;
   let listener: ((reason: RecoveryReason) => void) | null = null;
   let armed = false;
+  /** The worker is gone for good (it errored, or never answered): nothing posted to it will be answered. */
+  let dead = false;
+  /** `closeQuietly` waiters, by id: outside `pending`, so a strike or a release does not cut them short. */
+  const closers = new Map<number, () => void>();
   /**
    * The engine itself is gone — `worker.onerror` fired — and nothing may be posted to it again, ever,
    * armed or not.
@@ -272,6 +286,8 @@ export function createWorkerExecutor(worker: Worker): SnapshotExecutor {
       clearTimeout(handshake);
       handshake = undefined;
     }
+    const closer = closers.get(event.data.id);
+    if (closer) return closer();
     const waiter = pending.get(event.data.id);
     if (!waiter) return;
     pending.delete(event.data.id);
@@ -295,6 +311,8 @@ export function createWorkerExecutor(worker: Worker): SnapshotExecutor {
     // The engine itself is gone: nothing pending can be answered, and nothing new can be asked either.
     // Set before the strike, so a listener told synchronously inside it already sees a closed engine.
     gone = true;
+    dead = true;
+    for (const closer of [...closers.values()]) closer();
     strike(fatalReason('unreadable', event.message || 'SQLite worker failed'));
   };
 
@@ -312,6 +330,7 @@ export function createWorkerExecutor(worker: Worker): SnapshotExecutor {
         // Nothing has ever come back, so nothing has ever been written: this is safe to call from a timer
         // in a way a per-call timeout would not be. See `HANDSHAKE_MS`.
         gone = true;
+        dead = true;
         strike(fatalReason('unreadable', `The database engine did not answer within ${HANDSHAKE_MS / 1000} seconds`));
       }, HANDSHAKE_MS);
       // Node's timer would hold a test process open for half a minute; the browser's has no such method.
@@ -347,6 +366,24 @@ export function createWorkerExecutor(worker: Worker): SnapshotExecutor {
         if (restoring === settled) restoring = null;
       }
     },
+    closeQuietly: (ms = CLOSE_GRACE_MS) =>
+      new Promise<void>((resolve) => {
+        if (dead) return resolve();
+        const id = ++nextId;
+        const done = () => {
+          clearTimeout(timer);
+          closers.delete(id);
+          resolve();
+        };
+        const timer = setTimeout(done, ms);
+        (timer as unknown as { unref?: () => void }).unref?.();
+        closers.set(id, done);
+        try {
+          worker.postMessage({ op: 'close', id });
+        } catch {
+          done();
+        }
+      }),
     onFatal: (handler) => {
       listener = handler;
       // Registered after the fact: the failure is handed over rather than lost. It cannot be dropped on

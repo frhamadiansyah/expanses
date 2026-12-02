@@ -36,6 +36,7 @@ import { hydratePrefs, setPrefDatabase } from '../lib/synced-prefs';
 import { type OpenResult, type OpenStage, openSafely, type RecoveryReason, type Safety, say } from './open';
 import { buildName, recordNote } from '../features/recovery/failure-record';
 import { DATA_CHECK_FILE, runDataCheckOnce, whenQuiet } from './data-check';
+import { setEngineCloser } from './engine-close';
 import { opfsSnapshots, readSafetyFile, writeSafetyFile } from './snapshots';
 import { createWorkerExecutor } from './worker-executor';
 
@@ -288,6 +289,17 @@ export async function bootstrap(onStage: (stage: OpenStage) => void, deps: Boots
    * renders the same recovery screen — and its Restore and Start fresh would meet exactly the handles
    * this releases. Released on every exit that is not a working app, thrown or returned.
    */
+  /*
+   * Every terminate below asks the worker to close first (bounded by CLOSE_GRACE_MS): a worker terminated part way
+   * through a commit leaves it half applied until the next open rolls it back. Whatever it was already running was
+   * posted before the terminate was decided on, so it is let finish.
+   */
+  const closeThenTerminate = (then?: () => void) => {
+    void executor.closeQuietly().then(() => {
+      worker.terminate();
+      then?.();
+    });
+  };
   let result: OpenResult | undefined;
   try {
     result = await open({
@@ -349,19 +361,14 @@ export async function bootstrap(onStage: (stage: OpenStage) => void, deps: Boots
        * flight, which is every ordinary crash; behind the restore, bounded, when something is.
        */
       result.app.release = (letGo) => {
-        executor.release(() => {
-          worker.terminate();
-          letGo?.();
-        });
+        executor.release(() => closeThenTerminate(letGo));
       };
-      result.app.onFatal = (handler) =>
-        executor.onFatal((reason) => {
-          worker.terminate();
-          handler(reason);
-        });
+      result.app.onFatal = (handler) => executor.onFatal((reason) => closeThenTerminate(() => handler(reason)));
+      // The app's own reloads (after a restore, a device link, a retried update) close the engine first too.
+      setEngineCloser(() => executor.closeQuietly());
     }
     return result;
   } finally {
-    if (!result?.ok) worker.terminate();
+    if (!result?.ok) closeThenTerminate();
   }
 }
