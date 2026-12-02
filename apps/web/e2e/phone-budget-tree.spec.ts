@@ -126,7 +126,7 @@ test('budgets read as the category tree on both tabs, fold together, and show th
   await expect(page.getByTestId('budget-group-Personal care')).toHaveCount(0);
   await shot(page, '1-spending-all-open', 1300);
 
-  // Folding: the box keeps its strip and figure; its budget lines give way to "1 budget ›". The strip stays put.
+  // Folding: the box keeps its strip and figure; its budget lines give way; a "›" ends the strip. The strip stays put.
   const transport = page.getByTestId('budget-group-Transportation');
   const top = async () => (await page.getByTestId('budget-group-Household').boundingBox())!.y;
   const before = { box: (await transport.boundingBox())!, top: await top() };
@@ -137,7 +137,10 @@ test('budgets read as the category tree on both tabs, fold together, and show th
   await expect(transport).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('line-Fuel cost')).toHaveCount(0);
   await expect(page.getByTestId('budget-box-Transportation').getByTestId('budget-figure')).toHaveText(`${MINUS}200.000`);
-  await expect(page.getByTestId('budget-folded-Transportation')).toHaveText('1 budget ›');
+  await expect(transport.getByTestId('budget-chevron')).toHaveAttribute('data-direction', 'right');
+  await expect(page.getByTestId('budget-folded-Transportation')).toHaveCount(0);
+  await expect(page.getByTestId('budget-box-Transportation')).not.toContainText('budget ›');
+  await expect(transport).toHaveAttribute('aria-label', 'Transportation, 1 budget');
   // Food & beverage folds Cafe & dessert away; its figure stays its own budget's, never added to Cafe & dessert's.
   await foodFold.click();
   await expect(foodFold).toHaveAttribute('aria-expanded', 'false');
