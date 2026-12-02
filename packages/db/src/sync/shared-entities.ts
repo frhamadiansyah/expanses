@@ -456,6 +456,28 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
   },
   {
     kind: 'row',
+    entity: 'put_away',
+    table: 'shared_put_away',
+    scopeRule: 'book_id = bookId (a buy, a sale or a move into or out of savings recorded in the shared workspace: no accounts)',
+    scope: (bookId) => sql`t.book_id = ${bookId}`,
+    // 0145 (owner, 2 Dec 2026): each workspace's chart counts only what was recorded in it, and a shared workspace's
+    // the same on every phone. An entity a build before PUT_AWAY_MIN_APP_VERSION does not know: held back from the
+    // book's log until every other phone there says that version or later (capture.ts), and sent then by R15.
+    keyColumns: ['item_id'],
+    fields: {
+      occurredOn: 'occurred_on',
+      kind: 'kind',
+      amountMinor: 'amount_minor',
+      currency: 'currency',
+      recordedBy: 'recorded_by',
+      void: 'void',
+    },
+    localOnInsert: ['book_id'],
+    // Only the member who recorded it writes it.
+    writer: (fields) => (typeof fields.recordedBy === 'string' ? fields.recordedBy : null),
+  },
+  {
+    kind: 'row',
     entity: 'member_transfer',
     table: 'member_transfers',
     scopeRule: "book_id = bookId (the group log's local book id)",
@@ -769,7 +791,8 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
  * are listed here too.
  */
 export const NEVER_SYNCED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
-  books: ['workspace_id', 'kind', 'sort_order', 'created_at'],
+  // in_net_worth (0145): a Business workspace's Net worth switch, the owner's own; never carried to a partner.
+  books: ['workspace_id', 'kind', 'sort_order', 'created_at', 'in_net_worth'],
   // number_last4 (0080), for_spending (0086) and card_tier (0087) and counted_from (0107) are a money account's; a category never has any.
   // A money account never travels as an `accounts` row: a joint one's card tier and number digits go in its net-worth
   // summary's `face` instead (summaries.ts `faceFactsOf`), and only while it is joint.
@@ -818,6 +841,8 @@ export const NEVER_SYNCED_COLUMNS: Readonly<Record<string, readonly string[]>> =
   member_transfers: ['book_id'],
   // transaction_id is the recorder's own live transfer, local only.
   shared_transfers: ['book_id', 'transaction_id'],
+  // source_id is the recorder's own transaction lineage, local only (0145).
+  shared_put_away: ['book_id', 'source_id'],
   // Shared events (migration 0069): book_id is the event book's local id, written on insert. shared_events is keyed
   // by it, so every one of its columns travels or is the key.
   event_people: ['book_id'],

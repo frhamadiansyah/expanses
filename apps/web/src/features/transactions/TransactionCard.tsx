@@ -84,7 +84,7 @@ import { useOpenings, useOpeningDay } from '../accounts/queries';
 import { Chevron, FieldRow, FixedRow, FormRow, FormRows, ROW_BODY, RowGlyph, RowLead, SelectFormRow } from './FormRow';
 import { CARD_PAY_OMITS, cardPayFrom, cardPayReimburses, offersTransferGoal } from '../cards/card-pay';
 import { MoreDetails } from './MoreDetails';
-import { TradeDetailRows, TradeHoldingRow, TradeMoneyRow, TradeUnitsRow } from './TradeRows';
+import { TradeDetailRows, TradeHoldingRow, TradeMoneyRow, TradeUnitsRow, TradeWorkspaceRow } from './TradeRows';
 import { NoteSuggestions } from './NoteSuggestions';
 import { partnerTitle, partnerTransferSections } from './member-transfer';
 import { WithdrawalLine } from './WithdrawalLine';
@@ -1460,14 +1460,16 @@ function CardBody({
            * Expense's order and look (owner, 13 Nov 2026): Paid with (Deposit method) first, the same account sheet;
            * the amount as Expense's amount row; the holding as Expense's Category row, opening its own sheet; the
            * units its kind is counted in; the date. The goal, a card's two facts for points and the fee are under
-           * Add more details. There is no workspace row: a trade posts through `recordTrade`, whose money half
-           * touches no category, and no Note: a trade's words are its holding's.
+           * Add more details. Workspace leads, as on Expense (owner, 2 Dec 2026): a trade is recorded in the open
+           * workspace, and its put-away counts in that workspace's charts alone (0145). No Note: a trade's words are
+           * its holding's.
            *
            * `purchaseDraftToInput` and `recordTrade` are called exactly as before; only the layout moved. Every
            * message they throw still arrives in the `ErrorBox`, which is the whole of this tab's validation —
            * nothing here reads a figure for itself.
            */
           <FormRows className="rounded-none">
+            {workspaceRow && !initial && <TradeWorkspaceRow name={openBook?.name ?? ''} onClick={() => setSheet('workspace')} />}
             <TradeMoneyRow
               kind={purchase.mode}
               value={

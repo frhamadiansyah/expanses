@@ -13,7 +13,9 @@ import { activeNetWorthGroup, NetWorthError } from '../repos/net-worth-sharing';
 import { localDate, sendSummariesTx } from './net-worth/summaries';
 import { sendGoalSummariesTx } from './goals/summaries';
 import { reserveAndSplit } from './split';
-import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION } from './events/version';
+import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, PUT_AWAY_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION } from './events/version';
+// A cycle with put-away.ts (it captures through this file); only functions cross it, used at call time.
+import { isPutAwayOp, putAwayCrossedKey, refreshPutAwayTx } from './put-away';
 import { type PurchaseSpread, purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { holderLineageId } from './held';
 import { fundAccountOut } from './private-fund';
@@ -528,6 +530,30 @@ export class CaptureSession {
     if (!touch.touched.includes(transactionId)) touch.touched.push(transactionId);
   }
 
+  /**
+   * A shared workspace's put-away (0145): the rows of this phone's own buys, sales and moves into savings recorded in it,
+   * kept in step with the transactions this db transaction wrote, before anything is cut into change-sets, so what the
+   * refresh writes goes out with them. Nothing while applying a partner's change or with nothing shared.
+   */
+  private async refreshPutAway(): Promise<void> {
+    if (!this.enabled || this.dirtyTransactions.size === 0) return;
+    const books = await this.sharedBooks();
+    if (books.length === 0) return;
+    // Never the save's undoing (review I4): in a savepoint of its own, and on any failure only its own writes and the
+    // ops it captured go — the save commits as it would have, and the app's next open writes the rows again.
+    const slots = this.slots.length;
+    await this.tx.run(sql`SAVEPOINT put_away_refresh`);
+    try {
+      await refreshPutAwayTx(this.tx, books, [...this.dirtyTransactions]);
+      await this.tx.run(sql`RELEASE put_away_refresh`);
+    } catch (error) {
+      await this.tx.run(sql`ROLLBACK TO put_away_refresh`);
+      await this.tx.run(sql`RELEASE put_away_refresh`);
+      this.slots.length = slots;
+      console.warn('Saved; the shared workspace put-away rows wait for the next open', error);
+    }
+  }
+
   /** Resolves the lineages, cuts the ops into change-sets, puts them in the outbox, and writes the clocks. */
   async flush(): Promise<void> {
     // Steps first (withdrawal rate R9): a step may leave another, and what any of them writes is captured below.
@@ -536,6 +562,7 @@ export class CaptureSession {
       this.steps.delete(key);
       await step();
     }
+    await this.refreshPutAway();
     await this.sendDirtySummaries();
     if (!this.enabled) return;
     if (this.slots.length === 0) return;
@@ -642,6 +669,9 @@ export async function writeChangeSetsTx(
   // A budget_amount (0138), held back whole as a plan_spread is; R13 sends the amounts once every phone reads them.
   const holdAmounts = ops.some(isBudgetAmountOp) && (await budgetAmountsWaitTx(tx, book.bookId, deviceId));
   if (holdAmounts) await tx.run(sql`DELETE FROM settings WHERE key = ${budgetAmountsCrossedKey(book.bookId)}`);
+  // A put_away (0145), held back whole as a plan_spread is; R15 sends this phone's rows once every phone reads them.
+  const holdPutAway = ops.some(isPutAwayOp) && (await putAwayWaitsTx(tx, book.bookId, deviceId));
+  if (holdPutAway) await tx.run(sql`DELETE FROM settings WHERE key = ${putAwayCrossedKey(book.bookId)}`);
   // A mark held now was sent to nobody, whoever R7 has sent to before — a phone that left and comes back under the
   // same device id among them: the record of who was sent the marks goes, so the next all-clear sends every one again.
   if (hold) await tx.run(sql`DELETE FROM settings WHERE key = ${thirdMarksCrossedKey(book.bookId)}`);
@@ -651,7 +681,8 @@ export async function writeChangeSetsTx(
     const spreadsOut = holdSpread ? { ...marksOut, ops: marksOut.ops.flatMap(withoutSpread) } : marksOut;
     const billsOut = holdBills ? { ...spreadsOut, ops: spreadsOut.ops.flatMap(withoutSeveralBills) } : spreadsOut;
     const plansOut = holdPlans ? { ...billsOut, ops: billsOut.ops.filter((op) => !isPlanSpreadOp(op)) } : billsOut;
-    const sent = holdAmounts ? { ...plansOut, ops: plansOut.ops.filter((op) => !isBudgetAmountOp(op)) } : plansOut;
+    const amountsOut = holdAmounts ? { ...plansOut, ops: plansOut.ops.filter((op) => !isBudgetAmountOp(op)) } : plansOut;
+    const sent = holdPutAway ? { ...amountsOut, ops: amountsOut.ops.filter((op) => !isPutAwayOp(op)) } : amountsOut;
     if (sent.ops.length > 0 || sent.invite) {
       // Plaintext: the engine seals it when it drains (§6.3, §6.6).
       await tx.run(
@@ -682,6 +713,17 @@ export async function planSpreadWaitsTx(tx: Db, bookId: string, selfDeviceId: st
     .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
     .catch(() => [] as [string, string | null][]);
   return others.length === 0 || others.some(([, version]) => !meetsVersion(version, PLAN_SPREAD_MIN_APP_VERSION));
+}
+
+/**
+ * Whether a put_away must wait before going into this book's log: some other phone says a build before
+ * `PUT_AWAY_MIN_APP_VERSION` (or none), or no other phone is in the book yet — as `planSpreadWaitsTx`.
+ */
+export async function putAwayWaitsTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
+  const others = await tx
+    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
+    .catch(() => [] as [string, string | null][]);
+  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, PUT_AWAY_MIN_APP_VERSION));
 }
 
 /** Where repair R13 keeps the devices it has sent the book's budget amounts to; cleared whenever one is held. */

@@ -4,6 +4,8 @@ import type { PlanGroup } from './presets';
 export interface SheetAsset {
   accountId: string;
   name: string;
+  /** The Business workspace it belongs to (0145), when one does: net worth shows it in a Business group. */
+  business?: { bookId: string; name: string } | null;
   planGroup: PlanGroup;
   valueMinor: number;
   /**
@@ -32,6 +34,8 @@ export type DebtIcon = 'home' | 'car' | 'loan' | 'card' | 'person';
 export interface SheetLiability {
   accountId: string;
   name: string;
+  /** The Business workspace it belongs to (0145), when one does: net worth shows it in a Business group. */
+  business?: { bookId: string; name: string } | null;
   subtype: 'credit_card' | 'loan' | 'payable';
   /** What is still owed, as a positive amount. */
   balanceMinor: number;
