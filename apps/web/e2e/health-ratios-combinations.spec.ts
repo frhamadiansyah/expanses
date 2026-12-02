@@ -229,6 +229,9 @@ test('row 10 — the month split into essential and lifestyle, on Cashflow and n
   await page.goto('/budget');
   await expect(page.getByTestId('left-to-spend')).toBeVisible();
   await expect(page.getByTestId('needs-essential-figure')).toHaveCount(0);
+  // Income page 2 reads a month with income in it.
+  await page.goto('/transactions');
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'BCA Tahapan', category: 'Salary & wages', amount: '10000000', keyByKey: true });
   const split = await openIncomeSplit(page);
   await expect(split.getByTestId('split-row-essential')).toContainText(/Rp\s?2\.000\.000/);
   await expect(split.getByTestId('split-row-lifestyle')).toContainText(/Rp\s?1\.000\.000/);
@@ -246,7 +249,9 @@ test('row 1b — built-in marks: Restaurants is lifestyle, Life insurance is ess
   await expect(emergencyCard(page)).toContainText('2,3 months');
 
   // Insurance starts as Essential (owner, 28 Nov 2026): Cashflow › Income page 2 counts the premium there (the box left
-  // Budget › Spending, 2 Dec 2026).
+  // Budget › Spending, 2 Dec 2026). It reads a month with income in it.
+  await page.goto('/transactions');
+  await addTransaction(page, { mode: 'Income', description: 'Gaji', paidWith: 'BCA Tahapan', category: 'Salary & wages', amount: '10000000', keyByKey: true });
   const split = await openIncomeSplit(page);
   await expect(split.getByTestId('split-row-essential')).toContainText(/Rp\s?5\.000\.000/);
   await expect(split.getByTestId('split-row-lifestyle')).toContainText(/Rp\s?1\.000\.000/);
