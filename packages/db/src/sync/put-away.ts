@@ -168,8 +168,12 @@ export async function putAwayBookOfTx(tx: Db, transactionId: string): Promise<st
  * §10), and the same for every version of the transaction, so an edit changes the same row.
  */
 function itemIdOf(lineageId: string, part: string): Promise<string> {
-  return uuidv5(lineageId, `put-away:${part}`);
+  // Under a fixed namespace, so any lineage id — a held one included — names its row.
+  return uuidv5(ITEM_NAMESPACE, `${lineageId}:${part}`);
 }
+
+/** The put_away rows' own namespace (a fixed, invented uuid). */
+const ITEM_NAMESPACE = '6f1d2c3a-0145-5a5e-9c1e-7075742d6177';
 
 /**
  * One posted transaction's put-away, read from this phone's own accounts, under its lineage's ids (so an edit changes

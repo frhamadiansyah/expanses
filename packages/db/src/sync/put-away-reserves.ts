@@ -5,9 +5,10 @@ import type { Database, Db } from '../database';
 // A cycle with flow-saved.ts (it reads put-away.ts): only functions cross it, used at call time.
 import { savedAndInvestedIn } from '../repos/flow-saved';
 import { monthStartFor } from '../repos/month-start';
-import { seatIsElsewhere } from './capture';
+import { lineageOfTransaction, seatIsElsewhere } from './capture';
 import { ownRowsTx, type PutAwayItem, putAwayTablesExist, refreshPutAwayTx, RESERVE_KINDS, type ReserveKind, SAVINGS_SUBTYPES, sameRow, writeRowTx } from './put-away';
-import { uuidv5 } from './uuidv5';
+// A book's id is a uuid but for a Personal named by 0042 ('book-' + workspace id): namespaceOf takes either.
+import { namespaceOf, uuidv5 } from './uuidv5';
 
 /*
  * A shared workspace's reserves, as every phone reads them (review I2, 2 Dec 2026). Goals shared with the workspace,
@@ -109,7 +110,7 @@ export async function refreshPutAwayReserves(database: Database, bookId: string,
     for (const [kind, key] of PARTS) {
       const amountMinor = saved.savingsParts[key];
       if (amountMinor === 0) continue;
-      wanted.push({ itemId: await uuidv5(bookId, `reserve:${memberId}:${kind}:${month}`), occurredOn: range.to, kind, amountMinor, currency: saved.currency });
+      wanted.push({ itemId: await uuidv5(await namespaceOf(bookId), `reserve:${memberId}:${kind}:${month}`), occurredOn: range.to, kind, amountMinor, currency: saved.currency });
     }
   }
   const window = { from: monthPeriod(addMonths(newest, -(MONTHS - 1)), startDay).from, to: monthPeriod(newest, startDay).to };
@@ -179,10 +180,24 @@ export async function refreshAllPutAway(database: Database, opts: { today?: stri
       later(start, id) AS (SELECT id, id FROM seed UNION ALL SELECT l.start, t.id FROM transactions t JOIN later l ON t.replaces_transaction_id = l.id)
       SELECT l.start, l.id FROM later l JOIN transactions t ON t.id = l.id WHERE t.status = 'posted'`);
     const headOf = new Map(heads);
-    for (const id of list.slice(at, at + 400)) {
-      const head = headOf.get(id) ?? id;
+    /*
+     * A lineage household sharing knows of (sync_lineage: a shared purchase's head, or a root held under another id —
+     * sharing resilience D-A2) is read as the flush reads it (`lineageOfTransaction`), so both ways always name the
+     * same row; every other chain's lineage is its first transaction, which is what that read gives too.
+     */
+    const pairs = list.slice(at, at + 400).map((id) => ({ head: headOf.get(id) ?? id, root: rootOf.get(id) ?? id }));
+    const known = new Set(
+      (
+        await database.db
+          .values<[string]>(sql`
+            SELECT head_transaction_id FROM sync_lineage WHERE head_transaction_id IN ${pairs.map((pair) => pair.head)}
+            UNION SELECT lineage_id FROM sync_lineage WHERE lineage_id IN ${pairs.map((pair) => pair.root)}`)
+          .catch(() => [] as [string][])
+      ).map(([id]) => id),
+    );
+    for (const { head, root } of pairs) {
       live.add(head);
-      lineages.set(head, rootOf.get(id) ?? id);
+      lineages.set(head, known.has(head) || known.has(root) ? await lineageOfTransaction(database.db, head) : root);
     }
   }
   // The rows of transactions and the reserve rows are two jobs: one failing never stops the other, and the

@@ -21,6 +21,10 @@ import {
   setBookKind,
   shareGoal,
 } from '../../src/index';
+import { postTransactionTx } from '../../src/repos/ledger';
+import { lineageOfTransaction, withCapturePaused } from '../../src/sync/capture';
+import { refreshPutAwayTx } from '../../src/sync/put-away';
+import { uuidv5 } from '../../src/sync/uuidv5';
 import { categoryOf, type Device, Household, skipsOf } from './household';
 
 /*
@@ -219,6 +223,31 @@ describe('the reserves fingerprint', () => {
     expect(await refreshPutAwayReserves(a.database, bookId)).toBe(0);
     await setBookMonthStart(a.database, a.ws, bookId, 25);
     expect(await refreshPutAwayReserves(a.database, bookId)).toBeGreaterThan(0);
+  });
+});
+
+describe('a lineage household sharing holds under another id', () => {
+  it('the open and the flush name the same row: no second one', async () => {
+    const home = new Household();
+    const a = await home.device('Fandri', undefined, 'IDR', BUILD);
+    const b = await home.device('Dewi', undefined, 'IDR', BUILD);
+    const bookId = await home.share(a);
+    await home.join(b, a);
+    await home.settle();
+    const { vault } = await withBond(a);
+    // Written as apply writes (capture paused, so no row yet), then its lineage held under another id (D-A2's remap).
+    const id = await a.database.transaction((tx) =>
+      withCapturePaused(tx, () =>
+        postTransactionTx(tx, inBook(a.ws, bookId), { occurredOn: TODAY, description: 'Put away', fileTransfer: true, lines: transferLines({ fromAccountId: a.bank, toAccountId: vault, amountMinor: 250_000, currency: 'IDR' }) }),
+      ),
+    );
+    await a.database.db.run(sql`INSERT INTO sync_lineage (lineage_id, book_id, head_transaction_id, paid_by, paid_label) VALUES ('held-lineage-1', ${bookId}, ${id}, ${a.memberId}, 'Invented')`);
+    expect(await lineageOfTransaction(a.database.db, id)).toBe('held-lineage-1');
+    await refreshAllPutAway(a.database);
+    const item = await uuidv5('6f1d2c3a-0145-5a5e-9c1e-7075742d6177', 'held-lineage-1:savings:IDR');
+    expect(await a.database.db.values(sql`SELECT item_id, source_id, amount_minor FROM shared_put_away WHERE void = 0 AND kind = 'savings'`)).toEqual([[item, 'held-lineage-1', 250_000]]);
+    await a.database.transaction((tx) => refreshPutAwayTx(tx, [{ bookId, memberId: a.memberId }], [id]));
+    expect(await a.database.db.values(sql`SELECT item_id FROM shared_put_away WHERE kind = 'savings'`)).toEqual([[item]]);
   });
 });
 
