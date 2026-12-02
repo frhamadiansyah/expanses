@@ -1,5 +1,5 @@
 import { currencyInfo } from './currencies';
-import { MoneyError, parseFractionalMajor, parseMajor, type RoundDirection, wholeFromHundredths } from './money';
+import { MoneyError, parseFractionalMajor, parseMajor, type RoundDirection } from './money';
 
 /**
  * A figure as typed, in minor units — read by `parseMajor` and by nothing else.
@@ -100,7 +100,7 @@ export function evaluateExact(expression: string, currency: string, options: Amo
   if (!direction || currencyInfo(currency).exponent !== 0) return whole();
   let typedCents = false;
   const exact = signed(expression, options, (normalised) => {
-    const hundredths = combine(
+    const worked = combineExact(
       normalised,
       (text) => {
         const figure = hundredthsFigure(text, currency);
@@ -109,9 +109,15 @@ export function evaluateExact(expression: string, currency: string, options: Amo
       },
       100,
     );
+    if (worked === null) return null;
+    // The exact figure is the nearest hundredth; the whole figure is rounded from the working itself, once, in the
+    // direction — not from that hundredth, which would round a second time (99,9975 down is 99, not 100,00 down).
+    const hundredths = nearest(worked);
     if (hundredths === null) return null;
+    const minor = wholeIn(worked, direction);
+    if (minor === null) return null;
     const magnitude = Math.abs(hundredths);
-    return { minor: wholeFromHundredths(hundredths, direction), exactHundredths: magnitude % 100 === 0 ? null : magnitude };
+    return { minor, exactHundredths: magnitude % 100 === 0 ? null : magnitude };
   });
   // Only a typed figure with cents makes the expression exact. Without one — "100÷3" — it is worked out as it always
   // was, to the nearest unit, so a whole expression never rounds differently because decimals were allowed.
@@ -167,6 +173,16 @@ function nearest({ n, d }: Ratio): number | null {
   return Number.isSafeInteger(rounded) ? (rounded === 0 ? 0 : rounded) : null;
 }
 
+/** A figure in hundredths as whole units, rounded `direction` straight from the exact working; the magnitude is rounded and the sign kept. */
+function wholeIn({ n, d }: Ratio, direction: RoundDirection): number | null {
+  const size = n < 0n ? -n : n;
+  const unit = d * 100n;
+  let whole = size / unit;
+  if (direction === 'up' && size % unit !== 0n) whole += 1n;
+  const rounded = Number(n < 0n ? -whole : whole);
+  return Number.isSafeInteger(rounded) ? (rounded === 0 ? 0 : rounded) : null;
+}
+
 /**
  * A percentage as typed, "10%" or "2,5%" — the figure before the sign is a rate, so a dot or a comma in it is its
  * decimal mark (as a rate's always is) — as the fraction it stands for: 10% is 10/100. Null when the text is not one.
@@ -188,6 +204,12 @@ function percentage(text: string): Ratio | null {
  * after ÷ it divides by the share (a ÷ b% is a ÷ (b/100)), and standing alone it is b/100 of one unit of money.
  */
 function combine(normalised: string, read: (text: string) => number | null, perMajor: number): number | null {
+  const worked = combineExact(normalised, read, perMajor);
+  return worked === null ? null : nearest(worked);
+}
+
+/** `combine` before its one rounding: the expression's exact value, for a caller that rounds it its own way. */
+function combineExact(normalised: string, read: (text: string) => number | null, perMajor: number): Ratio | null {
   if (!normalised || /^[+\-*/]/.test(normalised) || /[+\-*/]$/.test(normalised)) return null;
   const parts = normalised.split(/([+\-*/])/);
   const values: Ratio[] = [];
@@ -224,5 +246,5 @@ function combine(normalised: string, read: (text: string) => number | null, perM
       if (operator) adds.push(operator);
     }
   }
-  return nearest(sofar());
+  return sofar();
 }

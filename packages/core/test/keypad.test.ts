@@ -291,3 +291,15 @@ describe('a figure too long to be a number (review, 2 Dec 2026)', () => {
     }
   });
 });
+
+describe('a percentage on a field of whole units with cents (review, 2 Dec 2026)', () => {
+  it('rounds once, straight to the final precision, in the chosen direction', () => {
+    // 99,50 + 0,5% = 99,9975: down for an income is 99, not 100 by way of 100,00.
+    expect(evaluateExact('99,50+0,5%', 'IDR', { fractional: 'down' })?.minor).toBe(99);
+    // And up for an expense is 100.
+    expect(evaluateExact('99,50+0,5%', 'IDR', { fractional: 'up' })?.minor).toBe(100);
+    // 100,01 − 0,01% of it = 99,999999: up is 100, down is 99.
+    expect(evaluateExact('100,01-0,01%', 'IDR', { fractional: 'up' })?.minor).toBe(100);
+    expect(evaluateExact('100,01-0,01%', 'IDR', { fractional: 'down' })?.minor).toBe(99);
+  });
+});
