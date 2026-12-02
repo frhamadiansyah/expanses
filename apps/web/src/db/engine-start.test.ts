@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { describeError, ENGINE_START, engineStartError, guardPoolFolders, isEngineStart, isHeld, probeSlots, retryable, withRetries } from './engine-start';
+import { describeError, ENGINE_START, engineStartError, guardPoolFolders, isEngineStart, isHeld, probeSlots, retryable, trackStarts, withRetries } from './engine-start';
 import { fatalKind } from './fatal';
 
 const noWait = async () => undefined;
@@ -167,5 +167,38 @@ describe('the folders the pool must never remove', () => {
     await dir.removeEntry('.opfs-sahpool-sync-check-x');
     await dir.removeEntry('slot-1');
     expect(removed).toEqual(['.opfs-sahpool-sync-check-x', 'slot-1']);
+  });
+});
+
+describe('what a close may touch (I3)', () => {
+  it('is the start a request began, never one of its own: after a failed start, a close starts nothing', async () => {
+    let starts = 0;
+    let fail = true;
+    const tracked = trackStarts(
+      retryable(async () => {
+        starts += 1;
+        if (fail) throw new Error('InvalidStateError');
+        return { db: 'open' };
+      }),
+    );
+    expect(await tracked.forClose()).toBeNull();
+    expect(starts).toBe(0);
+    await expect(tracked.start()).rejects.toThrow('InvalidStateError');
+    expect(await tracked.forClose()).toBeNull();
+    expect(starts).toBe(1);
+    fail = false;
+    expect(await tracked.start()).toEqual({ db: 'open' });
+    expect(await tracked.forClose()).toEqual({ db: 'open' });
+    expect(starts).toBe(2);
+  });
+
+  it('waits for a start still running', async () => {
+    let finish!: (v: { db: string }) => void;
+    const tracked = trackStarts(() => new Promise<{ db: string }>((resolve) => (finish = resolve)));
+    const request = tracked.start();
+    const close = tracked.forClose();
+    finish({ db: 'open' });
+    expect(await close).toEqual({ db: 'open' });
+    await request;
   });
 });

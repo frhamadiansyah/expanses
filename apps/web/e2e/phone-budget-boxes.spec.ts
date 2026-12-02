@@ -84,13 +84,17 @@ test('each parent is a box: strip, what is left with its ring, then its budgets'
   expect(Math.abs(first.width - second.width)).toBeLessThan(1);
   expect(first.width).toBeLessThan(200);
 
-  // Folding Entertainment: its line gives way to "1 budget ›"; the strip or that line opens it again.
+  // Folding Entertainment: its line gives way, the strip's chevron turns from ⌄ to ›, and the strip opens it again.
   const strip = page.getByTestId('budget-group-Entertainment');
   await expect(strip).toHaveAttribute('aria-expanded', 'true');
+  await expect(strip.getByTestId('budget-chevron')).toHaveAttribute('data-direction', 'down');
   await strip.click();
   await expect(strip).toHaveAttribute('aria-expanded', 'false');
+  await expect(strip.getByTestId('budget-chevron')).toHaveAttribute('data-direction', 'right');
   await expect(page.getByTestId('line-Movies')).toHaveCount(0);
-  await expect(page.getByTestId('budget-folded-Entertainment')).toHaveText('1 budget ›');
+  await expect(page.getByTestId('budget-folded-Entertainment')).toHaveCount(0);
+  await expect(page.getByTestId('budget-box-Entertainment')).not.toContainText('budget ›');
+  await expect(strip).toHaveAttribute('aria-label', 'Entertainment, 1 budget');
   await expect(page.getByTestId('budget-box-Entertainment').getByTestId('budget-figure')).toHaveText('0');
   // Spent to the rupiah: "100%" in the ring. The share keeps about 2 px clear of the ring's inner edge (34 px ring, 3.5 px
   // stroke: radius 12.25 inside), its corners too — "23%" as "100%".
@@ -116,7 +120,9 @@ test('each parent is a box: strip, what is left with its ring, then its budgets'
     await page.emulateMedia({ colorScheme: 'light' });
   }
 
-  await page.getByTestId('budget-folded-Entertainment').click();
+  await strip.click();
+  await expect(strip.getByTestId('budget-chevron')).toHaveAttribute('data-direction', 'down');
+  if (process.env.BOXES_SHOT_OPEN) await shot(page, process.env.BOXES_SHOT_OPEN);
   await expect(page.getByTestId('line-Movies')).toBeVisible();
 
   // A line opens its budget's sheet; the own-budget figure row opens the parent's.

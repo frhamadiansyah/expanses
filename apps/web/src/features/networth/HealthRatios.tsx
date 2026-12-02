@@ -1,5 +1,6 @@
 import type { PeriodFlows, RatioStatus, SheetTotals } from '@expanses/core';
 import { usePhone } from '../../app/use-phone';
+import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
 import { Panel, type Segment, SegmentedControl } from '../../ui/native';
 import { passiveIncomeCard, periodChoices, periodRange, type RatioPeriod, ratioDisplay } from './health-cards';
 import { shiftDays, usePassiveIncome } from '../investments/passive-income';
@@ -57,6 +58,10 @@ export function HealthRatios({
   /** Currencies the household's sheet has no rate for, named under the ratios they blank. */
   jointMissing?: readonly string[];
 }) {
+  // The device's chart shape: the ratio bars follow it.
+  const shape = useChartShape();
+  const barStyle = { height: barThickness(shape, 6), borderRadius: barRadius(shape, 99) };
+  const fillRadius = { borderRadius: barRadius(shape, 99) };
   const phone = usePhone();
   // Graded as the health screen always graded them (`useHealthRatios`), so the Mac Net worth's box reads the same.
   const ratios = useHealthRatios({ flows, totals, jointTotals });
@@ -134,10 +139,12 @@ export function HealthRatios({
                 {ratio.companion && ' · companion to the savings ratio'}
               </div>
               <div
-                className="relative h-1.5 rounded-full bg-[var(--ph-track)]"
+                className="relative bg-[var(--ph-track)]"
+                style={barStyle}
+                data-shape={shape}
                 title={`Guide: ${ratio.lowerBetter ? 'at most' : 'at least'} ${ratio.target}${ratio.unit === 'percent' ? '%' : ' months'}`}
               >
-                <i className={`absolute top-0 bottom-0 left-0 rounded-full ${STATUS_BAR[ratio.status]}`} style={{ width: `${display.gaugePercent}%` }} />
+                <i className={`absolute top-0 bottom-0 left-0 ${STATUS_BAR[ratio.status]}`} style={{ width: `${display.gaugePercent}%`, ...fillRadius }} />
                 <b className="absolute -top-1 h-3.5 w-0.5 bg-[var(--ph-ink)] opacity-60" style={{ left: `calc(${display.targetPercent}% - 1px)` }} />
               </div>
               <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{ratio.guide}</p>
@@ -154,8 +161,8 @@ export function HealthRatios({
                   {passiveCard.value}
                 </div>
                 <div className="text-footnote leading-[16px] text-[var(--ph-ink-2)]">Of all income, last 12 months</div>
-                <div className="relative h-1.5 rounded-full bg-[var(--ph-track)]">
-                  <i className="absolute top-0 bottom-0 left-0 rounded-full bg-[var(--chart-income)]" style={{ width: `${passiveCard.gaugePercent}%` }} />
+                <div className="relative bg-[var(--ph-track)]" style={barStyle}>
+                  <i className="absolute top-0 bottom-0 left-0 bg-[var(--chart-income)]" style={{ width: `${passiveCard.gaugePercent}%`, ...fillRadius }} />
                 </div>
                 <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">
                   Dividends and coupons a year at today's holdings, as on the Passive income page, ÷ all income. 100% is all income passive.
@@ -180,7 +187,7 @@ export function HealthRatios({
               <div className="text-footnote leading-[16px] text-[var(--ph-ink-2)]" data-testid="split-card-guide">
                 Guide: {card.benchmark}
               </div>
-              {card.bar ? <SplitBar parts={card.bar} marks={card.marks} height={6} /> : <div className="h-1.5 rounded-full bg-[var(--ph-track)]" />}
+              {card.bar ? <SplitBar parts={card.bar} marks={card.marks} height={6} /> : <div className="bg-[var(--ph-track)]" style={barStyle} />}
               <p className="text-footnote leading-[16px] text-[var(--ph-ink-3)]">{card.explanation}</p>
             </Panel>,
           ];

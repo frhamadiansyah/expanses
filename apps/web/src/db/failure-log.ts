@@ -1,3 +1,4 @@
+import { describeDbHeader, describeJournalHeader, readDbHeader, readJournalHeader } from './journal';
 import type { RecoveryReason } from './open';
 
 /**
@@ -24,11 +25,48 @@ export interface SlotSurvey {
   bytes: number;
   /** Whether "SQLite format 3\0" sits right after the pool header. */
   sqlite: boolean;
+  /** The name the pool keeps in the slot's header ('/expanses.sqlite3', '/expanses.sqlite3-journal'), '' when free. */
+  name?: string;
+  /** The database header, for a slot holding one: page size, page counts, change counter. */
+  db?: string;
+  /** The journal header, for a slot holding a rollback journal: magic, records, initial pages, page size. */
+  journal?: string;
 }
+
+/** How much of a slot the survey reads: the pool's header, and the first 100 bytes after it. */
+const SURVEY_BYTES = DATA_OFFSET + 100;
+/** The pool header's path field. */
+const SLOT_NAME_BYTES = 512;
+
+/** What a slot's first bytes say: its pool name, and the database or journal header after it. */
+export function describeSlot(head: Uint8Array, size: number): Pick<SlotSurvey, 'sqlite' | 'name' | 'db' | 'journal'> {
+  const nameEnd = head.subarray(0, SLOT_NAME_BYTES).indexOf(0);
+  const name = head.length >= SLOT_NAME_BYTES ? new TextDecoder().decode(head.subarray(0, nameEnd < 0 ? SLOT_NAME_BYTES : nameEnd)) : '';
+  const data = head.subarray(DATA_OFFSET);
+  const sqlite = data.length >= 16 && new TextDecoder().decode(data.subarray(0, 16)) === MAGIC;
+  const out: Pick<SlotSurvey, 'sqlite' | 'name' | 'db' | 'journal'> = name ? { sqlite, name } : { sqlite };
+  if (sqlite) out.db = describeDbHeader(readDbHeader(data, size - DATA_OFFSET));
+  else if (name.endsWith('-journal') || readJournalHeader(data)?.magicOk) out.journal = describeJournalHeader(readJournalHeader(data));
+  return out;
+}
+
+const slotLine = (s: SlotSurvey): string => {
+  const parts = [`${s.path}${s.name ? ` (${s.name})` : ''} ${s.bytes} bytes${s.sqlite ? ', SQLite' : ''}`];
+  if (s.db) parts.push(`database: ${s.db}`);
+  if (s.journal) parts.push(`journal: ${s.journal}`);
+  return parts.join(', ');
+};
+
+/**
+ * Entries that record something the app did rather than a failure it met: the start-up look at a journal left in
+ * the pool (`journal-check.ts`) and the one full data check (`data-check.ts`). They carry no slot survey.
+ */
+export type NoteKind = 'journal-kept' | 'journal-set-aside' | 'journal-check' | 'data-check';
+const NOTE_KINDS: readonly string[] = ['journal-kept', 'journal-set-aside', 'journal-check', 'data-check'];
 
 export interface FailureEntry {
   at: string;
-  kind: RecoveryReason['kind'];
+  kind: RecoveryReason['kind'] | NoteKind;
   detail: string;
   midSession: boolean;
   /** The app's version and build, when the shell would say. */
@@ -87,9 +125,9 @@ export async function surveySlots(root: { getDirectoryHandle(name: string): Prom
         found.push({ path: `${prefix}${entry.name}`, bytes: -1, sqlite: false });
         continue;
       }
-      // Sixteen bytes, never the file: a slot can be tens of megabytes.
-      const head = opened.size >= DATA_OFFSET + 16 ? new Uint8Array(await opened.slice(DATA_OFFSET, DATA_OFFSET + 16).arrayBuffer()) : null;
-      found.push({ path: `${prefix}${entry.name}`, bytes: opened.size, sqlite: !!head && new TextDecoder().decode(head) === MAGIC });
+      // The pool header and a hundred bytes, never the file: a slot can be tens of megabytes.
+      const head = new Uint8Array(await opened.slice(0, Math.min(opened.size, SURVEY_BYTES)).arrayBuffer());
+      found.push({ path: `${prefix}${entry.name}`, bytes: opened.size, ...describeSlot(head, opened.size) });
     }
   };
   await walk(top, '');
@@ -135,13 +173,15 @@ export async function recordFailure(reason: RecoveryReason, deps: FailureLogDeps
 export function formatFailureLog(log: FailureEntry[]): string {
   return log
     .map((e) =>
-      [
-        `${e.at} · ${e.kind}${e.midSession ? ' · while open' : ''}`,
-        `Build ${e.build ?? 'not known'} · update ${e.latestVersion}`,
-        e.detail,
-        `Slot files: ${e.slots.length ? e.slots.map((s) => `${s.path} ${s.bytes} bytes${s.sqlite ? ', SQLite' : ''}`).join('; ') : 'none'}`,
-        `Safety copies: ${e.copies.length ? e.copies.map((c) => `${c.file} ${c.bytes} bytes`).join('; ') : 'none'}`,
-      ].join('\n'),
+      NOTE_KINDS.includes(e.kind)
+        ? [`${e.at} · ${e.kind}`, ...(e.build ? [`Build ${e.build}`] : []), e.detail].join('\n')
+        : [
+            `${e.at} · ${e.kind}${e.midSession ? ' · while open' : ''}`,
+            `Build ${e.build ?? 'not known'} · update ${e.latestVersion}`,
+            e.detail,
+            `Slot files: ${e.slots.length ? e.slots.map(slotLine).join('; ') : 'none'}`,
+            `Safety copies: ${e.copies.length ? e.copies.map((c) => `${c.file} ${c.bytes} bytes`).join('; ') : 'none'}`,
+          ].join('\n'),
     )
     .join('\n\n');
 }

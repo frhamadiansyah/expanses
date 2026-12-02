@@ -77,6 +77,25 @@ export function retryable<T>(start: () => Promise<T>): () => Promise<T> {
   };
 }
 
+/**
+ * The engine's starts as requests make them, and the one thing a `close` may wait for.
+ *
+ * `start` is what a request calls. `forClose` answers with the engine of the last start a request made — waited for
+ * if it is still running, null if it failed or none was made — and never starts one itself: a close after a failed
+ * start must not launch a fresh start (and take every slot file) on a page that is about to reload.
+ */
+export function trackStarts<T>(engine: () => Promise<T>): { start(): Promise<T>; forClose(): Promise<T | null> } {
+  let last: Promise<T> | null = null;
+  return {
+    start: () => {
+      const running = engine();
+      last = running;
+      return running;
+    },
+    forClose: async () => (last ? last.catch(() => null) : null),
+  };
+}
+
 interface ProbeFile {
   kind: 'file';
   createSyncAccessHandle(): Promise<{ close(): void }>;

@@ -1,6 +1,6 @@
 import { App as Shell } from '@capacitor/app';
 import { LATEST_VERSION } from '@expanses/db';
-import { type FailureEntry, FAILURE_LOG, parseFailureLog, recordFailure, surveySlots } from '../../db/failure-log';
+import { appendEntry, type FailureEntry, FAILURE_LOG, parseFailureLog, recordFailure, surveySlots } from '../../db/failure-log';
 import type { RecoveryReason } from '../../db/open';
 import { readSafetyFile, safetyFolderFiles, writeSafetyFile } from '../../db/snapshots';
 
@@ -41,4 +41,10 @@ export function recordOnDevice(reason: RecoveryReason): Promise<FailureEntry[]> 
 /** The log as it stands, without adding to it: for a screen that was asked for rather than failed into. */
 export async function readFailureLog(): Promise<FailureEntry[]> {
   return parseFailureLog(await readSafetyFile(FAILURE_LOG).catch(() => null));
+}
+
+/** Adds a note (not a failure) to the log: what the app did, such as the one full data check. */
+export async function recordNote(entry: FailureEntry): Promise<void> {
+  const log = appendEntry(parseFailureLog(await readSafetyFile(FAILURE_LOG).catch(() => null)), entry);
+  await writeSafetyFile(FAILURE_LOG, new TextEncoder().encode(JSON.stringify(log, null, 2)));
 }

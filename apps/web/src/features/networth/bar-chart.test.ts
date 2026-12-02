@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barGeometry, stackKeyLayout, type BarMonth } from './bar-chart';
+import { barGeometry, barsWithNames, NAME_GAP, stackNames, type BarMonth } from './bar-chart';
 
 /** A month with nothing but the two sides told: what is held, and what is owed. */
 const month = (label: string, assets: number[], liabilities: number[], netWorthMinor?: number): BarMonth => ({
@@ -18,8 +18,8 @@ describe('barGeometry', () => {
     const chart = barGeometry([month('Apr', [300], [100])], box);
     expect(chart.zeroY).toBeCloseTo(75);
     expect(chart.rects).toEqual([
-      { key: 'a0', x: 45, y: 0, width: 10, height: 75, side: 'asset' },
-      { key: 'd0', x: 45, y: 75, width: 10, height: 25, side: 'liability' },
+      { key: 'a0', x: 45, y: 0, width: 10, height: 75, side: 'asset', month: 0 },
+      { key: 'd0', x: 45, y: 75, width: 10, height: 25, side: 'liability', month: 0 },
     ]);
   });
 
@@ -69,33 +69,24 @@ describe('barGeometry', () => {
     // Nothing owed and nothing held is still a figure of nothing, drawn in the middle of the drawing's own room.
     expect(empty.points[0]).toMatchObject({ value: 0, y: empty.zeroY });
   });
-});
-
-describe('stackKeyLayout', () => {
-  const keys = (labels: string[]) => labels.map((label, index) => ({ key: `k${index}`, label }));
-  const FAMILIES = keys(['Cash & equivalents', 'Investments', 'Personal use', 'Intangible and other', 'Credit card', 'Loan', 'Payables']);
-
-  it('keeps the key inside the drawing it is drawn in', () => {
-    const layout = stackKeyLayout(FAMILIES, { width: 358 });
-    expect(layout.marks).toHaveLength(7);
-    // Measured from the drawing's own gutter, every name and its swatch still ends inside the room it was given.
-    for (const mark of layout.marks) expect(mark.x).toBeLessThan(358);
+  it('outlines the whole stack of each month, top of what is owned to the foot of what is owed', () => {
+    const chart = barGeometry([month('Apr', [100, 200], [300]), month('May', [], [])], box);
+    expect(chart.columns).toHaveLength(1);
+    const [column] = chart.columns;
+    const top = Math.min(...chart.rects.map((rect) => rect.y));
+    const foot = Math.max(...chart.rects.map((rect) => rect.y + rect.height));
+    expect(column).toMatchObject({ index: 0, x: chart.rects[0]!.x, width: chart.rects[0]!.width });
+    expect(column!.y).toBeCloseTo(top, 6);
+    expect(column!.y + column!.height).toBeCloseTo(foot, 6);
   });
 
-  it('wraps into rows, and is as tall as the rows it took — which is what the drawing above gives up', () => {
-    // Three short names are one row of 17 px under an 8 px top; the seven the catalogue names are three, because a
-    // name is not its letter count.
-    expect(stackKeyLayout(keys(['Cash', 'Gold', 'Loan']), { width: 358 }).height).toBe(25);
-    expect(stackKeyLayout(FAMILIES, { width: 358 }).height).toBe(59);
-    // And a key with nothing in it takes no room at all.
-    expect(stackKeyLayout([], { width: 358 })).toEqual({ marks: [], height: 0 });
-  });
-
-  it('gives a narrow drawing more rows rather than a name running off it', () => {
-    const wide = stackKeyLayout(FAMILIES, { width: 358 });
-    const narrow = stackKeyLayout(FAMILIES, { width: 200 });
-    expect(narrow.height).toBeGreaterThan(wide.height);
-    for (const mark of narrow.marks) expect(mark.x).toBeLessThan(200);
+  it('draws Thin stacks narrower, centred in the same slot', () => {
+    const months = [month('Apr', [300], [100]), month('May', [300], [100])];
+    const pills = barGeometry(months, box);
+    const thin = barGeometry(months, { ...box, shape: 'thin' });
+    expect(thin.rects[0]!.width).toBeLessThan(pills.rects[0]!.width * 0.7);
+    expect(thin.rects[0]!.x + thin.rects[0]!.width / 2).toBeCloseTo(pills.rects[0]!.x + pills.rects[0]!.width / 2, 6);
+    expect(thin.points).toEqual(pills.points);
   });
 });
 
@@ -136,5 +127,64 @@ describe('a family worth less than nothing', () => {
     expect(chart.points[0]!.y).toBeLessThan(chart.zeroY);
     // The drawing gives the lower side the room the money under it needs, and no more.
     expect(chart.zeroY).toBeLessThan(box.height);
+  });
+});
+
+describe('the newest stack names its own parts (K1)', () => {
+  const labels: Record<string, string> = { a0: 'Cash', a1: 'Investments', a2: 'Property', d0: 'Debts' };
+  const labelOf = (key: string) => labels[key] ?? key;
+  /** Six units a letter: a measure that needs no page. */
+  const widthOf = (text: string) => text.length * 6;
+  const wide = { width: 390, height: 200, left: 6, right: 6, top: 20, bottom: 12 } as const;
+
+  it('names only the families the newest month holds, level with their blocks, beside the stack', () => {
+    const chart = barGeometry([month('Nov', [100, 100, 0], [20]), month('Dec', [200, 0, 300], [50])], wide);
+    const { names } = stackNames(chart, labelOf, widthOf);
+    expect(names.map((name) => name.label)).toEqual(['Property', 'Cash', 'Debts']);
+    const newest = chart.columns.at(-1)!;
+    for (const name of names) {
+      expect(name.x).toBeGreaterThan(newest.x + newest.width);
+      const block = chart.rects.find((rect) => rect.month === newest.index && rect.key === Object.keys(labels).find((key) => labels[key] === name.label))!;
+      expect(name.y).toBeCloseTo(block.y + block.height / 2, 6);
+    }
+  });
+
+  it('pushes names of small blocks apart and keeps them inside the drawing', () => {
+    const chart = barGeometry([month('Dec', [1000, 5, 5], [5])], wide);
+    const { names } = stackNames(chart, labelOf, widthOf);
+    const ys = names.map((name) => name.y);
+    for (let at = 1; at < ys.length; at += 1) expect(ys[at]! - ys[at - 1]!).toBeGreaterThanOrEqual(NAME_GAP - 1e-6);
+    for (const y of ys) {
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(chart.height);
+    }
+  });
+
+  it('makes room on the right for the names rather than cutting them, the bars narrower for it', () => {
+    const months = Array.from({ length: 12 }, (_, index) => month(`M${index}`, [300, 200], [100]));
+    const plain = barGeometry(months, wide);
+    expect(stackNames(plain, labelOf, widthOf).overflow).toBeGreaterThan(0);
+    const { chart, names } = barsWithNames(months, wide, labelOf, widthOf);
+    for (const name of names) expect(name.x + widthOf(name.label)).toBeLessThanOrEqual(chart.width - 2 + 0.5);
+    expect(chart.rects[0]!.width).toBeLessThanOrEqual(plain.rects[0]!.width);
+    expect(chart.width).toBe(plain.width);
+  });
+
+  it.each([1, 6, 60])('a name too long for the drawing never turns %i month(s) of bars inside out: the bars keep half the room', (count) => {
+    const months = Array.from({ length: count }, (_, index) => month(`M${index}`, [300, 1], [1]));
+    for (const shape of ['pills', 'thin'] as const) {
+      const { chart } = barsWithNames(months, { ...wide, shape }, () => 'A family name far longer than any drawing is wide', widthOf);
+      for (const rect of chart.rects) {
+        expect(rect.width).toBeGreaterThan(0);
+        expect(Number.isFinite(rect.x)).toBe(true);
+        expect(rect.x).toBeGreaterThanOrEqual(wide.left);
+      }
+      const newest = chart.columns.at(-1)!;
+      expect(newest.x + newest.width).toBeLessThanOrEqual(chart.width / 2 + wide.left);
+    }
+  });
+
+  it('names nothing when no month has a stack', () => {
+    expect(stackNames(barGeometry([month('Dec', [], [])], wide), labelOf, widthOf)).toEqual({ names: [], overflow: 0 });
   });
 });

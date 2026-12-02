@@ -8,6 +8,7 @@ import { Notice, NoticeButton } from '../../ui/native';
 import { afterUpdate } from './after-update';
 import { setLastBackupAt } from './backupState';
 import { dismissUpdateCard, subscribeToUpdateCard, updateCardDismissed } from './reminder-state';
+import { reloadAfterClosing } from '../../db/engine-close';
 
 /**
  * The one thing the app says about what happened on the way in.
@@ -57,7 +58,7 @@ export function AfterUpdateCard() {
     setBusy(true);
     try {
       await safety?.snapshots.unblock();
-      window.location.reload();
+      await reloadAfterClosing();
     } catch (e) {
       setError(e);
       setBusy(false);

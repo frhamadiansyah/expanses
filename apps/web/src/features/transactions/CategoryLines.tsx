@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx, Money } from '../../ui';
 import { leftFigure } from '../budget/budget-tree';
+import { barLook, useChartShape } from '../../ui/chart-shape';
 
 const share = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
@@ -61,6 +62,7 @@ export function CapLine({
   /** What a line with nothing set aside says in the cap's place. */
   noCap?: string;
 }) {
+  const capBar = barLook(useChartShape(), 4);
   // No cap, no bar: a bar against nothing would only ask what it was measuring.
   const capped = capMinor != null && capMinor > 0;
   const over = capped && amountMinor > capMinor;
@@ -92,8 +94,8 @@ export function CapLine({
         )}
       </span>
       {capped && (
-        <span className={cx('mt-2 block h-1 overflow-hidden rounded-full bg-slate-100', chevron ? 'mr-7' : 'mr-0')}>
-          <span className="block h-1 rounded-full" style={{ width: `${Math.min(1, amountMinor / capMinor) * 100}%`, background: colour }} data-testid="cap-bar" />
+        <span className={cx('mt-2 block overflow-hidden bg-slate-100', chevron ? 'mr-7' : 'mr-0')} style={capBar.track}>
+          <span className="block h-full" style={{ width: `${Math.min(1, amountMinor / capMinor) * 100}%`, background: colour, ...capBar.fill }} data-testid="cap-bar" />
         </span>
       )}
     </>

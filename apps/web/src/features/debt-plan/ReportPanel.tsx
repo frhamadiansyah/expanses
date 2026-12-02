@@ -7,6 +7,7 @@ import { Hair } from './ByHandList';
 import { longMonth } from './plan-view';
 import { useDebtMovements, useDebtPlan, usePlanMonths } from './queries';
 import { type MonthBar, monthBars, monthTag, PERIODS, periodMonths, type ReportPeriod, reportFigures } from './report-view';
+import { barThickness, cornerFor, useChartShape } from '../../ui/chart-shape';
 
 /**
  * The Report (spec §4.4): Borrowed, Repaid, Left and Interest paid for a period, read from the debts' own movements,
@@ -39,6 +40,9 @@ const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 
 /** Grouped bars per month: grey for due, green for paid, from a shared baseline; one axis, no gridlines. */
 function Bars({ bars, currency }: { bars: readonly MonthBar[]; currency: string }) {
+  // The device's chart shape: Thin bars are narrower with square tops.
+  const shape = useChartShape();
+  const column = { maxWidth: barThickness(shape, 22), borderTopLeftRadius: cornerFor(shape, 4), borderTopRightRadius: cornerFor(shape, 4) };
   const top = Math.max(1, ...bars.flatMap((b) => [b.dueMinor, b.paidMinor]));
   const height = 120;
   const bar = (minor: number) => (minor > 0 ? Math.max(2, Math.round((minor / top) * height)) : 0);
@@ -47,8 +51,8 @@ function Bars({ bars, currency }: { bars: readonly MonthBar[]; currency: string 
       <div className="flex items-end gap-[6px]" style={{ height }} role="img" aria-label="Paid against due by month">
         {bars.map((b) => (
           <div key={b.month} className="flex min-w-0 flex-1 items-end justify-center gap-[2px]" title={`${SHORT[Number(b.month.slice(5, 7)) - 1]}: due ${formatMinor(b.dueMinor, currency)}, paid ${formatMinor(b.paidMinor, currency)}`}>
-            <span className="block w-full max-w-[22px] rounded-t-[4px] bg-[var(--ph-track)]" style={{ height: bar(b.dueMinor) }} />
-            <span className="block w-full max-w-[22px] rounded-t-[4px] bg-[var(--ph-up-tone)]" style={{ height: bar(b.paidMinor) }} />
+            <span className="block w-full bg-[var(--ph-track)]" style={{ height: bar(b.dueMinor), ...column }} data-shape={shape} />
+            <span className="block w-full bg-[var(--ph-up-tone)]" style={{ height: bar(b.paidMinor), ...column }} />
           </div>
         ))}
       </div>

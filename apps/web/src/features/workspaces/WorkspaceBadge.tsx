@@ -29,9 +29,12 @@ export function WorkspaceBadge({ book, corner = false }: { book: { name: string;
       data-letter={letter}
       title={book.name}
       className={cx(
-        'inline-flex h-[18px] w-[18px] items-center justify-center rounded-full text-smallest leading-none font-bold before:content-[attr(data-letter)]',
-        corner ? 'absolute -right-1 -bottom-1 ring-2 ring-[var(--ph-surface)]' : 'ml-1.5 shrink-0 align-[1px]',
-        TINT[book.kind] ?? TINT.shared,
+        'inline-flex items-center justify-center rounded-full leading-none before:content-[attr(data-letter)]',
+        // On an icon's corner it sits back (owner, 2 Dec 2026, W1): small and light grey, the same for every kind, so
+        // the letter alone tells the workspaces apart and the row's own icon stays the strongest mark.
+        corner
+          ? 'absolute -right-[3px] -bottom-[3px] h-[14px] w-[14px] bg-[var(--ph-fill)] text-[8.5px] font-semibold text-[var(--ph-ink-3)] ring-[1.5px] ring-[var(--ph-surface)]'
+          : cx('ml-1.5 h-[18px] w-[18px] shrink-0 align-[1px] text-smallest font-bold', TINT[book.kind] ?? TINT.shared),
       )}
     >
       <span className="sr-only">{book.name}</span>

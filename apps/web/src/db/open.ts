@@ -71,7 +71,11 @@ export type OpenStage =
  */
 export interface SnapshotStore {
   list(): Promise<SnapshotInfo[]>;
-  write(bytes: Uint8Array, reason: SnapshotReason, schemaVersion: number): Promise<SnapshotInfo>;
+  /**
+   * `consume`: the caller is done with `bytes`, so the store may hand them to its writer without a copy (they can come
+   * back empty). For the copy taken as the app leaves the foreground, where memory is tightest.
+   */
+  write(bytes: Uint8Array, reason: SnapshotReason, schemaVersion: number, options?: { consume?: boolean }): Promise<SnapshotInfo>;
   read(file: string): Promise<Uint8Array>;
   /**
    * The update that must not be attempted, or null. `build` is the highest version the *asking* build

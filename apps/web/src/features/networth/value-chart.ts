@@ -64,6 +64,16 @@ export interface ChartOptions {
   fillTo?: 'floor' | 'zero';
 }
 
+/** The dot a tap puts on a month: its radius and the ring of card colour around it. */
+export const READING_DOT = { radius: 4, stroke: 2 } as const;
+
+/**
+ * How far in from the drawing's side edges a line's first and last months sit when nothing is written beside it: room
+ * for the biggest dot drawn on a month (a tap's), so a dot on the first or the last month is whole rather than cut in half
+ * by the edge of the screen.
+ */
+export const DOT_ROOM = READING_DOT.radius + READING_DOT.stroke / 2;
+
 /**
  * A figure short enough for an axis: millions as `jt`, billions as `M`.
  *

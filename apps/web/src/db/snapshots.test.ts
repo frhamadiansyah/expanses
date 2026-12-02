@@ -213,7 +213,10 @@ describe('writing a copy file', () => {
     const dir = { getFileHandle: async (_: string, options?: { create?: boolean }) => (options?.create ? {} : Promise.reject(new Error('NotFoundError'))), removeEntry: async (name: string) => void removed.push(name) };
     const fallback = vi.fn(async () => undefined);
     await writeWhole(dir as never, 'snapshot-x.sqlite3', new Uint8Array(1024), fallback);
-    expect(fallback).toHaveBeenCalledWith('expanses-safety', 'snapshot-x.sqlite3', expect.any(Uint8Array));
+    // Copied, not transferred, unless the caller says it is done with the bytes.
+    expect(fallback).toHaveBeenCalledWith('expanses-safety', 'snapshot-x.sqlite3', expect.any(Uint8Array), false);
+    await writeWhole(dir as never, 'snapshot-y.sqlite3', new Uint8Array(1024), fallback, true);
+    expect(fallback).toHaveBeenLastCalledWith('expanses-safety', 'snapshot-y.sqlite3', expect.any(Uint8Array), true);
     expect(removed).toEqual([]);
   });
 

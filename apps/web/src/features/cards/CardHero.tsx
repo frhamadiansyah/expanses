@@ -22,6 +22,7 @@ import { availableLine, cardBackFigure, dueNowMinor, laterInstalmentsMinor, limi
 import { useCardLines, useInstallments } from '../loans/queries';
 import { type CardPoints, formatPoints, shortDate } from './useCardPoints';
 import { cardPayLink } from './card-pay';
+import { barLook, useChartShape } from '../../ui/chart-shape';
 
 /**
  * Wallet's "Latest Transactions" under an open pass: the card's most recent purchases, each opening its receipt, and
@@ -212,6 +213,8 @@ export function CardHero({
     .map((plan) => ({ plan, split: { ...installmentSplit(plan, today), unbilledMinor: laterInstalmentsMinor(plan, today) } }))
     .filter(({ split }) => split.unbilledMinor > 0);
   // A credit is what the bank holds past the bill: it adds to what can be spent, so the limit is read from the signed balance.
+  // The device's chart shape: the limit bar follows it.
+  const limitLook = barLook(useChartShape(), 7);
   const usage = limitUsage(owedMinor - creditMinor, limit, holding.reduce((sum, { split }) => sum + split.unbilledMinor, 0));
 
   const lastCycle = cp.terms ? cycleBack(today, cp.terms.statementDay, 1) : null;
@@ -292,7 +295,7 @@ export function CardHero({
          * billed yet — which is why `ProgressBar` cannot draw it. The tokens are the kit's all the same.
          */}
         {usage.usedPct !== null && (
-          <div className="mt-2 flex h-[7px] overflow-hidden rounded-full bg-[var(--ph-track)]" data-testid="limit-bar">
+          <div className="mt-2 flex overflow-hidden bg-[var(--ph-track)]" style={limitLook.track} data-testid="limit-bar">
             <div
               className="h-full"
               style={{ width: `${usage.barUsedPct}%`, background: (usage.usedPct ?? 0) >= 80 ? 'var(--mean-warn)' : 'var(--mean-good)' }}

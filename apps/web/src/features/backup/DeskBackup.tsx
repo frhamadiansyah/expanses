@@ -1,4 +1,5 @@
 import { Download, Image, Upload } from 'lucide-react';
+import { dataCheckLine } from '../../db/data-check';
 import { ErrorBox } from '../../ui';
 import { DESK_BTN, DESK_BTN_DANGER, DeskGroup, DeskIcon, DeskRow, PaneTitle } from '../account/desk-rows';
 import { formatBytes, formatWhen } from '../recovery/recovery-copy';
@@ -23,7 +24,7 @@ function lastSaved(last: string | null | undefined): string {
  */
 export function DeskBackup() {
   const flows = useBackupFlows();
-  const { photoIndex, last, kept, error, busy, done, pending, blocked } = flows;
+  const { photoIndex, last, kept, dataCheck, error, busy, done, pending, blocked } = flows;
   const photoCount = photoIndex.data?.length ?? 0;
 
   return (
@@ -133,6 +134,19 @@ export function DeskBackup() {
           <DeskRow quiet title="No copies on this device yet" subtitle="One is taken the first time cicis opens each day, and before any update to the data." />
         )}
       </DeskGroup>
+
+      {/* The one full data check this device has had, as on the phone: one line, and the details only when it found something. */}
+      {dataCheck.data && (
+        <div className="mb-[14px] px-[4px] text-[12px] leading-[17px] text-[var(--mk-ink-3)]" data-testid="data-check">
+          <p>{dataCheckLine(dataCheck.data, (iso) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }))}</p>
+          {!dataCheck.data.ok && (
+            <details className="mt-1">
+              <summary className="cursor-pointer py-1">Details</summary>
+              <pre className="mt-1 font-mono text-[11px] break-words whitespace-pre-wrap select-text">{dataCheck.data.lines.join('\n')}</pre>
+            </details>
+          )}
+        </div>
+      )}
 
       <BackupFileInputs flows={flows} />
     </div>

@@ -25,6 +25,7 @@ import { DELETE_LOAN_BODY, loanPayments, monthYearLabel, effectiveRateText, perc
 import { TermsForm } from './TermsForm';
 import { useLoan, useLoanItems, useNextPayment, useSchedule } from './queries';
 import { useOpenFromSearch } from '../../lib/open-once';
+import { barLook, useChartShape } from '../../ui/chart-shape';
 
 /**
  * What this loan files as in Bagian B, changed here rather than only where it was opened.
@@ -587,6 +588,7 @@ function RecentPayments({ accountId, currency }: { accountId: string; currency: 
 
 /** The 6 px bar of principal repaid, with how much of it on the left and when the loan ends on the right. */
 function RepaidBar({ percent, end }: { percent: number; end: string }) {
+  const bar = barLook(useChartShape(), 6);
   return (
     <div className="space-y-[6px] pt-1">
       <div
@@ -595,10 +597,10 @@ function RepaidBar({ percent, end }: { percent: number; end: string }) {
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="w-full overflow-hidden rounded-full bg-[var(--ph-track)]"
-        style={{ height: 6 }}
+        className="w-full overflow-hidden bg-[var(--ph-track)]"
+        style={bar.track}
       >
-        <div className="h-full rounded-full bg-[var(--ph-up-tone)]" style={{ width: `${percent}%` }} />
+        <div className="h-full bg-[var(--ph-up-tone)]" style={{ width: `${percent}%`, ...bar.fill }} />
       </div>
       <div className="flex justify-between text-footnote leading-[18px] text-[var(--ph-ink-3)]">
         <span data-testid="loan-repaid">{percent}% repaid</span>

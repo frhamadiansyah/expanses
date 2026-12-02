@@ -3,6 +3,7 @@ import type { BudgetRow, BudgetSheetResult, PlanDebtPayment } from '@expanses/db
 import { CreditCard, Landmark, Receipt, Target } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { barRadius, barThickness, pieceGap, swatchRadius, useChartShape } from '../../ui/chart-shape';
 import { InsetGroup, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
 import { toggleFixedFold, useBudgetFold, useFixedFold } from './budget-fold';
@@ -70,6 +71,8 @@ export function PlanTab({
   // Fixed budget (owner, 28 Nov 2026): the month's bills, as Until payday's pot counts a pay period's; Flexible budget is
   // the budgets less what those bills take of them — its rows and its figure one reckoning (owner, 1 Dec 2026, 1a).
   const fixed = usePlanBills(month).data;
+  // The device's chart shape: the take-home bar and its key's dots follow it.
+  const shape = useChartShape();
   const bills = fixed?.bills ?? [];
   const fixedMinor = fixed?.minor ?? 0;
   const flexible = flexiblePlan(sheet.lines, budgets, currency, bills, rank);
@@ -106,7 +109,13 @@ export function PlanTab({
             )}
           </button>
         </div>
-        <span aria-hidden data-testid="plan-bar" className="flex h-[8px] w-full gap-[2px] overflow-hidden rounded-full bg-[var(--ph-track)]">
+        <span
+          aria-hidden
+          data-testid="plan-bar"
+          data-shape={shape}
+          className="flex w-full overflow-hidden bg-[var(--ph-track)]"
+          style={{ height: barThickness(shape, 8), gap: pieceGap(shape, 2), borderRadius: barRadius(shape, 99) }}
+        >
           {box.bar
             .filter((part) => part.share > 0)
             .map((part) => (
@@ -118,7 +127,7 @@ export function PlanTab({
             <li key={row.key} className="flex items-center justify-between gap-3 py-[6px] text-subheadline leading-[20px]" data-testid={ROW_TEST_IDS[row.key]}>
               {/* Past the plan is said by the "−" figure in plain ink, never a colour (owner, 1 Dec 2026, O1). */}
               <span className="flex items-center gap-[8px] text-[var(--ph-ink)]" data-over={row.warn || undefined}>
-                <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PART_COLOURS[row.key] }} />
+                <span aria-hidden className="block h-2 w-2" style={{ background: PART_COLOURS[row.key], borderRadius: swatchRadius(shape, 8) }} />
                 {row.label}
               </span>
               <span className="tabular text-[var(--ph-ink)]">{leftFigure(row.minor, (minor) => bareFigure(minor, currency))}</span>

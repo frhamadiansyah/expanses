@@ -5,7 +5,9 @@ import { type ChangeEvent, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { newerDatabaseVersion } from '../../db/newer-database';
 import { NO_SNAPSHOTS, type SnapshotInfo, type SnapshotStore } from '../../db/open';
-import { restoreSnapshot } from '../../db/snapshots';
+import { DATA_CHECK_FILE, parseDataCheck } from '../../db/data-check';
+import { readSafetyFile, restoreSnapshot } from '../../db/snapshots';
+import { reloadAfterClosing } from '../../db/engine-close';
 import { RestoreCancelledError, sharingGate } from '../../db/restore-sharing';
 import { saveBytes, savedWhere } from '../../lib/download';
 import { holdPhotosOrRefuse } from '../../photos/hold-before-restore';
@@ -46,6 +48,8 @@ export function useBackupFlows() {
     enabled: !!snapshots,
     queryFn: async () => [...(await snapshots!.list())].sort((a, b) => b.takenAt.localeCompare(a.takenAt)),
   });
+  // The one full data check this device has had (data-check.ts), or nothing yet.
+  const dataCheck = useQuery({ queryKey: ['data-check'], queryFn: async () => parseDataCheck(await readSafetyFile(DATA_CHECK_FILE).catch(() => null)) });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -239,7 +243,7 @@ export function useBackupFlows() {
     setBusy(true);
     try {
       await putBack(pending);
-      window.location.reload();
+      await reloadAfterClosing();
     } catch (e) {
       /*
        * A file from a newer build is refused before it is adopted, so this device's data is exactly where
@@ -272,6 +276,7 @@ export function useBackupFlows() {
     photoIndex,
     last,
     kept,
+    dataCheck,
     error,
     busy,
     done,

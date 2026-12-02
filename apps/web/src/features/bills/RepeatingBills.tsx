@@ -12,9 +12,12 @@ import type { AnnualFee } from '../cards/fee-due';
 import { FeeRow } from './FeeRow';
 import type { RepeatingNeeds } from './repeating-needs';
 import { nextDateOf } from './YearlyBillsPage';
+import { barRadius, barThickness, pieceGap, useChartShape } from '../../ui/chart-shape';
 
 /** The Repeating page's hero, in the Monthly hero's own box: what the repeating bills need each month from now, and how much of it sinking funds already back. */
 export function RepeatingHero({ needs, currency }: { needs: RepeatingNeeds; currency: string }) {
+  // The device's chart shape: the bar follows it.
+  const shape = useChartShape();
   const { fundedMinor, unfundedMinor, totalMinor } = needs;
   return (
     <Panel className="space-y-3" testId="repeating-summary">
@@ -41,7 +44,12 @@ export function RepeatingHero({ needs, currency }: { needs: RepeatingNeeds; curr
       </div>
       {/* The Monthly box's shape in every state (owner, 22 Nov 2026): no repeating bills keeps the bar, as an empty
           track, and the key, saying so in one line, so sliding between the two never changes the card. */}
-      <span aria-hidden className="flex w-full gap-[2px] overflow-hidden rounded-full bg-[var(--ph-track)]" style={{ height: 8 }}>
+      <span
+        aria-hidden
+        className="flex w-full overflow-hidden bg-[var(--ph-track)]"
+        style={{ height: barThickness(shape, 8), gap: pieceGap(shape, 2), borderRadius: barRadius(shape, 99) }}
+        data-shape={shape}
+      >
         {totalMinor > 0 && (
           <>
             <span className="block h-full" style={{ width: `${(fundedMinor / totalMinor) * 100}%`, background: 'var(--mean-good)' }} />

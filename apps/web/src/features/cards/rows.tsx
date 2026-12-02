@@ -1,6 +1,7 @@
 import { Check, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Children, cloneElement, type CSSProperties, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { cx } from '../../ui';
+import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
 import { type SwipeAction, SwipeRow } from '../../ui/SwipeRow';
 import { GROUP_GAP, GROUP_RADIUS, type GroupChild, InsetGroup, InsetRow, type InsetRowProps, PanelHeader, ROW_PAD_X, ROW_PAD_Y, rowHeight, rowPositions, TAP, toneClass, type Tone } from '../../ui/native';
 
@@ -316,20 +317,26 @@ export function FigureRow({ position, title, value, children, testId }: GroupChi
   );
 }
 
-/** The kit's 7 px meter, for a fraction the caller has already worked out — a cap used, a bonus reached. */
+/**
+ * The kit's 7 px meter, for a fraction the caller has already worked out — a cap used, a bonus reached. Thinner with
+ * square ends in the Thin chart shape.
+ */
 export function Meter({ fraction, tone = 'tint', label }: { fraction: number; tone?: 'tint' | 'warn'; label?: string }) {
   const percent = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+  const shape = useChartShape();
+  const radius = barRadius(shape, 99);
   return (
     <div
       className="mt-[6px] overflow-hidden bg-[var(--ph-track)]"
-      style={{ height: 7, borderRadius: 99 }}
+      style={{ height: barThickness(shape, 7), borderRadius: radius }}
+      data-shape={shape}
       role={label ? 'progressbar' : undefined}
       aria-label={label}
       aria-valuenow={label ? percent : undefined}
       aria-valuemin={label ? 0 : undefined}
       aria-valuemax={label ? 100 : undefined}
     >
-      <div className="h-full" style={{ width: `${percent}%`, borderRadius: 99, background: tone === 'warn' ? 'var(--mean-warn)' : 'var(--mean-good)' }} />
+      <div className="h-full" style={{ width: `${percent}%`, borderRadius: radius, background: tone === 'warn' ? 'var(--mean-warn)' : 'var(--mean-good)' }} />
     </div>
   );
 }

@@ -80,9 +80,9 @@ test('ring shapes and budget colours, by day and night', async ({ page }) => {
   await shots(page, 'cashflow-against-budget', 1300);
 
   await page.goto('/categories/colours');
-  await expect(page.getByTestId('palette-preview')).toBeVisible();
+  await expect(page.getByTestId('chart-shape')).toBeVisible();
   await shots(page, 'colours-pills', 1250);
-  await page.getByTestId('ring-shape-thin').click();
+  await page.getByTestId('chart-shape-thin').click();
   await shots(page, 'colours-thin', 1250);
 
   await page.goto('/transactions');

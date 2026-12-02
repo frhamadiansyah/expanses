@@ -5,6 +5,7 @@ import { useApp } from '../../app/context';
 import { Card } from '../../ui';
 import { bareFigure } from '../networth/debt-rows';
 import { useOpenBook } from '../workspaces/queries';
+import { barLook, useChartShape } from '../../ui/chart-shape';
 
 /**
  * A Work workspace's Cashflow (owner, 30 Nov 2026, 3h): no chart and no tabs, only what is still owed over all months —
@@ -12,6 +13,7 @@ import { useOpenBook } from '../workspaces/queries';
  * for a workspace that reads in another currency than the owner's base (`paidBack`'s `reimbursable`).
  */
 export function PaidBackCard() {
+  const paidBar = barLook(useChartShape(), 10);
   const { database, ws } = useApp();
   const book = useOpenBook();
   const bookId = ws.bookId ?? null;
@@ -36,8 +38,8 @@ export function PaidBackCard() {
         <div className="tabular -mt-0.5 mb-1 text-[28px] font-bold text-[var(--ph-ink)]" data-testid="paid-back-owed">
           {formatMinor(owed, currency)}
         </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-[var(--ph-fill)]" role="img" aria-label={`Paid back ${share}%`} data-testid="paid-back-bar">
-          <div className="h-full rounded-full bg-[var(--biz-reimbursement)]" style={{ width: `${share}%` }} />
+        <div className="overflow-hidden bg-[var(--ph-fill)]" style={paidBar.track} role="img" aria-label={`Paid back ${share}%`} data-testid="paid-back-bar">
+          <div className="h-full bg-[var(--biz-reimbursement)]" style={{ width: `${share}%`, ...paidBar.fill }} />
         </div>
         <div className="mt-1.5 flex justify-between gap-3 text-footnote text-[var(--ph-ink-3)]">
           <span className="tabular" data-testid="paid-back-paid">

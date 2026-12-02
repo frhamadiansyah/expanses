@@ -17,6 +17,7 @@ import { ownerRing } from './joint-rows';
 import { useHouseholdPurchases, useItemTransfers, useJointSheet, useOwnerRings, useSharedNetWorth } from './queries';
 import { heroLine, itemPage, pocketAccountView, type PocketAccountView, shortDay } from './shared-item';
 import { ValueChart } from './ValueChart';
+import { barLook, useChartShape } from '../../ui/chart-shape';
 
 const MONTH_LABEL = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short' });
 const DAY_LABEL = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -31,6 +32,7 @@ const DAY_LABEL = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateStrin
  * between partners — and ONE "Rina's other use" total in place of her private lines, which never reach this phone.
  */
 export function SharedItemPage() {
+  const limitBar = barLook(useChartShape(), 8);
   const { itemId } = useParams({ from: '/net-worth/shared/$itemId' });
   const shared = useSharedNetWorth();
   const owners = useOwnerRings();
@@ -92,7 +94,8 @@ export function SharedItemPage() {
                   role="img"
                   data-testid="shared-item-limit"
                   aria-label={`${view.bar.openingPct > 0 ? `From earlier ${view.bar.openingPct}%, ` : ''}Household ${view.bar.householdPct}%, other use ${view.bar.otherPct}%, ${formatMinor(view.bar.availableMinor, item.currency)} available`}
-                  className="flex h-2 overflow-hidden rounded-full bg-[var(--ph-track)]"
+                  className="flex overflow-hidden bg-[var(--ph-track)]"
+                  style={limitBar.track}
                 >
                   <i className="block h-full bg-[var(--ph-chevron)]" style={{ width: `${view.bar.openingPct}%` }} />
                   <i className="block h-full bg-[var(--ph-up)]" style={{ width: `${view.bar.householdPct}%` }} />

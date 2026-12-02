@@ -6,6 +6,7 @@ import { cx } from '../../ui';
 import { type GroupChild, InsetGroup } from '../../ui/native';
 import { Line } from './rows';
 import { statementTotals } from './statement-totals';
+import { barLook, useChartShape } from '../../ui/chart-shape';
 
 /** The hatch marks money already paid: it is drawn, but it is no longer owed. Drawn in the kit's greys. */
 const HATCH = { backgroundImage: 'repeating-linear-gradient(135deg, var(--ph-chevron) 0 3px, var(--ph-track) 3px 6px)' };
@@ -88,6 +89,7 @@ export function StatementBand({
   paidMinor?: number;
 }) {
   const t = statementTotals(statement);
+  const bandLook = barLook(useChartShape(), 7);
   const money = (minor: number) => formatMinor(minor, currency);
   const share = (minor: number) => (t.wholeMinor > 0 ? (minor / t.wholeMinor) * 100 : 0);
   const totalLabel = t.closed ? 'Total bill' : 'Upcoming bill';
@@ -100,7 +102,7 @@ export function StatementBand({
           <Line>
             <div
               className="flex overflow-hidden bg-[var(--ph-track)]"
-              style={{ height: 7, borderRadius: 99 }}
+              style={bandLook.track}
               role="img"
               aria-label={
                 t.closed

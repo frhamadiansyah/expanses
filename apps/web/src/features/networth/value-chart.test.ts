@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { textWidth } from '../../ui/native';
-import { type ChartPoint, chartGeometry, nearestIndex } from './value-chart';
+import { dotRadius } from '../../ui/chart-shape';
+import { type ChartPoint, chartGeometry, DOT_ROOM, nearestIndex, READING_DOT } from './value-chart';
 
 const MONTHS = ['Oct', 'Nov', 'Dec', 'Jan'];
 const pointsOf = (chart: ReturnType<typeof chartGeometry>) => chart.points.filter((point): point is ChartPoint => point !== null);
@@ -129,5 +130,35 @@ describe('nearestIndex', () => {
 
   it('answers nothing when no month has a figure at all', () => {
     expect(nearestIndex([null, null], 100)).toBeNull();
+  });
+});
+
+describe('the Net worth line keeps its dots whole', () => {
+  // As NetWorthChart draws it: no gutter but a dot's room each side, full width of the phone's drawing.
+  const lineChart = (values: readonly (number | null)[]) =>
+    chartGeometry(values, values.map((_, index) => `M${index}`), { width: 390, height: 220, left: DOT_ROOM, right: DOT_ROOM, top: 54, bottom: 12, throughZero: true, fillTo: 'zero' });
+  const tapDot = READING_DOT.radius + READING_DOT.stroke / 2;
+  // NetWorthChart's Thin dot on the last month: the Pills 4 at two thirds, with a 1.5 ring.
+  const thinDot = dotRadius('thin', 4) + 1.5 / 2;
+
+  it('leaves room for the biggest dot at the first and the last month', () => {
+    expect(DOT_ROOM).toBeGreaterThanOrEqual(tapDot);
+    expect(DOT_ROOM).toBeGreaterThanOrEqual(thinDot);
+  });
+
+  it.each([
+    ['six months', [5_000_000, 6_000_000, 5_500_000, 7_000_000, 6_800_000, 7_300_000]],
+    ['one month', [7_300_000]],
+    ['a late start', [null, null, null, null, 2_000_000, 2_400_000]],
+    ['all below nothing', [-3_000_000, -2_500_000, -2_000_000]],
+    ['nothing at all', [0, 0, 0]],
+  ])('%s: every dot sits whole inside the drawing', (_, values) => {
+    const chart = lineChart(values);
+    for (const point of pointsOf(chart)) {
+      expect(Number.isFinite(point.x) && Number.isFinite(point.y)).toBe(true);
+      expect(point.x - tapDot).toBeGreaterThanOrEqual(0);
+      expect(point.x + tapDot).toBeLessThanOrEqual(chart.width);
+    }
+    expect(chart.last!.x + thinDot).toBeLessThanOrEqual(chart.width);
   });
 });

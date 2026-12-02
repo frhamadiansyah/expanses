@@ -1,4 +1,5 @@
 import { usePhone, useSideways } from '../../app/use-phone';
+import { dataCheckLine } from '../../db/data-check';
 import { ErrorBox } from '../../ui';
 import { DestructiveRow, InsetGroup, InsetRow, LargeTitle, Panel, SCREEN } from '../../ui/native';
 import { formatBytes, formatWhen } from '../recovery/recovery-copy';
@@ -17,7 +18,7 @@ export function BackupRoute() {
 /** The phone's Backup page. What every action does lives in `useBackupFlows`, which the Mac's Settings › Backup presses too. */
 export function BackupPage() {
   const flows = useBackupFlows();
-  const { photoIndex, last, kept, error, busy, done, pending, blocked } = flows;
+  const { photoIndex, last, kept, dataCheck, error, busy, done, pending, blocked } = flows;
   return (
     <div className={SCREEN}>
       <LargeTitle title="Backup" />
@@ -119,6 +120,17 @@ export function BackupPage() {
         )}
       </InsetGroup>
 
+      {dataCheck.data && (
+        <div className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="data-check">
+          <p>{dataCheckLine(dataCheck.data, (iso) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }))}</p>
+          {!dataCheck.data.ok && (
+            <details className="mt-1">
+              <summary className="cursor-pointer py-1">Details</summary>
+              <pre className="mt-1 font-mono text-smallest break-words whitespace-pre-wrap select-text">{dataCheck.data.lines.join('\n')}</pre>
+            </details>
+          )}
+        </div>
+      )}
 
       <BackupFileInputs flows={flows} />
     </div>

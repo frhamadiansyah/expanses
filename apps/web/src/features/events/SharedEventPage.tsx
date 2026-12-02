@@ -22,6 +22,7 @@ import { SharedPlanHero, SharedPlanTab } from './SharedPlanTab';
 import { useFetchEventRates, useSharedEventPlan } from './shared-queries';
 import { balanceBars, dayGroups, expenseRow, heroCards, listedRecords, mineToSettle, pageLocks, paymentLine, pickedDays, readOnlyLine, settlementDeletable, settlementRow, signedBalance, spendingSlices, transferRow, waitingLine } from './shared-view';
 import { TakeOverSheet } from './TakeOverSheet';
+import { barRadius, barThickness, ringWidth, useChartShape } from '../../ui/chart-shape';
 
 const RING = 2 * Math.PI * 42;
 
@@ -50,6 +51,8 @@ function ringArcs(slices: readonly { key: string; totalMinor: number }[], whole:
 export function SharedEventPage({ view, error = null }: { view: SharedEventView; error?: unknown }) {
   const navigate = useNavigate();
   const eventColour = useEventColourOf(view.categories);
+  // The device's chart shape: the ring and the balance bars follow it.
+  const shape = useChartShape();
   const cards = heroCards(view);
   // Back from a cost's page lands on the Plan card, which is where the trip was left.
   const { card: arrivedOn } = useSearch({ from: '/events/$eventId' });
@@ -127,7 +130,7 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
         chartFrame(
           <div className="flex items-center gap-[14px]">
             <svg viewBox="0 0 100 100" width={104} height={104} role="img" aria-label={`${formatMinor(view.spentMinor, view.currency)} Total spent`} className="shrink-0">
-              <circle cx="50" cy="50" r="42" fill="none" stroke="var(--ph-track)" strokeWidth="12" />
+              <circle cx="50" cy="50" r="42" fill="none" stroke="var(--ph-track)" strokeWidth={ringWidth(shape, 12)} />
               {ringArcs(slices, whole).map((arc) => (
                 <circle
                   key={arc.key}
@@ -136,7 +139,8 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
                   r="42"
                   fill="none"
                   stroke={colourOf(arc.key)}
-                  strokeWidth="12"
+                  strokeWidth={ringWidth(shape, 12)}
+                  data-shape={shape}
                   strokeDasharray={`${arc.length} ${RING - arc.length}`}
                   strokeDashoffset={-arc.start}
                   transform="rotate(-90 50 50)"
@@ -178,11 +182,11 @@ export function SharedEventPage({ view, error = null }: { view: SharedEventView;
         {bars.map((bar) => (
           <div key={bar.personId} className="flex items-center gap-[10px]" data-testid="shared-balance-row">
             <span className="w-[100px] shrink-0 truncate text-subheadline leading-[20px] text-[var(--ph-ink)]">{bar.name}</span>
-            <span className="h-[12px] min-w-0 flex-1" aria-hidden>
+            <span className="min-w-0 flex-1" style={{ height: barThickness(shape, 12) }} aria-hidden>
               <span
-                className="block h-full rounded-full"
+                className="block h-full"
                 data-tone={bar.tone}
-                style={{ width: `${bar.percent}%`, minWidth: bar.percent > 0 ? 6 : 0, background: bar.tone === 'owing' ? 'var(--mean-warn)' : 'var(--mean-good)' }}
+                style={{ width: `${bar.percent}%`, minWidth: bar.percent > 0 ? 6 : 0, background: bar.tone === 'owing' ? 'var(--mean-warn)' : 'var(--mean-good)', borderRadius: barRadius(shape, 99) }}
               />
             </span>
             <span className={`tabular shrink-0 text-subheadline leading-[20px] ${bar.tone === 'owing' ? 'text-[var(--ph-warn-tone)]' : bar.tone === 'ahead' ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-ink-3)]'}`}>
