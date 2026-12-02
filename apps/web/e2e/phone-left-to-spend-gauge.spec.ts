@@ -15,6 +15,7 @@ import { budgetTab, setBudget } from './budget';
  * - 10 Dec: groceries 1.000.000, Electricity paid 1.000.000, the phone paid only 200.000:
  *   7.000.000 − 2.200.000 − 700.000 = 4.100.000.
  * - Then 4.500.000 more on groceries: 6.700.000 spent + 700.000 to pay = 400.000 over.
+ * - 5 Jan 2027, December looked back on: a past month counts no bills to pay, 7.000.000 − 6.700.000 = 300.000.
  *
  * LTS_SHOTS (a folder) saves the screens, light and dark, Pills and Thin.
  */
@@ -180,4 +181,15 @@ test('by thumb: the Left to spend gauge takes off the bills still to pay, a chea
   });
   expect(await card.getByTestId('gauge-figure').evaluate((el) => getComputedStyle(el).fill)).toBe(ink);
   await shootAll(page, 'over-budget');
+
+  // A month already over counts no bills still to pay (owner, 2 Dec 2026): on 5 January, December is Budgeted − Spent,
+  // the internet's 700.000 never paid not taken off.
+  await page.clock.setSystemTime(at('2027-01-05'));
+  card = await spending(page);
+  await card.getByRole('button', { name: 'Previous month' }).tap();
+  await expect(card.getByTestId('budget-month')).toHaveText('December 2026');
+  await expect(card.getByTestId('gauge-figure')).toHaveText(rp('300.000'));
+  await expect(card.getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Rp\s?300\.000 left to spend$/);
+  await expect(card.locator('[data-piece="bills"]')).toHaveCount(0);
+  await expect(under(card, 'Left in month')).toHaveText('0 days');
 });

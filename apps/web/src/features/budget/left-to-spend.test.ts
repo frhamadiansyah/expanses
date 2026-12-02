@@ -143,4 +143,13 @@ describe('Left to spend (J2)', () => {
     const lines = [line({ id: 'utilities', capMinor: 1_000_000, totalMinor: -200_000, children: [line({ id: 'internet' })] })];
     expect(leftToSpend(lines, [bill({ categoryId: 'internet', minor: 1_100_000 })], DECEMBER)).toMatchObject({ spentMinor: 0, billsToPayMinor: 1_100_000, leftMinor: -100_000 });
   });
+
+  it('counts no bills to pay in a month already over: a past month is Budgeted − Spent', () => {
+    const { lines, bills } = december(null);
+    // Read on 5 January: December is past, its unpaid bills are not taken off.
+    expect(leftToSpend(lines, bills, DECEMBER, '2027-01-05')).toMatchObject({ billsToPayMinor: 0, leftMinor: 7_000_000 - 2_000_000 });
+    // On December's last day it is still this month; before December it is a month to come. Both keep their bills.
+    expect(leftToSpend(lines, bills, DECEMBER, '2026-12-31').billsToPayMinor).toBe(1_000_000);
+    expect(leftToSpend(lines, bills, DECEMBER, '2026-11-20').billsToPayMinor).toBe(1_000_000);
+  });
 });

@@ -22,12 +22,18 @@ Branch `feat/left-to-spend-gauge` from main 4bd6a54d. Not merged, not pushed.
 
 1. **A bill no budget covers is not counted** (neither in Budgeted nor Spent, so not in Bills still to pay). Budgeted is the budgets, not Plan's Fixed + Flexible, so a bill outside every budget stays on the Plan/Bills pages only.
 2. Bills = the Plan's Fixed-budget list for that month; a sinking fund's "· reserved" set-aside is not a bill to pay and is left out; a funded bill's "· not reserved" shortfall counts if unpaid. A bill a budget's own fund pays this month is already removed by `plannedBillsBetween`.
-3. Unpaid bills of a past month still count as "to pay" when that month is viewed.
+3. **Past months (changed after review, 2 Dec)**: a month already over counts NO bills to pay — its gauge is Budgeted − Spent (its bills are not even read). This month and months to come keep bills to pay.
 4. Over figure: "−Rp X" under "Left to spend", in plain ink — the gauge's own 6.2c wording (also the budget rows' and the event plan's), O1's no-colour rule. The old Spending card said "Over by Rp X"; Cashflow said "−Rp X" in red. Kept "−" so the event gauge's words do not change.
 5. Left-to-spend figure in `--mean-good-ink` (darker green, as V4b); arc green `--mean-good` (palette's good).
 6. Event "Against the plan" uses the same component, so it now draws green = left of the plan, grey = spent (it has no bills).
 7. Month so far kept: tap the gauge (no chevron drawn, as in the M2 mockup).
 8. Budget boxes keep their own figures (e.g. Utilities "800.000 of 2.000.000" while 700.000 of its bills are still to pay); boxes and gauge do not add up — as the owner's J2 note says.
+
+## Review fixes (after the first hand-back)
+
+- `planBillsFor` takes `{ sheet }`; `useLeftToSpend(month, sheetQuery)` reads the bills with the screen's own sheet (no second sheet read). The reading is null until sheet and bills are both in (Spending and Against budget wait, as they waited for the sheet). Keyed on the sheet's `dataUpdatedAt` and disabled while the sheet query is invalidated, so after a write (all queries invalidated at once) it never re-reads bills against the old sheet; the last reading of the same month stays as placeholder until the new one is in — no bill in both Spent and Bills to pay.
+- Spent below nought (refunds above spending) is clamped to 0 in `gaugeSpent`/`gaugeLeft` and in `leftToSpend`: Budgeted 1.000.000, Spent −200.000, Bills 1.100.000 reads Spent Rp 0, −Rp 100.000, arc 100.000 over.
+- Past months: see ruling 3.
 
 ## Tests
 

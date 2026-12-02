@@ -11,7 +11,8 @@ import { type BudgetProgress, budgetProgress } from '../transactions/budget-prog
  *   not more money) — the bills inside those budgets included, as the Plan counts them. The Plan is not changed by this.
  * - Spent: what those budgets saw go out in the month, bills already paid included, each at what it really cost.
  * - Bills still to pay: the planned amount of each bill due in the month and not paid yet, when a budget covers its
- *   category. A bill no budget covers is in neither Budgeted nor Spent, so it is not taken off here either.
+ *   category. A bill no budget covers is in neither Budgeted nor Spent, so it is not taken off here either. A month
+ *   already over has none: its gauge is Budgeted − Spent.
  *
  * A paid bill counts what it cost: one that came in cheaper than planned leaves the difference in Left to spend, with
  * nothing shown apart; one that cost more takes the extra out of it.
@@ -55,11 +56,15 @@ function coveredCategories(lines: readonly BudgetLine[]): Set<string> {
 /**
  * The month's Left to spend from its budget lines and its bills. `period` is the month's days (the workspace's month):
  * a bill due outside them is not this month's. Left out, every bill given is taken as the month's.
+ *
+ * `today`: a month already over by then counts no bills still to pay (owner ruling, 2 Dec 2026) — a past month's gauge
+ * is Budgeted − Spent. This month and months to come keep theirs.
  */
-export function leftToSpend(lines: readonly BudgetLine[], bills: readonly MonthBill[], period?: { from: string; to: string }): LeftToSpend {
+export function leftToSpend(lines: readonly BudgetLine[], bills: readonly MonthBill[], period?: { from: string; to: string }, today?: string): LeftToSpend {
   const progress = budgetProgress(lines);
   const covered = coveredCategories(lines);
-  const billsToPayMinor = bills
+  const past = period !== undefined && today !== undefined && period.to < today;
+  const billsToPayMinor = (past ? [] : bills)
     .filter((bill) => !bill.paid && !bill.settled && !!bill.categoryId && covered.has(bill.categoryId))
     .filter((bill) => !period || (bill.dueOn >= period.from && bill.dueOn <= period.to))
     .reduce((sum, bill) => sum + Math.max(0, bill.minor), 0);

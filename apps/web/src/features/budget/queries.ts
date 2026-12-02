@@ -1,4 +1,4 @@
-import { addMonths, monthPeriod } from '@expanses/core';
+import { addMonths, isoDate, monthPeriod } from '@expanses/core';
 import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, committedByCategory, listBudgets, planBillsFor, planDebtPayments } from '@expanses/db';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
@@ -102,12 +102,16 @@ export function useLeftToSpend(month: string, sheet: { data?: BudgetSheetResult;
   const monthStart = useMonthStart();
   const sheetKey = ['budget-sheet', ws.workspaceId, ws.bookId ?? null, month];
   const read = sheet.data;
+  // Which bills are paid, and whether the month is over, are read as of today.
+  const today = isoDate();
   const query = useQuery({
-    queryKey: ['left-to-spend', ws.workspaceId, ws.bookId ?? null, month, monthStart, sheet.dataUpdatedAt],
+    queryKey: ['left-to-spend', ws.workspaceId, ws.bookId ?? null, month, monthStart, sheet.dataUpdatedAt, today],
     queryFn: async () => {
-      const bills = (await planBillsFor(database, ws, { month, sheet: read! })).bills;
+      const period = monthPeriod(month, monthStart);
+      // A month already over counts no bills still to pay (owner, 2 Dec 2026): its bills are not even read.
+      const bills = period.to < today ? [] : (await planBillsFor(database, ws, { month, sheet: read!, today })).bills;
       const toPay = bills.filter((bill) => bill.billId !== null && !bill.id.startsWith('fund|'));
-      return leftToSpend(read!.lines, toPay, monthPeriod(month, monthStart));
+      return leftToSpend(read!.lines, toPay, period, today);
     },
     // Not while the sheet it would be read with is out of date: a write has invalidated it and its new read is coming.
     enabled: () => enabled && A_MONTH.test(month) && read !== undefined && !queryClient.getQueryState(sheetKey)?.isInvalidated,
