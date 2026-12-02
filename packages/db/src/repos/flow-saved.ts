@@ -13,6 +13,8 @@ import { monthStartFor } from './month-start';
 import { setAsideTablesExist } from './set-aside-tx';
 import { budgetFundColumnsExist } from './share-tables';
 import { sinkingArchiveExists, sinkingEntriesTableExists, sinkingTableExists } from './sinking-funds';
+import { EVERYDAY_SUBTYPES, putAwayTablesExist, SAVINGS_SUBTYPES, sharedPutAwayIn } from '../sync/put-away';
+import { personalBookIdTx } from './books';
 
 /*
  * Where money that was not spent went (Cashflow › Overview's money flow, owner 28 Nov 2026, mockup c): Savings — moved
@@ -21,10 +23,6 @@ import { sinkingArchiveExists, sinkingEntriesTableExists, sinkingTableExists } f
  * flow already shows in a category or leaves as cash.
  */
 
-/** A savings pot: still cash, but put away. A broker's cash and a holding are not: money there is counted when bought. */
-const SAVINGS_SUBTYPES = ['savings', 'time_deposit'];
-/** Everyday money: where a reserve (a goal's set-aside, a sinking fund's mark) is the only sign the money was put away. */
-const EVERYDAY_SUBTYPES = ['cash', 'bank', 'ewallet', 'emoney', 'other_cash'];
 /** How many of the period's months a sinking fund is read for, most recent first: a year is twelve. */
 const MAX_FUND_MONTHS = 12;
 
@@ -54,11 +52,35 @@ export interface SavedAndInvested {
 }
 
 /**
+ * Which workspace's put-away is read (0145, owner 2 Dec 2026: "each workspace's chart shows only what was recorded in
+ * that workspace"). Null: the whole of the owner's money, as before workspaces (no workspace open, or a database before
+ * 0145). `shared`: a workspace shared with a household, read from its put_away rows alone, so every phone in it adds
+ * up the same numbers (sync/put-away.ts).
+ */
+interface PutAwayScope {
+  bookId: string;
+  personalId: string | null;
+  shared: boolean;
+}
+
+async function putAwayScopeOf(database: Database, ws: WorkspaceContext): Promise<PutAwayScope | null> {
+  if (!ws.bookId || !(await putAwayTablesExist(database.db))) return null;
+  const shared = (await database.db.values(sql`SELECT 1 FROM shared_books WHERE book_id = ${ws.bookId} LIMIT 1`).catch(() => [])).length > 0;
+  return { bookId: ws.bookId, personalId: await personalBookIdTx(database.db, ws.workspaceId), shared };
+}
+
+/**
  * Savings and Investments over a period, in the open workspace's currency, as the Overview's flow reads them. The same
  * workspace and period as every other figure of the flow; amounts converted on their own day, as the rest of it is.
+ *
+ * Each workspace counts only what was recorded in it (0145): a transaction in the workspace it is filed in (a bare move
+ * of the owner's own money, filed nowhere, in Personal), a trade in the workspace it was recorded in, a goal's reserve in
+ * the shared workspace the goal is shared with (else Personal), a sinking fund with its budget or bill. A shared
+ * workspace's moves into savings and its trades are read from its put_away rows, every member's, the same on every phone.
  */
 export async function savedAndInvestedIn(database: Database, ws: WorkspaceContext, range: { from: string; to: string }, opts: { today?: string } = {}): Promise<SavedAndInvested> {
   const money = await bookMoneyFor(database, ws, { foreign: true });
+  const scope = await putAwayScopeOf(database, ws);
   // An amount kept in an account's own money (a set-aside, a buy): converted on its day when that is not the read one.
   const readIn = (amountMinor: number, currency: string | null, onDate: string): number => {
     if (!currency || currency === money.currency) return amountMinor;
@@ -119,14 +141,38 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
       grossMinor: investmentTrades.grossMinor,
       feeMinor: investmentTrades.feeMinor,
       taxMinor: investmentTrades.taxMinor,
+      id: investmentTrades.id,
     })
     .from(investmentTrades)
     .where(and(eq(investmentTrades.workspaceId, ws.workspaceId), eq(investmentTrades.status, 'active'), gte(investmentTrades.occurredOn, range.from), lte(investmentTrades.occurredOn, range.to)));
+  /*
+   * The workspace each transaction and trade counts in, when one workspace is read (0145): a trade's own, else the one
+   * its transaction is filed in, else the shared one it was recorded in as a redacted transfer, else Personal.
+   */
+  const bookOfTrade = new Map<string, string | null>();
+  const bookOfTx = new Map<string, string>();
+  if (scope && !scope.shared) {
+    for (const [id, bookId] of await database.db.values<[string, string | null]>(sql`
+      SELECT id, book_id FROM investment_trades WHERE workspace_id = ${ws.workspaceId} AND status = 'active' AND occurred_on >= ${range.from} AND occurred_on <= ${range.to}`)) {
+      bookOfTrade.set(id, bookId ?? scope.personalId);
+    }
+    const inRange = sql`SELECT id FROM transactions WHERE workspace_id = ${ws.workspaceId} AND occurred_on >= ${range.from} AND occurred_on <= ${range.to}`;
+    for (const [id, bookId] of await database.db.values<[string, string]>(sql`
+      SELECT transaction_id, book_id FROM shared_transfers WHERE void = 0 AND transaction_id IN (${inRange}) ORDER BY book_id DESC`)) {
+      bookOfTx.set(id, bookId);
+    }
+    for (const [id, bookId] of await database.db.values<[string, string]>(sql`SELECT transaction_id, book_id FROM book_transactions WHERE transaction_id IN (${inRange})`)) bookOfTx.set(id, bookId);
+    for (const trade of trades) if (trade.transactionId) bookOfTx.set(trade.transactionId, bookOfTrade.get(trade.id) ?? scope.personalId ?? '');
+  }
+  /** Whether a transaction counts in the workspace read: always, with none open. A shared one reads its rows instead. */
+  const txHere = (transactionId: string) => !scope || (!scope.shared && (bookOfTx.get(transactionId) ?? scope.personalId) === scope.bookId);
+  const tradeHere = (tradeId: string) => !scope || (!scope.shared && (bookOfTrade.get(tradeId) ?? scope.personalId) === scope.bookId);
   // A sale whose cash landed in a savings account or a time deposit is money moving from investments into savings, not
   // new money put away (owner review, 1 Dec 2026): it is left out of both Savings here and what was sold below.
   const saleIntoSavings = new Set(trades.filter((trade) => trade.kind === 'sell' && trade.transactionId && trade.cashAccountId && isSavings(trade.cashAccountId)).map((trade) => trade.transactionId!));
   const perTransaction = new Map<string, { savingsMinor: number; byAccount: Map<string, number>; leftOut: boolean }>();
   for (const row of rows) {
+    if (!txHere(row.transactionId)) continue;
     const roll = perTransaction.get(row.transactionId) ?? { savingsMinor: 0, byAccount: new Map<string, number>(), leftOut: saleIntoSavings.has(row.transactionId) };
     // An opening balance or a correction (equity) is no money moving, and a loan or a payable taken out is borrowed money.
     if (row.kind === 'equity') roll.leftOut = true;
@@ -145,6 +191,17 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
     intoSavingsMinor += roll.savingsMinor;
     for (const [accountId, amount] of roll.byAccount) intoByAccount.set(accountId, (intoByAccount.get(accountId) ?? 0) + amount);
   }
+  // A shared workspace: every member's moves into and out of savings, as they recorded them (put_away rows).
+  const sharedItems = scope?.shared ? await sharedPutAwayIn(database.db, scope.bookId, range) : [];
+  for (const item of sharedItems) if (item.kind === 'savings') intoSavingsMinor += readIn(item.amountMinor, item.currency, item.occurredOn);
+
+  // The workspace each goal's reserves count in: the shared one it is shared with, else Personal.
+  const goalBook = new Map<string, string>();
+  if (scope) {
+    const shares = await database.db.values<[string, string]>(sql`SELECT goal_id, book_id FROM goal_shares WHERE state = 'on' ORDER BY book_id DESC`).catch(() => [] as [string, string][]);
+    for (const [goalId, bookId] of shares) goalBook.set(goalId, bookId);
+  }
+  const goalHere = (goalId: string | null) => !scope || (goalId !== null && (goalBook.get(goalId) ?? scope.personalId) === scope.bookId);
 
   // ── Reserved on everyday accounts for goals, net ───────────────────────────────────────────────────────────────
   // A reserve on a savings account is already in the move that brought the money there; one on broker cash or a holding
@@ -156,26 +213,27 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   };
   // Set aside by hand, taken back, moved between goals, a goal's month done.
   const changes = await database.db
-    .select({ accountId: goalContributions.accountId, deltaMinor: goalContributions.deltaMinor, occurredOn: goalContributions.occurredOn })
+    .select({ goalId: goalContributions.goalId, accountId: goalContributions.accountId, deltaMinor: goalContributions.deltaMinor, occurredOn: goalContributions.occurredOn })
     .from(goalContributions)
     .where(and(eq(goalContributions.workspaceId, ws.workspaceId), gte(goalContributions.occurredOn, range.from), lte(goalContributions.occurredOn, range.to)));
-  for (const change of changes) reserve(change.accountId, change.deltaMinor, change.occurredOn);
+  for (const change of changes) if (goalHere(change.goalId)) reserve(change.accountId, change.deltaMinor, change.occurredOn);
   if (await setAsideTablesExist(database.db)) {
     // Spent from (what it was for), moved off with the money (a tagged transfer, a buy), or moved on to another account.
     // A borrow leaves the promise standing until it is paid back, so it changes nothing here.
     const draws = await database.db
-      .select({ accountId: goalDraws.accountId, intent: goalDraws.intent, amountMinor: goalDraws.amountMinor, toAccountId: goalDraws.toAccountId, toAmountMinor: goalDraws.toAmountMinor, occurredOn: goalDraws.occurredOn })
+      .select({ goalId: goalDraws.goalId, accountId: goalDraws.accountId, intent: goalDraws.intent, amountMinor: goalDraws.amountMinor, toAccountId: goalDraws.toAccountId, toAmountMinor: goalDraws.toAmountMinor, occurredOn: goalDraws.occurredOn })
       .from(goalDraws)
       .innerJoin(transactions, eq(goalDraws.transactionId, transactions.id))
       .where(and(eq(goalDraws.workspaceId, ws.workspaceId), eq(transactions.status, 'posted'), inArray(goalDraws.intent, ['spend', 'move']), gte(goalDraws.occurredOn, range.from), lte(goalDraws.occurredOn, range.to)));
     for (const draw of draws) {
+      if (!goalHere(draw.goalId)) continue;
       reserve(draw.accountId, -draw.amountMinor, draw.occurredOn);
       if (draw.intent === 'move' && draw.toAccountId) reserve(draw.toAccountId, draw.toAmountMinor ?? 0, draw.occurredOn);
     }
   }
   // A transfer tagged to a goal sets what landed aside on its destination.
   const arrivals = await database.db
-    .select({ accountId: entries.accountId, amountMinor: entries.amountMinor, occurredOn: transactions.occurredOn })
+    .select({ goalId: transactions.goalId, accountId: entries.accountId, amountMinor: entries.amountMinor, occurredOn: transactions.occurredOn })
     .from(entries)
     .innerJoin(transactions, eq(entries.transactionId, transactions.id))
     .where(
@@ -188,7 +246,7 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
         lte(transactions.occurredOn, range.to),
       ),
     );
-  for (const arrival of arrivals) reserve(arrival.accountId, arrival.amountMinor, arrival.occurredOn);
+  for (const arrival of arrivals) if (goalHere(arrival.goalId)) reserve(arrival.accountId, arrival.amountMinor, arrival.occurredOn);
 
   // ── Budgets' sinking funds (0140), net ─────────────────────────────────────────────────────────────────────────
   // Each whole month of the period up to today: the month's mark less what the fund paid in it, for a fund marked on an
@@ -220,7 +278,15 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   }
 
   // ── Bills' own sinking funds (0101), net ───────────────────────────────────────────────────────────────────────
-  const billFundReservesMinor = await billFundReserves(database, ws, range, opts.today ?? isoDate(), (accountId) => isEveryday(accountId) && (byId.get(accountId)?.currency ?? money.currency) === money.currency);
+  const billFundReservesMinor = await billFundReserves(
+    database,
+    ws,
+    range,
+    opts.today ?? isoDate(),
+    (accountId) => isEveryday(accountId) && (byId.get(accountId)?.currency ?? money.currency) === money.currency,
+    // A bill's fund counts with its bill, in the workspace of the bill's category.
+    scope?.bookId ?? null,
+  );
 
   // ── Bought, less sold ──────────────────────────────────────────────────────────────────────────────────────────
   // Every buy and sale counts in its own period, by its own date, whatever paid it — an account, a card, Not recorded,
@@ -234,10 +300,18 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   let boughtMinor = 0;
   let soldMinor = 0;
   for (const trade of trades) {
+    if (!tradeHere(trade.id)) continue;
     if (trade.transactionId && (perTrade.get(trade.transactionId) ?? 0) > 1) continue;
     const currency = byId.get(trade.accountId)?.currency ?? null;
     if (trade.kind === 'buy') boughtMinor += readIn(trade.grossMinor + trade.feeMinor + trade.taxMinor, currency, trade.occurredOn);
     if (trade.kind === 'sell' && !(trade.transactionId && saleIntoSavings.has(trade.transactionId))) soldMinor += readIn(trade.grossMinor - trade.feeMinor - trade.taxMinor, currency, trade.occurredOn);
+  }
+  // A shared workspace: every member's buys and sales, as they recorded them (put_away rows).
+  for (const item of sharedItems) {
+    if (item.kind !== 'investment') continue;
+    const amount = readIn(item.amountMinor, item.currency, item.occurredOn);
+    if (amount > 0) boughtMinor += amount;
+    else soldMinor -= amount;
   }
 
   /*
@@ -278,6 +352,8 @@ async function billFundReserves(
   range: { from: string; to: string },
   today: string,
   counts: (accountId: string) => boolean,
+  /** The workspace read (0145): only the funds of bills whose category is in it. Null: every bill's. */
+  bookId: string | null = null,
 ): Promise<number> {
   if (!(await sinkingTableExists(database.db))) return 0;
   const archive = await sinkingArchiveExists(database.db);
@@ -286,7 +362,16 @@ async function billFundReserves(
       ? sql`SELECT bill_id, account_id, monthly_minor, started_month, extra_minor, created_at, archived_at, archived_reason, archived_bill_id FROM sinking_funds WHERE workspace_id = ${ws.workspaceId}`
       : sql`SELECT bill_id, account_id, monthly_minor, started_month, extra_minor, created_at, NULL, NULL, NULL FROM sinking_funds WHERE workspace_id = ${ws.workspaceId}`,
   );
-  const funds = rows.filter(([, accountId]) => counts(accountId));
+  const inBook = bookId
+    ? new Set(
+        (
+          await database.db.values<[string]>(sql`
+            SELECT x.id FROM expense_templates x JOIN book_categories bc ON bc.category_account_id = x.category_account_id
+            WHERE x.workspace_id = ${ws.workspaceId} AND bc.book_id = ${bookId}`)
+        ).map(([id]) => id),
+      )
+    : null;
+  const funds = rows.filter(([key, accountId, , , , , , , billId]) => counts(accountId) && (!inBook || inBook.has(billId ?? key)));
   if (funds.length === 0) return 0;
   const entriesOf = new Map<string, SinkingEntry[]>();
   if (await sinkingEntriesTableExists(database.db)) {

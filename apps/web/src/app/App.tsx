@@ -1,4 +1,4 @@
-import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
+import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, refreshAllPutAway, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -123,6 +123,8 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
       })
       // A plan with no purchase keeps its shared row in step with the card's records (0123): a moved opening balance.
       .then(() => refreshPlanSpreads(app.database, app.ws))
+      // A shared workspace's put-away rows (0145) in step with this phone's own buys and moves into savings there.
+      .then(() => refreshAllPutAway(app.database))
       .catch((error: unknown) => console.warn('Instalment plans were not linked', error));
   }, [app.database, app.ws, queryClient]);
   // The day's safety copy, queued for the first idle moment after this screen has painted. It never
