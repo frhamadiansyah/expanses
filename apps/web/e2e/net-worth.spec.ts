@@ -304,6 +304,17 @@ test('draws the same months as stacks when the view is switched, and keeps the c
   await expect(bubble).toContainText(/Rp/);
   await expect(bubble.locator('[data-testid="net-worth-bubble-row"][data-key="liquid"]')).toContainText('50.000.000');
   await expect(bubble.locator('[data-testid="net-worth-bubble-row"][data-key="credit_card"]')).toContainText('−10.000.000');
+  // The bubble is for the eye; the live line says the same, parts and all.
+  await expect(page.getByTestId('net-worth-bars-box').locator('[aria-live]')).toContainText(/Cash & equivalents 50\.000\.000, .*Credit card −10\.000\.000/);
+  // The mouse leaving the chart lets go of it, as on the line.
+  await page.mouse.move(scale.x + scale.width / 2, scale.y + scale.height + 150);
+  await expect(bubble).toHaveCount(0);
+  // The keyboard reads it too: an arrow opens the month, Escape closes it.
+  await page.getByTestId('net-worth-bars').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(bubble).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bubble).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByRole('group', { name: 'Chart view' }).getByRole('button', { name: 'Bars' })).toHaveAttribute('aria-pressed', 'true');

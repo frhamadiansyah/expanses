@@ -135,10 +135,24 @@ export function NetWorthBars({ months, keys, currency, height }: { months: reado
       {reading && picked >= 0 && months[picked] && (
         <MonthBubble month={months[picked]!} keys={keys} currency={currency} at={reading.x / chart.width} figure={formatMinor(reading.value, currency)} />
       )}
-      <ChartAnnouncement point={reading} currency={currency} />
+      {/* The bubble is for the eye; what it says is announced here, in the one live line that is always on the page. */}
+      <ChartAnnouncement point={reading} currency={currency} detail={picked >= 0 && months[picked] ? partsSaid(months[picked]!, labelOf, currency) : undefined} />
     </div>
   );
 }
+
+/** A month's parts as one line, for a screen reader: "Cash 50.000.000, Credit card −1.200.000". */
+function partsSaid(month: BarMonth, labelOf: (key: string) => string, currency: string): string {
+  return monthParts(month)
+    .map((part) => `${labelOf(part.key)} ${part.minor < 0 ? `${MINUS}${bareFigure(-part.minor, currency)}` : bareFigure(part.minor, currency)}`)
+    .join(', ');
+}
+
+/** What a month's bubble lists: every part it holds, assets as they are and debts with a minus. */
+const monthParts = (month: BarMonth) => [
+  ...month.assets.filter((slice) => slice.minor !== 0).map((slice) => ({ key: slice.key, minor: slice.minor })),
+  ...month.liabilities.filter((slice) => slice.minor !== 0).map((slice) => ({ key: slice.key, minor: -slice.minor })),
+];
 
 /**
  * The month's bubble (K4): "Oct 2026 · Rp 69.200.000", then a row a part the month holds — its colour, its name, its
@@ -146,10 +160,7 @@ export function NetWorthBars({ months, keys, currency, height }: { months: reado
  */
 function MonthBubble({ month, keys, currency, at, figure }: { month: BarMonth; keys: readonly StackKey[]; currency: string; at: number; figure: string }) {
   const shape = useChartShape();
-  const parts = [
-    ...month.assets.filter((slice) => slice.minor !== 0).map((slice) => ({ key: slice.key, minor: slice.minor })),
-    ...month.liabilities.filter((slice) => slice.minor !== 0).map((slice) => ({ key: slice.key, minor: -slice.minor })),
-  ];
+  const parts = monthParts(month);
   /*
    * Placed once it is measured: beside the month on its right when it fits there, else on its left, and in any case held
    * 8 px inside the card's edges, so a long name near either edge never pushes it out of the card.
@@ -169,7 +180,7 @@ function MonthBubble({ month, keys, currency, at, figure }: { month: BarMonth; k
   return (
     <div
       ref={bubble}
-      role="status"
+      aria-hidden
       data-testid="net-worth-bubble"
       className="pointer-events-none absolute top-[4px] z-10 w-max max-w-[calc(100%-16px)] rounded-[12px] bg-[var(--ph-surface)] px-[10px] py-[8px] shadow-[0_4px_16px_rgb(0_0_0/0.16)] ring-[0.5px] ring-[var(--ph-hair)]"
       style={{ left: left ?? 8, visibility: left === null ? 'hidden' : undefined }}

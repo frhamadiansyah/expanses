@@ -170,6 +170,20 @@ describe('the newest stack names its own parts (K1)', () => {
     expect(chart.width).toBe(plain.width);
   });
 
+  it.each([1, 6, 60])('a name too long for the drawing never turns %i month(s) of bars inside out: the bars keep half the room', (count) => {
+    const months = Array.from({ length: count }, (_, index) => month(`M${index}`, [300, 1], [1]));
+    for (const shape of ['pills', 'thin'] as const) {
+      const { chart } = barsWithNames(months, { ...wide, shape }, () => 'A family name far longer than any drawing is wide', widthOf);
+      for (const rect of chart.rects) {
+        expect(rect.width).toBeGreaterThan(0);
+        expect(Number.isFinite(rect.x)).toBe(true);
+        expect(rect.x).toBeGreaterThanOrEqual(wide.left);
+      }
+      const newest = chart.columns.at(-1)!;
+      expect(newest.x + newest.width).toBeLessThanOrEqual(chart.width / 2 + wide.left);
+    }
+  });
+
   it('names nothing when no month has a stack', () => {
     expect(stackNames(barGeometry([month('Dec', [], [])], wide), labelOf, widthOf)).toEqual({ names: [], overflow: 0 });
   });

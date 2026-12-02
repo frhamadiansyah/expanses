@@ -139,7 +139,8 @@ export function barGeometry(months: readonly BarMonth[], options: BarOptions = {
   const up = (minor: number) => (minor / upScale) * (zeroY - top);
   const down = (minor: number) => (minor / downScale) * (plotBottom - zeroY);
 
-  const pitch = months.length === 0 ? 0 : (width - left - right) / months.length;
+  // Never less than nothing: a gutter wider than the drawing leaves the bars no room, not a width inside out.
+  const pitch = months.length === 0 ? 0 : Math.max(0, width - left - right) / months.length;
   const barWidth = barThickness(options.shape ?? 'pills', Math.min(widest, pitch * 0.62));
 
   const rects: BarRect[] = [];
@@ -278,9 +279,14 @@ export function barsWithNames(
   let right = options.right ?? 6;
   let chart = barGeometry(months, { ...options, right });
   let named = stackNames(chart, labelOf, widthOf);
+  /*
+   * The bars keep at least half the drawing whatever the names ask: a name longer than that is cut at the edge rather
+   * than squeezing the stacks to nothing.
+   */
+  const most = Math.max(right, (chart.width - (options.left ?? 6)) / 2);
   // Narrower bars move the newest stack left as well, so a second look settles what the first leaves over.
-  for (let pass = 0; pass < 4 && named.overflow > 0.5; pass += 1) {
-    right += named.overflow;
+  for (let pass = 0; pass < 4 && named.overflow > 0.5 && right < most; pass += 1) {
+    right = Math.min(most, right + named.overflow);
     chart = barGeometry(months, { ...options, right });
     named = stackNames(chart, labelOf, widthOf);
   }
