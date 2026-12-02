@@ -36,6 +36,21 @@ export async function saveBytes(bytes: Uint8Array, filename: string, type = 'app
 }
 
 /**
+ * Several files handed over together: one share sheet in the native app, one download each in a browser. One file
+ * goes exactly the way `saveBytes` sends it.
+ */
+export async function saveFiles(files: { bytes: Uint8Array; filename: string; type?: string }[]): Promise<SavedTo> {
+  if (files.length === 1) return saveBytes(files[0]!.bytes, files[0]!.filename, files[0]!.type);
+  if (isNative()) {
+    const { shareFiles } = await import('../native/backup');
+    await shareFiles(files);
+    return 'share-sheet';
+  }
+  for (const file of files) await saveBytes(file.bytes, file.filename, file.type);
+  return 'downloads';
+}
+
+/**
  * What to tell someone about a file that has just left the app, in the words of the route it took.
  *
  * Kept beside `saveBytes` rather than written out at each of its callers: the wording turns on the same fact

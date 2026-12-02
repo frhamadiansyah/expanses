@@ -62,6 +62,32 @@ export async function salvageBytes(directory = '.expanses'): Promise<Uint8Array 
   return best;
 }
 
+/** The pool's name for the database's rollback journal, kept in the first bytes of the slot's own header. */
+const JOURNAL_NAME = '/expanses.sqlite3-journal';
+
+/**
+ * The rollback journal's bytes, straight out of its slot, or null when the pool holds none.
+ *
+ * A journal in the pool is a commit that was cut off and not yet rolled back. Handed over beside the database under
+ * the matching name (`x.sqlite3` and `x.sqlite3-journal`), any ordinary SQLite rolls it back on the first read, so a
+ * file the app could not open can still be put right on a computer.
+ */
+export async function salvageJournal(directory = '.expanses'): Promise<Uint8Array | null> {
+  if (!navigator.storage?.getDirectory) return null;
+  const root = await navigator.storage.getDirectory().catch(() => null);
+  const dir = await root?.getDirectoryHandle(directory).catch(() => null);
+  if (!dir) return null;
+  const wanted = new TextEncoder().encode(`${JOURNAL_NAME}\0`);
+  for await (const handle of filesUnder(dir)) {
+    const file = await handle.getFile().catch(() => null);
+    if (!file || file.size <= DATA_OFFSET) continue;
+    const name = new Uint8Array(await file.slice(0, wanted.length).arrayBuffer());
+    if (!wanted.every((b, i) => name[i] === b)) continue;
+    return new Uint8Array(await file.slice(DATA_OFFSET).arrayBuffer());
+  }
+  return null;
+}
+
 /**
  * Whether the VFS's files hold anything at all: a slot longer than the pool's own header. True on a device whose
  * database is there but unreadable (so `salvageBytes` found nothing), false on one that never had one.

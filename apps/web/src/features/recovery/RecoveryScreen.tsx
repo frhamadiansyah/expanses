@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import { type FailureEntry, formatFailureLog } from '../../db/failure-log';
 import { refusedCopy } from '../../db/newer-database';
 import { type ImportMarker, NO_SNAPSHOTS, type RecoveryReason, type SnapshotInfo, type SnapshotStore } from '../../db/open';
-import { poolHoldsData, restoreBytes, salvageBytes } from '../../db/salvage';
+import { poolHoldsData, restoreBytes, salvageBytes, salvageJournal } from '../../db/salvage';
 import { restoreSnapshot } from '../../db/snapshots';
 import { RestoreCancelledError, sharingGate } from '../../db/restore-sharing';
-import { saveBytes, savedWhere } from '../../lib/download';
+import { saveFiles, savedWhere } from '../../lib/download';
 import { holdPhotosOrRefuse } from '../../photos/hold-before-restore';
 import { Button, ErrorBox } from '../../ui';
 import { copyReasonWords } from '../backup/backupState';
@@ -131,8 +131,15 @@ export function RecoveryScreen({
     const found = bytes ?? (await salvageBytes());
     if (!found) throw new Error('We could not find the data file on this device. Try again, or reopen Expanses in the browser last used.');
     setBytes(found);
-    const to = await saveBytes(found, `expanses-recovery-${isoDate()}.sqlite3`, 'application/vnd.sqlite3');
-    setNote(`Saved. ${savedWhere(to)} It is all of the data.`);
+    // A commit cut off part way leaves its journal in the pool: handed over beside the data, under the matching name,
+    // so SQLite on a computer can roll it back. Without one, the one file as before.
+    const journal = await salvageJournal().catch(() => null);
+    const name = `expanses-recovery-${isoDate()}.sqlite3`;
+    const to = await saveFiles([
+      { bytes: found, filename: name, type: 'application/vnd.sqlite3' },
+      ...(journal ? [{ bytes: journal, filename: `${name}-journal` }] : []),
+    ]);
+    setNote(journal ? `Saved as two files: the data, and a change that did not finish. ${savedWhere(to)} Keep the two together, with their names as they are.` : `Saved. ${savedWhere(to)} It is all of the data.`);
   };
 
   return (

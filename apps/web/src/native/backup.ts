@@ -12,3 +12,14 @@ export async function shareBackup(bytes: Uint8Array, filename: string): Promise<
   const { uri } = await Filesystem.writeFile({ path: filename, data: btoa(binary), directory: Directory.Cache });
   await Share.share({ title: filename, files: [uri] });
 }
+
+/** Several files to the share sheet at once: "Save to Files" puts them in one folder, side by side. */
+export async function shareFiles(files: { bytes: Uint8Array; filename: string }[]): Promise<void> {
+  const uris: string[] = [];
+  for (const { bytes, filename } of files) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    uris.push((await Filesystem.writeFile({ path: filename, data: btoa(binary), directory: Directory.Cache })).uri);
+  }
+  await Share.share({ title: files[0]?.filename, files: uris });
+}
