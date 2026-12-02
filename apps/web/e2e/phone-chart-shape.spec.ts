@@ -129,3 +129,33 @@ test('a device that picked Thin for the Expense ring before still draws Thin', a
   await page.goto('/categories/colours');
   await expect(page.getByTestId('chart-shape-thin')).toHaveAttribute('aria-checked', 'true');
 });
+
+test('the Net worth line keeps the last month whole at the right edge: the Thin dot, and a tap’s dot in either shape', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('expanses.ring-shape', 'thin'));
+  await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '9000000' });
+  await page.goto('/net-worth');
+  const line = page.getByTestId('net-worth-line-view');
+  await expect(line).toBeVisible();
+  const inside = async (dot: Locator) => {
+    const box = (await line.boundingBox())!;
+    const own = (await dot.boundingBox())!;
+    expect(own.x).toBeGreaterThanOrEqual(box.x - 0.5);
+    expect(own.x + own.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  };
+  await inside(page.getByTestId('net-worth-last-dot'));
+
+  // A tap on the right edge reads the last month; its dot is whole too, in Thin and in Pills.
+  const tapRight = async () => {
+    const box = (await line.boundingBox())!;
+    await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+    await expect(page.getByTestId('net-worth-reading')).toBeVisible();
+    await inside(page.getByTestId('net-worth-reading').locator('circle'));
+  };
+  await tapRight();
+  await page.evaluate(() => localStorage.removeItem('expanses.ring-shape'));
+  await page.reload();
+  await expect(line).toBeVisible();
+  await expect(page.getByTestId('net-worth-last-dot')).toHaveCount(0);
+  await tapRight();
+});
