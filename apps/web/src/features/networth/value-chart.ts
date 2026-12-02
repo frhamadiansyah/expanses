@@ -68,11 +68,17 @@ export interface ChartOptions {
 export const READING_DOT = { radius: 4, stroke: 2 } as const;
 
 /**
- * How far in from the drawing's side edges a line's first and last months sit when nothing is written beside it: room
- * for the biggest dot drawn on a month (a tap's), so a dot on the first or the last month is whole rather than cut in half
- * by the edge of the screen.
+ * Room for the biggest dot drawn on a month (a tap's, ring included).
+ *
+ * The line itself runs the whole width, first month at the left edge and last at the right; only a dot's centre is
+ * pulled in by this much (see `dotCentre`), so a dot on either end is whole rather than cut in half by the screen.
  */
 export const DOT_ROOM = READING_DOT.radius + READING_DOT.stroke / 2;
+
+/** Where to centre a dot on a month at `x`: the month's own place, but never so near an edge that the dot is cut. */
+export function dotCentre(x: number, width: number, room: number = DOT_ROOM): number {
+  return Math.min(Math.max(x, room), Math.max(room, width - room));
+}
 
 /**
  * A figure short enough for an axis: millions as `jt`, billions as `M`.

@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { dotRadius, joinFor, lineWidth, useChartShape } from '../../ui/chart-shape';
 import { ChartRuling } from './chart-ruling';
 import { ChartAnnouncement, ChartReading, READING_ROOM, useChartReading } from './chart-reading';
-import { chartGeometry, DOT_ROOM } from './value-chart';
+import { chartGeometry, dotCentre } from './value-chart';
 
 /**
  * Net worth as the line it is, drawn across the whole screen.
@@ -26,10 +26,10 @@ export function NetWorthChart({ values, labels, currency, height }: { values: re
     /* The box decides how tall this is, not the drawing: the two views are the same height so the page below them
      * never moves when the answer changes shape. */
     height,
-    /* No gutter: nothing is written beside the line, so the drawing runs to the screen's own edges — all but a dot's
-     * room at each end, so the dot on the last month (Thin), and a tap's dot on the first or the last, is whole. */
-    left: DOT_ROOM,
-    right: DOT_ROOM,
+    /* No gutter and no inset: nothing is written beside the line, so the line and its wash run from the screen's left
+     * edge to its right. A dot on the first or the last month is kept whole by moving only the dot's centre inward. */
+    left: 0,
+    right: 0,
     top: READING_ROOM,
     bottom: 12,
     throughZero: true,
@@ -102,7 +102,7 @@ export function NetWorthChart({ values, labels, currency, height }: { values: re
         ))}
         {shape === 'thin' && chart.last && (
           <circle
-            cx={chart.last.x}
+            cx={dotCentre(chart.last.x, chart.width)}
             cy={chart.last.y}
             r={dotRadius(shape, 4)}
             fill={chart.last.value < 0 ? 'var(--mean-bad)' : 'var(--mean-good)'}

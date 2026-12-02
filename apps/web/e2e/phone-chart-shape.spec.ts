@@ -130,7 +130,7 @@ test('a device that picked Thin for the Expense ring before still draws Thin', a
   await expect(page.getByTestId('chart-shape-thin')).toHaveAttribute('aria-checked', 'true');
 });
 
-test('the Net worth line keeps the last month whole at the right edge: the Thin dot, and a tap’s dot in either shape', async ({ page }) => {
+test('the Net worth line runs the full width, edge to edge, and keeps its dots whole: the Thin dot, and a tap’s dot in either shape', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('expanses.ring-shape', 'thin'));
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '9000000' });
@@ -144,6 +144,13 @@ test('the Net worth line keeps the last month whole at the right edge: the Thin 
     expect(own.x + own.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
   };
   await inside(page.getByTestId('net-worth-last-dot'));
+
+  // The line itself is not inset: it starts at the left edge of the drawing and ends at the right.
+  const viewBox = (await line.getAttribute('viewBox'))!.split(' ').map(Number);
+  const drawingWidth = viewBox[2]!;
+  const xs = (await page.getByTestId('net-worth-line').first().getAttribute('points'))!.split(' ').map((pair) => Number(pair.split(',')[0]));
+  expect(xs[0]).toBe(0);
+  expect(xs[xs.length - 1]).toBe(drawingWidth);
 
   // A tap on the right edge reads the last month; its dot is whole too, in Thin and in Pills.
   const tapRight = async () => {
