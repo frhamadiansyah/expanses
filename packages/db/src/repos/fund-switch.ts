@@ -8,7 +8,7 @@ import { createAccountTx } from './accounts';
 import { AssetError, assertAccountInWorkspace, getAssetProfileTx, saveAssetProfileTx } from './assets';
 import { basisColumnExists, byMoneyHistoryTx, isByMoneyTx, setTradeBasisTx } from './by-money';
 import { postTransactionTx } from './ledger';
-import { activeTrades, assertFundWalksTx, type RecalculatedSell, recalculateSells, retireSwitchTx, SWITCH_SOLD_SINCE, switchPairTx, type TradeRow } from './trades';
+import { activeTrades, assertFundWalksTx, type RecalculatedSell, recalculateSells, retireSwitchTx, setTradeBookTx, SWITCH_SOLD_SINCE, switchPairTx, tradeBookForTx, type TradeRow } from './trades';
 
 /*
  * Switch (owner's mockup, 23 Oct 2026): money moved from one fund tracked by money straight into another, with no cash
@@ -130,6 +130,9 @@ async function writeSwitchTx(tx: Db, ws: WorkspaceContext, input: SwitchInput, r
     { ...common, id: outTradeId, accountId: from.id, kind: 'sell', grossMinor: input.amountMinor, feeMinor: 0, replacesTradeId: replaces?.out.id ?? null, createdAt: replaces?.out.createdAt ?? createdAt },
     { ...common, id: inTradeId, accountId: to.id, kind: 'buy', grossMinor: plan.intoMinor, feeMinor: input.feeMinor, replacesTradeId: replaces?.into.id ?? null, createdAt: replaces?.into.createdAt ?? createdAt },
   ]);
+  // Both sides in one workspace (0145): the one the switch replaces was in, else the open one. A switch counts nothing
+  // put away, but it is still a trade recorded somewhere.
+  await setTradeBookTx(tx, [outTradeId, inTradeId], await tradeBookForTx(tx, ws, null, replaces?.into.id ?? null));
   await setTradeBasisTx(tx, outTradeId, plan.basisMinor);
   await setTradeBasisTx(tx, inTradeId, plan.basisMinor);
   // Both funds still add up with it in place: a sell after it from the fund it left still finds the money it took out,

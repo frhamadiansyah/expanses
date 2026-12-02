@@ -1489,6 +1489,21 @@ export async function replaceTransactionTx(tx: Tx, ws: WorkspaceContext, id: str
   else if (nextMove) await parkForGoalTx(tx, ws, replacement, original!.goalId!, nextMove, { promiseFollowsAtMost: cap });
   // A goal's due month follows its transfer to the edit, with what the edit moves now.
   await relinkDueMonthTx(tx, ws, id, replacement, taggedGoal ? nextMove : null);
+  /*
+   * A buy or a sale moved to another workspace (review M3): its trade follows its money — the trade names the moved
+   * transaction, and says the workspace it is in now (0145), so its put-away counts there.
+   */
+  if (moveToBook && toBookId) {
+    const [trades] = await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'investment_trades'`);
+    if (trades) {
+      const withBook = (await tx.values(sql`SELECT 1 FROM pragma_table_info('investment_trades') WHERE name = 'book_id'`)).length > 0;
+      await tx.run(
+        withBook
+          ? sql`UPDATE investment_trades SET transaction_id = ${replacement}, book_id = ${toBookId} WHERE transaction_id = ${id} AND workspace_id = ${ws.workspaceId} AND status = 'active'`
+          : sql`UPDATE investment_trades SET transaction_id = ${replacement} WHERE transaction_id = ${id} AND workspace_id = ${ws.workspaceId} AND status = 'active'`,
+      );
+    }
+  }
   // The date the bank posted it, and the payment made for it (or the purchases a payment was for), are
   // facts about the same money: they follow the correction.
   await tx.update(cardPostings).set({ transactionId: replacement }).where(and(eq(cardPostings.transactionId, id), eq(cardPostings.workspaceId, ws.workspaceId)));

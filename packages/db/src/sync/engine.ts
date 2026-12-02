@@ -1,4 +1,5 @@
 import { uuidv7 } from '@expanses/core';
+import { refreshPutAwayReserves } from './put-away-reserves';
 import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import { replacementsOf, type Database, type Tx } from '../database';
@@ -456,6 +457,13 @@ export class SyncEngine {
     // replay point first. It never throws, and findings stay for the app's own call.
     this.followDatabase();
     if (this.records && !this.recordsChecked) await this.checkShareRecords();
+    // A shared workspace's reserves (review I2): this member's month rows, worked out before the push so they go with it.
+    // Never fails the sync: what cannot be worked out now is tried again on the next one.
+    try {
+      await refreshPutAwayReserves(this.database, bookId);
+    } catch (error) {
+      console.warn('Synced; the workspace reserves could not be worked out yet', error);
+    }
     const result = await this.syncBook(bookId, seen);
     // Withdrawal rate (R9): what apply just put on this phone's own foreign accounts was queued, since capture was
     // paused; recalculated now, with capture on, so the new figures go to the household as an ordinary edit (sent on

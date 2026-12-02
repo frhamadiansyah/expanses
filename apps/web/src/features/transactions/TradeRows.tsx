@@ -1,6 +1,6 @@
 import { groupTypedAmount } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
-import { CreditCard, Hash, History, Landmark, Layers, Percent, Receipt, Tag, Target } from 'lucide-react';
+import { CreditCard, Hash, History, Home, Landmark, Layers, Percent, Receipt, Tag, Target } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { SPLIT } from '../networth/goal-parts-form';
@@ -17,6 +17,30 @@ import { detailsToggleLabel } from './tx-form';
  * the fee and the tax. These are only the rows: each form keeps its own draft and its own save, so what is recorded
  * is exactly what it recorded before.
  */
+
+/**
+ * The workspace a buy or a sale is recorded in (owner, 2 Dec 2026): the first row, as on Expense and Income, starting on
+ * the workspace that is open. Its put-away counts in that workspace's charts alone (0145).
+ */
+export function TradeWorkspaceRow({ name, onClick, disabled = false }: { name: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <FormRow
+      lead="value"
+      icon={
+        <RowGlyph>
+          <Home size={15} />
+        </RowGlyph>
+      }
+      label="Workspace"
+      name="Workspace for this trade"
+      value={name}
+      caption="Workspace"
+      chevron={!disabled}
+      disabled={disabled}
+      onClick={onClick}
+    />
+  );
+}
 
 /** Paid with or Deposit method: the row Expense and Income lead with, opening the same account sheet. */
 export function TradeMoneyRow({ kind, value, onClick, disabled = false }: { kind: TradeSide; value: string; onClick: () => void; disabled?: boolean }) {

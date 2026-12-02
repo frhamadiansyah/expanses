@@ -13,7 +13,6 @@ import {
 } from '@expanses/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
-import { books } from '../schema-books';
 import type { Database } from '../database';
 import { calculatorInputs } from '../schema-health';
 import type { Unconverted } from './book-currency';
@@ -28,7 +27,7 @@ export interface EssentialSplitResult {
   split: EssentialSplit;
   /**
    * What the split counted as put away (`split.putAwayMinor`), told apart as the money flow draws it: Savings and
-   * Investments. Both 0 in a business book.
+   * Investments, each what was recorded in this workspace (0145).
    */
   putAway: { savingsMinor: number; investmentsMinor: number };
   /** The rows the split was read from: the income categories, and the spending ones with any sinking funds' months. */
@@ -105,10 +104,9 @@ export async function essentialSplitIn(
     opts.paidAccountId ? [] : fundRowsOver(database, ws, from, to),
     savedAndInvestedIn(database, ws, { from, to }),
   ]);
-  // A business book puts nothing away (owner review, 1 Dec 2026): accounts belong to the whole workspace, so its moves into
-  // savings are the household's, not the business's — as Cashflow's business Overview already reads it.
-  const business = ws.bookId ? (await database.db.select({ kind: books.kind }).from(books).where(eq(books.id, ws.bookId)))[0]?.kind === 'business' : false;
-  const putAway = business ? { savingsMinor: 0, investmentsMinor: 0 } : putAwayFor(saved, funds.length > 0);
+  // Each workspace puts away only what was recorded in it (0145, owner 2 Dec 2026), a Business one included: its own
+  // investments and savings, never the household's (`savedAndInvestedIn` reads the workspace alone).
+  const putAway = putAwayFor(saved, funds.length > 0);
   const extra = funds.length > 0 && opts.leaveOutNotMonthly ? await paymentsUnderFunds(database, ws, from, to, read, spending.rows, funds) : [];
   const missing = new Map<string, string>();
   for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? []), ...saved.missing]) {

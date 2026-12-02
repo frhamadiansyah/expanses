@@ -7,7 +7,8 @@ import { eventBookOfEventTx } from '../repos/shared-event-records';
 import { moveIntoSharedEvent, refundMatchedByName } from '../repos/shared-event-moves';
 import { TRIP_TRANSFERS_MIN_APP_VERSION } from '../repos/shared-event-transfers';
 import { partnerPurchaseRefusalTx, sharedRowTx, untagSharedRowsTx } from '../repos/shared-workspace-rows';
-import { budgetAmountsCrossedKey, budgetAmountsWaitTx, budgetFundField, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
+import { putAwayCrossedKey, putAwayTablesExist, resendPutAwayTx } from './put-away';
+import { budgetAmountsCrossedKey, budgetAmountsWaitTx, putAwayWaitsTx, budgetFundField, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
 import { purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { memberOfDeviceTx } from './apply';
 import { itemsWithStaleFaceTx, sendSummariesTx } from './net-worth/summaries';
@@ -96,6 +97,12 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  * book's log while any other phone in it says a build before `SEVERAL_BILLS_MIN_APP_VERSION` (`severalBillsWaitTx`), its
  * clock kept here as if sent. As R8, each time every other phone is first seen at that version or later — and again for
  * each phone that joins at it — this phone sends every such list it holds at the clock it holds it at.
+ *
+ * R15 put-away (0145): a shared workspace's buys, sales and moves into savings travel as put_away rows, an entity an
+ * older build does not know, held back from the book's log while any other phone in it says a build before
+ * `PUT_AWAY_MIN_APP_VERSION` (`putAwayWaitsTx`), their clocks kept as if sent. As R9, each time every other phone is
+ * first seen at that version or later — and for each phone that joins at it — this phone sends every row it recorded in
+ * the book at the clocks it holds them at (`resendPutAwayTx`).
  *
  * R14 private fund accounts (Q2 option a, 1 Dec 2026): a budget's sinking fund kept in one of this person's own accounts
  * went out, before this build, with that account's id, which the partner's phone stored and never could read. Once per
@@ -238,6 +245,8 @@ export interface RepairReport {
   budgetAmounts?: number | null;
   /** R14: funds kept in an own account sent again with the account withheld; null when it had run already. */
   privateFunds?: number | null;
+  /** R15: this phone's put_away rows sent; null while a phone in the book cannot read one, or none had newly crossed. */
+  putAway?: number | null;
 }
 
 /** The shared book here, active and with its members known; null for anything else. */
@@ -821,6 +830,24 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       const sent = await resendSeveralBillsTx(tx, database, book);
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${severalBillsCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+      return sent;
+    });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    report.putAway = await database.transaction(async (tx) => {
+      const book = await activeBookTx(tx, bookId);
+      if (!book || !(await putAwayTablesExist(tx))) return null;
+      // As R9: only once every other phone reads a put_away, then once per phone newly seen there.
+      const self = await localDeviceId(tx);
+      if (await putAwayWaitsTx(tx, bookId, self)) return null;
+      const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
+      const crossed = await crossedTx(tx, bookId, putAwayCrossedKey(bookId));
+      if (others.every((id) => crossed.has(id))) return null;
+      const sent = await resendPutAwayTx(tx, database, book);
+      const all = [...new Set([...crossed, ...others])].sort();
+      await tx.run(sql`INSERT INTO settings (key, value) VALUES (${putAwayCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
       return sent;
     });
   } catch (error) {

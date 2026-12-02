@@ -1,4 +1,5 @@
 import { uuidv7 } from '@expanses/core';
+import { forgetBookPutAwayTx } from '../sync/put-away';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
@@ -358,6 +359,8 @@ export async function deleteBook(
       else await tx.delete(settings).where(eq(settings.key, key));
     }
 
+    // Its trades, accounts and put_away rows (0145, review I3).
+    await forgetBookPutAwayTx(tx, ws.workspaceId, bookId);
     await tx.delete(books).where(and(eq(books.workspaceId, ws.workspaceId), eq(books.id, bookId)));
     await audit({ transactions: filed.length, categories: plan.categories, budgets: plan.budgets });
     return { transactions: filed.length, categories: plan.categories, budgets: plan.budgets, erased: false, keptInPersonal: 0 };

@@ -6,7 +6,7 @@ import type { ChangeLogEntry } from '../../src/sync/seal';
 import { bookSplitsExist, filedInBook } from '../../src/repos/book-splits';
 import { exactForTransactionTx } from '../../src/repos/exact-column';
 import { viewMember } from '../../src/sync/authority';
-import { budgetAmountsWaitTx, configureCapture, localDeviceId, paidFromOf, planSpreadWaitsTx, projectPurchase, thirdMarksCrossedKey, thirdMarkWaitsTx } from '../../src/sync/capture';
+import { budgetAmountsWaitTx, configureCapture, localDeviceId, paidFromOf, planSpreadWaitsTx, projectPurchase, putAwayWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx } from '../../src/sync/capture';
 import { parseOpId, SHARED_ENTITIES, type PurchaseEntity, type RowEntity } from '../../src/sync/shared-entities';
 import type { ChangeSet, Op } from '../../src/sync/types';
 
@@ -406,11 +406,14 @@ export async function uncapturedWrites(database: Database, bookId: string): Prom
   const plansHeld = await planSpreadWaitsTx(database.db, bookId, await localDeviceId(database.db)).catch(() => false);
   // A budget_amount (0138) likewise, while any other phone is on a build before BUDGET_AMOUNTS_MIN_APP_VERSION.
   const amountsHeld = await budgetAmountsWaitTx(database.db, bookId, await localDeviceId(database.db)).catch(() => false);
+  // A put_away (0145) likewise, while no other phone in the book says PUT_AWAY_MIN_APP_VERSION or later.
+  const putAwayHeld = await putAwayWaitsTx(database.db, bookId, await localDeviceId(database.db)).catch(() => false);
   const marksHeld = await thirdMarkOwed(database, bookId);
   for (const w of firstWrite.values()) {
     const entity = SHARED_ENTITIES.find((e) => e.kind === 'row' && e.table === w.table) as RowEntity;
     if (entity.entity === 'plan_spread' && plansHeld) continue;
     if (entity.entity === 'budget_amount' && amountsHeld) continue;
+    if (entity.entity === 'put_away' && putAwayHeld) continue;
     const columns = syncedColumns(entity, presentColumns.get(database)?.get(entity.table));
     const key = parseOpId(entity, w.key);
     // The row as it stands in the watched book: a key alone (a member id) may name a row of another shared book too.

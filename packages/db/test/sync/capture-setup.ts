@@ -27,6 +27,21 @@ const UNSHARED_PREMISE: readonly [file: string, test: string][] = [
   ['test/category-set-copy.test.ts', 'copying a category set into another workspace refuses the same book, an archived book and a book that is not here, copying nothing'],
   ['test/category-set-move.test.ts', 'moving a category set to another workspace refuses the same workspace, an archived one, a missing one and a missing set'],
   ['test/move-top-up-group.test.ts', 'moving a top-up with its fee reunites a group already split across workspaces, from either half'],
+  // Put-away in a workspace of one's own (0145, review I1/I2): a shared workspace reads only its put_away rows, and what
+  // was filed nowhere never counts in a shared one. A shared Personal is covered by test/sync/workspace-put-away*.test.ts.
+  ['test/essential-split-review.test.ts', '1. a sinking fund kept in a savings account counts once still counts a move into any other savings account'],
+  ['test/essential-split-review.test.ts', "1b. a fund's savings account that holds general savings too a fund-only account that paid its bill puts nothing away and takes nothing away"],
+  ['test/essential-split-review.test.ts', "1b. a fund's savings account that holds general savings too takes off no more than came in: 200.000 moved in against a 500.000 month leaves nothing put away, never less"],
+  ['test/essential-split-review.test.ts', "1b. a fund's savings account that holds general savings too takes off no more than the fund's month: 5.000.000 moved in, 500.000 of it the fund's, 4.500.000 put away"],
+  ['test/essential-split-review.test.ts', "1b. a fund's savings account that holds general savings too takes off the month less what the fund paid: 5.000.000 in, a 1.500.000 bill paid from the fund, 4.500.000 put away"],
+  ['test/essential-split-review.test.ts', '2. the money flow reads the same result gives the rows and the Savings and Investments the split counted'],
+  ['test/essential-split-review.test.ts', '3. a business book puts away only what was recorded in it (0145, owner 2 Dec 2026) a move filed nowhere counts in Personal, never in the business'],
+  ['test/flow-saved.test.ts', "Savings: a bill's own sinking fund (0101) taken over by a budget: counted once — the bill's fund up to the takeover, the budget's fund after"],
+  ['test/flow-saved.test.ts', "Savings: a budget's sinking fund on an everyday account counts the month's mark, and a mark paid out the same month cancels"],
+  ['test/workspace-put-away.test.ts', '0145 on trades recorded before it gives each the workspace its transaction is filed in, else Personal'],
+  ['test/workspace-put-away.test.ts', 'I3: a workspace deleted its trades are Personal’s, its accounts the owner’s'],
+  ['test/workspace-put-away.test.ts', 'two workspaces, each with a trade and a move into savings a buy paid from savings in the business takes the savings out of the business, not out of Personal'],
+  ['test/workspace-put-away.test.ts', 'two workspaces, each with a trade and a move into savings each reads only its own; read across every workspace it is all there'],
 ];
 
 function unsharedPremise(): boolean {

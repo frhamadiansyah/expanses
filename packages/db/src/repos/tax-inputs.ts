@@ -5,6 +5,7 @@ import type { Database } from '../database';
 import { accounts } from '../schema';
 import { notPlaceholder, sharingTablesExist } from '../sync/placeholder';
 import { assetValuesAt } from './asset-values';
+import { netWorthScopeOf } from './business-net-worth';
 import { listAssetProfiles } from './assets';
 import { baseCosts } from './base-costs';
 import { listDebtProfiles } from './debts';
@@ -190,9 +191,12 @@ export async function coretaxInputsFor(database: Database, ws: WorkspaceContext,
     });
   }
 
+  // A Business switched out of net worth (0145) is a separate company: its debts are not the owner's utang, as its
+  // assets are not in the harta (`assetValuesAt` leaves them out already).
+  const { leftOut } = await netWorthScopeOf(database.db, ws);
   for (const account of accountRows) {
     const code = DEBT_CODE_BY_SUBTYPE[account.subtype];
-    if (!code) continue;
+    if (!code || leftOut.has(account.id)) continue;
     // A liability is carried as a credit, so what is owed is the balance turned around.
     const balanceMinor = -(balances[account.id] ?? 0);
     if (balanceMinor <= 0) continue;
