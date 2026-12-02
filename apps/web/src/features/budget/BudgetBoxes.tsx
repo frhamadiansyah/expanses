@@ -1,5 +1,5 @@
 import type { BudgetLine } from '@expanses/core';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { cx } from '../../ui';
 import { GROUP_GAP, GROUP_RADIUS, iconTint, PanelHeader, RowIcon } from '../../ui/native';
@@ -111,13 +111,16 @@ function stripGlyph(icon: ReactNode): ReactNode {
   return isValidElement(icon) ? cloneElement(icon as ReactElement<{ size?: number }>, { size: STRIP_GLYPH }) : icon;
 }
 
-function Strip({ mark, name }: { mark: Mark; name: string }) {
+/** `fold` is set on a box that folds: a chevron at the end, › when folded, ⌄ when open (owner, 2 Dec 2026, A). */
+function Strip({ mark, name, fold }: { mark: Mark; name: string; fold?: 'folded' | 'open' }) {
   return (
     <>
       <RowIcon tint={{ background: 'var(--ph-surface)', foreground: mark.colour }} size={STRIP_ICON}>
         {stripGlyph(mark.icon)}
       </RowIcon>
       <span className="min-w-0 flex-1 truncate text-left text-footnote leading-[18px] font-semibold text-[var(--ph-ink)]">{name}</span>
+      {fold === 'folded' && <ChevronRight size={16} aria-hidden className="shrink-0 text-[var(--ph-ink-3)]" data-testid="budget-chevron" data-direction="right" />}
+      {fold === 'open' && <ChevronDown size={16} aria-hidden className="shrink-0 text-[var(--ph-ink-3)]" data-testid="budget-chevron" data-direction="down" />}
     </>
   );
 }
@@ -197,13 +200,13 @@ function BudgetBox({
       aria-label={text.label}
       data-testid={`line-${root.name}`}
       className={cx(FIGURE_CLASS, 'ph-focus-inset bg-transparent')}
-      style={{ padding: `8px ${PAD_X}px 2px` }}
+      style={{ padding: `8px ${PAD_X}px ${folded ? 11 : 2}px` }}
     >
       <FigureLines figure={text.figure} ofLine={figure.ofLine} />
       {ring}
     </button>
   ) : (
-    <div className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px 2px` }} aria-label={text.label} role="group">
+    <div className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px ${folded ? 11 : 2}px` }} aria-label={text.label} role="group">
       <FigureLines figure={text.figure} ofLine={figure.ofLine} />
       {ring}
     </div>
@@ -220,25 +223,16 @@ function BudgetBox({
         className={cx(STRIP_CLASS, 'ph-focus-inset')}
         style={stripStyle(mark.colour)}
       >
-        <Strip mark={mark} name={root.name} />
+        <Strip mark={mark} name={root.name} fold={folded ? 'folded' : 'open'} />
       </button>
       {figureRow}
-      <div style={{ padding: `0 ${PAD_X}px 11px` }}>
-        {folded ? (
-          <button
-            type="button"
-            onClick={() => toggleBudgetFold(root.id)}
-            aria-expanded={false}
-            aria-label={`Open ${root.name}, ${budgetCount(lines.length)}`}
-            data-testid={`budget-folded-${root.name}`}
-            className="ph-focus-inset block w-full bg-transparent pt-[8px] text-left text-smallest leading-[16px] text-[var(--ph-ink-3)]"
-          >
-            {budgetCount(lines.length)} ›
-          </button>
-        ) : (
-          lines.map((line) => <BoxLine key={line.id} line={line} text={rowText(line)} colour={markOf(line.id).colour} onOpen={() => onOpen(line.id)} testId={`line-${line.name}`} />)
-        )}
-      </div>
+      {!folded && (
+        <div style={{ padding: `0 ${PAD_X}px 11px` }}>
+          {lines.map((line) => (
+            <BoxLine key={line.id} line={line} text={rowText(line)} colour={markOf(line.id).colour} onOpen={() => onOpen(line.id)} testId={`line-${line.name}`} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
