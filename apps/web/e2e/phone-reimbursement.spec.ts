@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { openAccount, openCard, walletCard } from './accounts';
-import { addForm, addTransaction, chooseTo, fillAmount, openAmount, saveButton } from './add-transaction';
+import { addForm, addTransaction, chooseTo, fillAmount, openAmount, retypeAmount, saveButton } from './add-transaction';
 import { openCardPay } from './card-section';
 import { workspaceLine } from './workspace-page';
 
@@ -180,9 +180,7 @@ test('by thumb: a reimbursement is a transfer from the workspace that pays back,
   await expect(edit.getByRole('button', { name: /^To/ })).toContainText('Bank Satu');
   await expect(edit.getByRole('button', { name: 'Workspace for this transaction' })).toHaveCount(0);
   await expect(edit.getByTestId('fee-row')).toHaveCount(0);
-  await edit.getByRole('button', { name: 'Clear amount' }).click();
-  await openAmount(edit);
-  await fillAmount(page, edit, '700000');
+  await retypeAmount(page, edit, '700000');
   await saveButton(edit).click();
   await expect(edit).toHaveCount(0);
   await page.goto('/transactions');

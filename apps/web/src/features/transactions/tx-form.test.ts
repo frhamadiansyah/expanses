@@ -905,6 +905,10 @@ describe("the amount row's face on a phone", () => {
     // A figure with its comma just typed, and dollars not yet written with cents.
     expect(amountFace('1234,', 'USD')).toBe('1.234,');
     expect(amountFace('1234', 'USD')).toBe('1.234');
+    // Text that came in grouped keeps its thousands: a plan's "500.000" is never drawn as 500 with cents.
+    expect(amountFace('500.000', 'IDR', false, 'up')).toBe('500.000');
+    expect(amountFace('1.500.000+10%', 'IDR')).toBe('1.500.000 + 10%');
+    expect(amountFace('12.50+1', 'USD')).toBe('12,50 + 1');
   });
 });
 

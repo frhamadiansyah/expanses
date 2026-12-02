@@ -7,6 +7,11 @@ import { cx } from '../../ui';
 import type { RoundDirection } from '@expanses/core';
 import { type KeypadBottom, type KeypadKey, keypadAction, keypadKeys } from './tx-form';
 
+/** ⌫ C %: the calculator's light grey keys. */
+const FUNCTIONS = new Set<KeypadKey>(['⌫', 'C', '%']);
+/** ÷ × − + =: its orange ones. */
+const OPERATORS = new Set<KeypadKey>(['÷', '×', '−', '+', '=']);
+
 /**
  * The phone's dock: the only way an amount is typed on a touch screen, so it carries the arithmetic too.
  *
@@ -31,11 +36,6 @@ import { type KeypadBottom, type KeypadKey, keypadAction, keypadKeys } from './t
  * Rendered only on a phone: on a desktop the arithmetic is in the amount field itself, and a keypad there
  * would be a second, weaker way to enter money.
  */
-/** ⌫ C %: the calculator's light grey keys. */
-const FUNCTIONS = new Set<KeypadKey>(['⌫', 'C', '%']);
-/** ÷ × − + =: its orange ones. */
-const OPERATORS = new Set<KeypadKey>(['÷', '×', '−', '+', '=']);
-
 export function Keypad({
   value,
   currency,

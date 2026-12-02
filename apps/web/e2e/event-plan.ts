@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { openAccount } from './accounts';
-import { addForm, addTransaction, choosePayment, fillAmount, openAmount, saveButton } from './add-transaction';
+import { addForm, addTransaction, choosePayment, fillAmount, openAmount, retypeAmount, saveButton } from './add-transaction';
 
 // Local time, like every date field in the app: toISOString() is UTC, so between midnight and 07:00
 // in Jakarta it names yesterday and any window built from it excludes what was just recorded.
@@ -269,9 +269,7 @@ export async function buyItNow(page: Page, options: { paid?: string; paidWith?: 
   await form.getByRole('button', { name: /^Payment method/ }).click();
   await choosePayment(page, options.paidWith ?? 'BCA Tahapan');
   if (options.paid !== undefined) {
-    await form.getByRole('button', { name: 'Clear amount' }).click();
-    await openAmount(form);
-    await fillAmount(page, form, options.paid);
+    await retypeAmount(page, form, options.paid);
   }
   await saveButton(form).click();
   // One receipt for one thing, the ordinary case: done once paid. An item may stay open to take more payments.

@@ -1798,19 +1798,25 @@ const TYPED_ON_DOCK = /^[\s\d.,%+\-−–×÷*/xX]+$/;
 const OPERATOR_FACE: Record<string, string> = { '-': '−', '–': '−', '*': '×', x: '×', X: '×', '/': '÷' };
 
 /**
- * A sum as the row draws it: each figure grouped — the dock types a comma for decimals, and a figure = wrote back
- * ("12.50") has a dot — and each operator between spaces. Display only; a figure it cannot read is left as it stands.
+ * One figure of what the row holds, grouped for the face: the dock types a comma for decimals; a figure = wrote back
+ * has a dot before its one or two cents ("12.50"); text that came in grouped has dots between thousands ("500.000").
+ * Display only — a figure it cannot read is left as it stands.
  */
+function figureFace(part: string): string {
+  const typed = /^([\d.]*)(?:,(\d*))?(%?)$/.exec(part);
+  if (!typed) return part;
+  const [, body = '', comma, percent] = typed;
+  const written = comma === undefined ? /^(\d*)\.(\d{1,2})$/.exec(body) : null;
+  const whole = (written ? written[1]! : body).replace(/\./g, '');
+  const cents = written ? written[2] : comma;
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${cents === undefined ? '' : `,${cents}`}${percent}`;
+}
+
+/** A figure or a sum as the row draws it while it is typed: each figure grouped (`figureFace`), each operator between spaces. */
 function sumFace(value: string): string {
   const lead = MINUS_FIRST.test(value) ? '−' : '';
   const parts = value.replace(MINUS_FIRST, '').split(SUM_OPERATORS);
-  const face = parts.map((part, i) => {
-    if (i % 2 === 1) return ` ${OPERATOR_FACE[part] ?? part} `;
-    const figure = /^(\d*)(?:[.,](\d*))?(%?)$/.exec(part);
-    if (!figure) return part;
-    const [, whole = '', cents, percent] = figure;
-    return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${cents === undefined ? '' : `,${cents}`}${percent}`;
-  });
+  const face = parts.map((part, i) => (i % 2 === 1 ? ` ${OPERATOR_FACE[part] ?? part} ` : figureFace(part)));
   return `${lead}${face.join('')}`.trimEnd();
 }
 

@@ -376,6 +376,19 @@ export async function openAmount(form: Locator) {
   await form.page().getByTestId('keypad').waitFor({ state: 'visible' });
 }
 
+/**
+ * Types `amount` over the figure the form opened with: cleared first by the desktop field's ✕, or on a phone by the
+ * keypad's C — the phone's Amount row has no ✕ of its own (K5b, owner 2 Dec 2026).
+ */
+export async function retypeAmount(page: Page, form: Locator, amount: string) {
+  await form.getByLabel('Amount', { exact: true }).waitFor();
+  const phone = (await form.getByRole('button', { name: 'Amount', exact: true }).count()) > 0;
+  if (!phone) await form.getByRole('button', { name: 'Clear amount' }).click();
+  await openAmount(form);
+  if (phone) await page.getByTestId('keypad').getByRole('button', { name: 'C', exact: true }).click();
+  await fillAmount(page, form, amount);
+}
+
 /** The amount row is open. Type into whichever thing this viewport gave us. */
 export async function fillAmount(page: Page, form: Locator, amount: string, keyByKey = false) {
   const keypad = page.getByTestId('keypad');
