@@ -208,10 +208,9 @@ describe('the start-up look at a journal 3.53 left', () => {
     expect(log[0]!.detail).toContain('change counter 380');
     expect(log[0]!.detail).toContain('magic ok, 2 records, 3 pages at the start, page size 8192');
     expect(marks.map((m) => m.outcome)).toEqual(['set-aside']);
-    // Idempotent: the second start does nothing.
-    files.set(JOURNAL_FILE, left);
+    // The device is marked once; a later start with no journal reads nothing and marks nothing again.
     expect((await checkLeftJournal(deps)).outcome).toBe('skipped');
-    expect(files.has(JOURNAL_FILE)).toBe(true);
+    expect(marks.map((m) => m.outcome)).toEqual(['set-aside']);
   });
 
   it('leaves the database’s own journal for SQLite to roll back, and notes it', async () => {
@@ -251,6 +250,47 @@ describe('the start-up look at a journal 3.53 left', () => {
     expect((await checkLeftJournal(deps)).outcome).toBe('none');
     expect(marks).toEqual([]);
     expect(files.has(JOURNAL_FILE)).toBe(true);
+  });
+
+  describe('after the once-per-device check (marker there): the every-start rule', () => {
+    it('still sets aside a journal that is definitely another file’s — a downgrade and a restore since', async () => {
+      const files = new Map([
+        [DB_FILE, database(page1(380, 3))],
+        [JOURNAL_FILE, left],
+      ]);
+      const { deps, safety, log, marks } = fakeDeps(files, { done: async () => true });
+      expect((await checkLeftJournal(deps)).outcome).toBe('set-aside');
+      expect(files.has(JOURNAL_FILE)).toBe(false);
+      expect(safety.size).toBe(1);
+      expect(log.map((e) => e.kind)).toEqual(['journal-set-aside']);
+      expect(marks).toEqual([]);
+    });
+
+    it('leaves alone a journal it cannot match (no page 1): SQLite rolls it back', async () => {
+      const spill = journal([{ records: [{ pgno: 2, data: otherPage(2) }] }]);
+      const files = new Map([
+        [DB_FILE, database(page1(380, 3))],
+        [JOURNAL_FILE, spill],
+      ]);
+      const { deps, safety, log } = fakeDeps(files, { done: async () => true });
+      expect((await checkLeftJournal(deps)).outcome).toBe('skipped');
+      expect(files.has(JOURNAL_FILE)).toBe(true);
+      expect(safety.size).toBe(0);
+      expect(log).toEqual([]);
+    });
+
+    it('leaves alone the file’s own journal, and reads nothing when there is none', async () => {
+      const files = new Map([
+        [DB_FILE, database(page1(501, 4))],
+        [JOURNAL_FILE, left],
+      ]);
+      expect((await checkLeftJournal(fakeDeps(files, { done: async () => true }).deps)).outcome).toBe('skipped');
+      expect(files.has(JOURNAL_FILE)).toBe(true);
+      let reads = 0;
+      const none = fakeDeps(new Map([[DB_FILE, database(page1(1, 3))]]), { done: async () => true, read: () => ((reads += 1), new Uint8Array(0)) });
+      expect((await checkLeftJournal(none.deps)).outcome).toBe('skipped');
+      expect(reads).toBe(0);
+    });
   });
 
   it('writes to the same safety folder as the copies', () => {

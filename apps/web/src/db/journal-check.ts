@@ -38,13 +38,21 @@ export interface JournalCheckDeps {
 
 const compact = (at: string) => at.slice(0, 19).replace(/[-:]/g, '');
 
-/** Never throws: a step that fails is said in the log, and the database opens all the same. */
+/**
+ * Never throws: a step that fails is said in the log, and the database opens all the same.
+ *
+ * Two rules. The first time on a device (no marker): a journal is kept only when it can be shown to be this file's
+ * (`judgeJournal`'s `keep`), and the device is marked. Every start after that: a journal is set aside only when it is
+ * definitely another file's (`foreign`) — the gap a downgrade leaves (fixed build, older build, a Restore there, fixed
+ * build again with the marker already down). One the rule cannot match, such as a large commit's journal without page
+ * 1, is left for SQLite to roll back.
+ */
 export async function checkLeftJournal(deps: JournalCheckDeps): Promise<{ outcome: JournalCheckOutcome; reason: string }> {
-  if (await deps.done().catch(() => false)) return { outcome: 'skipped', reason: 'already checked on this device' };
+  const first = !(await deps.done().catch(() => false));
   const at = (deps.now?.() ?? new Date()).toISOString();
   const note = async (outcome: JournalCheckOutcome, reason: string) => {
-    await deps.markDone({ at, outcome, reason }).catch(() => undefined);
-    return { outcome, reason };
+    if (first) await deps.markDone({ at, outcome, reason }).catch(() => undefined);
+    return { outcome: first ? outcome : outcome === 'set-aside' ? outcome : 'skipped', reason };
   };
   let names: string[];
   try {
@@ -67,8 +75,8 @@ export async function checkLeftJournal(deps: JournalCheckDeps): Promise<{ outcom
   const headers = `Database: ${describeDbHeader(readDbHeader(db))}. Journal (${journal.length} bytes): ${describeJournalHeader(readJournalHeader(journal))}.`;
   const entry = (kind: FailureEntry['kind'], detail: string): FailureEntry => ({ at, kind, detail, midSession: false, build: null, latestVersion: 0, slots: [], copies: [] });
 
-  if (verdict.keep) {
-    await deps.record(entry('journal-kept', `A commit cut off part way is rolled back: the journal left in the pool is this database's (${verdict.reason}). ${headers}`)).catch(() => undefined);
+  if (first ? verdict.keep : !verdict.foreign) {
+    if (first) await deps.record(entry('journal-kept', `A commit cut off part way is rolled back: the journal left in the pool is this database's (${verdict.reason}). ${headers}`)).catch(() => undefined);
     return note('kept', verdict.reason);
   }
 
