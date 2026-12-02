@@ -1,4 +1,4 @@
-import { formatMinor, parseMajor } from '@expanses/core';
+import { addMonths, formatMinor, type MonthStartDay, monthPeriod, parseMajor, periodMonthOf } from '@expanses/core';
 import { COLUMN_KIND, COLUMN_TITLE, type ColumnKind, type DeskColumn } from './desk-columns';
 
 /*
@@ -89,13 +89,11 @@ const isoAdd = (iso: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const monthEnd = (ym: string) => {
-  const [y, m] = ym.split('-').map(Number) as [number, number];
-  return `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
-};
-
-/** The first and last day a relative date covers, counted from `today`. Months are calendar months. */
-export function relativeRange(rel: Relative, today: string): [string, string] {
+/**
+ * The first and last day a relative date covers, counted from `today`. This month and Last month are the workspace's
+ * months (`monthStart`, "Month starts on"), the same periods the page itself shows.
+ */
+export function relativeRange(rel: Relative, today: string, monthStart: MonthStartDay = 1): [string, string] {
   switch (rel) {
     case 'today':
       return [today, today];
@@ -105,11 +103,13 @@ export function relativeRange(rel: Relative, today: string): [string, string] {
     }
     case 'past7':
       return [isoAdd(today, -6), today];
-    case 'thismonth':
-      return [`${today.slice(0, 7)}-01`, monthEnd(today.slice(0, 7))];
+    case 'thismonth': {
+      const period = monthPeriod(periodMonthOf(today, monthStart), monthStart);
+      return [period.from, period.to];
+    }
     case 'lastmonth': {
-      const last = isoAdd(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
-      return [`${last}-01`, monthEnd(last)];
+      const period = monthPeriod(addMonths(periodMonthOf(today, monthStart), -1), monthStart);
+      return [period.from, period.to];
     }
   }
 }
@@ -166,7 +166,7 @@ export function filtersOn(filters: ColumnFilters, order: readonly DeskColumn[], 
 }
 
 /** Whether one row passes one column's filter (a filter not on passes every row). */
-export function passesFilter(column: DeskColumn, filter: ColumnFilter | undefined, row: FilterRow, today: string): boolean {
+export function passesFilter(column: DeskColumn, filter: ColumnFilter | undefined, row: FilterRow, today: string, monthStart: MonthStartDay = 1): boolean {
   const own = column === 'balance' ? row.balance?.currency : row.amount?.currency;
   if (!filter || !filterOn(column, filter, own ?? 'USD')) return true;
   const kind = COLUMN_KIND[column];
@@ -225,7 +225,7 @@ export function passesFilter(column: DeskColumn, filter: ColumnFilter | undefine
     // A row with no date yet (a draft not read) matches no date asked for.
     if (!d) return false;
     if (filter.op === 'relative') {
-      const [from, to] = relativeRange(filter.rel as Relative, today);
+      const [from, to] = relativeRange(filter.rel as Relative, today, monthStart);
       return d >= from && d <= to;
     }
     if (filter.op === 'between') return (!filter.v1 || d >= filter.v1) && (!filter.v2 || d <= filter.v2);
@@ -251,8 +251,8 @@ export function passesFilter(column: DeskColumn, filter: ColumnFilter | undefine
 }
 
 /** Every filter on, together (AND). */
-export function passesFilters(filters: ColumnFilters, row: FilterRow, today: string): boolean {
-  return (Object.keys(filters) as DeskColumn[]).every((column) => passesFilter(column, filters[column], row, today));
+export function passesFilters(filters: ColumnFilters, row: FilterRow, today: string, monthStart: MonthStartDay = 1): boolean {
+  return (Object.keys(filters) as DeskColumn[]).every((column) => passesFilter(column, filters[column], row, today, monthStart));
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

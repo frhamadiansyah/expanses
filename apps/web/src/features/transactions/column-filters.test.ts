@@ -177,3 +177,16 @@ describe('figures at zero and below', () => {
     expect(passesFilter('balance', f({ op: 'empty' }), row({ balance: undefined }), TODAY)).toBe(true);
   });
 });
+
+describe('This month and Last month follow the workspace’s month start', () => {
+  it('with months starting on the 25th: 25 Nov – 24 Dec holds 9 Dec, and the month before is 25 Oct – 24 Nov', () => {
+    expect(relativeRange('thismonth', TODAY, 25)).toEqual(['2026-11-25', '2026-12-24']);
+    expect(relativeRange('lastmonth', TODAY, 25)).toEqual(['2026-10-25', '2026-11-24']);
+    // On the 25th itself a new month has begun.
+    expect(relativeRange('thismonth', '2026-12-25', 25)).toEqual(['2026-12-25', '2027-01-24']);
+    const late = row({ date: '2026-11-28' });
+    expect(passesFilter('date', f({ op: 'relative', rel: 'thismonth' }), late, TODAY, 25)).toBe(true);
+    expect(passesFilter('date', f({ op: 'relative', rel: 'thismonth' }), late, TODAY)).toBe(false);
+    expect(passesFilters({ date: f({ op: 'relative', rel: 'lastmonth' }) }, row({ date: '2026-11-20' }), TODAY, 25)).toBe(true);
+  });
+});

@@ -427,8 +427,10 @@ export function DesktopCashflow({
   };
   // Every column's filter counts, a hidden column's too: the columns shown first, in their order, then the rest.
   const filterOrder = [...columns, ...ALL_COLUMNS.filter((column) => !columns.includes(column))];
+  // This month and Last month are the workspace's months, as the page's own period is.
+  const monthStart = useMonthStart();
   const columnsOn = filtersOn(colFilters, filterOrder, baseCurrency);
-  const narrowedRows = columnsOn.length > 0 ? listedRows.filter((row) => passesFilters(colFilters, filterRow(row), today)) : listedRows;
+  const narrowedRows = columnsOn.length > 0 ? listedRows.filter((row) => passesFilters(colFilters, filterRow(row), today, monthStart)) : listedRows;
   // Sorted by an extra column: the page's order (by date) turned into that column's, ties kept as they were.
   const extraSort = (EXTRA_COLUMNS as readonly string[]).includes(sort.key) ? (sort.key as DeskColumn) : null;
   const extraText = (row: ListRow, column: DeskColumn): string => (column === 'workspace' ? helpers.extras(row).workspace?.name : column === 'event' ? helpers.extras(row).event?.name : helpers.extras(row).goal?.name) ?? '';
@@ -493,7 +495,7 @@ export function DesktopCashflow({
   const trend = useSpendingTrend(month, kind, !ring.eventsInCaps, notMonthly.out);
   const legend = ringLegend(ring.tree, colourFor, ring.setsMinor);
   const figures = totals.figures;
-  const monthStart = useMonthStart();
+  // The workspace's month start (`monthStart`) is read above, where the Date filter's This month and Last month need it.
   const period = parsePeriod(month, monthStart);
   const [picking, setPicking] = useState(false);
   const first = useQuery({ queryKey: ['first-transaction', ws.workspaceId], queryFn: () => firstTransactionDate(database, ws), enabled: picking });
