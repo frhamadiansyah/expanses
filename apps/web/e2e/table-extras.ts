@@ -5,7 +5,22 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * those journeys is invented.
  */
 
-/** Pastes rows into Cashflow's typing row as ⌘V does: they wait there, and in Review alike. */
+/**
+ * The Mac table's paste check (E1): a paste of rows is listed in a sheet first, and Add N rows lands them. A paste that
+ * reads no rows (Notion's page links) opens no sheet: after a short wait, nothing is pressed.
+ */
+export async function addChecked(page: Page, wait = 3_000) {
+  const sheet = page.getByRole('dialog', { name: 'Check pasted rows' });
+  try {
+    await sheet.waitFor({ timeout: wait });
+  } catch {
+    return;
+  }
+  await sheet.getByRole('button', { name: /^Add \d+ rows?$/ }).click();
+  await expect(sheet).toBeHidden();
+}
+
+/** Pastes rows into Cashflow's typing row as ⌘V does: checked in the sheet, they wait there, and in Review alike. */
 export async function pasteRows(page: Page, lines: readonly string[]) {
   await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
   await page.getByTestId('typing-row').getByLabel('Row description').evaluate((input, plain) => {
@@ -13,6 +28,7 @@ export async function pasteRows(page: Page, lines: readonly string[]) {
     data.setData('text/plain', plain);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   }, lines.join('\n'));
+  await addChecked(page, 15_000);
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(lines.length, { timeout: 15_000 });
 }
 

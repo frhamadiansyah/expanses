@@ -11,10 +11,10 @@ import type { ComboAdd } from './CellCombo';
 import { isEditable } from './draft';
 import { type ListRow, showsPaidWith } from './list-model';
 import { QuickRowEditor, ROW_GRID, type RowOptions } from './QuickRowEditor';
-import { type PasteMark, pastedCategories, rememberedCategory, rememberedPaid } from './paste-categories';
+import { type PasteMark, type PastedRow, pastedCategories, rememberedCategory, rememberedPaid } from './paste-categories';
 import { needWords } from './need-words';
 import { ReceiptLink } from './ReceiptLink';
-import { groupedAmountCell, isNotionPageLinks, isQuickEditable, NOTION_ROWS_LINE, parsePastedRows, pastedCells, paymentKey, quickFromDraft, quickFromTransaction, type QuickValues, readQuick, shortDate, valuesFromCells } from './quick-row';
+import { groupedAmountCell, isNotionPageLinks, isQuickEditable, NOTION_ROWS_LINE, type PastedCells, parsePastedRows, pastedCells, paymentKey, quickFromDraft, quickFromTransaction, type QuickValues, readQuick, shortDate, valuesFromCells } from './quick-row';
 import { macV2 } from '../../ui/mac-detail';
 
 export interface TableHandlers {
@@ -28,6 +28,11 @@ export interface TableHandlers {
    * `marks` (the desk's) say, row by row, how a category was guessed and which unmatched name it had.
    */
   keepPasted: (rows: QuickValues[], marks?: PasteMark[], onMade?: (ids: string[]) => void) => Promise<string[] | null>;
+  /**
+   * The desk's paste check (E1): the rows a paste read, handed over to be checked in a sheet before they land. Absent,
+   * a paste lands at once (`keepPasted`).
+   */
+  checkPasted?: (rows: (PastedRow & { cells: PastedCells })[]) => void;
   /** The category history files this note under, paid with this account first when one is chosen. */
   guessCategory: (description: string, accountId: string | null) => Promise<string | null>;
   /** Saves a recorded row's cells. An edit replaces the row: `onSaved` hears the new row's id. */
@@ -256,12 +261,17 @@ export function TypingRow({
           // A remembered way to pay came from a paste, so it may be one switched off "For spending" (`pasteMayName`).
           const offeredPaid = options.pasteMayName;
           const ctx = { remembered: (name: string) => rememberedCategory(name), history: handlers.guessCategory, offered, rememberedPaid: (name: string) => rememberedPaid(name), offeredPaid };
-          void pastedCategories(read, ctx).then((rows) =>
-            handlers.keepPasted(
+          void pastedCategories(read, ctx).then((rows) => {
+            // The Mac table checks them in a sheet first (E1); Add there lands them as this did.
+            if (handlers.checkPasted) {
+              handlers.checkPasted(rows.map((row, i) => ({ ...row, cells: read[i]!.cells })));
+              return null;
+            }
+            return handlers.keepPasted(
               rows.map((row) => row.values),
               rows.map((row) => row.mark),
-            ),
-          );
+            );
+          });
           return true;
         }}
         actions={

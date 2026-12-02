@@ -30,6 +30,8 @@ import type { CellColumn } from './cell-range';
 import { useCashflowCells } from './cashflow-cells';
 import { type AddPaidChoice, addPaidChoices, fillAddedPaid, forgetMark, guessHint, keepMarks, learnFromSaved, paidHint, pendingPaidLabel, pendingPaidOf, readMarks, rowsLine, unknownLinks, unknownLinksLine } from './paste-categories';
 import { NewPaidPeek } from './NewPaidPeek';
+import { checkRows, type CheckRow } from './paste-check';
+import { PasteCheckSheet } from './PasteCheckSheet';
 import { quickFromDraft, type QuickValues, shortDate } from './quick-row';
 import { UndoToast } from '../../ui/UndoToast';
 import { usePeekDoubleClick } from '../../ui/native/peek-double-click';
@@ -669,8 +671,12 @@ export function DesktopCashflow({
     const iso = parseLooseDate(values.date, today);
     return iso ? periodMonthOf(iso, monthStart) : null;
   };
+  // The paste check sheet (E1): what a paste read, waiting to be checked before it lands.
+  const [checking, setChecking] = useState<CheckRow[] | null>(null);
+  const currencyOfPaid = (accountId: string) => accounts.find((account) => account.id === accountId)?.currency ?? baseCurrency;
   const deskHandlers: TableHandlers = {
     ...handlers,
+    checkPasted: (pasted) => setChecking(checkRows(pasted, today, currencyOfPaid)),
     keepPasted: async (values, made) => {
       // The marks are kept as soon as the drafts exist, before their rows show: a row recorded at once still teaches.
       const keep = (ids: string[]) => {
@@ -1400,6 +1406,24 @@ export function DesktopCashflow({
         <NewPaidPeek key={`${adding.kind}:${adding.text}`} top={peekTop} choice={adding} onClose={() => setAdding(null)} onCreated={(accountId) => void addedPaid(adding, accountId)} />
       )}
       {cells.picker}
+      {checking && (
+        <PasteCheckSheet
+          rows={checking}
+          today={today}
+          categories={rowOptions.categories}
+          paidChoices={rowOptions.paidFor('')}
+          shownKey={(accountId, cardId) => rowOptions.shownKey(accountId, cardId)}
+          currencyOf={currencyOfPaid}
+          onCancel={() => setChecking(null)}
+          onAdd={(rows) => {
+            setChecking(null);
+            void deskHandlers.keepPasted(
+              rows.map((row) => row.values),
+              rows.map((row) => row.mark),
+            );
+          }}
+        />
+      )}
       {filterOpen && (
         <FilterPopover
           key={filterOpen.column}

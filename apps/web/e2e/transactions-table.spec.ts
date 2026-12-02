@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { addChecked } from './table-extras';
 import { openAccount, openAccountHistory } from './accounts';
 import { openRowPeek } from './receipt-peek';
 
@@ -97,6 +98,7 @@ test('rows pasted from a spreadsheet arrive as not recorded', async ({ page }) =
     data.setData('text/plain', text);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   }, sheet);
+  await addChecked(page);
 
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(2);
   const grab = page.getByTestId('not-recorded-row').filter({ has: page.locator('input[value="Grab to office"]') });
@@ -112,7 +114,7 @@ async function pasteInto(page: Page, text: string) {
     const data = new DataTransfer();
     data.setData('text/plain', sheet);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  }, text);
+  }, text);  await addChecked(page);
 }
 
 const draftRow = (page: Page, note: string) => page.getByTestId('not-recorded-row').filter({ has: page.locator(`input[value="${note}"]`) });

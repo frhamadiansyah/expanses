@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { addChecked } from './table-extras';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
 
@@ -20,7 +21,7 @@ async function pasteInto(page: Page, text: string) {
     const data = new DataTransfer();
     data.setData('text/plain', plain);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  }, text);
+  }, text);  await addChecked(page);
 }
 
 const draftRow = (page: Page, note: string) => page.getByTestId('not-recorded-row').filter({ has: page.locator(`input[value="${note}"]`) });
