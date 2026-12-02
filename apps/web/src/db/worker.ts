@@ -47,8 +47,10 @@ async function startOnce() {
     // Looked at first, so a slot the app's previous process still holds is a retry rather than a torn-down pool.
     await probeSlots(await navigator.storage.getDirectory());
     // `forceReinitIfPreviouslyFailed` is real (sqlite-wasm documents it) but missing from its typings: without
-    // it the library hands every later install the first failure again.
-    const options = { name: 'expanses', forceReinitIfPreviouslyFailed: true } as Parameters<Sqlite3['installOpfsSAHPoolVfs']>[0];
+    // it the library hands every later install the first failure again. `preserveOnInitFailure` (3.54+) makes a
+    // failed install let go of its handles instead of calling `removeVfs()`, which deletes the pool's folders;
+    // `guardPoolFolders` above still refuses that removal, for a build of the library that ignores the option.
+    const options = { name: 'expanses', forceReinitIfPreviouslyFailed: true, preserveOnInitFailure: true } as Parameters<Sqlite3['installOpfsSAHPoolVfs']>[0];
     installed = await sqlite3.installOpfsSAHPoolVfs(options);
   }
   const pool = installed;
