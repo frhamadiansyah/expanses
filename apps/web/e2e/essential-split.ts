@@ -121,45 +121,22 @@ export async function checkGuideSheet(page: Page, shot?: string) {
   await expect(split.getByTestId('split-guide')).toHaveAttribute('aria-label', 'Guide 50 / 30 / 20');
 }
 
+/**
+ * Budget › Spending no longer carries the Essential · Lifestyle · Debts & savings box (owner, 2 Dec 2026, option 1): the
+ * split is read on Cashflow's Income page 2 and on Health; Spending's top is the Left to spend gauge.
+ */
 export async function checkBudgetBox(page: Page, shot?: string) {
   await page.goto('/budget');
-  // Caps: groceries (essential) and Food & beverage (lifestyle). No take-home typed, so Debts & savings plans the
-  // income so far less both.
   await setBudget(page, 'Groceries', '8000000');
   await setBudget(page, 'Food & beverage', '6000000');
-  if ((await page.getByTestId('budget-page').getAttribute('data-desk')) === 'true') {
-    // A wide screen's box reads the one split (owner, 1 Dec 2026, D1): shares of the take-home, nothing put away, the
-    // Rp 6.000.000 left as Not spent yet in grey.
-    const split = page.getByTestId('split-box');
-    await expect(split.getByTestId('essential-spent')).toContainText('45%');
-    await expect(split.getByTestId('essential-spent')).toContainText(money('9.000.000'));
-    await expect(split.getByTestId('lifestyle-spent')).toContainText('25%');
-    await expect(split.getByTestId('lifestyle-spent')).toContainText(money('5.000.000'));
-    await expect(split.getByTestId('debts-savings-spent')).toContainText('0%');
-    await expect(split.getByTestId('not-spent-yet')).toContainText('Not spent yet');
-    await expect(split.getByTestId('not-spent-yet')).toContainText('30%');
-    await expect(split.getByTestId('not-spent-yet')).toContainText(money('6.000.000'));
-    if (shot) await page.screenshot({ path: shot });
-    return;
-  }
-  const box = page.locator('section', { has: page.getByTestId('needs-essential') });
-  await expect(box).toContainText('Essential · Lifestyle · Debts & savings');
-  await expect(box.getByTestId('needs-essential-figure')).toHaveText(/Rp\s?9\.000\.000 of Rp\s?8\.000\.000/);
-  // Past its plan: plain ink, never orange (owner, 1 Dec 2026, O1); the bar's part over darker and striped.
-  await expect(box.getByTestId('needs-essential-figure')).toHaveAttribute('data-over', 'true');
-  await expect(box.getByTestId('needs-essential-figure')).toHaveClass(/ph-ink\)/);
-  await expect(box.getByTestId('needs-essential-figure')).not.toHaveClass(/warn/);
-  await expect(box.getByTestId('needs-essential').getByTestId('use-bar-past')).toHaveCount(1);
-  await expect(box.getByTestId('needs-lifestyle-figure')).toHaveText(/Rp\s?5\.000\.000 of Rp\s?6\.000\.000/);
-  await expect(box.getByTestId('needs-lifestyle-figure')).not.toHaveAttribute('data-over');
-  // Nothing put away yet, of the Rp 6.000.000 plan; the Rp 6.000.000 left is the grey Not spent yet line.
-  await expect(box.getByTestId('needs-debtsSavings-figure')).toHaveText(/Rp\s?0 of Rp\s?6\.000\.000/);
-  await expect(box.getByTestId('needs-not-spent')).toContainText('Not spent yet');
-  await expect(box.getByTestId('needs-not-spent-figure')).toHaveText(/^Rp\s?6\.000\.000$/);
-  if (shot) {
-    await box.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: shot });
-  }
+  await expect(page.getByTestId('left-to-spend').getByTestId('budget-gauge')).toBeVisible();
+  await expect(page.getByTestId('needs-box')).toHaveCount(0);
+  await expect(page.getByTestId('needs-essential')).toHaveCount(0);
+  // Nor on a wide screen (owner, 2 Dec 2026): no split box, no Essential · Lifestyle · Debts & savings tiles.
+  await expect(page.getByTestId('split-box')).toHaveCount(0);
+  await expect(page.getByTestId('budget-tiles')).toHaveCount(0);
+  await expect(page.getByTestId('budget-page')).not.toContainText('Essential · Lifestyle · Debts & savings');
+  if (shot) await page.screenshot({ path: shot });
 }
 
 export async function checkHealthCard(page: Page, shot?: string) {

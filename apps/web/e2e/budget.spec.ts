@@ -40,10 +40,11 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   await expect(group.left).toHaveText('200.000 over');
   await expect(budgetCells(page, 'All Food & beverage').spent).toHaveText('0');
   await expect(budgetCells(page, 'All Food & beverage').left).toHaveText('300.000');
-  // Needs a look names it, and the gauge says the month is over, and by how much.
+  // Needs a look names it, and the gauge says the month is over, and by how much: a "−" in plain ink (O1).
   await expect(page.getByTestId('needs-a-look')).toContainText('Food & beverage over');
   await expect(page.getByTestId('needs-a-look')).toContainText(/−Rp\s200\.000/);
-  await expect(page.getByTestId('left-to-spend').getByRole('img')).toHaveAccessibleName(/^Rp\s200\.000 over budget by$/);
+  await expect(page.getByTestId('left-to-spend').getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Over budget by Rp\s?200\.000$/);
+  await expect(page.getByTestId('left-to-spend').getByTestId('gauge-figure')).toHaveText(/^\u2212Rp\s?200\.000$/);
 
   // Its name opens the side peek, and Edit budget its cap: what was spent against it is a figure to use.
   const sheet = await openCapOf(page, 'Food & beverage');

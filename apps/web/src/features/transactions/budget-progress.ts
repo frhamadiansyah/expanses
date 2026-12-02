@@ -9,6 +9,11 @@ export interface BudgetProgress {
   overCount: number;
   /** Whether there is a budget to measure at all. */
   any: boolean;
+  /**
+   * The month's bills not paid yet that a budget covers, at their planned amount (`leftToSpend`, J2, 2 Dec 2026): taken
+   * off what is left and drawn striped on the gauge. Absent: none (an event's plan has no bills).
+   */
+  billsToPayMinor?: number;
 }
 
 /**

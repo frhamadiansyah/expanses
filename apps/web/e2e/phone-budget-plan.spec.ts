@@ -78,11 +78,11 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   const monthBox = (await page.getByTestId('budget-month').boundingBox())!;
   expect(tabsBox.y).toBeLessThan(monthBox.y);
   await expect(page.getByRole('button', { name: 'Edit budgets' })).toHaveCount(0);
-  await expect(page.getByTestId('left-to-spend')).toContainText('days left');
+  await expect(page.getByTestId('left-to-spend')).toContainText('Left in month');
   // Restaurants spent with no budget: under Food & beverage's heading in No budget yet, folded until tapped.
   await expect(page.getByTestId('no-budget-group-Food & beverage')).toBeVisible();
-  // Nothing has come in yet this November: Debts & savings reads from the take-home the plan uses, not below nought.
-  await expect(page.getByTestId('needs-debtsSavings-figure')).not.toContainText('-');
+  // The Essential · Lifestyle · Debts & savings box is not on Spending (owner, 2 Dec 2026).
+  await expect(page.getByTestId('needs-box')).toHaveCount(0);
   // No ⋯ at all (owner, 28 Nov 2026): Month so far opens inside the Left to spend card.
   await expect(page.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('month-so-far')).toHaveCount(0);
