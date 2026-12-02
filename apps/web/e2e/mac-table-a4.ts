@@ -35,7 +35,7 @@ export async function openMenu(page: Page, column: string, name: string): Promis
 }
 /** Opens a column's filter popover from its icon. */
 export async function openFilter(page: Page, name: string): Promise<Locator> {
-  await head(page).getByRole('button', { name: `Filter ${name}` }).click();
+  await head(page).getByRole('button', { name: `${name} filter`, exact: true }).click();
   const pop = page.getByRole('dialog', { name: `${name} filter` });
   await expect(pop).toBeVisible();
   return pop;

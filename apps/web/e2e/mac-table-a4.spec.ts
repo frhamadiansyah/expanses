@@ -48,7 +48,7 @@ const firstRowCols = (page: Page) => rows(page).first().locator(':scope > [data-
 test('a column’s title is one menu: a click or a right-click, its two sorts ticked on the right, no mark on the title', async ({ page }) => {
   await setUp(page);
   // No sort line above the table, and no ⌄ or arrow on any title.
-  await expect(page.getByTestId('table-note')).toHaveCount(0);
+  await expect(page.getByTestId('table-note')).toHaveText('');
   await expect(head(page)).not.toContainText('↓');
   await expect(head(page)).not.toContainText('↑');
   expect(await titles(page)).toEqual(['date', 'description', 'category', 'paid', 'amount']);
@@ -226,7 +226,7 @@ test('every kind of filter: Note’s words, Amount’s and Balance’s figures, 
   await expect(rows(page)).toHaveCount(2);
   await expect(total).toContainText('2 shown');
   await expect(total).toContainText(/Rp\s?210\.500/);
-  await expect(head(page).getByRole('button', { name: 'Filter Amount' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(head(page).getByRole('button', { name: 'Amount filter', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await condition(pop, 'between');
   await pop.getByLabel('From').fill('30000');
   await pop.getByLabel('To').fill('100000');
@@ -239,7 +239,7 @@ test('every kind of filter: Note’s words, Amount’s and Balance’s figures, 
   expect(await notes(page)).toEqual(['Apotek Contoh']);
   await pop.getByRole('button', { name: 'Clear' }).click();
   await page.keyboard.press('Escape');
-  await expect(head(page).getByRole('button', { name: 'Filter Amount' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(head(page).getByRole('button', { name: 'Amount filter', exact: true })).toHaveAttribute('aria-pressed', 'false');
 
   // Date: no day until one is picked (the field's shape in grey), a calendar to pick it.
   pop = await openFilter(page, 'Date');

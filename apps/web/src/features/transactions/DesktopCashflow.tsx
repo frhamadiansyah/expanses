@@ -1232,11 +1232,9 @@ export function DesktopCashflow({
                 </span>
               )}
               {/* The order the table reads in is said by its title's menu now (A4): only a passing note shows here. */}
-              {(pasteReady || cells.hint || limitNote) && (
-                <span className={cx(CARD_NOTE, 'ml-0 font-normal')} data-testid="table-note">
-                  {pasteReady ? 'Ready for a paste: ⌘V' : (cells.hint ?? limitNote)}
-                </span>
-              )}
+              <span className={cx(CARD_NOTE, 'ml-0 font-normal empty:hidden')} data-testid="table-note">
+                {pasteReady ? 'Ready for a paste: ⌘V' : (cells.hint ?? limitNote ?? '')}
+              </span>
               {/* Record N (waiting rows option A, owner 2026-11-21): the rows ticked, one toast for them all; grey at none. */}
               {tickable.length > 0 && !readOnly && (
                 <button

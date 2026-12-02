@@ -34,25 +34,30 @@ test('Show, Filter and the Amount header narrow and sort the table, and Clear pu
   await show.getByRole('button', { name: 'All' }).click();
   await expect(rows).toHaveCount(3);
 
-  // The Amount header sorts largest first, then smallest; Clear puts it back to oldest at the top.
-  // (owner 2026-11-25: the name opens a small menu, Sort and Filter.)
-  await page.getByRole('button', { name: /^Amount/ }).click();
-  await page.getByRole('dialog', { name: 'Amount menu' }).getByRole('menuitemradio', { name: /High to low/ }).click();
+  // The Amount title's menu sorts largest first, then smallest (A4, owner 2026-12-02: the whole title cell is the menu).
+  const amountTitle = page.getByTestId('table-head').locator('[data-head-col="amount"]');
+  await amountTitle.click({ position: { x: 14, y: 12 } });
+  await page.getByRole('menu', { name: 'Amount menu' }).getByRole('menuitemradio', { name: /high to low/ }).click();
   await expect(rows.first()).toContainText('Salary');
-  await page.getByRole('button', { name: /^Amount/ }).click();
-  await page.getByRole('dialog', { name: 'Amount menu' }).getByRole('menuitemradio', { name: /Low to high/ }).click();
+  await amountTitle.click({ position: { x: 14, y: 12 } });
+  await page.getByRole('menu', { name: 'Amount menu' }).getByRole('menuitemradio', { name: /low to high/ }).click();
   await expect(rows.first()).toContainText('Kopi Kenangan');
 
-  // Filter ⌄: what paid, found by typing; the button counts what is on.
-  await page.getByRole('button', { name: /^Filter/ }).click();
-  const menu = page.getByRole('dialog', { name: 'Filter' });
-  await menu.getByLabel('Find a category or account').fill('jago');
-  await menu.getByRole('group', { name: 'Payment method' }).getByRole('button', { name: /Jago/ }).click();
+  // Payment method is filtered from its own column now (A4): Jago ticked, a pill on the Transactions line; the Filter
+  // button counts it.
+  await page.getByTestId('table-head').getByRole('button', { name: 'Payment method filter', exact: true }).click();
+  const pop = page.getByRole('dialog', { name: 'Payment method filter' });
+  await pop.getByLabel('Find').fill('jago');
+  await pop.getByRole('menuitemcheckbox', { name: /Jago/ }).click();
+  await page.keyboard.press('Escape');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Superindo');
+  await expect(page.getByTestId('pill-paid')).toContainText('Payment method: Jago');
   await expect(page.getByRole('button', { name: /^Filter · 1/ })).toBeVisible();
 
-  await menu.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('button', { name: /^Filter/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Filter' });
+  await menu.getByRole('button', { name: 'Clear all filters' }).click();
   await expect(rows).toHaveCount(3);
   // Oldest at the top, the row added last at the bottom, just above the typing row.
   await expect(rows.first()).toContainText('Kopi Kenangan');

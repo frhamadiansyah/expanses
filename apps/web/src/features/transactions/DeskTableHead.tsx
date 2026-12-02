@@ -752,9 +752,9 @@ export function DeskTableHead({
             </span>
             <button
               type="button"
-              aria-label={`Filter ${title}`}
+              aria-label={`${title} filter`}
               aria-pressed={on}
-              title={`Filter ${title}`}
+              title={`${title} filter`}
               data-filter-icon={column}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => onFilterIcon(column, event.currentTarget)}
