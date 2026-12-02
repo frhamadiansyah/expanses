@@ -419,8 +419,8 @@ test('an open with nothing to update shows no progress screen', async ({ page })
  * `entries` is every side of every transaction, so the opening balance entered below really is in it —
  * which matters, because an empty table is never read at all. A query for rows that are not there is
  * answered out of an index, and the table's own pages are never touched; a query for rows that *are*
- * there has to go and get them. Nothing on the way in reads it: the open lists workspaces, settles the
- * categories and reads the open book, and none of that is the ledger.
+ * there has to go and get them. Nothing in the opener's own checks reads it; the first query that does is the
+ * running app's (every account's balance, read on any screen since the shell began showing them).
  */
 const BROKEN_TABLE = 'entries';
 
@@ -473,16 +473,15 @@ test('a database that goes wrong while the app is open swaps the app for the rec
   await enlargeTheDatabase(page, holed.databaseBytes);
 
   /*
-   * The app opens, and it opens properly. This is not the recovery screen with a different heading on it:
-   * it is the app, out of the very file that is holed, on a screen that has no reason to read the ledger.
+   * The app opens, and it opens properly: the opener's checks pass (the file is past the size guard) and the app is
+   * handed over. Then a query the running app makes walks into the holed pages. That query is no longer one the user
+   * has to press a link for: the running app now reads every account's balance from the ledger on any screen, so the
+   * strike comes moments after the open, from /backup itself. It is still the mid-session way — the app was handed
+   * over and a running query failed — which the sentence checked below proves; the open path never says it.
    */
   await page.goto('/backup');
-  await expect(page.getByRole('button', { name: 'Download backup' })).toBeVisible({ timeout: 45_000 });
 
-  // And then they press a link, like anybody would, and the screen behind it asks for the pages that went.
-  await page.getByRole('navigation').getByRole('link', { name: 'Transactions', exact: true }).click();
-
-  await expect(page.getByRole('heading', { name: CORRUPT_HEADLINE, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: CORRUPT_HEADLINE, exact: true })).toBeVisible({ timeout: 45_000 });
   /*
    * The sentence that proves this came the mid-session way and not through the opener: the screen the user
    * was on is gone, their money is not. A screen reached by a failed open never says it.

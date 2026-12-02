@@ -4,16 +4,17 @@ import { useEffect, useState } from 'react';
 import { type FailureEntry, formatFailureLog } from '../../db/failure-log';
 import { refusedCopy } from '../../db/newer-database';
 import { type ImportMarker, NO_SNAPSHOTS, type RecoveryReason, type SnapshotInfo, type SnapshotStore } from '../../db/open';
-import { poolHoldsData, restoreBytes, salvageBytes } from '../../db/salvage';
-import { restoreSnapshot } from '../../db/snapshots';
+import { poolHoldsData, restoreBytes, salvageBytes, salvageJournal } from '../../db/salvage';
+import { restoreSnapshot, writeSafetyFile } from '../../db/snapshots';
 import { RestoreCancelledError, sharingGate } from '../../db/restore-sharing';
-import { saveBytes, savedWhere } from '../../lib/download';
+import { saveFiles, savedWhere } from '../../lib/download';
 import { holdPhotosOrRefuse } from '../../photos/hold-before-restore';
 import { Button, ErrorBox } from '../../ui';
 import { copyReasonWords } from '../backup/backupState';
 import { disabledWhileBusy, type RecoveryWork } from './busy-controls';
 import { formatBytes, formatWhen, INTERRUPTED_RESTORE, recoveryCopy, restoreChoices, workingCopy } from './recovery-copy';
 import { readFailureLog, recordOnDevice } from './failure-record';
+import { recoveryExport } from './recovery-export';
 import { StartFreshDialog } from './StartFreshDialog';
 
 /** Dropping the query and the hash, so "Try again" leaves recovery mode instead of returning to it. */
@@ -131,8 +132,19 @@ export function RecoveryScreen({
     const found = bytes ?? (await salvageBytes());
     if (!found) throw new Error('We could not find the data file on this device. Try again, or reopen Expanses in the browser last used.');
     setBytes(found);
-    const to = await saveBytes(found, `expanses-recovery-${isoDate()}.sqlite3`, 'application/vnd.sqlite3');
-    setNote(`Saved. ${savedWhere(to)} It is all of the data.`);
+    // A commit cut off part way leaves its journal in the pool: handed over beside the data, under the matching name,
+    // so SQLite on a computer can roll it back — only when it is this data's own, as SQLite would roll any journal
+    // named that way onto the file (recovery-export.ts). Without one, the one file as before.
+    const journal = await salvageJournal().catch(() => null);
+    const { files, leftOut } = recoveryExport(found, journal, `expanses-recovery-${isoDate()}.sqlite3`);
+    if (leftOut) {
+      // Not handed over, and not lost: a copy stays in the safety folder.
+      await writeSafetyFile(`journal-left-out-${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '')}Z.sqlite3-journal`, leftOut).catch(() => undefined);
+    }
+    const to = await saveFiles(files);
+    if (files.length > 1) setNote(`Saved as two files: the data, and a change that did not finish. ${savedWhere(to)} Keep the two together, with their names as they are.`);
+    else if (leftOut) setNote(`Saved. ${savedWhere(to)} A change that did not finish does not match this data, so it was left out; a copy of it stays on this device.`);
+    else setNote(`Saved. ${savedWhere(to)} It is all of the data.`);
   };
 
   return (

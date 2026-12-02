@@ -5,7 +5,8 @@ import { type ChangeEvent, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { newerDatabaseVersion } from '../../db/newer-database';
 import { NO_SNAPSHOTS, type SnapshotInfo, type SnapshotStore } from '../../db/open';
-import { restoreSnapshot } from '../../db/snapshots';
+import { DATA_CHECK_FILE, dataCheckLine, parseDataCheck } from '../../db/data-check';
+import { readSafetyFile, restoreSnapshot } from '../../db/snapshots';
 import { RestoreCancelledError, sharingGate } from '../../db/restore-sharing';
 import { saveBytes, savedWhere } from '../../lib/download';
 import { holdPhotosOrRefuse } from '../../photos/hold-before-restore';
@@ -16,6 +17,7 @@ import { DestructiveRow, InsetGroup, InsetRow, LargeTitle, Panel, SCREEN } from 
 import { formatBytes, formatWhen } from '../recovery/recovery-copy';
 import { ICloudGroup } from './icloud/ICloudGroup';
 import { copyReasonWords, daysSince, getLastBackupAt, isSqliteFile, setLastBackupAt } from './backupState';
+import { reloadAfterClosing } from '../../db/engine-close';
 
 interface PendingRestore {
   bytes: Uint8Array;
@@ -43,6 +45,8 @@ export function BackupPage() {
     enabled: !!snapshots,
     queryFn: async () => [...(await snapshots!.list())].sort((a, b) => b.takenAt.localeCompare(a.takenAt)),
   });
+  // The one full data check this device has had (data-check.ts), or nothing yet.
+  const dataCheck = useQuery({ queryKey: ['data-check'], queryFn: async () => parseDataCheck(await readSafetyFile(DATA_CHECK_FILE).catch(() => null)) });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -236,7 +240,7 @@ export function BackupPage() {
     setBusy(true);
     try {
       await putBack(pending);
-      window.location.reload();
+      await reloadAfterClosing();
     } catch (e) {
       /*
        * A file from a newer build is refused before it is adopted, so this device's data is exactly where
@@ -366,6 +370,17 @@ export function BackupPage() {
         )}
       </InsetGroup>
 
+      {dataCheck.data && (
+        <div className="mb-[14px] px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-3)]" data-testid="data-check">
+          <p>{dataCheckLine(dataCheck.data, (iso) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }))}</p>
+          {!dataCheck.data.ok && (
+            <details className="mt-1">
+              <summary className="cursor-pointer py-1">Details</summary>
+              <pre className="mt-1 font-mono text-smallest break-words whitespace-pre-wrap select-text">{dataCheck.data.lines.join('\n')}</pre>
+            </details>
+          )}
+        </div>
+      )}
 
       {/*
        * The two real choosers, out of the way at the foot of the page: every row above opens the one that names

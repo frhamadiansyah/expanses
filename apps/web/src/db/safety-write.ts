@@ -52,7 +52,7 @@ const WORKER_WRITE_MS = 60_000;
  * `file` in `folder`, written by a worker that lives for this one write. Rejects with the worker's own words,
  * or after `WORKER_WRITE_MS`; the caller removes the file either way.
  */
-export function writeInSafetyWorker(folder: string, file: string, bytes: Uint8Array): Promise<void> {
+export function writeInSafetyWorker(folder: string, file: string, bytes: Uint8Array, transfer = false): Promise<void> {
   return new Promise((resolve, reject) => {
     let worker: Worker;
     try {
@@ -70,7 +70,16 @@ export function writeInSafetyWorker(folder: string, file: string, bytes: Uint8Ar
     }
     worker.onmessage = (event: MessageEvent<{ error?: string }>) => done(event.data.error ? new Error(event.data.error) : undefined);
     worker.onerror = (event) => done(new Error(event.message || 'The safety copy writer did not start'));
-    // Copied rather than transferred: the caller still holds these bytes, to read the copy back against.
-    worker.postMessage({ folder, file, bytes });
+    /*
+     * Copied unless the caller is done with the bytes: then transferred, so a 25 MB copy is not held twice as the app
+     * goes to the background. A view on part of a buffer is copied first, as transferring the buffer would take more
+     * than the view.
+     */
+    if (transfer) {
+      const whole = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice();
+      worker.postMessage({ folder, file, bytes: whole }, [whole.buffer]);
+    } else {
+      worker.postMessage({ folder, file, bytes });
+    }
   });
 }

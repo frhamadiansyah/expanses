@@ -53,7 +53,7 @@ describe('the record of a failure', () => {
       getDirectoryHandle: async () => folder('.expanses', [folder('.opaque', [file('a', 8192, true), file('b', 4096, false), file('c', 0, false)])]),
     };
     expect(await surveySlots(root)).toEqual([
-      { path: '.opaque/a', bytes: 8192, sqlite: true },
+      { path: '.opaque/a', bytes: 8192, sqlite: true, db: 'no database header' },
       { path: '.opaque/b', bytes: 4096, sqlite: false },
       { path: '.opaque/c', bytes: 0, sqlite: false },
     ]);

@@ -29,15 +29,22 @@ import type { OpenResult } from './open';
  * A worker that does nothing but count the one thing this file cares about. The engine is never started:
  * what is under test is which exits from `bootstrap` let go of the sync access handles a real worker holds.
  */
-function fakeWorker() {
+function fakeWorker({ answersClose = true } = {}) {
   let terminated = 0;
+  const closes: number[] = [];
   const worker = {
-    postMessage: () => undefined,
+    onmessage: null as ((event: { data: unknown }) => void) | null,
+    // A terminate is asked for after a `close` (bootstrap's closeThenTerminate), which this worker answers at once.
+    postMessage(message: { op?: string; id: number }) {
+      if (message.op !== 'close') return;
+      closes.push(terminated);
+      if (answersClose) queueMicrotask(() => worker.onmessage?.({ data: { id: message.id, result: null } }));
+    },
     terminate: () => {
       terminated += 1;
     },
-  } as unknown as Worker;
-  return { worker, released: () => terminated };
+  };
+  return { worker: worker as unknown as Worker, released: () => terminated, closes: () => closes };
 }
 
 describe('bootstrap', () => {
@@ -55,7 +62,7 @@ describe('bootstrap', () => {
     ).rejects.toThrow(/disk I\/O error/);
     // Still held, and Restore and Start fresh both meet "modifications are not allowed" on the screen
     // `main.tsx` renders for exactly this throw.
-    expect(released()).toBe(1);
+    await vi.waitFor(() => expect(released()).toBe(1));
   });
 
   it('releases the worker on a failure it was handed rather than thrown', async () => {
@@ -63,7 +70,7 @@ describe('bootstrap', () => {
     const failure: OpenResult = { ok: false, reason: { kind: 'corrupt', headline: 'no', detail: 'no', exportable: true } };
     const result = await bootstrap(() => undefined, { spawn: () => worker, open: async () => failure });
     expect(result).toBe(failure);
-    expect(released()).toBe(1);
+    await vi.waitFor(() => expect(released()).toBe(1));
   });
 
   it('keeps the worker when the app actually opens', async () => {
@@ -83,7 +90,7 @@ describe('bootstrap', () => {
    * what the `locked` screen withholds them to avoid.
    */
   it('hands the app a way to let go of the engine, for a screen that crashed with nothing struck', async () => {
-    const { worker, released } = fakeWorker();
+    const { worker, released, closes } = fakeWorker();
     const app = {} as AppDb;
     const result = await bootstrap(() => undefined, { spawn: () => worker, open: async () => ({ ok: true, app, applied: [] }) });
 
@@ -91,11 +98,30 @@ describe('bootstrap', () => {
     expect(released()).toBe(0);
     expect(app.release).toBeTypeOf('function');
 
-    app.release?.();
-    expect(released()).toBe(1);
+    const letGo = vi.fn();
+    app.release?.(letGo);
+    await vi.waitFor(() => expect(released()).toBe(1));
+    // Closed first, terminated second: a terminate part way through a commit is how one gets cut off.
+    expect(closes()).toEqual([0]);
+    expect(letGo).toHaveBeenCalledTimes(1);
     // Safe to call twice: a boundary handling a crash must not be the thing that throws next.
     app.release?.();
-    expect(released()).toBe(2);
+    await vi.waitFor(() => expect(released()).toBe(2));
+  });
+
+  it('terminates all the same when the worker never answers the close, after the grace', async () => {
+    vi.useFakeTimers();
+    try {
+      const { worker, released } = fakeWorker({ answersClose: false });
+      const app = {} as AppDb;
+      await bootstrap(() => undefined, { spawn: () => worker, open: async () => ({ ok: true, app, applied: [] }) });
+      app.release?.();
+      expect(released()).toBe(0);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(released()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

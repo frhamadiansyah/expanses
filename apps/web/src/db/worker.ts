@@ -1,6 +1,8 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import { engineStartError, guardPoolFolders, probeSlots, retryable, withRetries } from './engine-start';
+import { engineStartError, guardPoolFolders, probeSlots, retryable, trackStarts, withRetries } from './engine-start';
 import { fatalKind, messageOf } from './fatal';
+import { checkLeftJournalSafely, dropJournalKeepingACopy, safetyFolderDeps } from './journal-check';
+import { JOURNAL_FILE } from './journal';
 import { liveProblem } from './live-health';
 import { NEWER_DATABASE } from './newer-database';
 import { sqliteErrorFields } from './sqlite-error';
@@ -24,9 +26,19 @@ type Request =
    * caller in the app passes it.
    */
   | { id: number; op: 'import'; bytes: Uint8Array; latestVersion?: number }
-  | { id: number; op: 'wipe' };
+  /** The one full `integrity_check` per device (`data-check.ts`). Never fatal: what it finds is recorded, nothing more. */
+  | { id: number; op: 'integrity-check' }
+  | { id: number; op: 'wipe' }
+  /**
+   * Asked for before the app reloads itself or terminates this worker: answered after every message posted before it
+   * has run, with the database closed, so nothing is cut off part way through a commit. Everything after it is
+   * dropped unanswered — the page is going.
+   */
+  | { id: number; op: 'close' };
 
 const FILE = '/expanses.sqlite3';
+/** SQLite's rollback journal for FILE, a pool file of its own while a write transaction is open (or was cut off). */
+const JOURNAL = JOURNAL_FILE;
 
 // Before anything else in this worker can touch OPFS: see `guardPoolFolders` for what it stops.
 guardPoolFolders((globalThis as { FileSystemDirectoryHandle?: { prototype: Parameters<typeof guardPoolFolders>[0] } }).FileSystemDirectoryHandle?.prototype);
@@ -47,9 +59,34 @@ async function startOnce() {
     // Looked at first, so a slot the app's previous process still holds is a retry rather than a torn-down pool.
     await probeSlots(await navigator.storage.getDirectory());
     // `forceReinitIfPreviouslyFailed` is real (sqlite-wasm documents it) but missing from its typings: without
-    // it the library hands every later install the first failure again.
-    const options = { name: 'expanses', forceReinitIfPreviouslyFailed: true } as Parameters<Sqlite3['installOpfsSAHPoolVfs']>[0];
+    // it the library hands every later install the first failure again. `preserveOnInitFailure` (3.54+) makes a
+    // failed install let go of its handles instead of calling `removeVfs()`, which deletes the pool's folders;
+    // `guardPoolFolders` above still refuses that removal, for a build of the library that ignores the option.
+    const options = { name: 'expanses', forceReinitIfPreviouslyFailed: true, preserveOnInitFailure: true } as Parameters<Sqlite3['installOpfsSAHPoolVfs']>[0];
     installed = await sqlite3.installOpfsSAHPoolVfs(options);
+    /*
+     * Before SQLite first opens the file: a journal 3.53 left in the pool is kept only if it is this file's, and
+     * set aside (copied to the safety folder) otherwise — rolled back onto a file a Restore put there since, it would
+     * corrupt it. Once per device; see `journal-check.ts`. Never throws.
+     */
+    const pool = installed;
+    try {
+      const root = await navigator.storage.getDirectory().catch(() => null);
+      if (root) {
+        const result = await checkLeftJournalSafely({
+          names: () => pool.getFileNames(),
+          read: (name) => pool.exportFile(name),
+          unlink: (name) => {
+            pool.unlink(name);
+          },
+          ...safetyFolderDeps(root as unknown as Parameters<typeof safetyFolderDeps>[0]),
+        });
+        if (result.outcome === 'kept' || result.outcome === 'set-aside') console.warn(`Journal left in the pool: ${result.outcome} (${result.reason})`);
+      }
+    } catch (error) {
+      // Nothing in the look at a journal may stand between the app and its database.
+      console.warn('The look at a journal left in the pool failed; the database opens all the same', error);
+    }
   }
   const pool = installed;
   const open = () => {
@@ -66,18 +103,37 @@ async function startOnce() {
  * cache for life — forgotten when it fails, so a later request starts again. What a request is told when it
  * does fail carries `ENGINE_START`, so the opener can say "could not start" and not "damaged".
  */
+/** Set by `close`: the worker answers nothing more. */
+let closed = false;
+
 const engine = retryable(() =>
   withRetries(startOnce).catch((error: unknown) => {
     throw engineStartError(error);
   }),
 );
+/** Requests start the engine through this; a `close` only ever waits for what they started (see `trackStarts`). */
+const starts = trackStarts(engine);
 
 const reply = (message: unknown, transfer: Transferable[] = []) => postMessage(message, { transfer });
 
 self.onmessage = async (event: MessageEvent<Request>) => {
   const req = event.data;
+  if (closed) return;
+  if (req.op === 'close') {
+    closed = true;
+    // Behind the start a request made, if one is running, so it lands after every request already waiting for it.
+    // Never a start of its own: after a failed start there is nothing to close, and the page is about to go.
+    const running = await starts.forClose();
+    try {
+      running?.db.close();
+    } catch {
+      // already closed, or never opened
+    }
+    reply({ id: req.id, result: null });
+    return;
+  }
   try {
-    const state = await engine();
+    const state = await starts.start();
     if (req.op === 'query') {
       const bind = req.params.length ? (req.params as never) : undefined;
       if (req.method === 'run') {
@@ -132,10 +188,45 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         reply({ id: req.id, result: { changes, bytes } }, [bytes.buffer]);
       }
     } else if (req.op === 'import') {
+      /*
+       * One read first: a journal a cut-off commit left is rolled back by it, so `previous` is a whole file and not
+       * the torn one. An error is not fatal here — a file that will not read is still the one to put back — and in
+       * that case the journal that could not be rolled back is the one thing that can still mend `previous`, so the
+       * unlink below keeps a copy of it in the safety folder first (I2).
+       */
+      try {
+        state.db.selectValue('SELECT count(*) FROM sqlite_master');
+      } catch {
+        // the file the restore is replacing does not read; it is still kept as it is
+      }
       // Keep the current database so a failed or foreign file restores the previous state instead of an empty one.
       const previous = await state.pool.exportFile(FILE);
       state.db.close();
+      /*
+       * And no journal may be left beside the bytes about to go in: SQLite would roll it back onto them on the first
+       * read and write the old file's pages over the restored one. With the database closed there is no transaction
+       * a journal could belong to. Before each `importDb`, the put-back of `previous` below included.
+       */
+      const root = await navigator.storage.getDirectory().catch(() => null);
+      const dropJournal = async (why: string) => {
+        if (!root) {
+          state.pool.unlink(JOURNAL);
+          return;
+        }
+        await dropJournalKeepingACopy(
+          {
+            names: () => state.pool.getFileNames(),
+            read: (name) => state.pool.exportFile(name),
+            unlink: (name) => {
+              state.pool.unlink(name);
+            },
+            ...safetyFolderDeps(root as unknown as Parameters<typeof safetyFolderDeps>[0]),
+          },
+          why,
+        );
+      };
       try {
+        await dropJournal('before a restore');
         await state.pool.importDb(FILE, req.bytes);
         state.db = state.open();
         const hasSchema = state.db.selectValue("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'");
@@ -166,11 +257,19 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         } catch {
           // already closed
         }
+        // Never in the way of putting the old file back.
+        await dropJournal('before the replaced file was put back').catch(() => undefined);
         await state.pool.importDb(FILE, previous);
         state.db = state.open();
         throw error;
       }
       reply({ id: req.id, result: null });
+    } else if (req.op === 'integrity-check') {
+      // Between transactions, like a copy: inside one it would judge a file half way through a change.
+      if (!state.sqlite3.capi.sqlite3_get_autocommit(state.db)) throw new Error('busy');
+      const rows = state.db.exec({ sql: 'PRAGMA integrity_check(100)', rowMode: 'array', returnValue: 'resultRows' }) as unknown[][];
+      const lines = rows.map((row) => String(row[0]));
+      reply({ id: req.id, result: { ok: lines.length === 1 && lines[0] === 'ok', lines } });
     } else if (req.op === 'wipe') {
       // Only ever reached from "Start fresh", after the user has said so twice. Every slot the pool owns
       // goes, not just the database file, so what opens next is a device that has never run Expanses.
