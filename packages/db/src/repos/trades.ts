@@ -30,8 +30,7 @@ import {
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { inBook, type WorkspaceContext } from '../context';
 import type { Database, Db, Tx } from '../database';
-import { putAwayTablesExist } from '../sync/put-away';
-import { personalBookIdTx } from './books';
+import { personalFallbackTx, putAwayTablesExist } from '../sync/put-away';
 import { accounts, entries, transactions } from '../schema';
 import { investmentTrades } from '../schema-assets';
 import { goalDraws, goals } from '../schema-goals';
@@ -166,7 +165,8 @@ async function tradeBooksTx(tx: Db, ws: WorkspaceContext): Promise<Map<string, s
 
 /**
  * The workspace a trade being written is recorded in (0145): the one given (a workspace of this owner's), else the one
- * of the trade it replaces, else the open one, else Personal. Null on a database before 0145.
+ * of the trade it replaces (while it exists), else the open one, else Personal unless it is shared (review I1). Null on
+ * a database before 0145, or with nowhere of one's own to put it: read owner-wide then.
  */
 export async function tradeBookForTx(tx: Db, ws: WorkspaceContext, given: string | null | undefined, replacesTradeId: string | null): Promise<string | null> {
   if (!(await putAwayTablesExist(tx))) return null;
@@ -176,10 +176,13 @@ export async function tradeBookForTx(tx: Db, ws: WorkspaceContext, given: string
     return given;
   }
   if (replacesTradeId) {
-    const [kept] = await tx.values<[string | null]>(sql`SELECT book_id FROM investment_trades WHERE id = ${replacesTradeId}`);
+    // The trade's own, while that workspace is still here (a deleted one's trades were moved on, review I3).
+    const [kept] = await tx.values<[string]>(sql`
+      SELECT t.book_id FROM investment_trades t JOIN books b ON b.id = t.book_id WHERE t.id = ${replacesTradeId}`);
     if (kept?.[0]) return kept[0];
   }
-  return ws.bookId ?? (await personalBookIdTx(tx, ws.workspaceId));
+  // The open workspace, chosen in view on the form; else Personal — never a shared one by default (review I1).
+  return ws.bookId ?? (await personalFallbackTx(tx, ws.workspaceId));
 }
 
 /** Says which workspace trades were recorded in (0145); nothing on a database before it. */

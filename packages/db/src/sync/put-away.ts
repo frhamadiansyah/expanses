@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
-import { BookReadOnlyError, captureConfigOf, lineageOfTransaction, rowUpsertsTx, seatIsElsewhere, type SharedBook, withCapture, writeChangeSetsTx } from './capture';
+import { BookReadOnlyError, captureConfigOf, lineageOfTransaction, rowUpsertsTx, type SharedBook, withCapture, writeChangeSetsTx } from './capture';
 import type { Op } from './types';
 import { uuidv5 } from './uuidv5';
 
@@ -16,7 +16,13 @@ import { uuidv5 } from './uuidv5';
  * alone. The two phones therefore always add up the same numbers.
  *
  * The rows are kept in step at the end of every db transaction that wrote a transaction (`refreshPutAwayTx`, called by
- * the capture session's flush), and once on opening the app (`refreshAllPutAway`), for a phone that missed one.
+ * the capture session's flush), and once on opening the app (`refreshAllPutAway`), for a phone that missed one. A
+ * member's reserves — goals shared with the workspace, its budgets' and bills' sinking funds, a fund's share of its
+ * savings account — travel as month rows of their own (put-away-reserves.ts), so no phone reads them from its own ledger.
+ *
+ * Only what was filed in a shared workspace is ever sent (review I1): a transaction filed there (`book_transactions`, or
+ * a redacted transfer recorded there), a trade put there. What was filed nowhere counts in the owner's Personal
+ * workspace — never in a shared one, even when Personal itself is shared: there it counts owner-wide alone.
  */
 
 const ENTITY = 'put_away';
@@ -41,15 +47,37 @@ export async function putAwayTablesExist(db: Db): Promise<boolean> {
 export interface PutAwayItem {
   itemId: string;
   occurredOn: string;
-  kind: 'savings' | 'investment';
+  kind: PutAwayKind;
   amountMinor: number;
   currency: string;
 }
 
 /**
+ * What a row is: money into or out of savings, a buy or a sale, or — a month's row, dated on the month's last day, in
+ * the workspace's money — a member's reserves for goals shared there, for its budgets' and bills' sinking funds, and a
+ * budget fund's share of what moved into its savings account (which the Debts & savings split leaves out of put away).
+ */
+export type PutAwayKind = 'savings' | 'investment' | ReserveKind;
+export type ReserveKind = 'goal_reserve' | 'fund_reserve' | 'bill_fund_reserve' | 'fund_share';
+export const RESERVE_KINDS: readonly ReserveKind[] = ['goal_reserve', 'fund_reserve', 'bill_fund_reserve', 'fund_share'];
+
+/**
+ * Where what was filed nowhere counts: the owner's Personal workspace (as `personalBookIdTx` picks it) — but never a
+ * workspace shared with a household (review I1), whatever its kind: null then, and it counts owner-wide alone.
+ */
+export async function personalFallbackTx(tx: Db, workspaceId: string): Promise<string | null> {
+  const [row] = await tx.values<[string]>(sql`
+    SELECT b.id FROM books b WHERE b.workspace_id = ${workspaceId} AND b.archived_at IS NULL
+    ORDER BY CASE WHEN b.kind = 'personal' THEN 0 ELSE 1 END, b.sort_order, b.created_at LIMIT 1`);
+  if (!row) return null;
+  const shared = await tx.values(sql`SELECT 1 FROM shared_books WHERE book_id = ${row[0]} LIMIT 1`).catch(() => [] as unknown[]);
+  return shared.length > 0 ? null : row[0];
+}
+
+/**
  * The workspace a posted transaction counts in for put-away: its trade's (a buy or a sale says where it was recorded),
  * else the one it is filed in, else the shared workspace it was recorded in as a redacted transfer, else — filed nowhere —
- * the owner's Personal workspace. Null only with no workspace at all.
+ * the owner's Personal workspace when it is not shared (`personalFallbackTx`). Null: no workspace of one's own.
  */
 export async function putAwayBookOfTx(tx: Db, transactionId: string): Promise<string | null> {
   if (await putAwayTablesExist(tx)) {
@@ -62,12 +90,9 @@ export async function putAwayBookOfTx(tx: Db, transactionId: string): Promise<st
     .values<[string]>(sql`SELECT book_id FROM shared_transfers WHERE transaction_id = ${transactionId} AND void = 0 ORDER BY book_id LIMIT 1`)
     .catch(() => [] as [string][]);
   if (shared) return shared[0];
-  // Filed nowhere: moving the owner's own money, counted in the Personal workspace (personalBookIdTx's choice).
-  const [personal] = await tx.values<[string]>(sql`
-    SELECT b.id FROM books b JOIN transactions t ON t.workspace_id = b.workspace_id
-    WHERE t.id = ${transactionId} AND b.archived_at IS NULL
-    ORDER BY CASE WHEN b.kind = 'personal' THEN 0 ELSE 1 END, b.sort_order, b.created_at LIMIT 1`);
-  return personal?.[0] ?? null;
+  // Filed nowhere: moving the owner's own money, counted in Personal — never in a shared workspace (review I1).
+  const [owner] = await tx.values<[string]>(sql`SELECT workspace_id FROM transactions WHERE id = ${transactionId}`);
+  return owner ? personalFallbackTx(tx, owner[0]) : null;
 }
 
 /**
@@ -125,7 +150,7 @@ export async function itemsOfTransactionTx(tx: Db, lineageId: string, transactio
   return out;
 }
 
-interface Row {
+export interface Row {
   bookId: string;
   itemId: string;
   occurredOn: string;
@@ -136,10 +161,20 @@ interface Row {
   void: boolean;
 }
 
-async function rowsOfSourceTx(tx: Db, lineageId: string): Promise<Row[]> {
-  const rows = await tx.values<[string, string, string, string, number, string, string, number]>(sql`
-    SELECT book_id, item_id, occurred_on, kind, amount_minor, currency, recorded_by, void FROM shared_put_away WHERE source_id = ${lineageId}`);
-  return rows.map(([bookId, itemId, occurredOn, kind, amountMinor, currency, recordedBy, isVoid]) => ({
+/** Every row standing for one of these lineages, by lineage. */
+async function rowsOfSourcesTx(tx: Db, lineageIds: readonly string[]): Promise<Map<string, Row[]>> {
+  const out = new Map<string, Row[]>();
+  for (let at = 0; at < lineageIds.length; at += 400) {
+    const slice = lineageIds.slice(at, at + 400);
+    const rows = await tx.values<[string, string, string, string, number, string, string, number, string]>(sql`
+      SELECT book_id, item_id, occurred_on, kind, amount_minor, currency, recorded_by, void, source_id FROM shared_put_away WHERE source_id IN ${slice}`);
+    for (const row of rows) out.set(row[8], [...(out.get(row[8]) ?? []), rowOf(row)]);
+  }
+  return out;
+}
+
+function rowOf([bookId, itemId, occurredOn, kind, amountMinor, currency, recordedBy, isVoid]: [string, string, string, string, number, string, string, number, ...unknown[]]): Row {
+  return {
     bookId,
     itemId,
     occurredOn,
@@ -148,17 +183,32 @@ async function rowsOfSourceTx(tx: Db, lineageId: string): Promise<Row[]> {
     currency,
     recordedBy,
     void: Number(isVoid) === 1,
-  }));
+  };
 }
 
-/** Writes (or voids) one row, captured for its shared workspace. A workspace no longer shared keeps its rows as they were. */
-async function writeRowTx(tx: Db, bookId: string, memberId: string, lineageId: string, item: PutAwayItem | null, itemId: string): Promise<void> {
+/** A member's own rows of one shared workspace, of the kinds given, dated within the window. */
+export async function ownRowsTx(tx: Db, bookId: string, memberId: string, kinds: readonly PutAwayKind[], window: { from: string; to: string }): Promise<Row[]> {
+  const rows = await tx.values<[string, string, string, string, number, string, string, number]>(sql`
+    SELECT book_id, item_id, occurred_on, kind, amount_minor, currency, recorded_by, void FROM shared_put_away
+    WHERE book_id = ${bookId} AND recorded_by = ${memberId} AND kind IN ${kinds} AND occurred_on >= ${window.from} AND occurred_on <= ${window.to}`);
+  return rows.map(rowOf);
+}
+
+/** Whether a row already says what an item says. */
+export const sameRow = (row: Row, item: PutAwayItem) =>
+  !row.void && row.occurredOn === item.occurredOn && row.kind === item.kind && row.amountMinor === item.amountMinor && row.currency === item.currency;
+
+/**
+ * Writes (or voids) one row, captured for its shared workspace. A workspace no longer shared keeps its rows as they
+ * were. `source`: the recorder's own transaction lineage; null for a month's reserve row.
+ */
+export async function writeRowTx(tx: Db, bookId: string, memberId: string, source: string | null, item: PutAwayItem | null, itemId: string): Promise<void> {
   try {
     await withCapture(tx, { entity: ENTITY, id: itemId, bookId }, () =>
       item
         ? tx.run(sql`
             INSERT INTO shared_put_away (book_id, item_id, occurred_on, kind, amount_minor, currency, recorded_by, void, source_id)
-            VALUES (${bookId}, ${itemId}, ${item.occurredOn}, ${item.kind}, ${item.amountMinor}, ${item.currency}, ${memberId}, 0, ${lineageId})
+            VALUES (${bookId}, ${itemId}, ${item.occurredOn}, ${item.kind}, ${item.amountMinor}, ${item.currency}, ${memberId}, 0, ${source})
             ON CONFLICT (book_id, item_id) DO UPDATE SET occurred_on = excluded.occurred_on, kind = excluded.kind, amount_minor = excluded.amount_minor,
               currency = excluded.currency, void = 0, source_id = excluded.source_id`)
         : tx.run(sql`UPDATE shared_put_away SET void = 1 WHERE book_id = ${bookId} AND item_id = ${itemId}`),
@@ -174,7 +224,13 @@ async function writeRowTx(tx: Db, bookId: string, memberId: string, lineageId: s
  * was voided), and every other row it had — another workspace's, a currency gone — voided. `books`: the active shared
  * books this device writes to, with its member in each.
  */
-export async function refreshPutAwayTx(tx: Db, books: readonly Pick<SharedBook, 'bookId' | 'memberId'>[], transactionIds: Iterable<string>): Promise<void> {
+export async function refreshPutAwayTx(
+  tx: Db,
+  books: readonly Pick<SharedBook, 'bookId' | 'memberId'>[],
+  transactionIds: Iterable<string>,
+  /** Each transaction's lineage, when the caller already knows it (the app's open): not looked up again. */
+  lineages?: ReadonlyMap<string, string>,
+): Promise<void> {
   if (books.length === 0 || !(await putAwayTablesExist(tx))) return;
   const memberOf = new Map(books.map((book) => [book.bookId, book.memberId]));
   const members = new Set(books.map((book) => book.memberId));
@@ -190,19 +246,23 @@ export async function refreshPutAwayTx(tx: Db, books: readonly Pick<SharedBook, 
       UNION SELECT transaction_id FROM investment_trades WHERE transaction_id IN ${slice}`);
     for (const [id] of rows) relevant.add(id);
   }
+  const statuses = new Map<string, string>();
+  const chosen = ids.filter((id) => relevant.has(id));
+  for (let at = 0; at < chosen.length; at += 400) {
+    for (const [id, status] of await tx.values<[string, string]>(sql`SELECT id, status FROM transactions WHERE id IN ${chosen.slice(at, at + 400)}`)) statuses.set(id, status);
+  }
   const heads = new Map<string, string | null>();
-  for (const transactionId of ids) {
-    if (!relevant.has(transactionId)) continue;
-    const lineageId = await lineageOfTransaction(tx, transactionId);
-    const [row] = await tx.values<[string]>(sql`SELECT status FROM transactions WHERE id = ${transactionId}`);
-    if (row?.[0] === 'posted') heads.set(lineageId, transactionId);
+  for (const transactionId of chosen) {
+    const lineageId = lineages?.get(transactionId) ?? (await lineageOfTransaction(tx, transactionId));
+    if (statuses.get(transactionId) === 'posted') heads.set(lineageId, transactionId);
     else if (!heads.has(lineageId)) heads.set(lineageId, null);
   }
+  const existing = await rowsOfSourcesTx(tx, [...heads.keys()]);
   for (const [lineageId, head] of heads) {
     const bookId = head ? await putAwayBookOfTx(tx, head) : null;
     const memberId = bookId ? memberOf.get(bookId) : undefined;
     const wanted = head && bookId && memberId ? await itemsOfTransactionTx(tx, lineageId, head) : [];
-    const had = (await rowsOfSourceTx(tx, lineageId)).filter((row) => members.has(row.recordedBy) && memberOf.get(row.bookId) === row.recordedBy);
+    const had = (existing.get(lineageId) ?? []).filter((row) => members.has(row.recordedBy) && memberOf.get(row.bookId) === row.recordedBy);
     for (const row of had) {
       if (row.void || (row.bookId === bookId && wanted.some((item) => item.itemId === row.itemId))) continue;
       await writeRowTx(tx, row.bookId, row.recordedBy, lineageId, null, row.itemId);
@@ -210,46 +270,23 @@ export async function refreshPutAwayTx(tx: Db, books: readonly Pick<SharedBook, 
     if (!bookId || !memberId) continue;
     for (const item of wanted) {
       const same = had.find((row) => row.bookId === bookId && row.itemId === item.itemId);
-      if (same && !same.void && same.occurredOn === item.occurredOn && same.kind === item.kind && same.amountMinor === item.amountMinor && same.currency === item.currency) continue;
+      if (same && sameRow(same, item)) continue;
       await writeRowTx(tx, bookId, memberId, lineageId, item, item.itemId);
     }
   }
 }
 
 /**
- * Every live transaction of this phone's that counts in an active shared workspace, kept in step: what opening the app
- * does, for a write a phone made while another device kept the workspace in step, or one from before 0145.
+ * A workspace going away (deleted or erased, review I3): its trades are Personal's from now on — or nobody's (read
+ * owner-wide) when Personal is shared, as a trade filed nowhere is — the accounts it held are the owner's again, and
+ * its put_away rows go with it.
  */
-export async function refreshAllPutAway(database: Database): Promise<void> {
-  if (!(await putAwayTablesExist(database.db))) return;
-  const books = await database.db
-    .values<[string, string]>(sql`SELECT book_id, member_id FROM shared_books WHERE state = 'active'`)
-    .catch(() => [] as [string, string][]);
-  if (books.length === 0) return;
-  // Another of the owner's devices keeps the workspace in step (Link my devices): its own open does this, so a row is
-  // written where it is captured for the household, never only copied to that device unsent.
-  if (await seatIsElsewhere(database.db)) return;
-  const ids = new Set<string>();
-  for (const [bookId] of books) {
-    const rows = await database.db.values<[string]>(sql`
-      SELECT transaction_id FROM investment_trades WHERE book_id = ${bookId} AND status = 'active' AND transaction_id IS NOT NULL
-      UNION SELECT bt.transaction_id FROM book_transactions bt
-        WHERE bt.book_id = ${bookId} AND EXISTS (SELECT 1 FROM entries e JOIN accounts a ON a.id = e.account_id
-          WHERE e.transaction_id = bt.transaction_id AND a.kind = 'asset' AND a.subtype IN ${SAVINGS_SUBTYPES})
-      UNION SELECT transaction_id FROM shared_transfers WHERE book_id = ${bookId} AND void = 0 AND transaction_id IS NOT NULL
-      UNION SELECT source_id FROM shared_put_away WHERE book_id = ${bookId} AND void = 0 AND source_id IS NOT NULL`);
-    for (const [id] of rows) ids.add(id);
-  }
-  // A row's source is its lineage's root: its live transaction is the one that took its place.
-  const live = new Set<string>();
-  for (const id of ids) {
-    const [posted] = await database.db.values<[string]>(sql`
-      WITH RECURSIVE later(id) AS (SELECT ${id} UNION ALL SELECT t.id FROM transactions t JOIN later l ON t.replaces_transaction_id = l.id)
-      SELECT t.id FROM later l JOIN transactions t ON t.id = l.id WHERE t.status = 'posted' LIMIT 1`);
-    live.add(posted?.[0] ?? id);
-  }
-  if (live.size === 0) return;
-  await database.transaction((tx) => refreshPutAwayTx(tx, books.map(([bookId, memberId]) => ({ bookId, memberId })), live));
+export async function forgetBookPutAwayTx(tx: Db, workspaceId: string, bookId: string): Promise<void> {
+  if (!(await putAwayTablesExist(tx))) return;
+  const fallback = await personalFallbackTx(tx, workspaceId);
+  await tx.run(sql`UPDATE investment_trades SET book_id = ${fallback === bookId ? null : fallback} WHERE book_id = ${bookId}`);
+  await tx.run(sql`DELETE FROM book_accounts WHERE book_id = ${bookId}`);
+  await tx.run(sql`DELETE FROM shared_put_away WHERE book_id = ${bookId}`);
 }
 
 /** A shared workspace's put_away rows over a period, every member's, as every phone reads them. */

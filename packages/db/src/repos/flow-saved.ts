@@ -6,15 +6,14 @@ import { accounts, entries, transactions } from '../schema';
 import { assetProfiles, investmentTrades } from '../schema-assets';
 import { goalContributions } from '../schema-budget';
 import { goalDraws } from '../schema-goals';
-import { bookMoneyFor, type Unconverted } from './book-currency';
+import { type BookMoney, bookMoneyFor, type Unconverted } from './book-currency';
 import { listBudgets } from './budgets';
 import { eventOnlyExists, notEventOnly } from './event-only';
 import { monthStartFor } from './month-start';
 import { setAsideTablesExist } from './set-aside-tx';
 import { budgetFundColumnsExist } from './share-tables';
 import { sinkingArchiveExists, sinkingEntriesTableExists, sinkingTableExists } from './sinking-funds';
-import { EVERYDAY_SUBTYPES, putAwayTablesExist, SAVINGS_SUBTYPES, sharedPutAwayIn } from '../sync/put-away';
-import { personalBookIdTx } from './books';
+import { EVERYDAY_SUBTYPES, personalFallbackTx, putAwayTablesExist, SAVINGS_SUBTYPES, sharedPutAwayIn } from '../sync/put-away';
 
 /*
  * Where money that was not spent went (Cashflow › Overview's money flow, owner 28 Nov 2026, mockup c): Savings — moved
@@ -59,6 +58,10 @@ export interface SavedAndInvested {
  */
 interface PutAwayScope {
   bookId: string;
+  /**
+   * Where what was filed nowhere counts: the owner's Personal workspace — never a shared one (review I1): a Personal
+   * shared with a household counts only what was filed in it, and the rest is read owner-wide alone.
+   */
   personalId: string | null;
   shared: boolean;
 }
@@ -66,7 +69,36 @@ interface PutAwayScope {
 async function putAwayScopeOf(database: Database, ws: WorkspaceContext): Promise<PutAwayScope | null> {
   if (!ws.bookId || !(await putAwayTablesExist(database.db))) return null;
   const shared = (await database.db.values(sql`SELECT 1 FROM shared_books WHERE book_id = ${ws.bookId} LIMIT 1`).catch(() => [])).length > 0;
-  return { bookId: ws.bookId, personalId: await personalBookIdTx(database.db, ws.workspaceId), shared };
+  return { bookId: ws.bookId, personalId: await personalFallbackTx(database.db, ws.workspaceId), shared };
+}
+
+/**
+ * A shared workspace's put-away, read from its put_away rows alone — every member's, and every part: moves into and out
+ * of savings, buys and sales, goals' and sinking funds' reserves and a fund's share of its savings account (review I2).
+ * Nothing of this phone's own ledger, so every phone in the workspace adds up exactly the same numbers.
+ */
+async function sharedSavedAndInvested(database: Database, bookId: string, range: { from: string; to: string }, money: BookMoney): Promise<SavedAndInvested> {
+  const parts = { intoSavingsMinor: 0, intoFundAccountsMinor: 0, goalReservesMinor: 0, fundReservesMinor: 0, billFundReservesMinor: 0 };
+  let boughtMinor = 0;
+  let soldMinor = 0;
+  for (const item of await sharedPutAwayIn(database.db, bookId, range)) {
+    const amount = item.currency === money.currency ? item.amountMinor : (money.convertForeign?.(item.amountMinor, item.currency, item.occurredOn) ?? 0);
+    if (item.kind === 'savings') parts.intoSavingsMinor += amount;
+    else if (item.kind === 'fund_share') parts.intoFundAccountsMinor += amount;
+    else if (item.kind === 'goal_reserve') parts.goalReservesMinor += amount;
+    else if (item.kind === 'fund_reserve') parts.fundReservesMinor += amount;
+    else if (item.kind === 'bill_fund_reserve') parts.billFundReservesMinor += amount;
+    else if (amount > 0) boughtMinor += amount;
+    else soldMinor -= amount;
+  }
+  return {
+    savingsMinor: Math.max(0, parts.intoSavingsMinor + parts.goalReservesMinor + parts.fundReservesMinor + parts.billFundReservesMinor),
+    savingsParts: parts,
+    investmentsMinor: Math.max(0, boughtMinor - soldMinor),
+    investmentParts: { boughtMinor, soldMinor },
+    currency: money.currency,
+    missing: money.missing(),
+  };
 }
 
 /**
@@ -78,9 +110,20 @@ async function putAwayScopeOf(database: Database, ws: WorkspaceContext): Promise
  * the shared workspace the goal is shared with (else Personal), a sinking fund with its budget or bill. A shared
  * workspace's moves into savings and its trades are read from its put_away rows, every member's, the same on every phone.
  */
-export async function savedAndInvestedIn(database: Database, ws: WorkspaceContext, range: { from: string; to: string }, opts: { today?: string } = {}): Promise<SavedAndInvested> {
+export async function savedAndInvestedIn(
+  database: Database,
+  ws: WorkspaceContext,
+  range: { from: string; to: string },
+  /**
+   * `local`: a shared workspace read from this phone's own ledger, as one workspace of its own — this member's share of
+   * it, what its put_away rows are written from (sync/put-away-reserves.ts). Never what a chart shows.
+   */
+  opts: { today?: string; local?: boolean } = {},
+): Promise<SavedAndInvested> {
   const money = await bookMoneyFor(database, ws, { foreign: true });
-  const scope = await putAwayScopeOf(database, ws);
+  const found = await putAwayScopeOf(database, ws);
+  if (found?.shared && !opts.local) return sharedSavedAndInvested(database, found.bookId, range, money);
+  const scope = found ? { ...found, shared: false } : null;
   // An amount kept in an account's own money (a set-aside, a buy): converted on its day when that is not the read one.
   const readIn = (amountMinor: number, currency: string | null, onDate: string): number => {
     if (!currency || currency === money.currency) return amountMinor;
@@ -164,12 +207,9 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
     for (const [id, bookId] of await database.db.values<[string, string]>(sql`SELECT transaction_id, book_id FROM book_transactions WHERE transaction_id IN (${inRange})`)) bookOfTx.set(id, bookId);
     for (const trade of trades) if (trade.transactionId) bookOfTx.set(trade.transactionId, bookOfTrade.get(trade.id) ?? scope.personalId ?? '');
   }
-  /**
-   * Whether a transaction is the workspace's: always, with none open. A shared workspace counts its savings from its rows
-   * instead; its own transactions are still read here for what a budget's fund kept in a savings account took of them.
-   */
+  /** Whether a transaction is the workspace's: always, with none open. */
   const txHere = (transactionId: string) => !scope || (bookOfTx.get(transactionId) ?? scope.personalId) === scope.bookId;
-  const tradeHere = (tradeId: string) => !scope || (!scope.shared && (bookOfTrade.get(tradeId) ?? scope.personalId) === scope.bookId);
+  const tradeHere = (tradeId: string) => !scope || (bookOfTrade.get(tradeId) ?? scope.personalId) === scope.bookId;
   // A sale whose cash landed in a savings account or a time deposit is money moving from investments into savings, not
   // new money put away (owner review, 1 Dec 2026): it is left out of both Savings here and what was sold below.
   const saleIntoSavings = new Set(trades.filter((trade) => trade.kind === 'sell' && trade.transactionId && trade.cashAccountId && isSavings(trade.cashAccountId)).map((trade) => trade.transactionId!));
@@ -191,12 +231,9 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
   const intoByAccount = new Map<string, number>();
   for (const roll of perTransaction.values()) {
     if (roll.leftOut) continue;
-    if (!scope?.shared) intoSavingsMinor += roll.savingsMinor;
+    intoSavingsMinor += roll.savingsMinor;
     for (const [accountId, amount] of roll.byAccount) intoByAccount.set(accountId, (intoByAccount.get(accountId) ?? 0) + amount);
   }
-  // A shared workspace: every member's moves into and out of savings, as they recorded them (put_away rows).
-  const sharedItems = scope?.shared ? await sharedPutAwayIn(database.db, scope.bookId, range) : [];
-  for (const item of sharedItems) if (item.kind === 'savings') intoSavingsMinor += readIn(item.amountMinor, item.currency, item.occurredOn);
 
   // The workspace each goal's reserves count in: the shared one it is shared with, else Personal.
   const goalBook = new Map<string, string>();
@@ -308,13 +345,6 @@ export async function savedAndInvestedIn(database: Database, ws: WorkspaceContex
     const currency = byId.get(trade.accountId)?.currency ?? null;
     if (trade.kind === 'buy') boughtMinor += readIn(trade.grossMinor + trade.feeMinor + trade.taxMinor, currency, trade.occurredOn);
     if (trade.kind === 'sell' && !(trade.transactionId && saleIntoSavings.has(trade.transactionId))) soldMinor += readIn(trade.grossMinor - trade.feeMinor - trade.taxMinor, currency, trade.occurredOn);
-  }
-  // A shared workspace: every member's buys and sales, as they recorded them (put_away rows).
-  for (const item of sharedItems) {
-    if (item.kind !== 'investment') continue;
-    const amount = readIn(item.amountMinor, item.currency, item.occurredOn);
-    if (amount > 0) boughtMinor += amount;
-    else soldMinor -= amount;
   }
 
   /*
