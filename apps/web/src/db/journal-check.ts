@@ -98,6 +98,25 @@ export async function checkLeftJournal(deps: JournalCheckDeps): Promise<{ outcom
   return note('set-aside', verdict.reason);
 }
 
+/**
+ * `checkLeftJournal` behind a catch of its own, for the worker's start: whatever throws in there — a dependency, a
+ * file the browser will not hand over — is noted in the failure log and the database opens all the same.
+ */
+export async function checkLeftJournalSafely(deps: JournalCheckDeps): Promise<{ outcome: JournalCheckOutcome; reason: string }> {
+  try {
+    return await checkLeftJournal(deps);
+  } catch (error) {
+    const reason = `the look at a journal left in the pool failed: ${error instanceof Error ? error.message : String(error)}`;
+    const at = (deps.now?.() ?? new Date()).toISOString();
+    try {
+      await deps.record({ at, kind: 'journal-check', detail: `${reason}. The database was opened all the same.`, midSession: false, build: null, latestVersion: 0, slots: [], copies: [] });
+    } catch {
+      // the log is a nicety; the open is not
+    }
+    return { outcome: 'none', reason };
+  }
+}
+
 type Root = Parameters<typeof writeWithSyncHandle>[0] & {
   getDirectoryHandle(name: string, options?: { create: boolean }): Promise<{ getFileHandle(name: string, options?: { create: boolean }): Promise<unknown> }>;
 };

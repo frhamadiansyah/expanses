@@ -61,8 +61,8 @@ const slotLine = (s: SlotSurvey): string => {
  * Entries that record something the app did rather than a failure it met: the start-up look at a journal left in
  * the pool (`journal-check.ts`) and the one full data check (`data-check.ts`). They carry no slot survey.
  */
-export type NoteKind = 'journal-kept' | 'journal-set-aside' | 'data-check';
-const NOTE_KINDS: readonly string[] = ['journal-kept', 'journal-set-aside', 'data-check'];
+export type NoteKind = 'journal-kept' | 'journal-set-aside' | 'journal-check' | 'data-check';
+const NOTE_KINDS: readonly string[] = ['journal-kept', 'journal-set-aside', 'journal-check', 'data-check'];
 
 export interface FailureEntry {
   at: string;

@@ -1,7 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { engineStartError, guardPoolFolders, probeSlots, retryable, withRetries } from './engine-start';
 import { fatalKind, messageOf } from './fatal';
-import { checkLeftJournal, safetyFolderDeps } from './journal-check';
+import { checkLeftJournalSafely, safetyFolderDeps } from './journal-check';
 import { JOURNAL_FILE } from './journal';
 import { liveProblem } from './live-health';
 import { NEWER_DATABASE } from './newer-database';
@@ -70,17 +70,22 @@ async function startOnce() {
      * corrupt it. Once per device; see `journal-check.ts`. Never throws.
      */
     const pool = installed;
-    const root = await navigator.storage.getDirectory().catch(() => null);
-    if (root) {
-      const result = await checkLeftJournal({
-        names: () => pool.getFileNames(),
-        read: (name) => pool.exportFile(name),
-        unlink: (name) => {
-          pool.unlink(name);
-        },
-        ...safetyFolderDeps(root as unknown as Parameters<typeof safetyFolderDeps>[0]),
-      });
-      if (result.outcome === 'kept' || result.outcome === 'set-aside') console.warn(`Journal left in the pool: ${result.outcome} (${result.reason})`);
+    try {
+      const root = await navigator.storage.getDirectory().catch(() => null);
+      if (root) {
+        const result = await checkLeftJournalSafely({
+          names: () => pool.getFileNames(),
+          read: (name) => pool.exportFile(name),
+          unlink: (name) => {
+            pool.unlink(name);
+          },
+          ...safetyFolderDeps(root as unknown as Parameters<typeof safetyFolderDeps>[0]),
+        });
+        if (result.outcome === 'kept' || result.outcome === 'set-aside') console.warn(`Journal left in the pool: ${result.outcome} (${result.reason})`);
+      }
+    } catch (error) {
+      // Nothing in the look at a journal may stand between the app and its database.
+      console.warn('The look at a journal left in the pool failed; the database opens all the same', error);
     }
   }
   const pool = installed;

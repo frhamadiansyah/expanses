@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { describeSlot, type FailureEntry, formatFailureLog } from './failure-log';
 import { DB_FILE, JOURNAL_FILE, judgeJournal, readDbHeader, scanJournal } from './journal';
-import { checkLeftJournal, type JournalCheckDeps, SAFETY_FOLDER } from './journal-check';
+import { checkLeftJournal, checkLeftJournalSafely, type JournalCheckDeps, SAFETY_FOLDER } from './journal-check';
 import { SAFETY_DIR } from './snapshots';
 
 /*
@@ -291,6 +291,17 @@ describe('the start-up look at a journal 3.53 left', () => {
       expect((await checkLeftJournal(none.deps)).outcome).toBe('skipped');
       expect(reads).toBe(0);
     });
+  });
+
+  it('never stands between the worker and the database: anything that throws is logged, and the open goes on (M3)', async () => {
+    const { deps, log } = fakeDeps(new Map(), {
+      done: () => {
+        throw new Error('the safety folder went away');
+      },
+    });
+    expect((await checkLeftJournalSafely(deps)).outcome).toBe('none');
+    expect(log.map((e) => e.kind)).toEqual(['journal-check']);
+    expect(log[0]!.detail).toContain('the safety folder went away');
   });
 
   it('writes to the same safety folder as the copies', () => {
