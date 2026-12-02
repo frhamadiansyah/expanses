@@ -1,8 +1,10 @@
-import { addMonths } from '@expanses/core';
+import { addMonths, type BudgetLine, monthPeriod } from '@expanses/core';
 import { budgetMonthOf, budgetSheetFor, committedByCategory, listBudgets, planBillsFor, planDebtPayments } from '@expanses/db';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
+import { useMonthStart } from '../workspaces/queries';
 import { historyOf, incomeHistoryOf } from './budget-view';
+import { type LeftToSpend, leftToSpend } from './left-to-spend';
 
 export function useBudgetSheet(month: string, enabled = true) {
   const { database, ws } = useApp();
@@ -75,9 +77,24 @@ export function useIncomeHistory(month: string, currency: string) {
  * The Plan tab's Fixed budget (owner, 28 Nov 2026): the bills due in the workspace's month, counted as Until payday's pot
  * counts a pay period's (`planBillsFor`).
  */
-export function usePlanBills(month: string) {
+export function usePlanBills(month: string, enabled = true) {
   const { database, ws } = useApp();
-  return useQuery({ queryKey: ['plan-bills', ws.workspaceId, ws.bookId ?? null, month], queryFn: () => planBillsFor(database, ws, { month }) });
+  return useQuery({ queryKey: ['plan-bills', ws.workspaceId, ws.bookId ?? null, month], queryFn: () => planBillsFor(database, ws, { month }), enabled });
+}
+
+/**
+ * Left to spend, J2 (owner, 2 Dec 2026), for a month whose sheet is read: Budgeted − Spent − Bills still to pay, the one
+ * reckoning Budget › Spending and Cashflow › Against budget both draw (`leftToSpend`). The bills are the Plan's own Fixed
+ * budget for that month (`planBillsFor`), each saying whether it is paid; a fund's set-aside ("· reserved") is money put
+ * by, not a bill to pay, so it is not one of them. Until the bills are read, none are taken off.
+ */
+export function useLeftToSpend(month: string, lines: readonly BudgetLine[] | undefined, enabled = true): LeftToSpend {
+  const monthStart = useMonthStart();
+  const bills = usePlanBills(month, enabled && /^\d{4}-\d{2}$/.test(month)).data?.bills ?? [];
+  const toPay = bills.filter((bill) => bill.billId !== null && !bill.id.startsWith('fund|'));
+  // Cashflow may be on a year or all time, where there is no month and so no gauge: nothing to read then.
+  const aMonth = /^\d{4}-\d{2}$/.test(month);
+  return leftToSpend(lines ?? [], aMonth ? toPay : [], aMonth ? monthPeriod(month, monthStart) : undefined);
 }
 
 /** The month's debt payments one by one, for the Plan tab's Debt payments group. */

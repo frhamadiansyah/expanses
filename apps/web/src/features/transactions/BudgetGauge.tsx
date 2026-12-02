@@ -1,8 +1,10 @@
 import { formatMinor } from '@expanses/core';
+import { useId } from 'react';
 import { capFor, ringWidth, useChartShape } from '../../ui/chart-shape';
-import { leftFigure } from '../budget/budget-tree';
 import { daysLeft } from '../budget/budget-view';
+import { overDark } from '../budget/over-bar';
 import type { BudgetProgress } from './budget-progress';
+import { type GaugePiece, gaugePieces } from './gauge-pieces';
 
 /** Where a point sits on a circle, measured clockwise from twelve. */
 function point(cx: number, cy: number, r: number, angle: number): [number, number] {
@@ -39,12 +41,23 @@ const MONTH_WORDS: GaugeWords = {
   spent: 'Spent',
 };
 
+/** What the gauge's figures come to: left is what was set less what is spent and the bills still to pay. */
+export function gaugeLeft(progress: Pick<BudgetProgress, 'capsMinor' | 'spentMinor' | 'billsToPayMinor'>): number {
+  return progress.capsMinor - progress.spentMinor - (progress.billsToPayMinor ?? 0);
+}
+
 /**
- * The month against everything budgeted: the whole arc is what was set aside, the coloured part is what
- * is gone, and the figure in the bow of it is what is left.
+ * The month against everything budgeted, V4b (owner, 2 Dec 2026), the one gauge Budget › Spending and Cashflow ›
+ * Against budget both draw: the whole arc is what was set aside. From the left, green is what is left to spend; one gap;
+ * then the bills still to pay in grey stripes, joined straight onto what is spent, solid grey, to the right end. The knob
+ * marks the green's end. Only the arc's two outer ends are round (Pills); Thin has none, and its knob is a tick. No key:
+ * the big figure and the three under the arc say it.
  *
- * Spending with no budget over it is deliberately outside this: it cannot be measured against a cap that
- * does not exist, and rolling it in would make the arc say something no one set.
+ * Over budget (O1, 1 Dec 2026): no green and no colour — the part over sits at the left end, the grey darker and striped
+ * the other way, past a tick at the budget; the figure says how far over in plain ink.
+ *
+ * Spending with no budget over it is deliberately outside this: it cannot be measured against a cap that does not
+ * exist, and rolling it in would make the arc say something no one set.
  */
 export function BudgetGauge({
   progress,
@@ -76,49 +89,92 @@ export function BudgetGauge({
   // square-ended one in Thin, where the knob is a short tick across the arc.
   const shape = useChartShape();
   const width = ringWidth(shape, 12);
-  const cap = capFor(shape);
+  const pills = shape === 'pills';
   // Nine o'clock, over the top, round to three: the arc opens downwards, where the figures sit.
-  const from = -Math.PI / 2;
-  const span = Math.PI;
-  const used = progress.capsMinor > 0 ? Math.min(1, progress.spentMinor / progress.capsMinor) : 0;
-  const left = progress.capsMinor - progress.spentMinor;
-  // Red is for the month as a whole being over, not for one category: a single overspend is said in its own row.
-  // In the chosen palette's good and bad (owner, 28 Nov 2026): the arc, its knob and the big figure; nothing else.
-  const tone = left < 0 ? 'var(--mean-bad)' : 'var(--mean-good)';
-  const at = from + used * span;
-  const [knobX, knobY] = point(centre, middle, radius, at);
-  const [tickInX, tickInY] = point(centre, middle, radius - width / 2 - 4, at);
-  const [tickOutX, tickOutY] = point(centre, middle, radius + width / 2 + 4, at);
+  const start = -Math.PI / 2;
+  const px = (pixels: number) => pixels / radius;
+  // The air after the green clears the knob in Pills (its ring, then a little more); the budget's tick is a hairline.
+  const pieces = gaugePieces(progress, { gap: px(pills ? 17 : 7), tick: px(pills ? 3 : 2), sliver: px(3) });
+  const left = gaugeLeft(progress);
+  const bills = progress.billsToPayMinor ?? 0;
+  const over = left < 0;
+  // Ids for the two stripes, one pair per gauge on the page.
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const billsPaint = `url(#gauge-bills-${id})`;
+  const pastPaint = `url(#gauge-past-${id})`;
+  const path = (piece: GaugePiece) => arc(centre, middle, radius, start + piece.from, start + piece.to);
+
+  // The arc's outer ends, round in Pills: a half disc in the end piece's own paint, so it never spills onto the next.
+  const ends = (() => {
+    if (!pills) return [];
+    const order = [
+      ['past', pieces.past, pastPaint],
+      ['left', pieces.left, 'var(--mean-good)'],
+      ['bills', pieces.bills, billsPaint],
+      ['spent', pieces.spent, 'var(--gauge-spent)'],
+    ] as const;
+    const drawn = order.filter(([, piece]) => piece !== null);
+    const first = drawn[0];
+    const lastOne = drawn.at(-1);
+    const half = width / 2;
+    const cap = (angle: number, paint: string, outwardSweep: 0 | 1, key: string) => {
+      const [ix, iy] = point(centre, middle, radius - half, start + angle);
+      const [ox, oy] = point(centre, middle, radius + half, start + angle);
+      return <path key={key} d={`M ${ix} ${iy} A ${half} ${half} 0 0 ${outwardSweep} ${ox} ${oy} Z`} style={{ fill: paint }} data-testid={`gauge-end-${key}`} />;
+    };
+    return [
+      // The green's own left end is its round cap; any other first piece gets a half disc.
+      ...(first && first[0] !== 'left' ? [cap(0, first[2], 1, 'start')] : []),
+      ...(lastOne ? [cap(Math.PI, lastOne[2], 0, 'end')] : []),
+    ];
+  })();
+
+  const knob = pieces.knob === null || over ? null : point(centre, middle, radius, start + pieces.knob);
+  const [tickInX, tickInY] = pieces.knob === null ? [0, 0] : point(centre, middle, radius - width / 2 - 4, start + pieces.knob);
+  const [tickOutX, tickOutY] = pieces.knob === null ? [0, 0] : point(centre, middle, radius + width / 2 + 4, start + pieces.knob);
+  const nothing = !pieces.left && !pieces.bills && !pieces.spent && !pieces.past;
+  // The first piece drawn carries the shape's marks for a test to read: the green, whenever there is any.
+  const firstKey = pieces.left ? 'left' : pieces.past ? 'past' : pieces.bills ? 'bills' : 'spent';
+  const arcMarks = (key: string) => (key === firstKey ? { 'data-testid': 'gauge-arc', 'data-shape': shape } : {});
+
+  const said = over
+    ? `${words.over} ${formatMinor(-left, currency)}`
+    : `${formatMinor(left, currency)} ${words.left.toLowerCase()}${bills > 0 ? `, ${formatMinor(bills, currency)} of bills still to pay` : ''}`;
 
   return (
     <div>
-      <svg
-        viewBox={`0 0 ${size} ${height}`}
-        className="mx-auto block w-full max-w-[300px]"
-        role="img"
-        aria-label={left < 0 ? `${words.over} ${formatMinor(-left, currency)}` : `${formatMinor(left, currency)} ${words.left.toLowerCase()}`}
-      >
-        <path d={arc(centre, middle, radius, from, from + span)} stroke="#e8ecf1" strokeWidth={width} strokeLinecap={cap} fill="none" />
-        <path
-          d={arc(centre, middle, radius, from, from + Math.max(0.02, used * span))}
-          stroke={tone}
-          strokeWidth={width}
-          strokeLinecap={cap}
-          fill="none"
-          data-testid="gauge-arc"
-          data-shape={shape}
-        />
-        {shape === 'thin' ? (
-          <line x1={tickInX} y1={tickInY} x2={tickOutX} y2={tickOutY} stroke="var(--ph-ink)" strokeWidth={3} strokeLinecap="butt" data-testid="gauge-tick" />
-        ) : (
-          <circle cx={knobX} cy={knobY} r={7.5} fill="#ffffff" stroke={tone} strokeWidth={4} data-testid="gauge-knob" />
-        )}
-        {/* Over reads as the Budget page reads it (owner, 28 Nov 2026, 6.2c): what is left, a "−" once past; the arc says the rest. */}
+      <svg viewBox={`0 0 ${size} ${height}`} className="mx-auto block w-full max-w-[300px]" role="img" aria-label={said} data-testid="budget-gauge" data-over={over || undefined}>
+        <defs>
+          {/* Bills still to pay: the spent grey's stripes on a paler ground, one way. */}
+          <pattern id={`gauge-bills-${id}`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width={6} height={6} style={{ fill: 'var(--gauge-bills-ground)' }} />
+            <rect width={2.6} height={6} style={{ fill: 'var(--gauge-bills)' }} />
+          </pattern>
+          {/* Over (O1): the grey darker and striped the other way, so it never reads as the bills. */}
+          <pattern id={`gauge-past-${id}`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect width={6} height={6} style={{ fill: 'var(--ph-ink-3)' }} />
+            <rect width={3} height={6} style={{ fill: overDark('var(--ph-ink-3)') }} />
+          </pattern>
+        </defs>
+        {nothing && <path d={arc(centre, middle, radius, start, start + Math.PI)} stroke="var(--ph-track)" strokeWidth={width} strokeLinecap={capFor(shape)} fill="none" />}
+        {pieces.past && <path d={path(pieces.past)} style={{ stroke: pastPaint }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="past" {...arcMarks('past')} />}
+        {pieces.bills && <path d={path(pieces.bills)} style={{ stroke: billsPaint }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="bills" {...arcMarks('bills')} />}
+        {pieces.spent && <path d={path(pieces.spent)} style={{ stroke: 'var(--gauge-spent)' }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="spent" {...arcMarks('spent')} />}
+        {/* The green last of the pieces: in Pills its inner round end tucks under the knob. */}
+        {pieces.left && <path d={path(pieces.left)} stroke="var(--mean-good)" strokeWidth={width} strokeLinecap={capFor(shape)} fill="none" data-piece="left" {...arcMarks('left')} />}
+        {ends}
+        {knob &&
+          (pills ? (
+            <circle cx={knob[0]} cy={knob[1]} r={7.5} fill="#ffffff" stroke="var(--mean-good)" strokeWidth={4} data-testid="gauge-knob" />
+          ) : (
+            <line x1={tickInX} y1={tickInY} x2={tickOutX} y2={tickOutY} stroke="var(--ph-ink)" strokeWidth={3} strokeLinecap="butt" data-testid="gauge-tick" />
+          ))}
         <text x={centre} y={middle - 44} textAnchor="middle" className="fill-slate-500 text-[11.5px]">
-          {words.left}
+          {over ? words.over : words.left}
         </text>
-        <text x={centre} y={middle - 16} textAnchor="middle" className="text-[25px] font-bold" fill={tone}>
-          {leftFigure(left, (minor) => formatMinor(minor, currency))}
+        {/* Over is said in plain ink, never in a colour (O1); what is left in the palette's good, as a word's ink. */}
+        <text x={centre} y={middle - 16} textAnchor="middle" className="text-[25px] font-bold" style={{ fill: over ? 'var(--ph-ink)' : 'var(--mean-good-ink)' }} data-testid="gauge-figure">
+          {formatMinor(Math.abs(left), currency)}
         </text>
       </svg>
       <div className="flex text-center">
