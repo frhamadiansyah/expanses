@@ -31,6 +31,7 @@ import { useApp } from '../../app/context';
 import { billsDueCount, compactMoney } from '../../app/sidebar-model';
 import { useAccounts } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
+import { barThickness, capFor, cornerFor, ringWidth, useChartShape } from '../../ui/chart-shape';
 import { Card, DeskBar, DeskTitle, PILL, PILL_BLUE, StatTile, Tag, TileRow, tileMoney, Track } from '../../ui/desk';
 import { macV2 } from '../../ui/mac-detail';
 import { useScanReceipt } from '../../capture/use-scan';
@@ -88,6 +89,9 @@ function Chart({ months, current, currency }: { months: ChartMonth[]; current: s
   const top = 10;
   const bottom = 206;
   const slot = (W - left) / months.length;
+  // The device's chart shape: Thin bars are narrower, centred where the Pills bar stood, with square tops.
+  const shape = useChartShape();
+  const barW = barThickness(shape, slot * 0.6);
   // The bars on the left scale; the balance line on its own (it runs in hundreds where a month's spending runs in
   // tens), labelled where it starts and ends.
   const max = Math.max(1, ...months.map((m) => m.minor ?? 0));
@@ -116,14 +120,14 @@ function Chart({ months, current, currency }: { months: ChartMonth[]; current: s
         </g>
       ))}
       {months.map((m, i) => {
-        const x = left + slot * i + slot * 0.2;
-        const w = slot * 0.6;
+        const w = barW;
+        const x = left + slot * i + (slot - w) / 2;
         const h = m.minor === null ? 0 : bottom - y(m.minor);
         const fill = m.kind === 'expected' ? 'url(#ov-hatch)' : m.kind === 'highest' ? HIGHEST : SPENT;
         return (
           <g key={m.month}>
             {h > 0 && (
-              <rect x={x} y={bottom - h} width={w} height={h} rx="3" fill={fill} stroke={m.kind === 'expected' ? 'var(--ov-expected-line)' : 'none'}>
+              <rect x={x} y={bottom - h} width={w} height={h} rx={cornerFor(shape, 3)} fill={fill} stroke={m.kind === 'expected' ? 'var(--ov-expected-line)' : 'none'} data-shape={shape}>
                 <title>{`${monthName(m.month, 'long')} ${m.month.slice(0, 4)}: ${m.kind === 'expected' ? 'expected' : 'spent'} ${m.minor === null ? '' : formatMinor(m.minor, currency)}`}</title>
               </rect>
             )}
@@ -161,10 +165,14 @@ function Gauge({ share, label, sub }: { share: number; label: string; sub: strin
   const angle = Math.PI * (1 - share);
   const x = 100 + r * Math.cos(angle);
   const yy = 105 - r * Math.sin(angle);
+  // The device's chart shape: a round-ended arc in Pills, a thinner square-ended one in Thin.
+  const shape = useChartShape();
+  const width = ringWidth(shape, 14);
+  const cap = capFor(shape);
   return (
     <svg viewBox="0 0 200 124" className="mx-auto block w-[200px]" role="img" aria-label={`${label}, ${sub}`}>
-      <path d="M20 105 A80 80 0 0 1 180 105" fill="none" stroke="var(--mk-track)" strokeWidth="14" strokeLinecap="round" />
-      {share > 0 && <path d={`M20 105 A80 80 0 0 1 ${x.toFixed(1)} ${yy.toFixed(1)}`} fill="none" stroke="var(--mk-blue)" strokeWidth="14" strokeLinecap="round" />}
+      <path d="M20 105 A80 80 0 0 1 180 105" fill="none" stroke="var(--mk-track)" strokeWidth={width} strokeLinecap={cap} />
+      {share > 0 && <path d={`M20 105 A80 80 0 0 1 ${x.toFixed(1)} ${yy.toFixed(1)}`} fill="none" stroke="var(--mk-blue)" strokeWidth={width} strokeLinecap={cap} data-testid="overview-gauge-arc" data-shape={shape} />}
       <text x="100" y="92" textAnchor="middle" fontSize="26" fontWeight="800" fill="var(--mk-ink)">
         {label}
       </text>

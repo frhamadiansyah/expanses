@@ -9,6 +9,7 @@ import { compactMoney } from '../../app/sidebar-model';
 import { useEscape } from '../../app/use-escape';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
+import { barLook, barThickness, cornerFor, useChartShape } from '../../ui/chart-shape';
 import { usePeekDoubleClick } from '../../ui/native/peek-double-click';
 import { bareFigure } from '../networth/debt-rows';
 import { useTrades } from '../networth/queries';
@@ -624,6 +625,8 @@ function ShortBadge({ text, why, open, onToggle }: { text: string; why: string; 
 /** Needed, Set up and Saved a month, each with a thin bar against the largest of the three. */
 function MonthFigures({ needed, setUp, saved, currency }: { needed: number; setUp: number; saved: number; currency: string }) {
   const top = Math.max(1, needed, setUp, saved);
+  // The device's chart shape: the three bars follow it.
+  const bar = barLook(useChartShape(), 6);
   const rows = [
     { label: 'Needed a month', minor: needed, colour: 'var(--mk-c-orange)' },
     { label: 'Set up a month', minor: setUp, colour: 'var(--mk-c-blue)', why: 'Monthly buys and standing transfers set up for the goals.' },
@@ -639,8 +642,8 @@ function MonthFigures({ needed, setUp, saved, currency }: { needed: number; setU
               {formatMinor(row.minor, currency)}
             </span>
           </div>
-          <div className="mt-[4px] h-[6px] overflow-hidden rounded-full bg-[var(--ph-track)]">
-            <span className="block h-full rounded-full" style={{ width: `${(Math.max(0, row.minor) / top) * 100}%`, background: row.colour }} />
+          <div className="mt-[4px] overflow-hidden bg-[var(--ph-track)]" style={bar.track}>
+            <span className="block h-full" style={{ width: `${(Math.max(0, row.minor) / top) * 100}%`, background: row.colour, ...bar.fill }} />
           </div>
         </div>
       ))}
@@ -790,14 +793,16 @@ function ArrowButton({ label, disabled, onClick, children }: { label: string; di
 
 /** Page 1: each goal's need a month end to end in goal order, Saved a month's line, the short part hatched; then the rows. */
 function SavingPage({ rows, savedMinor, currency, onGoal }: { rows: readonly SavingRow[]; savedMinor: number; currency: string; onGoal: (goalId: string) => void }) {
+  // The device's chart shape: Thin draws the bar thinner with square ends, the pieces a hairline apart.
+  const shape = useChartShape();
   if (rows.length === 0) return <p className="px-[20px] pb-[14px] text-[13px] text-[var(--mk-ink-2)]">No goal needs anything more a month.</p>;
   const bar = savingBar(rows, savedMinor);
   const label = `Saved ${compactMoney(savedMinor, currency)}`;
   return (
     <div className="pb-[6px]">
       <div className="px-[20px] pt-[18px]">
-        <div className="relative h-[24px]" data-testid="goals-saving-bar" role="img" aria-label={`${rows.map((row) => `${row.name} ${formatMinor(row.neededMinor, currency)}`).join(', ')}; saved a month ${formatMinor(savedMinor, currency)}`}>
-          <div className="absolute inset-0 overflow-hidden rounded-[4px] bg-[var(--ph-track)]">
+        <div className="relative" style={{ height: barThickness(shape, 24) }} data-shape={shape} data-testid="goals-saving-bar" role="img" aria-label={`${rows.map((row) => `${row.name} ${formatMinor(row.neededMinor, currency)}`).join(', ')}; saved a month ${formatMinor(savedMinor, currency)}`}>
+          <div className="absolute inset-0 overflow-hidden bg-[var(--ph-track)]" style={{ borderRadius: cornerFor(shape, 4) }}>
             {bar.pieces.map((piece) => (
               <span
                 key={piece.goalId}
@@ -852,6 +857,8 @@ function SavingPage({ rows, savedMinor, currency, onGoal }: { rows: readonly Sav
 
 /** Page 2: from today, each goal a lane — its track to its date, filled as far as it is saved, a ring at the date. */
 function DuePage({ lanes, ticks }: { lanes: readonly Lane[]; ticks: readonly { label: string; at: number }[] }) {
+  // The device's chart shape: each lane's track and fill follow it.
+  const bar = barLook(useChartShape(), 6);
   if (lanes.length === 0) return <p className="px-[20px] pb-[14px] text-[13px] text-[var(--mk-ink-2)]">No goal has a date.</p>;
   return (
     <div className="px-[20px] pt-[4px] pb-[14px]" data-testid="goals-timeline">
@@ -863,8 +870,8 @@ function DuePage({ lanes, ticks }: { lanes: readonly Lane[]; ticks: readonly { l
               <span className="w-[112px] shrink-0 truncate">{lane.name}</span>
               <span className="relative h-full min-w-0 flex-1 pr-[72px]">
                 <span className="relative block h-full">
-                  <span className="absolute top-1/2 h-[6px] -translate-y-1/2 rounded-full bg-[var(--ph-track)]" style={{ left: 0, width: `${(lane.at ?? 1) * 100}%` }} />
-                  <span className="absolute top-1/2 h-[6px] -translate-y-1/2 rounded-full" style={{ left: 0, width: `${lane.fill * 100}%`, background: GOAL_KIND_MARKS[lane.kind].colour }} />
+                  <span className="absolute top-1/2 -translate-y-1/2 bg-[var(--ph-track)]" style={{ left: 0, width: `${(lane.at ?? 1) * 100}%`, ...bar.track }} />
+                  <span className="absolute top-1/2 -translate-y-1/2" style={{ left: 0, width: `${lane.fill * 100}%`, background: GOAL_KIND_MARKS[lane.kind].colour, ...bar.track }} />
                   {lane.at !== null ? (
                     <>
                       <span

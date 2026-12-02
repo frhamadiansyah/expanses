@@ -10,6 +10,7 @@ import { TakeHomeSheet } from './BudgetSheets';
 import { planGroups } from './budget-v1-model';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
+import { barRadius, barThickness, pieceGap, useChartShape } from '../../ui/chart-shape';
 import { type GroupChild, InsetGroup, LargeTitle, Panel, SCREEN } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
@@ -36,6 +37,8 @@ const unitShort = (unit: BudgetUnit) => {
 /** Every budget of the month's tree on one screen: type down the list, Save once. Edits the plan, never one month alone. */
 export function EditBudgetsPage() {
   const { database, ws } = useApp();
+  // The device's chart shape: the Budgeted bar follows it.
+  const shape = useChartShape();
   const navigate = useNavigate();
   const invalidate = useInvalidateAll();
   const asked = useSearch({ strict: false }) as { month?: string };
@@ -294,7 +297,12 @@ export function EditBudgetsPage() {
         <p className="tabular text-[24px] leading-[28px] font-bold tracking-[-0.02em] text-[var(--ph-ink)]" data-testid="edit-budgeted">
           {formatMinor(budgeted, currency)}
         </p>
-        <span aria-hidden className="flex h-[8px] w-full gap-[2px] overflow-hidden rounded-full bg-[var(--ph-track)]">
+        <span
+          aria-hidden
+          className="flex w-full overflow-hidden bg-[var(--ph-track)]"
+          style={{ height: barThickness(shape, 8), gap: pieceGap(shape, 2), borderRadius: barRadius(shape, 99) }}
+          data-shape={shape}
+        >
           <span className="block h-full bg-[var(--ph-ink-2)]" style={{ width: width(debt) }} />
           <span className="block h-full bg-[var(--ph-info-ink)]" style={{ width: width(goals) }} />
           <span className="block h-full bg-[var(--ph-up)]" style={{ width: width(budgeted) }} />

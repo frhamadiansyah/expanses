@@ -1,4 +1,5 @@
 import { useCallback, useId, useRef, useState } from 'react';
+import { cornerFor, dotRadius, guideWidth, joinFor, lineWidth, useChartShape } from '../../ui/chart-shape';
 import { barGeometry, type BarMonth } from './bar-chart';
 import { ChartAnnouncement, ChartReading, useChartReading } from './chart-reading';
 import { monthTicks } from './networth-desk-model';
@@ -77,6 +78,8 @@ function Line({ months, width, height, currency }: { months: readonly DeskChartM
     { width, height, left: GUTTER, right: 10, top: TOP, bottom: FOOT, throughZero: negative, fillTo: negative ? 'zero' : 'floor' },
   );
   const { reading, svgProps } = useChartReading(chart.points, chart.width, { hover: true, label: 'Net worth by month. Pass over a month to read it, or use the arrow keys.' });
+  // The device's chart shape: Thin is a finer line with sharp corners and a smaller last dot.
+  const shape = useChartShape();
   const xs = months.map((_, index) => (months.length === 1 ? GUTTER : GUTTER + (index * (width - GUTTER - 10)) / (months.length - 1)));
   const above = `${id}-above`;
   const below = `${id}-below`;
@@ -118,11 +121,11 @@ function Line({ months, width, height, currency }: { months: readonly DeskChartM
               <path key={`area-${index}`} d={area} fill={half.wash} fillOpacity={half.clip === below ? 0.14 : 1} stroke="none" />
             ))}
             {chart.runs.map((run, index) => (
-              <polyline key={`run-${index}`} data-testid="net-worth-line" points={run} fill="none" stroke={half.colour} strokeWidth={2.2} strokeLinejoin="round" />
+              <polyline key={`run-${index}`} data-testid="net-worth-line" data-shape={shape} points={run} fill="none" stroke={half.colour} strokeWidth={lineWidth(shape, 2.2)} strokeLinejoin={joinFor(shape)} />
             ))}
           </g>
         ))}
-        {chart.last && <circle cx={chart.last.x} cy={chart.last.y} r={4} fill={chart.last.value < 0 ? 'var(--ph-alarm)' : 'var(--ph-up)'} />}
+        {chart.last && <circle cx={chart.last.x} cy={chart.last.y} r={dotRadius(shape, 4)} fill={chart.last.value < 0 ? 'var(--ph-alarm)' : 'var(--ph-up)'} />}
         <Foot months={months} xs={xs} height={height} room={width - GUTTER} />
         <rect data-testid="net-worth-plot" x={GUTTER} y={0} width={Math.max(0, width - GUTTER)} height={height} fill="transparent" />
         {reading && <ChartReading point={reading} currency={currency} width={chart.width} />}
@@ -135,9 +138,11 @@ function Line({ months, width, height, currency }: { months: readonly DeskChartM
 function Bars({ months, width, height, currency, keys }: { months: readonly DeskChartMonth[]; width: number; height: number; currency: string; keys: readonly StackKey[] }) {
   const KEY_ROW = 34;
   const drawn = height - KEY_ROW;
+  // The device's chart shape: Thin stacks are narrower, with a finer figure line and smaller dots and square key swatches.
+  const shape = useChartShape();
   const chart = barGeometry(
     months.map((month) => ({ ...month.bar, label: readingLabel(month.month) })),
-    { width, height: drawn, left: 8, right: 8, top: TOP, bottom: FOOT, barWidth: 30 },
+    { width, height: drawn, left: 8, right: 8, top: TOP, bottom: FOOT, barWidth: 30, shape },
   );
   const { reading, svgProps } = useChartReading(chart.points, chart.width, { hover: true, label: 'Net worth by month, as what it is made of. Pass over a month to read it, or use the arrow keys.' });
   const pitch = months.length === 0 ? 0 : (width - 16) / months.length;
@@ -152,14 +157,16 @@ function Bars({ months, width, height, currency, keys }: { months: readonly Desk
             <line key={`t${tick.value}`} x1={0} x2={width} y1={tick.y} y2={tick.y} stroke="var(--ph-hair)" strokeWidth={1} strokeDasharray="1 4" />
           ))}
           <line x1={0} x2={width} y1={chart.zeroY} y2={chart.zeroY} stroke="var(--ph-hair)" strokeWidth={1} />
-          {chart.rects.map((rect, index) => (
-            <rect key={`${rect.key}-${index}`} data-key={rect.key} x={rect.x} y={rect.y} width={rect.width} height={rect.height} className={fillOf.get(rect.key)} />
-          ))}
+          <g data-testid="net-worth-stacks" data-shape={shape}>
+            {chart.rects.map((rect, index) => (
+              <rect key={`${rect.key}-${index}`} data-key={rect.key} x={rect.x} y={rect.y} width={rect.width} height={rect.height} className={fillOf.get(rect.key)} />
+            ))}
+          </g>
           {chart.runs.map((run, index) => (
-            <polyline key={`run-${index}`} data-testid="net-worth-bar-line" points={run} fill="none" stroke="var(--ph-ink)" strokeWidth={1.5} strokeDasharray="3 3" strokeOpacity={0.55} />
+            <polyline key={`run-${index}`} data-testid="net-worth-bar-line" data-shape={shape} points={run} fill="none" stroke="var(--ph-ink)" strokeWidth={guideWidth(shape, 1.5)} strokeLinejoin={joinFor(shape)} strokeDasharray="3 3" strokeOpacity={0.55} />
           ))}
           {chart.points.map((point, index) =>
-            point === null ? null : <circle key={`dot-${index}`} cx={point.x} cy={point.y} r={3} fill={point.value < 0 ? 'var(--ph-alarm)' : 'var(--ph-up)'} stroke="var(--ph-surface)" strokeWidth={1.5} />,
+            point === null ? null : <circle key={`dot-${index}`} cx={point.x} cy={point.y} r={dotRadius(shape, 3)} fill={point.value < 0 ? 'var(--ph-alarm)' : 'var(--ph-up)'} stroke="var(--ph-surface)" strokeWidth={1.5} />,
           )}
         </g>
         <Foot months={months} xs={xs} height={drawn} room={width - 16} />
@@ -173,7 +180,7 @@ function Bars({ months, width, height, currency, keys }: { months: readonly Desk
           .filter((entry) => held.has(entry.key))
           .map((entry) => (
             <span key={entry.key} className="inline-flex items-center gap-[4px] whitespace-nowrap">
-              <i className={`inline-block h-[9px] w-[9px] rounded-[2px] ${entry.className}`} />
+              <i className={`inline-block h-[9px] w-[9px] ${entry.className}`} style={{ borderRadius: cornerFor(shape, 2) }} />
               {entry.label}
             </span>
           ))}

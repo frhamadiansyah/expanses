@@ -3,6 +3,7 @@ import { ChevronLeft, type LucideIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { currencyInfo, currencyText } from '@expanses/core';
 import { cx } from './index';
+import { barLook, useChartShape } from './chart-shape';
 
 /*
  * The Mac look, v1 (owner approved 2026-11-23; docs/mockups/2026-11-21-mac-redesign-sidebar.html): the parts every Mac
@@ -263,12 +264,14 @@ export function Seg<T extends string>({
   );
 }
 
-/** A thin progress bar on v1's grey track. */
+/** A thin progress bar on v1's grey track, in the device's chart shape: round-ended in Pills, thinner and square in Thin. */
 export function Track({ share, colour, className }: { share: number; colour: string; className?: string }) {
   const width = `${Math.max(0, Math.min(1, share)) * 100}%`;
+  const shape = useChartShape();
+  const bar = barLook(shape, 6);
   return (
-    <span aria-hidden className={cx('block h-[6px] overflow-hidden rounded-[3px] bg-[var(--mk-track)]', className)}>
-      <span className="block h-full rounded-[3px]" style={{ width, background: colour }} />
+    <span aria-hidden className={cx('block overflow-hidden bg-[var(--mk-track)]', className)} style={bar.track} data-shape={shape}>
+      <span className="block h-full" style={{ width, background: colour, ...bar.fill }} />
     </span>
   );
 }

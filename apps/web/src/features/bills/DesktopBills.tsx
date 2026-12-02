@@ -8,6 +8,7 @@ import { useApp } from '../../app/context';
 import { compactMoney } from '../../app/sidebar-model';
 import { useAccounts, useInvalidateAll, useIsBookShared, useMemberPayers } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
+import { barLook, barThickness, cornerFor, useChartShape } from '../../ui/chart-shape';
 import { usePeekDoubleClick } from '../../ui/native/peek-double-click';
 import { type ToastIcon, UndoToast } from '../../ui/UndoToast';
 import { feeDateText } from '../cards/fee-line';
@@ -648,7 +649,9 @@ function BarsBox({ bars, currency }: { bars: readonly MonthBar[]; currency: stri
   const top = 14;
   const bottom = 104;
   const slot = W / Math.max(6, bars.length);
-  const barWidth = Math.min(slot * 0.64, 30);
+  // The device's chart shape: Thin bars are narrower, centred where the Pills bar stood, with square tops.
+  const shape = useChartShape();
+  const barWidth = barThickness(shape, Math.min(slot * 0.64, 30));
   return (
     <section className={BOX} aria-label="Bills each month" data-testid="bills-each-month">
       <h2 className={H2}>
@@ -671,7 +674,7 @@ function BarsBox({ bars, currency }: { bars: readonly MonthBar[]; currency: stri
               return (
                 <g key={b.month} data-testid="bills-bar" data-month={b.month} data-minor={b.minor}>
                   {h > 0 && (
-                    <rect x={x} y={bottom - h} width={w} height={h} rx="3" fill={b.expected ? 'url(#bills-hatch)' : 'var(--ph-up)'} stroke={b.expected ? 'var(--ov-expected-line)' : 'none'}>
+                    <rect x={x} y={bottom - h} width={w} height={h} rx={cornerFor(shape, 3)} fill={b.expected ? 'url(#bills-hatch)' : 'var(--ph-up)'} stroke={b.expected ? 'var(--ov-expected-line)' : 'none'} data-shape={shape}>
                       <title>{`${monthLabel(b.month)}: ${b.expected ? 'expected' : 'paid'} ${formatMinor(b.minor, currency)}`}</title>
                     </rect>
                   )}
@@ -706,6 +709,8 @@ function BarsBox({ bars, currency }: { bars: readonly MonthBar[]; currency: stri
 function MonthBoxView({ month, box, loaded, empty, monthStart, currency }: { month: string; box: MonthBox; loaded: boolean; empty: boolean; monthStart: number; currency: string }) {
   const name = monthName(month, 'long');
   const note = empty ? `No monthly bills in ${name}` : box.allPaused ? `Nothing to pay in ${name}` : null;
+  // The device's chart shape: the paid bar follows it.
+  const bar = barLook(useChartShape(), 6);
   const body: ReactNode = !loaded ? null : (
     <>
       <div className="px-[14px]">
@@ -717,11 +722,12 @@ function MonthBoxView({ month, box, loaded, empty, monthStart, currency }: { mon
           <span className="text-[12px] text-[var(--ph-ink-3)]">left to pay</span>
         </p>
       </div>
-      <div aria-hidden className="mx-[14px] mt-[10px] mb-[8px] h-[6px] overflow-hidden rounded-full bg-[var(--ph-track)]">
+      <div aria-hidden className="mx-[14px] mt-[10px] mb-[8px] overflow-hidden bg-[var(--ph-track)]" style={bar.track}>
         <div
-          className="h-full rounded-full bg-[var(--ph-up)]"
+          className="h-full bg-[var(--ph-up)]"
           style={{
             width: `${!note && box.totalMinor > 0 ? (box.paidMinor / box.totalMinor) * 100 : 0}%`,
+            ...bar.fill,
           }}
         />
       </div>

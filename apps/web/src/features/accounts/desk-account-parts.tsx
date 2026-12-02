@@ -3,6 +3,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, type LucideIcon, Settings } from 'lucide-react';
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { cx } from '../../ui';
+import { capFor, dotAt, dotRadius, joinFor, lineWidth, useChartShape } from '../../ui/chart-shape';
 import { CARD_W, cardHeightFor, type WalletCard, WalletFace } from '../../ui/native';
 import { CARD, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, PILL, PILL_BLUE, PILL_ROUND } from '../../ui/desk';
 
@@ -203,17 +204,28 @@ export function MonthsLine({ points, currency, plot = 70 }: { points: readonly {
   // A flat line (nothing moved in six months) sits in the middle rather than on the floor.
   const y = (minor: number) => (high === low ? pad.top + (plot - pad.top) / 2 : pad.top + (1 - (minor - low) / span) * (plot - pad.top));
   const label = points.map((point) => `${monthName(point.month, 'short')} ${formatMinor(point.minor, currency)}`).join(', ');
+  // The device's chart shape: Thin is a finer line with sharp corners and square ends, a dot on its last month only (the
+  // others stay as clear hover targets, so a month can still be named).
+  const shape = useChartShape();
   return (
     <div ref={box} className="pb-[8px]" data-testid="balance-months">
       {width > 0 && points.length > 0 && (
         <svg width={width} height={height} role="img" aria-label={`Balance at each month's end: ${label}`} className="block">
           {low < 0 && high > 0 && <line x1={pad.x} x2={width - pad.x} y1={y(0)} y2={y(0)} stroke="var(--ph-chevron)" strokeDasharray="3 3" />}
-          <polyline points={points.map((point, index) => `${x(index)},${y(point.minor)}`).join(' ')} fill="none" stroke="var(--ph-ink)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <polyline points={points.map((point, index) => `${x(index)},${y(point.minor)}`).join(' ')} fill="none" stroke="var(--ph-ink)" strokeWidth={lineWidth(shape, 2)} strokeLinejoin={joinFor(shape)} strokeLinecap={capFor(shape)} data-shape={shape} />
           {points.map((point, index) => {
             const last = index === points.length - 1;
+            const shown = dotAt(shape, index, points.length);
             return (
               <g key={point.month}>
-                <circle cx={x(index)} cy={y(point.minor)} r={last ? 3.5 : 2.5} fill={last ? 'var(--ph-ink)' : 'var(--ph-surface)'} stroke="var(--ph-ink)" strokeWidth={1.5}>
+                <circle
+                  cx={x(index)}
+                  cy={y(point.minor)}
+                  r={last ? dotRadius(shape, 3.5) : 2.5}
+                  fill={!shown ? 'transparent' : last ? 'var(--ph-ink)' : 'var(--ph-surface)'}
+                  stroke={shown ? 'var(--ph-ink)' : 'none'}
+                  strokeWidth={1.5}
+                >
                   <title>{`${monthName(point.month, 'long')}: ${formatMinor(point.minor, currency)}`}</title>
                 </circle>
                 <text x={x(index)} y={height - 5} textAnchor="middle" fontSize={10.5} fill="var(--ph-ink-3)">

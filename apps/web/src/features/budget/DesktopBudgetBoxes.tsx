@@ -2,6 +2,7 @@ import { type EssentialSplit, formatMinor } from '@expanses/core';
 import type { AccountRow, BudgetSheetResult } from '@expanses/db';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
+import { barThickness, cornerFor, pieceGap, swatchRadius, useChartShape } from '../../ui/chart-shape';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { NOT_SPENT_COLOUR, signedMoney, SPLIT_COLOURS, SPLIT_TITLE } from '../essential-split/split-view';
 import { BOX, BoxHead } from '../transactions/CashflowBoxes';
@@ -94,10 +95,18 @@ const partColour = (key: SplitSheetKey) => (key === 'notSpent' ? NOT_SPENT_COLOU
 export function SplitBox({ split, cashbackMinor, notSpentLabel, currency }: { split: EssentialSplit; cashbackMinor: number; notSpentLabel: string; currency: string }) {
   const view = splitSheetView(split, cashbackMinor);
   const money = (minor: number) => signedMoney(minor, (value) => formatMinor(value, currency));
+  // The device's chart shape: the bar and its key's swatches follow it.
+  const shape = useChartShape();
   return (
     <section className={BOX} aria-label={SPLIT_TITLE} data-testid="split-box">
       <BoxHead title={SPLIT_TITLE} />
-      <span aria-hidden data-testid="split-bar" className="mx-[14px] mt-[4px] mb-[8px] flex h-[8px] overflow-hidden rounded-[4px] bg-[var(--ph-track)]">
+      <span
+        aria-hidden
+        data-testid="split-bar"
+        data-shape={shape}
+        className="mx-[14px] mt-[4px] mb-[8px] flex overflow-hidden bg-[var(--ph-track)]"
+        style={{ height: barThickness(shape, 8), borderRadius: cornerFor(shape, 4) }}
+      >
         {view.bar && SPLIT_PARTS.map((key) => <span key={key} className="block h-full" style={{ width: `${view.bar![key]}%`, background: partColour(key) }} />)}
       </span>
       <div>
@@ -106,7 +115,7 @@ export function SplitBox({ split, cashbackMinor, notSpentLabel, currency }: { sp
             key={row.key}
             label={
               <span className="inline-flex items-center gap-[7px]">
-                <i aria-hidden className="block h-[8px] w-[8px] rounded-[2px]" style={{ background: partColour(row.key) }} />
+                <i aria-hidden className="block h-[8px] w-[8px]" style={{ background: partColour(row.key), borderRadius: cornerFor(shape, 2) }} />
                 {row.key === 'notSpent' ? notSpentLabel : SPLIT_WORDS[row.key].label}
               </span>
             }
@@ -175,10 +184,17 @@ const PLAN_COLOURS = { debt: 'var(--ph-ink-2)', goals: 'var(--ph-info-ink)', bud
 /** The take-home and how it divides: debt first, then goals and budgets, and what nothing is planned for. */
 export function TakeHomeBox({ sheet, currency, onTakeHome }: { sheet: BudgetSheetResult; currency: string; onTakeHome: () => void }) {
   const split = planSplit({ incomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, budgetedMinor: sheet.capsTotalMinor });
+  // The device's chart shape: the take-home bar and its key's dots follow it, as on the phone's Plan.
+  const shape = useChartShape();
   return (
     <section className={BOX} aria-label="Take-home" data-testid="take-home-card">
       <BoxHead title="Take-home" note={sheet.incomeOverridden ? 'Just this month' : undefined} />
-      <span aria-hidden className="mx-[14px] mt-[4px] mb-[6px] flex h-[8px] gap-[2px] overflow-hidden rounded-[4px] bg-[var(--ph-track)]">
+      <span
+        aria-hidden
+        data-shape={shape}
+        className="mx-[14px] mt-[4px] mb-[6px] flex overflow-hidden bg-[var(--ph-track)]"
+        style={{ height: barThickness(shape, 8), gap: pieceGap(shape, 2), borderRadius: cornerFor(shape, 4) }}
+      >
         {split.scaleMinor > 0 &&
           split.parts
             .filter((part) => part.minor > 0)
@@ -187,7 +203,7 @@ export function TakeHomeBox({ sheet, currency, onTakeHome }: { sheet: BudgetShee
       <ul className="flex flex-wrap gap-x-3 gap-y-1 px-[14px] pb-[6px] text-[11.5px] text-[var(--ph-ink-3)]" data-testid="plan-legend">
         {split.parts.map((part) => (
           <li key={part.key} className="flex items-center gap-[5px]">
-            <span aria-hidden className="block h-2 w-2 rounded-full" style={{ background: PLAN_COLOURS[part.key] }} />
+            <span aria-hidden className="block h-2 w-2" style={{ background: PLAN_COLOURS[part.key], borderRadius: swatchRadius(shape, 8) }} />
             {part.label} {part.percent === null ? '—' : `${part.percent}%`}
           </li>
         ))}

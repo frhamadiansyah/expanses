@@ -6,6 +6,7 @@ import { type DragEvent, type MouseEvent, type ReactNode, useEffect, useRef, use
 import { useApp } from '../../app/context';
 import { DeskNotices } from '../../app/DeskNotices';
 import { cx, ErrorBox } from '../../ui';
+import { capFor, dotRadius, joinFor, lineWidth, ringWidth, useChartShape } from '../../ui/chart-shape';
 import { usePeekDoubleClick } from '../../ui/native/peek-double-click';
 import { movedBy } from '../transactions/DayReorder';
 import { useBoxWidth } from '../networth/DeskNetWorthChart';
@@ -365,11 +366,14 @@ function TitleLine({ model }: { model: DebtPlanModel }) {
 function Ring({ percent }: { percent: number }) {
   const r = 9;
   const c = 2 * Math.PI * r;
+  // The device's chart shape: Thin draws the ring thinner, with a square end.
+  const shape = useChartShape();
+  const width = ringWidth(shape, 3.5);
   return (
     <span data-testid="plan-ring" role="img" aria-label={`${percent}% repaid`} className="flex items-center gap-[6px] text-[12.5px] font-bold text-[var(--mk-t-green)] tabular-nums">
       <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden className="shrink-0">
-        <circle cx={12} cy={12} r={r} fill="none" stroke="var(--mk-track)" strokeWidth={3.5} />
-        {percent > 0 && <circle cx={12} cy={12} r={r} fill="none" stroke="var(--mk-c-green)" strokeWidth={3.5} strokeLinecap="round" strokeDasharray={`${(c * percent) / 100} ${c}`} transform="rotate(-90 12 12)" />}
+        <circle cx={12} cy={12} r={r} fill="none" stroke="var(--mk-track)" strokeWidth={width} />
+        {percent > 0 && <circle cx={12} cy={12} r={r} fill="none" stroke="var(--mk-c-green)" strokeWidth={width} strokeLinecap={capFor(shape)} strokeDasharray={`${(c * percent) / 100} ${c}`} transform="rotate(-90 12 12)" data-shape={shape} />}
       </svg>
       {percent}% repaid
     </span>
@@ -544,6 +548,8 @@ function PayoffDrawing({ lines, width, currency }: { lines: PayoffLines; width: 
   const y = (v: number) => TOP + plotH - (v / max) * plotH;
   const path = (points: readonly number[]) => points.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
   const end = lines.plan.points.length - 1;
+  // The device's chart shape: Thin is a finer line with sharp corners and a smaller end dot.
+  const shape = useChartShape();
   return (
     <svg width={width} height={CHART_H} viewBox={`0 0 ${width} ${CHART_H}`} className="block" role="img" aria-label={`Left to pay falls to nothing by ${shortMonth(lines.plan.endMonth)}${lines.without ? `; without the extra by ${shortMonth(lines.without.endMonth)}` : ''}`}>
       <g aria-hidden>
@@ -561,8 +567,8 @@ function PayoffDrawing({ lines, width, currency }: { lines: PayoffLines; width: 
           </text>
         ))}
         {lines.without && <path data-testid="plan-line-without" d={path(lines.without.points)} fill="none" stroke="var(--mk-ink-3)" strokeWidth={1.6} strokeDasharray="4 4" />}
-        <path data-testid="plan-line" d={path(lines.plan.points)} fill="none" stroke="var(--ph-up)" strokeWidth={2.2} strokeLinejoin="round" />
-        <circle cx={x(end)} cy={y(0)} r={4} fill="var(--ph-up)" />
+        <path data-testid="plan-line" data-shape={shape} d={path(lines.plan.points)} fill="none" stroke="var(--ph-up)" strokeWidth={lineWidth(shape, 2.2)} strokeLinejoin={joinFor(shape)} />
+        <circle cx={x(end)} cy={y(0)} r={dotRadius(shape, 4)} fill="var(--ph-up)" />
       </g>
     </svg>
   );

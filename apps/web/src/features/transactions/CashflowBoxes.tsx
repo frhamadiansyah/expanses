@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { compactMoney } from '../../app/sidebar-model';
 import { cx } from '../../ui';
+import { pieceGap, ringWidth, useChartShape } from '../../ui/chart-shape';
 import { dayBarsShape, type LegendItem, type MonthFigures, ringArcs } from './cashflow-desk-model';
 
 /*
@@ -81,7 +82,10 @@ export function RingBox({
   icon: (categoryId: string) => ReactNode;
   ready: boolean;
 }) {
-  const arcs = ringArcs(items, CIRCUMFERENCE);
+  // The device's chart shape: Thin draws the ring thinner, with hairline gaps between its pieces.
+  const shape = useChartShape();
+  const ringW = ringWidth(shape, 16);
+  const arcs = ringArcs(items, CIRCUMFERENCE, pieceGap(shape, 2));
   const word = kind === 'expense' ? 'Spent' : 'Received';
   const named = title ?? (kind === 'expense' ? 'Spending by category' : 'Income by category');
   return (
@@ -93,7 +97,7 @@ export function RingBox({
       </div>
       <div className="flex items-center gap-4 px-[20px] pt-[2px] pb-[16px]">
         <svg width="118" height="118" viewBox="0 0 140 140" className="shrink-0" role="img" aria-label={`${word} ${formatMinor(totalMinor, currency)}`}>
-          <circle r={R} cx="70" cy="70" fill="none" stroke="var(--ph-track)" strokeWidth="16" />
+          <circle r={R} cx="70" cy="70" fill="none" stroke="var(--ph-track)" strokeWidth={ringW} data-shape={shape} />
           {arcs.map((arc) => (
             <circle
               key={arc.key}
@@ -102,7 +106,7 @@ export function RingBox({
               cy="70"
               fill="none"
               stroke={arc.colour}
-              strokeWidth="16"
+              strokeWidth={ringW}
               strokeDasharray={`${arc.dash} ${CIRCUMFERENCE}`}
               strokeDashoffset={arc.offset}
               transform="rotate(-90 70 70)"

@@ -3,6 +3,7 @@ import type { AccountRow, BudgetRow } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { useOpenReceipt } from '../transactions/ReceiptPeekHost';
 import { cx } from '../../ui';
+import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
 import { PEEK_BUTTON, SidePeek } from '../../ui/native/SidePeek';
 import { CategoryIcon, useCategoryMarkColour } from '../categories/CategoryIcon';
 import { bareFigure, dayMonth } from '../networth/debt-rows';
@@ -56,6 +57,8 @@ export function CategoryPeek({
   onEditBudget: () => void;
 }) {
   const navigate = useNavigate();
+  // The device's chart shape: the budget bar follows it.
+  const shape = useChartShape();
   // A row opens its Mac receipt in this peek's place, with ‹ back to the category.
   const openReceipt = useOpenReceipt();
   const ids = flatten([line]).map((each) => each.id);
@@ -98,7 +101,7 @@ export function CategoryPeek({
         </div>
         {/* The category's own colour up to its budget, the part over darker and striped (O1): no green, orange or red. */}
         {line.capMinor !== null && (
-          <div aria-hidden className="mt-[8px] h-[6px] overflow-hidden rounded-full bg-[var(--ph-track)]">
+          <div aria-hidden className="mt-[8px] overflow-hidden bg-[var(--ph-track)]" style={{ height: barThickness(shape, 6), borderRadius: barRadius(shape, 99) }} data-shape={shape}>
             <OverFill share={overShareOf(line.totalMinor, line.capMinor)} colour={colourOf(line.id)} />
           </div>
         )}

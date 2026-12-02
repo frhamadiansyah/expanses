@@ -10,6 +10,7 @@ import { ACCOUNT_ICONS, kindOf } from '../../app/sidebar-model';
 import { SUBTYPE_LABELS } from '../../lib/account-types';
 import { useInvalidateAll } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
+import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
 import { CARD, Card, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, type IconColour, PILL, PILL_BLUE, RoundIcon, Seg, Tag, tileMoney } from '../../ui/desk';
 import { macV2 } from '../../ui/mac-detail';
 import { CARD_W, cardHeightFor, leaveFrom, TwoPersonMark, type WalletCard, WalletFace } from '../../ui/native';
@@ -1142,6 +1143,8 @@ function KindIcon({ subtype, colour }: { subtype: string | null; colour?: string
 /** Where the money sits: one bar split by money card, the two largest named and the rest folded together, with each one's share. */
 function SplitBox({ parts, desk }: { parts: readonly SplitPart[]; desk: ReadonlyMap<string, DeskCard> }) {
   const colourOf = (part: SplitPart, index: number) => (part.count > 1 ? OTHERS_COLOUR : (SPLIT_COLOURS[index] ?? OTHERS_COLOUR));
+  // The device's chart shape: Thin draws the bar thinner with square ends.
+  const shape = useChartShape();
   return (
     <section className={BOX} aria-label="Where the money sits" data-testid="wallet-split">
       <h2 className={H2}>Where the money sits</h2>
@@ -1149,7 +1152,12 @@ function SplitBox({ parts, desk }: { parts: readonly SplitPart[]; desk: Readonly
         <p className="px-[20px] pb-3 text-[13px] text-[var(--ph-ink-3)]">No money held yet.</p>
       ) : (
         <>
-          <div aria-hidden className="mx-[20px] mt-[2px] mb-[10px] flex h-[10px] overflow-hidden rounded-[5px] bg-[var(--ph-track)]">
+          <div
+            aria-hidden
+            className="mx-[20px] mt-[2px] mb-[10px] flex overflow-hidden bg-[var(--ph-track)]"
+            style={{ height: barThickness(shape, 10), borderRadius: barRadius(shape, 99) }}
+            data-shape={shape}
+          >
             {parts.map((part, index) => (
               <i
                 key={part.key}
