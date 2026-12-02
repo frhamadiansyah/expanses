@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { addChecked } from './table-extras';
 import { openAccount } from './accounts';
 
 /*
@@ -19,7 +20,8 @@ async function pasteInto(page: Page, text: string) {
     const data = new DataTransfer();
     data.setData('text/plain', plain);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  }, text);
+  }, text);  // The Mac table checks a paste in a sheet first (E1).
+  await addChecked(page);
 }
 
 const ROWS = [

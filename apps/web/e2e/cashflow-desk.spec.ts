@@ -307,7 +307,7 @@ test('a not-monthly bill is listed with a ↻ and a grey amount, left out of a m
   await expect(premium.getByTestId('not-monthly-badge')).toHaveCount(0);
   await expect(filter).toHaveText(/Filter · 1/);
   // Clear filters puts it back to Hidden.
-  await page.getByRole('dialog', { name: 'Filter' }).getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('dialog', { name: 'Filter' }).getByRole('button', { name: 'Clear all filters' }).click();
   await expect(total).toHaveText(/^Rp\s286\.000$/);
   await expect(cycle).toHaveText(/^Not monthly\s*Hidden$/);
 

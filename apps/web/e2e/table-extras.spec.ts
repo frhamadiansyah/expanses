@@ -32,36 +32,38 @@ test('Cashflow: picked Amount cells say their sum, the foot says the total shown
   await expect(page.getByTestId('table-note')).toContainText(/3 cells · Sum Rp\s?154\.500 · Average Rp\s?51\.500 · ⌘C copies/);
   await page.keyboard.press('Escape');
 
-  // Amount's menu: High to low, the arrow after the name.
+  // Amount's title menu (A4): Sort high to low, ticked in the menu; no arrow on the title.
   const head = page.getByTestId('table-head');
-  await head.getByRole('button', { name: /^Amount/ }).click();
-  await page.getByRole('dialog', { name: 'Amount menu' }).getByRole('menuitemradio', { name: /High to low/ }).click();
-  await expect(head.getByRole('button', { name: /^Amount ↓/ })).toBeVisible();
+  const titleOf = (column: string) => head.locator(`[data-head-col="${column}"]`);
+  const menuOf = async (column: string, name: string) => {
+    await titleOf(column).click({ position: { x: 14, y: 12 } });
+    return page.getByRole('menu', { name: `${name} menu` });
+  };
+  await (await menuOf('amount', 'Amount')).getByRole('menuitemradio', { name: /high to low/ }).click();
+  await expect(titleOf('amount')).toHaveAttribute('aria-sort', 'descending');
   expect(await notes(page)).toEqual(['Toko Contoh', 'Grab Food', 'Grab Ride', 'Apotek Contoh']);
-  await expect(page.getByTestId('table-note')).toContainText('largest at the top');
 
   // Note's menu: A to Z.
-  await head.getByRole('button', { name: /^Note/ }).click();
-  await page.getByRole('dialog', { name: 'Note menu' }).getByRole('menuitemradio', { name: /A to Z/ }).click();
+  await (await menuOf('description', 'Note')).getByRole('menuitemradio', { name: /A to Z/ }).click();
   expect(await notes(page)).toEqual(['Apotek Contoh', 'Grab Food', 'Grab Ride', 'Toko Contoh']);
-  await expect(head.getByRole('button', { name: /^Amount/ })).not.toContainText('↓');
+  await expect(titleOf('amount')).not.toHaveAttribute('aria-sort');
 
-  // Amount's Over: the rows over it, the foot following them; ✕ takes it off.
-  await head.getByRole('button', { name: /^Amount/ }).click();
-  const menu = page.getByRole('dialog', { name: 'Amount menu' });
-  await menu.getByRole('menuitemradio', { name: /^Over/ }).click();
-  await menu.getByLabel('Amount over').fill('50000');
-  await menu.getByLabel('Amount over').press('Enter');
+  // Amount's filter (over Rp 50.000 is Amount > 50.000 now): the rows over it, the foot following them; ✕ on its pill takes it off.
+  await head.locator('[data-filter-icon="amount"]').click();
+  const pop = page.getByRole('dialog', { name: 'Amount filter' });
+  await pop.getByRole('button', { name: /^Condition:/ }).click();
+  await pop.getByRole('menu', { name: 'Condition' }).getByRole('menuitemradio', { name: '>', exact: true }).click();
+  await pop.getByLabel('Amount', { exact: true }).fill('50000');
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('transaction-row')).toHaveCount(2);
-  await expect(page.getByTestId('filter-amount')).toContainText(/Over Rp\s?50\.000/);
+  await expect(page.getByTestId('pill-amount')).toContainText(/Amount: > Rp\s?50\.000/);
   await expect(total).toContainText('2 shown');
   await expect(total).toContainText(/Rp\s?210\.500/);
   await page.getByRole('button', { name: 'Clear the Amount filter' }).click();
   await expect(page.getByTestId('transaction-row')).toHaveCount(4);
 
   // Date's menu puts the table back, oldest at the top.
-  await head.getByRole('button', { name: /^Date/ }).click();
-  await page.getByRole('dialog', { name: 'Date menu' }).getByRole('menuitemradio', { name: /Old to new/ }).click();
+  await (await menuOf('date', 'Date')).getByRole('menuitemradio', { name: /old to new/ }).click();
   expect(await notes(page)).toEqual(['Grab Ride', 'Grab Food', 'Apotek Contoh', 'Toko Contoh']);
 });
 
@@ -77,7 +79,7 @@ test('the column names stay on top while a long month scrolls under them', async
   await page.mouse.wheel(0, 900);
   await expect.poll(async () => Math.round((await head.boundingBox())!.y)).toBe(58);
   await expect(head).toHaveClass(/shadow-\[0_6px/);
-  await expect(head.getByRole('button', { name: /^Amount/ })).toBeInViewport();
+  await expect(head.locator('[data-head-col="amount"]')).toBeInViewport();
 });
 
 test('Review: the Amount name sorts and filters the queue, the foot says the total, picked amounts their sum', async ({ page }) => {

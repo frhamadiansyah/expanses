@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { addChecked } from './table-extras';
 import { openAccount, openCard } from './accounts';
 import { draftRow as reviewRow, recordDraft } from './review';
 
@@ -24,7 +25,7 @@ async function pasteInto(page: Page, text: string, html = '') {
       input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
     },
     { text, html },
-  );
+  );  await addChecked(page);
 }
 
 /** ⌘V of text on the page itself (no field focused), as onto a range of blue cells. */

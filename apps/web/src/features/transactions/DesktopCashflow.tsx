@@ -4,7 +4,7 @@ import { type AccountRow, categoryTotalsIn, type DraftRow, firstTransactionDate 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChartColumn, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Equal, FileText, Inbox, PieChart, Plus, Repeat, Search, X } from 'lucide-react';
-import { type CSSProperties, Fragment, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInOpenBook } from '../../lib/queries';
 import { cx } from '../../ui';
@@ -12,20 +12,28 @@ import { CategoryIcon, useCategoryMarkColour } from '../categories/CategoryIcon'
 import { useCategorySetMembership, useCategorySets } from '../categories/set-queries';
 import { useMonthStart, useOpenBook } from '../workspaces/queries';
 import { BOX, DailyBox, MonthBox, RingBox } from './CashflowBoxes';
-import { cashflowFigure, cashflowLine, clickAction, deskAmount, discardedLine, monthFigures, orderNote, recordedCount, pageShortcut, peekKey, recordable, recordedToast, recordTickedLabel, ringLegend, type Selection, type SelectionAction, skippedLine, tickClick, waitingOrder, waitingSpan } from './cashflow-desk-model';
+import { cashflowFigure, cashflowLine, clickAction, DESK_SORT, deskAmount, discardedLine, monthFigures, recordedCount, pageShortcut, peekKey, recordable, recordedToast, recordTickedLabel, ringLegend, type Selection, type SelectionAction, skippedLine, tickClick, waitingOrder, waitingSpan } from './cashflow-desk-model';
 import { type BulkActions, type RecordMany, SelectionPeek } from './CashflowPeek';
 import type { ChipOption } from './ChipMenu';
-import { categoryButtonLabel, type ListFilters, type ListRow, type Sort } from './list-model';
+import { categoryButtonLabel, type ListFilters, type ListRow, paidWithLook, type Sort } from './list-model';
+import { ExportSheet } from './ExportSheet';
+import { exportFigure, type ExportRow } from './table-export';
 import { PeriodPicker, yearsSince } from './PeriodPicker';
-import { DESK_COLUMNS, DESK_GRID, type RowOptions } from './QuickRowEditor';
+import { DESK_GRID, DeskColumnsContext, type RowOptions, useDeskColumns } from './QuickRowEditor';
 import { cellCorner, cellLook, cellMarks, type CellPick } from './cell-look';
-import { ColumnHead, type ColumnSort, SORT_WORDS } from './ColumnHead';
 import { stickyHead, useFits, useStuck } from './sticky-head';
-import { type AmountFilter, amountFilterOn, figureText, NO_AMOUNT_FILTER, sumFigures, totalFoot, withinAmount } from './table-figures';
+import { figureText, sumFigures, totalFoot } from './table-figures';
+import { blankFilter, type ColumnFilter, type ColumnFilters, type FilterRow, filtersOn, passesFilters, pillText } from './column-filters';
+import { ALL_COLUMNS, type DeskColumn, type DeskLayout, defaultLayout, EXTRA_COLUMNS, gridTemplate, loadLayout, saveLayout, tableMinWidth, visibleColumns } from './desk-columns';
+import { DeskTableHead, FilterPills, FilterPopover, frozenStyle, type ListChoice } from './DeskTableHead';
+import { type RowBalance, useRunningBalances } from './use-running-balances';
+import { useRemembered } from '../../lib/page-memory';
 import type { CellColumn } from './cell-range';
 import { useCashflowCells } from './cashflow-cells';
 import { type AddPaidChoice, addPaidChoices, fillAddedPaid, forgetMark, guessHint, keepMarks, learnFromSaved, paidHint, pendingPaidLabel, pendingPaidOf, readMarks, rowsLine, unknownLinks, unknownLinksLine } from './paste-categories';
 import { NewPaidPeek } from './NewPaidPeek';
+import { checkRows, type CheckRow } from './paste-check';
+import { PasteCheckSheet } from './PasteCheckSheet';
 import { quickFromDraft, type QuickValues, shortDate } from './quick-row';
 import { UndoToast } from '../../ui/UndoToast';
 import { usePeekDoubleClick } from '../../ui/native/peek-double-click';
@@ -105,35 +113,6 @@ const SEGMENTS: { value: Filters['type']; label: string }[] = [
 
 const GBTN = PILL;
 
-/** One list of the Filter menu: a choice per line, the picked one ticked. */
-function MenuList({ title, options, value, onPick }: { title: string; options: readonly ChipOption[]; value: string; onPick: (value: string) => void }) {
-  return (
-    <div role="group" aria-label={title}>
-      <p className="px-2 pt-2 pb-1 text-[11px] font-semibold text-[var(--ph-ink-3)]">{title}</p>
-      <ul className="max-h-[168px] overflow-y-auto">
-        {options.length === 0 && <li className="px-2 py-1 text-[12px] text-[var(--ph-ink-3)]">Nothing matches.</li>}
-        {options.map((option) => (
-          <li key={option.value || 'any'}>
-            <button
-              type="button"
-              aria-pressed={option.value === value}
-              onClick={() => onPick(option.value)}
-              className={cx('flex w-full items-center gap-2 rounded-[6px] px-2 py-[4px] text-left text-[12.5px] text-[var(--ph-ink)] hover:bg-[var(--ph-fill)]', option.indent && 'pl-6')}
-            >
-              <span aria-hidden className="w-3 text-[11px]">
-                {option.value === value ? '✓' : ''}
-              </span>
-              {option.icon}
-              <span className="min-w-0 truncate">{option.label}</span>
-              {option.meta && <span className="ml-auto text-[11px] whitespace-nowrap text-[var(--ph-ink-3)] tabular-nums">{option.meta}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** Not-monthly bills over the period on show (the phone's ⋯ Not monthly, `leavesOutNotMonthly`): what the page's figures do with them. */
 export interface DeskNotMonthly {
   /** The ring, the boxes and the day bars leave them out: less than a year, with Not monthly on Hidden. */
@@ -148,36 +127,33 @@ export interface DeskNotMonthly {
 }
 
 /**
- * Filter ⌄: today's filters in one menu — the category (with everything under it), what paid, rows deleted, rows not
- * recorded yet and what still waits for a category — Not monthly (a grey word, Hidden or Shown), and Clear. Esc or a click outside closes it.
+ * Filter ⌄ (A4, owner 2026-12-02): what is not a column — rows deleted, rows not recorded yet, what still waits for a
+ * category, Not monthly (a grey word, Hidden or Shown) — and Clear all filters, which takes every column's filter off
+ * too. Category and Payment method are filtered from their own column titles now. Esc or a click outside closes it.
  */
 function FilterMenu({
   filters,
   setFilter,
-  categoryOptions,
-  paidOptions,
   pendingCount,
   needsCategory,
   notMonthly,
-  narrowed,
+  columnsOn,
   onClearAll,
   open,
   setOpen,
 }: {
   filters: Filters;
   setFilter: <K extends keyof Filters>(key: K, value: Filters[K]) => void;
-  categoryOptions: readonly ChipOption[];
-  paidOptions: readonly ChipOption[];
   pendingCount: number;
   needsCategory: { count: number; active: boolean; onShow: () => void; onClear: () => void };
   notMonthly: DeskNotMonthly;
-  narrowed: boolean;
+  /** How many column filters are on: the dot lights for them too. */
+  columnsOn: number;
   onClearAll: () => void;
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState('');
   useEffect(() => {
     if (!open) return;
     const away = (event: MouseEvent) => {
@@ -195,9 +171,7 @@ function FilterMenu({
   }, [open, setOpen]);
   // Not monthly Shown counts as one where it is offered, as the phone's ⋯ counts it.
   const shownOffered = notMonthly.shown && !notMonthly.yearOrLonger;
-  const on = [filters.cat, filters.paid, filters.showDeleted, filters.onlyDrafts, filters.needsCategory, shownOffered].filter(Boolean).length;
-  const words = query.trim().toLowerCase();
-  const match = (option: ChipOption) => !words || `${option.label} ${option.meta ?? ''} ${option.keywords ?? ''}`.toLowerCase().includes(words);
+  const on = [filters.showDeleted, filters.onlyDrafts, filters.needsCategory, shownOffered].filter(Boolean).length + columnsOn;
   const check = 'flex items-center gap-2 rounded-[6px] px-2 py-[4px] text-[12.5px] text-[var(--ph-ink)] hover:bg-[var(--ph-fill)]';
   return (
     <div ref={box} className="relative">
@@ -208,50 +182,40 @@ function FilterMenu({
         {on > 0 && <i aria-hidden data-testid="filter-dot" className="block h-[7px] w-[7px] rounded-full bg-[var(--mk-blue)]" />}
       </button>
       {open && (
-        <div role="dialog" aria-label="Filter" className="mk-peek absolute right-0 z-30 mt-[6px] w-[300px] rounded-[12px] bg-[var(--mk-panel)] p-1 shadow-[var(--mk-panel-shadow)]">
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find a category or account"
-            aria-label="Find a category or account"
-            className="mb-1 h-[26px] w-full rounded-[6px] bg-[var(--ph-fill)] px-2 text-[12.5px] text-[var(--ph-ink)] placeholder:text-[var(--ph-ink-3)] focus:outline-none"
-          />
-          <MenuList title="Category" options={categoryOptions.filter((option) => !option.value || match(option))} value={filters.cat} onPick={(value) => setFilter('cat', value)} />
-          <MenuList title="Payment method" options={paidOptions.filter((option) => !option.value || match(option))} value={filters.paid} onPick={(value) => setFilter('paid', value)} />
-          <div className="mt-1 border-t border-[var(--ph-hair)] pt-1">
+        <div role="dialog" aria-label="Filter" className="mk-peek absolute right-0 z-30 mt-[6px] w-[280px] rounded-[12px] bg-[var(--mk-panel)] p-1 shadow-[var(--mk-panel-shadow)]">
+          <label className={check}>
+            <input type="checkbox" checked={filters.showDeleted} onChange={(event) => setFilter('showDeleted', event.target.checked)} />
+            Show deleted
+          </label>
+          {(pendingCount > 0 || filters.onlyDrafts) && (
             <label className={check}>
-              <input type="checkbox" checked={filters.showDeleted} onChange={(event) => setFilter('showDeleted', event.target.checked)} />
-              Show deleted
+              <input type="checkbox" checked={filters.onlyDrafts} onChange={(event) => setFilter('onlyDrafts', event.target.checked)} />
+              Only not recorded ({pendingCount})
             </label>
-            {(pendingCount > 0 || filters.onlyDrafts) && (
-              <label className={check}>
-                <input type="checkbox" checked={filters.onlyDrafts} onChange={(event) => setFilter('onlyDrafts', event.target.checked)} />
-                Only not recorded ({pendingCount})
-              </label>
-            )}
-            {(needsCategory.count > 0 || needsCategory.active) && (
-              <label className={check}>
-                <input type="checkbox" checked={needsCategory.active} onChange={(event) => (event.target.checked ? needsCategory.onShow() : needsCategory.onClear())} />
-                Waiting for a category ({needsCategory.count})
-              </label>
-            )}
-            {/* Not monthly (owner, 2026-11-18): Hidden, less than a year lists those bills greyed and leaves them out of its
-                figures; a click shows the other word, the menu left open, as the phone's Sort cycles. A year counts them, and
-                offers no row. */}
-            {!notMonthly.yearOrLonger && (
-              <button
-                type="button"
-                aria-label={`Not monthly, ${notMonthlyWord(notMonthly.shown)}`}
-                data-testid="not-monthly-cycle"
-                onClick={() => notMonthly.onShown(!notMonthly.shown)}
-                className={cx(check, 'w-full justify-between text-left')}
-              >
-                <span>Not monthly</span>
-                <span className="text-[var(--ph-ink-3)]">{notMonthlyWord(notMonthly.shown)}</span>
-              </button>
-            )}
-            {(narrowed || shownOffered) && (
+          )}
+          {(needsCategory.count > 0 || needsCategory.active) && (
+            <label className={check}>
+              <input type="checkbox" checked={needsCategory.active} onChange={(event) => (event.target.checked ? needsCategory.onShow() : needsCategory.onClear())} />
+              Waiting for a category ({needsCategory.count})
+            </label>
+          )}
+          {/* Not monthly (owner, 2026-11-18): Hidden, less than a year lists those bills greyed and leaves them out of its
+              figures; a click shows the other word, the menu left open, as the phone's Sort cycles. A year counts them, and
+              offers no row. */}
+          {!notMonthly.yearOrLonger && (
+            <button
+              type="button"
+              aria-label={`Not monthly, ${notMonthlyWord(notMonthly.shown)}`}
+              data-testid="not-monthly-cycle"
+              onClick={() => notMonthly.onShown(!notMonthly.shown)}
+              className={cx(check, 'w-full justify-between text-left')}
+            >
+              <span>Not monthly</span>
+              <span className="text-[var(--ph-ink-3)]">{notMonthlyWord(notMonthly.shown)}</span>
+            </button>
+          )}
+          {on > 0 && (
+            <div className="mt-1 border-t border-[var(--ph-hair)] pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -260,10 +224,10 @@ function FilterMenu({
                 }}
                 className={cx(check, 'w-full text-left text-[var(--ph-ink-3)]')}
               >
-                Clear filters
+                Clear all filters
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -282,6 +246,15 @@ export interface DeskRowHelpers {
   kindLabel: (row: ListRow) => string | null;
   /** The category gesture (spec §9): its icon re-files the row at once, with Undo — when the row offers it. */
   refile: (row: ListRow) => (() => void) | null;
+  /** The extra columns' words (A4): the workspace a row is filed in, its event and its goal, each with its id. */
+  extras: (row: ListRow) => DeskExtras;
+}
+
+/** A row's Workspace, Event and Goal: what the cell says, and the id a filter picks it by. */
+export interface DeskExtras {
+  workspace: { id: string; name: string } | null;
+  event: { id: string; name: string } | null;
+  goal: { id: string; name: string } | null;
 }
 
 const peekable = (row: ListRow) => row.kind === 'tx' && !row.instalment && !row.sharedTransfer && !!row.tx;
@@ -319,6 +292,7 @@ export function DesktopCashflow({
   baseCurrency,
   categoryOptions,
   paidOptions,
+  paidAccountOf,
   readOnly,
   scan,
   onAdd,
@@ -364,6 +338,8 @@ export function DesktopCashflow({
   baseCurrency: string;
   categoryOptions: readonly ChipOption[];
   paidOptions: readonly ChipOption[];
+  /** The account a Payment method choice (`acct:`/`card:`) is paid from: what the tiles read while one is picked. */
+  paidAccountOf?: (value: string) => string | undefined;
   readOnly: boolean;
   scan: { busy: boolean; scan: () => void };
   onAdd: () => void;
@@ -384,11 +360,119 @@ export function DesktopCashflow({
   children?: ReactNode;
 }) {
   const { database, ws } = useApp();
-  // The Amount header's Over and Under (owner 2026-11-25), for the visit: the rows it leaves out are out of the table —
-  // not picked, not peeked, not counted in its Total — until it is taken off.
-  const [amountFilter, setAmountFilter] = useState<AmountFilter>(NO_AMOUNT_FILTER);
-  const amountOn = amountFilterOn(amountFilter);
-  const filtered = amountOn ? listedRows.filter((row) => withinAmount(deskAmount(row).minor, row.currency, amountFilter)) : listedRows;
+  // The columns (A4, owner 2026-12-02): moved, hidden, widened and frozen from their titles; kept on this device, one
+  // layout per workspace (`desk-columns`).
+  const layoutFor = ws.bookId ?? ws.workspaceId;
+  const [layoutState, setLayoutState] = useState<{ for: string; layout: DeskLayout }>(() => ({ for: layoutFor, layout: loadLayout(layoutFor) }));
+  const layout = layoutState.for === layoutFor ? layoutState.layout : loadLayout(layoutFor);
+  const setLayout = (next: DeskLayout) => {
+    setLayoutState({ for: layoutFor, layout: next });
+    saveLayout(layoutFor, next);
+  };
+  const columns = visibleColumns(layout);
+  // Each column's filter (A4): kept as the page's other filters are — for the visit, and back on Back. The rows a filter
+  // leaves out are out of the table — not picked, not peeked, not counted in its Total — until it is taken off.
+  const [colFilters, setColFilters] = useRemembered<ColumnFilters>('desk-column-filters', () => ({}));
+  const setColumnFilter = (column: DeskColumn, filter: ColumnFilter | null) =>
+    setColFilters((was) => {
+      const next = { ...was };
+      if (filter) next[column] = filter;
+      else delete next[column];
+      return next;
+    });
+  // A category or a payment method picked elsewhere (the ring's slice, an earlier visit's one-choice filter) becomes its
+  // column's filter: one way to filter them on this table.
+  useEffect(() => {
+    if (!filters.cat && !filters.paid) return;
+    setColFilters((was) => ({
+      ...was,
+      ...(filters.cat ? { category: { ...blankFilter('category'), vals: [filters.cat] } } : {}),
+      ...(filters.paid ? { paid: { ...blankFilter('paid'), vals: [filters.paid] } } : {}),
+    }));
+    if (filters.cat) setFilter('cat', '');
+    if (filters.paid) setFilter('paid', '');
+  }, [filters.cat, filters.paid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [filterOpen, setFilterOpen] = useState<{ column: DeskColumn; anchor: HTMLElement } | null>(null);
+  // Every category with the ones above it: a parent picked in Category's filter takes everything filed under it.
+  const byId = new Map(accounts.map((account) => [account.id, account]));
+  const categoryChain = (id: string | null): string[] => {
+    const chain: string[] = [];
+    let at = id ? byId.get(id) : undefined;
+    if (!at || isUncategorisedKey(at.systemKey)) return chain;
+    while (at && !chain.includes(at.id)) {
+      chain.push(at.id);
+      at = at.parentId ? byId.get(at.parentId) : undefined;
+    }
+    return chain;
+  };
+  const moneyKinds = new Set(['asset', 'liability']);
+  const paidTokens = (row: ListRow) => [...row.accountIds.filter((id) => moneyKinds.has(byId.get(id)?.kind ?? '')).map((id) => `acct:${id}`), ...(row.cardId ? [`card:${row.cardId}`] : [])];
+  // The Balance column is read only while it is shown or filtered on (`useRunningBalances`).
+  const balanceOf = useRunningBalances(listedRows, accounts, columns.includes('balance') || !!colFilters.balance);
+  const filterRow = (row: ListRow): FilterRow => {
+    const extras = helpers.extras(row);
+    return {
+      date: row.date,
+      description: row.description,
+      amount: { minor: deskAmount(row).minor, currency: row.currency },
+      balance: balanceOf(row),
+      lists: {
+        category: helpers.kindLabel(row) ? [] : categoryChain(row.categoryId),
+        paid: paidTokens(row),
+        workspace: extras.workspace ? [extras.workspace.id] : [],
+        event: extras.event ? [extras.event.id] : [],
+        goal: extras.goal ? [extras.goal.id] : [],
+      },
+    };
+  };
+  // Every column's filter counts, a hidden column's too: the columns shown first, in their order, then the rest.
+  const filterOrder = [...columns, ...ALL_COLUMNS.filter((column) => !columns.includes(column))];
+  // This month and Last month are the workspace's months, as the page's own period is.
+  const monthStart = useMonthStart();
+  const columnsOn = filtersOn(colFilters, filterOrder, baseCurrency);
+  const narrowedRows = columnsOn.length > 0 ? listedRows.filter((row) => passesFilters(colFilters, filterRow(row), today, monthStart)) : listedRows;
+  // Sorted by an extra column: the page's order (by date) turned into that column's, ties kept as they were.
+  const extraSort = (EXTRA_COLUMNS as readonly string[]).includes(sort.key) ? (sort.key as DeskColumn) : null;
+  const extraText = (row: ListRow, column: DeskColumn): string => (column === 'workspace' ? helpers.extras(row).workspace?.name : column === 'event' ? helpers.extras(row).event?.name : helpers.extras(row).goal?.name) ?? '';
+  const filtered = extraSort
+    ? [...narrowedRows].sort((a, b) => {
+        const dir = sort.dir === 'asc' ? 1 : -1;
+        if (extraSort === 'balance') {
+          const x = balanceOf(a);
+          const y = balanceOf(b);
+          if (!x !== !y) return x ? -1 : 1;
+          return x && y ? (x.minor - y.minor) * dir : 0;
+        }
+        const x = extraText(a, extraSort);
+        const y = extraText(b, extraSort);
+        if (!x !== !y) return x ? -1 : 1;
+        return x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true }) * dir;
+      })
+    : narrowedRows;
+  // What each list column's filter offers: the page's own category and payment lists, the rows' workspaces, events and goals.
+  const named = (pick: (extras: DeskExtras) => { id: string; name: string } | null): ListChoice[] => {
+    const seen = new Map<string, string>();
+    for (const row of listedRows) {
+      const one = pick(helpers.extras(row));
+      if (one) seen.set(one.id, one.name);
+    }
+    return [...seen].map(([value, label]) => ({ value, label })).sort((x, y) => x.label.localeCompare(y.label));
+  };
+  const choices: Partial<Record<DeskColumn, ListChoice[]>> = {
+    category: categoryOptions.filter((option) => option.value).map((option) => ({ value: option.value, label: option.label, icon: option.icon, indent: option.indent, meta: option.meta, keywords: option.keywords })),
+    paid: paidOptions.filter((option) => option.value).map((option) => ({ value: option.value, label: option.label, meta: option.meta, indent: option.indent, keywords: option.keywords })),
+    workspace: named((extras) => extras.workspace),
+    event: named((extras) => extras.event),
+    goal: named((extras) => extras.goal),
+  };
+  const filterWords = {
+    currency: baseCurrency,
+    nameOf: (column: DeskColumn, value: string) => choices[column]?.find((choice) => choice.value === value)?.label ?? value,
+  };
+  // One Payment method picked: the tiles, the ring and the bars read that account, as the old Filter's pick did.
+  const paidPick = colFilters.paid?.op === 'anyof' && colFilters.paid.vals.length === 1 ? paidAccountOf?.(colFilters.paid.vals[0]!) : undefined;
+  const paidFor = paidAccountId ?? paidPick;
+  const pickedCategory = colFilters.category?.op === 'anyof' && colFilters.category.vals.length === 1 ? colFilters.category.vals[0]! : '';
   // Group by (owner 2026-11-25, the table's ⋯ menu): the rows in their groups, a folded group's rows out of the table.
   const [groupBy, setGroupBy] = useState<GroupBy>('none');
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
@@ -406,12 +490,12 @@ export function DesktopCashflow({
   const rows = groups ? groups.flatMap((group) => (folded.has(foldKey(group.key)) ? [] : group.rows)) : filtered;
   const colourFor = useCategoryMarkColour();
   // Under a year the ring, Spent / Received / Left and the day bars leave not-monthly bills out, as the phone's do.
-  const ring = useRing(kind, month, paidAccountId, notMonthly.out);
-  const totals = useCashflowTotals(month, paidAccountId, notMonthly.out, pendingCount);
+  const ring = useRing(kind, month, paidFor, notMonthly.out);
+  const totals = useCashflowTotals(month, paidFor, notMonthly.out, pendingCount);
   const trend = useSpendingTrend(month, kind, !ring.eventsInCaps, notMonthly.out);
   const legend = ringLegend(ring.tree, colourFor, ring.setsMinor);
   const figures = totals.figures;
-  const monthStart = useMonthStart();
+  // The workspace's month start (`monthStart`) is read above, where the Date filter's This month and Last month need it.
   const period = parsePeriod(month, monthStart);
   const [picking, setPicking] = useState(false);
   const first = useQuery({ queryKey: ['first-transaction', ws.workspaceId], queryFn: () => firstTransactionDate(database, ws), enabled: picking });
@@ -593,8 +677,12 @@ export function DesktopCashflow({
     const iso = parseLooseDate(values.date, today);
     return iso ? periodMonthOf(iso, monthStart) : null;
   };
+  // The paste check sheet (E1): what a paste read, waiting to be checked before it lands.
+  const [checking, setChecking] = useState<CheckRow[] | null>(null);
+  const currencyOfPaid = (accountId: string) => accounts.find((account) => account.id === accountId)?.currency ?? baseCurrency;
   const deskHandlers: TableHandlers = {
     ...handlers,
+    checkPasted: (pasted) => setChecking(checkRows(pasted, today, currencyOfPaid)),
     keepPasted: async (values, made) => {
       // The marks are kept as soon as the drafts exist, before their rows show: a row recorded at once still teaches.
       const keep = (ids: string[]) => {
@@ -862,25 +950,90 @@ export function DesktopCashflow({
         today={today}
         accounts={accounts}
         helpers={helpers}
+        balance={balanceOf(row)}
         onOpen={(keys) => (peekable(row) ? dispatch(keys ? clickAction(row.id, keys, ids) : { type: 'open', id: row.id }) : !keys?.metaKey && !keys?.shiftKey && row.instalment ? helpers.openInstalment(row) : undefined)}
         onEdit={() => (peekable(row) ? edit(row) : undefined)}
       />
     );
   const toast = recorded ? recordedToast(recorded.items.map((item) => item.month), recorded.skipped) : null;
   const at = selected ? peekIds.indexOf(selected.id) : -1;
-  // A column's name sorts the table by it (owner 2026-11-25): its menu's two orders, the arrow after the name while on.
-  const sortOf = (key: Sort['key'], choices: ColumnSort['choices']): ColumnSort => ({ dir: sort.key === key ? sort.dir : null, choices, onSort: (dir) => onSort({ key, dir }) });
-  // Clear search and filters takes the Amount header's off too.
+  // Export… (E5): the rows recorded, the columns as on screen; a row's figures signed (money in above zero).
+  const [exporting, setExporting] = useState(false);
+  const exportRow = (row: ListRow): ExportRow => {
+    const extras = helpers.extras(row);
+    const figure = exportFigure(row);
+    const look = paidWithLook(row);
+    return {
+      date: row.date,
+      description: row.description,
+      category: helpers.kindLabel(row) ?? row.categoryName ?? 'Uncategorised',
+      paid: look.last4 ? `${look.name} ···· ${look.last4}` : look.name,
+      amount: figure.amount,
+      leftOut: figure.leftOut,
+      workspace: extras.workspace?.name ?? '',
+      event: extras.event?.name ?? '',
+      goal: extras.goal?.name ?? '',
+      balance: balanceOf(row) ?? null,
+    };
+  };
+  const exportable = (list: readonly ListRow[]) => list.filter((row) => row.kind === 'tx' && !row.deleted).map(exportRow);
+  // Clear search and filters takes every column's filter off too.
   const clearAll = () => {
-    setAmountFilter(NO_AMOUNT_FILTER);
+    setColFilters({});
     onClearAll();
+  };
+  // The Filter button's Clear all filters: every filter, the columns' too; the sort and the search stay.
+  const clearAllFilters = () => {
+    setColFilters({});
+    setFilter('showDeleted', false);
+    setFilter('onlyDrafts', false);
+    setFilter('cat', '');
+    setFilter('paid', '');
+    if (needsCategory.active) needsCategory.onClear();
+  };
+  // A title's Reset: the columns as the table opens, and its own order; the filters stay.
+  const resetColumns = () => {
+    setLayout(defaultLayout());
+    onSort(DESK_SORT);
   };
   // Under the Amount column: the rows the table shows, and what they come to (owner 2026-11-25).
   const foot = totalFoot(sumFigures([...filtered, ...waiting].map((row) => cashflowFigure(row, baseCurrency)), baseCurrency));
   const periodNote = period?.kind === 'month' ? monthName(month, 'long') : periodLabel(month);
   // The column names stay on top while the month scrolls under them (owner 2026-11-25).
   const head = useStuck<HTMLDivElement>();
-  const wide = useFits<HTMLDivElement>((peeking ? 560 : 700) + 20);
+  const tableMin = Math.max(peeking ? 560 : 700, tableMinWidth(layout));
+  const wide = useFits<HTMLDivElement>(tableMin + 20);
+  const table = useRef<HTMLDivElement>(null);
+  // The frozen columns' cells stand where they start, the lead circle with them (`frozenStyle`): measured from the titles.
+  const [lefts, setLefts] = useState<Partial<Record<DeskColumn | 'lead', number>>>({});
+  useLayoutEffect(() => {
+    if (!layout.frozen) return;
+    const cells = [...(head.ref.current?.querySelectorAll<HTMLElement>(':scope > [data-col]') ?? [])];
+    const next: Partial<Record<DeskColumn | 'lead', number>> = {};
+    let x = 2;
+    for (const cell of cells) {
+      next[cell.dataset.col as DeskColumn | 'lead'] = x;
+      x += cell.offsetWidth + 1;
+    }
+    if (JSON.stringify(next) !== JSON.stringify(lefts)) setLefts(next);
+  });
+  // Fit (a double-click on a border): the column as wide as its longest words, its title and filter icon included.
+  const fitWidth = (column: DeskColumn): number => {
+    const context = document.createElement('canvas').getContext('2d');
+    const cells = [...(table.current?.querySelectorAll<HTMLElement>(`[data-col="${column}"]`) ?? [])];
+    let widest = 60;
+    for (const cell of cells) {
+      const style = getComputedStyle(cell);
+      if (context) context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const input = cell.querySelector('input');
+      const text = input ? input.value || input.placeholder : cell.innerText;
+      const words = context ? context.measureText(text.trim()).width : text.length * 7.5;
+      const icon = cell.querySelector('[data-testid="category-mark"], svg') && column === 'category' ? 26 : 0;
+      const head = cell.dataset.headCol ? 40 : 0;
+      widest = Math.max(widest, Math.ceil(words + icon + head + 22));
+    }
+    return Math.min(widest, 640);
+  };
 
   return (
     <div className="min-h-dvh bg-[var(--ov-ground)]" data-testid="desktop-cashflow" {...doubleClick}>
@@ -924,13 +1077,11 @@ export function DesktopCashflow({
         <FilterMenu
           filters={filters}
           setFilter={setFilter}
-          categoryOptions={categoryOptions}
-          paidOptions={paidOptions}
           pendingCount={pendingCount}
           needsCategory={needsCategory}
           notMonthly={notMonthly}
-          narrowed={narrowed}
-          onClearAll={onClearAll}
+          columnsOn={columnsOn.length}
+          onClearAll={clearAllFilters}
           open={filtering}
           setOpen={setFiltering}
         />
@@ -1020,8 +1171,8 @@ export function DesktopCashflow({
               items={legend.items}
               totalMinor={ring.totalMinor}
               currency={ring.currency}
-              picked={filters.cat}
-              onPick={(id) => setFilter('cat', filters.cat === id ? '' : id)}
+              picked={pickedCategory}
+              onPick={(id) => setColumnFilter('category', pickedCategory === id ? null : { ...blankFilter('category'), vals: [id] })}
               icon={icon}
               ready={ring.ready}
               period={periodLabel(month)}
@@ -1059,23 +1210,33 @@ export function DesktopCashflow({
          * Contained inline, so the table's own minimum width scrolls inside the card rather than widening the page.
          * v1's rows: 40px, a hairline under each, no zebra; the rows typed in keep their cells, drawn to the same height.
          */}
+        <DeskColumnsContext.Provider value={columns}>
         <section
           className={cx(BOX, 'overflow-clip [contain:inline-size]')}
-          style={{ '--desk-cols': peeking ? DESK_COLUMNS.peek : DESK_COLUMNS.wide } as CSSProperties}
+          style={{ '--desk-cols': gridTemplate(layout, peeking ? 'peek' : 'wide') } as CSSProperties}
           aria-label="Transactions"
         >
-          <h2 className={cx(CARD_HEAD, 'min-h-[54px] pb-[8px]')}>
+          <h2 className={cx(CARD_HEAD, 'min-h-[54px] flex-wrap pb-[8px]')}>
             <ArrowLeftRight size={17} strokeWidth={1.9} aria-hidden className="shrink-0" />
             <span className="shrink-0">Transactions</span>
-            <span className="ml-auto flex min-w-0 items-center gap-[12px]">
+            <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-[12px]">
+              {/* The filters on, as pills (A4b): each whole, opening its filter on a click, ✕ taking it off. */}
+              <FilterPills
+                filters={colFilters}
+                order={filterOrder}
+                words={filterWords}
+                onOpen={(column, anchor) => setFilterOpen((was) => (was?.column === column ? null : { column, anchor }))}
+                onClear={(column) => setColumnFilter(column, null)}
+              />
               {/* Notion links of the waiting rows not known yet: a count, no colour (option E). */}
               {unknown > 0 && !cells.hint && (
                 <span className={cx(CARD_NOTE, 'ml-0 font-normal')} data-testid="links-to-pick">
                   {unknownLinksLine(unknown)}
                 </span>
               )}
-              <span className={cx(CARD_NOTE, 'ml-0 font-normal')} data-testid="table-note">
-                {pasteReady ? 'Ready for a paste: ⌘V' : (cells.hint ?? limitNote ?? orderNote(sort))}
+              {/* The order the table reads in is said by its title's menu now (A4): only a passing note shows here. */}
+              <span className={cx(CARD_NOTE, 'ml-0 font-normal empty:hidden')} data-testid="table-note">
+                {pasteReady ? 'Ready for a paste: ⌘V' : (cells.hint ?? limitNote ?? '')}
               </span>
               {/* Record N (waiting rows option A, owner 2026-11-21): the rows ticked, one toast for them all; grey at none. */}
               {tickable.length > 0 && !readOnly && (
@@ -1090,7 +1251,7 @@ export function DesktopCashflow({
                   {recordTickedLabel(ticked.length)}
                 </button>
               )}
-              <TableMore groupBy={groupBy} onGroupBy={setGroupBy} onFind={() => setFinding((was) => was ?? NO_FIND)} />
+              <TableMore groupBy={groupBy} onGroupBy={setGroupBy} onFind={() => setFinding((was) => was ?? NO_FIND)} onExport={() => setExporting(true)} />
             </span>
           </h2>
           {finding && (
@@ -1113,38 +1274,39 @@ export function DesktopCashflow({
             className={cx('px-[10px] pb-[6px]', wide.fits ? 'overflow-x-clip' : 'overflow-x-auto')}
           >
             <div
+              ref={table}
+              data-desk-table
+              style={{ minWidth: tableMin }}
               className={cx(
-                'text-[13.5px]',
-                peeking ? 'min-w-[560px]' : 'min-w-[700px]',
+                'relative text-[13.5px]',
                 // The rows typed in (waiting, and the typing row) stand as tall as a recorded row, a hairline under each;
                 // the height is the cells' own row's, so a picked cell can fill it (`cell-look`).
                 '[&_[data-testid=not-recorded-row]]:border-b [&_[data-testid=not-recorded-row]]:border-[var(--mk-line)] [&_[data-testid=not-recorded-row]_[data-quick-row]]:min-h-[40px]',
                 '[&_[data-testid=typing-row]]:border-t-0 [&_[data-testid=typing-row]_[data-quick-row]]:py-[4px]',
               )}
             >
-              <div ref={head.ref} data-testid="table-head" className={cx(DESK_GRID, 'border-b border-[var(--mk-line)] px-0.5 text-[12.5px] font-semibold text-[var(--mk-ink-2)]', wide.fits && stickyHead(head.stuck))}>
-                <span />
-                <span className="min-w-0 px-2 py-[6px]">
-                  <ColumnHead name="Date" sort={sortOf('date', SORT_WORDS.date)} />
-                </span>
-                <span className="min-w-0 px-2 py-[6px]">
-                  <ColumnHead name="Note" sort={sortOf('description', SORT_WORDS.words)} />
-                </span>
-                <span className="min-w-0 px-2 py-[6px]">
-                  <ColumnHead name="Category" chevron sort={sortOf('category', SORT_WORDS.words)} />
-                </span>
-                <span className="min-w-0 px-2 py-[6px]">
-                  <ColumnHead name="Paid with" chevron sort={sortOf('paid', SORT_WORDS.words)} />
-                </span>
-                <span className="min-w-0 px-2 py-[6px] text-right">
-                  <ColumnHead name="Amount" align="right" chevron sort={sortOf('amount', SORT_WORDS.amount)} amount={{ filter: amountFilter, currency: baseCurrency, onChange: setAmountFilter }} />
-                </span>
-                <span />
-              </div>
+              {layout.frozen && <style data-testid="frozen-columns">{frozenStyle(layout, lefts)}</style>}
+              <DeskTableHead
+                layout={layout}
+                onLayout={setLayout}
+                sort={{ column: sort.key as DeskColumn, dir: sort.dir }}
+                onSort={(next) => onSort({ key: next.column, dir: next.dir })}
+                onReset={resetColumns}
+                filters={colFilters}
+                filterOpenFor={filterOpen?.column ?? null}
+                onFilterIcon={(column, anchor) => setFilterOpen((was) => (was?.column === column ? null : { column, anchor }))}
+                table={table}
+                headRef={(node) => {
+                  head.ref.current = node;
+                }}
+                fitWidth={fitWidth}
+                currency={baseCurrency}
+                className={cx(DESK_GRID, 'border-b border-[var(--mk-line)] px-0.5 text-[12.5px] font-semibold text-[var(--mk-ink-2)]', wide.fits && stickyHead(head.stuck))}
+              />
               {rows.length === 0 && (
                 <div className="border-b border-[var(--mk-line)] px-3 py-6 text-center text-[13px] text-[var(--mk-ink-2)]">
                   {emptyText}
-                  {(narrowed || amountOn) && (
+                  {(narrowed || columnsOn.length > 0) && (
                     <>
                       {' '}
                       <button type="button" onClick={clearAll} className="text-[var(--mk-blue)] hover:underline">
@@ -1223,6 +1385,7 @@ export function DesktopCashflow({
             </div>
           </div>
         </section>
+        </DeskColumnsContext.Provider>
       </div>
 
       {many && (
@@ -1268,6 +1431,50 @@ export function DesktopCashflow({
         <NewPaidPeek key={`${adding.kind}:${adding.text}`} top={peekTop} choice={adding} onClose={() => setAdding(null)} onCreated={(accountId) => void addedPaid(adding, accountId)} />
       )}
       {cells.picker}
+      {exporting && (
+        <ExportSheet
+          columns={columns}
+          shown={() => exportable(filtered)}
+          all={() => exportable(listedRows)}
+          filtered={columnsOn.length > 0 || narrowed}
+          filterLine={columnsOn.length > 0 ? columnsOn.map((column) => pillText(column, colFilters[column]!, filterWords)).join(' · ') : null}
+          period={periodLabel(month)}
+          onClose={() => setExporting(false)}
+        />
+      )}
+      {checking && (
+        <PasteCheckSheet
+          rows={checking}
+          today={today}
+          categories={rowOptions.categories}
+          paidChoices={rowOptions.paidFor('')}
+          shownKey={(accountId, cardId) => rowOptions.shownKey(accountId, cardId)}
+          currencyOf={currencyOfPaid}
+          onCancel={() => setChecking(null)}
+          onAdd={(rows) => {
+            setChecking(null);
+            void deskHandlers.keepPasted(
+              rows.map((row) => row.values),
+              rows.map((row) => row.mark),
+            );
+          }}
+        />
+      )}
+      {filterOpen && (
+        <FilterPopover
+          key={filterOpen.column}
+          column={filterOpen.column}
+          anchor={filterOpen.anchor}
+          filter={colFilters[filterOpen.column]}
+          onChange={(filter) => setColumnFilter(filterOpen.column, filter)}
+          onClear={() => setColumnFilter(filterOpen.column, null)}
+          onClose={() => setFilterOpen(null)}
+          choices={choices[filterOpen.column] ?? []}
+          shown={filtered.length}
+          currency={baseCurrency}
+          today={today}
+        />
+      )}
       {menu && rowMenu(menu)}
       {/* Rows recorded from the waiting rows went to their own month: where, with Show › there, and Undo (option E). */}
       {recorded && toast && (
@@ -1314,6 +1521,7 @@ function DeskRow({
   today,
   accounts,
   helpers,
+  balance,
   onOpen,
   onEdit,
 }: {
@@ -1326,6 +1534,8 @@ function DeskRow({
   today: string;
   accounts: readonly AccountRow[];
   helpers: DeskRowHelpers;
+  /** The Balance column's figure: what the row's money account held right after it. */
+  balance: RowBalance | null | undefined;
   /** A click, with the keys held (⌘ adds the row, ⇧ a range); Space opens it alone. */
   onOpen: (keys?: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => void;
   onEdit: () => void;
@@ -1361,8 +1571,19 @@ function DeskRow({
     </span>
   );
   // Each cell is marked for a range of blue cells, and drawn blue while in one (`cell-look`).
-  const cell = (column: CellColumn) => cellMarks(column, row.id, pickedCell);
+  const cell = (column: CellColumn) => ({ ...cellMarks(column, row.id, pickedCell), 'data-col': column });
   const blue = (column: CellColumn) => cellLook(column, pickedCell);
+  const columns = useDeskColumns();
+  const extras = helpers.extras(row);
+  // The extra columns (A4): grey words, a dash where the row has none; Balance a figure at the right.
+  const extraCell = (column: 'workspace' | 'event' | 'goal') => {
+    const named = extras[column];
+    return (
+      <span key={column} data-col={column} className={cx('truncate px-2 py-[5px]', named ? (column === 'workspace' ? grey : '') : grey)}>
+        {named?.name ?? '—'}
+      </span>
+    );
+  };
   return (
     <li
       data-testid="transaction-row"
@@ -1396,12 +1617,19 @@ function DeskRow({
       )}
     >
       {/* The first column is a waiting row's circle: a recorded row has none. */}
-      <span />
-      <span {...cell('date')} className={cx('truncate px-2 py-[5px] tabular-nums', grey, blue('date'))}>
+      <span data-col="lead" />
+      {columns.map((column) => {
+        switch (column) {
+          case 'date':
+            return (
+      <span key="date" {...cell('date')} className={cx('truncate px-2 py-[5px] tabular-nums', grey, blue('date'))}>
         {cellCorner('date', pickedCell)}
         {shortDate(row.date, today)}
       </span>
-      <span {...cell('description')} className={cx('flex min-w-0 items-center gap-1.5 px-2 py-[5px]', row.deleted && 'line-through', blue('description'))}>
+            );
+          case 'description':
+            return (
+      <span key="description" {...cell('description')} className={cx('flex min-w-0 items-center gap-1.5 px-2 py-[5px]', row.deleted && 'line-through', blue('description'))}>
         {cellCorner('description', pickedCell)}
         <span className="truncate">{row.description ? findWords ? <Marked text={row.description} query={findWords} /> : row.description : <span className={grey}>{category ?? kindLabel ?? 'No note'}</span>}</span>
         {row.instalment && (
@@ -1410,8 +1638,11 @@ function DeskRow({
           </span>
         )}
       </span>
-      {/* On the selected row's accent the tinted mark sits on white, or it would sink into the blue. */}
-      <span {...cell('category')} className={cx('flex min-w-0 items-center gap-[6px] px-2 py-[3px]', solid && '[&_[data-testid=category-mark]]:bg-white!', blue('category'))}>
+            );
+          case 'category':
+            // On the selected row's accent the tinted mark sits on white, or it would sink into the blue.
+            return (
+      <span key="category" {...cell('category')} className={cx('flex min-w-0 items-center gap-[6px] px-2 py-[3px]', solid && '[&_[data-testid=category-mark]]:bg-white!', blue('category'))}>
         {cellCorner('category', pickedCell)}
         {kindLabel ? (
           <span className={cx('truncate', grey)}>{kindLabel}</span>
@@ -1439,11 +1670,18 @@ function DeskRow({
           </>
         )}
       </span>
-      <span {...cell('paid')} className={cx('truncate px-2 py-[5px]', solid ? 'text-white' : 'text-[var(--ph-ink-2)]', blue('paid'))}>
+            );
+          case 'paid':
+            return (
+      <span key="paid" {...cell('paid')} className={cx('truncate px-2 py-[5px]', solid ? 'text-white' : 'text-[var(--ph-ink-2)]', blue('paid'))}>
         {cellCorner('paid', pickedCell)}
         {helpers.paidWith(row)}
       </span>
+            );
+          case 'amount':
+            return (
       <span
+        key="amount"
         {...cell('amount')}
         className={cx('flex items-center justify-end gap-[6px] truncate px-2 py-[5px] text-right tabular-nums', amount.tone === 'up' && !solid && 'text-[var(--ph-up)]', amount.tone === 'grey' && !solid && 'text-[var(--ph-ink-3)]', blue('amount'))}
       >
@@ -1464,14 +1702,25 @@ function DeskRow({
           {formatMinor(amount.minor, row.currency)}
         </span>
       </span>
+            );
+          case 'balance':
+            return (
+              <span key="balance" data-col="balance" className={cx('truncate px-2 py-[5px] text-right tabular-nums', balance && balance.minor < 0 && !solid && 'text-[var(--ph-ink-2)]')}>
+                {balance ? formatMinor(balance.minor, balance.currency) : <span className={grey}>—</span>}
+              </span>
+            );
+          default:
+            return extraCell(column);
+        }
+      })}
       {/* The last column is the typing row's Record: a recorded row opens its peek on a click instead. */}
-      <span />
+      <span data-col="last" />
     </li>
   );
 }
 
-/** The table's ⋯ (owner 2026-11-25): Group by — None, Category, Payment method, Day — and Find and replace. */
-function TableMore({ groupBy, onGroupBy, onFind }: { groupBy: GroupBy; onGroupBy: (by: GroupBy) => void; onFind: () => void }) {
+/** The table's ⋯ (owner 2026-11-25): Group by — None, Category, Payment method, Day — Find and replace, and Export… (E5). */
+function TableMore({ groupBy, onGroupBy, onFind, onExport }: { groupBy: GroupBy; onGroupBy: (by: GroupBy) => void; onFind: () => void; onExport: () => void }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   return (
@@ -1481,7 +1730,7 @@ function TableMore({ groupBy, onGroupBy, onFind }: { groupBy: GroupBy; onGroupBy
         type="button"
         aria-label="More for the table"
         aria-expanded={open}
-        title="Group by, Find and replace"
+        title="Group by, Find and replace, Export"
         onClick={() => setOpen((was) => !was)}
         className={cx('flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full text-[var(--mk-ink-2)] hover:bg-[var(--mk-pill)]', (open || groupBy !== 'none') && 'bg-[var(--mk-pill)] text-[var(--mk-ink)]')}
       >
@@ -1514,6 +1763,16 @@ function TableMore({ groupBy, onGroupBy, onFind }: { groupBy: GroupBy; onGroupBy
               className="flex w-full items-center justify-between gap-[16px] rounded-[8px] px-[8px] py-[5px] text-left whitespace-nowrap font-normal hover:bg-[var(--mk-pill)]"
             >
               Find and replace…<span className="text-[12px] text-[var(--mk-ink-2)]">⇧⌘H</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onExport();
+              }}
+              className="flex w-full items-center justify-between gap-[16px] rounded-[8px] px-[8px] py-[5px] text-left whitespace-nowrap font-normal hover:bg-[var(--mk-pill)]"
+            >
+              Export…
             </button>
           </div>
         </HeadPopover>

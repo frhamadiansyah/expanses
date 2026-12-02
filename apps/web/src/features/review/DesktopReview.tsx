@@ -485,7 +485,7 @@ export function DesktopReview({
                 <ChoiceHead name="Category" noneLabel="No category" value={filters.category} options={categoryChoices} sort={sortOf('category', SORT_WORDS.words)} onChange={(category) => setFilter({ category })} />
               </span>
               <span className="min-w-0 px-2 py-[8px]">
-                <ChoiceHead name="Paid with" noneLabel="No account" value={filters.paid} options={paidChoices} sort={sortOf('paid', SORT_WORDS.words)} onChange={(paid) => setFilter({ paid })} />
+                <ChoiceHead name="Payment method" noneLabel="No account" value={filters.paid} options={paidChoices} sort={sortOf('paid', SORT_WORDS.words)} onChange={(paid) => setFilter({ paid })} />
               </span>
               <span className="min-w-0 px-2 py-[8px] text-right">
                 <ColumnHead

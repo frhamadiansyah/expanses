@@ -1642,6 +1642,19 @@ export function TransactionsPage() {
       },
       // The same gate the list's icon has: a row clickable here, one the gesture can re-file, not a partner's payment.
       refile: (row) => (row.tx && editable(row) && recategorise.offers(row) && !paidByOther(row.tx) ? () => recategorise.start(row) : null),
+      // The extra columns (A4): the workspace a row is filed in (the open one, unless the list reads another's), its event
+      // and its goal.
+      extras: (row) => {
+        const book = row.tx ? badges.of(row.tx.id) : null;
+        const eventId = row.tx?.eventId ?? row.draft?.eventId ?? row.eventId ?? null;
+        const goalId = row.tx ? (tradeByTransaction.get(row.tx.id)?.goalId ?? row.tx.goalId ?? null) : null;
+        const workspace = book ? { id: book.id, name: book.name } : openBook ? { id: openBook.id, name: openBook.name } : null;
+        return {
+          workspace,
+          event: eventId ? { id: eventId, name: eventName(eventId) ?? 'An event' } : null,
+          goal: goalId ? { id: goalId, name: goalName(goalId) ?? 'A goal' } : null,
+        };
+      },
       kindLabel: (row) => {
         if (row.instalment) return row.instalment.countMode === 'at_purchase' ? (row.instalment.investment ? 'Saving' : 'Repayment') : null;
         if (row.sharedTransfer) return row.transferName ?? 'Transfer';
@@ -1698,6 +1711,7 @@ export function TransactionsPage() {
         baseCurrency={ws.baseCurrency}
         categoryOptions={categoryOptions}
         paidOptions={paidOptions}
+        paidAccountOf={(value) => (value.startsWith('acct:') ? value.slice('acct:'.length) : value.startsWith('card:') ? cards.find((card) => card.id === value.slice('card:'.length))?.accountId : undefined)}
         readOnly={readOnly}
         scan={{ busy: scan.busy, scan: () => void scan.scan() }}
         onAdd={startAdding}

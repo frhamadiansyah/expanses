@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { addChecked } from './table-extras';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
 
@@ -20,7 +21,7 @@ async function pasteInto(page: Page, text: string) {
     const data = new DataTransfer();
     data.setData('text/plain', plain);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  }, text);
+  }, text);  await addChecked(page);
 }
 
 const draftRow = (page: Page, note: string) => page.getByTestId('not-recorded-row').filter({ has: page.locator(`input[value="${note}"]`) });
@@ -80,7 +81,8 @@ test('rows pasted from two months back wait just above the typing row, are fille
   await addTransaction(page, { description: 'Toko Siang', paidWith: 'Bank Contoh', category: 'Groceries', amount: '54000', date: '2026-11-10' });
   await page.goto('/transactions');
   await expect(page.getByTestId('chart-month')).toHaveText('November 2026');
-  await expect(page.getByTestId('table-note')).toHaveText('oldest at the top · new rows at the bottom');
+  // Oldest at the top: said by the Date title's menu, not a line above the table (A4).
+  await expect(page.getByTestId('table-head').locator('[data-head-col="date"]')).toHaveAttribute('aria-sort', 'ascending');
 
   // September's rows pasted while November is shown; two of them with no category.
   await pasteInto(
@@ -218,11 +220,11 @@ test('a row typed into the last row is recorded into the list above it, and the 
   }
   await expect(typing.getByLabel('Row date')).toHaveValue('18 Nov');
   expect(await tableOrder(page)).toEqual(['Roti Contoh', 'Sate Contoh', '(typing row)']);
-  // The Date name's menu (owner 2026-11-25): New to old.
-  await page.getByRole('button', { name: /^Date/ }).click();
-  await page.getByRole('dialog', { name: 'Date menu' }).getByRole('menuitemradio', { name: /New to old/ }).click();
+  // The Date title's menu (A4, owner 2026-12-02): Sort new to old.
+  await page.getByTestId('table-head').locator('[data-head-col="date"]').click({ position: { x: 14, y: 12 } });
+  await page.getByRole('menu', { name: 'Date menu' }).getByRole('menuitemradio', { name: /new to old/ }).click();
   expect(await tableOrder(page)).toEqual(['Sate Contoh', 'Roti Contoh', '(typing row)']);
-  await expect(page.getByTestId('table-note')).toHaveText('newest at the top · new rows at the bottom');
+  await expect(page.getByTestId('table-head').locator('[data-head-col="date"]')).toHaveAttribute('aria-sort', 'descending');
 });
 
 test('a waiting row says its date as a recorded row does: no year in this one, the year in another; a typed date reads back the same', async ({ page }) => {
