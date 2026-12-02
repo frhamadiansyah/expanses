@@ -163,3 +163,28 @@ c. **Not done — follow-up.** `beginBackgroundTask` on `didEnterBackground`: a 
    journals in the recovery export) is a small follow-up.
 4. The data check records "problems found" but nothing offers a repair; a guided "restore the last good copy" or a
    `VACUUM INTO` rebuild would be the next step if devices report problems.
+
+## Review fixes (after the first report)
+
+| commit | item | what |
+|---|---|---|
+| `7ec4ecd5` | M2 | One past the counter is kept only if page 1's settled header bytes match the journal's copy: 16-23 and 44-91. The schema cookie (40-43) and the library version (96-99) are left out on purpose: a migration's commit moves the first, the first commit after this upgrade moves the second, and counting them would set aside genuine journals from exactly those commits. The verdict gains `foreign` (definitely another file's). |
+| `b4c8acab` | I4 | Every start after the once-per-device check (only when a journal exists): set aside a journal that is definitely foreign (page sizes differ; page 1 present and counter neither equal nor one past; counter equal with page 1 changed; settled bytes differ). One with no page 1, no magic, or no db header is left to SQLite. The first-start rule is unchanged. Closes the downgrade gap. |
+| `41b722c0` | M3 | `checkLeftJournalSafely` catches anything thrown inside the look and logs it as `journal-check`; the worker wraps the step in its own try/catch. Nothing there can block the open. |
+| `c66cad57` | I3 | `trackStarts`: the close op waits only for the start a request made (null if it failed or none was made) and never calls `engine()` itself. |
+| `7471cc1e` | I2 | The import op copies any journal it removes to `expanses-safety/journal-before-restore-*.sqlite3-journal` before unlinking, on the restore and on the put-back of previous, and logs it. A failed copy still unlinks (and says so); the put-back never waits on it. |
+| `7c45df7e` | I1 | `recoveryExport` (features/recovery/recovery-export.ts) runs `judgeJournal` on the salvaged data + journal: the journal goes with the download only when it is that data's own. Otherwise it is left out, a copy is written to `expanses-safety/journal-left-out-*.sqlite3-journal`, and the note says "A change that did not finish does not match this data, so it was left out; a copy of it stays on this device." |
+| `ca9e73b2` | spec 468 | **Stale test, not a recovery bug.** The trace shows SQLITE_CORRUPT in `select entries.account_id, sum(entries.amount_minor) … group by account_id` while the app sits on /backup: the running app now reads every account's balance from the ledger on any screen, so the mid-session strike arrives moments after the open, before the test waited for "Download backup" and clicked Transactions. Same failure on main with 3.53.4. The recovery path itself is right (mid-session wording, the export holds the data). The test now expects the corrupt recovery screen straight from /backup and keeps every other assertion. |
+
+Open from the review: `salvageBytes` still picks the longest slot that starts like a database; with I1 a journal is
+never paired with a slot it does not belong to, but which slot is salvaged is unchanged.
+| `12c573d8` | test | e2e:journal: each cut-off round waits for the new worker to answer before queueing commits. With I4 a start that finds a journal reads it first, so a kill timed from the post fell inside the start and WebKit failed to leave a synced journal in 60 rounds. |
+
+### Results after the review fixes
+
+- apps/web vitest: 379 files, 4030 tests, all pass. `tsc` clean.
+- `npm run e2e:journal` (KILLS=40): 10/10. WebKit left 31 cut-off journals, Chromium 25; 0 torn on either.
+- recovery + recovery-diagnostics + phone-recovery + backup + background-copy + safety-copy-fallback (`E2E_PORT=5297`,
+  `--workers=1`): 17/17 passed, 468 included. In one earlier run, while another session's e2e had the machine at
+  load ~13, recovery.spec 186 failed twice and three specs passed only on retry. Run alone and then as the whole set
+  again, everything passed: I read that as load, not a regression.
