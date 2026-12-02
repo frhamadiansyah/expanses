@@ -171,7 +171,10 @@ export function BudgetGauge({
             <rect width={3} height={6} style={{ fill: overDark('var(--ph-ink-3)') }} />
           </pattern>
         </defs>
-        {nothing && <path d={arc(centre, middle, radius, start, start + Math.PI)} stroke="var(--ph-track)" strokeWidth={width} strokeLinecap={capFor(shape)} fill="none" />}
+        {/* Nothing budgeted or spent: the bare track, which then carries the shape's marks. */}
+        {nothing && (
+          <path d={arc(centre, middle, radius, start, start + Math.PI)} stroke="var(--ph-track)" strokeWidth={width} strokeLinecap={capFor(shape)} fill="none" data-testid="gauge-arc" data-shape={shape} />
+        )}
         {pieces.past && <path d={path(pieces.past)} style={{ stroke: pastPaint }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="past" {...arcMarks('past')} />}
         {pieces.bills && <path d={path(pieces.bills)} style={{ stroke: billsPaint }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="bills" {...arcMarks('bills')} />}
         {pieces.spent && <path d={path(pieces.spent)} style={{ stroke: 'var(--gauge-spent)' }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="spent" {...arcMarks('spent')} />}

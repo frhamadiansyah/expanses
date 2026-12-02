@@ -1,5 +1,5 @@
 import type { CategoryNeed } from '@expanses/core';
-import type { DeskRow } from './budget-desk-model';
+import { type DeskRow, figuresOf } from './budget-desk-model';
 import type { EditRow } from './edit-budgets-model';
 
 /*
@@ -21,11 +21,21 @@ export interface NeedCard {
 }
 
 /**
- * The cards: every category with a budget of its own this month (the table's budgeted lines — a parent's own budget is
- * its "All …" line), in the table's order, under what it counts as. A card with nothing budgeted is left out.
+ * The cards: every category with a budget of its own this month (the table's budgeted lines), in the table's order, under
+ * what it counts as. A card with nothing budgeted is left out.
+ *
+ * A parent's own budget covers everything under it, as on the phone: its row (the table's "All …" line) is named for the
+ * parent and measured by the parent's whole Spent — the table's group row's — not only what was booked to the parent
+ * itself, so Utilities reads 1.200.000 of 2.000.000 when its sub-categories spent that.
  */
 export function needCards(rows: readonly DeskRow[], needs: Readonly<Record<string, CategoryNeed>>): NeedCard[] {
-  const lines = rows.filter((row) => row.kind === 'line' && row.section === 'budgeted' && row.budgetMinor !== null && row.budgetMinor > 0);
+  const groups = new Map(rows.filter((row) => row.kind === 'group').map((row) => [row.categoryId, row]));
+  const lines = rows
+    .filter((row) => row.kind === 'line' && row.section === 'budgeted' && row.budgetMinor !== null && row.budgetMinor > 0)
+    .map((row) => {
+      const group = row.groupId === row.categoryId ? groups.get(row.categoryId) : undefined;
+      return group ? { ...row, label: row.name, ...figuresOf(row.budgetMinor, group.spentMinor) } : row;
+    });
   return NEED_ORDER.map((need) => ({ need, title: NEED_TITLES[need], rows: lines.filter((row) => needOf(row.categoryId, needs) === need) })).filter((card) => card.rows.length > 0);
 }
 

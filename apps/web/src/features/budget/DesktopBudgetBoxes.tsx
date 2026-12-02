@@ -1,20 +1,18 @@
-import { type EssentialSplit, formatMinor } from '@expanses/core';
+import { formatMinor } from '@expanses/core';
 import type { AccountRow, BudgetSheetResult } from '@expanses/db';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
 import { barThickness, cornerFor, pieceGap, swatchRadius, useChartShape } from '../../ui/chart-shape';
 import { CategoryIcon } from '../categories/CategoryIcon';
-import { NOT_SPENT_COLOUR, signedMoney, SPLIT_COLOURS, SPLIT_TITLE } from '../essential-split/split-view';
 import { BOX, BoxHead } from '../transactions/CashflowBoxes';
 import { BudgetGauge } from '../transactions/BudgetGauge';
 import type { DeskGauge, LookLine } from './budget-desk-model';
 import { planSplit } from './budget-view';
-import { type SplitSheetKey, splitSheetView } from './split-sheet-view';
 
 /*
- * The boxes along the top of the wide screen's Budget (Mac Budget, the list version): the month's gauge, the
- * Essential · Lifestyle split and what needs a look on Spending; the take-home's plan, goals and the month so far on
- * Plan. Drawn from the sheet the page has read, each figure the phone's own.
+ * The boxes along the top of the wide screen's Budget (Mac Budget, the list version): the month's gauge and what needs
+ * a look on Spending (the Essential · Lifestyle · Debts & savings split left Budget, owner 2 Dec 2026); the take-home's
+ * plan, goals and the month so far on Plan. Drawn from the sheet the page has read, each figure the phone's own.
  */
 
 /** A label and a figure on one line of a box, a hairline between lines. */
@@ -40,8 +38,8 @@ function Line({ label, value, tone, testId, onClick }: { label: ReactNode; value
 }
 
 /**
- * This month's budget: the phone's gauge drawn plain, on the table's Total budgeted row (`gaugeOf`) — its Spent, its
- * Budget and Left = Budget − Spent — and what the categories with no budget spent.
+ * This month's budget: the phone's Left to spend gauge drawn plain (`gaugeOf`, J2: Budgeted − Spent − Bills still to
+ * pay), the figures it is read from beside it, and what the categories with no budget spent.
  */
 export function MonthBudgetBox({ title, gauge, currency, month, today, monthStart, daysNote }: {
   title: string;
@@ -58,12 +56,14 @@ export function MonthBudgetBox({ title, gauge, currency, month, today, monthStar
       {/* Too narrow for both side by side, the figures go under the gauge rather than be cut. */}
       <div className="flex flex-wrap items-center gap-[12px] px-[14px] pb-[10px]">
         <div className="w-[184px] shrink-0">
-          <BudgetGauge progress={{ capsMinor: gauge.budgetedMinor, spentMinor: gauge.spentMinor, overCount: 0, any: gauge.budgetedMinor > 0 }} currency={currency} month={month} today={today} monthStart={monthStart} plain />
+          <BudgetGauge progress={gauge.reading} currency={currency} month={month} today={today} monthStart={monthStart} plain />
         </div>
         <div className="min-w-[180px] flex-1 text-[12.5px]">
+          {/* Bills still to pay only while there are some: a month already over has none (J2). */}
           {[
-            ['Spent', gauge.spentMinor, 'spent-of-budget'],
             ['Budgeted', gauge.budgetedMinor, 'budgeted-total'],
+            ['Spent', gauge.spentMinor, 'spent-of-budget'],
+            ...(gauge.billsToPayMinor > 0 ? [['Bills still to pay', gauge.billsToPayMinor, 'bills-to-pay']] : []),
             ['Not budgeted', gauge.notBudgetedMinor, 'not-budgeted'],
           ].map(([label, minor, testId]) => (
             <div key={label as string} className="flex justify-between gap-3 border-t border-[var(--ph-hair)] py-[5px] first:border-t-0">
@@ -74,61 +74,6 @@ export function MonthBudgetBox({ title, gauge, currency, month, today, monthStar
             </div>
           ))}
         </div>
-      </div>
-    </section>
-  );
-}
-
-const SPLIT_WORDS: Record<Exclude<SplitSheetKey, 'notSpent'>, { label: string; testId: string }> = {
-  essential: { label: 'Essential', testId: 'essential-spent' },
-  lifestyle: { label: 'Lifestyle', testId: 'lifestyle-spent' },
-  debtsSavings: { label: 'Debts & savings', testId: 'debts-savings-spent' },
-};
-const SPLIT_PARTS: readonly SplitSheetKey[] = ['essential', 'lifestyle', 'debtsSavings', 'notSpent'];
-const partColour = (key: SplitSheetKey) => (key === 'notSpent' ? NOT_SPENT_COLOUR : SPLIT_COLOURS[key]);
-
-/**
- * Where the month's take-home went, as the phone's box and Cashflow's Income page 2 read it (owner, 1 Dec 2026, D1): the
- * one split — Debts & savings what was put away or paid on debts, Not spent yet the rest in grey, below nought with a
- * real minus in plain ink. The month's cashback beneath, on a line of its own.
- */
-export function SplitBox({ split, cashbackMinor, notSpentLabel, currency }: { split: EssentialSplit; cashbackMinor: number; notSpentLabel: string; currency: string }) {
-  const view = splitSheetView(split, cashbackMinor);
-  const money = (minor: number) => signedMoney(minor, (value) => formatMinor(value, currency));
-  // The device's chart shape: the bar and its key's swatches follow it.
-  const shape = useChartShape();
-  return (
-    <section className={BOX} aria-label={SPLIT_TITLE} data-testid="split-box">
-      <BoxHead title={SPLIT_TITLE} />
-      <span
-        aria-hidden
-        data-testid="split-bar"
-        data-shape={shape}
-        className="mx-[14px] mt-[4px] mb-[8px] flex overflow-hidden bg-[var(--ph-track)]"
-        style={{ height: barThickness(shape, 8), borderRadius: cornerFor(shape, 4) }}
-      >
-        {view.bar && SPLIT_PARTS.map((key) => <span key={key} className="block h-full" style={{ width: `${view.bar![key]}%`, background: partColour(key) }} />)}
-      </span>
-      <div>
-        {view.rows.map((row) => (
-          <Line
-            key={row.key}
-            label={
-              <span className="inline-flex items-center gap-[7px]">
-                <i aria-hidden className="block h-[8px] w-[8px]" style={{ background: partColour(row.key), borderRadius: cornerFor(shape, 2) }} />
-                {row.key === 'notSpent' ? notSpentLabel : SPLIT_WORDS[row.key].label}
-              </span>
-            }
-            value={
-              <>
-                <span className="text-[var(--ph-ink-3)]">{row.percent} · </span>
-                {money(row.amountMinor)}
-              </>
-            }
-            testId={row.key === 'notSpent' ? 'not-spent-yet' : SPLIT_WORDS[row.key].testId}
-          />
-        ))}
-        {view.cashbackMinor !== null && <Line label="Cashback & rewards" value={money(view.cashbackMinor)} tone="text-[var(--ph-ink-3)]" testId="cashback-total" />}
       </div>
     </section>
   );

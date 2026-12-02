@@ -39,7 +39,7 @@ test('a budget typed into its cell saves at once, and Left, the total and the ga
   await expect(groceries.left).toHaveText('60.000');
   await expect(page.getByTestId('total-budget')).toHaveText('400.000');
   await expect(page.getByTestId('total-left')).toHaveText('60.000');
-  await expect(page.getByTestId('left-to-spend').getByRole('img')).toHaveAccessibleName(/^Rp\s60\.000 left to spend$/);
+  await expect(page.getByTestId('left-to-spend').getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Rp\s?60\.000 left to spend$/);
 
   // A group's Spent is the whole category's; "All Household" is only listed once Household has a budget (or money) of
   // its own, so its rows add up to the group: here Groceries alone.
@@ -94,7 +94,7 @@ test('a budget typed into its cell saves at once, and Left, the total and the ga
   await expect(page.getByTestId('edit-budgets')).toBeVisible();
 });
 
-test('the gauge reads the Total budgeted row: a group’s whole Spent, its Budget, Left = Budget − Spent; Not budgeted is the rest', async ({ page }) => {
+test('the gauge and the Total budgeted row read Left to spend as the phone does; a group’s row keeps its whole Spent', async ({ page }) => {
   // Reads the gauge and Needs a look, v2 parts of Mac Budget.
   await macV2(page);
   // Supplies spends with no budget of its own inside Household, whose Groceries has one: the group's Spent is all of it.
@@ -102,16 +102,20 @@ test('the gauge reads the Total budgeted row: a group’s whole Spent, its Budge
   await addTransaction(page, { description: 'Toko Sabun', paidWith: 'Bank Sample', category: 'Supplies', amount: '120000' });
   await page.goto('/budget');
   await typeBudget(page, 'Groceries', '400000');
+  // The group's own row (owner, 2 Dec 2026, c: rows keep their own figures): the whole category's Spent, 60.000 over.
   await expect(budgetCells(page, 'Household').spent).toHaveText('460.000');
+  await expect(budgetCells(page, 'Household').left).toHaveText('60.000 over');
+  // The Total budgeted row says the month's figures, the phone's Left to spend (J2): what the budgets cover, Groceries'
+  // 340.000 of its 400.000, so 60.000 left. No bills this month.
   await expect(page.getByTestId('total-budget')).toHaveText('400.000');
-  await expect(page.getByTestId('total-spent')).toHaveText('460.000');
-  // Over reads in words on the Mac: "60.000 over".
-  await expect(page.getByTestId('total-left')).toHaveText('60.000 over');
-  // The gauge and its lines say the Total row's figures, and over by the same 60.000.
+  await expect(page.getByTestId('total-spent')).toHaveText('340.000');
+  await expect(page.getByTestId('total-left')).toHaveText('60.000');
+  // The box: the same figures, its gauge the phone's.
   const box = page.getByTestId('left-to-spend');
-  await expect(box.getByTestId('spent-of-budget')).toHaveText(/^Rp\s460\.000$/);
+  await expect(box.getByTestId('spent-of-budget')).toHaveText(/^Rp\s340\.000$/);
   await expect(box.getByTestId('budgeted-total')).toHaveText(/^Rp\s400\.000$/);
-  await expect(box.getByRole('img')).toHaveAccessibleName(/^Rp\s60\.000 over budget by$/);
+  await expect(box.getByTestId('bills-to-pay')).toHaveCount(0);
+  await expect(box.getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Rp\s?60\.000 left to spend$/);
   // Not budgeted: Food & beverage alone (Restaurants), a top-level category with no budget anywhere in it.
   await expect(box.getByTestId('not-budgeted')).toHaveText(/^Rp\s500\.000$/);
   // Needs a look names the group by its row's figure, and the one category without a budget.

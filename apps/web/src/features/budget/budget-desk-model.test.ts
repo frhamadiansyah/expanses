@@ -2,6 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { withAmounts } from './test-rows';
+import { leftToSpend } from './left-to-spend';
 import { cellText, deskTable, gaugeOf, needsALook, planCell, shownRows, toneOf, typedRow } from './budget-desk-model';
 
 /** A line of the month's sheet: what it spent itself, its cap, and the lines under it. Invented figures. */
@@ -193,24 +194,27 @@ describe('the Categories table', () => {
 });
 
 describe('the gauge', () => {
-  it('reads the Total budgeted row: its Spent, its Budget and Left = Budget − Spent; Not budgeted is No budget yet’s spending', () => {
-    const table = deskTable(lines, budgets);
-    const gauge = gaugeOf(table);
-    expect(gauge.spentMinor).toBe(table.total.spentMinor);
-    expect(gauge.budgetedMinor).toBe(table.total.budgetMinor);
-    expect(gauge.leftMinor).toBe(table.total.leftMinor);
-    expect(gauge.leftMinor).toBe(gauge.budgetedMinor - gauge.spentMinor);
-    // Food 2.000.000 (Restaurants and Takeaways) + Health 500.000 + Household 300.000; each root's whole Spent.
-    expect(gauge).toEqual({ spentMinor: 6_715_500, budgetedMinor: 2_800_000, leftMinor: -3_915_500, notBudgetedMinor: 750_000 });
-    // Not budgeted is the No budget yet rows' roots, and the gauge's Spent and it make the month's whole spending.
-    const noneRoots = table.rows.filter((row) => row.section === 'none' && row.depth === 0);
-    expect(gauge.notBudgetedMinor).toBe(noneRoots.reduce((sum, row) => sum + row.spentMinor, 0));
-    expect(gauge.spentMinor + gauge.notBudgetedMinor).toBe(lines.reduce((sum, root) => sum + root.totalMinor, 0));
+  it('reads Left to spend (J2) as the phone does: Budgeted − Spent − Bills still to pay; Not budgeted is No budget yet’s spending', () => {
+    // Invented: Home budgeted 7.000.000, 2.200.000 spent, 700.000 of its bills still to pay; Fun spent 50.000, no budget.
+    const month = [line('Home', 0, 7_000_000, [line('Rent', 2_200_000, null), line('Internet', 0, null)]), line('Fun', 50_000, null)];
+    const reading = leftToSpend(month, [{ categoryId: 'Internet', minor: 700_000, dueOn: '2026-12-18' }]);
+    const gauge = gaugeOf(deskTable(month, []), reading);
+    expect(gauge).toMatchObject({ spentMinor: 2_200_000, budgetedMinor: 7_000_000, billsToPayMinor: 700_000, leftMinor: 4_100_000, notBudgetedMinor: 50_000 });
+    expect(gauge.reading).toBe(reading);
   });
 
   it('is under budget with Left above nought, and Spent never counts a sub-category twice', () => {
-    const gauge = gaugeOf(deskTable([line('Home', 0, 1_000_000, [line('Rent', 600_000, 800_000)]), line('Fun', 50_000, null)], []));
-    expect(gauge).toEqual({ spentMinor: 600_000, budgetedMinor: 1_000_000, leftMinor: 400_000, notBudgetedMinor: 50_000 });
+    const month = [line('Home', 0, 1_000_000, [line('Rent', 600_000, 800_000)]), line('Fun', 50_000, null)];
+    const gauge = gaugeOf(deskTable(month, []), leftToSpend(month, []));
+    expect(gauge).toMatchObject({ spentMinor: 600_000, budgetedMinor: 1_000_000, billsToPayMinor: 0, leftMinor: 400_000, notBudgetedMinor: 50_000 });
+  });
+
+  it('takes Not budgeted from the table: the roots with no budget anywhere in them', () => {
+    const table = deskTable(lines, budgets);
+    const gauge = gaugeOf(table, leftToSpend(lines, []));
+    const noneRoots = table.rows.filter((row) => row.section === 'none' && row.depth === 0);
+    expect(gauge.notBudgetedMinor).toBe(noneRoots.reduce((sum, row) => sum + row.spentMinor, 0));
+    expect(gauge.budgetedMinor).toBe(table.total.budgetMinor);
   });
 });
 

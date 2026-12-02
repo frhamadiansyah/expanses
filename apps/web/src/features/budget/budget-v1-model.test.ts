@@ -27,6 +27,22 @@ describe('needCards', () => {
   });
 });
 
+describe('needCards, a parent’s own budget', () => {
+  it('is named for the parent and measured by its whole Spent, its sub-categories’ spending included', () => {
+    // Invented: Utilities budgeted 2.000.000; nothing booked to Utilities itself, 1.200.000 spent in Electricity and Phone.
+    const cards = needCards(
+      [
+        row({ key: 'group:utilities', kind: 'group', categoryId: 'utilities', name: 'Utilities', label: 'Utilities', budgetMinor: 2_000_000, spentMinor: 1_200_000, leftMinor: 800_000 }),
+        row({ key: 'line:utilities', categoryId: 'utilities', name: 'Utilities', label: 'All Utilities', depth: 1, groupId: 'utilities', budgetMinor: 2_000_000, spentMinor: 0, leftMinor: 2_000_000 }),
+        row({ key: 'line:electricity', categoryId: 'electricity', label: 'Electricity', depth: 1, groupId: 'utilities', budgetMinor: null, spentMinor: 1_000_000, leftMinor: null }),
+      ],
+      {},
+    );
+    expect(cards[0]!.rows).toHaveLength(1);
+    expect(cards[0]!.rows[0]).toMatchObject({ label: 'Utilities', budgetMinor: 2_000_000, spentMinor: 1_200_000, leftMinor: 800_000 });
+  });
+});
+
 describe('leftWords', () => {
   const money = (minor: number) => `Rp ${minor}`;
   it('says left, or over when below nought', () => {

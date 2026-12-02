@@ -20,8 +20,27 @@ export async function seedMonth(page: Page) {
   await markNeed(page, 'Food & beverage', 'Lifestyle');
 }
 
-/** Cashflow, turned to Income and to its last page. */
+/** The window size a wide journey had before Income page 2 was looked at in a phone's window. */
+const wideSizes = new WeakMap<Page, { width: number; height: number }>();
+
+/** Back to the wide window, after `openIncomeSplit` narrowed it; nothing on a phone. */
+export async function wideAgain(page: Page) {
+  const size = wideSizes.get(page);
+  if (!size) return;
+  wideSizes.delete(page);
+  await page.setViewportSize(size);
+}
+
+/**
+ * Cashflow, turned to Income and to its last page. Income page 2 is the phone's Cashflow (the Mac's has no Income
+ * pages): a wide journey looks at it in a phone's window, and `wideAgain` widens it back.
+ */
 export async function openIncomeSplit(page: Page) {
+  const size = page.viewportSize();
+  if (size && size.width >= 768) {
+    wideSizes.set(page, size);
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
   await page.goto('/transactions');
   await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Income' }).click();
   await page.getByRole('button', { name: 'Essential, lifestyle, debts and savings' }).click();
@@ -126,6 +145,8 @@ export async function checkGuideSheet(page: Page, shot?: string) {
  * split is read on Cashflow's Income page 2 and on Health; Spending's top is the Left to spend gauge.
  */
 export async function checkBudgetBox(page: Page, shot?: string) {
+  // A wide journey checks the Mac Budget, in its own window.
+  await wideAgain(page);
   await page.goto('/budget');
   await setBudget(page, 'Groceries', '8000000');
   await setBudget(page, 'Food & beverage', '6000000');

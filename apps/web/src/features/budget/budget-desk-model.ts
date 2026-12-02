@@ -2,6 +2,7 @@ import { type BudgetFrequency, type BudgetLine, formatBp, readsAsAverage } from 
 import type { BudgetChanges, BudgetRow } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { flatten } from './budget-view';
+import type { LeftToSpend } from './left-to-spend';
 import { basisOfRow, changesOf, editGroups, type EditState, initialState, keptOf, type RowState, rowStateOf, typedCaps } from './edit-budgets-model';
 
 /*
@@ -202,23 +203,34 @@ export function deskTable(lines: readonly BudgetLine[], budgets: readonly Budget
 
 /** The month's box beside the table: its gauge and the lines under it. */
 export interface DeskGauge {
-  /** The Total budgeted row's Spent: each budgeted root's whole Spent. */
+  /** The month's Left to spend reading (`leftToSpend`), drawn as the phone's gauge draws it. */
+  reading: LeftToSpend;
+  /** What the budgets saw go out, bills already paid included (J2's Spent). */
   spentMinor: number;
-  /** The Total budgeted row's Budget. */
+  /** Every budget the month has, the outermost in each branch (J2's Budgeted, the Total budgeted row's Budget). */
   budgetedMinor: number;
-  /** Budgeted − Spent, below nought when over (the gauge's red). */
+  /** The month's bills not paid yet that a budget covers; none in a month already over. */
+  billsToPayMinor: number;
+  /** Budgeted − Spent − Bills still to pay, below nought when over. */
   leftMinor: number;
   /** Spent in top-level categories with no budget anywhere in them. */
   notBudgetedMinor: number;
 }
 
 /**
- * One rule for the whole Mac Budget page (owner, 18 Nov 2026): the gauge reads the table's Total budgeted row — its
- * Spent, its Budget and Left = Budget − Spent — and Not budgeted is what No budget yet's categories spent. So the box
- * and the table always say the same figures. The phone's gauge keeps its own (`budgetProgress`).
+ * The Mac's month figures (owner, 2 Dec 2026): Left is the phone's Left to spend, J2 — Budgeted − Spent − Bills still to
+ * pay — read by the one `leftToSpend`, so the box, the Total budgeted row's Left and the phone say the same figure.
+ * Not budgeted is what No budget yet's categories spent. The rows keep their own figures (Left = Budget − Spent).
  */
-export function gaugeOf(table: Pick<DeskTable, 'total' | 'notBudgetedMinor'>): DeskGauge {
-  return { spentMinor: table.total.spentMinor, budgetedMinor: table.total.budgetMinor, leftMinor: table.total.leftMinor, notBudgetedMinor: table.notBudgetedMinor };
+export function gaugeOf(table: Pick<DeskTable, 'notBudgetedMinor'>, reading: LeftToSpend): DeskGauge {
+  return {
+    reading,
+    spentMinor: reading.spentMinor,
+    budgetedMinor: reading.capsMinor,
+    billsToPayMinor: reading.billsToPayMinor,
+    leftMinor: reading.leftMinor,
+    notBudgetedMinor: table.notBudgetedMinor,
+  };
 }
 
 /** The rows on show: a folded group keeps its own row and hides the rows under it. */
