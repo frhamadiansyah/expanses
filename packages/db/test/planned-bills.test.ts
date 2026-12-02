@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAccount, inBook, listAccounts, paydayPotFor, personalBook, planBillsFor, plannedBillsBetween, recordBillPayments, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate } from '../src/index';
+import { budgetSheetFor, createAccount, inBook, listAccounts, paydayPotFor, personalBook, planBillsFor, plannedBillsBetween, recordBillPayments, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate } from '../src/index';
 import { setupDb, type TestDb } from './helpers';
 
 /*
@@ -76,5 +76,14 @@ describe('the bills the plan counts', () => {
     const after = await planBillsFor(database, ws, { today: '2026-11-15' });
     expect(after.bills.find((bill) => bill.billId === internet)).toMatchObject({ paid: true, minor: 310_000 });
     expect(after.minor).toBe(before.minor);
+  });
+
+  it("reads the month from a sheet already read, the same as reading it itself", async () => {
+    const { database, ws } = await setup();
+    vi.setSystemTime(new Date('2026-11-15T12:00:00'));
+    const sheet = await budgetSheetFor(database, ws, '2026-11');
+    const own = await planBillsFor(database, ws, { month: '2026-11', today: '2026-11-15' });
+    const given = await planBillsFor(database, ws, { month: '2026-11', today: '2026-11-15', sheet });
+    expect(given).toEqual(own);
   });
 });

@@ -165,7 +165,8 @@ export function BudgetPage() {
   };
 
   // Left to spend, J2: Budgeted − Spent − Bills still to pay, as Cashflow's Against budget reads it.
-  const reading = useLeftToSpend(month, sheet?.lines, tab === 'spending');
+  // Null until the sheet and its bills are both read: Spending waits for both, as it always waited for the sheet.
+  const reading = useLeftToSpend(month, sheetQuery, tab === 'spending');
 
   return (
     <div className={SCREEN} data-testid="budget-page">
@@ -187,7 +188,7 @@ export function BudgetPage() {
       <ErrorBox error={sheetQuery.error} />
       <Unconverted missing={sheet?.unconverted ?? []} currency={currency} />
 
-      {sheet && tab === 'spending' && (
+      {sheet && reading && tab === 'spending' && (
         <>
           <LeftToSpendCard
             month={month}

@@ -1,6 +1,6 @@
-import { addMonths, type BudgetLine, monthPeriod } from '@expanses/core';
-import { budgetMonthOf, budgetSheetFor, committedByCategory, listBudgets, planBillsFor, planDebtPayments } from '@expanses/db';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { addMonths, monthPeriod } from '@expanses/core';
+import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, committedByCategory, listBudgets, planBillsFor, planDebtPayments } from '@expanses/db';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
 import { historyOf, incomeHistoryOf } from './budget-view';
@@ -77,24 +77,45 @@ export function useIncomeHistory(month: string, currency: string) {
  * The Plan tab's Fixed budget (owner, 28 Nov 2026): the bills due in the workspace's month, counted as Until payday's pot
  * counts a pay period's (`planBillsFor`).
  */
-export function usePlanBills(month: string, enabled = true) {
+export function usePlanBills(month: string) {
   const { database, ws } = useApp();
-  return useQuery({ queryKey: ['plan-bills', ws.workspaceId, ws.bookId ?? null, month], queryFn: () => planBillsFor(database, ws, { month }), enabled });
+  return useQuery({ queryKey: ['plan-bills', ws.workspaceId, ws.bookId ?? null, month], queryFn: () => planBillsFor(database, ws, { month }) });
 }
 
+const A_MONTH = /^\d{4}-\d{2}$/;
+
 /**
- * Left to spend, J2 (owner, 2 Dec 2026), for a month whose sheet is read: Budgeted − Spent − Bills still to pay, the one
- * reckoning Budget › Spending and Cashflow › Against budget both draw (`leftToSpend`). The bills are the Plan's own Fixed
- * budget for that month (`planBillsFor`), each saying whether it is paid; a fund's set-aside ("· reserved") is money put
- * by, not a bill to pay, so it is not one of them. Until the bills are read, none are taken off.
+ * Left to spend, J2 (owner, 2 Dec 2026), for a month whose sheet the screen has read: Budgeted − Spent − Bills still to
+ * pay, the one reckoning Budget › Spending and Cashflow › Against budget both draw (`leftToSpend`). The bills are the
+ * Plan's own Fixed budget for that month (`planBillsFor`), read with the screen's sheet rather than a second one, each
+ * saying whether it is paid; a fund's set-aside ("· reserved") is money put by, not a bill to pay, so it is not one.
+ *
+ * Null until the sheet and its bills are both in: the gauge never shows a month with its bills not yet taken off. Read
+ * as one answer for one sheet (its key carries when the sheet was read), so after a write — every query invalidated at
+ * once — the reading is not taken again from the sheet as it was: it waits for the new sheet, and the last reading
+ * stays on screen until then, so a bill just paid is never in Spent and in Bills still to pay at once. A year or all
+ * time (Cashflow) has no month and so no reading.
  */
-export function useLeftToSpend(month: string, lines: readonly BudgetLine[] | undefined, enabled = true): LeftToSpend {
+export function useLeftToSpend(month: string, sheet: { data?: BudgetSheetResult; dataUpdatedAt: number }, enabled = true): LeftToSpend | null {
+  const { database, ws } = useApp();
+  const queryClient = useQueryClient();
   const monthStart = useMonthStart();
-  const bills = usePlanBills(month, enabled && /^\d{4}-\d{2}$/.test(month)).data?.bills ?? [];
-  const toPay = bills.filter((bill) => bill.billId !== null && !bill.id.startsWith('fund|'));
-  // Cashflow may be on a year or all time, where there is no month and so no gauge: nothing to read then.
-  const aMonth = /^\d{4}-\d{2}$/.test(month);
-  return leftToSpend(lines ?? [], aMonth ? toPay : [], aMonth ? monthPeriod(month, monthStart) : undefined);
+  const sheetKey = ['budget-sheet', ws.workspaceId, ws.bookId ?? null, month];
+  const read = sheet.data;
+  const query = useQuery({
+    queryKey: ['left-to-spend', ws.workspaceId, ws.bookId ?? null, month, monthStart, sheet.dataUpdatedAt],
+    queryFn: async () => {
+      const bills = (await planBillsFor(database, ws, { month, sheet: read! })).bills;
+      const toPay = bills.filter((bill) => bill.billId !== null && !bill.id.startsWith('fund|'));
+      return leftToSpend(read!.lines, toPay, monthPeriod(month, monthStart));
+    },
+    // Not while the sheet it would be read with is out of date: a write has invalidated it and its new read is coming.
+    enabled: () => enabled && A_MONTH.test(month) && read !== undefined && !queryClient.getQueryState(sheetKey)?.isInvalidated,
+    // The last reading of the same month stays while the next is read; another month's never stands in.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery && previousQuery.queryKey[1] === ws.workspaceId && previousQuery.queryKey[2] === (ws.bookId ?? null) && previousQuery.queryKey[3] === month ? previous : undefined,
+  });
+  return enabled && A_MONTH.test(month) ? (query.data ?? null) : null;
 }
 
 /** The month's debt payments one by one, for the Plan tab's Debt payments group. */
