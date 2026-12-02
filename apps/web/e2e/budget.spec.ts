@@ -29,9 +29,9 @@ test('a cap on a parent counts what its children spent, and an over cap is liste
   // Its box (owner, 28 Nov 2026, C6e): the share in the grey line once over.
   await expect(line.getByTestId('box-of')).toHaveText('167% of 300.000');
   await expect(line).toHaveAttribute('aria-label', 'Food & beverage, 200.000 over, 500.000 of 300.000');
-  // The gauge says the month is over, and by how much, in plain ink (O1).
-  await expect(page.getByTestId('left-to-spend').getByTestId('budget-gauge')).toContainText('Over budget by');
-  await expect(page.getByTestId('left-to-spend').getByTestId('gauge-figure')).toHaveText(/^Rp\s?200\.000$/);
+  // The gauge says the month is over, and by how much: a "−" in plain ink (O1).
+  await expect(page.getByTestId('left-to-spend').getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Over budget by Rp\s?200\.000$/);
+  await expect(page.getByTestId('left-to-spend').getByTestId('gauge-figure')).toHaveText(/^\u2212Rp\s?200\.000$/);
 
   // The row opens its cap: what was spent against it is a figure to use.
   await line.click();

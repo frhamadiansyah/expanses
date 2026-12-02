@@ -56,11 +56,11 @@ async function spending(page: Page) {
 async function checkOver(page: Page, card: Locator) {
   const ink = await token(page, '--ph-ink');
   const orange = await token(page, '--chart-lifestyle');
-  // Left to spend: "Over budget by" and the figure in plain ink; the gauge has no green, its part over striped darker
-  // past a tick at the budget (V4b over, owner 2 Dec 2026).
-  await expect(card.getByTestId('budget-gauge')).toContainText('Over budget by');
+  // Left to spend: the figure with a "−" in plain ink; the gauge has no green, its part over striped darker past a tick
+  // at the budget (V4b over, owner 2 Dec 2026).
+  await expect(card.getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Over budget by Rp\s?600\.000$/);
   const figure = card.getByTestId('gauge-figure');
-  await expect(figure).toHaveText(/^Rp\s?600\.000$/);
+  await expect(figure).toHaveText(/^\u2212Rp\s?600\.000$/);
   expect(await styleOf(figure, 'color')).toBe(ink);
   await expect(card.locator('[data-piece="past"]')).toHaveCount(1);
   await expect(card.locator('[data-piece="left"]')).toHaveCount(0);

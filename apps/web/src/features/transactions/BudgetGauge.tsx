@@ -1,6 +1,7 @@
 import { formatMinor } from '@expanses/core';
 import { useId } from 'react';
 import { capFor, ringWidth, useChartShape } from '../../ui/chart-shape';
+import { leftFigure } from '../budget/budget-tree';
 import { daysLeft } from '../budget/budget-view';
 import { overDark } from '../budget/over-bar';
 import type { BudgetProgress } from './budget-progress';
@@ -54,7 +55,7 @@ export function gaugeLeft(progress: Pick<BudgetProgress, 'capsMinor' | 'spentMin
  * the big figure and the three under the arc say it.
  *
  * Over budget (O1, 1 Dec 2026): no green and no colour — the part over sits at the left end, the grey darker and striped
- * the other way, past a tick at the budget; the figure says how far over in plain ink.
+ * the other way, past a tick at the budget; the figure is what is left with a "−", in plain ink.
  *
  * Spending with no budget over it is deliberately outside this: it cannot be measured against a cap that does not
  * exist, and rolling it in would make the arc say something no one set.
@@ -172,11 +173,12 @@ export function BudgetGauge({
             <line x1={tickInX} y1={tickInY} x2={tickOutX} y2={tickOutY} stroke="var(--ph-ink)" strokeWidth={3} strokeLinecap="butt" data-testid="gauge-tick" />
           ))}
         <text x={centre} y={middle - 44} textAnchor="middle" className="fill-slate-500 text-[11.5px]">
-          {over ? words.over : words.left}
+          {words.left}
         </text>
-        {/* Over is said in plain ink, never in a colour (O1); what is left in the palette's good, as a word's ink. */}
+        {/* Over reads as the Budget page's rows read it (6.2c): what is left, a "−" once past — and in plain ink, never in
+            a colour (O1). What is left is in the palette's good, as a word's ink. */}
         <text x={centre} y={middle - 16} textAnchor="middle" className="text-[25px] font-bold" style={{ fill: over ? 'var(--ph-ink)' : 'var(--mean-good-ink)' }} data-testid="gauge-figure">
-          {formatMinor(Math.abs(left), currency)}
+          {leftFigure(left, (minor) => formatMinor(minor, currency))}
         </text>
       </svg>
       <div className="flex text-center">

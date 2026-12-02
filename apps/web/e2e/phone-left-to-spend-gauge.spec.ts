@@ -165,8 +165,8 @@ test('by thumb: the Left to spend gauge takes off the bills still to pay, a chea
   // Over budget: the part over at the left end past a tick, plain ink, no green.
   await addTransaction(page, { description: 'Belanja bulanan', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '4500000' });
   card = await spending(page);
-  await expect(card.getByTestId('budget-gauge')).toContainText('Over budget by');
-  await expect(card.getByTestId('gauge-figure')).toHaveText(rp('400.000'));
+  await expect(card.getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Over budget by Rp\s?400\.000$/);
+  await expect(card.getByTestId('gauge-figure')).toHaveText(/^\u2212Rp\s?400\.000$/);
   await expect(card.locator('[data-piece="past"]')).toHaveCount(1);
   await expect(card.locator('[data-piece="left"]')).toHaveCount(0);
   await expect(card.getByTestId('gauge-knob')).toHaveCount(0);
