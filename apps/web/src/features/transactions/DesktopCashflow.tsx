@@ -24,7 +24,7 @@ import { cellCorner, cellLook, cellMarks, type CellPick } from './cell-look';
 import { stickyHead, useFits, useStuck } from './sticky-head';
 import { figureText, sumFigures, totalFoot } from './table-figures';
 import { blankFilter, type ColumnFilter, type ColumnFilters, type FilterRow, filtersOn, passesFilters, pillText } from './column-filters';
-import { type DeskColumn, type DeskLayout, defaultLayout, EXTRA_COLUMNS, gridTemplate, loadLayout, saveLayout, tableMinWidth, visibleColumns } from './desk-columns';
+import { ALL_COLUMNS, type DeskColumn, type DeskLayout, defaultLayout, EXTRA_COLUMNS, gridTemplate, loadLayout, saveLayout, tableMinWidth, visibleColumns } from './desk-columns';
 import { DeskTableHead, FilterPills, FilterPopover, frozenStyle, type ListChoice } from './DeskTableHead';
 import { type RowBalance, useRunningBalances } from './use-running-balances';
 import { useRemembered } from '../../lib/page-memory';
@@ -425,7 +425,9 @@ export function DesktopCashflow({
       },
     };
   };
-  const columnsOn = filtersOn(colFilters, [...columns, ...EXTRA_COLUMNS.filter((column) => !columns.includes(column))]);
+  // Every column's filter counts, a hidden column's too: the columns shown first, in their order, then the rest.
+  const filterOrder = [...columns, ...ALL_COLUMNS.filter((column) => !columns.includes(column))];
+  const columnsOn = filtersOn(colFilters, filterOrder);
   const narrowedRows = columnsOn.length > 0 ? listedRows.filter((row) => passesFilters(colFilters, filterRow(row), today)) : listedRows;
   // Sorted by an extra column: the page's order (by date) turned into that column's, ties kept as they were.
   const extraSort = (EXTRA_COLUMNS as readonly string[]).includes(sort.key) ? (sort.key as DeskColumn) : null;
@@ -1218,7 +1220,7 @@ export function DesktopCashflow({
               {/* The filters on, as pills (A4b): each whole, opening its filter on a click, ✕ taking it off. */}
               <FilterPills
                 filters={colFilters}
-                order={[...columns, ...EXTRA_COLUMNS.filter((column) => !columns.includes(column))]}
+                order={filterOrder}
                 words={filterWords}
                 onOpen={(column, anchor) => setFilterOpen((was) => (was?.column === column ? null : { column, anchor }))}
                 onClear={(column) => setColumnFilter(column, null)}

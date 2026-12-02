@@ -182,7 +182,7 @@ function ShowColumnMenu({ layout, onLayout, at }: { layout: DeskLayout; onLayout
       >
         <span className="inline-flex w-[16px] justify-center text-[var(--mk-ink-3)]">{TYPE_ICON[COLUMN_KIND[column]]}</span>
         <span className="flex-1 pr-[18px]">{COLUMN_TITLE[column]}</span>
-        <span aria-label={shown ? 'Shown' : 'Hidden'} className={cx('inline-flex', locked ? 'text-[var(--mk-line)]' : 'text-[var(--mk-ink-2)]')}>
+        <span aria-label={shown ? 'Shown' : 'Hidden'} className={cx('inline-flex', locked ? 'text-[var(--mk-ink-3)] opacity-45' : 'text-[var(--mk-ink-2)]')}>
           {shown ? EYE : EYE_OFF}
         </span>
       </button>
