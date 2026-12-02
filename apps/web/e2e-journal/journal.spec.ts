@@ -67,7 +67,12 @@ async function cutOffACommit(page: Page, tries = 60): Promise<boolean> {
   for (let i = 0; i < tries; i += 1) {
     await page.evaluate((delay) => window.probe.killDuringCommits(delay, 40, 'big'), 20 + Math.floor(Math.random() * 150));
     if ((await page.evaluate(() => window.probe.journalRecords())) > 0) return true;
-    await page.evaluate(() => window.probe.start());
+    // Started and answering before the next round: the kill's delay must count from the commits, not from a start
+    // (which now also reads any journal the last round left, and is slower for it).
+    await page.evaluate(async () => {
+      window.probe.start();
+      await window.probe.all('SELECT 1');
+    });
   }
   return false;
 }
