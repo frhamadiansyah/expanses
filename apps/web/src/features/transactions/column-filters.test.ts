@@ -1,6 +1,6 @@
 import { formatMinor } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { anyFilterOn, blankFilter, type ColumnFilter, filterOn, filtersOn, type FilterRow, passesFilter, passesFilters, pillText, relativeRange, togglePick, withOp } from './column-filters';
+import { anyFilterOn, blankFilter, type ColumnFilter, figureIssue, filterOn, filtersOn, type FilterRow, passesFilter, passesFilters, pillText, relativeRange, togglePick, withOp } from './column-filters';
 
 // Invented rows: places, figures and dates are made up.
 const TODAY = '2026-12-09';
@@ -29,7 +29,7 @@ describe('Note: a text filter', () => {
   });
 
   it('narrows nothing until a value is typed', () => {
-    expect(filterOn('description', f({ op: 'contains', v1: '  ' }))).toBe(false);
+    expect(filterOn('description', f({ op: 'contains', v1: '  ' }), 'IDR')).toBe(false);
     expect(passesFilter('description', f({ op: 'is', v1: '' }), row(), TODAY)).toBe(true);
   });
 });
@@ -50,7 +50,7 @@ describe('Amount and Balance: number filters', () => {
     expect(passesFilter('amount', f({ op: 'between', v1: '100.000', v2: '500.000' }), r, TODAY)).toBe(true);
     expect(passesFilter('amount', f({ op: 'between', v1: '500.000', v2: '' }), r, TODAY)).toBe(false);
     expect(passesFilter('amount', f({ op: 'between', v1: '', v2: '500.000' }), r, TODAY)).toBe(true);
-    expect(filterOn('amount', f({ op: 'between' }))).toBe(false);
+    expect(filterOn('amount', f({ op: 'between' }), 'IDR')).toBe(false);
   });
 
   it('reads Balance, and a row with no balance (a waiting row) as empty', () => {
@@ -75,8 +75,8 @@ describe('Date: a date filter', () => {
 
   it('starts with no day and filters nothing until one is picked', () => {
     expect(blankFilter('date')).toEqual({ op: 'is', v1: '', v2: '', vals: [], rel: '' });
-    expect(filterOn('date', blankFilter('date'))).toBe(false);
-    expect(filterOn('date', f({ op: 'relative' }))).toBe(false);
+    expect(filterOn('date', blankFilter('date'), 'IDR')).toBe(false);
+    expect(filterOn('date', f({ op: 'relative' }), 'IDR')).toBe(false);
   });
 
   it('works out the relative days from today', () => {
@@ -115,9 +115,9 @@ describe('filters together', () => {
     const filters = { description: f({ op: 'contains', v1: 'toko' }), amount: f({ op: 'gt', v1: '500.000' }) };
     expect(passesFilters(filters, row(), TODAY)).toBe(false);
     expect(passesFilters(filters, row({ amount: { minor: 600_000, currency: 'IDR' } }), TODAY)).toBe(true);
-    expect(anyFilterOn(filters)).toBe(true);
-    expect(anyFilterOn({ description: f({ v1: '' }) })).toBe(false);
-    expect(filtersOn({ amount: filters.amount, description: filters.description }, ['date', 'description', 'amount'])).toEqual(['description', 'amount']);
+    expect(anyFilterOn(filters, 'IDR')).toBe(true);
+    expect(anyFilterOn({ description: f({ v1: '' }) }, 'IDR')).toBe(false);
+    expect(filtersOn({ amount: filters.amount, description: filters.description }, ['date', 'description', 'amount'], 'IDR')).toEqual(['description', 'amount']);
   });
 
   it('keeps the value and drops a relative day when the condition changes', () => {
@@ -138,5 +138,42 @@ describe('the pills on the Transactions line', () => {
     expect(pillText('date', f({ op: 'relative', rel: 'past7' }), words)).toBe('Date: Past 7 days');
     expect(pillText('date', f({ op: 'onafter', v1: '2026-12-02' }), words)).toBe('Date: on or after 2 Dec 2026');
     expect(pillText('date', f({ op: 'between', v1: '2026-12-02' }), words)).toBe('Date: from 2 Dec 2026');
+  });
+});
+
+describe('figures at zero and below', () => {
+  it('reads Balance below zero and at zero: < 0, < −100.000, between −500.000 and 0', () => {
+    const owed = row({ balance: { minor: -264_000, currency: 'IDR' } });
+    const held = row({ balance: { minor: 18_088_000, currency: 'IDR' } });
+    const lt0 = f({ op: 'lt', v1: '0' });
+    expect(filterOn('balance', lt0, 'IDR')).toBe(true);
+    expect(passesFilter('balance', lt0, owed, TODAY)).toBe(true);
+    expect(passesFilter('balance', lt0, held, TODAY)).toBe(false);
+    expect(passesFilter('balance', f({ op: 'lt', v1: '-100.000' }), owed, TODAY)).toBe(true);
+    expect(passesFilter('balance', f({ op: 'lt', v1: '−300.000' }), owed, TODAY)).toBe(false);
+    const between = f({ op: 'between', v1: '-500.000', v2: '0' });
+    expect(passesFilter('balance', between, owed, TODAY)).toBe(true);
+    expect(passesFilter('balance', between, held, TODAY)).toBe(false);
+    expect(pillText('balance', f({ op: 'lt', v1: '-100000' }), { currency: 'IDR', nameOf: (_, v) => v })).toBe(`Balance: < ${formatMinor(-100_000, 'IDR')}`);
+  });
+
+  it('takes Amount at zero, and refuses a figure below zero (the field is marked, nothing applied)', () => {
+    const zero = row({ amount: { minor: 0, currency: 'IDR' } });
+    expect(filterOn('amount', f({ op: 'eq', v1: '0' }), 'IDR')).toBe(true);
+    expect(passesFilter('amount', f({ op: 'eq', v1: '0' }), zero, TODAY)).toBe(true);
+    expect(passesFilter('amount', f({ op: 'eq', v1: '0' }), row(), TODAY)).toBe(false);
+    expect(passesFilter('amount', f({ op: 'ge', v1: '0' }), row(), TODAY)).toBe(true);
+    const below = f({ op: 'gt', v1: '-5.000' });
+    expect(figureIssue('amount', '-5.000', 'IDR')).toBe('below zero');
+    expect(filterOn('amount', below, 'IDR')).toBe(false);
+    expect(passesFilter('amount', below, zero, TODAY)).toBe(true);
+    expect(figureIssue('amount', 'abc', 'IDR')).toBe('not a figure');
+    expect(filterOn('amount', f({ op: 'gt', v1: 'abc' }), 'IDR')).toBe(false);
+    expect(figureIssue('balance', '-5.000', 'IDR')).toBeNull();
+  });
+
+  it('lets every row pass a Balance filter while the balances are still being read', () => {
+    expect(passesFilter('balance', f({ op: 'lt', v1: '0' }), row({ balance: undefined }), TODAY)).toBe(true);
+    expect(passesFilter('balance', f({ op: 'empty' }), row({ balance: undefined }), TODAY)).toBe(true);
   });
 });

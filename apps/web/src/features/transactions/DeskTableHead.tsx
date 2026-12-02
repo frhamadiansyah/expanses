@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, use
 import { createPortal } from 'react-dom';
 import { amountInput } from '../../lib/grouped-field';
 import { cx } from '../../ui';
-import { blankFilter, type ColumnFilter, type ColumnFilters, dayLong, filterOn, type FilterOp, OP_WORD, OPS, pillText, type FilterWords, RELATIVES, togglePick, withOp } from './column-filters';
+import { blankFilter, type ColumnFilter, type ColumnFilters, dayLong, figureIssue, filterOn, type FilterOp, OP_WORD, OPS, pillText, type FilterWords, RELATIVES, togglePick, withOp } from './column-filters';
 import {
   BASE_COLUMNS,
   COLUMN_KIND,
@@ -365,9 +365,23 @@ function DateField({ value, label, open, onToggle }: { value: string; label: str
 const FIELD = 'h-[28px] w-full min-w-0 rounded-[6px] bg-[var(--mk-pill)] px-[8px] text-[13px] text-[var(--mk-ink)] outline-none placeholder:text-[var(--mk-ink-3)] focus:outline-2 focus:outline-[var(--mk-blue)]';
 
 /** The number field of a filter: grouped as typed, held plain. */
-function NumberField({ value, label, placeholder, currency, negative, onChange, autoFocus }: { value: string; label: string; placeholder: string; currency: string; negative: boolean; onChange: (plain: string) => void; autoFocus?: boolean }) {
+function NumberField({ value, label, placeholder, currency, negative, issue, onChange, autoFocus }: { value: string; label: string; placeholder: string; currency: string; negative: boolean; issue: string | null; onChange: (plain: string) => void; autoFocus?: boolean }) {
   const field = amountInput(value, currency, onChange, { negative });
-  return <input autoFocus={autoFocus} aria-label={label} placeholder={placeholder} inputMode="decimal" autoComplete="off" value={field.value} onChange={field.onChange} className={cx(FIELD, 'text-right tabular-nums')} />;
+  // A figure that cannot be used is marked, and filters nothing until it is put right (`figureIssue`).
+  return (
+    <input
+      autoFocus={autoFocus}
+      aria-label={label}
+      aria-invalid={issue ? true : undefined}
+      title={issue === 'below zero' ? 'Amount is never below zero' : issue ? 'Not a figure' : undefined}
+      placeholder={placeholder}
+      inputMode="decimal"
+      autoComplete="off"
+      value={field.value}
+      onChange={field.onChange}
+      className={cx(FIELD, 'text-right tabular-nums', issue && 'outline-2 outline-[var(--mk-t-red)] focus:outline-[var(--mk-t-red)]')}
+    />
+  );
 }
 
 /**
@@ -447,12 +461,12 @@ export function FilterPopover({
           <div onKeyDown={(event) => event.key === 'Enter' && onClose()}>
             {f.op === 'between' ? (
               <div className="flex items-center gap-[6px]">
-                <NumberField autoFocus label="From" placeholder="From" value={f.v1} currency={currency} negative={column === 'balance'} onChange={(v1) => set({ v1 })} />
+                <NumberField autoFocus label="From" placeholder="From" value={f.v1} currency={currency} negative issue={figureIssue(column, f.v1, currency)} onChange={(v1) => set({ v1 })} />
                 <span className="text-[12px] text-[var(--mk-ink-2)]">and</span>
-                <NumberField label="To" placeholder="To" value={f.v2} currency={currency} negative={column === 'balance'} onChange={(v2) => set({ v2 })} />
+                <NumberField label="To" placeholder="To" value={f.v2} currency={currency} negative issue={figureIssue(column, f.v2, currency)} onChange={(v2) => set({ v2 })} />
               </div>
             ) : (
-              <NumberField autoFocus label={title} placeholder={title} value={f.v1} currency={currency} negative={column === 'balance'} onChange={(v1) => set({ v1 })} />
+              <NumberField autoFocus label={title} placeholder={title} value={f.v1} currency={currency} negative issue={figureIssue(column, f.v1, currency)} onChange={(v1) => set({ v1 })} />
             )}
           </div>
         )}
@@ -536,7 +550,7 @@ export function FilterPopover({
 
 /** The filters on, as pills on the Transactions line (A4b): each says its column and filter whole; ✕ takes it off. */
 export function FilterPills({ filters, order, words, onOpen, onClear }: { filters: ColumnFilters; order: readonly DeskColumn[]; words: FilterWords; onOpen: (column: DeskColumn, anchor: HTMLElement) => void; onClear: (column: DeskColumn) => void }) {
-  const on = order.filter((column) => filterOn(column, filters[column]));
+  const on = order.filter((column) => filterOn(column, filters[column], words.currency));
   if (on.length === 0) return null;
   return (
     <span role="group" aria-label="Filters on" className="flex min-w-0 flex-wrap justify-end gap-[6px]">
@@ -583,7 +597,10 @@ export function DeskTableHead({
   className,
   headRef,
   fitWidth,
+  currency,
 }: {
+  /** The workspace's money: what a number filter's figures are read in. */
+  currency: string;
   layout: DeskLayout;
   onLayout: (next: DeskLayout) => void;
   sort: ColumnSortState;
@@ -713,7 +730,7 @@ export function DeskTableHead({
       <span data-col="lead" />
       {shown.map((column) => {
         const title = COLUMN_TITLE[column];
-        const on = filterOn(column, filters[column]);
+        const on = filterOn(column, filters[column], currency);
         const open = menu?.column === column;
         const sorted = sort.column === column;
         return (

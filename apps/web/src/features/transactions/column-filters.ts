@@ -1,4 +1,4 @@
-import { formatMinor, parseLooseAmount } from '@expanses/core';
+import { formatMinor, parseMajor } from '@expanses/core';
 import { COLUMN_KIND, COLUMN_TITLE, type ColumnKind, type DeskColumn } from './desk-columns';
 
 /*
@@ -78,7 +78,8 @@ export interface FilterRow {
   description: string;
   /** The Amount cell's figure, without its sign, and its currency. */
   amount: { minor: number; currency: string } | null;
-  balance: { minor: number; currency: string } | null;
+  /** Null: the row has none (a waiting row). Undefined: not read yet — a Balance filter lets the row through meanwhile. */
+  balance?: { minor: number; currency: string } | null;
   /** The values a list column's filter can name the row by: a category with every category above it, say. */
   lists: Partial<Record<DeskColumn, readonly string[]>>;
 }
@@ -113,27 +114,61 @@ export function relativeRange(rel: Relative, today: string): [string, string] {
   }
 }
 
-const readNumber = (text: string, currency: string) => (text.trim() ? parseLooseAmount(text, currency) : null);
+/** A typed figure in minor units: "Rp" and spaces left out, a minus (- or −) kept. Null when it is not a figure. */
+export function readFigure(text: string, currency: string): number | null {
+  let s = text.trim().replace(/\u2212/g, '-');
+  const negative = s.startsWith('-');
+  s = s.replace(/^-\s*/, '').replace(/^[^\d.,]+/, '').replace(/[^\d.,]+$/, '');
+  if (!s) return null;
+  try {
+    const minor = parseMajor(s, currency);
+    return negative && minor !== 0 ? -minor : minor;
+  } catch {
+    return null;
+  }
+}
 
-/** Whether the filter narrows anything yet: a condition that needs a value says nothing until it has one. */
-export function filterOn(column: DeskColumn, filter: ColumnFilter | undefined): boolean {
+/**
+ * Why a figure typed in a number filter cannot be used: words that are no figure, or — in Amount, whose cells say a
+ * figure without its sign — one below zero. Balance takes any figure: a card owed reads below zero. Null when it reads.
+ */
+export function figureIssue(column: DeskColumn, text: string, currency: string): 'not a figure' | 'below zero' | null {
+  if (!text.trim()) return null;
+  const minor = readFigure(text, currency);
+  if (minor === null) return 'not a figure';
+  if (column === 'amount' && minor < 0) return 'below zero';
+  return null;
+}
+
+/** A side of a number filter as it is applied: null when left empty or when it cannot be used (`figureIssue`). */
+const readNumber = (column: DeskColumn, text: string, currency: string) => (text.trim() && !figureIssue(column, text, currency) ? readFigure(text, currency) : null);
+
+/**
+ * Whether the filter narrows anything yet: a condition that needs a value says nothing until it has one, and a figure
+ * that cannot be used (`figureIssue`, read in `currency`) narrows nothing either — its field says why.
+ */
+export function filterOn(column: DeskColumn, filter: ColumnFilter | undefined, currency: string): boolean {
   if (!filter) return false;
   const kind = COLUMN_KIND[column];
   if (filter.op === 'empty' || filter.op === 'nempty') return true;
   if (kind === 'text') return filter.v1.trim() !== '';
-  if (kind === 'number') return filter.op === 'between' ? filter.v1.trim() !== '' || filter.v2.trim() !== '' : filter.v1.trim() !== '';
+  if (kind === 'number') {
+    if (figureIssue(column, filter.v1, currency) || (filter.op === 'between' && figureIssue(column, filter.v2, currency))) return false;
+    return filter.op === 'between' ? filter.v1.trim() !== '' || filter.v2.trim() !== '' : filter.v1.trim() !== '';
+  }
   if (kind === 'date') return filter.op === 'relative' ? filter.rel !== '' : filter.op === 'between' ? !!(filter.v1 || filter.v2) : !!filter.v1;
   return filter.vals.length > 0;
 }
 
 /** The columns whose filter is on, in the table's order of the columns. */
-export function filtersOn(filters: ColumnFilters, order: readonly DeskColumn[]): DeskColumn[] {
-  return order.filter((column) => filterOn(column, filters[column]));
+export function filtersOn(filters: ColumnFilters, order: readonly DeskColumn[], currency: string): DeskColumn[] {
+  return order.filter((column) => filterOn(column, filters[column], currency));
 }
 
 /** Whether one row passes one column's filter (a filter not on passes every row). */
 export function passesFilter(column: DeskColumn, filter: ColumnFilter | undefined, row: FilterRow, today: string): boolean {
-  if (!filter || !filterOn(column, filter)) return true;
+  const own = column === 'balance' ? row.balance?.currency : row.amount?.currency;
+  if (!filter || !filterOn(column, filter, own ?? 'USD')) return true;
   const kind = COLUMN_KIND[column];
   if (kind === 'text') {
     const s = row.description.trim().toLowerCase();
@@ -159,11 +194,13 @@ export function passesFilter(column: DeskColumn, filter: ColumnFilter | undefine
   }
   if (kind === 'number') {
     const cell = column === 'balance' ? row.balance : row.amount;
+    // Balances still being read: the row is let through rather than every row hidden.
+    if (cell === undefined) return true;
     if (filter.op === 'empty') return cell === null;
     if (cell === null) return false;
     const x = cell.minor;
-    const a = readNumber(filter.v1, cell.currency);
-    const b = readNumber(filter.v2, cell.currency);
+    const a = readNumber(column, filter.v1, cell.currency);
+    const b = readNumber(column, filter.v2, cell.currency);
     if (filter.op === 'between') return (a === null || x >= a) && (b === null || x <= b);
     if (a === null) return true;
     switch (filter.op) {
@@ -229,7 +266,7 @@ export interface FilterWords {
 }
 
 function money(text: string, currency: string): string {
-  const minor = readNumber(text, currency);
+  const minor = readFigure(text, currency);
   return minor === null ? text.trim() : formatMinor(minor, currency);
 }
 
@@ -261,7 +298,7 @@ export function pillText(column: DeskColumn, filter: ColumnFilter, words: Filter
 }
 
 /** The ink of the Filter button's dot and the empty table's Clear: whether any column's filter is on. */
-export const anyFilterOn = (filters: ColumnFilters) => (Object.keys(filters) as DeskColumn[]).some((column) => filterOn(column, filters[column]));
+export const anyFilterOn = (filters: ColumnFilters, currency: string) => (Object.keys(filters) as DeskColumn[]).some((column) => filterOn(column, filters[column], currency));
 
 /** A filter with its condition changed: what was typed stays where it still means something; a day is never guessed. */
 export function withOp(filter: ColumnFilter, op: FilterOp): ColumnFilter {

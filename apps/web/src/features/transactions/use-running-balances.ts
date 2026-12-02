@@ -5,7 +5,7 @@ import { useBalances } from '../../lib/queries';
 import type { ListRow } from './list-model';
 import { balanceAccountOf, balanceKey, movesOn, runningBalances } from './running-balance';
 
-/** A row's Balance: what its money account held right after it, in that account's currency. */
+/** A row's Balance: what its money account held right after it, in that account's currency (undefined while being read). */
 export interface RowBalance {
   minor: number;
   currency: string;
@@ -19,7 +19,7 @@ const READ_LIMIT = 20_000;
  * the rows' money accounts from the oldest row shown on — owner-wide, as the account page reads them, future-dated rows
  * included since the balance counts them — walked back from today's balance (`runningBalances`).
  */
-export function useRunningBalances(rows: readonly ListRow[], accounts: readonly AccountRow[], enabled: boolean): (row: ListRow) => RowBalance | null {
+export function useRunningBalances(rows: readonly ListRow[], accounts: readonly AccountRow[], enabled: boolean): (row: ListRow) => RowBalance | null | undefined {
   const { database, ws } = useApp();
   const kindOf = (id: string) => accounts.find((account) => account.id === id)?.kind;
   const accountOf = (row: ListRow) => (row.kind === 'tx' && row.tx && !row.deleted ? balanceAccountOf(row.accountIds, kindOf) : null);
@@ -31,7 +31,9 @@ export function useRunningBalances(rows: readonly ListRow[], accounts: readonly 
     enabled: enabled && ids.length > 0,
     queryFn: () => listTransactions(database, ownerScope(ws), { accountIds: ids, from, limit: READ_LIMIT }),
   });
-  if (!enabled || !balances.data || !history.data) return () => null;
+  if (!enabled || ids.length === 0) return () => null;
+  // Still being read: undefined, so a Balance filter lets every row through rather than hiding them all.
+  if (!balances.data || !history.data) return () => undefined;
   const after = runningBalances(movesOn(history.data, new Set(ids)), balances.data);
   return (row) => {
     const accountId = accountOf(row);

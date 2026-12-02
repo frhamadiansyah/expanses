@@ -427,7 +427,7 @@ export function DesktopCashflow({
   };
   // Every column's filter counts, a hidden column's too: the columns shown first, in their order, then the rest.
   const filterOrder = [...columns, ...ALL_COLUMNS.filter((column) => !columns.includes(column))];
-  const columnsOn = filtersOn(colFilters, filterOrder);
+  const columnsOn = filtersOn(colFilters, filterOrder, baseCurrency);
   const narrowedRows = columnsOn.length > 0 ? listedRows.filter((row) => passesFilters(colFilters, filterRow(row), today)) : listedRows;
   // Sorted by an extra column: the page's order (by date) turned into that column's, ties kept as they were.
   const extraSort = (EXTRA_COLUMNS as readonly string[]).includes(sort.key) ? (sort.key as DeskColumn) : null;
@@ -970,7 +970,7 @@ export function DesktopCashflow({
       workspace: extras.workspace?.name ?? '',
       event: extras.event?.name ?? '',
       goal: extras.goal?.name ?? '',
-      balance: balanceOf(row),
+      balance: balanceOf(row) ?? null,
     };
   };
   const exportable = (list: readonly ListRow[]) => list.filter((row) => row.kind === 'tx' && !row.deleted).map(exportRow);
@@ -1297,6 +1297,7 @@ export function DesktopCashflow({
                   head.ref.current = node;
                 }}
                 fitWidth={fitWidth}
+                currency={baseCurrency}
                 className={cx(DESK_GRID, 'border-b border-[var(--mk-line)] px-0.5 text-[12.5px] font-semibold text-[var(--mk-ink-2)]', wide.fits && stickyHead(head.stuck))}
               />
               {rows.length === 0 && (
@@ -1531,7 +1532,7 @@ function DeskRow({
   accounts: readonly AccountRow[];
   helpers: DeskRowHelpers;
   /** The Balance column's figure: what the row's money account held right after it. */
-  balance: RowBalance | null;
+  balance: RowBalance | null | undefined;
   /** A click, with the keys held (⌘ adds the row, ⇧ a range); Space opens it alone. */
   onOpen: (keys?: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => void;
   onEdit: () => void;
