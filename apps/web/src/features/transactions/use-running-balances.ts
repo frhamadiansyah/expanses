@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useApp } from '../../app/context';
 import { useBalances } from '../../lib/queries';
-import type { ListRow } from './list-model';
-import { balanceAccountOf, balanceKey, movesOn, runningBalances } from './running-balance';
+import { buildRows, type ListRow } from './list-model';
+import { accountBalancesAfter, balanceAccountOf, balanceKey } from './running-balance';
 
 /** A row's Balance: what its money account held right after it, in that account's currency (undefined while being read). */
 export interface RowBalance {
@@ -18,7 +18,7 @@ const READ_LIMIT = 20_000;
 /**
  * The Balance column's figures (A4): read only while the column is shown, filtered on or exported. Every posted row on
  * the rows' money accounts from the oldest row shown on — owner-wide, as the account page reads them, future-dated rows
- * included since the balance counts them — walked back from today's balance (`runningBalances`). The walk is made once
+ * included since the balance counts them — walked back from today's balance exactly as the account page's Balance column is (`accountBalancesAfter`). The walk is made once
  * per read, not once per row or render.
  */
 export function useRunningBalances(rows: readonly ListRow[], accounts: readonly AccountRow[], enabled: boolean): (row: ListRow) => RowBalance | null | undefined {
@@ -36,8 +36,9 @@ export function useRunningBalances(rows: readonly ListRow[], accounts: readonly 
     queryFn: () => listTransactions(database, ownerScope(ws), { accountIds: ids, from, limit: READ_LIMIT }),
   });
   const after = useMemo(
-    () => (history.data && balances.data ? runningBalances(movesOn(history.data, new Set(idsKey.split(','))), balances.data) : null),
-    [history.data, balances.data, idsKey],
+    // The account page's own reading of the rows (`buildRows`): the same rows, in the same order, as its Balance column.
+    () => (history.data && balances.data ? accountBalancesAfter(buildRows(history.data, [], accounts, []), idsKey.split(','), balances.data) : null),
+    [history.data, balances.data, idsKey, accounts],
   );
   if (!enabled || ids.length === 0) return () => null;
   // Still being read: undefined, so a Balance filter lets every row through rather than hiding them all.
