@@ -1,6 +1,6 @@
 import { categoryPath, formatMinor, matchCategory, matchPayment, parseLooseAmount, type PaymentOption } from '@expanses/core';
 import type { AccountRow, CardRow } from '@expanses/db';
-import { type ReactNode, useState } from 'react';
+import { createContext, type ReactNode, useContext, useState } from 'react';
 import { moneyHolders } from '../../lib/queries';
 import { offeredCategories } from '../categories/offered';
 import { amountInput } from '../../lib/grouped-field';
@@ -9,6 +9,7 @@ import { CategoryIcon } from '../categories/CategoryIcon';
 import { cellCorner, cellLook, cellMarks, type CellPick } from './cell-look';
 import type { CellColumn } from './cell-range';
 import { CellCombo, type ComboAdd, type ComboOption } from './CellCombo';
+import { BASE_COLUMNS, type DeskColumn } from './desk-columns';
 import { foldName, lastFourOf, matchLastFour, matchPasted, pastedPayerOptions, payerOptions, paymentKey, type QuickValues, shownPaymentKey } from './quick-row';
 
 /** Date, description, amount, paid with, category, then whatever the row can do. Shared by the list and the table. */
@@ -16,7 +17,7 @@ export const ROW_GRID = 'grid grid-cols-[5.5rem_minmax(0,1.6fr)_7.5rem_minmax(0,
 
 /**
  * The wide screen's Cashflow table (Mac Cashflow D): a waiting row's circle (option A, 2026-11-21), Date, Note,
- * Category, Paid with, Amount, then what the row can do (what a category counts as is the peek's to say, not a column's). The typing row lays its cells out in this order too, so Tab moves along the columns as they read. The
+ * Category, Payment method, Amount (as the table opens: A4 moves and hides them), then what the row can do (what a category counts as is the peek's to say, not a column's). The typing row lays its cells out in this order too, so Tab moves along the columns as they read. The
  * columns themselves are the table's to say (`--desk-cols`, one of `DESK_COLUMNS`), so every row narrows at once.
  */
 export const DESK_GRID = 'grid grid-cols-[var(--desk-cols)] items-center gap-px';
@@ -43,6 +44,14 @@ const DESK_CELL = 'h-[30px] w-full rounded-[5px] bg-transparent px-2 text-[13px]
 const DESK_TONE: Partial<Record<CellColumn, string>> = { date: 'text-[var(--ph-ink-3)]', paid: 'text-[var(--ph-ink-2)]' };
 
 export type RowOptions = ReturnType<typeof buildRowOptions>;
+
+/**
+ * The columns the wide table shows, in their order (A4, owner 2026-12-02): Cashflow's own layout, moved and hidden as
+ * its titles say. Every desk row draws its cells in this order, so Tab and the blue cells follow what is on screen.
+ * Review and every other table keep the five main columns.
+ */
+export const DeskColumnsContext = createContext<readonly DeskColumn[]>(BASE_COLUMNS);
+export const useDeskColumns = () => useContext(DeskColumnsContext);
 
 /**
  * The choices for the paid-with and category cells. Built once per list, not once per row. Categories are narrowed
@@ -193,6 +202,7 @@ export function QuickRowEditor({
   /** In place of the Category cell's list: a transfer's "to which account" (Review), which has no category. */
   categoryCell?: ReactNode;
 }) {
+  const columns = useDeskColumns();
   const paste = (event: React.ClipboardEvent<HTMLInputElement>) => {
     if (onPaste?.(event.clipboardData.getData('text/plain'), event.clipboardData.getData('text/html'))) event.preventDefault();
   };
@@ -292,24 +302,30 @@ export function QuickRowEditor({
   // A desk row's cells are marked for a range of blue cells, and drawn blue while in one (`cell-look`).
   const cell = (column: CellColumn, node: ReactNode) =>
     layout === 'desk' && cellRow ? (
-      <div key={column} {...cellMarks(column, cellRow, pickedCell)} className={cx('min-w-0 rounded-[5px]', DESK_TONE[column], cellLook(column, pickedCell))}>
+      <div key={column} data-col={column} {...cellMarks(column, cellRow, pickedCell)} className={cx('min-w-0 rounded-[5px]', DESK_TONE[column], cellLook(column, pickedCell))}>
         {node}
         {cellCorner(column, pickedCell)}
       </div>
     ) : (
-      node
+      <div key={column} data-col={column} className="min-w-0">
+        {node}
+      </div>
     );
+  const byColumn: Partial<Record<DeskColumn, ReactNode>> = {
+    date: cell('date', date),
+    description: cell('description', description),
+    category: cell('category', categoryCell ?? category),
+    paid: cell('paid', paid),
+    amount: cell('amount', amount),
+  };
   const cells =
     layout === 'desk'
       ? [
           <div key="lead" className="flex items-center justify-center">
             {lead}
           </div>,
-          cell('date', date),
-          cell('description', description),
-          cell('category', categoryCell ?? category),
-          cell('paid', paid),
-          cell('amount', amount),
+          // A column a row typed in has nothing for (Workspace, Event, Goal, Balance) stands blank.
+          ...columns.map((column) => byColumn[column] ?? <div key={column} data-col={column} aria-hidden className="min-w-0" />),
           ends,
         ]
       : [date, description, amount, paid, category, ends];
@@ -328,10 +344,11 @@ export function QuickRowEditor({
           event.preventDefault();
           onCancel();
         } else if (event.key === 'Tab' && layout === 'desk' && !event.altKey && !event.metaKey && !event.ctrlKey) {
-          // Date › Note › Category › Paid with › Amount is the cells' own order; past either end, the next or last row's.
-          const label = (event.target as HTMLElement).getAttribute('aria-label') ?? '';
-          const out = !event.shiftKey && label.startsWith('Row amount');
-          const back = event.shiftKey && label === 'Row date';
+          // The cells go in the columns' order on screen (Date › Note › Category › Payment method › Amount as the table
+          // opens); past either end, the next or last row's.
+          const fields = [...event.currentTarget.querySelectorAll<HTMLInputElement>('[data-col] input')];
+          const out = !event.shiftKey && event.target === fields[fields.length - 1];
+          const back = event.shiftKey && event.target === fields[0];
           if (!out && !back) return;
           if (out && onTabOut?.()) {
             event.preventDefault();
@@ -357,5 +374,6 @@ export function QuickRowEditor({
 function neighbourCell(row: HTMLElement, step: 1 | -1): HTMLInputElement | null {
   const rows = [...document.querySelectorAll<HTMLElement>('[data-quick-row]')];
   const other = rows[rows.indexOf(row) + step];
-  return other?.querySelector<HTMLInputElement>(step === 1 ? 'input[aria-label="Row date"]' : 'input[aria-label^="Row amount"]') ?? null;
+  const fields = [...(other?.querySelectorAll<HTMLInputElement>('[data-col] input') ?? [])];
+  return (step === 1 ? fields[0] : fields[fields.length - 1]) ?? null;
 }
