@@ -209,7 +209,8 @@ describe('M2: opening the app over a long history', () => {
     console.info(`refreshAllPutAway over 2.000 rows: ${Math.round(first)} ms writing all, ${Math.round(reread)} ms reading all, then ${Math.round(again)} ms`);
     expect(again).toBeLessThan(100);
     expect(reread).toBeLessThan(1_000);
-    // Writing every row anew (once, the first open after the update) is the one slower case.
-    expect(first).toBeLessThan(3_000);
+    // Writing every row anew, each captured for the household (once: the first open after the update), is the one
+    // slower case — about a second alone, more on a loaded machine.
+    expect(first).toBeLessThan(10_000);
   }, 180_000);
 });

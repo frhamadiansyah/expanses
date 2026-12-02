@@ -74,25 +74,93 @@ export async function personalFallbackTx(tx: Db, workspaceId: string): Promise<s
   return shared.length > 0 ? null : row[0];
 }
 
+/** What the put-away of a batch of transactions is read from, each read once for the whole batch. */
+interface Facts {
+  tx: Map<string, { occurredOn: string; status: string; workspaceId: string }>;
+  lines: Map<string, { accountId: string; amountMinor: number; currency: string; baseMinor: number; kind: string; subtype: string; invest: boolean }[]>;
+  trades: Map<string, { kind: string; accountId: string; cashAccountId: string | null; grossMinor: number; feeMinor: number; taxMinor: number; bookId: string | null }[]>;
+  filed: Map<string, string>;
+  sharedFiled: Map<string, string>;
+  placeholders: Set<string>;
+  holdingCurrency: Map<string, string | null>;
+  baseCurrency: Map<string, string>;
+  personal: Map<string, string | null>;
+}
+
+async function factsOfTx(tx: Db, ids: readonly string[]): Promise<Facts> {
+  const facts: Facts = {
+    tx: new Map(),
+    lines: new Map(),
+    trades: new Map(),
+    filed: new Map(),
+    sharedFiled: new Map(),
+    placeholders: new Set(),
+    holdingCurrency: new Map(),
+    baseCurrency: new Map(),
+    personal: new Map(),
+  };
+  const withBook = await putAwayTablesExist(tx);
+  for (let at = 0; at < ids.length; at += 400) {
+    const slice = ids.slice(at, at + 400);
+    for (const [id, occurredOn, status, workspaceId] of await tx.values<[string, string, string, string]>(sql`SELECT id, occurred_on, status, workspace_id FROM transactions WHERE id IN ${slice}`)) {
+      facts.tx.set(id, { occurredOn, status, workspaceId });
+    }
+    for (const [transactionId, accountId, amountMinor, currency, baseMinor, kind, subtype, invest] of await tx.values<[string, string, number, string, number, string, string, number]>(sql`
+      SELECT e.transaction_id, e.account_id, e.amount_minor, e.currency, e.amount_base_minor, a.kind, a.subtype,
+        EXISTS (SELECT 1 FROM asset_profiles p WHERE p.account_id = a.id AND p.plan_group = 'invest')
+      FROM entries e JOIN accounts a ON a.id = e.account_id WHERE e.transaction_id IN ${slice}`)) {
+      const list = facts.lines.get(transactionId) ?? [];
+      list.push({ accountId, amountMinor: Number(amountMinor), currency, baseMinor: Number(baseMinor), kind, subtype, invest: Number(invest) === 1 });
+      facts.lines.set(transactionId, list);
+    }
+    const trades = await tx.values<[string, string, string, string | null, number, number, number, string | null]>(
+      withBook
+        ? sql`SELECT transaction_id, kind, account_id, cash_account_id, gross_minor, fee_minor, tax_minor, book_id FROM investment_trades WHERE transaction_id IN ${slice} AND status = 'active'`
+        : sql`SELECT transaction_id, kind, account_id, cash_account_id, gross_minor, fee_minor, tax_minor, NULL FROM investment_trades WHERE transaction_id IN ${slice} AND status = 'active'`,
+    );
+    for (const [transactionId, kind, accountId, cashAccountId, grossMinor, feeMinor, taxMinor, bookId] of trades) {
+      const list = facts.trades.get(transactionId) ?? [];
+      list.push({ kind, accountId, cashAccountId, grossMinor: Number(grossMinor), feeMinor: Number(feeMinor), taxMinor: Number(taxMinor), bookId });
+      facts.trades.set(transactionId, list);
+      facts.holdingCurrency.set(accountId, null);
+    }
+    for (const [id, bookId] of await tx.values<[string, string]>(sql`SELECT transaction_id, book_id FROM book_transactions WHERE transaction_id IN ${slice}`).catch(() => [] as [string, string][])) facts.filed.set(id, bookId);
+    for (const [id, bookId] of await tx
+      .values<[string, string]>(sql`SELECT transaction_id, book_id FROM shared_transfers WHERE transaction_id IN ${slice} AND void = 0 ORDER BY book_id DESC`)
+      .catch(() => [] as [string, string][])) {
+      facts.sharedFiled.set(id, bookId);
+    }
+  }
+  const holdings = [...facts.holdingCurrency.keys()];
+  for (let at = 0; at < holdings.length; at += 400) {
+    for (const [id, currency] of await tx.values<[string, string | null]>(sql`SELECT id, currency FROM accounts WHERE id IN ${holdings.slice(at, at + 400)}`)) facts.holdingCurrency.set(id, currency);
+  }
+  for (const [id] of await tx.values<[string]>(sql`SELECT account_id FROM book_member_accounts`).catch(() => [] as [string][])) facts.placeholders.add(id);
+  for (const workspaceId of new Set([...facts.tx.values()].map((row) => row.workspaceId))) {
+    const [base] = await tx.values<[string]>(sql`SELECT base_currency FROM workspaces WHERE id = ${workspaceId}`);
+    facts.baseCurrency.set(workspaceId, base?.[0] ?? 'IDR');
+    facts.personal.set(workspaceId, await personalFallbackTx(tx, workspaceId));
+  }
+  return facts;
+}
+
 /**
  * The workspace a posted transaction counts in for put-away: its trade's (a buy or a sale says where it was recorded),
  * else the one it is filed in, else the shared workspace it was recorded in as a redacted transfer, else — filed nowhere —
  * the owner's Personal workspace when it is not shared (`personalFallbackTx`). Null: no workspace of one's own.
  */
+function bookOf(facts: Facts, transactionId: string): string | null {
+  const trade = (facts.trades.get(transactionId) ?? []).find((row) => row.bookId);
+  if (trade) return trade.bookId;
+  const filed = facts.filed.get(transactionId) ?? facts.sharedFiled.get(transactionId);
+  if (filed) return filed;
+  const owner = facts.tx.get(transactionId)?.workspaceId;
+  return owner ? (facts.personal.get(owner) ?? null) : null;
+}
+
+/** `bookOf`, for one transaction. */
 export async function putAwayBookOfTx(tx: Db, transactionId: string): Promise<string | null> {
-  if (await putAwayTablesExist(tx)) {
-    const [trade] = await tx.values<[string | null]>(sql`SELECT book_id FROM investment_trades WHERE transaction_id = ${transactionId} AND status = 'active' AND book_id IS NOT NULL LIMIT 1`);
-    if (trade?.[0]) return trade[0];
-  }
-  const [filed] = await tx.values<[string]>(sql`SELECT book_id FROM book_transactions WHERE transaction_id = ${transactionId}`).catch(() => [] as [string][]);
-  if (filed) return filed[0];
-  const [shared] = await tx
-    .values<[string]>(sql`SELECT book_id FROM shared_transfers WHERE transaction_id = ${transactionId} AND void = 0 ORDER BY book_id LIMIT 1`)
-    .catch(() => [] as [string][]);
-  if (shared) return shared[0];
-  // Filed nowhere: moving the owner's own money, counted in Personal — never in a shared workspace (review I1).
-  const [owner] = await tx.values<[string]>(sql`SELECT workspace_id FROM transactions WHERE id = ${transactionId}`);
-  return owner ? personalFallbackTx(tx, owner[0]) : null;
+  return bookOf(await factsOfTx(tx, [transactionId]), transactionId);
 }
 
 /**
@@ -111,43 +179,38 @@ function itemIdOf(lineageId: string, part: string): Promise<string> {
  * trades on one transaction) stayed invested; a sale whose cash landed in savings stayed put away (neither half counts).
  * A partner's placeholder account is not this phone's, and a savings account planned as an investment is a holding.
  */
-export async function itemsOfTransactionTx(tx: Db, lineageId: string, transactionId: string): Promise<PutAwayItem[]> {
-  const [head] = await tx.values<[string, string]>(sql`SELECT occurred_on, status FROM transactions WHERE id = ${transactionId}`);
-  if (!head || head[1] !== 'posted') return [];
-  const occurredOn = head[0];
-  const lines = await tx.values<[string, number, string, number, string, string, number, number]>(sql`
-    SELECT e.account_id, e.amount_minor, e.currency, e.amount_base_minor, a.kind, a.subtype,
-      EXISTS (SELECT 1 FROM asset_profiles p WHERE p.account_id = a.id AND p.plan_group = 'invest'),
-      EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'book_member_accounts')
-    FROM entries e JOIN accounts a ON a.id = e.account_id WHERE e.transaction_id = ${transactionId}`);
-  const placeholders = lines.some((line) => Number(line[7]) === 1)
-    ? new Set((await tx.values<[string]>(sql`SELECT account_id FROM book_member_accounts`)).map(([id]) => id))
-    : new Set<string>();
-  const savings = (accountId: string, kind: string, subtype: string, invest: number) =>
-    kind === 'asset' && SAVINGS_SUBTYPES.includes(subtype) && Number(invest) === 0 && !placeholders.has(accountId);
-  const savingsIds = new Set(lines.filter(([id, , , , kind, subtype, invest]) => savings(id, kind, subtype, invest)).map(([id]) => id));
-  const trades = await tx.values<[string, string, string | null, number, number, number]>(sql`
-    SELECT kind, account_id, cash_account_id, gross_minor, fee_minor, tax_minor FROM investment_trades WHERE transaction_id = ${transactionId} AND status = 'active'`);
+async function itemsOf(facts: Facts, lineageId: string, transactionId: string): Promise<PutAwayItem[]> {
+  const head = facts.tx.get(transactionId);
+  if (!head || head.status !== 'posted') return [];
+  const occurredOn = head.occurredOn;
+  const lines = facts.lines.get(transactionId) ?? [];
+  const savingsIds = new Set(
+    lines.filter((line) => line.kind === 'asset' && SAVINGS_SUBTYPES.includes(line.subtype) && !line.invest && !facts.placeholders.has(line.accountId)).map((line) => line.accountId),
+  );
+  const trades = facts.trades.get(transactionId) ?? [];
   // A sale whose cash landed in savings: money moving from investments into savings, not new money put away.
-  if (trades.some(([kind, , cash]) => kind === 'sell' && cash !== null && savingsIds.has(cash))) return [];
+  if (trades.some((trade) => trade.kind === 'sell' && trade.cashAccountId !== null && savingsIds.has(trade.cashAccountId))) return [];
   const out: PutAwayItem[] = [];
-  const leftOut = lines.some(([, , , base, kind, subtype]) => kind === 'equity' || (kind === 'liability' && (subtype === 'loan' || subtype === 'payable') && Number(base) < 0));
+  const leftOut = lines.some((line) => line.kind === 'equity' || (line.kind === 'liability' && (line.subtype === 'loan' || line.subtype === 'payable') && line.baseMinor < 0));
   if (!leftOut) {
     const byCurrency = new Map<string, number>();
-    for (const [id, amount, currency] of lines) if (savingsIds.has(id)) byCurrency.set(currency, (byCurrency.get(currency) ?? 0) + Number(amount));
+    for (const line of lines) if (savingsIds.has(line.accountId)) byCurrency.set(line.currency, (byCurrency.get(line.currency) ?? 0) + line.amountMinor);
     for (const [currency, amountMinor] of [...byCurrency].sort(([a], [b]) => a.localeCompare(b))) {
       if (amountMinor !== 0) out.push({ itemId: await itemIdOf(lineageId, `savings:${currency}`), occurredOn, kind: 'savings', amountMinor, currency });
     }
   }
   if (trades.length === 1) {
-    const [kind, holdingId, , gross, fee, tax] = trades[0]!;
-    const [holding] = await tx.values<[string | null]>(sql`SELECT currency FROM accounts WHERE id = ${holdingId}`);
-    const [ws] = await tx.values<[string]>(sql`SELECT w.base_currency FROM workspaces w JOIN transactions t ON t.workspace_id = w.id WHERE t.id = ${transactionId}`);
-    const currency = holding?.[0] ?? ws?.[0] ?? 'IDR';
-    const amountMinor = kind === 'buy' ? Number(gross) + Number(fee) + Number(tax) : kind === 'sell' ? -(Number(gross) - Number(fee) - Number(tax)) : 0;
+    const trade = trades[0]!;
+    const currency = facts.holdingCurrency.get(trade.accountId) ?? facts.baseCurrency.get(head.workspaceId) ?? 'IDR';
+    const amountMinor = trade.kind === 'buy' ? trade.grossMinor + trade.feeMinor + trade.taxMinor : trade.kind === 'sell' ? -(trade.grossMinor - trade.feeMinor - trade.taxMinor) : 0;
     if (amountMinor !== 0) out.push({ itemId: await itemIdOf(lineageId, 'investment'), occurredOn, kind: 'investment', amountMinor, currency });
   }
   return out;
+}
+
+/** `itemsOf`, for one transaction. */
+export async function itemsOfTransactionTx(tx: Db, lineageId: string, transactionId: string): Promise<PutAwayItem[]> {
+  return itemsOf(await factsOfTx(tx, [transactionId]), lineageId, transactionId);
 }
 
 export interface Row {
@@ -258,10 +321,11 @@ export async function refreshPutAwayTx(
     else if (!heads.has(lineageId)) heads.set(lineageId, null);
   }
   const existing = await rowsOfSourcesTx(tx, [...heads.keys()]);
+  const facts = await factsOfTx(tx, [...heads.values()].filter((head): head is string => head !== null));
   for (const [lineageId, head] of heads) {
-    const bookId = head ? await putAwayBookOfTx(tx, head) : null;
+    const bookId = head ? bookOf(facts, head) : null;
     const memberId = bookId ? memberOf.get(bookId) : undefined;
-    const wanted = head && bookId && memberId ? await itemsOfTransactionTx(tx, lineageId, head) : [];
+    const wanted = head && bookId && memberId ? await itemsOf(facts, lineageId, head) : [];
     const had = (existing.get(lineageId) ?? []).filter((row) => members.has(row.recordedBy) && memberOf.get(row.bookId) === row.recordedBy);
     for (const row of had) {
       if (row.void || (row.bookId === bookId && wanted.some((item) => item.itemId === row.itemId))) continue;
