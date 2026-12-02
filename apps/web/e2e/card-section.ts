@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { addForm, choosePayment, fillAmount, openAmount, saveButton } from './add-transaction';
+import { addForm, choosePayment, retypeAmount, saveButton } from './add-transaction';
 
 /**
  * A card on the wallet, by name. The Cards page also lists the points programmes, and a programme's row carries the
@@ -152,9 +152,7 @@ export async function payCard(page: Page, o: { from: string; amount?: string }):
   await chooseCardPayFrom(form, o.from);
   if (o.amount) {
     // The amount opens filled with the bill: cleared first, so what is typed is the whole figure.
-    await form.getByRole('button', { name: 'Clear amount' }).click();
-    await openAmount(form);
-    await fillAmount(page, form, o.amount);
+    await retypeAmount(page, form, o.amount);
   }
   await saveButton(form).click();
   await expect(form).toHaveCount(0);

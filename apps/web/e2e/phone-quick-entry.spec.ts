@@ -17,7 +17,7 @@ test('an expense saved with its category left for later waits under Uncategorise
   await openAmount(form);
   const keypad = page.getByTestId('keypad');
   for (const key of '25000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: /^Payment method/ }).click();
   await choosePayment(page, 'BCA Tahapan');
   // No category chosen: the row reads its empty Category, and the ✓ saves anyway.
@@ -71,7 +71,7 @@ test('a refund typed with a minus nets the category it went back under: the car 
   await openAmount(form);
   const keypad = page.getByTestId('keypad');
   for (const key of ['−', ...'500000', '+', ...'50000']) await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(form.getByRole('button', { name: 'Amount', exact: true })).toHaveText('−450.000');
   await expect(form.getByRole('button', { name: 'Amount', exact: true })).toHaveCSS('color', 'rgb(52, 199, 89)');
   // Money back goes into the card it was paid with.
@@ -114,7 +114,7 @@ test('typing a note fills an empty category with the one that note had last time
   await openAmount(form);
   const keypad = page.getByTestId('keypad');
   for (const key of '32000') await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await form.getByRole('button', { name: /^Payment method/ }).click();
   await choosePayment(page, 'BCA Tahapan');
   const category = form.getByRole('button', { name: /^Category/ });

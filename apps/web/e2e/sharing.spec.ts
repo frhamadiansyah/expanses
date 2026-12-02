@@ -121,7 +121,7 @@ async function correct(page: Page, phone: boolean, description: string, amount: 
     const keypad = page.getByTestId('keypad');
     await keypad.getByRole('button', { name: 'C', exact: true }).click();
     for (const digit of amount) await keypad.getByRole('button', { name: digit, exact: true }).click();
-    await keypad.getByRole('button', { name: 'DONE' }).click();
+    await keypad.getByRole('button', { name: '=', exact: true }).click();
     await saveButton(form).click();
     await expect(form).toHaveCount(0);
   } else {
@@ -481,7 +481,7 @@ test('a purchase in a shared workspace can be typed in another currency, and rea
     await page.getByRole('button', { name: 'Charged in IDR' }).click();
     const keypad = page.getByTestId('keypad');
     for (const key of '1600000') await keypad.getByRole('button', { name: key, exact: true }).click();
-    await keypad.getByRole('button', { name: 'DONE' }).click();
+    await keypad.getByRole('button', { name: '=', exact: true }).click();
   } else await form.getByLabel('Charged in IDR').fill('1600000');
   await form.getByRole('button', { name: /^Category/ }).click();
   await page.getByRole('dialog', { name: 'Select category' }).getByRole('button', { name: 'Restaurants', exact: true }).click();

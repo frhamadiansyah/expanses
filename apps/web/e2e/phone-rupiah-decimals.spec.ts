@@ -16,11 +16,11 @@ test.beforeEach(({ page }) => {
 
 const row = (page: Page, what: string) => page.getByTestId('transaction-row').filter({ hasText: what });
 
-/** Types a figure on the open dock, key by key, and presses DONE. */
+/** Types a figure on the open dock, key by key, and presses =. */
 async function typeOnDock(page: Page, figure: string) {
   const keypad = page.getByTestId('keypad');
   for (const key of figure) await keypad.getByRole('button', { name: key, exact: true }).click();
-  await keypad.getByRole('button', { name: 'DONE' }).click();
+  await keypad.getByRole('button', { name: '=', exact: true }).click();
   await expect(keypad).toBeHidden();
 }
 
@@ -57,9 +57,9 @@ test('a purchase typed with cents posts rounded up, reopens whole, and an edit o
   const form = addForm(page);
   const amount = form.getByRole('button', { name: 'Amount', exact: true });
   await amount.click();
-  // The single amount of an expense takes cents, so the dock trades its 00 for a comma.
+  // The single amount of an expense takes cents, so the dock's comma is live; bottom left is the expense's +/−.
   const keypad = page.getByTestId('keypad');
-  await expect(keypad.getByRole('button', { name: ',', exact: true })).toBeVisible();
+  await expect(keypad.getByRole('button', { name: ',', exact: true })).toBeEnabled();
   await expect(keypad.getByRole('button', { name: '00', exact: true })).toHaveCount(0);
   await typeOnDock(page, '12500,30');
   // The cents stay on screen while the form is open.

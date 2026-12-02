@@ -21,7 +21,7 @@ async function retypeAmount(page: Page, form: Locator, amount: string) {
   if (await keypad.isVisible()) {
     await keypad.getByRole('button', { name: 'C', exact: true }).click();
     for (const digit of amount) await keypad.getByRole('button', { name: digit, exact: true }).click();
-    await keypad.getByRole('button', { name: 'DONE' }).click();
+    await keypad.getByRole('button', { name: '=', exact: true }).click();
     return;
   }
   const input = form.getByLabel('Amount', { exact: true });

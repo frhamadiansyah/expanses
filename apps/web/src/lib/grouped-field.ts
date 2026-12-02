@@ -35,8 +35,8 @@ export function amountFace(value: string, currency: string, places?: number): st
   return plainFace(value);
 }
 
-/** A sum still being typed: an operator anywhere after a leading minus. */
-const isSum = (text: string) => /[+\-−*/×÷xX]/.test(text.trim().replace(/^[-−]/, ''));
+/** A sum still being typed: an operator anywhere after a leading minus, or a percentage (`10%`, worked out on =). */
+const isSum = (text: string) => /[+\-−*/×÷xX%]/.test(text.trim().replace(/^[-−]/, ''));
 
 type AmountOptions = { negative?: boolean; expressions?: boolean; places?: number };
 
@@ -53,11 +53,11 @@ export function typedAmount(typed: string, face: string, currency: string, optio
   return minus + plainFigure(groupTypedAmount(body, currency, face.replace(/^-/, ''), options.places, pasted));
 }
 
-/** A sum the field holds plain ("1234.5+2"), as it shows it: each figure grouped in the field's marks ("1.234,5+2"). */
+/** A sum the field holds plain ("1234.5+2", "200000-10%"), as it shows it: each figure grouped in the field's marks ("1.234,5+2", "200.000-10%"). */
 const sumFace = (plain: string): string =>
   plain
     .split(/([+\-−*/×÷xX])/)
-    .map((part, i) => (i % 2 === 1 ? part : plainFace(part)))
+    .map((part, i) => (i % 2 === 1 ? part : part.endsWith('%') ? `${plainFace(part.slice(0, -1))}%` : plainFace(part)))
     .join('');
 
 /** What typing into a count of points that shows `face` leaves in its plain figure: whole, digits only. */

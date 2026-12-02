@@ -24,11 +24,13 @@ import {
   estimatedCharge,
   type FormDraft,
   isRefund,
+  keypadBottom,
   type MoneyFieldSpec,
   prefilledCharge,
   refundAllowed,
   suggestedRate,
   typedCurrency,
+  withoutRefundMinusFrom,
 } from './tx-form';
 
 /** What the day's rate says, and what it could not say — the rate row's only producer of `missingRate`. */
@@ -76,7 +78,7 @@ export function useSuggestedRate(from: string, to: string, onDate: string): Sugg
  *
  * On a phone it is a button that opens the keypad, because the keypad is the only way to type money on a touch
  * screen — including the "Charged in …" row, which is the figure that actually posts. On a desktop it is a real
- * text input whose blur and Enter run the same evaluator the keypad's DONE runs, so `272400+5000` works in
+ * text input whose blur and Enter run the same evaluator the keypad's = runs, so `272400+5000` works in
  * either field at either width. A field with no evaluator is a second, weaker way to enter money.
  *
  * The label, the text and the currency arrive together as one `MoneyFieldSpec` from `amountFields`, so this
@@ -183,7 +185,7 @@ function MoneyField({
  * On a phone both figures open the keypad, which is the only way in on a touch screen and carries the
  * arithmetic with it. **On a desktop they are real text inputs and the keyboard does what the keypad
  * does**: the same evaluator runs when a field is left and when Enter is pressed, so `85000+15000` works where
- * there is no keypad to press DONE on. A desktop is not a phone with the keypad taken away.
+ * there is no keypad to press = on. A desktop is not a phone with the keypad taken away.
  *
  * When the currency on the flag is not the paying account's, the "Charged in …" row appears underneath: that
  * figure is what posts, and the typed one is recorded as what the merchant charged. It opens pre-filled at the
@@ -269,6 +271,8 @@ export function AmountRow({
    * for ¥1. `touched` is set by the two writers that are the user (the field itself, and the dock while it is
    * typing into this field) and by nothing else.
    */
+  // The amount's new text; a minus taken off it (+/− toggled off) goes off the charged figure too, or it would stay as a lone refund.
+  const setAmount = (amount: string) => set({ amount, chargedAmount: withoutRefundMinusFrom(draft.amount, amount, draft.chargedAmount) });
   const touched = useRef(draft.chargedAmount.trim() !== '');
   const setCharged = (chargedAmount: string) => {
     touched.current = true;
@@ -310,6 +314,8 @@ export function AmountRow({
     (fields.charged ? { field: fields.charged, code: guessed ? `≈ ${fields.charged.currency}` : fields.charged.currency, placeholder: 'Amount', onChange: setCharged } : null);
   /** The field the dock is typing into, or null when it is shut. */
   const open = keypad === null ? null : keypad === 'amount' ? fields.amount : (other?.field ?? null);
+  /** Whether a minus first may make the open field's figure money back: the amount's own rule, or the charged figure of a refund. */
+  const fieldRefund = open?.which === 'amount' ? refundable : !second && refund;
 
   /*
    * Option B's amount row (§3.3, C1-C3), with both figures on it: it reads like any other row — a round flag for
@@ -364,7 +370,7 @@ export function AmountRow({
               field={fields.amount}
               // The parts' total is a button on a desktop too: it opens the split, as a tap does on a phone.
               phone={phone || !!partsTotal}
-              onChange={(amount) => set({ amount })}
+              onChange={setAmount}
               onKeypad={partsTotal ? () => { setKeypad(null); partsTotal.open(); } : () => toggle('amount')}
               typing={keypad === 'amount'}
               className={cx(fieldBase, refund && 'text-[var(--ph-up-tone)]')}
@@ -398,7 +404,8 @@ export function AmountRow({
               </span>
             </>
           )}
-          {draft.amount !== '' && !locked && !fixed && (
+          {/* The desktop field's clear. A phone has none (owner, 2 Dec 2026, K5b): C on the keypad clears the figure. */}
+          {!phone && draft.amount !== '' && !locked && !fixed && (
             <button
               type="button"
               aria-label="Clear amount"
@@ -449,11 +456,12 @@ export function AmountRow({
           value={open.value}
           currency={open.currency}
           fractional={open.fractional}
-          label={other ? (open.which === 'amount' ? `Amount in ${open.currency}` : open.label) : undefined}
           replaceFirst={replace === open.which}
           onFirstKey={() => setReplace(null)}
-          onChange={(text) => (open.which === 'amount' ? set({ amount: text }) : other?.onChange(text))}
-          refund={open.which === 'amount' ? refundable : !second && refund}
+          onChange={(text) => (open.which === 'amount' ? setAmount(text) : other?.onChange(text))}
+          refund={fieldRefund}
+          // +/− on an expense, live only where a minus first may make this figure money back; 000 / 00 elsewhere.
+          bottom={keypadBottom(draft.mode, fieldRefund)}
           onClose={() => setKeypad(null)}
         />
       )}
@@ -520,7 +528,8 @@ export function FeeRow({
         </span>
       </div>
       {keypad && (
-        <Keypad value={field.value} currency={field.currency} label={field.label} onChange={onChange} onClose={() => setKeypad(false)} />
+        // A transfer's fee has no refund: 000 or 00 bottom left, by its currency.
+        <Keypad value={field.value} currency={field.currency} bottom="zeros" onChange={onChange} onClose={() => setKeypad(false)} />
       )}
     </>
   );
@@ -528,8 +537,8 @@ export function FeeRow({
 
 /**
  * One money figure on a row of its own, drawn exactly as Expense's amount row draws its single figure: the currency's
- * flag in the lead, the code before the figure ("IDR 3.980.000"), the clear ✕ once there is something to clear, and
- * on a phone the dock to type it on. The trade forms use it (owner, 13 Nov 2026), where the figure is not
+ * flag in the lead, the code before the figure ("IDR 3.980.000"), on a desktop the clear ✕ once there is something to
+ * clear, and on a phone the dock to type it on (whose C clears). The trade forms use it (owner, 13 Nov 2026), where the figure is not
  * `draft.amount`: it is handed in and handed back as text, which each form reads exactly as it always has.
  *
  * The flag is only drawn: a trade's money is in its holding's currency, or its account's, never one chosen here.
@@ -600,7 +609,8 @@ export function FigureRow({
               {pill.label}
             </button>
           )}
-          {field.value !== '' && (
+          {/* The desktop field's clear; on a phone C on the keypad clears, as on Expense's amount row (K5b). */}
+          {!phone && field.value !== '' && (
             <button
               type="button"
               aria-label={clearLabel}
@@ -613,7 +623,8 @@ export function FigureRow({
           )}
         </span>
       </div>
-      {keypad && <Keypad value={field.value} currency={field.currency} onChange={onChange} onClose={() => setKeypad(false)} />}
+      {/* A trade's figure has no refund: 000 or 00 bottom left, by its currency. */}
+      {keypad && <Keypad value={field.value} currency={field.currency} bottom="zeros" onChange={onChange} onClose={() => setKeypad(false)} />}
     </>
   );
 }

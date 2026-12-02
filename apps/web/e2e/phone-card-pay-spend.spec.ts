@@ -97,8 +97,9 @@ test('Pay opens “Pay credit card”: From to choose, To fixed on the card, the
   await expect(edit.getByRole('region', { name: 'More details' }).getByText('Exclude from report')).toHaveCount(0);
   // A smaller payment, and a note of its own.
   await edit.getByLabel('Remarks').fill('Visa bill paid');
-  await edit.getByRole('button', { name: 'Clear amount' }).click();
+  // The phone's Amount row has no ✕ (K5b): the keypad's C clears the figure.
   await openAmount(edit);
+  await page.getByTestId('keypad').getByRole('button', { name: 'C', exact: true }).click();
   await fillAmount(page, edit, '2000000');
   await saveButton(edit).click();
   await expect(page.getByRole('heading', { name: 'Edit payment', exact: true })).toHaveCount(0);

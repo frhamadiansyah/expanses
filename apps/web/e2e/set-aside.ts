@@ -58,7 +58,7 @@ export async function typeAmount(page: Page, form: Locator, amount: string) {
   const keypad = page.getByTestId('keypad');
   if (await keypad.isVisible()) {
     for (const digit of amount) await keypad.getByRole('button', { name: digit, exact: true }).click();
-    await keypad.getByRole('button', { name: 'DONE' }).click();
+    await keypad.getByRole('button', { name: '=', exact: true }).click();
     return;
   }
   const input = form.getByLabel('Amount', { exact: true });
@@ -77,7 +77,7 @@ export async function typeSecondFigure(page: Page, form: Locator, label: RegExp,
     await field.click();
     const keypad = page.getByTestId('keypad');
     for (const key of amount.replace('.', ',')) await keypad.getByRole('button', { name: key, exact: true }).click();
-    await keypad.getByRole('button', { name: 'DONE' }).click();
+    await keypad.getByRole('button', { name: '=', exact: true }).click();
     return;
   }
   await field.pressSequentially(amount);

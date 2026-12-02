@@ -152,11 +152,17 @@ export function groupTypedSum(raw: string, currency: string, previous?: string, 
   const text = previous === undefined ? raw : sumMarks(raw, previous, own > 0);
   return text
     .split(SUM_OPERATOR)
-    .map((part, i) => (i % 2 === 1 || part === '' ? part : typedFace(part, exponent === 0 ? 2 : exponent)))
+    .map((part, i) => (i % 2 === 1 || part === '' ? part : percentFace(part, exponent === 0 ? 2 : exponent)))
     .join('');
 }
 
-/** A sum in the field's marks as the plain expression the evaluator reads: "1.234,5+2,25" is "1234.5+2.25". */
+/**
+ * One figure of a sum in the field's marks, a percentage's sign kept at its end ("10%", the keypad's and the
+ * evaluator's percentage): a % anywhere else in the figure is dropped, as any other stray key is.
+ */
+const percentFace = (part: string, places: number): string => (part.endsWith('%') ? `${typedFace(part.replace(/%/g, ''), places)}%` : typedFace(part, places));
+
+/** A sum in the field's marks as the plain expression the evaluator reads: "1.234,5+2,25" is "1234.5+2.25", "200.000−10%" is "200000−10%". */
 export const plainSum = (face: string): string => face.replace(/\./g, '').replace(/,/g, '.');
 
 /** `typedMarks` for a sum: one decimal mark to each figure, so the figure the change falls in decides. */

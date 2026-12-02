@@ -79,9 +79,10 @@ test('a wallet list travels from screenshots to recorded rows, and a second run 
   await expect(form.getByText('Fee', { exact: true })).toHaveCount(0);
   await form.getByRole('tab', { name: 'Expense' }).or(form.getByRole('radio', { name: 'Expense' })).click();
   // A form the row cannot take says why under it, rather than only greying the check mark.
-  await form.getByRole('button', { name: 'Clear amount' }).click();
-  await expect(page.getByTestId('finish-refusal')).toHaveText('Amount must be greater than zero');
+  // The phone's Amount row has no ✕ (K5b): the keypad's C clears the figure.
   await form.getByRole('button', { name: 'Amount', exact: true }).click();
+  await page.getByTestId('keypad').getByRole('button', { name: 'C', exact: true }).click();
+  await expect(page.getByTestId('finish-refusal')).toHaveText('Amount must be greater than zero');
   await fillAmount(page, form, '10500');
   await expect(page.getByTestId('finish-refusal')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/list-sheet.png' });
