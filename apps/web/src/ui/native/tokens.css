@@ -59,6 +59,16 @@
    */
   --ph-corner: #ffffff;
   --ph-chevron: #c6c6c8;
+  /*
+   * The amount keypad's keys, coloured as the iPhone calculator's (owner, 2 Dec 2026, K5b), on the page's own ground:
+   * digits, the comma and the bottom-left key lit white; ⌫ C % a light grey; ÷ × − + = orange with a white sign.
+   */
+  --ph-key: #ffffff;
+  --ph-key-ink: #1c1c1e;
+  --ph-key-fn: #d1d1d6;
+  --ph-key-fn-ink: #1c1c1e;
+  --ph-key-op: #ff9500;
+  --ph-key-op-ink: #ffffff;
 
   /*
    * The switch's knob: white on the green track and white on the grey one, the way iOS keeps it — so it is not
@@ -289,6 +299,13 @@
     /* A lit surface on a black ground: the same fill a grey button already used, and no shadow either. */
     --ph-corner: #2c2c2e;
     --ph-chevron: #5a5a5e;
+    /* The calculator's night keys: dark grey digits, a light grey ⌫ C % with black signs, the brighter orange. */
+    --ph-key: #333336;
+    --ph-key-ink: #ffffff;
+    --ph-key-fn: #a5a5a5;
+    --ph-key-fn-ink: #000000;
+    --ph-key-op: #ff9f0a;
+    --ph-key-op-ink: #ffffff;
 
     /* A tinted panel is lifted rather than inverted: a dark amber ground with a bright amber figure on it. */
     --ph-info-panel: #102c40;

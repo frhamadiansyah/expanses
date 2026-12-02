@@ -33,10 +33,11 @@ import {
   formToPost,
   initialCategorySource,
   isRefund,
-  KEYPAD_KEYS,
+  KEYPAD_LAYOUT,
   NOT_COUNTED,
   NOT_COUNTED_ALONE,
   keypadAction,
+  keypadBottom,
   keypadKeys,
   keypadPress,
   postingCurrency,
@@ -884,27 +885,62 @@ describe("the amount row's face on a phone", () => {
     expect(amountFace('120', 'JPY')).toBe('120');
   });
 
-  it('shows an expression, an unreadable text and an empty row exactly as they stand', () => {
-    expect(amountFace('120000+35000', 'IDR')).toBe('120000+35000');
+  it('shows an unreadable text and an empty row exactly as they stand', () => {
     expect(amountFace('12a', 'IDR')).toBe('12a');
     expect(amountFace('', 'IDR')).toBe('');
-    // "120" in USD is not yet what DONE would write ("120.00"), so it is shown as typed rather than re-scaled.
+    // "120" in USD is not yet what = would write ("120.00"), so it is shown as typed rather than re-scaled.
     expect(amountFace('120', 'USD')).toBe('120');
+  });
+
+  it('draws a sum as typed, never worked out: each figure grouped, the operators spaced (K5b)', () => {
+    expect(amountFace('120000+35000', 'IDR')).toBe('120.000 + 35.000');
+    expect(amountFace('200000−10%', 'IDR')).toBe('200.000 − 10%');
+    expect(amountFace('85000+', 'IDR')).toBe('85.000 +');
+    expect(amountFace('1234,5×3', 'USD')).toBe('1.234,5 × 3');
+    // A figure = wrote back with a dot, then carried on from.
+    expect(amountFace('12.50+2,5%', 'USD')).toBe('12,50 + 2,5%');
+    // A refund's minus stays against its figure.
+    expect(amountFace('−500000+50000', 'IDR', true)).toBe('−500.000 + 50.000');
   });
 });
 
 describe('the keypad', () => {
-  it('lays its keys out as the dock draws them, digits in the iPhone order, with no Save', () => {
-    expect(KEYPAD_KEYS).toEqual(['C', '÷', '×', '⌫', '1', '2', '3', '−', '4', '5', '6', '+', '7', '8', '9', 'DONE', '0', '000', '00']);
-    expect(KEYPAD_KEYS).not.toContain('Save');
+  const keys = (currency: string, bottom: Parameters<typeof keypadKeys>[1], fractional?: 'up' | 'down') => keypadKeys(currency, bottom, fractional);
+  const labels = (currency: string, bottom: Parameters<typeof keypadKeys>[1], fractional?: 'up' | 'down') => keys(currency, bottom, fractional).map((k) => k.label);
+  const off = (currency: string, bottom: Parameters<typeof keypadKeys>[1], fractional?: 'up' | 'down') =>
+    keys(currency, bottom, fractional)
+      .filter((k) => k.off)
+      .map((k) => k.label);
+
+  it('lays its keys out in the iPhone calculator order, 7 8 9 on top, with no Save (owner, 2 Dec 2026)', () => {
+    expect(KEYPAD_LAYOUT).toEqual(['⌫', 'C', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', 'bottom', '0', ',', '=']);
+    expect(labels('IDR', 'sign')).toEqual(['⌫', 'C', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '+/−', '0', ',', '=']);
+    expect(labels('IDR', 'sign')).not.toContain('Save');
+    expect(keys('USD', 'zeros')).toHaveLength(20);
   });
 
-  it('gives a currency with cents a decimal comma in place of 00, and keeps 00 for the rupiah', () => {
-    expect(keypadKeys('IDR')).toContain('00');
-    expect(keypadKeys('IDR')).not.toContain(',');
-    expect(keypadKeys('USD')).toContain(',');
-    expect(keypadKeys('USD')).not.toContain('00');
-    expect(keypadKeys('USD')).toHaveLength(KEYPAD_KEYS.length);
+  it('puts +/− bottom left on an expense, disabled where no refund may be typed, and 000 or 00 by currency elsewhere', () => {
+    expect(keypadBottom('expense', true)).toBe('sign');
+    expect(keypadBottom('expense', false)).toBe('sign-off');
+    expect(keypadBottom('income', true)).toBe('zeros');
+    expect(keypadBottom('transfer', false)).toBe('zeros');
+    expect(keypadBottom('trade', false)).toBe('zeros');
+    expect(keys('IDR', 'sign')[16]).toEqual({ key: '±', label: '+/−', off: false });
+    expect(keys('IDR', 'sign-off')[16]).toEqual({ key: '±', label: '+/−', off: true });
+    // A currency with no minor unit types its thousands in one key; one with cents types 00.
+    for (const currency of ['IDR', 'JPY', 'KRW', 'VND']) expect(keys(currency, 'zeros')[16]).toEqual({ key: '000', label: '000', off: false });
+    for (const currency of ['USD', 'SGD', 'EUR', 'MYR']) expect(keys(currency, 'zeros')[16]).toEqual({ key: '00', label: '00', off: false });
+  });
+
+  it('keeps the comma in its slot, disabled where the figure takes no cents', () => {
+    expect(off('IDR', 'zeros')).toEqual([',']);
+    expect(off('USD', 'zeros')).toEqual([]);
+    expect(off('IDR', 'sign', 'up')).toEqual([]);
+    expect(off('IDR', 'sign-off')).toEqual(['+/−', ',']);
+    expect(keys('IDR', 'zeros')[18]).toEqual({ key: ',', label: ',', off: true });
+    // The disabled comma does nothing, whoever presses it.
+    expect(keypadAction('12', 'IDR', ',')).toEqual({ text: '12', close: false });
+    expect(keypadAction('12', 'IDR', ',', false, 'up')).toEqual({ text: '12,', close: false });
   });
 
   it('types one comma per figure, and a leading one as 0,', () => {
@@ -918,12 +954,14 @@ describe('the keypad', () => {
   it('reads dollars and cents typed on the dock as dollars and cents', () => {
     let text = '';
     for (const key of ['1', '2', ',', '5', '0'] as const) text = keypadAction(text, 'USD', key).text;
-    const done = keypadAction(text, 'USD', 'DONE');
+    const done = keypadAction(text, 'USD', '=');
     expect(done.close).toBe(true);
-    expect(parseMajor(done.text, 'USD')).toBe(1250);  });
+    expect(parseMajor(done.text, 'USD')).toBe(1250);
+  });
 
   it('appends, clears and backspaces what was typed', () => {
     expect(keypadPress('85', '000')).toBe('85000');
+    expect(keypadPress('1', '00')).toBe('100');
     expect(keypadPress('85000', '+')).toBe('85000+');
     expect(keypadPress('85000', '⌫')).toBe('8500');
     expect(keypadPress('85000', 'C')).toBe('');
@@ -931,7 +969,43 @@ describe('the keypad', () => {
     expect(keypadPress('', '⌫')).toBe('');
   });
 
-  it('DONE writes the figure the rest of the app would read, in the currency it was typed in', () => {
+  it('types % only after a digit, once, and closes the figure it ends', () => {
+    expect(keypadPress('200000−10', '%')).toBe('200000−10%');
+    expect(keypadPress('200000−10%', '%')).toBe('200000−10%');
+    expect(keypadPress('200000−', '%')).toBe('200000−');
+    expect(keypadPress('', '%')).toBe('');
+    // Nothing more goes into a percentage; an operator starts the next figure, and ⌫ takes the % off.
+    expect(keypadPress('200000−10%', '5')).toBe('200000−10%');
+    expect(keypadPress('200000−10%', ',')).toBe('200000−10%');
+    expect(keypadPress('200000−10%', '000')).toBe('200000−10%');
+    expect(keypadPress('200000−10%', '+')).toBe('200000−10%+');
+    expect(keypadPress('200000−10%', '⌫')).toBe('200000−10');
+  });
+
+  it('+/− puts the refund minus in front of the figure and takes it off again, only where a refund may be typed', () => {
+    expect(keypadAction('450000', 'IDR', '±', true)).toEqual({ text: '−450000', close: false });
+    expect(keypadAction('−450000', 'IDR', '±', true)).toEqual({ text: '450000', close: false });
+    // A figure = wrote back as a refund carries an ASCII minus: the key takes that off too.
+    expect(keypadAction('-450000', 'IDR', '±', true)).toEqual({ text: '450000', close: false });
+    expect(keypadAction('', 'IDR', '±', true)).toEqual({ text: '−', close: false });
+    // Where no refund may be typed — a split, a bill shared with people, a capture under review — it does nothing.
+    expect(keypadAction('450000', 'IDR', '±', false)).toEqual({ text: '450000', close: false });
+    // And = reads the toggled figure as money back.
+    expect(keypadAction('−450000', 'IDR', '=', true)).toEqual({ text: '-450000', close: true });
+  });
+
+  it('= works a percentage out the iPhone calculator way, in the currency typed in', () => {
+    expect(keypadAction('200000−10%', 'IDR', '=')).toEqual({ text: '180000', close: true });
+    expect(keypadAction('100000+10%', 'IDR', '=')).toEqual({ text: '110000', close: true });
+    expect(keypadAction('200000×10%', 'IDR', '=')).toEqual({ text: '20000', close: true });
+    expect(keypadAction('19,99+15%', 'USD', '=')).toEqual({ text: '22.99', close: true });
+    // A share that leaves a fraction is rounded once to the rupiah: 12.345 − 10% = 11.110,5, so 11.111.
+    expect(keypadAction('12345−10%', 'IDR', '=')).toEqual({ text: '11111', close: true });
+    // On the field that takes cents, typed cents keep the exact figure for the save to round: 12.500,30 + 10%.
+    expect(keypadAction('12500,30+10%', 'IDR', '=', false, 'up')).toEqual({ text: '13750.33', close: true });
+  });
+
+  it('= writes the figure the rest of the app would read, in the currency it was typed in', () => {
     // The only phone path for money. When DONE re-implemented this instead of calling it, `minor * 100` and
     // `minorToMajorString(minor, 'IDR')` both survived the whole suite.
     expect(amountAfterDone('85000+15000', 'IDR')).toEqual({ text: '100000', close: true });
@@ -943,22 +1017,23 @@ describe('the keypad', () => {
   });
 
   it('closes on a figure already in its final form, and stays open on one it cannot read', () => {
-    // `close` is not `amountAfterEnter`'s `submit`: '100000' has nothing left to work out, and DONE must still
+    // `close` is not `amountAfterEnter`'s `submit`: '100000' has nothing left to work out, and = must still
     // put the keypad away rather than sit there doing nothing.
     expect(amountAfterDone('100000', 'IDR')).toEqual({ text: '100000', close: true });
     expect(amountAfterDone('85000+', 'IDR')).toEqual({ text: '85000+', close: false });
     expect(amountAfterDone('', 'IDR')).toEqual({ text: '', close: false });
   });
 
-  it('routes every key, DONE included, through one decision the dock only has to obey', () => {
+  it('routes every key, = included, through one decision the dock only has to obey', () => {
     // `Keypad.tsx` holds no arithmetic: it calls this. A key that decided anything for itself would be a
     // second money path, and the second money path is the one no test walks.
     expect(keypadAction('85', 'IDR', '000')).toEqual({ text: '85000', close: false });
     expect(keypadAction('85000', 'IDR', '−')).toEqual({ text: '85000−', close: false });
     expect(keypadAction('85000', 'IDR', 'C')).toEqual({ text: '', close: false });
-    expect(keypadAction('85000+15000', 'IDR', 'DONE')).toEqual({ text: '100000', close: true });
-    expect(keypadAction('10.50×3', 'USD', 'DONE')).toEqual({ text: '31.50', close: true });
-    expect(keypadAction('85000+', 'IDR', 'DONE')).toEqual({ text: '85000+', close: false });
+    expect(keypadAction('85000', 'IDR', '%')).toEqual({ text: '85000%', close: false });
+    expect(keypadAction('85000+15000', 'IDR', '=')).toEqual({ text: '100000', close: true });
+    expect(keypadAction('10.50×3', 'USD', '=')).toEqual({ text: '31.50', close: true });
+    expect(keypadAction('85000+', 'IDR', '=')).toEqual({ text: '85000+', close: false });
   });
 });
 
@@ -1629,9 +1704,9 @@ describe('a refund typed with a minus', () => {
   });
 
   it('works out an expression after the minus, on the keypad and on Save', () => {
-    expect(keypadAction('−500000+50000', 'IDR', 'DONE', true)).toEqual({ text: '-450000', close: true });
-    // Without a refund allowed — income, transfer, a split line — DONE leaves it as typed, as before.
-    expect(keypadAction('−500000+50000', 'IDR', 'DONE')).toEqual({ text: '−500000+50000', close: false });
+    expect(keypadAction('−500000+50000', 'IDR', '=', true)).toEqual({ text: '-450000', close: true });
+    // Without a refund allowed — income, transfer, a split line — = leaves it as typed, as before.
+    expect(keypadAction('−500000+50000', 'IDR', '=')).toEqual({ text: '−500000+50000', close: false });
     const post = formToPost({ ...refund, amount: '−500000+50000' }, accounts);
     expect(post.kind === 'post' && post.input.lines[0]).toEqual({ accountId: 'acct-card', amountMinor: 450_000, currency: 'IDR' });
     expect(amountFace('-450000', 'IDR', true)).toBe('−450.000');
@@ -1972,22 +2047,22 @@ describe('cents typed on a whole-unit currency', () => {
   });
 
   describe('typing cents', () => {
-    it('gives the dock a comma in place of 00 only where the field takes cents', () => {
-      expect(keypadKeys('IDR', 'up')).toContain(',');
-      expect(keypadKeys('IDR', 'up')).not.toContain('00');
-      expect(keypadKeys('IDR', 'down')).toHaveLength(KEYPAD_KEYS.length);
-      expect(keypadKeys('IDR')).toEqual(KEYPAD_KEYS);
-      expect(keypadKeys('USD', 'up')).toEqual(keypadKeys('USD'));
+    it('makes the dock’s comma live only where the field takes cents', () => {
+      const comma = (currency: string, fractional?: 'up' | 'down') => keypadKeys(currency, 'zeros', fractional).find((k) => k.key === ',')!.off;
+      expect(comma('IDR', 'up')).toBe(false);
+      expect(comma('IDR', 'down')).toBe(false);
+      expect(comma('IDR')).toBe(true);
+      expect(keypadKeys('USD', 'zeros', 'up')).toEqual(keypadKeys('USD', 'zeros'));
     });
 
-    it('keeps the cents through DONE and shows them while the form is open', () => {
+    it('keeps the cents through = and shows them while the form is open', () => {
       let text = '';
       for (const key of ['1', '2', '5', '0', '0', ',', '3', '0'] as const) text = keypadAction(text, 'IDR', key, false, 'up').text;
       expect(text).toBe('12500,30');
-      const done = keypadAction(text, 'IDR', 'DONE', false, 'up');
+      const done = keypadAction(text, 'IDR', '=', false, 'up');
       expect(done).toEqual({ text: '12500.30', close: true });
       expect(amountFace(done.text, 'IDR', false, 'up')).toBe('12.500,30');
-      // The settled text reads back to itself, so DONE twice changes nothing.
+      // The settled text reads back to itself, so = twice changes nothing.
       expect(amountAfterDone(done.text, 'IDR', false, 'up')).toEqual({ text: '12500.30', close: true });
     });
 
