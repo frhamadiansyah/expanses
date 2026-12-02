@@ -216,3 +216,66 @@ describe('decimals on a currency with no minor unit, when the caller allows them
     );
   });
 });
+
+/*
+ * % as the iPhone calculator has it (owner, 2 Dec 2026, P1): after + or − a share of what came before, after × the share
+ * itself, after ÷ a division by the share, and alone b/100 of one unit. Invented figures.
+ */
+describe('a percentage', () => {
+  it('takes a share off, or adds one on, after − and +', () => {
+    expect(evaluateAmount('200000−10%', 'IDR')).toBe(180_000);
+    expect(evaluateAmount('100000+10%', 'IDR')).toBe(110_000);
+    expect(evaluateAmount('200.000-10%', 'IDR')).toBe(180_000);
+    // The share is of everything before it, not of the last figure alone: 10% of 120.000.
+    expect(evaluateAmount('100000+20000+10%', 'IDR')).toBe(132_000);
+  });
+
+  it('is the share itself after ×, and divides by the share after ÷', () => {
+    expect(evaluateAmount('200000×10%', 'IDR')).toBe(20_000);
+    expect(evaluateAmount('50000÷25%', 'IDR')).toBe(200_000);
+    expect(evaluateAmount('50000÷0%', 'IDR')).toBeNull();
+  });
+
+  it('alone is b/100 of one unit of money', () => {
+    expect(evaluateAmount('50%', 'USD')).toBe(50);
+    expect(evaluateAmount('250%', 'IDR')).toBe(3);
+    expect(evaluateAmount('0%', 'IDR')).toBeNull();
+  });
+
+  it('works in a currency with cents', () => {
+    expect(evaluateAmount('19,99+15%', 'USD')).toBe(2299);
+    expect(evaluateAmount('80.00−12,5%', 'USD')).toBe(7000);
+    expect(evaluateAmount('10.00×7.5%', 'USD')).toBe(75);
+  });
+
+  it('rounds what it leaves over to the currency, once, half away from zero', () => {
+    // 12.345 − 10% = 11.110,5: a true half, so 11.111 in rupiah.
+    expect(evaluateAmount('12345−10%', 'IDR')).toBe(11_111);
+    // 1.006 − 10% = 905,4: the nearest rupiah, as 100÷3 is worked out, with or without decimals allowed.
+    expect(evaluateAmount('1006−10%', 'IDR')).toBe(905);
+    expect(evaluateExact('1006−10%', 'IDR', { fractional: 'up' })).toEqual({ minor: 905, exactHundredths: null });
+    // 10,05 × 10% = 1,005 dollars: 100,5 cents, rounded to 1,01.
+    expect(evaluateAmount('10.05×10%', 'USD')).toBe(101);
+  });
+
+  it('follows the cents rule on a whole-unit currency: typed cents make it exact, rounded by direction', () => {
+    // 12.500,30 + 10% = 13.750,33: up for an expense, down for an income.
+    expect(evaluateExact('12.500,30+10%', 'IDR', { fractional: 'up' })).toEqual({ minor: 13_751, exactHundredths: 1_375_033 });
+    expect(evaluateExact('12.500,30+10%', 'IDR', { fractional: 'down' })).toEqual({ minor: 13_750, exactHundredths: 1_375_033 });
+  });
+
+  it('keeps a refund a refund', () => {
+    // Money back of 200.000, less 10%: −180.000.
+    expect(evaluateAmount('−200000−10%', 'IDR', { refund: true })).toBe(-180_000);
+    expect(evaluateAmount('−10%', 'IDR', { refund: true })).toBeNull();
+  });
+
+  it('refuses a percentage it cannot read', () => {
+    expect(evaluateAmount('200000−%', 'IDR')).toBeNull();
+    expect(evaluateAmount('200000−10%%', 'IDR')).toBeNull();
+    expect(evaluateAmount('200000−10%5', 'IDR')).toBeNull();
+    // A share first is b/100 of one rupiah, as a calculator would have it: 2.000, less 10.
+    expect(evaluateAmount('200000%−10', 'IDR')).toBe(1990);
+    expect(evaluateAmount('%', 'IDR')).toBeNull();
+  });
+});

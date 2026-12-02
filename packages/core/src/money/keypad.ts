@@ -1,5 +1,5 @@
 import { currencyInfo } from './currencies';
-import { MoneyError, parseFractionalMajor, parseMajor, type RoundDirection, roundHalfAwayFromZero, wholeFromHundredths } from './money';
+import { MoneyError, parseFractionalMajor, parseMajor, type RoundDirection, wholeFromHundredths } from './money';
 
 /**
  * A figure as typed, in minor units — read by `parseMajor` and by nothing else.
@@ -52,7 +52,8 @@ export interface AmountOptions {
 }
 
 /**
- * What DONE works out, in minor units: a plain amount, or a sum of them with × and ÷ by a plain count.
+ * What = works out, in minor units: a plain amount, or a sum of them with × and ÷ by a plain count, and percentages
+ * the iPhone calculator's way (`combine`): 200.000 − 10% is 180.000.
  *
  * Null when it cannot be read or comes to nothing or less, so the amount row keeps whatever it had and the keypad
  * stays open. Rounded once at the end, so 100÷3 three times over is still the bill.
@@ -75,7 +76,7 @@ export function evaluateAmount(expression: string, currency: string, options: Am
 }
 
 /**
- * What DONE works out, with the exact figure: `minor` is what `evaluateAmount` returns, and `exactHundredths` is the
+ * What = works out, with the exact figure: `minor` is what `evaluateAmount` returns, and `exactHundredths` is the
  * magnitude of the whole expression in hundredths when `fractional` is set, the currency has no minor unit, a typed
  * figure has non-zero cents and the result is not a whole number of units; null otherwise.
  *
@@ -95,11 +96,15 @@ export function evaluateExact(expression: string, currency: string, options: Amo
   if (!direction || currencyInfo(currency).exponent !== 0) return whole();
   let typedCents = false;
   const exact = signed(expression, options, (normalised) => {
-    const hundredths = combine(normalised, (text) => {
-      const figure = hundredthsFigure(text, currency);
-      if (figure !== null && figure % 100 !== 0) typedCents = true;
-      return figure;
-    });
+    const hundredths = combine(
+      normalised,
+      (text) => {
+        const figure = hundredthsFigure(text, currency);
+        if (figure !== null && figure % 100 !== 0) typedCents = true;
+        return figure;
+      },
+      100,
+    );
     if (hundredths === null) return null;
     const magnitude = Math.abs(hundredths);
     return { minor: wholeFromHundredths(hundredths, direction), exactHundredths: magnitude % 100 === 0 ? null : magnitude };
@@ -130,42 +135,90 @@ function signed<T extends { minor: number }>(expression: string, options: { refu
 
 /** The expression's total in minor units, rounded once, whatever its sign; null when it cannot be read. */
 function evaluateTotal(normalised: string, currency: string): number | null {
-  return combine(normalised, (text) => figure(text, currency));
+  return combine(normalised, (text) => figure(text, currency), 10 ** currencyInfo(currency).exponent);
+}
+
+/**
+ * A figure worked on exactly: a numerator over a positive denominator, in BigInt. Every step of an expression is kept
+ * as one, so a percentage or a quotient is never a float that lands a hair either side of a half; the one rounding is
+ * at the end.
+ */
+interface Ratio {
+  n: bigint;
+  d: bigint;
+}
+
+const ratio = (n: bigint, d = 1n): Ratio => (d < 0n ? { n: -n, d: -d } : { n, d });
+const plus = (a: Ratio, b: Ratio): Ratio => ratio(a.n * b.d + b.n * a.d, a.d * b.d);
+const minus = (a: Ratio, b: Ratio): Ratio => ratio(a.n * b.d - b.n * a.d, a.d * b.d);
+const times = (a: Ratio, b: Ratio): Ratio => ratio(a.n * b.n, a.d * b.d);
+const over = (a: Ratio, b: Ratio): Ratio | null => (b.n === 0n ? null : ratio(a.n * b.d, a.d * b.n));
+
+/** To the nearest whole unit, a true half away from zero (as `roundHalfAwayFromZero` rounds); null past the safe range. */
+function nearest({ n, d }: Ratio): number | null {
+  const size = n < 0n ? -n : n;
+  let whole = size / d;
+  if ((size % d) * 2n >= d) whole += 1n;
+  const rounded = Number(n < 0n ? -whole : whole);
+  return Number.isSafeInteger(rounded) ? (rounded === 0 ? 0 : rounded) : null;
+}
+
+/**
+ * A percentage as typed, "10%" or "2,5%" — the figure before the sign is a rate, so a dot or a comma in it is its
+ * decimal mark (as a rate's always is) — as the fraction it stands for: 10% is 10/100. Null when the text is not one.
+ */
+function percentage(text: string): Ratio | null {
+  const typed = /^(\d+)(?:[.,](\d+))?%$/.exec(text);
+  if (!typed) return null;
+  const decimals = typed[2] ?? '';
+  return ratio(BigInt(`${typed[1]}${decimals}`), 100n * 10n ** BigInt(decimals.length));
 }
 
 /**
  * The expression worked out with `read` for each figure, rounded half away from zero once at the end, whatever its
- * sign; null when it cannot be read. `read` decides the unit — minor units, or hundredths.
+ * sign; null when it cannot be read. `read` decides the unit — minor units, or hundredths — and `perMajor` is how many
+ * of that unit make one major unit, which a lone percentage needs ("50%" is half of one).
+ *
+ * A percentage follows the iPhone calculator (owner, 2 Dec 2026): after + or − it is that share of everything before
+ * it — 200.000 − 10% is 180.000, 100.000 + 10% is 110.000 — after × it is the share itself (200.000 × 10% is 20.000),
+ * after ÷ it divides by the share (a ÷ b% is a ÷ (b/100)), and standing alone it is b/100 of one unit of money.
  */
-function combine(normalised: string, read: (text: string) => number | null): number | null {
+function combine(normalised: string, read: (text: string) => number | null, perMajor: number): number | null {
   if (!normalised || /^[+\-*/]/.test(normalised) || /[+\-*/]$/.test(normalised)) return null;
   const parts = normalised.split(/([+\-*/])/);
-  const values: number[] = [];
+  const values: Ratio[] = [];
   const adds: string[] = [];
+  /** Everything worked out so far: the terms before this one, added and taken away. */
+  const sofar = (): Ratio => adds.reduce((total, operator, index) => (operator === '-' ? minus : plus)(total, values[index + 1]!), values[0] ?? ratio(0n));
   for (let i = 0; i < parts.length; i += 2) {
     const text = parts[i] ?? '';
     const operator = parts[i - 1];
+    const share = text.endsWith('%') ? percentage(text) : null;
+    if (text.endsWith('%') && share === null) return null;
     if (operator === '*' || operator === '/') {
-      // The operand after × or ÷ is a count of things, so it is read as a whole number. Reading it as money would
-      // multiply a dollar amount by 300 when the user typed 3.
-      const times = count(text);
-      if (times === null) return null;
+      // The operand after × or ÷ is a count of things, so it is read as a whole number — or a percentage. Reading it
+      // as money would multiply a dollar amount by 300 when the user typed 3.
+      const whole = count(text);
+      const by = share ?? (whole === null ? null : ratio(BigInt(whole)));
+      if (by === null) return null;
       const last = values.length - 1;
       if (operator === '/') {
-        if (times === 0) return null;
-        values[last] = values[last]! / times;
+        const quotient = over(values[last]!, by);
+        if (quotient === null) return null;
+        values[last] = quotient;
       } else {
-        values[last] = values[last]! * times;
+        values[last] = times(values[last]!, by);
       }
+    } else if (share) {
+      // After + or −, a share of what came before; first of all, a share of one unit of money.
+      values.push(operator ? times(sofar(), share) : times(ratio(BigInt(perMajor)), share));
+      if (operator) adds.push(operator);
     } else {
       const value = read(text);
       if (value === null) return null;
-      values.push(value);
+      values.push(ratio(BigInt(value)));
       if (operator) adds.push(operator);
     }
   }
-  let total = values[0] ?? 0;
-  for (const [index, operator] of adds.entries()) total = operator === '-' ? total - values[index + 1]! : total + values[index + 1]!;
-  const rounded = roundHalfAwayFromZero(total);
-  return Number.isSafeInteger(rounded) ? rounded : null;
+  return nearest(sofar());
 }
