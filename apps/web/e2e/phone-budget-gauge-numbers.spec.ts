@@ -40,9 +40,11 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   // Budget › Spending.
   await page.reload();
   const card = page.getByTestId('left-to-spend');
-  await expect(card).toContainText(rp('4.700.000'));
-  await expect(page.getByTestId('spent-of-budget')).toContainText(rp('3.800.000'));
-  await expect(page.getByTestId('spent-of-budget')).toContainText(rp('8.500.000'));
+  await expect(card.getByTestId('gauge-figure')).toHaveText(rp('4.700.000'));
+  // The same gauge as Against budget, its three figures under the arc.
+  const under = (label: string) => card.locator('div.flex-1', { has: page.locator(`span:text-is("${label}")`) }).locator('b');
+  await expect(under('Spent')).toHaveText(rp('3.800.000'));
+  await expect(under('Budgeted')).toHaveText(rp('8.500.000'));
   // Each line: the figure alone ("−" when over); the label says left or over in words, and spent of the budget.
   await expect(page.getByTestId('line-Groceries')).toHaveAttribute('aria-label', 'Groceries, 3.750.000 left, 1.250.000 of 5.000.000');
   await expect(page.getByTestId('line-Groceries').getByTestId('budget-figure')).toHaveText('3.750.000');
@@ -50,7 +52,7 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   await expect(page.getByTestId('line-Fuel cost').getByTestId('budget-figure')).toHaveText('\u2212200.000');
   await expect(page.getByTestId('line-Food & beverage')).toHaveAttribute('aria-label', 'Food & beverage, 1.150.000 left, 850.000 of 2.000.000');
   await expect(page.getByTestId('line-Food & beverage').getByTestId('budget-figure')).toHaveText('1.150.000');
-  const budgetDays = Number((await card.textContent())?.match(/(\d+) days? left/)?.[1]);
+  const budgetDays = Number((await under('Left in month').textContent())?.match(/(\d+) days?/)?.[1]);
   // Today counted: the month's last day reads 1, its first all of them.
   const now = await page.evaluate(() => {
     const d = new Date();

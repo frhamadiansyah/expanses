@@ -41,37 +41,29 @@ const token = (page: Page, name: string) =>
   }, name);
 const styleOf = (at: Locator, property: 'color' | 'backgroundColor' | 'backgroundImage' | 'fontWeight') => at.evaluate((el, p) => getComputedStyle(el)[p], property);
 
-/** The Spending tab with the box and the Budgeted boxes in view. */
+/** The Spending tab with the gauge and the Budgeted boxes in view (the Essential · Lifestyle box left it, 2 Dec 2026). */
 async function spending(page: Page) {
   await page.goto('/budget');
   await dismissBanners(page);
-  const box = page.getByTestId('needs-box');
-  await expect(box).toBeVisible();
-  await page.getByTestId('left-to-spend').scrollIntoViewIfNeeded();
-  return box;
+  const card = page.getByTestId('left-to-spend');
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId('needs-box')).toHaveCount(0);
+  await card.scrollIntoViewIfNeeded();
+  return card;
 }
 
 /** The O1 rule on the Spending tab, in whichever palette is on: no orange anywhere over is said. */
-async function checkOver(page: Page, box: Locator) {
+async function checkOver(page: Page, card: Locator) {
   const ink = await token(page, '--ph-ink');
   const orange = await token(page, '--chart-lifestyle');
-  const essential = await token(page, '--chart-essential');
-  // Left to spend: "Over by …" in plain ink, its grey bar striped past the budget.
-  const figure = page.getByTestId('left-to-spend').getByTestId('card-figure');
-  await expect(figure).toHaveText(/^Over by Rp\s?600\.000$/);
+  // Left to spend: "Over budget by" and the figure in plain ink; the gauge has no green, its part over striped darker
+  // past a tick at the budget (V4b over, owner 2 Dec 2026).
+  await expect(card.getByTestId('budget-gauge')).toContainText('Over budget by');
+  const figure = card.getByTestId('gauge-figure');
+  await expect(figure).toHaveText(/^Rp\s?600\.000$/);
   expect(await styleOf(figure, 'color')).toBe(ink);
-  await expect(page.getByTestId('left-to-spend').getByTestId('use-bar-past')).toHaveCount(1);
-  // The box: Essential past its plan in its own colour up to the limit, striped darker past it; the figure plain ink,
-  // normal weight.
-  const row = box.getByTestId('needs-essential');
-  const essentialFigure = box.getByTestId('needs-essential-figure');
-  await expect(essentialFigure).toHaveText(/^Rp\s?7\.400\.000 of Rp\s?6\.800\.000$/);
-  expect(await styleOf(essentialFigure, 'color')).toBe(ink);
-  expect(await styleOf(essentialFigure, 'fontWeight')).toBe('400');
-  expect(await styleOf(row.getByTestId('use-bar-fill'), 'backgroundColor')).toBe(essential);
-  expect(await styleOf(row.getByTestId('use-bar-past'), 'backgroundImage')).toContain('repeating-linear-gradient');
-  // Lifestyle is at its plan, not past it: one bar in its own colour, figure grey.
-  await expect(box.getByTestId('needs-lifestyle').getByTestId('use-bar-past')).toHaveCount(0);
+  await expect(card.locator('[data-piece="past"]')).toHaveCount(1);
+  await expect(card.locator('[data-piece="left"]')).toHaveCount(0);
   // Household's box: the ring's part over darker, never orange; its Groceries line striped past the budget.
   const household = page.getByTestId('budget-box-Household');
   expect(await household.getByTestId('box-ring-past').evaluate((el) => getComputedStyle(el).stroke)).not.toBe(orange);
@@ -93,7 +85,6 @@ test('by thumb: over budget keeps its own colour, a tick and a darker striped pa
 
   let box = await spending(page);
   await checkOver(page, box);
-  await expect(box.getByTestId('needs-not-spent-figure')).toHaveText(/^Rp\s?5\.900\.000$/);
   await shot(page, 'default');
 
   // The rings a step smaller inside (owner, 1 Dec 2026): the share at 6.5px ("100%" 5.5px), the triangle 10px and thin.
@@ -121,16 +112,9 @@ test('by thumb: over budget keeps its own colour, a tick and a darker striped pa
   await checkOver(page, box);
   await pick(page, 'Default');
 
-  // More went out than came in: Not spent yet below nought, a real minus, plain ink.
+  // More went out than came in.
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Market again', paidWith: 'Bank Satu', category: 'Groceries', amount: '7700000' });
-  box = await spending(page);
-  const left = box.getByTestId('needs-not-spent-figure');
-  await expect(left).toHaveText(/^−Rp\s?1\.800\.000$/);
-  expect(await styleOf(left, 'color')).toBe(await token(page, '--ph-ink'));
-  expect(await styleOf(left, 'fontWeight')).toBe('400');
-  await box.scrollIntoViewIfNeeded();
-  await shot(page, 'below-nought');
 
   // Cashflow › Income: amounts and the overspend line in plain ink.
   const split = await openIncomeSplit(page);

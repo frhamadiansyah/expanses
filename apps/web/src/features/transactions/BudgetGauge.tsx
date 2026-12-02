@@ -117,9 +117,11 @@ export function BudgetGauge({
     const first = drawn[0];
     const lastOne = drawn.at(-1);
     const half = width / 2;
+    // The chord sits half a unit inside the piece, so no hairline seam shows between the two.
     const cap = (angle: number, paint: string, outwardSweep: 0 | 1, key: string) => {
-      const [ix, iy] = point(centre, middle, radius - half, start + angle);
-      const [ox, oy] = point(centre, middle, radius + half, start + angle);
+      const inward = (outwardSweep === 1 ? 0.5 : -0.5) / radius;
+      const [ix, iy] = point(centre, middle, radius - half, start + angle + inward);
+      const [ox, oy] = point(centre, middle, radius + half, start + angle + inward);
       return <path key={key} d={`M ${ix} ${iy} A ${half} ${half} 0 0 ${outwardSweep} ${ox} ${oy} Z`} style={{ fill: paint }} data-testid={`gauge-end-${key}`} />;
     };
     return [

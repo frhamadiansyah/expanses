@@ -45,7 +45,7 @@ type Open = { kind: 'cap'; id: string } | { kind: 'take-home' } | { kind: 'add' 
 function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
   const arrow = 'ph-focus flex h-11 w-11 items-center justify-center rounded-full text-[var(--ph-ink-2)]';
   return (
-    <div className="-mx-2 -mt-2 flex items-center justify-between" data-testid="budget-month-picker">
+    <div className="relative z-10 -mx-2 -mt-2 flex items-center justify-between" data-testid="budget-month-picker">
       <button type="button" className={arrow} aria-label="Previous month" onClick={() => onMonth(addMonths(month, -1))}>
         <ChevronLeft size={20} aria-hidden />
       </button>
@@ -85,7 +85,8 @@ function LeftToSpendCard({
   return (
     <Panel testId="left-to-spend">
       <MonthPicker month={month} onMonth={onMonth} />
-      <button type="button" aria-expanded={open} onClick={() => setOpen((was) => !was)} className="ph-focus ph-tap block w-full text-left" data-testid="left-to-spend-toggle">
+      {/* Drawn up under the month by the arc's own empty top, the month's buttons kept above it. */}
+      <button type="button" aria-expanded={open} onClick={() => setOpen((was) => !was)} className="ph-focus ph-tap relative -mt-5 block w-full text-left" data-testid="left-to-spend-toggle">
         <span className="sr-only">Month so far, </span>
         <BudgetGauge progress={reading} currency={currency} month={month} today={today} monthStart={monthStart} />
       </button>
