@@ -1,8 +1,8 @@
 import { isoDate, monthStartLabel } from '@expanses/core';
-import { applyCategoryStart, archiveBook, BookError, type BookDeletePlan, type BookKind, type BookRow, findRate, planBookDelete, renameBook, restoreBook, setBookBaseCurrency, setBookEventsInBudget, setBookKind } from '@expanses/db';
+import { applyCategoryStart, archiveBook, BookError, bookInNetWorth, setBookInNetWorth, type BookDeletePlan, type BookKind, type BookRow, findRate, planBookDelete, renameBook, restoreBook, setBookBaseCurrency, setBookEventsInBudget, setBookKind } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { CalendarDays, Check, Coins, Layers, Pencil, PiggyBank } from 'lucide-react';
+import { CalendarDays, Check, Coins, Landmark, Layers, Pencil, PiggyBank } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
@@ -185,6 +185,16 @@ function WorkspaceDetail({ book }: { book: BookRow }) {
       return `Converted at ${done.rate} from ${done.onDate}.`;
     });
 
+  // A Business workspace's Net worth switch (0145): on, its accounts count in net worth in a Business group; off, they
+  // stay inside this workspace. Only a Business workspace of the owner's own has it.
+  const businessSwitch = book.kind === 'business' && !shared;
+  const inNetWorth = useQuery({ queryKey: ['book-in-net-worth', ws.workspaceId, book.id], enabled: businessSwitch, queryFn: () => bookInNetWorth(database, book.id) });
+  const setNetWorth = (on: boolean) =>
+    run(async () => {
+      await setBookInNetWorth(database, ws, book.id, on);
+      return null;
+    });
+
   const setEvents = (on: boolean) =>
     run(async () => {
       await setBookEventsInBudget(database, ws, book.id, on);
@@ -323,6 +333,19 @@ function WorkspaceDetail({ book }: { book: BookRow }) {
             <InsetGroup wide>
               <SwitchRow label="Budget" icon={<PiggyBank size={15} aria-hidden />} info="Events count in the budget" checked={book.countEventsInBudget} onChange={(checked) => !busy && void setEvents(checked)} />
             </InsetGroup>
+
+            {businessSwitch && (
+              <InsetGroup wide footer="Off for a separate company.">
+                <SwitchRow
+                  label="Net worth"
+                  testId="ws-net-worth"
+                  icon={<Landmark size={15} aria-hidden />}
+                  checked={inNetWorth.data ?? true}
+                  disabled={!inNetWorth.isSuccess}
+                  onChange={(checked) => !busy && void setNetWorth(checked)}
+                />
+              </InsetGroup>
+            )}
 
             {book.kind === 'business' && !shared && (
               <InsetGroup wide>

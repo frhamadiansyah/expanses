@@ -111,16 +111,35 @@ describe('2. the money flow reads the same result', () => {
   });
 });
 
-describe('3. a business book puts nothing away', () => {
-  it('reads 0 put away, whatever the workspace moved into savings', async () => {
+describe('3. a business book puts away only what was recorded in it (0145, owner 2 Dec 2026)', () => {
+  it('a move filed nowhere counts in Personal, never in the business', async () => {
     const business = inBook(root, await createBook(database, root, { name: 'Studio', kind: 'business', baseCurrency: 'IDR' }));
     const sales = await createAccount(database, business, { name: 'Sales', kind: 'income', subtype: 'category', currency: null });
     await post('2026-12-02', sales.id, -4_000_000, bank.id, business);
     await move('2026-12-03', bank.id, pot.id, 1_000_000, business);
     const { split, putAway } = await read(business);
     expect(split.putAwayMinor).toBe(0);
-    expect(split.debtsSavingsMinor).toBe(0);
     expect(putAway).toEqual({ savingsMinor: 0, investmentsMinor: 0 });
+    expect((await read(ws)).putAway.savingsMinor).toBe(1_000_000);
+  });
+
+  it('a move recorded in the business counts there: its own savings, no longer held at nought', async () => {
+    const business = inBook(root, await createBook(database, root, { name: 'Studio', kind: 'business', baseCurrency: 'IDR' }));
+    const sales = await createAccount(database, business, { name: 'Sales', kind: 'income', subtype: 'category', currency: null });
+    await post('2026-12-02', sales.id, -4_000_000, bank.id, business);
+    await postTransaction(database, business, {
+      occurredOn: '2026-12-03',
+      description: 'Move',
+      fileTransfer: true,
+      lines: [
+        { accountId: pot.id, amountMinor: 1_000_000, currency: 'IDR' },
+        { accountId: bank.id, amountMinor: -1_000_000, currency: 'IDR' },
+      ],
+    });
+    const { split, putAway } = await read(business);
+    expect(putAway).toEqual({ savingsMinor: 1_000_000, investmentsMinor: 0 });
+    expect(split.putAwayMinor).toBe(1_000_000);
+    expect((await read(ws)).putAway.savingsMinor).toBe(0);
   });
 });
 

@@ -83,6 +83,7 @@ const REPLICATE: readonly string[] = [
   'book_budget_settings',
   'book_categories',
   'book_category_sets',
+  'book_accounts', // which Business workspace an account belongs to (0145)
   'book_income_overrides',
   'book_transaction_splits',
   'book_transactions',
@@ -184,6 +185,7 @@ const REPLICATE: readonly string[] = [
   'security_prices',
   'settings',
   'shared_events',
+  'shared_put_away', // a shared workspace's buys, sales and moves into savings, as both phones count them (0145)
   'shared_transfers',
   'sinking_fund_entries',
   'sinking_funds',

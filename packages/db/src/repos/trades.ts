@@ -28,8 +28,9 @@ import {
   uuidv7,
 } from '@expanses/core';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { WorkspaceContext } from '../context';
+import { inBook, type WorkspaceContext } from '../context';
 import type { Database, Db, Tx } from '../database';
+import { personalFallbackTx, putAwayTablesExist } from '../sync/put-away';
 import { accounts, entries, transactions } from '../schema';
 import { investmentTrades } from '../schema-assets';
 import { goalDraws, goals } from '../schema-goals';
@@ -50,6 +51,8 @@ export interface TradeRow extends TradeRecord {
   replacesTradeId: string | null;
   /** One side of a switch (`recordSwitch`): the other side's trade and the fund it is in. Present only on a switch. */
   switchedWith?: { tradeId: string; accountId: string };
+  /** The workspace the trade was recorded in (0145); absent on a database before it, null read as Personal. */
+  bookId?: string | null;
 }
 
 export interface RecordTradeInput {
@@ -89,6 +92,11 @@ export interface RecordTradeInput {
   photoIds?: string[];
   /** Which goal the money came out of, when it took more than was free (spec §4.4). */
   setAside?: SetAsideChoice | null;
+  /**
+   * The workspace the trade is recorded in (0145, the Buy form's Workspace row): its put-away counts in that workspace's
+   * charts alone. Left out: an edit keeps the trade's own, a new trade takes the open workspace, else Personal.
+   */
+  bookId?: string | null;
 }
 
 export interface RecalculatedSell {
@@ -139,12 +147,48 @@ export async function activeTrades(tx: Db, ws: WorkspaceContext, accountId?: str
   const bases = rows.length > 0 ? await tradeBasesTx(tx, ws) : new Map<string, number>();
   const parts = rows.length > 0 ? await goalPartsByTradeTx(tx, ws) : new Map<string, GoalPart[]>();
   const switches = rows.length > 0 ? await switchLinksTx(tx, ws) : new Map<string, SwitchLink>();
+  const books = rows.length > 0 && (await putAwayTablesExist(tx)) ? await tradeBooksTx(tx, ws) : null;
   return rows.map((row) => {
     let trade: TradeRow = bases.has(row.id) ? { ...toRow(row), basisMinor: bases.get(row.id)! } : toRow(row);
+    if (books) trade = { ...trade, bookId: books.get(row.id) ?? null };
     if (parts.has(row.id)) trade = { ...trade, goalParts: parts.get(row.id)! };
     const link = switches.get(row.id);
     return link ? { ...trade, switchId: link.switchId, switchedWith: { tradeId: link.tradeId, accountId: link.accountId } } : trade;
   });
+}
+
+/** Every active trade's workspace (0145), by trade id. */
+async function tradeBooksTx(tx: Db, ws: WorkspaceContext): Promise<Map<string, string | null>> {
+  const rows = await tx.values<[string, string | null]>(sql`SELECT id, book_id FROM investment_trades WHERE workspace_id = ${ws.workspaceId} AND status = 'active'`);
+  return new Map(rows);
+}
+
+/**
+ * The workspace a trade being written is recorded in (0145): the one given (a workspace of this owner's), else the one
+ * of the trade it replaces (while it exists), else the open one, else Personal unless it is shared (review I1). Null on
+ * a database before 0145, or with nowhere of one's own to put it: read owner-wide then.
+ */
+export async function tradeBookForTx(tx: Db, ws: WorkspaceContext, given: string | null | undefined, replacesTradeId: string | null): Promise<string | null> {
+  if (!(await putAwayTablesExist(tx))) return null;
+  if (given) {
+    const [found] = await tx.values<[string]>(sql`SELECT id FROM books WHERE id = ${given} AND workspace_id = ${ws.workspaceId}`);
+    if (!found) throw new AssetError('That workspace is not here');
+    return given;
+  }
+  if (replacesTradeId) {
+    // The trade's own, while that workspace is still here (a deleted one's trades were moved on, review I3).
+    const [kept] = await tx.values<[string]>(sql`
+      SELECT t.book_id FROM investment_trades t JOIN books b ON b.id = t.book_id WHERE t.id = ${replacesTradeId}`);
+    if (kept?.[0]) return kept[0];
+  }
+  // The open workspace, chosen in view on the form; else Personal — never a shared one by default (review I1).
+  return ws.bookId ?? (await personalFallbackTx(tx, ws.workspaceId));
+}
+
+/** Says which workspace trades were recorded in (0145); nothing on a database before it. */
+export async function setTradeBookTx(tx: Db, tradeIds: readonly string[], bookId: string | null): Promise<void> {
+  if (tradeIds.length === 0 || !bookId || !(await putAwayTablesExist(tx))) return;
+  await tx.run(sql`UPDATE investment_trades SET book_id = ${bookId} WHERE id IN ${tradeIds}`);
 }
 
 /** The other side of a switch, seen from one side: the switch (its shared transaction), the other trade and its fund. */
@@ -415,6 +459,10 @@ export async function writeTradeTx(
 ): Promise<TradeResult> {
   await assertAccountInWorkspace(tx, ws, input.accountId, 'Asset');
   if (input.cashAccountId) await assertAccountInWorkspace(tx, ws, input.cashAccountId, 'Cash account');
+  // Recorded in its own workspace (0145): its gains, income and tax lines are that workspace's categories, so a sale's
+  // gain is filed where the sale was recorded, and its put-away counts there alone.
+  const bookId = await tradeBookForTx(tx, ws, input.bookId, replacesTradeId);
+  if (bookId && bookId !== ws.bookId) ws = inBook(ws, bookId);
   const { accounts: tradeAccounts, holdingName } = await tradeAccountsFor(tx, ws, input.accountId, input.cashAccountId);
   const trades = await activeTrades(tx, ws, input.accountId);
   const byMoney = await isByMoneyTx(tx, ws, input.accountId);
@@ -492,6 +540,7 @@ export async function writeTradeTx(
     replacesTradeId,
     createdAt: new Date().toISOString(),
   });
+  await setTradeBookTx(tx, [id], bookId);
   if (basisMinor !== null) await setTradeBasisTx(tx, id, basisMinor);
   if (split.parts.length > 0) await writeGoalPartsTx(tx, id, split.parts);
   await markTradeGoalsDirtyTx(tx, id);

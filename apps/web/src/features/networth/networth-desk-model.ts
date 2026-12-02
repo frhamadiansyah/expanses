@@ -294,3 +294,41 @@ export function sheetLine(today: string, assets: DeskSide, debts: DeskSide): str
   const day = new Date(`${today}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   return `${day} · ${plural(count(assets), 'asset', 'assets')} · ${plural(count(debts), 'debt', 'debts')}`;
 }
+
+/** A row of a Business workspace's own (0145) as the Business card lists it: what it is worth, a debt below nought. */
+export interface BusinessRowInput {
+  accountId: string;
+  name: string;
+  /** In the base currency: an asset's value, or what a debt still owes as a negative figure. */
+  minor: number;
+  side: 'asset' | 'debt';
+  business: { bookId: string; name: string };
+}
+
+/** One Business workspace's box on the Mac's Business card: its rows, assets first, and what they come to. */
+export interface DeskBusiness {
+  bookId: string;
+  name: string;
+  /** Its assets less its debts: what it adds to the net worth figure. */
+  totalMinor: number;
+  items: Omit<BusinessRowInput, 'business'>[];
+}
+
+/**
+ * The Business group (owner, 2 Dec 2026, as the phone's Net worth lists it): the rows that belong to a Business
+ * workspace, one box a Business in the order they are first met, each row what it is worth (a debt below nought). The
+ * rows are only listed apart — they still count in the figure and in the two totals above.
+ */
+export function businessGroups(rows: readonly BusinessRowInput[]): DeskBusiness[] {
+  const boxes = new Map<string, DeskBusiness>();
+  for (const side of ['asset', 'debt'] as const) {
+    for (const { business, ...row } of rows) {
+      if (row.side !== side) continue;
+      const box = boxes.get(business.bookId) ?? { bookId: business.bookId, name: business.name, totalMinor: 0, items: [] };
+      box.items.push(row);
+      box.totalMinor += row.minor;
+      boxes.set(business.bookId, box);
+    }
+  }
+  return [...boxes.values()];
+}

@@ -28,6 +28,7 @@ import { accounts, entries, transactions } from '../schema';
 import { assetProfiles, prices, valuations } from '../schema-assets';
 import { debtProfiles } from '../schema-debts';
 import { notPlaceholder, sharingTablesExist } from '../sync/placeholder';
+import { netWorthScopeOf } from './business-net-worth';
 import { BALANCE_SUBTYPES, type AccountSubtype, pocketParentIds } from './accounts';
 import { soldOnByAccount } from './asset-sales';
 import { installmentTotals } from './installments';
@@ -123,12 +124,16 @@ function groupBy<T, V>(rows: readonly T[], key: (row: T) => string, value: (row:
 async function readAssetInputs(database: Database, ws: WorkspaceContext): Promise<AssetInputs | null> {
   const assetSubtypes = BALANCE_SUBTYPES.asset as readonly string[];
   const hidePlaceholders = await sharingTablesExist(database.db);
-  const rows = await database.db
-    .select()
-    .from(accounts)
-    .where(and(eq(accounts.workspaceId, ws.workspaceId), eq(accounts.kind, 'asset'), hidePlaceholders ? notPlaceholder(accounts.id) : undefined))
-    // Placed accounts (Reorder cards) first, the never-placed (0) after them by name, as on Wallet.
-    .orderBy(sql`case when ${accounts.sortOrder} = 0 and ${accounts.parentId} is null then 1 else 0 end`, asc(accounts.sortOrder), asc(accounts.name));
+  // A Business workspace switched out of net worth (0145) keeps its assets to itself: read only while it is open.
+  const { leftOut } = await netWorthScopeOf(database.db, ws);
+  const rows = (
+    await database.db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.workspaceId, ws.workspaceId), eq(accounts.kind, 'asset'), hidePlaceholders ? notPlaceholder(accounts.id) : undefined))
+      // Placed accounts (Reorder cards) first, the never-placed (0) after them by name, as on Wallet.
+      .orderBy(sql`case when ${accounts.sortOrder} = 0 and ${accounts.parentId} is null then 1 else 0 end`, asc(accounts.sortOrder), asc(accounts.name))
+  ).filter((row) => !leftOut.has(row.id));
   // A pocket parent holds nothing, so it is no asset: net worth, the tax report, idle cash and goals all read here.
   // Archived rows are read too, so a parent whose pockets are all archived is still recognised.
   const parents = pocketParentIds(rows);
@@ -352,10 +357,13 @@ function emptyAssets(): Record<SheetSectionKey, number> {
 
 /** The open debts' accounts, as net worth reads them: each one's balance is what is still owed. */
 async function liabilityAccounts(database: Database, ws: WorkspaceContext): Promise<{ id: string; currency: string | null; subtype: AccountSubtype }[]> {
-  return database.db
-    .select({ id: accounts.id, currency: accounts.currency, subtype: accounts.subtype })
-    .from(accounts)
-    .where(and(eq(accounts.workspaceId, ws.workspaceId), eq(accounts.kind, 'liability'), isNull(accounts.archivedAt)));
+  const { leftOut } = await netWorthScopeOf(database.db, ws);
+  return (
+    await database.db
+      .select({ id: accounts.id, currency: accounts.currency, subtype: accounts.subtype })
+      .from(accounts)
+      .where(and(eq(accounts.workspaceId, ws.workspaceId), eq(accounts.kind, 'liability'), isNull(accounts.archivedAt)))
+  ).filter((row) => !leftOut.has(row.id));
 }
 
 /** Assets at their value minus what is still owed, both through `sumToBase`: every rate, or no figure. */
@@ -492,11 +500,14 @@ export async function sheetInputsAt(
   const balances = await nativeBalances(database, ws, date);
   const values = assetValuesFrom(await readAssetInputs(database, ws), ws, date, balances);
   const missing = new Set<string>();
+  // A Business workspace's own (0145): left out when its switch is off, else named for the Business group.
+  const scope = await netWorthScopeOf(database.db, ws);
   // A trip balance below zero is a payable (shared events §5), as in `netWorthAt`.
   const owing = values.filter((row) => row.subtype === 'event_balance' && row.valueMinor < 0);
   const assets: SheetAsset[] = values.filter((row) => !owing.includes(row)).map((row) => ({
     accountId: row.accountId,
     name: row.name,
+    ...(scope.business.has(row.accountId) ? { business: scope.business.get(row.accountId)! } : {}),
     planGroup: row.planGroup,
     valueMinor: toBase(row.valueMinor, row.currency, ws, ratesToBase, missing),
     code: row.coretaxCode,
@@ -523,13 +534,14 @@ export async function sheetInputsAt(
 
   const liabilities: SheetLiability[] = [];
   for (const row of rows) {
-    if (!liabilitySubtypes.includes(row.subtype)) continue;
+    if (!liabilitySubtypes.includes(row.subtype) || scope.leftOut.has(row.id)) continue;
     const balanceMinor = toBase(-(balances[row.id] ?? 0), row.currency ?? ws.baseCurrency, ws, ratesToBase, missing);
     if (balanceMinor <= 0) continue;
     const subtype = row.subtype as SheetLiability['subtype'];
     liabilities.push({
       accountId: row.id,
       name: row.name,
+      ...(scope.business.has(row.id) ? { business: scope.business.get(row.id)! } : {}),
       subtype,
       balanceMinor,
       dueWithinYearMinor: await dueWithinYear(database, ws, row.id, subtype, balanceMinor, date, installments),

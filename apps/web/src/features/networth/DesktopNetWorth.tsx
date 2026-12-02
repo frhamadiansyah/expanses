@@ -1,7 +1,7 @@
-import { balanceSheet, formatMinor, isoDate, lastNMonths, monthOf, portfolioSummary, type SheetLiability, type SheetRow, type SheetSectionKey } from '@expanses/core';
+import { balanceSheet, formatMinor, isoDate, lastNMonths, monthOf, portfolioSummary, type SheetLiability, type SheetRow, type SheetSectionKey, sheetSectionOf } from '@expanses/core';
 import { type AccountSubtype, type LiabilityKind, pocketParentIds } from '@expanses/db';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Banknote, ChevronDown, ChevronRight, CreditCard, Landmark, Shield, TrendingUp } from 'lucide-react';
+import { Banknote, Briefcase, ChevronDown, ChevronRight, CreditCard, Landmark, Shield, TrendingUp } from 'lucide-react';
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { DeskNotices } from '../../app/DeskNotices';
@@ -20,7 +20,7 @@ import { type DeskChartMonth, DeskNetWorthChart, useBoxWidth } from './DeskNetWo
 import { ratioDisplay } from './health-cards';
 import { figureOf, jointSeries, ownerRing, receivedPocketAccounts, sheetOwnerOf } from './joint-rows';
 import { type KindLook, NetWorthPeek, type NetWorthPeekSubject, tintOf } from './NetWorthPeek';
-import { assetSide, debtsAgainstAssets, debtSide, type DeskKind, type DeskSide, monthChange, type PeekKey, peekOrder, sheetLine, treemapOf, type TreemapBox, yearChange } from './networth-desk-model';
+import { assetSide, businessGroups, debtsAgainstAssets, debtSide, type DeskBusiness, type DeskKind, type DeskSide, monthChange, type PeekKey, peekOrder, sheetLine, treemapOf, type TreemapBox, yearChange } from './networth-desk-model';
 import { foldPockets } from './overview-rows';
 import { memberName, useAssetProfiles, useAssetValues, useJointSheet, useNetWorthSeries, useOwnedTogether, useOwnerRings, useSheet } from './queries';
 import { debtKind, rowKindOf, type RowKind } from './sheet-drawers';
@@ -137,6 +137,14 @@ export function DesktopNetWorth() {
   const sheetMissing = joint ? joint.missing : (sheetInputs.data?.missing ?? []);
   const unchartable = [...new Set(points.flatMap((point) => point.missing))].sort();
   const sheet = joint ? balanceSheet(joint.assets, joint.liabilities) : balanceSheet(sheetInputs.data?.assets ?? [], sheetInputs.data?.liabilities ?? []);
+  /*
+   * A Business workspace's own rows (0145) count in the figure and the two totals, but are listed apart, on a Business
+   * card under the owner's, as the phone's Net worth does: the Assets and Debts cards are read from the rest.
+   */
+  const ownAssets = (sheetInputs.data?.assets ?? []).filter((row) => !row.business);
+  const ownDebts = (sheetInputs.data?.liabilities ?? []).filter((row) => !row.business);
+  const hasBusiness = !joint && (ownAssets.length !== (sheetInputs.data?.assets ?? []).length || ownDebts.length !== (sheetInputs.data?.liabilities ?? []).length);
+  const columnSheet = hasBusiness ? balanceSheet(ownAssets, ownDebts) : sheet;
   const theirPockets = joint ? receivedPocketAccounts(joint.received, joint.rows, base) : { pockets: new Map(), parents: new Map() };
   const owners = new Map([...(joint?.rows ?? []), ...theirPockets.parents.values()].map((row) => [row.accountId, row]));
   const unrated = new Set((joint?.rows ?? []).filter((row) => row.amountMinor === null).map((row) => row.accountId));
@@ -160,13 +168,30 @@ export function DesktopNetWorth() {
     const facts = debtFacts.get(row.accountId);
     return facts?.icon ? debtKind(facts.item ?? null, facts.icon) : assetKind('debts', row);
   };
-  const assets: DeskSide = assetSide(foldPockets(sheet.assetGroups, everything, base, theirPockets.pockets), assetKind, unrated);
-  const debts: DeskSide = debtSide(sheet.debts, debtRowKind, unrated);
+  // The whole sheet (the totals, the title's count, Debts against assets) and the cards' rows (without a Business's own).
+  const allAssets: DeskSide = assetSide(foldPockets(sheet.assetGroups, everything, base, theirPockets.pockets), assetKind, unrated);
+  const allDebts: DeskSide = debtSide(sheet.debts, debtRowKind, unrated);
+  const assets: DeskSide = hasBusiness ? assetSide(foldPockets(columnSheet.assetGroups, everything, base, theirPockets.pockets), assetKind, unrated) : allAssets;
+  const debts: DeskSide = hasBusiness ? debtSide(columnSheet.debts, debtRowKind, unrated) : allDebts;
+  const businesses: DeskBusiness[] = hasBusiness
+    ? businessGroups([
+        ...(sheetInputs.data?.assets ?? []).flatMap((row) => (row.business ? [{ accountId: row.accountId, name: row.name, minor: row.valueMinor, side: 'asset' as const, business: row.business }] : [])),
+        ...(sheetInputs.data?.liabilities ?? []).flatMap((row) => (row.business ? [{ accountId: row.accountId, name: row.name, minor: -row.balanceMinor, side: 'debt' as const, business: row.business }] : [])),
+      ])
+    : [];
+  const businessGlyph = (accountId: string, side: 'asset' | 'debt'): KindLook['Glyph'] => {
+    if (side === 'debt') {
+      const debt = (sheetInputs.data?.liabilities ?? []).find((row) => row.accountId === accountId);
+      return debtKindTile(debt?.item ?? (debt?.subtype === 'credit_card' ? 'credit_card' : debt?.subtype === 'payable' ? 'payable' : 'other_loans'));
+    }
+    const asset = (sheetInputs.data?.assets ?? []).find((row) => row.accountId === accountId);
+    return assetSectionTile(asset ? sheetSectionOf(asset) : 'other');
+  };
   const debtColour = new Map(debts.kinds.map((kind, index) => [kind.key, DEBT_COLOURS[index % DEBT_COLOURS.length]!]));
   const lookOf = (side: 'asset' | 'debt', kind: string): KindLook =>
     side === 'asset' ? { colour: SECTION_COLOURS[kind] ?? '#64748b', Glyph: assetSectionTile(kind) } : { colour: debtColour.get(kind) ?? DEBT_COLOURS[0]!, Glyph: debtKindTile(kind) };
   const ready = !holding && sheetInputs.isSuccess && accounts.isSuccess;
-  const nothing = ready && !sheetBlocked && assets.kinds.length === 0 && debts.kinds.length === 0;
+  const nothing = ready && !sheetBlocked && allAssets.kinds.length === 0 && allDebts.kinds.length === 0;
 
   // ── The chart's months and the chip ────────────────────────────────────────────────────────────────────────────────
   const chartMonths: DeskChartMonth[] = shown.map((point) => ({
@@ -180,7 +205,7 @@ export function DesktopNetWorth() {
   }));
   const change = ready && sheetMissing.length === 0 ? yearChange(points, monthOf(today), sheet.netWorthMinor) : null;
   const sinceLast = ready && sheetMissing.length === 0 ? monthChange(points, monthOf(today), sheet.netWorthMinor) : null;
-  const debtShare = ready && sheetMissing.length === 0 ? debtsAgainstAssets(debts.totalMinor, assets.totalMinor) : null;
+  const debtShare = ready && sheetMissing.length === 0 ? debtsAgainstAssets(allDebts.totalMinor, allAssets.totalMinor) : null;
   // A side's total is a figure only while every one of its rows has one (a partner's item with no rate leaves it blank).
   const sideFigure = (side: DeskSide) =>
     figureOf(side.totalMinor, side.kinds.flatMap((kind) => kind.items.map((item) => item.accountId)), new Set(side.kinds.flatMap((kind) => kind.items.filter((item) => item.minor === null).map((item) => item.accountId))));
@@ -195,7 +220,7 @@ export function DesktopNetWorth() {
       writeLocal(FOLD_KEY, [...next].join(','));
       return next;
     });
-  const order = peekOrder(assets, debts, folded);
+  const order = [...peekOrder(assets, debts, folded), ...businesses.flatMap((box) => box.items.map((item): PeekKey => `${item.side}:${item.accountId}`))];
   const [peekKey, setPeekKey] = useState<PeekKey | null>(null);
   const subject = peekKey ? subjectOf(peekKey) : null;
   const peeking = subject !== null;
@@ -251,7 +276,8 @@ export function DesktopNetWorth() {
       return kind ? { type: 'kind', side, kind, look: lookOf(side, kind.key), sideLabel: side === 'asset' ? 'assets' : 'debts' } : null;
     }
     const side = type === 'asset' ? 'asset' : 'debt';
-    for (const kind of (side === 'asset' ? assets : debts).kinds) {
+    // A Business's own row is on no card's kind: it is found in its kind of the whole sheet.
+    for (const kind of [...(side === 'asset' ? assets : debts).kinds, ...(side === 'asset' ? allAssets : allDebts).kinds]) {
       const item = kind.items.find((each) => each.accountId === id);
       if (!item) continue;
       const owner = ownerOf(id);
@@ -293,7 +319,7 @@ export function DesktopNetWorth() {
   const income = useIncomeYear();
   const baseCosts = useBaseCosts();
   const canTrade = buyChoices(assetValues.data ?? [], assetProfiles.data ?? []).buys.length > 0;
-  const investKind = assets.kinds.find((kind) => kind.key === 'invest') ?? null;
+  const investKind = allAssets.kinds.find((kind) => kind.key === 'invest') ?? null;
   const investIds = new Set(investKind?.items.map((item) => item.accountId) ?? []);
   const investValues = (assetValues.data ?? []).filter((row) => investIds.has(row.accountId) && (row.mode === 'market' || row.mode === 'amount'));
   // The gain is read over the holdings this device keeps; with a partner's item among them it would not be the box's whole.
@@ -317,7 +343,9 @@ export function DesktopNetWorth() {
     setPeekKey(key);
   };
 
-  const totalsKnown = holding || !ready ? null : sheetMissing.length > 0 ? null : { assets: sideFigure(assets), debts: sideFigure(debts) };
+  const totalsKnown = holding || !ready ? null : sheetMissing.length > 0 ? null : { assets: sideFigure(allAssets), debts: sideFigure(allDebts) };
+  // Each card's total is its own rows added up: with a Business listed apart, the two cards hold less than the totals above.
+  const cardTotals = totalsKnown && hasBusiness ? { assets: sideFigure(assets), debts: sideFigure(debts) } : totalsKnown;
   const sideProps = { currency: base, lookOf, folded, onFold: toggleFold, peekKey, onRow, onOpen: openPage, ownerOf, together, destinationOf };
 
   return (
@@ -362,7 +390,7 @@ export function DesktopNetWorth() {
         <AddMenu />
       </DeskBar>
       <DeskNotices />
-      <DeskTitle title="Net worth" line={ready && !sheetBlocked ? sheetLine(today, assets, debts) : undefined} />
+      <DeskTitle title="Net worth" line={ready && !sheetBlocked ? sheetLine(today, allAssets, allDebts) : undefined} />
 
       <div className={cx('@container space-y-[16px] px-[32px] pt-[2px] pb-[32px]', peeking && PEEK_ROOM)}>
         <ErrorBox error={series.error ?? sheetInputs.error ?? household.error ?? health.error} />
@@ -443,13 +471,14 @@ export function DesktopNetWorth() {
                 <SideCard
                   side="asset"
                   data={assets}
-                  total={totalsKnown?.assets ?? null}
+                  total={cardTotals?.assets ?? null}
                   kindIcon={(kind, item) => assetKindTile(kind.key, item.kind.key)}
                   empty={nothing}
                   {...sideProps}
                 />
                 <div className="flex min-w-0 flex-col gap-[16px]">
-                  <SideCard side="debt" data={debts} total={totalsKnown?.debts ?? null} kindIcon={(kind) => debtKindTile(kind.key)} empty={false} debtShare={debtShare} {...sideProps} />
+                  <SideCard side="debt" data={debts} total={cardTotals?.debts ?? null} kindIcon={(kind) => debtKindTile(kind.key)} empty={false} debtShare={debtShare} {...sideProps} />
+                  {businesses.length > 0 && <BusinessCard boxes={businesses} glyphOf={businessGlyph} currency={base} peekKey={peekKey} onRow={onRow} onOpen={openPage} destinationOf={destinationOf} />}
                   {macV2 && investKind && investKind.totalMinor !== null && (
                     <section className={CARD} aria-label="Investments" data-testid="investments-box">
                       <h2 className={H2}>
@@ -826,6 +855,105 @@ function SideCard({
           Cards count everything owed here, instalments included (Wallet shows only what is due now).
         </p>
       )}
+    </section>
+  );
+}
+
+/**
+ * The Business group (0145, as the phone's Net worth lists it): a Business workspace's own accounts, assets and debts,
+ * apart from the owner's. One box a Business — its name over its rows when there are several — each row what it is worth,
+ * a debt below nought. They are already in the figure and the two totals above; this card only lists them. A click
+ * opens a row's peek, a double-click its page, as on the two cards beside it.
+ */
+function BusinessCard({
+  boxes,
+  glyphOf,
+  currency,
+  peekKey,
+  onRow,
+  onOpen,
+  destinationOf,
+}: {
+  boxes: readonly DeskBusiness[];
+  glyphOf: (accountId: string, side: 'asset' | 'debt') => KindLook['Glyph'];
+  currency: string;
+  peekKey: PeekKey | null;
+  onRow: (key: PeekKey) => (event: MouseEvent) => void;
+  onOpen: (key: PeekKey) => void;
+  destinationOf: (accountId: string) => ReturnType<typeof accountDestination> | undefined;
+}) {
+  const several = boxes.length > 1;
+  const total = boxes.reduce((sum, box) => sum + box.totalMinor, 0);
+  return (
+    <section className={cx(CARD, 'min-w-0 overflow-hidden pb-[12px]')} aria-label="Business" data-testid="sheet-business">
+      <h2 className={H2}>
+        <Briefcase size={17} strokeWidth={1.9} aria-hidden className="shrink-0" />
+        Business
+        <span className="ml-auto flex min-w-0 items-baseline gap-[10px]">
+          <span className="truncate text-[12.5px] font-semibold">counted in the totals above</span>
+          <span data-testid="business-card-total" className="shrink-0 text-[14px] font-bold text-[var(--mk-ink)] tabular-nums">
+            {tileMoney(total, currency)}
+          </span>
+        </span>
+      </h2>
+      <div className="px-[12px]">
+        {boxes.map((box) => (
+          <div key={box.bookId} role="group" aria-label={box.name} className="pt-[8px]" data-testid={`business-box-${box.bookId}`}>
+            {several && (
+              <div className="flex items-center gap-[6px] py-[5px] pr-[8px] pl-[8px] text-[var(--mk-ink-3)]">
+                <span className={cx(GROUP_HEAD, 'min-w-0 truncate')}>{box.name}</span>
+                <span className="ml-auto shrink-0 text-[13px] font-bold whitespace-nowrap tabular-nums">{formatMinor(box.totalMinor, currency)}</span>
+              </div>
+            )}
+            {box.items.map((item) => {
+              const rowKey: PeekKey = `${item.side}:${item.accountId}`;
+              const on = peekKey === rowKey;
+              const Glyph = glyphOf(item.accountId, item.side);
+              const to = destinationOf(item.accountId);
+              const figure = formatMinor(item.minor, currency);
+              return (
+                <div
+                  key={item.accountId}
+                  data-networth-row
+                  data-peek-row={rowKey}
+                  data-testid={`business-row-${item.accountId}`}
+                  aria-selected={on}
+                  onClick={onRow(rowKey)}
+                  onDoubleClick={() => onOpen(rowKey)}
+                  className={cx(
+                    'flex cursor-default scroll-mt-[64px] scroll-mb-[16px] items-center gap-[9px] rounded-[9px] py-[5px] pr-[8px] pl-[8px] text-[14px]',
+                    on ? 'bg-[var(--mk-blue)] text-white' : 'text-[var(--mk-ink)] hover:bg-[var(--mk-pill)]',
+                  )}
+                >
+                  <RowIcon size={20}>
+                    <Glyph size={11} aria-hidden />
+                  </RowIcon>
+                  <span className="flex min-w-0 flex-1 items-baseline gap-[6px]">
+                    {to ? (
+                      <Link
+                        {...(to as { to: '/net-worth' })}
+                        aria-label={`${item.name}, ${figure}`}
+                        draggable={false}
+                        onClick={onRow(rowKey)}
+                        onDoubleClick={(event) => {
+                          event.stopPropagation();
+                          onOpen(rowKey);
+                        }}
+                        className="min-w-0 shrink truncate"
+                      >
+                        {item.name}
+                      </Link>
+                    ) : (
+                      <span className="min-w-0 truncate">{item.name}</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{figure}</span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

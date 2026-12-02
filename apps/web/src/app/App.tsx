@@ -1,4 +1,4 @@
-import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
+import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, refreshAllPutAway, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -125,6 +125,11 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
       .then(() => refreshPlanSpreads(app.database, app.ws))
       .catch((error: unknown) => console.warn('Instalment plans were not linked', error));
   }, [app.database, app.ws, queryClient]);
+  // A shared workspace's put-away rows (0145) in step with this phone's own buys, moves into savings and reserves
+  // there. Its own failure is its own: nothing else waits on it, and the next open tries again.
+  useEffect(() => {
+    void refreshAllPutAway(app.database).catch((error: unknown) => console.warn('Shared put-away rows were not brought up to date', error));
+  }, [app.database]);
   // The day's safety copy, queued for the first idle moment after this screen has painted. It never
   // blocks a paint, and it is what stands behind "Restore the last good copy" on a device that has not
   // had an update in months.

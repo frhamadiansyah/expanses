@@ -17,7 +17,10 @@ import { shownTradeCard, tradeMoneyText } from '../transactions/buy-in-form';
 import { PaymentSheet } from '../transactions/PaymentSheet';
 import { paymentOptions } from '../transactions/quick-row';
 import { useCards } from '../cards/card-queries';
-import { DetailsToggle, TradeDetailRows, TradeHoldingRow, TradeMoneyRow, TradeTaxField, TradeUnitsRow } from '../transactions/TradeRows';
+import { DetailsToggle, TradeDetailRows, TradeHoldingRow, TradeMoneyRow, TradeTaxField, TradeUnitsRow, TradeWorkspaceRow } from '../transactions/TradeRows';
+import { ChoiceSheet } from '../transactions/ChoiceSheet';
+import { useBooks } from '../workspaces/queries';
+import { Home } from 'lucide-react';
 import { GoalParts } from './GoalParts';
 import { SPLIT } from './goal-parts-form';
 import { currencyFlag } from '../transactions/tx-form';
@@ -70,6 +73,11 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  // The workspace it is recorded in (0145): an edit's own, else the one open. Only a buy or a sale says one.
+  const [bookId, setBookId] = useState(() => editing?.bookId ?? ws.bookId ?? '');
+  const [choosingBook, setChoosingBook] = useState(false);
+  const books = useBooks().data ?? [];
+  const book = books.find((each) => each.id === bookId);
   // Fee, tax on a sell, the goal, a card's facts and a rate wait under Add more details, open from the start when an
   // edit or a prefill already carries something there, so nothing typed is ever out of sight.
   const [detailsOpen, setDetailsOpen] = useState(() => {
@@ -171,7 +179,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
         needsRate: null, manualRate: '', typedRates, resolveRates, onMissing: setNeedsRate, where: 'Rate that day',
       });
       // The answer still goes with every save — an edit explicitly, so a question no longer asked clears the old one.
-      const input = { ...typed, ratesToBase, templateId: templateId ?? null, setAside: setAside.choice };
+      const input = { ...typed, ratesToBase, templateId: templateId ?? null, setAside: setAside.choice, ...(buyOrSell && bookId ? { bookId } : {}) };
       const result = editing ? await replaceTrade(database, ws, editing.id, input) : await recordTrade(database, ws, input);
       await invalidate();
       const changed = result.recalculatedSells.length;
@@ -236,6 +244,7 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
         the units and the day.
       */}
       <FormRows>
+        {buyOrSell && <TradeWorkspaceRow name={book?.name ?? ''} onClick={() => setChoosingBook(true)} />}
         {draft.kind !== 'unit_change' && (
           <TradeMoneyRow
             kind={side}
@@ -323,6 +332,16 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
       {setAside.node}
       <ErrorBox error={error} />
 
+      {choosingBook && (
+        <ChoiceSheet
+          title="Workspace"
+          value={bookId}
+          groups={[{ choices: books.map((each) => ({ value: each.id, label: each.name, glyph: <Home size={16} /> })) }]}
+          footer="Its money counts in this workspace's charts."
+          onPick={(picked) => setBookId(picked)}
+          onClose={() => setChoosingBook(false)}
+        />
+      )}
       {picking && (
         <PaymentSheet
           title={payRowText(side).label}

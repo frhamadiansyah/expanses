@@ -201,3 +201,22 @@ export const REIMBURSEMENT_MIN_APP_VERSION = '0.5.16';
  * Ship order: the iPhone and the Mac ship at the same version.
  */
 export const PRIVATE_FUND_MIN_APP_VERSION = '0.5.17';
+
+/**
+ * The first app version that counts each workspace's put-away by what was recorded in it (0145, owner 2 Dec 2026): a
+ * trade's workspace (`investment_trades.book_id`), a Business workspace's Net worth switch (`books.in_net_worth`), the
+ * Business an account belongs to (`book_accounts`) and the put_away entity — a shared workspace's buys, sales and moves
+ * into savings, sent by the member who recorded them, so both phones draw the same money flow.
+ *
+ * - Household: put_away is an entity a build before this one does not know at all and would stop its pull on
+ *   (`entityOf` throws). So, as a plan_spread is, a put_away op is kept out of a shared book's log until every other
+ *   phone there says this version or later (capture.ts, `writeChangeSetsTx`), its clocks kept as if sent; R15 sends this
+ *   phone's rows once they do (repairs.ts). Meanwhile each phone counts what it holds.
+ * - Link my devices: a linked device on an older build holds every change of data version 0145 until it updates. A
+ *   Business workspace's Net worth switch is turned off only while every linked device of the owner says this version
+ *   or later (`setBookInNetWorth`, refused with PUT_AWAY_DEVICES_BEHIND, naming them): an older Mac would go on adding
+ *   that Business into net worth.
+ *
+ * Ship order: every build that says 0.5.18 must contain migration 0145. The Mac ships at the same version.
+ */
+export const PUT_AWAY_MIN_APP_VERSION = '0.5.18';
