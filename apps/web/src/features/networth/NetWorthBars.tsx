@@ -1,56 +1,64 @@
-import { useId } from 'react';
-import { dotRadius, guideWidth, joinFor, useChartShape } from '../../ui/chart-shape';
-import { KEY_SWATCH, KEY_SWATCH_GAP, barGeometry, type BarMonth, stackKeyLayout } from './bar-chart';
+import { formatMinor } from '@expanses/core';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { cx } from '../../ui';
+import { dotRadius, guideWidth, joinFor, swatchRadius, useChartShape } from '../../ui/chart-shape';
+import { MINUS } from '../budget/budget-tree';
+import { type BarMonth, barsWithNames, NAME_SIZE } from './bar-chart';
 import { ChartRuling } from './chart-ruling';
-import { ChartAnnouncement, ChartReading, READING_ROOM, useChartReading } from './chart-reading';
+import { ChartAnnouncement, READING_ROOM, useChartReading } from './chart-reading';
+import { bareFigure } from './debt-rows';
 import type { StackKey } from './stack-keys';
 
 /** The drawing's own width, which the line view is drawn at too: the box scales with the screen, the proportions do not. */
 const WIDTH = 390;
-/** The gutter the key keeps from the drawing's edges — the one the figure and the range control are set in. */
-const KEY_MARGIN = 16;
+/** How faint the other months are while one is read. */
+const DIMMED = 0.3;
 
 /**
- * Net worth as what it is made of: a stack a month, what you own above nothing and what you owe below it.
+ * Net worth as what it is made of: a stack a month, what is owned above nothing and what is owed below it.
  *
  * The same series as the line, drawn as its parts rather than as its total. A line answers "where is it going"; a stack
  * answers "what is it" — that a flat year was a year of borrowing, or that the investing happened while the cash went
  * out. The figure itself is not lost with the shape: it is drawn over the stacks as a line, so a month still reads as
- * one number, and a tap reads that number out exactly as the line view does.
+ * one number.
  *
- * Nothing is written beside or under the drawing — no axis, no scale, no month names — for the same reason the line view
- * has none, and the key under the stacks is drawn as part of the drawing rather than beside it: the box is one height
- * whichever view is in it, at whatever width the screen is.
+ * No key under the drawing (owner, 2 Dec 2026, K1 + K4): the newest stack names its own parts beside it, each in its
+ * colour, and a tap on a month (a pass of the mouse on the Mac) floats a small bubble over the chart with that month's
+ * figure and its parts, the other months dimmed; a tap anywhere else closes it. No axis, no scale, no month names, for
+ * the same reason the line view has none: the box is one height whichever view is in it, at whatever width the screen is.
  */
 export function NetWorthBars({ months, keys, currency, height }: { months: readonly BarMonth[]; keys: readonly StackKey[]; currency: string; height: number }) {
-  /*
-   * The key names what the drawing holds and nothing else: a family no month holds is a colour with no block to explain,
-   * and seven of them put a two-line key under every chart. It is measured before the bars because it is the bars that
-   * give it the room — the drawing is settled second, in what is left.
-   */
-  const held = new Set(months.flatMap((month) => [...month.assets, ...month.liabilities]).flatMap((slice) => (slice.minor !== 0 ? [slice.key] : [])));
-  const key = stackKeyLayout(
-    keys.filter((entry) => held.has(entry.key)),
-    { width: WIDTH - KEY_MARGIN * 2 },
-  );
   // The device's chart shape: Pills stacks have round ends, Thin ones are narrower and square, with a finer figure line.
   const shape = useChartShape();
   const clipId = `net-worth-stacks-${useId().replace(/:/g, '')}`;
-  const chart = barGeometry(months, { width: WIDTH, height, left: 6, right: 6, top: READING_ROOM, bottom: 12 + key.height, shape });
-  const { reading, svgProps } = useChartReading(chart.points, chart.width);
+  const labelOf = (key: string) => keys.find((entry) => entry.key === key)?.label ?? key;
+  // The names take their room from the bars, on the right, rather than being cut at the drawing's edge.
+  const { chart, names } = barsWithNames(months, { width: WIDTH, height, left: 6, right: 6, top: READING_ROOM, bottom: 12, shape }, labelOf);
+  const { reading, clear, svgProps } = useChartReading(chart.points, chart.width, { hover: true });
+  const picked = reading ? chart.points.indexOf(reading) : -1;
+  const holder = useRef<HTMLDivElement>(null);
+  // A tap anywhere off the chart lets go of the month it was reading.
+  useEffect(() => {
+    if (picked < 0) return;
+    const away = (event: PointerEvent) => {
+      if (holder.current && event.target instanceof Node && !holder.current.contains(event.target)) clear();
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [picked, clear]);
   if (chart.rects.length === 0 && chart.points.every((point) => point === null)) return null;
   const fillOf = new Map(keys.map((entry) => [entry.key, entry.fill]));
+  const dim = (month: number) => (picked >= 0 && month !== picked ? DIMMED : 1);
 
   return (
-    <>
-      <svg data-testid="net-worth-bars" viewBox={`0 0 ${chart.width} ${chart.height}`} {...svgProps} className={`mt-[6px] h-auto w-full ${svgProps.className}`}>
+    <div ref={holder} className="relative mt-[6px]" data-testid="net-worth-bars-box">
+      <svg data-testid="net-worth-bars" viewBox={`0 0 ${chart.width} ${chart.height}`} {...svgProps} className={`h-auto w-full ${svgProps.className}`}>
         {/*
          * The ruling behind the bars, and the line they stand on: the same dotted gridlines and solid month hairlines
          * the line view draws, plus nothing itself — the stacks are read from that line outwards, so it is the one
          * thing on this drawing that has to be there.
          */}
         <ChartRuling guides={chart.guides} ticks={chart.ticks} width={chart.width} height={chart.height} zeroY={chart.zeroY} />
-        {/* One block a family, in the family's own colour — the same colours the sheet's own bars are drawn in. */}
         {shape === 'pills' && (
           <defs>
             {/* Each month's whole stack, top to foot, with fully round ends: the blocks are cut to it. */}
@@ -61,16 +69,19 @@ export function NetWorthBars({ months, keys, currency, height }: { months: reado
             </clipPath>
           </defs>
         )}
+        {/* One block a family, in the family's own colour — the same colours the sheet's own bars are drawn in. */}
         <g aria-hidden clipPath={shape === 'pills' ? `url(#${clipId})` : undefined} data-testid="net-worth-stacks" data-shape={shape}>
           {chart.rects.map((rect, index) => (
             <rect
               key={`${rect.key}-${index}`}
               data-key={rect.key}
+              data-month={rect.month}
               x={rect.x}
               y={rect.y}
               width={rect.width}
               height={rect.height}
               className={fillOf.get(rect.key)}
+              opacity={dim(rect.month)}
             />
           ))}
         </g>
@@ -95,28 +106,89 @@ export function NetWorthBars({ months, keys, currency, height }: { months: reado
           ))}
           {chart.points.map((point, index) =>
             point === null ? null : (
-              <circle key={`dot-${index}`} cx={point.x} cy={point.y} r={dotRadius(shape, 3.5)} fill={point.value < 0 ? 'var(--mean-bad)' : 'var(--mean-good)'} stroke="var(--ph-surface)" strokeWidth={1.5} />
+              <circle
+                key={`dot-${index}`}
+                cx={point.x}
+                cy={point.y}
+                r={dotRadius(shape, 3.5)}
+                fill={point.value < 0 ? 'var(--mean-bad)' : 'var(--mean-good)'}
+                stroke="var(--ph-surface)"
+                strokeWidth={1.5}
+                opacity={dim(index)}
+              />
             ),
           )}
         </g>
-        {/* The whole drawing is the target, as it is on the line: a thumb is wider than a bar. */}
-        <rect data-testid="net-worth-plot" x={0} y={0} width={chart.width} height={chart.height} fill="transparent" />
-        {/* The key, in the drawing's own coordinates: a swatch and a name a family, wrapped into as many rows as it
-            takes. It is placed along the foot of the drawing — where the room for it was taken from — and starts at
-            the drawing's own gutter, so it lines up with the figures above it. */}
-        <g data-testid="net-worth-bars-key" aria-hidden transform={`translate(${KEY_MARGIN}, ${height - key.height})`}>
-          {key.marks.map((mark) => (
-            <g key={mark.key}>
-              <rect x={mark.x} y={mark.y} width={KEY_SWATCH} height={KEY_SWATCH} rx={2} className={fillOf.get(mark.key)} />
-              <text x={mark.x + KEY_SWATCH + KEY_SWATCH_GAP} y={mark.baseline} fontSize={12.5} fill="var(--ph-ink-3)">
-                {mark.label}
-              </text>
-            </g>
+        {/* The newest stack's parts, named beside it in their own colours (K1). */}
+        <g aria-hidden data-testid="net-worth-bars-names">
+          {names.map((name) => (
+            <text key={name.key} data-key={name.key} x={name.x} y={name.y + NAME_SIZE * 0.35} fontSize={NAME_SIZE} fontWeight={600} className={fillOf.get(name.key)}>
+              {name.label}
+            </text>
           ))}
         </g>
-        {reading && <ChartReading point={reading} currency={currency} width={chart.width} />}
+        {/* The month being read: a hairline down through it, so the bubble says which stack it is about. */}
+        {reading && <line x1={reading.x} x2={reading.x} y1={0} y2={chart.height} stroke="var(--ph-ink-3)" strokeWidth={1} strokeDasharray="2 3" aria-hidden />}
+        {/* The whole drawing is the target, as it is on the line: a thumb is wider than a bar. */}
+        <rect data-testid="net-worth-plot" x={0} y={0} width={chart.width} height={chart.height} fill="transparent" />
       </svg>
+      {reading && picked >= 0 && months[picked] && (
+        <MonthBubble month={months[picked]!} keys={keys} currency={currency} at={reading.x / chart.width} figure={formatMinor(reading.value, currency)} />
+      )}
       <ChartAnnouncement point={reading} currency={currency} />
-    </>
+    </div>
+  );
+}
+
+/**
+ * The month's bubble (K4): "Oct 2026 · Rp 69.200.000", then a row a part the month holds — its colour, its name, its
+ * amount, owed with a minus. It floats beside the month, on whichever side has the room, so it never leaves the card.
+ */
+function MonthBubble({ month, keys, currency, at, figure }: { month: BarMonth; keys: readonly StackKey[]; currency: string; at: number; figure: string }) {
+  const shape = useChartShape();
+  const parts = [
+    ...month.assets.filter((slice) => slice.minor !== 0).map((slice) => ({ key: slice.key, minor: slice.minor })),
+    ...month.liabilities.filter((slice) => slice.minor !== 0).map((slice) => ({ key: slice.key, minor: -slice.minor })),
+  ];
+  /*
+   * Placed once it is measured: beside the month on its right when it fits there, else on its left, and in any case held
+   * 8 px inside the card's edges, so a long name near either edge never pushes it out of the card.
+   */
+  const bubble = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const own = bubble.current;
+    const card = own?.parentElement;
+    if (!own || !card) return;
+    const room = card.clientWidth;
+    const wide = own.offsetWidth;
+    const month = at * room;
+    const beside = month + 10 + wide <= room - 8 ? month + 10 : month - 10 - wide;
+    setLeft(Math.max(8, Math.min(beside, room - wide - 8)));
+  }, [at]);
+  return (
+    <div
+      ref={bubble}
+      role="status"
+      data-testid="net-worth-bubble"
+      className="pointer-events-none absolute top-[4px] z-10 w-max max-w-[calc(100%-16px)] rounded-[12px] bg-[var(--ph-surface)] px-[10px] py-[8px] shadow-[0_4px_16px_rgb(0_0_0/0.16)] ring-[0.5px] ring-[var(--ph-hair)]"
+      style={{ left: left ?? 8, visibility: left === null ? 'hidden' : undefined }}
+    >
+      <p className="tabular text-footnote leading-[17px] font-semibold whitespace-nowrap text-[var(--ph-ink)]" data-testid="net-worth-bubble-title">
+        {month.label} · {figure}
+      </p>
+      <ul className="mt-[3px]">
+        {parts.map((part) => {
+          const entry = keys.find((key) => key.key === part.key);
+          return (
+            <li key={part.key} className="flex items-center gap-[6px] text-footnote leading-[18px] whitespace-nowrap text-[var(--ph-ink-2)]" data-testid="net-worth-bubble-row" data-key={part.key}>
+              <span aria-hidden className={cx('block h-[8px] w-[8px] shrink-0', entry?.className)} style={{ borderRadius: swatchRadius(shape, 8) }} />
+              <span className="min-w-0 flex-1">{entry?.label ?? part.key}</span>
+              <span className="tabular pl-[10px] text-[var(--ph-ink)]">{part.minor < 0 ? `${MINUS}${bareFigure(-part.minor, currency)}` : bareFigure(part.minor, currency)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
