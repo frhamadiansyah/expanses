@@ -37,7 +37,9 @@ test('a long name on the statement is cut short and keeps its workspace letter i
   // Drawn inside the row, at full size: not pushed past the edge by the name.
   const rowBox = (await row.boundingBox())!;
   const badgeBox = (await badge.boundingBox())!;
-  expect(badgeBox.width).toBeGreaterThan(14);
+  // Small and light on the icon's corner (owner, 2 Dec 2026, W1): 14 px, but drawn whole, never squeezed.
+  expect(badgeBox.width).toBeGreaterThanOrEqual(13);
+  expect(await badge.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgb(28, 28, 30)');
   expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
   await expect(badge).toBeInViewport({ ratio: 1 });
   // On the icon's corner, at the row's start: not after the name.
