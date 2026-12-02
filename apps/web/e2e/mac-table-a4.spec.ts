@@ -386,6 +386,11 @@ test('a paste is checked in a sheet first: ⚠ on rows it cannot read, a row’s
   await pick(lines.nth(3).getByLabel('Payment method'), 'Bank Contoh');
   await expect(lines.nth(3).getByTestId('check-warning')).toHaveCount(0);
   await lines.nth(0).getByRole('checkbox').uncheck();
+  // A click beside the sheet keeps it, and the picks made in it: only Cancel or Esc leaves it.
+  await page.mouse.click(10, 10);
+  await expect(sheet).toBeVisible();
+  await expect(lines.nth(0).getByRole('checkbox')).not.toBeChecked();
+  await expect(lines.nth(3).getByTestId('check-warning')).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Add 3 rows' }).click();
   await expect(sheet).toBeHidden();
   const waiting = page.getByTestId('not-recorded-row');
@@ -398,6 +403,12 @@ test('a paste is checked in a sheet first: ⚠ on rows it cannot read, a row’s
   await paste(page, ['01/10\tTeh Contoh\t\tBank Contoh\t9.000', '02/10\tSusu Contoh\t\tBank Contoh\t21.000']);
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(waiting).toHaveCount(3);
+  // Esc leaves it too, landing nothing.
+  await paste(page, ['03/10\tAir Contoh\t\tBank Contoh\t5.000']);
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(waiting).toHaveCount(3);
 });

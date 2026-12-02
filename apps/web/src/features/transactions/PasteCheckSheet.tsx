@@ -49,7 +49,8 @@ export function PasteCheckSheet({
   }, [onCancel]);
   const warned = rows.filter((row) => row.problems.length > 0).length;
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/25 p-[24px]" onMouseDown={(event) => event.target === event.currentTarget && onCancel()}>
+    // A click beside the sheet does nothing: the picks made in it would be lost. Only Cancel or Esc leaves it.
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/25 p-[24px]">
       <div role="dialog" aria-modal="true" aria-label="Check pasted rows" className="flex max-h-[min(640px,calc(100vh-48px))] w-[min(860px,100%)] flex-col rounded-[14px] bg-[var(--mk-panel)] text-[13px] text-[var(--mk-ink)] shadow-[0_20px_60px_rgb(0_0_0/0.3),0_0_0_0.5px_rgb(0_0_0/0.12)]">
         <div className="flex items-baseline gap-[8px] px-[18px] pt-[16px] pb-[10px]">
           <h2 className="text-[15px] font-bold">{checkTitle(rows.length)}</h2>
