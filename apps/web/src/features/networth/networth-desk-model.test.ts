@@ -1,6 +1,6 @@
 import { balanceSheet, type SheetRow } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { assetSide, debtsAgainstAssets, debtSide, monthChange, monthTicks, peekOrder, sheetLine, stripLayout, treemapOf, treemapStrip, wholeShares, yearChange } from './networth-desk-model';
+import { assetSide, businessGroups, debtsAgainstAssets, debtSide, monthChange, monthTicks, peekOrder, sheetLine, stripLayout, treemapOf, treemapStrip, wholeShares, yearChange } from './networth-desk-model';
 import type { RowKind } from './sheet-drawers';
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -264,5 +264,42 @@ describe('sheetLine', () => {
   const kind = (count: number) => ({ key: 'k', label: 'K', totalMinor: 0, share: 0, parts: [], items: Array.from({ length: count }, (_, i) => ({ accountId: `a${i}`, name: 'x', minor: 0, kind: { key: 'k', label: 'K' }, approx: false })) });
   it('names the day and counts each side’s rows', () => {
     expect(sheetLine('2026-11-21', { kinds: [kind(5), kind(3)], totalMinor: 0 }, { kinds: [kind(1)], totalMinor: 0 })).toBe('21 November 2026 · 8 assets · 1 debt');
+  });
+});
+
+describe('businessGroups', () => {
+  const studio = { bookId: 'b-studio', name: 'Studio Kayu' };
+  const bakery = { bookId: 'b-bakery', name: 'Roti Pagi' };
+
+  it('boxes each Business, assets before debts, and adds a debt below nought', () => {
+    const boxes = businessGroups([
+      { accountId: 'loan', name: 'Van loan', minor: -4_500_000_00, side: 'debt', business: studio },
+      { accountId: 'bank', name: 'Studio account', minor: 20_000_000_00, side: 'asset', business: studio },
+      { accountId: 'till', name: 'Till', minor: 750_000_00, side: 'asset', business: bakery },
+    ]);
+    expect(boxes.map((box) => box.name)).toEqual(['Studio Kayu', 'Roti Pagi']);
+    expect(boxes[0]!.items.map((item) => item.accountId)).toEqual(['bank', 'loan']);
+    expect(boxes[0]!.totalMinor).toBe(15_500_000_00);
+    expect(boxes[1]!.totalMinor).toBe(750_000_00);
+  });
+
+  it('with the cards read from the rest, adds up to the whole sheet: the figure and the totals do not move', () => {
+    const assets = [
+      { accountId: 'own', name: 'Bank Satu', planGroup: 'liquid' as const, valueMinor: 26_000_000_00, subtype: 'bank' },
+      { accountId: 'bank', name: 'Studio account', planGroup: 'liquid' as const, valueMinor: 20_000_000_00, subtype: 'bank', business: studio },
+    ];
+    const debts = [{ accountId: 'loan', name: 'Van loan', subtype: 'loan' as const, balanceMinor: 4_500_000_00, dueWithinYearMinor: 1_000_000_00, note: null, business: studio }];
+    const whole = balanceSheet(assets, debts);
+    const cards = balanceSheet(assets.filter((row) => !row.business), debts.filter((row) => !row.business));
+    const boxes = businessGroups([
+      ...assets.flatMap((row) => (row.business ? [{ accountId: row.accountId, name: row.name, minor: row.valueMinor, side: 'asset' as const, business: row.business }] : [])),
+      ...debts.map((row) => ({ accountId: row.accountId, name: row.name, minor: -row.balanceMinor, side: 'debt' as const, business: row.business })),
+    ]);
+    expect(cards.netWorthMinor + boxes.reduce((sum, box) => sum + box.totalMinor, 0)).toBe(whole.netWorthMinor);
+    expect(whole.netWorthMinor).toBe(41_500_000_00);
+  });
+
+  it('is empty with no Business rows', () => {
+    expect(businessGroups([])).toEqual([]);
   });
 });

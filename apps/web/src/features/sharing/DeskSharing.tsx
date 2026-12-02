@@ -1,10 +1,12 @@
-import type { BookRow, SharedBookSummary, SharingDetail } from '@expanses/db';
+import { bookInNetWorth, type BookRow, setBookInNetWorth, type SharedBookSummary, type SharingDetail } from '@expanses/db';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Laptop, Link2, RefreshCw, Smartphone, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
+import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
-import { DESK_BTN, DeskGroup, DeskIcon, DeskRow, PaneTitle } from '../account/desk-rows';
+import { DESK_BTN, DeskGroup, DeskIcon, DeskRow, DeskSwitch, PaneTitle } from '../account/desk-rows';
 import { AddWorkspaceSheet } from '../account/AddWorkspaceSheet';
 import { NewWorkspaceSheet } from '../workspaces/NewWorkspaceSheet';
 import { useArchivedBooks, useBooks } from '../workspaces/queries';
@@ -133,6 +135,60 @@ function OpenWorkspaceSharing({ book }: { book: BookRow }) {
   );
 }
 
+/**
+ * A Business workspace's Net worth switch (0145), the phone's workspace setting: on, its accounts, assets and debts count
+ * in net worth, listed in a Business group; off (a separate company), they stay inside that workspace. Only a Business
+ * workspace of the owner's own has it. Turning it off is refused while another linked device is on an older build
+ * (PUT_AWAY_DEVICES_BEHIND), and the refusal is shown under the group as the phone shows it.
+ */
+function BusinessNetWorthRow({ book, onError }: { book: BookRow; onError: (failure: unknown) => void }) {
+  const { database, ws } = useApp();
+  const invalidate = useInvalidateAll();
+  const [busy, setBusy] = useState(false);
+  const inNetWorth = useQuery({ queryKey: ['book-in-net-worth', ws.workspaceId, book.id], queryFn: () => bookInNetWorth(database, book.id) });
+  async function set(on: boolean) {
+    if (busy) return;
+    setBusy(true);
+    onError(null);
+    try {
+      await setBookInNetWorth(database, ws, book.id, on);
+      await invalidate();
+    } catch (failure) {
+      onError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <DeskRow
+      testId="ws-net-worth"
+      lead={<WorkspaceDot book={book} size={26} />}
+      title={book.name}
+      subtitle={(inNetWorth.data ?? true) ? 'Business · counted in net worth' : 'Business · left out of net worth'}
+      right={<DeskSwitch label={`Net worth, ${book.name}`} checked={inNetWorth.data ?? true} disabled={!inNetWorth.isSuccess || busy} onChange={(on) => void set(on)} />}
+    />
+  );
+}
+
+/** Every Business workspace of the owner's own, each with its Net worth switch. */
+function BusinessNetWorth({ books, shared }: { books: readonly BookRow[]; shared: readonly SharedBookSummary[] }) {
+  const [error, setError] = useState<unknown>(null);
+  const businesses = books.filter((book) => book.kind === 'business' && !shared.some((each) => each.bookId === book.id));
+  if (businesses.length === 0) return null;
+  return (
+    <>
+      <DeskGroup title="Net worth" footer="Off for a separate company." testId="settings-business-net-worth">
+        {businesses.map((book) => (
+          <BusinessNetWorthRow key={book.id} book={book} onError={setError} />
+        ))}
+      </DeskGroup>
+      <div className="mb-[12px] empty:hidden" data-testid="business-net-worth-error">
+        <ErrorBox error={error} />
+      </div>
+    </>
+  );
+}
+
 export function DeskWorkspaces() {
   const { ws, switchBook } = useApp();
   const books = useBooks();
@@ -184,6 +240,8 @@ export function DeskWorkspaces() {
         ))}
         <DeskRow bodyTestId="add-workspace" title={<span className="font-semibold text-[var(--mk-blue)]">＋ Add workspace</span>} label="Add workspace" onClick={() => setAdding(true)} />
       </DeskGroup>
+
+      <BusinessNetWorth books={books.data ?? []} shared={shared} />
 
       {open && <OpenWorkspaceSharing book={open} />}
 
