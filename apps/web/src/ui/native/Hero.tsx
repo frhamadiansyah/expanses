@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { barRadius, barThickness, useChartShape } from '../chart-shape';
 import { cx } from '../index';
 import { heroChange, heroFigure, figureSize, progressFraction, progressPercent, progressTone } from './hero-figure';
 
@@ -30,7 +31,10 @@ import type { Direction } from './row';
  * thing that says what it is.
  */
 
-/** The bar under a hero: 7 px, fully rounded, the gain green while there is room and alarm once the target is passed. */
+/**
+ * The bar under a hero: 7 px, fully rounded, the gain green while there is room and alarm once the target is passed.
+ * In the Thin chart shape it is thinner with square ends.
+ */
 export function ProgressBar({
   currentMinor,
   targetMinor,
@@ -45,6 +49,8 @@ export function ProgressBar({
   const fraction = progressFraction(currentMinor, targetMinor);
   const percent = progressPercent(currentMinor, targetMinor);
   const tone = progressTone(currentMinor, targetMinor);
+  const shape = useChartShape();
+  const radius = barRadius(shape, 99);
   return (
     <div
       role="progressbar"
@@ -53,13 +59,14 @@ export function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       className={cx('w-full overflow-hidden bg-[var(--ph-track)]', className)}
-      style={{ height: 7, borderRadius: 99 }}
+      style={{ height: barThickness(shape, 7), borderRadius: radius }}
+      data-shape={shape}
     >
       <div
         className="h-full"
         style={{
           width: `${fraction * 100}%`,
-          borderRadius: 99,
+          borderRadius: radius,
           background: tone === 'alarm' ? 'var(--mean-bad)' : tone === 'gain' ? 'var(--mean-good)' : 'var(--ph-ink-3)',
         }}
       />

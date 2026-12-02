@@ -100,6 +100,9 @@ export const barThickness = (shape: ChartShape, pills: number): number => (shape
 /** How round a bar's ends are, for a bar `thickness` thick: fully round in Pills, square in Thin. */
 export const barRadius = (shape: ChartShape, thickness: number): number => (shape === 'thin' ? 0 : thickness / 2);
 
+/** A bar's corner drawn at `pills` in Pills (a bar rounded less than fully): square in Thin. */
+export const cornerFor = (shape: ChartShape, pills: number): number => (shape === 'thin' ? 0 : pills);
+
 /** The air between two pieces of a bar or a ring: the Pills air, or a hairline in Thin. */
 export const pieceGap = (shape: ChartShape, pills: number): number => (shape === 'thin' ? Math.min(1, pills) : pills);
 

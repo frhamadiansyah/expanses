@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '../../ui';
+import { barRadius, barThickness, pieceGap, swatchRadius, useChartShape } from '../../ui/chart-shape';
 import { signedMoney, type SplitView } from './split-view';
 
 /**
@@ -10,21 +11,41 @@ import { signedMoney, type SplitView } from './split-view';
  * as a thinner bar. No numbers and no marks: each colour is read against its own zone. It opens the guide.
  */
 function ZoneBar({ view, faded, onGuide }: { view: SplitView; faded: (key: string) => boolean; onGuide: () => void }) {
+  // The device's chart shape: Thin is a lower guide with a thinner bar on it, square-ended, hairline gaps.
+  const shape = useChartShape();
+  const zone = barThickness(shape, 18);
+  const bar = barThickness(shape, 10);
   return (
-    <button type="button" className="ph-focus relative mb-[8px] block h-[18px] w-full cursor-pointer rounded-[9px]" aria-label={`Guide ${view.guide}`} data-testid="split-guide" onClick={onGuide}>
-      <span aria-hidden className="flex h-full w-full overflow-hidden rounded-[9px]" data-testid="split-zones">
+    <button
+      type="button"
+      className="ph-focus relative mb-[8px] block w-full cursor-pointer"
+      style={{ height: zone, borderRadius: barRadius(shape, zone) }}
+      aria-label={`Guide ${view.guide}`}
+      data-testid="split-guide"
+      data-shape={shape}
+      onClick={onGuide}
+    >
+      <span aria-hidden className="flex h-full w-full overflow-hidden" style={{ borderRadius: barRadius(shape, zone) }} data-testid="split-zones">
         {view.zones
           .filter((zone) => zone.width > 0)
           .map((zone, index) => (
-            <i key={zone.key} className={cx('block h-full', index > 0 && 'border-l-2 border-[var(--ph-surface)]')} style={{ width: `${zone.width}%`, background: zone.colour }} />
+            <i
+              key={zone.key}
+              className={cx('block h-full', index > 0 && 'border-[var(--ph-surface)]')}
+              style={{ width: `${zone.width}%`, background: zone.colour, borderLeftWidth: index > 0 ? pieceGap(shape, 2) : undefined }}
+            />
           ))}
       </span>
       {view.bar && (
-        <span aria-hidden className="absolute inset-x-[4px] top-[4px] flex h-[10px] gap-[2px]" data-testid="split-bar">
+        <span aria-hidden className="absolute flex" style={{ left: 4, right: 4, top: (zone - bar) / 2, height: bar, gap: pieceGap(shape, 2) }} data-testid="split-bar">
           {view.bar
             .filter((part) => part.width > 0)
             .map((part) => (
-              <i key={part.key} className="block h-full rounded-[5px] transition-opacity" style={{ width: `${part.width}%`, background: part.colour, opacity: faded(part.key) ? 0.3 : 1 }} />
+              <i
+                key={part.key}
+                className="block h-full transition-opacity"
+                style={{ width: `${part.width}%`, background: part.colour, opacity: faded(part.key) ? 0.3 : 1, borderRadius: barRadius(shape, bar) }}
+              />
             ))}
         </span>
       )}
@@ -34,9 +55,10 @@ function ZoneBar({ view, faded, onGuide }: { view: SplitView; faded: (key: strin
 
 /** One legend line: dot, name, share in its own column, amount, and a chevron's room so every amount ends in one place. */
 function Line({ colour, label, percent, amount, amountCh, chevron }: { colour: string; label: string; percent: string | null; amount: string; amountCh: number; chevron?: boolean }) {
+  const shape = useChartShape();
   return (
     <>
-      <span aria-hidden className="h-[10px] w-[10px] shrink-0 rounded-full" style={{ background: colour }} />
+      <span aria-hidden className="h-[10px] w-[10px] shrink-0" style={{ background: colour, borderRadius: swatchRadius(shape, 10) }} />
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       <span className="tabular w-[44px] shrink-0 text-right text-subheadline text-[var(--ph-ink-3)]">{percent}</span>
       {/* As wide as the longest amount in the legend, so a short amount never pulls its share out of line. */}

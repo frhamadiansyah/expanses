@@ -1,3 +1,5 @@
+import { barThickness, cornerFor, useChartShape } from '../../ui/chart-shape';
+
 /** The three parts in one bar, with the guide's two marks under it when asked for. */
 export function SplitBar({
   parts,
@@ -11,9 +13,11 @@ export function SplitBar({
   /** The part being filtered on: the others are drawn faded. */
   faded?: (key: string) => boolean;
 }) {
+  // The device's chart shape: Thin draws the bar thinner with square ends.
+  const shape = useChartShape();
   return (
-    <div data-testid="split-bar">
-      <div className="flex w-full overflow-hidden rounded-[5px] bg-[var(--ph-track)]" style={{ height }} aria-hidden>
+    <div data-testid="split-bar" data-shape={shape}>
+      <div className="flex w-full overflow-hidden bg-[var(--ph-track)]" style={{ height: barThickness(shape, height), borderRadius: cornerFor(shape, 5) }} aria-hidden>
         {parts
           .filter((part) => part.width > 0)
           .map((part) => (

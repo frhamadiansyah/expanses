@@ -3,6 +3,7 @@ import {
   barRadius,
   barThickness,
   capFor,
+  cornerFor,
   CHART_SHAPE_KEY,
   currentChartShape,
   dotAt,
@@ -86,6 +87,7 @@ describe('the look each shape asks for', () => {
     expect(lineWidth('pills', 3)).toBe(3);
     expect(barThickness('pills', 7)).toBe(7);
     expect(barRadius('pills', 8)).toBe(4);
+    expect(cornerFor('pills', 5)).toBe(5);
     expect(pieceGap('pills', 3)).toBe(3);
     expect(swatchRadius('pills', 8)).toBe(4);
     expect([0, 1, 2].map((index) => dotAt('pills', index, 3))).toEqual([true, true, true]);
@@ -100,6 +102,7 @@ describe('the look each shape asks for', () => {
     expect(barThickness('thin', 8)).toBe(5);
     expect(barThickness('thin', 24)).toBe(14.5);
     expect(barRadius('thin', 5)).toBe(0);
+    expect(cornerFor('thin', 5)).toBe(0);
     expect(pieceGap('thin', 3)).toBe(1);
     expect(pieceGap('thin', 0)).toBe(0);
     expect(swatchRadius('thin', 8)).toBe(0);
