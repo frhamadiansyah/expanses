@@ -1882,7 +1882,7 @@ const KEYPAD_OPERATOR = /[+−×÷]/;
  * those are decided. A percentage closes its figure: % goes only after a digit, once, and nothing more is typed into
  * that figure until an operator starts the next.
  */
-export function keypadPress(value: string, key: Exclude<KeypadKey, '=' | '±'>): string {
+export function keypadPress(value: string, key: Exclude<KeypadKey, '=' | '±'>, decimals = 2): string {
   if (key === 'C') return '';
   if (key === '⌫') return value.slice(0, -1);
   if (KEYPAD_OPERATOR.test(key)) return value + key;
@@ -1895,8 +1895,24 @@ export function keypadPress(value: string, key: Exclude<KeypadKey, '=' | '±'>):
     if (current.includes(',')) return value;
     return value + (current === '' ? '0,' : ',');
   }
-  return value + key;
+  // No figure grows past fifteen digits: far inside the safe range, and nothing longer is ever an amount.
+  const digits = current.replace(/\D/g, '').length;
+  if (key === '00' || key === '000') {
+    // Nothing to put zeros after: an empty or nought figure stays as it is.
+    if (/^0*$/.test(current)) return value;
+    const comma = current.indexOf(',');
+    // After the decimal comma, only as many zeros as the field still has room for decimals.
+    const room = comma < 0 ? key.length : Math.min(key.length, decimals - (current.length - comma - 1));
+    if (room <= 0) return value;
+    return digits + room > MAX_FIGURE_DIGITS ? value : value + '0'.repeat(room);
+  }
+  // A nought typed on a lone nought stays one nought.
+  if (key === '0' && current === '0') return value;
+  return digits >= MAX_FIGURE_DIGITS ? value : value + key;
 }
+
+/** The most digits one figure of a sum may hold. */
+const MAX_FIGURE_DIGITS = 15;
 
 /**
  * What any one key does to the dock: the row's new text, and whether the dock is finished.
@@ -1916,7 +1932,9 @@ export function keypadAction(value: string, currency: string, key: KeypadKey, re
     return { text: MINUS_FIRST.test(value) ? value.replace(MINUS_FIRST, '') : `−${value}`, close: false };
   }
   if (key === ',' && !takesComma(currency, fractional)) return { text: value, close: false };
-  return { text: keypadPress(value, key), close: false };
+  // How many decimals this field takes: its currency's cents, or two on the one field that takes cents without them.
+  const decimals = currencyInfo(currency).exponent || (fractional ? 2 : 0);
+  return { text: keypadPress(value, key, decimals), close: false };
 }
 
 /**

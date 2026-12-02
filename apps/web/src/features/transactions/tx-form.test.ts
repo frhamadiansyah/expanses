@@ -977,6 +977,47 @@ describe('the keypad', () => {
     expect(keypadPress('', '⌫')).toBe('');
   });
 
+  it('ignores 00 and 000 on an empty or nought figure, and a nought typed on a lone nought (review, 2 Dec 2026)', () => {
+    for (const zeros of ['00', '000'] as const) {
+      expect(keypadPress('', zeros)).toBe('');
+      expect(keypadPress('0', zeros)).toBe('0');
+      expect(keypadPress('5+', zeros)).toBe('5+');
+      expect(keypadPress('5+0', zeros)).toBe('5+0');
+      expect(keypadPress('5×', zeros)).toBe('5×');
+    }
+    expect(keypadPress('0', '0')).toBe('0');
+    expect(keypadPress('5+0', '0')).toBe('5+0');
+    expect(keypadPress('10', '0')).toBe('100');
+    expect(keypadPress('10', '000')).toBe('10000');
+  });
+
+  it('types after a decimal comma only as many zeros as the field has decimals left', () => {
+    expect(keypadPress('1,', '00', 2)).toBe('1,00');
+    expect(keypadPress('1,', '000', 2)).toBe('1,00');
+    expect(keypadPress('1,5', '00', 2)).toBe('1,50');
+    expect(keypadPress('1,5', '000', 2)).toBe('1,50');
+    expect(keypadPress('1,50', '00', 2)).toBe('1,50');
+    expect(keypadPress('1,', '00', 0)).toBe('1,');
+    expect(keypadPress('2+1,5', '00', 2)).toBe('2+1,50');
+    // The keypadAction decides the decimals: cents for USD, two on a fractional IDR field, none otherwise.
+    expect(keypadAction('1,', 'USD', '000').text).toBe('1,00');
+    expect(keypadAction('1,5', 'IDR', '000', false, 'up').text).toBe('1,50');
+    expect(keypadAction('1,50', 'IDR', '00', false, 'down').text).toBe('1,50');
+    expect(keypadAction('1,', 'JPY', '00').text).toBe('1,');
+  });
+
+  it('never grows a figure past fifteen digits, so no figure crashes the screen reading it', () => {
+    const fifteen = '1'.repeat(15);
+    expect(keypadPress(fifteen, '5')).toBe(fifteen);
+    expect(keypadPress(fifteen, '000')).toBe(fifteen);
+    expect(keypadPress(`${fifteen}+12`, '5')).toBe(`${fifteen}+125`);
+    expect(keypadPress('1'.repeat(14), '5')).toBe(`${'1'.repeat(14)}5`);
+    let text = '';
+    for (let i = 0; i < 400; i += 1) text = keypadPress(text, '9');
+    expect(text).toHaveLength(15);
+    expect(() => evaluateAmount(`${text}×${text}`, 'IDR')).not.toThrow();
+  });
+
   it('types % only after a digit, once, and closes the figure it ends', () => {
     expect(keypadPress('200000−10', '%')).toBe('200000−10%');
     expect(keypadPress('200000−10%', '%')).toBe('200000−10%');
