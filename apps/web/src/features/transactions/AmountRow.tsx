@@ -30,6 +30,7 @@ import {
   refundAllowed,
   suggestedRate,
   typedCurrency,
+  withoutRefundMinusFrom,
 } from './tx-form';
 
 /** What the day's rate says, and what it could not say — the rate row's only producer of `missingRate`. */
@@ -270,6 +271,8 @@ export function AmountRow({
    * for ¥1. `touched` is set by the two writers that are the user (the field itself, and the dock while it is
    * typing into this field) and by nothing else.
    */
+  // The amount's new text; a minus taken off it (+/− toggled off) goes off the charged figure too, or it would stay as a lone refund.
+  const setAmount = (amount: string) => set({ amount, chargedAmount: withoutRefundMinusFrom(draft.amount, amount, draft.chargedAmount) });
   const touched = useRef(draft.chargedAmount.trim() !== '');
   const setCharged = (chargedAmount: string) => {
     touched.current = true;
@@ -367,7 +370,7 @@ export function AmountRow({
               field={fields.amount}
               // The parts' total is a button on a desktop too: it opens the split, as a tap does on a phone.
               phone={phone || !!partsTotal}
-              onChange={(amount) => set({ amount })}
+              onChange={setAmount}
               onKeypad={partsTotal ? () => { setKeypad(null); partsTotal.open(); } : () => toggle('amount')}
               typing={keypad === 'amount'}
               className={cx(fieldBase, refund && 'text-[var(--ph-up-tone)]')}
@@ -455,7 +458,7 @@ export function AmountRow({
           fractional={open.fractional}
           replaceFirst={replace === open.which}
           onFirstKey={() => setReplace(null)}
-          onChange={(text) => (open.which === 'amount' ? set({ amount: text }) : other?.onChange(text))}
+          onChange={(text) => (open.which === 'amount' ? setAmount(text) : other?.onChange(text))}
           refund={fieldRefund}
           // +/− on an expense, live only where a minus first may make this figure money back; 000 / 00 elsewhere.
           bottom={keypadBottom(draft.mode, fieldRefund)}

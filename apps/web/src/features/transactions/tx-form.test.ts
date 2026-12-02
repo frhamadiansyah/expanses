@@ -55,6 +55,8 @@ import {
   typedCurrency,
   withCategoryLater,
   withExcludedWhole,
+  withoutStrayRefund,
+  withoutRefundMinusFrom,
   withPartExcluded,
   withShares,
   withSplitCategory,
@@ -2289,5 +2291,42 @@ describe('pastMarkOn: the Paid with icon’s mark, a card’s Already paid off o
     expect(pastMarkOn({ ...base, sameAsSaved: true, saved: undefined })).toBe(false);
     // Its day moved: the date decides again.
     expect(pastMarkOn({ ...base, sameAsSaved: false, saved: false })).toBe(true);
+  });
+});
+
+describe('a leading minus left behind when a refund stops being allowed (review, 2 Dec 2026)', () => {
+  const refund: FormDraft = { ...emptyForm('ws-1'), mode: 'expense', amount: '−450000', currency: 'USD', chargedAmount: '−28,50' };
+
+  it('leaves a refund where one is allowed', () => {
+    expect(withoutStrayRefund(refund)).toBe(refund);
+  });
+
+  it('takes the minus off the amount and the charged figure on Income or Transfer', () => {
+    for (const mode of ['income', 'transfer'] as const) {
+      expect(withoutStrayRefund({ ...refund, mode })).toMatchObject({ amount: '450000', chargedAmount: '28,50' });
+    }
+  });
+
+  it('takes it off when a split or a person is added after the minus, and for an ASCII minus too', () => {
+    const splits = [{ categoryId: 'c1', amount: '1' }] as unknown as FormDraft['splits'];
+    expect(withoutStrayRefund({ ...refund, splits }).amount).toBe('450000');
+    expect(withoutStrayRefund({ ...refund, with: [{ debtAccountId: '', name: 'Andi', amount: '' }] }).amount).toBe('450000');
+    expect(withoutStrayRefund({ ...refund, mode: 'income', amount: '-450000' }).amount).toBe('450000');
+    // An existing refund being edited keeps its minus even with people on it.
+    const editing = { ...refund, editing: true, with: [{ debtAccountId: '', name: 'Andi', amount: '' }] } as FormDraft;
+    expect(withoutStrayRefund(editing)).toBe(editing);
+  });
+
+  it('is the same draft when there is no minus', () => {
+    const plain = { ...refund, mode: 'income' as const, amount: '450000', chargedAmount: '' };
+    expect(withoutStrayRefund(plain)).toBe(plain);
+  });
+});
+
+describe('the charged figure follows a minus taken off the amount', () => {
+  it('drops its own minus', () => {
+    expect(withoutRefundMinusFrom('−450000', '450000', '−28,50')).toBe('28,50');
+    expect(withoutRefundMinusFrom('−450000', '−45000', '−28,50')).toBe('−28,50');
+    expect(withoutRefundMinusFrom('450000', '450000', '28,50')).toBe('28,50');
   });
 });

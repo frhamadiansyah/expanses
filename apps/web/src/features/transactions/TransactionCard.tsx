@@ -105,7 +105,7 @@ import { draftIn } from './move-workspace';
 import { useBooks, useCategoryBooks } from '../workspaces/queries';
 import { heldForm, releaseForm } from './receipt-split-hold';
 import { applyReceipt, filledLine, type ReceiptFilled, readReceiptPhoto, recognizeEach } from './receipt-fill';
-import { CARD_CASHBACK_CHOICE, cardCashbackOffered, withCardCashback, withoutStrayCashback, autoCategoryOutOfSet, categoryFromNote, categoryLater, type CategorySource, initialCategorySource, currencyChoosable, currencyFlag, isRefund, withCategoryLater, detailsToggleLabel, duplicateDraft, emptyForm, type CardSeed, type ExtraRow, type FormDraft, type FormMode, formFromTransaction, formToMemory, formToPost, isExpenseTopUp, eventForMode, memberTransferOf, topUpWallets, typedCurrency, ownTransferAccountId, rateDateFor, receivedField, sayPaidWithError, seeded, sharedPaymentOf, transferFigure } from './tx-form';
+import { CARD_CASHBACK_CHOICE, cardCashbackOffered, withCardCashback, withoutStrayCashback, withoutStrayRefund, autoCategoryOutOfSet, categoryFromNote, categoryLater, type CategorySource, initialCategorySource, currencyChoosable, currencyFlag, isRefund, withCategoryLater, detailsToggleLabel, duplicateDraft, emptyForm, type CardSeed, type ExtraRow, type FormDraft, type FormMode, formFromTransaction, formToMemory, formToPost, isExpenseTopUp, eventForMode, memberTransferOf, topUpWallets, typedCurrency, ownTransferAccountId, rateDateFor, receivedField, sayPaidWithError, seeded, sharedPaymentOf, transferFigure } from './tx-form';
 import { ratesForSave, submitTrade } from './tx-save';
 import { backFromBuy, type BeforeBuy, buyableExpense, chargeParam } from './charge-buy';
 
@@ -781,6 +781,12 @@ function CardBody({
   useEffect(() => {
     setDraft((d) => withoutStrayCashback(d, accounts));
   }, [draft.mode, draft.amount, draft.moneyId, draft.categoryId, draft.splits.length, accounts]);
+
+  // A refund's minus belongs where a refund may be typed: another tab, or a split or a person added after it, takes it
+  // off, since +/− is disabled there and could not.
+  useEffect(() => {
+    setDraft((d) => withoutStrayRefund(d));
+  }, [draft.mode, draft.splits.length, draft.with.length, draft.editing]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

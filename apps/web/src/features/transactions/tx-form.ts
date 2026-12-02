@@ -468,6 +468,28 @@ export function refundAllowed(draft: FormDraft): boolean {
   return draft.mode === 'expense' && draft.splits.length === 0 && (draft.editing || peopleOn(draft).length === 0);
 }
 
+/** A figure without the minus it starts with. */
+const withoutMinus = (text: string) => text.replace(MINUS_FIRST, '');
+
+/**
+ * The form with a leading minus taken off its figures once a refund is no longer allowed — another tab, a split or a
+ * person added after the minus — so a refund's minus never sits on an Income, a Transfer or a shared bill, where +/−
+ * is disabled and could not take it off. The charged-in figure loses its minus with the amount's; the same draft when
+ * there is nothing to take off.
+ */
+export function withoutStrayRefund(draft: FormDraft): FormDraft {
+  if (refundAllowed(draft) || !MINUS_FIRST.test(draft.amount)) return draft;
+  return { ...draft, amount: withoutMinus(draft.amount), chargedAmount: withoutMinus(draft.chargedAmount) };
+}
+
+/**
+ * The charged-in figure after the amount went from `before` to `after`: its own minus goes when the amount's minus
+ * did (+/− toggled off), otherwise it is left as typed.
+ */
+export function withoutRefundMinusFrom(before: string, after: string, charged: string): string {
+  return MINUS_FIRST.test(before) && !MINUS_FIRST.test(after) ? withoutMinus(charged) : charged;
+}
+
 /** Money back on a purchase: an expense whose figure was typed with a minus first ("−450.000"). */
 export function isRefund(draft: Pick<FormDraft, 'mode' | 'amount'>): boolean {
   return draft.mode === 'expense' && MINUS_FIRST.test(draft.amount);
