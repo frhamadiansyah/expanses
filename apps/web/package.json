@@ -12,7 +12,8 @@
     "e2e": "playwright test",
     "cap:sync": "npm run build && cap sync ios",
     "ios:sim": "scripts/ios-sim.sh",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "e2e:journal": "playwright test -c playwright.journal.config.ts"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
