@@ -68,6 +68,28 @@ describe('a budget copied from a bill', () => {
     expect(await adoptBillFundsOnOpen(database, ws, '2026-11-27')).toBe(0);
   });
 
+  it('set on the budget\'s sheet, takes over from what the bill saved as Already saved; a figure typed over it is kept', async () => {
+    const { database, ws, bill, club, row, tagihan } = await setup();
+    const save = (billId: string, fund: { accountId: string; openingMinor?: number }) =>
+      saveBudgetAmounts(database, ws, { categoryAccountId: club.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: billId, fund }] }, '2026-11-27');
+    const billId = await bill({ accountId: tagihan.id });
+    // An older sheet (no Already saved sent): the bill's 750.000, as before.
+    await save(billId, { accountId: tagihan.id });
+    expect((await row('2026-11')).amounts[0]!.fund).toEqual({ accountId: tagihan.id, startedMonth: '2026-11', openingMinor: 750_000 });
+    current?.executor.close();
+
+    const typed = await setup();
+    const typedBill = await typed.bill({ accountId: typed.tagihan.id });
+    await saveBudgetAmounts(
+      typed.database,
+      typed.ws,
+      { categoryAccountId: typed.club.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: typedBill, fund: { accountId: typed.tagihan.id, openingMinor: 900_000 } }] },
+      '2026-11-27',
+    );
+    expect((await typed.row('2026-11')).amounts[0]!.fund).toMatchObject({ openingMinor: 900_000 });
+    expect(await sinkingFundOf(typed.database, typed.ws, typedBill)).toBeNull();
+  });
+
   it('is set from the bill\'s settings too: one fund, moved or ended from either', async () => {
     const { database, ws, bill, budget, row, tagihan, bca } = await setup();
     const billId = await bill(undefined);

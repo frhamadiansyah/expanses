@@ -1,4 +1,5 @@
 import { recalcMonthly, monthsBetween } from '../bills/sinking';
+import { type MonthStartDay, monthPeriod } from '../reports/month-start';
 import { addMonths } from '../reports/periods';
 import { isDueIn } from './amounts';
 
@@ -14,6 +15,9 @@ import { isDueIn } from './amounts';
  *     from February 250.000 a month for July;
  *   - in a month it is due, the spending in the budget's category comes out of the fund, up to what it holds; anything
  *     over is plain spending that month. What it does not pay stays held and counts towards the next round.
+ *   - Already saved (owner, 3 Dec 2026, mockup "Sinking fund flow"): money in the account before the fund was set up,
+ *     reserved from the day it is saved and never counted in any month's budget. The marks only cover the rest: 1.200.000
+ *     a year paid in March, set up in December with 500.000 already saved, marks 233.334, 233.333 and 233.333.
  *
  * On Budget the amount is then monthly: each month's budget is that month's mark, used. The payment the fund made is
  * not counted against the budget again.
@@ -35,7 +39,10 @@ export interface BudgetFundFacts {
   /** YYYY-MM the fund was set up in (the first mark is the month after); null once it has ended. */
   startedMonth: string | null;
   currency: string;
-  /** What the fund held when it was set up: what a bill's own fund had saved, carried over. */
+  /**
+   * What the fund held when it was set up: Already saved on the sheet, or what a bill's own fund had saved, carried over.
+   * Held from the month it was set up in; never a month's mark.
+   */
   openingMinor?: number;
   /**
    * The months already over when the fund or its amount last changed, as they were then: their marks stay, so a change
@@ -129,6 +136,29 @@ export function pinFundMonths(fund: BudgetFundFacts, before: string, spentIn: (m
 export function budgetFundMonth(fund: BudgetFundFacts, month: string, spentIn: (month: string) => number): BudgetFundMonth | null {
   const last = budgetFundWalk(fund, month, spentIn).at(-1);
   return last && last.month === month ? last : null;
+}
+
+/**
+ * What the fund holds in `month`: the month's end, after paying; in the month it was set up in (before its first mark),
+ * what it was set up with (Already saved). Nothing in a month it marks nothing in otherwise.
+ */
+export function budgetFundHeld(fund: BudgetFundFacts, month: string, spentIn: (month: string) => number): number {
+  const state = budgetFundMonth(fund, month, spentIn);
+  if (state) return state.heldMinor;
+  return fund.startedMonth !== null && month === fund.startedMonth ? Math.max(0, fund.openingMinor ?? 0) : 0;
+}
+
+/**
+ * Option 1 for the empty fund (owner, 3 Dec 2026): a fund that has reserved nothing yet and whose first mark is still to
+ * come — set up this month with nothing already saved — says when it starts rather than drawing an empty bar.
+ */
+export function fundWaiting(fund: Pick<BudgetFundFacts, 'startedMonth' | 'openingMinor' | 'pinned'>, currentMonth: string): boolean {
+  return fund.startedMonth !== null && currentMonth <= fund.startedMonth && (fund.openingMinor ?? 0) <= 0 && !(fund.pinned ?? {})[currentMonth];
+}
+
+/** YYYY-MM-DD the first mark is made on: the first day of the month after the set-up month, by the book's month start. */
+export function fundStartsOn(startedMonth: string, monthStart: MonthStartDay = 1): string {
+  return monthPeriod(addMonths(startedMonth, 1), monthStart).from;
 }
 
 /** The figure a round marks each month once a whole round is saved from nothing: the amount ÷ its months, rounded up. */
