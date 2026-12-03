@@ -1,6 +1,6 @@
 import { type BudgetAmount, type BudgetLine, formatBp, roundPlanMinor } from '@expanses/core';
-import type { BudgetRow } from '@expanses/db';
-import { bareFigure, dayMonth } from '../networth/debt-rows';
+import type { BudgetRow, PlanBillSetting, PlanMonthlyBill } from '@expanses/db';
+import { bareFigure } from '../networth/debt-rows';
 import { type BudgetGroup, budgetGroups, bySpot, inTreeOrder } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { FREQUENCY_WORDS } from './frequency-form';
@@ -293,8 +293,95 @@ export function fixedBillGroups<T extends { categoryId?: string | null; minor: n
   return other.bills.length > 0 ? [...sorted, other] : sorted;
 }
 
-/** "PLN · 20 Nov", or a fund's "Car tax · reserved" as it is: a Fixed budget row's name. */
-export const fixedBillTitle = (bill: { name: string; dueOn: string }) => (bill.name.includes(' · ') ? bill.name : `${bill.name} · ${dayMonth(bill.dueOn)}`);
+/** A Fixed budget bill as the Plan tab reads it (`planBillsMonthly`): its usual month, and how it is set. */
+type FixedBill = Pick<PlanMonthlyBill, 'id' | 'name' | 'minor' | 'categoryId' | 'setting' | 'approx'>;
+
+/**
+ * "900.000 every 3 weeks", "2.400.000 a year", "1.500.000 every 6 months", "350.000 a week": how a bill that is not
+ * monthly is set, in the budgets' words (`amountWords`), its own money named when it is not the workspace's. Null for a
+ * monthly bill, which says nothing more (owner, 3 Dec 2026, N1).
+ */
+export function billSettingWords(setting: PlanBillSetting, currency: string): string | null {
+  if (setting.repeat === 'monthly') return null;
+  const amount: BudgetAmount =
+    setting.repeat === 'weeks'
+      ? { amountMinor: setting.amountMinor, share: null, frequency: 'weekly', every: setting.every, startsOn: null, startsIn: null }
+      : { amountMinor: setting.amountMinor, share: null, frequency: 'months', every: setting.every, startsOn: null, startsIn: null };
+  const words = amountWords(amount, setting.currency, null);
+  return setting.currency === currency ? words : `${setting.currency} ${words}`;
+}
+
+/** A bill above its budget (owner, 3 Dec 2026, Qb): how much over, and the budget's name. */
+export interface FixedBillOver {
+  minor: number;
+  budgetName: string;
+  /** "50.000 above Tuition fees budget". */
+  text: string;
+}
+
+/**
+ * Which Fixed budget bills are above their budget (owner, 3 Dec 2026, Qb), by bill id. Each bill is measured against the
+ * nearest budget at or above its category; when the bills under one budget add up to more than its Plan figure
+ * (`shownPlanMinor`), the last of them in `bills`' order — the list's — carries the whole amount over. A bill with no
+ * budget above it is never over.
+ */
+export function fixedBillOver(
+  bills: readonly Pick<FixedBill, 'id' | 'minor' | 'categoryId'>[],
+  lines: readonly BudgetLine[],
+  budgets: readonly BudgetRow[],
+  currency: string,
+): Map<string, FixedBillOver> {
+  const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
+  const parentOf = new Map<string, BudgetLine | null>();
+  const lineOf = new Map<string, BudgetLine>();
+  const walk = (rows: readonly BudgetLine[], parent: BudgetLine | null) => {
+    for (const row of rows) {
+      parentOf.set(row.id, parent);
+      lineOf.set(row.id, row);
+      walk(row.children, row);
+    }
+  };
+  walk(lines, null);
+  const nearest = (categoryId: string): BudgetLine | null => {
+    for (let at: BudgetLine | null | undefined = lineOf.get(categoryId); at; at = parentOf.get(at.id)) if (byCategory.has(at.id)) return at;
+    return null;
+  };
+  const under = new Map<string, { line: BudgetLine; minor: number; last: string }>();
+  for (const bill of bills) {
+    const line = bill.categoryId ? nearest(bill.categoryId) : null;
+    if (!line) continue;
+    const held = under.get(line.id);
+    under.set(line.id, { line, minor: (held?.minor ?? 0) + bill.minor, last: bill.id });
+  }
+  const out = new Map<string, FixedBillOver>();
+  for (const { line, minor, last } of under.values()) {
+    const over = minor - shownPlanMinor(byCategory.get(line.id)!, currency);
+    if (over > 0) out.set(last, { minor: over, budgetName: line.name, text: `${bareFigure(over, currency)} above ${line.name} budget` });
+  }
+  return out;
+}
+
+/** What a Fixed budget row says: the bill's name alone, its figure, and its grey and red lines. */
+export interface FixedBillText {
+  title: string;
+  figure: string;
+  approx: boolean;
+  /** Under the name: how a bill that is not monthly is set (grey), then its budget's over line (red). */
+  notes: { text: string; over: boolean }[];
+  label: string;
+}
+
+/**
+ * A Fixed budget row (owner, 3 Dec 2026, N1): the bill's name with no date, its usual month's figure (≈ before one
+ * rounded), a grey line saying how a bill that is not monthly is set, and the red line of a bill above its budget (Qb).
+ */
+export function fixedBillText(bill: FixedBill, currency: string, over: FixedBillOver | null): FixedBillText {
+  const figure = bareFigure(bill.minor, currency);
+  const setting = billSettingWords(bill.setting, currency);
+  const notes = [...(setting ? [{ text: setting, over: false }] : []), ...(over ? [{ text: over.text, over: true }] : [])];
+  const month = setting ? `${setting}, ${bill.approx ? 'about ' : ''}${figure} a month` : figure;
+  return { title: bill.name, figure, approx: bill.approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
+}
 
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */
 export type AddRowValue = { kind: 'budget'; figure: string } | { kind: 'last'; figure: string } | { kind: 'none' };
