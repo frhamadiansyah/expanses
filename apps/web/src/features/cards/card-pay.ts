@@ -2,6 +2,7 @@ import { type Cycle, evaluateAmount, formatMinor, minorToMajorString } from '@ex
 import type { AccountRow, CardStatement, payCardPurchases, SetAsideChoice, TransactionView } from '@expanses/db';
 import { MONEY_SUBTYPES } from '../../lib/account-types';
 import { classify } from '../transactions/classify';
+import { reimbursementBookIn } from '../transactions/reimbursement-form';
 import type { CardSeed, ExtraRow, FormDraft } from '../transactions/tx-form';
 import { payableLine, statementCover } from './statement-cover';
 
@@ -160,7 +161,8 @@ export function statementPayInput(
   const typed = statementPayTyped(o.purchases, draft.amount, o.currency);
   return {
     cardAccountId: o.cardAccountId,
-    fromAccountId: draft.moneyId,
+    // From › Reimbursement: the workspace paying the card back, in place of an account (owner, 3 Dec 2026).
+    ...(reimbursementBookIn(draft.moneyId) ? { reimbursementBookId: reimbursementBookIn(draft.moneyId)! } : { fromAccountId: draft.moneyId }),
     occurredOn: draft.occurredOn,
     purchaseTransactionIds: o.purchases.map((p) => p.transactionId),
     // A purchase a payment partly covered pays only what is left of it.

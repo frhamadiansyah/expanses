@@ -22,6 +22,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { doorOfForm, spendingDoor } from '../goals/set-aside-question';
 import { ratesForSave } from '../transactions/tx-save';
 import { emptyForm, extraRows, formFromTransaction, formToPost, seeded } from '../transactions/tx-form';
+import { reimbursementFrom } from '../transactions/reimbursement-form';
 import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPaySeed } from './card-pay';
 import { statementCover } from './statement-cover';
 
@@ -297,7 +298,7 @@ describe('the statement’s Pay, now the Pay credit card screen, saves exactly w
     expect({
       ...rest,
       cardAccountId: swap(rest.cardAccountId),
-      fromAccountId: swap(rest.fromAccountId),
+      fromAccountId: swap(rest.fromAccountId!),
       purchaseTransactionIds: rest.purchaseTransactionIds.map(swap),
       amountsMinor: Object.fromEntries(Object.entries(rest.amountsMinor).map(([id, minor]) => [swap(id), minor])),
     }).toEqual(old);
@@ -336,6 +337,16 @@ describe('the statement’s Pay, now the Pay credit card screen, saves exactly w
     // The answer given is passed on as given.
     const choice = { goalId: 'g' } as unknown as SetAsideChoice;
     expect(statementPayInput({ cardAccountId: s.visa.id, purchases: [], today: TODAY, currency: 'IDR' }, draft, choice).setAside).toBe(choice);
+  });
+
+  it('From › Reimbursement sends the workspace paying back in place of an account (owner, 3 Dec 2026)', async () => {
+    const s = await setUp();
+    const ids = await idsOf(s, 'Market', 'Shop');
+    const { draft, purchases } = await newStatementInput(s, ids, '2026-08-28', null);
+    const input = statementPayInput({ cardAccountId: s.visa.id, purchases, today: TODAY, currency: 'IDR' }, { ...draft, moneyId: reimbursementFrom('office-book') }, null);
+    expect(input.reimbursementBookId).toBe('office-book');
+    expect(input).not.toHaveProperty('fromAccountId');
+    expect(input.purchaseTransactionIds).toEqual(ids);
   });
 
   it('opens with From empty, To the card, the total of what is left and the note; the address names the purchases and the statement', async () => {
