@@ -1,5 +1,5 @@
 import { addMonths, isoDate, monthPeriod } from '@expanses/core';
-import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, committedByCategory, listBudgets, planBillsFor, planDebtPayments } from '@expanses/db';
+import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, committedByCategory, listBudgets, planBillsFor, planBillsMonthly, planDebtPayments } from '@expanses/db';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
@@ -74,12 +74,13 @@ export function useIncomeHistory(month: string, currency: string) {
 }
 
 /**
- * The Plan tab's Fixed budget (owner, 28 Nov 2026): the bills due in the workspace's month, counted as Until payday's pot
- * counts a pay period's (`planBillsFor`).
+ * The Plan tab's Fixed budget without dates (owner, 3 Dec 2026, N1): every bill at its usual month, the same in every
+ * month (`planBillsMonthly`). A bill in another currency is read at today's rate, so the key carries today.
  */
-export function usePlanBills(month: string) {
+export function usePlanBills() {
   const { database, ws } = useApp();
-  return useQuery({ queryKey: ['plan-bills', ws.workspaceId, ws.bookId ?? null, month], queryFn: () => planBillsFor(database, ws, { month }) });
+  const today = isoDate();
+  return useQuery({ queryKey: ['plan-bills', ws.workspaceId, ws.bookId ?? null, today], queryFn: () => planBillsMonthly(database, ws, { today }) });
 }
 
 const A_MONTH = /^\d{4}-\d{2}$/;

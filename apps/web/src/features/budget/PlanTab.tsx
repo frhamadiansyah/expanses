@@ -10,7 +10,7 @@ import { toggleFixedFold, useBudgetFold, useFixedFold } from './budget-fold';
 import { leftFigure } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { BudgetHeading, BudgetTreeRow, budgetTreeRows, PlanAddRow, PlanLineRow, PlanNoteRow } from './BudgetTree';
-import { fixedBillGroups, fixedBillTitle, flexiblePlan, OTHER_GROUP, type PlanGoalRow, planBox, type PlanPartKey } from './plan-view';
+import { fixedBillGroups, fixedBillOver, fixedBillText, flexiblePlan, OTHER_GROUP, type PlanGoalRow, planBox, type PlanPartKey } from './plan-view';
 import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
 import { usePlanBills } from './queries';
 
@@ -36,7 +36,7 @@ function debtLink(opens: PlanDebtPayment['opens']) {
 
 /**
  * The Plan tab (owner, 26 Nov 2026), in place of the Edit budgets page: the plan for every month, with no month of its
- * own. The take-home and its five parts, then each part listed — debt payments, goals, the month's bills (Fixed budget),
+ * own. The take-home and its five parts, then each part listed — debt payments, goals, every bill at its usual month (Fixed budget),
  * budgets (Flexible budget) — every row opening what it is. ＋ Add sets a budget on any category.
  */
 export function PlanTab({
@@ -68,9 +68,9 @@ export function PlanTab({
   onBudget: (categoryId: string) => void;
   onAdd: () => void;
 }) {
-  // Fixed budget (owner, 28 Nov 2026): the month's bills, as Until payday's pot counts a pay period's; Flexible budget is
-  // the budgets less what those bills take of them — its rows and its figure one reckoning (owner, 1 Dec 2026, 1a).
-  const fixed = usePlanBills(month).data;
+  // Fixed budget without dates (owner, 3 Dec 2026, N1): every bill at its usual month, the same in every month; Flexible
+  // budget is the budgets less what those bills take of them — its rows and its figure one reckoning (owner, 1 Dec 2026, 1a).
+  const fixed = usePlanBills().data;
   // The device's chart shape: the take-home bar and its key's dots follow it.
   const shape = useChartShape();
   const bills = fixed?.bills ?? [];
@@ -85,6 +85,13 @@ export function PlanTab({
   const folded = useBudgetFold();
   // Fixed budget grouped like "No budget yet" (owner, 1 Dec 2026, 2a): under each parent category, Other last.
   const billGroups = fixedBillGroups(bills, sheet.lines, rank);
+  // A bill above its budget says so in red (owner, 3 Dec 2026, Qb): the last of a budget's bills in the list's order.
+  const over = fixedBillOver(
+    billGroups.flatMap((group) => group.bills),
+    sheet.lines,
+    budgets,
+    currency,
+  );
   const fixedFolded = useFixedFold();
   const navigate = useNavigate();
   return (
@@ -179,10 +186,11 @@ export function PlanTab({
       )}
 
       <InsetGroup header={FIXED_BUDGET_LABEL} trailing={bareFigure(fixedMinor, currency)}>
-        {/* The month's bills (owner, 28 Nov 2026, 2a): name and due day, a fund's set-aside as "· reserved", each opening its
-            bill. Under their parent categories on tree lines, as "No budget yet" draws them (owner, 1 Dec 2026, 2a). */}
+        {/* Every bill at its usual month (owner, 3 Dec 2026, N1): the name alone, a grey line saying how one that is not
+            monthly is set, a red one when it is above its budget (Qb), each opening its bill. Under their parent categories
+            on tree lines, as "No budget yet" draws them (owner, 1 Dec 2026, 2a). */}
         {bills.length === 0 ? (
-          <PlanNoteRow text="None this month" testId="plan-fixed-none" />
+          <PlanNoteRow text="No bills" testId="plan-fixed-none" />
         ) : (
           billGroups.flatMap((group) => {
             const figure = bareFigure(group.minor, currency);
@@ -202,17 +210,16 @@ export function PlanTab({
               ...(shut
                 ? []
                 : group.bills.map((bill, index) => {
-                    const title = fixedBillTitle(bill);
-                    const billFigure = bareFigure(bill.minor, currency);
+                    const text = fixedBillText(bill, currency, over.get(bill.id) ?? null);
                     const billId = bill.billId;
                     return (
                       <BudgetTreeRow
                         key={bill.id}
                         oneLine
-                        testId={`plan-bill-${title}`}
+                        testId={`plan-bill-${text.title}`}
                         mark={bill.categoryId ? markOf(bill.categoryId) : NO_CATEGORY}
-                        text={{ title, figure: billFigure, under: '', aside: '', label: `${title}, ${billFigure}` }}
-                        onOpen={() => billId && void navigate({ to: '/bills/$billId', params: { billId } })}
+                        text={{ ...text, under: '', aside: '' }}
+                        onOpen={() => void navigate({ to: '/bills/$billId', params: { billId } })}
                         tree={{ first: index === 0, last: index === group.bills.length - 1 }}
                       />
                     );

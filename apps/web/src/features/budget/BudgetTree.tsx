@@ -53,6 +53,11 @@ export interface TreeRowText {
   label: string;
   /** On the Plan tab: the figure is the average month of a budget that is not plain monthly, marked ≈ before it. */
   approx?: boolean;
+  /**
+   * A one-line row's small lines under its name (the Plan tab's Fixed budget, owner 3 Dec 2026): grey, or red for a bill
+   * above its budget (`over`).
+   */
+  notes?: readonly { text: string; over: boolean }[];
 }
 
 /** Line 1's figure, with a small grey ≈ just before it for an average month; the figure keeps the one right edge. */
@@ -81,6 +86,16 @@ function OneLine({ text, trail, testId, value }: { text: TreeRowText; trail: Rea
       </span>
       {value ?? <Figure text={text} />}
       <Column>{trail}</Column>
+      {text.notes?.map((note) => (
+        <span
+          key={note.text}
+          className={cx('mt-[2px] text-footnote leading-[16px] font-normal', note.over ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink-3)]')}
+          style={{ gridColumn: '1 / 3' }}
+          data-testid={testId ? `${testId}-${note.over ? 'over' : 'setting'}` : undefined}
+        >
+          {note.text}
+        </span>
+      ))}
     </span>
   );
 }

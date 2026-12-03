@@ -5,6 +5,7 @@ import {
   amountOfLegacy,
   amountsAverageMinor,
   amountsMonthMinor,
+  billAsAmount,
   type BudgetAmount,
   budgetMonthMinor,
   dueMonthsOfYear,
@@ -13,6 +14,7 @@ import {
   monthPeriod,
   readsAsAverage,
   resolveCaps,
+  roundPlanMinor,
   sameLegacy,
 } from '../src/index';
 
@@ -200,5 +202,25 @@ describe('the columns from before amounts, kept in step', () => {
     expect(sameLegacy(week, { ...week, unit: { ...week.unit, everyWeeks: 1 } })).toBe(true);
     expect(sameLegacy(week, { ...week, unit: { ...week.unit, everyWeeks: 2 } })).toBe(false);
     expect(sameLegacy(legacyOf(club), legacyOf([monthly(600_000)]))).toBe(false);
+  });
+});
+
+describe('a bill read as a budget amount set the same way (Plan without dates, owner 3 Dec 2026)', () => {
+  it('averages a bill as a budget: monthly as it is, every N months ÷ N, a year ÷ 12, every N weeks × 52 ÷ (12·N)', () => {
+    const average = (repeat: 'monthly' | 'yearly' | 'months' | 'weeks', every: number | null, amountMinor: number) => amountAverageMinor(billAsAmount({ amountMinor, repeat, every }));
+    expect(average('monthly', null, 380_000)).toBe(380_000);
+    expect(average('yearly', null, 2_400_000)).toBe(200_000);
+    expect(average('months', 6, 1_500_000)).toBe(250_000);
+    expect(average('weeks', 3, 900_000)).toBe(1_300_000);
+    expect(average('weeks', 1, 350_000)).toBe(1_516_667);
+    // The same figure a budget of 1.003.500 every 3 weeks comes to.
+    const budget: BudgetAmount = { amountMinor: 1_003_500, share: null, frequency: 'weekly', every: 3, startsOn: '2026-11-03', startsIn: null };
+    expect(average('weeks', 3, 1_003_500)).toBe(amountAverageMinor(budget));
+    expect(roundPlanMinor(average('weeks', 3, 1_003_500), 'IDR')).toBe(1_450_000);
+  });
+
+  it('rounds a figure as the Plan tab shows it: to 1.000 with no cents, to the whole unit with cents', () => {
+    expect(roundPlanMinor(1_516_667, 'IDR')).toBe(1_517_000);
+    expect(roundPlanMinor(43_333, 'USD')).toBe(43_300);
   });
 });
