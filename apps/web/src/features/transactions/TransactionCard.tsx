@@ -862,8 +862,9 @@ function CardBody({
         onDone();
         return;
       }
-      // Money a workspace paid back: the ledger's own call, which makes the workspace's Reimbursement on first use.
-      if (draft.mode === 'transfer' && reimbursementBookIn(draft.moneyId)) {
+      // Money a workspace paid back: the ledger's own call, which makes the workspace's Reimbursement on first use. The
+      // statement's Pay saves its own way below, the purchases marked paid by the same write.
+      if (draft.mode === 'transfer' && reimbursementBookIn(draft.moneyId) && !paysPurchases) {
         const post = formToPost(draft, accounts);
         if (post.kind !== 'reimbursement') return;
         try {
@@ -893,7 +894,11 @@ function CardBody({
       const post = formToPost(filed, accounts);
       // The statement's Pay for ticked purchases: checked as a transfer above, saved by the statement's own call.
       if (paysPurchases) {
-        await paysPurchases.save(filed, setAside.choice);
+        try {
+          await paysPurchases.save(filed, setAside.choice);
+        } catch (e) {
+          throw reimbursementRefusal(e);
+        }
         await invalidate();
         onDone();
         return;
@@ -1145,11 +1150,12 @@ function CardBody({
     : landingAll.filter((a) => a.id === draft.toId || (canTransferWith(a) && (!account || canTransferBetween(account, a))));
   /*
    * The workspaces that pay back, offered on a transfer's From under the accounts — on a card's Pay too, when the card is
-   * in the base currency (the business pays the card itself). Never on a capture's draft, a shared event, the statement's
-   * Pay or a partner's transfer, none of which saves through `recordReimbursement`; an edit only of a reimbursement.
+   * in the base currency (the business pays the card itself), and on the statement's Pay for chosen purchases, which
+   * `payCardPurchases` then saves as a reimbursement that marks them paid (owner, 3 Dec 2026). Never on a capture's
+   * draft, a shared event or a partner's transfer, none of which saves a reimbursement; an edit only of a reimbursement.
    */
   const reimbursementOffered =
-    draft.mode === 'transfer' && sources.length > 0 && !finish && !sh && !paysPurchases && !accountsLocked &&
+    draft.mode === 'transfer' && sources.length > 0 && !finish && !sh && !accountsLocked &&
     (!initial || savedReimbursement) && (!payCard || cardPayReimburses(toAccount, ws.baseCurrency));
   // Income's Reimbursement row: a new transaction on the plain Add screen.
   const reimbursementFromIncome = sources.length > 0 && !finish && !sh && !initial && !fixedMode && !paysPurchases && !moveTo;
