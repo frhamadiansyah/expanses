@@ -553,6 +553,8 @@ export {
   amountOfLegacy,
   amountsAverageMinor,
   amountsMonthMinor,
+  billAsAmount,
+  type BillRepeatAmount,
   type BudgetAmount,
   dueMonthsOfYear,
   isDueIn,
@@ -560,6 +562,7 @@ export {
   type LegacyBudget,
   legacyOf,
   readsAsAverage,
+  roundPlanMinor,
   sameLegacy,
 } from './budget/amounts';
 export {

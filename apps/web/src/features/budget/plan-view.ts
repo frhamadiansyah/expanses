@@ -1,4 +1,4 @@
-import { type BudgetAmount, type BudgetLine, currencyInfo, formatBp } from '@expanses/core';
+import { type BudgetAmount, type BudgetLine, formatBp, roundPlanMinor } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { bareFigure, dayMonth } from '../networth/debt-rows';
 import { type BudgetGroup, budgetGroups, bySpot, inTreeOrder } from './budget-tree';
@@ -68,15 +68,8 @@ export interface PlanBudgetRow {
   label: string;
 }
 
-/**
- * A figure as the Plan tab shows it: to the nearest 1.000 in a currency with no cents (the last digits are noise from
- * dividing a week or a year into months), to the whole unit in one with cents. The sheet keeps the exact figure.
- */
-export function roundPlanMinor(minor: number, currency: string): number {
-  const exponent = currencyInfo(currency).exponent;
-  const step = exponent === 0 ? 1000 : 10 ** exponent;
-  return Math.round(minor / step) * step;
-}
+/** A figure as the Plan tab shows it (core's `roundPlanMinor`, which the Fixed budget's bills are rounded by too). */
+export { roundPlanMinor };
 
 /**
  * Whether a budget is one amount each month (a % of take-home or of the parent is one): no ≈ on the Plan tab. A budget
