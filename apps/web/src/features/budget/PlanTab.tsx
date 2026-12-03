@@ -16,7 +16,7 @@ import { usePlanBills } from './queries';
 
 // In the chosen palette (owner, 28 Nov 2026): Debt payments a quiet grey, Goal funding the goals' colour, Flexible
 // budget the main colour and Fixed budget its lighter partner; what is unplanned is the track.
-const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--chart-debt-payments)', goals: 'var(--chart-goal)', fixed: 'var(--chart-main-light)', budgets: 'var(--chart-main)', unplanned: 'var(--ph-track)' };
+export const PART_COLOURS: Record<PlanPartKey, string> = { debt: 'var(--chart-debt-payments)', goals: 'var(--chart-goal)', fixed: 'var(--chart-main-light)', budgets: 'var(--chart-main)', unplanned: 'var(--ph-track)' };
 
 type Mark = { icon: ReactNode; colour: string };
 
@@ -24,12 +24,12 @@ type Mark = { icon: ReactNode; colour: string };
 const NO_CATEGORY: Mark = { icon: <Receipt size={15} strokeWidth={2.2} aria-hidden />, colour: 'var(--ph-ink-2)' };
 
 /** The box's rows by the names the Plan tab's figures always had. */
-const ROW_TEST_IDS: Record<PlanPartKey, string> = { debt: 'debt-line', goals: 'goals-line', fixed: 'fixed-line', budgets: 'caps-total', unplanned: 'left-over-plan' };
+export const ROW_TEST_IDS: Record<PlanPartKey, string> = { debt: 'debt-line', goals: 'goals-line', fixed: 'fixed-line', budgets: 'caps-total', unplanned: 'left-over-plan' };
 
-const DEBT_GLYPH = { loan: Landmark, instalment: CreditCard } as const;
+export const DEBT_GLYPH = { loan: Landmark, instalment: CreditCard } as const;
 
 /** Where a debt payment's row goes: the loan's page, or the card's instalment plan. */
-function debtLink(opens: PlanDebtPayment['opens']) {
+export function debtLink(opens: PlanDebtPayment['opens']) {
   if (opens.to === 'loan') return { to: '/net-worth/loans/$accountId' as const, params: { accountId: opens.accountId } };
   return { to: '/cards/$cardId/settings/instalments/$planId' as const, params: { cardId: opens.cardId, planId: opens.planId } };
 }

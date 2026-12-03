@@ -19,6 +19,7 @@ import { cellText, type DeskRow, type DeskView, deskTable, gaugeOf, needsALook, 
 import { daysLeft, findLine } from './budget-view';
 import { TakeHomeSheet } from './BudgetSheets';
 import { CapSheet } from './CapSheet';
+import { DesktopPlan } from './DesktopPlan';
 import { budgetSignature } from './cap-sheet-state';
 import { CategoryPeek } from './CategoryPeek';
 import { useBudgets, useBudgetSheet, useIncomeHistory, useLeftToSpend, useSpendingHistory } from './queries';
@@ -58,7 +59,8 @@ function writeFolds(folds: ReadonlySet<string>) {
   }
 }
 
-type Open = { kind: 'cap'; id: string } | { kind: 'take-home' } | null;
+/** A sheet over the page; `plan` when opened from the Plan cards, which read this month whatever month is on show. */
+type Open = { kind: 'cap'; id: string; plan?: boolean } | { kind: 'take-home'; plan?: boolean } | null;
 
 /** The name of the line directly above this one, or null for a root. */
 function parentNameOf(lines: readonly BudgetLine[], id: string): string | null {
@@ -107,6 +109,12 @@ export function DesktopBudget() {
   // Left to spend, J2 (owner, 2 Dec 2026): the phone's own reading — Budgeted − Spent − Bills still to pay — for the box,
   // the line under the title and the Total budgeted row's Left. Null until the sheet and its bills are both read.
   const reading = useLeftToSpend(month, sheetQuery);
+  // The Plan cards (the phone's Plan tab) have no month of their own: the plan from now on, read as this month reads it.
+  const planMonth = periodMonthOf(today, monthStart);
+  const planSheet = useBudgetSheet(planMonth).data;
+  const planBudgets = useBudgets(planMonth).data;
+  const planHistory = useSpendingHistory(planMonth, currency);
+  const planIncomeHistory = useIncomeHistory(planMonth, currency);
 
   const table = sheet ? deskTable(sheet.lines, budgets ?? []) : null;
   const [folded, setFolded] = useState<Set<string>>(readFolds);
@@ -120,6 +128,15 @@ export function DesktopBudget() {
     .filter(Boolean)
     .join(' · ');
   const storedOf = (id: string): BudgetRow | undefined => budgets?.find((row) => row.categoryAccountId === id);
+  // What a sheet opened over the page reads: the month on show, or this month when the Plan cards opened it.
+  const fromPlan = open?.plan === true;
+  const capOn = {
+    sheet: fromPlan ? planSheet : sheet,
+    budgets: fromPlan ? planBudgets : budgets,
+    month: fromPlan ? planMonth : month,
+    history: fromPlan ? planHistory : history,
+    rowOf: (id: string): BudgetRow | undefined => (fromPlan ? planBudgets : budgets)?.find((row) => row.categoryAccountId === id),
+  };
 
   const toggleFold = (id: string) =>
     setFolded((was) => {
@@ -439,6 +456,20 @@ export function DesktopBudget() {
             </div>
           </section>
         )}
+        {/* The phone's Plan tab on the Mac (v1 under the month's cards; v2 under its Plan boxes, which draw the take-home). */}
+        {planSheet && planBudgets && (!macV2 || tab === 'plan') && (
+          <DesktopPlan
+            sheet={planSheet}
+            budgets={planBudgets}
+            month={planMonth}
+            currency={planSheet.currency}
+            accounts={accounts}
+            withTakeHome={!macV2}
+            onTakeHome={() => setOpen({ kind: 'take-home', plan: true })}
+            onBudget={(id) => setOpen({ kind: 'cap', id, plan: true })}
+            onPlan={() => void navigate({ to: '/budget/edit', search: { month: planMonth } })}
+          />
+        )}
       </div>
 
       {peekLine && sheet && (
@@ -460,25 +491,27 @@ export function DesktopBudget() {
           onEditBudget={() => setOpen({ kind: 'cap', id: peekLine.id })}
         />
       )}
-      {open?.kind === 'cap' && sheet && (
+      {open?.kind === 'cap' && capOn.sheet && (
         <CapSheet
           // Opened again on the budget as stored: a read that lands after the sheet opened (a save just made, a sync)
           // starts it over rather than leaving it on the figures before.
-          key={`${open.id}|${budgetSignature(storedOf(open.id))}`}
+          key={`${open.id}|${budgetSignature(capOn.rowOf(open.id))}`}
           categoryId={open.id}
-          name={findLine(sheet.lines, open.id)?.name ?? 'Budget'}
-          history={history?.get(open.id) ?? null}
-          base={shareBaseOf(sheet.lines, open.id, sheet.incomePlanMinor, storedOf(open.id)?.share ?? null)}
-          dependants={dependantsOf(sheet.lines, budgets ?? [], open.id)}
-          month={month}
+          name={findLine(capOn.sheet.lines, open.id)?.name ?? 'Budget'}
+          history={capOn.history?.get(open.id) ?? null}
+          base={shareBaseOf(capOn.sheet.lines, open.id, capOn.sheet.incomePlanMinor, capOn.rowOf(open.id)?.share ?? null)}
+          dependants={dependantsOf(capOn.sheet.lines, capOn.budgets ?? [], open.id)}
+          month={capOn.month}
           currency={planCurrency}
           ready={planReady}
-          lineOf={(id) => findLine(sheet.lines, id)}
-          rowOf={storedOf}
+          lineOf={(id) => findLine(capOn.sheet!.lines, id)}
+          rowOf={capOn.rowOf}
           onClose={() => setOpen(null)}
         />
       )}
-      {open?.kind === 'take-home' && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={planCurrency} ready={planReady} history={incomeHistory} onClose={() => setOpen(null)} />}
+      {open?.kind === 'take-home' && capOn.sheet && (
+        <TakeHomeSheet sheet={capOn.sheet} month={capOn.month} currency={planCurrency} ready={planReady} history={open.plan ? planIncomeHistory : incomeHistory} onClose={() => setOpen(null)} />
+      )}
     </div>
   );
 }
