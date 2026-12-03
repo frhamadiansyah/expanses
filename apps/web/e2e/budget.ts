@@ -63,9 +63,15 @@ export async function capField(screen: Locator, option: string): Promise<{ field
   return { field: screen.getByLabel(label, { exact: true }), label };
 }
 
-/** The Plan tab (owner, 26 Nov 2026): the plan for every month, where budgets are set now that Edit budgets is gone. */
+/** The Plan tab (owner, 26 Nov 2026): the plan for every month, where budgets are set now that Edit budgets is gone; the Mac Budget's Plan cards. */
 export async function openPlan(page: Page) {
   await page.keyboard.press('Escape');
+  // The Mac Budget (v1) has no tabs: the Plan's cards sit under the month's, the take-home first. v2 keeps the tab.
+  if ((await deskBudget(page)) && (await page.getByRole('radiogroup', { name: 'Budget view' }).count()) === 0) {
+    await page.getByTestId('budget-plan').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('take-home-card')).toBeVisible();
+    return;
+  }
   await budgetTab(page, 'Plan');
   await expect(page.getByTestId('take-home-card')).toBeVisible();
 }

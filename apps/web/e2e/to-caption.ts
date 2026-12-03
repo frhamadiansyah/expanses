@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { openAccount, openCard, walletCard } from './accounts';
+import { openAccount, openCard, openFace, walletCard } from './accounts';
 import { addForm, chooseTo, choosePayment } from './add-transaction';
 import { chooseCardPayFrom, openCardPay } from './card-section';
 
@@ -49,7 +49,8 @@ export async function cardPayToCaption(page: Page) {
   await bank(page, 'Bank Teduh Harian', '0917');
   await openCard(page, { name: 'Kartu Pelangi', owed: '1250000', last4: '5521' });
   await page.goto('/wallet');
-  await walletCard(page, 'Kartu Pelangi').click();
+  // A tap on a phone; the Mac's Wallet opens a card's own page with a double-click (a click is its side peek).
+  await openFace(walletCard(page, 'Kartu Pelangi'));
   await expect(page).toHaveURL(/\/cards\/[^/?]+$/);
 
   const form = await openCardPay(page);

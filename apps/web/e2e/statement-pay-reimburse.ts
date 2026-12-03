@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test';
-import { openCard, walletCard } from './accounts';
+import { openCard, openFace, walletCard, wideScreen } from './accounts';
 import { addTransaction, saveButton } from './add-transaction';
 import { cardPage, openStatementPay } from './card-section';
+import { receiptPeek } from './receipt-peek';
 import { workspaceLine } from './workspace-page';
 
 /*
@@ -13,7 +14,8 @@ import { workspaceLine } from './workspace-page';
 async function switchTo(page: Page, name: string) {
   await page.goto('/account');
   await workspaceLine(page, name).getByTestId('workspace-switch').click();
-  await expect(workspaceLine(page, name).getByLabel('Open', { exact: true })).toBeVisible();
+  // The open one is marked current: the phone's ✓ (labelled Open), the Mac's "open now ✓".
+  await expect(workspaceLine(page, name).getByTestId('workspace-switch')).toHaveAttribute('aria-current', 'true');
 }
 
 async function newWorkWorkspace(page: Page, name: string) {
@@ -29,7 +31,8 @@ async function newWorkWorkspace(page: Page, name: string) {
 
 async function openCardPage(page: Page, name: string) {
   await page.goto('/wallet');
-  await walletCard(page, name).click();
+  // A tap on a phone; the Mac's Wallet opens a card's own page with a double-click (a click is its side peek).
+  await openFace(walletCard(page, name));
   await expect(page).toHaveURL(/\/cards\/[^/?]+$/);
 }
 
@@ -77,12 +80,21 @@ export async function statementPayReimbursed(page: Page) {
 
   // Edited, it opens as a card payment does: To the card, fixed, so the purchases it paid stay on that card.
   const row = page.getByTestId('transaction-row').filter({ hasText: 'Credit card payment' });
-  // The receipt: the ⓘ link on a desktop, the row itself on a phone.
-  const receipt = page.getByRole('link', { name: 'Receipt for Credit card payment' });
-  if ((await receipt.count()) > 0) await receipt.first().click();
-  else await row.getByRole('button').filter({ hasNotText: /^$/ }).first().click();
-  await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+$/);
-  await page.getByRole('button', { name: 'Edit this transaction' }).click();
+  if (wideScreen(page)) {
+    // The Mac: the row's click is its receipt, the side peek, whose Edit opens the edit screen.
+    await row.click();
+    const peek = receiptPeek(page);
+    await expect(peek.getByTestId('peek-title')).toBeVisible();
+    await peek.getByRole('button', { name: /^Edit( payment)?$/ }).click();
+    await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+\/edit/);
+  } else {
+    // The receipt: the ⓘ link on a desktop, the row itself on a phone.
+    const receipt = page.getByRole('link', { name: 'Receipt for Credit card payment' });
+    if ((await receipt.count()) > 0) await receipt.first().click();
+    else await row.getByRole('button').filter({ hasNotText: /^$/ }).first().click();
+    await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+$/);
+    await page.getByRole('button', { name: 'Edit this transaction' }).click();
+  }
   // The phone's own screen is titled Edit payment; a desktop edits in its sheet.
   const edit = page.getByRole('form', { name: 'Edit a transaction' }).or(page.getByRole('dialog', { name: 'Edit transaction' }));
   await expect(page.getByRole('heading', { name: 'Edit payment', exact: true }).or(edit.getByRole('heading', { name: 'Edit transaction', exact: true }))).toBeVisible();
