@@ -30,7 +30,7 @@ export interface ReimbursementSource {
 
 export class ReimbursementError extends Error {
   constructor(
-    readonly code: 'NOT_A_SOURCE' | 'SHARED' | 'OTHER_CURRENCY' | 'NOT_MONEY' | 'NOT_BASE_CURRENCY' | 'BAD_AMOUNT' | 'NOT_A_REIMBURSEMENT',
+    readonly code: 'NOT_A_SOURCE' | 'SHARED' | 'OTHER_CURRENCY' | 'NOT_MONEY' | 'NOT_BASE_CURRENCY' | 'BAD_AMOUNT' | 'NOT_A_REIMBURSEMENT' | 'PAYS_PURCHASES',
     message: string,
   ) {
     super(message);
@@ -116,6 +116,20 @@ export async function reimbursementSources(database: Database, ws: WorkspaceCont
 }
 
 /**
+ * The card a payment paid chosen purchases on — the account it paid into, when a settlement or a part payment (0130)
+ * names it as the payment — or null when it marks no purchase paid.
+ */
+async function paidPurchasesCardTx(tx: Db, ws: WorkspaceContext, transactionId: string): Promise<string | null> {
+  const settles = await tx.values(sql`SELECT 1 FROM card_settlements WHERE payment_transaction_id = ${transactionId} AND workspace_id = ${ws.workspaceId} LIMIT 1`);
+  const parts = (await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_part_payments'`)).length > 0
+    ? await tx.values(sql`SELECT 1 FROM card_part_payments WHERE payment_transaction_id = ${transactionId} AND workspace_id = ${ws.workspaceId} LIMIT 1`)
+    : [];
+  if (settles.length === 0 && parts.length === 0) return null;
+  const [card] = await tx.values<[string]>(sql`SELECT account_id FROM entries WHERE transaction_id = ${transactionId} AND amount_minor > 0 LIMIT 1`);
+  return card?.[0] ?? null;
+}
+
+/**
  * The workspace `bookId` checked as one that pays back — open, Business or Work, not shared with a household, in the
  * base currency — while every linked device can read a reimbursement; its Reimbursement account's id, made on first
  * use. Throws, with nothing written, otherwise. Every save of a reimbursement starts here: `recordReimbursement`, and
@@ -166,6 +180,15 @@ export async function recordReimbursement(database: Database, ws: WorkspaceConte
          WHERE e.transaction_id = ${input.transactionId} AND t.workspace_id = ${ws.workspaceId}`);
       if (!keys.some(([key, status]) => status === 'posted' && isReimbursementKey(key))) {
         throw new ReimbursementError('NOT_A_REIMBURSEMENT', 'That is not a reimbursement.');
+      }
+      /*
+       * One that paid chosen purchases on a card (the statement's Pay, `payCardPurchases`) keeps that card as its To: the
+       * purchases it marked paid follow the edit (`replaceTransactionTx`), so the money must still land on their card.
+       * Its figure and day may change, as a statement payment's do.
+       */
+      const paidCard = await paidPurchasesCardTx(tx, ws, input.transactionId);
+      if (paidCard !== null && paidCard !== into.id) {
+        throw new ReimbursementError('PAYS_PURCHASES', 'This payment paid purchases on its card: it stays paid into that card.');
       }
     }
 

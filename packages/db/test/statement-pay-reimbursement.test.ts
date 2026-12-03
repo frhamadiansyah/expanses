@@ -110,6 +110,35 @@ describe('the statement’s Pay paid back by a workspace', () => {
     expect(await w.balance()).toBe(0);
   });
 
+  it('an edit keeps its card as To: another account is refused, nothing changed; a new figure is allowed, as a statement payment’s', async () => {
+    const w = await world();
+    const bank = (await listAccounts(w.database, w.ws)).find((a) => a.name === 'Bank Contoh')!.id;
+    const shoes = await w.buy('2026-11-03', 'Toko Sepatu Contoh', 300_000_00);
+    const payment = await w.pay([shoes]);
+    const refused = await recordReimbursement(w.database, w.ws, { bookId: w.office, intoAccountId: bank, amountMinor: 300_000_00, date: TODAY, transactionId: payment }).catch((e: unknown) => e);
+    expect(refused).toMatchObject({ code: 'PAYS_PURCHASES' });
+    expect((refused as Error).message).not.toMatch(/\byou(r)?\b/i);
+    expect(await w.paidBy(shoes)).toEqual({ transactionId: payment, paidOn: TODAY });
+    expect(await w.balance()).toBe(0);
+    expect((await nativeBalances(w.database, w.ws))[bank] ?? 0).toBe(0);
+    // A part payment is held to its card the same way.
+    const lunch = await w.buy('2026-11-05', 'Warung Makan Contoh', 125_000_00);
+    const part = await w.pay([lunch], { payMinor: 50_000_00 });
+    await expect(recordReimbursement(w.database, w.ws, { bookId: w.office, intoAccountId: bank, amountMinor: 50_000_00, date: TODAY, transactionId: part })).rejects.toMatchObject({ code: 'PAYS_PURCHASES' });
+    // The figure may change on the card, as an edit of a statement payment from a bank may.
+    const edited = await recordReimbursement(w.database, w.ws, { bookId: w.office, intoAccountId: w.visa.id, amountMinor: 350_000_00, date: TODAY, transactionId: payment });
+    expect(await w.paidBy(shoes)).toEqual({ transactionId: edited, paidOn: TODAY });
+  });
+
+  it('a reimbursement that paid no purchase may still land elsewhere when edited', async () => {
+    const w = await world();
+    const bank = (await listAccounts(w.database, w.ws)).find((a) => a.name === 'Bank Contoh')!.id;
+    const plain = await recordReimbursement(w.database, w.ws, { bookId: w.office, intoAccountId: w.visa.id, amountMinor: 100_000_00, date: TODAY });
+    const moved = await recordReimbursement(w.database, w.ws, { bookId: w.office, intoAccountId: bank, amountMinor: 100_000_00, date: TODAY, transactionId: plain });
+    expect((await nativeBalances(w.database, w.ws))[bank]).toBe(100_000_00);
+    expect(moved).not.toBe(plain);
+  });
+
   it('is refused for a card in another currency than the base, and with no source or two, nothing written', async () => {
     const w = await world('USD');
     // Refused before any purchase is read: a workspace pays back in the base currency alone.
