@@ -150,6 +150,7 @@ describe('capture: rows edited in place', () => {
           systemKey: null,
           sortOrder: Number(last![0]) + 1,
           archivedAt: null,
+          yearlyIncome: 0,
         },
       },
     ]);
@@ -232,7 +233,7 @@ describe('capture: rows edited in place', () => {
     await setIncomeOverride(database, ws, { month: '2026-12', amountMinor: 40_000_000 });
     await clearIncomeOverride(database, ws, '2026-12');
     expect(await outboxOps(database)).toEqual([
-      { entity: 'book_income', id: book.id, op: 'upsert', fields: { expectedIncomeMinor: 20_000_000 } },
+      { entity: 'book_income', id: book.id, op: 'upsert', fields: { expectedIncomeMinor: 20_000_000, expectedYearlyIncomeMinor: 0 } },
       { entity: 'book_income_override', id: `${book.id}|2026-12`, op: 'upsert', fields: { amountMinor: 40_000_000 } },
       { entity: 'book_income_override', id: `${book.id}|2026-12`, op: 'delete' },
     ]);

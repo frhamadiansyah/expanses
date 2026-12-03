@@ -24,6 +24,12 @@ export interface BudgetSplit {
   setAsideBillIds: string[];
 }
 
+/**
+ * An amount as the month read sees it: a month its sinking fund marked (kept as it was, Way 2) is that fund's, even once
+ * the fund is set back to None — no month already read is rewritten.
+ */
+const asRead = <T extends Pick<BudgetRow['amounts'][number], 'fund' | 'fundRead'>>(amount: T): T => (amount.fund || !amount.fundRead?.month ? amount : { ...amount, fund: amount.fundRead.month });
+
 const notMonthlyRepeat = (bill: { repeat: string; repeatEvery: number | null }) => bill.repeat === 'yearly' || (bill.repeat === 'months' && (bill.repeatEvery ?? 1) >= 2);
 
 /** How `budgets` fall between the two pages, over `categories` (the sheet's tree). */
@@ -33,8 +39,8 @@ export async function budgetSplitOf(
   categories: readonly { id: string; parentId: string | null }[],
   budgets: readonly Pick<BudgetRow, 'categoryAccountId' | 'amounts'>[],
 ): Promise<BudgetSplit> {
-  const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, row]));
-  const sides = new Map(budgets.map((row) => [row.categoryAccountId, budgetSide(row.amounts)] as const));
+  const byCategory = new Map(budgets.map((row) => [row.categoryAccountId, { amounts: row.amounts.map(asRead) }]));
+  const sides = new Map([...byCategory].map(([id, row]) => [id, budgetSide(row.amounts)] as const));
   const nearest = nearestBudgeted(categories, new Set(byCategory.keys()));
   const yearlyCategoryIds = new Set<string>();
   const splitCategoryIds = new Set<string>();
@@ -62,10 +68,11 @@ export async function budgetSplitOf(
  * yearly amounts come to this month. A Yearly budget has none.
  */
 export function monthlyCapOf(row: Pick<BudgetRow, 'amounts' | 'amountMinor' | 'overridden'>): number | null {
-  const side = budgetSide(row.amounts);
+  const amounts = row.amounts.map(asRead);
+  const side = budgetSide(amounts);
   if (side === 'yearly') return null;
   if (row.overridden || side === 'monthly') return row.amountMinor;
-  const yearly = row.amounts.filter((amount) => amountSide(amount) === 'yearly').reduce((sum, amount) => sum + amount.monthMinor, 0);
+  const yearly = amounts.filter((amount) => amountSide(amount) === 'yearly').reduce((sum, amount) => sum + amount.monthMinor, 0);
   return Math.max(0, row.amountMinor - yearly);
 }
 
