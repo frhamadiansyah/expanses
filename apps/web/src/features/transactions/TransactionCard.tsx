@@ -91,7 +91,7 @@ import { WithdrawalLine } from './WithdrawalLine';
 import { PastBadge, PastBadgeOverRow } from './PastBadge';
 import { PaymentSheet, chosenPayment, removedCardPayment, sharedTitle, usePaymentDigits } from './PaymentSheet';
 import { useTransactionPhotoIds } from './queries';
-import { paymentOptions, placeholderLabel, withoutPlaceholders } from './quick-row';
+import { cardAccountDigits, paymentOptions, placeholderLabel, withoutPlaceholders } from './quick-row';
 import { extraRowRefusal, extraRows, offersTransferFee, pastMarkOn, postingCurrency, splitTotalMinor } from './tx-form';
 import { SplitSheet } from './SplitSheet';
 import { SplitCategoriesRows } from './SplitCategoriesRows';
@@ -1070,6 +1070,10 @@ function CardBody({
   // row is for: "BCA Tahapan · ···· 0917" under Income as under Expense, as the account sheet lists it.
   const digitsOf = usePaymentDigits(accounts);
   const payingDigits = paying && !paying.cardId ? digitsOf(paying) : null;
+  // To reads as From does (owner, 3 Dec 2026): the account's digits when it has them — a card's own, a bank's number,
+  // a wallet's phone — else the word. A card being paid reads its primary card's digits.
+  const toDigits = toAccount ? (cardAccountDigits(toAccount, allCards) ?? digitsOf({ accountId: toAccount.id, last4: null })) : null;
+  const toCaption = toDigits ? `···· ${toDigits}` : 'To';
   /*
    * A credit card purchase can be recorded as already paid off: the spending it was, with a settlement beside it so
    * what the card owes today stays as it is. The card's icon on Paid with says so with a tick and is what changes it.
@@ -1656,7 +1660,7 @@ function CardBody({
                     </RowGlyph>
                   }
                   value={toAccount?.name ?? ''}
-                  caption="To"
+                  caption={toCaption}
                 />
               ) : (
               // Wrapped, for the ✓ laid over its icon, so it draws its own hairline under From.
@@ -1671,7 +1675,7 @@ function CardBody({
                 }
                 label="To"
                 value={partnerShown && draft.partner?.side === 'to' ? partnerShown.value : (toAccount?.name ?? '')}
-                caption={partnerShown && draft.partner?.side === 'to' ? partnerShown.caption : 'To'}
+                caption={partnerShown && draft.partner?.side === 'to' ? partnerShown.caption : toCaption}
                 disabled={accountsLocked}
                 chevron={!accountsLocked}
                 onClick={() => setSheet('to')}
