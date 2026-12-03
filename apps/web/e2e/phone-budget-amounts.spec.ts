@@ -132,11 +132,12 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // Spending: November is the every-month amount; January both.
+  // Spending: the monthly page is the every-month amount in every month; the 1.500.000 every 6 months, with no sinking
+  // fund, is the Yearly budget's (owner, 3 Dec 2026), so January is 250.000 too.
   await expect(await clubRow(page, '2026-11')).toHaveAttribute('aria-label', /of 250\.000$/);
   await page.getByTestId(`line-${CLUB}`).scrollIntoViewIfNeeded();
   await shot(page, '5a-spending-november');
-  await expect(await clubRow(page, '2027-01')).toHaveAttribute('aria-label', /of 1\.750\.000$/);
+  await expect(await clubRow(page, '2027-01')).toHaveAttribute('aria-label', /of 250\.000$/);
   await shot(page, '5b-spending-january');
   await page.getByTestId(`line-${CLUB}`).click();
   const jan = page.getByRole('dialog', { name: CLUB });
@@ -151,14 +152,13 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
-  // Plan without dates (owner, 3 Dec 2026, N1): both bills at their usual month — Swimming lessons 250.000, Futsal
-  // 1.500.000 every 6 months as 250.000 — are the budget's whole average month, 500.000: it is all bills, so it is in
-  // Fixed budget only and Flexible budget is nought (owner, 1 Dec 2026, 1a).
+  // Plan without dates (owner, 3 Dec 2026, N1): Swimming lessons at its usual month, 250.000, is the budget's whole
+  // monthly part: it is all bills, so it is in Fixed budget only and Flexible budget is nought (owner, 1 Dec 2026, 1a).
+  // Futsal, copied into the yearly amount, is the Yearly budget's: not in Fixed budget (owner, 3 Dec 2026).
   await page.goto('/budget?tab=plan');
   await expect(page.getByTestId('plan-bill-Swimming lessons').getByTestId('budget-figure')).toHaveText('250.000');
-  await expect(page.getByTestId('plan-bill-Futsal').getByTestId('budget-figure')).toHaveText('250.000');
-  await expect(page.getByTestId('plan-bill-Futsal-setting')).toHaveText('1.500.000 every 6 months');
-  await expect(page.getByTestId('fixed-line')).toContainText('500.000');
+  await expect(page.getByTestId('plan-bill-Futsal')).toHaveCount(0);
+  await expect(page.getByTestId('fixed-line')).toContainText('250.000');
   await expect(page.getByTestId(`plan-budget-${CLUB}`)).toHaveCount(0);
   await expect(page.getByTestId('caps-total')).toContainText('0');
   await shot(page, '6-plan');
@@ -174,7 +174,7 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(await clubRow(page, '2026-10')).toHaveAttribute('aria-label', /of 250\.000$/);
   await expect(await clubRow(page, '2026-11')).toHaveAttribute('aria-label', /of 300\.000$/);
-  await expect(await clubRow(page, '2027-01')).toHaveAttribute('aria-label', /of 1\.800\.000$/);
+  await expect(await clubRow(page, '2027-01')).toHaveAttribute('aria-label', /of 300\.000$/);
   await budgetTab(page, 'Spending');
 });
 
@@ -193,7 +193,8 @@ test('Plan rows are one line: the average month rounded, ≈ when not monthly, h
   await addCap(page, { option: CLUB, amount: '1500000', every: 'months-6' });
 
   await page.goto('/budget?tab=plan');
-  for (const parent of ['Household', 'Transportation', 'Education', 'Food & beverage']) {
+  // The club's 1.500.000 every 6 months, with no sinking fund, is the Yearly budget's (owner, 3 Dec 2026): not here.
+  for (const parent of ['Household', 'Transportation', 'Food & beverage']) {
     const heading = page.getByTestId(`budget-group-${parent}`);
     if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
   }
@@ -202,7 +203,7 @@ test('Plan rows are one line: the average month rounded, ≈ when not monthly, h
   await expect(row('Groceries').getByTestId('budget-approx')).toHaveCount(0);
   await expect(row('Supplies').getByTestId('budget-figure')).toHaveText('≈1.517.000');
   await expect(row('Supplies')).toHaveAttribute('aria-label', 'Supplies, 350.000 a week, about 1.517.000 a month');
-  await expect(row(CLUB).getByTestId('budget-figure')).toHaveText('≈250.000');
+  await expect(row(CLUB)).toHaveCount(0);
   // One line each: no second line on a row or a heading.
   await expect(page.getByTestId('budget-under')).toHaveCount(0);
   // A heading adds the rounded figures shown under it.
@@ -218,9 +219,9 @@ test('Plan rows are one line: the average month rounded, ≈ when not monthly, h
   await page.getByTestId('plan-budget-Groceries').scrollIntoViewIfNeeded();
   await shot(page, '7a-plan-open');
 
-  for (const parent of ['Household', 'Transportation', 'Education', 'Food & beverage']) await page.getByTestId(`budget-group-${parent}`).click();
+  for (const parent of ['Household', 'Transportation', 'Food & beverage']) await page.getByTestId(`budget-group-${parent}`).click();
   await expect(row('Supplies')).toHaveCount(0);
-  await expect(page.getByTestId('budget-group-Education').getByTestId('budget-figure')).toHaveText('250.000');
+  await expect(page.getByTestId('budget-group-Education')).toHaveCount(0);
   await page.getByTestId('budget-group-Household').scrollIntoViewIfNeeded();
   await shot(page, '7b-plan-folded');
 });

@@ -4,7 +4,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
 import { historyOf, incomeHistoryOf } from './budget-view';
-import { type LeftToSpend, leftToSpend } from './left-to-spend';
+import { type LeftToSpend, leftToSpend, monthlyBillsToPay } from './left-to-spend';
 
 export function useBudgetSheet(month: string, enabled = true) {
   const { database, ws } = useApp();
@@ -111,9 +111,7 @@ export function useLeftToSpend(month: string, sheet: { data?: BudgetSheetResult;
       const period = monthPeriod(month, monthStart);
       // A month already over counts no bills still to pay (owner, 2 Dec 2026): its bills are not even read.
       const bills = period.to < today ? [] : (await planBillsFor(database, ws, { month, sheet: read!, today })).bills;
-      // A bill of the Yearly budget is paid from yearly income: never still to pay here (owner, 3 Dec 2026).
-      const yearly = new Set(read!.yearlyBillIds);
-      const toPay = bills.filter((bill) => bill.billId !== null && !bill.id.startsWith('fund|') && !yearly.has(bill.billId));
+      const toPay = monthlyBillsToPay(bills, read!.yearlyBillIds);
       return leftToSpend(read!.lines, toPay, period, today);
     },
     // Not while the sheet it would be read with is out of date: a write has invalidated it and its new read is coming.
