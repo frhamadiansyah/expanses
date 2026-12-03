@@ -116,6 +116,28 @@ export async function reimbursementSources(database: Database, ws: WorkspaceCont
 }
 
 /**
+ * The workspace `bookId` checked as one that pays back — open, Business or Work, not shared with a household, in the
+ * base currency — while every linked device can read a reimbursement; its Reimbursement account's id, made on first
+ * use. Throws, with nothing written, otherwise. Every save of a reimbursement starts here: `recordReimbursement`, and
+ * the statement's Pay for chosen purchases (`payCardPurchases`) paid back by a workspace.
+ */
+export async function reimbursementSourceTx(tx: Db, ws: WorkspaceContext, bookId: string): Promise<string> {
+  await assertReimbursementDevicesTx(tx);
+  const [book] = await tx
+    .select({ id: books.id, kind: books.kind, baseCurrency: books.baseCurrency })
+    .from(books)
+    .where(and(eq(books.workspaceId, ws.workspaceId), eq(books.id, bookId), isNull(books.archivedAt)));
+  if (!book || !(SOURCE_KINDS as readonly string[]).includes(book.kind)) {
+    throw new ReimbursementError('NOT_A_SOURCE', 'Only a Business or Work workspace pays back.');
+  }
+  if (await bookIsSharedTx(tx, book.id)) throw new ReimbursementError('SHARED', 'A workspace shared with a household does not pay back here.');
+  if (!paysBackIn(book.baseCurrency, ws)) {
+    throw new ReimbursementError('OTHER_CURRENCY', `A workspace that reads in ${book.baseCurrency} does not pay back here: only one in ${ws.baseCurrency} does.`);
+  }
+  return ensureReimbursementAccountTx(tx, ws, book.id);
+}
+
+/**
  * Records money a Business or Work workspace paid back: its Reimbursement account −amount, the money account +amount,
  * in the base currency, filed in that workspace. With `transactionId` it replaces that reimbursement (an edit). Returns
  * the transaction's id. Refused, with nothing written, while a linked device is behind
@@ -126,18 +148,7 @@ export async function reimbursementSources(database: Database, ws: WorkspaceCont
 export async function recordReimbursement(database: Database, ws: WorkspaceContext, input: RecordReimbursementInput): Promise<string> {
   if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) throw new ReimbursementError('BAD_AMOUNT', 'Enter an amount more than zero.');
   return database.transaction(async (tx) => {
-    await assertReimbursementDevicesTx(tx);
-    const [book] = await tx
-      .select({ id: books.id, kind: books.kind, baseCurrency: books.baseCurrency })
-      .from(books)
-      .where(and(eq(books.workspaceId, ws.workspaceId), eq(books.id, input.bookId), isNull(books.archivedAt)));
-    if (!book || !(SOURCE_KINDS as readonly string[]).includes(book.kind)) {
-      throw new ReimbursementError('NOT_A_SOURCE', 'Only a Business or Work workspace pays back.');
-    }
-    if (await bookIsSharedTx(tx, book.id)) throw new ReimbursementError('SHARED', 'A workspace shared with a household does not pay back here.');
-    if (!paysBackIn(book.baseCurrency, ws)) {
-      throw new ReimbursementError('OTHER_CURRENCY', `A workspace that reads in ${book.baseCurrency} does not pay back here: only one in ${ws.baseCurrency} does.`);
-    }
+    const from = await reimbursementSourceTx(tx, ws, input.bookId);
     const [into] = await tx
       .select({ id: accounts.id, kind: accounts.kind, subtype: accounts.subtype, currency: accounts.currency })
       .from(accounts)
@@ -158,7 +169,6 @@ export async function recordReimbursement(database: Database, ws: WorkspaceConte
       }
     }
 
-    const from = await ensureReimbursementAccountTx(tx, ws, book.id);
     const post = {
       occurredOn: input.date,
       description: input.note?.trim() || 'Reimbursement',
@@ -167,10 +177,10 @@ export async function recordReimbursement(database: Database, ws: WorkspaceConte
         { accountId: into.id, amountMinor: input.amountMinor, currency: ws.baseCurrency },
       ],
     };
-    const inThere = inBook(ws, book.id);
+    const inThere = inBook(ws, input.bookId);
     const id = input.transactionId ? await replaceTransactionTx(tx, inThere, input.transactionId, post) : await postTransactionTx(tx, inThere, post);
     // Filed in the workspace that paid it back, an edit that names another workspace moving it there.
-    await fileTransferTx(tx, ws, id, book.id);
+    await fileTransferTx(tx, ws, id, input.bookId);
     if (input.transactionId) await recordActivityTx(tx, ws, 'edit', id, { replaces: input.transactionId });
     else await recordActivityTx(tx, ws, 'create', id);
     return id;
