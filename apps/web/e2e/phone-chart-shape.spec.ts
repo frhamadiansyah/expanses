@@ -91,6 +91,8 @@ test('by thumb: Chart shape Thin redraws the ring, the gauge, the budget box and
   expect(thinGauge.width).toBeLessThan(pillsGauge.width);
   await expect(chart.getByTestId('gauge-tick')).toHaveCount(1);
   await expect(chart.getByTestId('gauge-knob')).toHaveCount(0);
+  // No round ends in Thin: not the arc's, not the grey's after the gap.
+  await expect(chart.locator('[data-testid^="gauge-end-"]')).toHaveCount(0);
 
   // Budget: the box's ring and the bar under it.
   await page.goto('/budget');
