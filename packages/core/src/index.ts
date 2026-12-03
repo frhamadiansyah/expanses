@@ -566,6 +566,24 @@ export {
   sameLegacy,
 } from './budget/amounts';
 export {
+  type AmountSide,
+  amountSide,
+  billSide,
+  type BudgetSide,
+  budgetSide,
+  dueMonthsIn,
+  monthsLeftInYear,
+  sharePaid,
+  type SidedAmount,
+  timesInYear,
+  type YearlyAmountIn,
+  type YearlyAmountPaid,
+  yearlyReading,
+  type YearlyReading,
+  yearMonths,
+  yearPeriod,
+} from './budget/yearly';
+export {
   type BudgetFundFacts,
   type BudgetFundMonth,
   budgetFundLine,
