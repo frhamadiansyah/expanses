@@ -2,6 +2,7 @@ import { type Cycle, evaluateAmount, formatMinor, minorToMajorString } from '@ex
 import type { AccountRow, CardStatement, payCardPurchases, SetAsideChoice, TransactionView } from '@expanses/db';
 import { MONEY_SUBTYPES } from '../../lib/account-types';
 import { classify } from '../transactions/classify';
+import { reimbursedFrom, reimbursementBookIn } from '../transactions/reimbursement-form';
 import type { CardSeed, ExtraRow, FormDraft } from '../transactions/tx-form';
 import { payableLine, statementCover } from './statement-cover';
 
@@ -76,6 +77,16 @@ export function isCardPayment(tx: TransactionView): boolean {
   const from = money.find((e) => e.amountMinor < 0);
   if (!to || !from || to.accountSubtype !== 'credit_card') return false;
   return (MONEY_SUBTYPES as readonly string[]).includes(from.accountSubtype ?? '') && from.currency === to.currency;
+}
+
+/**
+ * Whether a saved reimbursement paid a credit card (card › Pay, or the statement's Pay for chosen purchases, from a
+ * workspace's Reimbursement). It edits as a card payment does — To the card and fixed — so the purchases it may have
+ * marked paid stay on the card it paid; the ledger refuses moving one that did (`PAYS_PURCHASES`).
+ */
+export function isCardReimbursement(tx: Pick<TransactionView, 'entries'>): boolean {
+  if (reimbursedFrom(tx) === null) return false;
+  return tx.entries.some((e) => e.amountMinor > 0 && e.accountKind === 'liability' && e.accountSubtype === 'credit_card');
 }
 
 /*
@@ -160,7 +171,8 @@ export function statementPayInput(
   const typed = statementPayTyped(o.purchases, draft.amount, o.currency);
   return {
     cardAccountId: o.cardAccountId,
-    fromAccountId: draft.moneyId,
+    // From › Reimbursement: the workspace paying the card back, in place of an account (owner, 3 Dec 2026).
+    ...(reimbursementBookIn(draft.moneyId) ? { reimbursementBookId: reimbursementBookIn(draft.moneyId)! } : { fromAccountId: draft.moneyId }),
     occurredOn: draft.occurredOn,
     purchaseTransactionIds: o.purchases.map((p) => p.transactionId),
     // A purchase a payment partly covered pays only what is left of it.

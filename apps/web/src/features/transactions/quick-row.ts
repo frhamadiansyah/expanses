@@ -185,6 +185,20 @@ export function paymentOptions(accounts: readonly AccountRow[], cards: readonly 
   });
 }
 
+/**
+ * The digits a credit card account reads by when no card of it is named — a transfer's To, a card's Pay: its primary
+ * card's (the account holder's own), else the first card in use. Anything other than a credit card has none here; a
+ * bank's number or a wallet's phone is `paymentDigits`'s to read.
+ */
+export function cardAccountDigits(
+  account: Pick<AccountRow, 'id' | 'subtype'> | undefined,
+  cards: readonly Pick<CardRow, 'accountId' | 'last4' | 'isPrimary' | 'archived'>[],
+): string | null {
+  if (!account || account.subtype !== 'credit_card') return null;
+  const own = cards.filter((card) => card.accountId === account.id && !card.archived);
+  return (own.find((card) => card.isPrimary) ?? own[0])?.last4 ?? null;
+}
+
 export const paymentKey = (accountId: string, cardId: string | null | undefined) => (cardId ? `${accountId}:${cardId}` : accountId);
 
 /**

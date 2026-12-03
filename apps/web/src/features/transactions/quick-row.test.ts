@@ -1,7 +1,7 @@
 import { matchPayment } from '@expanses/core';
 import type { AccountRow, CardRow, DraftRow, TransactionView } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { cleanPastedCell, groupedAmountCell, isNotionPageLinks, notionKey, isQuickEditable, keepsReadFigure, lastFourOf, matchLastFour, parsePastedRows, pastedCells, payerOptions, paymentOptions, placeholderLabel, quickFromDraft, quickFromTransaction, quickToInput, readQuick, shortDate, valuesFromCells, withoutNotionLinks, withoutPlaceholders, withUncategorised } from './quick-row';
+import { cardAccountDigits, cleanPastedCell, groupedAmountCell, isNotionPageLinks, notionKey, isQuickEditable, keepsReadFigure, lastFourOf, matchLastFour, parsePastedRows, pastedCells, payerOptions, paymentOptions, placeholderLabel, quickFromDraft, quickFromTransaction, quickToInput, readQuick, shortDate, valuesFromCells, withoutNotionLinks, withoutPlaceholders, withUncategorised } from './quick-row';
 
 const TODAY = '2026-09-15';
 const account = (id: string, kind: AccountRow['kind'], subtype: AccountRow['subtype'], currency: string | null, extra: Partial<AccountRow> = {}): AccountRow => ({
@@ -458,5 +458,18 @@ describe('a placeholder in the Paid-with picker (§4.4, final review minor 2)', 
 
   it('reads as who paid, never as an account of yours', () => {
     expect(placeholderLabel('Dewi')).toBe('Paid by Dewi');
+  });
+});
+
+describe('cardAccountDigits', () => {
+  const card = (id: string, accountId: string, last4: string | null, isPrimary: boolean, archived = false): CardRow => ({ id, accountId, last4, holderName: null, isPrimary, archived });
+  it('reads a card account by its primary card, else the first in use', () => {
+    expect(cardAccountDigits(accounts[1], [card('s', 'bonvoy', '7310', false), card('p', 'bonvoy', '5521', true)])).toBe('5521');
+    expect(cardAccountDigits(accounts[1], [card('a', 'bonvoy', '5521', true, true), card('s', 'bonvoy', '7310', false)])).toBe('7310');
+  });
+  it('has none for a card without cards, or for anything that is not a card', () => {
+    expect(cardAccountDigits(accounts[1], [])).toBeNull();
+    expect(cardAccountDigits(accounts[0], [card('d', 'bca', '4821', true)])).toBeNull();
+    expect(cardAccountDigits(undefined, [])).toBeNull();
   });
 });

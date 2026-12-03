@@ -14,6 +14,7 @@ import { DestructiveRow, GROUP_GAP, InsetGroup, InsetRow, SwitchRow } from '../.
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { WorkspaceBadge } from '../workspaces/WorkspaceBadge';
 import { SwitchToEdit } from '../workspaces/SwitchToEdit';
+import { isCardReimbursement } from '../cards/card-pay';
 import { isCorrection } from './draft';
 import { instalmentRowValue } from './turn-into';
 import { TurnIntoSheet } from './TurnIntoSheet';
@@ -351,7 +352,9 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
       {/* The desktop's Edit: the card, in a sheet, over the receipt. A phone's Edit went to the Add screen above. */}
       {editing && (
         <Sheet grouped title="Edit transaction" onClose={() => void afterEdit()}>
-          <TransactionCard initial={tx} onDone={() => void afterEdit()} />
+          {/* A card paid back by a workspace keeps its card as To, as the phone's Edit payment does: the purchases it
+              marked paid stay on that card. */}
+          <TransactionCard initial={tx} {...(isCardReimbursement(tx) ? { payCard: true, fixedMode: true } : {})} onDone={() => void afterEdit()} />
         </Sheet>
       )}
     </div>

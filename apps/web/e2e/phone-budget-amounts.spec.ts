@@ -151,15 +151,16 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 
-  // Plan: one line with ≈ before it — the average month, 500.000, less this month's Swimming lessons bill in its
-  // category (owner, 1 Dec 2026, 1a): the row and Flexible budget both 250.000.
+  // Plan without dates (owner, 3 Dec 2026, N1): both bills at their usual month — Swimming lessons 250.000, Futsal
+  // 1.500.000 every 6 months as 250.000 — are the budget's whole average month, 500.000: it is all bills, so it is in
+  // Fixed budget only and Flexible budget is nought (owner, 1 Dec 2026, 1a).
   await page.goto('/budget?tab=plan');
-  const plan = page.getByTestId(`plan-budget-${CLUB}`);
-  await expect(plan.getByTestId('budget-figure')).toHaveText('≈250.000');
-  await expect(plan.getByTestId('budget-approx')).toBeVisible();
-  await expect(plan).toHaveAttribute('aria-label', 'After school club, 250.000 a month and 1.500.000 every 6 months, about 500.000 a month, 250.000 after bills');
-  await expect(page.getByTestId('caps-total')).toContainText('250.000');
-  await plan.scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('plan-bill-Swimming lessons').getByTestId('budget-figure')).toHaveText('250.000');
+  await expect(page.getByTestId('plan-bill-Futsal').getByTestId('budget-figure')).toHaveText('250.000');
+  await expect(page.getByTestId('plan-bill-Futsal-setting')).toHaveText('1.500.000 every 6 months');
+  await expect(page.getByTestId('fixed-line')).toContainText('500.000');
+  await expect(page.getByTestId(`plan-budget-${CLUB}`)).toHaveCount(0);
+  await expect(page.getByTestId('caps-total')).toContainText('0');
   await shot(page, '6-plan');
 
   // Way 2: the every-month amount goes to 300.000 in November; October keeps 250.000.

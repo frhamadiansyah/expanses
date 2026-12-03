@@ -21,7 +21,7 @@ import { SharedExpenseCard } from './SharedExpenseCard';
 import { type CardFollowUp, TransactionCard } from './TransactionCard';
 import { useDuplicable } from './duplicable';
 import { newScreenTitle } from './new-search';
-import { cardPaySeed, isCardPayment, statementPaySeed } from '../cards/card-pay';
+import { cardPaySeed, isCardPayment, isCardReimbursement, statementPaySeed } from '../cards/card-pay';
 import { useStatementPay, useStatementPaySave } from '../cards/StatementPay';
 import { reimbursedFrom } from './reimbursement-form';
 
@@ -302,7 +302,8 @@ export function EditTransactionRoute() {
    * A payment into a credit card (owner, 17 Nov 2026) opens as "Edit payment", in the Pay screen's layout: no tabs, To
    * the card and fixed, From in the card's currency, no Exclude from report. It saves as every edit saves.
    */
-  const cardPayment = isCardPayment(tx);
+  // A card paid back by a workspace edits the same way, its To fixed: purchases it marked paid stay on that card.
+  const cardPayment = isCardPayment(tx) || isCardReimbursement(tx);
   // Money a workspace paid back opens as that transfer, From its Reimbursement: no tabs, it stays a reimbursement.
   const reimbursement = reimbursedFrom(tx) !== null;
   return (
