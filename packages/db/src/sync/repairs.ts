@@ -15,12 +15,13 @@ import { itemsWithStaleFaceTx, sendSummariesTx } from './net-worth/summaries';
 import { decodeHlc } from './hlc';
 import type { Op } from './types';
 import { uuidv5 } from './uuidv5';
-import { meetsVersion, TRIP_SWITCHES_MIN_APP_VERSION } from './events/version';
+import { meetsVersion, TRIP_SWITCHES_MIN_APP_VERSION, YEARLY_BUDGET_MIN_APP_VERSION } from './events/version';
 import { MONTH_START_MIN_APP_VERSION, monthStartColumnTx, resendMonthStartTx } from './month-start';
 import { resendBudgetAmountsTx } from './budget-amounts';
 import { devicesBehindPrivateFund, privateFundAccount } from './private-fund';
 import { budgetFundColumnsExist } from '../repos/share-tables';
 import { PAYDAY_MIN_APP_VERSION, PAYDAY_POT_MIN_APP_VERSION, paydayColumnsTx, paydayPotColumnTx, resendPaydayPotTx, resendPaydayTx } from './until-payday';
+import { resendYearlyBudgetTx, yearlyBudgetColumnsTx } from './yearly-budget';
 
 /** Where a repair move's expense id is named from. Fixed for ever: an id worked out under it may already be on a phone. */
 const REPAIR_NAMESPACE = '5f0c9e3a-2b7d-4e61-9a48-c1d2e3f4a5b6';
@@ -67,6 +68,11 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  *
  * R12 pot source (0137): Until payday's Manual or Automatic, a book field as R11's are, sent again the same way once a
  * device in the book is first seen at `PAYDAY_POT_MIN_APP_VERSION` or later.
+ *
+ * R16 yearly budget (0146): a category's Yearly income switch and the workspace's expected yearly income are fields an
+ * older build takes the clocks of and drops, as R12's pot source is. Each time a device in the book is first seen at
+ * `YEARLY_BUDGET_MIN_APP_VERSION` or later, this phone sends them again at the clocks it holds them at
+ * (`resendYearlyBudgetTx`), and the updated phone, whose migration dropped the stale clocks, writes them.
  *
  * R13 budget amounts (0138): a budget's amounts, each with its own repeat, are budget_amount rows, an entity an older
  * build does not know, held back from the book's log while any other phone in it says a build before
@@ -155,6 +161,9 @@ const paydayCrossedKey = (bookId: string) => `repair.payday-crossed.v1.${bookId}
 /** Where R12 keeps the devices of a workspace it has already sent the pot's source for (`PAYDAY_POT_MIN_APP_VERSION`). */
 const paydayPotCrossedKey = (bookId: string) => `repair.payday-pot-crossed.v1.${bookId}`;
 
+/** Where R16 keeps the devices of a workspace it has already sent the Yearly budget for (`YEARLY_BUDGET_MIN_APP_VERSION`). */
+const yearlyBudgetCrossedKey = (bookId: string) => `repair.yearly-budget-crossed.v1.${bookId}`;
+
 /** Where R5 keeps the devices of an event it has already sent the trip's switches for (`TRIP_SWITCHES_MIN_APP_VERSION`). */
 const switchesCrossedKey = (bookId: string) => `repair.trip-switches-crossed.v1.${bookId}`;
 
@@ -233,6 +242,8 @@ export interface RepairReport {
   payday?: number | null;
   /** R12: the pot's source sent again (1) or nothing to send (0); null when no device had newly crossed. */
   paydayPot?: number | null;
+  /** R16: the Yearly budget's switches and expected yearly income sent again; null when no device had newly crossed. */
+  yearlyBudget?: number | null;
   /** R7: Debts & savings marks sent; null while a phone in the book cannot store one, or none had newly crossed. */
   thirdMarks?: number | null;
   /** R8: instalment spreads sent; null while a phone in the book cannot read one, or none had newly crossed. */
@@ -715,6 +726,23 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       const sent = await resendPaydayPotTx(tx, database, book);
       const all = [...new Set([...crossed, ...nowAt])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${paydayPotCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+      return sent;
+    });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    report.yearlyBudget = await database.transaction(async (tx) => {
+      const book = await activeBookTx(tx, bookId);
+      if (!book || !(await yearlyBudgetColumnsTx(tx))) return null;
+      // As R12, for the Yearly income switches and the expected yearly income.
+      const devices = await bookDevicesTx(tx, bookId);
+      const crossed = await crossedTx(tx, bookId, yearlyBudgetCrossedKey(bookId));
+      const nowAt = devices.filter((d) => meetsVersion(d.version, YEARLY_BUDGET_MIN_APP_VERSION)).map((d) => d.deviceId);
+      if (nowAt.every((id) => crossed.has(id))) return null;
+      const sent = await resendYearlyBudgetTx(tx, database, book);
+      const all = [...new Set([...crossed, ...nowAt])].sort();
+      await tx.run(sql`INSERT INTO settings (key, value) VALUES (${yearlyBudgetCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
       return sent;
     });
   } catch (error) {

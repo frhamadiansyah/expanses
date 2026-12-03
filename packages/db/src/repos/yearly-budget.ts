@@ -1,0 +1,264 @@
+import {
+  amountSide,
+  type BudgetLine,
+  budgetSheet,
+  dueMonthsIn,
+  isCardCashbackKey,
+  isExchangeResultKey,
+  isoDate,
+  isUncategorisedKey,
+  monthsLeftInYear,
+  nearestBudgeted,
+  periodMonthOf,
+  sharePaid,
+  timesInYear,
+  yearlyReading,
+  type YearlyReading,
+  yearPeriod,
+} from '@expanses/core';
+import { and, eq, sql } from 'drizzle-orm';
+import type { WorkspaceContext } from '../context';
+import type { Database } from '../database';
+import { accounts } from '../schema';
+import { NOT_IN_A_SET } from '../schema-category-sets';
+import { withCapture } from '../sync/capture';
+import type { Unconverted } from './book-currency';
+import { hasBooks } from './books';
+import { budgetCategoriesOf } from './budget-sheet';
+import { expectedYearlyIncome } from './budget-settings';
+import { BudgetError, listBudgets } from './budgets';
+import { budgetSplitOf } from './budget-split';
+import { monthStartFor } from './month-start';
+import { categoryLinesIn } from './reports';
+
+/*
+ * The Yearly budget (owner, 3 Dec 2026): yearly costs never mix into the monthly budget. The rule is core's
+ * (`amountSide`): every N months or a year without a sinking fund is yearly. Here it is read against the workspace's
+ * budgets, bills and spending — which categories and bills belong to the Yearly budget, and the year's page itself.
+ */
+
+/* ------------------------------------------------------------------ yearly income switch */
+
+/** Turns an income category's Yearly income on or off: counted on the Yearly budget page, nowhere else changed. */
+export async function setYearlyIncome(database: Database, ws: WorkspaceContext, categoryId: string, on: boolean): Promise<void> {
+  await database.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ kind: accounts.kind, subtype: accounts.subtype })
+      .from(accounts)
+      .where(and(eq(accounts.id, categoryId), eq(accounts.workspaceId, ws.workspaceId)));
+    if (!row) throw new BudgetError('NOT_FOUND', 'That category is not here any more');
+    if (row.kind !== 'income' || row.subtype !== 'category') throw new BudgetError('NOT_A_CATEGORY', 'Only an income category can be yearly income');
+    await withCapture(tx, { entity: 'category', id: categoryId }, () =>
+      tx.run(sql`UPDATE accounts SET yearly_income = ${on ? 1 : 0} WHERE id = ${categoryId} AND workspace_id = ${ws.workspaceId}`),
+    );
+  });
+}
+
+/** The open workspace's income categories marked Yearly income (the whole workspace when none is open). */
+export async function yearlyIncomeCategoryIds(database: Database, ws: WorkspaceContext): Promise<Set<string>> {
+  const narrow = ws.bookId !== undefined && (await hasBooks(database.db));
+  const rows = await database.db.values<[string]>(sql`
+    SELECT id FROM accounts WHERE workspace_id = ${ws.workspaceId} AND kind = 'income' AND yearly_income = 1
+      ${narrow ? sql`AND id IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})` : sql``}`);
+  return new Set(rows.map((row) => row[0]));
+}
+
+/* ------------------------------------------------------------------ the year */
+
+/** One yearly amount on the Yearly budget page. */
+export interface YearlyBudgetRow {
+  amountId: string;
+  categoryId: string;
+  name: string;
+  /** As typed: each time it is due. */
+  amountMinor: number;
+  /** Months apart: 12 for a year. */
+  every: number;
+  startsIn: string | null;
+  /** The months of the year it is due in (YYYY-MM); none for one spread over the months. */
+  dueMonths: string[];
+  /** What it comes to in the year: the amount × the times it is due. */
+  yearMinor: number;
+  /** Its part of what its budget paid this year. */
+  paidMinor: number;
+  stillMinor: number;
+  /** The day of its budget's last payment this year, once it is paid in full; null otherwise. */
+  paidOn: string | null;
+}
+
+/** One Yearly income category on the page: what came in this year, and when last. */
+export interface YearlyIncomeRow {
+  categoryId: string;
+  name: string;
+  receivedMinor: number;
+  lastOn: string | null;
+}
+
+export interface YearlyBudgetRead {
+  year: string;
+  /** The days the year covers, by the workspace's month start. */
+  from: string;
+  to: string;
+  currency: string;
+  /** Each yearly amount, soonest due first; one spread over the months last. */
+  rows: YearlyBudgetRow[];
+  /** The yearly amounts added: what the year's yearly costs come to. */
+  totalMinor: number;
+  /** The gauge (Y2): the base, Paid, Still to pay and what is left after them. */
+  reading: YearlyReading;
+  /** The yearly income typed on the Plan; 0 when none. */
+  expectedMinor: number;
+  /** What the Yearly income categories brought in this year. */
+  receivedMinor: number;
+  income: YearlyIncomeRow[];
+  /** Budget months of the year still to come after this one. */
+  monthsLeft: number;
+  /** Every spending category of the open workspace's tree, for ＋ Add budget. */
+  lines: BudgetLine[];
+  missing: Unconverted[];
+}
+
+const merge = (...lists: readonly Unconverted[][]): Unconverted[] => {
+  const earliest = new Map<string, string>();
+  for (const list of lists) for (const row of list) if (!earliest.has(row.currency) || row.onDate < earliest.get(row.currency)!) earliest.set(row.currency, row.onDate);
+  return [...earliest].map(([currency, onDate]) => ({ currency, onDate })).sort((a, b) => a.currency.localeCompare(b.currency));
+};
+
+/**
+ * The Yearly budget for `year` (YYYY): the twelve budget months of that year by the workspace's month start.
+ *
+ * - Its rows are every yearly amount (every N months or a year, no sinking fund), each × the times it is due that year.
+ * - Paid: what was spent this year on the yearly budgets — a Yearly budget's whole category (and everything under it
+ *   that has no budget of its own); a split budget's payments of bills that are not monthly — shared over its yearly
+ *   amounts in the order they fall due (`sharePaid`).
+ * - Still to pay: each amount's year less its part of Paid, never below nought.
+ * - The base: the yearly income typed, else what the Yearly income categories brought in so far (`yearlyReading`).
+ */
+export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, year: string, today: string = isoDate()): Promise<YearlyBudgetRead> {
+  if (!/^\d{4}$/.test(year)) throw new BudgetError('BAD_MONTH', `"${year}" is not a year; write it as YYYY`);
+  const monthStart = await monthStartFor(database, ws);
+  const { from, to } = yearPeriod(year, monthStart);
+  const currentMonth = periodMonthOf(today, monthStart);
+  // The amounts are the plan as it stands; the month only reads their funds, which a yearly amount has none of.
+  const [{ categories, countEvents }, budgets, expectedMinor, flagged] = await Promise.all([
+    budgetCategoriesOf(database, ws),
+    listBudgets(database, ws, currentMonth),
+    expectedYearlyIncome(database, ws),
+    yearlyIncomeCategoryIds(database, ws),
+  ]);
+  const lined = categories.filter((category) => !isUncategorisedKey(category.systemKey) && !isCardCashbackKey(category.systemKey) && !isExchangeResultKey(category.systemKey));
+  const nameOf = new Map(categories.map((category) => [category.id, category.name]));
+  const split = await budgetSplitOf(database, ws, categories, budgets);
+  const nearest = nearestBudgeted(categories, new Set(budgets.map((row) => row.categoryAccountId)));
+
+  const spending = await categoryLinesIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true });
+  const paidOf = new Map<string, { minor: number; lastOn: string | null }>();
+  for (const line of spending.lines) {
+    const budgetId = nearest.get(line.accountId);
+    if (!budgetId) continue;
+    const side = split.sides.get(budgetId);
+    if (side !== 'yearly' && !(side === 'split' && line.notMonthlyBill)) continue;
+    const held = paidOf.get(budgetId) ?? { minor: 0, lastOn: null };
+    held.minor += line.amountBaseMinor;
+    held.lastOn = !held.lastOn || line.onDate > held.lastOn ? line.onDate : held.lastOn;
+    paidOf.set(budgetId, held);
+  }
+
+  const rows: YearlyBudgetRow[] = [];
+  let paidMinor = 0;
+  for (const budget of budgets) {
+    const yearly = budget.amounts.filter((amount) => amountSide(amount) === 'yearly');
+    if (yearly.length === 0) continue;
+    const paid = paidOf.get(budget.categoryAccountId) ?? { minor: 0, lastOn: null };
+    paidMinor += paid.minor;
+    const shaped = yearly.map((amount) => {
+      const dueMonths = dueMonthsIn(amount, year);
+      return { amount, dueMonths, yearMinor: amount.amountMinor * timesInYear(amount, year) };
+    });
+    const shared = sharePaid(
+      shaped.map(({ amount, dueMonths, yearMinor }) => ({ key: amount.id, yearMinor, firstDue: dueMonths[0] ?? null })),
+      paid.minor,
+    );
+    shaped.forEach(({ amount, dueMonths, yearMinor }, index) => {
+      const part = shared[index]!;
+      rows.push({
+        amountId: amount.id,
+        categoryId: budget.categoryAccountId,
+        name: nameOf.get(budget.categoryAccountId) ?? 'Budget',
+        amountMinor: amount.amountMinor,
+        every: amount.every ?? 12,
+        startsIn: amount.startsIn,
+        dueMonths,
+        yearMinor,
+        paidMinor: part.paidMinor,
+        stillMinor: part.stillMinor,
+        paidOn: yearMinor > 0 && part.stillMinor === 0 && part.paidMinor > 0 ? paid.lastOn : null,
+      });
+    });
+  }
+  rows.sort((a, b) => (a.dueMonths[0] ?? '9999-99').localeCompare(b.dueMonths[0] ?? '9999-99') || a.name.localeCompare(b.name) || a.amountId.localeCompare(b.amountId));
+  const totalMinor = rows.reduce((sum, row) => sum + row.yearMinor, 0);
+  // Still to pay is per budget, so one paid past its figure never makes up for another.
+  const stillToPayMinor = rows.reduce((sum, row) => sum + row.stillMinor, 0);
+
+  // Yearly income: each line counted once, under the nearest marked category at or above its own.
+  const incomeCategories = await database.db
+    .select({ id: accounts.id, parentId: accounts.parentId, name: accounts.name })
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.workspaceId, ws.workspaceId),
+        eq(accounts.kind, 'income'),
+        NOT_IN_A_SET,
+        ...(ws.bookId && (await hasBooks(database.db)) ? [sql`${accounts.id} IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})`] : []),
+      ),
+    );
+  const marked = nearestBudgeted(incomeCategories, flagged);
+  const income = new Map<string, YearlyIncomeRow>(
+    incomeCategories.filter((category) => flagged.has(category.id)).map((category) => [category.id, { categoryId: category.id, name: category.name, receivedMinor: 0, lastOn: null }]),
+  );
+  let incomeMissing: Unconverted[] = [];
+  if (income.size > 0) {
+    const received = await categoryLinesIn(database, ws, 'income', from, to);
+    incomeMissing = received.missing;
+    for (const line of received.lines) {
+      const row = income.get(marked.get(line.accountId) ?? '');
+      if (!row) continue;
+      row.receivedMinor += line.amountBaseMinor;
+      row.lastOn = !row.lastOn || line.onDate > row.lastOn ? line.onDate : row.lastOn;
+    }
+  }
+  const incomeRows = [...income.values()].sort((a, b) => (a.lastOn ?? '9999').localeCompare(b.lastOn ?? '9999') || a.name.localeCompare(b.name));
+  const receivedMinor = incomeRows.reduce((sum, row) => sum + row.receivedMinor, 0);
+
+  // The whole tree, for ＋ Add budget: every spending category, whichever page its budget is on.
+  const tree = budgetSheet({
+    month: `${year}-01`,
+    categories: lined,
+    amounts: [],
+    caps: budgets.map((row) => ({ categoryId: row.categoryAccountId, amountMinor: row.amountMinor })),
+    incomePlanMinor: 0,
+    incomeActualMinor: 0,
+    debtPaymentsPlanMinor: 0,
+    debtPaymentsActualMinor: 0,
+    savings: [],
+    eventSpendingMinor: 0,
+    eventsInCaps: countEvents,
+  });
+
+  return {
+    year,
+    from,
+    to,
+    currency: spending.currency,
+    rows,
+    totalMinor,
+    reading: yearlyReading({ expectedMinor, receivedMinor, paidMinor, stillToPayMinor }),
+    expectedMinor,
+    receivedMinor,
+    income: incomeRows,
+    monthsLeft: monthsLeftInYear(year, currentMonth),
+    lines: tree.lines,
+    missing: merge(spending.missing, incomeMissing),
+  };
+}

@@ -220,3 +220,18 @@ export const PRIVATE_FUND_MIN_APP_VERSION = '0.5.17';
  * Ship order: every build that says 0.5.18 must contain migration 0145. The Mac ships at the same version.
  */
 export const PUT_AWAY_MIN_APP_VERSION = '0.5.18';
+
+/**
+ * The first app version that reads the Yearly budget (0146, owner 3 Dec 2026): an income category's Yearly income switch
+ * (`accounts.yearly_income`, the category entity's `yearlyIncome`) and a workspace's expected yearly income
+ * (`book_budget_settings.expected_yearly_income_minor`, the book_income entity's `expectedYearlyIncomeMinor`).
+ *
+ * - Household: both are fields of entities every build knows. An older build applies the rest, drops these and keeps
+ *   their clocks, and shows no Yearly budget — nothing it holds is wrong. Once it updates, migration 0146 drops those
+ *   clocks, and the other phones send the values again (repair R16, sync/repairs.ts) the first time they see it at this
+ *   version or later, as R12 does for the pot's source.
+ * - Link my devices: a linked device on an older build holds every change of data version 0146 until it updates.
+ *
+ * Ship order: every build that says 0.5.19 must contain migration 0146. The Mac ships at the same version.
+ */
+export const YEARLY_BUDGET_MIN_APP_VERSION = '0.5.19';

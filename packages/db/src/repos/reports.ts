@@ -31,6 +31,11 @@ export interface CategoryTotalsOptions {
    * guessed from a category or an amount.
    */
   leaveOutNotMonthly?: boolean;
+  /**
+   * Only the payments of bills that are not monthly (the Yearly budget, owner 3 Dec 2026): what a split budget's yearly
+   * part paid, taken off its monthly part. An instalment is never one.
+   */
+  onlyNotMonthly?: boolean;
 }
 
 export interface CategoryTotal {
@@ -99,6 +104,8 @@ async function categoryRows(
       // A not-monthly bill's payment, on a month's Cashflow. Not when working out a spread purchase's parts (`spread`
       // null): a plan's monthly instalments are already a month's share, and count as such.
       ...(opts.leaveOutNotMonthly && spread !== null && (await notMonthlyBillsReadable(database.db)) ? [sql`${transactions.id} NOT IN (${await notMonthlyBillPaymentIds(database.db)})`] : []),
+      // …or only those: nothing at all on a database that cannot say which they are.
+      ...(opts.onlyNotMonthly ? [(await notMonthlyBillsReadable(database.db)) ? sql`${transactions.id} IN (${await notMonthlyBillPaymentIds(database.db)})` : sql`0`] : []),
     )!,
     // The day an amount is converted on is the day it is counted on. Under billMonths that is the out day of the
     // month whose bill it settles, not the day the payment was made — so August's internet paid on 3 September is
@@ -246,7 +253,7 @@ export async function categoryTotalsBetween(
     .groupBy(entries.accountId);
   const totals = new Map(rows.map((r) => [r.accountId, { amountBaseMinor: displayAmount(kind, Math.round(Number(r.total))), transactions: Number(r.count) }]));
   // Each instalment of a plan counting each month is spending in its purchase's category, one transaction of its own.
-  for (const line of await spreadIn(database, ws, kind, from, to, opts, spread)) {
+  for (const line of opts.onlyNotMonthly ? [] : await spreadIn(database, ws, kind, from, to, opts, spread)) {
     const held = totals.get(line.categoryId) ?? { amountBaseMinor: 0, transactions: 0 };
     held.amountBaseMinor += line.amountBaseMinor;
     held.transactions += 1;
@@ -300,8 +307,8 @@ export async function categoryTotalsIn(
     held.transactions.add(row.transactionId);
     totals.set(row.accountId, held);
   }
-  // An instalment is kept in the owner's currency and read on its statement date.
-  for (const line of await spreadIn(database, ws, kind, from, to, opts, spread)) {
+  // An instalment is kept in the owner's currency and read on its statement date. It is never a bill's payment.
+  for (const line of opts.onlyNotMonthly ? [] : await spreadIn(database, ws, kind, from, to, opts, spread)) {
     const converted = money.convert(line.amountBaseMinor, ws.baseCurrency, line.statementOn);
     if (converted === null) continue;
     const held = totals.get(line.categoryId) ?? { amountBaseMinor: 0, transactions: new Set<string>() };
@@ -316,6 +323,69 @@ export async function categoryTotalsIn(
     currency: money.currency,
     missing: money.missing(),
   };
+}
+
+/** One line of a category total, with its day: what the Yearly budget page lists. */
+export interface CategoryLine {
+  accountId: string;
+  /** The transaction it is part of; an instalment is `planId#number`. */
+  transactionId: string;
+  /** The day it counts on (a bill's payment, its bill month's out day, under `billMonths`). */
+  onDate: string;
+  /** Sign-normalized, in the open workspace's money. */
+  amountBaseMinor: number;
+  /** A payment of a bill that is not monthly (`notMonthlyBillPaymentIds`). */
+  notMonthlyBill: boolean;
+}
+
+/**
+ * The lines `categoryTotalsIn` adds up, one per transaction and category, each with its day and whether it paid a bill
+ * that is not monthly: the same where clause, the same money, the same instalments. What no rate reaches is left out
+ * and named in `missing`.
+ */
+export async function categoryLinesIn(
+  database: Database,
+  ws: WorkspaceContext,
+  kind: 'expense' | 'income',
+  from: string,
+  to: string,
+  opts: CategoryTotalsOptions = {},
+): Promise<{ lines: CategoryLine[]; currency: string; missing: Unconverted[] }> {
+  const money = await bookMoneyFor(database, ws);
+  const spread = await spreadPlans(database, ws, kind);
+  const { where, onDate, share } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
+  const rows = await database.db
+    .select({
+      accountId: entries.accountId,
+      amountMinor: entries.amountMinor,
+      amountBaseMinor: entries.amountBaseMinor,
+      currency: entries.currency,
+      onDate,
+      transactionId: transactions.id,
+      share,
+    })
+    .from(entries)
+    .innerJoin(transactions, eq(entries.transactionId, transactions.id))
+    .innerJoin(accounts, eq(entries.accountId, accounts.id))
+    .where(where);
+  const notMonthly = (await notMonthlyBillsReadable(database.db))
+    ? new Set((await database.db.values<[string]>(await notMonthlyBillPaymentIds(database.db))).map((row) => row[0]))
+    : new Set<string>();
+  const lines: CategoryLine[] = [];
+  for (const row of rows) {
+    const amount = money.converts ? money.convert(displayAmount(kind, Number(row.amountMinor)), row.currency, row.onDate) : displayAmount(kind, Number(row.amountBaseMinor));
+    if (amount === null) continue; // left out, and named by money.missing()
+    const minor = Math.round(amount * Number(row.share ?? 0));
+    if (minor === 0) continue;
+    lines.push({ accountId: row.accountId, transactionId: row.transactionId, onDate: row.onDate, amountBaseMinor: minor, notMonthlyBill: notMonthly.has(row.transactionId) });
+  }
+  for (const line of await spreadIn(database, ws, kind, from, to, opts, spread)) {
+    const amount = money.converts ? money.convert(line.amountBaseMinor, ws.baseCurrency, line.statementOn) : line.amountBaseMinor;
+    if (amount === null || amount === 0) continue;
+    lines.push({ accountId: line.categoryId, transactionId: `${line.planId}#${line.number}`, onDate: line.statementOn, amountBaseMinor: Math.round(amount), notMonthlyBill: false });
+  }
+  lines.sort((a, b) => a.onDate.localeCompare(b.onDate) || a.transactionId.localeCompare(b.transactionId));
+  return { lines, currency: money.currency, missing: money.converts ? money.missing() : [] };
 }
 
 /** One event's spending in a period, as Cashflow would have counted it had events not been held out. */

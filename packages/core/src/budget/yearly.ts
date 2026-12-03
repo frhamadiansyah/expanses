@@ -154,3 +154,23 @@ export function monthsLeftInYear(year: string, currentMonth: string): number {
   if (currentMonth < months[0]!) return 12;
   return months.filter((month) => month > currentMonth).length;
 }
+
+/**
+ * Each category's nearest budget: its own when it has one, else its parent's, and so on up; none when nothing above it
+ * has one. A budget covers everything under it, so this is the budget a category's spending and bills count against.
+ */
+export function nearestBudgeted(categories: readonly { id: string; parentId: string | null }[], budgeted: ReadonlySet<string>): Map<string, string> {
+  const parentOf = new Map(categories.map((category) => [category.id, category.parentId]));
+  const out = new Map<string, string>();
+  for (const category of categories) {
+    const seen = new Set<string>();
+    for (let at: string | null | undefined = category.id; at && !seen.has(at); at = parentOf.get(at)) {
+      seen.add(at);
+      if (budgeted.has(at)) {
+        out.set(category.id, at);
+        break;
+      }
+    }
+  }
+  return out;
+}

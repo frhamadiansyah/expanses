@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountSide, billSide, budgetSide, dueMonthsIn, monthsLeftInYear, sharePaid, timesInYear, yearlyReading, yearMonths, yearPeriod } from '../src/index';
+import { amountSide, billSide, budgetSide, dueMonthsIn, monthsLeftInYear, nearestBudgeted, sharePaid, timesInYear, yearlyReading, yearMonths, yearPeriod } from '../src/index';
 
 /*
  * The Yearly budget's one rule (owner, 3 Dec 2026): by the day, week or month is monthly; every N months or a year is
@@ -135,5 +135,18 @@ describe('Paid, Still to pay and Left after yearly costs', () => {
     expect(reading.fromReceived).toBe(true);
     expect(reading.baseMinor).toBe(20_000_000);
     expect(reading.leftMinor).toBe(-7_000_000);
+  });
+});
+
+describe('the nearest budget', () => {
+  it('is a category’s own, else the nearest one above it', () => {
+    const categories = [
+      { id: 'insurance', parentId: null },
+      { id: 'life', parentId: 'insurance' },
+      { id: 'car', parentId: 'insurance' },
+      { id: 'food', parentId: null },
+    ];
+    const near = nearestBudgeted(categories, new Set(['insurance', 'car']));
+    expect(Object.fromEntries(near)).toEqual({ insurance: 'insurance', life: 'insurance', car: 'car' });
   });
 });

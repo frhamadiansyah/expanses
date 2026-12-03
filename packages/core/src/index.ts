@@ -573,6 +573,7 @@ export {
   budgetSide,
   dueMonthsIn,
   monthsLeftInYear,
+  nearestBudgeted,
   sharePaid,
   type SidedAmount,
   timesInYear,
