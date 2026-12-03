@@ -15,6 +15,7 @@ import {
   replaceTransaction,
   saveCardTerms,
   type SetAsideChoice,
+  type TransactionView,
 } from '@expanses/db';
 import { createNodeExecutor } from '@expanses/db/node';
 import { sql } from 'drizzle-orm';
@@ -23,7 +24,7 @@ import { doorOfForm, spendingDoor } from '../goals/set-aside-question';
 import { ratesForSave } from '../transactions/tx-save';
 import { emptyForm, extraRows, formFromTransaction, formToPost, seeded } from '../transactions/tx-form';
 import { reimbursementFrom } from '../transactions/reimbursement-form';
-import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPaySeed } from './card-pay';
+import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, isCardReimbursement, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPaySeed } from './card-pay';
 import { statementCover } from './statement-cover';
 
 /*
@@ -411,5 +412,16 @@ describe('editing a payment the statement made for chosen purchases (today’s b
     // The balance is the ledger's: 1.246.000 charged, 400.000 paid. Market and Ride (597.000) still read paid.
     expect(statement.leftToPayMinor).toBe(846_000);
     expect((await nativeBalances(s.database, s.ws))[s.visa.id]).toBe(-846_000);
+  });
+});
+
+describe('a card paid back by a workspace edits as a card payment', () => {
+  const entry = (accountKind: string, accountSubtype: string | null, amountMinor: number, accountSystemKey: string | null = null) =>
+    ({ accountKind, accountSubtype, amountMinor, accountSystemKey }) as unknown as TransactionView['entries'][number];
+  it('is a reimbursement into a credit card, and nothing else', () => {
+    const reimbursement = entry('equity', 'equity', -300_000, 'reimbursement:office');
+    expect(isCardReimbursement({ entries: [reimbursement, entry('liability', 'credit_card', 300_000)] })).toBe(true);
+    expect(isCardReimbursement({ entries: [reimbursement, entry('asset', 'bank', 300_000)] })).toBe(false);
+    expect(isCardReimbursement({ entries: [entry('asset', 'bank', -300_000), entry('liability', 'credit_card', 300_000)] })).toBe(false);
   });
 });

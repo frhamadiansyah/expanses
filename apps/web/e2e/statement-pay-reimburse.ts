@@ -74,4 +74,32 @@ export async function statementPayReimbursed(page: Page) {
   await switchTo(page, 'Kantor');
   await page.goto('/transactions');
   await expect(page.getByTestId('paid-back').getByTestId('paid-back-paid')).toHaveText('Paid back 530.000');
+
+  // Edited, it opens as a card payment does: To the card, fixed, so the purchases it paid stay on that card.
+  const row = page.getByTestId('transaction-row').filter({ hasText: 'Credit card payment' });
+  // The receipt: the ⓘ link on a desktop, the row itself on a phone.
+  const receipt = page.getByRole('link', { name: 'Receipt for Credit card payment' });
+  if ((await receipt.count()) > 0) await receipt.first().click();
+  else await row.getByRole('button').filter({ hasNotText: /^$/ }).first().click();
+  await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]+$/);
+  await page.getByRole('button', { name: 'Edit this transaction' }).click();
+  // The phone's own screen is titled Edit payment; a desktop edits in its sheet.
+  const edit = page.getByRole('form', { name: 'Edit a transaction' }).or(page.getByRole('dialog', { name: 'Edit transaction' }));
+  await expect(page.getByRole('heading', { name: 'Edit payment', exact: true }).or(edit.getByRole('heading', { name: 'Edit transaction', exact: true }))).toBeVisible();
+  await expect(edit.getByRole('radio')).toHaveCount(0);
+  await expect(edit.getByRole('button', { name: 'From', exact: true })).toContainText('Reimbursement · Kantor');
+  await expect(edit.getByTestId('pay-card-to')).toContainText('Kartu Satu');
+  await expect(edit.getByTestId('pay-card-to').getByRole('button')).toHaveCount(0);
+  await expect(edit.getByRole('button', { name: /^To/ })).toHaveCount(0);
+  if (process.env.STATEMENT_REIMBURSE_EDIT_SHOT) await page.screenshot({ path: process.env.STATEMENT_REIMBURSE_EDIT_SHOT });
+  // Saved as it is, it stays a reimbursement in Kantor and the purchases stay paid.
+  await saveButton(edit).click();
+  await expect(edit).toHaveCount(0);
+  await page.goto('/transactions');
+  await expect(page.getByTestId('paid-back').getByTestId('paid-back-paid')).toHaveText('Paid back 530.000');
+  await switchTo(page, 'Personal');
+  await openCardPage(page, 'Kartu Satu');
+  await cardPage(page, 'Statement');
+  await expect(page.getByRole('button', { name: /^Pasar Satu, Paid \d+ \w+$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Toko Dua, Paid \d+ \w+$/ })).toBeVisible();
 }

@@ -43,7 +43,7 @@ import { useWorkspaceBadges } from '../workspaces/queries';
 import { SwitchToEdit } from '../workspaces/SwitchToEdit';
 import { classify } from './classify';
 import { pastMoveRow } from './tx-form';
-import { isCardPayment } from '../cards/card-pay';
+import { isCardPayment, isCardReimbursement } from '../cards/card-pay';
 import { isCorrection } from './draft';
 import { useChangeable } from './queries';
 import { heroCaption, receiptLines, splitParts } from './receipt-view';
@@ -593,7 +593,9 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
       {/* The desktop's Edit: the card, in a sheet, over the receipt. A phone's Edit went to the Add screen above. */}
       {editing && (
         <Sheet grouped title="Edit transaction" onClose={() => void afterEdit()}>
-          <TransactionCard initial={tx} onDone={() => void afterEdit()} />
+          {/* A card paid back by a workspace keeps its card as To, as the phone's Edit payment does: the purchases it
+              marked paid stay on that card. */}
+          <TransactionCard initial={tx} {...(isCardReimbursement(tx) ? { payCard: true, fixedMode: true } : {})} onDone={() => void afterEdit()} />
         </Sheet>
       )}
     </div>
