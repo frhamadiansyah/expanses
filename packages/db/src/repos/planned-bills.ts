@@ -1,9 +1,11 @@
-import { billsThisPeriod, isoDate, monthPeriod, type PeriodBill, periodMonthOf } from '@expanses/core';
+import { amountAverageMinor, billAsAmount, billsThisPeriod, isoDate, monthPeriod, type PeriodBill, periodMonthOf, roundPlanMinor } from '@expanses/core';
+import { eq } from 'drizzle-orm';
+import { accounts } from '../schema';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
-import type { Unconverted } from './book-currency';
+import { bookMoneyFor, type Unconverted } from './book-currency';
 import { type BudgetSheetResult, budgetSheetFor } from './budget-sheet';
-import { billsDueBetween } from './expense-templates';
+import { billEstimates, billsDueBetween, listExpenseTemplates } from './expense-templates';
 import { listBudgets } from './budgets';
 import { sinkingFundViews } from './sinking-views';
 import { setAsideViews } from './set-aside';
@@ -132,6 +134,87 @@ export async function planBillsFor(
   const read = await plannedBillsBetween(database, ws, { month, ...monthPeriod(month, start), today, ...(input.sheet ? { sheet: input.sheet } : {}) });
   const bills = read.bills.filter((bill) => !bill.budgetFund);
   return { ...read, bills, minor: bills.reduce((sum, bill) => sum + bill.minor, 0) };
+}
+
+/** How a bill is set, for the Plan tab's grey line: its amount in its own money, and how often it comes. */
+export interface PlanBillSetting {
+  amountMinor: number;
+  currency: string;
+  repeat: 'monthly' | 'yearly' | 'months' | 'weeks';
+  /** Months apart (12 for a year, 1 for monthly), or weeks apart for a bill by weeks (1 = every week). */
+  every: number;
+}
+
+/** One bill of the Plan tab's Fixed budget, at its usual month. */
+export interface PlanMonthlyBill {
+  /** The bill's id: one row a bill. */
+  id: string;
+  billId: string;
+  name: string;
+  /** The figure shown and added: a monthly bill exactly, any other's average month rounded as a budget's is. */
+  minor: number;
+  /** The average month before rounding. */
+  exactMinor: number;
+  categoryId: string;
+  setting: PlanBillSetting;
+  /** A ≈ before the figure: a bill by weeks (months are not whole weeks), or one whose figure the rounding changed. */
+  approx: boolean;
+}
+
+export interface PlanMonthlyBillsRead {
+  /** Every active bill of the open book, by name. */
+  bills: PlanMonthlyBill[];
+  minor: number;
+  currency: string;
+  /** Bills in a currency no rate reaches, left out. */
+  missing: Unconverted[];
+}
+
+/**
+ * The Plan tab's Fixed budget without dates (owner, 3 Dec 2026, N1: "the plan should ignore the dates. its only to plan
+ * which fixed which not"): every active bill of the open book at its usual month, the same in every month — monthly as
+ * it is, every N months ÷ N (a year ÷ 12), every N weeks × 52 ÷ (12·N) — averaged as a budget set the same way is
+ * (`billAsAmount`, `amountAverageMinor`) and, when not monthly, rounded as the Plan rounds a budget (`roundPlanMinor`),
+ * so a bill and its budget leave nothing between them. A skipped or paused month changes nothing; a sinking fund
+ * neither (no "· reserved" row). A bill with no amount counts what it came to last time, or is left out; one in another
+ * currency is converted at today's rate, or left out and named in `missing`. Left to spend, Until payday and Cashflow
+ * keep the dated reading (`planBillsFor`).
+ */
+export async function planBillsMonthly(database: Database, ws: WorkspaceContext, input: { today?: string } = {}): Promise<PlanMonthlyBillsRead> {
+  const today = input.today ?? isoDate();
+  const templates = (await listExpenseTemplates(database, ws)).filter((template) => template.active);
+  const [money, estimates, payerRows] = await Promise.all([
+    bookMoneyFor(database, ws, { foreign: true }),
+    billEstimates(database, ws, templates),
+    database.db.select({ id: accounts.id, currency: accounts.currency }).from(accounts).where(eq(accounts.workspaceId, ws.workspaceId)),
+  ]);
+  const payers = new Map(payerRows.map((row) => [row.id, row.currency]));
+  const bills = templates.flatMap((template): PlanMonthlyBill[] => {
+    const amountMinor = estimates.get(template.id) ?? null;
+    if (amountMinor === null) return [];
+    const currency = template.currency ?? payers.get(template.moneyAccountId) ?? ws.baseCurrency;
+    const convert = template.currency ? (money.convertForeign ?? money.convert) : money.convert;
+    const converted = convert(amountMinor, currency, today);
+    if (converted === null) return [];
+    const every = template.repeat === 'yearly' ? 12 : template.repeat === 'monthly' ? 1 : (template.repeatEvery ?? 1);
+    const exactMinor = amountAverageMinor(billAsAmount({ amountMinor: converted, repeat: template.repeat, every }));
+    const monthly = template.repeat === 'monthly' || (template.repeat === 'months' && every === 1);
+    const minor = monthly ? exactMinor : roundPlanMinor(exactMinor, money.currency);
+    return [
+      {
+        id: template.id,
+        billId: template.id,
+        name: template.name,
+        minor,
+        exactMinor,
+        categoryId: template.categoryAccountId,
+        setting: { amountMinor, currency, repeat: template.repeat, every },
+        approx: template.repeat === 'weeks' || minor !== exactMinor,
+      },
+    ];
+  });
+  bills.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return { bills, minor: bills.reduce((sum, bill) => sum + bill.minor, 0), currency: money.currency, missing: money.missing() };
 }
 
 /** A category's name, from the sheet's tree. */
