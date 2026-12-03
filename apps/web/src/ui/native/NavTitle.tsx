@@ -350,6 +350,7 @@ function SectionTitle({
             disabled={action.disabled}
             pressed={action.pressed}
             expanded={action.expanded}
+            grey={action.grey}
             testId={action.testId}
           >
             {action.glyph}

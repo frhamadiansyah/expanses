@@ -1,6 +1,6 @@
 import type { BudgetLine } from '@expanses/core';
 import type { AccountRow, BudgetRow } from '@expanses/db';
-import { History } from 'lucide-react';
+import { History, ReceiptText } from 'lucide-react';
 import { useState } from 'react';
 import { Sheet } from '../../app/Sheet';
 import { usePhone } from '../../app/use-phone';
@@ -10,6 +10,8 @@ import type { SpendHistory } from './budget-view';
 import { BudgetTreeRow, type TreeRowText } from './BudgetTree';
 import { type AddRow, addBudgetGroups } from './plan-view';
 import { categoryRank } from './budget-tree';
+import { type BillSuggestion, repeatWords } from './cap-sheet-state';
+import { bareFigure } from '../networth/debt-rows';
 
 /**
  * A row's right end, style "i" (owner, 26 Nov 2026): the budget in ink, last month lighter after its mark, or a dash.
@@ -44,6 +46,9 @@ const words = (row: AddRow): TreeRowText => ({ title: row.name, figure: '', unde
  * the sub-categories that match, the same rows.
  */
 export function AddBudgetSheet({
+  title = 'Add a budget',
+  bills = [],
+  onPickBill,
   lines,
   budgets,
   history,
@@ -52,6 +57,13 @@ export function AddBudgetSheet({
   onPick,
   onClose,
 }: {
+  title?: string;
+  /**
+   * Bills to start a budget from (the Yearly budget's ＋ Add budget, owner 3 Dec 2026): one picked fills the amount, its
+   * repeat and its month, as the budget sheet copies a bill.
+   */
+  bills?: readonly { suggestion: BillSuggestion; categoryId: string }[];
+  onPickBill?: (bill: { suggestion: BillSuggestion; categoryId: string }) => void;
   lines: readonly BudgetLine[];
   budgets: readonly BudgetRow[];
   history: ReadonlyMap<string, SpendHistory> | null;
@@ -70,12 +82,32 @@ export function AddBudgetSheet({
     <Sheet
       grouped
       tall
-      title="Add a budget"
+      title={title}
       onClose={onClose}
       search={{ value: search, onChange: setSearch, active: finding, onActive: setFinding, placeholder: 'Search categories', label: 'Search categories' }}
     >
       <div className="flex flex-col gap-[10px]" data-testid="add-budget">
         {!phone && <SearchPill value={search} onChange={setSearch} onClose={() => setSearch('')} placeholder="Search categories" label="Search categories" />}
+        {bills.length > 0 && onPickBill && !search.trim() && (
+          <InsetGroup header="From a bill">
+            {bills.map((bill) => (
+              <BudgetTreeRow
+                key={bill.suggestion.templateId}
+                oneLine
+                text={{ title: bill.suggestion.name, figure: '', under: '', aside: '', label: `${bill.suggestion.name}, ${bareFigure(bill.suggestion.amountMinor, currency)} ${repeatWords(bill.suggestion.unit)}` }}
+                mark={{ icon: <ReceiptText size={15} strokeWidth={2.2} aria-hidden />, colour: 'var(--ph-ink-2)' }}
+                value={
+                  <span className="tabular shrink-0 text-right text-subheadline font-normal whitespace-nowrap text-[var(--ph-ink)]">
+                    {bareFigure(bill.suggestion.amountMinor, currency)}
+                    <span className="block text-footnote leading-[16px] text-[var(--ph-ink-3)]">{repeatWords(bill.suggestion.unit)}</span>
+                  </span>
+                }
+                onOpen={() => onPickBill(bill)}
+                testId={`add-bill-${bill.suggestion.name}`}
+              />
+            ))}
+          </InsetGroup>
+        )}
         <div>
           {groups.map((group) => (
             <InsetGroup key={group.root.id}>
