@@ -1,4 +1,4 @@
-import { type FundLine, monthName } from '@expanses/core';
+import { dayMonth, type FundLine, monthName } from '@expanses/core';
 import { type AccountRow, isPrivateFundAccount } from '@expanses/db';
 import { SPENDABLE_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders } from '../../lib/queries';
@@ -16,6 +16,20 @@ export function fundLineWords(line: FundLine, currency: string): string {
     return `${bareFigure(line.monthlyMinor, currency)} a month until ${monthName(line.untilMonth, 'long')}, then ${bareFigure(line.thenMinor, currency)} a month`;
   }
   return `${bareFigure(line.monthlyMinor, currency)} a month · paid in ${monthName(line.dueMonth, 'long')}`;
+}
+
+/**
+ * A budget's fund that has reserved nothing yet (option 1, owner 3 Dec 2026): "Starts 25 Dec · 400.000 a month · paid in
+ * March", in place of an empty "0 of 1.200.000" bar until its first mark.
+ */
+export function fundStartsWords(startsOn: string, monthlyMinor: number, dueMonth: string, currency: string): string {
+  return `Starts ${dayMonth(startsOn)} · ${bareFigure(monthlyMinor, currency)} a month · paid in ${monthName(dueMonth, 'long')}`;
+}
+
+/** The grey line under a budget's Sinking fund row, with "Starts 25 Dec · " before it while the fund waits for its first mark. */
+export function fundSheetLine(line: FundLine, currency: string, startsOn: string | null): string {
+  const words = fundLineWords(line, currency);
+  return startsOn ? `Starts ${dayMonth(startsOn)} · ${words}` : words;
 }
 
 /** A bill's fund: "375.000 a month · paid in June". */

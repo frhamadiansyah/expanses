@@ -15,7 +15,7 @@ import { useExpenseTemplates } from '../transactions/queries';
 import { PaidFromSheet, usePaidFromLabels } from './PaidFromSheet';
 import { fundPreview } from './bill-view';
 import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
-import { billFundWords, fundAccountHeld, fundAccountName, fundAccountsOf, fundLineWords } from '../funds/fund-words';
+import { billFundWords, fundAccountHeld, fundAccountName, fundAccountsOf, fundSheetLine } from '../funds/fund-words';
 import { useBudgetFundClaims, useSinkingFunds } from './queries';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -114,7 +114,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
   const fundWords = !fundOn
     ? null
     : budgetFund && budgetFund.accountId === fundAccountId && budgetFund.line
-      ? fundLineWords(budgetFund.line, budgetFund.currency)
+      ? fundSheetLine(budgetFund.line, budgetFund.currency, budgetFund.startsOn)
       : storedFund && savedBill && savedBill.amountMinor === parsedAmount && worked && storedFund.dueMonth === worked.dueMonth
       ? billFundWords(storedFund.monthlyMinor, storedFund.dueMonth, billCurrency)
       : worked
