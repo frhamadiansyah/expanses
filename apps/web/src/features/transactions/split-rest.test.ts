@@ -1,6 +1,6 @@
 import { evaluateAmount } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { addPart, assignment, assignmentLine, barShares, currentOriginals, editAmount, editOriginal, hasRest, overTotal, removePart, restIndex, settleRest, splitTotal } from './split-rest';
+import { addPart, assignment, assignmentLine, barShares, currentOriginals, editAmount, editOriginal, groupedPartText, groupedParts, hasRest, overTotal, removePart, restIndex, settleRest, splitTotal } from './split-rest';
 import type { SplitRow } from './tx-form';
 
 const row = (categoryId: string, amount: string, extra: Partial<SplitRow> = {}): SplitRow => ({ categoryId, amount, ...extra });
@@ -317,5 +317,35 @@ describe('a foreign figure written under another flag (review, 22 Nov 2026)', ()
     expect(overTotal([usdRow('1.296.000', '80'), usdRow('', '', { rest: true })], 1_944_000, 'IDR', usd)).toBeNull();
     expect(plain(overTotal([usdRow('1.944.001', '80'), usdRow('', '', { rest: true })], 1_944_000, 'IDR', usd))).toBe('Over by Rp 1');
     expect(plain(overTotal([usdRow('1.900.000', '121'), usdRow('', '', { rest: true })], 1_944_000, 'IDR', usd))).toMatch(/^Over by US\$\s?1,00$/);
+  });
+});
+
+describe('every part figure grouped', () => {
+  it('writes a figure that reads ungrouped as the app writes amounts, and leaves the rest as it is', () => {
+    expect(groupedPartText('1250000', 'IDR')).toBe('1.250.000');
+    expect(groupedPartText('1.250.000', 'IDR')).toBe('1.250.000');
+    expect(groupedPartText('1234.5', 'USD')).toBe('1.234,50');
+    expect(groupedPartText('', 'IDR')).toBe('');
+    expect(groupedPartText('abc', 'IDR')).toBe('abc');
+  });
+
+  it('groups a saved split read back, the foreign figures in their own currency, and changes no figure', () => {
+    const saved = [row('groceries', '400000', { original: '25.5', originalIn: 'USD' }), row('household', '850000', { original: '54.5', originalIn: 'USD', rest: true })];
+    const next = groupedParts(saved, 'IDR', 'USD');
+    expect(next.map((r) => [r.amount, r.original])).toEqual([['400.000', '25,50'], ['850.000', '54,50']]);
+    expect(minors(next, 'IDR')).toEqual(minors(saved, 'IDR'));
+    expect(next[1]!.rest).toBe(true);
+    // An original written under another flag is left for currentOriginals to drop.
+    expect(groupedParts([row('groceries', '400.000', { original: '25.5', originalIn: 'EUR' })], 'IDR', 'USD')[0]!.original).toBe('25.5');
+  });
+
+  it('is the same array when every figure already reads grouped, so opening the sheet changes nothing', () => {
+    const already = [row('groceries', '400.000'), row('household', '850.000', { rest: true })];
+    expect(groupedParts(already, 'IDR', null)).toBe(already);
+  });
+
+  it('carries the card\'s amount into part one grouped, however the card holds it', () => {
+    const made = addPart([], { categoryId: 'groceries', amount: '1250000' }, false, 1_250_000, 'IDR');
+    expect(made.map((r) => r.amount)).toEqual(['1.250.000', '0']);
   });
 });

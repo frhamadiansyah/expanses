@@ -15,6 +15,7 @@ import {
   replaceTransaction,
   saveCardTerms,
   type SetAsideChoice,
+  type TransactionView,
 } from '@expanses/db';
 import { createNodeExecutor } from '@expanses/db/node';
 import { sql } from 'drizzle-orm';
@@ -22,7 +23,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { doorOfForm, spendingDoor } from '../goals/set-aside-question';
 import { ratesForSave } from '../transactions/tx-save';
 import { emptyForm, extraRows, formFromTransaction, formToPost, seeded } from '../transactions/tx-form';
-import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPaySeed } from './card-pay';
+import { reimbursementFrom } from '../transactions/reimbursement-form';
+import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, isCardReimbursement, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPaySeed } from './card-pay';
 import { statementCover } from './statement-cover';
 
 /*
@@ -297,7 +299,7 @@ describe('the statement’s Pay, now the Pay credit card screen, saves exactly w
     expect({
       ...rest,
       cardAccountId: swap(rest.cardAccountId),
-      fromAccountId: swap(rest.fromAccountId),
+      fromAccountId: swap(rest.fromAccountId!),
       purchaseTransactionIds: rest.purchaseTransactionIds.map(swap),
       amountsMinor: Object.fromEntries(Object.entries(rest.amountsMinor).map(([id, minor]) => [swap(id), minor])),
     }).toEqual(old);
@@ -336,6 +338,16 @@ describe('the statement’s Pay, now the Pay credit card screen, saves exactly w
     // The answer given is passed on as given.
     const choice = { goalId: 'g' } as unknown as SetAsideChoice;
     expect(statementPayInput({ cardAccountId: s.visa.id, purchases: [], today: TODAY, currency: 'IDR' }, draft, choice).setAside).toBe(choice);
+  });
+
+  it('From › Reimbursement sends the workspace paying back in place of an account (owner, 3 Dec 2026)', async () => {
+    const s = await setUp();
+    const ids = await idsOf(s, 'Market', 'Shop');
+    const { draft, purchases } = await newStatementInput(s, ids, '2026-08-28', null);
+    const input = statementPayInput({ cardAccountId: s.visa.id, purchases, today: TODAY, currency: 'IDR' }, { ...draft, moneyId: reimbursementFrom('office-book') }, null);
+    expect(input.reimbursementBookId).toBe('office-book');
+    expect(input).not.toHaveProperty('fromAccountId');
+    expect(input.purchaseTransactionIds).toEqual(ids);
   });
 
   it('opens with From empty, To the card, the total of what is left and the note; the address names the purchases and the statement', async () => {
@@ -400,5 +412,16 @@ describe('editing a payment the statement made for chosen purchases (today’s b
     // The balance is the ledger's: 1.246.000 charged, 400.000 paid. Market and Ride (597.000) still read paid.
     expect(statement.leftToPayMinor).toBe(846_000);
     expect((await nativeBalances(s.database, s.ws))[s.visa.id]).toBe(-846_000);
+  });
+});
+
+describe('a card paid back by a workspace edits as a card payment', () => {
+  const entry = (accountKind: string, accountSubtype: string | null, amountMinor: number, accountSystemKey: string | null = null) =>
+    ({ accountKind, accountSubtype, amountMinor, accountSystemKey }) as unknown as TransactionView['entries'][number];
+  it('is a reimbursement into a credit card, and nothing else', () => {
+    const reimbursement = entry('equity', 'equity', -300_000, 'reimbursement:office');
+    expect(isCardReimbursement({ entries: [reimbursement, entry('liability', 'credit_card', 300_000)] })).toBe(true);
+    expect(isCardReimbursement({ entries: [reimbursement, entry('asset', 'bank', 300_000)] })).toBe(false);
+    expect(isCardReimbursement({ entries: [entry('asset', 'bank', -300_000), entry('liability', 'credit_card', 300_000)] })).toBe(false);
   });
 });

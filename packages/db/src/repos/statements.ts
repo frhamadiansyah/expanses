@@ -2,7 +2,7 @@ import { coverStatement, type Cycle, installmentSchedule, nextStatementStart, ty
 import { cardOpeningOfTx, PLAN_OWED_REF } from './plan-owed';
 import { cardInstallments } from '../schema-loans';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { WorkspaceContext } from '../context';
+import { inBook, type WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
 import { accounts, transactions } from '../schema';
 import { cardPartPayments, cardPostings, cardSettlements } from '../schema-cards';
@@ -11,6 +11,9 @@ import { splitBooksOfMany } from './book-splits';
 import { listInstallmentsTx } from './installments';
 import { FEE_BEFORE_APP_REF, postTransactionTx } from './ledger';
 import { feeReversalIds } from './fee-left-out';
+import { recordActivityTx } from './activity-log';
+import { fileTransferTx } from './move-group';
+import { ReimbursementError, reimbursementSourceTx } from './reimbursement';
 import type { SetAsideChoice } from './set-aside-tx';
 
 export class StatementError extends Error {
@@ -745,13 +748,21 @@ export async function postingDates(database: Database, ws: WorkspaceContext, tra
  * pays part of it: the payment is remembered as paying part of that purchase (0130), which keeps the rest to pay, and
  * the purchase is never settled by it. More pays it as the call would without the amount, and what is over is an
  * ordinary card payment, covering the card's other purchases (`poolLinesOf`).
+ *
+ * Paid back by a Business or Work workspace (`reimbursementBookId`, owner, 3 Dec 2026) in place of `fromAccountId`: the
+ * money comes from that workspace's Reimbursement, as card › Pay › From › Reimbursement records it — a transfer, never
+ * income, off every Cashflow, filed in that workspace — and marks the chosen purchases paid all the same. The card must
+ * be in the base currency, the one a workspace pays back in.
  */
 export async function payCardPurchases(
   database: Database,
   ws: WorkspaceContext,
   input: {
     cardAccountId: string;
-    fromAccountId: string;
+    /** The owner's account paying the card; or, in its place, `reimbursementBookId`. */
+    fromAccountId?: string;
+    /** The Business or Work workspace paying the card back, in place of `fromAccountId`. */
+    reimbursementBookId?: string;
     occurredOn: string;
     purchaseTransactionIds: readonly string[];
     /** What to pay of a purchase, by its id, when that is less than it charged. A purchase not named is paid whole. */
@@ -774,14 +785,24 @@ export async function payCardPurchases(
     if (ids.length !== 1) throw new StatementError('INVALID_AMOUNT', 'An amount of its own pays one purchase at a time');
     if (!Number.isInteger(input.payMinor) || input.payMinor <= 0) throw new StatementError('INVALID_AMOUNT', 'Pay more than nothing');
   }
+  const paidBackBy = input.reimbursementBookId ?? null;
+  if (!paidBackBy === !input.fromAccountId) throw new StatementError('NOT_FOUND', 'Choose the card and the account paying it');
   return database.transaction(async (tx) => {
     const found = await tx
       .select({ id: accounts.id, currency: accounts.currency, name: accounts.name })
       .from(accounts)
-      .where(and(eq(accounts.workspaceId, ws.workspaceId), inArray(accounts.id, [input.cardAccountId, input.fromAccountId])));
+      .where(and(eq(accounts.workspaceId, ws.workspaceId), inArray(accounts.id, [input.cardAccountId, input.fromAccountId ?? input.cardAccountId])));
     const card = found.find((a) => a.id === input.cardAccountId);
-    const from = found.find((a) => a.id === input.fromAccountId);
-    if (!card?.currency || !from?.currency) throw new StatementError('NOT_FOUND', 'Choose the card and the account paying it');
+    if (!card?.currency) throw new StatementError('NOT_FOUND', 'Choose the card and the account paying it');
+    let from: { id: string; currency: string | null } | undefined;
+    if (paidBackBy) {
+      // A workspace pays back in the base currency alone: no conversion yet.
+      if (card.currency !== ws.baseCurrency) throw new ReimbursementError('NOT_BASE_CURRENCY', `Only a card in ${ws.baseCurrency} is paid back by a workspace.`);
+      from = { id: await reimbursementSourceTx(tx, ws, paidBackBy), currency: ws.baseCurrency };
+    } else {
+      from = found.find((a) => a.id === input.fromAccountId);
+    }
+    if (!from?.currency) throw new StatementError('NOT_FOUND', 'Choose the card and the account paying it');
     if (card.currency !== from.currency) throw new StatementError('CURRENCY', `Pay a ${card.currency} card from a ${card.currency} account, or record the payment as a transfer`);
 
     const all = await billedLines(tx, ws, input.cardAccountId);
@@ -827,15 +848,25 @@ export async function payCardPurchases(
     if (partOf) settles.length = 0;
     if (input.payMinor !== undefined) totalMinor = input.payMinor;
 
-    const paymentId = await postTransactionTx(tx, ws, {
+    const post = {
       occurredOn: input.occurredOn,
       // How many purchases it settled is kept in the settlements themselves, so the description stays plain.
       description: input.description?.trim() || `${card.name} payment`,
       lines: transferLines({ fromAccountId: from.id, toAccountId: card.id, amountMinor: totalMinor, currency: card.currency }),
-      setAside: input.setAside,
-      // Paid before the bank was added: the bank's balance stays, the card owes less (owner, 22 Nov 2026).
-      beforeStart: true,
-    });
+    };
+    const paymentId = paidBackBy
+      ? await postTransactionTx(tx, inBook(ws, paidBackBy), post)
+      : await postTransactionTx(tx, ws, {
+          ...post,
+          setAside: input.setAside,
+          // Paid before the bank was added: the bank's balance stays, the card owes less (owner, 22 Nov 2026).
+          beforeStart: true,
+        });
+    if (paidBackBy) {
+      // Filed in the workspace that paid it back, as `recordReimbursement` files it.
+      await fileTransferTx(tx, ws, paymentId, paidBackBy);
+      await recordActivityTx(tx, ws, 'create', paymentId);
+    }
     for (const id of settles) {
       // A settlement left behind by a payment since deleted is replaced, not kept beside this one.
       await tx

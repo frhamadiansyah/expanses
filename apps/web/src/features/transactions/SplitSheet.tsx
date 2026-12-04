@@ -8,7 +8,7 @@ import { DestructiveRow, InsetGroup, InsetRow, PickerRow, ReadOnlyRow, SwitchRow
 import { categoryMark, useCategoryMarkColour } from '../categories/CategoryIcon';
 import { useCategoryColours } from '../../lib/queries';
 import { OTHER_COLOUR } from './category-colours';
-import { addPart, assignment, assignmentLine, barShares, currentOriginals, editAmount, editOriginal, removePart, restIndex, settleRest } from './split-rest';
+import { addPart, assignment, assignmentLine, barShares, currentOriginals, editAmount, editOriginal, groupedParts, removePart, restIndex, settleRest } from './split-rest';
 import { CategoryPicker } from './CategoryPicker';
 import { categoryGroups, offeredCategories } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
@@ -231,7 +231,9 @@ export function SplitSheet({
   useEffect(() => {
     if (splits.length === 0) return;
     // A foreign figure written under another flag goes as the sheet opens, whether or not there is a total yet.
-    const next = total === null ? currentOriginals(splits, foreign?.currency ?? null) : settleRest(splits, total, currency, foreign);
+    const settled = total === null ? currentOriginals(splits, foreign?.currency ?? null) : settleRest(splits, total, currency, foreign);
+    // Each figure grouped as the app writes amounts: a saved split reads back "1250000", and the field shows what it holds.
+    const next = groupedParts(settled, currency, foreign?.currency ?? null);
     if (JSON.stringify(next) !== JSON.stringify(splits)) setSplits(next);
     // Once, as the sheet opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
