@@ -1,7 +1,7 @@
 import { billWindow, parseMajor } from '@expanses/core';
 import type { MonthlyBill } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { amountInput, fundPreviewMonthly, heroLineOf, owedNow, paidText, sectionsOf, settledOf, skippedText, statusOf, sublineOf, summaryOf } from './bill-view';
+import { amountInput, fundPreviewMonthly, heroLineOf, owedNow, paidText, savedBillFundWords, sectionsOf, settledOf, skippedText, statusOf, sublineOf, summaryOf } from './bill-view';
 
 const bill = (over: Partial<MonthlyBill>): MonthlyBill => ({
   id: over.name ?? 'x',
@@ -163,5 +163,29 @@ describe('fundPreviewMonthly', () => {
     expect(fundPreviewMonthly({ ...base, every: 5, saved })).toBe(5_000_000);
     // The gap changed: counted afresh, as the save will.
     expect(fundPreviewMonthly({ ...base, saved })).toBe(1_000_000);
+  });
+});
+
+describe('savedBillFundWords (the Mac bill peek, owner 4 Dec 2026, 5A)', () => {
+  // Invented: Home cover 1.200.000 a year, out 15 March, its fund in a savings account set up 3 December 2026.
+  const home = { amountMinor: 1_200_000, repeat: 'yearly' as const, repeatMonth: 3, repeatEvery: null, dayOfMonth: 15, startsMonth: '2026-12' };
+
+  it('None: paid whole in its month, on the Yearly budget', () => {
+    expect(savedBillFundWords(home, null, 'IDR', '2026-12-03')).toEqual({ line: 'Paid whole in March · on the Yearly budget', reservedMinor: 0 });
+  });
+
+  it('a fund with 500.000 Reserved reads as its Settings: 233.334 a month until March, on the Monthly budget', () => {
+    const fund = {
+      baseMonthlyMinor: 233_334,
+      startedMonth: '2026-12',
+      custom: false,
+      dueMonth: '2027-03',
+      entries: [{ id: 'o', kind: 'opening' as const, month: null, amountMinor: 500_000, occurredOn: '2026-12-03' }],
+    };
+    expect(savedBillFundWords(home, fund, 'IDR', '2026-12-03')).toEqual({ line: '233.334 a month until March · on the Monthly budget', reservedMinor: 500_000 });
+  });
+
+  it('nothing for a bill every month', () => {
+    expect(savedBillFundWords({ ...home, repeat: 'monthly', repeatMonth: null }, null, 'IDR', '2026-12-03')).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { formatMinor } from '@expanses/core';
 import type { AccountRow, YearlyBudgetRead } from '@expanses/db';
+import { useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { cx } from '../../ui';
 import { barRadius, barThickness, swatchRadius, useChartShape } from '../../ui/chart-shape';
@@ -12,7 +13,7 @@ import { BudgetGauge } from '../transactions/BudgetGauge';
 import { leftFigure } from './budget-tree';
 import { PlanCard, PlanRow } from './DesktopPlan';
 import { YEAR_WORDS } from './YearlyBudget';
-import { dueMonthsWords, monthsWords, type SetAsideRow, setAsideLine, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
+import { dueMonthsWords, monthsWords, type SetAsideRow, setAsideLine, yearlyIncomeText, yearlyPlanBox, yearlyRowOpens, yearlyRowText } from './yearly-view';
 
 /*
  * The Yearly budget on the Mac (owner, 3 Dec 2026), the phone's page in the Mac's soft cards: the year's box (Y2's
@@ -141,9 +142,16 @@ export function DeskYearly({
   onAdd: () => void;
 }) {
   const shape = useChartShape();
+  const navigate = useNavigate();
   const bare = (minor: number) => bareFigure(minor, currency);
   const { reading } = read;
   const icon = (categoryId: string) => <CategoryIcon categoryId={categoryId} accounts={accounts} size="sm" />;
+  // A bill's row opens its bill (5A: a bill every few months or a year with no fund), a yearly amount's its budget.
+  const open = (row: YearlyBudgetRead['rows'][number]) => {
+    const to = yearlyRowOpens(row);
+    if (to.to === 'bill') void navigate({ to: '/bills/$billId', params: { billId: to.billId } });
+    else onBudget(to.categoryId);
+  };
   const box = yearlyPlanBox(reading.baseMinor, read.totalMinor);
   return (
     <div className="space-y-[16px]" data-testid="desk-yearly">
@@ -167,7 +175,7 @@ export function DeskYearly({
                   figure={text.figure}
                   notes={[{ text: text.setting, over: false }]}
                   label={text.label}
-                  onOpen={() => onBudget(row.categoryId)}
+                  onOpen={() => open(row)}
                   aside={<span className={cx('text-[12px]', text.paid ? 'font-semibold text-[var(--mean-good-ink)]' : 'text-[var(--mk-ink-2)]')}>{text.status}</span>}
                 />
               );
@@ -250,7 +258,7 @@ export function DeskYearly({
                   figure={figure}
                   notes={due ? [{ text: due, over: false }] : []}
                   label={`${row.name}, ${due ? `${due}, ` : ''}${figure} a year`}
-                  onOpen={() => onBudget(row.categoryId)}
+                  onOpen={() => open(row)}
                 />
               );
             })}

@@ -11,12 +11,12 @@ import { useGoalPlans } from '../goals/queries';
 import { bareFigure } from '../networth/debt-rows';
 import { categoryRank, leftFigure } from './budget-tree';
 import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
-import { fixedBillGroups, fixedBillOver, fixedBillText, flexiblePlan, OTHER_GROUP, planBox, planGoalRows } from './plan-view';
+import { fixedBillGroups, fixedBillOver, fixedBillText, flexiblePlan, OTHER_GROUP, planBox, planGoalRows, setAsideBillText } from './plan-view';
 import { DEBT_GLYPH, debtLink, PART_COLOURS, ROW_TEST_IDS } from './PlanTab';
 import { usePlanBills, usePlanDebtPayments } from './queries';
 import { findLine } from './budget-view';
 import { fundAccountName } from '../funds/fund-words';
-import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows } from './yearly-view';
+import { flexibleAsides, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows } from './yearly-view';
 import { SET_ASIDE_LABEL } from './plan-view';
 
 /*
@@ -152,10 +152,13 @@ export function DesktopPlan({
   // Fixed budget; a yearly amount and a fund's are not in Flexible budget; the funds' monthly amounts are Set aside.
   const bills = monthlyFixedBills(fixed?.bills ?? [], sheet);
   const fixedMinor = bills.reduce((sum, bill) => sum + bill.minor, 0);
+  // Bills saving up in their own sinking fund (owner, 4 Dec 2026, 2A/5A), as the phone's Plan: under Set aside at what
+  // each fund puts aside this month; a budget is less every bill in it, unless one of its amounts follows that bill.
+  const billAsides = fixed?.setAside ?? [];
   const monthly = monthlyPlanBudgets(budgets);
-  const flexible = flexiblePlan(sheet.lines, monthly, currency, bills, rank);
+  const flexible = flexiblePlan(sheet.lines, monthly, currency, [...bills, ...flexibleAsides(billAsides, budgets)], rank);
   const asides = setAsideRows(budgets, (id) => findLine(sheet.allLines, id)?.name ?? 'Budget', (id) => fundAccountName(accounts, id), currency);
-  const setAsideMinor = asides.reduce((sum, row) => sum + row.monthlyMinor, 0);
+  const setAsideMinor = asides.reduce((sum, row) => sum + row.monthlyMinor, 0) + (fixed?.setAsideMinor ?? 0);
   const missingNote = missingBillsNote(fixed?.missing ?? [], currency);
   const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, fixedMinor, budgetsMinor: flexible.minor, setAsideMinor });
   const rowOf = new Map(flexible.rows.map((row) => [row.id, row]));
@@ -274,23 +277,7 @@ export function DesktopPlan({
           )}
         </PlanCard>
 
-        <PlanCard title={FLEXIBLE_BUDGET_LABEL} figure={bare(flexible.minor)} testId="plan-flexible" info="Budgets less the bills already in Fixed budget.">
-          {flexible.groups.flatMap((group) => {
-            const { root } = group;
-            if (group.single) return [budgetRow(root.id, false)];
-            if (group.own) return [budgetRow(root.id, false), ...group.lines.slice(1).map((line) => budgetRow(line.id, true))];
-            const figure = bare(flexible.groupMinor(group));
-            return [
-              <PlanRow key={`group-${root.id}`} heading testId={`plan-flexible-group-${root.name}`} icon={icon(root.id)} title={root.name} figure={figure} label={`${root.name}, ${figure} a month`} />,
-              ...group.lines.map((line) => budgetRow(line.id, true)),
-            ];
-          })}
-          <button type="button" onClick={onPlan} className="block w-full border-t border-[var(--mk-line)] py-[9px] text-left text-[13px] font-semibold text-[var(--mk-blue)] first:border-t-0 hover:underline">
-            Edit plan
-          </button>
-        </PlanCard>
-
-        {asides.length > 0 && (
+        {asides.length + billAsides.length > 0 && (
           <PlanCard title={SET_ASIDE_LABEL} figure={bare(setAsideMinor)} testId="plan-set-aside" info="Sinking funds: what each sets aside a month.">
             {asides.map((row) => {
               const figure = bare(row.monthlyMinor);
@@ -307,8 +294,39 @@ export function DesktopPlan({
                 />
               );
             })}
+            {billAsides.map((bill) => {
+              const text = setAsideBillText(bill, currency);
+              return (
+                <PlanRow
+                  key={bill.id}
+                  testId={`plan-set-aside-${text.title}`}
+                  icon={bill.categoryId ? icon(bill.categoryId) : noCategory}
+                  title={text.title}
+                  figure={text.figure}
+                  notes={text.notes}
+                  label={text.label}
+                  onOpen={() => void navigate({ to: '/bills/$billId', params: { billId: bill.billId } })}
+                />
+              );
+            })}
           </PlanCard>
         )}
+
+        <PlanCard title={FLEXIBLE_BUDGET_LABEL} figure={bare(flexible.minor)} testId="plan-flexible" info="Budgets less the bills already in Fixed budget.">
+          {flexible.groups.flatMap((group) => {
+            const { root } = group;
+            if (group.single) return [budgetRow(root.id, false)];
+            if (group.own) return [budgetRow(root.id, false), ...group.lines.slice(1).map((line) => budgetRow(line.id, true))];
+            const figure = bare(flexible.groupMinor(group));
+            return [
+              <PlanRow key={`group-${root.id}`} heading testId={`plan-flexible-group-${root.name}`} icon={icon(root.id)} title={root.name} figure={figure} label={`${root.name}, ${figure} a month`} />,
+              ...group.lines.map((line) => budgetRow(line.id, true)),
+            ];
+          })}
+          <button type="button" onClick={onPlan} className="block w-full border-t border-[var(--mk-line)] py-[9px] text-left text-[13px] font-semibold text-[var(--mk-blue)] first:border-t-0 hover:underline">
+            Edit plan
+          </button>
+        </PlanCard>
 
         <PlanCard title="Debt payments" figure={bare(sheet.debtPaymentsPlanMinor)} testId="plan-debts" info="Loans and instalments are paid first, before anything else.">
           {debts.length === 0 ? (

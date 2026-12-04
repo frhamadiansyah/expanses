@@ -75,7 +75,8 @@ export function BudgetFundGroup({ claim, accountName, held = true }: { claim: Bu
   );
 }
 
-function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: () => void }) {
+/** ＋ Reserve's sheet: money put in the fund now (the phone's bill page, the Mac's bill peek). */
+export function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: () => void }) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const today = isoDate();

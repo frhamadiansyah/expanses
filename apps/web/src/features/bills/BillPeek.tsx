@@ -11,12 +11,14 @@ import type { ToastIcon } from '../../ui/UndoToast';
 import { PEEK_BUTTON, SidePeek } from '../../ui/native/SidePeek';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { useMonthStart } from '../workspaces/queries';
-import { billCurrencyOf, pillOf, skippedText } from './bill-view';
+import { billCurrencyOf, pillOf, savedBillFundWords, skippedText } from './bill-view';
 import { deskStatus } from './bills-desk-model';
 import { windowLine } from './BillPage';
 import { usePaidFromLabels } from './PaidFromSheet';
 import { PauseSheet } from './PauseSheet';
 import { PaySheet } from './PaySheet';
+import { PutInExtraSheet } from './SinkingFundGroup';
+import { useExpenseTemplates } from '../transactions/queries';
 import { FundBar } from '../funds/FundRows';
 import { fundProgressWords } from '../funds/fund-words';
 import { useSetAsideView } from '../goals/queries';
@@ -64,9 +66,13 @@ export function BillPeek({
   const memberPayers = useMemberPayers().data;
   const detail = useBillDetail(billId, today);
   const fund = usePeekFund(billId, today);
+  // The bill's Settings in words (owner, 4 Dec 2026, 5A): which budget page it is on, and what was Reserved.
+  const template = (useExpenseTemplates().data ?? []).find((each) => each.id === billId);
+  const ownFund = (useSinkingFunds(today).data ?? []).find((each) => each.billId === billId) ?? null;
   const monthStart = useMonthStart();
   const [paying, setPaying] = useState(false);
   const [pausing, setPausing] = useState(false);
+  const [reserving, setReserving] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const shell = (title: ReactNode, children: ReactNode) => (
@@ -127,6 +133,8 @@ export function BillPeek({
     ...(bookName ? [{ label: 'Workspace', value: bookName }] : []),
   ];
   const shown = history.slice(0, HISTORY_SHOWN);
+  // A budget's fund still on this bill (a shared workspace's, not moved yet) reads as before: no line of the bill's own.
+  const settings = template && (ownFund || !fund) ? savedBillFundWords(template, ownFund, currency, today) : null;
 
   return shell(
     <span className="inline-flex items-center gap-[7px]">
@@ -199,16 +207,34 @@ export function BillPeek({
             <dd className="min-w-0 flex-1 break-words text-[var(--ph-ink)]">{row.value}</dd>
           </div>
         ))}
-        {bill.repeat !== 'monthly' && fund && (
+        {bill.repeat !== 'monthly' && (fund || settings) && (
           <div className="flex border-t border-[var(--ph-hair)] px-3 py-2 text-[13px]" data-testid="peek-fund">
             <dt className="w-[96px] shrink-0 text-[var(--ph-ink-3)]">Sinking fund</dt>
             <dd className="min-w-0 flex-1 text-[var(--ph-ink)]">
-              {fund.accountName}
-              <FundBar coveredMinor={fund.coveredMinor} shortMinor={fund.shortMinor} targetMinor={fund.targetMinor} />
-              <span className="mt-[3px] block text-[12px] leading-[16px] text-[var(--ph-ink-3)] tabular-nums" data-testid="fund-words">
-                {fund.words}
-              </span>
+              {fund ? fund.accountName : 'None'}
+              {fund && <FundBar coveredMinor={fund.coveredMinor} shortMinor={fund.shortMinor} targetMinor={fund.targetMinor} />}
+              {fund && (
+                <span className="mt-[3px] block text-[12px] leading-[16px] text-[var(--ph-ink-3)] tabular-nums" data-testid="fund-words">
+                  {fund.words}
+                </span>
+              )}
+              {settings && (
+                <span className="mt-[3px] block text-[12px] leading-[16px] text-[var(--ph-ink-3)] tabular-nums" data-testid="fund-line">
+                  {settings.line}
+                </span>
+              )}
+              {ownFund && (
+                <button type="button" onClick={() => setReserving(true)} className="mt-[4px] block text-[13px] font-medium text-[var(--ph-tint)] hover:underline" aria-label="Reserve">
+                  ＋ Reserve
+                </button>
+              )}
             </dd>
+          </div>
+        )}
+        {bill.repeat !== 'monthly' && ownFund && settings && (
+          <div className="flex border-t border-[var(--ph-hair)] px-3 py-2 text-[13px]" data-testid="peek-reserved">
+            <dt className="w-[96px] shrink-0 text-[var(--ph-ink-3)]">Reserved</dt>
+            <dd className="min-w-0 flex-1 text-[var(--ph-ink)] tabular-nums">{settings.reservedMinor > 0 ? formatMinor(settings.reservedMinor, ownFund.currency) : 'None'}</dd>
           </div>
         )}
       </dl>
@@ -278,6 +304,7 @@ export function BillPeek({
           }
         />
       )}
+      {reserving && ownFund && <PutInExtraSheet fund={ownFund} onClose={() => setReserving(false)} />}
       {pausing && <PauseSheet bill={bill} onClose={() => setPausing(false)} onPaused={() => setPausing(false)} />}
     </>,
   );

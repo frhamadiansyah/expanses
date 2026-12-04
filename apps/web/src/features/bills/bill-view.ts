@@ -1,5 +1,6 @@
-import { BILL_DUE_SOON_DAYS, billPill, type BillTone, convertMinor, dayMonth, daysFrom, minorToMajorString, monthName, monthYear, periodMonthOf, sinkingPlan, thisBillMonth, weeklyMonthlyMinor } from '@expanses/core';
-import type { BookMoney, MemberPayer, MonthlyBill, PurchasePayer, WeeklySchedule } from '@expanses/db';
+import { BILL_DUE_SOON_DAYS, billPill, type BillTone, convertMinor, dayMonth, daysFrom, minorToMajorString, monthName, monthYear, periodMonthOf, sinkingPlan, sinkingSheetLine, thisBillMonth, weeklyMonthlyMinor } from '@expanses/core';
+import type { BookMoney, ExpenseTemplateRow, MemberPayer, MonthlyBill, PurchasePayer, SinkingFundRow, WeeklySchedule } from '@expanses/db';
+import { billPageWords } from '../funds/fund-words';
 import type { Tone } from '../../ui/native/row';
 import { payerLine } from '../sharing/sharing-copy';
 import type { UnconvertedRow } from '../workspaces/Unconverted';
@@ -317,6 +318,39 @@ export function fundPreview(input: Parameters<typeof fundPreviewMonthly>[0]): { 
     repeatEvery,
     ...(unchanged ? { startsMonth: saved.startsMonth } : {}),
   });
+}
+
+/**
+ * A saved bill's Sinking fund as its Settings say it (owner, 4 Dec 2026, 5A, mockup frame 9), for a screen that shows the
+ * bill without its form (the Mac's bill peek): the grey line — "233.334 a month until March · on the Monthly budget" with
+ * a fund, "Paid whole in March · on the Yearly budget" with None — and what is Reserved (the fund's opening entry, 0 for
+ * none). The form's own reckoning (`fundPreview`, then `sinkingSheetLine` from the stored fund) on the bill as saved;
+ * null for a bill every month or by weeks, or one with no fixed amount.
+ */
+export function savedBillFundWords(
+  bill: Pick<ExpenseTemplateRow, 'amountMinor' | 'repeat' | 'repeatMonth' | 'repeatEvery' | 'dayOfMonth' | 'startsMonth'>,
+  fund: (Pick<SinkingFundRow, 'baseMonthlyMinor' | 'startedMonth' | 'entries' | 'custom'> & { dueMonth: string }) | null,
+  currency: string,
+  today: string,
+): { line: string; reservedMinor: number } | null {
+  if ((bill.repeat !== 'yearly' && bill.repeat !== 'months') || bill.amountMinor === null || bill.amountMinor <= 0 || bill.repeatMonth === null) return null;
+  const every = bill.repeat === 'months' ? (bill.repeatEvery ?? 12) : 12;
+  const worked = fundPreview({ targetMinor: bill.amountMinor, today, repeat: bill.repeat, repeatMonth: bill.repeatMonth, every, dayOfMonth: bill.dayOfMonth, currency, saved: bill });
+  if (!fund) return { line: billPageWords(null, worked.dueMonth, currency), reservedMinor: 0 };
+  const reservedMinor = fund.entries.find((entry) => entry.kind === 'opening')?.amountMinor ?? 0;
+  const line = sinkingSheetLine({
+    existing: { monthlyMinor: fund.baseMonthlyMinor, startedMonth: fund.startedMonth, entries: fund.entries },
+    existingCustom: fund.custom,
+    targetMinor: bill.amountMinor,
+    oldTargetMinor: bill.amountMinor,
+    today,
+    dueMonth: fund.dueMonth,
+    currency,
+    typedMonthlyMinor: null,
+    openingMinor: reservedMinor,
+    every,
+  });
+  return { line: billPageWords(line, line.kind === 'catch-up' ? line.untilMonth : line.dueMonth, currency), reservedMinor };
 }
 
 /** The toast after recording: the bill by name when there was one, else how many. */
