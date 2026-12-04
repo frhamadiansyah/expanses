@@ -2,7 +2,7 @@ import type { CaptureSource, DraftRow, SetAsideChoice } from '@expanses/db';
 import { useEffect, useState } from 'react';
 import { useAccounts } from '../../lib/queries';
 import { Chevron, FormRows, ROW_BODY, RowGlyph, RowLead } from '../transactions/FormRow';
-import { TransactionCard } from '../transactions/TransactionCard';
+import { type StartMark, TransactionCard } from '../transactions/TransactionCard';
 import type { FormDraft } from '../transactions/tx-form';
 import { CAPTURE_TYPES } from './capture-type';
 import { asksForSourceAccount, captureRowView, sourceSide } from './capture-view';
@@ -44,7 +44,7 @@ export function DraftSheet({
   /** Opens the plain view: the picture, or a message's own words. */
   onView: () => void;
   /** Writes the form back onto the draft and confirms it. A throw is shown on the card. */
-  onRecord: (form: FormDraft, opts: { setAside: SetAsideChoice | null }) => Promise<void>;
+  onRecord: (form: FormDraft, opts: { setAside: SetAsideChoice | null; mark?: StartMark }) => Promise<void>;
   onDiscard: () => void;
   onClose: () => void;
 }) {
@@ -78,7 +78,7 @@ export function DraftSheet({
         // Money out may have been a bond, a stock or a fund bought: Buy records it as that, once (owner, 28 Nov 2026).
         ...(draft.kind === 'expense' ? { buyFrom: { draftId: draft.id } } : {}),
         canSubmit: (form) => canRecord(form, draft, accounts),
-        onSubmit: (form, setAside) => onRecord(form, { setAside }),
+        onSubmit: (form, setAside, mark) => onRecord(form, { setAside, mark }),
         accountAsk:
           ask && source
             ? {

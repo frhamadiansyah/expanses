@@ -31,6 +31,8 @@ async function workspace() {
   const { database, ws } = current;
   const bank = await createAccount(database, ws, { name: 'BCA Tahapan', kind: 'asset', subtype: 'bank', currency: 'IDR' });
   const savings = await createAccount(database, ws, { name: 'Jenius', kind: 'asset', subtype: 'savings', currency: 'IDR' });
+  // Counted from the start of the year: the drafts here are dated after both accounts start, so their balances move.
+  await database.db.run(sql`UPDATE accounts SET counted_from = '2026-01-01' WHERE id IN (${bank.id}, ${savings.id})`);
   const accounts = await listAccounts(database, ws);
   const groceries = accounts.find((account) => account.systemKey === 'household.groceries')!;
   const otherIncome = accounts.find((account) => account.systemKey === 'income.other')!;

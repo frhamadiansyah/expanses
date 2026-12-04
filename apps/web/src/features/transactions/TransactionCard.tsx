@@ -127,11 +127,14 @@ export { dayLabel, stepDay } from './CardRows';
  * as a buy (`buyFrom`) — so the card offers nothing a draft cannot carry: no Sell, no workspace switch, no split, no
  * With, no partner's items.
  */
+/** What a finished form says of the start day rule, as `postTransaction` reads it: handed to the caller that saves. */
+export type StartMark = { settledBeforeApp?: boolean; pastPurchase?: boolean; beforeStart?: boolean };
+
 export interface CardFinish {
   /** The form's fields, spread over an empty form. */
   prefill: Partial<FormDraft>;
   /** Saves the form in the caller's own way; a throw is shown on the card, as a failed save is. */
-  onSubmit: (draft: FormDraft, setAside: SetAsideChoice | null) => Promise<void>;
+  onSubmit: (draft: FormDraft, setAside: SetAsideChoice | null, mark: StartMark) => Promise<void>;
   /** A condition of the caller's on top of the card's own, for when the ✓ lights. */
   canSubmit?: (draft: FormDraft) => boolean;
   /**
@@ -835,7 +838,12 @@ function CardBody({
         return;
       }
       if (finish) {
-        await finish.onSubmit(draft, setAside.choice);
+        // The form's own start day answer, as an add would post it: the card's Paid off, the money account's past mark.
+        await finish.onSubmit(draft, setAside.choice, {
+          settledBeforeApp: paidOff,
+          ...(offersPast ? { pastPurchase: pastOn } : {}),
+          ...(draft.mode === 'transfer' ? { beforeStart: true } : {}),
+        });
         await invalidate();
         onDone();
         return;
