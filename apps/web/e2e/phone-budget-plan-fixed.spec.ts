@@ -8,8 +8,9 @@ import { openWorkspacePage } from './workspace-page';
  * The Plan tab's Fixed budget (owner, 28 Nov 2026, option 2a): the take-home box has Fixed budget — the bills — between
  * the goals and Flexible budget (the budgets less what those bills take of them), and under the box a Fixed budget list
  * of the bills, each opening its bill. Without dates (owner, 3 Dec 2026, N1 + Qb): every bill at its usual month, the
- * same in every month — a yearly one ÷ 12, every 3 weeks × 52 ÷ 36 — saying how one that is not monthly is set, and in
- * red when the bills go above their budget. Invented banks, names and figures.
+ * same in every month — every 3 weeks × 52 ÷ 36 — saying how one that is not monthly is set, and in red when the bills
+ * go above their budget. A bill every few months or a year is not here (owner, 4 Dec 2026, 5A): with a sinking fund it is
+ * under Set aside, without one on the Yearly budget. Invented banks, names and figures.
  *
  * PLAN_SHOTS=<file.png> also saves the whole Plan tab.
  */
@@ -57,34 +58,35 @@ test('Plan: Fixed budget lists the bills, Flexible budget is the budgets less th
   await takeHome.getByRole('button', { name: 'Save take-home' }).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // The box: five rows, Fixed budget between the goals and Flexible budget.
+  // The box: six rows, Fixed budget between the goals and Set aside, then Flexible budget.
   const legend = page.getByTestId('plan-legend');
-  await expect(legend.locator('li')).toHaveText([/^Debt payments/, /^Goal funding/, /^Fixed budget/, /^Flexible budget/, /^Unplanned/]);
-  // Car tax, 1.200.000 every March and saving up in a fund, is 100.000 at its usual month: no "· reserved" row.
-  await expect(page.getByTestId('plan-bill-Car tax').getByTestId('budget-figure')).toHaveText('100.000');
-  await expect(page.getByTestId('plan-bill-Car tax-setting')).toHaveText('1.200.000 a year');
-  await expect(page.getByTestId('plan-bill-Car tax')).toHaveAttribute('aria-label', 'Car tax, 1.200.000 a year, 100.000 a month');
+  await expect(legend.locator('li')).toHaveText([/^Debt payments/, /^Goal funding/, /^Fixed budget/, /^Set aside/, /^Flexible budget/, /^Unplanned/]);
+  // Car tax, 1.200.000 every March and saving up in a fund, is not in Fixed budget (owner, 4 Dec 2026, 2A/5A): it is under
+  // Set aside at what its fund puts aside this month, 1.200.000 over November to February.
+  await expect(page.getByTestId('plan-bill-Car tax')).toHaveCount(0);
+  await expect(page.getByTestId('plan-set-aside-Car tax').getByTestId('budget-figure')).toHaveText('300.000');
+  await expect(page.getByTestId('plan-set-aside-Car tax')).toHaveAttribute('aria-label', 'Car tax, 1.200.000 a year, 300.000 a month set aside in BCA Savings');
+  await expect(page.getByTestId('set-aside-line')).toContainText('300.000');
   const grouped = (minor: number) => minor.toLocaleString('id-ID');
-  const fixedMinor = 900_000 + 400_000 + 350_000 + 100_000;
+  const fixedMinor = 900_000 + 400_000 + 350_000;
   await expect(page.getByTestId('fixed-line')).toContainText(grouped(fixedMinor));
   // Utilities' 1.500.000 less the 1.300.000 of bills in it, and Groceries whole; Gym has no budget, so it is in Fixed only.
   await expect(page.getByTestId('caps-total')).toContainText('5.200.000');
-  await expect(page.getByTestId('left-over-plan')).toContainText(grouped(15_000_000 - fixedMinor - 5_200_000));
+  await expect(page.getByTestId('left-over-plan')).toContainText(grouped(15_000_000 - fixedMinor - 300_000 - 5_200_000));
 
   // Under the box: one group a row, each with the box's figure.
   const headings = page.getByRole('heading', { level: 2 });
-  await expect(headings).toHaveText(['Debt payments', 'Fixed budget', 'Flexible budget']);
+  await expect(headings).toHaveText(['Debt payments', 'Fixed budget', 'Set aside', 'Flexible budget']);
   await expect(page.getByText(grouped(fixedMinor), { exact: true }).first()).toBeVisible();
   await expect(page.getByText('5.200.000', { exact: true }).first()).toBeVisible();
   // Grouped like No budget yet (owner, 1 Dec 2026, 2a): each parent category in the category list's order with its
   // bills added, its bills under it by name, with no due day (owner, 3 Dec 2026, N1).
   const headingsOf = page.locator('[data-testid^="plan-fixed-group-"][data-testid$="-name"]');
-  await expect(headingsOf).toHaveText(['Personal care', 'Government & taxes', 'Utilities']);
+  await expect(headingsOf).toHaveText(['Personal care', 'Utilities']);
   await expect(page.getByTestId('plan-fixed-group-Personal care').getByTestId('budget-figure')).toHaveText('350.000');
-  await expect(page.getByTestId('plan-fixed-group-Government & taxes').getByTestId('budget-figure')).toHaveText('100.000');
   await expect(page.getByTestId('plan-fixed-group-Utilities').getByTestId('budget-figure')).toHaveText('1.300.000');
   const rows = page.locator('[data-testid^="plan-bill-"][data-testid$="-name"]');
-  await expect(rows).toHaveText(['Gym', 'Car tax', 'Indihome', 'PLN']);
+  await expect(rows).toHaveText(['Gym', 'Indihome', 'PLN']);
   await expect(page.getByTestId('plan-bill-PLN')).toContainText('900.000');
   // A monthly bill says nothing more: no grey line, no ≈.
   await expect(page.getByTestId('plan-bill-PLN-setting')).toHaveCount(0);
@@ -126,7 +128,7 @@ test('Plan: with no bill, Fixed budget says so and is nought', async ({ page }) 
   await expect(page.getByTestId('plan-fixed-none')).toHaveText('No bills');
 });
 
-test('Plan without dates: a yearly bill ÷ 12, a bill due next budget month, every 3 weeks as its budget, and a bill above its budget', async ({ page }) => {
+test('Plan without dates: a yearly bill with no fund on the Yearly budget, a bill due next budget month, every 3 weeks as its budget, and a bill above its budget', async ({ page }) => {
   // 3 Dec, months from the 25th: this budget month is 25 Nov – 24 Dec.
   await page.clock.setSystemTime(new Date('2026-12-03T10:00:00'));
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '30000000' });
@@ -145,12 +147,12 @@ test('Plan without dates: a yearly bill ÷ 12, a bill due next budget month, eve
   await addCap(page, { option: 'Groceries', amount: '3500000' });
   await openPlan(page);
 
-  // Every bill, dates left out: 650.000 + 200.000 + ≈1.450.000 + 3.050.000.
-  await expect(page.locator('[data-testid^="plan-bill-"][data-testid$="-name"]')).toHaveText(['Cleaner', 'School fee', 'Car tax', 'Power token']);
-  await expect(page.getByTestId('fixed-line')).toContainText('5.350.000');
+  // Every monthly bill, dates left out: 650.000 + ≈1.450.000 + 3.050.000. Car tax, 2.400.000 a year with no sinking fund,
+  // is paid whole in January from yearly income: the Yearly budget's, never in the monthly Fixed budget (owner, 4 Dec 2026, 5A).
+  await expect(page.locator('[data-testid^="plan-bill-"][data-testid$="-name"]')).toHaveText(['Cleaner', 'School fee', 'Power token']);
+  await expect(page.getByTestId('fixed-line')).toContainText('5.150.000');
   await expect(page.getByTestId('plan-bill-Cleaner').getByTestId('budget-figure')).toHaveText('650.000');
-  await expect(page.getByTestId('plan-bill-Car tax').getByTestId('budget-figure')).toHaveText('200.000');
-  await expect(page.getByTestId('plan-bill-Car tax-setting')).toHaveText('2.400.000 a year');
+  await expect(page.getByTestId('plan-bill-Car tax')).toHaveCount(0);
   // 1.003.500 every 3 weeks: ≈1.450.000, the figure its budget shows, so the budget is all bills and not in Flexible.
   const power = page.getByTestId('plan-bill-Power token');
   await expect(power.getByTestId('budget-figure')).toHaveText('≈1.450.000');
@@ -172,6 +174,6 @@ test('Plan without dates: a yearly bill ÷ 12, a bill due next budget month, eve
   await page.clock.setSystemTime(new Date('2027-01-10T10:00:00'));
   await page.reload();
   await openPlan(page);
-  await expect(page.getByTestId('fixed-line')).toContainText('5.350.000');
+  await expect(page.getByTestId('fixed-line')).toContainText('5.150.000');
   await expect(page.getByTestId('caps-total')).toContainText('3.500.000');
 });
