@@ -20,11 +20,11 @@ test('the Mac Budget’s sheet takes Reserved: reserved in the account at once, 
   await openAccount(page, { subtype: 'savings', name: CITY, balance: '3000000', opened: '2026-11-01' });
   await page.goto('/budget');
   await expect(page.getByTestId('budget-page')).toHaveAttribute('data-desk', 'true');
-  // The yearly budget set on Edit plan, as the Mac sets every budget; its sinking fund then on its sheet, opened from its
-  // row on the Plan.
+  // The yearly budget set on Edit plan, as the Mac sets every budget. With no sinking fund it is the Yearly budget's
+  // (owner, 3 Dec 2026): its sheet opens from its row there, and the fund set on it makes it the month's, as Set aside.
   await addCap(page, { option: HEALTH, amount: '1200000', every: 'yearly' });
-  await openPlan(page);
-  await page.getByTestId(`plan-budget-${HEALTH}`).click();
+  await page.getByTestId('budget-page-switch').click();
+  await page.getByTestId(`yearly-plan-row-${HEALTH}`).click();
   const sheet = page.getByRole('dialog', { name: HEALTH });
   await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.200.000');
   await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('yearly');
@@ -51,10 +51,13 @@ test('the Mac Budget’s sheet takes Reserved: reserved in the account at once, 
   await expect(fund.getByTestId('fund-words')).toHaveText('500.000 of 1.200.000 · paid in March');
   await expect(page.getByTestId('set-aside-reserved')).toContainText('500.000');
 
-  // The Plan's row opens the sheet again on what was saved.
+  // Back on the monthly page (the Mac keeps the page last chosen), the Plan's Set aside row opens the sheet again on what
+  // was saved.
   await page.goto('/budget');
+  await page.getByTestId('budget-page-switch').click();
+  await expect(page.getByRole('heading', { name: 'Monthly budget', exact: true })).toBeVisible();
   await openPlan(page);
-  await page.getByTestId(`plan-budget-${HEALTH}`).click();
+  await page.getByTestId(`plan-set-aside-${HEALTH}`).click();
   const stored = page.getByRole('dialog', { name: HEALTH });
   await expect(stored.getByTestId('fund-already-saved')).toHaveValue('500.000');
   await expect(stored.getByTestId('fund-line')).toHaveText('233.334 a month until March, then 100.000 a month');
