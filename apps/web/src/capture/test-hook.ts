@@ -1,5 +1,5 @@
 import { type CaptureLine, isoDate, type RawCapture } from '@expanses/core';
-import { type Database, ingestCaptures, type WorkspaceContext } from '@expanses/db';
+import { confirmDraft, createDraft, type Database, ingestCaptures, listAccounts, type WorkspaceContext } from '@expanses/db';
 
 /**
  * The e2e build's way in: captures injected exactly where a drained one would land.
@@ -26,6 +26,23 @@ export function installCaptureTestHook(opts: {
     opts.onCaptured();
     return result;
   };
+  /*
+   * Groceries bought on an account, recorded from drafts the way a confirm did before 4 Dec 2026 — with no start day
+   * mark — so a journey can stand where an old database stands: what Wallet's Old card purchases notice puts right.
+   */
+  window.__recordUnmarkedDrafts = async (rows) => {
+    const all = await listAccounts(opts.database, opts.ws);
+    const groceries = all.find((account) => account.systemKey === 'household.groceries')!;
+    for (const row of rows) {
+      const account = all.find((candidate) => candidate.name === row.account)!;
+      const id = await createDraft(opts.database, opts.ws, {
+        source: 'manual', occurredOn: row.occurredOn, description: row.description, amountMinor: row.amountMinor,
+        currency: account.currency ?? opts.ws.baseCurrency, accountId: account.id, categoryAccountId: groceries.id,
+      });
+      await confirmDraft(opts.database, opts.ws, id, { mark: {} });
+    }
+    opts.onCaptured();
+  };
 }
 
 declare global {
@@ -39,6 +56,8 @@ declare global {
     __captureImages?: Record<string, { base64: string; mime: string }>;
     /** What "Choose from Photos" hands back, one pick per call, in order: the pictures read, and their bytes. E2E builds only. */
     __photoPicks?: { captures: RawCapture[]; images?: Record<string, { base64: string; mime: string }> }[];
+    /** Records groceries from drafts with no start day mark, as an older build did. E2E builds only. */
+    __recordUnmarkedDrafts?: (rows: { account: string; occurredOn: string; description: string; amountMinor: number }[]) => Promise<void>;
     /** Readings `recognizeImage` hands back, one list per call, in order. E2E builds only. */
     __statementLines?: CaptureLine[][];
   }

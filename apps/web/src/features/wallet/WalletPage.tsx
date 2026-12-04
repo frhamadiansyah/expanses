@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { itemOf, stepsToOpener } from '../../app/opened-from';
 import { cx, Empty, ErrorBox, Money } from '../../ui';
+import { OldCardPurchasesNotice } from './OldCardPurchases';
 import { CardStack, CornerButton, type CornerAction, heroFigure, InsetGroup, InsetRow, LargeTitle, Panel, ROW_PAD_X } from '../../ui/native';
 import { useHeldRates } from '../accounts/queries';
 import { sharedSections } from '../accounts/shared-accounts';
@@ -322,6 +323,7 @@ export function WalletPage() {
           <LargeTitle title="Wallet" actions={actions} />
         )}
       </div>
+      {!raised && <OldCardPurchasesNotice />}
       {/*
        * The box: Balance, and the rows it is made of, as page 1 — the figure and the rows that are its legend, no line
        * under it any more (owner, 26 Nov 2026); the goals are already subtracted in the first row. Page 2 is Until payday,

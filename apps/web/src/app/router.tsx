@@ -46,6 +46,7 @@ import { CardStatementPage } from '../features/cards/CardStatementPage';
 import { JointItemPage } from '../features/wallet/JointItemPage';
 import { WalletPage } from '../features/wallet/WalletPage';
 import { UntilPaydayPage } from '../features/wallet/UntilPaydayPage';
+import { OldCardPurchasesPage } from '../features/wallet/OldCardPurchases';
 import { UntilPaydaySettingsPage } from '../features/wallet/UntilPaydaySettingsPage';
 import { ProgrammePage } from '../features/cards/ProgrammePage';
 import { ProgrammeCardPage } from '../features/cards/ProgrammeCardPage';
@@ -386,6 +387,8 @@ const routeTree = rootRoute.addChildren([
   // Nothing in the wallet's layout is a pattern under `/wallet`, so the static path is never read as a card.
   // Until payday (owner, 26 Nov 2026): the pot's own page, opened from Wallet's second page, and its settings from its ⋯.
   createRoute({ getParentRoute: () => rootRoute, path: '/wallet/payday', component: UntilPaydayPage }),
+  // Old card purchases recorded from the Cashflow table still owed (fix 4 Dec 2026), opened from Wallet's notice.
+  createRoute({ getParentRoute: () => rootRoute, path: '/wallet/old-purchases', component: OldCardPurchasesPage }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/wallet/payday/settings',
