@@ -35,3 +35,27 @@ describe('migration 0148 (the Yearly budget)', () => {
     expect(await columns('budget_settings')).toContain('expected_yearly_income_minor');
   });
 });
+
+describe('a database that ran this branch while its migration was 0146 (review 4 Dec 2026)', () => {
+  it('takes 0146 yearly_budget as 0148: no ALTER run again, the columns and their data kept, 0148 recorded', async () => {
+    executor = createNodeExecutor();
+    const database = createDatabase(executor);
+    const yearly = MIGRATIONS.find((m) => m.name === 'yearly_budget')!;
+    // What a dev copy, the simulator or a local Mac copy holds: the Yearly budget run as 0146, then 0147.
+    await migrate(database, [...MIGRATIONS.filter((m) => m.version <= 145), { ...yearly, version: 146 }]);
+    await migrate(database, MIGRATIONS.filter((m) => m.version <= 147));
+    await database.execScript(`INSERT INTO budget_settings (workspace_id, expected_income_minor, expected_yearly_income_minor, updated_at) VALUES ('w-1', 0, 35000000, '2026-12-03')`);
+    expect(await database.db.values(sql`SELECT version FROM schema_migrations WHERE version >= 146 ORDER BY version`)).toEqual([[146], [147]]);
+
+    expect(await migrate(database)).toEqual(MIGRATIONS.filter((m) => m.version > 148).map((m) => m.version));
+    expect(await database.db.values(sql`SELECT version, name FROM schema_migrations WHERE version >= 146 ORDER BY version`)).toEqual([
+      [147, 'instalment_workspace'],
+      [148, 'yearly_budget'],
+      ...MIGRATIONS.filter((m) => m.version > 148).map((m) => [m.version, m.name]),
+    ]);
+    expect(await database.db.values(sql`SELECT expected_yearly_income_minor FROM budget_settings WHERE workspace_id = 'w-1'`)).toEqual([[35000000]]);
+    // And again: nothing left to do.
+    expect(await migrate(database)).toEqual([]);
+  });
+});
+

@@ -380,6 +380,22 @@ export async function migrate(
     recorded.delete(version);
   }
 
+  /*
+   * A migration a branch moved to another number after a database had already run it (the Yearly budget ran as 0146 on
+   * dev copies, the simulator and a local Mac, then became 0148 once 0147 shipped first): recorded under a number this
+   * build has no migration for, with the name of one it has under another number not recorded yet. Its change is already
+   * in the file, so it is not run again (its ALTER TABLE would fail on the columns it added); its record moves to the new
+   * number, in one transaction, and nothing else changes.
+   */
+  const byName = new Map(migrations.map((m) => [m.name, m]));
+  for (const [version, name] of [...recorded]) {
+    const moved = byName.get(name);
+    if (expected.has(version) || !moved || moved.version === version || recorded.has(moved.version)) continue;
+    await database.execScript(`BEGIN IMMEDIATE;\nUPDATE schema_migrations SET version = ${moved.version} WHERE version = ${version} AND name = '${name}';\nCOMMIT;`);
+    recorded.delete(version);
+    recorded.set(moved.version, name);
+  }
+
   const done = new Set(recorded.keys());
   const todo = [...migrations].sort((a, b) => a.version - b.version).filter((m) => !done.has(m.version));
   const applied: number[] = [];
