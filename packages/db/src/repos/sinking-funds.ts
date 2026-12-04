@@ -336,8 +336,10 @@ export async function archiveSinkingFund(
 export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<string, { heldMinor: number; currency: string }>> {
   const out = new Map<string, { heldMinor: number; currency: string }>();
   if (!(await sinkingArchiveExists(db))) return out;
-  const funds = await db.values<[string, string, number, string, number, string, string, string | null]>(sql`
-    SELECT f.bill_id, f.archived_bill_id, f.monthly_minor, f.started_month, f.extra_minor, f.created_at, f.archived_at, a.currency FROM sinking_funds f
+  // A fund kept in a partner's own account (0150) is in the money its holder's phone sent.
+  const sentMoney = (await sinkingLabelExists(db)) ? sql`f.account_currency` : sql`NULL`;
+  const funds = await db.values<[string, string, number, string, number, string, string, string | null, number]>(sql`
+    SELECT f.bill_id, f.archived_bill_id, f.monthly_minor, f.started_month, f.extra_minor, f.created_at, f.archived_at, coalesce(a.currency, ${sentMoney}), f.account_id LIKE 'private:%' FROM sinking_funds f
     LEFT JOIN accounts a ON a.id = f.account_id
     WHERE f.workspace_id = ${ws.workspaceId} AND f.archived_reason = 'paid' AND f.archived_bill_id IS NOT NULL`);
   if (funds.length === 0) return out;
@@ -360,8 +362,17 @@ export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<
       entries.set(key, [...(entries.get(key) ?? []), { id, kind: kind as SinkingEntry['kind'], month, amountMinor: Number(amountMinor), occurredOn }]);
     }
   }
-  for (const [key, billId, monthlyMinor, startedMonth, extraMinor, createdAt, archivedAt, currency] of funds) {
-    const paid = payments.find(([id, billMonth, , recordedAt]) => id === billId && billMonth.slice(0, 7) >= startedMonth && recordedAt >= createdAt && recordedAt <= archivedAt);
+  for (const [key, billId, monthlyMinor, startedMonth, extraMinor, createdAt, archivedAt, currency, partners] of funds) {
+    // A round put aside since 0150 says its round in its key ('<bill>~paid~<round>'): the payment of that round, on every
+    // phone — a payment that arrived from the partner's phone was recorded here later than it was put aside there.
+    const round = /~paid~(\d{4}-\d{2})$/.exec(key)?.[1] ?? null;
+    const paid = round
+      ? payments.find(([id, billMonth]) => id === billId && billMonth.slice(0, 7) === round)
+      : (payments.find(([id, billMonth, , recordedAt]) => id === billId && billMonth.slice(0, 7) >= startedMonth && recordedAt >= createdAt && recordedAt <= archivedAt) ??
+        // One from before, read on the phone that does not hold its account (sent by R17): by the payment's own day.
+        (Number(partners) === 1
+          ? payments.find(([id, billMonth, paidOn]) => id === billId && billMonth.slice(0, 7) >= startedMonth && paidOn >= createdAt.slice(0, 10) && paidOn <= archivedAt.slice(0, 10))
+          : undefined));
     if (!paid) continue;
     const legacy = Number(extraMinor);
     const own = entries.get(key) ?? [];

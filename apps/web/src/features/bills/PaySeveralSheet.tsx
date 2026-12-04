@@ -150,7 +150,9 @@ export function PaySeveralSheet({
   const cardFromFund = (bill: MonthlyBill) => {
     const fund = fundOf(bill);
     const payer = accounts.find((account) => account.id === payerOf(bill));
-    return !!fund && payer?.kind === 'liability' && payer.id !== fund.accountId && payerCurrencyOf(bill) === fund.currency;
+    // Only from an account held on this phone: a Family fund kept in the partner's own account is theirs to move (0150).
+    const held = !!fund && accounts.some((account) => account.id === fund.accountId);
+    return !!fund && held && payer?.kind === 'liability' && payer.id !== fund.accountId && payerCurrencyOf(bill) === fund.currency;
   };
   const anyCardFromFund = chosen.some(cardFromFund);
   const payFromFund = (bill: MonthlyBill) => cardFromFund(bill) && fromFund;

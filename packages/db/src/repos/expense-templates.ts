@@ -1528,6 +1528,8 @@ export function recordBillPayments(
       const fundAccountId = fund?.accountId ?? (await budgetAmountCopiedFrom(tx, ws, template.id))?.stored.fund?.accountId ?? null;
       let cardFromFund = false;
       if (fundAccountId && payment.payCardFromFund && wallet.kind === 'liability' && wallet.id !== fundAccountId) {
+        // A fund kept in a partner's own account (0150) is not this phone's to move money out of.
+        if (await partnersFundAccountTx(tx, fundAccountId)) throw new RecurringError('FUND_ACCOUNT_PRIVATE', PARTNER_FUND_WORDS);
         if (((await accountCurrency(tx, ws, fundAccountId)) ?? ws.baseCurrency) !== currency) throw new RecurringError('FUND_CURRENCY', `The card is in ${currency}, the fund's account is not`);
         cardFromFund = true;
       }
@@ -1644,6 +1646,8 @@ export function recordBillsAsOnePayment(
       const fundAccountId = fund?.accountId ?? (await budgetAmountCopiedFrom(tx, ws, template.id))?.stored.fund?.accountId ?? null;
       if (!fundAccountId) continue;
       if (payment.payCardFromFund && wallet.kind === 'liability' && wallet.id !== fundAccountId) {
+        // A fund kept in a partner's own account (0150) is not this phone's to move money out of.
+        if (await partnersFundAccountTx(tx, fundAccountId)) throw new RecurringError('FUND_ACCOUNT_PRIVATE', PARTNER_FUND_WORDS);
         if (((await accountCurrency(tx, ws, fundAccountId)) ?? ws.baseCurrency) !== currency) throw new RecurringError('FUND_CURRENCY', `The card is in ${currency}, the fund's account is not`);
         ids.push(
           await postTransactionTx(tx, ws, {

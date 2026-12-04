@@ -5,8 +5,11 @@ import {
   createBook,
   inBook,
   listBudgets,
+  budgetSheetFor,
   migrate,
   moveBudgetFundsOnOpen,
+  paydayPotFor,
+  planBillsMonthly,
   personalBook,
   putInSinkingExtra,
   recordBillPayments,
@@ -230,6 +233,39 @@ describe("a Family bill's sinking fund on both phones", () => {
     await h.home.settle();
     expect((await fundOn(h, h.husband, bill))?.entries.filter((e) => e.kind === 'opening')).toEqual([expect.objectContaining({ amountMinor: 400_000 })]);
     expect(await fundOn(h, h.husband, bill)).toEqual(await fundOn(h, h.wife, bill));
+  });
+});
+
+/** A figure as both phones must read it: the account named on each in its own way (an id there, whose it is here). */
+function withoutAccounts(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutAccounts);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'accountId' && key !== 'accountName').map(([key, each]) => [key, withoutAccounts(each)]));
+  }
+  return value;
+}
+
+describe("a Family bill's fund in the Plan, Left to spend and the pot", () => {
+  it('reads the same on both phones, before the bill and in the month its fund pays it', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    const read = async (d: Device, month: string, today: string) => ({
+      plan: withoutAccounts(await planBillsMonthly(d.database, h.fam(d), { today })),
+      sheet: withoutAccounts(await budgetSheetFor(d.database, h.fam(d), month)),
+      pot: withoutAccounts(await paydayPotFor(d.database, h.fam(d), { day: 25, weekend: 'before', today })),
+    });
+    const december = await read(h.wife, '2026-12', DAY);
+    expect((december.plan as { setAsideMinor: number }).setAsideMinor).toBe(233_334);
+    expect(await read(h.husband, '2026-12', DAY)).toEqual(december);
+
+    vi.setSystemTime(new Date('2027-03-10T09:00:00Z'));
+    await recordBillPayments(h.wife.database, h.fam(h.wife), { paidOn: '2027-03-10', payments: [{ templateId: bill, billMonth: '2027-03', amountMinor: 1_200_000 }] });
+    // His phone takes her payment a few minutes later: recorded there after her phone put the round aside.
+    vi.setSystemTime(new Date('2027-03-10T09:05:00Z'));
+    await h.home.settle();
+    const march = await read(h.wife, '2027-03', '2027-03-10');
+    expect(await read(h.husband, '2027-03', '2027-03-10')).toEqual(march);
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
   });
 });
 
