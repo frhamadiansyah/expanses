@@ -5,7 +5,7 @@ import { todayIn } from './today';
 
 /*
  * A bill's sinking fund on a phone (owner, 27 Nov 2026, mockup "Sinking funds"): one Sinking fund row in its settings,
- * worked out only; money already saved goes in with Put in extra. Invented banks and figures.
+ * worked out only; money already saved goes in with Reserve. Invented banks and figures.
  */
 
 /** A yearly bill about five months ahead, saving up in BCA Savings. */
@@ -30,13 +30,13 @@ test.beforeEach(async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '5000000' });
 });
 
-test('on a phone, a fund shows its account, bar and grey line, History, and Put in extra recalculates; a month can be skipped', async ({ page }) => {
+test('on a phone, a fund shows its account, bar and grey line, History, and Reserve recalculates; a month can be skipped', async ({ page }) => {
   await addFundedBill(page, 'Land tax');
   await expect(page).toHaveURL(/\/bills$/);
   await showRepeating(page);
   await page.getByTestId('yearly-bill-row').filter({ hasText: 'Land tax' }).click();
 
-  // Three rows: the fund (its account, bar, "X of Y · Z a month · paid in Month"), History, Put in extra.
+  // Three rows: the fund (its account, bar, "X of Y · Z a month · paid in Month"), History, Reserve.
   const fund = page.getByTestId('sinking-saved');
   await expect(fund).toContainText('BCA Savings');
   await expect(fund.getByTestId('fund-words')).toContainText(/^[\d.]+ of 600\.000 · [\d.]+ a month · paid in \w+$/);
@@ -46,13 +46,13 @@ test('on a phone, a fund shows its account, bar and grey line, History, and Put 
   await expect(page.getByTestId('sinking-history')).toContainText('1 entry');
   const before = await fund.getByTestId('fund-words').innerText();
 
-  // Put in extra (money already saved): the sheet shows what it leaves, and the monthly figure falls. No figure to keep.
-  await page.getByRole('button', { name: 'Put in extra' }).click();
-  const extra = page.getByRole('dialog', { name: 'Put in extra' });
+  // Reserve (money already saved): the sheet shows what it leaves, and the monthly figure falls. No figure to keep.
+  await page.getByRole('button', { name: 'Reserve', exact: true }).click();
+  const extra = page.getByRole('dialog', { name: 'Reserve', exact: true });
   await extra.getByLabel(/^Amount/).fill('100000');
   await expect(extra.getByTestId('extra-after-monthly')).toContainText('was');
   await expect(extra.getByText(/^Keep each month/)).toHaveCount(0);
-  await extra.getByRole('button', { name: 'Put in', exact: true }).click();
+  await extra.getByRole('button', { name: 'Reserve', exact: true }).click();
   await expect(extra).toHaveCount(0);
   await expect(page.getByTestId('sinking-history')).toContainText('2 entries');
   await expect(fund.getByTestId('fund-words')).not.toHaveText(before);
@@ -60,7 +60,7 @@ test('on a phone, a fund shows its account, bar and grey line, History, and Put 
   // History: newest first, the running month marked, and the month can be skipped.
   await page.getByTestId('sinking-history').click();
   await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
-  await expect(page.getByTestId('history-extra')).toContainText('Put in extra');
+  await expect(page.getByTestId('history-extra')).toHaveText(/Reserved/);
   const month = page.locator('[data-testid^=history-month-]').first();
   await expect(month).toContainText('now');
   await expect(month).toContainText('Month 1 of');
@@ -84,9 +84,9 @@ test('on a phone, a fund the account cannot hold is refused when saved, and so i
   await showRepeating(page);
   await page.getByTestId('yearly-bill-row').filter({ hasText: 'Land tax' }).click();
 
-  await page.getByRole('button', { name: 'Put in extra' }).click();
-  const extra = page.getByRole('dialog', { name: 'Put in extra' });
+  await page.getByRole('button', { name: 'Reserve', exact: true }).click();
+  const extra = page.getByRole('dialog', { name: 'Reserve', exact: true });
   await extra.getByLabel(/^Amount/).fill('900000');
   await expect(extra.getByTestId('extra-short')).toContainText(/BCA Savings has Rp\s.* free\. This fund needs Rp\s900\.000 now\./);
-  await expect(extra.getByRole('button', { name: 'Put in', exact: true })).toBeDisabled();
+  await expect(extra.getByRole('button', { name: 'Reserve', exact: true })).toBeDisabled();
 });

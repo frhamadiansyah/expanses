@@ -49,7 +49,7 @@ export function FundHistoryPage({ billId }: { billId: string }) {
           {data.rows.map((row) => {
             const month = row.kind === 'month';
             const title = month ? monthLabel(row.date) : row.kind === 'opening' ? monthLabel(row.date.slice(0, 7)) : dateLabel(row.date);
-            const subtitle = row.kind === 'opening' ? 'Reserved when set up' : row.kind === 'extra' ? 'Put in extra' : row.skipped ? 'Skipped' : `Month ${row.index} of ${row.monthsTotal}`;
+            const subtitle = row.kind === 'opening' ? 'Reserved when set up' : row.kind === 'extra' ? 'Reserved' : row.skipped ? 'Skipped' : `Month ${row.index} of ${row.monthsTotal}`;
             return (
               <InsetRow
                 key={`${row.kind}-${row.entryId ?? row.date}`}

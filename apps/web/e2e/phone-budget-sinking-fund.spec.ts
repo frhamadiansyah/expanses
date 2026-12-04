@@ -173,15 +173,15 @@ test('the account lists budgets\' and bills\' funds together, a short one with i
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/bills$/);
 
-  // Its page: three rows — the fund with its bar and grey line, History, Put in extra.
+  // Its page: three rows — the fund with its bar and grey line, History, Reserve.
   await showRepeating(page);
   await page.getByTestId('yearly-bill-row').filter({ hasText: 'Car insurance' }).click();
   const billFund = page.getByTestId('sinking-saved');
   await expect(billFund).toContainText(TAGIHAN);
   await expect(billFund.getByTestId('fund-words')).toHaveText('642.858 of 4.500.000 · 642.858 a month · paid in June');
   await expect(page.getByTestId('sinking-history')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Put in extra' })).toBeVisible();
-  await page.getByRole('button', { name: 'Put in extra' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Reserve', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Reserve', exact: true }).scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 120));
   await shot(page, '8-bill-page');
 
