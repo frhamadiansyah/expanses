@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Money } from '../../ui';
 import { InsetGroup, InsetRow, Panel } from '../../ui/native';
 import { FundBar, FundProgressRow } from '../funds/FundRows';
-import { fundProgressWords } from '../funds/fund-words';
+import { fundProgressWords, fundStartsWords } from '../funds/fund-words';
 import { useSetAsideView } from '../goals/queries';
 import { ShareBar, ShareLegend } from './ShareBar';
 
@@ -30,7 +30,7 @@ export function SetAsidePanel({ accountId }: { accountId: string }) {
   return (
     <>
       <InsetGroup>
-        <InsetRow title="Reserved" value={<Money minor={view.setAsideMinor} currency={currency} />} valueTone="ink" chevron={false} />
+        <InsetRow title="Reserved" value={<Money minor={view.setAsideMinor} currency={currency} />} valueTone="ink" chevron={false} testId="set-aside-reserved" />
         <InsetRow title="Free to spend" value={<Money minor={view.freeMinor} currency={currency} />} valueTone={view.freeMinor < 0 ? 'alarm' : 'ink'} chevron={false} />
       </InsetGroup>
       <Panel className="space-y-2">
@@ -71,7 +71,13 @@ export function SetAsidePanel({ accountId }: { accountId: string }) {
             <FundProgressRow
               key={fund.key}
               title={fund.name}
-              words={fundProgressWords(fund.promisedMinor, fund.targetMinor, fund.dueMonth, currency)}
+              // A budget's fund with nothing reserved yet says when it starts, with no empty bar (option 1, owner 3 Dec 2026).
+              words={
+                fund.startsOn && fund.dueMonth
+                  ? fundStartsWords(fund.startsOn, fund.monthlyMinor ?? 0, fund.dueMonth, currency)
+                  : fundProgressWords(fund.promisedMinor, fund.targetMinor, fund.dueMonth, currency)
+              }
+              bar={!(fund.startsOn && fund.dueMonth)}
               coveredMinor={fund.coveredMinor}
               shortMinor={fund.shortMinor}
               targetMinor={fund.targetMinor}

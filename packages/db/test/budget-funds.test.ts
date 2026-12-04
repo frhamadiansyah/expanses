@@ -7,9 +7,11 @@ import {
   listBudgets,
   personalBook,
   postTransaction,
+  budgetFundClaims,
   saveBudgetAmounts,
   setAsideView,
   setBookBaseCurrency,
+  setBookMonthStart,
   upsertRate,
 } from '../src/index';
 import { isoDate } from '@expanses/core';
@@ -32,8 +34,8 @@ async function setup(balance = 6_400_000) {
   current = await setupDb();
   const { database } = current;
   const ws = inBook(current.ws, (await personalBook(database, current.ws)).id);
-  const tagihan = await createAccount(database, ws, { name: 'Tabungan Tagihan', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: balance });
-  const bca = await createAccount(database, ws, { name: 'BCA Tahapan', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 10_000_000 });
+  const tagihan = await createAccount(database, ws, { name: 'Tabungan Tagihan', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: balance, openedOn: '2026-11-01' });
+  const bca = await createAccount(database, ws, { name: 'BCA Tahapan', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 10_000_000, openedOn: '2026-11-01' });
   const card = await createAccount(database, ws, { name: 'Visa Gold', kind: 'liability', subtype: 'credit_card', currency: 'IDR' });
   const club = await createAccount(database, ws, { name: 'After school club', kind: 'expense', subtype: 'category', currency: null });
   const pay = (accountId: string, minor: number, on = '2027-01-08') =>
@@ -191,5 +193,146 @@ describe('a budget with a sinking fund', () => {
       amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', fund: { accountId: card.id } }],
     }).catch((e: unknown) => e);
     expect(onCard).toMatchObject({ code: 'FUND_ACCOUNT' });
+  });
+});
+
+/*
+ * Already saved (owner, 3 Dec 2026, mockup "Sinking fund flow"): Health insurance 1.200.000 a year, paid in March, set up
+ * on 3 December 2026 in City Savings, with 500.000 already in the account for it. Every name and figure is invented.
+ */
+describe('a budget sinking fund with money already saved', () => {
+  const SET_UP_DEC = '2026-12-03';
+
+  async function insurance(balance = 3_000_000) {
+    current = await setupDb();
+    const { database } = current;
+    const ws = inBook(current.ws, (await personalBook(database, current.ws)).id);
+    const city = await createAccount(database, ws, { name: 'City Savings', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: balance, openedOn: '2026-11-01' });
+    const health = await createAccount(database, ws, { name: 'Health insurance', kind: 'expense', subtype: 'category', currency: null });
+    const row = async (month: string) => (await listBudgets(database, ws, month)).find((r) => r.categoryAccountId === health.id)!;
+    const line = async (month: string) => (await budgetSheetFor(database, ws, month)).lines.find((l) => l.id === health.id)!;
+    const save = async (fund: { accountId: string; openingMinor?: number } | null, today = SET_UP_DEC, amountMinor = 1_200_000) => {
+      const id = (await listBudgets(database, ws, '2026-12')).find((r) => r.categoryAccountId === health.id)?.amounts[0]?.id;
+      return saveBudgetAmounts(database, ws, { categoryAccountId: health.id, amounts: [{ id, amountMinor, frequency: 'months', every: 12, startsIn: '2027-03', fund }] }, today);
+    };
+    const pay = (minor: number, on = '2027-03-10') =>
+      postTransaction(database, ws, {
+        occurredOn: on,
+        description: 'Health insurance',
+        lines: [
+          { accountId: health.id, amountMinor: minor, currency: 'IDR' },
+          { accountId: city.id, amountMinor: -minor, currency: 'IDR' },
+        ],
+      });
+    const reserved = async (date: string) => (await setAsideView(database, ws, city.id, { date }))!;
+    return { database, ws, city, health, row, line, save, pay, reserved };
+  }
+
+  it('marks only what is still needed: 233.334, 233.333, 233.333, then 100.000 a month', async () => {
+    const { save, row, pay, city } = await insurance();
+    await save({ accountId: city.id, openingMinor: 500_000 });
+    const december = await row('2026-12');
+    expect(december.amounts[0]!.fund).toEqual({ accountId: city.id, startedMonth: '2026-12', openingMinor: 500_000 });
+    expect(december.amounts[0]!.fundRead).toMatchObject({
+      month: null,
+      heldMinor: 500_000,
+      waiting: false,
+      planMinor: 233_334,
+      line: { kind: 'catch-up', monthlyMinor: 233_334, untilMonth: '2027-03', thenMinor: 100_000 },
+    });
+    expect(await row('2027-01')).toMatchObject({ planMinor: 233_334, setAsideMinor: 233_334 });
+    expect(await row('2027-02')).toMatchObject({ planMinor: 233_333 });
+    expect(await row('2027-03')).toMatchObject({ planMinor: 233_333 });
+    await pay(1_200_000);
+    expect(await row('2027-04')).toMatchObject({ planMinor: 100_000 });
+  });
+
+  it('is reserved in the account from the day it is saved, the set-up month too', async () => {
+    const { save, reserved, city, pay, database, ws } = await insurance();
+    await save({ accountId: city.id, openingMinor: 500_000 });
+    const december = await reserved('2026-12-03');
+    expect(december).toMatchObject({ setAsideMinor: 500_000, freeMinor: 2_500_000 });
+    expect(december.funds[0]).toMatchObject({ promisedMinor: 500_000, targetMinor: 1_200_000, dueMonth: '2027-03', startsOn: null, monthlyMinor: 233_334 });
+    expect((await reserved('2027-01-02')).setAsideMinor).toBe(733_334);
+    expect((await reserved('2027-02-02')).setAsideMinor).toBe(966_667);
+    expect((await reserved('2027-03-02')).setAsideMinor).toBe(1_200_000);
+    await pay(1_200_000);
+    expect((await reserved('2027-03-11')).setAsideMinor).toBe(0);
+    // The bill page and the yearly view read the same claim.
+    const [claim] = await budgetFundClaims(database, ws, '2026-12-03');
+    expect(claim).toMatchObject({ heldMinor: 500_000, monthlyMinor: 233_334, paidInMonth: '2027-03', startsOn: null });
+  });
+
+  it('is never counted in a month\'s budget: not spent, not budgeted, not left to spend', async () => {
+    const { save, line, pay, city } = await insurance();
+    await save({ accountId: city.id, openingMinor: 500_000 });
+    expect(await line('2026-12')).toMatchObject({ totalMinor: 0, overMinor: 0 });
+    expect((await line('2026-12')).setAsideMinor ?? 0).toBe(0);
+    expect(await line('2027-01')).toMatchObject({ capMinor: 233_334, totalMinor: 233_334, setAsideMinor: 233_334, overMinor: 0 });
+    await pay(1_200_000);
+    // The 1.200.000 comes out of the fund (500.000 of it saved before): March counts only its own mark.
+    expect(await line('2027-03')).toMatchObject({ capMinor: 233_333, totalMinor: 233_333, overMinor: 0 });
+  });
+
+  it('cannot be more than the amount, nor below nothing', async () => {
+    const { save, city, row } = await insurance();
+    const over = await save({ accountId: city.id, openingMinor: 1_200_001 }).catch((e: unknown) => e);
+    expect(over).toBeInstanceOf(BudgetError);
+    expect(over).toMatchObject({ code: 'FUND_OPENING', message: 'Already saved cannot be more than the amount' });
+    expect(await save({ accountId: city.id, openingMinor: -1 }).catch((e: unknown) => e)).toMatchObject({ code: 'FUND_OPENING' });
+    expect(await row('2026-12')).toBeUndefined();
+    // The whole amount already saved: nothing more to mark before March.
+    await save({ accountId: city.id, openingMinor: 1_200_000 });
+    expect(await row('2027-01')).toMatchObject({ planMinor: 0 });
+  });
+
+  it('changed in February counts from February on: January stays as it was', async () => {
+    const { save, row, line, reserved, city } = await insurance();
+    await save({ accountId: city.id, openingMinor: 500_000 });
+    await save({ accountId: city.id, openingMinor: 700_000 }, '2027-02-05');
+    const february = await row('2027-02');
+    expect(february.amounts[0]!.fund).toEqual({ accountId: city.id, startedMonth: '2026-12', openingMinor: 700_000 });
+    expect(await line('2027-01')).toMatchObject({ capMinor: 233_334, totalMinor: 233_334 });
+    // 1.200.000 less 700.000 and January's 233.334, over February and March.
+    expect(february).toMatchObject({ planMinor: 133_333 });
+    expect(await row('2027-03')).toMatchObject({ planMinor: 133_333 });
+    expect((await reserved('2027-02-05')).setAsideMinor).toBe(700_000 + 233_334 + 133_333);
+  });
+
+  it('changed in the month it was set up in reads afresh; left as it was, it is kept', async () => {
+    const { save, row, city } = await insurance();
+    await save({ accountId: city.id, openingMinor: 500_000 });
+    await save({ accountId: city.id, openingMinor: 200_000 }, '2026-12-20');
+    expect((await row('2026-12')).amounts[0]!.fundPins).toEqual({});
+    expect(await row('2027-01')).toMatchObject({ planMinor: 333_334 });
+    // An older sheet sends no Already saved: what is stored stays.
+    await save({ accountId: city.id }, '2026-12-21');
+    expect((await row('2026-12')).amounts[0]!.fund).toMatchObject({ openingMinor: 200_000 });
+  });
+
+  it('set to None clears it; set up again, it starts from nothing', async () => {
+    const { save, row, reserved, city, database, ws } = await insurance();
+    await save({ accountId: city.id, openingMinor: 500_000 });
+    await save(null, '2026-12-10');
+    expect((await row('2026-12')).amounts[0]!.fund).toBeNull();
+    expect(await setAsideView(database, ws, city.id, { date: '2026-12-10' })).toBeNull();
+    await save({ accountId: city.id }, '2026-12-11');
+    expect((await row('2026-12')).amounts[0]!.fund).toMatchObject({ openingMinor: 0 });
+    expect((await reserved('2026-12-11')).setAsideMinor).toBe(0);
+  });
+
+  it('without money already saved it waits: its row says it starts on the first day of the next budget month', async () => {
+    const { save, row, city, database, ws } = await insurance();
+    await setBookMonthStart(database, ws, ws.bookId!, 25);
+    await save({ accountId: city.id });
+    expect((await row('2026-12')).amounts[0]!.fundRead).toMatchObject({ heldMinor: 0, waiting: true, planMinor: 400_000 });
+    const [claim] = await budgetFundClaims(database, ws, '2026-12-03');
+    // Months start on the 25th: January is 25 Dec – 24 Jan.
+    expect(claim).toMatchObject({ heldMinor: 0, monthlyMinor: 400_000, paidInMonth: '2027-03', startsOn: '2026-12-25' });
+    const view = (await setAsideView(database, ws, city.id, { date: '2026-12-03' }))!;
+    expect(view.funds[0]).toMatchObject({ promisedMinor: 0, startsOn: '2026-12-25', monthlyMinor: 400_000 });
+    // From the first mark on it holds money and reads as a bar again.
+    const [january] = await budgetFundClaims(database, ws, '2026-12-26');
+    expect(january).toMatchObject({ heldMinor: 400_000, startsOn: null });
   });
 });

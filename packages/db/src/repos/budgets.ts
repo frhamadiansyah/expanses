@@ -91,7 +91,9 @@ export interface BudgetAmountInput {
   copiedFromTemplateId?: string | null;
   /**
    * Its sinking fund (0140): the account part of the money is marked in each month. Only an amount every few months with
-   * a Starts in takes one. Null: none. Absent: as stored (a new amount has none).
+   * a Starts in takes one. Null: none. Absent: as stored (a new amount has none). `openingMinor` is Already saved (owner,
+   * 3 Dec 2026): money in the account reserved for it from the day it is saved, never counted in a month's budget, and
+   * no more than the amount. Absent: as stored (a new fund: nothing, or what the bill it was copied from had saved).
    */
   fund?: { accountId: string; openingMinor?: number } | null;
 }
@@ -284,6 +286,10 @@ function checkedAmount(input: BudgetAmountInput): CheckedAmount {
   if (amount.fund && (amount.frequency !== 'months' || amount.startsIn === null || amount.share)) {
     throw new BudgetError('FUND_REPEAT', 'A sinking fund is for an amount every few months');
   }
+  // Already saved is part of the amount: never below nothing, never more than the amount itself.
+  const opening = amount.fund?.openingMinor;
+  if (opening !== undefined && (!Number.isSafeInteger(opening) || opening < 0)) throw new BudgetError('FUND_OPENING', 'Already saved must be a figure of nothing or more');
+  if (opening !== undefined && opening > amount.amountMinor) throw new BudgetError('FUND_OPENING', 'Already saved cannot be more than the amount');
   // Every reader of budgets.amount_minor that does not count a month's days (an older build, a book changing its money)
   // goes on reading the average month, so it must come to something.
   if (amountAverageMinor(amount) <= 0) throw new BudgetError('AMOUNT_RANGE', 'That comes to nothing a month; set it higher or choose a shorter period');
@@ -432,7 +438,8 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
       if (amount.frequency !== 'months' || amount.startsIn === null || amount.share) return null;
       if (amount.fund === undefined) return was?.fund ?? null;
       if (amount.fund === null) return null;
-      if (was?.fund) return { ...was.fund, accountId: amount.fund.accountId };
+      // Moved, or Already saved changed: the month it was set up in is kept (the months before stay as they were, Way 2).
+      if (was?.fund) return { ...was.fund, accountId: amount.fund.accountId, openingMinor: amount.fund.openingMinor ?? was.fund.openingMinor };
       return { accountId: amount.fund.accountId, startedMonth: fundMonth, openingMinor: Math.max(0, amount.fund.openingMinor ?? 0) };
     };
     return { fund: running(), pins };
@@ -711,8 +718,9 @@ const fundPlanKey = (amount: Pick<BudgetAmount, 'amountMinor' | 'frequency' | 'e
 
 /**
  * Way 2 for a fund (owner, 27 Nov 2026): when a save ends a stored amount's fund or changes what its marks are worked out
- * from (its figure, repeat or Starts in), the months already over are kept as the fund read them — their marks, and
- * whether each was a month it paid in — so a change counts from this month on and never rewrites a month already read.
+ * from (its figure, repeat or Starts in, or Already saved), the months already over are kept as the fund read them —
+ * their marks, and whether each was a month it paid in — so a change counts from this month on and never rewrites a
+ * month already read.
  */
 async function fundPinsFor(database: Database, ws: WorkspaceContext, checked: Checked, current: string): Promise<Map<string, FundPins>> {
   const out = new Map<string, FundPins>();
@@ -728,7 +736,8 @@ async function fundPinsFor(database: Database, ws: WorkspaceContext, checked: Ch
     const index = checked.amounts.findIndex((each, i) => each.id === amount.id || (checked.fromLegacy && i === 0 && row.amounts[0]?.id === amount.id));
     if (index < 0) continue;
     const next = checked.amounts[index]!;
-    if (next.fund !== null && fundPlanKey(next) === fundPlanKey(amount)) continue;
+    const sameOpening = next.fund?.openingMinor === undefined || next.fund.openingMinor === was.fund.openingMinor;
+    if (next.fund !== null && fundPlanKey(next) === fundPlanKey(amount) && sameOpening) continue;
     const facts = fundFactsOf(amount, was, money.currency);
     if (facts) out.set(amount.id, await pinsBefore(facts, row.categoryAccountId, current, spent));
   }
@@ -780,7 +789,8 @@ async function adoptBillFunds(database: Database, ws: WorkspaceContext, checked:
     }
     if (bill) {
       out.adopt.push({ billId, reason: amount.fund ? 'adopted' : 'ended' });
-      amounts.push(!amount.fund || running ? amount : { ...amount, fund: { accountId: amount.fund.accountId, openingMinor: bill.savedMinor } });
+      // From what the bill's fund saved: the sheet shows it as Already saved, and a figure typed over it is kept.
+      amounts.push(!amount.fund || running ? amount : { ...amount, fund: { accountId: amount.fund.accountId, openingMinor: amount.fund.openingMinor ?? bill.savedMinor } });
       continue;
     }
     const pending = waiting.find((each) => each.billId === billId);

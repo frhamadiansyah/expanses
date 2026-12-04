@@ -1,6 +1,7 @@
 import { formatMinor } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { Check } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Sheet } from '../../app/Sheet';
 import { useBalances } from '../../lib/queries';
 import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
@@ -27,12 +28,25 @@ export function AccountLetters({ name }: { name: string }) {
 
 /**
  * The one form row: "Sinking fund · None or an account ›", and under it the grey line saying what each month marks.
- * `accountName` null is None.
+ * `accountName` null is None. `children` sit under it in the same group (a budget's Already saved).
  */
-export function SinkingFundRow({ accountName, line, onOpen, disabled = false }: { accountName: string | null; line: string | null; onOpen: () => void; disabled?: boolean }) {
+export function SinkingFundRow({
+  accountName,
+  line,
+  onOpen,
+  disabled = false,
+  children,
+}: {
+  accountName: string | null;
+  line: string | null;
+  onOpen: () => void;
+  disabled?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <InsetGroup footer={line ? <span data-testid="fund-line">{line}</span> : undefined}>
       <PickerRow label="Sinking fund" value={accountName ?? 'None'} onOpen={onOpen} disabled={disabled} testId="sinking-fund-row" />
+      {children}
     </InsetGroup>
   );
 }
@@ -134,7 +148,8 @@ export function FundBar({
 
 /**
  * A fund's own row: its name (or the account's, on a bill's page), the bar, and the grey "X of Y · paid in Month".
- * Opens where `to` points.
+ * Opens where `to` points. A budget's fund that has reserved nothing yet draws no bar (`bar` false): its words say when
+ * it starts (option 1, owner 3 Dec 2026).
  */
 export function FundProgressRow({
   title,
@@ -145,9 +160,11 @@ export function FundProgressRow({
   onClick,
   testId,
   label,
+  bar = true,
 }: {
   title: string;
   words: string;
+  bar?: boolean;
   coveredMinor: number;
   shortMinor: number;
   targetMinor: number;
@@ -161,7 +178,7 @@ export function FundProgressRow({
       plain
       subtitle={
         <span className="block">
-          <FundBar coveredMinor={coveredMinor} shortMinor={shortMinor} targetMinor={targetMinor} />
+          {bar && <FundBar coveredMinor={coveredMinor} shortMinor={shortMinor} targetMinor={targetMinor} />}
           {/* Wraps rather than cuts off (the row's subtitle truncates): the month it is paid in is the line's point. */}
           <span className="tabular mt-[3px] block text-footnote leading-[16px] whitespace-normal text-[var(--ph-ink-3)]" data-testid="fund-words">
             {words}
