@@ -2,7 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { incomeHistoryOf } from './budget-view';
-import { addBudgetGroups, fixedBillGroups, fixedBillTitle, flexibleBudgetMinor, flexiblePlan, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor } from './plan-view';
+import { addBudgetGroups, billSettingWords, fixedBillGroups, fixedBillOver, fixedBillText, flexibleBudgetMinor, flexiblePlan, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor, shownPlanMinor } from './plan-view';
 import { shareBaseOf, shareRowLabel } from './share-form';
 import { withAmounts } from './test-rows';
 
@@ -86,9 +86,96 @@ describe('Flexible budget: the budgets less the bills in Fixed budget (owner, 28
     expect(flexibleBudgetMinor(lines, budgets, 'IDR', [])).toBe(planBudgetsMinor(lines, budgets, 'IDR'));
   });
 
-  it('names a bill by its due day, a fund\'s set-aside as it is', () => {
-    expect(fixedBillTitle({ name: 'Electricity', dueOn: '2026-11-20' })).toBe('Electricity · 20 Nov');
-    expect(fixedBillTitle({ name: 'Car tax · reserved', dueOn: '2026-11-01' })).toBe('Car tax · reserved');
+});
+
+describe('Plan without dates: Fixed budget bills at their usual month (owner, 3 Dec 2026, N1 + Qb)', () => {
+  const lines = [line('Utilities', [line('Electricity'), line('Mobile')]), line('Education', [line('Tuition fees'), line('Books')]), line('Health')];
+  type Repeat = 'monthly' | 'yearly' | 'months' | 'weeks';
+  const bill = (id: string, categoryId: string, minor: number, setting: { amountMinor?: number; repeat?: Repeat; every?: number; currency?: string } = {}) => ({
+    id,
+    billId: id,
+    name: id,
+    minor,
+    exactMinor: minor,
+    categoryId,
+    approx: false,
+    setting: { amountMinor: setting.amountMinor ?? minor, currency: setting.currency ?? 'IDR', repeat: setting.repeat ?? 'monthly', every: setting.every ?? 1 },
+  });
+
+  it('says how a bill that is not monthly is set; a monthly one says nothing', () => {
+    const words = (repeat: Repeat, every: number, amountMinor: number, currency = 'IDR') => billSettingWords({ amountMinor, currency, repeat, every }, 'IDR');
+    expect(words('monthly', 1, 380_000)).toBeNull();
+    expect(words('weeks', 3, 900_000)).toBe('900.000 every 3 weeks');
+    expect(words('weeks', 1, 350_000)).toBe('350.000 a week');
+    expect(words('yearly', 12, 2_400_000)).toBe('2.400.000 a year');
+    expect(words('months', 6, 1_500_000)).toBe('1.500.000 every 6 months');
+    // Another currency than the workspace's says which.
+    expect(words('yearly', 12, 12_000, 'SGD')).toBe('SGD 120,00 a year');
+  });
+
+  it('a bill row is its name alone; its figure, ≈ when rounded, and what a screen reader hears', () => {
+    const power = { ...bill('Power token', 'Electricity', 1_300_000, { amountMinor: 900_000, repeat: 'weeks', every: 3 }), approx: true };
+    expect(fixedBillText(power, 'IDR', null)).toEqual({
+      title: 'Power token',
+      figure: '1.300.000',
+      approx: true,
+      notes: [{ text: '900.000 every 3 weeks', over: false }],
+      label: 'Power token, 900.000 every 3 weeks, about 1.300.000 a month',
+    });
+    const car = bill('Car tax', 'Health', 200_000, { amountMinor: 2_400_000, repeat: 'yearly', every: 12 });
+    expect(fixedBillText(car, 'IDR', null).label).toBe('Car tax, 2.400.000 a year, 200.000 a month');
+    expect(fixedBillText(bill('Phone plan', 'Mobile', 120_000), 'IDR', null)).toEqual({ title: 'Phone plan', figure: '120.000', approx: false, notes: [], label: 'Phone plan, 120.000' });
+  });
+
+  it('a bill above its budget gets a red line: how much, and the budget it is in', () => {
+    const budgets = [budget('Tuition fees', { amountAsSetMinor: 3_000_000 })];
+    const school = bill('School fee', 'Tuition fees', 3_050_000);
+    const over = fixedBillOver([school], lines, budgets, 'IDR');
+    expect(over.get('School fee')).toEqual({ minor: 50_000, budgetName: 'Tuition fees', text: '50.000 above Tuition fees budget' });
+    expect(fixedBillText(school, 'IDR', over.get('School fee')!)).toMatchObject({
+      notes: [{ text: '50.000 above Tuition fees budget', over: true }],
+      label: 'School fee, 3.050.000, 50.000 above Tuition fees budget',
+    });
+  });
+
+  it('several bills over one budget together: the line on the last of them only, with the whole amount over', () => {
+    // Education 3.000.000 holds both (no budget on their own categories): 2.000.000 + 1.200.000 is 200.000 over.
+    const budgets = [budget('Education', { amountAsSetMinor: 3_000_000 })];
+    const over = fixedBillOver([bill('School fee', 'Tuition fees', 2_000_000), bill('Textbooks', 'Books', 1_200_000)], lines, budgets, 'IDR');
+    expect([...over.entries()]).toEqual([['Textbooks', { minor: 200_000, budgetName: 'Education', text: '200.000 above Education budget' }]]);
+  });
+
+  it('the nearest budget at or above a bill is the one it is measured against; not over, no line', () => {
+    const budgets = [budget('Education', { amountAsSetMinor: 5_000_000 }), budget('Tuition fees', { amountAsSetMinor: 3_000_000 })];
+    expect(fixedBillOver([bill('School fee', 'Tuition fees', 3_000_000), bill('Textbooks', 'Books', 1_200_000)], lines, budgets, 'IDR').size).toBe(0);
+    const over = fixedBillOver([bill('School fee', 'Tuition fees', 3_100_000), bill('Textbooks', 'Books', 1_200_000)], lines, budgets, 'IDR');
+    expect([...over.keys()]).toEqual(['School fee']);
+    // A bill with no budget above it is never over.
+    expect(fixedBillOver([bill('Clinic', 'Health', 9_000_000)], lines, budgets, 'IDR').size).toBe(0);
+  });
+
+  it('a non-monthly bill over its budget says how it is set, then the red line', () => {
+    const budgets = [budget('Electricity', { amountAsSetMinor: 1_000_000 })];
+    const power = { ...bill('Power token', 'Electricity', 1_300_000, { amountMinor: 900_000, repeat: 'weeks', every: 3 }), approx: true };
+    const over = fixedBillOver([power], lines, budgets, 'IDR');
+    expect(fixedBillText(power, 'IDR', over.get('Power token')!)).toMatchObject({
+      notes: [
+        { text: '900.000 every 3 weeks', over: false },
+        { text: '300.000 above Electricity budget', over: true },
+      ],
+      label: 'Power token, 900.000 every 3 weeks, about 1.300.000 a month, 300.000 above Electricity budget',
+    });
+  });
+
+  it('a bill set like its budget leaves nothing in Flexible: 1.003.500 every 3 weeks is 1.450.000 on both', () => {
+    const tokens = budget('Electricity', { frequency: 'weekly', everyWeeks: 3, amountAsSetMinor: 1_003_500, startsOn: '2026-11-03' });
+    const shown = shownPlanMinor(tokens, 'IDR');
+    expect(shown).toBe(1_450_000);
+    const token = { ...bill('Power token', 'Electricity', 1_450_000, { amountMinor: 1_003_500, repeat: 'weeks', every: 3 }), exactMinor: 1_449_500, approx: true };
+    const plan = flexiblePlan(lines, [tokens], 'IDR', [token]);
+    expect(plan.rows).toEqual([]);
+    expect(plan.minor).toBe(0);
+    expect(fixedBillOver([token], lines, [tokens], 'IDR').size).toBe(0);
   });
 });
 

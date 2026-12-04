@@ -113,6 +113,11 @@ test('by thumb: the Left to spend gauge takes off the bills still to pay, a chea
   await expect(card.locator('[data-piece="bills"]')).toHaveCount(1);
   await expect(card.locator('[data-piece="spent"]')).toHaveCount(0);
   await expect(card.getByTestId('gauge-knob')).toHaveCount(1);
+  // Pills: the grey is round at both its ends, after the gap as at the arc's right end (owner, 3 Dec 2026), and the
+  // bills' stripes are drawn along the arc.
+  await expect(card.getByTestId('gauge-end-gap')).toHaveCount(1);
+  await expect(card.getByTestId('gauge-end-end')).toHaveCount(1);
+  await expect(card.getByTestId('gauge-stripes-bills')).toHaveCount(1);
   // The month at the top of the gauge's card (M2), and no split box on Spending.
   const month = card.getByTestId('budget-month');
   await expect(month).toHaveText('December 2026');

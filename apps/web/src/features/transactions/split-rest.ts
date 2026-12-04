@@ -55,6 +55,30 @@ export function currentOriginals(splits: readonly SplitRow[], foreign: string | 
   });
 }
 
+/**
+ * A part's figure as an amount field shows it, grouped as every amount in the app is — "1.250.000", "12,50" — when it
+ * reads as one: the card's amount carried into part one and a saved split read back both arrive ungrouped ("1250000").
+ * Text that does not read (half typed) is left as it is; the figure never changes, only how it is written.
+ */
+export function groupedPartText(text: string, currency: string): string {
+  if (!text.trim()) return text;
+  const minor = evaluateAmount(text, currency);
+  return minor === null ? text : groupedMajorString(minor, currency);
+}
+
+/** Every part's figures written grouped (`groupedPartText`), the foreign one in its own currency; the same array when all already are. */
+export function groupedParts(splits: readonly SplitRow[], currency: string, foreign: string | null): SplitRow[] {
+  let changed = false;
+  const next = splits.map((row) => {
+    const amount = groupedPartText(row.amount, currency);
+    const original = foreign !== null && row.originalIn === foreign && row.original !== undefined ? groupedPartText(row.original, foreign) : row.original;
+    if (amount === row.amount && original === row.original) return row;
+    changed = true;
+    return { ...row, amount, ...(original !== undefined ? { original } : {}) };
+  });
+  return changed ? next : (splits as SplitRow[]);
+}
+
 /** `minor` as text in `currency`: the text already there when it says the same figure, so typing is never rewritten. */
 const put = (text: string | undefined, minor: number, currency: string): string =>
   text?.trim() && evaluateAmount(text, currency) === minor ? text : groupedMajorString(minor, currency);
@@ -222,7 +246,7 @@ export function addPart(
 ): SplitRow[] {
   const flag = whole ? { excluded: true as const } : {};
   // In another currency the card's amount is the foreign figure: part one takes the whole charge instead.
-  const first = foreign && total !== null ? groupedMajorString(total, currency) : card.amount;
+  const first = foreign && total !== null ? groupedMajorString(total, currency) : groupedPartText(card.amount, currency);
   const next: SplitRow[] = splits.length
     ? [...splits, { categoryId: '', amount: '', ...flag }]
     : [{ categoryId: card.categoryId, amount: first, ...flag }, { categoryId: '', amount: '', ...flag }];

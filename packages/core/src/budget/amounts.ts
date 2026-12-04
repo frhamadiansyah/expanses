@@ -1,4 +1,5 @@
 import { divRound } from '../assets/units';
+import { currencyInfo } from '../money/currencies';
 import type { BudgetFrequency } from './frequency';
 import { averageMonthlyMinor, budgetMonthMinor, type BudgetPeriod } from './repeat';
 import type { BudgetShare } from './shares';
@@ -85,6 +86,37 @@ export function amountAverageMinor(amount: BudgetAmount): number {
   if (amount.frequency === 'weekly') return averageMonthlyMinor(amount.amountMinor, 'weekly', gapOf(amount));
   if (amount.frequency === 'monthly') return amount.amountMinor;
   return Number(divRound(BigInt(amount.amountMinor), BigInt(amount.every ?? 1)));
+}
+
+/** How a bill repeats, as the bill is set: every month, once a year, every `every` months, or every `every` weeks. */
+export interface BillRepeatAmount {
+  amountMinor: number;
+  repeat: 'monthly' | 'yearly' | 'months' | 'weeks';
+  /** Months apart for 'months', weeks apart for 'weeks' (1 = a week); ignored otherwise. */
+  every: number | null;
+}
+
+/**
+ * A bill as the budget amount set the same way (Plan without dates, owner 3 Dec 2026): a yearly bill is every 12 months,
+ * every few weeks is a week's amount every N weeks. Its average month (`amountAverageMinor`) is then exactly the figure
+ * a budget set like it comes to — a bill and its budget never differ by a rounding.
+ */
+export function billAsAmount(bill: BillRepeatAmount): BudgetAmount {
+  const base = { amountMinor: bill.amountMinor, share: null, startsOn: null, startsIn: null };
+  if (bill.repeat === 'weeks') return { ...base, frequency: 'weekly', every: bill.every && bill.every > 1 ? bill.every : null };
+  if (bill.repeat === 'yearly') return { ...base, frequency: 'months', every: 12 };
+  if (bill.repeat === 'months') return { ...base, frequency: 'months', every: bill.every ?? 1 };
+  return { ...base, frequency: 'monthly', every: null };
+}
+
+/**
+ * A figure as the Plan tab shows it: to the nearest 1.000 in a currency with no cents (the last digits are noise from
+ * dividing a week or a year into months), to the whole unit in one with cents. The sheet keeps the exact figure.
+ */
+export function roundPlanMinor(minor: number, currency: string): number {
+  const exponent = currencyInfo(currency).exponent;
+  const step = exponent === 0 ? 1000 : 10 ** exponent;
+  return Math.round(minor / step) * step;
 }
 
 /** A budget's figure for the month: the sum of what each of its amounts comes to then. `billDatesOf` is Budget C's. */
