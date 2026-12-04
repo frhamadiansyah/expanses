@@ -1015,7 +1015,7 @@ export function DesktopCashflow({
     const close = () => setMenu(null);
     const row = tableRows.find((one) => one.id === at.id);
     if (!row) return null;
-    if (peekable(row)) return <ReceiptRowMenu key={at.id} transactionId={row.tx!.id} x={at.x} y={at.y} lead={cellItems()} onOpen={() => dispatch({ type: 'open', id: row.id })} onClose={close} />;
+    if (peekable(row)) return <ReceiptRowMenu key={`menu:${at.id}`} transactionId={row.tx!.id} x={at.x} y={at.y} lead={cellItems()} onOpen={() => dispatch({ type: 'open', id: row.id })} onClose={close} />;
     const items = cellItems();
     if (row.kind === 'draft' && !readOnly) items.push({ key: 'delete', label: 'Delete', keys: '⌫', danger: true, divided: true, onPick: () => void discardWaiting([row.id]) });
     return items.length > 0 ? <TableMenu x={at.x} y={at.y} items={items} onClose={close} /> : null;
@@ -1528,7 +1528,7 @@ export function DesktopCashflow({
       {/* ⌫ on waiting rows: how many went, with Undo (option A). */}
       {discarded && (
         <UndoToast
-          key={discarded.ids.join(',')}
+          key={`discarded:${discarded.ids.join(',')}`}
           icon="discarded"
           testId="discarded-toast"
           text={discardedLine(discarded.ids.length)}
@@ -1561,7 +1561,7 @@ export function DesktopCashflow({
       )}
       {peekedDraft && !selected && !many && !adding && (
         <DraftRowPeek
-          key={peekedDraft.id}
+          key={`draft-peek:${peekedDraft.id}`}
           draft={peekedDraft}
           top={peekTop}
           accounts={accounts}
@@ -1589,7 +1589,7 @@ export function DesktopCashflow({
       {/* The paste's toast (owner 2026-12-04): what landed, with Undo ⌘Z for the whole paste; it fades by itself. */}
       {pasted && (
         <UndoToast
-          key={pasted.made.join(',')}
+          key={`paste:${pasted.made.join(',')}`}
           icon="recorded"
           testId="paste-toast"
           text={pasted.text}
@@ -1651,7 +1651,7 @@ export function DesktopCashflow({
       {/* Rows recorded from the waiting rows went to their own month: where, with Show › there, and Undo (option E). */}
       {recorded && toast && (
         <UndoToast
-          key={recorded.items.map((item) => item.draftId).join(',')}
+          key={`recorded:${recorded.items.map((item) => item.draftId).join(',')}`}
           icon="recorded"
           testId="recorded-toast"
           text={toast.text}
