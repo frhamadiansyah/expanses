@@ -179,7 +179,9 @@ describe('what is not moved', () => {
 });
 
 describe('a shared workspace', () => {
-  it('waits while the partner\'s phone is before 0.5.20, naming it, and moves once it has caught up', async () => {
+  // HOLD (owner decision pending, 4 Dec 2026): a bill's fund syncs to the owner's own devices only, never to the partner,
+  // so moving a shared workspace's budget fund to a bill would take it off the partner's phone. Nothing moves there for now.
+  it('moves nothing while the workspace is shared, the partner\'s phone old or new: the budget keeps its fund', async () => {
     const h = await setup();
     await h.fundedBudget();
     const book = h.ws.bookId!;
@@ -189,12 +191,12 @@ describe('a shared workspace', () => {
     await h.database.db.run(sql`INSERT INTO book_devices (book_id, device_id, member_id, name, sign_jwk, agree_jwk, added_at, removed_at, app_version)
       VALUES (${book}, 'partner-phone', 'member-2', 'Partner phone', '{}', '{}', '2026-10-01T00:00:00Z', NULL, '0.5.18')`);
     vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
-    expect(await h.move()).toEqual({ moved: 0, behind: ['Partner phone'] });
-    expect((await h.amount()).fund).not.toBeNull();
-    expect(await listBudgetFundMoves(h.database.db, h.ws)).toEqual([]);
+    expect(await h.move()).toEqual({ moved: 0, behind: [] });
     await h.database.db.run(sql`UPDATE book_devices SET app_version = '0.5.20' WHERE device_id = 'partner-phone'`);
-    expect(await h.move()).toEqual({ moved: 1, behind: [] });
-    expect((await h.amount()).fund).toBeNull();
+    expect(await h.move()).toEqual({ moved: 0, behind: [] });
+    expect((await h.amount()).fund).toMatchObject({ accountId: h.tagihan.id });
+    expect(await listBudgetFundMoves(h.database.db, h.ws)).toEqual([]);
+    expect(await listSinkingFunds(h.database.db, h.ws)).toEqual([]);
   });
 });
 

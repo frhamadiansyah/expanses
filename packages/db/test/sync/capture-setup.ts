@@ -38,6 +38,17 @@ const UNSHARED_PREMISE: readonly [file: string, test: string][] = [
   ['test/essential-split-review.test.ts', '3. a business book puts away only what was recorded in it (0145, owner 2 Dec 2026) a move filed nowhere counts in Personal, never in the business'],
   ['test/flow-saved.test.ts', "Savings: a bill's own sinking fund (0101) taken over by a budget: counted once — the bill's fund up to the takeover, the budget's fund after"],
   ['test/flow-saved.test.ts', "Savings: a budget's sinking fund on an everyday account counts the month's mark, and a mark paid out the same month cancels"],
+  // Moving a budget's fund to its bill or a goal (4A) is held in a shared workspace (owner decision pending, 4 Dec 2026):
+  // these test the move itself, which only an unshared workspace makes.
+  ['test/budget-fund-moves.test.ts', 'a budget fund with its bill moves to the bill it was copied from: same account, what it held as Reserved, the budget a plain limit'],
+  ['test/budget-fund-moves.test.ts', 'a budget fund with its bill a bill in the category is found without the copy; with several, the one at the budget amount'],
+  ['test/budget-fund-moves.test.ts', 'a budget fund with its bill the budget amount follows the bill found for it: Set aside with the bill, never also on the Yearly budget'],
+  ['test/budget-fund-moves.test.ts', 'a budget fund with its bill asking again changes nothing; a move stopped before the budget was cleared finishes with the same rows'],
+  ['test/budget-fund-moves.test.ts', 'a budget fund with no bill becomes a goal: same name, target, month and account, holding what it held, its Monthly from next month'],
+  ['test/budget-fund-moves.test.ts', 'review fixes 1: a bill already paid for this round saves for the next one: due a year on, the monthly over the months to it'],
+  ['test/budget-fund-moves.test.ts', 'review fixes 4: one fund that cannot move does not stop the others'],
+  ['test/budget-fund-moves.test.ts', "review fixes 4: a redo never sets a goal's earmark back over what it reserved since"],
+  ['test/flow-saved.test.ts', "Savings: a bill's own sinking fund (0101) a budget's fund moved to its bill (owner, 4 Dec 2026, 4A): counted once, December's money in the bill's Reserved"],
   ['test/workspace-put-away.test.ts', '0145 on trades recorded before it gives each the workspace its transaction is filed in, else Personal'],
   ['test/workspace-put-away.test.ts', 'I3: a workspace deleted its trades are Personal’s, its accounts the owner’s'],
   ['test/workspace-put-away.test.ts', 'two workspaces, each with a trade and a move into savings a buy paid from savings in the business takes the savings out of the business, not out of Personal'],

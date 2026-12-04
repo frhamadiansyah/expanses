@@ -8,6 +8,7 @@ import { phonesBehindOf } from '../sync/weekly-bills';
 import { bookOfCategory, hasBooks } from './books';
 import { budgetAmountCopiedFrom, budgetFundClaims, type BudgetFundClaim, storedBudgetFunds } from './budget-funds';
 import { setBudgetAmountFund } from './budgets';
+import { bookIsSharedTx } from './move-group';
 import { billCurrencies } from './bill-currency';
 import { billRoundSettled, listExpenseTemplates, renewBillFundTx } from './expense-templates';
 import { contextOf, listWorkspaces } from './workspaces';
@@ -211,6 +212,10 @@ export async function moveBudgetFundsOnOpen(database: Database, ws: WorkspaceCon
     if (!fund || !held.has(claim.accountId)) continue;
     const currency = held.get(claim.accountId) ?? ws.baseCurrency;
     const book = books ? await bookOfCategory(db, claim.categoryId) : null;
+    // HOLD (owner decision pending, 4 Dec 2026): a bill's fund syncs to the owner's own devices only, never to the
+    // partner, so a shared workspace's budget fund moved to a bill would leave the partner's phone. Nothing moves in a
+    // workspace that is or was shared (any share row): its budgets keep their funds until that is decided.
+    if (book && (await bookIsSharedTx(db, book))) continue;
     if (book) {
       const phones = await phonesBehindOf(db, book, SINKING_BILL_MIN_APP_VERSION);
       if (phones.length > 0) {
