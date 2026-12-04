@@ -6,7 +6,7 @@ import { PEEK_BUTTON, SidePeek } from '../../ui/native/SidePeek';
 import { CellCombo } from './CellCombo';
 import { needsLine } from './paste-sheets';
 import type { RowOptions } from './QuickRowEditor';
-import { quickFromDraft, type QuickValues, readQuick } from './quick-row';
+import { groupedAmountCell, quickFromDraft, type QuickValues, readQuick } from './quick-row';
 import { type AddedPaidTarget, paidAdds } from './TransactionsTable';
 
 const FIELD =
@@ -55,7 +55,9 @@ export function DraftRowPeek({
   onClose: () => void;
   addPaid?: (kind: 'card' | 'account', typed: string, target: AddedPaidTarget) => void;
 }) {
-  const read = quickFromDraft(draft, today, accounts);
+  // The figure grouped as the table prints it ("55.000"), still a field to type in.
+  const fromDraft = quickFromDraft(draft, today, accounts);
+  const read = groupedAmountCell(fromDraft, accounts.find((account) => account.id === fromDraft.accountId)?.currency ?? baseCurrency);
   const readKey = JSON.stringify(read);
   const [values, setValues] = useState(read);
   const latest = useRef(values);
