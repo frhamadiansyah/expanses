@@ -162,6 +162,50 @@ describe('the monthly budget leaves the Yearly budget out', () => {
   });
 });
 
+describe('a split budget with a fund and a yearly amount (review 4 Dec 2026, finding 2)', () => {
+  // Car: fuel 1.000.000 a month; road tax 2.400.000 a year in March with a sinking fund (copied from its bill); insurance
+  // 6.000.000 a year in August, no fund (copied from its bill). The road tax paid in March is the fund's: neither taken
+  // off the monthly page as the Yearly budget's, nor counted as the insurance paid.
+  async function car(h: Setup) {
+    const carId = (await createAccount(h.database, h.ws, { name: 'Car', kind: 'expense', subtype: 'category', currency: null })).id;
+    const roadTax = await saveExpenseTemplate(h.database, h.ws, { name: 'Road tax', categoryAccountId: carId, moneyAccountId: h.savings, amountMinor: 2_400_000, dayOfMonth: 12, repeat: 'yearly', repeatMonth: 3 });
+    const insurance = await saveExpenseTemplate(h.database, h.ws, { name: 'Car insurance', categoryAccountId: carId, moneyAccountId: h.bank, amountMinor: 6_000_000, dayOfMonth: 5, repeat: 'yearly', repeatMonth: 8 });
+    await saveBudgetAmounts(
+      h.database,
+      h.ws,
+      {
+        categoryAccountId: carId,
+        amounts: [
+          { amountMinor: 1_000_000, frequency: 'monthly' },
+          { amountMinor: 2_400_000, frequency: 'months', every: 12, startsIn: '2027-03', copiedFromTemplateId: roadTax, fund: { accountId: h.savings } },
+          { amountMinor: 6_000_000, frequency: 'months', every: 12, startsIn: '2027-08', copiedFromTemplateId: insurance },
+        ],
+      },
+      '2026-12-01',
+    );
+    await h.spend(carId, 1_000_000, '2027-03-03');
+    await recordBillPayments(h.database, h.ws, { paidOn: '2027-03-12', payments: [{ templateId: roadTax, billMonth: '2027-03', amountMinor: 2_400_000, moneyAccountId: h.savings }] });
+    return { carId, roadTax, insurance };
+  }
+
+  it('the fund-paid road tax stays the fund’s on the monthly page: March reads fuel and the month’s set-aside', async () => {
+    const h = await setup();
+    const { carId, roadTax, insurance } = await car(h);
+    const march = await budgetSheetFor(h.database, h.ws, '2027-03');
+    expect(march.setAsideBillIds).toEqual([roadTax]);
+    expect(march.yearlyBillIds).toContain(insurance);
+    const carLine = (await line(h, '2027-03', carId)) as { totalMinor: number; setAsideMinor?: number };
+    expect(carLine.totalMinor).toBe(1_000_000 + (carLine.setAsideMinor ?? 0));
+  });
+
+  it('the yearly page counts no fund-paid bill as the insurance paid', async () => {
+    const h = await setup();
+    await car(h);
+    const year = await yearlyBudgetFor(h.database, h.ws, '2027', TODAY);
+    expect(year.rows.filter((row) => row.name === 'Car').map((row) => [row.amountMinor, row.paidMinor, row.dueMonths])).toEqual([[6_000_000, 0, ['2027-08']]]);
+  });
+});
+
 describe('the Yearly budget page (Y2)', () => {
   it('lists each yearly amount, paid or its month, and reads Left after yearly costs against yearly income', async () => {
     const h = await setup();

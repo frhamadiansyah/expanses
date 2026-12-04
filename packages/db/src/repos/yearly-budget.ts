@@ -151,13 +151,15 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
   const split = await budgetSplitOf(database, ws, categories, budgets);
   const nearest = nearestBudgeted(categories, new Set(budgets.map((row) => row.categoryAccountId)));
 
+  const yearlyBills = new Set(split.yearlyBillIds);
   const spending = await categoryLinesIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true });
   const paidOf = new Map<string, { minor: number; lastOn: string | null }>();
   for (const line of spending.lines) {
     const budgetId = nearest.get(line.accountId);
     if (!budgetId) continue;
     const side = split.sides.get(budgetId);
-    if (side !== 'yearly' && !(side === 'split' && line.notMonthlyBill)) continue;
+    // A split budget's yearly part paid only its yearly bills, never one its sinking fund pays (review finding 2).
+    if (side !== 'yearly' && !(side === 'split' && line.billIds.some((id) => yearlyBills.has(id)))) continue;
     const held = paidOf.get(budgetId) ?? { minor: 0, lastOn: null };
     held.minor += line.amountBaseMinor;
     held.lastOn = !held.lastOn || line.onDate > held.lastOn ? line.onDate : held.lastOn;

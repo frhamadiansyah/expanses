@@ -126,8 +126,9 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   const split = await budgetSplitOf(database, ws, allCategories, budgets);
   const categories = allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
   const yearlyPart =
-    split.splitCategoryIds.size > 0
-      ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyNotMonthly: true })).rows
+    // Only its yearly bills' payments (`yearlyBillIds`): a bill its sinking fund pays stays the fund's (review finding 2).
+    split.splitCategoryIds.size > 0 && split.yearlyBillIds.length > 0
+      ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: split.yearlyBillIds })).rows
           .filter((row) => split.splitCategoryIds.has(row.accountId))
           .map((row) => ({ accountId: row.accountId, amountBaseMinor: -row.amountBaseMinor }))
       : [];
