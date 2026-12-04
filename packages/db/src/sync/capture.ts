@@ -1289,11 +1289,32 @@ function rowEntity(name: string): RowEntity {
   return entity;
 }
 
+/** Tables seen holding every column their entity names: a column is never taken away, so they are not asked again. */
+const wholeTables = new WeakMap<object, Set<string>>();
+
+/**
+ * The entity's fields its table has on this database. A field a later migration adds (0146's `yearlyIncome`) is not
+ * there on a database stopped before it — one being migrated a step at a time — and is left out rather than failing the
+ * write; it has nothing to send there.
+ */
+async function presentFields(tx: Db, entity: RowEntity): Promise<string[]> {
+  const names = Object.keys(entity.fields);
+  const whole = wholeTables.get(tx) ?? new Set<string>();
+  if (whole.has(entity.table)) return names;
+  const have = new Set((await tx.values<[string]>(sql`SELECT name FROM pragma_table_info(${entity.table})`)).map((row) => row[0]));
+  const present = names.filter((name) => have.has(entity.fields[name]!));
+  if (present.length === names.length) {
+    whole.add(entity.table);
+    wholeTables.set(tx, whole);
+  }
+  return present;
+}
+
 async function snapshot(tx: Db, books: readonly SharedBook[], targets: readonly CaptureTarget[]): Promise<Map<string, RowState>> {
   const out = new Map<string, RowState>();
   for (const target of targets) {
     const entity = rowEntity(target.entity);
-    const fieldNames = Object.keys(entity.fields);
+    const fieldNames = await presentFields(tx, entity);
     const derivedNames = Object.keys(entity.derivedFields ?? {});
     const derivedColumns = derivedNames.flatMap((name) => entity.derivedFields![name]!);
     const columns = [...entity.keyColumns, ...fieldNames.map((f) => entity.fields[f]!), ...derivedColumns];
