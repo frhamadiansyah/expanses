@@ -1,4 +1,4 @@
-import { addMonths, type BudgetLine, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
+import { addMonths, billMonthIn, type BudgetLine, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -11,7 +11,7 @@ import { budgetTakeHome } from './budget-settings';
 import { goalContributionsFor } from './goal-contributions';
 import { listBudgets } from './budgets';
 import { resolvedCategoryNeeds } from './category-needs';
-import { committedByCategory } from './expense-templates';
+import { committedByCategory, listExpenseTemplates } from './expense-templates';
 import { periodFlows } from './flows';
 import { listLoans, scheduleFor } from './loans';
 import { goalPlansFor } from './goal-funding';
@@ -103,7 +103,8 @@ export async function budgetCategoriesOf(
 
 export async function budgetSheetFor(database: Database, ws: WorkspaceContext, month: string): Promise<BudgetSheetResult> {
   // The workspace's month: the calendar month, or from its "Month starts on" day (0118), 25 Oct – 24 Nov for November.
-  const { from, to } = monthPeriod(month, await monthStartFor(database, ws));
+  const startDay = await monthStartFor(database, ws);
+  const { from, to } = monthPeriod(month, startDay);
   const { categories: allCategories, countEvents } = await budgetCategoriesOf(database, ws);
 
   const [amounts, budgets, income, flows, goals, contributions, eventSpending, committed, needs] = await Promise.all([
@@ -137,10 +138,14 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   // A bill's own sinking fund paying its round this month (ruling A, 4 Dec 2026): what the fund held is not the month's
   // spending — the months before set it aside (the Plan's Set aside) — as a budget's fund paying the bills in its
   // category is not; only what it did not hold is. Cashflow still lists the whole payment.
+  // A round is the workspace month its bill comes out in (`billMonthIn`): from the 25th, one out on 27 March is April's.
   const billFundRows: { accountId: string; amountBaseMinor: number }[] = [];
-  for (const [round, held] of await fundPaidRounds(database.db, ws)) {
+  const rounds = await fundPaidRounds(database.db, ws);
+  const outDay = rounds.size > 0 ? new Map((await listExpenseTemplates(database, ws)).map((bill) => [bill.id, bill.dayOfMonth])) : new Map<string, number>();
+  for (const [round, held] of rounds) {
     const [billId, billMonth] = round.split('|') as [string, string];
-    if (billMonth !== month || held <= 0) continue;
+    const day = outDay.get(billId);
+    if (day === undefined || billMonthIn(month, day, startDay) !== billMonth || held <= 0) continue;
     let left = held;
     const paid = await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: [billId] });
     for (const row of paid.rows) {
