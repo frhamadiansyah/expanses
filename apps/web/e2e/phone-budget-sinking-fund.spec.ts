@@ -80,10 +80,13 @@ test('a budget with a sinking fund: set up, marked on the 1st, monthly on Budget
 
   // The sheet opens again on the fund, its line from the stored fund.
   await page.goto('/budget?tab=plan');
-  const plan = page.getByTestId(`plan-budget-${CLUB}`);
-  const heading = page.getByTestId('budget-group-Education');
-  if ((await heading.count()) > 0 && (await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
-  // Plan: the month's set-aside, exact — the first round's 750.000, no ≈.
+  // Plan: the month's set-aside, exact — the first round's 750.000, no ≈ — under Set aside (owner, 3 Dec 2026), with
+  // how it is set, its months and where it is kept.
+  const plan = page.getByTestId(`plan-set-aside-${CLUB}`);
+  await expect(plan).toContainText(`1.500.000 every 6 months · Jan, Jul · Kept in ${TAGIHAN}`);
+  await expect(plan.getByTestId('budget-figure')).toHaveText('750.000');
+  await expect(plan.getByTestId('budget-approx')).toHaveCount(0);
+  await expect(page.getByTestId('set-aside-line')).toContainText('750.000');
   await expect(plan.getByTestId('budget-figure')).toHaveText('750.000');
   await expect(plan.getByTestId('budget-approx')).toHaveCount(0);
 
@@ -122,7 +125,6 @@ test('a budget with a sinking fund: set up, marked on the 1st, monthly on Budget
   // Plan, from February: 250.000 a month, exact.
   await page.clock.setSystemTime(at('2027-02-02'));
   await page.goto('/budget?tab=plan');
-  if ((await heading.count()) > 0 && (await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
   await expect(plan.getByTestId('budget-figure')).toHaveText('250.000');
   await expect(plan.getByTestId('budget-approx')).toHaveCount(0);
   await plan.scrollIntoViewIfNeeded();
@@ -146,7 +148,13 @@ test('set back to None, the marked money is let go and the budget reads every 6 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await openWalletAccount(page, TAGIHAN);
   await expect(page.getByTestId(`fund-row-${CLUB}`)).toHaveCount(0);
-  await expect((await clubRow(page, '2027-01'))).toHaveAttribute('aria-label', /, 0 of /);
+  // With no fund it is the Yearly budget's (owner, 3 Dec 2026): off the monthly page.
+  await page.goto('/budget?month=2027-01');
+  await expect(page.getByTestId('left-to-spend')).toBeVisible();
+  await expect(page.getByTestId(`line-${CLUB}`)).toHaveCount(0);
+  await page.getByTestId('budget-page-switch').click();
+  await budgetTab(page, 'Plan');
+  await expect(page.getByTestId(`yearly-plan-row-${CLUB}`)).toContainText('3.000.000');
 });
 
 test('the account lists budgets\' and bills\' funds together, a short one with its missing part in red', async ({ page }) => {

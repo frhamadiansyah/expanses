@@ -425,7 +425,14 @@ export function CapSheet({
   lineOf,
   rowOf,
   onClose,
+  yearly,
 }: {
+  /**
+   * Opened from the Yearly budget (owner, 3 Dec 2026): only bills every few months or a year are offered to copy, and with
+   * `add` a new amount opens a year in the month on screen — or the bill's amount, repeat and month when one was picked —
+   * beside any amounts the budget has.
+   */
+  yearly?: { add: boolean; bill: BillSuggestion | null };
   categoryId: string;
   /** The category's name, for the sheet's title. */
   name: string;
@@ -449,12 +456,20 @@ export function CapSheet({
   const row = rowOf(categoryId);
   const line = lineOf(categoryId);
   const today = isoDate();
-  // Several amounts open on their list; one (or none) on the sheet it always was.
-  const [lines, setLines] = useState<CapForm[]>(() =>
-    row && row.amounts.length > 1 ? row.amounts.map((amount) => openLine(amount, currency, month, today)) : [openForm(row, currency, today, month)],
-  );
-  const [list, setList] = useState(() => Boolean(row && row.amounts.length > 1));
-  const [editing, setEditing] = useState<Editing>(null);
+  // A yearly amount added from the Yearly budget: a year from the month on screen, or the bill picked, copied.
+  const yearlyDraft = (): CapForm => {
+    const empty = openLine(undefined, currency, month, today);
+    return yearly?.bill ? takeBill(empty, yearly.bill, currency) : { ...empty, frequency: 'yearly' };
+  };
+  const addingYearly = Boolean(yearly?.add);
+  // Several amounts open on their list; one (or none) on the sheet it always was. Adding a yearly amount to a budget that
+  // has amounts opens the list with the new one being typed.
+  const [lines, setLines] = useState<CapForm[]>(() => {
+    if (addingYearly && !row) return [yearlyDraft()];
+    return row && (row.amounts.length > 1 || addingYearly) ? row.amounts.map((amount) => openLine(amount, currency, month, today)) : [openForm(row, currency, today, month)];
+  });
+  const [list, setList] = useState(() => Boolean(row && (row.amounts.length > 1 || addingYearly)));
+  const [editing, setEditing] = useState<Editing>(() => (addingYearly && row ? { index: row.amounts.length, draft: yearlyDraft(), fromOne: false } : null));
   // The list's Just this month: one switch for the whole budget, and this month's own total while it is on.
   const [monthOnly, setMonthOnly] = useState(Boolean(row?.overridden));
   const [monthFigure, setMonthFigure] = useState(row?.overridden ? bareFigure(row.amountMinor, currency) : '');
@@ -481,7 +496,9 @@ export function CapSheet({
 
   /** The bills to offer while `form` is typed: none already copied into another amount of the budget, nor into it. */
   const billsFor = (form: CapForm, others: readonly CapForm[]) =>
-    billSuggestionsOf(allBills, categoryId, currency, currencyOf, new Set([...others, form].map((other) => other.copiedFrom).filter((id): id is string => id !== null)), month);
+    billSuggestionsOf(allBills, categoryId, currency, currencyOf, new Set([...others, form].map((other) => other.copiedFrom).filter((id): id is string => id !== null)), month).filter(
+      (bill) => !yearly || isMonthsUnit(bill.unit),
+    );
 
   async function run(write: () => Promise<void>) {
     setError(null);

@@ -28,6 +28,8 @@ export interface CornerAction {
    * filled, and carried as `aria-pressed`, so the corner says what state it is in and not only what it does.
    */
   pressed?: boolean;
+  /** Drawn in the grey fill rather than the corner white (the Budget page's 1 | 12 switch, owner 3 Dec 2026). */
+  grey?: boolean;
   /** The action opens something: carried as `aria-expanded`, for the corner that is a menu in disguise. */
   expanded?: boolean;
   /**

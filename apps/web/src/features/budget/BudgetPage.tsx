@@ -22,7 +22,14 @@ import { CapSheet } from './CapSheet';
 import { budgetSignature } from './cap-sheet-state';
 import { DesktopBudget } from './DesktopBudget';
 import { dependantsOf, shareBaseOf } from './share-form';
-import { useBudgets, useBudgetSheet, useIncomeHistory, useLeftToSpend, usePlanDebtPayments, useSpendingHistory } from './queries';
+import { useBudgets, useBudgetSheet, useIncomeHistory, useLeftToSpend, useMonthSpendingLines, usePlanDebtPayments, useSpendingHistory, useYearlyBudget } from './queries';
+import { setBudgetPage, useBudgetPage } from './budget-page-pref';
+import { CalendarGlyph, SetAsideBox, YearlyIncomeSheet, YearlyPlan, YearlySpending } from './YearlyBudget';
+import { lastSpentOn, setAsideRows, subtreeIds } from './yearly-view';
+import { fundAccountName } from '../funds/fund-words';
+import { useBillTemplates } from '../bills/queries';
+import { type BillSuggestion, billSuggestionsOf } from './cap-sheet-state';
+import { isMonthsUnit } from './frequency-form';
 import type { LeftToSpend } from './left-to-spend';
 import { BudgetGauge } from '../transactions/BudgetGauge';
 import { AddBudgetSheet } from './AddBudgetSheet';
@@ -35,7 +42,9 @@ function monthLabel(month: string) {
 }
 
 type Tab = 'spending' | 'plan';
-type Open = { kind: 'cap'; id: string } | { kind: 'take-home' } | { kind: 'add' } | null;
+/** A budget's sheet opened from the Yearly budget: adding a yearly amount (from a bill, or a year in the month on screen). */
+type YearlyOpen = { add: boolean; bill: BillSuggestion | null };
+type Open = { kind: 'cap'; id: string; yearly?: YearlyOpen } | { kind: 'take-home' } | { kind: 'add'; yearly?: boolean } | { kind: 'yearly-income' } | null;
 
 /** ‹ October 2026 ›, as Cashflow steps its months: at the top of the Left to spend card (owner, 2 Dec 2026, M2). */
 function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
@@ -118,6 +127,16 @@ function PhoneBudgetPage() {
   const setTab = (next: Tab) => void navigate({ to: '/budget', search: { ...(picked ? { month: picked } : {}), ...(next === 'plan' ? { tab: 'plan' } : {}) }, replace: true });
   const month = tab === 'plan' ? thisMonth : shown;
   const [open, setOpen] = useState<Open>(null);
+  // Monthly budget or Yearly budget (owner, 3 Dec 2026): the monthly one until the round button picks the other, then
+  // the last one picked, on this device.
+  const page = useBudgetPage();
+  const yearly = page === 'yearly';
+  const thisYear = thisMonth.slice(0, 4);
+  const [pickedYear, setYear] = useState<string | null>(null);
+  // The Plan plans the year holding today; Spending reads the year picked.
+  const year = tab === 'plan' ? thisYear : (pickedYear ?? thisYear);
+  const yearlyQuery = useYearlyBudget(year, yearly);
+  const yearRead = yearlyQuery.data;
 
   const accounts = useAccounts().data ?? [];
   const markOf = useCategoryMarks(accounts);
@@ -136,6 +155,20 @@ function PhoneBudgetPage() {
   const debts = usePlanDebtPayments(thisMonth).data ?? [];
   const goalPlans = useGoalPlans().data?.plans ?? [];
   const openCap = (id: string) => setOpen({ kind: 'cap', id });
+  // From the Yearly budget a budget's sheet offers only the bills every few months or a year.
+  const openYearlyCap = (id: string) => setOpen({ kind: 'cap', id, yearly: { add: false, bill: null } });
+  const allBills = useBillTemplates().data ?? [];
+  const currencyOfAccount = (id: string) => accounts.find((account) => account.id === id)?.currency ?? null;
+  // ＋ Add budget on the Yearly budget offers the open workspace's bills every few months or a year, to copy (as the
+  // budget sheet copies one): its amount, its repeat and its month.
+  const yearlyBills = allBills.flatMap((bill) => {
+    const [suggestion] = billSuggestionsOf([bill], bill.categoryAccountId, planCurrency, currencyOfAccount, new Set(), thisMonth);
+    return suggestion && isMonthsUnit(suggestion.unit) ? [{ suggestion, categoryId: bill.categoryAccountId }] : [];
+  });
+  // Spending's Set aside box: each sinking fund, and the day it paid in the month on screen (read only when one did).
+  const nameOf = (id: string) => findLine(sheet?.allLines ?? [], id)?.name ?? 'Budget';
+  const asides = setAsideRows(budgets, nameOf, (id) => fundAccountName(accounts, id), currency);
+  const spentLines = useMonthSpendingLines(month, !yearly && tab === 'spending' && asides.some((row) => row.paidMinor > 0)).data ?? [];
   const close = () => setOpen(null);
 
   // Budget tree B (owner, 27 Nov 2026): the budgets in the category list's order, under their parents, on both tabs.
@@ -177,7 +210,20 @@ function PhoneBudgetPage() {
   return (
     <div className={SCREEN} data-testid="budget-page">
       {/* No ⋯ (owner, 28 Nov 2026): Month so far opens in the Left to spend card, and the box under it opens Cashflow. */}
-      <LargeTitle title="Budget" />
+      {/* The round button switches between the two pages (owner, 3 Dec 2026, I2c): a calendar reading 1 or 12, grey. */}
+      <LargeTitle
+        title={yearly ? 'Yearly budget' : 'Monthly budget'}
+        actions={[
+          {
+            key: 'page',
+            label: yearly ? 'Monthly budget' : 'Yearly budget',
+            glyph: <CalendarGlyph figure={yearly ? '12' : '1'} />,
+            grey: true,
+            testId: 'budget-page-switch',
+            run: () => setBudgetPage(yearly ? 'monthly' : 'yearly'),
+          },
+        ]}
+      />
       {/* The tabs, then on Spending the card with the month at its top (M2): the month belongs to Spending alone. */}
       <div className="mb-3 w-full md:max-w-2xl">
         <SegmentedControl
@@ -191,10 +237,24 @@ function PhoneBudgetPage() {
         />
       </div>
 
-      <ErrorBox error={sheetQuery.error} />
-      <Unconverted missing={sheet?.unconverted ?? []} currency={currency} />
+      <ErrorBox error={yearly ? yearlyQuery.error : sheetQuery.error} />
+      <Unconverted missing={(yearly ? yearRead?.missing : sheet?.unconverted) ?? []} currency={yearly ? (yearRead?.currency ?? currency) : currency} />
 
-      {sheet && reading && tab === 'spending' && (
+      {yearly && yearRead && tab === 'spending' && (
+        <YearlySpending read={yearRead} year={year} onYear={setYear} currency={yearRead.currency} markOf={markOf} onBudget={openYearlyCap} />
+      )}
+      {yearly && yearRead && tab === 'plan' && (
+        <YearlyPlan
+          read={yearRead}
+          currency={yearRead.currency}
+          markOf={markOf}
+          onIncome={() => setOpen({ kind: 'yearly-income' })}
+          onBudget={openYearlyCap}
+          onAdd={() => setOpen({ kind: 'add', yearly: true })}
+        />
+      )}
+
+      {!yearly && sheet && reading && tab === 'spending' && (
         <>
           <LeftToSpendCard
             month={month}
@@ -204,6 +264,16 @@ function PhoneBudgetPage() {
             today={today}
             monthStart={monthStart}
             more={<MonthSoFar sheet={sheet} currency={currency} />}
+          />
+
+          {/* Each sinking fund, under the gauge (owner, 3 Dec 2026): what it holds, when it is due, where it is kept. */}
+          <SetAsideBox
+            rows={asides}
+            currency={currency}
+            markOf={markOf}
+            keptIn={(row) => (row.accountId ? `Kept in ${fundAccountName(accounts, row.accountId)}` : null)}
+            paidOn={(row) => (row.paidMinor > 0 ? lastSpentOn(spentLines, subtreeIds(sheet.allLines, row.categoryId)) : null)}
+            onBudget={openCap}
           />
 
           {/* The Essential · Lifestyle · Debts & savings box is not on Spending (owner, 2 Dec 2026): it stays on Cashflow ›
@@ -287,7 +357,7 @@ function PhoneBudgetPage() {
         </>
       )}
 
-      {sheet && tab === 'plan' && (
+      {!yearly && sheet && tab === 'plan' && (
         <PlanTab
           sheet={sheet}
           budgets={budgets}
@@ -304,8 +374,22 @@ function PhoneBudgetPage() {
         />
       )}
 
-      {open?.kind === 'add' && sheet && (
-        <AddBudgetSheet lines={sheet.lines} budgets={budgets} history={history} currency={planCurrency} accounts={accounts} onPick={openCap} onClose={close} />
+      {open?.kind === 'add' && sheet && !open.yearly && (
+        <AddBudgetSheet lines={sheet.allLines} budgets={budgets} history={history} currency={planCurrency} accounts={accounts} onPick={openCap} onClose={close} />
+      )}
+      {open?.kind === 'add' && sheet && open.yearly && (
+        <AddBudgetSheet
+          title="Add a yearly budget"
+          lines={yearRead?.lines ?? sheet.allLines}
+          budgets={budgets}
+          history={history}
+          currency={planCurrency}
+          accounts={accounts}
+          bills={yearlyBills}
+          onPickBill={(bill) => setOpen({ kind: 'cap', id: bill.categoryId, yearly: { add: true, bill: bill.suggestion } })}
+          onPick={(id) => setOpen({ kind: 'cap', id, yearly: { add: true, bill: null } })}
+          onClose={close}
+        />
       )}
       {open?.kind === 'cap' && sheet && (
         <CapSheet
@@ -313,18 +397,20 @@ function PhoneBudgetPage() {
           // starts it over rather than leaving it on the figures before.
           key={`${open.id}|${budgetSignature(budgets.find((row) => row.categoryAccountId === open.id))}`}
           categoryId={open.id}
-          name={findLine(sheet.lines, open.id)?.name ?? 'Budget'}
+          name={findLine(sheet.allLines, open.id)?.name ?? 'Budget'}
+          yearly={open.yearly}
           history={history?.get(open.id) ?? null}
           base={shareBaseOf(sheet.lines, open.id, sheet.incomePlanMinor, budgets.find((row) => row.categoryAccountId === open.id)?.share ?? null, sheet.incomeFromLastMonth)}
           dependants={dependantsOf(sheet.lines, budgets, open.id)}
           month={month}
           currency={planCurrency}
           ready={planReady}
-          lineOf={(id) => findLine(sheet.lines, id)}
+          lineOf={(id) => findLine(sheet.allLines, id)}
           rowOf={(id) => budgets.find((row) => row.categoryAccountId === id)}
           onClose={close}
         />
       )}
+      {open?.kind === 'yearly-income' && yearRead && <YearlyIncomeSheet read={yearRead} currency={planCurrency} ready={planReady} onClose={close} />}
       {open?.kind === 'take-home' && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={planCurrency} ready={planReady} history={incomeHistory} onClose={close} />}
     </div>
   );

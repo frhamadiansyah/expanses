@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { addCap, budgetTab, openCapFromAdd, openCapOf } from './budget';
+import { addCap, budgetTab, openCapFromAdd } from './budget';
 
 /*
  * The budget sheet tidied (owner, 27 Nov 2026): no lines under the fields, Add an amount a button like Remove budget,
@@ -57,7 +57,11 @@ test('one amount: no lines under it, Add an amount a button, the % row one line 
   await setTakeHome(page, '10000000');
   await addCap(page, { option: 'Groceries', amount: '1500000', every: 'months-6' });
 
-  const sheet = await openCapOf(page, 'Groceries');
+  // Every 6 months with no sinking fund is the Yearly budget's (owner, 3 Dec 2026): its sheet opens from there.
+  await page.getByTestId('budget-page-switch').click();
+  await budgetTab(page, 'Plan');
+  await page.getByTestId('yearly-plan-row-Groceries').click();
+  const sheet = page.getByRole('dialog', { name: 'Groceries' });
   await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('months-6');
   await expect(sheet.getByText(/Due in/)).toHaveCount(0);
   await expect(sheet.getByText(/Copied from/)).toHaveCount(0);
@@ -67,6 +71,7 @@ test('one amount: no lines under it, Add an amount a button, the % row one line 
   expect(Math.abs(a.width - r.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(a.height - r.height)).toBeLessThanOrEqual(1);
   await page.keyboard.press('Escape');
+  await page.getByTestId('budget-page-switch').click();
 
   // Monthly, then as a % of take-home.
   const rp = await openCapFromAdd(page, 'Restaurants');

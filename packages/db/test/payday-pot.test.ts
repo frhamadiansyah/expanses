@@ -165,3 +165,19 @@ describe('the automatic pot with sinking funds (owner, 27 Nov 2026)', () => {
     expect(december.bills.map((bill) => [bill.name, bill.minor])).toEqual([['Car tax · not reserved', 500_000]]);
   });
 });
+
+describe('the Yearly budget (review 4 Dec 2026, finding 3)', () => {
+  it('leaves out a bill of a yearly budget, as the Plan’s Fixed budget does: it is paid from yearly income', async () => {
+    const { database, ws } = await setup();
+    const bank = (await listAccounts(database, ws)).find((a) => a.name === 'Bank Contoh')!.id;
+    const life = (await createAccount(database, ws, { name: 'Life cover', kind: 'expense', subtype: 'category', currency: null })).id;
+    await saveExpenseTemplate(database, ws, { name: 'Life premium', categoryAccountId: life, moneyAccountId: bank, amountMinor: 6_000_000, dayOfMonth: 20, repeat: 'yearly', repeatMonth: 11, startsMonth: '2026-09' });
+    const before = await paydayPotFor(database, ws, PAYDAY);
+    expect(before.bills.map((bill) => bill.name)).toContain('Life premium');
+    // A budget a year with no sinking fund: the Yearly budget's, and its bill with it.
+    await saveBudgetAmounts(database, ws, { categoryAccountId: life, amounts: [{ amountMinor: 6_000_000, frequency: 'months', every: 12, startsIn: '2026-11' }] }, '2026-11-01');
+    const pot = await paydayPotFor(database, ws, PAYDAY);
+    expect(pot.bills.map((bill) => bill.name)).not.toContain('Life premium');
+    expect(pot.billsMinor).toBe(700_000);
+  });
+});

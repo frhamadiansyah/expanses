@@ -1,6 +1,6 @@
 import type { BudgetLine } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { leftToSpend, type MonthBill } from './left-to-spend';
+import { leftToSpend, monthlyBillsToPay, type MonthBill } from './left-to-spend';
 
 /*
  * Left to spend, J2 (owner, 2 Dec 2026): Budgeted − Spent − Bills still to pay. Budgeted is every budget the month has
@@ -151,5 +151,16 @@ describe('Left to spend (J2)', () => {
     // On December's last day it is still this month; before December it is a month to come. Both keep their bills.
     expect(leftToSpend(lines, bills, DECEMBER, '2026-12-31').billsToPayMinor).toBe(1_000_000);
     expect(leftToSpend(lines, bills, DECEMBER, '2026-11-20').billsToPayMinor).toBe(1_000_000);
+  });
+});
+
+describe('the monthly gauge leaves the Yearly budget out (owner, 3 Dec 2026)', () => {
+  it('takes off no bill of a yearly budget, and no fund’s set-aside', () => {
+    const bills = [
+      { id: 'electricity|2027-04', billId: 'electricity' },
+      { id: 'insurance|2027-04', billId: 'insurance' },
+      { id: 'fund|car-tax', billId: 'car-tax' },
+    ];
+    expect(monthlyBillsToPay(bills, ['insurance']).map((bill) => bill.billId)).toEqual(['electricity']);
   });
 });

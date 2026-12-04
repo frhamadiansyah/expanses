@@ -1,10 +1,10 @@
 import { addMonths, isoDate, monthPeriod } from '@expanses/core';
-import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, categoryItemsIn, committedByCategory, listBudgets, planBillsFor, planBillsMonthly, planDebtPayments } from '@expanses/db';
+import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, categoryItemsIn, categoryLinesIn, committedByCategory, listBudgets, planBillsFor, planBillsMonthly, planDebtPayments, yearlyBudgetFor, yearlyIncomeCategoryIds } from '@expanses/db';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useMonthStart, useOpenBook } from '../workspaces/queries';
 import { historyOf, incomeHistoryOf } from './budget-view';
-import { type LeftToSpend, leftToSpend } from './left-to-spend';
+import { type LeftToSpend, leftToSpend, monthlyBillsToPay } from './left-to-spend';
 
 export function useBudgetSheet(month: string, enabled = true) {
   const { database, ws } = useApp();
@@ -128,7 +128,7 @@ export function useLeftToSpend(month: string, sheet: { data?: BudgetSheetResult;
       const period = monthPeriod(month, monthStart);
       // A month already over counts no bills still to pay (owner, 2 Dec 2026): its bills are not even read.
       const bills = period.to < today ? [] : (await planBillsFor(database, ws, { month, sheet: read!, today })).bills;
-      const toPay = bills.filter((bill) => bill.billId !== null && !bill.id.startsWith('fund|'));
+      const toPay = monthlyBillsToPay(bills, read!.yearlyBillIds);
       return leftToSpend(read!.lines, toPay, period, today);
     },
     // Not while the sheet it would be read with is out of date: a write has invalidated it and its new read is coming.
@@ -144,4 +144,31 @@ export function useLeftToSpend(month: string, sheet: { data?: BudgetSheetResult;
 export function usePlanDebtPayments(month: string) {
   const { database, ws } = useApp();
   return useQuery({ queryKey: ['plan-debt-payments', ws.workspaceId, ws.bookId ?? null, month], queryFn: () => planDebtPayments(database, ws, month) });
+}
+
+/** The Yearly budget for `year` (YYYY), as of today (owner, 3 Dec 2026). */
+export function useYearlyBudget(year: string, enabled = true) {
+  const { database, ws } = useApp();
+  const today = isoDate();
+  return useQuery({ queryKey: ['yearly-budget', ws.workspaceId, ws.bookId ?? null, year, today], queryFn: () => yearlyBudgetFor(database, ws, year, today), enabled });
+}
+
+/** The open workspace's income categories marked Yearly income. */
+export function useYearlyIncomeCategories() {
+  const { database, ws } = useApp();
+  return useQuery({ queryKey: ['yearly-income-categories', ws.workspaceId, ws.bookId ?? null], queryFn: () => yearlyIncomeCategoryIds(database, ws) });
+}
+
+/** The month's spending line by line, with its days: when a sinking fund paid (only read while one did). */
+export function useMonthSpendingLines(month: string, enabled: boolean) {
+  const { database, ws } = useApp();
+  const monthStart = useMonthStart();
+  return useQuery({
+    queryKey: ['month-spending-lines', ws.workspaceId, ws.bookId ?? null, month, monthStart],
+    enabled,
+    queryFn: async () => {
+      const { from, to } = monthPeriod(month, monthStart);
+      return (await categoryLinesIn(database, ws, 'expense', from, to, { billMonths: true })).lines;
+    },
+  });
 }

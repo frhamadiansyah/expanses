@@ -72,3 +72,12 @@ export function leftToSpend(lines: readonly BudgetLine[], bills: readonly MonthB
   const spentMinor = Math.max(0, progress.spentMinor);
   return { ...progress, spentMinor, billsToPayMinor, leftMinor: progress.capsMinor - spentMinor - billsToPayMinor };
 }
+
+/**
+ * The month's planned bills the gauge takes off as still to pay: real bills only (a fund's set-aside, "· reserved", is
+ * money put by, not a bill), and never one of the Yearly budget's — paid from yearly income (owner, 3 Dec 2026).
+ */
+export function monthlyBillsToPay<T extends { id: string; billId: string | null }>(bills: readonly T[], yearlyBillIds: readonly string[]): T[] {
+  const yearly = new Set(yearlyBillIds);
+  return bills.filter((bill) => bill.billId !== null && !bill.id.startsWith('fund|') && !yearly.has(bill.billId));
+}

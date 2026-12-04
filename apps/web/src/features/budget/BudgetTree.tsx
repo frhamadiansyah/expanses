@@ -49,6 +49,8 @@ export interface TreeRowText {
   /** Line 2, left and right. */
   under: string;
   aside: string;
+  /** Line 2's right in the palette's good ink: a yearly budget paid (owner, 3 Dec 2026). */
+  asideGood?: boolean;
   /** The words a screen reader hears for the row. */
   label: string;
   /** On the Plan tab: the figure is the average month of a budget that is not plain monthly, marked ≈ before it. */
@@ -131,7 +133,7 @@ function TwoLines({ text, trail, testId }: { text: TreeRowText; trail: ReactNode
       )}
       <span className={cx(LINES, LINE_2, 'mt-[2px]')} style={LINE_COLUMNS} data-testid="budget-under">
         <span className="tabular truncate">{text.under}</span>
-        <span className="tabular whitespace-nowrap">{text.aside}</span>
+        <span className={cx('tabular whitespace-nowrap', text.asideGood && 'font-semibold text-[var(--mean-good-ink)]')}>{text.aside}</span>
         <span />
       </span>
     </span>

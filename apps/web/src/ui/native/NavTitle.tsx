@@ -276,6 +276,7 @@ function Corner({ action, bare = false }: { action: CornerAction; bare?: boolean
       disabled={action.disabled}
       pressed={action.pressed}
       expanded={action.expanded}
+      grey={action.grey}
       testId={action.testId}
       bare={bare}
     >
