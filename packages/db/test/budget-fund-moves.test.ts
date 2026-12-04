@@ -184,7 +184,8 @@ describe('a shared workspace', () => {
     await h.fundedBudget();
     const book = h.ws.bookId!;
     configureCapture(h.database, { standInDeviceId: true });
-    await h.database.db.run(sql`INSERT INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${book}, 'relay-1', 1, 'member-1', 'active', '2026-10-01T00:00:00Z')`);
+    // The capture run shares the first book already: it stays as it is.
+    await h.database.db.run(sql`INSERT OR IGNORE INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${book}, 'relay-1', 1, 'member-1', 'active', '2026-10-01T00:00:00Z')`);
     await h.database.db.run(sql`INSERT INTO book_devices (book_id, device_id, member_id, name, sign_jwk, agree_jwk, added_at, removed_at, app_version)
       VALUES (${book}, 'partner-phone', 'member-2', 'Partner phone', '{}', '{}', '2026-10-01T00:00:00Z', NULL, '0.5.18')`);
     vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
