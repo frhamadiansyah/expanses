@@ -642,7 +642,7 @@ test('a pasted card or account not in cicis yet stays on its rows, is added from
 test('the Paid with list closes when another cell is clicked, whether a click on pasted text or ↓ opened it', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000' });
   await page.goto('/transactions');
-  await pasteInto(page, ['2026-09-14\tToko Buah Contoh\tGroceries\t7731\t41.300'].join('\n'));
+  await pasteInto(page, ['2026-10-14\tToko Buah Contoh\tGroceries\t7731\t41.300'].join('\n'));
   const buah = draftRow(page, 'Toko Buah Contoh');
   // Opened by a click on the pasted card digits: what to add, then the ways to pay already there.
   await buah.getByLabel('Row payment method').click();
@@ -662,7 +662,7 @@ test('the Paid with list closes when another cell is clicked, whether a click on
 test('a category picked from a cell’s list with the mouse picks no cells: the press on the list starts no range', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000' });
   await page.goto('/transactions');
-  await pasteInto(page, ['2026-10-14\tPasar Lama\t\tBank Contoh\t41.500', '2026-10-15\tKios Sayur\t\tBank Contoh\t17.250', '2026-10-16\tToko Beras\t\tBank Contoh\t96.000'].join('\n'));
+  await pasteInto(page, ['2026-10-14\tPasar Lama\t\t\t41.500', '2026-10-15\tKios Sayur\t\t\t17.250', '2026-10-16\tToko Beras\t\t\t96.000'].join('\n'));
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(3);
   const beras = draftRow(page, 'Toko Beras').getByLabel('Row category');
   await beras.click();

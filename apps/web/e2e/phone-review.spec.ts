@@ -248,30 +248,29 @@ test('a capture whose shop has history shows that category, and a swipe right re
   await expect(page.getByTestId('draft-row')).toHaveCount(0);
 });
 
-test('a row pasted into Cashflow’s table on a wide screen waits in the phone’s Review too, and a swipe records it', async ({ page }) => {
+test('a row pasted into Cashflow’s table on a wide screen waits there, not in the wide screen’s Review, but in the phone’s Review too', async ({ page }) => {
   await page.clock.setSystemTime(new Date('2026-10-20T12:00:00'));
   await addAccount(page);
-  // Pasted where pasting is: Cashflow's table on a wide screen.
+  // Pasted where pasting is: Cashflow's table on a wide screen. No payment method, so it waits, not recorded.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/transactions');
   const typing = page.getByTestId('typing-row');
   await expect(typing.getByLabel('Row payment method')).toBeEnabled();
-  await typing.getByLabel('Row description').evaluate((input) => {
+  await typing.getByLabel('Row date').evaluate((input) => {
     const data = new DataTransfer();
-    data.setData('text/plain', '2026-10-16\tToko Contoh\tGroceries\tBCA Tahapan\t21.000');
+    data.setData('text/plain', '2026-10-16\tToko Contoh\tGroceries\t\t21.000');
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   });
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
+  // The Mac's Review is the inbox for what came in by itself (owner 2026-12-04): the table's row is not in it.
+  await page.goto('/review');
+  await expect(page.getByTestId('review-page')).not.toContainText('Toko Contoh');
 
+  // The phone keeps every row waiting in its Review: its list has no other place to show it.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/review');
   await expect(page.getByTestId('draft-row')).toHaveCount(1);
   await expect(row(page, 'Toko Contoh')).toContainText('21.000');
-  await swipe(page, row(page, 'Toko Contoh'), 'right');
-  await expect(toast(page)).toContainText('Recorded Toko Contoh');
-  await expect(page.getByTestId('draft-row')).toHaveCount(0);
-  await page.goto('/transactions');
-  await expect(page.getByTestId('not-recorded-card')).toHaveCount(0);
 });
 
 /*
