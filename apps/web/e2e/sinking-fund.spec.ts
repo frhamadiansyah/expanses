@@ -49,11 +49,11 @@ test('a yearly bill saves up in a savings account, and is paid by card from the 
   await expect(page.getByTestId('sinking-history')).toContainText('1 entry');
   const before = await page.getByTestId('sinking-saved').innerText();
 
-  await page.getByRole('button', { name: 'Put in extra' }).click();
-  const extra = page.getByRole('dialog', { name: 'Put in extra' });
+  await page.getByRole('button', { name: 'Reserve', exact: true }).click();
+  const extra = page.getByRole('dialog', { name: 'Reserve', exact: true });
   await extra.getByLabel(/^Amount/).fill('100000');
   await expect(extra.getByTestId('extra-after-monthly')).toContainText('months left');
-  await extra.getByRole('button', { name: 'Put in', exact: true }).click();
+  await extra.getByRole('button', { name: 'Reserve', exact: true }).click();
   await expect(extra).toHaveCount(0);
   await expect(page.getByTestId('sinking-saved')).not.toHaveText(before);
   await expect(page.getByTestId('sinking-history')).toContainText('2 entries');

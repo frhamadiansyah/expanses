@@ -363,6 +363,6 @@ export function openingOf(form: Pick<CapForm, 'fundOpening'>, currency: string):
   try {
     return parseMajor(typed, currency);
   } catch {
-    throw new Error('Already saved cannot be read — type a figure');
+    throw new Error('Reserved cannot be read — type a figure');
   }
 }
