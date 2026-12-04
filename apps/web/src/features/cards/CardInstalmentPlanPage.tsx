@@ -1,10 +1,10 @@
 import { formatMinor, installmentSchedule, isoDate, monthName } from '@expanses/core';
-import { setPlanPaidSoFar } from '@expanses/db';
+import { setInstallmentBook, setPlanPaidSoFar } from '@expanses/db';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useBack } from '../../app/BackHeader';
-import { Pencil } from 'lucide-react';
+import { Home, Pencil } from 'lucide-react';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ProgressBar, ReadOnlyRow } from '../../ui/native';
@@ -12,7 +12,10 @@ import { categoryLabel, NoPurchaseWarning, usePlanEditor } from '../loans/Instal
 import { PaidList } from '../loans/PaidList';
 import { countingLine, dayMonthYear, mayCountTwice, noPurchaseWarning, owedFooter, paidListRows, planProgress } from '../loans/plan-view';
 import { useCardDays, useCardHasOpening, useCardLines, useInstallments, usePlanCategoryChoices, usePlanInstalments } from '../loans/queries';
-import { useMonthStart } from '../workspaces/queries';
+import { ChoiceSheet } from '../transactions/ChoiceSheet';
+import { FormRow, RowGlyph } from '../transactions/FormRow';
+import { useBooks, useMonthStart } from '../workspaces/queries';
+import { planWorkspaceOf } from './plan-workspace';
 import { CardScreen, useCardPage } from './card-page';
 import { Line, SUBTITLE, TextLine, TITLE } from './rows';
 
@@ -44,6 +47,8 @@ export function CardInstalmentPlanPage() {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const [paidOpen, setPaidOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const books = useBooks().data ?? [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const fallback = `/cards/${cardId}/settings/instalments` as const;
@@ -93,6 +98,23 @@ export function CardInstalmentPlanPage() {
     }
   }
 
+  // Where its instalments count as debt payments (0147): a plan paid back At purchase only — one counting Each month counts
+  // in its category's workspace. Its card, statements and net worth never read it.
+  const workspace = plan.countMode === 'at_purchase' ? planWorkspaceOf(plan.bookId, books) : null;
+  async function moveTo(bookId: string) {
+    if (bookId === workspace?.id) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await setInstallmentBook(database, ws, ownId, bookId);
+      await invalidate();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <CardScreen
       title={plan.description}
@@ -116,6 +138,26 @@ export function CardInstalmentPlanPage() {
             </span>
           </Line>
         </InsetGroup>
+
+        {workspace && (
+          <InsetGroup>
+            {/* As the transaction Edit screen's Workspace row draws it, opening the same Move to workspace sheet. */}
+            <FormRow
+              lead="value"
+              icon={
+                <RowGlyph>
+                  <Home size={15} />
+                </RowGlyph>
+              }
+              label="Workspace"
+              name="Workspace for this plan"
+              value={workspace.name}
+              caption="Workspace"
+              disabled={busy}
+              onClick={() => setMoving(true)}
+            />
+          </InsetGroup>
+        )}
 
         <InsetGroup>
           <ReadOnlyRow label="Amount" value={formatMinor(plan.totalMinor, currency)} />
@@ -161,6 +203,16 @@ export function CardInstalmentPlanPage() {
           </InsetGroup>
         )}
         {editor.node}
+        {moving && workspace && (
+          <ChoiceSheet
+            title="Move to workspace"
+            value={workspace.id}
+            groups={[{ choices: books.map((book) => ({ value: book.id, label: book.name, glyph: <Home size={16} /> })) }]}
+            footer="Its instalments count as debt payments in that workspace only. The card, its statements and net worth stay as they are."
+            onPick={(bookId) => void moveTo(bookId)}
+            onClose={() => setMoving(false)}
+          />
+        )}
       </div>
     </CardScreen>
   );
