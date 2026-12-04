@@ -263,3 +263,17 @@ it('review 3: a late payment restarts the fund from the month it is paid in, nev
   await recordBillPayments(h.database, h.ws, { paidOn: '2027-05-10', payments: [{ templateId: id, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
   expect((await listSinkingFunds(h.database.db, h.ws)).filter((f) => f.billId === id).map((f) => f.startedMonth)).toEqual(['2027-05']);
 });
+
+it('review 4: a bill paid early, before its day, then edited: the fund saves for the next round, never the one just paid', async () => {
+  const h = await house();
+  // Kept in the bank account, which has room: Jenius is full with the goal and the insurance.
+  const id = await h.land({ accountId: h.bank.id });
+  // Land tax is out on 10 April; paid on 2 April, its round is settled and the fund starts again for next April.
+  vi.setSystemTime(new Date('2027-04-02T12:00:00'));
+  await recordBillPayments(h.database, h.ws, { paidOn: '2027-04-02', payments: [{ templateId: id, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
+  // The same day the tax goes up to 660.000: worked out over the twelve months to April 2028, not asked in April alone.
+  await h.land({ accountId: h.bank.id }, { id, amountMinor: 660_000 });
+  const fund = (await sinkingFundOf(h.database, h.ws, id, '2027-04-02'))!;
+  expect(fund.dueMonth).toBe('2028-04');
+  expect(fund.monthlyMinor).toBe(55_000);
+});

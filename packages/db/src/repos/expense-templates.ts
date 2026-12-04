@@ -232,7 +232,7 @@ async function planFund(
   // Reserved (owner, 4 Dec 2026, 1A): the budget sheet's rule and words, now on the bill.
   const refusal = fund.alreadySavedMinor == null ? null : reservedRefusal(fund.alreadySavedMinor, amountMinor);
   if (refusal) throw new RecurringError('FUND_OPENING', refusal);
-  const dueMonth = sinkingPlan({
+  let dueMonth = sinkingPlan({
     targetMinor: amountMinor,
     today,
     repeatMonth: ctx.yearlyMonth,
@@ -241,6 +241,10 @@ async function planFund(
     repeatEvery: ctx.repeatNow?.every,
     startsMonth: ctx.startsMonth,
   }).dueMonth;
+  // A round already settled (paid early, before its day) is not saved for: the fund started again is for the next one,
+  // as the move to a bill reads it (review 4, 4 Dec 2026). Otherwise an edit would ask the whole bill in one month.
+  const every = ctx.repeatNow?.repeat === 'months' ? (ctx.repeatNow.every ?? 12) : 12;
+  for (let step = 0; step < 6 && (await isSettled(db, ws, ctx.id, dueMonth)); step += 1) dueMonth = addMonths(dueMonth, every);
   const existing = await getSinkingFund(db, ws, ctx.id);
   const result = sinkingSavePlan({
     existing: existing ? sinkingFactsOf(existing) : null,
