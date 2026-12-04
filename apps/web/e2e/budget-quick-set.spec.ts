@@ -40,7 +40,7 @@ test('a category that spent is a Set… away from its budget, typed in its own c
   await expect(again).toHaveValue('120.000');
 });
 
-test('Edit budgets sets several caps at once, counts a yearly one as its month, and Save brings them to the page', async ({ page }) => {
+test('Edit budgets sets several caps at once; a yearly one goes to the Yearly budget, never the month', async ({ page }) => {
   await page.goto('/budget');
   const screen = await openEditBudgets(page);
   const care = await capField(screen, 'Personal care');
@@ -49,14 +49,19 @@ test('Edit budgets sets several caps at once, counts a yearly one as its month, 
   const transport = await capField(screen, 'Transportation');
   await transport.field.fill('1200000');
   await screen.getByLabel(`${transport.label} every`).selectOption('yearly');
-  await expect(screen.getByTestId('edit-budgeted')).toContainText('400.000');
+  // A year with no sinking fund is the Yearly budget's (owner, 3 Dec 2026): the month plans only Personal care.
+  await expect(screen.getByTestId('edit-budgeted')).toContainText('300.000');
 
   await page.getByRole('button', { name: 'Save budgets' }).click();
   await expect(page.getByTestId('edit-budgets')).toHaveCount(0);
   await expect(page.getByTestId('budget-page')).toBeVisible();
   await expect(budgetCells(page, 'Personal care').left).toHaveText('300.000');
-  // A yearly budget reads as its month, its unit beside it.
-  await expect(budgetCells(page, 'All Transportation').budget).toHaveText('yearly · 100.000');
+  await expect(budgetRow(page, 'All Transportation')).toHaveCount(0);
+  await expect(budgetRow(page, 'Transportation')).toHaveCount(0);
+  // On the Yearly budget, 1.200.000 a year.
+  await page.getByTestId('budget-page-switch').click();
+  await expect(page.getByRole('heading', { name: 'Yearly budget', exact: true })).toBeVisible();
+  await expect(page.getByTestId('yearly-plan-row-Transportation')).toContainText('1.200.000');
 });
 
 test('a cap of nothing keeps Edit budgets open, names its row, and saves none of the others', async ({ page }) => {

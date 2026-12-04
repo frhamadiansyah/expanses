@@ -1,4 +1,5 @@
 import {
+  amountSideRead,
   type BudgetLine,
   type CapNode,
   formatBp,
@@ -162,10 +163,19 @@ export function typedCaps(lines: readonly BudgetLine[], state: EditState, takeHo
   return figuresOf(editGroups(lines), state, stored, takeHomeMinor, currency, month);
 }
 
-/** The Budgeted figure as typed so far, counted as the sheet counts it: the outermost cap in each branch. */
+/**
+ * The Budgeted figure as typed so far, counted as the sheet counts it: the outermost cap in each branch. A row typed a
+ * Quarter or a Year is the Yearly budget's once saved (no sinking fund is set here; owner, 3 Dec 2026): not the month's.
+ */
 export function liveCapsTotal(lines: readonly BudgetLine[], state: EditState, takeHomeMinor: number, currency: string, stored: Stored, month?: BudgetMonth | null): number {
   const figures = typedCaps(lines, state, takeHomeMinor, currency, stored, month);
-  const node = (line: BudgetLine): CapNode => ({ capMinor: figures.get(line.id) ?? null, children: line.children.map(node) });
+  // A budget saving up in a sinking fund is the month's (Set aside), whatever its unit.
+  const funded = new Set(stored.budgets.filter((row) => row.amounts.some((amount) => amountSideRead(amount) === 'set-aside')).map((row) => row.categoryAccountId));
+  const yearly = (id: string) => {
+    const typed = rowStateOf(state, id);
+    return !funded.has(id) && typed.mode === 'amount' && (typed.frequency === 'yearly' || typed.frequency === 'quarterly');
+  };
+  const node = (line: BudgetLine): CapNode => ({ capMinor: yearly(line.id) ? null : (figures.get(line.id) ?? null), children: line.children.map(node) });
   return outermostCapsTotal(lines.map(node));
 }
 

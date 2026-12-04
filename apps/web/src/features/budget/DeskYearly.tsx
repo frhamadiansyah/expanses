@@ -77,7 +77,10 @@ export function DeskSetAsideBox({
   keptIn,
   paidOn,
   onOpen,
+  className,
 }: {
+  /** Where it sits in the page's grid (beside the month's box it takes the room left). */
+  className?: string;
   rows: readonly SetAsideRow[];
   currency: string;
   accounts: readonly AccountRow[];
@@ -88,7 +91,7 @@ export function DeskSetAsideBox({
   if (rows.length === 0) return null;
   const monthly = rows.reduce((sum, row) => sum + row.monthlyMinor, 0);
   return (
-    <section className={BOX} aria-label="Set aside" data-testid="desk-set-aside">
+    <section className={cx(BOX, className)} aria-label="Set aside" data-testid="desk-set-aside">
       <BoxHead title="Set aside" note={<span data-testid="set-aside-total">{`${bareFigure(monthly, currency)} a month`}</span>} />
       <div className="pb-[8px]">
         {rows.map((row) => {
@@ -172,7 +175,7 @@ export function DeskYearly({
           )}
         </PlanCard>
 
-        <PlanCard title="Yearly income" figure={`${bare(read.receivedMinor)} of ${bare(reading.baseMinor)}`} testId="yearly-income">
+        <PlanCard title="Yearly income" figure={`${bare(read.receivedMinor)} of ${bare(reading.baseMinor)}`} testId="yearly-received">
           {read.income.length === 0 ? (
             <p className="py-[9px] text-[13px] text-[var(--mk-ink-2)]" data-testid="yearly-income-none">
               No income category is marked Yearly income

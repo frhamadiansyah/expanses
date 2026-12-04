@@ -165,6 +165,7 @@ export function DesktopBudget() {
       keptIn={(row) => (row.accountId ? `Kept in ${fundAccountName(accounts, row.accountId)}` : null)}
       paidOn={(row) => (row.paidMinor > 0 ? lastSpentOn(spentLines, subtreeIds(sheet.allLines, row.categoryId)) : null)}
       onOpen={(id) => setOpen({ kind: 'cap', id })}
+      className={macV2 ? undefined : '@min-[700px]:col-span-2'}
     />
   );
   // ＋ Add budget on the Yearly budget offers the bills every few months or a year to copy, as the phone does.

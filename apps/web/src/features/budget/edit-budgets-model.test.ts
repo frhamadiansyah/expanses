@@ -47,14 +47,24 @@ describe('initialState', () => {
 });
 
 describe('liveCapsTotal', () => {
-  it('counts a yearly figure as its month, and a child inside a capped parent once', () => {
+  it('leaves a yearly or quarterly figure to the Yearly budget (owner, 3 Dec 2026), and counts a child inside a capped parent once', () => {
     const groups = editGroups(lines);
     const state = initialState(groups, [], 'IDR');
     state.fuel = { amount: '1.200.000', frequency: 'yearly', filled: false, mode: 'amount' };
+    state.ride = { amount: '300.000', frequency: 'quarterly', filled: false, mode: 'amount' };
     state.fun = { amount: '300.000', frequency: 'monthly', filled: false, mode: 'amount' };
-    expect(liveCapsTotal(lines, state, 0, 'IDR', nothing)).toBe(400_000);
+    expect(liveCapsTotal(lines, state, 0, 'IDR', nothing)).toBe(300_000);
     state.t = { amount: '1.000.000', frequency: 'monthly', filled: false, mode: 'amount' };
     expect(liveCapsTotal(lines, state, 0, 'IDR', nothing)).toBe(1_300_000);
+  });
+
+  it('counts a year saving up in a sinking fund: it is the month’s, as Set aside', () => {
+    const groups = editGroups(lines);
+    const state = initialState(groups, [], 'IDR');
+    state.fun = { amount: '1.200.000', frequency: 'yearly', filled: false, mode: 'amount' };
+    const funded = withAmounts({ ...budget('fun', 1_200_000, 'yearly') });
+    funded.amounts = funded.amounts.map((amount) => ({ ...amount, fund: { accountId: 'savings', startedMonth: '2026-11', openingMinor: 0 } }));
+    expect(liveCapsTotal(lines, state, 0, 'IDR', { initial: {}, budgets: [funded] })).toBe(100_000);
   });
 
   it('leaves out a figure that cannot be read', () => {
