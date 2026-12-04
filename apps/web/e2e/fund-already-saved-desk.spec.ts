@@ -4,8 +4,8 @@ import { pickSinkingFund } from './bill-form';
 import { addCap, openPlan } from './budget';
 
 /*
- * Already saved on a budget's sinking fund, on the Mac Budget (`phone-fund-already-saved.spec.ts` is the phone's): a
- * budget's row on the Plan opens the same budget sheet, with Already saved under its Sinking fund row; the money is reserved in the
+ * Reserved on a budget's sinking fund, on the Mac Budget (`phone-fund-already-saved.spec.ts` is the phone's): a
+ * budget's row on the Plan opens the same budget sheet, with Reserved under its Sinking fund row; the money is reserved in the
  * account at once and the months cover only the rest. Health insurance: 1.200.000 a year, paid in March, set up on
  * 3 December in City Savings, 500.000 already saved. Invented bank and figures.
  */
@@ -14,7 +14,7 @@ const at = (date: string) => new Date(`${date}T10:00:00`);
 const HEALTH = 'Health insurance';
 const CITY = 'City Savings';
 
-test('the Mac Budget’s sheet takes Already saved: reserved in the account at once, the months covering the rest', async ({ page }) => {
+test('the Mac Budget’s sheet takes Reserved: reserved in the account at once, the months covering the rest', async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
   await page.clock.setSystemTime(at('2026-12-03'));
   await openAccount(page, { subtype: 'savings', name: CITY, balance: '3000000', opened: '2026-11-01' });
@@ -37,7 +37,7 @@ test('the Mac Budget’s sheet takes Already saved: reserved in the account at o
   // Nothing saved yet: the first mark is on 1 January. Then 500.000 already saved: 700.000 over January to March.
   await expect(again.getByTestId('fund-line')).toHaveText('Starts 1 Jan · 400.000 a month until March, then 100.000 a month');
   const saved = again.getByTestId('fund-already-saved');
-  await expect(again.getByText('Reserved today, not counted in a budget.')).toBeVisible();
+  await expect(again.getByText(`In ${CITY} now · not counted in a budget.`)).toBeVisible();
   await saved.fill('500000');
   await expect(saved).toHaveValue('500.000');
   await expect(again.getByTestId('fund-line')).toHaveText('233.334 a month until March, then 100.000 a month');
