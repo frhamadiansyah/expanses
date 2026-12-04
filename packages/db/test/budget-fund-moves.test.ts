@@ -179,9 +179,9 @@ describe('what is not moved', () => {
 });
 
 describe('a shared workspace', () => {
-  // HOLD (owner decision pending, 4 Dec 2026): a bill's fund syncs to the owner's own devices only, never to the partner,
-  // so moving a shared workspace's budget fund to a bill would take it off the partner's phone. Nothing moves there for now.
-  it('moves nothing while the workspace is shared, the partner\'s phone old or new: the budget keeps its fund', async () => {
+  // A bill's fund travels to the partner's phone from 0.5.21 (0150, owner 5 Dec 2026 "Family A"): until the partner's
+  // phone says so, the budget keeps its fund and the partner's phone is named; then it moves, once.
+  it('waits while the partner\'s phone is before 0.5.21, naming it; then moves once', async () => {
     const h = await setup();
     await h.fundedBudget();
     const book = h.ws.bookId!;
@@ -191,12 +191,53 @@ describe('a shared workspace', () => {
     await h.database.db.run(sql`INSERT INTO book_devices (book_id, device_id, member_id, name, sign_jwk, agree_jwk, added_at, removed_at, app_version)
       VALUES (${book}, 'partner-phone', 'member-2', 'Partner phone', '{}', '{}', '2026-10-01T00:00:00Z', NULL, '0.5.18')`);
     vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
-    expect(await h.move()).toEqual({ moved: 0, behind: [] });
+    expect(await h.move()).toEqual({ moved: 0, behind: ['Partner phone'] });
     await h.database.db.run(sql`UPDATE book_devices SET app_version = '0.5.20' WHERE device_id = 'partner-phone'`);
-    expect(await h.move()).toEqual({ moved: 0, behind: [] });
+    expect(await h.move()).toEqual({ moved: 0, behind: ['Partner phone'] });
     expect((await h.amount()).fund).toMatchObject({ accountId: h.tagihan.id });
     expect(await listBudgetFundMoves(h.database.db, h.ws)).toEqual([]);
     expect(await listSinkingFunds(h.database.db, h.ws)).toEqual([]);
+    await h.database.db.run(sql`UPDATE book_devices SET app_version = '0.5.21' WHERE device_id = 'partner-phone'`);
+    expect(await h.move()).toEqual({ moved: 1, behind: [] });
+    // No bill in the category: it becomes a goal on the same account, the budget a plain limit.
+    expect(await listBudgetFundMoves(h.database.db, h.ws)).toMatchObject([{ accountId: h.tagihan.id, movedTo: 'goal', state: 'done' }]);
+    expect((await h.amount()).fund).toBeNull();
+    expect(await h.move()).toEqual({ moved: 0, behind: [] });
+  });
+
+  it('a moved fund that comes back on the budget (the partner’s older word winning) is ended again on the next open', async () => {
+    const h = await setup();
+    const billId = await h.bill('Club fee');
+    await h.fundedBudget(billId);
+    const book = h.ws.bookId!;
+    configureCapture(h.database, { standInDeviceId: true });
+    await h.database.db.run(sql`INSERT OR IGNORE INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${book}, 'relay-1', 1, 'member-1', 'active', '2026-10-01T00:00:00Z')`);
+    await h.database.db.run(sql`INSERT INTO book_devices (book_id, device_id, member_id, name, sign_jwk, agree_jwk, added_at, removed_at, app_version)
+      VALUES (${book}, 'partner-phone', 'member-2', 'Partner phone', '{}', '{}', '2026-10-01T00:00:00Z', NULL, '0.5.21')`);
+    const amountId = (await h.amount()).id;
+    const [before] = await h.database.db.values<[string, string, number, string | null]>(
+      sql`SELECT fund_account_id, fund_started_month, fund_opening_minor, fund_marks FROM budget_amounts WHERE id = ${amountId}`,
+    );
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    expect(await h.move()).toEqual({ moved: 1, behind: [] });
+    const moved = await h.counts();
+    const onBill = await sinkingFundOf(h.database, h.ws, billId, MOVE_DAY);
+    expect(onBill).toMatchObject({ accountId: h.tagihan.id, savedMinor: 750_000 });
+
+    // The partner's phone's older edit of the amount wins over the move's ending: the budget's fund is back as it was.
+    const [account, started, opening, marks] = before!;
+    await h.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = ${account}, fund_started_month = ${started}, fund_opening_minor = ${opening}, fund_marks = ${marks} WHERE id = ${amountId}`);
+    expect((await h.amount()).fund).not.toBeNull();
+
+    // The next open ends it again: nothing moved a second time, the bill's fund as it was, the money aside counted once.
+    vi.setSystemTime(new Date('2026-12-16T12:00:00'));
+    expect(await h.move()).toEqual({ moved: 0, behind: [] });
+    expect((await h.amount()).fund).toBeNull();
+    expect(await budgetFundClaims(h.database, h.ws, '2026-12-16')).toEqual([]);
+    expect(await h.counts()).toEqual(moved);
+    expect(await sinkingFundOf(h.database, h.ws, billId, MOVE_DAY)).toEqual(onBill);
+    expect((await setAsideView(h.database, h.ws, h.tagihan.id, { date: '2026-12-16' }))!.setAsideMinor).toBe(750_000);
+    expect(await listBudgetFundMoves(h.database.db, h.ws)).toHaveLength(1);
   });
 });
 
@@ -204,7 +245,7 @@ describe('migration 0149', () => {
   it('adds the moves record, empty', async () => {
     const h = await setup();
     expect(await h.database.db.values(sql`SELECT COUNT(*) FROM budget_fund_moves`)).toEqual([[0]]);
-    expect(await h.database.db.values(sql`SELECT MAX(version) FROM schema_migrations`)).toEqual([[149]]);
+    expect(await h.database.db.values(sql`SELECT COUNT(*) FROM schema_migrations WHERE version = 149`)).toEqual([[1]]);
   });
 });
 
