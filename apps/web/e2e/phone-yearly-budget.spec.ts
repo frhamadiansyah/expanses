@@ -143,10 +143,10 @@ test('Yearly ＋ Add budget copies a bill every few months or a year: its amount
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/bills$/);
 
-  // Before: the bill is in the monthly Plan's Fixed budget.
+  // A bill once a year with no sinking fund is never in the monthly Plan's Fixed budget (5A, owner 4 Dec 2026).
   await page.goto('/budget');
   await openPlan(page);
-  await expect(page.getByTestId('plan-bill-Academic fee')).toBeVisible();
+  await expect(page.getByTestId('plan-bill-Academic fee')).toHaveCount(0);
 
   await switchPage(page).click();
   await budgetTab(page, 'Plan');
