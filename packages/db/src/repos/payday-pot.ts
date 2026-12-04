@@ -19,7 +19,8 @@ import { monthStartFor } from './month-start';
  * 28 Nov 2026; was "Bills this period") is the bills due inside this pay period, counted as the Plan tab's Fixed budget
  * counts its month (`plannedBillsBetween`): sinking funds take off what they set aside this month, and a funded bill only
  * what its fund does not cover. The payment a budget's fund makes (its category's spending in the month it is due) is
- * not taken from the pot again (`fundCategoryIds`).
+ * not taken from the pot again (`fundCategoryIds`). The Yearly budget's bills are not this pay period's either: they are
+ * paid from yearly income, and the Plan's Fixed budget leaves them out too (review 4 Dec 2026, finding 3).
  */
 
 export interface PaydayPotRead extends AutomaticPotParts {
