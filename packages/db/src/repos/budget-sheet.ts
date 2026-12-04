@@ -142,11 +142,12 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   const billFundRows: { accountId: string; amountBaseMinor: number }[] = [];
   const rounds = await fundPaidRounds(database.db, ws);
   const outDay = rounds.size > 0 ? new Map((await listExpenseTemplates(database, ws)).map((bill) => [bill.id, bill.dayOfMonth])) : new Map<string, number>();
-  for (const [round, held] of rounds) {
+  for (const [round, { heldMinor, currency }] of rounds) {
     const [billId, billMonth] = round.split('|') as [string, string];
     const day = outDay.get(billId);
-    if (day === undefined || billMonthIn(month, day, startDay) !== billMonth || held <= 0) continue;
-    let left = held;
+    // A fund in another money than the sheet's is no fund here (review 3): its bill's payment is spent whole.
+    if (day === undefined || currency !== amounts.currency || billMonthIn(month, day, startDay) !== billMonth || heldMinor <= 0) continue;
+    let left = heldMinor;
     const paid = await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: [billId] });
     for (const row of paid.rows) {
       if (left <= 0 || row.amountBaseMinor <= 0 || split.yearlyCategoryIds.has(row.accountId)) continue;

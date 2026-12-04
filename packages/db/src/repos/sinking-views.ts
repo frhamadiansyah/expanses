@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { ownerScope, type WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { accounts } from '../schema';
+import { bookMoneyFor } from './book-currency';
 import { yearlyBills } from './expense-templates';
 import { listSinkingFunds, type SinkingFundRow } from './sinking-funds';
 
@@ -81,4 +82,19 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
 
 export async function sinkingFundOf(database: Database, ws: WorkspaceContext, billId: string, today: string = isoDate()): Promise<SinkingFundView | null> {
   return (await sinkingFundViews(database, ws, today)).find((view) => view.billId === billId) ?? null;
+}
+
+/**
+ * The bills saving up in a running fund of their own in the open workspace's money (review 3, 4 Dec 2026). A fund in
+ * another money is read as no fund by the Plan, the sheet, the pot and the Yearly budget alike — as the dated reading
+ * leaves it out (`plannedBillsBetween`'s counted funds) — so its bill is counted as any bill is, on one page only.
+ */
+export async function billFundsInMoney(database: Database, ws: WorkspaceContext): Promise<Set<string>> {
+  const funds = await listSinkingFunds(database.db, ws);
+  if (funds.length === 0) return new Set();
+  const money = (await bookMoneyFor(database, ws)).currency;
+  const currencies = new Map(
+    (await database.db.select({ id: accounts.id, currency: accounts.currency }).from(accounts).where(eq(accounts.workspaceId, ws.workspaceId))).map((row) => [row.id, row.currency ?? ws.baseCurrency]),
+  );
+  return new Set(funds.filter((fund) => (currencies.get(fund.accountId) ?? ws.baseCurrency) === money).map((fund) => fund.billId));
 }

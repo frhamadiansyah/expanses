@@ -1,4 +1,4 @@
-import { listSinkingFunds } from './sinking-funds';
+import { billFundsInMoney } from './sinking-views';
 import { amountSide, amountSideRead, billSide, type BudgetSide, budgetSide, nearestBudgeted } from '@expanses/core';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -53,7 +53,8 @@ export async function budgetSplitOf(
   // Only worth reading the bills when a budget has something every few months.
   // Every bill is read (5A, owner 4 Dec 2026): one not monthly goes by its own sinking fund, budget or not.
   {
-    const ownFunds = new Set((await listSinkingFunds(database.db, ws)).map((fund) => fund.billId));
+    // A fund in another money than the workspace's is no fund here (review 3): its bill goes by the rule without one.
+    const ownFunds = await billFundsInMoney(database, ws);
     for (const bill of await listExpenseTemplates(database, ws)) {
       if (!bill.active) continue;
       const budgetId = nearest.get(bill.categoryAccountId);

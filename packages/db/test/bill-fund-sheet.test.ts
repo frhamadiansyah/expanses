@@ -3,12 +3,14 @@ import {
   budgetSheetFor,
   createAccount,
   inBook,
+  paydayPotFor,
   personalBook,
   planBillsMonthly,
   recordBillPayments,
   saveBudgetAmounts,
   saveExpenseTemplate,
   setBookMonthStart,
+  upsertRate,
 } from '../src/index';
 import { setupDb, type TestDb } from './helpers';
 
@@ -67,5 +69,42 @@ describe('a bill its fund pays, in a workspace whose months start on the 25th', 
     expect(april).toMatchObject({ capMinor: 300_000, totalMinor: 0 });
     expect(lineOf(await budgetSheetFor(database, ws, '2027-03'), insurance)).toMatchObject({ totalMinor: 0 });
     expect((await planBillsMonthly(database, ws, { today: '2027-03-27' })).setAside.map((row) => row.name)).toEqual(['Health insurance']);
+  });
+});
+
+describe('a bill saving up in another money than the workspace (review 3, 4 Dec 2026)', () => {
+  it('is read as a bill with no fund everywhere: the Yearly budget\'s, never half Set aside, nothing taken off in rupiah', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'));
+    current = await setupDb();
+    const { database } = current;
+    const ws = inBook(current.ws, (await personalBook(database, current.ws)).id);
+    await upsertRate(database, { fromCurrency: 'USD', toCurrency: 'IDR', onDate: '2026-11-30', rate: 16_000, source: 'manual', sourceDate: '2026-11-30' });
+    const dollars = (await createAccount(database, ws, { name: 'Dollar Savings', kind: 'asset', subtype: 'savings', currency: 'USD', openingBalanceMinor: 50_000, openedOn: '2026-12-01', openingRateToBase: 16_000 })).id;
+    const software = (await createAccount(database, ws, { name: 'Software', kind: 'expense', subtype: 'category', currency: null })).id;
+    // 120.00 dollars a year, due 15 March, its fund in the dollar account holding all of it.
+    const bill = await saveExpenseTemplate(database, ws, {
+      name: 'Design suite',
+      categoryAccountId: software,
+      moneyAccountId: dollars,
+      amountMinor: 12_000,
+      currency: 'USD',
+      dayOfMonth: 15,
+      repeat: 'yearly',
+      repeatMonth: 3,
+      fund: { accountId: dollars, alreadySavedMinor: 12_000 },
+    });
+    const december = await budgetSheetFor(database, ws, '2026-12');
+    expect(december.setAsideBillIds).not.toContain(bill);
+    expect(december.yearlyBillIds).toContain(bill);
+    expect((await planBillsMonthly(database, ws, { today: '2026-12-03' })).setAside).toEqual([]);
+
+    vi.setSystemTime(new Date('2027-03-15T12:00:00'));
+    await recordBillPayments(database, ws, { paidOn: '2027-03-15', payments: [{ templateId: bill, billMonth: '2027-03', amountMinor: 12_000, moneyAccountId: dollars }], ratesToBase: { USD: 16_000 } });
+    // Spent whole in its month, in rupiah: no 12.000 (the dollar cents) taken off it.
+    expect(lineOf(await budgetSheetFor(database, ws, '2027-03'), software)).toMatchObject({ totalMinor: 1_920_000 });
+    const pot = await paydayPotFor(database, ws, { day: 1, weekend: 'before', today: '2027-03-16' });
+    expect(pot.bills.map((row) => row.name)).not.toContain('Design suite · not reserved');
+    expect(pot.bills.map((row) => row.name)).not.toContain('Design suite');
   });
 });

@@ -201,16 +201,17 @@ export async function archiveSinkingFund(db: Db, ws: WorkspaceContext, billId: s
 
 /**
  * The bill rounds its own sinking fund paid, as `billId|billMonth`, each with what the fund held when it paid — never above
- * the bill: for each fund put aside as paid, the payment that let it go, the first of the bill's round from the fund's
+ * the bill — in the fund's money (a reader leaves out a fund in another money than its own, review 3): for each fund put aside as paid, the payment that let it go, the first of the bill's round from the fund's
  * start on, recorded between the fund's start and its putting aside (as Cashflow's money flow reads it). The months
  * before set that money aside, so it is no month's to find again; anything above it is.
  */
-export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
+export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<string, { heldMinor: number; currency: string }>> {
+  const out = new Map<string, { heldMinor: number; currency: string }>();
   if (!(await sinkingArchiveExists(db))) return out;
-  const funds = await db.values<[string, string, number, string, number, string, string]>(sql`
-    SELECT bill_id, archived_bill_id, monthly_minor, started_month, extra_minor, created_at, archived_at FROM sinking_funds
-    WHERE workspace_id = ${ws.workspaceId} AND archived_reason = 'paid' AND archived_bill_id IS NOT NULL`);
+  const funds = await db.values<[string, string, number, string, number, string, string, string | null]>(sql`
+    SELECT f.bill_id, f.archived_bill_id, f.monthly_minor, f.started_month, f.extra_minor, f.created_at, f.archived_at, a.currency FROM sinking_funds f
+    LEFT JOIN accounts a ON a.id = f.account_id
+    WHERE f.workspace_id = ${ws.workspaceId} AND f.archived_reason = 'paid' AND f.archived_bill_id IS NOT NULL`);
   if (funds.length === 0) return out;
   const billIds = [...new Set(funds.map(([, billId]) => billId))];
   const payments = await db.values<[string, string, string, string]>(sql`
@@ -231,7 +232,7 @@ export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<
       entries.set(key, [...(entries.get(key) ?? []), { id, kind: kind as SinkingEntry['kind'], month, amountMinor: Number(amountMinor), occurredOn }]);
     }
   }
-  for (const [key, billId, monthlyMinor, startedMonth, extraMinor, createdAt, archivedAt] of funds) {
+  for (const [key, billId, monthlyMinor, startedMonth, extraMinor, createdAt, archivedAt, currency] of funds) {
     const paid = payments.find(([id, billMonth, , recordedAt]) => id === billId && billMonth.slice(0, 7) >= startedMonth && recordedAt >= createdAt && recordedAt <= archivedAt);
     if (!paid) continue;
     const legacy = Number(extraMinor);
@@ -244,7 +245,7 @@ export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<
     const target = targets.get(billId);
     const month = paid[1].slice(0, 7);
     const held = sinkingProgress(facts, target === null || target === undefined ? Number.MAX_SAFE_INTEGER : Number(target), month, paid[2]).savedMinor;
-    out.set(`${billId}|${month}`, held);
+    out.set(`${billId}|${month}`, { heldMinor: held, currency: currency ?? ws.baseCurrency });
   }
   return out;
 }

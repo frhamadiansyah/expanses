@@ -97,7 +97,9 @@ export async function plannedBillsBetween(
     if (yearly.has(billId)) return [];
     // Paid by its own fund (review, 4 Dec 2026): the months before set aside what it held, so the period finds no money
     // for that again; what it did not hold keeps counting, '· not reserved', as before the payment (ruling B).
-    const held = bill.paid ? fundPaid.get(bill.id) : undefined;
+    const round = bill.paid ? fundPaid.get(bill.id) : undefined;
+    // A fund in another money than the workspace's is no fund here (review 3), as `counted` leaves it out.
+    const held = round && round.currency === sheet.currency ? round.heldMinor : undefined;
     if (held !== undefined) {
       const short = Math.max(0, bill.minor - held);
       return short > 0 ? [{ ...bill, id: `${bill.id}|short`, name: `${bill.name} · not reserved`, minor: short, billId, budgetFund: false }] : [];

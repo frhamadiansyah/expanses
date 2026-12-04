@@ -34,7 +34,6 @@ import { accounts } from '../schema';
 import { budgetAmounts, budgetOverrides, budgets, budgetShares } from '../schema-budget';
 import { budgetFrequencies } from '../schema-health';
 import { bookOfCategory, hasBooks } from './books';
-import { listSinkingFunds } from './sinking-funds';
 import { listBudgetFundMoves } from './budget-fund-moves';
 import { budgetRepeatColumnsExist, healthTablesExist } from './health-tables';
 import { weeklyBillDatesIn, type WeeklyBillDates } from './expense-templates';
@@ -45,7 +44,7 @@ import { budgetTakeHome } from './budget-settings';
 import { bookMoneyFor } from './book-currency';
 import { withCapture } from '../sync/capture';
 import { archiveSinkingFund, awaitingBudgetFunds, markAdopted, moveSinkingFund } from './sinking-funds';
-import { sinkingFundOf, sinkingFundViews } from './sinking-views';
+import { billFundsInMoney, sinkingFundOf, sinkingFundViews } from './sinking-views';
 import { phonesBehindBudgetFunds } from '../sync/weekly-bills';
 import { isPrivateFundAccount } from '../sync/private-fund';
 import { budgetAmountCopiedFrom, type BudgetAmountFund, type BudgetFundRead, type FundPins, fundFactsOf, fundSpendingReader, pinsBefore, pinsText, readBudgetFund, type StoredFund, storedBudgetFunds, writeBudgetFundTx } from './budget-funds';
@@ -1076,7 +1075,8 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
 
   // Bills saving up in their own fund: an amount copied from one follows it (one page only), as does an amount whose own
   // fund moved to a bill (4A) — the bill found in its category, copied from or not.
-  const billFunded = new Set((await listSinkingFunds(database.db, ws)).map((fund) => fund.billId));
+  // Only a fund in the workspace's money is one (review 3), as the sheet and the Plan read it.
+  const billFunded = await billFundsInMoney(database, ws);
   const movedTo = new Map((await listBudgetFundMoves(database.db, ws)).flatMap((move) => (move.movedTo === 'bill' ? [[move.amountId, move.targetId] as const] : [])));
   /** The bill saving up in its own fund an amount follows, or null. */
   const fundFollowedBill = (amount: { id: string; copiedFromTemplateId: string | null }): string | null => {
