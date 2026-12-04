@@ -288,8 +288,8 @@ function checkedAmount(input: BudgetAmountInput): CheckedAmount {
   }
   // Already saved is part of the amount: never below nothing, never more than the amount itself.
   const opening = amount.fund?.openingMinor;
-  if (opening !== undefined && (!Number.isSafeInteger(opening) || opening < 0)) throw new BudgetError('FUND_OPENING', 'Already saved must be a figure of nothing or more');
-  if (opening !== undefined && opening > amount.amountMinor) throw new BudgetError('FUND_OPENING', 'Already saved cannot be more than the amount');
+  if (opening !== undefined && (!Number.isSafeInteger(opening) || opening < 0)) throw new BudgetError('FUND_OPENING', 'Reserved must be a figure of nothing or more');
+  if (opening !== undefined && opening > amount.amountMinor) throw new BudgetError('FUND_OPENING', 'Reserved cannot be more than the amount');
   // Every reader of budgets.amount_minor that does not count a month's days (an older build, a book changing its money)
   // goes on reading the average month, so it must come to something.
   if (amountAverageMinor(amount) <= 0) throw new BudgetError('AMOUNT_RANGE', 'That comes to nothing a month; set it higher or choose a shorter period');
