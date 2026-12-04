@@ -45,6 +45,7 @@ import { keepsPicture } from './keep-picture';
 import { corrections, draftPatch, foreignPair, quickCharge, recordsOnForm, savedWhere } from './draft-form';
 import { useCards } from '../cards/card-queries';
 import { chargedFigure, type FormDraft } from '../transactions/tx-form';
+import type { StartMark } from '../transactions/TransactionCard';
 import { useCaptureSources, useDraftCategoryGuesses, useDrafts } from './queries';
 import { SkippedList } from './SkippedList';
 import { useSharedEventSummaries } from '../events/shared-queries';
@@ -266,7 +267,7 @@ export function ReviewPage() {
    * from it is read right. The set-aside question was the form's own, asked the way Add asks it. Throws, so the form
    * shows what went wrong where Save was pressed.
    */
-  async function recordForm(draft: DraftRow, form: FormDraft, opts: { setAside: SetAsideChoice | null }) {
+  async function recordForm(draft: DraftRow, form: FormDraft, opts: { setAside: SetAsideChoice | null; mark?: StartMark }) {
     setError(null);
     const patch = draftPatch(form, draft, accounts);
     // What the "Charged in …" row says, when the form shows one: the figure that posts, the draft's own kept beside it.
@@ -282,6 +283,8 @@ export function ReviewPage() {
       setAside: opts.setAside,
       keepPhoto: keepsPicture(draft),
       charged,
+      // The form's own Paid off or past mark, as it showed them; left out, the date rule decides.
+      ...(opts.mark ? { mark: opts.mark } : {}),
       extras: {
         eventId: tag.eventId,
         channel: form.channel || null,

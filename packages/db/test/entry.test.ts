@@ -45,7 +45,8 @@ describe('a draft typed into the table', () => {
     expect((await listDrafts(database, ws))[0]).toMatchObject({ id, cardId: spouse });
 
     const { transactionId } = await confirmDraft(database, ws, id);
-    const [posted] = await listTransactions(database, ws, { accountId: bonvoy.id });
+    // Dated before the card was added, it is paid off beside its settlement: the purchase is the one with this id.
+    const posted = (await listTransactions(database, ws, { accountId: bonvoy.id })).find((tx) => tx.id === transactionId);
     expect(posted).toMatchObject({ id: transactionId, cardId: spouse });
   });
 
