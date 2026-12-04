@@ -206,6 +206,18 @@ describe('a split budget with a fund and a yearly amount (review 4 Dec 2026, fin
   });
 });
 
+describe('the Mac Overview’s month (whole spending)', () => {
+  it('counts every category’s spending, the Yearly budget’s too, while the budgets stay the monthly page’s', async () => {
+    const h = await setup();
+    const monthly = await budgetSheetFor(h.database, h.ws, '2027-03');
+    const whole = await budgetSheetFor(h.database, h.ws, '2027-03', { wholeSpending: true });
+    expect(monthly.spendingActualMinor).toBe(0);
+    // Life insurance's 6.000.000 paid on 15 March is spending all the same.
+    expect(whole.spendingActualMinor).toBe(6_000_000);
+    expect(whole.capsTotalMinor).toBe(monthly.capsTotalMinor);
+  });
+});
+
 describe('the Yearly budget page (Y2)', () => {
   it('lists each yearly amount, paid or its month, and reads Left after yearly costs against yearly income', async () => {
     const h = await setup();

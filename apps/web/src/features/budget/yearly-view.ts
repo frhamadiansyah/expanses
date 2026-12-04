@@ -173,3 +173,18 @@ export function lastSpentOn(spent: readonly { accountId: string; onDate: string;
   for (const line of spent) if (line.amountBaseMinor > 0 && under.has(line.accountId) && (!last || line.onDate > last)) last = line.onDate;
   return last;
 }
+
+/**
+ * The budgets as a month's plan holds them (the Mac's Edit plan): a budget with a yearly amount keeps only the rest — a
+ * split one reads as its monthly part, one figure a month — and a wholly yearly one is not the monthly plan's at all. A
+ * fund's amount is monthly (Set aside) and stays; any other budget is returned as it is.
+ */
+export function withoutYearlyAmounts(budgets: readonly BudgetRow[]): BudgetRow[] {
+  return budgets.flatMap((row) => {
+    const amounts = row.amounts.filter((amount) => amountSideRead(amount) !== 'yearly');
+    if (amounts.length === row.amounts.length) return [row];
+    if (amounts.length === 0) return [];
+    const averageMinor = amounts.reduce((sum, amount) => sum + (amount.share ? amount.monthMinor : amount.fundRead ? amount.fundRead.planMinor : amountAverageMinor(amount)), 0);
+    return [{ ...row, amounts, averageMinor, amountAsSetMinor: averageMinor, frequency: 'monthly' as const, everyWeeks: null, startsOn: null, share: null }];
+  });
+}

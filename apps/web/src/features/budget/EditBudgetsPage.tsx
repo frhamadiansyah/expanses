@@ -1,3 +1,4 @@
+import { withoutYearlyAmounts } from './yearly-view';
 import { formatMinor, groupTypedAmount, isoDate, periodMonthOf, readsAsAverage } from '@expanses/core';
 import { BudgetError, type BudgetRow, saveBudgets } from '@expanses/db';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -50,7 +51,10 @@ export function EditBudgetsPage() {
   const currency = openBook?.baseCurrency ?? ws.baseCurrency;
   const ready = useBooks().isSuccess;
   const sheet = useBudgetSheet(month).data;
-  const budgets = useBudgets(month).data;
+  const allBudgets = useBudgets(month).data;
+  // The month's plan (owner, 3 Dec 2026): a yearly amount is the Yearly budget's, paid from yearly income. A split budget
+  // reads as its monthly part (and stays read-only here, below); a wholly yearly one is on the Yearly budget page.
+  const budgets = useMemo(() => (allBudgets ? withoutYearlyAmounts(allBudgets) : undefined), [allBudgets]);
   // A day or a week is counted in this month's days (Budget C): the Budgeted figure says what the month will hold.
   const calendar = useBudgetMonth(month).data ?? null;
   const history = useSpendingHistory(month, currency);
@@ -71,7 +75,7 @@ export function EditBudgetsPage() {
   const takeHome = sheet?.incomePlanMinor ?? 0;
   // Several amounts, or one due only in some months (budget amounts, 0138): a box here saves one amount and would
   // collapse it, so these are set on the budget's own sheet and are read-only here.
-  const locked = new Set((budgets ?? []).filter((row) => readsAsAverage(row.amounts)).map((row) => row.categoryAccountId));
+  const locked = new Set((allBudgets ?? []).filter((row) => readsAsAverage(row.amounts)).map((row) => row.categoryAccountId));
 
   // The stored figures are read once, when both have arrived; a later re-read must not wipe what is being typed.
   useEffect(() => {

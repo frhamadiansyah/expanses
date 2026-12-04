@@ -22,14 +22,26 @@ import { CapSheet } from './CapSheet';
 import { DesktopPlan } from './DesktopPlan';
 import { budgetSignature } from './cap-sheet-state';
 import { CategoryPeek } from './CategoryPeek';
-import { useBudgets, useBudgetSheet, useIncomeHistory, useLeftToSpend, useSpendingHistory } from './queries';
+import { useBudgets, useBudgetSheet, useIncomeHistory, useLeftToSpend, useMonthSpendingLines, useSpendingHistory, useYearlyBudget } from './queries';
+import { setBudgetPage, useBudgetPage } from './budget-page-pref';
+import { CalendarGlyph, YearlyIncomeSheet } from './YearlyBudget';
+import { DeskSetAsideBox, DeskYearly } from './DeskYearly';
+import { lastSpentOn, setAsideRows, subtreeIds } from './yearly-view';
+import { fundAccountName } from '../funds/fund-words';
+import { AddBudgetSheet } from './AddBudgetSheet';
+import { useBillTemplates } from '../bills/queries';
+import { type BillSuggestion, billSuggestionsOf } from './cap-sheet-state';
+import { isMonthsUnit } from './frequency-form';
 import { repeatLine } from './frequency-form';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { macV2 } from '../../ui/mac-detail';
 import { DeskMonthPill } from '../bills/DeskMonthPill';
 import { OverFill, overShareOf } from './budget-rows';
-import { CARD, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, PILL, PILL_BLUE, Seg, tileMoney } from '../../ui/desk';
+import { CARD, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, PILL, PILL_BLUE, PILL_ROUND, Seg, tileMoney } from '../../ui/desk';
 import { PEEK_ROOM } from '../../ui/native/panel-frame';
+
+/** "8 months left", "1 month left". */
+const monthsLeftWords = (months: number) => (months === 1 ? '1 month left' : `${months} months left`);
 
 function monthLabel(month: string) {
   return new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -60,7 +72,12 @@ function writeFolds(folds: ReadonlySet<string>) {
 }
 
 /** A sheet over the page; `plan` when opened from the Plan cards, which read this month whatever month is on show. */
-type Open = { kind: 'cap'; id: string; plan?: boolean } | { kind: 'take-home'; plan?: boolean } | null;
+type Open =
+  | { kind: 'cap'; id: string; plan?: boolean; yearly?: { add: boolean; bill: BillSuggestion | null } }
+  | { kind: 'take-home'; plan?: boolean }
+  | { kind: 'add-yearly' }
+  | { kind: 'yearly-income' }
+  | null;
 
 /** The name of the line directly above this one, or null for a root. */
 function parentNameOf(lines: readonly BudgetLine[], id: string): string | null {
@@ -92,6 +109,15 @@ export function DesktopBudget() {
   const month = picked ?? periodMonthOf(today, monthStart);
   const [tab, setTab] = useState<DeskView>('spending');
   const [open, setOpen] = useState<Open>(null);
+  // Monthly budget or Yearly budget (owner, 3 Dec 2026): the phone's two pages, the same round 1 | 12 button at the
+  // title's right, the last one picked kept on this device.
+  const page = useBudgetPage();
+  const yearly = page === 'yearly';
+  const thisYear = periodMonthOf(today, monthStart).slice(0, 4);
+  const [pickedYear, setYear] = useState<string | null>(null);
+  const year = pickedYear ?? thisYear;
+  const yearlyQuery = useYearlyBudget(year, yearly);
+  const yearRead = yearlyQuery.data;
 
   const accounts = useAccounts().data ?? [];
   const sheetQuery = useBudgetSheet(month);
@@ -128,8 +154,28 @@ export function DesktopBudget() {
     .filter(Boolean)
     .join(' · ');
   const storedOf = (id: string): BudgetRow | undefined => budgets?.find((row) => row.categoryAccountId === id);
+  // The Set aside box beside the month's (owner, 3 Dec 2026): each sinking fund, and the day it paid in the month shown.
+  const asides = sheet ? setAsideRows(budgets ?? [], (id) => findLine(sheet.allLines, id)?.name ?? 'Budget', (id) => fundAccountName(accounts, id), currency) : [];
+  const spentLines = useMonthSpendingLines(month, !yearly && asides.some((row) => row.paidMinor > 0)).data ?? [];
+  const setAsideBox = sheet && asides.length > 0 && (
+    <DeskSetAsideBox
+      rows={asides}
+      currency={currency}
+      accounts={accounts}
+      keptIn={(row) => (row.accountId ? `Kept in ${fundAccountName(accounts, row.accountId)}` : null)}
+      paidOn={(row) => (row.paidMinor > 0 ? lastSpentOn(spentLines, subtreeIds(sheet.allLines, row.categoryId)) : null)}
+      onOpen={(id) => setOpen({ kind: 'cap', id })}
+    />
+  );
+  // ＋ Add budget on the Yearly budget offers the bills every few months or a year to copy, as the phone does.
+  const allBills = useBillTemplates().data ?? [];
+  const currencyOfAccount = (id: string) => accounts.find((account) => account.id === id)?.currency ?? null;
+  const yearlyBills = allBills.flatMap((bill) => {
+    const [suggestion] = billSuggestionsOf([bill], bill.categoryAccountId, planCurrency, currencyOfAccount, new Set(), planMonth);
+    return suggestion && isMonthsUnit(suggestion.unit) ? [{ suggestion, categoryId: bill.categoryAccountId }] : [];
+  });
   // What a sheet opened over the page reads: the month on show, or this month when the Plan cards opened it.
-  const fromPlan = open?.plan === true;
+  const fromPlan = open !== null && 'plan' in open && open.plan === true;
   const capOn = {
     sheet: fromPlan ? planSheet : sheet,
     budgets: fromPlan ? planBudgets : budgets,
@@ -278,38 +324,71 @@ export function DesktopBudget() {
     <div className="min-h-dvh bg-[var(--ov-ground)]" data-testid="budget-page" data-desk="true">
       <DeskBar crumb="Budget" barRef={bar}>
         {/* Spending / Plan and its typing table are v2's (option B, owner 2026-11-23): v1 plans in the Edit plan panel. */}
-        {macV2 && <Seg label="Budget view" options={SEGMENTS} value={tab} onChange={setTab} />}
-        <DeskMonthPill label={monthLabel(month)} onStep={(by) => setMonth(addMonths(month, by))} testId="budget-month" />
-        <button type="button" onClick={editBudgets} title="Edit budgets" className={PILL}>
-          Edit plan
-        </button>
+        {macV2 && !yearly && <Seg label="Budget view" options={SEGMENTS} value={tab} onChange={setTab} />}
+        {yearly ? (
+          <DeskMonthPill label={year} onStep={(by) => setYear(String(Number(year) + by))} testId="yearly-year" />
+        ) : (
+          <DeskMonthPill label={monthLabel(month)} onStep={(by) => setMonth(addMonths(month, by))} testId="budget-month" />
+        )}
+        {!yearly && (
+          <button type="button" onClick={editBudgets} title="Edit budgets" className={PILL}>
+            Edit plan
+          </button>
+        )}
         <Link to="/transactions/new" aria-label="Add transaction" className={PILL_BLUE}>
           <Plus size={13} strokeWidth={2.6} aria-hidden /> Add
         </Link>
       </DeskBar>
       {/* The app's notices, under the title bar rather than above it. */}
       <DeskNotices />
-      <DeskTitle title="Budget" line={titleLine} />
+      <DeskTitle
+        title={yearly ? 'Yearly budget' : 'Monthly budget'}
+        line={yearly ? (yearRead ? `${year} · ${tileMoney(yearRead.reading.paidMinor, currency)} paid of ${tileMoney(yearRead.totalMinor, currency)} · ${monthsLeftWords(yearRead.monthsLeft)}` : year) : titleLine}
+        aside={
+          // The round button (owner, 3 Dec 2026, I2c): a calendar reading 1 on the monthly page and 12 on the yearly one, grey on both.
+          <button
+            type="button"
+            data-testid="budget-page-switch"
+            aria-label={yearly ? 'Monthly budget' : 'Yearly budget'}
+            title={yearly ? 'Monthly budget' : 'Yearly budget'}
+            onClick={() => setBudgetPage(yearly ? 'monthly' : 'yearly')}
+            className={PILL_ROUND}
+          >
+            <CalendarGlyph figure={yearly ? '12' : '1'} />
+          </button>
+        }
+      />
 
       {/*
        * While the peek is open the whole page makes room for it, tiles and table alike, so it covers no figure; the boxes
        * go by the room they have (a container query, not the window's width), so they wrap rather than squeeze.
        */}
       <div className={cx('@container space-y-[16px] px-[32px] pt-[2px] pb-[32px]', peekLine && PEEK_ROOM)}>
-        <ErrorBox error={sheetQuery.error} />
-        <Unconverted missing={sheet?.unconverted ?? []} currency={currency} />
+        <ErrorBox error={yearly ? yearlyQuery.error : sheetQuery.error} />
+        <Unconverted missing={(yearly ? yearRead?.missing : sheet?.unconverted) ?? []} currency={yearly ? (yearRead?.currency ?? currency) : currency} />
+        {yearly && yearRead && (
+          <DeskYearly
+            read={yearRead}
+            currency={yearRead.currency}
+            accounts={accounts}
+            onBudget={(id) => setOpen({ kind: 'cap', id, plan: true, yearly: { add: false, bill: null } })}
+            onIncome={() => setOpen({ kind: 'yearly-income' })}
+            onAdd={() => setOpen({ kind: 'add-yearly' })}
+          />
+        )}
         {/*
           * The month's box (the phone's Left to spend gauge) heads the page in both looks; the Essential · Lifestyle ·
           * Debts & savings tiles and split box left Budget, as on the phone (owner, 2 Dec 2026). v2 brings back Needs a
           * look and the typing table; Plan's own boxes are drawn either way.
           */}
-        {sheet && table && !macV2 && totals && (
-          <div className="grid grid-cols-1 gap-[16px] @min-[700px]:grid-cols-3" data-testid="budget-month-row">
+        {!yearly && sheet && table && !macV2 && totals && (
+          <div className="grid grid-cols-1 items-start gap-[16px] @min-[700px]:grid-cols-3" data-testid="budget-month-row">
             <MonthBudgetBox title={thisMonth ? 'This month’s budget' : `${monthLabel(month)} budget`} gauge={totals} currency={currency} month={month} today={today} monthStart={monthStart} daysNote={daysNote} />
+            {setAsideBox}
           </div>
         )}
-        {sheet && table && !macV2 && needs && <NeedCards cards={needCards(table.rows, needs)} currency={currency} accounts={accounts} onOpen={setPeekId} onPlan={editBudgets} />}
-        {sheet && table && macV2 && (
+        {!yearly && sheet && table && !macV2 && needs && <NeedCards cards={needCards(table.rows, needs)} currency={currency} accounts={accounts} onOpen={setPeekId} onPlan={editBudgets} />}
+        {!yearly && sheet && table && macV2 && (
           <div
             className={cx(
               'grid grid-cols-1 items-stretch gap-[16px]',
@@ -323,6 +402,7 @@ export function DesktopBudget() {
               <>
                 {totals && <MonthBudgetBox title={thisMonth ? 'This month’s budget' : `${monthLabel(month)} budget`} gauge={totals} currency={currency} month={month} today={today} monthStart={monthStart} daysNote={daysNote} />}
                 <LookBox lines={look} currency={currency} daysNote={daysNote} accounts={accounts} onOpen={setPeekId} onSet={setFirst} />
+                {setAsideBox}
               </>
             ) : (
               <>
@@ -334,7 +414,7 @@ export function DesktopBudget() {
           </div>
         )}
 
-        {sheet && table && macV2 && (
+        {!yearly && sheet && table && macV2 && (
           <section className={cx(CARD, 'overflow-hidden [contain:inline-size]')} aria-label="Categories">
             <h2 className={CARD_HEAD}>
               <LayoutList size={17} strokeWidth={1.9} aria-hidden className="shrink-0" />
@@ -457,7 +537,7 @@ export function DesktopBudget() {
           </section>
         )}
         {/* The phone's Plan tab on the Mac (v1 under the month's cards; v2 under its Plan boxes, which draw the take-home). */}
-        {planSheet && planBudgets && (!macV2 || tab === 'plan') && (
+        {!yearly && planSheet && planBudgets && (!macV2 || tab === 'plan') && (
           <DesktopPlan
             sheet={planSheet}
             budgets={planBudgets}
@@ -497,18 +577,34 @@ export function DesktopBudget() {
           // starts it over rather than leaving it on the figures before.
           key={`${open.id}|${budgetSignature(capOn.rowOf(open.id))}`}
           categoryId={open.id}
-          name={findLine(capOn.sheet.lines, open.id)?.name ?? 'Budget'}
+          name={findLine(capOn.sheet.allLines, open.id)?.name ?? 'Budget'}
+          yearly={open.yearly}
           history={capOn.history?.get(open.id) ?? null}
           base={shareBaseOf(capOn.sheet.lines, open.id, capOn.sheet.incomePlanMinor, capOn.rowOf(open.id)?.share ?? null)}
           dependants={dependantsOf(capOn.sheet.lines, capOn.budgets ?? [], open.id)}
           month={capOn.month}
           currency={planCurrency}
           ready={planReady}
-          lineOf={(id) => findLine(capOn.sheet!.lines, id)}
+          lineOf={(id) => findLine(capOn.sheet!.allLines, id)}
           rowOf={capOn.rowOf}
           onClose={() => setOpen(null)}
         />
       )}
+      {open?.kind === 'add-yearly' && planSheet && (
+        <AddBudgetSheet
+          title="Add a yearly budget"
+          lines={yearRead?.lines ?? planSheet.allLines}
+          budgets={planBudgets ?? []}
+          history={planHistory}
+          currency={planCurrency}
+          accounts={accounts}
+          bills={yearlyBills}
+          onPickBill={(bill) => setOpen({ kind: 'cap', id: bill.categoryId, plan: true, yearly: { add: true, bill: bill.suggestion } })}
+          onPick={(id) => setOpen({ kind: 'cap', id, plan: true, yearly: { add: true, bill: null } })}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'yearly-income' && yearRead && <YearlyIncomeSheet read={yearRead} currency={planCurrency} ready={planReady} onClose={() => setOpen(null)} />}
       {open?.kind === 'take-home' && capOn.sheet && (
         <TakeHomeSheet sheet={capOn.sheet} month={capOn.month} currency={planCurrency} ready={planReady} history={open.plan ? planIncomeHistory : incomeHistory} onClose={() => setOpen(null)} />
       )}

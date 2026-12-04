@@ -220,8 +220,9 @@ function MoneyCards() {
   const leaveOut = leavesOutNotMonthly({ kind: 'month', from: '', to: '' }, readNotMonthlyShown());
   const spentSheets = useQueries({
     queries: wanted.map((month) => ({
-      queryKey: ['budget-sheet', ws.workspaceId, ws.bookId ?? null, month, ...(leaveOut ? ['not-monthly-out'] : [])],
-      queryFn: () => budgetSheetFor(database, ws, month, { leaveOutNotMonthly: leaveOut }),
+      // Every category's spending, the Yearly budget's too (owner, 3 Dec 2026): the month as Cashflow reads it.
+      queryKey: ['budget-sheet', ws.workspaceId, ws.bookId ?? null, month, 'whole', ...(leaveOut ? ['not-monthly-out'] : [])],
+      queryFn: () => budgetSheetFor(database, ws, month, { leaveOutNotMonthly: leaveOut, wholeSpending: true }),
     })),
   });
   const spentOf = (month: string) => spentSheets[wanted.indexOf(month)]?.data?.spendingActualMinor ?? null;

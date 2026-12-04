@@ -14,6 +14,10 @@ import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './pl
 import { fixedBillGroups, fixedBillOver, fixedBillText, flexiblePlan, OTHER_GROUP, planBox, planGoalRows } from './plan-view';
 import { DEBT_GLYPH, debtLink, PART_COLOURS, ROW_TEST_IDS } from './PlanTab';
 import { usePlanBills, usePlanDebtPayments } from './queries';
+import { findLine } from './budget-view';
+import { fundAccountName } from '../funds/fund-words';
+import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows } from './yearly-view';
+import { SET_ASIDE_LABEL } from './plan-view';
 
 /*
  * The plan on the Mac Budget (v1): what the phone's Plan tab holds, in the Mac's soft cards — the take-home and its five
@@ -23,7 +27,7 @@ import { usePlanBills, usePlanDebtPayments } from './queries';
  */
 
 /** One row of a plan card: an icon, the name with its small lines under it, the figure (≈ before an average month). */
-function PlanRow({
+export function PlanRow({
   testId,
   icon,
   title,
@@ -33,6 +37,7 @@ function PlanRow({
   label,
   inset = false,
   heading = false,
+  aside,
   onOpen,
 }: {
   testId: string;
@@ -46,6 +51,8 @@ function PlanRow({
   inset?: boolean;
   /** A parent's heading: bold, and nothing to open. */
   heading?: boolean;
+  /** A small line under the figure (the Yearly budget's "Paid 15 Mar" or its month). */
+  aside?: ReactNode;
   onOpen?: () => void;
 }) {
   const body = (
@@ -65,6 +72,7 @@ function PlanRow({
           </span>
         ))}
       </span>
+      <span className="flex shrink-0 flex-col items-end">
       <span data-testid="budget-figure" className={cx('shrink-0 text-[13.5px] whitespace-nowrap text-[var(--mk-ink)] tabular-nums', heading ? 'font-bold' : 'font-semibold')}>
         {approx && (
           <span aria-hidden data-testid="budget-approx" className="mr-[4px] text-[12px] font-normal text-[var(--mk-ink-2)]">
@@ -72,6 +80,8 @@ function PlanRow({
           </span>
         )}
         {figure}
+      </span>
+      {aside && <span className="mt-[1px] whitespace-nowrap">{aside}</span>}
       </span>
     </>
   );
@@ -88,7 +98,7 @@ function PlanRow({
 }
 
 /** A plan card: its heading with the part's figure on the right, its rows under it. */
-function PlanCard({ title, figure, testId, info, children }: { title: string; figure: string; testId: string; info?: string; children: ReactNode }) {
+export function PlanCard({ title, figure, testId, info, footer, children }: { title: string; figure: string; testId: string; info?: string; footer?: ReactNode; children: ReactNode }) {
   return (
     <section className={cx(CARD, 'min-w-0 pb-[8px]')} aria-label={title} data-testid={testId}>
       <h2 className={CARD_HEAD}>
@@ -99,6 +109,7 @@ function PlanCard({ title, figure, testId, info, children }: { title: string; fi
       </h2>
       {info && <p className="-mt-[6px] px-[20px] pb-[6px] text-[12px] text-[var(--mk-ink-2)]">{info}</p>}
       <div className="px-[20px]">{children}</div>
+      {footer && <p className="px-[20px] pt-[4px] text-[12px] text-[var(--mk-ink-2)]">{footer}</p>}
     </section>
   );
 }
@@ -137,17 +148,23 @@ export function DesktopPlan({
   const debts = usePlanDebtPayments(month).data ?? [];
   const goals = planGoalRows(sheet.savings, useGoalPlans().data?.plans ?? []);
   const rank = categoryRank(accounts);
-  const bills = fixed?.bills ?? [];
-  const fixedMinor = fixed?.minor ?? 0;
-  const flexible = flexiblePlan(sheet.lines, budgets, currency, bills, rank);
-  const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, fixedMinor, budgetsMinor: flexible.minor });
+  // The monthly rule (owner, 3 Dec 2026), as the phone's Plan: a yearly budget's bills and a bill a fund pays are not in
+  // Fixed budget; a yearly amount and a fund's are not in Flexible budget; the funds' monthly amounts are Set aside.
+  const bills = monthlyFixedBills(fixed?.bills ?? [], sheet);
+  const fixedMinor = bills.reduce((sum, bill) => sum + bill.minor, 0);
+  const monthly = monthlyPlanBudgets(budgets);
+  const flexible = flexiblePlan(sheet.lines, monthly, currency, bills, rank);
+  const asides = setAsideRows(budgets, (id) => findLine(sheet.allLines, id)?.name ?? 'Budget', (id) => fundAccountName(accounts, id), currency);
+  const setAsideMinor = asides.reduce((sum, row) => sum + row.monthlyMinor, 0);
+  const missingNote = missingBillsNote(fixed?.missing ?? [], currency);
+  const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, fixedMinor, budgetsMinor: flexible.minor, setAsideMinor });
   const rowOf = new Map(flexible.rows.map((row) => [row.id, row]));
   const billGroups = fixedBillGroups(bills, sheet.lines, rank);
   // A bill above its budget says so in red (Qb): the last of a budget's bills in the list's order, as on the phone.
   const over = fixedBillOver(
     billGroups.flatMap((group) => group.bills),
     sheet.lines,
-    budgets,
+    monthly,
     currency,
   );
   const icon = (categoryId: string | null) => <CategoryIcon categoryId={categoryId} accounts={accounts} size="sm" />;
@@ -216,7 +233,7 @@ export function DesktopPlan({
           </section>
         )}
 
-        <PlanCard title={FIXED_BUDGET_LABEL} figure={bare(fixedMinor)} testId="plan-fixed">
+        <PlanCard title={FIXED_BUDGET_LABEL} figure={bare(fixedMinor)} testId="plan-fixed" footer={missingNote ? <span data-testid="plan-fixed-missing">{missingNote}</span> : undefined}>
           {bills.length === 0 ? (
             <p className={NOTE_ROW} data-testid="plan-fixed-none">
               No bills
@@ -272,6 +289,26 @@ export function DesktopPlan({
             Edit plan
           </button>
         </PlanCard>
+
+        {asides.length > 0 && (
+          <PlanCard title={SET_ASIDE_LABEL} figure={bare(setAsideMinor)} testId="plan-set-aside" info="Sinking funds: what each sets aside a month.">
+            {asides.map((row) => {
+              const figure = bare(row.monthlyMinor);
+              return (
+                <PlanRow
+                  key={row.amountId}
+                  testId={`plan-set-aside-${row.name}`}
+                  icon={icon(row.categoryId)}
+                  title={row.name}
+                  figure={figure}
+                  notes={[{ text: row.planLine, over: false }]}
+                  label={`${row.name}, ${row.planLine}, ${figure} a month`}
+                  onOpen={() => onBudget(row.categoryId)}
+                />
+              );
+            })}
+          </PlanCard>
+        )}
 
         <PlanCard title="Debt payments" figure={bare(sheet.debtPaymentsPlanMinor)} testId="plan-debts" info="Loans and instalments are paid first, before anything else.">
           {debts.length === 0 ? (

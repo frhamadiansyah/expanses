@@ -107,7 +107,14 @@ export async function budgetSheetFor(
    * `leaveOutNotMonthly`: the month's spending as Cashflow's month reads it (`categoryTotalsIn`), a bill paid yearly or
    * every 2 months or more left out — Overview's month figures (owner, 2026-11-18). The Budget page never asks it.
    */
-  opts: { leaveOutNotMonthly?: boolean } = {},
+  opts: {
+    leaveOutNotMonthly?: boolean;
+    /**
+     * `wholeSpending`: every category's spending counts, the Yearly budget's too (the Mac Overview's month, as Cashflow
+     * reads it). The budgets stay the monthly page's: a yearly one has no cap here either. The Budget page never asks it.
+     */
+    wholeSpending?: boolean;
+  } = {},
 ): Promise<BudgetSheetResult> {
   // The workspace's month: the calendar month, or from its "Month starts on" day (0118), 25 Oct – 24 Nov for November.
   const { from, to } = monthPeriod(month, await monthStartFor(database, ws));
@@ -133,15 +140,15 @@ export async function budgetSheetFor(
 
   // The Yearly budget's categories leave the monthly sheet whole; a split budget's yearly bills' payments leave its part.
   const split = await budgetSplitOf(database, ws, allCategories, budgets);
-  const categories = allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
+  const categories = opts.wholeSpending ? allCategories : allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
   const yearlyPart =
     // Only its yearly bills' payments (`yearlyBillIds`): a bill its sinking fund pays stays the fund's (review finding 2).
-    split.splitCategoryIds.size > 0 && split.yearlyBillIds.length > 0
+    !opts.wholeSpending && split.splitCategoryIds.size > 0 && split.yearlyBillIds.length > 0
       ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: split.yearlyBillIds })).rows
           .filter((row) => split.splitCategoryIds.has(row.accountId))
           .map((row) => ({ accountId: row.accountId, amountBaseMinor: -row.amountBaseMinor }))
       : [];
-  const monthlyRows = [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart];
+  const monthlyRows = opts.wholeSpending ? amounts.rows : [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart];
 
   // A goal is kept in the owner's currency, and what it asks for every month is a plan rather than a payment: the
   // month's last day is the one rate that speaks for the whole of it.

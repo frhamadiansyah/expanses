@@ -54,7 +54,7 @@ function YearPicker({ year, onYear }: { year: string; onYear: (year: string) => 
   );
 }
 
-const YEAR_WORDS: GaugeWords = { left: 'Left after yearly costs', over: 'Over yearly income by', set: 'Yearly income', spent: 'Paid' };
+export const YEAR_WORDS: GaugeWords = { left: 'Left after yearly costs', over: 'Over yearly income by', set: 'Yearly income', spent: 'Paid' };
 
 /**
  * The Yearly budget's Spending (owner, 3 Dec 2026, Y2): ‹ year ›, then the gauge against the year's yearly income — green

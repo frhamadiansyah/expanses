@@ -1,7 +1,7 @@
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { planBox } from './plan-view';
-import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
+import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, withoutYearlyAmounts, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
 
 /*
  * The Yearly budget on the monthly Plan and the yearly page (owner, 3 Dec 2026). Invented names and figures.
@@ -159,5 +159,16 @@ describe('the Yearly budget page', () => {
   it('plans the yearly budgets against the yearly income: 35.000.000 − 27.000.000 = 8.000.000 unplanned', () => {
     expect(yearlyPlanBox(35_000_000, 27_000_000)).toEqual({ unplannedMinor: 8_000_000, share: 27 / 35 });
     expect(yearlyPlanBox(0, 1_000_000)).toEqual({ unplannedMinor: -1_000_000, share: 1 });
+  });
+});
+
+describe('the Mac’s Edit plan (the monthly plan)', () => {
+  it('reads a split budget as its monthly part, a month’s figure; leaves the rest as stored', () => {
+    const [split, plain] = withoutYearlyAmounts([utilities, groceries]);
+    expect(split).toMatchObject({ amountAsSetMinor: 232_600, frequency: 'monthly', averageMinor: 232_600, share: null });
+    expect(split!.amounts.map((each) => each.id)).toEqual(['u-1']);
+    expect(plain).toBe(groceries);
+    // A fund's budget is monthly (Set aside) and stays as it is; a wholly yearly one is not the monthly plan's.
+    expect(withoutYearlyAmounts([motorTax, life])).toEqual([motorTax]);
   });
 });
