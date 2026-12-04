@@ -278,7 +278,7 @@ describe('a budget sinking fund with money already saved', () => {
     const { save, city, row } = await insurance();
     const over = await save({ accountId: city.id, openingMinor: 1_200_001 }).catch((e: unknown) => e);
     expect(over).toBeInstanceOf(BudgetError);
-    expect(over).toMatchObject({ code: 'FUND_OPENING', message: 'Already saved cannot be more than the amount' });
+    expect(over).toMatchObject({ code: 'FUND_OPENING', message: 'Reserved cannot be more than the amount' });
     expect(await save({ accountId: city.id, openingMinor: -1 }).catch((e: unknown) => e)).toMatchObject({ code: 'FUND_OPENING' });
     expect(await row('2026-12')).toBeUndefined();
     // The whole amount already saved: nothing more to mark before March.

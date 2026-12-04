@@ -41,7 +41,7 @@ async function insuranceSheet(page: Page) {
   return again;
 }
 
-test('Already saved is reserved in the account at once, and the months cover only the rest', async ({ page }) => {
+test('Reserved is reserved in the account at once, and the months cover only the rest', async ({ page }) => {
   await page.clock.setSystemTime(at('2026-12-03'));
   await openAccount(page, { subtype: 'savings', name: CITY, balance: '3000000', opened: '2026-11-01' });
   const sheet = await insuranceSheet(page);
@@ -49,7 +49,7 @@ test('Already saved is reserved in the account at once, and the months cover onl
   await expect(sheet.getByTestId('fund-line')).toHaveText('Starts 1 Jan · 400.000 a month until March, then 100.000 a month');
   const saved = sheet.getByTestId('fund-already-saved');
   await expect(saved).toBeVisible();
-  await expect(sheet.getByText('Reserved today, not counted in a budget.')).toBeVisible();
+  await expect(sheet.getByText(`In ${CITY} now · not counted in a budget.`)).toBeVisible();
   await saved.fill('500000');
   await expect(saved).toHaveValue('500.000');
   // 700.000 still needed over January, February and March.
@@ -60,7 +60,7 @@ test('Already saved is reserved in the account at once, and the months cover onl
   // More than the amount is refused, in words.
   await saved.fill('1300000');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(sheet.getByText('Already saved cannot be more than the amount')).toBeVisible();
+  await expect(sheet.getByText('Reserved cannot be more than the amount')).toBeVisible();
   await saved.fill('500000');
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

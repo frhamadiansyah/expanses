@@ -165,7 +165,7 @@ test('the account lists budgets\' and bills\' funds together, a short one with i
   await page.getByLabel('Due by').selectOption('15');
   await expect(page.getByTestId('sinking-fund-row')).toContainText('None');
   await expect(page.getByRole('checkbox', { name: 'Save up for it' })).toHaveCount(0);
-  await expect(page.getByText('Already saved')).toHaveCount(0);
+  await expect(page.getByTestId('fund-already-saved')).toHaveCount(0);
   await pickSinkingFund(page, TAGIHAN);
   await expect(page.getByTestId('fund-line')).toHaveText('642.858 a month · paid in June');
   await page.getByTestId('sinking-fund-row').scrollIntoViewIfNeeded();
