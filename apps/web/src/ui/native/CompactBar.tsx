@@ -1,5 +1,5 @@
 import { Link, type LinkProps } from '@tanstack/react-router';
-import { ChevronLeft } from 'lucide-react';
+import { Check, ChevronLeft } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackStep } from '../../lib/back-trail';
@@ -153,7 +153,8 @@ export function CompactBar({
         </div>
         <span className="min-w-0 max-w-[55%] truncate text-center text-body font-semibold text-[var(--ph-ink)]">{title}</span>
         <div className="flex flex-1 items-center justify-end gap-1">
-          {actions.map(button)}
+          {/* A capsule's halves are plain glyphs here like every other corner: the bar draws no fills. */}
+          {actions.flatMap((action) => action.group ?? [action]).map(button)}
           {overflow.length > 0 &&
             button({
               key: 'more',
@@ -166,7 +167,8 @@ export function CompactBar({
           <>
             <span className="fixed inset-0" onClick={() => setMenu(null)} role="presentation" />
             <span className="absolute top-full right-3 mt-[4px] block w-max max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-[var(--ph-surface)] shadow-xl ring-1 ring-[var(--ph-hair)]">
-              {menu.map((item) => {
+              {/* A choice's heading is the title's copy's to draw; here its choices stand as plain lines. */}
+              {menu.flatMap((item) => item.choices ?? [item]).map((item) => {
                 const line = (
                   <>
                     {item.glyph ? (
@@ -178,6 +180,7 @@ export function CompactBar({
                       <span className="block">{item.label}</span>
                       {item.detail && <span className="block max-w-[240px] text-footnote leading-[16px] whitespace-normal text-[var(--ph-ink-3)]">{item.detail}</span>}
                     </span>
+                    {item.checked !== undefined && <Check size={16} aria-hidden className={cx('shrink-0', item.checked ? 'text-[var(--ph-ink)]' : 'invisible')} />}
                   </>
                 );
                 const cls = cx(

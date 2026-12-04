@@ -10,6 +10,8 @@ import { cx } from '../index';
 import { arriveFrom, flightKeyframes, flyInto, leaveFrom, MOVE_MS, PILE_LAG_MS, PILE_STAGGER_MS, type Pose, poseFrom, poseTransform, reducedMotion, springProgress } from './card-motion';
 import { CARD_H, CARD_W, DESKTOP_CARD_W, faceIsBehind, PILE_FLOOR_DESKTOP, PILE_FLOOR_PHONE, PILE_PEEK, pileHeight, type StackedCard, stackLayout } from './card-stack';
 import { InsetGroup, InsetRow } from './InsetList';
+import { holdAttrs, movedTo, useHoldMove } from './hold-move';
+import { MoveButtons } from './MoveButtons';
 import { useSwipeStep } from './swipe-step';
 import { WalletSlotContext } from './wallet-slot';
 
@@ -20,7 +22,8 @@ import { WalletSlotContext } from './wallet-slot';
  * motif. Nothing here redraws a card; this is the shelf the faces sit on.
  *
  * It is Apple Wallet's pile: every card is its own whole face at one width, and each card is laid over the one
- * before it with a soft shadow along its edge, so what shows of a covered card is its top band. That band is the
+ * before it, flat — no shadow (owner, 3 Dec 2026) — so what shows of a covered card is its top band, its edge drawn
+ * by the two cards' own colours and a hairline of the page's ground between them. That band is the
  * card's own print — its bank and name on the left and, in place of Wallet's field, the card's figure on the
  * right — so every figure reads without a tap.
  *
@@ -29,6 +32,9 @@ import { WalletSlotContext } from './wallet-slot';
  * follow a beat behind, sliding down into a tight pile and off the bottom of the screen, and once the card has
  * landed its page comes up below it. The ✕, the raised card or Escape put it back in its slot, and the others rise
  * back into theirs. A card opened from the grid or the carousel flies from where it was tapped (`card-motion`).
+ *
+ * At rest, a card held (`useHoldMove`) lifts and moves up or down the pile to a new place, when the stack is given
+ * `onReorder`; Move up and Move down on every card are the same move for a screen reader and a keyboard.
  */
 
 export interface WalletCard {
@@ -86,6 +92,7 @@ export function CardStack({
   children,
   label,
   className,
+  onReorder,
 }: {
   cards: readonly WalletCard[];
   /** The key of the open card, raised to the top, or null for the stack at rest. */
@@ -99,6 +106,11 @@ export function CardStack({
   /** Names the stack as a region. The open card's page is outside it: it is the card's page, not the wall. */
   label?: string;
   className?: string;
+  /**
+   * The cards can be put in order by hand at rest: a card held moves up or down the pile, or is moved by its Move
+   * buttons. Hears the moved card's key and every card's key in the new order.
+   */
+  onReorder?: (moved: string, order: string[]) => void;
 }) {
   const phone = usePhone();
   /*
@@ -301,13 +313,23 @@ export function CardStack({
   // Escape puts the raised card back, as the ✕ does.
   useEscape(() => onClose?.(), isRaised);
 
+  // Held and moved at rest only: while a card is open, or the cards are still flying, the pile is not the cards' order.
+  const movable = onReorder !== undefined && !isRaised && flight === null && keys.length > 1;
+  const hold = useHoldMove<HTMLDivElement>({ enabled: movable, axis: 'y', onMove: (moved, order) => onReorder?.(moved, order) });
+  const moveBy = (key: string, by: -1 | 1) => {
+    const from = keys.indexOf(key);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= keys.length) return;
+    onReorder?.(key, movedTo(keys, from, to));
+  };
+
   // The facts describe the card in front: the last card, whole at the bottom of the pile.
 
   return (
     <div className={className}>
       <section ref={section} aria-label={label} className={cx(!isRaised && 'md:pb-5')}>
         <div ref={shelf} className={cx(!isRaised && 'md:w-[380px] md:max-w-full md:shrink-0')}>
-          <div className="relative" style={{ width: layout.width, height: layout.height, maxWidth: '100%' }}>
+          <div ref={hold.ref} className="relative" style={{ width: layout.width, height: layout.height, maxWidth: '100%', ...hold.style }} {...hold.handlers}>
             {layout.cards.map((placed, index) => {
               const card = cards[index]!;
               const covered = faceIsBehind(placed);
@@ -368,20 +390,20 @@ export function CardStack({
                     data-testid="wallet-card"
                     data-place={placed.place}
                     data-front={index === layout.front ? '' : undefined}
+                    {...(movable ? holdAttrs(card.key) : {})}
                     inert={hidden}
                     aria-hidden={hidden || undefined}
-                    style={{
-                      ...frame,
-                      /*
-                       * The seam a covering card casts up onto the card it covers — never on a card that has nothing
-                       * above it. That is the rearmost card of the stack, at the top, and a card raised out of it: the
-                       * two cases where the shadow has no card to land on and lands on the page instead, which is
-                       * what made a pile lying on the ground look like a pile hovering over it. The pile below the
-                       * screen is a pile too, so its cards keep their seams.
-                       */
-                      boxShadow: placed.place !== 'raised' && index > 0 && !(hidden && index === (raisedIndex === 0 ? 1 : 0)) ? 'var(--ph-card-edge)' : undefined,
-                    }}
+                    style={frame}
                   >
+                    {/*
+                     * Flat, as Apple Wallet's cards are (owner, 3 Dec 2026): no shadow. A covering card is parted from the
+                     * card it covers by a hairline of the page's ground round its edge — laid behind its own face, so it
+                     * shows only where it crosses the card beneath — and so two cards of one colour still read as two.
+                     * Never on a card with nothing under it: the rearmost card, at the top, and a raised card.
+                     */}
+                    {placed.place !== 'raised' && index > 0 && !(hidden && index === (raisedIndex === 0 ? 1 : 0)) && (
+                      <span aria-hidden data-testid="card-gap" className="pointer-events-none absolute block" style={{ inset: -1, borderRadius: radius + 1, background: 'var(--ph-ground)', zIndex: -1 }} />
+                    )}
                     <CardTurn raised={placed.place === 'raised'} flipped={flipped} still={still} backRef={backRef} slideRef={placed.place === 'raised' ? slide : undefined}>
                       <Face card={drawn} band={turning ? false : covered} scale={scale} />
                     </CardTurn>
@@ -418,6 +440,7 @@ export function CardStack({
                     ) : (
                       <button type="button" aria-label={named} className={hit} style={style} onClick={() => onOpen?.(card.key)} />
                     )}
+                    {movable && <MoveButtons name={name} first={index === 0} last={index === keys.length - 1} onMove={(by) => moveBy(card.key, by)} />}
                   </div>
                   {turning && (
                     <div

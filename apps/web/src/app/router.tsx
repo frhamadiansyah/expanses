@@ -45,7 +45,6 @@ import { CardByHandPage, CardCatalogPreviewPage } from '../features/cards/CardPr
 import { CardStatementPage } from '../features/cards/CardStatementPage';
 import { JointItemPage } from '../features/wallet/JointItemPage';
 import { WalletPage } from '../features/wallet/WalletPage';
-import { WalletReorderPage } from '../features/wallet/WalletReorderPage';
 import { UntilPaydayPage } from '../features/wallet/UntilPaydayPage';
 import { UntilPaydaySettingsPage } from '../features/wallet/UntilPaydaySettingsPage';
 import { ProgrammePage } from '../features/cards/ProgrammePage';
@@ -385,7 +384,6 @@ const routeTree = rootRoute.addChildren([
   ]),
   // Wallet's cards put in an order by hand, opened from its ⋯: a page of its own over the wallet, as Points is.
   // Nothing in the wallet's layout is a pattern under `/wallet`, so the static path is never read as a card.
-  createRoute({ getParentRoute: () => rootRoute, path: '/wallet/reorder', component: WalletReorderPage }),
   // Until payday (owner, 26 Nov 2026): the pot's own page, opened from Wallet's second page, and its settings from its ⋯.
   createRoute({ getParentRoute: () => rootRoute, path: '/wallet/payday', component: UntilPaydayPage }),
   createRoute({
