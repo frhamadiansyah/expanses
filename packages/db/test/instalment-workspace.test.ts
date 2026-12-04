@@ -153,7 +153,7 @@ describe('migration 0147', () => {
 
   it('is version 147, adds book_id, and leaves every plan saved before it with none (Personal)', async () => {
     expect(MIGRATIONS.find((m) => m.version === 147)).toMatchObject({ name: 'instalment_workspace' });
-    expect(MIGRATIONS.some((m) => m.version === 146)).toBe(false);
+    // 0146 is the Yearly budget's (feat/yearly-budget): a database may get either first, the migrator runs what is missing.
     executor = createNodeExecutor();
     const database = createDatabase(executor);
     await migrate(database, MIGRATIONS.filter((m) => m.version < 147));
