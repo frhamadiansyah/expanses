@@ -16,6 +16,7 @@ import {
   setAsideView,
   sinkingFundOf,
 } from '../src/index';
+import { configureCapture } from '../src/sync/capture';
 import { setupDb, type TestDb } from './helpers';
 
 /*
@@ -160,6 +161,25 @@ describe('what is not moved', () => {
     vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
     expect(await h.move()).toEqual({ moved: 0, behind: [] });
     expect((await h.amount()).fund).toMatchObject({ accountId: 'an-account-elsewhere' });
+  });
+});
+
+describe('a shared workspace', () => {
+  it('waits while the partner\'s phone is before 0.5.20, naming it, and moves once it has caught up', async () => {
+    const h = await setup();
+    await h.fundedBudget();
+    const book = h.ws.bookId!;
+    configureCapture(h.database, { standInDeviceId: true });
+    await h.database.db.run(sql`INSERT INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${book}, 'relay-1', 1, 'member-1', 'active', '2026-10-01T00:00:00Z')`);
+    await h.database.db.run(sql`INSERT INTO book_devices (book_id, device_id, member_id, name, sign_jwk, agree_jwk, added_at, removed_at, app_version)
+      VALUES (${book}, 'partner-phone', 'member-2', 'Partner phone', '{}', '{}', '2026-10-01T00:00:00Z', NULL, '0.5.18')`);
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    expect(await h.move()).toEqual({ moved: 0, behind: ['Partner phone'] });
+    expect((await h.amount()).fund).not.toBeNull();
+    expect(await listBudgetFundMoves(h.database.db, h.ws)).toEqual([]);
+    await h.database.db.run(sql`UPDATE book_devices SET app_version = '0.5.20' WHERE device_id = 'partner-phone'`);
+    expect(await h.move()).toEqual({ moved: 1, behind: [] });
+    expect((await h.amount()).fund).toBeNull();
   });
 });
 

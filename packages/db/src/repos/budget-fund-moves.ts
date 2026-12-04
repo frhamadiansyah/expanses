@@ -179,7 +179,7 @@ async function moveToGoal(database: Database, ws: WorkspaceContext, move: Budget
   }
   // A redo never sets the earmark back: Monthly may have reserved more since (review, 4 Dec 2026).
   const [earmarked] = await database.db.values(sql`SELECT 1 FROM goal_earmarks WHERE goal_id = ${move.targetId} AND account_id = ${move.accountId}`);
-  if (move.heldMinor > 0 && !earmarked) await saveEarmark(database, ws, { goalId: move.targetId, accountId: move.accountId, amountMinor: move.heldMinor });
+  if (move.heldMinor > 0 && !earmarked) await saveEarmark(database, ws, { goalId: move.targetId, accountId: move.accountId, amountMinor: move.heldMinor }, { contributionId: await stableId(move.amountId, `fund-move-contribution:${move.startedMonth}`) });
   // From the month after: this month's mark is already in what it held.
   if (claim.monthlyMinor > 0) {
     await saveGoalMonthly(database, ws, { goalId: move.targetId, amountMinor: claim.monthlyMinor, keptInAccountId: move.accountId, day: 1 }, `${addMonths(monthOf(move.movedOn), 1)}-01`, { reserveNow: false });

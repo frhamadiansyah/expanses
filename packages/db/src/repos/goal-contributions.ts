@@ -16,11 +16,12 @@ import { goalPartsByTradeTx } from './goal-parts';
 const PARKED = ['savings', 'investment', 'fund'];
 
 /** Records a change to a set-aside, dated today (the local day). Nothing is written when the amount did not move. */
-export async function recordContributionTx(tx: Db, ws: WorkspaceContext, goalId: string, accountId: string, deltaMinor: number): Promise<void> {
+export async function recordContributionTx(tx: Db, ws: WorkspaceContext, goalId: string, accountId: string, deltaMinor: number, id?: string): Promise<void> {
   if (deltaMinor === 0) return;
   const now = new Date();
+  // `id`: one the app makes by itself, the same on every linked device that makes it (a moved budget fund's, 0148).
   await tx.insert(goalContributions).values({
-    id: uuidv7(),
+    id: id ?? uuidv7(),
     workspaceId: ws.workspaceId,
     goalId,
     accountId,
@@ -29,7 +30,7 @@ export async function recordContributionTx(tx: Db, ws: WorkspaceContext, goalId:
     occurredOn: isoDate(now),
     source: 'earmark',
     createdAt: now.toISOString(),
-  });
+  }).onConflictDoNothing();
 }
 
 export interface ContributionEvent {

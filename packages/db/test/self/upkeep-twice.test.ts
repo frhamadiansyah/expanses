@@ -17,6 +17,9 @@ import {
   listAccounts,
   listWorkspaces,
   moveHeldAtToInstitutions,
+  moveBudgetFundsOnOpen,
+  saveBudgetAmounts,
+  saveExpenseTemplate,
   postTransaction,
   programmeOfCard,
   retireDefaultSetCategories,
@@ -132,6 +135,15 @@ async function ownerData(): Promise<{ database: Database; ws: WorkspaceContext }
   await saveAssetProfile(database, ws, { accountId: fund.id, assetKind: 'fund' });
   await database.db.run(sql`INSERT INTO holding_links (account_id, workspace_id, security_id, broker_account_id, created_at) VALUES (${fund.id}, ${ws.workspaceId}, NULL, ${fundBank.id}, '2026-01-10T08:00:00.000Z')`);
 
+  // Two budgets with a sinking fund from before 4 Dec 2026 (1A/4A): one with its bill, one without (a goal).
+  const savings = await createAccount(database, ws, { name: 'Test savings', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 20_000_000, openedOn: '2024-01-01' });
+  const club = await createAccount(database, ws, { name: 'Test club', kind: 'expense', subtype: 'category', currency: null });
+  const trip = await createAccount(database, ws, { name: 'Test trip', kind: 'expense', subtype: 'category', currency: null });
+  const clubBill = await saveExpenseTemplate(database, ws, { name: 'Test club fee', categoryAccountId: club.id, moneyAccountId: bank.id, amountMinor: 1_500_000, dayOfMonth: 8, repeat: 'months', repeatMonth: 1, repeatEvery: 6 });
+  for (const [category, copied] of [[club.id, clubBill], [trip.id, null]] as const) {
+    await saveBudgetAmounts(database, ws, { categoryAccountId: category, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: copied, fund: { accountId: savings.id } }] }, '2026-10-27');
+  }
+
   // A workspace made before default category sets existed: the open gives it its sets.
   await database.db.run(sql`DELETE FROM book_category_sets`);
   await database.db.run(sql`DELETE FROM category_set_members`);
@@ -159,6 +171,7 @@ async function upkeep(database: Database): Promise<void> {
     await expireDueEntries(database, ws, programmeId, TODAY);
   }
   await recalcPendingForeign(database);
+  await moveBudgetFundsOnOpen(database, ws, TODAY);
 }
 
 async function copyOf(database: Database): Promise<Database> {
@@ -192,6 +205,6 @@ describe('upkeep run on two copies of one database', () => {
     await upkeep(database);
     const after = await dumpForSelf(database);
     const changed = Object.keys(after).filter((table) => JSON.stringify(after[table]) !== JSON.stringify(before[table]));
-    expect(changed).toEqual(expect.arrayContaining(['point_entries', 'category_sets', 'earn_rules', 'cycle_bonuses', 'goal_stages', 'fx_lot_uses', 'fx_gain_loss', 'entries', 'audit_log', 'holding_links']));
+    expect(changed).toEqual(expect.arrayContaining(['point_entries', 'category_sets', 'earn_rules', 'cycle_bonuses', 'goal_stages', 'fx_lot_uses', 'fx_gain_loss', 'entries', 'audit_log', 'holding_links', 'budget_fund_moves', 'sinking_funds', 'goal_earmarks']));
   });
 });
