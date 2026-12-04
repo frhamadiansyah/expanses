@@ -91,6 +91,8 @@ export interface ExpenseTemplateRow {
   amountMinor: number | null;
   dayOfMonth: number;
   active: boolean;
+  /** Deleted (listed only when asked for with `withArchived`). */
+  archived?: boolean;
   /** The day it must be paid by; earlier than dayOfMonth means the next month. Null: due the day it comes out. */
   payByDay: number | null;
   /** YYYY-MM: the first month this bill can be owed for. */
@@ -457,14 +459,19 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
   });
 }
 
-export async function listExpenseTemplates(database: Database, ws: WorkspaceContext): Promise<ExpenseTemplateRow[]> {
+export async function listExpenseTemplates(
+  database: Database,
+  ws: WorkspaceContext,
+  /** `withArchived`: deleted bills too, marked `archived` — for readers of past payments, whose bills may be gone since. */
+  opts: { withArchived?: boolean } = {},
+): Promise<ExpenseTemplateRow[]> {
   const rows = await database.db
     .select()
     .from(expenseTemplates)
     .where(
       and(
         eq(expenseTemplates.workspaceId, ws.workspaceId),
-        sql`${expenseTemplates.archivedAt} IS NULL`,
+        ...(opts.withArchived ? [] : [sql`${expenseTemplates.archivedAt} IS NULL`]),
         // One book's bills when the context names one; every bill in the workspace otherwise. dueExpenseTemplates,
         // committedByCategory and monthlyBills all build on this list, so narrowing here narrows them too.
         ...(ws.bookId ? [sql`${expenseTemplates.categoryAccountId} IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})`] : []),
@@ -477,7 +484,19 @@ export async function listExpenseTemplates(database: Database, ws: WorkspaceCont
   const byTemplate = new Map(windows.map((w) => [w.templateId, w]));
   const currencies = await billCurrencies(database.db, ws);
   const repeats = await billRepeats(database.db, ws);
-  return rows.map((row) => toRow(row, byTemplate.get(row.id), currencies.get(row.id) ?? null, repeats.get(row.id) ?? null));
+  return rows.map((row) => {
+    const out = toRow(row, byTemplate.get(row.id), currencies.get(row.id) ?? null, repeats.get(row.id) ?? null);
+    return row.archivedAt ? { ...out, archived: true } : out;
+  });
+}
+
+/** The bills with a payment recorded (posted), deleted or switched off ones included: whose past months are theirs. */
+export async function billsWithPayments(db: Db, ws: WorkspaceContext): Promise<Set<string>> {
+  if (!(await billTablesExist(db))) return new Set();
+  const rows = await db.values<[string]>(sql`
+    SELECT DISTINCT bp.template_id FROM bill_payments bp JOIN transactions t ON t.id = bp.transaction_id AND t.status = 'posted'
+    WHERE bp.workspace_id = ${ws.workspaceId}`);
+  return new Set(rows.map(([id]) => id));
 }
 
 export async function deleteExpenseTemplate(database: Database, ws: WorkspaceContext, id: string): Promise<void> {

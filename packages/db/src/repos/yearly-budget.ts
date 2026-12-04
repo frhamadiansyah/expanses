@@ -1,5 +1,6 @@
 import {
   amountSideRead,
+  billMonthIn,
   type BudgetLine,
   budgetSheet,
   dueMonthsIn,
@@ -164,7 +165,8 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
   // a row of its own, paid by its own payments. One under a Yearly budget, or a split one's yearly part, is that
   // budget's row already and is never counted twice.
   const ownRow = new Set(split.yearlyBillIds);
-  const templates = (await listExpenseTemplates(database, ws)).filter((bill) => bill.active && yearlyBills.has(bill.id));
+  // Deleted or switched-off bills too: one paid this year keeps its row for the year it was paid in (review 1).
+  const templates = (await listExpenseTemplates(database, ws, { withArchived: true })).filter((bill) => yearlyBills.has(bill.id));
   for (const bill of templates) {
     const budgetId = nearest.get(bill.categoryAccountId);
     const side = budgetId ? split.sides.get(budgetId) : undefined;
@@ -247,9 +249,19 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
         continue;
       }
       const every = bill.repeat === 'yearly' ? 12 : (bill.repeatEvery ?? 12);
-      const dueMonths = yearMonths(year).filter((month) => month >= bill.startsMonth && isOwedMonth(month, bill.repeatMonth, bill.repeat === 'months' ? bill.repeatEvery : null, bill.startsMonth));
-      const yearMinor = amountMinor * dueMonths.length;
       const paid = billPaid.get(bill.id) ?? { minor: 0, lastOn: null };
+      const current = bill.active && !bill.archived;
+      // A bill no longer running is listed only in a year it was paid in, up to that payment.
+      if (!current && paid.minor <= 0) continue;
+      // Each workspace month is due when the bill month its out day falls in is (`billMonthIn`, review 2): from the 25th,
+      // a bill out on 27 December is January's, as its payment is counted.
+      const lastMonth = !current && paid.lastOn ? periodMonthOf(paid.lastOn, monthStart) : null;
+      const dueMonths = yearMonths(year).filter((month) => {
+        const billMonth = billMonthIn(month, bill.dayOfMonth, monthStart);
+        if (billMonth < bill.startsMonth || !isOwedMonth(billMonth, bill.repeatMonth, bill.repeat === 'months' ? bill.repeatEvery : null, bill.startsMonth)) return false;
+        return lastMonth === null || month <= lastMonth;
+      });
+      const yearMinor = amountMinor * dueMonths.length;
       paidMinor += paid.minor;
       const stillMinor = Math.max(0, yearMinor - paid.minor);
       rows.push({

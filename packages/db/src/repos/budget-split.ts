@@ -3,7 +3,8 @@ import { amountSide, amountSideRead, billSide, type BudgetSide, budgetSide, near
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import type { BudgetRow } from './budgets';
-import { listExpenseTemplates } from './expense-templates';
+import { billsWithPayments, listExpenseTemplates } from './expense-templates';
+import { fundPaidRounds } from './sinking-funds';
 
 /*
  * The Yearly budget (owner, 3 Dec 2026): which of the open workspace's categories and bills belong to the monthly page,
@@ -58,10 +59,16 @@ export async function budgetSplitOf(
   {
     // A fund in another money than the workspace's is no fund here (review 3): its bill goes by the rule without one.
     const ownFunds = await billFundsInMoney(database, ws);
-    for (const bill of await listExpenseTemplates(database, ws)) {
-      if (!bill.active) continue;
+    // A bill deleted or switched off keeps the side its payments had (review 1, 4 Dec 2026): a month already paid is never
+    // rewritten by a later change. One that saved up in its own fund until a round was paid stays the fund's.
+    const [paid, rounds] = await Promise.all([billsWithPayments(database.db, ws), fundPaidRounds(database.db, ws)]);
+    const savedUp = new Set([...rounds.keys()].map((round) => round.split('|')[0]!));
+    for (const bill of await listExpenseTemplates(database, ws, { withArchived: true })) {
+      const current = bill.active && !bill.archived;
+      if (!current && !paid.has(bill.id)) continue;
       const budgetId = nearest.get(bill.categoryAccountId);
-      const side = billSide({ id: bill.id, notMonthly: notMonthlyRepeat(bill), ownFund: ownFunds.has(bill.id) }, budgetId ? (byCategory.get(budgetId) ?? null) : null);
+      const ownFund = ownFunds.has(bill.id) || (!current && savedUp.has(bill.id));
+      const side = billSide({ id: bill.id, notMonthly: notMonthlyRepeat(bill), ownFund }, budgetId ? (byCategory.get(budgetId) ?? null) : null);
       if (side === 'yearly') yearlyBillIds.push(bill.id);
       else if (side === 'set-aside') setAsideBillIds.push(bill.id);
     }

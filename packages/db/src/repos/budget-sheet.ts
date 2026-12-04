@@ -128,28 +128,35 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   // The Yearly budget's categories leave the monthly sheet whole; a split budget's yearly bills' payments leave its part.
   const split = await budgetSplitOf(database, ws, allCategories, budgets);
   const categories = allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
+  // The rounds bills' own sinking funds paid, each in the workspace month its bill comes out in (`billMonthIn`): from the
+  // 25th, one out on 27 March is April's. Read with deleted bills too: a month already paid keeps its reading.
+  const rounds = await fundPaidRounds(database.db, ws);
+  const outDay =
+    rounds.size > 0 ? new Map((await listExpenseTemplates(database, ws, { withArchived: true })).map((bill) => [bill.id, bill.dayOfMonth])) : new Map<string, number>();
+  const fundPaidHere = [...rounds].flatMap(([round, held]) => {
+    const [billId, billMonth] = round.split('|') as [string, string];
+    const day = outDay.get(billId);
+    // A fund in another money than the sheet's is no fund here (review 3): its bill's payment is spent whole.
+    return day !== undefined && held.currency === amounts.currency && billMonthIn(month, day, startDay) === billMonth ? [{ billId, heldMinor: held.heldMinor }] : [];
+  });
+  const paidByFund = new Set(fundPaidHere.map((round) => round.billId));
+  // The Yearly budget's bills' payments (`yearlyBillIds`), in their bill's month, leave the monthly sheet whatever
+  // budget their category has — a split one's yearly part, a monthly one, or none (owner, 4 Dec 2026, 5A: no fund, the
+  // Yearly page, paid from yearly income). A Yearly budget's categories are out whole already; a round a bill's own fund
+  // paid is the fund's (below), never also taken off here (review finding 2).
+  const yearlyHere = split.yearlyBillIds.filter((id) => !paidByFund.has(id));
   const yearlyPart =
-    // The Yearly budget's bills' payments (`yearlyBillIds`), in their bill's month, leave the monthly sheet whatever
-    // budget their category has — a split one's yearly part, a monthly one, or none (owner, 4 Dec 2026, 5A: no fund, the
-    // Yearly page, paid from yearly income). A Yearly budget's categories are out whole already; a bill its sinking fund
-    // pays is never among them (review finding 2).
-    split.yearlyBillIds.length > 0
-      ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: split.yearlyBillIds })).rows
+    yearlyHere.length > 0
+      ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: yearlyHere })).rows
           .filter((row) => !split.yearlyCategoryIds.has(row.accountId))
           .map((row) => ({ accountId: row.accountId, amountBaseMinor: -row.amountBaseMinor }))
       : [];
   // A bill's own sinking fund paying its round this month (ruling A, 4 Dec 2026): what the fund held is not the month's
   // spending — the months before set it aside (the Plan's Set aside) — as a budget's fund paying the bills in its
   // category is not; only what it did not hold is. Cashflow still lists the whole payment.
-  // A round is the workspace month its bill comes out in (`billMonthIn`): from the 25th, one out on 27 March is April's.
   const billFundRows: { accountId: string; amountBaseMinor: number }[] = [];
-  const rounds = await fundPaidRounds(database.db, ws);
-  const outDay = rounds.size > 0 ? new Map((await listExpenseTemplates(database, ws)).map((bill) => [bill.id, bill.dayOfMonth])) : new Map<string, number>();
-  for (const [round, { heldMinor, currency }] of rounds) {
-    const [billId, billMonth] = round.split('|') as [string, string];
-    const day = outDay.get(billId);
-    // A fund in another money than the sheet's is no fund here (review 3): its bill's payment is spent whole.
-    if (day === undefined || currency !== amounts.currency || billMonthIn(month, day, startDay) !== billMonth || heldMinor <= 0) continue;
+  for (const { billId, heldMinor } of fundPaidHere) {
+    if (heldMinor <= 0) continue;
     let left = heldMinor;
     const paid = await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: [billId] });
     for (const row of paid.rows) {

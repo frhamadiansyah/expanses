@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   budgetSheetFor,
   createAccount,
+  deleteExpenseTemplate,
   inBook,
   paydayPotFor,
   personalBook,
@@ -10,6 +11,7 @@ import {
   saveBudgetAmounts,
   saveExpectedIncome,
   saveExpenseTemplate,
+  setBookMonthStart,
   yearlyBudgetFor,
 } from '../src/index';
 import { setupDb, type TestDb } from './helpers';
@@ -47,7 +49,7 @@ async function setup(budget: 'monthly' | 'none' | 'yearly') {
   };
   const line = async (month: string) => (await budgetSheetFor(database, ws, month)).lines.find((row) => row.id === insurance);
   const year = (today: string) => yearlyBudgetFor(database, ws, '2027', today);
-  return { database, ws, insurance, bill, pay, line, year };
+  return { database, ws, bank, insurance, bill, pay, line, year };
 }
 
 const shape = (read: Awaited<ReturnType<typeof yearlyBudgetFor>>) =>
@@ -117,5 +119,46 @@ describe('one payment for a yearly bill and a monthly one (one payment, several 
     const read = await h.year('2027-03-16');
     expect(shape(read)).toEqual([{ name: 'Health insurance', billId: h.bill, dueMonths: ['2027-03'], yearMinor: 1_200_000, paidMinor: 1_200_000, stillMinor: 0, paidOn: '2027-03-15' }]);
     expect(read.reading).toMatchObject({ paidMinor: 1_200_000 });
+  });
+});
+
+describe('a paid yearly bill deleted or switched off later (review 1, 4 Dec 2026)', () => {
+  for (const how of ['deleted', 'switched off'] as const) {
+    it(`${how} in June: March and the Yearly page keep what was paid`, async () => {
+      const h = await setup('monthly');
+      await h.pay();
+      vi.setSystemTime(new Date('2027-06-10T12:00:00'));
+      if (how === 'deleted') await deleteExpenseTemplate(h.database, h.ws, h.bill);
+      else await saveExpenseTemplate(h.database, h.ws, { id: h.bill, name: 'Health insurance', categoryAccountId: h.insurance, moneyAccountId: h.bank, amountMinor: 1_200_000, dayOfMonth: 15, repeat: 'yearly', repeatMonth: 3, active: false });
+      // The March payment stays the Yearly budget's: Insurance spent nothing of its 300.000.
+      expect(await h.line('2027-03')).toMatchObject({ capMinor: 300_000, totalMinor: 0 });
+      const read = await h.year('2027-06-10');
+      expect(read.rows.map((row) => [row.name, row.billId, row.yearMinor, row.paidMinor, row.stillMinor, row.paidOn])).toEqual([['Health insurance', h.bill, 1_200_000, 1_200_000, 0, '2027-03-15']]);
+      expect(read.reading).toMatchObject({ paidMinor: 1_200_000, stillToPayMinor: 0 });
+      // A year it was never paid in has no row.
+      expect((await yearlyBudgetFor(h.database, h.ws, '2028', '2027-06-10')).rows).toEqual([]);
+    });
+  }
+});
+
+describe('a yearly bill out after the month start (review 2, months from the 25th)', () => {
+  it('is due in the workspace month that holds its day: out 27 December 2026 is 2027\'s January, paid there', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-03T12:00:00'));
+    current = await setupDb();
+    const { database } = current;
+    const book = (await personalBook(database, current.ws)).id;
+    const ws = inBook(current.ws, book);
+    await setBookMonthStart(database, ws, book, 25);
+    const bank = (await createAccount(database, ws, { name: 'Bank Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 30_000_000, openedOn: '2026-01-01' })).id;
+    const club = (await createAccount(database, ws, { name: 'Club', kind: 'expense', subtype: 'category', currency: null })).id;
+    const bill = await saveExpenseTemplate(database, ws, { name: 'Club membership', categoryAccountId: club, moneyAccountId: bank, amountMinor: 900_000, dayOfMonth: 27, repeat: 'yearly', repeatMonth: 12 });
+    vi.setSystemTime(new Date('2026-12-27T12:00:00'));
+    await recordBillPayments(database, ws, { paidOn: '2026-12-27', payments: [{ templateId: bill, billMonth: '2026-12', amountMinor: 900_000, moneyAccountId: bank }] });
+    const y2027 = await yearlyBudgetFor(database, ws, '2027', '2026-12-28');
+    expect(y2027.rows.map((row) => [row.name, row.dueMonths, row.yearMinor, row.paidMinor, row.stillMinor])).toEqual([['Club membership', ['2027-01'], 900_000, 900_000, 0]]);
+    // Next year's round, out 27 December 2027, is 2028's January: nothing of it in 2027.
+    const y2028 = await yearlyBudgetFor(database, ws, '2028', '2026-12-28');
+    expect(y2028.rows.map((row) => [row.dueMonths, row.paidMinor, row.stillMinor])).toEqual([[['2028-01'], 0, 900_000]]);
   });
 });
