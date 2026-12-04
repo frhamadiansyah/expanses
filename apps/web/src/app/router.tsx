@@ -45,8 +45,8 @@ import { CardByHandPage, CardCatalogPreviewPage } from '../features/cards/CardPr
 import { CardStatementPage } from '../features/cards/CardStatementPage';
 import { JointItemPage } from '../features/wallet/JointItemPage';
 import { WalletPage } from '../features/wallet/WalletPage';
-import { WalletReorderPage } from '../features/wallet/WalletReorderPage';
 import { UntilPaydayPage } from '../features/wallet/UntilPaydayPage';
+import { OldCardPurchasesPage } from '../features/wallet/OldCardPurchases';
 import { UntilPaydaySettingsPage } from '../features/wallet/UntilPaydaySettingsPage';
 import { ProgrammePage } from '../features/cards/ProgrammePage';
 import { ProgrammeCardPage } from '../features/cards/ProgrammeCardPage';
@@ -385,9 +385,10 @@ const routeTree = rootRoute.addChildren([
   ]),
   // Wallet's cards put in an order by hand, opened from its ⋯: a page of its own over the wallet, as Points is.
   // Nothing in the wallet's layout is a pattern under `/wallet`, so the static path is never read as a card.
-  createRoute({ getParentRoute: () => rootRoute, path: '/wallet/reorder', component: WalletReorderPage }),
   // Until payday (owner, 26 Nov 2026): the pot's own page, opened from Wallet's second page, and its settings from its ⋯.
   createRoute({ getParentRoute: () => rootRoute, path: '/wallet/payday', component: UntilPaydayPage }),
+  // Old card purchases recorded from the Cashflow table still owed (fix 4 Dec 2026), opened from Wallet's notice.
+  createRoute({ getParentRoute: () => rootRoute, path: '/wallet/old-purchases', component: OldCardPurchasesPage }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/wallet/payday/settings',
@@ -406,7 +407,11 @@ const routeTree = rootRoute.addChildren([
     validateSearch: (search: Record<string, unknown>): { filter?: 'nothing' } => (search.filter === 'nothing' ? { filter: 'nothing' } : {}),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/points/check', component: CardPointsCheckPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings', component: CardSettingsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings',
+    component: CardSettingsPage,
+    // `focus=billing` scrolls to the Billing date row and lights it for a moment: the pop-up and captions that ask for it lead here.
+    validateSearch: (search: Record<string, unknown>): { focus?: 'billing' } => (search.focus === 'billing' ? { focus: 'billing' } : {}),
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings/product', component: CardProductPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings/product/listed/$entryId', component: CardCatalogPreviewPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings/product/by-hand', component: CardByHandPage }),

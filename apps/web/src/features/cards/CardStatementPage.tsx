@@ -110,7 +110,7 @@ export function CardStatementPage() {
       ) : (
         // A statement is cut on the billing date, so a card without one has none to show yet.
         <InsetGroup footer="Statements are cut on the billing date, so they show once it is set.">
-          <InsetRow title="Add the billing date" to="/cards/$cardId/settings" params={{ cardId: card.id }} />
+          <InsetRow title="Add the billing date" to="/cards/$cardId/settings" params={{ cardId: card.id }} search={{ focus: 'billing' }} />
         </InsetGroup>
       )}
     </CardScreen>

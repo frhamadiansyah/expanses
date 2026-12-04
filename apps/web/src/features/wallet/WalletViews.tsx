@@ -5,7 +5,7 @@ import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { usePhone } from '../../app/use-phone';
 import { useAccounts } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
-import { arriveFrom, CARD_W, PageDots, DESKTOP_CARD_W, flyInto, InsetGroup, InsetRow, leaveFrom, Panel, reducedMotion, type WalletCard, WalletFace, cardHeightFor } from '../../ui/native';
+import { arriveFrom, CARD_W, PageDots, DESKTOP_CARD_W, flyInto, holdAttrs, InsetGroup, InsetRow, leaveFrom, MoveButtons, movedTo, Panel, reducedMotion, useHoldMove, type WalletCard, WalletFace, cardHeightFor } from '../../ui/native';
 import { pocketsOf } from '../accounts/pockets';
 import { RECENT_LIMIT, useRecentTransactions } from '../accounts/queries';
 import { isJointKey } from './wallet-joint';
@@ -16,7 +16,18 @@ import { TransactionRow } from '../transactions/TransactionRow';
  * Wallet's two other layouts of the same cards: a grid of whole faces, and a carousel that reads one card at a time.
  * The pile is `CardStack`; which of the three is drawn is this device's choice (`wallet-view`). The cards, their
  * order, their art and where a tap goes are the stack's own, handed over unchanged — only the shelf differs.
+ *
+ * In both, as in the pile, a card held lifts and moves to a new place (`useHoldMove`) — to any cell of the grid, left
+ * or right along the strip — and its Move buttons do the same for a screen reader and a keyboard.
  */
+
+/** Where a Move button sends `key`: the cards' keys in their new order, or null at an end. */
+function movedBy(cards: readonly WalletCard[], key: string, by: -1 | 1): string[] | null {
+  const keys = cards.map((card) => card.key);
+  const from = keys.indexOf(key);
+  const to = from + by;
+  return from < 0 || to < 0 || to >= keys.length ? null : movedTo(keys, from, to);
+}
 
 /** The width of the column a layout is given, measured as the stack measures its shelf; null until it has been. */
 function useColumnWidth(node: RefObject<HTMLDivElement | null>): number | null {
@@ -84,7 +95,7 @@ const GAP = 12;
  * every owed figure is drawn. The order is the stack's: back to front, read left to right, top to bottom. On a wide
  * screen the two columns stop at the stack's own desktop card width, rather than two faces as wide as the window.
  */
-export function WalletGrid({ cards }: { cards: readonly WalletCard[] }) {
+export function WalletGrid({ cards, onReorder }: { cards: readonly WalletCard[]; onReorder?: (moved: string, order: string[]) => void }) {
   const shelf = useRef<HTMLDivElement>(null);
   const width = useColumnWidth(shelf);
   const cell = width === null ? null : Math.floor((width - GAP) / 2);
@@ -92,9 +103,19 @@ export function WalletGrid({ cards }: { cards: readonly WalletCard[] }) {
   const height = cardHeightFor(cell ?? CARD_W);
   const faces = useRef<(HTMLDivElement | null)[]>([]);
   useFlyHome(cards, cell !== null, (index) => faces.current[index], cell);
+  const movable = onReorder !== undefined && cards.length > 1;
+  const hold = useHoldMove<HTMLDivElement>({ enabled: movable, axis: 'both', onMove: (moved, order) => onReorder?.(moved, order) });
   return (
     <section aria-label="Cards" data-testid="wallet-grid" className="md:pb-5">
-      <div ref={shelf} className="grid grid-cols-2" style={{ columnGap: GAP, rowGap: 16, maxWidth: 2 * DESKTOP_CARD_W + GAP }}>
+      <div
+        ref={(node) => {
+          shelf.current = node;
+          hold.ref.current = node;
+        }}
+        className="grid grid-cols-2"
+        style={{ columnGap: GAP, rowGap: 16, maxWidth: 2 * DESKTOP_CARD_W + GAP, ...hold.style }}
+        {...hold.handlers}
+      >
         {cell !== null &&
           cards.map((card, index) => (
             <div key={card.key} className="min-w-0">
@@ -103,6 +124,7 @@ export function WalletGrid({ cards }: { cards: readonly WalletCard[] }) {
                   faces.current[index] = node;
                 }}
                 data-testid="wallet-card"
+                {...(movable ? holdAttrs(card.key) : {})}
                 className="relative"
                 style={{ width: cell, height, borderRadius: radiusFor(scale) }}
               >
@@ -118,6 +140,17 @@ export function WalletGrid({ cards }: { cards: readonly WalletCard[] }) {
                     style={{ borderRadius: radiusFor(scale) }}
                     // It rises from here to the top of the page, where the stack raises it.
                     onClick={leaving(card.key)}
+                  />
+                )}
+                {movable && (
+                  <MoveButtons
+                    name={card.label ?? card.name}
+                    first={index === 0}
+                    last={index === cards.length - 1}
+                    onMove={(by) => {
+                      const order = movedBy(cards, card.key, by);
+                      if (order) onReorder?.(card.key, order);
+                    }}
                   />
                 )}
               </div>
@@ -138,7 +171,7 @@ const PEEK = 28;
  * centred at `i × (card width + gap)`, since the strip's padding centres the first card at rest, so the nearest card
  * is that distance rounded — nothing to observe, nothing to miss.
  */
-export function WalletCarousel({ cards, accounts }: { cards: readonly WalletCard[]; accounts: readonly AccountRow[] }) {
+export function WalletCarousel({ cards, accounts, onReorder }: { cards: readonly WalletCard[]; accounts: readonly AccountRow[]; onReorder?: (moved: string, order: string[]) => void }) {
   const phone = usePhone();
   const shelf = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -175,15 +208,39 @@ export function WalletCarousel({ cards, accounts }: { cards: readonly WalletCard
     },
   );
 
+  /*
+   * A card moved along the strip is the card shown once it lands: the strip is scrolled to its new place, so the dots,
+   * the facts and the Recent under it stay the moved card's.
+   */
+  const follow = useRef<string | null>(null);
+  const reorder = (moved: string, order: string[]) => {
+    follow.current = moved;
+    onReorder?.(moved, order);
+  };
+  useLayoutEffect(() => {
+    const key = follow.current;
+    if (key === null) return;
+    const at = cards.findIndex((card) => card.key === key);
+    if (at < 0 || !strip.current) return;
+    follow.current = null;
+    strip.current.scrollLeft = at * step;
+    setCurrent(at);
+  }, [cards, step]);
+  const movable = onReorder !== undefined && cards.length > 1;
+  const hold = useHoldMove<HTMLDivElement>({ enabled: movable, axis: 'x', onMove: reorder });
   return (
     <section aria-label="Cards" data-testid="wallet-carousel" className="md:pb-5">
       <div ref={shelf}>
         <div
-          ref={strip}
+          ref={(node) => {
+            strip.current = node;
+            hold.ref.current = node;
+          }}
           onScroll={onScroll}
           data-testid="wallet-strip"
           className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{ gap: GAP, paddingInline: pad, scrollPaddingInline: pad, marginInline: -BLEED }}
+          style={{ gap: GAP, paddingInline: pad, scrollPaddingInline: pad, marginInline: -BLEED, ...hold.style }}
+          {...hold.handlers}
         >
           {cardWidth !== null &&
             cards.map((card, i) => (
@@ -191,6 +248,7 @@ export function WalletCarousel({ cards, accounts }: { cards: readonly WalletCard
                 key={card.key}
                 data-testid="wallet-card"
                 data-current={i === index ? '' : undefined}
+                {...(movable ? holdAttrs(card.key) : {})}
                 className="relative shrink-0 snap-center"
                 style={{ width: cardWidth, height, borderRadius: radiusFor(scale) }}
               >
@@ -200,6 +258,18 @@ export function WalletCarousel({ cards, accounts }: { cards: readonly WalletCard
                   <Link to={card.to} params={card.params} aria-label={named(card)} className="ph-focus-inset absolute inset-0 block" style={{ borderRadius: radiusFor(scale) }} onClick={leaving(card.key)} />
                 ) : (
                   <button type="button" aria-label={named(card)} className="ph-focus-inset absolute inset-0 block" style={{ borderRadius: radiusFor(scale) }} onClick={() => scrollTo(i)} />
+                )}
+                {movable && (
+                  <MoveButtons
+                    name={card.label ?? card.name}
+                    first={i === 0}
+                    last={i === cards.length - 1}
+                    across
+                    onMove={(by) => {
+                      const order = movedBy(cards, card.key, by);
+                      if (order) reorder(card.key, order);
+                    }}
+                  />
                 )}
               </div>
             ))}

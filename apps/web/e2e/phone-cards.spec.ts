@@ -6,7 +6,7 @@ test('the three card screens draw at 390px without scrolling sideways', async ({
   const crashes: string[] = [];
   page.on('pageerror', (e) => crashes.push(String(e)));
 
-  await openCard(page, { name: 'BCA KrisFlyer Visa Signature' });
+  await openCard(page, { name: 'BCA KrisFlyer Visa Signature', statementDay: '28', dueDay: '15' });
 
   await page.goto('/wallet');
   const card = walletCard(page, 'BCA KrisFlyer Visa Signature');

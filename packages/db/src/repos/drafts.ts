@@ -6,7 +6,7 @@ import { accounts } from '../schema';
 import { draftTransactions } from '../schema-drafts';
 import { draftExactExists, exactForLinesTx, isExactFigure } from './exact-column';
 import { existingExternalRefs } from './imports';
-import { ledgerSourceOf, type PostTransactionInput, postTransactionTx, type TransactionSource } from './ledger';
+import { ledgerSourceOf, pastMarkDefault, type PostTransactionInput, postTransactionTx, startDayOfTx, type TransactionSource } from './ledger';
 import type { SetAsideChoice } from './set-aside-tx';
 import { moveIntoSharedEvent } from './shared-event-moves';
 import { sharedEventOf } from './shared-event-writes';
@@ -452,6 +452,28 @@ export interface ConfirmDraftOptions {
    * its account's currency.
    */
   charged?: { amountMinor: number; exactHundredths?: number | null } | null;
+  /**
+   * The start day mark it posts with, when the caller decides it: the Add form's own answer on a draft finished there
+   * (its card's Paid off, its money account's past purchase), or a statement check's. Left out, the date rule decides,
+   * as the Add form starts a new one (`draftStartMarkTx`).
+   */
+  mark?: DraftStartMark;
+}
+
+/** The start day mark a confirmed draft posts with: the same fields `postTransaction` reads. */
+export type DraftStartMark = Pick<PostTransactionInput, 'settledBeforeApp' | 'pastPurchase' | 'beforeStart'>;
+
+/**
+ * The mark the Add form gives a new one of these, from its date alone (owner, 22 Nov 2026): an expense or money
+ * received dated before the day its account is counted from is paid off on a card, a past purchase on a money account
+ * (`pastMarkDefault`); a transfer or a card's payment follows the start day rule (`beforeStart`), as the form's always
+ * does. Nothing on or after that day.
+ */
+async function draftStartMarkTx(tx: Db, ws: WorkspaceContext, kind: string, accountId: string, occurredOn: string): Promise<DraftStartMark> {
+  if (kind === 'transfer') return { beforeStart: true };
+  const [account] = await tx.select({ kind: accounts.kind, subtype: accounts.subtype }).from(accounts).where(and(eq(accounts.id, accountId), eq(accounts.workspaceId, ws.workspaceId)));
+  if (!account) return {};
+  return pastMarkDefault(account, await startDayOfTx(tx, ws, accountId), occurredOn);
 }
 
 /** `confirmDraft` inside a transaction already running: a statement check confirms the drafts it matched in its own. */
@@ -517,6 +539,8 @@ export async function confirmDraftTx(
       (await sharedEventTagTx(tx, opts.extras.eventId)))
       ? { ...opts.extras, eventId: null }
       : opts.extras;
+  // Dated before its account was added, it starts out as the Add form's would (the sideways table, Review, a capture).
+  const mark = opts.mark ?? (await draftStartMarkTx(tx, ws, draft.kind, draft.accountId, draft.occurredOn));
   const now = new Date().toISOString();
   const transactionId = await postTransactionTx(tx, ws, {
     fileTransfer: draft.kind === 'transfer',
@@ -534,6 +558,7 @@ export async function confirmDraftTx(
     // one event mode picked as it arrived: a capture filed in a shared workspace is recorded there, in no event (D1).
     ...(extras?.eventId || (arrivedFor && extras?.eventId === undefined) ? { eventIdCarried: true } : {}),
     setAside: opts.setAside ?? null,
+    ...mark,
   });
   const purgeAfter = addDays(now.slice(0, 10), RAW_RETENTION_DAYS);
   await tx

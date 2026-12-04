@@ -587,10 +587,13 @@ export {
 export {
   type BudgetFundFacts,
   type BudgetFundMonth,
+  budgetFundHeld,
   budgetFundLine,
   budgetFundMonth,
   budgetFundWalk,
   fundDueFrom,
+  fundStartsOn,
+  fundWaiting,
   type FundLine,
   fundPaidInMonth,
   type PinnedFundMonth,

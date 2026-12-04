@@ -9,10 +9,13 @@ import {
   type CapForm,
   lineFigures,
   openForm,
+  openingOf,
   openLine,
   repeatWords,
   savedOf,
   setFund,
+  setOpening,
+  shownOpening,
   setStartsIn,
   setUnit,
   switchMode,
@@ -208,5 +211,40 @@ describe('a sinking fund on the sheet (owner, 27 Nov 2026, mockup "Sinking funds
   it('opens on the stored fund', () => {
     const form = openLine({ id: 'a1', amountMinor: 1_500_000, share: null, frequency: 'months', every: 6, startsOn: null, startsIn: '2027-01', copiedFromTemplateId: null, fund: { accountId: 'tagihan', startedMonth: '2026-11', openingMinor: 0 } }, 'IDR', '2026-11');
     expect(form.fundAccountId).toBe('tagihan');
+  });
+});
+
+describe('Already saved on a budget\'s sinking fund (owner, 3 Dec 2026, mockup "Sinking fund flow")', () => {
+  // Health insurance: 1.200.000 a year, paid in March. Invented figures.
+  const insurance = setStartsIn(setUnit(typeFigure(openLine(undefined, 'IDR', '2026-12'), '1.200.000'), 'yearly'), '2027-03');
+
+  it('is saved with the fund; empty is nothing', () => {
+    const kept = setFund(insurance, 'city');
+    expect(savedOf(kept, base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: { accountId: 'city', openingMinor: 0 } } });
+    expect(savedOf(setOpening(kept, '500.000'), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: { accountId: 'city', openingMinor: 500_000 } } });
+  });
+
+  it('goes with None: the fund and what was already saved are cleared together', () => {
+    const cleared = setFund(setOpening(setFund(insurance, 'city'), '500.000'), null);
+    expect(cleared.fundOpening).toBe('');
+    expect(savedOf(cleared, base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: null } });
+  });
+
+  it('opens on the stored figure', () => {
+    const form = openLine({ id: 'a1', amountMinor: 1_200_000, share: null, frequency: 'months', every: 12, startsOn: null, startsIn: '2027-03', copiedFromTemplateId: null, fund: { accountId: 'city', startedMonth: '2026-12', openingMinor: 500_000 } }, 'IDR', '2026-12');
+    expect(form.fundOpening).toBe('500.000');
+    expect(openingOf(form, 'IDR')).toBe(500_000);
+  });
+
+  it('shows what a bill\'s own fund saved until a figure is typed over it', () => {
+    const copied = setFund(insurance, 'city');
+    expect(shownOpening(copied, 400_000, 'IDR')).toBe('400.000');
+    expect(shownOpening(setOpening(copied, '300.000'), 400_000, 'IDR')).toBe('300.000');
+    expect(shownOpening(setOpening(copied, ''), 400_000, 'IDR')).toBe('');
+    expect(shownOpening(copied, null, 'IDR')).toBe('');
+  });
+
+  it('refuses a figure it cannot read, in words', () => {
+    expect(() => openingOf({ fundOpening: 'abc' }, 'IDR')).toThrow('Already saved cannot be read');
   });
 });

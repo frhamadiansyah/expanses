@@ -45,6 +45,11 @@ export interface CardInstallmentRow extends CardInstallment {
    * purchase, whose instalments the card's payments mark paid.
    */
   paidSoFar: number;
+  /**
+   * The workspace its instalments count in (0147): an At purchase plan's billed instalments are Debt payments there and
+   * nowhere else. Null is the owner's Personal workspace (`planBookResolverTx`). Each month plans count by their category instead.
+   */
+  bookId: string | null;
 }
 
 /** Whether a transaction is an investment trade: buying a holding is not spending. */
@@ -83,6 +88,52 @@ export async function countModeColumnExists(db: Db): Promise<boolean> {
   return rows.length > 0;
 }
 
+/*
+ * book_id (0147) is read and written by name too: a database stopped before 0147 has no such column, and there every
+ * plan counts in every workspace, as it did.
+ */
+const bookColumn = new WeakMap<Db, boolean>();
+
+export async function planBookColumnExists(db: Db): Promise<boolean> {
+  if (bookColumn.get(db)) return true;
+  const rows = await db.values(sql`SELECT 1 FROM pragma_table_info('card_installments') WHERE name = 'book_id'`);
+  if (rows.length > 0) bookColumn.set(db, true);
+  return rows.length > 0;
+}
+
+/**
+ * The workspace a plan counts in: its own while that workspace is open (not archived, not erased), else the owner's
+ * Personal one — a plan saved before 0147 included. Null only before workspaces exist.
+ */
+export async function planBookResolverTx(db: Db, workspaceId: string): Promise<(bookId: string | null) => string | null> {
+  if (!(await hasBooks(db))) return () => null;
+  const open = new Set((await db.values<[string]>(sql`SELECT id FROM books WHERE workspace_id = ${workspaceId} AND archived_at IS NULL`)).map(([id]) => id));
+  const personal = await personalBookIdTx(db, workspaceId);
+  return (bookId) => (bookId !== null && open.has(bookId) ? bookId : personal);
+}
+
+/**
+ * The workspace a plan made from a purchase starts in: the one the purchase is filed in (book_transactions), else, for
+ * an investment bought with the card, the one its buy was recorded in (investment_trades, 0145). Null when neither says.
+ */
+async function purchaseBookTx(db: Db, transactionId: string): Promise<string | null> {
+  const [filed] = await db.values<[string]>(sql`SELECT book_id FROM book_transactions WHERE transaction_id = ${transactionId} LIMIT 1`).catch(() => [] as [string][]);
+  if (filed?.[0]) return filed[0];
+  const [trade] = await db
+    .values<[string | null]>(sql`SELECT book_id FROM investment_trades WHERE transaction_id = ${transactionId} AND status = 'active' LIMIT 1`)
+    .catch(() => [] as [string | null][]);
+  return trade?.[0] ?? null;
+}
+
+async function writeBookTx(tx: Db, ws: WorkspaceContext, id: string, bookId: string | null): Promise<void> {
+  if (!(await planBookColumnExists(tx))) return;
+  if (bookId !== null) {
+    const [found] = await tx.values(sql`SELECT 1 FROM books WHERE id = ${bookId} AND workspace_id = ${ws.workspaceId} AND archived_at IS NULL`).catch(() => []);
+    if (!found) throw new InstallmentDbError('That workspace is not here');
+  }
+  await tx.run(sql`UPDATE card_installments SET book_id = ${bookId} WHERE id = ${id} AND workspace_id = ${ws.workspaceId}`);
+}
+
 const isCountMode = (value: unknown): value is InstalmentCountMode => INSTALMENT_COUNT_MODES.includes(value as InstalmentCountMode);
 
 export interface SaveInstallmentInput {
@@ -108,6 +159,8 @@ export interface SaveInstallmentInput {
   paidSoFar?: number;
   /** When it is added, as an ISO timestamp: now unless said (a test's fixed day). */
   addedAt?: string;
+  /** The workspace it counts in (0147). Left out: its purchase's workspace, else the open one, else Personal (null). */
+  bookId?: string | null;
 }
 
 async function cardAccountTx(tx: Db, ws: WorkspaceContext, accountId: string): Promise<void> {
@@ -125,6 +178,7 @@ const toRow = (
   categoryAccountId: string | null = null,
   linkedToTrade = false,
   paidSoFar = 0,
+  bookId: string | null = null,
 ): CardInstallmentRow => ({
   id: row.id,
   cardAccountId: row.cardAccountId,
@@ -142,6 +196,7 @@ const toRow = (
   categoryAccountId,
   linkedToTrade,
   paidSoFar: row.transactionId ? 0 : clampPaidSoFar(paidSoFar, row.months),
+  bookId,
 });
 
 /**
@@ -234,6 +289,11 @@ export async function saveInstallment(database: Database, ws: WorkspaceContext, 
       createdAt: input.addedAt ?? new Date().toISOString(),
     });
     await writeCountModeTx(tx, ws, id, countMode);
+    // Where its instalments count: as said, else where its purchase is, else the open workspace.
+    if (await hasBooks(tx)) {
+      const bookId = input.bookId !== undefined ? input.bookId : ((input.transactionId ? await purchaseBookTx(tx, input.transactionId) : null) ?? ws.bookId ?? null);
+      if (bookId !== null) await writeBookTx(tx, ws, id, bookId);
+    }
     if (input.categoryAccountId) await writeCategoryTx(tx, ws, id, input.categoryAccountId);
     if (await countModeColumnExists(tx)) await ensurePlanCategoryTx(tx, ws, id);
     // With no purchase: what is paid, and the rest owed on the card.
@@ -301,6 +361,12 @@ export async function updateInstallment(database: Database, ws: WorkspaceContext
       .where(and(eq(cardInstallments.id, input.id), eq(cardInstallments.workspaceId, ws.workspaceId)));
     if (input.countMode !== undefined) await writeCountModeTx(tx, ws, input.id, input.countMode);
     if (input.categoryAccountId !== undefined) await writeCategoryTx(tx, ws, input.id, input.categoryAccountId);
+    // Tied to a purchase now (the plan's form, or auto-link) while it has no workspace of its own: the purchase's.
+    if (input.transactionId && input.transactionId !== found[0]!.transactionId && (await planBookColumnExists(tx)) && (await hasBooks(tx))) {
+      const [own] = await tx.values<[string | null]>(sql`SELECT book_id FROM card_installments WHERE id = ${input.id}`);
+      const bookId = own?.[0] ? null : await purchaseBookTx(tx, input.transactionId);
+      if (bookId) await writeBookTx(tx, ws, input.id, bookId);
+    }
     if (await countModeColumnExists(tx)) await ensurePlanCategoryTx(tx, ws, input.id);
     // What is paid stays as ticked (within its months); a plan untied from its purchase now reads what was paid when added.
     const untied = found[0]!.transactionId !== null && input.transactionId === null;
@@ -347,16 +413,31 @@ export async function listInstallmentsTx(db: Db, ws: WorkspaceContext, cardAccou
   if (rows.length === 0 || !(await countModeColumnExists(db))) return rows.map((row) => toRow(row, 'at_purchase', null, onTrade(row)));
   const withCategory = await planCategoryColumnExists(db);
   const withPaid = await paidSoFarColumnExists(db);
+  const withBook = await planBookColumnExists(db);
   const modes = new Map(
     (
-      await db.values<[string, string, string | null, number]>(
-        sql`SELECT id, count_mode, ${withCategory ? sql`category_account_id` : sql`NULL`}, ${withPaid ? sql`paid_so_far` : sql`0`} FROM card_installments WHERE workspace_id = ${ws.workspaceId}`,
+      await db.values<[string, string, string | null, number, string | null]>(
+        sql`SELECT id, count_mode, ${withCategory ? sql`category_account_id` : sql`NULL`}, ${withPaid ? sql`paid_so_far` : sql`0`}, ${withBook ? sql`book_id` : sql`NULL`} FROM card_installments WHERE workspace_id = ${ws.workspaceId}`,
       )
-    ).map(([id, mode, category, paid]) => [id, { mode, category, paid: Number(paid) }]),
+    ).map(([id, mode, category, paid, book]) => [id, { mode, category, paid: Number(paid), book }]),
   );
   return rows.map((row) => {
     const read = modes.get(row.id);
-    return toRow(row, isCountMode(read?.mode) ? read.mode : 'at_purchase', read?.category ?? null, onTrade(row), read?.paid ?? 0);
+    return toRow(row, isCountMode(read?.mode) ? read.mode : 'at_purchase', read?.category ?? null, onTrade(row), read?.paid ?? 0, read?.book ?? null);
+  });
+}
+
+/**
+ * Moves a plan to another workspace (0147): only where its instalments count changes — its card, the card's statements
+ * and balance, and net worth stay exactly as they were. Each month plans count by their category, so this changes
+ * nothing for them.
+ */
+export async function setInstallmentBook(database: Database, ws: WorkspaceContext, id: string, bookId: string): Promise<void> {
+  await database.transaction(async (tx) => {
+    if (!(await planBookColumnExists(tx)) || !(await hasBooks(tx))) throw new InstallmentDbError('This database cannot keep that yet');
+    const [found] = await tx.select({ id: cardInstallments.id }).from(cardInstallments).where(and(eq(cardInstallments.id, id), eq(cardInstallments.workspaceId, ws.workspaceId)));
+    if (!found) throw new InstallmentDbError('Plan not found in this workspace');
+    await writeBookTx(tx, ws, id, bookId);
   });
 }
 

@@ -3,12 +3,13 @@ import type { SpendLine } from '@expanses/core';
 import { type AccountRow, cardStatement, type CardRow, spendByPlastic } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, Banknote, Gift, ReceiptText } from 'lucide-react';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useCategoryColours } from '../../lib/queries';
 import { cx } from '../../ui';
 import { createPortal } from 'react-dom';
+import { NoticeAlert, ALERT_ROW } from '../../ui/native/NoticeAlert';
 import { ActionButtons, PageDots, InsetGroup, InsetRow, type InsetRowProps, useSwipeStep, useWalletSlot } from '../../ui/native';
 import { backRadius } from '../accounts/balance-back';
 import { BackSlot } from './CardBack';
@@ -159,6 +160,7 @@ export function CardHero({
   const cards = [...plastic].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
   const [shownIndex, setShownIndex] = useState(0);
   const [showHeld, setShowHeld] = useState(false);
+  const [noBillingDate, setNoBillingDate] = useState(false);
   const shown = cards[Math.min(shownIndex, Math.max(0, cards.length - 1))];
   /*
    * Opened from the Wallet stack, the card is the stack's own element, raised over this spot at the width it had
@@ -238,6 +240,7 @@ export function CardHero({
   const params = { cardId: card.id };
   const toSettings = { to: '/cards/$cardId/settings' as const, params };
   const toPoints = { to: '/cards/$cardId/points' as const, params };
+  const toBillingDate = { to: '/cards/$cardId/settings' as const, params, search: { focus: 'billing' as const } };
   const toStatement = { to: '/cards/$cardId/statement' as const, params };
   // A debit card has no statement: its See all is every transaction of the account it spends from.
   const seeAll = debit ? { to: '/transactions' as const, search: { account: card.id } } : toStatement;
@@ -268,7 +271,13 @@ export function CardHero({
 
   /** What sits under the bill's figure: when it is due, that it is paid, or that nothing was billed. */
   const billCaption = (): ReactNode => {
-    if (!cp.terms || !lastCycle) return 'Add the billing date to see statements.';
+    if (!cp.terms || !lastCycle) {
+      return (
+        <Link {...toBillingDate} className="ph-focus rounded underline-offset-2" data-testid="add-billing-date">
+          Add the billing date to see statements.
+        </Link>
+      );
+    }
     if (!last.data || last.data.closingMinor <= 0) return `Nothing billed on ${shortDate(lastCycle.end)}`;
     if (!owing || !dueOn || !due) return `Paid in full · statement of ${shortDate(lastCycle.end)}`;
     return (
@@ -368,7 +377,14 @@ export function CardHero({
         cp.programme
           ? { key: 'points', label: unitLabel, glyph: <Gift size={20} aria-hidden />, ...toPoints }
           : { key: 'points', label: unitLabel, glyph: <Gift size={20} aria-hidden />, ...toSettings },
-        ...(debit ? [] : [{ key: 'statement', label: 'Statement', glyph: <ReceiptText size={20} aria-hidden />, ...toStatement }]),
+        // A credit card with no billing date has no statements: the button says so in an alert before it leads anywhere.
+        ...(debit
+          ? []
+          : [
+              !cp.terms || !lastCycle
+                ? { key: 'statement', label: 'Statement', glyph: <ReceiptText size={20} aria-hidden />, run: () => setNoBillingDate(true) }
+                : { key: 'statement', label: 'Statement', glyph: <ReceiptText size={20} aria-hidden />, ...toStatement },
+            ]),
       ]}
     />
   );
@@ -467,6 +483,27 @@ export function CardHero({
           </div>
           <div className="mt-[6px]">{below}</div>
         </>
+      )}
+      {noBillingDate && (
+        <NoticeAlert
+          title="No billing date"
+          text="Statements are cut on the billing date. Add it to see this card's statements and when each is due."
+          actions={
+            <button
+              type="button"
+              data-testid="add-billing-date-alert"
+              onClick={() => {
+                setNoBillingDate(false);
+                void navigate(toBillingDate);
+              }}
+              className={`${ALERT_ROW} font-semibold`}
+            >
+              Add billing date
+            </button>
+          }
+          closeLabel="Not now"
+          onClose={() => setNoBillingDate(false)}
+        />
       )}
     </>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountLetters, billFundWords, fundAccountHeld, fundAccountName, fundBarParts, fundLineWords, fundProgressWords } from './fund-words';
+import { accountLetters, billFundWords, fundAccountHeld, fundAccountName, fundBarParts, fundLineWords, fundProgressWords, fundSheetLine, fundStartsWords } from './fund-words';
 
 /* A sinking fund's words (owner, 27 Nov 2026, mockup "Sinking funds"). Invented figures. */
 describe('a fund in words', () => {
@@ -31,5 +31,17 @@ describe('a fund in words', () => {
     expect(fundAccountHeld(accounts, null)).toBe(true);
     expect(fundAccountHeld(accounts, 'private:member-x')).toBe(false);
     expect(fundAccountHeld(accounts, 'acc-gone')).toBe(false);
+  });
+});
+
+/* Option 1 for the empty fund (owner, 3 Dec 2026, mockup "Sinking fund flow"): Health insurance 1.200.000 a year. */
+describe('a fund that has reserved nothing yet', () => {
+  it('says when it starts in place of an empty bar', () => {
+    expect(fundStartsWords('2026-12-25', 400_000, '2027-03', 'IDR')).toBe('Starts 25 Dec · 400.000 a month · paid in March');
+  });
+  it('puts the start before the grey line on the sheet, and nothing once it holds money', () => {
+    const line = { kind: 'catch-up' as const, monthlyMinor: 400_000, untilMonth: '2027-03', thenMinor: 100_000 };
+    expect(fundSheetLine(line, 'IDR', '2026-12-25')).toBe('Starts 25 Dec · 400.000 a month until March, then 100.000 a month');
+    expect(fundSheetLine({ ...line, monthlyMinor: 233_334 }, 'IDR', null)).toBe('233.334 a month until March, then 100.000 a month');
   });
 });

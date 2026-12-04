@@ -115,7 +115,8 @@ export type LedgerErrorCode =
   | 'NOT_A_CARD_PURCHASE'
   | 'NOT_A_MONEY_PURCHASE'
   | 'CARD_NOT_FOUND'
-  | 'NOT_ON_CARD';
+  | 'NOT_ON_CARD'
+  | 'TRANSFER_NOT_MOVED';
 
 export class LedgerError extends Error {
   readonly code: LedgerErrorCode;
@@ -320,6 +321,25 @@ async function filedBooksTx(tx: Db, ws: WorkspaceContext, id: string): Promise<s
     .from(bookTransactions)
     .where(and(eq(bookTransactions.transactionId, id), eq(bookTransactions.workspaceId, ws.workspaceId)));
   return filed ? [filed.bookId] : splitBooksOfTx(tx, id);
+}
+
+/**
+ * The one workspace a saved transaction is filed in, as its Edit screen names it: its own filing, else the shared
+ * workspace a bare transfer was moved into (its live row there). Null when it is filed nowhere (a bare transfer, shown
+ * by every workspace) or split across several (`splitBooks` names those).
+ */
+export async function filedBookOf(database: Database, ws: WorkspaceContext, transactionId: string): Promise<{ id: string; name: string } | null> {
+  const db = database.db;
+  if (!(await hasBooks(db))) return null;
+  const [filed] = await db.values<[string, string]>(sql`
+    SELECT b.id, b.name FROM book_transactions f JOIN books b ON b.id = f.book_id
+    WHERE f.transaction_id = ${transactionId} AND f.workspace_id = ${ws.workspaceId} LIMIT 1`);
+  if (filed) return { id: filed[0], name: filed[1] };
+  if ((await db.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_transfers'`)).length === 0) return null;
+  const [shared] = await db.values<[string, string]>(sql`
+    SELECT b.id, b.name FROM shared_transfers s JOIN books b ON b.id = s.book_id
+    WHERE s.transaction_id = ${transactionId} AND s.void = 0 LIMIT 1`);
+  return shared ? { id: shared[0], name: shared[1] } : null;
 }
 
 /** What a trade's holding is: something bought and owned, not money. */
@@ -1257,6 +1277,17 @@ export async function replaceTransaction(
 }
 
 /**
+ * A bare transfer moved to a workspace is filed there (`fileTransferTx`), or the move is refused: a shared workspace
+ * that cannot take it (no member here, or no bare transfer) would leave it filed nowhere, so nothing changes and the
+ * form says so.
+ */
+async function fileMovedTransferTx(tx: Db, ws: WorkspaceContext, transactionId: string, bookId: string): Promise<void> {
+  if (await fileTransferTx(tx, ws, transactionId, bookId)) return;
+  const [book] = await tx.values<[string]>(sql`SELECT name FROM books WHERE id = ${bookId}`);
+  throw new LedgerError('TRANSFER_NOT_MOVED', `This transfer cannot be moved to ${book?.[0] ?? 'that workspace'}.`);
+}
+
+/**
  * One member of a group moved to a workspace: a spending row re-filed under the copies of its categories there, a bare
  * transfer filed there. Already there is left alone. A category with no copy in the workspace refuses the whole move.
  */
@@ -1269,7 +1300,7 @@ async function moveMemberTx(tx: Tx, ws: WorkspaceContext, id: string, toBookId: 
     .innerJoin(accounts, eq(accounts.id, entries.accountId))
     .where(eq(entries.transactionId, id));
   if (!lines.some((line) => line.kind === 'expense' || line.kind === 'income')) {
-    await fileTransferTx(tx, ws, id, toBookId);
+    await fileMovedTransferTx(tx, ws, id, toBookId);
     return;
   }
   let changed = false;
@@ -1477,7 +1508,7 @@ export async function replaceTransactionTx(tx: Tx, ws: WorkspaceContext, id: str
     const [hasRow] = await tx.values(sql`SELECT 1 FROM book_transactions WHERE transaction_id = ${replacement} LIMIT 1`);
     const [hasSplit] = (await bookSplitsExist(tx)) ? await tx.values(sql`SELECT 1 FROM book_transaction_splits WHERE transaction_id = ${replacement} LIMIT 1`) : [];
     if (!hasRow && !hasSplit) {
-      if (moveToBook && toBookId) await fileTransferTx(tx, ws, replacement, toBookId);
+      if (moveToBook && toBookId) await fileMovedTransferTx(tx, ws, replacement, toBookId);
       else if (!hadCategory && filedBefore.length === 1) await tx.insert(bookTransactions).values({ transactionId: replacement, workspaceId: ws.workspaceId, bookId: filedBefore[0]! });
     }
     if (partner && toBookId) await moveMemberTx(tx, ws, partner, toBookId);

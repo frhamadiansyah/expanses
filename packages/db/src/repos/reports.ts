@@ -14,6 +14,7 @@ import { notExchangeResult } from './exchange-result';
 import { extrasTablesExist, notExcluded } from './transaction-extras';
 import { notFeeLeftOut } from './fee-left-out';
 import { isInvestmentPlan, type PlanWithDay, plansWithStatementDays, purchaseWholes, type SpreadLine, spreadLinesIn, spreadPurchaseIds } from './instalment-spending';
+import { planBookResolverTx } from './installments';
 
 /** What narrows a category total beyond its kind and its dates. */
 export interface CategoryTotalsOptions {
@@ -194,8 +195,11 @@ export async function instalmentSpendingIn(
 ): Promise<{ lines: SpreadLine[]; repayments: InstalmentRepayment[]; spreadPurchaseIds: string[]; spreadMonths: Record<string, number> }> {
   const spread = await spreadPlans(database, ws, 'expense');
   const repayments: InstalmentRepayment[] = [];
+  // Listed in the plan's own workspace only, where `periodFlows` counts it (0147).
+  const planBook = ws.bookId ? await planBookResolverTx(database.db, ws.workspaceId) : null;
   for (const { plan, statementDay, recordsFrom } of spread.plans) {
     if (plan.countMode === 'each_month') continue;
+    if (planBook && planBook(plan.bookId) !== ws.bookId) continue;
     // Only what the card bills from its start in the app — for a plan tied to a purchase too, as `periodFlows` counts it:
     // one billed before is inside the card's opening balance.
     for (const bill of instalmentsFrom(installmentSchedule(plan, statementDay), recordsFrom ?? null)) {

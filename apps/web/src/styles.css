@@ -235,3 +235,19 @@ input[list]::-webkit-list-button {
     animation: none;
   }
 }
+
+/*
+ * A settings row a pop-up or caption sent the reader to (`useLightRow`): lit soft yellow for a moment, then back to the
+ * list's own ground. With reduced motion it is lit and cleared with no fade.
+ */
+[data-text-row] {
+  transition: background-color 600ms ease-out;
+}
+[data-text-row][data-lit='true'] {
+  background-color: var(--ph-warn-panel);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-text-row] {
+    transition: none;
+  }
+}

@@ -712,7 +712,10 @@ function Pattern({ look }: { look: CatalogCardLook }) {
   }
 }
 
-/** What makes a flat colour read as plastic or metal: fine grain, brushing, a sheen, and a lit edge. */
+/**
+ * What makes a flat colour read as plastic or metal: fine grain, brushing and a sheen. No lit edge: a card is flat, as
+ * Apple Wallet draws it (owner, 3 Dec 2026) — the inset lines round every face are gone; the finishes are the art's.
+ */
 function Surface({ finish, id }: { finish: CatalogCardLook['finish'] | 'plain'; id: string }) {
   return (
     <>
@@ -732,7 +735,6 @@ function Surface({ finish, id }: { finish: CatalogCardLook['finish'] | 'plain'; 
       {(finish === 'glossy' || finish === 'plain') && (
         <span aria-hidden className="pointer-events-none absolute -top-1/2 -left-1/4 h-[120%] w-[90%] -rotate-12 rounded-full bg-gradient-to-b from-[var(--ph-sheen)] to-transparent blur-md" />
       )}
-      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(0 0 0 / 0.3)' }} />
     </>
   );
 }

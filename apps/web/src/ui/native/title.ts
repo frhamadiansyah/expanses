@@ -52,6 +52,19 @@ export interface CornerAction {
    * one of the two, gives a plain action instead.
    */
   menu?: CornerAction[];
+  /**
+   * The action is a capsule of buttons rather than one: drawn as a single rounded pill, the corner's height and fill,
+   * with a hairline between its halves — as iOS 26 joins two related buttons in a bar. Each one in it is its own
+   * button (or menu, or link), with its own name and focus; the capsule takes one corner slot. Its own `label` names
+   * the group for a screen reader.
+   */
+  group?: CornerAction[];
+  /**
+   * A menu line that is a choice between several: drawn as a heading line with its name and the one in force, and its
+   * choices under it, each a `menuitemradio` ticked while it is in force (`checked`). Menu lines only; the line itself
+   * is not a button.
+   */
+  choices?: CornerAction[];
   /** A hook for tests, on the corner's button. */
   testId?: string;
 }
@@ -75,6 +88,11 @@ export interface CornerPlan {
 export function planCornerActions(actions: readonly CornerAction[], max = CORNER_MAX): CornerPlan {
   if (actions.length <= max) return { inline: [...actions], overflow: [] };
   return { inline: actions.slice(0, max - 1), overflow: actions.slice(max - 1) };
+}
+
+/** How many lines a corner menu draws: a choice line is its heading and each of its choices. */
+export function menuLineCount(actions: readonly CornerAction[]): number {
+  return actions.reduce((count, action) => count + 1 + (action.choices?.length ?? 0), 0);
 }
 
 /**

@@ -2,11 +2,14 @@ import {
   addMonths,
   type BudgetFundFacts,
   type BudgetFundMonth,
+  budgetFundHeld,
   budgetFundLine,
   budgetFundMonth,
   type FundLine,
   fundDueFrom,
   fundPaidInMonth,
+  fundStartsOn,
+  fundWaiting,
   monthPeriod,
   periodMonthOf,
   type PinnedFundMonth,
@@ -34,7 +37,7 @@ export interface BudgetAmountFund {
   accountId: string;
   /** YYYY-MM it was set up in; the first mark is the month after. */
   startedMonth: string;
-  /** What it held when set up: a bill's own fund's savings, carried over. */
+  /** What it held when set up: Already saved on the sheet, or a bill's own fund's savings, carried over. */
   openingMinor: number;
 }
 
@@ -51,6 +54,10 @@ export interface BudgetFundRead {
   line: FundLine | null;
   /** YYYY-MM the fund saves for now: this round's month, or the next once it paid. */
   paidInMonth: string;
+  /** What it holds in the month on screen: the month's end, or what was already saved in the month it was set up in. */
+  heldMinor: number;
+  /** Today it has reserved nothing yet and its first mark is still to come: it says when it starts (option 1). */
+  waiting: boolean;
 }
 
 /** An amount's fund columns as stored: its running fund (account and start, read as a pair) and its kept months. */
@@ -237,6 +244,8 @@ export async function readBudgetFund(
     planMinor: state ? state.markMinor : (first?.markMinor ?? 0),
     line: facts.startedMonth !== null ? budgetFundLine(facts, currentMonth, spentIn) : null,
     paidInMonth: now ? fundPaidInMonth(facts, now) : (first?.dueMonth ?? currentMonth),
+    heldMinor: budgetFundHeld(facts, month, spentIn),
+    waiting: fundWaiting(facts, currentMonth),
   };
 }
 
@@ -262,6 +271,11 @@ export interface BudgetFundClaim {
   line: FundLine | null;
   /** The bill the amount was copied from: its fund is this one (one fund per cost). */
   billId: string | null;
+  /**
+   * YYYY-MM-DD its first mark is made on, while it has reserved nothing yet (set up this month, nothing already saved):
+   * its row says "Starts 25 Dec · … a month · paid in March" rather than an empty bar. Null once it holds or marks.
+   */
+  startsOn: string | null;
 }
 
 /**
@@ -303,12 +317,14 @@ export async function budgetFundClaims(database: Database, ws: WorkspaceContext,
       name,
       accountId,
       currency: money.currency,
-      heldMinor: read.month?.heldMinor ?? facts.openingMinor ?? 0,
+      // Already saved is held from the day it is saved: in the month it was set up in too, before the first mark.
+      heldMinor: read.heldMinor,
       targetMinor: facts.amountMinor,
       paidInMonth: read.paidInMonth,
       monthlyMinor: read.planMinor,
       line: read.line,
       billId,
+      startsOn: read.waiting ? fundStartsOn(facts.startedMonth, monthStart) : null,
     });
   }
   return out;

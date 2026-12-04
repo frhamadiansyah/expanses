@@ -1,4 +1,17 @@
-import { budgetFundLine, type BudgetLine, formatMinor, groupTypedAmount, isoDate, parseMajor, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
+import {
+  budgetFundLine,
+  type BudgetLine,
+  formatMinor,
+  fundStartsOn,
+  fundWaiting,
+  groupTypedAmount,
+  isoDate,
+  parseMajor,
+  parsePercentBp,
+  periodMonthOf,
+  roundUpToMajor,
+  shareOfMinor,
+} from '@expanses/core';
 import { type BudgetRow, clearBudgetOverride, removeBudget, saveBudgetAmounts, setBudgetOverride, type SinkingFundView } from '@expanses/db';
 import { ReceiptText } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -11,7 +24,8 @@ import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { useBillTemplates, useSinkingFunds } from '../bills/queries';
 import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
-import { fundAccountHeld, fundAccountName, fundAccountsOf, fundLineWords } from '../funds/fund-words';
+import { fundAccountHeld, fundAccountName, fundAccountsOf, fundSheetLine } from '../funds/fund-words';
+import { useMonthStart } from '../workspaces/queries';
 import { bareFigure } from '../networth/debt-rows';
 import {
   AMOUNT_UNITS,
@@ -35,9 +49,12 @@ import {
   openForm,
   openLine,
   repeatWords,
+  openingOf,
   savedOf,
   setFund,
+  setOpening,
   setStart,
+  shownOpening,
   setStartsIn,
   setUnit,
   switchMode,
@@ -299,9 +316,14 @@ function fundOfForm(form: CapForm, billFund: SinkingFundView | null): string | n
  * The amount's Sinking fund row (owner, 27 Nov 2026, mockup "Sinking funds"), under its fields: "None" or an account, ›,
  * and the grey line of what each month marks. Only for an amount every few months. An amount copied from a bill that
  * already saves up shows that bill's fund: one fund per cost, the budget's from the save on.
+ *
+ * Under it, once an account is chosen, Already saved (owner, 3 Dec 2026, mockup "Sinking fund flow"): money already in
+ * the account for it, reserved from today and never counted in a month's budget; the grey line works the months from
+ * it. Until its first mark a fund holding nothing says when it starts (option 1): "Starts 25 Dec · …".
  */
 function FundSection({
   form,
+  setForm,
   row,
   currency,
   billFund,
@@ -310,6 +332,7 @@ function FundSection({
   onOpen,
 }: {
   form: CapForm;
+  setForm: (next: (was: CapForm) => CapForm) => void;
   row: BudgetRow | undefined;
   currency: string;
   /** The bill the amount was copied from, when that bill still has a fund of its own. */
@@ -319,29 +342,61 @@ function FundSection({
   accountHeld: (id: string | null) => boolean;
   onOpen: () => void;
 }) {
+  const monthStart = useMonthStart();
   if (!takesFund(form)) return null;
   const accountId = fundOfForm(form, billFund);
-  const thisMonth = isoDate().slice(0, 7);
+  const thisMonth = periodMonthOf(isoDate(), monthStart);
   const stored = form.id ? row?.amounts.find((amount) => amount.id === form.id) : undefined;
+  // Taken over from the bill, until answered: what the bill's fund saved.
+  const opening = shownOpening(form, billFund && !stored?.fund ? billFund.savedMinor : null, currency);
   const line = (() => {
     if (!accountId) return null;
     let minor: number;
+    let openingMinor: number;
     try {
       minor = parseMajor(form.amount, currency);
+      openingMinor = openingOf({ fundOpening: opening }, currency);
     } catch {
       return null;
     }
     const every = amountRepeatOf(form.frequency).every ?? 12;
-    // As stored and saved: the fund as Budget reads it, past payments and all. Changed on the sheet: worked out afresh.
-    if (stored?.fund && stored.fundRead?.line && stored.amountMinor === minor && stored.startsIn === form.startsIn && stored.every === every) {
-      return fundLineWords(stored.fundRead.line, currency);
-    }
     const startedMonth = stored?.fund?.startedMonth ?? thisMonth;
-    // Taken over from the bill: from what the bill's fund saved.
-    const openingMinor = stored?.fund ? stored.fund.openingMinor : billFund && !form.fundPicked ? billFund.savedMinor : 0;
-    return fundLineWords(budgetFundLine({ amountMinor: minor, every, startsIn: form.startsIn, startedMonth, openingMinor, currency }, thisMonth, () => 0), currency);
+    // As stored and saved: the fund as Budget reads it, past payments and all. Changed on the sheet: worked out afresh.
+    if (
+      stored?.fund &&
+      stored.fundRead?.line &&
+      stored.amountMinor === minor &&
+      stored.startsIn === form.startsIn &&
+      stored.every === every &&
+      stored.fund.openingMinor === openingMinor
+    ) {
+      return fundSheetLine(stored.fundRead.line, currency, stored.fundRead.waiting ? fundStartsOn(startedMonth, monthStart) : null);
+    }
+    const facts = { amountMinor: minor, every, startsIn: form.startsIn, startedMonth, openingMinor, currency, pinned: stored?.fundPins };
+    const waiting = fundWaiting(facts, thisMonth);
+    return fundSheetLine(budgetFundLine({ ...facts, pinned: undefined }, thisMonth, () => 0), currency, waiting ? fundStartsOn(startedMonth, monthStart) : null);
   })();
-  return <SinkingFundRow accountName={accountId ? accountName(accountId) : null} line={line} onOpen={onOpen} disabled={!accountHeld(accountId)} />;
+  const held = accountHeld(accountId);
+  return (
+    <SinkingFundRow accountName={accountId ? accountName(accountId) : null} line={line} onOpen={onOpen} disabled={!held}>
+      {accountId && (
+        <TextRow
+          label="Already saved"
+          value={opening}
+          placeholder="Optional"
+          inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
+          disabled={!held}
+          hint="Reserved today, not counted in a budget."
+          data-testid="fund-already-saved"
+          onFocus={(e) => selectFigure(e.currentTarget)}
+          onChange={(e) => {
+            const typed = groupTypedAmount(e.target.value, currency, opening);
+            setForm((was) => setOpening(was, typed));
+          }}
+        />
+      )}
+    </SinkingFundRow>
+  );
 }
 
 /** The line being edited inside a budget of several amounts: its place in the list (the list's length for a new one). */
@@ -460,8 +515,15 @@ export function CapSheet({
   }
 
   /** The sheet of one amount saves as it always did: this month's own figure, or the plan of its one amount. */
-  /** The fund each amount saves with: an amount copied from a bill that saves up takes that bill's fund over. */
-  const ownFund = (form: CapForm): CapForm => ({ ...form, fundAccountId: fundOfForm(form, billFundOf(form)) });
+  /**
+   * The fund each amount saves with: an amount copied from a bill that saves up takes that bill's fund over, with what it
+   * saved as Already saved until another figure is typed.
+   */
+  const ownFund = (form: CapForm): CapForm => {
+    const billFund = billFundOf(form);
+    const stored = form.id ? row?.amounts.find((amount) => amount.id === form.id) : undefined;
+    return { ...form, fundAccountId: fundOfForm(form, billFund), fundOpening: shownOpening(form, billFund && !stored?.fund ? billFund.savedMinor : null, currency) };
+  };
 
   const saveOne = () =>
     run(async () => {
@@ -582,6 +644,7 @@ export function CapSheet({
         />
         <FundSection
           form={editing.draft}
+          setForm={(next) => setEditing((was) => (was ? { ...was, draft: next(was.draft) } : was))}
           row={row}
           currency={currency}
           billFund={billFundOf(editing.draft)}
@@ -723,7 +786,16 @@ export function CapSheet({
         {row && <SwitchRow label="Just this month" checked={form.thisMonthOnly} onChange={(on) => setLines((was) => [switchMonth(was[0]!, on, row, base, currency)])} />}
       </AmountFields>
       {/* One row under the amount (owner, 27 Nov 2026, mockup "Sinking funds"): only for an amount every few months. */}
-      <FundSection form={form} row={row} currency={currency} billFund={billFundOf(form)} accountName={accountName} accountHeld={accountHeld} onOpen={() => setPickingFund(true)} />
+      <FundSection
+        form={form}
+        setForm={(next) => setLines((was) => [next(was[0]!), ...was.slice(1)])}
+        row={row}
+        currency={currency}
+        billFund={billFundOf(form)}
+        accountName={accountName}
+        accountHeld={accountHeld}
+        onOpen={() => setPickingFund(true)}
+      />
       {/* A button like Remove budget (owner, 27 Nov 2026), not a line of tint text. */}
       {!form.thisMonthOnly && (
         <InsetGroup>
