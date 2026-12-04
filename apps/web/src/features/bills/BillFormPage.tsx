@@ -61,7 +61,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
   // A bill by weeks is first due on this day; after that, N weeks after each payment.
   const [startsOn, setStartsOn] = useState(() => isoDate());
   // A bill every few months or a year can save up each month in an account already held: its Sinking fund, '' for None.
-  // Each month is worked out only (owner, 27 Nov 2026); money already saved goes in with Put in extra on the bill's page.
+  // Each month is worked out only (owner, 27 Nov 2026); money already saved goes in with Reserve on the bill's page.
   const [fundAccountId, setFundAccountId] = useState('');
   const [pickingFund, setPickingFund] = useState(false);
   const fundOn = fundAccountId !== '';

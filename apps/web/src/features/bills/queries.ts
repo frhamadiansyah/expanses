@@ -48,7 +48,7 @@ export interface BillFund {
   currency: string;
   /** This month's figure. */
   monthlyMinor: number;
-  /** Whose: the bill's own (History, Put in extra), or its budget's. */
+  /** Whose: the bill's own (History, Reserve), or its budget's. */
   kind: 'bill' | 'budget';
 }
 

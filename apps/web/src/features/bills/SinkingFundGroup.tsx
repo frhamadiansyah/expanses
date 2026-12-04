@@ -15,7 +15,7 @@ import { useSetAsideView } from '../goals/queries';
 /**
  * A bill's sinking fund on its page (owner, 27 Nov 2026, mockup "Sinking funds"): three rows. The fund — the account it is
  * set aside in, its bar (green what is saved, red what the account is missing) and "X of Y · Z a month · paid in Month",
- * opening the account — then History, then Put in extra.
+ * opening the account — then History, then Reserve (owner, 4 Dec 2026: one word with Reserved).
  */
 export function SinkingFundGroup({ fund }: { fund: SinkingFundView }) {
   const [adding, setAdding] = useState(false);
@@ -38,7 +38,7 @@ export function SinkingFundGroup({ fund }: { fund: SinkingFundView }) {
           onClick={() => void navigate({ to: '/accounts/$accountId', params: { accountId: fund.accountId } })}
         />
         <InsetRow testId="sinking-history" title="History" value={`${entries} ${entries === 1 ? 'entry' : 'entries'}`} to="/bills/$billId/fund-history" params={{ billId: fund.billId }} />
-        <InsetRow action title={<span className="text-[var(--ph-ink)]">Put in extra</span>} label="Put in extra" onClick={() => setAdding(true)} />
+        <InsetRow action title={<span className="text-[var(--ph-tint)]">＋ Reserve</span>} label="Reserve" onClick={() => setAdding(true)} />
       </InsetGroup>
       {adding && <PutInExtraSheet fund={fund} onClose={() => setAdding(false)} />}
     </>
@@ -115,7 +115,7 @@ function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: ()
   }
 
   return (
-    <Sheet grouped title="Put in extra" onClose={onClose}>
+    <Sheet grouped title="Reserve" onClose={onClose}>
       <form ref={form} onSubmit={save}>
         <InsetGroup>
           <TextRow
@@ -149,7 +149,7 @@ function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: ()
         <ErrorBox error={short ? null : error} />
         <button type="submit" hidden aria-hidden tabIndex={-1} disabled={busy} />
         <InsetGroup>
-          <InsetRow action title="Put in" disabled={busy || Boolean(short)} onClick={() => form.current?.requestSubmit()} />
+          <InsetRow action title="Reserve" disabled={busy || Boolean(short)} onClick={() => form.current?.requestSubmit()} />
         </InsetGroup>
       </form>
     </Sheet>
