@@ -59,7 +59,7 @@ test('the account lists every bill\'s fund together, a short one with its missin
   await expect(page.getByRole('checkbox', { name: 'Save up for it' })).toHaveCount(0);
   await expect(page.getByTestId('fund-already-saved')).toHaveCount(0);
   await pickSinkingFund(page, TAGIHAN);
-  await expect(page.getByTestId('fund-line')).toHaveText('642.858 a month until June, then 375.000 a month');
+  await expect(page.getByTestId('fund-line')).toHaveText('642.858 a month until June · on the Monthly budget');
   await page.getByTestId('sinking-fund-row').scrollIntoViewIfNeeded();
   await shot(page, '7-bill-settings');
   await page.getByRole('button', { name: 'Save', exact: true }).click();

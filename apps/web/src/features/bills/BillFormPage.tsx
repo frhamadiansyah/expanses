@@ -15,7 +15,7 @@ import { useExpenseTemplates } from '../transactions/queries';
 import { PaidFromSheet, usePaidFromLabels } from './PaidFromSheet';
 import { fundPreview } from './bill-view';
 import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
-import { fundAccountHeld, fundAccountName, fundAccountsOf, fundLineWords, fundSheetLine, reservedHint, reservedOf } from '../funds/fund-words';
+import { billPageWords, fundAccountHeld, fundAccountName, fundAccountsOf, fundSheetLine, reservedHint, reservedOf } from '../funds/fund-words';
 import { selectFigure } from '../../lib/caret';
 import { useBudgetFundClaims, useSinkingFunds } from './queries';
 
@@ -139,12 +139,15 @@ export function BillFormPage({ billId }: { billId?: string }) {
           every: repeat === 'months' ? Number(every) : 12,
         })
       : null;
+  // Which budget page the bill is on (5A, frame 9): the Monthly one with a fund, the Yearly one with None.
   const fundWords = !fundOn
-    ? null
+    ? worked
+      ? billPageWords(null, worked.dueMonth, billCurrency)
+      : null
     : !ownFund && budgetFund?.line
       ? fundSheetLine(budgetFund.line, budgetFund.currency, budgetFund.startsOn)
-      : ownLine
-        ? fundLineWords(ownLine, billCurrency)
+      : ownLine && worked
+        ? billPageWords(ownLine, ownLine.kind === 'catch-up' ? ownLine.untilMonth : ownLine.dueMonth, billCurrency)
         : null;
 
   // Filled once the bill being edited has arrived; not kept in sync after, so typing is never clobbered.

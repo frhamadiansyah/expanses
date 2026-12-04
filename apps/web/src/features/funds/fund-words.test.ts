@@ -45,3 +45,13 @@ describe('a fund that has reserved nothing yet', () => {
     expect(fundSheetLine({ ...line, monthlyMinor: 233_334 }, 'IDR', null)).toBe('233.334 a month until March, then 100.000 a month');
   });
 });
+
+import { billPageWords } from './fund-words';
+
+describe('which page a bill is on, under its Sinking fund row (owner, 4 Dec 2026, 5A, frame 9)', () => {
+  it('with a fund: what it sets aside until it is due, on the Monthly budget; without: paid whole, on the Yearly budget', () => {
+    expect(billPageWords({ kind: 'catch-up', monthlyMinor: 233_334, untilMonth: '2027-03', thenMinor: 100_000 }, '2027-03', 'IDR')).toBe('233.334 a month until March · on the Monthly budget');
+    expect(billPageWords({ kind: 'steady', monthlyMinor: 100_000, dueMonth: '2027-03' }, '2027-03', 'IDR')).toBe('100.000 a month until March · on the Monthly budget');
+    expect(billPageWords(null, '2027-03', 'IDR')).toBe('Paid whole in March · on the Yearly budget');
+  });
+});

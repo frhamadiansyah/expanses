@@ -42,14 +42,14 @@ test("Reserved in a bill's Settings is reserved at once, the months cover the re
   // No fund, no Reserved.
   await expect(page.getByTestId('fund-already-saved')).toHaveCount(0);
   await pickSinkingFund(page, CITY);
-  await expect(page.getByTestId('fund-line')).toHaveText('400.000 a month until March, then 100.000 a month');
+  await expect(page.getByTestId('fund-line')).toHaveText('400.000 a month until March · on the Monthly budget');
   const reserved = page.getByTestId('fund-already-saved');
   await expect(reserved).toBeVisible();
   await expect(page.getByText(`In ${CITY} now · not counted in a budget.`)).toBeVisible();
   await reserved.fill('500000');
   await expect(reserved).toHaveValue('500.000');
   // 700.000 still needed over December, January and February.
-  await expect(page.getByTestId('fund-line')).toHaveText('233.334 a month until March, then 100.000 a month');
+  await expect(page.getByTestId('fund-line')).toHaveText('233.334 a month until March · on the Monthly budget');
   await reserved.evaluate((node) => (node as HTMLInputElement).blur());
   await page.getByTestId('sinking-fund-row').scrollIntoViewIfNeeded();
   await shot(page, '1-bill-settings-reserved');

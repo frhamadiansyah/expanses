@@ -1,3 +1,4 @@
+import { listSinkingFunds } from './sinking-funds';
 import { amountSide, amountSideRead, billSide, type BudgetSide, budgetSide, nearestBudgeted } from '@expanses/core';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -50,10 +51,13 @@ export async function budgetSplitOf(
   const yearlyBillIds: string[] = [];
   const setAsideBillIds: string[] = [];
   // Only worth reading the bills when a budget has something every few months.
-  if (budgets.some((row) => row.amounts.some((amount) => amountSide(amount) !== 'monthly'))) {
+  // Every bill is read (5A, owner 4 Dec 2026): one not monthly goes by its own sinking fund, budget or not.
+  {
+    const ownFunds = new Set((await listSinkingFunds(database.db, ws)).map((fund) => fund.billId));
     for (const bill of await listExpenseTemplates(database, ws)) {
+      if (!bill.active) continue;
       const budgetId = nearest.get(bill.categoryAccountId);
-      const side = billSide({ id: bill.id, notMonthly: notMonthlyRepeat(bill) }, budgetId ? (byCategory.get(budgetId) ?? null) : null);
+      const side = billSide({ id: bill.id, notMonthly: notMonthlyRepeat(bill), ownFund: ownFunds.has(bill.id) }, budgetId ? (byCategory.get(budgetId) ?? null) : null);
       if (side === 'yearly') yearlyBillIds.push(bill.id);
       else if (side === 'set-aside') setAsideBillIds.push(bill.id);
     }

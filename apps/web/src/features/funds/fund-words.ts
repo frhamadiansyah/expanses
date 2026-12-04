@@ -46,6 +46,16 @@ export function reservedOf(typed: string, currency: string): number {
 /** Reserved's grey hint: where the money is, and that no month's budget counts it. */
 export const reservedHint = (accountName: string): string => `In ${accountName} now · not counted in a budget.`;
 
+/**
+ * The grey line under a bill's Sinking fund row (owner, 4 Dec 2026, 5A, mockup frame 9): which budget page the bill is
+ * on, so it is never a guess. With a fund (`line`): "233.334 a month until March · on the Monthly budget"; with None:
+ * "Paid whole in March · on the Yearly budget".
+ */
+export function billPageWords(line: FundLine | null, dueMonth: string, currency: string): string {
+  if (!line) return `Paid whole in ${monthName(dueMonth, 'long')} · on the Yearly budget`;
+  return `${bareFigure(line.monthlyMinor, currency)} a month until ${monthName(dueMonth, 'long')} · on the Monthly budget`;
+}
+
 /** A bill's fund: "375.000 a month · paid in June". */
 export function billFundWords(monthlyMinor: number, dueMonth: string, currency: string): string {
   return `${bareFigure(monthlyMinor, currency)} a month · paid in ${monthName(dueMonth, 'long')}`;

@@ -50,9 +50,14 @@ describe('where a bill belongs', () => {
   const yearlyBill = { id: 'insurance', notMonthly: true };
   const monthlyBill = { id: 'phone', notMonthly: false };
 
-  it('with no budget, or a monthly one, the monthly budget', () => {
-    expect(billSide(yearlyBill, null)).toBe('monthly');
-    expect(billSide(yearlyBill, { amounts: [amount('monthly')] })).toBe('monthly');
+  it('5A (owner, 4 Dec 2026): a bill not monthly goes by its own sinking fund — with one Set aside, without one Yearly', () => {
+    const saving = { ...yearlyBill, ownFund: true };
+    expect(billSide(saving, null)).toBe('set-aside');
+    expect(billSide(saving, { amounts: [amount('monthly')] })).toBe('set-aside');
+    expect(billSide(saving, { amounts: [amount('months')] })).toBe('set-aside');
+    expect(billSide(yearlyBill, null)).toBe('yearly');
+    expect(billSide(yearlyBill, { amounts: [amount('monthly')] })).toBe('yearly');
+    expect(billSide(monthlyBill, null)).toBe('monthly');
   });
 
   it('under a Yearly budget, every bill of it is yearly', () => {
