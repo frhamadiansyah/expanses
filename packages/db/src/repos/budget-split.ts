@@ -67,14 +67,16 @@ export async function budgetSplitOf(
 
 /**
  * A budget's figure on the monthly page: this month's own figure when one was typed, else its plan less what its
- * yearly amounts come to this month. A Yearly budget has none.
+ * yearly amounts come to this month, and less what an amount following a bill's own fund comes to (that bill's Set
+ * aside: its fund pays the bill, so neither the amount nor the fund's payment is the month's — ruling A, 4 Dec 2026).
+ * A Yearly budget has none.
  */
 export function monthlyCapOf(row: Pick<BudgetRow, 'amounts' | 'amountMinor' | 'overridden'>): number | null {
   const amounts = row.amounts.map(asRead);
   const side = budgetSide(amounts);
   if (side === 'yearly') return null;
-  if (row.overridden || side === 'monthly') return row.amountMinor;
-  const yearly = amounts.filter((amount) => amountSide(amount) === 'yearly').reduce((sum, amount) => sum + amount.monthMinor, 0);
-  return Math.max(0, row.amountMinor - yearly);
+  const away = amounts.filter((amount) => amountSide(amount) === 'yearly' || amount.billFund).reduce((sum, amount) => sum + amount.monthMinor, 0);
+  if (row.overridden || away === 0) return row.amountMinor;
+  return Math.max(0, row.amountMinor - away);
 }
 

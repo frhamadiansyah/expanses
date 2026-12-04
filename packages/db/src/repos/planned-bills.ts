@@ -9,7 +9,7 @@ import { billEstimates, billsDueBetween, listExpenseTemplates } from './expense-
 import { listBudgets } from './budgets';
 import { sinkingFundViews } from './sinking-views';
 import { setAsideViews } from './set-aside';
-import { roundsPaidByFunds } from './sinking-funds';
+import { fundPaidRounds } from './sinking-funds';
 import { monthStartFor } from './month-start';
 
 /*
@@ -49,7 +49,7 @@ export interface PlannedBillsRead {
 export async function plannedBillsBetween(
   database: Database,
   ws: WorkspaceContext,
-  input: { month: string; from: string; to: string; today?: string; sheet?: BudgetSheetResult; fundedWhole?: boolean },
+  input: { month: string; from: string; to: string; today?: string; sheet?: BudgetSheetResult },
 ): Promise<PlannedBillsRead> {
   const { month, from, to } = input;
   const today = input.today ?? isoDate();
@@ -59,7 +59,7 @@ export async function plannedBillsBetween(
     sinkingFundViews(database, ws, today),
     listBudgets(database, ws, month),
     setAsideViews(database, ws, { date: today }),
-    roundsPaidByFunds(database.db, ws),
+    fundPaidRounds(database.db, ws),
   ]);
   const coveredOf = (key: string) => {
     for (const view of Object.values(views)) {
@@ -95,11 +95,15 @@ export async function plannedBillsBetween(
   let bills: PlannedBill[] = due.bills.flatMap((bill) => {
     const billId = bill.id.split('|')[0]!;
     if (yearly.has(billId)) return [];
-    // Paid by its own fund (review, 4 Dec 2026): the months before set it aside, so the period finds no money for it again.
-    if (bill.paid && fundPaid.has(bill.id)) return input.fundedWhole ? [{ ...bill, billId, budgetFund: false }] : [];
+    // Paid by its own fund (review, 4 Dec 2026): the months before set aside what it held, so the period finds no money
+    // for that again; what it did not hold keeps counting, '· not reserved', as before the payment (ruling B).
+    const held = bill.paid ? fundPaid.get(bill.id) : undefined;
+    if (held !== undefined) {
+      const short = Math.max(0, bill.minor - held);
+      return short > 0 ? [{ ...bill, id: `${bill.id}|short`, name: `${bill.name} · not reserved`, minor: short, billId, budgetFund: false }] : [];
+    }
     const fund = funded.get(billId);
-    // Whole when asked (Left to spend): its payment is in its category's spending, so until paid it is still to pay.
-    if (!fund || input.fundedWhole) return [{ ...bill, billId, budgetFund: false }];
+    if (!fund) return [{ ...bill, billId, budgetFund: false }];
     const short = Math.max(0, bill.minor - coveredOf(fund.billId));
     return short > 0 ? [{ ...bill, id: `${bill.id}|short`, name: `${bill.name} · not reserved`, minor: short, billId, budgetFund: false }] : [];
   });
@@ -135,23 +139,13 @@ export async function plannedBillsBetween(
 export async function planBillsFor(
   database: Database,
   ws: WorkspaceContext,
-  /**
-   * `sheet`: the month's sheet when the caller has read it already (Left to spend), so it is not read a second time.
-   * `fundedWhole`: a bill saving up in its own fund listed whole, as Left to spend takes it (its payment is spending in its
-   * category, the fund or not); left out, only what its fund does not cover, as the pot counts it.
-   */
-  input: { month?: string; today?: string; sheet?: BudgetSheetResult; fundedWhole?: boolean } = {},
+  /** `sheet`: the month's sheet when the caller has read it already (Left to spend), so it is not read a second time. */
+  input: { month?: string; today?: string; sheet?: BudgetSheetResult } = {},
 ): Promise<PlannedBillsRead> {
   const today = input.today ?? isoDate();
   const start = await monthStartFor(database, ws);
   const month = input.month ?? periodMonthOf(today, start);
-  const read = await plannedBillsBetween(database, ws, {
-    month,
-    ...monthPeriod(month, start),
-    today,
-    ...(input.sheet ? { sheet: input.sheet } : {}),
-    ...(input.fundedWhole ? { fundedWhole: true } : {}),
-  });
+  const read = await plannedBillsBetween(database, ws, { month, ...monthPeriod(month, start), today, ...(input.sheet ? { sheet: input.sheet } : {}) });
   const bills = read.bills.filter((bill) => !bill.budgetFund);
   return { ...read, bills, minor: bills.reduce((sum, bill) => sum + bill.minor, 0) };
 }

@@ -90,8 +90,8 @@ const A_MONTH = /^\d{4}-\d{2}$/;
  * pay, the one reckoning Budget › Spending and Cashflow › Against budget both draw (`leftToSpend`). The bills are the
  * Plan's own Fixed budget for that month (`planBillsFor`), read with the screen's sheet rather than a second one, each
  * saying whether it is paid; a fund's set-aside ("· reserved") is money put by, not a bill to pay, so it is not one. A
- * bill saving up in its own fund is one, whole: its payment is spending in its category like any bill's (review, 4 Dec
- * 2026: a budget copied from it is Budgeted in the month it is due, so the bill is still to pay until paid).
+ * bill its own fund pays is one only for what the fund does not hold ("· not reserved"): the fund's part is no month's
+ * spending (ruling A, 4 Dec 2026).
  *
  * Null until the sheet and its bills are both in: the gauge never shows a month with its bills not yet taken off. Read
  * as one answer for one sheet (its key carries when the sheet was read), so after a write — every query invalidated at
@@ -112,7 +112,7 @@ export function useLeftToSpend(month: string, sheet: { data?: BudgetSheetResult;
     queryFn: async () => {
       const period = monthPeriod(month, monthStart);
       // A month already over counts no bills still to pay (owner, 2 Dec 2026): its bills are not even read.
-      const bills = period.to < today ? [] : (await planBillsFor(database, ws, { month, sheet: read!, today, fundedWhole: true })).bills;
+      const bills = period.to < today ? [] : (await planBillsFor(database, ws, { month, sheet: read!, today })).bills;
       const toPay = monthlyBillsToPay(bills, read!.yearlyBillIds);
       return leftToSpend(read!.lines, toPay, period, today);
     },

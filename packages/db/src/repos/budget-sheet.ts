@@ -17,6 +17,7 @@ import { listLoans, scheduleFor } from './loans';
 import { goalPlansFor } from './goal-funding';
 import { categoryTotalsIn, eventSpendingBetween } from './reports';
 import { budgetSplitOf, monthlyCapOf } from './budget-split';
+import { fundPaidRounds } from './sinking-funds';
 import { eventOnlyExists, notShareCategory } from './event-only';
 
 export interface BudgetSheetResult extends BudgetSheet {
@@ -29,8 +30,9 @@ export interface BudgetSheetResult extends BudgetSheet {
   /** Amounts left out of the figures above: no rate reaches `currency` for that date or earlier. */
   unconverted: Unconverted[];
   /**
-   * What the sinking funds (0140) change in the category totals the sheet read: per funded category, the month's mark
-   * less what the fund paid. Inside every figure above; named so a reader of the plain totals can read the same month.
+   * What the sinking funds change in the category totals the sheet read: per category of a budget's fund (0140), the
+   * month's mark less what the fund paid; per category of a bill its own fund paid this month, less what that fund held.
+   * Inside every figure above; named so a reader of the plain totals can read the same month.
    */
   fundRows: { accountId: string; amountBaseMinor: number }[];
   /**
@@ -132,7 +134,23 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
           .filter((row) => split.splitCategoryIds.has(row.accountId))
           .map((row) => ({ accountId: row.accountId, amountBaseMinor: -row.amountBaseMinor }))
       : [];
-  const monthlyRows = [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart];
+  // A bill's own sinking fund paying its round this month (ruling A, 4 Dec 2026): what the fund held is not the month's
+  // spending — the months before set it aside (the Plan's Set aside) — as a budget's fund paying the bills in its
+  // category is not; only what it did not hold is. Cashflow still lists the whole payment.
+  const billFundRows: { accountId: string; amountBaseMinor: number }[] = [];
+  for (const [round, held] of await fundPaidRounds(database.db, ws)) {
+    const [billId, billMonth] = round.split('|') as [string, string];
+    if (billMonth !== month || held <= 0) continue;
+    let left = held;
+    const paid = await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: [billId] });
+    for (const row of paid.rows) {
+      if (left <= 0 || row.amountBaseMinor <= 0 || split.yearlyCategoryIds.has(row.accountId)) continue;
+      const take = Math.min(left, row.amountBaseMinor);
+      left -= take;
+      billFundRows.push({ accountId: row.accountId, amountBaseMinor: -take });
+    }
+  }
+  const monthlyRows = [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart, ...billFundRows];
 
   // A goal is kept in the owner's currency, and what it asks for every month is a plan rather than a payment: the
   // month's last day is the one rate that speaks for the whole of it.
@@ -210,7 +228,7 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
     incomeOverridden: income.overridden,
     incomeFromLastMonth: income.fromLastMonth,
     currency: amounts.currency,
-    fundRows,
+    fundRows: [...fundRows, ...billFundRows],
     unconverted: mergeMissing(amounts.missing, eventSpending.missing, flows.missing, committed.missing, money.missing()),
   };
 }
