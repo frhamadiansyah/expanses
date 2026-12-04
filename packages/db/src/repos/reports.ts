@@ -4,7 +4,7 @@ import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { accounts, entries, transactions } from '../schema';
 import { events } from '../schema-events';
-import { attributedOn, billTablesExist } from './bill-months';
+import { attributedOn, billTablesExist, severalBillEntries } from './bill-months';
 import { notMonthlyBillPaymentIds, notMonthlyBillsReadable } from './bill-repeat';
 import { monthStartFor } from './month-start';
 import { bookMoneyFor, type Unconverted } from './book-currency';
@@ -111,6 +111,8 @@ async function categoryRows(
             opts.onlyBillIds.length > 0 && (await billTablesExist(database.db))
               ? sql`${transactions.id} IN (SELECT transaction_id FROM bill_payments WHERE template_id IN (${sql.join(opts.onlyBillIds.map((id) => sql`${id}`), sql`, `)}))`
               : sql`0`,
+            // …and of one payment that settles several bills (0127), only those bills' own parts (review, 4 Dec 2026).
+            ...(await otherBillsParts(database, ws, opts.onlyBillIds)),
           ]
         : []),
     )!,
@@ -127,6 +129,14 @@ async function categoryRows(
       ? sql<number>`abs(${ownSum}) * 1.0 / NULLIF((SELECT sum(abs(side.amount_base_minor)) FROM entries side INNER JOIN accounts side_account ON side_account.id = side.account_id WHERE side.transaction_id = ${transactions.id} AND side_account.kind NOT IN ('expense', 'income') AND side.amount_base_minor * ${ownSum} > 0), 0)`
       : sql<number>`1`,
   };
+}
+
+/** The parts of payments of several bills (0127) that pay none of `billIds`: a reader of those bills leaves them out. */
+async function otherBillsParts(database: Database, ws: WorkspaceContext, billIds: readonly string[]): Promise<SQL[]> {
+  if (billIds.length === 0) return [];
+  const wanted = new Set(billIds);
+  const others = [...(await severalBillEntries(database.db, ws.workspaceId))].filter(([, billId]) => billId === null || !wanted.has(billId)).map(([entryId]) => entryId);
+  return others.length > 0 ? [notInArray(entries.id, others)] : [];
 }
 
 /** The plans of the workspace and the purchases those counting each month spread, read once per reading. */
@@ -344,7 +354,7 @@ export interface CategoryLine {
   onDate: string;
   /** Sign-normalized, in the open workspace's money. */
   amountBaseMinor: number;
-  /** The bills the transaction paid (`bill_payments`); empty for any other. */
+  /** The bills the line paid (`bill_payments`): the transaction's, or for a payment of several bills its own part's; empty for any other. */
   billIds: string[];
 }
 
@@ -372,12 +382,15 @@ export async function categoryLinesIn(
       currency: entries.currency,
       onDate,
       transactionId: transactions.id,
+      entryId: entries.id,
       share,
     })
     .from(entries)
     .innerJoin(transactions, eq(entries.transactionId, transactions.id))
     .innerJoin(accounts, eq(entries.accountId, accounts.id))
     .where(where);
+  // A payment of several bills (0127): each of its lines pays its own bill, or none (review, 4 Dec 2026).
+  const partBill = await severalBillEntries(database.db, ws.workspaceId);
   const paidBills = new Map<string, string[]>();
   if (await billTablesExist(database.db)) {
     for (const [transactionId, templateId] of await database.db.values<[string, string]>(sql`SELECT transaction_id, template_id FROM bill_payments WHERE workspace_id = ${ws.workspaceId}`)) {
@@ -390,7 +403,9 @@ export async function categoryLinesIn(
     if (amount === null) continue; // left out, and named by money.missing()
     const minor = Math.round(amount * Number(row.share ?? 0));
     if (minor === 0) continue;
-    lines.push({ accountId: row.accountId, transactionId: row.transactionId, onDate: row.onDate, amountBaseMinor: minor, billIds: paidBills.get(row.transactionId) ?? [] });
+    const part = partBill.get(row.entryId);
+    const billIds = part !== undefined ? (part ? [part] : []) : (paidBills.get(row.transactionId) ?? []);
+    lines.push({ accountId: row.accountId, transactionId: row.transactionId, onDate: row.onDate, amountBaseMinor: minor, billIds });
   }
   for (const line of await spreadIn(database, ws, kind, from, to, opts, spread)) {
     const amount = money.converts ? money.convert(line.amountBaseMinor, ws.baseCurrency, line.statementOn) : line.amountBaseMinor;

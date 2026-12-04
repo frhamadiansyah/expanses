@@ -9,7 +9,6 @@ import {
   latestLinkMonth as latestLinkMonthOf,
   firstOccurrenceFrom,
   linkChoice,
-  matchBillsToLines,
   nextOccurrenceMonth,
   isOwedMonth,
   expenseLines,
@@ -63,7 +62,7 @@ import { assertBudgetAmountFund, billFundDueNow, setBudgetAmountFund } from './b
 import { sinkingFundOf } from './sinking-views';
 import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, sinkingArchiveExists, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
-import { BILL_MONTH, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
+import { BILL_MONTH, billPartsOf, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
 import { monthStartFor } from './month-start';
 import { BookReadOnlyError, captureBillLinkingTx, withCapture } from '../sync/capture';
 import { bookMoneyFor, type Unconverted } from './book-currency';
@@ -689,38 +688,6 @@ interface BillFacts {
    * months; with months from the 25th, a bill out on the 27th counts in November by its 27 October bill.
    */
   startDay: MonthStartDay;
-}
-
-/**
- * For each transaction among these that settles several bills (0127): which of its expense lines pays each, as
- * `${transactionId}|${templateId}|${billMonth}` → the line, or null when no part is left for it. A transaction of one bill
- * is not in it: the bill's own category line, or its first expense line, speaks for it as ever.
- */
-async function billPartsOf<L extends { transactionId: string; accountId: string; amountMinor: number | bigint; kind: string }>(
-  db: Db,
-  transactionIds: readonly string[],
-  lines: readonly L[],
-): Promise<Map<string, L | null>> {
-  const out = new Map<string, L | null>();
-  const ids = [...new Set(transactionIds)];
-  if (ids.length === 0 || !(await billTablesExist(db))) return out;
-  const links = await db.values<[string, string, string, string, number | null, number]>(sql`
-    SELECT bp.transaction_id, bp.template_id, bp.bill_month, et.category_account_id, et.amount_minor, CASE WHEN bp.template_id = t.template_id THEN 1 ELSE 0 END
-    FROM bill_payments bp JOIN expense_templates et ON et.id = bp.template_id JOIN transactions t ON t.id = bp.transaction_id
-    WHERE bp.transaction_id IN ${ids}
-    ORDER BY bp.transaction_id, 6 DESC, bp.bill_month, et.name, bp.template_id`);
-  const byTx = new Map<string, typeof links>();
-  for (const link of links) byTx.set(link[0], [...(byTx.get(link[0]) ?? []), link]);
-  for (const [transactionId, list] of byTx) {
-    if (list.length < 2) continue;
-    const parts = lines.filter((l) => l.transactionId === transactionId && l.kind === 'expense' && Number(l.amountMinor) > 0);
-    const matched = matchBillsToLines(
-      list.map(([, , , categoryId, amountMinor]) => ({ categoryId, amountMinor: amountMinor === null ? null : Number(amountMinor) })),
-      parts.map((l) => ({ categoryId: l.accountId, amountMinor: Number(l.amountMinor) })),
-    );
-    list.forEach(([, templateId, billMonth], i) => out.set(`${transactionId}|${templateId}|${billMonth}`, matched[i] === null ? null : parts[matched[i]!]!));
-  }
-  return out;
 }
 
 /** Posted payments and skips for these bills. Without migration 0044 a payment settles the month it was made in. */

@@ -174,7 +174,8 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
   const paidOf = new Map<string, { minor: number; lastOn: string | null }>();
   const billPaid = new Map<string, { minor: number; lastOn: string | null }>();
   for (const line of spending.lines) {
-    // A payment of a bill with a row of its own is that row's (the first such bill it names), never a budget's too.
+    // A payment of a bill with a row of its own is that row's, never a budget's too; one payment of several bills gives
+    // each its own part (`billIds` is the part's bill).
     const own = line.billIds.find((id) => ownRow.has(id));
     if (own) {
       const held = billPaid.get(own) ?? { minor: 0, lastOn: null };

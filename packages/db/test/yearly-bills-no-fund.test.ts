@@ -6,6 +6,7 @@ import {
   paydayPotFor,
   personalBook,
   recordBillPayments,
+  recordBillsAsOnePayment,
   saveBudgetAmounts,
   saveExpectedIncome,
   saveExpenseTemplate,
@@ -89,6 +90,32 @@ describe('a yearly bill copied into a Yearly budget amount', () => {
     const read = await h.year('2027-03-16');
     expect(read.rows.map((row) => [row.name, row.billId, row.yearMinor, row.paidMinor])).toEqual([['Insurance', null, 1_200_000, 1_200_000]]);
     expect(read.totalMinor).toBe(1_200_000);
+    expect(read.reading).toMatchObject({ paidMinor: 1_200_000 });
+  });
+});
+
+describe('one payment for a yearly bill and a monthly one (one payment, several bills)', () => {
+  it('takes only the yearly bill\'s part off the month, and gives the Yearly row only that part', async () => {
+    const h = await setup('monthly');
+    const bank = (await createAccount(h.database, h.ws, { name: 'Kartu Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 5_000_000, openedOn: '2026-01-01' })).id;
+    const internet = (await createAccount(h.database, h.ws, { name: 'Internet', kind: 'expense', subtype: 'category', currency: null })).id;
+    const fibre = await saveExpenseTemplate(h.database, h.ws, { name: 'Fibre', categoryAccountId: internet, moneyAccountId: bank, amountMinor: 300_000, dayOfMonth: 15 });
+    await saveBudgetAmounts(h.database, h.ws, { categoryAccountId: internet, amounts: [{ amountMinor: 400_000, frequency: 'monthly' }] }, '2026-12-03');
+    vi.setSystemTime(new Date('2027-03-15T12:00:00'));
+    // One 1.500.000 checkout: the 1.200.000 insurance (yearly, no fund) and March's 300.000 fibre.
+    await recordBillsAsOnePayment(h.database, h.ws, {
+      paidOn: '2027-03-15',
+      moneyAccountId: bank,
+      payments: [
+        { templateId: h.bill, billMonth: '2027-03', amountMinor: 1_200_000 },
+        { templateId: fibre, billMonth: '2027-03', amountMinor: 300_000 },
+      ],
+    });
+    const march = await budgetSheetFor(h.database, h.ws, '2027-03');
+    expect(march.lines.find((row) => row.id === h.insurance)).toMatchObject({ capMinor: 300_000, totalMinor: 0 });
+    expect(march.lines.find((row) => row.id === internet)).toMatchObject({ capMinor: 400_000, totalMinor: 300_000 });
+    const read = await h.year('2027-03-16');
+    expect(shape(read)).toEqual([{ name: 'Health insurance', billId: h.bill, dueMonths: ['2027-03'], yearMinor: 1_200_000, paidMinor: 1_200_000, stillMinor: 0, paidOn: '2027-03-15' }]);
     expect(read.reading).toMatchObject({ paidMinor: 1_200_000 });
   });
 });
