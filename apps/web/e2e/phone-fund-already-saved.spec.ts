@@ -76,9 +76,8 @@ test('Reserved is reserved in the account at once, and the months cover only the
 
   // The sheet opens again on what was saved, its line from the stored fund.
   await page.goto('/budget?tab=plan');
-  const heading = page.getByTestId('budget-group-Protection');
-  if ((await heading.count()) > 0 && (await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
-  await page.getByTestId(`plan-budget-${HEALTH}`).click();
+  // A budget saving up in a fund sits under Set aside on the Plan (yearly budget, owner 3 Dec 2026).
+  await page.getByTestId(`plan-set-aside-${HEALTH}`).click();
   const stored = page.getByRole('dialog', { name: HEALTH });
   await expect(stored.getByTestId('fund-already-saved')).toHaveValue('500.000');
   await expect(stored.getByTestId('fund-line')).toHaveText('233.334 a month until March, then 100.000 a month');
