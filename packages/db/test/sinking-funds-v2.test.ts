@@ -243,3 +243,23 @@ it('Reserved on a bill (owner, 4 Dec 2026, 1A): the budget sheet rule and words,
   await h.land({ accountId: h.bank.id, alreadySavedMinor: 0 }, { id });
   expect((await listSinkingFunds(h.database.db, h.ws)).find((f) => f.billId === id)!.entries.some((e) => e.kind === 'opening')).toBe(false);
 });
+
+it('review 2: saving a bill again with Reserved unchanged keeps its entry, id and day; a new figure replaces it', async () => {
+  const h = await house();
+  const id = await h.land({ accountId: h.bank.id, alreadySavedMinor: 212_385 });
+  const opening = () => h.database.db.values(sql`SELECT id, amount_minor, occurred_on FROM sinking_fund_entries WHERE bill_id = ${id} AND kind = 'opening'`);
+  const before = await opening();
+  vi.setSystemTime(new Date('2027-02-10T12:00:00'));
+  await h.land({ accountId: h.bank.id, alreadySavedMinor: 212_385 }, { id, name: 'Land tax renamed' });
+  expect(await opening()).toEqual(before);
+  await h.land({ accountId: h.bank.id, alreadySavedMinor: 300_000 }, { id });
+  expect((await opening()).map((row) => row[1])).toEqual([300_000]);
+});
+
+it('review 3: a late payment restarts the fund from the month it is paid in, never a month already over', async () => {
+  const h = await house();
+  const id = await h.land({ accountId: h.jenius.id });
+  vi.setSystemTime(new Date('2027-05-10T12:00:00'));
+  await recordBillPayments(h.database, h.ws, { paidOn: '2027-05-10', payments: [{ templateId: id, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
+  expect((await listSinkingFunds(h.database.db, h.ws)).filter((f) => f.billId === id).map((f) => f.startedMonth)).toEqual(['2027-05']);
+});

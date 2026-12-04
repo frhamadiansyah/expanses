@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  archiveSinkingFund,
+  recordBillPayments,
   budgetFundClaims,
   createAccount,
   inBook,
@@ -166,5 +168,58 @@ describe('migration 0148', () => {
     const h = await setup();
     expect(await h.database.db.values(sql`SELECT COUNT(*) FROM budget_fund_moves`)).toEqual([[0]]);
     expect(await h.database.db.values(sql`SELECT MAX(version) FROM schema_migrations`)).toEqual([[148]]);
+  });
+});
+
+describe('review fixes', () => {
+  it('1: a bill already paid for this round saves for the next one: due a year on, the monthly over the months to it', async () => {
+    const h = await setup();
+    const billId = await saveExpenseTemplate(h.database, h.ws, { name: 'Club year', categoryAccountId: h.club.id, moneyAccountId: h.bca.id, amountMinor: 1_200_000, dayOfMonth: 20, repeat: 'yearly', repeatMonth: 12 });
+    await saveBudgetAmounts(h.database, h.ws, { categoryAccountId: h.club.id, amounts: [{ amountMinor: 1_200_000, frequency: 'months', every: 12, startsIn: '2027-12', copiedFromTemplateId: billId, fund: { accountId: h.tagihan.id } }] }, '2026-11-27');
+    vi.setSystemTime(new Date('2026-12-01T12:00:00'));
+    await recordBillPayments(h.database, h.ws, { paidOn: '2026-12-01', payments: [{ templateId: billId, billMonth: '2026-12', amountMinor: 1_200_000, moneyAccountId: h.bca.id }] });
+    vi.setSystemTime(new Date('2026-12-04T12:00:00'));
+    await moveBudgetFundsOnOpen(h.database, h.ws, '2026-12-04');
+    const fund = (await listSinkingFunds(h.database.db, h.ws)).find((f) => f.billId === billId)!;
+    expect(fund.startedMonth).toBe('2027-01');
+    expect(fund.monthlyMinor).toBeLessThan(200_000);
+  });
+
+  it('4: one fund that cannot move does not stop the others', async () => {
+    const h = await setup();
+    await h.fundedBudget();
+    const other = await createAccount(h.database, h.ws, { name: 'Swimming', kind: 'expense', subtype: 'category', currency: null });
+    await saveBudgetAmounts(h.database, h.ws, { categoryAccountId: other.id, amounts: [{ amountMinor: 600_000, frequency: 'months', every: 6, startsIn: '2027-01', fund: { accountId: h.tagihan.id } }] }, '2026-11-27');
+    // The club's move already chose a bill that is gone.
+    const amountId = (await h.amount()).id;
+    const { stableId } = await import('../src/self/stable-id');
+    await h.database.db.run(sql`INSERT INTO budget_fund_moves (id, workspace_id, amount_id, category_id, account_id, started_month, held_minor, moved_on, moved_to, target_id, state, created_at)
+      VALUES (${await stableId(amountId, 'fund-move:2026-11')}, ${h.ws.workspaceId}, ${amountId}, ${h.club.id}, ${h.tagihan.id}, '2026-11', 750000, ${MOVE_DAY}, 'bill', 'a-bill-gone', 'pending', ${MOVE_DAY})`);
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    expect((await h.move()).moved).toBe(1);
+    expect((await h.amount()).fund).not.toBeNull();
+  });
+
+  it('4: a redo never sets a goal\'s earmark back over what it reserved since', async () => {
+    const h = await setup();
+    await h.fundedBudget();
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    await h.move();
+    const [move] = await listBudgetFundMoves(h.database.db, h.ws);
+    await h.database.db.run(sql`UPDATE goal_earmarks SET amount_minor = 900000 WHERE goal_id = ${move!.targetId}`);
+    await h.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = ${h.tagihan.id}, fund_started_month = '2026-11' WHERE id = ${(await h.amount()).id}`);
+    await h.database.db.run(sql`UPDATE budget_fund_moves SET state = 'pending'`);
+    await h.move();
+    expect(await h.database.db.values(sql`SELECT amount_minor FROM goal_earmarks WHERE goal_id = ${move!.targetId}`)).toEqual([[900_000]]);
+  });
+
+  it('5: a bill whose fund was put aside waiting for a budget saves up again, once', async () => {
+    const h = await setup();
+    const billId = await saveExpenseTemplate(h.database, h.ws, { name: 'Club fee', categoryAccountId: h.club.id, moneyAccountId: h.bca.id, amountMinor: 1_500_000, dayOfMonth: 8, repeat: 'months', repeatMonth: 1, repeatEvery: 6, fund: { accountId: h.tagihan.id } });
+    await archiveSinkingFund(h.database.db, h.ws, billId, 'awaiting-budget', null, '2027-01-08T10:00:00.000Z');
+    vi.setSystemTime(new Date('2027-01-10T12:00:00'));
+    await moveBudgetFundsOnOpen(h.database, h.ws, '2027-01-10');
+    expect((await listSinkingFunds(h.database.db, h.ws)).map((f) => [f.billId, f.startedMonth, f.accountId])).toEqual([[billId, '2027-01', h.tagihan.id]]);
+    expect(await h.database.db.values(sql`SELECT archived_reason FROM sinking_funds WHERE archived_at IS NOT NULL`)).toEqual([['paid']]);
   });
 });

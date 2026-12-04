@@ -203,7 +203,10 @@ export function BillFormPage({ billId }: { billId?: string }) {
       return;
     }
     try {
-      const alreadySavedMinor = saving && ownFund ? reservedOf(reserved, billCurrency) : undefined;
+      // Sent only when it differs from what is kept: an untouched Reserved keeps its entry and its day.
+      const typedReserved = saving && ownFund ? reservedOf(reserved, billCurrency) : undefined;
+      const keptReserved = storedFund?.entries.find((entry) => entry.kind === 'opening')?.amountMinor ?? 0;
+      const alreadySavedMinor = typedReserved !== undefined && (typedReserved !== keptReserved || !storedFund) ? typedReserved : undefined;
       await saveExpenseTemplate(database, ws, {
         id: billId,
         name,

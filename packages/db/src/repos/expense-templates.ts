@@ -437,7 +437,9 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
       } else {
         await moveSinkingFund(tx, ws, id, fundPlan.accountId);
       }
-      if (result.openingMinor !== undefined) await writeSinkingOpening(tx, ws, id, result.openingMinor, today);
+      // Only a Reserved that changed is written: the same figure keeps its entry, its id and its day (review, 4 Dec 2026).
+      const openingWas = existing?.entries.find((entry) => entry.kind === 'opening')?.amountMinor ?? null;
+      if (result.openingMinor !== undefined && (result.openingMinor || null) !== openingWas) await writeSinkingOpening(tx, ws, id, result.openingMinor, today);
       if (result.plan) await writeSinkingPlan(tx, ws, id, result.plan.from, result.plan.monthlyMinor, result.custom, today);
       else if (existing) await setSinkingCustom(tx, ws, id, result.custom);
     } else if ((input.fund === null && !budgetOwner) || yearlyMonth === null) {
@@ -1454,6 +1456,9 @@ function paymentKey(repeat: BillRepeatFacts | undefined, asked: string, paidOn: 
 /** Why a payment is refused as already made: for a month, or — a weekly bill's — for a day. */
 const alreadySettledWords = (name: string, key: string) => (BILL_DAY_KEY.test(key) ? `${name} is already paid on that day` : `${name} is already settled for that month`);
 
+/** Whether a bill's round (YYYY-MM) is paid or linked already. */
+export const billRoundSettled = (db: Db, ws: WorkspaceContext, templateId: string, month: string): Promise<boolean> => isSettled(db, ws, templateId, month);
+
 async function isSettled(tx: Db, ws: WorkspaceContext, templateId: string, month: string): Promise<boolean> {
   // A bill by weeks' skipped day still takes a top-up made that day: the top-up wins over the skip (2026-11-26).
   const [skipped] = BILL_DAY_KEY.test(month)
@@ -1663,11 +1668,14 @@ export function recordBillsAsOnePayment(
  */
 async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: string, billMonth: string): Promise<void> {
   const fund = await getSinkingFund(tx, ws, billId);
+  // A payment of a round before the one the fund saves for (an overdue old one) leaves the fund as it is (review, 4 Dec).
+  if (fund && billMonth.slice(0, 7) < fund.startedMonth) return;
   // No budget waits to take a paid bill's fund over any more (owner, 4 Dec 2026, 1A): it is put aside as paid, and the
   // bill saves up again for its next round at once.
   if (await sinkingArchiveExists(tx)) {
     await archiveSinkingFund(tx, ws, billId, 'paid', null);
-    if (fund) await renewBillFundTx(tx, ws, billId, fund.accountId, billMonth);
+    // Never from a month already over: a late payment restarts in the month it is paid in.
+    if (fund) await renewBillFundTx(tx, ws, billId, fund.accountId, billMonth.slice(0, 7) < monthOf(isoDate()) ? monthOf(isoDate()) : billMonth);
     return;
   }
   else await dropSinkingFund(tx, ws, billId);
@@ -1679,7 +1687,7 @@ async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: strin
  * month that round was due in, the amount over the months to the next one — a year's bill ÷ 12, every 6 months ÷ 6 —
  * with nothing in it yet. A bill no longer every few months or a year, or with no fixed amount, does not start again.
  */
-async function renewBillFundTx(tx: Db, ws: WorkspaceContext, billId: string, accountId: string, billMonth: string): Promise<void> {
+export async function renewBillFundTx(tx: Db, ws: WorkspaceContext, billId: string, accountId: string, billMonth: string): Promise<void> {
   const repeat = (await billRepeats(tx, ws)).get(billId);
   if (!repeat || (repeat.repeat !== 'yearly' && repeat.repeat !== 'months')) return;
   const [template] = await tx.select({ amountMinor: expenseTemplates.amountMinor, active: expenseTemplates.active }).from(expenseTemplates).where(eq(expenseTemplates.id, billId));

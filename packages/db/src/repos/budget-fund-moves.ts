@@ -6,14 +6,14 @@ import { stableId } from '../self/stable-id';
 import { meetsVersion, SINKING_BILL_MIN_APP_VERSION } from '../sync/events/version';
 import { phonesBehindOf } from '../sync/weekly-bills';
 import { bookOfCategory, hasBooks } from './books';
-import { budgetFundClaims, type BudgetFundClaim, storedBudgetFunds } from './budget-funds';
+import { budgetAmountCopiedFrom, budgetFundClaims, type BudgetFundClaim, storedBudgetFunds } from './budget-funds';
 import { setBudgetAmountFund } from './budgets';
 import { billCurrencies } from './bill-currency';
-import { listExpenseTemplates } from './expense-templates';
+import { billRoundSettled, listExpenseTemplates, renewBillFundTx } from './expense-templates';
 import { contextOf, listWorkspaces } from './workspaces';
 import { saveGoalMonthly } from './goal-monthly';
 import { saveEarmark, saveGoal } from './goals';
-import { listSinkingFunds, sinkingEntriesTableExists, writeSinkingFund } from './sinking-funds';
+import { awaitingBudgetFunds, listSinkingFunds, sinkingArchiveExists, sinkingEntriesTableExists, writeSinkingFund } from './sinking-funds';
 
 /*
  * A sinking fund in one place: the bill (owner, 4 Dec 2026, 1A/4A, mockup "Sinking fund in one place"). Each budget
@@ -138,7 +138,7 @@ async function moveToBill(database: Database, ws: WorkspaceContext, move: Budget
   const bill = (await listExpenseTemplates(database, { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency })).find((each) => each.id === move.targetId);
   if (!bill || bill.amountMinor === null || bill.repeatMonth === null) throw new Error('The bill a sinking fund was moving to is gone');
   const startedMonth = addMonths(monthOf(move.movedOn), 1);
-  const dueMonth = sinkingPlan({
+  let dueMonth = sinkingPlan({
     targetMinor: bill.amountMinor,
     today: move.movedOn,
     repeatMonth: bill.repeatMonth,
@@ -147,6 +147,9 @@ async function moveToBill(database: Database, ws: WorkspaceContext, move: Budget
     repeatEvery: bill.repeat === 'months' ? bill.repeatEvery : null,
     startsMonth: bill.startsMonth,
   }).dueMonth;
+  // The round still open (review, 4 Dec 2026): one already paid, or one before the fund starts, is not saved for.
+  const every = bill.repeat === 'months' ? (bill.repeatEvery ?? 12) : 12;
+  for (let step = 0; step < 6 && (dueMonth < startedMonth || (await billRoundSettled(database.db, ws, bill.id, dueMonth))); step += 1) dueMonth = addMonths(dueMonth, every);
   const monthly = recalcMonthly(bill.amountMinor - move.heldMinor, Math.max(1, monthsBetween(startedMonth, dueMonth)), currency);
   const openingId = await stableId(move.amountId, `fund-move-opening:${move.startedMonth}`);
   await database.transaction(async (tx) => {
@@ -174,7 +177,9 @@ async function moveToGoal(database: Database, ws: WorkspaceContext, move: Budget
       stages: [{ id: await stableId(move.amountId, `fund-move-stage:${move.startedMonth}`), name: claim.name, targetMinor: claim.targetMinor, targetMonths: null, dueOn: `${claim.paidInMonth}-01` }],
     });
   }
-  if (move.heldMinor > 0) await saveEarmark(database, ws, { goalId: move.targetId, accountId: move.accountId, amountMinor: move.heldMinor });
+  // A redo never sets the earmark back: Monthly may have reserved more since (review, 4 Dec 2026).
+  const [earmarked] = await database.db.values(sql`SELECT 1 FROM goal_earmarks WHERE goal_id = ${move.targetId} AND account_id = ${move.accountId}`);
+  if (move.heldMinor > 0 && !earmarked) await saveEarmark(database, ws, { goalId: move.targetId, accountId: move.accountId, amountMinor: move.heldMinor });
   // From the month after: this month's mark is already in what it held.
   if (claim.monthlyMinor > 0) {
     await saveGoalMonthly(database, ws, { goalId: move.targetId, amountMinor: claim.monthlyMinor, keptInAccountId: move.accountId, day: 1 }, `${addMonths(monthOf(move.movedOn), 1)}-01`, { reserveNow: false });
@@ -195,6 +200,7 @@ export async function moveBudgetFundsOnOpen(database: Database, ws: WorkspaceCon
   const devices = await devicesBehindSinkingBill(db);
   if (devices.length > 0) return { moved: 0, behind: devices };
   const owner: WorkspaceContext = { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency };
+  await restartAwaitingBillFunds(database, owner);
   const claims = await budgetFundClaims(database, owner, today);
   if (claims.length === 0) return run;
   const held = await heldAccounts(db, owner);
@@ -234,11 +240,16 @@ export async function moveBudgetFundsOnOpen(database: Database, ws: WorkspaceCon
         VALUES (${move.id}, ${ws.workspaceId}, ${move.amountId}, ${move.categoryId}, ${move.accountId}, ${move.startedMonth}, ${move.openingMinor}, ${move.marks}, ${move.heldMinor},
           ${move.movedOn}, ${move.movedTo}, ${move.targetId}, 'pending', ${new Date().toISOString()})`);
     }
-    if (move.movedTo === 'bill') await moveToBill(database, owner, move, currency);
-    else await moveToGoal(database, owner, move, claim);
-    await setBudgetAmountFund(database, book ? inBook(owner, book) : owner, claim.amountId, null, today);
-    await db.run(sql`UPDATE budget_fund_moves SET state = 'done' WHERE id = ${move.id}`);
-    run.moved += 1;
+    // One fund that cannot move (its bill gone, a refusal) is left for the next open and never stops the others.
+    try {
+      if (move.movedTo === 'bill') await moveToBill(database, owner, move, currency);
+      else await moveToGoal(database, owner, move, claim);
+      await setBudgetAmountFund(database, book ? inBook(owner, book) : owner, claim.amountId, null, today);
+      await db.run(sql`UPDATE budget_fund_moves SET state = 'done' WHERE id = ${move.id}`);
+      run.moved += 1;
+    } catch (error) {
+      console.warn(`A budget's sinking fund (${claim.name}) could not move yet`, error);
+    }
   }
   return run;
 }
@@ -252,4 +263,24 @@ export async function moveBudgetFundsEverywhere(database: Database, today: strin
     for (const name of done.behind) if (!total.behind.includes(name)) total.behind.push(name);
   }
   return total;
+}
+
+/**
+ * A bill whose fund was put aside, paid, to wait for its budget to take it over (0141 'awaiting-budget') would never save
+ * again now that budgets take nothing over (review, 4 Dec 2026): once, with no running fund and no budget fund, it starts
+ * again in the same account from the month it was put aside, and the row is marked 'paid' so it is not asked again.
+ */
+async function restartAwaitingBillFunds(database: Database, ws: WorkspaceContext): Promise<void> {
+  const db = database.db;
+  if (!(await sinkingArchiveExists(db))) return;
+  const running = new Set((await listSinkingFunds(db, ws)).map((fund) => fund.billId));
+  for (const fund of await awaitingBudgetFunds(db, ws)) {
+    const [at] = await db.values<[string]>(sql`SELECT archived_at FROM sinking_funds WHERE bill_id = ${fund.key}`);
+    const budget = await budgetAmountCopiedFrom(db, ws, fund.billId);
+    await database.transaction(async (tx) => {
+      if (!running.has(fund.billId) && !budget?.stored.fund && at) await renewBillFundTx(tx, ws, fund.billId, fund.accountId, at[0].slice(0, 7));
+      await tx.run(sql`UPDATE sinking_funds SET archived_reason = 'paid' WHERE bill_id = ${fund.key}`);
+    });
+    running.add(fund.billId);
+  }
 }
