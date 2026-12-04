@@ -3,14 +3,15 @@ import { openAccount, openCard, walletCard } from './accounts';
 import { addForm, addTransaction, saveButton } from './add-transaction';
 import { chooseCardPayFrom } from './card-section';
 import { mockRates } from './pockets';
+import { holdAndMove, offset, openWalletMenu } from './wallet';
 import { doubleClickInPlace } from './desk-double-click';
 import { macV2 } from './mac-detail';
 
 /*
  * Wallet on a wide screen (Mac Wallet): the Balance box and where the money sits over every card Wallet holds, each its
  * own face, grouped as bank accounts, cash & e-wallets, credit cards and foreign currency with each group's total. A
- * click opens a card's side peek, a double-click its page; List shows the same cards as rows; a face dragged onto
- * another takes its place. Invented figures.
+ * click opens a card's side peek, a double-click its page; List shows the same cards as rows; a face or row held and
+ * moved among its group takes its new place. Invented figures.
  */
 
 const peek = (page: Page) => page.getByTestId('wallet-peek');
@@ -210,24 +211,133 @@ test('List shows the same cards as rows in the same groups, a row opens the peek
   await expect(page.getByRole('region', { name: /^(Cards|Accounts)$/ }).getByTestId('wallet-card')).toHaveCount(3);
 });
 
-test('a face dragged onto another in its group takes its place, kept as Reorder cards keeps it; Reorder opens the same order', async ({ page }) => {
+test('a face, tile or row held and moved among its group takes its new place, kept over a reload; Move buttons do the same, a quick click still peeks, and no card leaves its group', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'First Bank', balance: '1000000' });
   await openAccount(page, { subtype: 'bank', name: 'Second Bank', balance: '2000000' });
   await openAccount(page, { subtype: 'cash', name: 'Pocket cash', balance: '250000' });
+  await openCard(page, { name: 'Blue Card', owed: '500000', last4: '4242' });
+  await openCard(page, { name: 'Green Card', owed: '100000', last4: '1111' });
 
   await page.goto('/wallet');
   await expect.poll(() => faceNames(page, 'bank')).toEqual(['First Bank', 'Second Bank']);
-  const faces = group(page, 'bank').getByTestId('wallet-card');
-  await faces.nth(1).dragTo(faces.nth(0));
-  await expect.poll(() => faceNames(page, 'bank')).toEqual(['Second Bank', 'First Bank']);
+  expect(await faceNames(page, 'credit')).toEqual(['Blue Card', 'Green Card']);
 
-  // Kept: a reload, and the Reorder page, read the new order.
+  // Held still, Second Bank lifts and moves onto First Bank's place.
+  const bank = group(page, 'bank').getByTestId('wallet-card');
+  const { dx, dy } = await offset(bank, 1, 0);
+  await holdAndMove(page, bank.nth(1), dx, dy);
+  await expect.poll(() => faceNames(page, 'bank')).toEqual(['Second Bank', 'First Bank']);
+  // The release opened nothing.
+  await expect(peek(page)).toHaveCount(0);
+
+  // A credit card held and carried over the bank tiles stays among the credit cards: nothing moves.
+  const credit = group(page, 'credit').getByTestId('wallet-card');
+  const tile = (await bank.nth(0).boundingBox())!;
+  const face = (await credit.nth(1).boundingBox())!;
+  await holdAndMove(page, credit.nth(1), tile.x - face.x, tile.y - face.y);
+  expect(await faceNames(page, 'bank')).toEqual(['Second Bank', 'First Bank']);
+
+  // Kept: a reload reads the new order.
   await page.reload();
   await expect.poll(() => faceNames(page, 'bank')).toEqual(['Second Bank', 'First Bank']);
-  await page.getByRole('link', { name: 'Reorder', exact: true }).click();
-  await expect(page).toHaveURL(/\/wallet\/reorder$/);
-  const rows = page.getByTestId('reorder-row');
+
+  // The hold's twin for a keyboard: Green Card's Move up puts it before Blue Card. Pocket cash, alone, has none.
+  await page.getByRole('button', { name: /^Move Green Card.* up$/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => faceNames(page, 'credit')).toEqual(['Green Card', 'Blue Card']);
+  await expect(page.getByRole('button', { name: /^Move Pocket cash/ })).toHaveCount(0);
+  await page.reload();
+  await expect.poll(() => faceNames(page, 'credit')).toEqual(['Green Card', 'Blue Card']);
+
+  // A quick click is still the peek.
+  await walletCard(page, 'First Bank').click();
+  await expect(peek(page).getByTestId('peek-title')).toHaveText('First Bank');
+  await page.keyboard.press('Escape');
+
+  // List: a row held and moved down its group, the same order.
+  await page.getByRole('radiogroup', { name: 'Wallet view' }).getByRole('radio', { name: 'List' }).click();
+  const rows = page.getByTestId('wallet-list-bank').getByTestId('wallet-list-row');
+  await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('Second Bank');
-  await expect(rows.nth(1)).toContainText('First Bank');
-  await expect(rows.nth(2)).toContainText('Pocket cash');
+  const down = await offset(rows, 0, 1);
+  await holdAndMove(page, rows.nth(0), 0, down.dy);
+  await expect(rows.nth(0)).toContainText('First Bank');
+  await expect(rows.nth(1)).toContainText('Second Bank');
+  await page.getByRole('radiogroup', { name: 'Wallet view' }).getByRole('radio', { name: 'Grid' }).click();
+  await expect.poll(() => faceNames(page, 'bank')).toEqual(['First Bank', 'Second Bank']);
+
+  // The Reorder page is gone: the cards are put in order on themselves.
+  await expect(page.getByRole('link', { name: 'Reorder', exact: true })).toHaveCount(0);
+});
+
+test('the bar holds Points and ⋯ in one capsule beside Add account; the ⋯ holds View with Grid and List ticked, Merchants and Which card?', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Everyday', balance: '3000000' });
+  await openCard(page, { name: 'Blue Card', owed: '500000', last4: '4242' });
+  await page.goto('/wallet');
+  const bar = page.getByTestId('desk-bar');
+  const capsule = bar.getByRole('group', { name: 'Wallet tools' });
+  const points = capsule.getByRole('link', { name: 'Points', exact: true });
+  const more = capsule.getByRole('button', { name: 'More', exact: true });
+  await expect(points).toBeVisible();
+  await expect(more).toBeVisible();
+  await expect(capsule.getByTestId('capsule-hairline')).toHaveCount(1);
+  await expect(bar.getByRole('link', { name: /Add account/ })).toBeVisible();
+
+  // One pill: as tall and as filled as the bar's other pills, its halves without a fill of their own, Points before ⋯.
+  const fill = (locator: ReturnType<typeof page.locator>) => locator.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const workspace = page.getByTestId('wallet-workspace');
+  expect(await fill(capsule)).toBe(await fill(workspace));
+  expect(await fill(points)).toBe('rgba(0, 0, 0, 0)');
+  expect(await fill(more)).toBe('rgba(0, 0, 0, 0)');
+  const [pill, left, right, other] = [(await capsule.boundingBox())!, (await points.boundingBox())!, (await more.boundingBox())!, (await workspace.boundingBox())!];
+  expect(Math.round(pill.height)).toBe(Math.round(other.height));
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+  expect(right.x + right.width).toBeLessThanOrEqual(pill.x + pill.width + 0.5);
+
+  // The ⋯: View with Grid ticked and List, then Merchants and Which card?.
+  const menu = await openWalletMenu(page);
+  const view = menu.getByRole('group', { name: 'View' });
+  await expect(view.getByRole('menuitemradio')).toHaveText(['Grid', 'List']);
+  await expect(view.getByRole('menuitemradio', { name: 'Grid', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(menu.getByRole('menuitem')).toHaveText(['Merchants', 'Which card?']);
+  if (process.env.MAC196_SHOTS) await page.screenshot({ path: `${process.env.MAC196_SHOTS}/desk-wallet-menu.png` });
+  // List from the menu: the rows, the bar's switch on List, and List ticked next time.
+  await view.getByRole('menuitemradio', { name: 'List', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Accounts list' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Wallet view' }).getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
+  const again = await openWalletMenu(page);
+  await expect(again.getByRole('group', { name: 'View' }).getByRole('menuitemradio', { name: 'List', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await again.getByRole('menuitemradio', { name: 'Grid', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Accounts list' })).toHaveCount(0);
+
+  // Merchants opens its page; Points opens the Points page.
+  await (await openWalletMenu(page)).getByRole('menuitem', { name: 'Merchants' }).click();
+  await expect(page).toHaveURL(/\/cards\/merchants$/);
+  await page.goto('/wallet');
+  await capsule.getByRole('link', { name: 'Points', exact: true }).click();
+  await expect(page).toHaveURL(/\/cards\/points$/);
+});
+
+test('the faces are flat: no shadow under a credit card face or a v2 face, only the blue ring of the one peeked', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Everyday', balance: '3000000' });
+  await openCard(page, { name: 'Blue Card', owed: '500000', last4: '4242' });
+  await page.goto('/wallet');
+  const credit = group(page, 'credit').getByTestId('wallet-card');
+  await expect(credit).toHaveCount(1);
+  /** Every element in a face that draws a box shadow. */
+  const shadows = (faces: ReturnType<typeof page.locator>) =>
+    faces.evaluateAll((nodes) => nodes.flatMap((node) => [node, ...node.querySelectorAll('*')]).filter((node) => getComputedStyle(node).boxShadow !== 'none').length);
+  expect(await shadows(credit)).toBe(0);
+  // The peeked face is ringed, and only it.
+  await walletCard(page, 'Blue Card').click();
+  await expect(peek(page)).toBeVisible();
+  expect(await shadows(credit)).toBe(1);
+  await page.keyboard.press('Escape');
+
+  // v2: every card its own face, all flat.
+  await macV2(page);
+  await page.goto('/wallet');
+  const faces = page.getByRole('region', { name: 'Cards' }).getByTestId('wallet-card');
+  await expect(faces).toHaveCount(2);
+  expect(await shadows(faces)).toBe(0);
 });

@@ -63,8 +63,9 @@ export function useWalletReorder<C extends { key: string; name: string; label?: 
     const card = byKey.get(moved);
     setSaid(`${card?.label ?? card?.name ?? 'Card'}, ${shown.indexOf(moved) + 1} of ${shown.length}`);
     try {
-      await setWalletOrder(database, ws, order.filter((key) => !isJointKey(key)));
+      // The partner's joint cards' places are this device's alone: kept at once, so a reload straight after a move keeps it.
       writeJointOrder(order);
+      await setWalletOrder(database, ws, order.filter((key) => !isJointKey(key)));
       await invalidateAll();
     } catch (caught) {
       if (id === latest.current) setError(caught);

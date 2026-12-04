@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openAccount, openCard, walletCard } from './accounts';
+import { openAccount, openCard, openFace, walletCard } from './accounts';
 import { saveCardTerms } from './card-section';
 
 /*
@@ -17,7 +17,7 @@ async function openCardWithoutDate(page: Page) {
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '20000000' });
   await openCard(page, { name: 'BCA Visa' });
   await page.goto('/wallet');
-  await walletCard(page, 'BCA Visa').click();
+  await openFace(walletCard(page, 'BCA Visa'));
   await expect(page).toHaveURL(/\/cards\/[^/]+$/);
 }
 
@@ -47,7 +47,7 @@ test('Statement on a card with no billing date asks for it, then opens once it i
   await page.getByLabel('Due date').fill('15');
   await saveCardTerms(page);
   await page.goto('/wallet');
-  await walletCard(page, 'BCA Visa').click();
+  await openFace(walletCard(page, 'BCA Visa'));
   await actions(page).getByRole('link', { name: 'Statement', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Statement', exact: true }).first()).toBeVisible();
 });
@@ -62,7 +62,10 @@ test('The Statement page row and the Bill box caption lead to the lit Billing da
 
   await page.goto(cardUrl);
   const caption = page.getByTestId('add-billing-date');
-  if ((await caption.count()) === 0) await page.getByRole('button', { name: /, show balance$/ }).click();
+  const showBalance = page.getByRole('button', { name: /, show balance$/ });
+  // The card's page drawn first: the caption in sight (the Mac's Statement box), or the phone's card turned to show it.
+  await expect(caption.or(showBalance).first()).toBeAttached();
+  if (!(await caption.isVisible())) await showBalance.click();
   await caption.click();
   await expect(page).toHaveURL(/\/settings\?focus=billing/);
   await expect(billingRow(page)).toHaveAttribute('data-lit', 'true');
