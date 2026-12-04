@@ -43,7 +43,7 @@ test('Plan › ＋ Add sets caps one by one; a yearly one goes to the Yearly bud
   await expect(page.getByTestId('caps-total')).toContainText('300.000');
   await expect(page.getByTestId('plan-budget-Transportation')).toHaveCount(0);
   await page.getByTestId('budget-page-switch').click();
-  await expect(page.getByRole('heading', { name: 'Yearly budget' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Yearly budget', exact: true })).toBeVisible();
   await expect(page.getByTestId('yearly-plan-row-Transportation')).toContainText('1.200.000');
 });
 

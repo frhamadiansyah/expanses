@@ -55,7 +55,7 @@ test('Monthly and Yearly budget: the 1 | 12 switch, Y2 against yearly income, it
 
   // The monthly page: its title, and a calendar reading 1.
   await page.goto('/budget');
-  await expect(page.getByRole('heading', { name: 'Monthly budget' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Monthly budget', exact: true })).toBeVisible();
   await expect(switchPage(page).getByTestId('budget-page-glyph')).toHaveAttribute('data-figure', '1');
   await yearlyBudget(page, 'Life insurance', '6000000', '2027-03');
   await yearlyBudget(page, 'Health insurance', '9000000', '2027-06');
@@ -74,7 +74,7 @@ test('Monthly and Yearly budget: the 1 | 12 switch, Y2 against yearly income, it
 
   // The yearly page (Y2): 20.000.000 received − 6.000.000 paid − 9.000.000 still to pay = 5.000.000.
   await switchPage(page).click();
-  await expect(page.getByRole('heading', { name: 'Yearly budget' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Yearly budget', exact: true })).toBeVisible();
   await expect(switchPage(page).getByTestId('budget-page-glyph')).toHaveAttribute('data-figure', '12');
   await expect(page.getByTestId('yearly-year')).toHaveText('2027');
   const card = page.getByTestId('yearly-left-card');
@@ -122,11 +122,11 @@ test('Monthly and Yearly budget: the 1 | 12 switch, Y2 against yearly income, it
 
   // Remembered on this device: the Budget page opens on the yearly page again.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Yearly budget' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Yearly budget', exact: true })).toBeVisible();
   await switchPage(page).click();
-  await expect(page.getByRole('heading', { name: 'Monthly budget' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Monthly budget', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Monthly budget' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Monthly budget', exact: true })).toBeVisible();
 });
 
 test('Yearly ＋ Add budget copies a bill every few months or a year: its amount a year and its month', async ({ page }) => {
