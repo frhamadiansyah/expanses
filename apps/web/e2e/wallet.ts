@@ -288,7 +288,7 @@ export async function walletCorners(page: Page) {
  * Holds `card` (a Wallet card's element) still for longer than the hold, moves it by (`dx`, `dy`) and lets go, as a
  * mouse on the Mac does it: down, wait, move, up. Checks the card lifted before it moved.
  */
-async function holdAndMove(page: Page, card: Locator, dx: number, dy: number) {
+export async function holdAndMove(page: Page, card: Locator, dx: number, dy: number) {
   await card.scrollIntoViewIfNeeded();
   const box = (await card.boundingBox())!;
   // Near the card's top-left, so a move of a whole card's width stays on the screen.
@@ -303,7 +303,7 @@ async function holdAndMove(page: Page, card: Locator, dx: number, dy: number) {
 }
 
 /** How far the card at `from` is from the card at `to`, among `faces`, top-left to top-left (with `from` in sight). */
-async function offset(faces: Locator, from: number, to: number) {
+export async function offset(faces: Locator, from: number, to: number) {
   await faces.nth(from).scrollIntoViewIfNeeded();
   const [a, b] = [(await faces.nth(from).boundingBox())!, (await faces.nth(to).boundingBox())!];
   return { dx: b.x - a.x, dy: b.y - a.y };

@@ -1,19 +1,18 @@
 import { DeskNotices } from '../../app/DeskNotices';
 import { formatMinor, sumToBase } from '@expanses/core';
-import { type AccountRow, cardStatement, listCardTerms, listProgrammes, listProgrammeSummaries, listTransactionsIn, refreshProgramme, setWalletOrder } from '@expanses/db';
+import { type AccountRow, cardStatement, listCardTerms, listProgrammes, listProgrammeSummaries, listTransactionsIn, refreshProgramme } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Award, CalendarCheck, ChevronDown, CreditCard, Layers, LayoutGrid, List as ListIcon } from 'lucide-react';
-import { type DragEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Award, CalendarCheck, ChevronDown, CreditCard, Layers, LayoutGrid, List as ListIcon, MoreHorizontal, Sparkles, Store } from 'lucide-react';
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { ACCOUNT_ICONS, kindOf } from '../../app/sidebar-model';
 import { SUBTYPE_LABELS } from '../../lib/account-types';
-import { useInvalidateAll } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
 import { barRadius, barThickness, useChartShape } from '../../ui/chart-shape';
 import { CARD, Card, CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, type IconColour, PILL, PILL_BLUE, RoundIcon, Seg, Tag, tileMoney } from '../../ui/desk';
 import { macV2 } from '../../ui/mac-detail';
-import { CARD_W, cardHeightFor, leaveFrom, TwoPersonMark, type WalletCard, WalletFace } from '../../ui/native';
+import { CARD_W, cardHeightFor, CornerMenu, type CornerAction, holdAttrs, leaveFrom, MoveButtons, movedTo, NoticeStrip, TwoPersonMark, useHoldMove, type WalletCard, WalletFace } from '../../ui/native';
 import { usePeekDoubleClick } from '../../ui/native/peek-double-click';
 import { BalanceSpark } from '../accounts/BalanceSpark';
 import { balanceSeries, crossing, daysBefore } from '../accounts/balance-series';
@@ -38,12 +37,13 @@ import {
   type DeskView,
   lineChange,
   moneySplit,
-  movedOnto,
   readDeskView,
   type SplitPart,
   writeDeskView,
 } from './wallet-desk-model';
-import { isJointKey, type JointCard, writeJointOrder } from './wallet-joint';
+import { isJointKey, type JointCard } from './wallet-joint';
+import { useWalletReorder } from './wallet-order';
+import { OldCardPurchasesNotice } from './OldCardPurchases';
 import { byDue, type CardPayment, cardPayment, dayMonth, dueTag, shows, statementLine, walletLine, type WalletShow } from './wallet-v1-model';
 import { type PeekSubject, WalletPeek } from './WalletPeek';
 import { PEEK_ROOM } from '../../ui/native/panel-frame';
@@ -133,44 +133,57 @@ interface DeskCard {
 /** A credit card's days and last closed statement, as Card payments reads them. */
 type CardRead = Pick<Parameters<typeof cardPayment>[0], 'terms' | 'last'>;
 
-/** What a face or tile does: its peek on a click, its page on a double-click, its place by a drag. */
+/** What a face or tile does: its peek on a click, its page on a double-click, its place by a hold and a move. */
 interface FaceActions {
   peekKey: string | null;
-  dragging: string | null;
-  onDragStart: (key: string | null) => void;
-  onDrop: (key: string) => void;
-  sameGroup: (a: string, b: string) => boolean;
+  /** The group a card is kept in, and where it stands there; a card alone in its group has nowhere to move. */
+  placeOf: (key: string) => { group: string; at: number; size: number } | null;
+  /** A card held and moved, or a Move button pressed: `order` is its group's cards in their new order. */
+  onMove: (moved: string, order: string[]) => void;
+  /** A Move button: the card one place earlier or later in its group. */
+  moveBy: (key: string, by: -1 | 1) => void;
   onFace: (key: string) => (event: MouseEvent) => void;
   onOpen: (card: WalletCard, from?: Element | null) => void;
 }
 
-/** A face or tile's drag: picked up, carried over one of its group (only), dropped there. */
-function dragProps(key: string, actions: FaceActions) {
-  return {
-    draggable: true,
-    onDragStart: (event: DragEvent) => {
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', key);
-      actions.onDragStart(key);
+/** A face, tile or row's hold: marked as one of its group's cards, so a hold moves it among them only. */
+function holdProps(key: string, actions: FaceActions) {
+  const place = actions.placeOf(key);
+  return place && place.size > 1 ? holdAttrs(key, place.group) : {};
+}
+
+/** A card's Move buttons, the hold's twin for a keyboard and a screen reader: up and down its own group. */
+function DeskMoveButtons({ card, actions }: { card: WalletCard; actions: FaceActions }) {
+  const place = actions.placeOf(card.key);
+  if (!place || place.size < 2) return null;
+  return <MoveButtons name={card.label ?? card.name} first={place.at === 0} last={place.at === place.size - 1} onMove={(by) => actions.moveBy(card.key, by)} />;
+}
+
+/**
+ * A shelf whose cards are held and moved (`useHoldMove`): its element's ref, the handlers and the style to spread on it.
+ * Each card carries its group (`holdProps`), so a card lifted moves among its own group's only.
+ */
+function useDeskHold<T extends HTMLElement>(actions: FaceActions, axis: 'both' | 'y', count: number, measure?: (node: T | null) => void) {
+  const hold = useHoldMove<T>({ enabled: count > 1, axis, onMove: actions.onMove });
+  const holdRef = hold.ref;
+  // One ref for the life of the shelf: a new one each render would measure it again every time.
+  const ref = useCallback(
+    (node: T | null) => {
+      measure?.(node);
+      holdRef.current = node;
     },
-    onDragEnd: () => actions.onDragStart(null),
-    onDragOver: (event: DragEvent) => {
-      if (actions.dragging && actions.dragging !== key && actions.sameGroup(actions.dragging, key)) event.preventDefault();
-    },
-    onDrop: (event: DragEvent) => {
-      event.preventDefault();
-      actions.onDrop(key);
-    },
-  };
+    [measure, holdRef],
+  );
+  return { ref, handlers: hold.handlers, style: hold.style };
 }
 
 /**
  * Wallet on a wide screen (Mac Wallet; v1 look, owner 2026-11-23, docs/mockups/2026-11-21-mac-redesign-sidebar.html):
- * a title bar with All / Cards / Banks / Cash, Grid / List, the workspace, Reorder and Add account; the credit cards as
+ * a title bar with All / Cards / Banks / Cash, Grid / List, the workspace, the Points | ⋯ capsule and Add account; the credit cards as
  * their faces, three across, each with what it owes and when to pay it, beside the Points card; every money card as a
  * stat tile; Card payments — each card's statement, when it is due. A click opens a card's side peek, a double-click its
- * page (its own Mac page, `DesktopAccount` or `DesktopCard`); a face or tile dragged onto another of its group takes its
- * place in Wallet's order. List shows the same cards as plain rows. v2 (`macV2`) adds today's Balance box — the phone's
+ * page (its own Mac page, `DesktopAccount` or `DesktopCard`); a face, tile or row held and moved among its group takes its
+ * new place in Wallet's order, as on the phone (`useHoldMove`), its Move buttons doing the same from the keyboard. List shows the same cards as plain rows. v2 (`macV2`) adds today's Balance box — the phone's
  * figure and rows, with its 30-day line — where the money sits, and every card as its own face in its group. The cards,
  * their figures, the Balance and the order are the phone's own (`useMoneyOnHand`, `useWalletCards`), so the sidebar's
  * Accounts and Overview read the same. The phone's Wallet is not this page.
@@ -178,11 +191,13 @@ function dragProps(key: string, actions: FaceActions) {
 export function DesktopWallet() {
   const { database, ws, workspaceName } = useApp();
   const navigate = useNavigate();
-  const invalidateAll = useInvalidateAll();
   const base = ws.baseCurrency;
   const onHand = useMoneyOnHand();
   const { box, month, wallet, setAsides } = onHand;
-  const { accounts, cards, money, credit, joint, book, all, held, everything, parents, today, ready, laterOnCards } = wallet;
+  const { accounts, cards: read, money, credit, joint, book, all, held, everything, parents, today, ready, laterOnCards } = wallet;
+  // Wallet's cards in their order — drawn in a new one at once when a card is held and moved, while it is written —
+  // the phone's own (`useWalletReorder`), so Mac Wallet and the phone's three views keep one order.
+  const { cards, reorder, error: orderError, said } = useWalletReorder(read);
   const openBook = useOpenBook();
   const [choosingBook, setChoosingBook] = useState(false);
 
@@ -440,33 +455,17 @@ export function DesktopWallet() {
     if (card) open(card, view === 'cards' ? from : undefined);
   });
 
-  // ── Drag a face or tile onto another in its group: Wallet's order, kept as Reorder cards keeps it ─────────────────
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [orderError, setOrderError] = useState<unknown>(null);
-  const groupOf = (key: string) => groups.find((group) => group.keys.includes(key))?.key;
-  const drop = async (target: string) => {
-    const dragged = dragging;
-    setDragging(null);
-    if (!dragged || groupOf(dragged) !== groupOf(target)) return;
-    const next = movedOnto(
-      cards.map((card) => card.key),
-      dragged,
-      target,
-    );
-    if (!next) return;
-    setOrderError(null);
-    try {
-      // The own cards' places go on the accounts, synced; the partner's joint cards' stay on this device.
-      await setWalletOrder(
-        database,
-        ws,
-        next.filter((key) => !isJointKey(key)),
-      );
-      writeJointOrder(next);
-      await invalidateAll();
-    } catch (caught) {
-      setOrderError(caught);
-    }
+  // ── Hold a face, tile or row and move it among its group: Wallet's order, the phone's own ────────────────────────────
+  const placeOf = (key: string) => {
+    const group = groups.find((candidate) => candidate.keys.includes(key));
+    return group ? { group: group.key, at: group.keys.indexOf(key), size: group.keys.length } : null;
+  };
+  const moveBy = (key: string, by: -1 | 1) => {
+    const keys = groups.find((group) => group.keys.includes(key))?.keys ?? [];
+    const from = keys.indexOf(key);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= keys.length) return;
+    reorder(key, movedTo(keys, from, to));
   };
 
   // ── Other members' shared items, with separate tax IDs: listed to see and open, counted nowhere here ──────────────
@@ -490,10 +489,9 @@ export function DesktopWallet() {
   };
   const actions: FaceActions = {
     peekKey,
-    dragging,
-    onDragStart: setDragging,
-    onDrop: (key) => void drop(key),
-    sameGroup: (a, b) => groupOf(a) === groupOf(b),
+    placeOf,
+    onMove: reorder,
+    moveBy,
     onFace,
     onOpen: open,
   };
@@ -538,7 +536,7 @@ export function DesktopWallet() {
       </button>
     </span>
   ) : (
-    <span className={NOTE}>{view === 'cards' ? 'Drag to reorder · click a card to see it' : 'Click a row to see it'}</span>
+    <span className={NOTE}>{view === 'cards' ? 'Hold and move to reorder · click a card to see it' : 'Click a row to see it · hold and move to reorder'}</span>
   );
   const listCard = (
     <section className={cx(BOX, 'overflow-clip')} aria-label="Accounts" data-testid="wallet-accounts">
@@ -547,7 +545,7 @@ export function DesktopWallet() {
         {filterNote}
       </h2>
       {empty}
-      {ready && shown.length > 0 && <ListTable groups={groups} desk={deskByKey} currency={base} peekKey={peekKey} onPeek={setPeekKey} onOpen={(card) => open(card)} />}
+      {ready && shown.length > 0 && <ListTable groups={groups} desk={deskByKey} currency={base} peekKey={peekKey} onPeek={setPeekKey} onOpen={(card) => open(card)} actions={actions} />}
     </section>
   );
 
@@ -568,14 +566,7 @@ export function DesktopWallet() {
           <span className="max-w-[140px] truncate">{openBook?.name ?? workspaceName}</span>
           <ChevronDown size={14} aria-hidden className="-mr-[3px] text-[var(--mk-ink-2)]" />
         </button>
-        {macV2 && (
-          <Link to="/cards/points" className={PILL}>
-            Points
-          </Link>
-        )}
-        <Link to="/wallet/reorder" className={PILL}>
-          Reorder
-        </Link>
+        <WalletTools view={view} onView={setView} />
         <Link to="/accounts/add" className={PILL_BLUE}>
           <span aria-hidden>＋</span>Add account
         </Link>
@@ -583,11 +574,19 @@ export function DesktopWallet() {
       {choosingBook && <WorkspaceSheet onClose={() => setChoosingBook(false)} />}
       {/* The app's notices, under the title bar rather than above it. */}
       <DeskNotices />
+      {/* Wallet's own: old card purchases recorded from a draft still owed, as a strip like the app's, opening its list. */}
+      <NoticeStrip.Provider value={true}>
+        <OldCardPurchasesNotice />
+      </NoticeStrip.Provider>
       <DeskTitle title="Wallet" line={line} />
 
       {/* The peek makes room on the whole page, so it covers no figure; the boxes go by the room they have. */}
       <div className={cx('@container space-y-[16px] px-[32px] pt-[2px] pb-[32px]', peeking && PEEK_ROOM)}>
         <ErrorBox error={orderError ?? accounts.error ?? statements.error ?? programmes.error} />
+        {/* Where a moved card landed, for a screen reader: its name and its place among the cards. */}
+        <p aria-live="polite" className="sr-only">
+          {said}
+        </p>
 
         {macV2 ? (
           <>
@@ -726,6 +725,39 @@ export function DesktopWallet() {
   );
 }
 
+/**
+ * Mac Wallet's capsule, the phone's ＋-then-capsule corner drawn as the Mac bar draws its pills (owner's C2, 3 Dec 2026):
+ * one pill of two halves — Points, and the ⋯ — with a hairline between. Behind the ⋯, View with Grid and List, the one
+ * in force ticked (the bar's own Grid / List switch beside it does the same), then Merchants and Which card?. The cards
+ * are put in order by holding one and moving it, on the cards themselves: there is no Reorder page any more.
+ */
+function WalletTools({ view, onView }: { view: DeskView; onView: (view: DeskView) => void }) {
+  const menu: CornerAction[] = [
+    {
+      key: 'view',
+      label: 'View',
+      choices: [
+        { key: 'cards', label: 'Grid', checked: view === 'cards', run: () => onView('cards') },
+        { key: 'list', label: 'List', checked: view === 'list', run: () => onView('list') },
+      ],
+    },
+    { key: 'merchants', label: 'Merchants', glyph: <Store size={18} aria-hidden />, to: '/cards/merchants' },
+    { key: 'recommend', label: 'Which card?', glyph: <Sparkles size={18} aria-hidden />, to: '/recommend' },
+  ];
+  return (
+    <div role="group" aria-label="Wallet tools" data-testid="wallet-capsule" className="inline-flex h-[34px] shrink-0 items-center rounded-full bg-[var(--mk-pill)]">
+      <Link
+        to="/cards/points"
+        className="inline-flex h-full items-center rounded-l-full pr-[12px] pl-[15px] text-[13.5px] font-semibold whitespace-nowrap text-[var(--mk-ink)] hover:bg-[var(--mk-pill-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mk-blue)]"
+      >
+        Points
+      </Link>
+      <span aria-hidden data-testid="capsule-hairline" className="h-[16px] w-px shrink-0 bg-[var(--mk-line)]" />
+      <CornerMenu label="More" glyph={<MoreHorizontal size={18} aria-hidden />} actions={menu} size={34} bare float />
+    </div>
+  );
+}
+
 /** A Grid / List segment: its icon, its word for a screen reader. */
 function ViewIcon({ icon: Icon, name }: { icon: typeof LayoutGrid; name: string }) {
   return (
@@ -736,20 +768,24 @@ function ViewIcon({ icon: Icon, name }: { icon: typeof LayoutGrid; name: string 
   );
 }
 
-/** One face: the card's art at the width given, its link over it (a click its peek, a double-click its page), dragged by its group. */
+/**
+ * One face: the card's art at the width given, its link over it (a click its peek, a double-click its page), held and
+ * moved among its group. Flat, as every Wallet face is (owner, 3 Dec 2026): no shadow under it, only the blue ring of
+ * the card in the peek.
+ */
 function FaceCell({ entry, cell, actions, children }: { entry: DeskCard; cell: number; actions: FaceActions; children: ReactNode }) {
   const { card } = entry;
   const key = card.key;
   const scale = cell / CARD_W;
   return (
-    <div data-testid="wallet-card" data-key={key} {...dragProps(key, actions)} className={cx('min-w-0', actions.dragging === key && 'opacity-40')}>
+    <div data-testid="wallet-card" data-key={key} {...holdProps(key, actions)} className="min-w-0">
       <div
         className="relative"
         style={{
           width: cell,
           height: cardHeightFor(cell),
           borderRadius: radiusFor(scale),
-          boxShadow: actions.peekKey === key ? '0 0 0 3px var(--mk-blue)' : '0 1px 3px rgba(0,0,0,0.18)',
+          boxShadow: actions.peekKey === key ? '0 0 0 3px var(--mk-blue)' : undefined,
         }}
       >
         <WalletFace card={card} band={false} scale={scale} figure={macV2} />
@@ -767,6 +803,7 @@ function FaceCell({ entry, cell, actions, children }: { entry: DeskCard; cell: n
             onDoubleClick={(event) => actions.onOpen(card, event.currentTarget)}
           />
         )}
+        <DeskMoveButtons card={card} actions={actions} />
       </div>
       {children}
     </div>
@@ -789,6 +826,7 @@ function CardsCard({
 }) {
   const [shelf, width] = useWidth<HTMLDivElement>();
   const cell = width === 0 ? 0 : Math.floor((width - GAP * (CARD_COLS - 1)) / CARD_COLS);
+  const hold = useDeskHold<HTMLDivElement>(actions, 'both', entries.length, shelf);
   return (
     <Card
       title="Cards"
@@ -797,7 +835,12 @@ function CardsCard({
       testId="wallet-group-credit"
       note={owed !== null && owed !== 0 ? <span data-testid="wallet-cards-owed">{tileMoney(Math.abs(owed), currency)} owed</span> : undefined}
     >
-      <div ref={shelf} className="grid px-[20px] pb-[18px]" style={{ gridTemplateColumns: `repeat(${CARD_COLS}, minmax(0, 1fr))`, columnGap: GAP, rowGap: 14 }}>
+      <div
+        ref={hold.ref}
+        className="grid px-[20px] pb-[18px]"
+        style={{ gridTemplateColumns: `repeat(${CARD_COLS}, minmax(0, 1fr))`, columnGap: GAP, rowGap: 14, ...hold.style }}
+        {...hold.handlers}
+      >
         {cell > 0 &&
           entries.map((entry) => {
             const payment = paymentOf(entry);
@@ -819,16 +862,22 @@ function CardsCard({
   );
 }
 
-/** The money cards as v1's stat tiles: a round icon for what it is, its figure, its name. Grouped (v1) so a drag stays in its group. */
+/**
+ * The money cards as v1's stat tiles: a round icon for what it is, its figure, its name. Grouped (v1), each tile held and
+ * moved among its own group only.
+ */
 function MoneyTiles({ entries, actions, grouped, groups }: { entries: readonly DeskCard[]; actions: FaceActions; grouped: boolean; groups?: readonly DeskGroup[] }) {
-  const tile = (entry: DeskCard) => <MoneyTile key={entry.card.key} entry={entry} actions={actions} />;
+  // v2's few tiles over the faces are a summary: the faces under them are where the cards are put in order, once.
+  const movable = grouped;
+  const tile = (entry: DeskCard) => <MoneyTile key={entry.card.key} entry={entry} actions={actions} movable={movable} />;
+  const hold = useDeskHold<HTMLDivElement>(actions, 'both', movable ? entries.length : 0);
   return (
-    <div className="grid grid-cols-2 gap-[16px] @min-[860px]:grid-cols-4">
+    <div ref={hold.ref} className="grid grid-cols-2 gap-[16px] @min-[860px]:grid-cols-4" style={hold.style} {...hold.handlers}>
       {grouped && groups
         ? groups
             .filter((group) => group.key !== 'credit')
             .map((group) => (
-              // Each group a contents box: the tiles flow as one grid, the group still named for a drag and a test.
+              // Each group a contents box: the tiles flow as one grid, the group still named for a test.
               <div key={group.key} data-testid={`wallet-group-${group.key}`} className="contents">
                 {group.keys.flatMap((key) => entries.find((entry) => entry.card.key === key) ?? []).map(tile)}
               </div>
@@ -838,7 +887,7 @@ function MoneyTiles({ entries, actions, grouped, groups }: { entries: readonly D
   );
 }
 
-function MoneyTile({ entry, actions }: { entry: DeskCard; actions: FaceActions }) {
+function MoneyTile({ entry, actions, movable }: { entry: DeskCard; actions: FaceActions; movable: boolean }) {
   const { card, item } = entry;
   const key = card.key;
   const kind = kindOf({ subtype: item.subtype as AccountRow['subtype'] });
@@ -848,8 +897,8 @@ function MoneyTile({ entry, actions }: { entry: DeskCard; actions: FaceActions }
     <div
       data-testid="wallet-card"
       data-key={key}
-      {...dragProps(key, actions)}
-      className={cx(CARD, 'relative min-w-0 px-[20px] py-[18px] hover:bg-[var(--mk-pill)]', actions.dragging === key && 'opacity-40')}
+      {...(movable ? holdProps(key, actions) : {})}
+      className={cx(CARD, 'relative min-w-0 px-[20px] py-[18px] hover:bg-[var(--mk-pill)]')}
       style={on ? { boxShadow: '0 0 0 3px var(--mk-blue)' } : undefined}
     >
       <span className="flex h-[26px] items-center justify-between gap-2">
@@ -876,6 +925,7 @@ function MoneyTile({ entry, actions }: { entry: DeskCard; actions: FaceActions }
           onDoubleClick={(event) => actions.onOpen(card, event.currentTarget)}
         />
       )}
+      {movable && <DeskMoveButtons card={card} actions={actions} />}
     </div>
   );
 }
@@ -1213,8 +1263,9 @@ function FaceShelf({ groups, desk, currency, actions }: { groups: readonly DeskG
   }, []);
   const cols = width === 0 ? 0 : Math.max(1, Math.floor((width + GAP) / (FACE_MIN + GAP)));
   const cell = cols === 0 ? 0 : Math.floor((width - GAP * (cols - 1)) / cols);
+  const hold = useDeskHold<HTMLDivElement>(actions, 'both', desk.size, shelf);
   return (
-    <div ref={shelf} role="region" aria-label="Cards" className="px-[20px] pt-[4px] pb-[16px]">
+    <div ref={hold.ref} role="region" aria-label="Cards" className="px-[20px] pt-[4px] pb-[16px]" style={hold.style} {...hold.handlers}>
       {cell > 0 &&
         groups.map((group) => (
           <div key={group.key} data-testid={`wallet-group-${group.key}`} className="mt-[6px]">
@@ -1260,6 +1311,7 @@ function ListTable({
   peekKey,
   onPeek,
   onOpen,
+  actions,
 }: {
   groups: readonly DeskGroup[];
   desk: ReadonlyMap<string, DeskCard>;
@@ -1267,10 +1319,13 @@ function ListTable({
   peekKey: string | null;
   onPeek: (key: string) => void;
   onOpen: (card: WalletCard) => void;
+  /** A row held and moved up or down its group, or moved by its Move buttons, as a face is. */
+  actions: FaceActions;
 }) {
   let index = 0;
+  const hold = useDeskHold<HTMLDivElement>(actions, 'y', desk.size);
   return (
-    <div role="region" aria-label="Accounts list" className="border-t border-[var(--ph-hair)]">
+    <div ref={hold.ref} role="region" aria-label="Accounts list" className="border-t border-[var(--ph-hair)]" style={hold.style} {...hold.handlers}>
       <table className="w-full table-fixed border-collapse text-[13px]">
         <thead>
           <tr className="bg-[var(--mac-head)] text-left text-[11px] font-semibold text-[var(--ph-ink-3)]">
@@ -1307,18 +1362,20 @@ function ListTable({
                   key={key}
                   data-testid="wallet-list-row"
                   data-peek-row={key}
+                  {...holdProps(key, actions)}
                   aria-selected={selected}
                   onClick={() => onPeek(key)}
                   onDoubleClick={() => onOpen(card)}
                   className={cx('cursor-default', selected ? 'bg-[var(--mac-accent)] text-white' : striped ? 'bg-[var(--mac-zebra)]' : undefined)}
                 >
-                  <td className="px-[20px] py-[5px]">
+                  <td className="relative px-[20px] py-[5px]">
                     <span className="flex min-w-0 items-center gap-[8px]">
                       <KindIcon subtype={item.subtype} colour={selected ? 'var(--mac-accent)' : undefined} />
                       <button type="button" aria-label={named(card)} onClick={() => onPeek(key)} className="min-w-0 truncate text-left">
                         {card.name}
                       </button>
                     </span>
+                    <DeskMoveButtons card={card} actions={actions} />
                   </td>
                   <td className={cx('truncate px-[8px] py-[5px]', !selected && 'text-[var(--ph-ink-3)]')}>{kind}</td>
                   <td

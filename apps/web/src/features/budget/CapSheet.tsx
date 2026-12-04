@@ -381,12 +381,12 @@ function FundSection({
     <SinkingFundRow accountName={accountId ? accountName(accountId) : null} line={line} onOpen={onOpen} disabled={!held}>
       {accountId && (
         <TextRow
-          label="Already saved"
+          label="Reserved"
           value={opening}
           placeholder="Optional"
           inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
           disabled={!held}
-          hint="Reserved today, not counted in a budget."
+          hint={`In ${accountName(accountId)} now · not counted in a budget.`}
           data-testid="fund-already-saved"
           onFocus={(e) => selectFigure(e.currentTarget)}
           onChange={(e) => {

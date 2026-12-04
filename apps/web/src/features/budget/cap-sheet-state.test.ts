@@ -245,6 +245,6 @@ describe('Already saved on a budget\'s sinking fund (owner, 3 Dec 2026, mockup "
   });
 
   it('refuses a figure it cannot read, in words', () => {
-    expect(() => openingOf({ fundOpening: 'abc' }, 'IDR')).toThrow('Already saved cannot be read');
+    expect(() => openingOf({ fundOpening: 'abc' }, 'IDR')).toThrow('Reserved cannot be read');
   });
 });

@@ -115,8 +115,12 @@ interface Drag {
   frame: number;
 }
 
-/** The attribute that marks one movable card inside the container, and carries its key. */
-export const holdAttrs = (id: string) => ({ 'data-hold-id': id });
+/**
+ * The attribute that marks one movable card inside the container, and carries its key. A `group` keeps a card among its
+ * own: lifted, it moves only among the cards of the same group, the others standing still (Mac Wallet's faces, each
+ * kept in what it is — bank accounts, cash, credit cards).
+ */
+export const holdAttrs = (id: string, group?: string) => (group === undefined ? { 'data-hold-id': id } : { 'data-hold-id': id, 'data-hold-group': group });
 
 /**
  * The gesture, for a container whose movable cards carry `holdAttrs(key)`. Returns the container's ref and the
@@ -173,7 +177,9 @@ export function useHoldMove<T extends HTMLElement>({ enabled, axis, onMove, onLi
   const lift = (item: HTMLElement, pointerId: number, x: number, y: number, liftedAt: number) => {
     const root = container.current;
     if (!root) return;
-    const items: Item[] = [...root.querySelectorAll<HTMLElement>('[data-hold-id]')].map((el) => {
+    // Only the lifted card's own group moves, when the cards are grouped.
+    const group = item.dataset.holdGroup;
+    const items: Item[] = [...root.querySelectorAll<HTMLElement>('[data-hold-id]')].filter((el) => el.dataset.holdGroup === group).map((el) => {
       const rect = el.getBoundingClientRect();
       return { id: el.dataset.holdId!, el, slot: { x: rect.left, y: rect.top } };
     });

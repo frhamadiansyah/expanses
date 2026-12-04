@@ -7,6 +7,7 @@ import { type SpendBonusItem } from '@expanses/core';
 import { useApp } from '../../app/context';
 import { ProgressRing } from '../../ui/native';
 import { DeskNotices } from '../../app/DeskNotices';
+import { ALERT_ROW, NoticeAlert } from '../../ui/native/NoticeAlert';
 import { useBalances } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
 import { usePeekDoubleClick } from '../../ui/native/peek-double-click';
@@ -114,6 +115,9 @@ export function DesktopCard({ page }: { page: CardPage }) {
   // How many statements back the table shows (0 the one still open, 1 the last cut), or null for every statement's
   // lines (All). Leaving All lands back on the statement shown before it.
   const [back, setBackState] = useState<number | null>(0);
+  // A card with no billing date has no statements: Statement says so in an alert before it leads anywhere (as the phone's).
+  const [noBillingDate, setNoBillingDate] = useState(false);
+  const toBillingDate = { to: '/cards/$cardId/settings' as const, params: { cardId: card.id }, search: { focus: 'billing' as const } };
   const [lastBack, setLastBack] = useState(0);
   const setBack = (value: number | null) => {
     if (value !== null) setLastBack(value);
@@ -284,9 +288,15 @@ export function DesktopCard({ page }: { page: CardPage }) {
           </span>
         )}
         <span role="group" aria-label="Actions" className="flex items-center gap-[8px]">
-          <Link to="/cards/$cardId/statement" params={{ cardId: card.id }} className={GBTN}>
-            Statement
-          </Link>
+          {statementDay === null ? (
+            <button type="button" className={GBTN} aria-haspopup="dialog" onClick={() => setNoBillingDate(true)}>
+              Statement
+            </button>
+          ) : (
+            <Link to="/cards/$cardId/statement" params={{ cardId: card.id }} className={GBTN}>
+              Statement
+            </Link>
+          )}
           <GearLink to="/cards/$cardId/settings" params={{ cardId: card.id }} />
           <button
             type="button"
@@ -458,7 +468,7 @@ export function DesktopCard({ page }: { page: CardPage }) {
           {statementDay === null ? (
             <p className="px-[10px] pb-[12px] text-[13.5px] text-[var(--mk-ink-2)]">
               Statements are cut on the billing date.{' '}
-              <Link to="/cards/$cardId/settings" params={{ cardId: card.id }} className="font-semibold text-[var(--mk-blue)] hover:underline">
+              <Link {...toBillingDate} className="font-semibold text-[var(--mk-blue)] hover:underline">
                 Add the billing date
               </Link>
             </p>
@@ -504,6 +514,27 @@ export function DesktopCard({ page }: { page: CardPage }) {
           onClose={() => setPeekKey(null)}
         />
       )}
+      {noBillingDate && (
+        <NoticeAlert
+          title="No billing date"
+          text="Statements are cut on the billing date. Add it to see this card's statements and when each is due."
+          actions={
+            <button
+              type="button"
+              data-testid="add-billing-date-alert"
+              onClick={() => {
+                setNoBillingDate(false);
+                void navigate(toBillingDate);
+              }}
+              className={`${ALERT_ROW} font-semibold`}
+            >
+              Add billing date
+            </button>
+          }
+          closeLabel="Not now"
+          onClose={() => setNoBillingDate(false)}
+        />
+      )}
     </div>
   );
 }
@@ -546,7 +577,13 @@ function BillBoxView({ bill, currency, cardId, range, closes }: { bill: ReturnTy
     return (
       <DeskBox title="Statement" icon={FileText} testId="card-bill">
         <p className="px-[20px] text-[13.5px] text-[var(--mk-ink-2)]">
-          <Link to="/cards/$cardId/settings" params={{ cardId }} className="font-semibold text-[var(--mk-blue)] hover:underline">
+          <Link
+            to="/cards/$cardId/settings"
+            params={{ cardId }}
+            search={{ focus: 'billing' }}
+            data-testid="add-billing-date"
+            className="font-semibold text-[var(--mk-blue)] hover:underline"
+          >
             Add the billing date
           </Link>{' '}
           to see statements.
