@@ -129,10 +129,13 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   const split = await budgetSplitOf(database, ws, allCategories, budgets);
   const categories = allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
   const yearlyPart =
-    // Only its yearly bills' payments (`yearlyBillIds`): a bill its sinking fund pays stays the fund's (review finding 2).
-    split.splitCategoryIds.size > 0 && split.yearlyBillIds.length > 0
+    // The Yearly budget's bills' payments (`yearlyBillIds`), in their bill's month, leave the monthly sheet whatever
+    // budget their category has — a split one's yearly part, a monthly one, or none (owner, 4 Dec 2026, 5A: no fund, the
+    // Yearly page, paid from yearly income). A Yearly budget's categories are out whole already; a bill its sinking fund
+    // pays is never among them (review finding 2).
+    split.yearlyBillIds.length > 0
       ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: split.yearlyBillIds })).rows
-          .filter((row) => split.splitCategoryIds.has(row.accountId))
+          .filter((row) => !split.yearlyCategoryIds.has(row.accountId))
           .map((row) => ({ accountId: row.accountId, amountBaseMinor: -row.amountBaseMinor }))
       : [];
   // A bill's own sinking fund paying its round this month (ruling A, 4 Dec 2026): what the fund held is not the month's

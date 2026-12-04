@@ -11,6 +11,7 @@ import {
   saveExpenseTemplate,
   setBookMonthStart,
   upsertRate,
+  yearlyBudgetFor,
 } from '../src/index';
 import { setupDb, type TestDb } from './helpers';
 
@@ -101,8 +102,11 @@ describe('a bill saving up in another money than the workspace (review 3, 4 Dec 
 
     vi.setSystemTime(new Date('2027-03-15T12:00:00'));
     await recordBillPayments(database, ws, { paidOn: '2027-03-15', payments: [{ templateId: bill, billMonth: '2027-03', amountMinor: 12_000, moneyAccountId: dollars }], ratesToBase: { USD: 16_000 } });
-    // Spent whole in its month, in rupiah: no 12.000 (the dollar cents) taken off it.
-    expect(lineOf(await budgetSheetFor(database, ws, '2027-03'), software)).toMatchObject({ totalMinor: 1_920_000 });
+    // The Yearly budget's (5A), paid whole there in rupiah — no 12.000 (the dollar cents) taken off — and off the month.
+    expect(lineOf(await budgetSheetFor(database, ws, '2027-03'), software)).toMatchObject({ totalMinor: 0 });
+    expect((await yearlyBudgetFor(database, ws, '2027', '2027-03-16')).rows.map((row) => [row.name, row.yearMinor, row.paidMinor, row.stillMinor])).toEqual([
+      ['Design suite', 1_920_000, 1_920_000, 0],
+    ]);
     const pot = await paydayPotFor(database, ws, { day: 1, weekend: 'before', today: '2027-03-16' });
     expect(pot.bills.map((row) => row.name)).not.toContain('Design suite · not reserved');
     expect(pot.bills.map((row) => row.name)).not.toContain('Design suite');

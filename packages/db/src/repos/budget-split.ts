@@ -19,7 +19,10 @@ export interface BudgetSplit {
   yearlyCategoryIds: Set<string>;
   /** The categories whose nearest budget is split: their payments of bills that are not monthly are its yearly part's. */
   splitCategoryIds: Set<string>;
-  /** Bills that belong to a Yearly budget, or to a split budget's yearly part: never on the monthly page. */
+  /**
+   * Bills that belong to the Yearly budget — a Yearly budget's, a split budget's yearly part's, or one every few months or
+   * a year with no sinking fund of its own whatever budget is above it (5A): never on the monthly page.
+   */
   yearlyBillIds: string[];
   /** Bills a budget's sinking fund pays: the Plan counts them once, as Set aside, not again in Fixed budget. */
   setAsideBillIds: string[];

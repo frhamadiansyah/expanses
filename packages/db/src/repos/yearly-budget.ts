@@ -5,6 +5,7 @@ import {
   dueMonthsIn,
   isCardCashbackKey,
   isExchangeResultKey,
+  isOwedMonth,
   isoDate,
   isUncategorisedKey,
   monthsLeftInYear,
@@ -14,6 +15,7 @@ import {
   timesInYear,
   yearlyReading,
   type YearlyReading,
+  yearMonths,
   yearPeriod,
 } from '@expanses/core';
 import { and, eq, sql } from 'drizzle-orm';
@@ -22,12 +24,13 @@ import type { Database } from '../database';
 import { accounts } from '../schema';
 import { NOT_IN_A_SET } from '../schema-category-sets';
 import { withCapture } from '../sync/capture';
-import type { Unconverted } from './book-currency';
+import { bookMoneyFor, type Unconverted } from './book-currency';
 import { hasBooks } from './books';
 import { budgetCategoriesOf } from './budget-sheet';
 import { expectedYearlyIncome } from './budget-settings';
 import { BudgetError, listBudgets } from './budgets';
 import { budgetSplitOf } from './budget-split';
+import { billEstimates, listExpenseTemplates } from './expense-templates';
 import { monthStartFor } from './month-start';
 import { categoryLinesIn } from './reports';
 
@@ -65,9 +68,12 @@ export async function yearlyIncomeCategoryIds(database: Database, ws: WorkspaceC
 
 /* ------------------------------------------------------------------ the year */
 
-/** One yearly amount on the Yearly budget page. */
+/** One yearly amount on the Yearly budget page, or a bill of the Yearly budget that no yearly amount stands for. */
 export interface YearlyBudgetRow {
+  /** The amount's id; a bill's row is keyed `bill:<id>`. */
   amountId: string;
+  /** A bill's row (5A: every few months or a year, no sinking fund, no yearly amount above it): the bill; else null. */
+  billId: string | null;
   categoryId: string;
   name: string;
   /** As typed: each time it is due. */
@@ -127,7 +133,9 @@ const merge = (...lists: readonly Unconverted[][]): Unconverted[] => {
 /**
  * The Yearly budget for `year` (YYYY): the twelve budget months of that year by the workspace's month start.
  *
- * - Its rows are every yearly amount (every N months or a year, no sinking fund), each × the times it is due that year.
+ * - Its rows are every yearly amount (every N months or a year, no sinking fund), each × the times it is due that year,
+ *   and every bill of the Yearly budget no yearly amount stands for (5A: every few months or a year, no sinking fund,
+ *   under a monthly budget or none), at its amount × the times it is due, paid by its own payments.
  * - Paid: what was spent this year on the yearly budgets — a Yearly budget's whole category (and everything under it
  *   that has no budget of its own); a split budget's payments of bills that are not monthly — shared over its yearly
  *   amounts in the order they fall due (`sharePaid`).
@@ -152,9 +160,29 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
   const nearest = nearestBudgeted(categories, new Set(budgets.map((row) => row.categoryAccountId)));
 
   const yearlyBills = new Set(split.yearlyBillIds);
+  // A bill of the Yearly budget whose category no yearly amount covers (5A: no fund, under a monthly budget or none):
+  // a row of its own, paid by its own payments. One under a Yearly budget, or a split one's yearly part, is that
+  // budget's row already and is never counted twice.
+  const ownRow = new Set(split.yearlyBillIds);
+  const templates = (await listExpenseTemplates(database, ws)).filter((bill) => bill.active && yearlyBills.has(bill.id));
+  for (const bill of templates) {
+    const budgetId = nearest.get(bill.categoryAccountId);
+    const side = budgetId ? split.sides.get(budgetId) : undefined;
+    if (side === 'yearly' || side === 'split') ownRow.delete(bill.id);
+  }
   const spending = await categoryLinesIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true });
   const paidOf = new Map<string, { minor: number; lastOn: string | null }>();
+  const billPaid = new Map<string, { minor: number; lastOn: string | null }>();
   for (const line of spending.lines) {
+    // A payment of a bill with a row of its own is that row's (the first such bill it names), never a budget's too.
+    const own = line.billIds.find((id) => ownRow.has(id));
+    if (own) {
+      const held = billPaid.get(own) ?? { minor: 0, lastOn: null };
+      held.minor += line.amountBaseMinor;
+      held.lastOn = !held.lastOn || line.onDate > held.lastOn ? line.onDate : held.lastOn;
+      billPaid.set(own, held);
+      continue;
+    }
     const budgetId = nearest.get(line.accountId);
     if (!budgetId) continue;
     const side = split.sides.get(budgetId);
@@ -186,6 +214,7 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
       const part = shared[index]!;
       rows.push({
         amountId: amount.id,
+        billId: null,
         categoryId: budget.categoryAccountId,
         name: nameOf.get(budget.categoryAccountId) ?? 'Budget',
         amountMinor: amount.amountMinor,
@@ -198,6 +227,45 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
         paidOn: yearMinor > 0 && part.stillMinor === 0 && part.paidMinor > 0 ? paid.lastOn : null,
       });
     });
+  }
+  // The bills with a row of their own: at their amount (in the workspace's money, at today's rate for one in another),
+  // × the times they are due in the year.
+  const billMissing: Unconverted[] = [];
+  const own = templates.filter((bill) => ownRow.has(bill.id));
+  if (own.length > 0) {
+    const [money, estimates] = await Promise.all([bookMoneyFor(database, ws, { foreign: true }), billEstimates(database, ws, own)]);
+    const payers = new Map((await database.db.select({ id: accounts.id, currency: accounts.currency }).from(accounts).where(eq(accounts.workspaceId, ws.workspaceId))).map((row) => [row.id, row.currency]));
+    for (const bill of own) {
+      const estimate = estimates.get(bill.id) ?? null;
+      if (estimate === null) continue;
+      const currency = bill.currency ?? payers.get(bill.moneyAccountId) ?? ws.baseCurrency;
+      const convert = bill.currency ? (money.convertForeign ?? money.convert) : money.convert;
+      const amountMinor = convert(estimate, currency, today);
+      if (amountMinor === null) {
+        billMissing.push({ currency, onDate: today });
+        continue;
+      }
+      const every = bill.repeat === 'yearly' ? 12 : (bill.repeatEvery ?? 12);
+      const dueMonths = yearMonths(year).filter((month) => month >= bill.startsMonth && isOwedMonth(month, bill.repeatMonth, bill.repeat === 'months' ? bill.repeatEvery : null, bill.startsMonth));
+      const yearMinor = amountMinor * dueMonths.length;
+      const paid = billPaid.get(bill.id) ?? { minor: 0, lastOn: null };
+      paidMinor += paid.minor;
+      const stillMinor = Math.max(0, yearMinor - paid.minor);
+      rows.push({
+        amountId: `bill:${bill.id}`,
+        billId: bill.id,
+        categoryId: bill.categoryAccountId,
+        name: bill.name,
+        amountMinor,
+        every,
+        startsIn: dueMonths[0] ?? (bill.repeatMonth ? `${year}-${String(bill.repeatMonth).padStart(2, '0')}` : null),
+        dueMonths,
+        yearMinor,
+        paidMinor: paid.minor,
+        stillMinor,
+        paidOn: yearMinor > 0 && stillMinor === 0 && paid.minor > 0 ? paid.lastOn : null,
+      });
+    }
   }
   rows.sort((a, b) => (a.dueMonths[0] ?? '9999-99').localeCompare(b.dueMonths[0] ?? '9999-99') || a.name.localeCompare(b.name) || a.amountId.localeCompare(b.amountId));
   const totalMinor = rows.reduce((sum, row) => sum + row.yearMinor, 0);
@@ -262,6 +330,6 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
     income: incomeRows,
     monthsLeft: monthsLeftInYear(year, currentMonth),
     lines: tree.lines,
-    missing: merge(spending.missing, incomeMissing),
+    missing: merge(spending.missing, incomeMissing, billMissing),
   };
 }
