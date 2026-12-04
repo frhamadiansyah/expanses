@@ -138,14 +138,6 @@
   /* Light falling on a glossy card: a physical highlight, so it too is left alone in the dark. */
   --ph-sheen: rgb(255 255 255 / 0.2);
 
-  /*
-   * A card laid over another in the Wallet stack: a soft shadow cast up along its top edge onto the card beneath,
-   * which is what makes a pile of bands read as a pile of cards — two cards touching rather than a card floating.
-   * There is no second token for lifting the pile off the page: a card is art lying on the ground, and the halo
-   * under the pile was the one shadow in the app with nothing beneath it to cast it.
-   */
-  --ph-card-edge: 0 -3px 8px -2px rgb(0 0 0 / 0.28), 0 -0.5px 0 rgb(0 0 0 / 0.12);
-
   /* A setting off its rest, shown only as a dot on the control that holds it (Cashflow's ⋯): iOS's system blue. */
   --ph-dot: #007aff;
 
@@ -358,9 +350,6 @@
     --ph-scrim: rgb(0 0 0 / 0.6);
 
     --ph-focus: rgb(255 255 255 / 0.6);
-
-    /* On black a shadow alone vanishes, so the edge also catches a hairline of light, as a card does at night. */
-    --ph-card-edge: 0 -3px 10px -2px rgb(0 0 0 / 0.7), 0 -0.5px 0 rgb(255 255 255 / 0.14);
 
     /* The off-its-rest dot, as iOS lifts its blue for a dark ground. */
     --ph-dot: #0a84ff;

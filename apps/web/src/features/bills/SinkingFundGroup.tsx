@@ -9,7 +9,7 @@ import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, TextRow } from '../../ui/native';
 import { FundProgressRow } from '../funds/FundRows';
-import { fundProgressWords } from '../funds/fund-words';
+import { fundProgressWords, fundStartsWords } from '../funds/fund-words';
 import { useSetAsideView } from '../goals/queries';
 
 /**
@@ -58,7 +58,13 @@ export function BudgetFundGroup({ claim, accountName, held = true }: { claim: Bu
       <FundProgressRow
         testId="sinking-saved"
         title={accountName}
-        words={fundProgressWords(claim.heldMinor, claim.targetMinor, claim.paidInMonth, claim.currency, claim.monthlyMinor)}
+        // Nothing reserved yet and its first mark to come: when it starts, no empty bar (option 1, owner 3 Dec 2026).
+        words={
+          claim.startsOn
+            ? fundStartsWords(claim.startsOn, claim.monthlyMinor, claim.paidInMonth, claim.currency)
+            : fundProgressWords(claim.heldMinor, claim.targetMinor, claim.paidInMonth, claim.currency, claim.monthlyMinor)
+        }
+        bar={!claim.startsOn}
         coveredMinor={share?.coveredMinor ?? claim.heldMinor}
         shortMinor={share?.shortMinor ?? 0}
         targetMinor={claim.targetMinor}

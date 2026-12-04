@@ -828,7 +828,9 @@ export async function recordStatementCheck(
       if (draft && draft.kind !== 'transfer' && !draft.categoryAccountId && row.categoryId) patch.categoryAccountId = row.categoryId;
       if (draft && amountMinor !== undefined) patch.amountMinor = Math.sign(draft.amountMinor || 1) * amountMinor;
       if (Object.keys(patch).length > 0) await tx.update(draftTransactions).set(patch).where(eq(draftTransactions.id, draftId));
-      return (await confirmDraftTx(tx, ws, draftId)).transactionId;
+      // Paid off, a draft takes the start day mark a purchase typed in would (paid off before the card's start); else
+      // the check's own bridge holds what the card owed then, so it posts as it stands.
+      return (await confirmDraftTx(tx, ws, draftId, paidOff ? {} : { mark: {} })).transactionId;
     };
 
     /** The posting a check already recorded for this row under this period, whatever kind it was recorded as. */

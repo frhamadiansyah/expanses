@@ -121,7 +121,7 @@ describe('the order the partner’s cards take in Wallet', () => {
     expect(walletKeys(placed, joint, null)).toEqual(['card-1234', 'payroll', 'cash', 'gopay', jointKey('savings'), jointKey('card')]);
   });
 
-  it('a partner’s card placed by Reorder cards stands where it was put, after the card before it', () => {
+  it('a partner’s card moved by hand stands where it was put, after the card before it', () => {
     const placed = [row('payroll', 'bank', { sortOrder: 2 }), row('cash', 'cash', { sortOrder: 3 }), row('gopay', 'ewallet', { sortOrder: 4 }), card('card-1234', { sortOrder: 1 })];
     const saved = [jointKey('card'), 'card-1234', 'payroll', jointKey('savings'), 'cash', 'gopay'];
     expect(walletKeys(placed, joint, saved)).toEqual([jointKey('card'), 'card-1234', 'payroll', jointKey('savings'), 'cash', 'gopay']);

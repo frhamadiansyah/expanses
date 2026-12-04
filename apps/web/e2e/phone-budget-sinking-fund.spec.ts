@@ -55,8 +55,9 @@ async function setUpClub(page: Page, account: string, look = false) {
   }
   const again = page.getByRole('dialog', { name: CLUB });
   await expect(again.getByTestId('sinking-fund-row')).toContainText(account);
-  // Only two months are left until January: 750.000 a month, then 250.000.
-  await expect(again.getByTestId('fund-line')).toHaveText('750.000 a month until January, then 250.000 a month');
+  // Only two months are left until January: 750.000 a month, then 250.000. Nothing is reserved before the first mark,
+  // so the line says when it starts (option 1, owner 3 Dec 2026).
+  await expect(again.getByTestId('fund-line')).toHaveText('Starts 1 Dec · 750.000 a month until January, then 250.000 a month');
   if (look) await shot(page, '3-budget-sheet-fund');
   await again.getByRole('button', { name: 'Save budget' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

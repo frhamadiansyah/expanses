@@ -80,7 +80,19 @@ export async function fundClaimsOn(database: Database, ws: WorkspaceContext, dat
   }
   // A budget's fund that owns a bill's (copied from it) answers for that bill: its payment uses the fund's money.
   for (const fund of await budgetFundClaims(database, ws, date, excludeTransactionId)) {
-    claims.push({ key: fund.amountId, billId: fund.billId, categoryId: fund.categoryId, name: fund.name, promisedMinor: fund.heldMinor, targetMinor: fund.targetMinor, dueMonth: fund.paidInMonth, accountId: fund.accountId, order: fund.paidInMonth });
+    claims.push({
+      key: fund.amountId,
+      billId: fund.billId,
+      categoryId: fund.categoryId,
+      name: fund.name,
+      promisedMinor: fund.heldMinor,
+      targetMinor: fund.targetMinor,
+      dueMonth: fund.paidInMonth,
+      monthlyMinor: fund.monthlyMinor,
+      startsOn: fund.startsOn,
+      accountId: fund.accountId,
+      order: fund.paidInMonth,
+    });
   }
   // One fund per cost: a bill whose budget holds its fund is listed once, as the budget's.
   const owned = new Set(claims.filter((claim) => claim.key !== claim.billId && claim.billId).map((claim) => claim.billId!));

@@ -65,7 +65,7 @@ export function walletAsideMoney(accounts: readonly AccountRow[], id: string | u
  * Every Wallet card, in the order all three views draw them — the stack top to bottom, the grid left to right, the
  * carousel first to last.
  *
- * Until the cards have been put in an order by hand (Reorder cards), it is the default: the money (`walletMoney`),
+ * Until the cards have been put in an order by hand (a card held and moved), it is the default: the money (`walletMoney`),
  * then the credit cards (`walletCredit`). Once any card carries a place (`sortOrder` above 0), the cards are one
  * mixed list in that order — a credit card may stand in front of a bank account — and a card still at 0, added since,
  * goes after them, the ones at 0 in the default order among themselves.

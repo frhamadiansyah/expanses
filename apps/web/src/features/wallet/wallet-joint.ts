@@ -108,12 +108,12 @@ export function jointChip(subtype: string, last4: string | null): string {
 const MONEY_RANK: Record<string, number> = { bank: 0, savings: 0, cash: 1, ewallet: 2, emoney: 2, other_cash: 3 };
 
 /**
- * Every Wallet card's key, own and the partner's, in the order the three views and Reorder cards read.
+ * Every Wallet card's key, own and the partner's, in the order the three views read.
  *
  * Until the own cards are put in an order by hand, the partner's cards follow the own cards' rules: money at the back,
  * by kind (an own card before the partner's of the same kind), and the credit cards in front, the partner's after the
  * own. Once the own cards carry places (`walletOrder`), a partner's card not placed yet is appended, as an own card added
- * since is. A partner's card placed by Reorder cards stands where it was put (`placeJoint`, from `saved`).
+ * since is. A partner's card moved by hand stands where it was put (`placeJoint`, from `saved`).
  */
 export function walletKeys(accounts: readonly AccountRow[], joint: readonly Pick<JointCard, 'key' | 'side' | 'subtype'>[], saved: readonly string[] | null): string[] {
   const own = walletOrder(accounts);
@@ -135,7 +135,7 @@ export function walletKeys(accounts: readonly AccountRow[], joint: readonly Pick
 }
 
 /**
- * The partner's cards put where Reorder cards left them. `saved` is the whole order as it was saved; each partner's
+ * The partner's cards put where they were moved to by hand. `saved` is the whole order as it was saved; each partner's
  * card in it goes straight after the nearest card before it in that order that is still in Wallet (first, when none
  * is). A key no card has any more is skipped; a partner's card not in `saved` keeps its place in `base`.
  */

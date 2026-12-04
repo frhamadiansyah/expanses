@@ -17,9 +17,10 @@ test('Spending money and Outstanding on cards filter the cards, and Bills still 
 
 /*
  * A wide screen draws Wallet as Mac Wallet: its Balance box always over the cards, the cards as faces grouped by what
- * they are, Cards / List, and the order dragged in place or set on Reorder (`wallet-desk.spec.ts`). The phone's three
- * views, its two-page box (Balance, then Until payday) over the grid alone, and Reorder cards in all three are walked
- * in `phone-wallet.spec.ts`.
+ * they are, Grid / List, Points and ⋯ in one capsule, and the order changed by holding a face and moving it
+ * (`wallet-desk.spec.ts`). The phone's three views (picked from the ⋯'s View), its two-page box (Balance, then Until
+ * payday) over the grid alone, hold and move in all three, flat faces and the ＋ / Points | ⋯ corner are walked in
+ * `phone-wallet.spec.ts`.
  */
 
 /*

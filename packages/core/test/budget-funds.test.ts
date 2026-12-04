@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type BudgetFundFacts, budgetFundLine, budgetFundMonth, budgetFundWalk, fundPaidInMonth, pinFundMonths, steadyMonthlyMinor } from '../src/index';
+import { type BudgetFundFacts, budgetFundHeld, budgetFundLine, budgetFundMonth, budgetFundWalk, fundPaidInMonth, fundStartsOn, fundWaiting, pinFundMonths, steadyMonthlyMinor } from '../src/index';
 
 /*
  * A budget's sinking fund (owner, 27 Nov 2026, mockup "Sinking funds"). After school club: 1.500.000 every 6 months,
@@ -103,5 +103,52 @@ describe('a budget fund kept as it was', () => {
     expect(budgetFundMonth(ended, '2026-12', paidInJanuary)).toMatchObject({ markMinor: 750_000 });
     expect(budgetFundMonth(ended, '2027-01', paidInJanuary)).toMatchObject({ markMinor: 750_000, paidMinor: 1_500_000 });
     expect(budgetFundMonth(ended, '2027-02', paidInJanuary)).toBeNull();
+  });
+});
+
+/*
+ * Already saved (owner, 3 Dec 2026, mockup "Sinking fund flow"): Health insurance 1.200.000 a year, paid in March, set up
+ * in December with 500.000 already in the account. Months start on the 25th. Every figure is invented.
+ */
+describe('a budget fund with money already saved', () => {
+  const insurance: BudgetFundFacts = { amountMinor: 1_200_000, every: 12, startsIn: '2027-03', startedMonth: '2026-12', currency: 'IDR', openingMinor: 500_000 };
+  const paidInMarch = (month: string) => (month === '2027-03' ? 1_200_000 : 0);
+
+  it('marks only what is still needed: 233.334, 233.333, 233.333, then 100.000 a month', () => {
+    const walk = budgetFundWalk(insurance, '2027-05', paidInMarch);
+    expect(walk.map((m) => [m.month, m.markMinor, m.heldMinor])).toEqual([
+      ['2027-01', 233_334, 733_334],
+      ['2027-02', 233_333, 966_667],
+      ['2027-03', 233_333, 0],
+      ['2027-04', 100_000, 100_000],
+      ['2027-05', 100_000, 200_000],
+    ]);
+    expect(walk[2]).toMatchObject({ paidMinor: 1_200_000 });
+  });
+
+  it('holds what was already saved in the month it was set up in, before its first mark', () => {
+    expect(budgetFundMonth(insurance, '2026-12', nothing)).toBeNull();
+    expect(budgetFundHeld(insurance, '2026-12', nothing)).toBe(500_000);
+    expect(budgetFundHeld({ ...insurance, openingMinor: 0 }, '2026-12', nothing)).toBe(0);
+    expect(budgetFundHeld(insurance, '2027-01', nothing)).toBe(733_334);
+    expect(budgetFundHeld(insurance, '2026-11', nothing)).toBe(0);
+  });
+
+  it('says its grey line from the first mark: 233.334 a month until March, then 100.000 a month', () => {
+    expect(budgetFundLine(insurance, '2026-12', nothing)).toEqual({ kind: 'catch-up', monthlyMinor: 233_334, untilMonth: '2027-03', thenMinor: 100_000 });
+  });
+
+  it('waits, saying when it starts, only while it holds nothing and its first mark is still to come', () => {
+    const empty = { ...insurance, openingMinor: 0 };
+    expect(fundWaiting(empty, '2026-12')).toBe(true);
+    expect(fundWaiting(insurance, '2026-12')).toBe(false);
+    expect(fundWaiting(empty, '2027-01')).toBe(false);
+    expect(fundWaiting({ ...empty, startedMonth: null }, '2026-12')).toBe(false);
+  });
+
+  it('starts on the first day of the next budget month, by the book\'s month start', () => {
+    expect(fundStartsOn('2026-12')).toBe('2027-01-01');
+    // Months starting on the 25th: January is 25 Dec – 24 Jan.
+    expect(fundStartsOn('2026-12', 25)).toBe('2026-12-25');
   });
 });

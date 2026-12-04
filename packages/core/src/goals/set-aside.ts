@@ -49,6 +49,10 @@ export interface FundClaim {
   /** What the fund saves for, and the month it is paid in (YYYY-MM): the account page's "X of Y · paid in Month". */
   targetMinor?: number;
   dueMonth?: string;
+  /** A budget's fund: what it marks a month (this month's, or its first while it has not begun). */
+  monthlyMinor?: number | null;
+  /** A budget's fund that has reserved nothing yet: YYYY-MM-DD its first mark is made on ("Starts 25 Dec"). */
+  startsOn?: string | null;
 }
 
 export interface FundShare {
@@ -61,6 +65,10 @@ export interface FundShare {
   shortMinor: number;
   targetMinor: number;
   dueMonth: string | null;
+  /** A budget's fund: what it marks a month; null for a bill's. */
+  monthlyMinor: number | null;
+  /** While a budget's fund has reserved nothing yet and its first mark is to come: the day it starts. */
+  startsOn: string | null;
 }
 
 export type SetAsideState = 'none' | 'covered' | 'short';
@@ -162,6 +170,8 @@ export function setAsideOn(
       shortMinor: fundShort.get(claim.key) ?? 0,
       targetMinor: claim.targetMinor ?? claim.promisedMinor,
       dueMonth: claim.dueMonth ?? null,
+      monthlyMinor: claim.monthlyMinor ?? null,
+      startsOn: claim.startsOn ?? null,
     })),
   };
 }

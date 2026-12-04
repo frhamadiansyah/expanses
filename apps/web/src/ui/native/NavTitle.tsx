@@ -1,12 +1,12 @@
 import { Link, type LinkProps, useNavigate } from '@tanstack/react-router';
 import { Check, ChevronLeft, MoreHorizontal, X } from 'lucide-react';
-import { type MouseEvent, type ReactNode, useContext, useRef, useState } from 'react';
+import { Fragment, type MouseEvent, type ReactNode, useContext, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscape } from '../../app/use-escape';
 import { useBackStep } from '../../lib/back-trail';
 import { usePhone, useSideways } from '../../app/use-phone';
 import { cx } from '../index';
-import { type CornerAction, planCornerActions, titleSteps } from './title';
+import { type CornerAction, menuLineCount, planCornerActions, titleSteps } from './title';
 import { TAP } from './metrics';
 import { type FormPanel, FormPanelContext } from './form-panel-context';
 import { PANEL_ROUND, PANEL_SUBTITLE, PANEL_TITLE } from './panel-frame';
@@ -48,11 +48,14 @@ export function CornerButton({
   testId,
   size = 44,
   grey = false,
+  bare = false,
 }: {
   /** The round's width, 44 by default; a row inside a box takes a 30 one. */
   size?: number;
   /** Drawn in the grey fill rather than the corner white, for a button standing on a white box. */
   grey?: boolean;
+  /** No fill of its own: one half of a capsule (`CornerCapsule`), which is the fill. */
+  bare?: boolean;
   label: string;
   onClick?: () => void;
   to?: LinkProps['to'];
@@ -75,7 +78,7 @@ export function CornerButton({
 }) {
   const shell = cx(
     'ph-focus flex shrink-0 items-center justify-center rounded-full',
-    pressed ? 'bg-[var(--ph-ink)] text-[var(--ph-surface)]' : destructive ? 'bg-[var(--ph-corner)] text-[var(--ph-alarm)]' : grey ? 'bg-[var(--ph-fill)] text-[var(--ph-ink)]' : 'bg-[var(--ph-corner)] text-[var(--ph-ink)]',
+    pressed ? 'bg-[var(--ph-ink)] text-[var(--ph-surface)]' : bare ? (destructive ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink)]') : destructive ? 'bg-[var(--ph-corner)] text-[var(--ph-alarm)]' : grey ? 'bg-[var(--ph-fill)] text-[var(--ph-ink)]' : 'bg-[var(--ph-corner)] text-[var(--ph-ink)]',
     disabled && 'opacity-40',
     className,
   );
@@ -136,6 +139,7 @@ export function CornerMenu({
   actions,
   size,
   grey,
+  bare,
   float = false,
 }: {
   label: string;
@@ -143,6 +147,8 @@ export function CornerMenu({
   actions: CornerAction[];
   size?: number;
   grey?: boolean;
+  /** One half of a capsule: no fill of its own. */
+  bare?: boolean;
   /** Drawn on the body under the button, for a button inside a box that clips what hangs from it. */
   float?: boolean;
 }) {
@@ -157,14 +163,55 @@ export function CornerMenu({
       const node = anchor.current;
       const rect = node && (float || node.closest('.ph-edge-glass')) ? node.getBoundingClientRect() : null;
       // Hung above the button instead when the lines would run off the bottom of the screen.
-      const high = rect && rect.bottom + 6 + actions.length * 48 + 8 > window.innerHeight;
+      const high = rect && rect.bottom + 6 + menuLineCount(actions) * 48 + 8 > window.innerHeight;
       setAt(rect ? { ...(high ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }), right: Math.max(16, window.innerWidth - rect.right) } : null);
     }
     setOpen((was) => !was);
   };
+  /** One line of the menu; a choice's line is indented to the words of the lines that carry a glyph. */
+  const menuItem = (action: CornerAction, indent: boolean) => {
+    const item = cx(
+      'ph-focus-inset flex min-h-12 w-full items-center gap-3 py-2 pr-4 text-left text-subheadline whitespace-nowrap',
+      indent ? 'pl-[46px]' : 'pl-4',
+      action.disabled ? 'text-[var(--ph-ink-3)]' : action.destructive ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink)]',
+    );
+    // An action that is a journey stays a link behind the `…` too, for the same reason it does in the corner.
+    return action.to ? (
+      <Link
+        key={action.key}
+        role="menuitem"
+        aria-label={action.name}
+        to={action.to}
+        params={action.params}
+        search={action.search}
+        onClick={() => setOpen(false)}
+        className={item}
+      >
+        <MenuLine action={action} />
+      </Link>
+    ) : (
+      <button
+        key={action.key}
+        type="button"
+        // A choice between several is a radio line, and says which one is in force.
+        role={action.checked === undefined ? 'menuitem' : 'menuitemradio'}
+        aria-checked={action.checked}
+        aria-label={action.name}
+        disabled={action.disabled}
+        aria-disabled={action.disabled}
+        onClick={() => {
+          setOpen(false);
+          action.run?.();
+        }}
+        className={item}
+      >
+        <MenuLine action={action} />
+      </button>
+    );
+  };
   return (
     <span className="relative" ref={anchor}>
-      <CornerButton label={label} onClick={toggle} expanded={open} size={size} grey={grey}>
+      <CornerButton label={label} onClick={toggle} expanded={open} size={size} grey={grey} bare={bare}>
         {glyph}
       </CornerButton>
       {/*
@@ -185,49 +232,73 @@ export function CornerMenu({
               at ? 'fixed z-[41]' : 'absolute right-0 z-20 mt-[6px]',
             )}
           >
-            {actions.map((action) => {
-              const item = cx(
-                'ph-focus-inset flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-subheadline whitespace-nowrap',
-                action.disabled ? 'text-[var(--ph-ink-3)]' : action.destructive ? 'text-[var(--ph-alarm)]' : 'text-[var(--ph-ink)]',
-              );
-              // An action that is a journey stays a link behind the `…` too, for the same reason it does in the corner.
-              return action.to ? (
-                <Link
-                  key={action.key}
-                  role="menuitem"
-                  aria-label={action.name}
-                  to={action.to}
-                  params={action.params}
-                  search={action.search}
-                  onClick={() => setOpen(false)}
-                  className={item}
-                >
-                  <MenuLine action={action} />
-                </Link>
+            {actions.map((action) =>
+              action.choices ? (
+                /*
+                 * A choice between several, as a native menu draws an inline section: a heading line with its name and
+                 * the one in force, its choices under it, indented to the other lines' words, the one in force ticked,
+                 * and a band of the page's ground closing the section off from the lines after it.
+                 */
+                <span key={action.key} role="group" aria-label={action.label} className="block">
+                  <span aria-hidden className="flex min-h-12 items-center justify-between gap-6 px-4 py-2 text-subheadline whitespace-nowrap text-[var(--ph-ink)]">
+                    <span>{action.label}</span>
+                    <span className="text-[var(--ph-ink-3)]">{action.choices.find((choice) => choice.checked)?.label}</span>
+                  </span>
+                  {action.choices.map((choice) => menuItem(choice, true))}
+                  <span aria-hidden className="block h-[7px] bg-[var(--ph-ground)]" />
+                </span>
               ) : (
-                <button
-                  key={action.key}
-                  type="button"
-                  // A choice between several is a radio line, and says which one is in force.
-                  role={action.checked === undefined ? 'menuitem' : 'menuitemradio'}
-                  aria-checked={action.checked}
-                  aria-label={action.name}
-                  disabled={action.disabled}
-                  aria-disabled={action.disabled}
-                  onClick={() => {
-                    setOpen(false);
-                    action.run?.();
-                  }}
-                  className={item}
-                >
-                  <MenuLine action={action} />
-                </button>
-              );
-            })}
+                menuItem(action, false)
+              ),
+            )}
           </span>
         </>,
       )}
     </span>
+  );
+}
+
+/**
+ * One corner action as the title draws it: a round button, a round button opening a menu, or a capsule of them.
+ * `bare` draws it without a fill of its own, as one half of a capsule.
+ */
+function Corner({ action, bare = false }: { action: CornerAction; bare?: boolean }) {
+  if (action.group) return <CornerCapsule label={action.label} actions={action.group} testId={action.testId} />;
+  if (action.menu) return <CornerMenu label={action.label} glyph={action.glyph} actions={action.menu} bare={bare} />;
+  return (
+    <CornerButton
+      label={action.label}
+      to={action.to}
+      params={action.params}
+      search={action.search}
+      onClick={action.to ? undefined : () => action.run?.()}
+      destructive={action.destructive}
+      disabled={action.disabled}
+      pressed={action.pressed}
+      expanded={action.expanded}
+      testId={action.testId}
+      bare={bare}
+    >
+      {action.glyph}
+    </CornerButton>
+  );
+}
+
+/**
+ * Two (or more) corner actions joined in one capsule, as iOS 26 draws related buttons in a bar: a single rounded pill
+ * the height and fill of a round corner button, a hairline between its halves, and each half its own button with its
+ * own name and focus ring. A switch that is on keeps its own filled round inside the pill.
+ */
+export function CornerCapsule({ label, actions, testId }: { label: string; actions: CornerAction[]; testId?: string }) {
+  return (
+    <div role="group" aria-label={label} data-testid={testId} className="flex shrink-0 items-center rounded-full bg-[var(--ph-corner)]" style={{ height: TAP }}>
+      {actions.map((action, index) => (
+        <Fragment key={action.key}>
+          {index > 0 && <span aria-hidden data-testid="capsule-hairline" className="h-[18px] w-px shrink-0 bg-[var(--ph-chevron)]" />}
+          <Corner action={action} bare />
+        </Fragment>
+      ))}
+    </div>
   );
 }
 
@@ -343,27 +414,9 @@ function SectionTitle({
   );
   const corners = (plan.inline.length > 0 || plan.overflow.length > 0) && (
     <div className="flex shrink-0 items-center gap-[8px]">
-      {plan.inline.map((action) =>
-        action.menu ? (
-          <CornerMenu key={action.key} label={action.label} glyph={action.glyph} actions={action.menu} />
-        ) : (
-          <CornerButton
-            key={action.key}
-            label={action.label}
-            to={action.to}
-            params={action.params}
-            search={action.search}
-            onClick={action.to ? undefined : () => action.run?.()}
-            destructive={action.destructive}
-            disabled={action.disabled}
-            pressed={action.pressed}
-            expanded={action.expanded}
-            testId={action.testId}
-          >
-            {action.glyph}
-          </CornerButton>
-        ),
-      )}
+      {plan.inline.map((action) => (
+        <Corner key={action.key} action={action} />
+      ))}
       {plan.overflow.length > 0 && <OverflowMenu actions={plan.overflow} />}
     </div>
   );
@@ -535,27 +588,9 @@ function PhonePushedTitle({
             {/* Apple's bar title, 17 semibold (5b). A name that does not fit ends in an ellipsis rather than wrapping: the bar is one line tall. */}
             <h1 className="min-w-0 truncate text-center text-title text-[var(--ph-ink)]">{title}</h1>
             <div className="flex flex-1 items-center justify-end gap-[8px]">
-              {plan.inline.map((action) =>
-                action.menu ? (
-                  <CornerMenu key={action.key} label={action.label} glyph={action.glyph} actions={action.menu} />
-                ) : (
-                <CornerButton
-                  key={action.key}
-                  label={action.label}
-                  to={action.to}
-                  params={action.params}
-                  search={action.search}
-                  onClick={action.to ? undefined : () => action.run?.()}
-                  destructive={action.destructive}
-                  disabled={action.disabled}
-                  pressed={action.pressed}
-                  expanded={action.expanded}
-                  testId={action.testId}
-                >
-                  {action.glyph}
-                </CornerButton>
-                ),
-              )}
+              {plan.inline.map((action) => (
+                <Corner key={action.key} action={action} />
+              ))}
               {plan.overflow.length > 0 && <OverflowMenu actions={plan.overflow} />}
             </div>
           </>

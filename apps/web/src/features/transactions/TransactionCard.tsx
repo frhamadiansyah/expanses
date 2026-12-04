@@ -37,6 +37,7 @@ import {
   recordBuyFromDraft,
   recordReimbursement,
   replaceExpenseWithBuy,
+  filedBookOf,
 } from '@expanses/db';
 import { ArrowDownLeft, ArrowUpRight, Check, CreditCard, Hash, Home, Landmark, Plane, Tag, Target, User } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -127,11 +128,14 @@ export { dayLabel, stepDay } from './CardRows';
  * as a buy (`buyFrom`) — so the card offers nothing a draft cannot carry: no Sell, no workspace switch, no split, no
  * With, no partner's items.
  */
+/** What a finished form says of the start day rule, as `postTransaction` reads it: handed to the caller that saves. */
+export type StartMark = { settledBeforeApp?: boolean; pastPurchase?: boolean; beforeStart?: boolean };
+
 export interface CardFinish {
   /** The form's fields, spread over an empty form. */
   prefill: Partial<FormDraft>;
   /** Saves the form in the caller's own way; a throw is shown on the card, as a failed save is. */
-  onSubmit: (draft: FormDraft, setAside: SetAsideChoice | null) => Promise<void>;
+  onSubmit: (draft: FormDraft, setAside: SetAsideChoice | null, mark: StartMark) => Promise<void>;
   /** A condition of the caller's on top of the card's own, for when the ✓ lights. */
   canSubmit?: (draft: FormDraft) => boolean;
   /**
@@ -740,6 +744,15 @@ function CardBody({
     if (latest.current.mode === 'transfer') set({ moneyId: '', cardId: '', partner: partnerOf(found, 'from') });
     else void payWithShared(found);
   }, [paidWith.data]);
+  /*
+   * The workspace a saved transaction is filed in, which the Workspace row names (fix 4 Dec 2026): a transfer moved into
+   * the shared Family is Family's even while Business is open. Filed nowhere, the row names the open workspace.
+   */
+  const filedBook = useQuery({
+    queryKey: ['filed-book', ws.workspaceId, initial?.id ?? ''],
+    queryFn: () => filedBookOf(database, ws, initial!.id),
+    enabled: !!initial,
+  }).data ?? null;
   // The transfer a corrected row is one side of, when it is one: its from, to and currency never change.
   const savedTransferQuery = useQuery({
     queryKey: ['member-transfer', initial?.id ?? ''],
@@ -839,7 +852,12 @@ function CardBody({
         return;
       }
       if (finish) {
-        await finish.onSubmit(draft, setAside.choice);
+        // The form's own start day answer, as an add would post it: the card's Paid off, the money account's past mark.
+        await finish.onSubmit(draft, setAside.choice, {
+          settledBeforeApp: paidOff,
+          ...(offersPast ? { pastPurchase: pastOn } : {}),
+          ...(draft.mode === 'transfer' ? { beforeStart: true } : {}),
+        });
         await invalidate();
         onDone();
         return;
@@ -1559,7 +1577,7 @@ function CardBody({
                 label="Workspace"
                 name="Workspace for this transaction"
                 // A purchase split across workspaces is in each of its parts' workspaces: the row names them all.
-                value={(moveTo ? allBooks.find((book) => book.id === moveTo)?.name : initial?.splitBooks ? initial.splitBooks.map((book) => book.name).join(' · ') : openBook?.name) ?? ''}
+                value={(moveTo ? allBooks.find((book) => book.id === moveTo)?.name : initial?.splitBooks ? initial.splitBooks.map((book) => book.name).join(' · ') : (filedBook?.name ?? openBook?.name)) ?? ''}
                 caption={moveTo ? 'Moving to' : 'Workspace'}
                 chevron={!initial || canMove}
                 disabled={!!initial && !canMove}
@@ -2258,14 +2276,14 @@ function CardBody({
       {sheet === 'move' && (
         <ChoiceSheet
           title="Move to workspace"
-          value={moveTo ?? ws.bookId ?? ''}
+          value={moveTo ?? filedBook?.id ?? ws.bookId ?? ''}
           groups={[{ choices: allBooks.map((book) => ({ value: book.id, label: book.name, glyph: <Home size={16} /> })) }]}
           footer="Its category is matched in that workspace; the card or account, amount and date stay as they are."
           onPick={(bookId) => {
             const { draft: next } = draftIn(latest.current, bookId, accounts, categoryBooks);
             setDraft(next);
             // A transfer is filed nowhere until moved, so choosing the open workspace files it here and gathers its fee.
-            setMoveTo(bookId === ws.bookId && draft.mode !== 'transfer' ? null : bookId);
+            setMoveTo(bookId === (filedBook?.id ?? ws.bookId) && draft.mode !== 'transfer' ? null : bookId);
           }}
           onClose={() => setSheet(null)}
         />

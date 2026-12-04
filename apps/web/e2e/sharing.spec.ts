@@ -1327,25 +1327,34 @@ test('the partner’s joint account and joint card are cards in Wallet, counted 
   await expect(andi.locator('main')).toContainText('Joint card · 1 row');
   await shot(andi, info, 'wj4-joint-card');
 
-  // Reorder cards places her card too: put in front of everything, it stays there once Wallet is read again.
-  await andi.goto('/wallet/reorder');
-  const reorderRows = andi.getByTestId('reorder-row');
-  await expect(reorderRows).toHaveCount(3);
-  await expect(reorderRows.nth(2)).toContainText('Rina Card');
-  const handle = andi.getByRole('button', { name: 'Reorder Rina Card', exact: true });
-  await handle.focus();
-  await andi.keyboard.press('ArrowUp');
-  await andi.keyboard.press('ArrowUp');
-  await expect(reorderRows.nth(0)).toContainText('Rina Card');
-  await andi.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(andi).toHaveURL(/\/wallet$/);
-  await andi.reload();
+  // Her card is moved like any other — here by its Move up, the hold's twin: put in front of everything, it stays there
+  // once Wallet is read again. Mac Wallet keeps each card in its group, so there her card stands alone under Credit
+  // cards, and her joint account is the one moved: in front of his own among the bank accounts.
+  await andi.goto('/wallet');
   if (wideScreen(andi)) {
-    // Mac Wallet keeps each card in its group — hers under Credit cards — in this order; Wallet's order itself is kept.
+    const bank = andi.getByTestId('wallet-group-bank').getByTestId('wallet-card');
+    await expect(bank).toHaveCount(2);
+    await expect(bank.nth(1).getByRole('link')).toHaveAccessibleName(/^Joint savings/);
+    // Alone in its group, her card has nowhere to move.
+    await expect(andi.getByRole('button', { name: /^Move Rina Card/ })).toHaveCount(0);
+    await andi.getByRole('button', { name: /^Move Joint savings, .* up$/ }).focus();
+    await andi.keyboard.press('Enter');
+    await expect(bank.nth(0).getByRole('link')).toHaveAccessibleName(/^Joint savings/);
+    await andi.reload();
+    await expect(bank.nth(0).getByRole('link')).toHaveAccessibleName(/^Joint savings/);
+    await expect(bank.nth(1).getByRole('link')).toHaveAccessibleName(/^Andi Payroll/);
     await expect(andi.getByTestId('wallet-group-credit').getByTestId('card-face')).toHaveAttribute('aria-label', /^Rina Card/);
-    await andi.goto('/wallet/reorder');
-    await expect(reorderRows.nth(0)).toContainText('Rina Card');
   } else {
+    const wallCards = andi.getByRole('region', { name: 'Cards' }).getByTestId('wallet-card');
+    await expect(wallCards).toHaveCount(3);
+    await expect(wallCards.nth(2).locator('a, button').first()).toHaveAccessibleName(/^Rina Card/);
+    const up = andi.getByRole('button', { name: /^Move Rina Card, .* up$/ });
+    await up.focus();
+    await andi.keyboard.press('Enter');
+    await expect(wallCards.nth(1).locator('a, button').first()).toHaveAccessibleName(/^Rina Card/);
+    await andi.keyboard.press('Enter');
+    await expect(wallCards.nth(0).locator('a, button').first()).toHaveAccessibleName(/^Rina Card/);
+    await andi.reload();
     await expect(faces.nth(0)).toHaveAttribute('aria-label', /^Rina Card/);
     await expect(faces.nth(1)).toHaveAttribute('aria-label', /^Andi Payroll/);
   }

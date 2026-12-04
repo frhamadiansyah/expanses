@@ -1,12 +1,13 @@
 import { formatMinor, periodMonthOf } from '@expanses/core';
 import { useMonthStart } from '../workspaces/queries';
 import { Link, Outlet, useNavigate, useParams, useRouter } from '@tanstack/react-router';
-import { ArrowUpDown, Award, GalleryHorizontal, LayoutGrid, Layers, Plus, Settings, Sparkles, Store, X } from 'lucide-react';
+import { Award, MoreHorizontal, Plus, Settings, Sparkles, Store, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { itemOf, stepsToOpener } from '../../app/opened-from';
 import { usePhone, useSideways } from '../../app/use-phone';
-import { cx, Empty, Money } from '../../ui';
+import { cx, Empty, ErrorBox, Money } from '../../ui';
+import { OldCardPurchasesNotice } from './OldCardPurchases';
 import { CardStack, CornerButton, type CornerAction, heroFigure, InsetGroup, InsetRow, LargeTitle, Panel, ROW_PAD_X } from '../../ui/native';
 import { useHeldRates } from '../accounts/queries';
 import { sharedSections } from '../accounts/shared-accounts';
@@ -21,6 +22,7 @@ import { PaydayHero, PaydayPrompt } from './UntilPaydayBox';
 import { daysLeftLine } from './until-payday-model';
 import { useUntilPayday } from './until-payday-queries';
 import { useWalletCards } from './useWalletCards';
+import { useWalletReorder } from './wallet-order';
 import { filteredCards, toggleFilter, walletBox, type WalletFilter, walletFilterSets } from './wallet-balance';
 import { jointKey } from './wallet-joint';
 import { walletAsideCredit, walletAsideMoney } from './wallet-model';
@@ -112,7 +114,7 @@ const BOX_BARS: DeckHandle = { open: false, onToggle: () => undefined, what: () 
  * what is left of the money kept for spending once goals have had their share and the credit cards are paid, its rows
 * filtering the cards under it — and Until payday, the pot's days left, opening its own page. Then the cards, back to front: the bank accounts a
  * debit card spends from, cash, digital wallets, and the credit cards in front (`walletMoney`, `walletCredit`) — or,
- * once ⋯ → Reorder cards has put them in an order by hand, that order, money and credit cards mixed (`walletOrder`). Every
+ * once a card has been held and moved to put them in an order by hand, that order, money and credit cards mixed (`walletOrder`). Every
  * card's band carries its figure — a balance, or what a credit card owes — unmasked. Then the points programmes the
  * cards earn into, and, with separate tax IDs, the other members' shared items.
  *
@@ -149,7 +151,9 @@ function StackWallet() {
   // A partner's joint card is opened by its item id, and known in the stack by its own key.
   const openId = cardId ?? accountId ?? (itemId !== undefined ? jointKey(itemId) : undefined);
   // Wallet's cards, drawn and in order (`useWalletCards`), and the money they were read from.
-  const { accounts, balances, everything, all, book, money, credit, joint, rates, held, today, cards: wallet, aside, ready, laterOnCards, plansRead } = useWalletCards({ cardId, accountId });
+  const { accounts, balances, everything, all, book, money, credit, joint, rates, held, today, cards: read, aside, ready, laterOnCards, plansRead } = useWalletCards({ cardId, accountId });
+  // The cards in Wallet's order — drawn in a new one at once when a card is held and moved, while it is written.
+  const { cards: wallet, reorder, error: reorderError, said } = useWalletReorder(read);
   const setAsides = useSetAsideViews();
   const shared = useSharedNetWorth().data;
   const together = useOwnedTogether();
@@ -271,30 +275,36 @@ function StackWallet() {
   }
 
   /*
-   * The corners: the View button — a tap steps pile, grid, one at a time — the Points page,
-   * then ＋ (the New account page, whose Type row also reaches a credit card), and the card tools the Cards tab had,
-   * which wait behind the ⋯.
+   * The corners, as iOS 26 apps draw them (owner's C2, 3 Dec 2026): ＋ on its own first — the New account page, whose
+   * Type row also reaches a credit card — then one capsule of two: the Points page, and the ⋯. Behind the ⋯, View with
+   * its three layouts, the one in force ticked, then the card tools the Cards tab had. The cards are put in order by
+   * holding one and moving it, on the cards themselves.
    */
   const actions: CornerAction[] = [
-    // One tap steps to the next view — pile, grid, one at a time, and round again; the glyph is the view in force.
+    { key: 'add', label: 'Add', glyph: <Plus size={22} aria-hidden />, to: '/accounts/add' },
     {
-      key: 'view',
-      label: `View: ${WALLET_VIEW_LABELS[view]}`,
-      glyph: view === 'stack' ? <Layers size={20} aria-hidden /> : view === 'grid' ? <LayoutGrid size={20} aria-hidden /> : <GalleryHorizontal size={20} aria-hidden />,
-      run: () => changeWalletView(WALLET_VIEWS[(WALLET_VIEWS.indexOf(view) + 1) % WALLET_VIEWS.length]!),
+      key: 'tools',
+      label: 'Wallet tools',
+      testId: 'wallet-capsule',
+      group: [
+        // The points programmes the cards earn into: a page of their own, not a list under the cards.
+        { key: 'points', label: 'Points', glyph: <Award size={20} aria-hidden />, to: '/cards/points' },
+        {
+          key: 'more',
+          label: 'More',
+          glyph: <MoreHorizontal size={20} aria-hidden />,
+          menu: [
+            {
+              key: 'view',
+              label: 'View',
+              choices: WALLET_VIEWS.map((choice) => ({ key: choice, label: WALLET_VIEW_LABELS[choice], checked: choice === view, run: () => changeWalletView(choice) })),
+            },
+            { key: 'merchants', label: 'Merchants', glyph: <Store size={18} aria-hidden />, to: '/cards/merchants' },
+            { key: 'recommend', label: 'Which card?', glyph: <Sparkles size={18} aria-hidden />, to: '/recommend' },
+          ],
+        },
+      ],
     },
-    // The points programmes the cards earn into: a page of their own, not a list under the cards.
-    { key: 'points', label: 'Points', glyph: <Award size={20} aria-hidden />, to: '/cards/points' },
-    {
-      key: 'add',
-      label: 'Add',
-      glyph: <Plus size={22} aria-hidden />,
-      to: '/accounts/add',
-    },
-    // The cards put in an order by hand: one list, money and credit cards mixed, read by all three views.
-    { key: 'reorder', label: 'Reorder cards', glyph: <ArrowUpDown size={18} aria-hidden />, to: '/wallet/reorder' },
-    { key: 'merchants', label: 'Merchants', glyph: <Store size={18} aria-hidden />, to: '/cards/merchants' },
-    { key: 'recommend', label: 'Which card?', glyph: <Sparkles size={18} aria-hidden />, to: '/recommend' },
   ];
   /* The raised card's settings: a credit card's — or a debit card's, opened as a card — or the account's own. */
   const settings = cardId !== undefined ? ({ to: '/cards/$cardId/settings', params: { cardId } } as const) : ({ to: '/net-worth/assets/$accountId/settings', params: { accountId: openId ?? '' } } as const);
@@ -324,9 +334,10 @@ function StackWallet() {
             )}
           </header>
         ) : (
-          <LargeTitle title="Wallet" actions={actions} max={4} />
+          <LargeTitle title="Wallet" actions={actions} />
         )}
       </div>
+      {!raised && <OldCardPurchasesNotice />}
       {/*
        * The box: Balance, and the rows it is made of, as page 1 — the figure and the rows that are its legend, no line
        * under it any more (owner, 26 Nov 2026); the goals are already subtracted in the first row. Page 2 is Until payday,
@@ -415,6 +426,11 @@ function StackWallet() {
           </div>
         </Panel>
       )}
+      {!raised && <ErrorBox error={reorderError} />}
+      {/* Where a moved card landed, for a screen reader: its name and its place among the cards. */}
+      <p aria-live="polite" className="sr-only">
+        {said}
+      </p>
       {billsOpen && !raised && (
         <BillsToPaySheet bills={box.bills} month={month} totalMinor={box.billsMinor ?? 0} currency={ws.baseCurrency} accounts={everything} onClose={() => setBillsOpen(false)} />
       )}
@@ -451,12 +467,13 @@ function StackWallet() {
           raised={raised?.key ?? null}
           onClose={close}
           onOpen={(key) => void navigate({ to: '/accounts/$accountId', params: { accountId: key } })}
+          onReorder={raised ? undefined : reorder}
         >
           <Outlet />
         </CardStack>
       )}
-      {ready && boxRead && wallet.length > 0 && !raised && view === 'grid' && <WalletGrid cards={shownCards} />}
-      {ready && wallet.length > 0 && !raised && view === 'carousel' && <WalletCarousel cards={wallet} accounts={everything} />}
+      {ready && boxRead && wallet.length > 0 && !raised && view === 'grid' && <WalletGrid cards={shownCards} onReorder={reorder} />}
+      {ready && wallet.length > 0 && !raised && view === 'carousel' && <WalletCarousel cards={wallet} accounts={everything} onReorder={reorder} />}
       {/* A bank account's debit card rewards are set up from the account's Settings (`DebitRewardsGroup`), not from here. */}
       {/*
        * With separate tax IDs, the other members' shared items (joint-net-worth §8.2): listed under "Andi's, shared",

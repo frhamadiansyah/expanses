@@ -46,6 +46,13 @@ export interface CapForm extends Shown {
   fundAccountId: string | null;
   /** The Sinking fund row was answered on the sheet: until then an amount copied from a bill that saves up shows that fund. */
   fundPicked: boolean;
+  /**
+   * Already saved (owner, 3 Dec 2026): money in the fund's account reserved for it from the day it is saved, never counted
+   * in a month's budget. As typed; empty is nothing. The stored figure, or empty for a new fund.
+   */
+  fundOpening: string;
+  /** Already saved was typed on the sheet: until then an amount copied from a bill that saves up shows what it saved. */
+  openingTyped: boolean;
   /** Something was typed, picked or switched since the sheet opened. */
   touched: boolean;
   /** What was shown before the last switch, while nothing has been typed since: switching back gives it back exactly. */
@@ -66,6 +73,8 @@ export function openLine(amount: Omit<BudgetAmountRow, 'monthMinor' | 'fund' | '
     copiedFrom: amount?.copiedFromTemplateId ?? null,
     fundAccountId: amount?.fund?.accountId ?? null,
     fundPicked: false,
+    fundOpening: amount?.fund && amount.fund.openingMinor > 0 ? bareFigure(amount.fund.openingMinor, currency) : '',
+    openingTyped: false,
     touched: false,
     before: null,
   };
@@ -216,7 +225,7 @@ export function amountInputOf(form: CapForm, base: ShareBase, currency: string):
   const { frequency, every } = amountRepeatOf(form.frequency);
   if (frequency === 'weekly') return { ...kept, amountMinor: minor, frequency, every, ...(every !== null && every > 1 ? { startsOn: form.startsOn } : {}) };
   if (frequency === 'months') {
-    const fund = form.spread || !form.fundAccountId ? null : { accountId: form.fundAccountId };
+    const fund = form.spread || !form.fundAccountId ? null : { accountId: form.fundAccountId, openingMinor: openingOf(form, currency) };
     return { ...kept, amountMinor: minor, frequency, every, startsIn: form.spread ? null : form.startsIn, fund };
   }
   return { ...kept, amountMinor: minor, frequency };
@@ -334,7 +343,32 @@ export function repeatWords(unit: AmountUnit): string {
 /** Whether the form's amount can take a sinking fund: an amount (not a %) every few months with its Starts in. */
 export const takesFund = (form: CapForm): boolean => !form.thisMonthOnly && form.mode === 'amount' && isMonthsUnit(form.frequency) && !form.spread;
 
-/** The fund chosen on the sheet: an account, or null for None. */
+/** The fund chosen on the sheet: an account, or null for None — which clears Already saved with it. */
 export function setFund(form: CapForm, accountId: string | null): CapForm {
-  return { ...form, fundAccountId: accountId, fundPicked: true, touched: true };
+  return { ...form, fundAccountId: accountId, fundPicked: true, touched: true, ...(accountId === null ? { fundOpening: '', openingTyped: true } : {}) };
+}
+
+/** Already saved as typed. */
+export function setOpening(form: CapForm, typed: string): CapForm {
+  return { ...form, fundOpening: typed, openingTyped: true };
+}
+
+/**
+ * Already saved as the sheet shows it: as typed or stored, or — for an amount copied from a bill that saves up, whose
+ * fund the budget takes over (`billSavedMinor`, null otherwise) — what the bill's fund saved, until a figure is typed.
+ */
+export function shownOpening(form: CapForm, billSavedMinor: number | null, currency: string): string {
+  if (form.openingTyped || billSavedMinor === null) return form.fundOpening;
+  return billSavedMinor > 0 ? bareFigure(billSavedMinor, currency) : '';
+}
+
+/** Already saved as a figure: empty is nothing; throws, in words, when it cannot be read. */
+export function openingOf(form: Pick<CapForm, 'fundOpening'>, currency: string): number {
+  const typed = form.fundOpening.trim();
+  if (!typed) return 0;
+  try {
+    return parseMajor(typed, currency);
+  } catch {
+    throw new Error('Already saved cannot be read — type a figure');
+  }
 }

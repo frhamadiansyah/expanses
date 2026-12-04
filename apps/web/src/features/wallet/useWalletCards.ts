@@ -26,7 +26,7 @@ const unitOf = (cp: CardPoints) => cp.programme?.unit ?? cp.program?.unit ?? 'po
 
 /**
  * Wallet's cards, each drawn as every view draws it — its face, its figure, where a tap goes — and in the order all
- * three views and Reorder cards read them (`walletOrder`). With them, what they were read from, so Wallet's Balance box
+ * three views read them (`walletOrder`), put in order by hand by holding a card and moving it (`wallet-order`). With them, what they were read from, so Wallet's Balance box
  * counts the same money the cards show.
  *
  * `open` is the card or account open on its page. When it is a credit card switched off "For spending"
@@ -219,7 +219,7 @@ export function useWalletCards(open: { cardId?: string; accountId?: string } = {
   /*
    * One list, in Wallet's order: the money then the credit cards, or — once they have been put in order by hand — the
    * order chosen, a credit card in front of a bank account if that is where it was put (`walletOrder`). The partner's
-   * cards go by the same rules, and stand where Reorder cards put them (`walletKeys`).
+   * cards go by the same rules, and stand where they were moved to (`walletKeys`).
    */
   const byKey = new Map([...moneyCards, ...creditCards, ...jointCards].map((card) => [card.key, card]));
   const cards = walletKeys(everything, joint, readJointOrder()).flatMap((key) => byKey.get(key) ?? []);
