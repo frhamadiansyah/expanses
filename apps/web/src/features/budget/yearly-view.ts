@@ -82,7 +82,7 @@ export function setAsideRows(
           accountId: amount.fund?.accountId ?? null,
           monthlyMinor: read?.planMinor ?? amountAverageMinor(amount),
           planLine: [amountWords(amount, currency, null), due || null, kept].filter(Boolean).join(' · '),
-          savedMinor: month ? month.heldMinor + month.paidMinor : 0,
+          savedMinor: month ? month.heldMinor + month.paidMinor : (read?.heldMinor ?? 0),
           targetMinor: amount.amountMinor,
           dueMonth: month?.dueMonth ?? read?.paidInMonth ?? null,
           paidMinor: month?.paidMinor ?? 0,

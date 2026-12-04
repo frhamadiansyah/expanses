@@ -45,6 +45,8 @@ const fundRead = (planMinor: number, month: { markMinor: number; paidMinor: numb
   planMinor,
   line: null,
   paidInMonth: month?.dueMonth ?? '2028-01',
+  heldMinor: month?.heldMinor ?? 0,
+  waiting: false,
 });
 
 const motorTax = row(
