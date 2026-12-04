@@ -172,8 +172,10 @@ describe('the Yearly budget (review 4 Dec 2026, finding 3)', () => {
     const bank = (await listAccounts(database, ws)).find((a) => a.name === 'Bank Contoh')!.id;
     const life = (await createAccount(database, ws, { name: 'Life cover', kind: 'expense', subtype: 'category', currency: null })).id;
     await saveExpenseTemplate(database, ws, { name: 'Life premium', categoryAccountId: life, moneyAccountId: bank, amountMinor: 6_000_000, dayOfMonth: 20, repeat: 'yearly', repeatMonth: 11, startsMonth: '2026-09' });
+    // 5A (owner, 4 Dec 2026): a bill once a year with no sinking fund is the Yearly budget's even before a budget names it.
     const before = await paydayPotFor(database, ws, PAYDAY);
-    expect(before.bills.map((bill) => bill.name)).toContain('Life premium');
+    expect(before.bills.map((bill) => bill.name)).not.toContain('Life premium');
+    expect(before.billsMinor).toBe(700_000);
     // A budget a year with no sinking fund: the Yearly budget's, and its bill with it.
     await saveBudgetAmounts(database, ws, { categoryAccountId: life, amounts: [{ amountMinor: 6_000_000, frequency: 'months', every: 12, startsIn: '2026-11' }] }, '2026-11-01');
     const pot = await paydayPotFor(database, ws, PAYDAY);

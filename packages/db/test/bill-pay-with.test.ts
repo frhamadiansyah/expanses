@@ -96,7 +96,11 @@ it('on a card for all, only the bill that was saving up pays the card from its f
   expect((after[h.card.id] ?? 0) - (before[h.card.id] ?? 0)).toBe(-450_000);
   expect((after[h.savings.id] ?? 0) - (before[h.savings.id] ?? 0)).toBe(-3_750_000);
   expect(after[h.bca.id]).toBe(before[h.bca.id]);
-  expect(await listSinkingFunds(h.database.db, h.ws)).toEqual([]);
+  // The paid round's fund is put aside and the bill saves up again for next November at once (owner, 4 Dec 2026):
+  // the same account, 3.750.000 ÷ 12 a month, nothing in it yet.
+  expect(await listSinkingFunds(h.database.db, h.ws)).toEqual([
+    expect.objectContaining({ billId: h.insurance, accountId: h.savings.id, startedMonth: '2026-11', monthlyMinor: 312_500, entries: [] }),
+  ]);
 });
 
 it('a paid bill names the account that paid it, not its default', async () => {
