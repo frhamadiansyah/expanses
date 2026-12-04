@@ -1299,18 +1299,18 @@ test('the partner’s joint account and joint card are cards in Wallet, counted 
   await expect(andi.locator('main')).toContainText('Joint card · 1 row');
   await shot(andi, info, 'wj4-joint-card');
 
-  // Reorder cards places her card too: put in front of everything, it stays there once Wallet is read again.
-  await andi.goto('/wallet/reorder');
-  const reorderRows = andi.getByTestId('reorder-row');
-  await expect(reorderRows).toHaveCount(3);
-  await expect(reorderRows.nth(2)).toContainText('Rina Card');
-  const handle = andi.getByRole('button', { name: 'Reorder Rina Card', exact: true });
-  await handle.focus();
-  await andi.keyboard.press('ArrowUp');
-  await andi.keyboard.press('ArrowUp');
-  await expect(reorderRows.nth(0)).toContainText('Rina Card');
-  await andi.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(andi).toHaveURL(/\/wallet$/);
+  // Her card is moved like any other — here by its Move up, the hold's twin: put in front of everything, it stays there
+  // once Wallet is read again.
+  await andi.goto('/wallet');
+  const wallCards = andi.getByRole('region', { name: 'Cards' }).getByTestId('wallet-card');
+  await expect(wallCards).toHaveCount(3);
+  await expect(wallCards.nth(2).locator('a, button').first()).toHaveAccessibleName(/^Rina Card/);
+  const up = andi.getByRole('button', { name: /^Move Rina Card, .* up$/ });
+  await up.focus();
+  await andi.keyboard.press('Enter');
+  await expect(wallCards.nth(1).locator('a, button').first()).toHaveAccessibleName(/^Rina Card/);
+  await andi.keyboard.press('Enter');
+  await expect(wallCards.nth(0).locator('a, button').first()).toHaveAccessibleName(/^Rina Card/);
   await andi.reload();
   await expect(faces.nth(0)).toHaveAttribute('aria-label', /^Rina Card/);
   await expect(faces.nth(1)).toHaveAttribute('aria-label', /^Andi Payroll/);

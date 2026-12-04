@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openAccount, walletCard } from './accounts';
-import { balanceOnGridOnly, balanceRows, forSpendingOff, walletReorder, walletViews } from './wallet';
+import { balanceOnGridOnly, balanceRows, forSpendingOff, flatCards, walletCorners, walletHoldMove, walletViews } from './wallet';
 
 test('an account switched off For spending leaves Wallet and Paid with, and stays on Assets and in a transfer’s To', async ({ page }) => {
   await forSpendingOff(page);
@@ -18,8 +18,16 @@ test('View lays the cards out as a grid with captions or a carousel with the sho
   await walletViews(page);
 });
 
-test('Reorder cards puts a credit card in front of the money in all three views, keeps it over a reload, and ‹ keeps nothing', async ({ page }) => {
-  await walletReorder(page);
+test('a card held and moved goes to its new place in the pile, the grid and the carousel, kept over a reload; a quick tap still opens it, and Move buttons do the same', async ({ page }) => {
+  await walletHoldMove(page);
+});
+
+test('cards are flat: no edge lines on a face and no shadow in the pile, the grid or the carousel', async ({ page }) => {
+  await flatCards(page);
+});
+
+test('the corner is ＋ on its own, then one capsule of Points and ⋯; the ⋯ holds View with its three choices ticked, Merchants and Which card?', async ({ page }) => {
+  await walletCorners(page);
 });
 
 /*

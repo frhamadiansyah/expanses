@@ -14,7 +14,7 @@ type Located = { pathname: string; state: unknown };
 const indexOf = (location: Located): number => (location.state as { __TSR_index?: number } | null)?.__TSR_index ?? 0;
 
 /** Static pages that sit where an item's id would: none of them is an item. */
-const NOT_ITEMS = new Set(['merchants', 'points', 'new', 'add', 'reorder']);
+const NOT_ITEMS = new Set(['merchants', 'points', 'new', 'add']);
 
 /**
  * The item a location belongs to: the id after `/cards/`, `/accounts/` or `/wallet/joint/`, for the item's page and

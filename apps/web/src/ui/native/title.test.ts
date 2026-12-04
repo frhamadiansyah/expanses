@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CornerAction, LARGE_TITLE_FITS, planCornerActions, titleSteps } from './title';
+import { type CornerAction, LARGE_TITLE_FITS, menuLineCount, planCornerActions, titleSteps } from './title';
 
 const search: CornerAction = { key: 'search', label: 'Search' };
 const add: CornerAction = { key: 'add', label: 'Add a transaction' };
@@ -41,5 +41,13 @@ describe('titleSteps', () => {
   it('steps a name longer than a phone line down a size', () => {
     expect(titleSteps('BCA KrisFlyer Visa Signature')).toBe(true);
     expect(titleSteps('x'.repeat(LARGE_TITLE_FITS + 1))).toBe(true);
+  });
+});
+
+describe('menuLineCount', () => {
+  it('counts a choice line as its heading and each of its choices', () => {
+    const view: CornerAction = { key: 'view', label: 'View', choices: [{ key: 'stack', label: 'Stack', checked: true }, { key: 'grid', label: 'Grid', checked: false }, { key: 'carousel', label: 'Carousel', checked: false }] };
+    expect(menuLineCount([view, { key: 'merchants', label: 'Merchants' }])).toBe(5);
+    expect(menuLineCount([])).toBe(0);
   });
 });

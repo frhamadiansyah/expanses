@@ -24,7 +24,7 @@ describe('itemOf', () => {
   });
 
   it('reads no item for the static pages that sit where an id would', () => {
-    for (const path of ['/cards/merchants', '/cards/points', '/cards/points/p1', '/accounts/new', '/accounts/add', '/wallet', '/wallet/reorder', '/transactions/t1']) {
+    for (const path of ['/cards/merchants', '/cards/points', '/cards/points/p1', '/accounts/new', '/accounts/add', '/wallet', '/transactions/t1']) {
       expect(itemOf(path)).toBeNull();
     }
   });
