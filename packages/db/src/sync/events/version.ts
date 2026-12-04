@@ -253,3 +253,20 @@ export const YEARLY_BUDGET_MIN_APP_VERSION = '0.5.19';
  * Ship order: every build that says 0.5.20 must contain migration 0149 and the move. The Mac ships at the same version.
  */
 export const SINKING_BILL_MIN_APP_VERSION = '0.5.20';
+
+/**
+ * The first app version where a bill's sinking fund is shared in a shared workspace (owner, 5 Dec 2026, "Family A";
+ * design note docs/superpowers/notes/2026-12-05-family-bill-funds.md): the bill_fund and bill_fund_entry entities
+ * (`sinking_funds`, `sinking_fund_entries`), with the fund's account said as whose it is (migration 0150).
+ *
+ * - Household: both are entities a build before this one does not know, and it would stop its pull on one (`entityOf`
+ *   throws). So, as a put_away is, their ops are kept out of a shared book's log until every other phone there says this
+ *   version or later (capture.ts, `billFundsWaitTx`), their clocks kept as if sent; R17 sends every fund and entry of the
+ *   book once they do (sync/bill-funds.ts). Meanwhile a phone on an older build sees no fund on a shared bill, as before.
+ * - The move of a shared workspace's budget funds to their bills (`moveBudgetFundsOnOpen`) waits for the same: a fund
+ *   moved to a bill before the partner's phone reads bill funds would leave that phone.
+ * - Link my devices: every change-set says data version 150; a linked device on 0.5.20 (149) holds them until it updates.
+ *
+ * Ship order: every build that says 0.5.21 must contain migration 0150. The Mac ships at the same version.
+ */
+export const SHARED_BILL_FUNDS_MIN_APP_VERSION = '0.5.21';
