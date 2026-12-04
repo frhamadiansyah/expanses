@@ -166,3 +166,10 @@ describe('one read of a month (review 4 Dec 2026, finding 4)', () => {
     expect(amountSideRead({ frequency: 'monthly', share: null, fund: null, fundRead: { month: { markMinor: 1 } } })).toBe('monthly');
   });
 });
+
+describe('an amount copied from a bill saving up in its own fund (review, 4 Dec 2026)', () => {
+  it('follows the bill: set aside, never yearly', () => {
+    expect(amountSide({ frequency: 'months', share: null, fund: null, billFund: true })).toBe('set-aside');
+    expect(amountSide({ frequency: 'months', share: null, fund: null })).toBe('yearly');
+  });
+});

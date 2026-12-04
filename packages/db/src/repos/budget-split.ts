@@ -27,7 +27,7 @@ export interface BudgetSplit {
 
 /** An amount as the month read sees it (`amountSideRead`): a month its fund marked stays the fund's (Way 2). */
 const asRead = <T extends Pick<BudgetRow['amounts'][number], 'fund' | 'fundRead' | 'frequency' | 'share'>>(amount: T): T =>
-  amountSideRead(amount) === 'set-aside' && !amount.fund ? { ...amount, fund: amount.fundRead!.month } : amount;
+  amountSideRead(amount) === 'set-aside' && !amount.fund && amount.fundRead?.month ? { ...amount, fund: amount.fundRead.month } : amount;
 
 const notMonthlyRepeat = (bill: { repeat: string; repeatEvery: number | null }) => bill.repeat === 'yearly' || (bill.repeat === 'months' && (bill.repeatEvery ?? 1) >= 2);
 

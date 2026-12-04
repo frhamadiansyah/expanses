@@ -4,6 +4,9 @@ import {
   createBook,
   deleteExpenseTemplate,
   inBook,
+  listBudgets,
+  saveBudgetAmounts,
+  yearlyBudgetFor,
   listAccounts,
   personalBook,
   planBillsFor,
@@ -167,5 +170,18 @@ describe('the Plan tab reads every bill at its usual month (owner, 3 Dec 2026)',
     await saveExpenseTemplate(h.database, inBook(h.ws, business), { name: 'Office', categoryAccountId: office.id, moneyAccountId: h.bank, amountMinor: 2_000_000, dayOfMonth: 1, startsMonth: '2026-09' });
     expect(figures(await read(h))).toEqual([['Internet', 310_000, false]]);
     expect(figures(await planBillsMonthly(h.database, inBook(h.ws, business), { today: '2026-12-03' }))).toEqual([['Office', 2_000_000, false]]);
+  });
+});
+
+describe('a bill saving up, copied into a yearly budget amount (review, 4 Dec 2026): counted once', () => {
+  it('Set aside on the Monthly budget, absent from the Yearly budget', async () => {
+    const h = await setup();
+    const insurance = await h.bill({ name: 'Home insurance', categoryAccountId: h.internet, moneyAccountId: h.bank, amountMinor: 1_200_000, dayOfMonth: 15, repeat: 'yearly', repeatMonth: 3, fund: { accountId: h.savings, alreadySavedMinor: 500_000 } });
+    await saveBudgetAmounts(h.database, h.ws, { categoryAccountId: h.internet, amounts: [{ amountMinor: 1_200_000, frequency: 'months', every: 12, startsIn: '2027-03', copiedFromTemplateId: insurance }] }, '2026-12-03');
+    const amount = (await listBudgets(h.database, h.ws, '2026-12')).find((row) => row.categoryAccountId === h.internet)!.amounts[0]!;
+    expect(amount.billFund).toBe(true);
+    expect((await read(h)).setAside.map((bill) => [bill.name, bill.minor])).toEqual([['Home insurance', 233_334]]);
+    const yearly = await yearlyBudgetFor(h.database, h.ws, '2027', '2026-12-03');
+    expect(JSON.stringify(yearly.rows)).not.toContain(h.internet);
   });
 });

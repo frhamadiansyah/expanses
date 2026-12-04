@@ -49,8 +49,8 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
       { key: 'debt', label: 'Debt payments', minor: debtMinor, warn: false },
       { key: 'goals', label: GOALS_ROW_LABEL, minor: goalsMinor, warn: false },
       { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
-      { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
       ...(aside ? [{ key: 'setaside' as const, label: SET_ASIDE_LABEL, minor: setAsideMinor, warn: false }] : []),
+      { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
       // Over the take-home: the same row, colour and name, its figure below nought with a "−" (owner, 28 Nov 2026).
       { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
     ],
@@ -58,8 +58,8 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
       { key: 'debt', share: share(debtMinor) },
       { key: 'goals', share: share(goalsMinor) },
       { key: 'fixed', share: share(fixedMinor) },
-      { key: 'budgets', share: share(budgetsMinor) },
       ...(aside ? [{ key: 'setaside' as const, share: share(setAsideMinor) }] : []),
+      { key: 'budgets', share: share(budgetsMinor) },
     ],
   };
 }

@@ -69,7 +69,8 @@ export function setAsideRows(
 ): SetAsideRow[] {
   return budgets.flatMap((row) =>
     row.amounts
-      .filter((amount) => amountSideRead(amount) === 'set-aside')
+      // An amount following a bill's own fund is the bill's row (planBillsMonthly's setAside), never a second one.
+      .filter((amount) => amountSideRead(amount) === 'set-aside' && !amount.billFund)
       .map((amount) => {
         const read = amount.fundRead;
         const month = read?.month ?? null;

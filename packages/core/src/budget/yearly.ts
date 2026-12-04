@@ -25,12 +25,14 @@ export interface SidedAmount {
   share: unknown;
   /** Its running sinking fund, or null for none. */
   fund: unknown;
+  /** Copied from a bill that saves up in its own sinking fund: it follows that bill, set aside (review, 4 Dec 2026). */
+  billFund?: boolean;
 }
 
 /** The one rule: every N months or a year is yearly unless a sinking fund sets it aside month by month. */
 export function amountSide(amount: SidedAmount): AmountSide {
   if (amount.share || amount.frequency !== 'months') return 'monthly';
-  return amount.fund ? 'set-aside' : 'yearly';
+  return amount.fund || amount.billFund ? 'set-aside' : 'yearly';
 }
 
 /**

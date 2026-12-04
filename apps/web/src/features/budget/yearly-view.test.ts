@@ -84,8 +84,8 @@ describe('the monthly Plan without the Yearly budget', () => {
       ['Debt payments', 0],
       ['Goal funding', 0],
       ['Fixed budget', 5_050_000],
-      ['Flexible budget', 4_880_000],
       ['Set aside', 250_000],
+      ['Flexible budget', 4_880_000],
       ['Unplanned', 4_820_000],
     ]);
     const bills = [{ billId: 'electricity' }, { billId: 'car-tax' }, { billId: 'insurance' }];

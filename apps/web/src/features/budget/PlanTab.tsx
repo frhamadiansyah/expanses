@@ -252,32 +252,6 @@ export function PlanTab({
         )}
       </InsetGroup>
 
-      {/* Each budget less the bills inside it (owner, 1 Dec 2026, 1a); one all in bills is in Fixed budget only. */}
-      <InsetGroup header={FLEXIBLE_BUDGET_LABEL} info="Budgets less the bills already in Fixed budget." trailing={bareFigure(flexibleMinor, currency)}>
-        {rows.length > 0 &&
-          budgetTreeRows({
-            groups,
-            folded,
-            markOf,
-            rowTestId: (line) => `plan-budget-${line.name}`,
-            onOpen: onBudget,
-            // One line each (owner, 27 Nov 2026, 5.2iii): the name, ≈ for an average month, the figure rounded, ›.
-            oneLineHeadings: true,
-            oneLineRows: true,
-            rowText: (line) => {
-              const row = rowOf.get(line.id)!;
-              return { title: row.name, figure: row.figure, under: '', aside: '', label: row.label, approx: row.approx };
-            },
-            // A heading adds the figures shown under it, rounded, so the screen adds up; it carries no mark.
-            foldedText: (group) => {
-              const figure = bareFigure(flexible.groupMinor(group), currency);
-              return { title: group.root.name, figure, under: '', aside: '', label: `${group.root.name}, ${figure} a month` };
-            },
-          })}
-        {/* The list's last row, not a word in its header (owner, 27 Nov 2026): alone while there is no budget yet. */}
-        <PlanAddRow text="Add budget" label="Add budget" testId="add-budget-open" onClick={onAdd} />
-      </InsetGroup>
-
       {/* Each sinking fund's monthly amount (owner, 3 Dec 2026): how it is set, its month and where it is kept. */}
       {asides.length + billAsides.length > 0 && (
         <InsetGroup header={SET_ASIDE_LABEL} trailing={bareFigure(setAsideMinor, currency)}>
@@ -309,6 +283,33 @@ export function PlanTab({
           })}
         </InsetGroup>
       )}
+
+      {/* Each budget less the bills inside it (owner, 1 Dec 2026, 1a); one all in bills is in Fixed budget only. */}
+      <InsetGroup header={FLEXIBLE_BUDGET_LABEL} info="Budgets less the bills already in Fixed budget." trailing={bareFigure(flexibleMinor, currency)}>
+        {rows.length > 0 &&
+          budgetTreeRows({
+            groups,
+            folded,
+            markOf,
+            rowTestId: (line) => `plan-budget-${line.name}`,
+            onOpen: onBudget,
+            // One line each (owner, 27 Nov 2026, 5.2iii): the name, ≈ for an average month, the figure rounded, ›.
+            oneLineHeadings: true,
+            oneLineRows: true,
+            rowText: (line) => {
+              const row = rowOf.get(line.id)!;
+              return { title: row.name, figure: row.figure, under: '', aside: '', label: row.label, approx: row.approx };
+            },
+            // A heading adds the figures shown under it, rounded, so the screen adds up; it carries no mark.
+            foldedText: (group) => {
+              const figure = bareFigure(flexible.groupMinor(group), currency);
+              return { title: group.root.name, figure, under: '', aside: '', label: `${group.root.name}, ${figure} a month` };
+            },
+          })}
+        {/* The list's last row, not a word in its header (owner, 27 Nov 2026): alone while there is no budget yet. */}
+        <PlanAddRow text="Add budget" label="Add budget" testId="add-budget-open" onClick={onAdd} />
+      </InsetGroup>
+
     </>
   );
 }
