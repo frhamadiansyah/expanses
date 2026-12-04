@@ -1,4 +1,4 @@
-import { isoDate, type SinkingFundFacts, type SinkingMonth, sinkingProgress } from '@expanses/core';
+import { addMonths, addMonthsToDate, isoDate, type SinkingFundFacts, type SinkingMonth, sinkingProgress } from '@expanses/core';
 import { eq } from 'drizzle-orm';
 import { ownerScope, type WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -34,8 +34,9 @@ export interface SinkingFundView extends SinkingFundRow {
 }
 
 /**
- * Every sinking fund with what it has set aside on `today`. A fund whose bill is gone, paid, skipped, or has no fixed
- * amount sets nothing aside: the rows are released when the bill is paid or deleted, and this is the belt and braces.
+ * Every sinking fund with what it has set aside on `today`. A fund whose bill is gone, skipped, or has no fixed amount
+ * sets nothing aside: the rows are released when the bill is deleted, and this is the belt and braces. One started again
+ * once its bill was paid reads for the next round.
  */
 export async function sinkingFundViews(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<SinkingFundView[]> {
   const funds = await listSinkingFunds(database.db, ws);
@@ -51,8 +52,18 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
   for (const fund of funds) {
     const bill = bills.get(fund.billId);
     const account = accountsById.get(fund.accountId);
-    if (!bill || !account || bill.amountMinor === null || bill.state === 'paid' || bill.state === 'skipped') continue;
-    const progress = sinkingProgress(sinkingFactsOf(fund), bill.amountMinor, bill.billMonth, today);
+    if (!bill || !account || bill.amountMinor === null || bill.state === 'skipped') continue;
+    // Paid, the round's fund was put aside and one of its own started again for the next round (owner, 4 Dec 2026): for
+    // the rest of the month the bill still reads as paid, so that fund is read against the round after it, never dropped.
+    let dueMonth = bill.billMonth;
+    let dueOn = bill.window.opensOn;
+    if (bill.state === 'paid') {
+      const every = bill.repeat === 'yearly' ? 12 : bill.repeat === 'months' ? (bill.repeatEvery ?? 0) : 0;
+      if (every <= 0 || fund.startedMonth < bill.billMonth) continue;
+      dueMonth = addMonths(bill.billMonth, every);
+      dueOn = addMonthsToDate(bill.window.opensOn, every);
+    }
+    const progress = sinkingProgress(sinkingFactsOf(fund), bill.amountMinor, dueMonth, today);
     views.push({
       ...fund,
       name: bill.name,
@@ -60,8 +71,8 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
       targetMinor: bill.amountMinor,
       currency: account.currency ?? ws.baseCurrency,
       accountName: account.name,
-      dueMonth: bill.billMonth,
-      dueOn: bill.window.opensOn,
+      dueMonth,
+      dueOn,
       ...progress,
     });
   }

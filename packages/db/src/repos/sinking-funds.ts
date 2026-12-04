@@ -199,6 +199,30 @@ export async function archiveSinkingFund(db: Db, ws: WorkspaceContext, billId: s
   if (await sinkingEntriesTableExists(db)) await db.run(sql`UPDATE sinking_fund_entries SET bill_id = ${key} WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`);
 }
 
+/**
+ * The bill rounds its own sinking fund paid, as `billId|billMonth`: for each fund put aside as paid, the payment that let
+ * it go — the first of the bill's round from the fund's start on, recorded between the fund's start and its putting
+ * aside (as Cashflow's money flow reads it). The months before set that money aside, so no take-home pays it again.
+ */
+export async function roundsPaidByFunds(db: Db, ws: WorkspaceContext): Promise<Set<string>> {
+  if (!(await sinkingArchiveExists(db))) return new Set();
+  const funds = await db.values<[string, string, string, string]>(sql`
+    SELECT archived_bill_id, started_month, created_at, archived_at FROM sinking_funds
+    WHERE workspace_id = ${ws.workspaceId} AND archived_reason = 'paid' AND archived_bill_id IS NOT NULL`);
+  if (funds.length === 0) return new Set();
+  const payments = await db.values<[string, string, string]>(sql`
+    SELECT p.template_id, p.bill_month, t.created_at FROM bill_payments p
+    JOIN transactions t ON t.id = p.transaction_id AND t.status = 'posted'
+    WHERE p.workspace_id = ${ws.workspaceId} AND p.template_id IN (SELECT archived_bill_id FROM sinking_funds WHERE workspace_id = ${ws.workspaceId} AND archived_reason = 'paid')
+    ORDER BY t.created_at`);
+  const out = new Set<string>();
+  for (const [billId, startedMonth, createdAt, archivedAt] of funds) {
+    const paid = payments.find(([id, billMonth, recordedAt]) => id === billId && billMonth.slice(0, 7) >= startedMonth && recordedAt >= createdAt && recordedAt <= archivedAt);
+    if (paid) out.add(`${billId}|${paid[1].slice(0, 7)}`);
+  }
+  return out;
+}
+
 /** A bill's funds put aside while its budget waits to take it over (paid in the meantime): their accounts, newest first. */
 export async function awaitingBudgetFunds(db: Db, ws: WorkspaceContext): Promise<{ key: string; billId: string; accountId: string }[]> {
   if (!(await sinkingArchiveExists(db))) return [];
