@@ -70,15 +70,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot('10-export-sheet');
     await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Cancel' }).click();
 
-    // A paste checked in a sheet first (E1).
+    // A paste lands at once (owner 2026-12-04): no sheet; the rows not read whole wait with their dot.
     await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, plain) => {
       const data = new DataTransfer();
       data.setData('text/plain', plain);
       input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
     }, ['28/09\tRoti Contoh\t\tBank Contoh\t45.000', '29/09\tToko Contoh\tGroceries\tBank Contoh\t250.000', '30/09\tKado Contoh\t\tBank Contoh\t2O.OOO', '30/09\tKopi Contoh\t\tKartu Lama\t18.000'].join('\n'));
-    await expect(page.getByRole('dialog', { name: 'Check pasted rows' })).toBeVisible();
-    await shot('09-paste-check');
-    await page.getByRole('dialog', { name: 'Check pasted rows' }).getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByTestId('paste-toast')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await shot('09-paste-landed');
     await expect(head(page)).toBeVisible();
     void title;
   });

@@ -160,7 +160,8 @@ test('a capture with no category is a plain blank cell, counts as ready, and Rec
   // In Cashflow it sits under Uncategorised, and the Filter's "Waiting for a category" lists it alone.
   await page.goto('/transactions');
   const recorded = page.getByTestId('transaction-row').filter({ hasText: 'SEED SHOP' });
-  await expect(recorded.locator('[data-cell="category"]')).toHaveText('Uncategorised');
+  // The cell stands blank, as the table shows every row recorded with no category (owner 2026-12-04).
+  await expect(recorded.locator('[data-cell="category"]')).toHaveText('');
   await page.getByRole('button', { name: /^Filter/ }).click();
   await page.getByRole('dialog', { name: 'Filter' }).getByLabel('Waiting for a category (1)').check();
   await page.keyboard.press('Escape');

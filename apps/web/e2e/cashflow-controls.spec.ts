@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openCashflowRow } from './receipt-peek';
 import { openAccount } from './accounts';
 import { addTransaction } from './add-transaction';
 import { macV2 } from './mac-detail';
@@ -72,7 +73,7 @@ test('Show deleted is in Filter, and a deleted row comes back struck through', a
   await page.goto('/transactions');
   await addTransaction(page, { description: 'Kopi Kenangan', paidWith: 'BCA Tahapan', category: 'Groceries', amount: '38000' });
   const row = page.getByTestId('transaction-row').filter({ hasText: 'Kopi Kenangan' });
-  await row.click();
+  await openCashflowRow(row);
   await page.getByTestId('cashflow-peek').getByRole('button', { name: 'Delete this transaction' }).click();
   await page.getByTestId('cashflow-peek').getByRole('button', { name: 'Click again to delete' }).click();
   await expect(row).toHaveCount(0);

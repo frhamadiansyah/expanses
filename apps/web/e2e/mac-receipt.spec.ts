@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openCard, walletCard } from './accounts';
 import { addTransaction, choosePayment, chooseTo } from './add-transaction';
 import { mockRates, openWithPockets } from './pockets';
-import { peekLine, receiptPeek } from './receipt-peek';
+import { openCashflowRow, peekLine, receiptPeek } from './receipt-peek';
 
 /*
  * The Mac receipt (owner, 18 Nov 2026): on a wide screen a transaction opens as the side peek, never the phone's
@@ -28,7 +28,7 @@ test('a card purchase’s peek is its receipt: Instalments None, Turn into insta
   await expect(row).toBeVisible();
   // A recorded row has no ⓘ: its click is the way in.
   await expect(page.getByRole('link', { name: /^Receipt for / })).toHaveCount(0);
-  await row.click();
+  await openCashflowRow(row);
   const peek = page.getByTestId('cashflow-peek');
   await expect(peek.getByTestId('peek-title')).toHaveText('Laptop');
   await expect(peek.getByTestId('peek-amount')).toHaveText(/^Rp\s12\.000\.000$/);

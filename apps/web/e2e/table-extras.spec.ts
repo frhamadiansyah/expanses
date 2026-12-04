@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openAccount } from './accounts';
-import { cellOf, dragCells, notes, pasteRows, recordAll, recordedRow } from './table-extras';
+import { cellOf, dragCells, notes, pasteRows, queueRows, recordAll, recordedRow } from './table-extras';
 
 /*
  * The Mac tables' Sheets and Notion behaviours (owner 2026-11-25, docs/mockups/2026-11-24-mac-table-extras.html), first
@@ -84,9 +84,8 @@ test('the column names stay on top while a long month scrolls under them', async
 
 test('Review: the Amount name sorts and filters the queue, the foot says the total, picked amounts their sum', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000' });
-  await page.goto('/transactions');
-  await pasteRows(page, ROWS);
   await page.goto('/review');
+  await queueRows(page, ROWS);
   const rows = page.getByTestId('draft-row');
   await expect(rows).toHaveCount(4);
   const total = page.getByTestId('table-total');

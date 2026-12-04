@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { openCashflowRow } from './receipt-peek';
 import { openAccount, openAccountHistory } from './accounts';
 import { addTransaction } from './add-transaction';
 
@@ -42,7 +43,7 @@ test('a purchase is corrected where it sits in its account’s list, and the ori
 test('deleting from the row’s peek asks twice, in place', async ({ page }) => {
   await setUp(page);
 
-  await page.getByTestId('transaction-row').filter({ hasText: 'Superindo' }).click();
+  await openCashflowRow(page.getByTestId('transaction-row').filter({ hasText: 'Superindo' }));
   const peek = page.getByTestId('cashflow-peek');
   await peek.getByRole('button', { name: 'Delete this transaction' }).click();
   // Armed, not gone: one press never deletes.

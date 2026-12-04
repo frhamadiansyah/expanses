@@ -1,4 +1,4 @@
-import { type CaptureLine, isoDate, type RawCapture } from '@expanses/core';
+import { type CaptureLine, isoDate, parseLooseAmount, type RawCapture } from '@expanses/core';
 import { confirmDraft, createDraft, type Database, ingestCaptures, listAccounts, type WorkspaceContext } from '@expanses/db';
 
 /**
@@ -43,6 +43,22 @@ export function installCaptureTestHook(opts: {
     }
     opts.onCaptured();
   };
+  /*
+   * Rows put in Review's queue as a statement import puts them (source `csv`), so a journey on Mac Review has rows to work
+   * through: rows typed or pasted into Cashflow's table wait there, not in Review (owner 2026-12-04).
+   */
+  window.__queueDrafts = async (rows) => {
+    const all = await listAccounts(opts.database, opts.ws);
+    for (const row of rows) {
+      const account = row.account ? all.find((candidate) => candidate.name === row.account) : undefined;
+      const currency = account?.currency ?? opts.ws.baseCurrency;
+      await createDraft(opts.database, opts.ws, {
+        source: 'csv', occurredOn: row.occurredOn, description: row.description, amountMinor: parseLooseAmount(row.amount, currency) ?? 0,
+        currency, accountId: account?.id ?? null,
+      });
+    }
+    opts.onCaptured();
+  };
 }
 
 declare global {
@@ -58,6 +74,8 @@ declare global {
     __photoPicks?: { captures: RawCapture[]; images?: Record<string, { base64: string; mime: string }> }[];
     /** Records groceries from drafts with no start day mark, as an older build did. E2E builds only. */
     __recordUnmarkedDrafts?: (rows: { account: string; occurredOn: string; description: string; amountMinor: number }[]) => Promise<void>;
+    /** Puts rows in Review's queue as a statement import does. E2E builds only. */
+    __queueDrafts?: (rows: { occurredOn: string; description: string; amount: string; account?: string }[]) => Promise<void>;
     /** Readings `recognizeImage` hands back, one list per call, in order. E2E builds only. */
     __statementLines?: CaptureLine[][];
   }

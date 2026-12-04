@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { addChecked } from './table-extras';
+import { expect, test } from '@playwright/test';
+import { queueRows } from './table-extras';
 import { openAccount } from './accounts';
 
 /*
@@ -12,17 +12,6 @@ test.beforeEach(async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
   await page.clock.setSystemTime(new Date('2026-10-20T12:00:00'));
 });
-
-/** Pastes rows into Cashflow's typing row as ⌘V does: they wait there and in Review alike. */
-async function pasteInto(page: Page, text: string) {
-  await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
-  await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, plain) => {
-    const data = new DataTransfer();
-    data.setData('text/plain', plain);
-    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  }, text);  // The Mac table checks a paste in a sheet first (E1).
-  await addChecked(page);
-}
 
 const ROWS = [
   '2026-09-03\tGrab\t\tBank Contoh\t38.000',
@@ -38,10 +27,9 @@ const ROWS = [
 
 test('the Note and Date headers narrow Review to Grab in September; three Note cells picked apart take one value and one category; Record N records only the rows shown', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000' });
-  await page.goto('/transactions');
-  await pasteInto(page, ROWS.join('\n'));
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(9);
+  // Rows waiting in Review as a statement import puts them: rows pasted into Cashflow's table wait there instead.
   await page.goto('/review');
+  await queueRows(page, ROWS);
   const rows = page.getByTestId('draft-row');
   await expect(rows).toHaveCount(9);
   const table = page.getByTestId('review-table');

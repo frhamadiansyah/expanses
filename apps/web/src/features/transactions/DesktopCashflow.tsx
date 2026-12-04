@@ -669,6 +669,7 @@ export function DesktopCashflow({
         })
       : null;
     const elsewhere = next.items.some((item) => item.month !== month);
+    if (elsewhere) setPasted(null);
     setRecordedState(elsewhere ? { ...next, entry } : null);
   };
   // While several are recorded at once (⌘Return on picked cells), each row recorded joins one toast rather than its own.
@@ -774,12 +775,27 @@ export function DesktopCashflow({
     });
     const recordedRows: { draftId: string; transactionId: string }[] = [];
     if (whole.length > 0) await handlers.recordDrafts?.(whole, (draftId, transactionId) => recordedRows.push({ draftId, transactionId }));
-    // A recorded row's marks have nothing left to teach: only the rows still waiting keep theirs.
-    for (const row of recordedRows) forgetMark(row.draftId);
+    // Recorded as it shows is the owner's yes (`learnFromSaved`): a Notion link or a name a recorded row carried is learnt
+    // as its category or payment method (the history guess too; Uncategorised teaches nothing), and the rows of this paste
+    // still waiting that name it fill in. Its mark goes.
+    const byDraft = new Map(made.map((id, i) => [id, values[i]!]));
+    const waitingNow = made.filter((id) => !recordedRows.some((row) => row.draftId === id)).map((id) => ({ id, values: byDraft.get(id)! }));
+    for (const row of recordedRows) {
+      const recordedValues = byDraft.get(row.draftId)!;
+      const { fills } = learnFromSaved(row.draftId, recordedValues.categoryId ? recordedValues : { ...recordedValues, categoryId: '' }, true, waitingNow);
+      for (const fill of fills) {
+        await handlers.saveDraft(fill.id, fill.values, false);
+        const at = waitingNow.findIndex((one) => one.id === fill.id);
+        if (at >= 0) waitingNow[at] = fill;
+      }
+      forgetMark(row.draftId);
+    }
     setMarks(readMarks());
     const months = [...new Set(made.flatMap((_, i) => monthOf(values[i]!) ?? []))].sort();
     const show = /^\d{4}-\d{2}$/.test(month) && months.length > 0 && !months.includes(month) ? months.at(-1)! : null;
     const entry = undo.push({ undo: () => takeBack(made, recordedRows) });
+    setDiscarded(null);
+    setRecordedState(null);
     setPasted({ text: pasteToastLine(made.length, recordedRows.length, waitingNeeds), made, recorded: recordedRows, entry, show });
   };
   deskHandlers.landPasted = (rowsPasted) => void landPasted(rowsPasted);
@@ -919,6 +935,8 @@ export function DesktopCashflow({
     dispatch({ type: 'close' });
     setDraftPeek(null);
     setRecorded(null);
+    // One toast at a time, where they all stand: the newest.
+    setPasted(null);
     // On the table's stack: ⌘Z brings them back, ⇧⌘Z discards them again.
     const entry: number = undo.push({
       undo: () => {

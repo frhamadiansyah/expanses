@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { addForm, choosePayment, fillAmount, openAmount, saveButton } from './add-transaction';
-import { receiptPeek } from './receipt-peek';
+import { openCashflowRow, receiptPeek } from './receipt-peek';
 import { addPart, donePart, fillPart, openPart, openSplit, pickPartCategory, splitSheet } from './split-row';
 
 /*
@@ -58,7 +58,7 @@ test('the Mac: split amounts are grouped — the first part, a typed part, the R
 
   // The Mac opens a row as its side peek, and the peek's Edit the edit screen.
   await page.goto('/transactions');
-  await page.getByTestId('transaction-row').filter({ hasText: 'Toko Rimba' }).first().click();
+  await openCashflowRow(page.getByTestId('transaction-row').filter({ hasText: 'Toko Rimba' }).first());
   const peek = receiptPeek(page);
   await expect(peek.getByTestId('peek-title')).toBeVisible();
   await peek.getByRole('button', { name: 'Edit', exact: true }).click();

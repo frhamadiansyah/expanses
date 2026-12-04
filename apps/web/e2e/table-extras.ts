@@ -33,6 +33,22 @@ export async function pasteRows(page: Page, lines: readonly string[]) {
   await expect(page.locator('[data-testid="transaction-row"], [data-testid="not-recorded-row"]')).toHaveCount(lines.length, { timeout: 20_000 });
 }
 
+/**
+ * Rows waiting in Review's queue, as a statement import puts them (Date, Note, Category, Paid with, Amount, tab apart; the
+ * category is left for Review): rows pasted into Cashflow's table wait there, not in Review (owner 2026-12-04).
+ */
+export async function queueRows(page: Page, lines: readonly string[]) {
+  await page.waitForFunction(() => typeof window.__queueDrafts === 'function');
+  await page.evaluate(async (rows) => {
+    await window.__queueDrafts!(
+      rows.map((line) => {
+        const [occurredOn = '', description = '', , account = '', amount = ''] = line.split('\t');
+        return { occurredOn, description, amount, ...(account ? { account } : {}) };
+      }),
+    );
+  }, lines);
+}
+
 /** The rows a paste recorded at once: none left waiting, `count` recorded. */
 export async function recordAll(page: Page, count: number) {
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(0, { timeout: 20_000 });

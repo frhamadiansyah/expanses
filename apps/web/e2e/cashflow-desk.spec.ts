@@ -4,6 +4,7 @@ import { addTransaction } from './add-transaction';
 import { pickBillCategory, pickBillPaidFrom } from './bill-form';
 import { peekBill, peekButton } from './bills-desk';
 import { doubleClickInPlace } from './desk-double-click';
+import { openCashflowRow } from './receipt-peek';
 import { macV2 } from './mac-detail';
 
 /*
@@ -58,8 +59,11 @@ test('a row typed in the last row is saved with ⌘Return, counted in the boxes,
   await expect(page.getByTestId('month-spent')).toContainText('488.000');
   await expect(page.getByTestId('period-total')).toContainText('488.000');
 
-  // A click opens the peek on the row.
-  await superindo.click();
+  // A click picks the cell clicked and opens nothing; the open icon (on hover) opens the peek on the row.
+  await superindo.locator('[data-cell="amount"]').click();
+  await expect(page.getByTestId('cashflow-peek')).toHaveCount(0);
+  await expect(superindo.locator('[data-cell="amount"]')).toHaveAttribute('data-picked', 'true');
+  await openCashflowRow(superindo);
   const peek = page.getByTestId('cashflow-peek');
   await expect(peek).toBeVisible();
   await expect(peek.getByTestId('peek-title')).toHaveText('Superindo');
@@ -94,14 +98,14 @@ test('a double-click opens the full edit screen, and Delete in the peek asks twi
   await page.goto('/transactions');
   await typeRow(page, 'Superindo', '450000', 'groceries');
 
-  // At a 1280 window the first click's peek makes room and the table drops from under the pointer; the second click is
-  // still Superindo's double-click.
-  expect((await doubleClickInPlace(page, page.getByTestId('transaction-row').filter({ hasText: 'Superindo' }))).moved).toBe(true);
+  // The first click picks a cell and opens no peek (owner 2026-12-04), so nothing moves from under the pointer; the
+  // second click is Superindo's double-click.
+  expect((await doubleClickInPlace(page, page.getByTestId('transaction-row').filter({ hasText: 'Superindo' }))).moved).toBe(false);
   await expect(page).toHaveURL(/\/transactions\/[^/]+\/edit$/);
   await expect(page.getByRole('form', { name: 'Edit a transaction' })).toBeVisible();
 
   await page.goto('/transactions');
-  await page.getByTestId('transaction-row').filter({ hasText: 'Superindo' }).click();
+  await openCashflowRow(page.getByTestId('transaction-row').filter({ hasText: 'Superindo' }));
   const peek = page.getByTestId('cashflow-peek');
   await peek.getByRole('button', { name: 'Delete this transaction' }).click();
   await peek.getByRole('button', { name: 'Click again to delete' }).click();
@@ -140,8 +144,8 @@ test('⌘-click picks two rows, and Move to workspace in their peek moves them b
   await typeRow(page, 'Client lunch', '210000', 'restaurants');
   await typeRow(page, 'Kopi Kenangan', '38000', 'cafe');
 
-  // A click picks one row (its peek); ⌘-click adds a second, and the peek becomes the two together.
-  await tableRow(page, 'Supplier dinner').click();
+  // The open icon opens one row's peek; ⌘-click adds a second, and the peek becomes the two together.
+  await openCashflowRow(tableRow(page, 'Supplier dinner'));
   await expect(page.getByTestId('cashflow-peek')).toBeVisible();
   await tableRow(page, 'Client lunch').click({ modifiers: ['ControlOrMeta'] });
   const picked = page.getByTestId('cashflow-selection');
@@ -172,7 +176,8 @@ test('⇧-click picks a range, Esc lets it go, ⌘A picks every row, and Delete 
   await typeRow(page, 'Apotek K24', '85000', 'pharm');
 
   const rows = page.getByTestId('transaction-row');
-  await rows.first().click();
+  // ⌘-click picks the first row (a plain click picks only a cell, as a sheet's does), ⇧-click reaches to the last.
+  await rows.first().click({ modifiers: ['ControlOrMeta'] });
   await rows.last().click({ modifiers: ['Shift'] });
   const picked = page.getByTestId('cashflow-selection');
   await expect(picked.getByTestId('peek-title')).toHaveText('3 selected');
@@ -219,7 +224,7 @@ test('at a 1280 window the boxes sit three across, and with the peek or N select
   const tops = async () => Promise.all(['cashflow-ring', 'cashflow-days', 'cashflow-month'].map(async (id) => Math.round((await page.getByTestId(id).boundingBox())!.y)));
   await expect.poll(async () => new Set(await tops()).size).toBe(1);
 
-  await tableRow(page, 'Superindo').click();
+  await openCashflowRow(tableRow(page, 'Superindo'));
   await clearOfPanel(page, page.getByTestId('cashflow-peek'));
   await tableRow(page, 'Kopi Kenangan').click({ modifiers: ['ControlOrMeta'] });
   await expect(page.getByTestId('cashflow-selection').getByTestId('peek-title')).toHaveText('2 selected');
@@ -283,7 +288,7 @@ test('a not-monthly bill is listed with a ↻ and a grey amount, left out of a m
   await expect(bars.locator('[title*="286.000"]')).toHaveCount(1);
 
   // Its peek says which bill, and that the year counts it.
-  await premium.click();
+  await openCashflowRow(premium);
   await expect(page.getByTestId('cashflow-peek').getByTestId('not-monthly-peek-note')).toHaveText("Life cover premium · Not monthly: left out of a month's ring, counted in the year.");
   // Beside the peek the badge and the amount stay whole.
   await expect(premium.getByTestId('not-monthly-badge')).toBeVisible();

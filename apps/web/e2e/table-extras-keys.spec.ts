@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openAccount } from './accounts';
-import { cellOf, copyHere, dragCells, pasteHere, pasteRows, recordAll, recordedRow } from './table-extras';
+import { cellOf, copyHere, dragCells, pasteHere, pasteRows, queueRows, recordAll, recordedRow } from './table-extras';
 
 /*
  * The Mac tables' Sheets and Notion behaviours (owner 2026-11-25), second drop: the right-click menu, Space as quick
@@ -91,7 +91,8 @@ test('Space on a picked cell opens its row’s peek, ↑ ↓ step it, Space clos
 test('⌘Z puts back the last change in the table — a paste, a cell typed, rows discarded — and ⇧⌘Z makes it again', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000' });
   await page.goto('/transactions');
-  await pasteRows(page, ['2026-10-14\tWarung Satu\t\tBank Contoh\t21.000', '2026-10-15\tWarung Dua\t\tBank Contoh\t23.000', '2026-10-16\tWarung Tiga\t\tBank Contoh\t25.000']);
+  // No payment method: the three wait in the table.
+  await pasteRows(page, ['2026-10-14\tWarung Satu\t\t\t21.000', '2026-10-15\tWarung Dua\t\t\t23.000', '2026-10-16\tWarung Tiga\t\t\t25.000']);
   const draft = (note: string) => page.getByTestId('not-recorded-row').filter({ has: page.locator(`input[value="${note}"]`) });
 
   // A paste into two Category cells.
@@ -135,9 +136,8 @@ test('⌘Z puts back the last change in the table — a paste, a cell typed, row
 
 test('Review: a right-click offers Copy, Paste, Open and Discard; Space opens the peek; ⌘Z puts a paste back', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000' });
-  await page.goto('/transactions');
-  await pasteRows(page, ROWS);
   await page.goto('/review');
+  await queueRows(page, ROWS);
   const rows = page.getByTestId('draft-row');
   await expect(rows).toHaveCount(4);
   const kopi = rows.filter({ has: page.locator('input[value="Apotek Contoh"]') });

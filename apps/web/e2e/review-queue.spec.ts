@@ -46,7 +46,7 @@ test('captured rows wait in the queue, and reach the ledger only when confirmed'
   const superindo = draftRow(page, 'SUPERINDO KEBAYORAN');
   // The parser guessed Miscellaneous, which is a category, so the row is complete enough to record.
   await expect(superindo.getByLabel('Row category')).toHaveValue('Miscellaneous');
-  await expect(superindo.getByTestId('waiting-tick')).toHaveAttribute('data-tick', 'on');
+  await expect(superindo.getByTestId('not-recorded-dot')).toHaveAttribute('title', 'Not recorded — waiting in Review');
 
   await page.goto('/review');
   await expect(page.getByTestId('draft-row')).toHaveCount(2);

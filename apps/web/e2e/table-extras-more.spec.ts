@@ -101,26 +101,29 @@ test('a block across columns: a drag from Category to Paid with picks rows × co
   await page.goto('/transactions');
   await pasteRows(page, ['2026-10-14\tToko A\tGroceries\tBank Contoh\t21.000', '2026-10-15\tToko B\tRestaurants\tBank Lain\t23.000', '2026-10-16\tToko C\t\t\t25.000', '2026-10-17\tToko D\t\t\t27.000']);
 
-  await dragCells(page, cellOf(draft(page, 'Toko A'), 'category'), cellOf(draft(page, 'Toko B'), 'paid'));
+  // Toko A and Toko B read whole and are recorded as they land; Toko C and Toko D wait.
+  await dragCells(page, cellOf(recordedRow(page, 'Toko A'), 'category'), cellOf(recordedRow(page, 'Toko B'), 'paid'));
   await expect(page.locator('[data-picked="true"]')).toHaveCount(4);
   await expect(page.getByTestId('table-note')).toHaveText('2 rows × 2 columns · ⌘C copies · ⌘V pastes');
   const copied = await copyHere(page);
   expect(copied).toBe('Groceries\tBank Contoh\nRestaurants\tBank Lain');
   await page.keyboard.press('Escape');
 
-  // Two Category cells picked, the two-column copy pasted: Category and Paid with fill at once.
+  // Two Category cells picked, the two-column copy pasted: Category and Paid with fill at once, and whole, the two rows
+  // record themselves.
   await dragCells(page, cellOf(draft(page, 'Toko C'), 'category'), cellOf(draft(page, 'Toko D'), 'category'));
   await pasteHere(page, copied);
-  await expect(draft(page, 'Toko C').getByLabel('Row category')).toHaveValue('Groceries');
-  await expect(draft(page, 'Toko C').getByLabel('Row payment method')).toHaveValue(/Bank Contoh/);
-  await expect(draft(page, 'Toko D').getByLabel('Row category')).toHaveValue('Restaurants');
-  await expect(draft(page, 'Toko D').getByLabel('Row payment method')).toHaveValue(/Bank Lain/);
   await expect(page.getByTestId('cell-change')).toContainText('Changed 4 cells');
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0, { timeout: 20_000 });
+  await expect(cellOf(recordedRow(page, 'Toko C'), 'category')).toHaveText('Groceries');
+  await expect(cellOf(recordedRow(page, 'Toko C'), 'paid')).toContainText('Bank Contoh');
+  await expect(cellOf(recordedRow(page, 'Toko D'), 'category')).toHaveText('Restaurants');
+  await expect(cellOf(recordedRow(page, 'Toko D'), 'paid')).toContainText('Bank Lain');
 
   // ⇧→ after ⇧↓: the same block from the keyboard.
   await page.keyboard.press('Escape');
-  await draft(page, 'Toko A').getByLabel('Row category').click();
-  await page.keyboard.press('Escape');
+  // A click on a recorded row's cell picks it, as a sheet's does.
+  await cellOf(recordedRow(page, 'Toko A'), 'category').click();
   await page.keyboard.press('Shift+ArrowDown');
   await page.keyboard.press('Shift+ArrowRight');
   await expect(page.getByTestId('table-note')).toHaveText('2 rows × 2 columns · ⌘C copies · ⌘V pastes');

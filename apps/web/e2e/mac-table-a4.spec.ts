@@ -29,7 +29,6 @@ async function setUp(page: Page) {
   await page.goto('/transactions');
   await paste(page, LINES);
   await addChecked(page, 15_000);
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(4, { timeout: 15_000 });
   await recordAll(page, 4);
 }
 
@@ -367,50 +366,24 @@ test('the filters on are pills on the Transactions line: whole words, a click op
   await expect(page.getByTestId('filter-dot')).toHaveCount(0);
 });
 
-test('a paste is checked in a sheet first: ⚠ on rows it cannot read, a row’s category picked or unticked, then Add N rows', async ({ page }) => {
-  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000' });
+test('a paste lands at once, no sheet: rows read whole are recorded, one whose amount or payment method is not read waits marked', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
   await page.goto('/transactions');
-  await paste(page, ['28/09\tRoti Contoh\t\tBank Contoh\t45.000', '29/09\tBensin Contoh\t\tBank Contoh\t250.000', '30/09\tKado Contoh\t\tBank Contoh\t2O.OOO', '30/09\tKopi Contoh\t\tKartu Lama\t18.000']);
-  const sheet = page.getByRole('dialog', { name: 'Check pasted rows' });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('heading')).toHaveText('Check 4 rows');
-  const lines = sheet.getByTestId('check-row');
-  await expect(lines).toHaveCount(4);
-  await expect(lines.nth(0)).toContainText('28 Sep');
-  await expect(lines.nth(0)).toContainText(/Rp\s?45\.000/);
-  await expect(lines.nth(2).getByTestId('check-warning')).toHaveText('⚠ Amount not read: “2O.OOO”');
-  await expect(lines.nth(3).getByTestId('check-warning')).toHaveText('⚠ Payment method not found: “Kartu Lama”');
-  // The category picked for Bensin Contoh; Kopi Contoh's payment method picked; Roti Contoh unticked.
-  const pick = async (select: ReturnType<typeof lines.nth>, words: string) => select.selectOption((await select.locator('option', { hasText: words }).first().getAttribute('value'))!);
-  await pick(lines.nth(1).getByLabel('Category'), 'Groceries');
-  await pick(lines.nth(3).getByLabel('Payment method'), 'Bank Contoh');
-  await expect(lines.nth(3).getByTestId('check-warning')).toHaveCount(0);
-  await lines.nth(0).getByRole('checkbox').uncheck();
-  // A click beside the sheet keeps it, and the picks made in it: only Cancel or Esc leaves it.
-  await page.mouse.click(10, 10);
-  await expect(sheet).toBeVisible();
-  await expect(lines.nth(0).getByRole('checkbox')).not.toBeChecked();
-  await expect(lines.nth(3).getByTestId('check-warning')).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Add 3 rows' }).click();
-  await expect(sheet).toBeHidden();
+  await paste(page, ['28/09\tRoti Contoh\t\tBank Contoh\t45.000', '29/09\tBensin Contoh\tGroceries\tBank Contoh\t250.000', '30/09\tKado Contoh\t\tBank Contoh\t2O.OOO', '30/09\tKopi Contoh\t\tKartu Lama\t18.000']);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const toast = page.getByTestId('paste-toast');
+  await expect(toast).toContainText('Pasted 4 · 2 recorded · 1 needs an amount · 1 needs a payment method');
+  await toast.getByRole('button', { name: 'Show September ›' }).click();
+  await expect(page.getByTestId('transaction-row')).toHaveCount(2);
   const waiting = page.getByTestId('not-recorded-row');
-  await expect(waiting).toHaveCount(3);
-  await expect(waiting.nth(0).getByLabel('Row description')).toHaveValue('Bensin Contoh');
-  await expect(waiting.nth(0).getByLabel('Row category')).toHaveValue('Groceries');
-  await expect(waiting.nth(2).getByLabel('Row payment method')).toHaveValue(/Bank Contoh/);
-
-  // Cancel lands nothing.
-  await paste(page, ['01/10\tTeh Contoh\t\tBank Contoh\t9.000', '02/10\tSusu Contoh\t\tBank Contoh\t21.000']);
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
-  await expect(sheet).toBeHidden();
-  await expect(waiting).toHaveCount(3);
-  // Esc leaves it too, landing nothing.
-  await paste(page, ['03/10\tAir Contoh\t\tBank Contoh\t5.000']);
-  await expect(sheet).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
-  await expect(waiting).toHaveCount(3);
+  await expect(waiting).toHaveCount(2);
+  const kado = waiting.filter({ has: page.locator('input[value="Kado Contoh"]') });
+  const kopi = waiting.filter({ has: page.locator('input[value="Kopi Contoh"]') });
+  await expect(kado.getByTestId('not-recorded-dot')).toHaveAttribute('title', 'Not recorded — needs an amount');
+  await expect(kado.locator('[data-cell="amount"]').getByTestId('missing-corner')).toHaveCount(1);
+  // The payment method not in cicis yet stays in its cell, dashed, for its list to add.
+  await expect(kopi.getByTestId('paid-pending')).toHaveText('Kartu Lama');
+  await expect(kopi.locator('[data-cell="paid"]').getByTestId('missing-corner')).toHaveCount(1);
 });
 
 test('Export…: CSV or Excel of the columns as on screen, the rows shown when a filter is on', async ({ page }) => {

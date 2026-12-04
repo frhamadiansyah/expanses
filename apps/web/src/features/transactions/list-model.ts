@@ -666,7 +666,8 @@ export function sortRows(rows: readonly ListRow[], sort: Sort): ListRow[] {
       // By date, a day reads in the order its rows were moved to by hand, whichever way the days run (the db's rule).
       (sort.key === 'date' && a.tx && b.tx
         ? compareWithinDay(a.tx, b.tx)
-        : (b.tx?.createdAt ?? '').localeCompare(a.tx?.createdAt ?? '')),
+        : // Rows not recorded yet keep the order they came in, as recorded ones keep theirs (newest first here).
+          (b.tx?.createdAt ?? b.draft?.createdAt ?? '').localeCompare(a.tx?.createdAt ?? a.draft?.createdAt ?? '')),
   );
 }
 

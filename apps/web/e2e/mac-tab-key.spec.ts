@@ -90,9 +90,9 @@ test('in the Mac app, Tab moves along the typing row and on past it, and ⇧Tab 
   await expect(typing.getByLabel('Row category')).toBeFocused();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
-  // Past Amount the row waits and a fresh row's Date takes the typing (the row's own Tab, which the Mac code leaves be).
+  // Past Amount the row is recorded and a fresh row's Date takes the typing (the row's own Tab, which the Mac code leaves be).
   await page.keyboard.press('Tab');
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
+  await expect(page.getByTestId('transaction-row')).toHaveCount(1);
   await expect(typing.getByLabel('Row date')).toBeFocused();
   // The empty row's Amount is the page's last place: Tab goes round to the page's first, where a browser would leave.
   await typing.getByLabel('Row amount (IDR)').focus();

@@ -52,11 +52,11 @@ test('an unfinished row waits as not recorded, and is finished in place', async 
 
   const waiting = page.getByTestId('not-recorded-row');
   await expect(waiting).toHaveCount(1);
-  // It waits here, in Cashflow's table, and in Review: This month's To review counts it.
-  await expect(page.getByTestId('month-review')).toHaveText('1');
-  await pick(waiting, 'Row payment method', 'bca');
+  // It waits here, in Cashflow's table, not in Review (owner 2026-12-04): To review does not count it.
+  await expect(page.getByTestId('month-review')).toHaveText('0');
   await pick(waiting, 'Row category', 'pharm');
-  await recordRow(page, 'Apotek K24');
+  // Whole once its payment method is picked, it records itself as the cell is left.
+  await pick(waiting, 'Row payment method', 'bca');
 
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
   await expect(page.getByTestId('transaction-row')).toContainText('Apotek K24');
@@ -69,7 +69,7 @@ test('a recorded row is corrected cell by cell on its account’s table, and sav
   await typing.getByLabel('Row amount (IDR)').fill('450000');
   await pick(typing, 'Row payment method', 'bca');
   await pick(typing, 'Row category', 'groceries');
-  await typing.getByRole('button', { name: 'Record' }).click();
+  await typing.getByLabel('Row description').press('ControlOrMeta+Enter');
   await expect(page.getByTestId('transaction-row')).toHaveCount(1);
 
   // Cell by cell is the account history's table.
@@ -85,12 +85,12 @@ test('a recorded row is corrected cell by cell on its account’s table, and sav
   await expect(page.getByTestId('period-total')).toContainText('475.000');
 });
 
-test('rows pasted from a spreadsheet arrive as not recorded', async ({ page }) => {
+test('rows pasted from a spreadsheet arrive in the table: recorded where they read whole, waiting where they do not', async ({ page }) => {
   // The pasted days are September's, and the table shows the month the clock reads: the clock is that month's.
   await page.clock.setSystemTime(new Date('2026-09-20T12:00:00'));
   await setUp(page);
   // In the wide table's visible order (Date, Note, Category, Paid with, Amount), which is the order a paste is read in.
-  const sheet = ['1/9\tGrab to office\t\tBCA Tahapan\t32.000', '2/9\tStarbucks\t\tBCA\t58.000'].join('\n');
+  const sheet = ['1/9\tGrab to office\t\t\t32.000', '2/9\tStarbucks\t\tBCA\t58.000'].join('\n');
   // The cells read pasted names against the accounts, which are still loading while the cells wait (disabled).
   await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
   await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, text) => {
@@ -100,9 +100,10 @@ test('rows pasted from a spreadsheet arrive as not recorded', async ({ page }) =
   }, sheet);
   await addChecked(page);
 
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(2);
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
+  await expect(page.getByTestId('transaction-row').filter({ hasText: 'Starbucks' })).toContainText('BCA Tahapan');
   const grab = page.getByTestId('not-recorded-row').filter({ has: page.locator('input[value="Grab to office"]') });
-  await expect(grab.getByLabel('Row payment method')).toHaveValue('BCA Tahapan');
+  await expect(grab.getByLabel('Row payment method')).toHaveValue('');
   await expect(page.getByTestId('typing-row').getByLabel('Row description')).toHaveValue('');
   await expect(grab.getByLabel('Row amount (IDR)')).toHaveValue(/^Rp\s?32\.000$/);
 });
@@ -118,7 +119,6 @@ async function pasteInto(page: Page, text: string) {
 }
 
 const draftRow = (page: Page, note: string) => page.getByTestId('not-recorded-row').filter({ has: page.locator(`input[value="${note}"]`) });
-const tickOf = (page: Page, note: string) => draftRow(page, note).getByTestId('waiting-tick');
 /** Return in one of its cells records a waiting row: the desk's row has no Record button of its own (option A). */
 async function recordRow(page: Page, note: string) {
   await draftRow(page, note).getByLabel('Row description').click();
@@ -130,11 +130,11 @@ async function discardRow(page: Page, note: string) {
   await page.keyboard.press('Backspace');
 }
 
-test('rows pasted in the table’s own column order land in the right cells, wait above the typing row, and are recorded one by one', async ({ page }) => {
+test('rows pasted in the table’s own column order land in the right cells, in date order, recorded where they read whole', async ({ page }) => {
   await page.clock.setSystemTime(new Date('2026-11-18T12:00:00'));
   await setUp(page);
   // How to paste is said on the typing row's hover: it says nothing under itself.
-  await expect(page.getByTestId('typing-row')).toHaveAttribute('title', /paste from a spreadsheet: Date · Note · Category · Payment method · Amount \(or with a header row, any order\)/);
+  await expect(page.getByTestId('typing-row')).toHaveAttribute('title', /paste rows from a spreadsheet: they land from the cell clicked, column by column/);
 
   // Date, Note, Category, Paid with, Amount — as Sheets copies it, a Notion date and the money's name included. Invented.
   const sheet = [
@@ -143,34 +143,28 @@ test('rows pasted in the table’s own column order land in the right cells, wai
     '15/11/2026\tSomething odd\tNo such category\tBCA\t12000',
   ].join('\n');
   await pasteInto(page, sheet);
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(3);
-  const pasar = draftRow(page, 'Pasar Santa');
-  await expect(pasar.getByLabel('Row category')).toHaveValue('Groceries');
-  await expect(pasar.getByLabel('Row payment method')).toHaveValue('BCA Tahapan');
-  await expect(pasar.getByLabel('Row amount (IDR)')).toHaveValue(/^Rp\s?64\.500$/);
-  await expect(pasar.getByLabel('Row date')).toHaveValue('17 Nov');
-  const warung = draftRow(page, 'Warung Tegal');
-  await expect(warung.getByLabel('Row category')).toHaveValue('Restaurants');
-  await expect(warung.getByLabel('Row amount (IDR)')).toHaveValue(/^Rp\s?38\.000$/);
-  await expect(warung.getByLabel('Row date')).toHaveValue('16 Nov');
-  // A category it cannot find is left empty, never guessed; its Record still records it, under Uncategorised.
-  await expect(draftRow(page, 'Something odd').getByLabel('Row category')).toHaveValue('');
-  await expect(tickOf(page, 'Something odd')).toHaveAttribute('data-tick', 'on');
+  await expect(page.getByTestId('transaction-row')).toHaveCount(3);
+  const row = (note: string) => page.getByTestId('transaction-row').filter({ hasText: note });
+  await expect(row('Pasar Santa').locator('[data-cell="category"]')).toHaveText('Groceries');
+  await expect(row('Pasar Santa').locator('[data-cell="paid"]')).toContainText('BCA Tahapan');
+  await expect(row('Pasar Santa').locator('[data-cell="amount"]')).toHaveText(/^Rp\s?64\.500$/);
+  await expect(row('Pasar Santa').locator('[data-cell="date"]')).toHaveText('17 Nov');
+  await expect(row('Warung Tegal').locator('[data-cell="category"]')).toHaveText('Restaurants');
+  await expect(row('Warung Tegal').locator('[data-cell="amount"]')).toHaveText(/^Rp\s?38\.000$/);
+  await expect(row('Warung Tegal').locator('[data-cell="date"]')).toHaveText('16 Nov');
+  // A category it cannot find is left empty, never guessed: recorded under Uncategorised, its cell blank.
+  await expect(row('Something odd').locator('[data-cell="category"]')).toHaveText('');
+  expect(await page.getByTestId('transaction-row').locator('[data-cell="description"]').allInnerTexts()).toEqual(['Something odd', 'Warung Tegal', 'Pasar Santa']);
 
-  await recordRow(page, 'Pasar Santa');
-  await recordRow(page, 'Warung Tegal');
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
-  await expect(page.getByTestId('transaction-row')).toHaveCount(2);
-
-  // A header row, in another order, names the columns; it is not kept as a row.
-  await pasteInto(page, ['Amount\tKategori\tNote\tDate\tPaid with', '25.000\tGroceries\tKios buah\t17 Nov\tBCA', '9.000\tGroceries\tKios sayur\t17 Nov\tBCA'].join('\n'));
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(3);
+  // A header row, in another order, names the columns; it is not kept as a row. No payment method: they wait.
+  await pasteInto(page, ['Amount\tKategori\tNote\tDate', '25.000\tGroceries\tKios buah\t17 Nov', '9.000\tGroceries\tKios sayur\t17 Nov'].join('\n'));
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(2);
   await expect(draftRow(page, 'Kios buah').getByLabel('Row amount (IDR)')).toHaveValue(/^Rp\s?25\.000$/);
   await expect(draftRow(page, 'Kios buah').getByLabel('Row category')).toHaveValue('Groceries');
   await expect(page.locator('input[value="Note"]')).toHaveCount(0);
   // ⌘-click picks a waiting row and ⌫ discards it.
   await discardRow(page, 'Kios sayur');
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(2);
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
 });
 
 /**
@@ -187,7 +181,7 @@ test('a receipt opens from the table: Cashflow’s row by a click, an account’
   await typing.getByLabel('Row amount (IDR)').fill('450000');
   await pick(typing, 'Row payment method', 'bca');
   await pick(typing, 'Row category', 'groceries');
-  await typing.getByRole('button', { name: 'Record' }).click();
+  await typing.getByLabel('Row description').press('ControlOrMeta+Enter');
   await expect(page.getByTestId('transaction-row')).toHaveCount(1);
 
   // Cashflow's recorded row has no ⓘ: a click opens its receipt, the side peek.

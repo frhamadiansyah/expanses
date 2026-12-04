@@ -96,10 +96,10 @@ test('rows pasted from two months back: the whole ones recorded into September a
   await expect(page.getByTestId('transaction-row')).toContainText('Teh Contoh');
   await expectNoAmber(page);
 
-  // At a phone's width Cashflow's box says so too: Uncategorised, 1 needs a category.
+  // At a phone's width Cashflow's box says so too: Uncategorised, 1.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/transactions');
-  await expect(page.getByTestId('needs-category-card')).toContainText('1 needs a category');
+  await expect(page.getByTestId('needs-category-card')).toHaveText(/Uncategorised\s*1/);
 });
 
 test('a row typed into the last row is recorded into the list above it, and the Date header still turns the order round', async ({ page }) => {
