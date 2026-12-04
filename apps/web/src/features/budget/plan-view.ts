@@ -4,7 +4,7 @@ import { bareFigure } from '../networth/debt-rows';
 import { type BudgetGroup, budgetGroups, bySpot, inTreeOrder } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { FREQUENCY_WORDS } from './frequency-form';
-import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL, SET_ASIDE_LABEL } from './plan-names';
+import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
 
 /*
  * The Budget page's Plan tab (owner, 26 Nov 2026), worked out apart from the page: the take-home box and its five rows,
@@ -17,7 +17,7 @@ export const monthName = (month: string) => new Date(`${month}-01T00:00:00`).toL
 /** "Dec 2031", for a goal's "by" date. */
 export const shortMonth = (date: string) => new Date(`${date.slice(0, 7)}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 
-export type PlanPartKey = 'debt' | 'goals' | 'fixed' | 'setAside' | 'budgets' | 'unplanned';
+export type PlanPartKey = 'debt' | 'goals' | 'fixed' | 'budgets' | 'setaside' | 'unplanned';
 
 export interface PlanBox {
   takeHomeMinor: number;
@@ -26,27 +26,31 @@ export interface PlanBox {
   bar: { key: Exclude<PlanPartKey, 'unplanned'>; share: number }[];
 }
 
+/** The take-home box's row for the sinking funds' monthly amounts (the Yearly budget, owner 3 Dec 2026). */
+export const SET_ASIDE_LABEL = 'Set aside';
+
 /**
  * The take-home box (owner, 28 Nov 2026): Debt payments, the goals, Fixed budget (the month's bills), Flexible budget (the
- * budgets less what those bills take of them) and Unplanned — the take-home less the four. Below nought, Unplanned keeps
- * its name and colour and reads with a "−", as every over figure on the Budget page does. Set aside (owner, 4 Dec 2026,
- * 2A), what bills saving up put aside this month, is a part of its own after Fixed budget, only when there is one.
+ * budgets less what those bills take of them), Set aside (the sinking funds' monthly amounts, owner 3 Dec 2026 — a row
+ * only when there is one) and Unplanned — the take-home less the rest. Below nought, Unplanned keeps its name and colour
+ * and reads with a "−", as every over figure on the Budget page does.
  */
-export function planBox(input: { takeHomeMinor: number; debtMinor: number; goalsMinor: number; fixedMinor: number; setAsideMinor?: number; budgetsMinor: number }): PlanBox {
+export function planBox(input: { takeHomeMinor: number; debtMinor: number; goalsMinor: number; fixedMinor: number; budgetsMinor: number; setAsideMinor?: number }): PlanBox {
   const { takeHomeMinor, debtMinor, goalsMinor, fixedMinor, budgetsMinor } = input;
   const setAsideMinor = input.setAsideMinor ?? 0;
-  const setAside = setAsideMinor > 0;
-  const unplanned = takeHomeMinor - debtMinor - goalsMinor - fixedMinor - setAsideMinor - budgetsMinor;
-  const scale = Math.max(takeHomeMinor, debtMinor + goalsMinor + fixedMinor + setAsideMinor + budgetsMinor);
+  const planned = debtMinor + goalsMinor + fixedMinor + budgetsMinor + setAsideMinor;
+  const unplanned = takeHomeMinor - planned;
+  const scale = Math.max(takeHomeMinor, planned);
   const share = (minor: number) => (scale > 0 ? Math.max(0, minor) / scale : 0);
+  const aside = setAsideMinor !== 0;
   return {
     takeHomeMinor,
     rows: [
       { key: 'debt', label: 'Debt payments', minor: debtMinor, warn: false },
       { key: 'goals', label: GOALS_ROW_LABEL, minor: goalsMinor, warn: false },
       { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
-      ...(setAside ? [{ key: 'setAside' as const, label: SET_ASIDE_LABEL, minor: setAsideMinor, warn: false }] : []),
       { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
+      ...(aside ? [{ key: 'setaside' as const, label: SET_ASIDE_LABEL, minor: setAsideMinor, warn: false }] : []),
       // Over the take-home: the same row, colour and name, its figure below nought with a "−" (owner, 28 Nov 2026).
       { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
     ],
@@ -54,8 +58,8 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
       { key: 'debt', share: share(debtMinor) },
       { key: 'goals', share: share(goalsMinor) },
       { key: 'fixed', share: share(fixedMinor) },
-      ...(setAside ? [{ key: 'setAside' as const, share: share(setAsideMinor) }] : []),
       { key: 'budgets', share: share(budgetsMinor) },
+      ...(aside ? [{ key: 'setaside' as const, share: share(setAsideMinor) }] : []),
     ],
   };
 }
@@ -97,7 +101,7 @@ export function shownPlanMinor(row: Pick<BudgetRow, 'amounts' | 'averageMinor'>,
 }
 
 /** "350.000 a week", "1.500.000 every 6 months", "30% of take-home": one amount as it was set. */
-function amountWords(amount: BudgetAmount, currency: string, parentName: string | null): string {
+export function amountWords(amount: BudgetAmount, currency: string, parentName: string | null): string {
   if (amount.share) return `${formatBp(amount.share.bp)}% of ${amount.share.basis === 'parent' && parentName ? parentName : 'take-home'}`;
   const figure = bareFigure(amount.amountMinor, currency);
   if (amount.frequency === 'daily') return `${figure} a day`;

@@ -183,11 +183,11 @@ describe('a shared workspace', () => {
   });
 });
 
-describe('migration 0148', () => {
+describe('migration 0149', () => {
   it('adds the moves record, empty', async () => {
     const h = await setup();
     expect(await h.database.db.values(sql`SELECT COUNT(*) FROM budget_fund_moves`)).toEqual([[0]]);
-    expect(await h.database.db.values(sql`SELECT MAX(version) FROM schema_migrations`)).toEqual([[148]]);
+    expect(await h.database.db.values(sql`SELECT MAX(version) FROM schema_migrations`)).toEqual([[149]]);
   });
 });
 

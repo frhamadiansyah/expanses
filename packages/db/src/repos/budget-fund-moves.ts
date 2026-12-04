@@ -19,7 +19,7 @@ import { awaitingBudgetFunds, listSinkingFunds, sinkingArchiveExists, sinkingEnt
  * A sinking fund in one place: the bill (owner, 4 Dec 2026, 1A/4A, mockup "Sinking fund in one place"). Each budget
  * amount that still has a fund from before (0140) is moved on open — to its bill, or, with no bill, to a goal — and the
  * budget stays a plain spending limit. Nothing is lost: the same account, what the fund held carried over, the old fund
- * kept in `budget_fund_moves` (0148) before anything changes. The design note: .superpowers/sdd/sinking-fund-bill.
+ * kept in `budget_fund_moves` (0149) before anything changes. The design note: .superpowers/sdd/sinking-fund-bill.
  */
 
 export interface BudgetFundMove {

@@ -144,7 +144,8 @@ import categoryCounts from '../migrations/0143_category_counts.sql?raw';
 import incomeNames from '../migrations/0144_income_names.sql?raw';
 import workspacePutAway from '../migrations/0145_workspace_put_away.sql?raw';
 import instalmentWorkspace from '../migrations/0147_instalment_workspace.sql?raw';
-import budgetFundMoves from '../migrations/0148_budget_fund_moves.sql?raw';
+import yearlyBudget from '../migrations/0148_yearly_budget.sql?raw';
+import budgetFundMoves from '../migrations/0149_budget_fund_moves.sql?raw';
 import type { Database } from './database';
 import { dropSelfTriggers, installSelfCapture, selfCaptureOn } from './self/triggers';
 
@@ -299,9 +300,10 @@ export const MIGRATIONS: Migration[] = [
   { version: 143, name: 'category_counts', sql: categoryCounts },
   { version: 144, name: 'income_names', sql: incomeNames },
   { version: 145, name: 'workspace_put_away', sql: workspacePutAway },
-  // 0146 is taken by another branch.
+  // 0146 is a gap: the Yearly budget moved to 0148 (0147 shipped first, in builds that say 0.5.18).
   { version: 147, name: 'instalment_workspace', sql: instalmentWorkspace },
-  { version: 148, name: 'budget_fund_moves', sql: budgetFundMoves },
+  { version: 148, name: 'yearly_budget', sql: yearlyBudget },
+  { version: 149, name: 'budget_fund_moves', sql: budgetFundMoves },
 ];
 
 /** The highest version this build of the app knows how to produce. */
@@ -378,6 +380,22 @@ export async function migrate(
     if (!expected.has(version) || expected.get(version) === name) continue;
     renamed.add(version);
     recorded.delete(version);
+  }
+
+  /*
+   * A migration a branch moved to another number after a database had already run it (the Yearly budget ran as 0146 on
+   * dev copies, the simulator and a local Mac, then became 0148 once 0147 shipped first): recorded under a number this
+   * build has no migration for, with the name of one it has under another number not recorded yet. Its change is already
+   * in the file, so it is not run again (its ALTER TABLE would fail on the columns it added); its record moves to the new
+   * number, in one transaction, and nothing else changes.
+   */
+  const byName = new Map(migrations.map((m) => [m.name, m]));
+  for (const [version, name] of [...recorded]) {
+    const moved = byName.get(name);
+    if (expected.has(version) || !moved || moved.version === version || recorded.has(moved.version)) continue;
+    await database.execScript(`BEGIN IMMEDIATE;\nUPDATE schema_migrations SET version = ${moved.version} WHERE version = ${version} AND name = '${name}';\nCOMMIT;`);
+    recorded.delete(version);
+    recorded.set(moved.version, name);
   }
 
   const done = new Set(recorded.keys());

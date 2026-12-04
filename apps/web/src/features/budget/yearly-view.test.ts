@@ -1,0 +1,163 @@
+import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow } from '@expanses/db';
+import { describe, expect, it } from 'vitest';
+import { planBox } from './plan-view';
+import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
+
+/*
+ * The Yearly budget on the monthly Plan and the yearly page (owner, 3 Dec 2026). Invented names and figures.
+ */
+
+const amount = (patch: Partial<BudgetAmountRow>): BudgetAmountRow => ({
+  id: 'a',
+  amountMinor: 0,
+  share: null,
+  frequency: 'monthly',
+  every: null,
+  startsOn: null,
+  startsIn: null,
+  copiedFromTemplateId: null,
+  monthMinor: 0,
+  fund: null,
+  fundPins: {},
+  fundRead: null,
+  ...patch,
+});
+
+const row = (categoryAccountId: string, amounts: BudgetAmountRow[], averageMinor: number): BudgetRow => ({
+  id: categoryAccountId,
+  categoryAccountId,
+  planMinor: 0,
+  amountMinor: 0,
+  overridden: false,
+  frequency: 'monthly',
+  amountAsSetMinor: 0,
+  everyWeeks: null,
+  startsOn: null,
+  share: null,
+  amounts,
+  averageMinor,
+  setAsideMinor: 0,
+  fundPaidMinor: 0,
+});
+
+const fundRead = (planMinor: number, month: { markMinor: number; paidMinor: number; heldMinor: number; dueMonth: string } | null) => ({
+  month: month ? { month: '2027-01', ...month } : null,
+  planMinor,
+  line: null,
+  paidInMonth: month?.dueMonth ?? '2028-01',
+  heldMinor: month?.heldMinor ?? 0,
+  waiting: false,
+});
+
+const motorTax = row(
+  'motor',
+  [amount({ id: 'motor-1', amountMinor: 2_400_000, frequency: 'months', every: 12, startsIn: '2027-01', fund: { accountId: 'savings', startedMonth: '2026-01', openingMinor: 0 }, fundRead: fundRead(200_000, { markMinor: 200_000, paidMinor: 2_400_000, heldMinor: 0, dueMonth: '2027-01' }) })],
+  200_000,
+);
+const landTax = row(
+  'land',
+  [amount({ id: 'land-1', amountMinor: 600_000, frequency: 'months', every: 12, startsIn: '2027-08', fund: { accountId: 'savings', startedMonth: '2026-08', openingMinor: 0 }, fundRead: fundRead(50_000, { markMinor: 50_000, paidMinor: 0, heldMinor: 400_000, dueMonth: '2027-08' }) })],
+  50_000,
+);
+// 232.600 a month and 1.998.000 a year: only the month is the monthly Plan's.
+const utilities = row('utilities', [amount({ id: 'u-1', amountMinor: 232_600 }), amount({ id: 'u-2', amountMinor: 1_998_000, frequency: 'months', every: 12, startsIn: '2027-05' })], 399_100);
+const life = row('life', [amount({ id: 'l-1', amountMinor: 6_000_000, frequency: 'months', every: 12, startsIn: '2027-03' })], 500_000);
+const groceries = row('groceries', [amount({ id: 'g-1', amountMinor: 3_500_000 })], 3_500_000);
+
+describe('the monthly Plan without the Yearly budget', () => {
+  it('keeps only each budget’s monthly amounts: a split budget its month, a yearly one and a fund’s nothing', () => {
+    const monthly = monthlyPlanBudgets([groceries, utilities, life, motorTax]);
+    expect(monthly.map((each) => [each.categoryAccountId, each.averageMinor, each.amounts.length])).toEqual([
+      ['groceries', 3_500_000, 1],
+      ['utilities', 232_600, 1],
+    ]);
+  });
+
+  it('lists each fund once as Set aside, with its monthly figure, and its bill is not also in Fixed budget', () => {
+    const rows = setAsideRows([groceries, motorTax, landTax], (id) => ({ motor: 'Motor vehicle tax', land: 'Land & building tax' })[id] ?? id, () => 'Savings', 'IDR');
+    expect(rows.map((each) => [each.name, each.planLine, each.monthlyMinor])).toEqual([
+      ['Motor vehicle tax', '2.400.000 a year · Jan · Kept in Savings', 200_000],
+      ['Land & building tax', '600.000 a year · Aug · Kept in Savings', 50_000],
+    ]);
+    const box = planBox({ takeHomeMinor: 15_000_000, debtMinor: 0, goalsMinor: 0, fixedMinor: 5_050_000, budgetsMinor: 4_880_000, setAsideMinor: 250_000 });
+    expect(box.rows.map((each) => [each.label, each.minor])).toEqual([
+      ['Debt payments', 0],
+      ['Goal funding', 0],
+      ['Fixed budget', 5_050_000],
+      ['Flexible budget', 4_880_000],
+      ['Set aside', 250_000],
+      ['Unplanned', 4_820_000],
+    ]);
+    const bills = [{ billId: 'electricity' }, { billId: 'car-tax' }, { billId: 'insurance' }];
+    expect(monthlyFixedBills(bills, { yearlyBillIds: ['insurance'], setAsideBillIds: ['car-tax'] })).toEqual([{ billId: 'electricity' }]);
+  });
+
+  it('says on Spending what each fund holds, and when it paid', () => {
+    const [motor, land] = setAsideRows([motorTax, landTax], (id) => id, () => 'Savings', 'IDR');
+    expect(setAsideLine(land!, 'IDR', 'Kept in Savings', null)).toBe('400.000 of 600.000 · due Aug · Kept in Savings');
+    expect(setAsideLine(motor!, 'IDR', 'Kept in Savings', '2027-01-12')).toBe('2.400.000 of 2.400.000 · paid 12 Jan from the fund');
+    expect(setAsideLine(motor!, 'IDR', 'Kept in Savings', null)).toBe('2.400.000 of 2.400.000 · paid in Jan from the fund');
+  });
+
+  it('notes the bills a missing rate leaves out of Fixed budget', () => {
+    expect(missingBillsNote([], 'IDR')).toBeNull();
+    expect(missingBillsNote([{ currency: 'USD' }], 'IDR')).toBe('Bills in USD are not counted: no USD→IDR rate.');
+    expect(missingBillsNote([{ currency: 'USD' }, { currency: 'EUR' }], 'IDR')).toBe('Bills in EUR and USD are not counted: no rate to IDR.');
+  });
+});
+
+describe('one read of a month (review 4 Dec 2026, finding 4)', () => {
+  // The land tax's fund set back to None, in a month it had already marked (kept as it was, Way 2): that month it is
+  // still the fund's — Set aside on Spending, and nowhere in the monthly Plan's budgets — as the sheet counts it.
+  const kept = row(
+    'land',
+    [amount({ id: 'land-1', amountMinor: 600_000, frequency: 'months', every: 12, startsIn: '2027-08', fund: null, fundRead: fundRead(50_000, { markMinor: 50_000, paidMinor: 0, heldMinor: 400_000, dueMonth: '2027-08' }) })],
+    50_000,
+  );
+
+  it('is Set aside in the month its fund marked, and not a monthly budget', () => {
+    expect(setAsideRows([kept], () => 'Land & building tax', () => 'Savings', 'IDR').map((each) => [each.name, each.monthlyMinor, each.savedMinor])).toEqual([['Land & building tax', 50_000, 400_000]]);
+    expect(monthlyPlanBudgets([kept])).toEqual([]);
+  });
+});
+
+describe('the Yearly budget page', () => {
+  const yearly = (patch: Partial<YearlyBudgetRow>): YearlyBudgetRow => ({
+    amountId: 'x',
+    categoryId: 'c',
+    name: 'Health insurance',
+    amountMinor: 9_000_000,
+    every: 12,
+    startsIn: '2027-06',
+    dueMonths: ['2027-06'],
+    yearMinor: 9_000_000,
+    paidMinor: 0,
+    stillMinor: 9_000_000,
+    paidOn: null,
+    ...patch,
+  });
+
+  it('says how each is set, its year, and Paid or its month', () => {
+    expect(yearlyRowText(yearly({}), 'IDR')).toMatchObject({ title: 'Health insurance', setting: '9.000.000 a year', figure: '9.000.000', status: 'Jun', paid: false });
+    expect(yearlyRowText(yearly({ name: 'Life insurance', paidMinor: 6_000_000, stillMinor: 0, yearMinor: 6_000_000, amountMinor: 6_000_000, paidOn: '2027-03-15', dueMonths: ['2027-03'] }), 'IDR')).toMatchObject({
+      setting: '6.000.000 a year',
+      status: 'Paid 15 Mar',
+      paid: true,
+    });
+    expect(yearlyRowText(yearly({ amountMinor: 1_500_000, every: 6, dueMonths: ['2027-06', '2027-12'], yearMinor: 3_000_000, paidMinor: 1_500_000, stillMinor: 1_500_000 }), 'IDR')).toMatchObject({
+      setting: '1.500.000 every 6 months',
+      figure: '3.000.000',
+      status: '1.500.000 paid · Jun, Dec',
+    });
+  });
+
+  it('says each Yearly income’s received and when', () => {
+    expect(yearlyIncomeText({ categoryId: 'b', name: 'Bonus', receivedMinor: 20_000_000, lastOn: '2027-03-10' }, 'IDR')).toMatchObject({ figure: '20.000.000', status: '10 Mar' });
+    expect(yearlyIncomeText({ categoryId: 'h', name: 'Holiday allowance', receivedMinor: 0, lastOn: null }, 'IDR').status).toBe('None yet');
+  });
+
+  it('plans the yearly budgets against the yearly income: 35.000.000 − 27.000.000 = 8.000.000 unplanned', () => {
+    expect(yearlyPlanBox(35_000_000, 27_000_000)).toEqual({ unplannedMinor: 8_000_000, share: 27 / 35 });
+    expect(yearlyPlanBox(0, 1_000_000)).toEqual({ unplannedMinor: -1_000_000, share: 1 });
+  });
+});

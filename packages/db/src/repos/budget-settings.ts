@@ -1,5 +1,5 @@
 import { addMonths, monthPeriod } from '@expanses/core';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
 import { bookBudgetSettings, bookIncomeOverrides } from '../schema-books';
@@ -177,4 +177,38 @@ export async function budgetTakeHome(database: Database, ws: WorkspaceContext, m
   const last = await lastMonthIncome(database, ws, month);
   if (last <= 0) return { ...income, fromLastMonth: false };
   return { planMinor: last, amountMinor: last, overridden: false, fromLastMonth: true };
+}
+
+/**
+ * The yearly income the open workspace expects in a year (the Yearly budget, owner 3 Dec 2026): typed on the Yearly
+ * budget's Plan as the take-home is on the monthly one, and kept beside it — the workspace's own row, and for Personal
+ * the workspace-wide one too. Nought: none typed. Never changes the monthly take-home.
+ */
+export async function saveExpectedYearlyIncome(database: Database, ws: WorkspaceContext, amountMinor: number): Promise<void> {
+  assertAmount(amountMinor);
+  const now = new Date().toISOString();
+  await database.transaction(async (tx) => {
+    const { writeOld, bookId } = await targetsFor(tx, ws);
+    if (writeOld) {
+      // A new row's take-home is nought: none typed, which the monthly plan reads as before (last month's income).
+      await tx.run(sql`INSERT INTO budget_settings (workspace_id, expected_income_minor, expected_yearly_income_minor, updated_at)
+        VALUES (${ws.workspaceId}, 0, ${amountMinor}, ${now})
+        ON CONFLICT (workspace_id) DO UPDATE SET expected_yearly_income_minor = excluded.expected_yearly_income_minor, updated_at = excluded.updated_at`);
+    }
+    if (bookId) {
+      await withCapture(tx, { entity: 'book_income', id: bookId }, () =>
+        tx.run(sql`INSERT INTO book_budget_settings (book_id, workspace_id, expected_income_minor, expected_yearly_income_minor, updated_at)
+          VALUES (${bookId}, ${ws.workspaceId}, 0, ${amountMinor}, ${now})
+          ON CONFLICT (book_id) DO UPDATE SET expected_yearly_income_minor = excluded.expected_yearly_income_minor, updated_at = excluded.updated_at`),
+      );
+    }
+  });
+}
+
+/** The yearly income typed for the open workspace (its own row when one is named, else the workspace-wide one); 0 for none. */
+export async function expectedYearlyIncome(database: Database, ws: WorkspaceContext): Promise<number> {
+  const [row] = ws.bookId
+    ? await database.db.values<[number]>(sql`SELECT expected_yearly_income_minor FROM book_budget_settings WHERE book_id = ${ws.bookId}`)
+    : await database.db.values<[number]>(sql`SELECT expected_yearly_income_minor FROM budget_settings WHERE workspace_id = ${ws.workspaceId}`);
+  return Number(row?.[0] ?? 0);
 }

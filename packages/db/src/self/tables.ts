@@ -90,7 +90,7 @@ const REPLICATE: readonly string[] = [
   'books',
   'broker_fees',
   'budget_amounts',
-  'budget_fund_moves', // a budget's fund moved to its bill or a goal, kept as it was (0148)
+  'budget_fund_moves', // a budget's fund moved to its bill or a goal, kept as it was (0149)
   'budget_frequencies',
   'budget_income_overrides',
   'budget_overrides',

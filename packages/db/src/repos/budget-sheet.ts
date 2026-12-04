@@ -1,4 +1,4 @@
-import { addMonths, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
+import { addMonths, type BudgetLine, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -16,6 +16,7 @@ import { periodFlows } from './flows';
 import { listLoans, scheduleFor } from './loans';
 import { goalPlansFor } from './goal-funding';
 import { categoryTotalsIn, eventSpendingBetween } from './reports';
+import { budgetSplitOf, monthlyCapOf } from './budget-split';
 import { eventOnlyExists, notShareCategory } from './event-only';
 
 export interface BudgetSheetResult extends BudgetSheet {
@@ -32,6 +33,17 @@ export interface BudgetSheetResult extends BudgetSheet {
    * less what the fund paid. Inside every figure above; named so a reader of the plain totals can read the same month.
    */
   fundRows: { accountId: string; amountBaseMinor: number }[];
+  /**
+   * The Yearly budget (owner, 3 Dec 2026): the categories whose budget is yearly, left out of every figure above — their
+   * spending, their budgets and their lines — and the bills that are the Yearly budget's (a Yearly budget's, or a split
+   * budget's yearly part's): never Bills still to pay here, nor in the Plan's Fixed budget.
+   */
+  yearlyCategoryIds: string[];
+  yearlyBillIds: string[];
+  /** Bills a budget's sinking fund pays: the Plan counts them once, as Set aside, not in Fixed budget too. */
+  setAsideBillIds: string[];
+  /** Every spending category's line, the yearly ones too: the tree ＋ Add budget and a budget's sheet read names from. */
+  allLines: BudgetLine[];
 }
 
 /** One list of currencies, each with the earliest day a rate was wanted for and not found. */
@@ -53,10 +65,15 @@ function mergeMissing(...lists: readonly Unconverted[][]): Unconverted[] {
  * Debt payments are shown as plan and actual alike. What a loan contractually asks for lives in the
  * loan schedules, and reading it back belongs to its own slice; until then no variance is invented.
  */
-export async function budgetSheetFor(database: Database, ws: WorkspaceContext, month: string): Promise<BudgetSheetResult> {
-  // The workspace's month: the calendar month, or from its "Month starts on" day (0118), 25 Oct – 24 Nov for November.
-  const { from, to } = monthPeriod(month, await monthStartFor(database, ws));
-
+/**
+ * The categories a budget sheet speaks for, and whether the open workspace counts its events in its caps: every expense
+ * category of the open workspace's monthly tree (a set's are an event's business), Uncategorised and the rest included —
+ * the sheet decides what has a line.
+ */
+export async function budgetCategoriesOf(
+  database: Database,
+  ws: WorkspaceContext,
+): Promise<{ categories: { id: string; parentId: string | null; name: string; systemKey: string | null }[]; countEvents: boolean }> {
   // A database stopped before migration 0042 has no book_categories to narrow by, and read the whole workspace
   // before workspaces existed — which is what it must keep doing.
   const narrowToBook = ws.bookId !== undefined && (await hasBooks(database.db));
@@ -79,6 +96,13 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
         ...(shareCategories ? [notShareCategory(accounts.id)] : []),
       ),
     );
+  return { categories, countEvents };
+}
+
+export async function budgetSheetFor(database: Database, ws: WorkspaceContext, month: string): Promise<BudgetSheetResult> {
+  // The workspace's month: the calendar month, or from its "Month starts on" day (0118), 25 Oct – 24 Nov for November.
+  const { from, to } = monthPeriod(month, await monthStartFor(database, ws));
+  const { categories: allCategories, countEvents } = await budgetCategoriesOf(database, ws);
 
   const [amounts, budgets, income, flows, goals, contributions, eventSpending, committed, needs] = await Promise.all([
     // Events are held out of the caps unless this workspace asked for them; either way they get their own line,
@@ -97,6 +121,18 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
     // Each category's essential or lifestyle, walked once by the reader flows uses too.
     resolvedCategoryNeeds(database.db, ws),
   ]);
+
+  // The Yearly budget's categories leave the monthly sheet whole; a split budget's yearly bills' payments leave its part.
+  const split = await budgetSplitOf(database, ws, allCategories, budgets);
+  const categories = allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
+  const yearlyPart =
+    // Only its yearly bills' payments (`yearlyBillIds`): a bill its sinking fund pays stays the fund's (review finding 2).
+    split.splitCategoryIds.size > 0 && split.yearlyBillIds.length > 0
+      ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: split.yearlyBillIds })).rows
+          .filter((row) => split.splitCategoryIds.has(row.accountId))
+          .map((row) => ({ accountId: row.accountId, amountBaseMinor: -row.amountBaseMinor }))
+      : [];
+  const monthlyRows = [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart];
 
   // A goal is kept in the owner's currency, and what it asks for every month is a plan rather than a payment: the
   // month's last day is the one rate that speaks for the whole of it.
@@ -117,17 +153,21 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   const setAside: Record<string, number> = {};
   const fundRows = budgets.flatMap((row) => {
     if (row.setAsideMinor === 0 && row.fundPaidMinor === 0) return [];
+    if (split.yearlyCategoryIds.has(row.categoryAccountId)) return [];
     if (row.setAsideMinor > 0) setAside[row.categoryAccountId] = row.setAsideMinor;
     return [{ accountId: row.categoryAccountId, amountBaseMinor: row.setAsideMinor - row.fundPaidMinor }];
   });
   const sheet = budgetSheet({
     month,
     categories: categories.filter((category) => lined(category.id)),
-    amounts: [...amounts.rows.filter((row) => lined(row.accountId)), ...fundRows],
+    amounts: [...monthlyRows.filter((row) => lined(row.accountId)), ...fundRows],
     setAside,
     unfiledMinor: amounts.rows.filter((row) => unfiled.has(row.accountId)).reduce((sum, row) => sum + row.amountBaseMinor, 0),
     cashbackMinor: amounts.rows.filter((row) => cashback.has(row.accountId)).reduce((sum, row) => sum + row.amountBaseMinor, 0),
-    caps: budgets.map((row) => ({ categoryId: row.categoryAccountId, amountMinor: row.amountMinor })),
+    caps: budgets.flatMap((row) => {
+      const cap = monthlyCapOf(row);
+      return cap === null ? [] : [{ categoryId: row.categoryAccountId, amountMinor: cap }];
+    }),
     incomePlanMinor: income.amountMinor,
     incomeActualMinor: flows.incomeMinor,
     debtPaymentsPlanMinor: flows.debtPaymentsMinor,
@@ -143,8 +183,30 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
     needs,
   });
 
+  // Every category's line, the Yearly budget's too, for the forms that pick or name one.
+  const allLines =
+    split.yearlyCategoryIds.size === 0
+      ? sheet.lines
+      : budgetSheet({
+          month,
+          categories: allCategories.filter((category) => lined(category.id)),
+          amounts: amounts.rows.filter((row) => lined(row.accountId)),
+          caps: budgets.map((row) => ({ categoryId: row.categoryAccountId, amountMinor: row.amountMinor })),
+          incomePlanMinor: 0,
+          incomeActualMinor: 0,
+          debtPaymentsPlanMinor: 0,
+          debtPaymentsActualMinor: 0,
+          savings: [],
+          eventSpendingMinor: 0,
+          eventsInCaps: countEvents,
+        }).lines;
+
   return {
     ...sheet,
+    yearlyCategoryIds: [...split.yearlyCategoryIds],
+    yearlyBillIds: split.yearlyBillIds,
+    setAsideBillIds: split.setAsideBillIds,
+    allLines,
     incomeOverridden: income.overridden,
     incomeFromLastMonth: income.fromLastMonth,
     currency: amounts.currency,

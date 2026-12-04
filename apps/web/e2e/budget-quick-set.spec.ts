@@ -32,17 +32,19 @@ test('a category that spent is a Set away from its cap, and the sheet opens read
   await expect(again).toHaveValue('120.000');
 });
 
-test('Plan › ＋ Add sets caps one by one, counts a yearly one whole in its month and as a twelfth on Plan, and each comes to the page', async ({ page }) => {
+test('Plan › ＋ Add sets caps one by one; a yearly one goes to the Yearly budget, never the monthly page', async ({ page }) => {
   await page.goto('/budget');
   await addCap(page, { option: 'Personal care', amount: '300000' });
   await addCap(page, { option: 'Transportation', amount: '1200000', every: 'yearly' });
   await expect(page.getByTestId('line-Personal care')).toHaveAttribute('aria-label', /of 300\.000$/);
-  // A year starts in the month it was set in: the whole of it is due now (budget amounts, 27 Nov 2026).
-  await expect(page.getByTestId('line-Transportation')).toHaveAttribute('aria-label', /of 1\.200\.000$/);
+  // A year with no sinking fund is the Yearly budget's (owner, 3 Dec 2026): not on the monthly page at all.
+  await expect(page.getByTestId('line-Transportation')).toHaveCount(0);
   await openPlan(page);
-  await expect(page.getByTestId('caps-total')).toContainText('400.000');
-  await expect(page.getByTestId('plan-budget-Transportation').getByTestId('budget-approx')).toBeVisible();
-  await expect(page.getByTestId('plan-budget-Transportation')).toHaveAttribute('aria-label', 'Transportation, 1.200.000 a year, about 100.000 a month');
+  await expect(page.getByTestId('caps-total')).toContainText('300.000');
+  await expect(page.getByTestId('plan-budget-Transportation')).toHaveCount(0);
+  await page.getByTestId('budget-page-switch').click();
+  await expect(page.getByRole('heading', { name: 'Yearly budget', exact: true })).toBeVisible();
+  await expect(page.getByTestId('yearly-plan-row-Transportation')).toContainText('1.200.000');
 });
 
 test('a cap of nothing keeps the budget sheet open with the refusal, and saves nothing', async ({ page }) => {

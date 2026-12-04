@@ -14,6 +14,7 @@ import { monthStartFor } from './month-start';
 /*
  * The bills a stretch of days has to find money for, as the plan counts them (owner, 27–28 Nov 2026): one reading for
  * Until payday's Automatic pot (a pay period) and the Budget page's Plan tab, its Fixed budget (the workspace's month).
+ * The Yearly budget's bills are never among them: they are paid from yearly income (owner, 3 Dec 2026).
  *
  * Sinking funds: a bill saving up is not counted whole in the period it is due — its fund pays it, so it would be counted
  * twice — and every fund, a bill's or a budget's, counts what it sets aside this month: the money that has to go to the
@@ -86,8 +87,12 @@ export async function plannedBillsBetween(
       }),
     ),
   ];
+  // A bill of the Yearly budget (a yearly budget's, or a split budget's yearly part's) is paid from yearly income: no
+  // period's take-home finds money for it (owner, 3 Dec 2026; review finding 3), as the Plan's Fixed budget leaves it out.
+  const yearly = new Set(sheet.yearlyBillIds);
   let bills: PlannedBill[] = due.bills.flatMap((bill) => {
     const billId = bill.id.split('|')[0]!;
+    if (yearly.has(billId)) return [];
     const fund = funded.get(billId);
     if (!fund) return [{ ...bill, billId, budgetFund: false }];
     const short = Math.max(0, bill.minor - coveredOf(fund.billId));

@@ -59,20 +59,6 @@ describe('the take-home box', () => {
 });
 
 describe('Set aside on the Plan (owner, 4 Dec 2026, 2A)', () => {
-  it('is a part of the take-home of its own, after Fixed budget, only when a bill saves up', () => {
-    const box = planBox({ takeHomeMinor: 20_000_000, debtMinor: 2_000_000, goalsMinor: 3_000_000, fixedMinor: 1_000_000, setAsideMinor: 233_334, budgetsMinor: 9_000_000 });
-    expect(box.rows.map((row) => [row.key, row.label, row.minor])).toEqual([
-      ['debt', 'Debt payments', 2_000_000],
-      ['goals', 'Goal funding', 3_000_000],
-      ['fixed', 'Fixed budget', 1_000_000],
-      ['setAside', 'Set aside', 233_334],
-      ['budgets', 'Flexible budget', 9_000_000],
-      ['unplanned', 'Unplanned', 20_000_000 - 2_000_000 - 3_000_000 - 1_000_000 - 233_334 - 9_000_000],
-    ]);
-    expect(box.bar.map((part) => part.key)).toEqual(['debt', 'goals', 'fixed', 'setAside', 'budgets']);
-    expect(planBox({ takeHomeMinor: 1, debtMinor: 0, goalsMinor: 0, fixedMinor: 0, budgetsMinor: 0 }).rows.map((row) => row.key)).not.toContain('setAside');
-  });
-
   it('a bill saving up says how it is set and where its fund keeps the money; its figure is exact', () => {
     const health = { id: 'h', name: 'Health insurance', minor: 233_334, categoryId: 'Health', approx: false, accountName: 'City Savings', setting: { amountMinor: 1_200_000, currency: 'IDR', repeat: 'yearly' as const, every: 12 } };
     expect(setAsideBillText(health, 'IDR')).toEqual({

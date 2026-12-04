@@ -222,18 +222,34 @@ export const PRIVATE_FUND_MIN_APP_VERSION = '0.5.17';
 export const PUT_AWAY_MIN_APP_VERSION = '0.5.18';
 
 /**
+ * The first app version that reads the Yearly budget (0148, owner 3 Dec 2026): an income category's Yearly income switch
+ * (`accounts.yearly_income`, the category entity's `yearlyIncome`) and a workspace's expected yearly income
+ * (`book_budget_settings.expected_yearly_income_minor`, the book_income entity's `expectedYearlyIncomeMinor`).
+ *
+ * - Household: both are fields of entities every build knows. An older build applies the rest, drops these and keeps
+ *   their clocks, and shows no Yearly budget — nothing it holds is wrong. Once it updates, migration 0148 drops those
+ *   clocks, and the other phones send the values again (repair R16, sync/repairs.ts) the first time they see it at this
+ *   version or later, as R12 does for the pot's source.
+ * - Link my devices: every change-set says the sender's data version (`schema`, its LATEST_VERSION). A build saying
+ *   0.5.18 already carries 0147, so this one's must be newer than that for the hold to work: the migration is 0148, not
+ *   0146 (left as a gap), and a linked device on 0.5.18 (data version 147) holds every change-set this build sends
+ *   (schema 148) until it updates — it never applies one keeping only the columns it has, which would drop the Yearly
+ *   income fields with no clock to bring them back. R16 is household only; none is needed here.
+ *
+ * Ship order: every build that says 0.5.19 must contain migration 0148. The Mac ships at the same version.
+ */
+export const YEARLY_BUDGET_MIN_APP_VERSION = '0.5.19';
+
+/**
  * The first app version where a sinking fund is set on a bill only (owner, 4 Dec 2026, 1A/4A): a budget amount's fund
- * from before (0140) is moved on open to its bill, or becomes a goal (repos/budget-fund-moves.ts, migration 0148), and a
+ * from before (0140) is moved on open to its bill, or becomes a goal (repos/budget-fund-moves.ts, migration 0149), and a
  * budget copied from a bill no longer takes the bill's fund over (`adoptBillFundsOnOpen` no longer runs).
  *
  * - Link my devices: an older build still offers the budget's Sinking fund row and still takes a bill's fund into the
  *   budget copied from it, on its own, at every open — it would move a fund straight back. So nothing is moved while
  *   any other linked device of the owner says an older version (`self_devices.app_version`).
- * - Household: in a shared workspace nothing is moved while any other phone there says an older version: it would
- *   read the budget's fund cleared and the bill's fund is not sent to it, which is right, but it could set a budget
- *   fund again. A fund set again by an older build later is moved at the next open of a newer one.
+ * - Household: in a shared workspace nothing is moved while any other phone there says an older version.
  *
- * 0.5.19 is taken by YEARLY_BUDGET_MIN_APP_VERSION (feat/yearly-budget, migration 0146), so this takes the next one.
- * Ship order: every build that says 0.5.20 must contain migration 0148 and the move. The Mac ships at the same version.
+ * Ship order: every build that says 0.5.20 must contain migration 0149 and the move. The Mac ships at the same version.
  */
 export const SINKING_BILL_MIN_APP_VERSION = '0.5.20';
