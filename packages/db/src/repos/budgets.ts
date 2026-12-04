@@ -35,6 +35,7 @@ import { budgetAmounts, budgetOverrides, budgets, budgetShares } from '../schema
 import { budgetFrequencies } from '../schema-health';
 import { bookOfCategory, hasBooks } from './books';
 import { listSinkingFunds } from './sinking-funds';
+import { listBudgetFundMoves } from './budget-fund-moves';
 import { budgetRepeatColumnsExist, healthTablesExist } from './health-tables';
 import { weeklyBillDatesIn, type WeeklyBillDates } from './expense-templates';
 import { monthStartFor } from './month-start';
@@ -121,7 +122,10 @@ export interface BudgetAmountRow extends BudgetAmount {
   fundPins: FundPins;
   /** That fund as the month listed reads it; null with no fund. */
   fundRead: BudgetFundRead | null;
-  /** Copied from a bill saving up in its own sinking fund: set aside with that bill, on one page only (review, 4 Dec 2026). */
+  /**
+   * Copied from a bill saving up in its own sinking fund, or its own fund moved to one (4A): set aside with that bill, on
+   * one page only (review, 4 Dec 2026).
+   */
   billFund?: boolean;
 }
 
@@ -1068,8 +1072,12 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
     }
   }
 
-  // Bills saving up in their own fund: an amount copied from one follows it (one page only).
+  // Bills saving up in their own fund: an amount copied from one follows it (one page only), as does an amount whose own
+  // fund moved to a bill (4A) — the bill found in its category, copied from or not.
   const billFunded = new Set((await listSinkingFunds(database.db, ws)).map((fund) => fund.billId));
+  const movedTo = new Map((await listBudgetFundMoves(database.db, ws)).flatMap((move) => (move.movedTo === 'bill' ? [[move.amountId, move.targetId] as const] : [])));
+  const followsBill = (amount: { id: string; copiedFromTemplateId: string | null }) =>
+    (amount.copiedFromTemplateId !== null && billFunded.has(amount.copiedFromTemplateId)) || billFunded.has(movedTo.get(amount.id) ?? '');
   const fixedOf = new Map(
     rows.map((row) => {
       const amounts = amountsOf.get(row.id)!;
@@ -1125,7 +1133,7 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
     let next = 0;
     const listed: BudgetAmountRow[] = amounts.map((amount) => {
       const fundRead = fundReads.get(amount.id) ?? null;
-      const billFund = !amount.fund && amount.frequency === 'months' && amount.copiedFromTemplateId !== null && billFunded.has(amount.copiedFromTemplateId);
+      const billFund = !amount.fund && amount.frequency === 'months' && followsBill(amount);
       if (!amount.share) return { ...amount, monthMinor: fixed[next++]!, fundRead, ...(billFund ? { billFund } : {}) };
       const figure = shareFigure(row, amount.share);
       return { ...amount, monthMinor: figure < 0 ? amount.amountMinor : figure, fundRead };

@@ -15,6 +15,7 @@ import {
   saveExpenseTemplate,
   setAsideView,
   sinkingFundOf,
+  yearlyBudgetFor,
 } from '../src/index';
 import { configureCapture } from '../src/sync/capture';
 import { setupDb, type TestDb } from './helpers';
@@ -94,6 +95,19 @@ describe('a budget fund with its bill', () => {
     vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
     await h.move();
     expect((await listSinkingFunds(h.database.db, h.ws)).map((fund) => fund.billId)).toEqual([fee]);
+  });
+
+  it('the budget amount follows the bill found for it: Set aside with the bill, never also on the Yearly budget', async () => {
+    const h = await setup();
+    const fee = await h.bill('Club fee');
+    await h.fundedBudget();
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    await h.move();
+    // Not copied from the bill, but its fund went there: the 1.500.000 every 6 months is the bill's Set aside, once.
+    const january = (await listBudgets(h.database, h.ws, '2027-01')).find((r) => r.categoryAccountId === h.club.id)!.amounts[0]!;
+    expect(january).toMatchObject({ fund: null, billFund: true });
+    expect(JSON.stringify((await yearlyBudgetFor(h.database, h.ws, '2027', MOVE_DAY)).rows)).not.toContain(h.club.id);
+    expect((await sinkingFundOf(h.database, h.ws, fee, MOVE_DAY))!.accountId).toBe(h.tagihan.id);
   });
 
   it('asking again changes nothing; a move stopped before the budget was cleared finishes with the same rows', async () => {
