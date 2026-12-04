@@ -1,6 +1,6 @@
 import { groupedMajorString, parseLooseAmount, parseLooseDate } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { canPayWith } from '../../lib/account-types';
 import { moneyHolders } from '../../lib/queries';
 import { useCards } from '../cards/card-queries';
@@ -62,6 +62,7 @@ export function useCashflowCells({
   undo: stack,
   onLook,
   onMenu,
+  recordsWhole,
 }: {
   /** The table's Undo and Redo (`undo-stack`): each change is put on it, and the line's Undo is its top. */
   undo: UndoStack;
@@ -80,6 +81,11 @@ export function useCashflowCells({
   onStart: () => void;
   /** ⌘Return on picked cells: records the waiting rows they are in. */
   onRecord: (ids: readonly string[]) => void;
+  /**
+   * Whether a not-recorded row, its cells changed to these, records itself (the Mac table like Sheets, 2026-12-04: a row
+   * of the table's own, once it has a date, an amount and a payment method). Its Undo puts it back waiting, as it was.
+   */
+  recordsWhole?: (id: string, values: QuickValues) => boolean;
 }) {
   const cards = useCards().data ?? [];
   const ids = rows.map((row) => row.id);
@@ -87,6 +93,7 @@ export function useCashflowCells({
   const [note, setNote] = useState<{ text: string; entry: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState<{ column: 'category' | 'paid'; ids: string[] } | null>(null);
+  const recordedBy = useRef<Map<CellChange<QuickValues>, string>>(new Map());
 
   /** What a row holds now, or why it cannot take a change here: the account table's own rules for its cells. */
   const targetOf = (row: ListRow): CellTarget<QuickValues> => {
@@ -170,14 +177,24 @@ export function useCashflowCells({
     // the line's Undo) puts them all back, ⇧⌘Z makes them again. A row whose save failed is left out of both.
     const changes = plan.changes.map((change) => ({ ...change }));
     const saved = new Set<CellChange<QuickValues>>();
+    // The rows a change made whole and so recorded: the transaction each became, for Undo to take back first.
+    recordedBy.current = new Map();
+    const recorded = recordedBy.current;
     let landed = () => undefined as void;
-    const entry = stack.push({ ready: new Promise<void>((resolve) => (landed = resolve)), undo: () => putBack(changes.filter((c) => saved.has(c)), 'before'), redo: () => putBack(changes.filter((c) => saved.has(c)), 'after') });
+    const entry = stack.push({
+      ready: new Promise<void>((resolve) => (landed = resolve)),
+      undo: () => putBack(changes.filter((c) => saved.has(c)), 'before', recorded),
+      redo: () => putBack(changes.filter((c) => saved.has(c)), 'after', recorded),
+    });
     setBusy(true);
     const failed: { id: string; reason: SkipReason }[] = [];
     try {
       for (const change of changes) {
         // A recorded row's edit replaces it: Undo puts back the row that took its place.
-        const ok = change.draft ? await saveDraft(change.id, change.after, false) : await handlers.saveRecorded(change.id, change.after, (replacement) => (change.id = replacement));
+        const records = change.draft && !!recordsWhole?.(change.id, change.after);
+        const ok = change.draft
+          ? await saveDraft(change.id, change.after, records, records ? (transactionId) => void recorded.set(change, transactionId) : undefined)
+          : await handlers.saveRecorded(change.id, change.after, (replacement) => (change.id = replacement));
         if (ok) saved.add(change);
         else failed.push({ id: change.id, reason: 'not saved' });
       }
@@ -193,12 +210,20 @@ export function useCashflowCells({
    * A change put back (`before`) or made again (`after`), by the same paths. A recorded row's edit replaces it, so each
    * change follows the row that took its place, for the next Undo or Redo.
    */
-  async function putBack(changes: CellChange<QuickValues>[], side: 'before' | 'after') {
+  async function putBack(changes: CellChange<QuickValues>[], side: 'before' | 'after', recorded: Map<CellChange<QuickValues>, string> = new Map()) {
     setBusy(true);
     try {
       for (const change of side === 'before' ? [...changes].reverse() : changes) {
-        if (change.draft) await saveDraft(change.id, change[side], false);
-        else await handlers.saveRecorded(change.id, change[side], (replacement) => (change.id = replacement));
+        const transactionId = recorded.get(change);
+        if (change.draft && side === 'before' && transactionId) {
+          // Recorded by the change: waiting again first, then its cells as they were.
+          await handlers.unrecord?.([{ draftId: change.id, transactionId }]);
+          recorded.delete(change);
+        }
+        if (change.draft) {
+          const records = side === 'after' && !!recordsWhole?.(change.id, change.after);
+          await saveDraft(change.id, change[side], records, records ? (id) => void recorded.set(change, id) : undefined);
+        } else await handlers.saveRecorded(change.id, change[side], (replacement) => (change.id = replacement));
       }
     } finally {
       setBusy(false);

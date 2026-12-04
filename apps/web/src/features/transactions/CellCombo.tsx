@@ -38,6 +38,8 @@ export function CellCombo({
   disabled,
   guessed,
   pending,
+  tail,
+  onPaste,
   className,
 }: {
   value: string;
@@ -59,6 +61,13 @@ export function CellCombo({
    * dashed line, and its `adds` offered first in the list ("Not in cicis yet"), which a click on the cell opens.
    */
   pending?: { text: string | null; adds: readonly ComboAdd[] } | null;
+  /**
+   * What the list always ends with, whatever is typed (the Mac table's Payment method, owner 2026-12-04): "＋ Add credit
+   * card" and "＋ Add account", naming what is typed.
+   */
+  tail?: (typed: string) => readonly ComboAdd[];
+  /** A paste into the cell (text, and its HTML): true when it was taken as rows, so nothing lands in the cell. */
+  onPaste?: (text: string, html: string) => boolean;
   className?: string;
 }) {
   const [query, setQuery] = useState<string | null>(null);
@@ -101,7 +110,8 @@ export function CellCombo({
 
   // The adds lead the list while nothing is typed; typing narrows the choices already there, as before.
   const adds = pending && !selected && !(query ?? '').trim() ? pending.adds : [];
-  const items: ({ add: ComboAdd } | { option: ComboOption })[] = [...adds.map((add) => ({ add })), ...matching.map((option) => ({ option }))];
+  const ends = tail?.((query ?? '').trim()) ?? [];
+  const items: ({ add: ComboAdd } | { option: ComboOption })[] = [...adds.map((add) => ({ add })), ...matching.map((option) => ({ option })), ...ends.map((add) => ({ add }))];
   const shownPending = pending?.text && !selected && query === null ? pending.text : null;
 
   function take(item: (typeof items)[number] | undefined) {
@@ -147,7 +157,7 @@ export function CellCombo({
       event.preventDefault();
       event.stopPropagation();
       take(items[index]);
-    } else if (event.key === 'Tab' && open && items[index] && (query ? true : query === null && 'option' in items[index]!)) {
+    } else if (event.key === 'Tab' && open && items[index] && 'option' in items[index]! && (query ? true : query === null)) {
       // Tab takes the highlighted choice, typed toward or reached with the arrows, and goes on to the next cell. An
       // "add" is never started by Tab, nor is a cell just cleared filled again.
       take(items[index]);
@@ -185,6 +195,9 @@ export function CellCombo({
           setIndex(0);
         }}
         onKeyDown={onKeyDown}
+        onPaste={(event) => {
+          if (onPaste?.(event.clipboardData.getData('text/plain'), event.clipboardData.getData('text/html'))) event.preventDefault();
+        }}
         onBlur={settle}
         title={guessed && query === null ? guessed : shownPending ? 'Not in cicis yet' : undefined}
         aria-description={guessed && query === null ? guessed : shownPending ? `Not in cicis yet: ${shownPending}` : undefined}
@@ -247,7 +260,7 @@ export function CellCombo({
               </li>
             </>
           )}
-          {matching.length === 0 && <li className="px-2 py-2 text-footnote text-slate-500">Nothing matches.</li>}
+          {matching.length === 0 && <li className="px-2 py-2 text-footnote text-slate-500">{ends.length > 0 ? 'Nothing matches' : 'Nothing matches.'}</li>}
           {matching.map((option, at) => {
             const i = adds.length + at;
             return (
@@ -267,6 +280,25 @@ export function CellCombo({
               <span className="min-w-0 truncate">{option.label}</span>
               {(option.meta ?? option.detail) && <span className="tabular ml-auto whitespace-nowrap text-footnote text-slate-500">{option.meta ?? option.detail}</span>}
             </li>
+            );
+          })}
+          {ends.map((add, at) => {
+            const i = adds.length + matching.length + at;
+            return (
+              <li
+                key={`end:${add.key}`}
+                role="option"
+                aria-selected={i === index}
+                data-testid="combo-add"
+                onMouseEnter={() => setIndex(i)}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  take({ add });
+                }}
+                className={cx('flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-subheadline text-[var(--mac-accent)]', at === 0 && 'mt-1 border-t border-slate-200 pt-2', i === index && 'bg-slate-100')}
+              >
+                <span className="min-w-0 truncate">{add.label}</span>
+              </li>
             );
           })}
         </ul>

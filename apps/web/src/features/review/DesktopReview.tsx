@@ -1,6 +1,6 @@
 import { DeskNotices } from '../../app/DeskNotices';
 import { isoDate } from '@expanses/core';
-import type { AccountRow, CaptureSource, CardRow, DraftEdit, DraftRow } from '@expanses/db';
+import { type AccountRow, type CaptureSource, type CardRow, type DraftEdit, type DraftRow, typedInCashflow } from '@expanses/db';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useOpenReceipt } from '../transactions/ReceiptPeekHost';
 import { Check, ChevronDown, ChevronRight, Inbox, Plus } from 'lucide-react';
@@ -141,7 +141,8 @@ export function DesktopReview({
   const counts = queueCounts([...states.values()]);
 
   const resolvedQuery = tab === 'confirmed' ? recorded : tab === 'dismissed' ? discarded : null;
-  const resolvedAll = useMemo(() => newestFirst(resolvedQuery?.data ?? []), [resolvedQuery?.data]);
+  // Recorded and Discarded are the inbox's too: a row typed or pasted into Cashflow's table was never in it (owner 2026-12-04).
+  const resolvedAll = useMemo(() => newestFirst((resolvedQuery?.data ?? []).filter((draft) => !typedInCashflow(draft))), [resolvedQuery?.data]);
   const resolved = resolvedAll.slice(0, RESOLVED_SHOWN);
   // A column's name sorts the table (owner 2026-11-25); none picked, the queue's own order, newest first.
   const [sort, setSort] = useState<ReviewSort | null>(null);

@@ -6,36 +6,35 @@ import { expect, type Locator, type Page } from '@playwright/test';
  */
 
 /**
- * The Mac table's paste check (E1): a paste of rows is listed in a sheet first, and Add N rows lands them. A paste that
- * reads no rows (Notion's page links) opens no sheet: after a short wait, nothing is pressed.
+ * The Mac table's paste (owner 2026-12-04, like Sheets): no sheet to check first — the rows land at once and a toast says
+ * what happened. Waits for that toast; a paste that reads no rows (Notion's page links) lands nothing, and after a short
+ * wait nothing more is asked.
  */
 export async function addChecked(page: Page, wait = 3_000) {
-  const sheet = page.getByRole('dialog', { name: 'Check pasted rows' });
   try {
-    await sheet.waitFor({ timeout: wait });
+    await page.getByTestId('paste-toast').waitFor({ timeout: wait });
   } catch {
     return;
   }
-  await sheet.getByRole('button', { name: /^Add \d+ rows?$/ }).click();
-  await expect(sheet).toBeHidden();
 }
 
-/** Pastes rows into Cashflow's typing row as ⌘V does: checked in the sheet, they wait there, and in Review alike. */
+/**
+ * Pastes rows into Cashflow's typing row as ⌘V does: each with a date, an amount and a payment method recorded at once,
+ * the rest waiting in place (not recorded). Waits until every row is in the table, one way or the other.
+ */
 export async function pasteRows(page: Page, lines: readonly string[]) {
   await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
-  await page.getByTestId('typing-row').getByLabel('Row description').evaluate((input, plain) => {
+  await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, plain) => {
     const data = new DataTransfer();
     data.setData('text/plain', plain);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   }, lines.join('\n'));
-  await addChecked(page, 15_000);
-  await expect(page.getByTestId('not-recorded-row')).toHaveCount(lines.length, { timeout: 15_000 });
+  await addChecked(page, 20_000);
+  await expect(page.locator('[data-testid="transaction-row"], [data-testid="not-recorded-row"]')).toHaveCount(lines.length, { timeout: 20_000 });
 }
 
-/** Records every waiting row at once (the header's Record N). */
+/** The rows a paste recorded at once: none left waiting, `count` recorded. */
 export async function recordAll(page: Page, count: number) {
-  await page.getByTestId('record-ticked').click();
-  // Each row is recorded in turn: a long paste takes a while on a busy machine.
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByTestId('transaction-row')).toHaveCount(count, { timeout: 10_000 });
 }

@@ -338,23 +338,31 @@ export async function listDrafts(database: Database, ws: WorkspaceContext, statu
 
 /**
  * Whether a draft was typed or pasted into Cashflow's table to finish later (`manual`), rather than captured (an SMS, a
- * notification, an email, a screenshot or a photo, a receipt, a voice note) or imported. Review lists and counts every
- * draft waiting, whatever door it came in by (owner 2026-11-20); this only says where Cashflow's desk table puts it — a
- * typed or pasted row waits just above its typing row, a capture among its month's rows. No new mark: the draft's own
- * source already says which door it came in by.
+ * notification, an email, a screenshot or a photo, a receipt, a voice note) or imported. On a phone Review lists and
+ * counts every draft waiting, whatever door it came in by (owner 2026-11-20). On the Mac (owner 2026-12-04, the table
+ * like Sheets) Review is only the inbox for what came in by itself: a row typed or pasted into the table waits in the
+ * table alone, with its blue dot. No new mark: the draft's own source already says which door it came in by.
  */
 export const typedInCashflow = (draft: Pick<DraftRow, 'source'>): boolean => draft.source === 'manual';
 
 /**
- * How many drafts are waiting to be recorded, whatever door they came in by — captures, imports, and the rows typed or
- * pasted into Cashflow's table: Review's queue, and the badge that says there is anything to do.
+ * How many drafts are waiting to be recorded: Review's queue, and the badge that says there is anything to do. Every
+ * door by default — captures, imports, and the rows typed or pasted into Cashflow's table (the phone's queue); with
+ * `capturedOnly`, the rows typed or pasted into the table are left out (the Mac's Review, which is the inbox alone).
  */
-export async function countPendingDrafts(database: Database, ws: WorkspaceContext): Promise<number> {
+export async function countPendingDrafts(database: Database, ws: WorkspaceContext, opts: { capturedOnly?: boolean } = {}): Promise<number> {
   const [row] = await database.db
     .select({ count: sql<number>`count(*)` })
     .from(draftTransactions)
     // A draft that was merged into another is not something to deal with: it is the row it was merged into.
-    .where(and(eq(draftTransactions.workspaceId, ws.workspaceId), eq(draftTransactions.status, 'pending'), isNull(draftTransactions.mergedInto)));
+    .where(
+      and(
+        eq(draftTransactions.workspaceId, ws.workspaceId),
+        eq(draftTransactions.status, 'pending'),
+        isNull(draftTransactions.mergedInto),
+        opts.capturedOnly ? ne(draftTransactions.source, 'manual') : undefined,
+      ),
+    );
   return Number(row?.count ?? 0);
 }
 

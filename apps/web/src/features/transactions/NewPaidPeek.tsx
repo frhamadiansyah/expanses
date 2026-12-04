@@ -33,9 +33,12 @@ export function NewPaidPeek({ top, choice, onClose, onCreated }: { top: number; 
       onClose={onClose}
       back={step ? { label: 'New credit card', onBack: step.back } : undefined}
     >
-      <p className="px-[14px] pb-[12px] text-[12px] text-[var(--ph-ink-3)]" data-testid="new-paid-line">
-        From the pasted rows · {rowsLine(choice.rows)} {choice.rows === 1 ? 'waits' : 'wait'} for it
-      </p>
+      {/* Added for pasted rows naming it: how many wait for it. From a Payment method list's ＋ Add, it is the row's alone. */}
+      {choice.rows > 0 && (
+        <p className="px-[14px] pb-[12px] text-[12px] text-[var(--ph-ink-3)]" data-testid="new-paid-line">
+          From the pasted rows · {rowsLine(choice.rows)} {choice.rows === 1 ? 'waits' : 'wait'} for it
+        </p>
+      )}
       {/* The phone form's groups, edged as the peek's own boxes are, on the peek's white. */}
       <div className="px-[14px] [&_section>div:has(>*)]:border [&_section>div:has(>*)]:border-[var(--ph-hair)]">
         {card ? (

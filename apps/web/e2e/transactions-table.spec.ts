@@ -93,7 +93,7 @@ test('rows pasted from a spreadsheet arrive as not recorded', async ({ page }) =
   const sheet = ['1/9\tGrab to office\t\tBCA Tahapan\t32.000', '2/9\tStarbucks\t\tBCA\t58.000'].join('\n');
   // The cells read pasted names against the accounts, which are still loading while the cells wait (disabled).
   await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
-  await page.getByTestId('typing-row').getByLabel('Row description').evaluate((input, text) => {
+  await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, text) => {
     const data = new DataTransfer();
     data.setData('text/plain', text);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
@@ -110,7 +110,7 @@ test('rows pasted from a spreadsheet arrive as not recorded', async ({ page }) =
 /** Pastes text into the typing row's Note cell, as ⌘V from a spreadsheet does. */
 async function pasteInto(page: Page, text: string) {
   await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
-  await page.getByTestId('typing-row').getByLabel('Row description').evaluate((input, sheet) => {
+  await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, sheet) => {
     const data = new DataTransfer();
     data.setData('text/plain', sheet);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));

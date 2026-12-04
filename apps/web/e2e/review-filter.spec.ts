@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 /** Pastes rows into Cashflow's typing row as ⌘V does: they wait there and in Review alike. */
 async function pasteInto(page: Page, text: string) {
   await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
-  await page.getByTestId('typing-row').getByLabel('Row description').evaluate((input, plain) => {
+  await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, plain) => {
     const data = new DataTransfer();
     data.setData('text/plain', plain);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));

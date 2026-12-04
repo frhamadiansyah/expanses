@@ -1,6 +1,7 @@
 import { countPendingDrafts, type DraftRow, guessCategoryFromHistory, listDrafts, listSkipped, listSources } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
+import { usePhone, useSideways } from '../../app/use-phone';
 
 /**
  * Every draft in one state, whatever door it came in by — captures, imports, and Cashflow's own rows typed or pasted to
@@ -12,10 +13,25 @@ export function useDrafts(status: DraftRow['status'] = 'pending', enabled = true
   return useQuery({ queryKey: ['drafts', ws.workspaceId, status], queryFn: () => listDrafts(database, ws, status), enabled });
 }
 
-/** How many drafts are waiting, whatever door they came in by: the badge that says there is anything to do. */
+/**
+ * Whether Review is the inbox alone here (owner 2026-12-04): on a wide screen — the Mac app, a desktop browser — a row
+ * typed or pasted into Cashflow's table waits in the table (its blue dot), not in Review. A phone, held either way,
+ * keeps every draft in its queue: its sideways table and its list have no other place to show them.
+ */
+export function useReviewIsInbox(): boolean {
+  const phone = usePhone();
+  const sideways = useSideways();
+  return !phone && !sideways;
+}
+
+/** How many drafts are waiting for Review: the badge that says there is anything to do (`useReviewIsInbox`). */
 export function usePendingDraftCount() {
   const { database, ws } = useApp();
-  return useQuery({ queryKey: ['drafts-pending-count', ws.workspaceId], queryFn: () => countPendingDrafts(database, ws) });
+  const capturedOnly = useReviewIsInbox();
+  return useQuery({
+    queryKey: ['drafts-pending-count', ws.workspaceId, capturedOnly ? 'captured' : 'every'],
+    queryFn: () => countPendingDrafts(database, ws, { capturedOnly }),
+  });
 }
 
 /** What was skipped in the last week, for the foot of the queue. */

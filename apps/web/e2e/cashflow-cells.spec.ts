@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 /** Pastes into the typing row's Note cell as ⌘V does, with the HTML a copy carries when it carries some. */
 async function pasteInto(page: Page, text: string, html = '') {
   await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
-  await page.getByTestId('typing-row').getByLabel('Row description').evaluate(
+  await page.getByTestId('typing-row').getByLabel('Row date').evaluate(
     (input, { text: plain, html: rich }) => {
       const data = new DataTransfer();
       data.setData('text/plain', plain);

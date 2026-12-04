@@ -72,6 +72,15 @@ describe('capturing drafts', () => {
     expect((await listDrafts(database, ws, 'dismissed')).map((d) => d.id)).toEqual([pasted]);
   });
 
+  it('counts only what came in by itself for the Mac’s Review: a row typed or pasted into the table is left out', async () => {
+    const { database, ws, draft } = await workspace();
+    await captureDrafts(database, ws, [draft(), draft({ externalRef: 'mail', source: 'email', description: 'TIKET' })]);
+    await createDraft(database, ws, { source: 'manual', occurredOn: '2026-09-10', description: 'Warung Contoh', amountMinor: 18_500, currency: 'IDR' });
+    await createDraft(database, ws, { source: 'manual', occurredOn: '', description: 'Toko Contoh', amountMinor: 0, currency: 'IDR' });
+    expect(await countPendingDrafts(database, ws)).toBe(4);
+    expect(await countPendingDrafts(database, ws, { capturedOnly: true })).toBe(2);
+  });
+
   it('skips what has already been posted to the ledger', async () => {
     const { database, ws, draft } = await workspace();
     await captureDrafts(database, ws, [draft()]);

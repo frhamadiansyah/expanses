@@ -84,6 +84,7 @@ export function UndoToast({
   testId,
   extra,
   wide = false,
+  keys,
   onUndo,
   onDone,
 }: {
@@ -95,6 +96,8 @@ export function UndoToast({
   extra?: ReactNode;
   /** Wider on a wide screen (`ToastCard`'s `wide`). */
   wide?: boolean;
+  /** The key that undoes it too, said beside Undo in grey ("⌘Z"). */
+  keys?: string;
   onUndo: () => void;
   onDone: () => void;
 }) {
@@ -129,6 +132,7 @@ export function UndoToast({
             style={{ '--ph-tap-y': `${tapReach(28)}px` } as CSSProperties}
           >
             Undo
+            {keys && <span className="ml-[5px] font-normal text-[var(--ph-ink-3)]">{keys}</span>}
           </button>
         </>
       }

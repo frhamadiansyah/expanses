@@ -1,6 +1,6 @@
 import { formatMinor } from '@expanses/core';
 import type { AccountRow, PurchasePayer, TransactionView } from '@expanses/db';
-import { Check, Lock, RotateCcw, X } from 'lucide-react';
+import { Lock, Maximize2, RotateCcw, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button, cx } from '../../ui';
 import { payerLine } from '../sharing/sharing-copy';
@@ -10,8 +10,9 @@ import type { CellPick } from './cell-look';
 import type { ComboAdd } from './CellCombo';
 import { isEditable } from './draft';
 import { type ListRow, showsPaidWith } from './list-model';
-import { QuickRowEditor, ROW_GRID, type RowOptions } from './QuickRowEditor';
+import { QuickRowEditor, ROW_GRID, type RowOptions, useDeskColumns } from './QuickRowEditor';
 import { type PasteMark, type PastedRow, pastedCategories, rememberedCategory, rememberedPaid } from './paste-categories';
+import { missingCells, pasteColumns } from './paste-sheets';
 import { needWords } from './need-words';
 import { ReceiptLink } from './ReceiptLink';
 import { groupedAmountCell, isNotionPageLinks, isQuickEditable, NOTION_ROWS_LINE, type PastedCells, parsePastedRows, pastedCells, paymentKey, quickFromDraft, quickFromTransaction, type QuickValues, readQuick, shortDate, valuesFromCells } from './quick-row';
@@ -29,10 +30,15 @@ export interface TableHandlers {
    */
   keepPasted: (rows: QuickValues[], marks?: PasteMark[], onMade?: (ids: string[]) => void) => Promise<string[] | null>;
   /**
-   * The desk's paste check (E1): the rows a paste read, handed over to be checked in a sheet before they land. Absent,
-   * a paste lands at once (`keepPasted`).
+   * The Mac table's paste (owner 2026-12-04, like Sheets): the rows a paste read land at once — each one with a date, an
+   * amount and a payment method recorded, the rest waiting in place — with one toast and one ⌘Z for them all. Absent, a
+   * paste lands as rows waiting (`keepPasted`).
    */
-  checkPasted?: (rows: (PastedRow & { cells: PastedCells })[]) => void;
+  landPasted?: (rows: PastedRow[]) => void;
+  /** Records drafts a paste made that read whole, together (`onRecorded` hears each draft and its transaction). */
+  recordDrafts?: (items: readonly { id: string; values: QuickValues }[], onRecorded: (draftId: string, transactionId: string) => void) => Promise<boolean>;
+  /** Takes a paste back whole: what it recorded voided, every row it made let go. */
+  takeBackPaste?: (recorded: readonly { draftId: string; transactionId: string }[], draftIds: readonly string[]) => Promise<boolean>;
   /** The category history files this note under, paid with this account first when one is chosen. */
   guessCategory: (description: string, accountId: string | null) => Promise<string | null>;
   /** Saves a recorded row's cells. An edit replaces the row: `onSaved` hears the new row's id. */
@@ -70,13 +76,6 @@ export interface TableHandlers {
   paidByOther?: (tx: TransactionView) => boolean;
 }
 
-/**
- * A waiting row's Record on the desk (option E): black while the row is complete, grey while a cell is blank — the one
- * thing, with its ✕, that tells a waiting row from a recorded one.
- */
-const DESK_RECORD =
-  'inline-flex shrink-0 items-center rounded-[6px] bg-[var(--ph-ink)] px-[9px] py-[2px] text-[11.5px] font-medium text-[var(--ph-surface)] disabled:bg-[var(--ph-chevron)] disabled:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--mac-accent)]';
-
 const same = (a: QuickValues, b: QuickValues) => (Object.keys(a) as (keyof QuickValues)[]).every((key) => a[key] === b[key]);
 const currencyOf = (values: QuickValues, accounts: readonly AccountRow[], base: string) => accounts.find((a) => a.id === values.accountId)?.currency ?? base;
 
@@ -102,11 +101,14 @@ function TwoTap({ busy, label, onConfirm }: { busy: boolean; label: string; onCo
   );
 }
 
-/** The wide Cashflow's table (Mac Cashflow D, option E) draws the typing row and a waiting draft in its own columns. */
+/** Where a new card or account added from a Payment method cell is put once saved: a row waiting, or the typing row. */
+export type AddedPaidTarget = { draftId: string; values: QuickValues } | { set: (accountId: string) => void };
+
+/** The wide Cashflow's table (Mac Cashflow D, owner 2026-12-04 like Sheets) draws the typing row and a draft in its own columns. */
 interface DeskLayout {
   /** The zebra's second shade, as the recorded row in its place would wear it. */
   striped?: boolean;
-  /** Picked with ⌘-click (Record N): the accent, as a picked recorded row. */
+  /** Picked with ⌘-click: the accent, as a picked recorded row. */
   selected?: boolean;
   /**
    * A press on the row with ⌘ (Ctrl off a Mac) or ⇧ held: picks it (⌘ adds or takes it out, ⇧ every row from the last
@@ -115,44 +117,52 @@ interface DeskLayout {
   onPick?: (keys: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => void;
   /** A plain press on the row: the rows picked step aside while it is typed in, and a ⇧-click reaches from here. */
   onPress?: () => void;
-  /**
-   * A waiting row's circle (option A, owner 2026-11-21): `off` when unticked; a click (⇧ for a range) turns it. A row
-   * that cannot be recorded draws it dashed and takes no tick.
-   */
-  tick?: { off: boolean; onToggle: (shift: boolean) => void };
+  /** Not recorded: Mail's blue dot in the first column, and what hovering it says ("Not recorded — needs a payment method"). */
+  dot?: string | null;
+  /** A row typed or pasted into the table: once it has a date, an amount and a payment method, leaving it records it. */
+  records?: boolean;
+  /** The open icon at the end of the Note cell, shown on hover: the row in the side peek. */
+  onOpen?: () => void;
+  /** "＋ Add credit card" and "＋ Add account" at the foot of the Payment method list: the new one comes back chosen. */
+  addPaid?: (kind: 'card' | 'account', typed: string, target: AddedPaidTarget) => void;
 }
 
-/**
- * A waiting row's circle in the desk's first column: blue with a tick while it goes with the header's Record N, an
- * empty blue ring once unticked, dashed grey while a date, amount or Paid with is missing (its hover says which).
- */
-function TickButton({ ready, on, needs, description, onToggle }: { ready: boolean; on: boolean; needs: readonly string[]; description: string; onToggle: (shift: boolean) => void }) {
-  const name = description || 'row';
+/** The two adds every Payment method list ends with on the Mac table, naming what is typed. */
+export function paidAdds(typed: string, pick: (kind: 'card' | 'account') => void): ComboAdd[] {
+  const named = typed ? ` “${typed}”` : '';
+  return [
+    { key: 'add-card', label: `＋ Add credit card${named}`, onPick: () => pick('card') },
+    { key: 'add-account', label: `＋ Add account${named}`, onPick: () => pick('account') },
+  ];
+}
+
+/** The open icon (lucide maximize-2, grey, no word, no box) at the right end of a row's Note cell, shown on hover. */
+export function OpenRowIcon({ name, onOpen }: { name: string; onOpen: () => void }) {
   return (
     <button
       type="button"
-      data-testid="waiting-tick"
-      data-tick={ready ? (on ? 'on' : 'off') : 'missing'}
-      role="checkbox"
-      aria-checked={ready && on}
-      aria-disabled={!ready || undefined}
-      aria-label={ready ? `Record ${name}` : `${name}: needs ${needWords(needs)}`}
-      title={ready ? (on ? 'Goes with Record in the header · click to leave it out' : 'Left out · click to record it with the others') : `Needs ${needWords(needs)}`}
+      data-testid="open-row"
+      aria-label={`Open ${name || 'row'}`}
+      title="Open"
+      onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => {
-        if (ready) onToggle(event.shiftKey);
+        event.stopPropagation();
+        onOpen();
       }}
-      className="flex h-[22px] w-[22px] items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--mac-accent)]"
+      onDoubleClick={(event) => event.stopPropagation()}
+      className="absolute top-1/2 right-[4px] flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-[5px] text-[var(--ph-ink-3)] opacity-0 group-hover:opacity-100 hover:text-[var(--ph-ink-2)] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--mac-accent)]"
     >
-      <span
-        aria-hidden
-        className={cx(
-          'flex h-[15px] w-[15px] items-center justify-center rounded-full',
-          !ready ? 'border-[1.5px] border-dashed border-[var(--ph-ink-3)]' : on ? 'bg-[var(--mac-accent)] text-white' : 'border-[1.5px] border-[var(--mac-accent)]',
-        )}
-      >
-        {ready && on && <Check size={10} strokeWidth={3} />}
-      </span>
+      <Maximize2 size={15} strokeWidth={2} aria-hidden />
     </button>
+  );
+}
+
+/** Mail's unread dot (about 9 px, the system blue) in a not-recorded row's first column; hovering it says what it needs. */
+export function NotRecordedDot({ title }: { title: string }) {
+  return (
+    <span data-testid="not-recorded-dot" role="img" aria-label={title} title={title} className="flex h-[22px] w-[22px] items-center justify-center">
+      <span aria-hidden className="block h-[9px] w-[9px] rounded-full bg-[var(--mk-blue)]" />
+    </span>
   );
 }
 
@@ -176,6 +186,7 @@ export function TypingRow({
   const [guessed, setGuessed] = useState(false);
   // A paste that could not be read as rows, and why (the desk's line under the row).
   const [notice, setNotice] = useState<string | null>(null);
+  const columns = useDeskColumns();
   const touched = values.description !== '' || values.amount !== '' || values.categoryId !== '';
   // The desk records a row once its date, amount and Paid with read; no category files it under Uncategorised.
   const { needs } = readQuick(values, accounts, today, baseCurrency, { categoryLater: !!desk });
@@ -190,25 +201,66 @@ export function TypingRow({
     if (needs.length === 0 ? await handlers.recordTyped(values) : await handlers.keepTyped(values)) reset();
   };
   const frame = useRef<HTMLDivElement>(null);
-  // The desk's Tab past Amount keeps the row as it is, waiting with its Record, and the fresh row's Date takes the typing.
-  const keepAndGoOn = () => {
-    if (!touched || busy) return false;
-    void handlers.keepTyped(values).then((ok) => {
+  const focusDate = () => {
+    const date = frame.current?.querySelector<HTMLInputElement>('input[aria-label="Row date"]');
+    date?.focus();
+    date?.select();
+  };
+  /*
+   * The Mac table (owner 2026-12-04, like Sheets): a row typed here is recorded when it is left — Return, Tab past its
+   * last cell, a click on another row — never mid-typing. One with a date, an amount and a payment method is recorded;
+   * one missing any of them waits in place, not recorded, with its blue dot. Once only, however it is left.
+   */
+  const committing = useRef(false);
+  const commit = (then: 'next' | 'stay') => {
+    if (!touched || busy || committing.current) return false;
+    committing.current = true;
+    const snapshot = values;
+    void (needs.length === 0 ? handlers.recordTyped(snapshot) : handlers.keepTyped(snapshot)).then((ok) => {
+      committing.current = false;
       if (!ok) return;
       reset();
-      const date = frame.current?.querySelector<HTMLInputElement>('input[aria-label="Row date"]');
-      date?.focus();
-      date?.select();
+      if (then === 'next') focusDate();
     });
     return true;
+  };
+  // A card or account added from the Payment method list: a row already typed waits for it (and records itself once it
+  // is chosen); an empty one simply has it chosen.
+  const addPaid = (kind: 'card' | 'account', typed: string) => {
+    if (!desk?.addPaid) return;
+    if (!touched) {
+      desk.addPaid(kind, typed, { set: (accountId) => setValues((v) => ({ ...v, accountId, cardId: '' })) });
+      return;
+    }
+    committing.current = true;
+    const snapshot = values;
+    void handlers.keepPasted([snapshot]).then((made) => {
+      committing.current = false;
+      const id = made?.[0];
+      if (!id) return;
+      reset();
+      desk.addPaid?.(kind, typed, { draftId: id, values: snapshot });
+    });
   };
 
   return (
     <div
       ref={frame}
       data-testid="typing-row"
-      title={desk ? 'Type a row: Tab moves along, ⌘Return records it. Or paste from a spreadsheet: Date · Note · Category · Payment method · Amount (or with a header row, any order)' : undefined}
+      title={desk ? 'Type a row: Tab moves along, Return records it. Or paste rows from a spreadsheet: they land from the cell clicked, column by column' : undefined}
       className={desk ? 'border-t border-dashed border-[var(--ph-chevron)]' : 'border-b border-slate-200 bg-slate-50/60'}
+      onBlur={
+        desk
+          ? (event) => {
+              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+              // The window losing the keyboard leaves the cell focused: that is no leaving of the row.
+              window.setTimeout(() => {
+                if (frame.current?.contains(document.activeElement)) return;
+                commit('stay');
+              }, 0);
+            }
+          : undefined
+      }
     >
       <QuickRowEditor
         layout={desk ? 'desk' : 'row'}
@@ -221,9 +273,14 @@ export function TypingRow({
         options={options}
         currency={currencyOf(values, accounts, baseCurrency)}
         className="p-0.5"
-        onSubmit={() => touched && !busy && void record()}
+        onSubmit={() => {
+          if (desk) commit('next');
+          else if (touched && !busy) void record();
+        }}
+        onReturn={desk ? () => commit('next') || true : undefined}
         onCancel={reset}
-        onTabOut={desk ? keepAndGoOn : undefined}
+        onTabOut={desk ? () => commit('next') : undefined}
+        paidTail={desk?.addPaid ? (typed) => paidAdds(typed, (kind) => addPaid(kind, typed)) : undefined}
         onDescriptionBlur={() => {
           const description = values.description.trim();
           if (!description || values.categoryId) return;
@@ -233,7 +290,7 @@ export function TypingRow({
             setGuessed(true);
           });
         }}
-        onPaste={(text, html) => {
+        onPaste={(text, html, column) => {
           // Notion's whole rows (their page links, no cells) would land as notes: the desk says how to copy cells instead.
           if (desk && isNotionPageLinks(text, html)) {
             setNotice(NOTION_ROWS_LINE);
@@ -242,8 +299,9 @@ export function TypingRow({
           const rows = parsePastedRows(text);
           if (rows.length === 0) return false;
           setNotice(null);
-          // Read in the columns this table shows; a header row (taken, never kept) may name them in any order.
-          const cells = pastedCells(rows, desk ? 'desk' : 'row');
+          // Read in the columns this table shows; a header row (taken, never kept) may name them in any order. The desk's
+          // paste lands from the cell clicked, column by column, as a sheet's does (`pasteColumns`).
+          const cells = pastedCells(rows, desk ? 'desk' : 'row', desk ? pasteColumns(column, columns) : null);
           // A Paid with cell reads four digits as the card or account showing them, and may name one switched off
           // "For spending" (`resolvePastedPaid`); the desk reads a Category cell with accents left out and "&" as "and"
           // (`resolvePastedCategory`).
@@ -262,9 +320,9 @@ export function TypingRow({
           const offeredPaid = options.pasteMayName;
           const ctx = { remembered: (name: string) => rememberedCategory(name), history: handlers.guessCategory, offered, rememberedPaid: (name: string) => rememberedPaid(name), offeredPaid };
           void pastedCategories(read, ctx).then((rows) => {
-            // The Mac table checks them in a sheet first (E1); Add there lands them as this did.
-            if (handlers.checkPasted) {
-              handlers.checkPasted(rows.map((row, i) => ({ ...row, cells: read[i]!.cells })));
+            // The Mac table lands them at once (owner 2026-12-04): recorded where they read whole, the rest waiting.
+            if (handlers.landPasted) {
+              handlers.landPasted(rows);
               return null;
             }
             return handlers.keepPasted(
@@ -272,30 +330,26 @@ export function TypingRow({
               rows.map((row) => row.mark),
             );
           });
+          // The keyboard leaves the typing row, so ⌘Z next is the table's (the whole paste back), not the cell's.
+          if (desk) (document.activeElement as HTMLElement | null)?.blur?.();
           return true;
         }}
         actions={
-          <>
-            {desk ? (
-              <button type="button" className={DESK_RECORD} disabled={!touched || needs.length > 0 || busy} title={needs.length ? `Needs ${needWords(needs)}` : 'Record this row'} onClick={() => void record()}>
-                Record
-              </button>
-            ) : (
+          // The desk's row has no Record of its own (owner 2026-12-04): leaving it records it.
+          desk ? null : (
+            <>
               <Button className="px-2.5 py-1.5" disabled={!touched || needs.length > 0 || busy} title={needs.length ? `Needs ${needWords(needs)}` : 'Record this row'} onClick={() => void record()}>
                 Record
               </Button>
-            )}
-            {/* The desk's row keeps an unfinished row with ⌘Return alone, as its hover says: no second button. */}
-            {!desk && (
               <Button variant="ghost" className="px-2 py-1.5 text-xs" disabled={!touched || busy} title="Keep it as not recorded, to finish later" onClick={() => void handlers.keepTyped(values).then((ok) => ok && reset())}>
                 Later
               </Button>
-            )}
-          </>
+            </>
+          )
         }
       />
-      {/* The desk's typing row is the table's last row and says nothing under it (option E) but the guess, or why a
-          paste was not taken; how to type and paste is said on its hover. */}
+      {/* The desk's typing row is the table's last row and says nothing under it but the guess, or why a paste was not
+          taken; how to type and paste is said on its hover. */}
       {desk ? (
         <>
           {guessed && <p className="px-2.5 pb-1 text-[11px] text-[var(--ph-ink-3)]">Category guessed from the last time this was bought here</p>}
@@ -370,6 +424,8 @@ export function EditableRow({
     if (isDraft) void handlers.saveDraft(row.id, values, needs.length === 0);
     else if (dirty && needs.length === 0) void handlers.saveRecorded(row.id, values);
   };
+  // The Mac table (owner 2026-12-04): a row of its own, left with a date, an amount and a payment method, records itself.
+  const recordsNow = (next: QuickValues) => !!desk?.records && readQuick(next, accounts, today, baseCurrency, { categoryLater: true }).needs.length === 0;
 
   return (
     <div
@@ -377,6 +433,7 @@ export function EditableRow({
       data-row-id={desk ? row.id : undefined}
       data-selected={desk?.selected || undefined}
       className={cx(
+        desk && 'group',
         desk
           ? // The desk draws a waiting row as a recorded one (option E): no amber, the zebra, the accent once picked.
             cx(
@@ -407,7 +464,7 @@ export function EditableRow({
       onBlur={(event) => {
         // A draft keeps what was typed as soon as the row is left, the way a sheet does.
         if (!isDraft || event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-        if (!same(latest.current, initial)) void handlers.saveDraft(row.id, latest.current, false);
+        if (!same(latest.current, initial)) void handlers.saveDraft(row.id, latest.current, recordsNow(latest.current));
       }}
     >
       <QuickRowEditor
@@ -417,11 +474,10 @@ export function EditableRow({
         paidPending={values.accountId ? null : paidPending}
         cellRow={desk ? row.id : undefined}
         pickedCell={pickedCell}
-        lead={
-          isDraft && desk?.tick ? (
-            <TickButton ready={needs.length === 0 && !busy} on={!desk.tick.off} needs={needs} description={values.description} onToggle={desk.tick.onToggle} />
-          ) : undefined
-        }
+        lead={isDraft && desk?.dot ? <NotRecordedDot title={desk.dot} /> : undefined}
+        marks={isDraft && desk ? missingCells(needs) : []}
+        noteEnd={desk?.onOpen ? <OpenRowIcon name={values.description} onOpen={desk.onOpen} /> : undefined}
+        paidTail={desk?.addPaid ? (typed) => paidAdds(typed, (kind) => desk.addPaid?.(kind, typed, { draftId: row.id, values: latest.current })) : undefined}
         values={values}
         onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
         needs={isDraft || dirty ? needs : []}
@@ -432,8 +488,7 @@ export function EditableRow({
         onCancel={() => setValues(initial)}
         actions={
           isDraft ? (
-            // The desk's waiting row has no buttons of its own (option A): its circle and the header's Record N, Return,
-            // and ⌫ on the row picked.
+            // The desk's row has no buttons of its own (owner 2026-12-04): leaving it records it; ⌘Return, ⌫ on the row picked.
             desk ? null : (
               <>
                 <Button className="px-2.5 py-1.5" disabled={needs.length > 0 || busy} title={needs.length ? `Needs ${needWords(needs)}` : 'Record this row'} aria-label={`Record ${values.description || 'row'}`} onClick={() => void handlers.saveDraft(row.id, values, true)}>

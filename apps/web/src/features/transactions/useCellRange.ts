@@ -581,6 +581,13 @@ export function useCellRange({
     picked,
     active,
     setRange: (next: CellRange | null) => (next ? hold(next) : letGo()),
+    /** One cell picked by a plain click on a row that has no field to type in (the Mac table like Sheets, 2026-12-04). */
+    pickCell: (column: CellColumn, id: string) => {
+      if (!enabled) return;
+      setCopied(null);
+      hold(startRange(column, id));
+      begin();
+    },
     containerProps,
     cellPick,
     bulk,

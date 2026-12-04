@@ -71,7 +71,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Cancel' }).click();
 
     // A paste checked in a sheet first (E1).
-    await page.getByTestId('typing-row').getByLabel('Row description').evaluate((input, plain) => {
+    await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, plain) => {
       const data = new DataTransfer();
       data.setData('text/plain', plain);
       input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));

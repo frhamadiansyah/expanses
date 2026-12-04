@@ -160,6 +160,10 @@ export function QuickRowEditor({
   lead,
   placeholders = false,
   categoryCell,
+  marks = [],
+  paidTail,
+  noteEnd,
+  onReturn,
 }: {
   values: QuickValues;
   onChange: (patch: Partial<QuickValues>) => void;
@@ -173,8 +177,11 @@ export function QuickRowEditor({
   /** Replaces the editing frame, for a row that sits among others in the table. */
   className?: string;
   onDescriptionBlur?: () => void;
-  /** Handed text (and its HTML, when the clipboard has some) pasted into the date or description cell; true when taken as rows. */
-  onPaste?: (text: string, html: string) => boolean;
+  /**
+   * Handed text (and its HTML, when the clipboard has some) pasted into a cell, and the column of the cell pasted into
+   * (the desk's paste lands from there, `pasteColumns`); true when taken as rows.
+   */
+  onPaste?: (text: string, html: string, column: CellColumn) => boolean;
   /** `desk`: the wide Cashflow table's column order (`DESK_GRID`). */
   layout?: 'row' | 'desk';
   /** The category was filled in by a guess (a paste's): why, said on the cell. */
@@ -201,11 +208,23 @@ export function QuickRowEditor({
   placeholders?: boolean;
   /** In place of the Category cell's list: a transfer's "to which account" (Review), which has no category. */
   categoryCell?: ReactNode;
+  /**
+   * The Mac table's not-recorded row (owner 2026-12-04): the empty cells it needs before it records, each with a small red
+   * corner (Sheets' invalid cell) and its column's word in grey.
+   */
+  marks?: readonly ('date' | 'amount' | 'paid')[];
+  /** What the Payment method cell's list always ends with (`CellCombo`'s `tail`): "＋ Add credit card", "＋ Add account". */
+  paidTail?: (typed: string) => readonly ComboAdd[];
+  /** At the right end of the Note cell: the row's open icon, shown on hover. */
+  noteEnd?: ReactNode;
+  /** The desk's plain Return in a cell: true when the row took it (the typing row records itself and starts afresh). */
+  onReturn?: () => boolean;
 }) {
   const columns = useDeskColumns();
-  const paste = (event: React.ClipboardEvent<HTMLInputElement>) => {
-    if (onPaste?.(event.clipboardData.getData('text/plain'), event.clipboardData.getData('text/html'))) event.preventDefault();
+  const paste = (column: CellColumn) => (event: React.ClipboardEvent<HTMLInputElement>) => {
+    if (onPaste?.(event.clipboardData.getData('text/plain'), event.clipboardData.getData('text/html'), column)) event.preventDefault();
   };
+  const pasteInto = (column: CellColumn) => (onPaste ? (text: string, html: string) => onPaste(text, html, column) : undefined);
   // The desk marks no cell as missing (option E): a blank cell is just blank, and Record stays grey until none is.
   const missing = (cell: string) => layout !== 'desk' && needs.includes(cell);
   const CELL_ = layout === 'desk' ? DESK_CELL : CELL;
@@ -213,7 +232,7 @@ export function QuickRowEditor({
   // A row of the table (not the typing row): no word in a blank cell, and its figure read as the recorded rows print it
   // ("Rp 320.000") until the cell is typed in.
   const inTable = layout === 'desk' && !!cellRow;
-  const hint = (word: string) => (inTable && !placeholders ? undefined : word);
+  const hint = (word: string, column?: CellColumn) => (inTable && !placeholders && !(column && (marks as readonly string[]).includes(column)) ? undefined : word);
   const [amountFocused, setAmountFocused] = useState(false);
   const amountMinor = inTable && !amountFocused ? parseLooseAmount(values.amount, currency) : null;
   // Typed, the figure groups as it goes ("250.000"), held plain ("250000") for every reader, as main's amount fields do
@@ -225,9 +244,9 @@ export function QuickRowEditor({
       key="date"
       aria-label="Row date"
       autoComplete="off"
-      placeholder={hint('Date')}
+      placeholder={hint('Date', 'date')}
       value={values.date}
-      onPaste={paste}
+      onPaste={paste('date')}
       onChange={(event) => onChange({ date: event.target.value })}
       className={cx(CELL_, 'tabular', missing('date') && MISSING)}
     />
@@ -240,7 +259,7 @@ export function QuickRowEditor({
       autoFocus={autoFocus}
       placeholder={layout === 'desk' ? hint('Note') : 'Description'}
       value={values.description}
-      onPaste={paste}
+      onPaste={paste('description')}
       onBlur={onDescriptionBlur}
       onChange={(event) => onChange({ description: event.target.value })}
       className={cx(CELL_, missing('description') && MISSING)}
@@ -252,8 +271,9 @@ export function QuickRowEditor({
       aria-label={`Row amount (${currency})`}
       autoComplete="off"
       inputMode="decimal"
-      placeholder={hint('Amount')}
+      placeholder={hint('Amount', 'amount')}
       value={amountShown}
+      onPaste={paste('amount')}
       onFocus={() => setAmountFocused(true)}
       onBlur={() => setAmountFocused(false)}
       onChange={grouped.onChange}
@@ -265,7 +285,7 @@ export function QuickRowEditor({
       key="paid"
       label="Row payment method"
       dense={dense}
-      placeholder={layout === 'desk' ? hint('Payment method') : 'Name or last digits'}
+      placeholder={layout === 'desk' ? hint('Payment method', 'paid') : 'Name or last digits'}
       value={options.shownKey(values.accountId, values.cardId)}
       options={options.paidFor(options.shownKey(values.accountId, values.cardId))}
       resolve={options.resolvePaid}
@@ -273,6 +293,8 @@ export function QuickRowEditor({
       invalid={missing('paid with')}
       guessed={paidGuessed}
       pending={paidPending}
+      tail={paidTail}
+      onPaste={pasteInto('paid')}
       onChange={(key) => {
         const [accountId = '', cardId = ''] = key.split(':');
         onChange({ accountId, cardId });
@@ -291,6 +313,7 @@ export function QuickRowEditor({
       disabled={!options.ready}
       invalid={missing('category')}
       guessed={categoryGuessed}
+      onPaste={pasteInto('category')}
       onChange={(categoryId) => onChange({ categoryId })}
     />
   );
@@ -302,9 +325,14 @@ export function QuickRowEditor({
   // A desk row's cells are marked for a range of blue cells, and drawn blue while in one (`cell-look`).
   const cell = (column: CellColumn, node: ReactNode) =>
     layout === 'desk' && cellRow ? (
-      <div key={column} data-col={column} {...cellMarks(column, cellRow, pickedCell)} className={cx('min-w-0 rounded-[5px]', DESK_TONE[column], cellLook(column, pickedCell))}>
+      <div key={column} data-col={column} {...cellMarks(column, cellRow, pickedCell)} className={cx('relative min-w-0 rounded-[5px]', DESK_TONE[column], cellLook(column, pickedCell))}>
         {node}
+        {column === 'description' && noteEnd}
         {cellCorner(column, pickedCell)}
+        {(marks as readonly string[]).includes(column) && (
+          // Sheets' invalid-cell mark: a small red triangle in the cell's top right corner.
+          <span aria-hidden data-testid="missing-corner" className="pointer-events-none absolute top-0 right-0 h-0 w-0 border-t-[7px] border-l-[7px] border-t-[#e0352b] border-l-transparent" />
+        )}
       </div>
     ) : (
       <div key={column} data-col={column} className="min-w-0">
@@ -339,7 +367,7 @@ export function QuickRowEditor({
           // The wide table (owner, 2026-11-24, Notion's and a sheet's way): Return ends the cell's typing — what was typed
           // is kept, and a row's cell is picked (`useCellRange`) — and ⌘Return records the row. The phone's row: Return.
           if (layout !== 'desk' || event.metaKey || event.ctrlKey) onSubmit();
-          else (event.target as HTMLElement).blur();
+          else if (!onReturn?.()) (event.target as HTMLElement).blur();
         } else if (event.key === 'Escape') {
           event.preventDefault();
           onCancel();

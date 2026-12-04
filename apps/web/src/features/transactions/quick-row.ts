@@ -332,7 +332,7 @@ export interface PastedCells {
   links?: Partial<Record<'category' | 'paid', string>>;
 }
 
-type PastedColumn = 'date' | 'description' | 'amount' | 'paid' | 'category' | 'countsAs';
+export type PastedColumn = 'date' | 'description' | 'amount' | 'paid' | 'category' | 'countsAs';
 
 /**
  * A name as matched: any case, accents left out ("Café" is "cafe"), "&" read as "and", spaces as one. Nothing looser:
@@ -437,15 +437,16 @@ function headerColumns(cells: readonly string[]): (PastedColumn | null)[] | null
 
 /**
  * Pasted rows as named cells. A header row maps them by name; with none, they are read in `layout`'s visible order
- * (`PASTE_COLUMNS`), the wide table's six columns when the paste has six. Nothing is guessed: a cell sits where its
- * column says, and one that cannot be read is left for the row to show as missing.
+ * (`PASTE_COLUMNS`), the wide table's six columns when the paste has six — or, given `from` (the Mac table's paste from
+ * the cell clicked, `pasteColumns`), in those columns. Nothing is guessed: a cell sits where its column says, and one
+ * that cannot be read is left for the row to show as missing.
  */
-export function pastedCells(rows: readonly (readonly string[])[], layout: 'row' | 'desk'): PastedCells[] {
+export function pastedCells(rows: readonly (readonly string[])[], layout: 'row' | 'desk', from?: readonly (PastedColumn | null)[] | null): PastedCells[] {
   if (rows.length === 0) return [];
   const header = headerColumns(rows[0]!);
   const body = header ? rows.slice(1) : rows;
   const wide = Math.max(...rows.map((cells) => cells.length));
-  const columns: readonly (PastedColumn | null)[] = header ?? (layout === 'desk' && wide >= 6 ? DESK_SIX : PASTE_COLUMNS[layout]);
+  const columns: readonly (PastedColumn | null)[] = header ?? from ?? (layout === 'desk' && wide >= 6 ? DESK_SIX : PASTE_COLUMNS[layout]);
   return body.map((cells) => {
     const named: PastedCells = { date: '', description: '', amount: '', paid: '', category: '' };
     columns.forEach((column, i) => {

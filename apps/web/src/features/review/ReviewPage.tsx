@@ -15,6 +15,7 @@ import {
   reopenDraft,
   type SetAsideChoice,
   setSourceAccount,
+  typedInCashflow,
   uncategorisedCategory,
   unmerge,
   voidTransaction,
@@ -477,7 +478,9 @@ export function ReviewPage() {
   /** What the ground under a right drag shows: letting go past the threshold records the draft. */
   const recordHint: SwipeHint = { label: 'Record', icon: Check, tone: 'positive' };
 
-  const list = drafts.data ?? [];
+  // The Mac's Review is the inbox alone (owner 2026-12-04): a row typed or pasted into Cashflow's table waits there,
+  // unless the table sent it here to be recorded on its form (a shared event's).
+  const list = (drafts.data ?? []).filter((draft) => !desk || !typedInCashflow(draft) || draft.id === editing);
   const editingDraft = list.find((draft) => draft.id === editing) ?? null;
 
   /*

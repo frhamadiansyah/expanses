@@ -35,7 +35,7 @@ async function setUp(page: Page) {
 
 async function paste(page: Page, lines: readonly string[]) {
   await expect(page.getByTestId('typing-row').getByLabel('Row payment method')).toBeEnabled();
-  await page.getByTestId('typing-row').getByLabel('Row description').evaluate((input, plain) => {
+  await page.getByTestId('typing-row').getByLabel('Row date').evaluate((input, plain) => {
     const data = new DataTransfer();
     data.setData('text/plain', plain);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));

@@ -89,7 +89,7 @@ import { type ReportKind, SpendingReport } from './SpendingReport';
 import { PaidBackCard } from './PaidBackCard';
 import { SidewaysTable } from './SidewaysTable';
 import { DesktopCashflow, type DeskRowHelpers } from './DesktopCashflow';
-import { DESK_SORT, type Selection, type SelectionAction, selectionReducer, sortDesk, waitingOrder } from './cashflow-desk-model';
+import { DESK_SORT, type Selection, type SelectionAction, selectionReducer, sortDesk } from './cashflow-desk-model';
 import { afterDismiss, afterSideways, afterVisit, readTip, tipShown, writeTip } from './sideways-tip';
 import { TransactionCard } from './TransactionCard';
 import { deleteTransaction } from './member-transfer';
@@ -527,13 +527,11 @@ export function TransactionsPage() {
   const yearOrLonger = periodCountsNotMonthly(period);
   const notMonthlyOut = !ownerWide && leavesOutNotMonthly(period, notMonthlyShown);
   /*
-   * The desk's table is the editor too. A row typed or pasted there to finish later (a manual draft) waits just above
-   * its typing row, whatever month is shown (option E), and is not listed again in its own month; a capture or an
-   * import still waits among its month's rows, as in the old table.
+   * The desk's table is the editor too, like a sheet (owner 2026-12-04): every row not recorded yet — typed or pasted
+   * there, or captured — stands in its place among its month's rows, in date order, with a blue dot (one with no date
+   * yet at the end, whatever month is shown). Not recorded asks for them all, whichever month.
    */
-  const waitingDrafts = desk ? pending.filter(typedInCashflow) : [];
-  const waitingRows = waitingOrder(buildRows([], waitingDrafts, accounts, everyCard, walletLast4, listWs.bookId));
-  const listedDrafts = desk ? pending.filter((draft) => !typedInCashflow(draft)) : view === 'table' || sideways || filters.onlyDrafts ? pending : [];
+  const listedDrafts = desk || view === 'table' || sideways || filters.onlyDrafts ? pending : [];
   const built = [
     ...markSpread(buildRows(recorded, listedDrafts, accounts, everyCard, walletLast4, listWs.bookId), spreadOver),
     ...instalmentList,
@@ -1078,6 +1076,45 @@ export function TransactionsPage() {
       }
     });
 
+  /**
+   * The desk's paste (owner 2026-12-04): the rows a paste made that read whole, recorded at once, each as its own Record
+   * records it (`saveDraft`) — filed under Uncategorised with no category, paid off or a past purchase when dated before
+   * its card or account (`confirmDraft`'s mark). Recorded together in one write where none takes promised money; a row
+   * that does asks its question on its own afterwards. `onRecorded` hears each draft and the transaction it became.
+   */
+  async function recordDrafts(items: readonly { id: string; values: QuickValues }[], onRecorded: (draftId: string, transactionId: string) => void): Promise<boolean> {
+    const asking: { id: string; values: QuickValues }[] = [];
+    const ok = await run('typing', async () => {
+      for (const item of items) {
+        const fields = draftFields(item.values);
+        if (await asksAboutSetAside(database, ws, spendingDoor(fields.accountId ?? '', Math.max(0, fields.amountMinor)), null)) {
+          asking.push(item);
+          continue;
+        }
+        if (!fields.categoryAccountId) {
+          fields.categoryAccountId = await uncategorisedCategory(database, ws, 'expense');
+          filedUncategorised.current.add(item.id);
+        }
+        await editDraft(database, ws, item.id, fields);
+        const { transactionId } = await confirmDraft(database, ws, item.id, { setAside: null });
+        onRecorded(item.id, transactionId);
+      }
+    });
+    for (const item of asking) await saveDraft(item.id, item.values, true, (transactionId) => onRecorded(item.id, transactionId));
+    return ok;
+  }
+
+  /** A paste taken back whole (⌘Z, or its toast's Undo): what it recorded voided, then every row it made let go. */
+  const takeBackPaste = (recordedRows: readonly { draftId: string; transactionId: string }[], draftIds: readonly string[]) =>
+    run('unrecord', async () => {
+      for (const { draftId, transactionId } of [...recordedRows].reverse()) {
+        await voidTransaction(database, ws, transactionId);
+        await reopenDraft(database, ws, draftId);
+        filedUncategorised.current.delete(draftId);
+      }
+      for (const draftId of draftIds) await dismissDraft(database, ws, draftId);
+    });
+
   const undiscard = (draftIds: readonly string[]) =>
     run('undiscard', async () => {
       for (const draftId of draftIds) await reopenDraft(database, ws, draftId);
@@ -1402,6 +1439,8 @@ export function TransactionsPage() {
     saveDraft,
     unrecord,
     undiscard,
+    recordDrafts,
+    takeBackPaste,
     dismissDraft: (id) => run(id, () => dismissDraft(database, ws, id)),
     deleteRecorded: (id) => run(id, () => deleteTransaction(database, ws, id)),
     canDuplicate: (tx) => duplicable(tx) && !readOnly && !elsewhereOf(tx.id),
@@ -1701,9 +1740,8 @@ export function TransactionsPage() {
         rows={shown}
         emptyText={listable.length === 0 ? 'No transactions in this period. Type the first one below.' : 'Nothing matches the search and filters.'}
         limitNote={month === 'all' && recorded.length >= ALL_TIME_LIMIT ? `The newest ${ALL_TIME_LIMIT.toLocaleString('en-GB')} only` : undefined}
-        pendingCount={pending.length}
+        pendingCount={pending.filter((draft) => !typedInCashflow(draft)).length}
         drafts={drafts.data ?? []}
-        waiting={waitingRows}
         accounts={accounts}
         rowOptions={rowOptions}
         handlers={tableHandlers}

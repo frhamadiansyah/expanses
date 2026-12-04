@@ -12,8 +12,8 @@ import { CategoryIcon, useCategoryMarkColour } from '../categories/CategoryIcon'
 import { useCategorySetMembership, useCategorySets } from '../categories/set-queries';
 import { useMonthStart, useOpenBook } from '../workspaces/queries';
 import { BOX, DailyBox, MonthBox, RingBox } from './CashflowBoxes';
-import { cashflowFigure, cashflowLine, clickAction, DESK_SORT, deskAmount, discardedLine, monthFigures, recordedCount, pageShortcut, peekKey, recordable, recordedToast, recordTickedLabel, ringLegend, type Selection, type SelectionAction, skippedLine, tickClick, waitingOrder, waitingSpan } from './cashflow-desk-model';
-import { type BulkActions, type RecordMany, SelectionPeek } from './CashflowPeek';
+import { cashflowFigure, clickAction, DESK_SORT, deskAmount, discardedLine, monthFigures, recordedCount, pageShortcut, peekKey, recordable, recordedToast, ringLegend, type Selection, type SelectionAction } from './cashflow-desk-model';
+import { type BulkActions, SelectionPeek } from './CashflowPeek';
 import type { ChipOption } from './ChipMenu';
 import { categoryButtonLabel, type ListFilters, type ListRow, paidWithLook, type Sort } from './list-model';
 import { ExportSheet } from './ExportSheet';
@@ -28,13 +28,13 @@ import { ALL_COLUMNS, type DeskColumn, type DeskLayout, defaultLayout, EXTRA_COL
 import { DeskTableHead, FilterPills, FilterPopover, frozenStyle, type ListChoice } from './DeskTableHead';
 import { type RowBalance, useRunningBalances } from './use-running-balances';
 import { useRemembered } from '../../lib/page-memory';
-import type { CellColumn } from './cell-range';
+import { type CellColumn, isCellColumn } from './cell-range';
 import { useCashflowCells } from './cashflow-cells';
-import { type AddPaidChoice, addPaidChoices, fillAddedPaid, forgetMark, guessHint, keepMarks, learnFromSaved, paidHint, pendingPaidLabel, pendingPaidOf, readMarks, rowsLine, unknownLinks, unknownLinksLine } from './paste-categories';
+import { type AddPaidChoice, addPaidChoices, fillAddedPaid, forgetMark, guessHint, keepMarks, learnFromSaved, paidHint, type PastedRow, pendingPaidLabel, pendingPaidOf, readMarks, rowsLine, unknownLinks, unknownLinksLine } from './paste-categories';
 import { NewPaidPeek } from './NewPaidPeek';
-import { checkRows, type CheckRow } from './paste-check';
-import { PasteCheckSheet } from './PasteCheckSheet';
-import { quickFromDraft, type QuickValues, shortDate } from './quick-row';
+import { cashflowLineParts, notRecordedTitle, pasteToastLine, pasteUndoSet, recordsItself } from './paste-sheets';
+import { DraftRowPeek } from './DraftRowPeek';
+import { lastFourOf, quickFromDraft, type QuickValues, readQuick, shortDate } from './quick-row';
 import { UndoToast } from '../../ui/UndoToast';
 import { usePeekDoubleClick } from '../../ui/native/peek-double-click';
 import { ReceiptPeek, ReceiptRowMenu } from './ReceiptPeek';
@@ -47,8 +47,8 @@ import { copyToClipboard, pasteFromClipboard } from './clipboard';
 import { useUndoKeys, useUndoStack } from './undo-stack';
 import { useSpendingTrend } from './SpendingTrend';
 import { NOT_MONTHLY_LABEL, notMonthlyWord } from './not-monthly';
-import { EditableRow, type TableHandlers, TypingRow } from './TransactionsTable';
-import { CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, PILL, PILL_BLACK, PILL_BLUE, PILL_ROUND, StatTile, Tag, TileRow, tileMoney } from '../../ui/desk';
+import { type AddedPaidTarget, EditableRow, OpenRowIcon, type TableHandlers, TypingRow } from './TransactionsTable';
+import { CARD_HEAD, CARD_NOTE, DeskBar, DeskTitle, PILL, PILL_BLUE, PILL_ROUND, StatTile, TileRow, tileMoney } from '../../ui/desk';
 import { macV2 } from '../../ui/mac-detail';
 import { PEEK_ROOM } from '../../ui/native/panel-frame';
 
@@ -284,7 +284,6 @@ export function DesktopCashflow({
   limitNote,
   pendingCount,
   drafts,
-  waiting: waitingIn,
   accounts,
   rowOptions,
   handlers,
@@ -322,15 +321,13 @@ export function DesktopCashflow({
   rows: readonly ListRow[];
   emptyText: string;
   limitNote?: string;
-  /** Every draft waiting (Review's queue): the This month box's To review and the filter's Only not recorded. */
+  /** Review's queue (the inbox: captures and imports, not rows typed or pasted here): the To review tile. */
   pendingCount: number;
-  /** Every row waiting as not recorded: where a paste's rows are found again, whatever the table is narrowed to. */
-  drafts: readonly DraftRow[];
   /**
-   * The rows typed or pasted here to finish later (manual drafts), whatever month they are dated in: just above the
-   * typing row, in the order they came in, each with its Record and ✕ (option E). Not among `rows`.
+   * Every row waiting as not recorded: where a paste's rows are found again, whatever the table is narrowed to. In the
+   * table they stand among `rows`, in their place by date, with a blue dot (owner 2026-12-04).
    */
-  waiting: readonly ListRow[];
+  drafts: readonly DraftRow[];
   accounts: readonly AccountRow[];
   rowOptions: RowOptions;
   handlers: TableHandlers;
@@ -511,7 +508,7 @@ export function DesktopCashflow({
     pasteNext = false;
     if (readOnly) return;
     window.setTimeout(() => {
-      const note = document.querySelector<HTMLInputElement>('[data-testid="typing-row"] input[aria-label="Row description"]');
+      const note = document.querySelector<HTMLInputElement>('[data-testid="typing-row"] input[aria-label="Row date"]');
       if (!note) return;
       note.scrollIntoView({ block: 'center' });
       note.focus();
@@ -523,15 +520,12 @@ export function DesktopCashflow({
   const bar = useRef<HTMLElement>(null);
   const [peekTop, setPeekTop] = useState(52);
 
-  // The waiting rows in the order they came in; a paste heard here keeps its own order among rows made in one moment.
-  const [pasteOrder, setPasteOrder] = useState<string[]>([]);
-  const waiting = waitingOrder(waitingIn, pasteOrder);
   // The rows picked, in the table's own order: one shows its side peek, several what can be done to them all at once.
-  // A waiting row is picked too (⌘-click; ⇧-click from the last row clicked, picked or typed in; ⌘A), for Record N; it
-  // has no peek of its own.
+  // A not-recorded row is picked too (⌘-click; ⇧-click from the last row clicked, picked or typed in; ⌘A), for ⌫; its
+  // own peek opens from its open icon.
   const dispatch = onSelection;
   const peekIds = rows.filter(peekable).map((row) => row.id);
-  const ids = [...peekIds, ...waiting.map((row) => row.id)];
+  const ids = [...peekIds, ...rows.filter((row) => row.kind === 'draft').map((row) => row.id)];
   const idsKey = ids.join(',');
   useEffect(() => dispatch({ type: 'listed', ids }), [idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const picked = new Set(selection.ids);
@@ -542,13 +536,20 @@ export function DesktopCashflow({
     if (!one) return;
     document.querySelector(`[data-row-id="${CSS.escape(one)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [one]);
-  // A pasted Paid with not in cicis yet, being added from its cell's picker: today's new card or account form in the peek.
-  const [adding, setAdding] = useState<AddPaidChoice | null>(null);
+  // A card or account being added from a Payment method cell (its pasted name, or the list's ＋ Add credit card or ＋ Add
+  // account): today's new card or account form in the peek, and where the new one is put once saved.
+  const [adding, setAdding] = useState<{ choice: AddPaidChoice; target?: AddedPaidTarget } | null>(null);
+  // A not-recorded row open in the peek (its open icon): what it needs first, Record once whole.
+  const [draftPeek, setDraftPeek] = useState<string | null>(null);
+  const peekedDraft = draftPeek ? drafts.find((draft) => draft.id === draftPeek) : undefined;
   // Picking rows opens their own peek: the form gives way, as one peek does to another.
   useEffect(() => {
-    if (selection.ids.length > 0) setAdding(null);
+    if (selection.ids.length > 0) {
+      setAdding(null);
+      setDraftPeek(null);
+    }
   }, [selection.ids.length]);
-  const peeking = selected !== undefined || many || adding !== null;
+  const peeking = selected !== undefined || many || adding !== null || peekedDraft !== undefined;
   useEffect(() => {
     if (!peeking) return;
     const place = () => setPeekTop(Math.max(0, bar.current?.getBoundingClientRect().bottom ?? 52));
@@ -580,10 +581,15 @@ export function DesktopCashflow({
     const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
     const covered = filtering || picking || document.querySelector('[role="dialog"]') !== null;
     const shortcut = covered ? null : pageShortcut(event);
-    // Esc lets the new card or account form go, unless a field of it is being typed in.
+    // Esc lets the new card or account form go, unless a field of it is being typed in; then a not-recorded row's peek.
     if (adding && event.key === 'Escape' && !typing && !covered) {
       event.preventDefault();
       setAdding(null);
+      return;
+    }
+    if (peekedDraft && event.key === 'Escape' && !typing && !covered) {
+      event.preventDefault();
+      setDraftPeek(null);
       return;
     }
     if (shortcut === 'new' && !readOnly) {
@@ -606,23 +612,17 @@ export function DesktopCashflow({
       search.current?.select();
       return;
     }
-    // ⌫ (or Delete) discards the waiting rows picked, or the one whose circle has the focus, with Undo on the toast; never
-    // while a cell is typed in, and never a recorded row (its peek's Delete asks twice).
+    // ⌫ (or Delete) discards the not-recorded rows picked, or the one with the focus, with Undo on the toast; never while
+    // a cell is typed in, and never a recorded row (its peek's Delete asks twice).
     if ((event.key === 'Backspace' || event.key === 'Delete') && !typing && !covered && !readOnly && !event.metaKey && !event.ctrlKey && !event.altKey) {
       const own = target?.closest('[data-testid="not-recorded-row"]')?.getAttribute('data-row-id');
       const chosen = selection.ids.length > 0 ? selection.ids : own ? [own] : [];
-      const waitingIds = new Set([...rows.filter((row) => row.kind === 'draft'), ...waiting].map((row) => row.id));
+      const waitingIds = new Set(rows.filter((row) => row.kind === 'draft').map((row) => row.id));
       if (chosen.length > 0 && chosen.every((id) => waitingIds.has(id))) {
         event.preventDefault();
         void discardWaiting(chosen);
         return;
       }
-    }
-    // ⌘Return records the waiting rows picked (⌘-click), as their peek's Record does.
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && !typing && !covered && !readOnly && waitingPicked > 0) {
-      event.preventDefault();
-      void recordMany(pickedWaiting);
-      return;
     }
     // ⌘A in a field selects its text, as everywhere; on the table it picks every row listed.
     if (shortcut === 'all' && !typing) {
@@ -654,10 +654,10 @@ export function DesktopCashflow({
   const icon = (categoryId: string) => <CategoryIcon categoryId={categoryId} accounts={accounts} size="xs" />;
   // What this device keeps of pasted rows (`paste-categories`): a guessed category's mark, an unmatched name to learn.
   const [marks, setMarks] = useState(readMarks);
-  // Rows recorded from the waiting rows: the toast says which month they went to, with Show › and Undo (option E), and
-  // how many Record N or Record all left waiting.
+  // Rows recorded from not-recorded rows on their own (filled and left, Record in the peek, ⌘Return): ⌘Z puts them back
+  // waiting. A row that went to another month than the one shown says so in a toast, with Show › and Undo; one that
+  // stays in sight needs no word — its blue dot going is the news.
   const [recorded, setRecordedState] = useState<{ items: { draftId: string; transactionId: string; month: string }[]; skipped: number; entry: number | null } | null>(null);
-  // Rows recorded go on the table's stack too: ⌘Z puts them back waiting, as the toast's Undo does (nothing to redo).
   const setRecorded = (next: { items: { draftId: string; transactionId: string; month: string }[]; skipped: number } | null) => {
     if (!next) return setRecordedState(null);
     const entry = handlers.unrecord
@@ -668,45 +668,44 @@ export function DesktopCashflow({
           },
         })
       : null;
-    setRecordedState({ ...next, entry });
+    const elsewhere = next.items.some((item) => item.month !== month);
+    setRecordedState(elsewhere ? { ...next, entry } : null);
   };
-  // While Record N or Record all runs, each row recorded joins one toast rather than showing its own.
+  // While several are recorded at once (⌘Return on picked cells), each row recorded joins one toast rather than its own.
   const batch = useRef<{ draftId: string; transactionId: string; month: string }[] | null>(null);
-  const [recordingMany, setRecordingMany] = useState(false);
   const monthOf = (values: QuickValues) => {
     const iso = parseLooseDate(values.date, today);
     return iso ? periodMonthOf(iso, monthStart) : null;
   };
-  // The paste check sheet (E1): what a paste read, waiting to be checked before it lands.
-  const [checking, setChecking] = useState<CheckRow[] | null>(null);
-  const currencyOfPaid = (accountId: string) => accounts.find((account) => account.id === accountId)?.currency ?? baseCurrency;
+  // The paste's toast (owner 2026-12-04): how many landed, were recorded and wait, with Undo ⌘Z for the whole paste.
+  const [pasted, setPasted] = useState<{ text: string; made: string[]; recorded: { draftId: string; transactionId: string }[]; entry: number; show: string | null } | null>(null);
   const deskHandlers: TableHandlers = {
     ...handlers,
-    checkPasted: (pasted) => setChecking(checkRows(pasted, today, currencyOfPaid)),
-    keepPasted: async (values, made) => {
+    keepPasted: async (values, made, onMade) =>
       // The marks are kept as soon as the drafts exist, before their rows show: a row recorded at once still teaches.
-      const keep = (ids: string[]) => {
+      handlers.keepPasted(values, made, (ids) => {
         const byId = Object.fromEntries(ids.map((id, i) => [id, made?.[i] ?? {}]));
         setMarks(keepMarks(byId, new Set([...drafts.map((draft) => draft.id), ...ids])));
-        setPasteOrder((was) => [...was, ...ids]);
-      };
-      return handlers.keepPasted(values, made, keep);
-    },
+        onMade?.(ids);
+      }),
     // A pasted row saved or recorded teaches its unmatched name or Notion link the value picked for it, and the other
     // waiting rows naming it fill in (`learnFromSaved`); one discarded is let go.
     // Taught as the save starts, so a paste straight after already knows it; a save that fails puts the marks back.
-    // A row recorded goes to its own month: the toast says where (`recordedToast`).
     saveDraft: async (id, values, record, onRecorded) => {
       const mine = readMarks()[id];
       const waitingNow = drafts.filter((draft) => draft.id !== id && marks[draft.id]).map((draft) => ({ id: draft.id, values: quickFromDraft(draft, today, accounts) }));
       // A row with no category (recorded under Uncategorised) teaches its name or link nothing: Uncategorised is no answer.
       const filedNowhere = !values.categoryId || isUncategorisedKey(accounts.find((a) => a.id === values.categoryId)?.systemKey);
       const { fills } = learnFromSaved(id, filedNowhere ? { ...values, categoryId: '' } : values, record, waitingNow);
-      const month = record ? monthOf(values) : null;
+      const recordedMonth = record ? monthOf(values) : null;
       const ok = await handlers.saveDraft(id, values, record, (transactionId) => {
-        onRecorded?.(transactionId);
-        if (!month) return;
-        const item = { draftId: id, transactionId, month };
+        // A caller that hears what was recorded keeps its own way back (a change of several cells): no second Undo here.
+        if (onRecorded) {
+          onRecorded(transactionId);
+          return;
+        }
+        if (!recordedMonth) return;
+        const item = { draftId: id, transactionId, month: recordedMonth };
         if (batch.current) batch.current.push(item);
         else setRecorded({ items: [item], skipped: 0 });
       });
@@ -714,7 +713,8 @@ export function DesktopCashflow({
       const now = readMarks();
       setMarks(!ok && mine ? keepMarks({ [id]: mine }, new Set(Object.keys(now))) : now);
       if (!ok) return ok;
-      for (const fill of fills) await handlers.saveDraft(fill.id, fill.values, false);
+      // The rows filled in from what this one taught are rows of the table too: whole, they record themselves.
+      for (const fill of fills) await handlers.saveDraft(fill.id, fill.values, recordsItself(drafts.find((draft) => draft.id === fill.id), needsOf(fill.values)));
       return ok;
     },
     dismissDraft: async (id) => {
@@ -723,7 +723,12 @@ export function DesktopCashflow({
       return ok;
     },
   };
-  // A waiting row's cell typed in goes on the table's stack (owner 2026-11-25): ⌘Z puts the row back as it was.
+  /** What a row still needs before it can be recorded here: a date, an amount, a payment method (`readQuick`'s desk rule). */
+  const needsOf = (values: QuickValues): readonly string[] => readQuick(values, accounts, today, baseCurrency, { categoryLater: true }).needs;
+  /** The same, for a row given a card or account just added: this render's accounts may not hold it yet. */
+  const needsBut = (values: QuickValues) => needsOf(values).filter((need) => need !== 'paid with');
+  // A not-recorded row's cell typed in goes on the table's stack (owner 2026-11-25): ⌘Z puts the row back as it was. One
+  // that records itself as it is left goes on the stack as recorded (`setRecorded`), ⌘Z putting it back waiting.
   const typedHandlers: TableHandlers = {
     ...deskHandlers,
     saveDraft: async (id, values, record, onRecorded) => {
@@ -740,9 +745,64 @@ export function DesktopCashflow({
       return ok;
     },
   };
-  // The blue cells: a range down one column, across recorded rows and the waiting rows under them (`cashflow-cells`).
+  /*
+   * A paste lands (owner 2026-12-04, like Sheets): every row it read is made in the table; those with a date, an amount
+   * and a payment method are recorded at once — no category, Uncategorised; dated before their card or account, paid
+   * off or a past purchase, as the Add form does — and the rest wait in place with their blue dot. One toast says what
+   * happened; one ⌘Z (or its Undo) takes the whole paste back.
+   */
+  const takeBack = async (made: readonly string[], recordedRows: readonly { draftId: string; transactionId: string }[]) => {
+    setPasted(null);
+    const set = pasteUndoSet(made, recordedRows);
+    await handlers.takeBackPaste?.(set.unrecord, set.discard);
+    for (const id of made) forgetMark(id);
+    setMarks(readMarks());
+  };
+  const landPasted = async (rowsPasted: readonly PastedRow[]) => {
+    const values = rowsPasted.map((row) => row.values);
+    const made = await deskHandlers.keepPasted(
+      values,
+      rowsPasted.map((row) => row.mark),
+    );
+    if (!made || made.length === 0) return;
+    const whole: { id: string; values: QuickValues }[] = [];
+    const waitingNeeds: (readonly string[])[] = [];
+    made.forEach((id, i) => {
+      const needs = needsOf(values[i]!);
+      if (needs.length === 0) whole.push({ id, values: values[i]! });
+      else waitingNeeds.push(needs);
+    });
+    const recordedRows: { draftId: string; transactionId: string }[] = [];
+    if (whole.length > 0) await handlers.recordDrafts?.(whole, (draftId, transactionId) => recordedRows.push({ draftId, transactionId }));
+    // A recorded row's marks have nothing left to teach: only the rows still waiting keep theirs.
+    for (const row of recordedRows) forgetMark(row.draftId);
+    setMarks(readMarks());
+    const months = [...new Set(made.flatMap((_, i) => monthOf(values[i]!) ?? []))].sort();
+    const show = /^\d{4}-\d{2}$/.test(month) && months.length > 0 && !months.includes(month) ? months.at(-1)! : null;
+    const entry = undo.push({ undo: () => takeBack(made, recordedRows) });
+    setPasted({ text: pasteToastLine(made.length, recordedRows.length, waitingNeeds), made, recorded: recordedRows, entry, show });
+  };
+  deskHandlers.landPasted = (rowsPasted) => void landPasted(rowsPasted);
+  // ＋ Add credit card or ＋ Add account from a Payment method list: the form in the peek, named after what was typed.
+  const addPaid = (kind: 'card' | 'account', typed: string, target: AddedPaidTarget) => {
+    const four = lastFourOf(typed);
+    dispatch({ type: 'close' });
+    setDraftPeek(null);
+    setAdding({ choice: { kind, label: kind === 'card' ? 'New credit card' : 'New account', rows: 0, last4: four, name: four || !typed ? null : typed, text: typed }, target });
+  };
+  // The new one comes back chosen for the row it was added from; a row of the table, then whole, records itself.
+  const addedFor = async (target: AddedPaidTarget, accountId: string) => {
+    if ('set' in target) {
+      target.set(accountId);
+      return;
+    }
+    const next = { ...target.values, accountId, cardId: '' };
+    const draft = drafts.find((one) => one.id === target.draftId);
+    await typedHandlers.saveDraft(target.draftId, next, recordsItself(draft ?? { source: 'manual' }, needsBut(next)));
+  };
+  // The blue cells: a range down one column, across recorded rows and the not-recorded ones among them (`cashflow-cells`).
   // Starting one lets the picked rows and their peek go, so the two selections never show at once.
-  const tableRows = [...rows, ...waiting];
+  const tableRows = rows;
   // The table's Undo and Redo (owner 2026-11-25): ⌘Z puts back the last change made in it, ⇧⌘Z makes it again.
   const undo = useUndoStack();
   useUndoKeys(undo, !readOnly);
@@ -772,9 +832,14 @@ export function DesktopCashflow({
     saveDraft: deskHandlers.saveDraft,
     readOnly,
     baseCurrency,
-    onStart: () => dispatch({ type: 'close' }),
-    // ⌘Return on picked cells records the waiting rows they are in, as Record N does.
-    onRecord: (ids) => void recordMany(recordable(ids, [...rows.filter((row) => row.kind === 'draft'), ...waiting], accounts, today, baseCurrency)),
+    onStart: () => {
+      dispatch({ type: 'close' });
+      setDraftPeek(null);
+    },
+    // A row of the table's own made whole by a change of cells (a paste, a fill, a choice for several) records itself.
+    recordsWhole: (id, values) => recordsItself(drafts.find((draft) => draft.id === id), needsOf(values)),
+    // ⌘Return on picked cells records the not-recorded rows they are in.
+    onRecord: (ids) => void recordMany(recordable(ids, rows.filter((row) => row.kind === 'draft'), accounts, today, baseCurrency)),
   });
   const lookAt = cells.active ? (cells.range?.focus ?? null) : null;
   useEffect(() => {
@@ -795,7 +860,7 @@ export function DesktopCashflow({
   const found = finding ? findRows(findTexts, finding.query) : [];
   // Picked: the rows ⌘-clicked, and the rows of the blue cells.
   const pickedRows = new Set([...selection.ids, ...(cells.active ? cells.picked : [])]);
-  // The cells found that cannot mark their words: a waiting row's Note (being typed in), every Category or Payment method.
+  // The cells found that cannot mark their words: a not-recorded row's Note (being typed in), every Category or Payment method.
   const foundCells = finding ? found.filter((id) => finding.field !== 'description' || tableRows.find((row) => row.id === id)?.kind === 'draft').map((id) => ({ id, column: finding.field })) : [];
   const replace = (only: 'picked' | 'all') => {
     if (!finding) return;
@@ -813,8 +878,8 @@ export function DesktopCashflow({
     const hint = paidHint(mark);
     return mark?.paidGuessed && hint ? { key: mark.paidGuessed, hint } : null;
   };
-  // A waiting row's Paid with pasted as text that names nothing here yet: kept in the cell (dashed), and its picker offers
-  // to add it — a credit card or a debit card's account by the last four digits, an account by the name (`addPaidChoices`).
+  // A not-recorded row's Paid with pasted as text that names nothing here yet: kept in the cell (dashed), and its picker
+  // offers to add it — a credit card or a debit card's account by the last four digits, an account by the name.
   const markedRows = () => drafts.filter((draft) => marks[draft.id]).map((draft) => ({ id: draft.id, values: quickFromDraft(draft, today, accounts) }));
   const paidPendingOf = (row: ListRow) => {
     const text = pendingPaidOf(marks[row.id], { accountId: row.draft?.accountId ?? '' });
@@ -828,38 +893,23 @@ export function DesktopCashflow({
           meta: i === 0 ? rowsLine(choice.rows) : undefined,
           onPick: () => {
             dispatch({ type: 'close' });
-            setAdding(choice);
+            setDraftPeek(null);
+            setAdding({ choice });
           },
         }));
     return { text: pendingPaidLabel(text), adds };
   };
-  // Added: the text is remembered as the new account, and every waiting row naming it fills in (`fillAddedPaid`).
+  // Added: the text is remembered as the new account, and every waiting row naming it fills in (`fillAddedPaid`) — and,
+  // whole, records itself.
   const addedPaid = async (choice: AddPaidChoice, accountId: string) => {
-    setAdding(null);
     const { fills } = fillAddedPaid(choice.text, accountId, markedRows());
     setMarks(readMarks());
-    for (const fill of fills) await handlers.saveDraft(fill.id, fill.values, false);
+    for (const fill of fills) await typedHandlers.saveDraft(fill.id, fill.values, recordsItself(drafts.find((draft) => draft.id === fill.id), needsBut(fill.values)));
   };
   // Notion links among the waiting pasted rows this device does not know yet: a light grey count in the box header.
   const unknown = unknownLinks(marks, new Set(drafts.map((draft) => draft.id)));
-  // Record N: the waiting rows picked that can be recorded, one after another, each as its own Record records it. Record
-  // all: every waiting row that can. Only a date, amount or Paid with missing leaves a row waiting (`recordable`).
-  const pickedWaiting = recordable(selection.ids, waiting, accounts, today, baseCurrency);
-  // Every row not recorded yet on show: a capture or an import among its month's rows, then the rows typed or pasted here.
-  const tickable = [...rows.filter((row) => row.kind === 'draft'), ...waiting];
-  const allWaiting = recordable(tickable.map((row) => row.id), tickable, accounts, today, baseCurrency);
-  const waitingPicked = waiting.filter((row) => picked.has(row.id)).length;
-  // The waiting rows' circles (option A, owner 2026-11-21): every row that can be recorded starts ticked; the header's one
-  // Record N records those still ticked. A ⇧-click on a circle turns every circle from the last one clicked.
-  const [unticked, setUnticked] = useState<ReadonlySet<string>>(() => new Set());
-  const tickAnchor = useRef<string | null>(null);
-  const readyIds = new Set(allWaiting.ready.map((row) => row.id));
-  const ticked = allWaiting.ready.filter((row) => !unticked.has(row.id));
-  const toggleTick = (id: string, shift: boolean) => {
-    const at = { order: tickable.map((row) => row.id), ready: readyIds, anchor: tickAnchor.current, id, shift };
-    setUnticked((was) => tickClick(was, at));
-    tickAnchor.current = id;
-  };
+  // Every row not recorded yet in the table: a capture or an import, or a row typed or pasted here.
+  const notRecordedRows = rows.filter((row) => row.kind === 'draft');
   // ⌫'s toast: the rows discarded, put back by its Undo; a pasted row's marks are let go only once the toast has gone.
   const [discarded, setDiscarded] = useState<{ ids: string[]; entry: number } | null>(null);
   const discardWaiting = async (chosen: readonly string[]) => {
@@ -867,6 +917,7 @@ export function DesktopCashflow({
     for (const id of chosen) if (await handlers.dismissDraft(id)) gone.push(id);
     if (gone.length === 0) return;
     dispatch({ type: 'close' });
+    setDraftPeek(null);
     setRecorded(null);
     // On the table's stack: ⌘Z brings them back, ⇧⌘Z discards them again.
     const entry: number = undo.push({
@@ -883,31 +934,15 @@ export function DesktopCashflow({
   };
   const recordMany = async (which: { ready: readonly ListRow[]; skipped: number }) => {
     setDiscarded(null);
-    setRecordingMany(true);
     batch.current = [];
     try {
       for (const row of which.ready) await deskHandlers.saveDraft(row.id, quickFromDraft(row.draft!, today, accounts), true);
     } finally {
       const items = batch.current ?? [];
       batch.current = null;
-      setRecordingMany(false);
       if (items.length > 0) setRecorded({ items, skipped: which.skipped });
     }
   };
-  // What the waiting rows picked add up to, in the workspace's money (a row read in another currency is left out).
-  const waitingMinor = waiting.filter((row) => picked.has(row.id) && row.draft?.currency === baseCurrency).reduce((sum, row) => sum + Math.abs(row.draft!.amountMinor), 0);
-  const recordMore: RecordMany | undefined =
-    waitingPicked > 0 && !readOnly
-      ? {
-          count: waitingPicked,
-          ready: pickedWaiting.ready.length,
-          skipped: pickedWaiting.skipped > 0 ? skippedLine(pickedWaiting.skipped) : null,
-          total: waitingMinor > 0 ? formatMinor(waitingMinor, baseCurrency) : null,
-          span: waitingSpan(waiting.filter((row) => picked.has(row.id)).map((row) => row.draft?.occurredOn ?? '')),
-          busy: recordingMany,
-          onRecord: () => void recordMany(pickedWaiting),
-        }
-      : undefined;
   /** The cells' Copy and Paste, at the head of the right-click menu, while cells are picked. */
   const cellItems = (): TableMenuItem[] =>
     !cells.active
@@ -934,13 +969,50 @@ export function DesktopCashflow({
     if (row.kind === 'draft' && !readOnly) items.push({ key: 'delete', label: 'Delete', keys: '⌫', danger: true, divided: true, onPick: () => void discardWaiting([row.id]) });
     return items.length > 0 ? <TableMenu x={at.x} y={at.y} items={items} onClose={close} /> : null;
   };
-  /** One of the month's rows: a draft finished in its own cells, the rest a row that opens the peek. */
-  const renderRow = (row: ListRow) =>
-    row.kind === 'draft' ? (
-      <li key={`d:${row.id}`} className="list-none">
-        <EditableRow row={row} options={rowOptions} accounts={accounts} today={today} baseCurrency={baseCurrency} handlers={typedHandlers} desk={{ striped: false, tick: { off: unticked.has(row.id), onToggle: (shift) => toggleTick(row.id, shift) } }} guess={guessOf(row.id)} paidGuess={paidGuessOf(row.id)} paidPending={paidPendingOf(row)} pickedCell={cells.cellPick(row.id)} />
-      </li>
-    ) : (
+  /** Opens a not-recorded row in the peek (its open icon): the rows picked and any other peek give way. */
+  const openDraft = (id: string) => {
+    dispatch({ type: 'close' });
+    cells.clear();
+    setAdding(null);
+    setDraftPeek(id);
+  };
+  /**
+   * One of the month's rows (owner 2026-12-04, like Sheets): a row not recorded yet is finished in its own cells, with
+   * Mail's blue dot and a red corner on what it needs, and records itself once whole and left; a recorded row's cells
+   * are picked by a click. Either opens in the side peek from the open icon at the end of its Note cell.
+   */
+  const renderRow = (row: ListRow) => {
+    if (row.kind === 'draft') {
+      const needs = row.draft ? needsOf(quickFromDraft(row.draft, today, accounts)) : [];
+      return (
+        <li key={`d:${row.id}`} className="list-none">
+          <EditableRow
+            row={row}
+            options={rowOptions}
+            accounts={accounts}
+            today={today}
+            baseCurrency={baseCurrency}
+            handlers={typedHandlers}
+            desk={{
+              striped: false,
+              selected: picked.has(row.id),
+              // ⌘-click adds the row or takes it out; ⇧-click picks every row from the last one clicked (for ⌫).
+              onPick: (keys) => dispatch(clickAction(row.id, keys, ids)),
+              onPress: () => dispatch({ type: 'anchor', id: row.id }),
+              dot: notRecordedTitle(needs, !!row.draft && row.draft.source !== 'manual'),
+              records: row.draft?.source === 'manual',
+              onOpen: () => openDraft(row.id),
+              ...(readOnly ? {} : { addPaid }),
+            }}
+            guess={guessOf(row.id)}
+            paidGuess={paidGuessOf(row.id)}
+            paidPending={paidPendingOf(row)}
+            pickedCell={cells.cellPick(row.id)}
+          />
+        </li>
+      );
+    }
+    return (
       <DeskRow
         key={`t:${row.id}`}
         row={row}
@@ -952,9 +1024,11 @@ export function DesktopCashflow({
         helpers={helpers}
         balance={balanceOf(row)}
         onOpen={(keys) => (peekable(row) ? dispatch(keys ? clickAction(row.id, keys, ids) : { type: 'open', id: row.id }) : !keys?.metaKey && !keys?.shiftKey && row.instalment ? helpers.openInstalment(row) : undefined)}
+        onPickCell={(column) => cells.pickCell(column, row.id)}
         onEdit={() => (peekable(row) ? edit(row) : undefined)}
       />
     );
+  };
   const toast = recorded ? recordedToast(recorded.items.map((item) => item.month), recorded.skipped) : null;
   const at = selected ? peekIds.indexOf(selected.id) : -1;
   // Export… (E5): the rows recorded, the columns as on screen; a row's figures signed (money in above zero).
@@ -997,7 +1071,9 @@ export function DesktopCashflow({
     onSort(DESK_SORT);
   };
   // Under the Amount column: the rows the table shows, and what they come to (owner 2026-11-25).
-  const foot = totalFoot(sumFigures([...filtered, ...waiting].map((row) => cashflowFigure(row, baseCurrency)), baseCurrency));
+  const foot = totalFoot(sumFigures(filtered.map((row) => cashflowFigure(row, baseCurrency)), baseCurrency));
+  // The line under the title (owner 2026-12-04): "October 2026 · 10 recorded · 2 not recorded", the last part a filter.
+  const titleLine = cashflowLineParts(periodLabel(month), recordedCount(filtered), filters.onlyDrafts ? notRecordedRows.length : drafts.length);
   const periodNote = period?.kind === 'month' ? monthName(month, 'long') : periodLabel(month);
   // The column names stay on top while the month scrolls under them (owner 2026-11-25).
   const head = useStuck<HTMLDivElement>();
@@ -1128,7 +1204,29 @@ export function DesktopCashflow({
       </DeskBar>
       {/* The app's notices, under the title bar rather than above it. */}
       <DeskNotices />
-      <DeskTitle title="Cashflow" line={cashflowLine(periodLabel(month), recordedCount(filtered), tickable.length)} />
+      <DeskTitle
+        title="Cashflow"
+        line={
+          <>
+            {titleLine.lead}
+            {titleLine.notRecorded && (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  data-testid="not-recorded-link"
+                  aria-pressed={filters.onlyDrafts}
+                  title={filters.onlyDrafts ? 'Show every row again' : 'Show only the rows not recorded yet'}
+                  onClick={() => setFilter('onlyDrafts', !filters.onlyDrafts)}
+                  className="text-[var(--mk-blue)] hover:underline"
+                >
+                  {titleLine.notRecorded}
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
       {picking && <PeriodPicker value={month} years={yearsSince(first.data ?? null)} onPick={onMonth} onClose={() => setPicking(false)} />}
 
       {/*
@@ -1150,7 +1248,6 @@ export function DesktopCashflow({
             // v2 keeps the This month box, whose To review row is the journeys' `month-review`; v1 has only this tile.
             valueTestId={macV2 ? undefined : 'month-review'}
             label="To review"
-            badge={tickable.length > 0 ? <Tag tone="orange">{tickable.length} not recorded</Tag> : undefined}
             to="/review"
             search={{ from: 'cashflow' }}
             testId="tile-review"
@@ -1221,6 +1318,15 @@ export function DesktopCashflow({
             <span className="shrink-0">Transactions</span>
             <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-[12px]">
               {/* The filters on, as pills (A4b): each whole, opening its filter on a click, ✕ taking it off. */}
+              {/* Not recorded, from the line under the title (owner 2026-12-04): a pill like a column's, ✕ taking it off. */}
+              {filters.onlyDrafts && (
+                <span data-testid="pill-not-recorded" className="inline-flex items-center gap-[4px] rounded-full bg-[var(--mk-sel)] py-[3px] pr-[4px] pl-[11px] text-[12.5px] font-semibold text-[var(--mk-blue)]">
+                  Not recorded
+                  <button type="button" aria-label="Clear the Not recorded filter" onClick={() => setFilter('onlyDrafts', false)} className="rounded-full p-[3px] opacity-75 hover:opacity-100">
+                    <X size={11} strokeWidth={2.8} aria-hidden />
+                  </button>
+                </span>
+              )}
               <FilterPills
                 filters={colFilters}
                 order={filterOrder}
@@ -1238,19 +1344,6 @@ export function DesktopCashflow({
               <span className={cx(CARD_NOTE, 'ml-0 font-normal empty:hidden')} data-testid="table-note">
                 {pasteReady ? 'Ready for a paste: ⌘V' : (cells.hint ?? limitNote ?? '')}
               </span>
-              {/* Record N (waiting rows option A, owner 2026-11-21): the rows ticked, one toast for them all; grey at none. */}
-              {tickable.length > 0 && !readOnly && (
-                <button
-                  type="button"
-                  data-testid="record-ticked"
-                  disabled={recordingMany || ticked.length === 0}
-                  title={ticked.length > 0 ? 'Record the rows ticked' : allWaiting.ready.length > 0 ? 'Tick a row to record it' : 'Each waiting row still needs a date, amount or payment method'}
-                  onClick={() => void recordMany({ ready: ticked, skipped: 0 })}
-                  className={cx(PILL_BLACK, 'disabled:pointer-events-auto')}
-                >
-                  {recordTickedLabel(ticked.length)}
-                </button>
-              )}
               <TableMore groupBy={groupBy} onGroupBy={setGroupBy} onFind={() => setFinding((was) => was ?? NO_FIND)} onExport={() => setExporting(true)} />
             </span>
           </h2>
@@ -1316,8 +1409,8 @@ export function DesktopCashflow({
                   )}
                 </div>
               )}
-              {/* The month's rows as a list, each an item: a draft is finished in its own cells, the rest open the peek;
-                  then the waiting rows (option E), oldest first by when they came in, just above the typing row. */}
+              {/* The month's rows as a list, each an item, in date order: a row not recorded yet (its blue dot) finished in
+                  its own cells where it stands, the rest picked by the cell; the typing row last. */}
               <ul aria-label="Transactions" {...cells.containerProps}>
                 {groups
                   ? groups.map((group) => {
@@ -1344,35 +1437,10 @@ export function DesktopCashflow({
                       );
                     })
                   : rows.map(renderRow)}
-                {waiting.map((row) => (
-                  <li key={`w:${row.id}`} className="list-none" data-testid="waiting-row">
-                    <EditableRow
-                      row={row}
-                      options={rowOptions}
-                      accounts={accounts}
-                      today={today}
-                      baseCurrency={baseCurrency}
-                      handlers={typedHandlers}
-                      desk={{
-                        striped: false,
-                        selected: picked.has(row.id),
-                        // ⌘-click adds the row or takes it out; ⇧-click picks every row from the last one clicked.
-                        onPick: (keys) => dispatch(clickAction(row.id, keys, ids)),
-                        // Typing in it lets the rows picked go; a ⇧-click on another waiting row reaches from here.
-                        onPress: () => dispatch({ type: 'anchor', id: row.id }),
-                        tick: { off: unticked.has(row.id), onToggle: (shift) => toggleTick(row.id, shift) },
-                      }}
-                      guess={guessOf(row.id)}
-                      paidGuess={paidGuessOf(row.id)}
-                      paidPending={paidPendingOf(row)}
-                      pickedCell={cells.cellPick(row.id)}
-                    />
-                  </li>
-                ))}
               </ul>
-              {/* The typing row is the table's last row (option E): today's date, Tab across, ⌘Return or Record saves it. */}
-              {!readOnly && <TypingRow options={rowOptions} accounts={accounts} today={today} baseCurrency={baseCurrency} handlers={deskHandlers} desk={{}} />}
-              {rows.length + waiting.length > 0 && (
+              {/* The typing row is the table's last row: today's date, Tab across; leaving it records it. */}
+              {!readOnly && <TypingRow options={rowOptions} accounts={accounts} today={today} baseCurrency={baseCurrency} handlers={deskHandlers} desk={{ addPaid }} />}
+              {rows.length > 0 && (
                 <div data-testid="table-total" className="flex items-baseline justify-between px-[10px] pt-[10px] pb-[4px] text-[12.5px] text-[var(--mk-ink-2)] tabular-nums">
                   <span>{foot.shown}</span>
                   {foot.total && (
@@ -1389,7 +1457,7 @@ export function DesktopCashflow({
       </div>
 
       {many && (
-        <SelectionPeek top={peekTop} picked={selection.ids.length} spent={bulk.spent} received={bulk.received} actions={bulk} record={recordMore} onClose={() => dispatch({ type: 'close' })} />
+        <SelectionPeek top={peekTop} picked={selection.ids.length} spent={bulk.spent} received={bulk.received} actions={bulk} onClose={() => dispatch({ type: 'close' })} />
       )}
       {selected && (
         <ReceiptPeek
@@ -1428,7 +1496,69 @@ export function DesktopCashflow({
         />
       )}
       {adding && !selected && !many && (
-        <NewPaidPeek key={`${adding.kind}:${adding.text}`} top={peekTop} choice={adding} onClose={() => setAdding(null)} onCreated={(accountId) => void addedPaid(adding, accountId)} />
+        <NewPaidPeek
+          key={`${adding.choice.kind}:${adding.choice.text}`}
+          top={peekTop}
+          choice={adding.choice}
+          onClose={() => setAdding(null)}
+          onCreated={(accountId) => {
+            const { choice, target } = adding;
+            setAdding(null);
+            void (target ? addedFor(target, accountId) : addedPaid(choice, accountId));
+          }}
+        />
+      )}
+      {peekedDraft && !selected && !many && !adding && (
+        <DraftRowPeek
+          key={peekedDraft.id}
+          draft={peekedDraft}
+          top={peekTop}
+          accounts={accounts}
+          rowOptions={rowOptions}
+          today={today}
+          baseCurrency={baseCurrency}
+          busy={handlers.busy === peekedDraft.id}
+          onSave={(values) => void typedHandlers.saveDraft(peekedDraft.id, values, false)}
+          onRecord={(values) => {
+            setDraftPeek(null);
+            void deskHandlers.saveDraft(peekedDraft.id, values, true);
+          }}
+          onDiscard={() => void discardWaiting([peekedDraft.id])}
+          onClose={() => setDraftPeek(null)}
+          {...(readOnly ? {} : { addPaid })}
+        />
+      )}
+      {/* The paste's toast (owner 2026-12-04): what landed, with Undo ⌘Z for the whole paste; it fades by itself. */}
+      {pasted && (
+        <UndoToast
+          key={pasted.made.join(',')}
+          icon="recorded"
+          testId="paste-toast"
+          text={pasted.text}
+          wide
+          keys="⌘Z"
+          extra={
+            pasted.show ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onMonth(pasted.show!);
+                  setPasted(null);
+                }}
+                className="shrink-0 rounded-full px-[8px] py-[5px] text-[14px] leading-[18px] font-medium text-[var(--mac-accent)] hover:underline"
+              >
+                Show {monthName(pasted.show, 'long')} ›
+              </button>
+            ) : null
+          }
+          onUndo={() => {
+            const { made, recorded: recordedRows, entry } = pasted;
+            setPasted(null);
+            undo.drop(entry);
+            void takeBack(made, recordedRows);
+          }}
+          onDone={() => setPasted(null)}
+        />
       )}
       {cells.picker}
       {exporting && (
@@ -1440,24 +1570,6 @@ export function DesktopCashflow({
           filterLine={columnsOn.length > 0 ? columnsOn.map((column) => pillText(column, colFilters[column]!, filterWords)).join(' · ') : null}
           period={periodLabel(month)}
           onClose={() => setExporting(false)}
-        />
-      )}
-      {checking && (
-        <PasteCheckSheet
-          rows={checking}
-          today={today}
-          categories={rowOptions.categories}
-          paidChoices={rowOptions.paidFor('')}
-          shownKey={(accountId, cardId) => rowOptions.shownKey(accountId, cardId)}
-          currencyOf={currencyOfPaid}
-          onCancel={() => setChecking(null)}
-          onAdd={(rows) => {
-            setChecking(null);
-            void deskHandlers.keepPasted(
-              rows.map((row) => row.values),
-              rows.map((row) => row.mark),
-            );
-          }}
         />
       )}
       {filterOpen && (
@@ -1523,6 +1635,7 @@ function DeskRow({
   helpers,
   balance,
   onOpen,
+  onPickCell,
   onEdit,
 }: {
   row: ListRow;
@@ -1536,8 +1649,10 @@ function DeskRow({
   helpers: DeskRowHelpers;
   /** The Balance column's figure: what the row's money account held right after it. */
   balance: RowBalance | null | undefined;
-  /** A click, with the keys held (⌘ adds the row, ⇧ a range); Space opens it alone. */
+  /** A ⌘- or ⇧-click, with the keys held (⌘ adds the row, ⇧ a range); Space, or the open icon, opens it alone. */
   onOpen: (keys?: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => void;
+  /** A plain click on a cell (owner 2026-12-04, like Sheets): that cell picked, nothing opened. */
+  onPickCell: (column: CellColumn) => void;
   onEdit: () => void;
 }) {
   // Left out of the report (Rp 0, grey) or a not-monthly bill left out of the month (whole, grey, ↻ on its circle): `deskAmount`.
@@ -1548,7 +1663,11 @@ function DeskRow({
   const solid = selected && macV2;
   const grey = solid ? 'text-white/80' : 'text-[var(--ph-ink-3)]';
   const category = row.categoryName ? `${row.categoryName}${row.moreCounted ? ` +${row.moreCounted}` : ''}` : null;
+  // Recorded with no category (Uncategorised): the cell stands blank, as it was typed or pasted (owner 2026-12-04).
+  const blankCategory = !row.moreCounted && isUncategorisedKey(accounts.find((account) => account.id === row.categoryId)?.systemKey);
   const refile = helpers.refile(row);
+  // The open icon: the peek for a recorded row, an instalment's plan; a row shared from another member opens nothing.
+  const opens = !row.sharedTransfer && (row.kind === 'tx' && !!row.tx && !row.instalment ? true : !!row.instalment);
   // A not-monthly bill a month leaves out wears the phone's small grey ↻ on its category's circle (option D, owner
   // 2026-11-18), its amount grey; no words in the row.
   const mark = (
@@ -1592,8 +1711,19 @@ function DeskRow({
       data-not-monthly-out={notMonthlyOut || undefined}
       aria-current={selected ? 'true' : undefined}
       tabIndex={row.sharedTransfer ? undefined : 0}
-      title={row.sharedTransfer ? undefined : 'Click to see it · ⌘-click or ⇧-click to pick several · double-click to edit'}
-      onClick={row.sharedTransfer ? undefined : (event: ReactMouseEvent) => onOpen({ metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey })}
+      title={row.sharedTransfer ? undefined : 'Click a cell to pick it · ⌘-click or ⇧-click to pick several rows · double-click to edit'}
+      onClick={
+        row.sharedTransfer
+          ? undefined
+          : (event: ReactMouseEvent) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey) {
+                onOpen({ metaKey: event.metaKey, ctrlKey: event.ctrlKey, shiftKey: event.shiftKey });
+                return;
+              }
+              const column = (event.target as HTMLElement).closest<HTMLElement>('[data-cell]')?.dataset.cell;
+              if (isCellColumn(column)) onPickCell(column);
+            }
+      }
       onDoubleClick={row.sharedTransfer ? undefined : onEdit}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -1608,7 +1738,7 @@ function DeskRow({
       }}
       className={cx(
         DESK_GRID,
-        'cursor-default px-0.5 select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--mac-accent)]',
+        'group cursor-default px-0.5 select-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--mac-accent)]',
         // v1's row: 40px, a hairline under it, no zebra.
         'min-h-[40px] border-b border-[var(--mk-line)]',
         solid ? 'bg-[var(--mac-accent)] text-white' : 'text-[var(--ph-ink)]',
@@ -1629,7 +1759,7 @@ function DeskRow({
             );
           case 'description':
             return (
-      <span key="description" {...cell('description')} className={cx('flex min-w-0 items-center gap-1.5 px-2 py-[5px]', row.deleted && 'line-through', blue('description'))}>
+      <span key="description" {...cell('description')} className={cx('relative flex min-w-0 items-center gap-1.5 px-2 py-[5px]', opens && 'group-hover:pr-[28px]', row.deleted && 'line-through', blue('description'))}>
         {cellCorner('description', pickedCell)}
         <span className="truncate">{row.description ? findWords ? <Marked text={row.description} query={findWords} /> : row.description : <span className={grey}>{category ?? kindLabel ?? 'No note'}</span>}</span>
         {row.instalment && (
@@ -1637,6 +1767,7 @@ function DeskRow({
             {row.instalment.number} of {row.instalment.of}
           </span>
         )}
+        {opens && <OpenRowIcon name={row.description} onOpen={() => onOpen()} />}
       </span>
             );
           case 'category':
@@ -1646,7 +1777,7 @@ function DeskRow({
         {cellCorner('category', pickedCell)}
         {kindLabel ? (
           <span className={cx('truncate', grey)}>{kindLabel}</span>
-        ) : (
+        ) : blankCategory ? null : (
           <>
             {refile ? (
               <button
