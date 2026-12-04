@@ -3,7 +3,8 @@ import { sql } from 'drizzle-orm';
 import { inBook, type WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
 import { stableId } from '../self/stable-id';
-import { meetsVersion, SINKING_BILL_MIN_APP_VERSION } from '../sync/events/version';
+import { withCapture } from '../sync/capture';
+import { meetsVersion, SHARED_BILL_FUNDS_MIN_APP_VERSION, SINKING_BILL_MIN_APP_VERSION } from '../sync/events/version';
 import { phonesBehindOf } from '../sync/weekly-bills';
 import { bookOfCategory, hasBooks } from './books';
 import { budgetAmountCopiedFrom, budgetFundClaims, type BudgetFundClaim, storedBudgetFunds } from './budget-funds';
@@ -156,11 +157,14 @@ async function moveToBill(database: Database, ws: WorkspaceContext, move: Budget
   await database.transaction(async (tx) => {
     await writeSinkingFund(tx, ws, { billId: bill.id, accountId: move.accountId, monthlyMinor: monthly, startedMonth, custom: false });
     if (!(await sinkingEntriesTableExists(tx))) return;
-    await tx.run(sql`DELETE FROM sinking_fund_entries WHERE bill_id = ${bill.id} AND workspace_id = ${ws.workspaceId} AND kind = 'opening' AND id <> ${openingId}`);
-    if (move.heldMinor > 0) {
-      await tx.run(sql`INSERT OR REPLACE INTO sinking_fund_entries (id, bill_id, workspace_id, kind, month, amount_minor, occurred_on, created_at)
-        VALUES (${openingId}, ${bill.id}, ${ws.workspaceId}, 'opening', NULL, ${move.heldMinor}, ${move.movedOn}, ${new Date().toISOString()})`);
-    }
+    // Captured: in a shared workspace the bill's fund reaches the partner's phone (0150).
+    await withCapture(tx, { entity: 'bill_fund_entry' }, async () => {
+      await tx.run(sql`DELETE FROM sinking_fund_entries WHERE bill_id = ${bill.id} AND workspace_id = ${ws.workspaceId} AND kind = 'opening' AND id <> ${openingId}`);
+      if (move.heldMinor > 0) {
+        await tx.run(sql`INSERT OR REPLACE INTO sinking_fund_entries (id, bill_id, workspace_id, kind, month, amount_minor, occurred_on, created_at)
+          VALUES (${openingId}, ${bill.id}, ${ws.workspaceId}, 'opening', NULL, ${move.heldMinor}, ${move.movedOn}, ${new Date().toISOString()})`);
+      }
+    });
   });
 }
 
@@ -202,6 +206,7 @@ export async function moveBudgetFundsOnOpen(database: Database, ws: WorkspaceCon
   if (devices.length > 0) return { moved: 0, behind: devices };
   const owner: WorkspaceContext = { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency };
   await restartAwaitingBillFunds(database, owner);
+  await endReturnedFunds(database, owner, today);
   const claims = await budgetFundClaims(database, owner, today);
   if (claims.length === 0) return run;
   const held = await heldAccounts(db, owner);
@@ -212,12 +217,12 @@ export async function moveBudgetFundsOnOpen(database: Database, ws: WorkspaceCon
     if (!fund || !held.has(claim.accountId)) continue;
     const currency = held.get(claim.accountId) ?? ws.baseCurrency;
     const book = books ? await bookOfCategory(db, claim.categoryId) : null;
-    // HOLD (owner decision pending, 4 Dec 2026): a bill's fund syncs to the owner's own devices only, never to the
-    // partner, so a shared workspace's budget fund moved to a bill would leave the partner's phone. Nothing moves in a
-    // workspace that is or was shared (any share row): its budgets keep their funds until that is decided.
-    if (book && (await bookIsSharedTx(db, book))) continue;
+    // A shared workspace (owner, 5 Dec 2026, "Family A"): a bill's fund now travels to the partner's phone (0150), so a
+    // budget fund moves there as anywhere else — once every other phone in it reads bill funds. Until then it waits.
+    // A workspace that was shared and is no more is kept read-only: nothing is moved there.
+    if (book && (await bookIsSharedTx(db, book)) && !(await bookSharedActiveTx(db, book))) continue;
     if (book) {
-      const phones = await phonesBehindOf(db, book, SINKING_BILL_MIN_APP_VERSION);
+      const phones = await phonesBehindOf(db, book, (await bookIsSharedTx(db, book)) ? SHARED_BILL_FUNDS_MIN_APP_VERSION : SINKING_BILL_MIN_APP_VERSION);
       if (phones.length > 0) {
         for (const name of phones) if (!run.behind.includes(name)) run.behind.push(name);
         continue;
@@ -259,6 +264,33 @@ export async function moveBudgetFundsOnOpen(database: Database, ws: WorkspaceCon
   return run;
 }
 
+/** Whether a workspace's share is still on here (an unshared one is kept read-only, §8.6). */
+async function bookSharedActiveTx(db: Db, bookId: string): Promise<boolean> {
+  return (await db.values(sql`SELECT 1 FROM shared_books WHERE book_id = ${bookId} AND state = 'active' LIMIT 1`)).length > 0;
+}
+
+/**
+ * A fund this phone moved that came back on the budget (a partner's older word on the amount, or an older linked
+ * device's, won over the move's ending in a shared workspace): ended again, so it is never counted on the budget and on
+ * its bill or goal at once for long. Only a fund from the same start month the move recorded; one set up later is
+ * a fund of its own, moved by its own record.
+ */
+async function endReturnedFunds(database: Database, ws: WorkspaceContext, today: string): Promise<void> {
+  const db = database.db;
+  for (const move of await listBudgetFundMoves(db, ws)) {
+    if (move.state !== 'done') continue;
+    const [back] = await db.values<[string]>(sql`SELECT b.category_account_id FROM budget_amounts a JOIN budgets b ON b.id = a.budget_id
+      WHERE a.id = ${move.amountId} AND a.fund_started_month = ${move.startedMonth}`);
+    if (!back) continue;
+    const book = (await hasBooks(db)) ? await bookOfCategory(db, back[0]) : null;
+    try {
+      await setBudgetAmountFund(database, book ? inBook(ws, book) : ws, move.amountId, null, today);
+    } catch (error) {
+      console.warn("A budget's sinking fund that came back after its move could not be ended yet", error);
+    }
+  }
+}
+
 /** `moveBudgetFundsOnOpen` in every workspace: after a pull, with the owner's devices linked. */
 export async function moveBudgetFundsEverywhere(database: Database, today: string = isoDate()): Promise<MoveRun> {
   const total: MoveRun = { moved: 0, behind: [] };
@@ -284,7 +316,7 @@ async function restartAwaitingBillFunds(database: Database, ws: WorkspaceContext
     const budget = await budgetAmountCopiedFrom(db, ws, fund.billId);
     await database.transaction(async (tx) => {
       if (!running.has(fund.billId) && !budget?.stored.fund && at) await renewBillFundTx(tx, ws, fund.billId, fund.accountId, at[0].slice(0, 7));
-      await tx.run(sql`UPDATE sinking_funds SET archived_reason = 'paid' WHERE bill_id = ${fund.key}`);
+      await withCapture(tx, { entity: 'bill_fund' }, () => tx.run(sql`UPDATE sinking_funds SET archived_reason = 'paid' WHERE bill_id = ${fund.key}`));
     });
     running.add(fund.billId);
   }

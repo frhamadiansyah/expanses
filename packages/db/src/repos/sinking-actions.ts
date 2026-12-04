@@ -1,5 +1,6 @@
 import { addMonths, formatMinor, isoDate, monthOf, sinkingExtraPreview, sinkingHistory, type SinkingHistoryRow, sinkingRecalc } from '@expanses/core';
 import { stableId } from '../self/stable-id';
+import { PARTNER_FUND_WORDS, partnersFundAccountTx } from '../sync/bill-funds';
 import { eq, and } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -128,6 +129,8 @@ export async function setBillFundAccount(database: Database, ws: WorkspaceContex
   const fund = await sinkingFundOf(database, ws, billId, today);
   if (!fund) throw new RecurringError('NO_FUND', 'This bill has no sinking fund');
   if (accountId === fund.accountId) return;
+  // Kept in a partner's own account in a shared workspace (0150): only its holder moves it or ends it.
+  if (await partnersFundAccountTx(database.db, fund.accountId)) throw new RecurringError('FUND_ACCOUNT_PRIVATE', PARTNER_FUND_WORDS);
   if (accountId !== null) {
     const room = await fundRoom(database, ws, accountId, today);
     if (!room) throw new RecurringError('FUND_ACCOUNT', 'Choose an account to reserve the money in');

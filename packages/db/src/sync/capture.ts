@@ -13,7 +13,9 @@ import { activeNetWorthGroup, NetWorthError } from '../repos/net-worth-sharing';
 import { localDate, sendSummariesTx } from './net-worth/summaries';
 import { sendGoalSummariesTx } from './goals/summaries';
 import { reserveAndSplit } from './split';
-import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, PUT_AWAY_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION } from './events/version';
+import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, PUT_AWAY_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION, SHARED_BILL_FUNDS_MIN_APP_VERSION } from './events/version';
+// A cycle with bill-funds.ts (it captures through this file); only functions cross it, used at call time.
+import { billFundAccountOut } from './bill-funds';
 // A cycle with put-away.ts (it captures through this file); only functions cross it, used at call time.
 import { isPutAwayOp, putAwayCrossedKey, refreshPutAwayTx } from './put-away';
 import { type PurchaseSpread, purchaseSpreadOfTx } from '../repos/instalment-spending';
@@ -672,6 +674,9 @@ export async function writeChangeSetsTx(
   // A put_away (0145), held back whole as a plan_spread is; R15 sends this phone's rows once every phone reads them.
   const holdPutAway = ops.some(isPutAwayOp) && (await putAwayWaitsTx(tx, book.bookId, deviceId));
   if (holdPutAway) await tx.run(sql`DELETE FROM settings WHERE key = ${putAwayCrossedKey(book.bookId)}`);
+  // A bill's fund and its entries (0150), held back whole as a put_away is; R17 sends them once every phone reads them.
+  const holdFunds = ops.some(isBillFundOp) && (await billFundsWaitTx(tx, book.bookId, deviceId));
+  if (holdFunds) await tx.run(sql`DELETE FROM settings WHERE key = ${billFundsCrossedKey(book.bookId)}`);
   // A mark held now was sent to nobody, whoever R7 has sent to before — a phone that left and comes back under the
   // same device id among them: the record of who was sent the marks goes, so the next all-clear sends every one again.
   if (hold) await tx.run(sql`DELETE FROM settings WHERE key = ${thirdMarksCrossedKey(book.bookId)}`);
@@ -682,7 +687,8 @@ export async function writeChangeSetsTx(
     const billsOut = holdBills ? { ...spreadsOut, ops: spreadsOut.ops.flatMap(withoutSeveralBills) } : spreadsOut;
     const plansOut = holdPlans ? { ...billsOut, ops: billsOut.ops.filter((op) => !isPlanSpreadOp(op)) } : billsOut;
     const amountsOut = holdAmounts ? { ...plansOut, ops: plansOut.ops.filter((op) => !isBudgetAmountOp(op)) } : plansOut;
-    const sent = holdPutAway ? { ...amountsOut, ops: amountsOut.ops.filter((op) => !isPutAwayOp(op)) } : amountsOut;
+    const putAwayOut = holdPutAway ? { ...amountsOut, ops: amountsOut.ops.filter((op) => !isPutAwayOp(op)) } : amountsOut;
+    const sent = holdFunds ? { ...putAwayOut, ops: putAwayOut.ops.filter((op) => !isBillFundOp(op)) } : putAwayOut;
     if (sent.ops.length > 0 || sent.invite) {
       // Plaintext: the engine seals it when it drains (§6.3, §6.6).
       await tx.run(
@@ -724,6 +730,23 @@ export async function putAwayWaitsTx(tx: Db, bookId: string, selfDeviceId: strin
     .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
     .catch(() => [] as [string, string | null][]);
   return others.length === 0 || others.some(([, version]) => !meetsVersion(version, PUT_AWAY_MIN_APP_VERSION));
+}
+
+/** Where repair R17 keeps the devices it has sent the book's bill funds to; cleared whenever one is held. */
+export const billFundsCrossedKey = (bookId: string) => `repair.bill-funds-crossed.v1.${bookId}`;
+
+/** A bill's fund or one of its entries (0150): entities a build before `SHARED_BILL_FUNDS_MIN_APP_VERSION` does not know. */
+export const isBillFundOp = (op: Op): boolean => op.entity === 'bill_fund' || op.entity === 'bill_fund_entry';
+
+/**
+ * Whether a bill's fund must wait before going into this book's log: some other phone says a build before
+ * `SHARED_BILL_FUNDS_MIN_APP_VERSION` (or none), or no other phone is in the book yet — as `planSpreadWaitsTx`.
+ */
+export async function billFundsWaitTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
+  const others = await tx
+    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
+    .catch(() => [] as [string, string | null][]);
+  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, SHARED_BILL_FUNDS_MIN_APP_VERSION));
 }
 
 /** Where repair R13 keeps the devices it has sent the book's budget amounts to; cleared whenever one is held. */
@@ -1053,6 +1076,7 @@ export function capturePausedTx(tx: Db): boolean {
  * own `id` is never made again: its tombstone wins for ever (rule 3).
  */
 export function isRevivable(entity: RowEntity): boolean {
+  if (entity.revivable) return true;
   return !(entity.keyColumns.length === 1 && entity.keyColumns[0] === 'id');
 }
 
@@ -1365,6 +1389,11 @@ async function deriveFields(tx: Db, before: RowState | null, after: RowState, fi
       const fund = budgetFundField(values);
       const memberId = books.find((b) => b.bookId === after.bookId)!.memberId;
       fields.fund = fund ? { ...fund, accountId: await fundAccountOut(tx, fund.accountId, memberId) } : null;
+    }
+    if (after.entity.entity === 'bill_fund' && name === 'account') {
+      // A bill fund's account is one person's own (0150): said as whose it is, with its name and money.
+      const memberId = books.find((b) => b.bookId === after.bookId)!.memberId;
+      fields.account = await billFundAccountOut(tx, values, memberId);
     }
   }
 }

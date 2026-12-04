@@ -1,0 +1,356 @@
+import { sql } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createAccount,
+  createBook,
+  inBook,
+  listBudgets,
+  migrate,
+  moveBudgetFundsOnOpen,
+  personalBook,
+  putInSinkingExtra,
+  recordBillPayments,
+  runSharedBookRepairs,
+  saveBudgetAmounts,
+  saveExpenseTemplate,
+  setBillFundAccount,
+  setSinkingMonthSkipped,
+  sinkingFundViews,
+} from '../../src/index';
+import { SyncEngine } from '../../src/sync/engine';
+import { categoryOf, type Device, Household, skipsOf } from './household';
+
+vi.setConfig({ testTimeout: 60_000 });
+
+/*
+ * A bill's sinking fund in a shared Family workspace (owner, 5 Dec 2026, "Family A"): both phones show the same fund,
+ * Reserved, bar and monthly line; the account stays its holder's. Invented: Health insurance 1.200.000 a year, paid in
+ * March, saved in Tabungan Tagihan (the wife's), 500.000 already reserved on 5 December 2026.
+ */
+
+const BUILD = '0.5.21';
+const OLDER = '0.5.20';
+const DAY = '2026-12-05';
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${DAY}T09:00:00Z`));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** A phone on 0.5.20: its data stops at 0149 (no fund label columns), and it does not know the fund entities. */
+async function asOlderSchema(d: Device) {
+  await d.database.execScript(`ALTER TABLE sinking_funds DROP COLUMN account_label; ALTER TABLE sinking_funds DROP COLUMN account_currency; DELETE FROM schema_migrations WHERE version = 150;`);
+}
+
+async function update(d: Device) {
+  expect(await migrate(d.database)).toEqual([150]);
+  d.engine = new SyncEngine(d.database, d.transport, d.keys, undefined, { appVersion: BUILD, shareRecords: d.records });
+}
+
+async function household(options: { husband?: string; before?: (wife: Device, family: string) => Promise<void> } = {}) {
+  const home = new Household();
+  const wife = await home.device('Wife', undefined, 'IDR', BUILD);
+  const husband = await home.device('Husband', undefined, 'IDR', options.husband ?? BUILD);
+  if ((options.husband ?? BUILD) === OLDER) await asOlderSchema(husband);
+  const personal = (await personalBook(wife.database, wife.ws)).id;
+  const family = await createBook(wife.database, wife.ws, { name: 'Family', kind: 'family', baseCurrency: 'IDR', copyCategoriesFrom: personal });
+  await options.before?.(wife, family);
+  const { relayBookId } = await wife.engine.shareBook(family, { memberId: wife.memberId, memberName: 'Wife', deviceName: 'Wife’s phone' });
+  home.bookId = family;
+  home.relayBookId = relayBookId;
+  await home.join(husband, wife);
+  await home.settle();
+  const fam = (d: Device) => inBook(d.ws, family);
+  const tagihan = (
+    await createAccount(wife.database, fam(wife), { name: 'Tabungan Tagihan', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 6_000_000, openedOn: '2026-01-01' })
+  ).id;
+  return { home, wife, husband, family, fam, tagihan };
+}
+
+type House = Awaited<ReturnType<typeof household>>;
+
+/** The bill on her phone, with its fund in her savings: its id is the same on his phone. */
+async function insuranceWithFund(h: House, reserved: number | undefined = 500_000): Promise<string> {
+  const category = await categoryOf(h.wife.database, h.family, 'Groceries');
+  const id = await saveExpenseTemplate(h.wife.database, h.fam(h.wife), {
+    name: 'Health insurance',
+    categoryAccountId: category,
+    moneyAccountId: h.wife.bank,
+    amountMinor: 1_200_000,
+    dayOfMonth: 10,
+    repeat: 'yearly',
+    repeatMonth: 3,
+    fund: { accountId: h.tagihan, ...(reserved === undefined ? {} : { alreadySavedMinor: reserved }) },
+  });
+  await h.home.settle();
+  return id;
+}
+
+/** The fund as each phone reads it on its bill page: the same figures on both. */
+async function fundOn(h: House, d: Device, billId: string, today = DAY) {
+  const view = (await sinkingFundViews(d.database, h.fam(d), today)).find((each) => each.billId === billId);
+  if (!view) return null;
+  return {
+    savedMinor: view.savedMinor,
+    targetMinor: view.targetMinor,
+    monthlyMinor: view.monthlyMinor,
+    dueMonth: view.dueMonth,
+    startedMonth: view.startedMonth,
+    currency: view.currency,
+    entries: view.entries.map((e) => ({ id: e.id, kind: e.kind, month: e.month, amountMinor: e.amountMinor })).sort((a, b) => a.id.localeCompare(b.id)),
+  };
+}
+
+/** Every fund row and entry of a phone, as they travel (the account aside: an id on hers, whose it is on his). */
+async function rowsOf(d: Device) {
+  const funds = await d.database.db.values(
+    sql`SELECT bill_id, monthly_minor, started_month, extra_minor, created_at, monthly_custom, archived_at, archived_reason, archived_bill_id FROM sinking_funds ORDER BY bill_id`,
+  );
+  const entries = await d.database.db.values(sql`SELECT id, bill_id, kind, month, amount_minor, occurred_on, created_at FROM sinking_fund_entries ORDER BY id`);
+  return { funds, entries };
+}
+
+describe("a Family bill's sinking fund on both phones", () => {
+  it('reaches his phone: the same fund, Reserved and monthly line; her account named with whose it is, never its id', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    const hers = await fundOn(h, h.wife, bill);
+    expect(hers).toMatchObject({ savedMinor: 733_334, monthlyMinor: 233_334, targetMinor: 1_200_000, dueMonth: '2027-03' });
+    expect(await fundOn(h, h.husband, bill)).toEqual(hers);
+    const his = (await sinkingFundViews(h.husband.database, h.fam(h.husband), DAY))[0]!;
+    expect(his).toMatchObject({ accountId: `private:${h.wife.memberId}`, accountName: 'Tabungan Tagihan · Wife’s', accountHeld: false });
+    expect((await sinkingFundViews(h.wife.database, h.fam(h.wife), DAY))[0]).toMatchObject({ accountId: h.tagihan, accountName: 'Tabungan Tagihan', accountHeld: true });
+    expect(await h.husband.database.db.values(sql`SELECT 1 FROM sinking_funds WHERE account_id = ${h.tagihan}`)).toEqual([]);
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+  });
+
+  it('his ＋ Reserve reaches her phone: an entry on the fund, never a write on her account', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    const balances = await h.wife.database.db.values(sql`SELECT count(*) FROM entries`);
+    await putInSinkingExtra(h.husband.database, h.fam(h.husband), bill, { amountMinor: 100_000, date: DAY, today: DAY });
+    await h.home.settle();
+    const hers = await fundOn(h, h.wife, bill);
+    expect(hers?.entries.filter((e) => e.kind === 'extra')).toEqual([expect.objectContaining({ amountMinor: 100_000 })]);
+    expect(hers?.savedMinor).toBe(733_334 + 100_000);
+    expect(await fundOn(h, h.husband, bill)).toEqual(hers);
+    // Nothing posted anywhere: the money stays in her account, only more of it reserved.
+    expect(await h.wife.database.db.values(sql`SELECT count(*) FROM entries`)).toEqual(balances);
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+  });
+
+  it('on his phone the account cannot be changed nor the fund ended; Reserved and a skipped month can', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    const marker = `private:${h.wife.memberId}`;
+    const category = await categoryOf(h.husband.database, h.family, 'Groceries');
+    const save = (fund: { accountId: string; alreadySavedMinor?: number } | null) =>
+      saveExpenseTemplate(h.husband.database, h.fam(h.husband), {
+        id: bill,
+        name: 'Health insurance',
+        categoryAccountId: category,
+        moneyAccountId: h.husband.bank,
+        amountMinor: 1_200_000,
+        dayOfMonth: 10,
+        repeat: 'yearly',
+        repeatMonth: 3,
+        fund,
+      });
+    await expect(setBillFundAccount(h.husband.database, h.fam(h.husband), bill, h.husband.bank, DAY)).rejects.toMatchObject({ code: 'FUND_ACCOUNT_PRIVATE' });
+    await expect(setBillFundAccount(h.husband.database, h.fam(h.husband), bill, null, DAY)).rejects.toMatchObject({ code: 'FUND_ACCOUNT_PRIVATE' });
+    await expect(save({ accountId: h.husband.bank })).rejects.toMatchObject({ code: 'FUND_ACCOUNT_PRIVATE' });
+    await expect(save(null)).rejects.toMatchObject({ code: 'FUND_ACCOUNT_PRIVATE' });
+    // As his bill Settings saves it: the fund's account as it reads there, a new Reserved.
+    await save({ accountId: marker, alreadySavedMinor: 600_000 });
+    await setSinkingMonthSkipped(h.husband.database, h.fam(h.husband), bill, '2026-12', true, DAY);
+    await h.home.settle();
+    const hers = await fundOn(h, h.wife, bill);
+    expect(hers?.entries.filter((e) => e.kind === 'opening')).toEqual([expect.objectContaining({ amountMinor: 600_000 })]);
+    expect(hers?.entries.some((e) => e.kind === 'skip' && e.month === '2026-12')).toBe(true);
+    expect(await fundOn(h, h.husband, bill)).toEqual(hers);
+    expect((await sinkingFundViews(h.wife.database, h.fam(h.wife), DAY))[0]?.accountId).toBe(h.tagihan);
+    expect((await sinkingFundViews(h.husband.database, h.fam(h.husband), DAY))[0]?.accountId).toBe(marker);
+  });
+
+  it('both phones paying the round before either sees the other: one round put aside, one next round', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    await recordBillPayments(h.wife.database, h.fam(h.wife), { paidOn: DAY, payments: [{ templateId: bill, billMonth: '2027-03', amountMinor: 1_200_000 }] });
+    await recordBillPayments(h.husband.database, h.fam(h.husband), { paidOn: DAY, payments: [{ templateId: bill, billMonth: '2027-03', amountMinor: 1_200_000, moneyAccountId: h.husband.bank }] });
+    await h.home.settle();
+    for (const d of [h.wife, h.husband]) {
+      const keys = (await d.database.db.values<[string, string | null]>(sql`SELECT bill_id, archived_reason FROM sinking_funds ORDER BY bill_id`)).map(([key, reason]) => [key, reason]);
+      expect(keys).toEqual([
+        [bill, null],
+        [`${bill}~paid~2027-03`, 'paid'],
+      ]);
+    }
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    expect(await fundOn(h, h.husband, bill)).toEqual(await fundOn(h, h.wife, bill));
+    expect(await fundOn(h, h.wife, bill)).toMatchObject({ startedMonth: '2027-03', dueMonth: '2028-03', entries: [] });
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+  });
+
+  it('edits on both phones offline converge: one Reserved (the last typed, never the sum), both reserves, the same fund', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    const category = await categoryOf(h.wife.database, h.family, 'Groceries');
+    const base = { id: bill, name: 'Health insurance', amountMinor: 1_200_000, dayOfMonth: 10, repeat: 'yearly' as const, repeatMonth: 3 };
+    await saveExpenseTemplate(h.wife.database, h.fam(h.wife), { ...base, categoryAccountId: category, moneyAccountId: h.wife.bank, fund: { accountId: h.tagihan, alreadySavedMinor: 650_000 } });
+    await putInSinkingExtra(h.wife.database, h.fam(h.wife), bill, { amountMinor: 20_000, date: DAY, today: DAY });
+    const his = await categoryOf(h.husband.database, h.family, 'Groceries');
+    await saveExpenseTemplate(h.husband.database, h.fam(h.husband), { ...base, categoryAccountId: his, moneyAccountId: h.husband.bank, fund: { accountId: `private:${h.wife.memberId}`, alreadySavedMinor: 700_000 } });
+    await putInSinkingExtra(h.husband.database, h.fam(h.husband), bill, { amountMinor: 30_000, date: DAY, today: DAY });
+    await h.home.settle();
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    const hers = await fundOn(h, h.wife, bill);
+    expect(await fundOn(h, h.husband, bill)).toEqual(hers);
+    const openings = hers!.entries.filter((e) => e.kind === 'opening');
+    expect(openings).toHaveLength(1);
+    expect([650_000, 700_000]).toContain(openings[0]!.amountMinor);
+    expect(hers!.entries.filter((e) => e.kind === 'extra').map((e) => e.amountMinor).sort()).toEqual([20_000, 30_000]);
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+  });
+
+  it('Reserved cleared on one phone and set again on the other comes back on both', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    const category = await categoryOf(h.wife.database, h.family, 'Groceries');
+    const base = { id: bill, name: 'Health insurance', categoryAccountId: category, moneyAccountId: h.wife.bank, amountMinor: 1_200_000, dayOfMonth: 10, repeat: 'yearly' as const, repeatMonth: 3 };
+    await saveExpenseTemplate(h.wife.database, h.fam(h.wife), { ...base, fund: { accountId: h.tagihan, alreadySavedMinor: 0 } });
+    await h.home.settle();
+    expect((await fundOn(h, h.husband, bill))?.entries.filter((e) => e.kind === 'opening')).toEqual([]);
+    await saveExpenseTemplate(h.wife.database, h.fam(h.wife), { ...base, fund: { accountId: h.tagihan, alreadySavedMinor: 400_000 } });
+    await h.home.settle();
+    expect((await fundOn(h, h.husband, bill))?.entries.filter((e) => e.kind === 'opening')).toEqual([expect.objectContaining({ amountMinor: 400_000 })]);
+    expect(await fundOn(h, h.husband, bill)).toEqual(await fundOn(h, h.wife, bill));
+  });
+});
+
+describe('while his phone is on 0.5.20', () => {
+  /** A Family budget with its fund in her savings, as a build before 4 Dec 2026 saved it. */
+  async function fundedBudget(h: House) {
+    const category = await categoryOf(h.wife.database, h.family, 'Groceries');
+    await saveBudgetAmounts(
+      h.wife.database,
+      h.fam(h.wife),
+      { categoryAccountId: category, amounts: [{ amountMinor: 1_200_000, frequency: 'months', every: 12, startsIn: '2027-03', fund: { accountId: h.tagihan } }] },
+      '2026-11-27',
+    );
+    await h.home.settle();
+    return category;
+  }
+  const budgetFundOf = async (h: House, d: Device, category: string) =>
+    (await listBudgets(d.database, h.fam(d), '2026-12')).find((row) => row.categoryAccountId === category)?.amounts[0]?.fund ?? null;
+
+  it('sends him nothing of a bill fund, holds the move, and breaks nothing on his phone', async () => {
+    const h = await household({ husband: OLDER });
+    const category = await fundedBudget(h);
+    const bill = await insuranceWithFund(h);
+    expect(await h.husband.database.db.values(sql`SELECT count(*) FROM sinking_funds`)).toEqual([[0]]);
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+    expect((await runSharedBookRepairs(h.wife.database, h.family)).billFunds).toBeNull();
+    expect(await moveBudgetFundsOnOpen(h.wife.database, h.fam(h.wife), DAY)).toEqual({ moved: 0, behind: ["Husband's phone"] });
+    expect(await budgetFundOf(h, h.wife, category)).toMatchObject({ accountId: h.tagihan });
+    expect(await budgetFundOf(h, h.husband, category)).toMatchObject({ accountId: `private:${h.wife.memberId}` });
+    expect(bill).toBeTruthy();
+  });
+
+  it('once he updates: every fund goes across, and the move runs once — on her phone, never doubled', async () => {
+    const h = await household({ husband: OLDER });
+    const category = await fundedBudget(h);
+    const bill = await insuranceWithFund(h);
+    await update(h.husband);
+    await h.home.settle();
+    expect((await runSharedBookRepairs(h.wife.database, h.family)).billFunds).toBeGreaterThan(0);
+    await h.home.settle();
+    expect(await fundOn(h, h.husband, bill)).toEqual(await fundOn(h, h.wife, bill));
+
+    // Both phones open: only hers holds the budget fund's account, so only hers moves it.
+    expect(await moveBudgetFundsOnOpen(h.husband.database, h.fam(h.husband), DAY)).toEqual({ moved: 0, behind: [] });
+    expect(await moveBudgetFundsOnOpen(h.wife.database, h.fam(h.wife), DAY)).toEqual({ moved: 1, behind: [] });
+    await h.home.settle();
+    expect(await moveBudgetFundsOnOpen(h.husband.database, h.fam(h.husband), DAY)).toEqual({ moved: 0, behind: [] });
+    expect(await moveBudgetFundsOnOpen(h.wife.database, h.fam(h.wife), DAY)).toEqual({ moved: 0, behind: [] });
+    await h.home.settle();
+    for (const d of [h.wife, h.husband]) {
+      expect(await budgetFundOf(h, d, category)).toBeNull();
+      // The budget's fund went to a goal (the bill already had its own fund), or to the bill: never both, never twice.
+      const running = await d.database.db.values<[number]>(sql`SELECT count(*) FROM sinking_funds WHERE archived_at IS NULL`);
+      expect(running).toEqual([[1]]);
+    }
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+  });
+
+  it('a Family budget fund with its bill moves to that bill on her phone, and his phone reads the same bill fund', async () => {
+    const h = await household({ husband: OLDER });
+    const category = await categoryOf(h.wife.database, h.family, 'Groceries');
+    const bill = await saveExpenseTemplate(h.wife.database, h.fam(h.wife), {
+      name: 'Health insurance', categoryAccountId: category, moneyAccountId: h.wife.bank, amountMinor: 1_200_000, dayOfMonth: 10, repeat: 'yearly', repeatMonth: 3,
+    });
+    await saveBudgetAmounts(
+      h.wife.database,
+      h.fam(h.wife),
+      { categoryAccountId: category, amounts: [{ amountMinor: 1_200_000, frequency: 'months', every: 12, startsIn: '2027-03', copiedFromTemplateId: bill, fund: { accountId: h.tagihan } }] },
+      '2026-11-27',
+    );
+    await h.home.settle();
+    await update(h.husband);
+    await h.home.settle();
+    await runSharedBookRepairs(h.wife.database, h.family);
+    expect(await moveBudgetFundsOnOpen(h.wife.database, h.fam(h.wife), DAY)).toEqual({ moved: 1, behind: [] });
+    await h.home.settle();
+    const hers = await fundOn(h, h.wife, bill);
+    expect(hers).toMatchObject({ startedMonth: '2027-01', dueMonth: '2027-03' });
+    expect(await fundOn(h, h.husband, bill)).toEqual(hers);
+    expect(await budgetFundOf(h, h.husband, category)).toBeNull();
+    expect(await moveBudgetFundsOnOpen(h.wife.database, h.fam(h.wife), DAY)).toEqual({ moved: 0, behind: [] });
+  });
+
+  it('two funds set on one bill, one on each phone, before they met: the first made stays on both, the other is put aside', async () => {
+    const h = await household({ husband: OLDER });
+    const bill = await insuranceWithFund(h, 500_000);
+    // On his phone, still on 0.5.20, a fund of his own on the same Family bill, set a day later.
+    vi.setSystemTime(new Date('2026-12-06T09:00:00Z'));
+    const savings = await createAccount(h.husband.database, h.fam(h.husband), { name: 'Tabungan Suami', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 3_000_000, openedOn: '2026-01-01' });
+    await h.husband.database.execScript(`ALTER TABLE sinking_funds ADD COLUMN account_label TEXT; ALTER TABLE sinking_funds ADD COLUMN account_currency TEXT;`);
+    await h.husband.database.execScript(`
+      INSERT INTO sinking_funds (bill_id, workspace_id, account_id, monthly_minor, started_month, extra_minor, created_at, monthly_custom)
+        VALUES ('${bill}', '${h.husband.ws.workspaceId}', '${savings.id}', 100000, '2026-12', 0, '2026-12-06T09:00:00.000Z', 0);
+      INSERT INTO sinking_fund_entries (id, bill_id, workspace_id, kind, month, amount_minor, occurred_on, created_at)
+        VALUES ('his-opening', '${bill}', '${h.husband.ws.workspaceId}', 'opening', NULL, 300000, '2026-12-06', '2026-12-06T09:00:00.000Z');
+      ALTER TABLE sinking_funds DROP COLUMN account_label; ALTER TABLE sinking_funds DROP COLUMN account_currency;`);
+    await update(h.husband);
+    await h.home.settle();
+    // He sends his first, then she pulls it and sends hers, then he pulls hers: each phone meets the other's.
+    await runSharedBookRepairs(h.husband.database, h.family);
+    await h.home.settle();
+    await runSharedBookRepairs(h.wife.database, h.family);
+    await h.home.settle();
+    await runSharedBookRepairs(h.husband.database, h.family);
+    await h.home.settle();
+    await runSharedBookRepairs(h.wife.database, h.family);
+    await h.home.settle();
+    for (const d of [h.wife, h.husband]) {
+      const view = await fundOn(h, d, bill, '2026-12-06');
+      // Hers, made first: her Reserved alone, never his on top.
+      expect(view?.entries.filter((e) => e.kind === 'opening').map((e) => e.amountMinor)).toEqual([500_000]);
+      const aside = await d.database.db.values(sql`SELECT bill_id, archived_reason FROM sinking_funds WHERE archived_at IS NOT NULL`);
+      expect(aside).toEqual([[`${bill}~clash~2026-12-06T09:00:00.000Z`, 'clash']]);
+      const theirs = await d.database.db.values(sql`SELECT bill_id FROM sinking_fund_entries WHERE id = 'his-opening'`);
+      expect(theirs).toEqual([[`${bill}~clash~2026-12-06T09:00:00.000Z`]]);
+    }
+    expect((await sinkingFundViews(h.husband.database, h.fam(h.husband), '2026-12-06'))[0]).toMatchObject({ accountId: `private:${h.wife.memberId}`, accountHeld: false });
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+  });
+});

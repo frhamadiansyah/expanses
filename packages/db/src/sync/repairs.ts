@@ -8,7 +8,8 @@ import { moveIntoSharedEvent, refundMatchedByName } from '../repos/shared-event-
 import { TRIP_TRANSFERS_MIN_APP_VERSION } from '../repos/shared-event-transfers';
 import { partnerPurchaseRefusalTx, sharedRowTx, untagSharedRowsTx } from '../repos/shared-workspace-rows';
 import { putAwayCrossedKey, putAwayTablesExist, resendPutAwayTx } from './put-away';
-import { budgetAmountsCrossedKey, budgetAmountsWaitTx, putAwayWaitsTx, budgetFundField, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
+import { resendBillFundsTx, sendClashedFundsTx } from './bill-funds';
+import { billFundsCrossedKey, billFundsWaitTx, budgetAmountsCrossedKey, budgetAmountsWaitTx, putAwayWaitsTx, budgetFundField, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
 import { purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { memberOfDeviceTx } from './apply';
 import { itemsWithStaleFaceTx, sendSummariesTx } from './net-worth/summaries';
@@ -109,6 +110,13 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  * `PUT_AWAY_MIN_APP_VERSION` (`putAwayWaitsTx`), their clocks kept as if sent. As R9, each time every other phone is
  * first seen at that version or later — and for each phone that joins at it — this phone sends every row it recorded in
  * the book at the clocks it holds them at (`resendPutAwayTx`).
+ *
+ * R17 bill funds (0150, owner 5 Dec 2026, "Family A"): a bill's sinking fund and its entries travel as bill_fund and
+ * bill_fund_entry rows, entities an older build does not know, held back from the book's log while any other phone in it
+ * says a build before `SHARED_BILL_FUNDS_MIN_APP_VERSION` (`billFundsWaitTx`), their clocks kept as if sent. As R15, each
+ * time every other phone is first seen at that version or later — and for each phone that joins at it — this phone
+ * sends every fund and entry of the book, funds first, at the clocks it holds them at, and those from before 0.5.21 at a
+ * fresh one (`resendBillFundsTx`). Every pass also sends any fund this phone put aside in a clash (`sendClashedFundsTx`).
  *
  * R14 private fund accounts (Q2 option a, 1 Dec 2026): a budget's sinking fund kept in one of this person's own accounts
  * went out, before this build, with that account's id, which the partner's phone stored and never could read. Once per
@@ -258,6 +266,8 @@ export interface RepairReport {
   privateFunds?: number | null;
   /** R15: this phone's put_away rows sent; null while a phone in the book cannot read one, or none had newly crossed. */
   putAway?: number | null;
+  /** R17: bill funds and entries sent; null while a phone in the book cannot read one, or none had newly crossed. */
+  billFunds?: number | null;
 }
 
 /** The shared book here, active and with its members known; null for anything else. */
@@ -877,6 +887,27 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${putAwayCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
       return sent;
+    });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    report.billFunds = await database.transaction(async (tx) => {
+      const book = await activeBookTx(tx, bookId);
+      if (!book) return null;
+      if ((await tx.values(sql`SELECT 1 FROM pragma_table_info('sinking_funds') WHERE name = 'account_label'`)).length === 0) return null;
+      // As R15: only once every other phone reads a bill fund, then once per phone newly seen there.
+      const self = await localDeviceId(tx);
+      if (await billFundsWaitTx(tx, bookId, self)) return null;
+      // A fund this phone put aside in a clash goes first, with its entries' new key (bill-funds.ts).
+      const clashed = await sendClashedFundsTx(tx, database, book);
+      const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
+      const crossed = await crossedTx(tx, bookId, billFundsCrossedKey(bookId));
+      if (others.every((id) => crossed.has(id))) return clashed > 0 ? clashed : null;
+      const sent = await resendBillFundsTx(tx, database, book);
+      const all = [...new Set([...crossed, ...others])].sort();
+      await tx.run(sql`INSERT INTO settings (key, value) VALUES (${billFundsCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+      return sent + clashed;
     });
   } catch (error) {
     failures.push(error);

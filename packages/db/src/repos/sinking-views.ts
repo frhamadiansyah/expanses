@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm';
 import { ownerScope, type WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { accounts } from '../schema';
+import { privateFundMember } from '../sync/private-fund';
+import { sql } from 'drizzle-orm';
 import { bookMoneyFor } from './book-currency';
 import { yearlyBills } from './expense-templates';
 import { listSinkingFunds, type SinkingFundRow } from './sinking-funds';
@@ -19,7 +21,13 @@ export interface SinkingFundView extends SinkingFundRow {
   /** The bill's amount, in the fund account's money (a fund is refused where the two differ). */
   targetMinor: number;
   currency: string;
+  /**
+   * The account's name as this phone says it: its own name where it is held here; in a shared workspace, on the phone
+   * that does not hold it, its name and whose it is ("Tabungan Tagihan · Wife’s", 0150).
+   */
   accountName: string;
+  /** Whether the account is held on this phone: only then is it opened, or the fund moved or ended, from here. */
+  accountHeld: boolean;
   /** YYYY-MM the bill is next due in. */
   dueMonth: string;
   /** YYYY-MM-DD the bill comes out. */
@@ -52,7 +60,8 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
   const views: SinkingFundView[] = [];
   for (const fund of funds) {
     const bill = bills.get(fund.billId);
-    const account = accountsById.get(fund.accountId);
+    // A fund in a partner's own account (a shared workspace, 0150): read by the name and money its holder's phone sent.
+    const account = accountsById.get(fund.accountId) ?? (await partnerAccountOf(database, fund));
     if (!bill || !account || bill.amountMinor === null || bill.state === 'skipped') continue;
     // Paid, the round's fund was put aside and one of its own started again for the next round (owner, 4 Dec 2026): for
     // the rest of the month the bill still reads as paid, so that fund is read against the round after it, never dropped.
@@ -72,12 +81,21 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
       targetMinor: bill.amountMinor,
       currency: account.currency ?? ws.baseCurrency,
       accountName: account.name,
+      accountHeld: accountsById.has(fund.accountId),
       dueMonth,
       dueOn,
       ...progress,
     });
   }
   return views.sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.name.localeCompare(b.name));
+}
+
+/** A partner's own account a fund is kept in, as this phone can say it: its name and whose it is, and its money. */
+async function partnerAccountOf(database: Database, fund: SinkingFundRow): Promise<{ name: string; currency: string | null } | null> {
+  const member = privateFundMember(fund.accountId);
+  if (member === null || fund.accountLabel === null) return null;
+  const [named] = await database.db.values<[string]>(sql`SELECT name FROM book_members WHERE member_id = ${member} AND name <> '' LIMIT 1`).catch(() => [] as [string][]);
+  return { name: named ? `${fund.accountLabel} · ${named[0]}’s` : fund.accountLabel, currency: fund.accountCurrency };
 }
 
 export async function sinkingFundOf(database: Database, ws: WorkspaceContext, billId: string, today: string = isoDate()): Promise<SinkingFundView | null> {
@@ -96,5 +114,5 @@ export async function billFundsInMoney(database: Database, ws: WorkspaceContext)
   const currencies = new Map(
     (await database.db.select({ id: accounts.id, currency: accounts.currency }).from(accounts).where(eq(accounts.workspaceId, ws.workspaceId))).map((row) => [row.id, row.currency ?? ws.baseCurrency]),
   );
-  return new Set(funds.filter((fund) => (currencies.get(fund.accountId) ?? ws.baseCurrency) === money).map((fund) => fund.billId));
+  return new Set(funds.filter((fund) => (currencies.get(fund.accountId) ?? fund.accountCurrency ?? ws.baseCurrency) === money).map((fund) => fund.billId));
 }
