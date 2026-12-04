@@ -1,5 +1,6 @@
 import { formatMinor, groupTypedAmount, parseMajor } from '@expanses/core';
 import { saveExpectedYearlyIncome, type YearlyBudgetRead } from '@expanses/db';
+import { useNavigate } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
@@ -15,7 +16,7 @@ import { BudgetGauge, type GaugeWords } from '../transactions/BudgetGauge';
 import { leftFigure } from './budget-tree';
 import { BudgetTreeRow, PlanAddRow, PlanNoteRow } from './BudgetTree';
 import { fundBarParts } from '../funds/fund-words';
-import { monthsWords, type SetAsideRow, setAsideLine, yearlyIncomeText, yearlyPlanBox, yearlyRowText, dueMonthsWords } from './yearly-view';
+import { monthsWords, type SetAsideRow, setAsideLine, yearlyIncomeText, yearlyPlanBox, yearlyRowOpens, yearlyRowText, dueMonthsWords } from './yearly-view';
 
 type Mark = { icon: ReactNode; colour: string };
 
@@ -61,6 +62,16 @@ export const YEAR_WORDS: GaugeWords = { left: 'Left after yearly costs', over: '
  * what is left after the yearly costs, stripes what is still to pay, grey what is paid — then the yearly budgets, each
  * paid or its month, and the yearly income that came in.
  */
+/** A Yearly budget row's tap: a bill's row opens its bill (5A), a yearly amount its budget. */
+function useRowOpen(onBudget: (categoryId: string) => void) {
+  const navigate = useNavigate();
+  return (row: YearlyBudgetRead['rows'][number]) => {
+    const to = yearlyRowOpens(row);
+    if (to.to === 'bill') void navigate({ to: '/bills/$billId', params: { billId: to.billId } });
+    else onBudget(to.categoryId);
+  };
+}
+
 export function YearlySpending({
   read,
   year,
@@ -77,6 +88,7 @@ export function YearlySpending({
   onBudget: (categoryId: string) => void;
 }) {
   const bare = (minor: number) => bareFigure(minor, currency);
+  const open = useRowOpen(onBudget);
   const { reading } = read;
   return (
     <>
@@ -111,7 +123,7 @@ export function YearlySpending({
                 testId={`yearly-row-${row.name}`}
                 mark={markOf(row.categoryId)}
                 text={{ title: text.title, figure: text.figure, under: text.setting, aside: text.status, asideGood: text.paid, label: text.label }}
-                onOpen={() => onBudget(row.categoryId)}
+                onOpen={() => open(row)}
               />
             );
           })
@@ -169,6 +181,7 @@ export function YearlyPlan({
   onBudget: (categoryId: string) => void;
   onAdd: () => void;
 }) {
+  const open = useRowOpen(onBudget);
   const shape = useChartShape();
   const bare = (minor: number) => bareFigure(minor, currency);
   const income = read.reading.baseMinor;
@@ -219,7 +232,7 @@ export function YearlyPlan({
               testId={`yearly-plan-row-${row.name}`}
               mark={markOf(row.categoryId)}
               text={{ title: row.name, figure, under: due, aside: '', label: `${row.name}, ${due ? `${due}, ` : ''}${figure} a year` }}
-              onOpen={() => onBudget(row.categoryId)}
+              onOpen={() => open(row)}
             />
           );
         })}

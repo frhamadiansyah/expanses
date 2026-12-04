@@ -196,10 +196,13 @@ it('turning the fund off or deleting the bill releases the fund and its entries;
   expect(await entryCount(h)).toBeGreaterThan(0);
   vi.setSystemTime(new Date('2027-04-10T12:00:00'));
   await recordBillPayments(h.database, h.ws, { paidOn: '2027-04-10', payments: [{ templateId: third, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
-  expect((await listSinkingFunds(h.database.db, h.ws)).map((f) => f.billId)).not.toContain(third);
+  // Paid, the round's fund is put aside, and the bill saves up again for next April at once (owner, 4 Dec 2026: "then
+  // … a month"): a running fund of its own from April, the amount over the 12 months to it.
+  expect((await listSinkingFunds(h.database.db, h.ws)).filter((f) => f.billId === third).map((f) => [f.startedMonth, f.monthlyMinor, f.entries.length])).toEqual([['2027-04', 51_033, 0]]);
   // Paid, it is put aside rather than deleted (28 Nov 2026): its entries leave the bill's key with it, kept so the months
   // it reserved can still be read (Cashflow's money flow), and the bill's key is free for a fund of its own later.
   expect(Number((await h.database.db.values<[number]>(sql`SELECT COUNT(*) FROM sinking_fund_entries WHERE bill_id = ${third}`))[0]![0])).toBe(0);
+  expect(await sinkingFundOf(h.database, h.ws, third, '2027-05-02')).toMatchObject({ savedMinor: 102_066, dueMonth: '2028-04', accountId: h.jenius.id });
   expect(await h.database.db.values(sql`SELECT archived_reason, archived_bill_id FROM sinking_funds WHERE archived_bill_id = ${third}`)).toEqual([['paid', third]]);
   expect(await entryCount(h)).toBeGreaterThan(0);
 });
@@ -227,4 +230,50 @@ it('a budget copied from a bill sets the bill\'s own fund: moved with its start 
   expect(await sinkingFundOf(h.database, h.ws, h.insurance)).toMatchObject({ accountId: h.bank.id, startedMonth: fund.startedMonth, savedMinor: fund.savedMinor });
   await setBillFundAccount(h.database, h.ws, h.insurance, null, '2026-10-10');
   expect(await sinkingFundOf(h.database, h.ws, h.insurance)).toBeNull();
+});
+
+it('Reserved on a bill (owner, 4 Dec 2026, 1A): the budget sheet rule and words, and the months worked from it', async () => {
+  const h = await house();
+  await expect(h.land({ accountId: h.bank.id, alreadySavedMinor: -1 })).rejects.toMatchObject({ code: 'FUND_OPENING', message: 'Reserved must be a figure of nothing or more' });
+  await expect(h.land({ accountId: h.bank.id, alreadySavedMinor: 612_386 })).rejects.toMatchObject({ code: 'FUND_OPENING', message: 'Reserved cannot be more than the amount' });
+  // 612.385 due in April, 212.385 reserved: 400.000 over October..March = 66.667.
+  const id = await h.land({ accountId: h.bank.id, alreadySavedMinor: 212_385 });
+  expect(await sinkingFundOf(h.database, h.ws, id)).toMatchObject({ savedMinor: 212_385 + 66_667, monthlyMinor: 66_667 });
+  // Saved again with nothing reserved: the opening goes and the months are worked out again.
+  await h.land({ accountId: h.bank.id, alreadySavedMinor: 0 }, { id });
+  expect((await listSinkingFunds(h.database.db, h.ws)).find((f) => f.billId === id)!.entries.some((e) => e.kind === 'opening')).toBe(false);
+});
+
+it('review 2: saving a bill again with Reserved unchanged keeps its entry, id and day; a new figure replaces it', async () => {
+  const h = await house();
+  const id = await h.land({ accountId: h.bank.id, alreadySavedMinor: 212_385 });
+  const opening = () => h.database.db.values(sql`SELECT id, amount_minor, occurred_on FROM sinking_fund_entries WHERE bill_id = ${id} AND kind = 'opening'`);
+  const before = await opening();
+  vi.setSystemTime(new Date('2027-02-10T12:00:00'));
+  await h.land({ accountId: h.bank.id, alreadySavedMinor: 212_385 }, { id, name: 'Land tax renamed' });
+  expect(await opening()).toEqual(before);
+  await h.land({ accountId: h.bank.id, alreadySavedMinor: 300_000 }, { id });
+  expect((await opening()).map((row) => row[1])).toEqual([300_000]);
+});
+
+it('review 3: a late payment restarts the fund from the month it is paid in, never a month already over', async () => {
+  const h = await house();
+  const id = await h.land({ accountId: h.jenius.id });
+  vi.setSystemTime(new Date('2027-05-10T12:00:00'));
+  await recordBillPayments(h.database, h.ws, { paidOn: '2027-05-10', payments: [{ templateId: id, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
+  expect((await listSinkingFunds(h.database.db, h.ws)).filter((f) => f.billId === id).map((f) => f.startedMonth)).toEqual(['2027-05']);
+});
+
+it('review 4: a bill paid early, before its day, then edited: the fund saves for the next round, never the one just paid', async () => {
+  const h = await house();
+  // Kept in the bank account, which has room: Jenius is full with the goal and the insurance.
+  const id = await h.land({ accountId: h.bank.id });
+  // Land tax is out on 10 April; paid on 2 April, its round is settled and the fund starts again for next April.
+  vi.setSystemTime(new Date('2027-04-02T12:00:00'));
+  await recordBillPayments(h.database, h.ws, { paidOn: '2027-04-02', payments: [{ templateId: id, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
+  // The same day the tax goes up to 660.000: worked out over the twelve months to April 2028, not asked in April alone.
+  await h.land({ accountId: h.bank.id }, { id, amountMinor: 660_000 });
+  const fund = (await sinkingFundOf(h.database, h.ws, id, '2027-04-02'))!;
+  expect(fund.dueMonth).toBe('2028-04');
+  expect(fund.monthlyMinor).toBe(55_000);
 });

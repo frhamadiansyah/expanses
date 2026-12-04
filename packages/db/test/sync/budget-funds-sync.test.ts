@@ -84,17 +84,6 @@ describe('a budget with a sinking fund in a shared workspace', () => {
     expect(await skipsOf(husband.database)).toEqual([]);
   });
 
-  it('set from a bill\'s settings while the other phone is behind, the whole save is refused: the bill too', async () => {
-    const { wife, club, tagihan } = await household(OLDER);
-    const bank = await createAccount(wife.database, wife.ws, { name: 'Bank Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 5_000_000 });
-    const base = { categoryAccountId: club, moneyAccountId: bank.id, amountMinor: 1_500_000, dayOfMonth: 8, repeat: 'months' as const, repeatMonth: 1, repeatEvery: 6 };
-    const billId = await saveExpenseTemplate(wife.database, wife.ws, { ...base, name: 'Club fee' });
-    await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [{ ...amount(null), copiedFromTemplateId: billId }] }, '2026-11-27');
-    const refused = await saveExpenseTemplate(wife.database, wife.ws, { ...base, id: billId, name: 'Club fee, renamed', fund: { accountId: tagihan } }).catch((e: unknown) => e);
-    expect(refused).toMatchObject({ code: 'FUND_PHONES_BEHIND' });
-    expect((await listExpenseTemplates(wife.database, wife.ws)).find((bill) => bill.id === billId)?.name).toBe('Club fee');
-  });
-
   it("keeps her account off his phone: no id of hers in his rows, and her own row keeps it", async () => {
     const { home, wife, husband, club, tagihan } = await household(BUILD);
     await saveBudgetAmounts(wife.database, wife.ws, { categoryAccountId: club, amounts: [amount({ accountId: tagihan })] }, '2026-11-27');

@@ -1,6 +1,7 @@
 import { parseMajor, parsePercentBp } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
+import { reservedOf } from '../funds/fund-words';
 import { withAmounts } from './test-rows';
 import { monthPeriod } from '@expanses/core';
 import {
@@ -9,13 +10,9 @@ import {
   type CapForm,
   lineFigures,
   openForm,
-  openingOf,
   openLine,
   repeatWords,
   savedOf,
-  setFund,
-  setOpening,
-  shownOpening,
   setStartsIn,
   setUnit,
   switchMode,
@@ -134,7 +131,7 @@ describe('an amount every few months (owner, 27 Nov 2026)', () => {
     const form = setUnit(typeFigure(openLine(undefined, 'IDR', '2026-11', '2026-11-25'), '1.500.000'), 'months-6');
     expect(form.startsIn).toBe('2026-11');
     const jan = setStartsIn(form, '2026-01');
-    expect(savedOf(jan, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: null, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01', fund: null } });
+    expect(savedOf(jan, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: null, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' } });
     expect(lineFigures(jan, base, 'IDR', at('2026-11'))).toEqual({ monthMinor: 0, averageMinor: 250_000 });
     expect(lineFigures(jan, base, 'IDR', at('2027-01'))).toEqual({ monthMinor: 1_500_000, averageMinor: 250_000 });
     expect(savedOf(setUnit(jan, 'yearly'), base, 'IDR')).toMatchObject({ amount: { frequency: 'months', every: 12, startsIn: '2026-01' } });
@@ -191,60 +188,31 @@ describe('the category’s bills over the keyboard', () => {
     const futsal = billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(), '2026-11')[1]!;
     const form = takeBill(openLine(undefined, 'IDR', '2026-11'), futsal, 'IDR');
     expect(form).toMatchObject({ amount: '1.500.000', frequency: 'months-6', startsIn: '2026-01', copiedFrom: 'futsal' });
-    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: 'futsal', amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01', fund: null } });
+    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: 'futsal', amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' } });
     expect(billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(['futsal']), '2026-11').map((s) => s.templateId)).toEqual(['swim', 'power', 'fees']);
   });
 });
 
-describe('a sinking fund on the sheet (owner, 27 Nov 2026, mockup "Sinking funds")', () => {
-  it('is offered only for an amount every few months, and saved with it; None saves none', () => {
+describe('no sinking fund on a budget (owner, 4 Dec 2026, 1A)', () => {
+  it('points the way only where the row used to be: an amount every few months', () => {
     const monthly = openLine(undefined, 'IDR', '2026-11');
     expect(takesFund(monthly)).toBe(false);
     const club = setStartsIn(setUnit(typeFigure(monthly, '1.500.000'), 'months-6'), '2027-01');
     expect(takesFund(club)).toBe(true);
-    expect(savedOf(setFund(club, 'tagihan'), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: { accountId: 'tagihan' } } });
-    expect(savedOf(setFund(setFund(club, 'tagihan'), null), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: null } });
-    // Back to a month: no fund, whatever was picked.
-    expect(takesFund(setUnit(setFund(club, 'tagihan'), 'monthly'))).toBe(false);
-    expect(savedOf(setUnit(setFund(club, 'tagihan'), 'monthly'), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { frequency: 'monthly' } });
+    expect(takesFund(setUnit(club, 'monthly'))).toBe(false);
   });
-  it('opens on the stored fund', () => {
-    const form = openLine({ id: 'a1', amountMinor: 1_500_000, share: null, frequency: 'months', every: 6, startsOn: null, startsIn: '2027-01', copiedFromTemplateId: null, fund: { accountId: 'tagihan', startedMonth: '2026-11', openingMinor: 0 } }, 'IDR', '2026-11');
-    expect(form.fundAccountId).toBe('tagihan');
+  it('saves an amount every few months without a fund, so one stored from before stays as it is until it moves', () => {
+    const form = openLine({ id: 'a1', amountMinor: 1_200_000, share: null, frequency: 'months', every: 12, startsOn: null, startsIn: '2027-03', copiedFromTemplateId: null, fund: { accountId: 'city', startedMonth: '2026-12', openingMinor: 500_000 } }, 'IDR', '2026-12');
+    const saved = savedOf(form, base, 'IDR');
+    expect(saved.kind).toBe('plan');
+    expect(saved.kind === 'plan' && 'fund' in saved.amount).toBe(false);
   });
 });
 
-describe('Already saved on a budget\'s sinking fund (owner, 3 Dec 2026, mockup "Sinking fund flow")', () => {
-  // Health insurance: 1.200.000 a year, paid in March. Invented figures.
-  const insurance = setStartsIn(setUnit(typeFigure(openLine(undefined, 'IDR', '2026-12'), '1.200.000'), 'yearly'), '2027-03');
-
-  it('is saved with the fund; empty is nothing', () => {
-    const kept = setFund(insurance, 'city');
-    expect(savedOf(kept, base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: { accountId: 'city', openingMinor: 0 } } });
-    expect(savedOf(setOpening(kept, '500.000'), base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: { accountId: 'city', openingMinor: 500_000 } } });
-  });
-
-  it('goes with None: the fund and what was already saved are cleared together', () => {
-    const cleared = setFund(setOpening(setFund(insurance, 'city'), '500.000'), null);
-    expect(cleared.fundOpening).toBe('');
-    expect(savedOf(cleared, base, 'IDR')).toMatchObject({ kind: 'plan', amount: { fund: null } });
-  });
-
-  it('opens on the stored figure', () => {
-    const form = openLine({ id: 'a1', amountMinor: 1_200_000, share: null, frequency: 'months', every: 12, startsOn: null, startsIn: '2027-03', copiedFromTemplateId: null, fund: { accountId: 'city', startedMonth: '2026-12', openingMinor: 500_000 } }, 'IDR', '2026-12');
-    expect(form.fundOpening).toBe('500.000');
-    expect(openingOf(form, 'IDR')).toBe(500_000);
-  });
-
-  it('shows what a bill\'s own fund saved until a figure is typed over it', () => {
-    const copied = setFund(insurance, 'city');
-    expect(shownOpening(copied, 400_000, 'IDR')).toBe('400.000');
-    expect(shownOpening(setOpening(copied, '300.000'), 400_000, 'IDR')).toBe('300.000');
-    expect(shownOpening(setOpening(copied, ''), 400_000, 'IDR')).toBe('');
-    expect(shownOpening(copied, null, 'IDR')).toBe('');
-  });
-
-  it('refuses a figure it cannot read, in words', () => {
-    expect(() => openingOf({ fundOpening: 'abc' }, 'IDR')).toThrow('Reserved cannot be read');
+describe('Reserved as typed (fund-words reservedOf)', () => {
+  it('reads empty as nothing and refuses a figure it cannot read, in words', () => {
+    expect(reservedOf('', 'IDR')).toBe(0);
+    expect(reservedOf('500.000', 'IDR')).toBe(500_000);
+    expect(() => reservedOf('abc', 'IDR')).toThrow('Reserved cannot be read');
   });
 });

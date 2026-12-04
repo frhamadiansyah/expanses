@@ -25,12 +25,14 @@ export interface SidedAmount {
   share: unknown;
   /** Its running sinking fund, or null for none. */
   fund: unknown;
+  /** Copied from a bill that saves up in its own sinking fund: it follows that bill, set aside (review, 4 Dec 2026). */
+  billFund?: boolean;
 }
 
 /** The one rule: every N months or a year is yearly unless a sinking fund sets it aside month by month. */
 export function amountSide(amount: SidedAmount): AmountSide {
   if (amount.share || amount.frequency !== 'months') return 'monthly';
-  return amount.fund ? 'set-aside' : 'yearly';
+  return amount.fund || amount.billFund ? 'set-aside' : 'yearly';
 }
 
 /**
@@ -61,17 +63,21 @@ export function budgetSide(amounts: readonly SidedAmount[]): BudgetSide {
  * counts it once, as Set aside). A monthly bill under a split budget stays monthly.
  */
 export function billSide(
-  bill: { id: string; notMonthly: boolean },
+  bill: { id: string; notMonthly: boolean; ownFund?: boolean },
   budget: { amounts: readonly (SidedAmount & { copiedFromTemplateId?: string | null })[] } | null,
 ): AmountSide {
-  if (!budget || budget.amounts.length === 0) return 'monthly';
+  // 5A (owner, 4 Dec 2026): a bill every N months or a year with its own sinking fund is on the Monthly budget, as Set
+  // aside, whatever budget it is under; without one, on the Yearly budget.
+  if (bill.notMonthly && bill.ownFund) return 'set-aside';
+  if (!budget || budget.amounts.length === 0) return bill.notMonthly ? 'yearly' : 'monthly';
   const side = budgetSide(budget.amounts);
   if (side === 'yearly') return 'yearly';
   if (!bill.notMonthly) return 'monthly';
   const copied = budget.amounts.find((amount) => amount.copiedFromTemplateId === bill.id);
   if (copied) return amountSide(copied);
   if (side === 'split') return 'yearly';
-  return budget.amounts.some((amount) => amountSide(amount) === 'set-aside') ? 'set-aside' : 'monthly';
+  // A budget's fund from before 4 Dec 2026 pays it until that fund moves to the bill.
+  return budget.amounts.some((amount) => amountSide(amount) === 'set-aside') ? 'set-aside' : 'yearly';
 }
 
 /** The twelve budget months of `year` (YYYY): January to December, each the workspace's month of that name. */

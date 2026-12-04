@@ -10,13 +10,13 @@ import { toggleFixedFold, useBudgetFold, useFixedFold } from './budget-fold';
 import { leftFigure } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { BudgetHeading, BudgetTreeRow, budgetTreeRows, PlanAddRow, PlanLineRow, PlanNoteRow } from './BudgetTree';
-import { fixedBillGroups, fixedBillOver, fixedBillText, flexiblePlan, OTHER_GROUP, type PlanGoalRow, planBox, type PlanPartKey } from './plan-view';
+import { fixedBillGroups, fixedBillOver, fixedBillText, flexiblePlan, OTHER_GROUP, type PlanGoalRow, planBox, type PlanPartKey, setAsideBillText } from './plan-view';
 import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
 import { usePlanBills } from './queries';
 import { findLine } from './budget-view';
 import { useAccounts } from '../../lib/queries';
 import { fundAccountName } from '../funds/fund-words';
-import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows } from './yearly-view';
+import { flexibleAsides, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows } from './yearly-view';
 import { SET_ASIDE_LABEL } from './plan-view';
 
 // In the chosen palette (owner, 28 Nov 2026): Debt payments a quiet grey, Goal funding the goals' colour, Flexible
@@ -90,12 +90,16 @@ export function PlanTab({
   // is counted once, as Set aside — neither is in Fixed budget; nor is a yearly amount or a fund's in Flexible budget.
   const bills = monthlyFixedBills(fixed?.bills ?? [], sheet);
   const fixedMinor = bills.reduce((sum, bill) => sum + bill.minor, 0);
+  // Bills saving up in their own sinking fund (owner, 4 Dec 2026, 2A/5A): on the Monthly budget under Set aside, at
+  // what each fund puts aside this month; a budget is less every bill in it, saving up or not — unless one of its
+  // amounts follows that bill, which is already off its monthly part (review 2).
+  const billAsides = fixed?.setAside ?? [];
   const monthly = monthlyPlanBudgets(budgets);
-  const flexible = flexiblePlan(sheet.lines, monthly, currency, bills, rank);
+  const flexible = flexiblePlan(sheet.lines, monthly, currency, [...bills, ...flexibleAsides(billAsides, budgets)], rank);
   const flexibleMinor = flexible.minor;
   const accounts = useAccounts().data ?? [];
   const asides = setAsideRows(budgets, (id) => findLine(sheet.allLines, id)?.name ?? 'Budget', (id) => fundAccountName(accounts, id), currency);
-  const setAsideMinor = asides.reduce((sum, row) => sum + row.monthlyMinor, 0);
+  const setAsideMinor = asides.reduce((sum, row) => sum + row.monthlyMinor, 0) + (fixed?.setAsideMinor ?? 0);
   const missingNote = missingBillsNote(fixed?.missing ?? [], currency);
   const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, fixedMinor, budgetsMinor: flexibleMinor, setAsideMinor });
   const rows = flexible.rows;
@@ -249,6 +253,38 @@ export function PlanTab({
         )}
       </InsetGroup>
 
+      {/* Each sinking fund's monthly amount (owner, 3 Dec 2026): how it is set, its month and where it is kept. */}
+      {asides.length + billAsides.length > 0 && (
+        <InsetGroup header={SET_ASIDE_LABEL} trailing={bareFigure(setAsideMinor, currency)}>
+          {asides.map((row) => {
+            const figure = bareFigure(row.monthlyMinor, currency);
+            return (
+              <BudgetTreeRow
+                key={row.amountId}
+                testId={`plan-set-aside-${row.name}`}
+                mark={markOf(row.categoryId)}
+                text={{ title: row.name, figure, under: row.planLine, aside: '', label: `${row.name}, ${row.planLine}, ${figure} a month` }}
+                onOpen={() => onBudget(row.categoryId)}
+              />
+            );
+          })}
+          {billAsides.map((bill) => {
+            const text = setAsideBillText(bill, currency);
+            const billId = bill.billId;
+            return (
+              <BudgetTreeRow
+                key={bill.id}
+                oneLine
+                testId={`plan-set-aside-${text.title}`}
+                mark={markOf(bill.categoryId)}
+                text={{ ...text, under: '', aside: '' }}
+                onOpen={() => void navigate({ to: '/bills/$billId', params: { billId } })}
+              />
+            );
+          })}
+        </InsetGroup>
+      )}
+
       {/* Each budget less the bills inside it (owner, 1 Dec 2026, 1a); one all in bills is in Fixed budget only. */}
       <InsetGroup header={FLEXIBLE_BUDGET_LABEL} info="Budgets less the bills already in Fixed budget." trailing={bareFigure(flexibleMinor, currency)}>
         {rows.length > 0 &&
@@ -275,23 +311,6 @@ export function PlanTab({
         <PlanAddRow text="Add budget" label="Add budget" testId="add-budget-open" onClick={onAdd} />
       </InsetGroup>
 
-      {/* Each sinking fund's monthly amount (owner, 3 Dec 2026): how it is set, its month and where it is kept. */}
-      {asides.length > 0 && (
-        <InsetGroup header={SET_ASIDE_LABEL} trailing={bareFigure(setAsideMinor, currency)}>
-          {asides.map((row) => {
-            const figure = bareFigure(row.monthlyMinor, currency);
-            return (
-              <BudgetTreeRow
-                key={row.amountId}
-                testId={`plan-set-aside-${row.name}`}
-                mark={markOf(row.categoryId)}
-                text={{ title: row.name, figure, under: row.planLine, aside: '', label: `${row.name}, ${row.planLine}, ${figure} a month` }}
-                onOpen={() => onBudget(row.categoryId)}
-              />
-            );
-          })}
-        </InsetGroup>
-      )}
     </>
   );
 }

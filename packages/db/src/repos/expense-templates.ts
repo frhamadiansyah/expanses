@@ -9,7 +9,6 @@ import {
   latestLinkMonth as latestLinkMonthOf,
   firstOccurrenceFrom,
   linkChoice,
-  matchBillsToLines,
   nextOccurrenceMonth,
   isOwedMonth,
   expenseLines,
@@ -17,6 +16,8 @@ import {
   sinkingProgress,
   type SinkingSaveResult,
   sinkingSavePlan,
+  reservedRefusal,
+  recalcMonthly,
   splitExpenseLines,
   transferLines,
   isoDate,
@@ -61,7 +62,7 @@ import { assertBudgetAmountFund, billFundDueNow, setBudgetAmountFund } from './b
 import { sinkingFundOf } from './sinking-views';
 import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, sinkingArchiveExists, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
-import { BILL_MONTH, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
+import { BILL_MONTH, billPartsOf, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
 import { monthStartFor } from './month-start';
 import { BookReadOnlyError, captureBillLinkingTx, withCapture } from '../sync/capture';
 import { bookMoneyFor, type Unconverted } from './book-currency';
@@ -90,6 +91,8 @@ export interface ExpenseTemplateRow {
   amountMinor: number | null;
   dayOfMonth: number;
   active: boolean;
+  /** Deleted (listed only when asked for with `withArchived`). */
+  archived?: boolean;
   /** The day it must be paid by; earlier than dayOfMonth means the next month. Null: due the day it comes out. */
   payByDay: number | null;
   /** YYYY-MM: the first month this bill can be owed for. */
@@ -227,10 +230,10 @@ async function planFund(
   if (fund.monthlyMinor != null && !(Number.isSafeInteger(fund.monthlyMinor) && fund.monthlyMinor > 0)) {
     throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
   }
-  if (fund.alreadySavedMinor != null && !(Number.isSafeInteger(fund.alreadySavedMinor) && fund.alreadySavedMinor >= 0)) {
-    throw new RecurringError('FUND_OPENING', 'Enter the amount already saved');
-  }
-  const dueMonth = sinkingPlan({
+  // Reserved (owner, 4 Dec 2026, 1A): the budget sheet's rule and words, now on the bill.
+  const refusal = fund.alreadySavedMinor == null ? null : reservedRefusal(fund.alreadySavedMinor, amountMinor);
+  if (refusal) throw new RecurringError('FUND_OPENING', refusal);
+  let dueMonth = sinkingPlan({
     targetMinor: amountMinor,
     today,
     repeatMonth: ctx.yearlyMonth,
@@ -239,6 +242,10 @@ async function planFund(
     repeatEvery: ctx.repeatNow?.every,
     startsMonth: ctx.startsMonth,
   }).dueMonth;
+  // A round already settled (paid early, before its day) is not saved for: the fund started again is for the next one,
+  // as the move to a bill reads it (review 4, 4 Dec 2026). Otherwise an edit would ask the whole bill in one month.
+  const every = ctx.repeatNow?.repeat === 'months' ? (ctx.repeatNow.every ?? 12) : 12;
+  for (let step = 0; step < 6 && (await isSettled(db, ws, ctx.id, dueMonth)); step += 1) dueMonth = addMonths(dueMonth, every);
   const existing = await getSinkingFund(db, ws, ctx.id);
   const result = sinkingSavePlan({
     existing: existing ? sinkingFactsOf(existing) : null,
@@ -252,7 +259,9 @@ async function planFund(
     openingMinor: fund.alreadySavedMinor,
   });
   const monthly = result.plan?.monthlyMinor ?? result.facts.monthlyMinor;
-  if (!(Number.isSafeInteger(monthly) && monthly > 0)) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
+  // Reserved can hold the whole bill already: then nothing is left to put aside each month.
+  const reservedAll = result.facts.entries.some((entry) => entry.kind === 'opening' && entry.amountMinor >= amountMinor);
+  if (!(Number.isSafeInteger(monthly) && (monthly > 0 || (monthly === 0 && reservedAll)))) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
 
   const promisedNow = sinkingProgress(result.facts, amountMinor, dueMonth, today).savedMinor;
   const heldNow = existing && existing.accountId === fund.accountId ? sinkingProgress(sinkingFactsOf(existing), amountMinor, dueMonth, today).savedMinor : 0;
@@ -336,9 +345,12 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
   // both phones of a shared workspace read; the row here sets that one — unless the bill's own fund is paying the round
   // due now, which stays the bill's until it is paid. Checked before anything is written (accounts, and the shared
   // workspace's gate), so a refusal leaves the bill as it was too.
+  // A fund is set only on a bill now (owner, 4 Dec 2026, 1A): a budget copied from it is the owner only while it still
+  // holds a running fund from before, until that fund moves to the bill.
   const ownDueNow = input.id ? await sinkingFundOf(database, ws, id, today) : null;
-  const budgetOwner =
+  const copiedInto =
     input.id && input.fund !== undefined && yearlyMonth !== null && !(ownDueNow && billFundDueNow(ownDueNow, today)) ? await budgetAmountCopiedFrom(database.db, ws, id) : null;
+  const budgetOwner = copiedInto?.stored.fund ? copiedInto : null;
   const budgetWanted = input.fund?.accountId ?? null;
   const budgetChanges = budgetOwner !== null && budgetWanted !== (budgetOwner.stored.fund?.accountId ?? null);
   if (budgetOwner && budgetChanges) await assertBudgetAmountFund(database, ws, budgetOwner.amountId, budgetWanted);
@@ -430,7 +442,9 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
       } else {
         await moveSinkingFund(tx, ws, id, fundPlan.accountId);
       }
-      if (result.openingMinor !== undefined) await writeSinkingOpening(tx, ws, id, result.openingMinor, today);
+      // Only a Reserved that changed is written: the same figure keeps its entry, its id and its day (review, 4 Dec 2026).
+      const openingWas = existing?.entries.find((entry) => entry.kind === 'opening')?.amountMinor ?? null;
+      if (result.openingMinor !== undefined && (result.openingMinor || null) !== openingWas) await writeSinkingOpening(tx, ws, id, result.openingMinor, today);
       if (result.plan) await writeSinkingPlan(tx, ws, id, result.plan.from, result.plan.monthlyMinor, result.custom, today);
       else if (existing) await setSinkingCustom(tx, ws, id, result.custom);
     } else if ((input.fund === null && !budgetOwner) || yearlyMonth === null) {
@@ -445,14 +459,19 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
   });
 }
 
-export async function listExpenseTemplates(database: Database, ws: WorkspaceContext): Promise<ExpenseTemplateRow[]> {
+export async function listExpenseTemplates(
+  database: Database,
+  ws: WorkspaceContext,
+  /** `withArchived`: deleted bills too, marked `archived` — for readers of past payments, whose bills may be gone since. */
+  opts: { withArchived?: boolean } = {},
+): Promise<ExpenseTemplateRow[]> {
   const rows = await database.db
     .select()
     .from(expenseTemplates)
     .where(
       and(
         eq(expenseTemplates.workspaceId, ws.workspaceId),
-        sql`${expenseTemplates.archivedAt} IS NULL`,
+        ...(opts.withArchived ? [] : [sql`${expenseTemplates.archivedAt} IS NULL`]),
         // One book's bills when the context names one; every bill in the workspace otherwise. dueExpenseTemplates,
         // committedByCategory and monthlyBills all build on this list, so narrowing here narrows them too.
         ...(ws.bookId ? [sql`${expenseTemplates.categoryAccountId} IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})`] : []),
@@ -465,7 +484,19 @@ export async function listExpenseTemplates(database: Database, ws: WorkspaceCont
   const byTemplate = new Map(windows.map((w) => [w.templateId, w]));
   const currencies = await billCurrencies(database.db, ws);
   const repeats = await billRepeats(database.db, ws);
-  return rows.map((row) => toRow(row, byTemplate.get(row.id), currencies.get(row.id) ?? null, repeats.get(row.id) ?? null));
+  return rows.map((row) => {
+    const out = toRow(row, byTemplate.get(row.id), currencies.get(row.id) ?? null, repeats.get(row.id) ?? null);
+    return row.archivedAt ? { ...out, archived: true } : out;
+  });
+}
+
+/** The bills with a payment recorded (posted), deleted or switched off ones included: whose past months are theirs. */
+export async function billsWithPayments(db: Db, ws: WorkspaceContext): Promise<Set<string>> {
+  if (!(await billTablesExist(db))) return new Set();
+  const rows = await db.values<[string]>(sql`
+    SELECT DISTINCT bp.template_id FROM bill_payments bp JOIN transactions t ON t.id = bp.transaction_id AND t.status = 'posted'
+    WHERE bp.workspace_id = ${ws.workspaceId}`);
+  return new Set(rows.map(([id]) => id));
 }
 
 export async function deleteExpenseTemplate(database: Database, ws: WorkspaceContext, id: string): Promise<void> {
@@ -676,38 +707,6 @@ interface BillFacts {
    * months; with months from the 25th, a bill out on the 27th counts in November by its 27 October bill.
    */
   startDay: MonthStartDay;
-}
-
-/**
- * For each transaction among these that settles several bills (0127): which of its expense lines pays each, as
- * `${transactionId}|${templateId}|${billMonth}` → the line, or null when no part is left for it. A transaction of one bill
- * is not in it: the bill's own category line, or its first expense line, speaks for it as ever.
- */
-async function billPartsOf<L extends { transactionId: string; accountId: string; amountMinor: number | bigint; kind: string }>(
-  db: Db,
-  transactionIds: readonly string[],
-  lines: readonly L[],
-): Promise<Map<string, L | null>> {
-  const out = new Map<string, L | null>();
-  const ids = [...new Set(transactionIds)];
-  if (ids.length === 0 || !(await billTablesExist(db))) return out;
-  const links = await db.values<[string, string, string, string, number | null, number]>(sql`
-    SELECT bp.transaction_id, bp.template_id, bp.bill_month, et.category_account_id, et.amount_minor, CASE WHEN bp.template_id = t.template_id THEN 1 ELSE 0 END
-    FROM bill_payments bp JOIN expense_templates et ON et.id = bp.template_id JOIN transactions t ON t.id = bp.transaction_id
-    WHERE bp.transaction_id IN ${ids}
-    ORDER BY bp.transaction_id, 6 DESC, bp.bill_month, et.name, bp.template_id`);
-  const byTx = new Map<string, typeof links>();
-  for (const link of links) byTx.set(link[0], [...(byTx.get(link[0]) ?? []), link]);
-  for (const [transactionId, list] of byTx) {
-    if (list.length < 2) continue;
-    const parts = lines.filter((l) => l.transactionId === transactionId && l.kind === 'expense' && Number(l.amountMinor) > 0);
-    const matched = matchBillsToLines(
-      list.map(([, , , categoryId, amountMinor]) => ({ categoryId, amountMinor: amountMinor === null ? null : Number(amountMinor) })),
-      parts.map((l) => ({ categoryId: l.accountId, amountMinor: Number(l.amountMinor) })),
-    );
-    list.forEach(([, templateId, billMonth], i) => out.set(`${transactionId}|${templateId}|${billMonth}`, matched[i] === null ? null : parts[matched[i]!]!));
-  }
-  return out;
 }
 
 /** Posted payments and skips for these bills. Without migration 0044 a payment settles the month it was made in. */
@@ -1449,6 +1448,9 @@ function paymentKey(repeat: BillRepeatFacts | undefined, asked: string, paidOn: 
 /** Why a payment is refused as already made: for a month, or — a weekly bill's — for a day. */
 const alreadySettledWords = (name: string, key: string) => (BILL_DAY_KEY.test(key) ? `${name} is already paid on that day` : `${name} is already settled for that month`);
 
+/** Whether a bill's round (YYYY-MM) is paid or linked already. */
+export const billRoundSettled = (db: Db, ws: WorkspaceContext, templateId: string, month: string): Promise<boolean> => isSettled(db, ws, templateId, month);
+
 async function isSettled(tx: Db, ws: WorkspaceContext, templateId: string, month: string): Promise<boolean> {
   // A bill by weeks' skipped day still takes a top-up made that day: the top-up wins over the skip (2026-11-26).
   const [skipped] = BILL_DAY_KEY.test(month)
@@ -1551,7 +1553,7 @@ export function recordBillPayments(
           }),
         );
       }
-      if (fund) await releasePaidBillFundTx(tx, ws, template.id);
+      if (fund) await releasePaidBillFundTx(tx, ws, template.id, payment.billMonth);
     }
     return ids;
   });
@@ -1643,7 +1645,7 @@ export function recordBillsAsOnePayment(
           }),
         );
       }
-      if (fund) await releasePaidBillFundTx(tx, ws, template.id);
+      if (fund) await releasePaidBillFundTx(tx, ws, template.id, payment.billMonth);
     }
     return ids;
   });
@@ -1656,11 +1658,35 @@ export function recordBillsAsOnePayment(
  * month by month stays readable — Cashflow's money flow counts it as Savings in those months, and the payment as what
  * it gave back (owner, 28 Nov 2026). Before 0141 there is nowhere to put it, so it is deleted as it always was.
  */
-async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<void> {
-  const waiting = await budgetAmountCopiedFrom(tx, ws, billId);
-  if (waiting && !waiting.stored.fund) await archiveSinkingFund(tx, ws, billId, 'awaiting-budget', null);
-  else if (await sinkingArchiveExists(tx)) await archiveSinkingFund(tx, ws, billId, 'paid', null);
+async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: string, billMonth: string): Promise<void> {
+  const fund = await getSinkingFund(tx, ws, billId);
+  // A payment of a round before the one the fund saves for (an overdue old one) leaves the fund as it is (review, 4 Dec).
+  if (fund && billMonth.slice(0, 7) < fund.startedMonth) return;
+  // No budget waits to take a paid bill's fund over any more (owner, 4 Dec 2026, 1A): it is put aside as paid, and the
+  // bill saves up again for its next round at once.
+  if (await sinkingArchiveExists(tx)) {
+    await archiveSinkingFund(tx, ws, billId, 'paid', null);
+    // Never from a month already over: a late payment restarts in the month it is paid in.
+    if (fund) await renewBillFundTx(tx, ws, billId, fund.accountId, billMonth.slice(0, 7) < monthOf(isoDate()) ? monthOf(isoDate()) : billMonth);
+    return;
+  }
   else await dropSinkingFund(tx, ws, billId);
+}
+
+/**
+ * A bill's fund saves up round after round (owner, 4 Dec 2026, mockup "Sinking fund in one place": "233.334 a month
+ * until March, then 100.000 a month"): once a round is paid, a fund of its own starts again in the same account from the
+ * month that round was due in, the amount over the months to the next one — a year's bill ÷ 12, every 6 months ÷ 6 —
+ * with nothing in it yet. A bill no longer every few months or a year, or with no fixed amount, does not start again.
+ */
+export async function renewBillFundTx(tx: Db, ws: WorkspaceContext, billId: string, accountId: string, billMonth: string): Promise<void> {
+  const repeat = (await billRepeats(tx, ws)).get(billId);
+  if (!repeat || (repeat.repeat !== 'yearly' && repeat.repeat !== 'months')) return;
+  const [template] = await tx.select({ amountMinor: expenseTemplates.amountMinor, active: expenseTemplates.active }).from(expenseTemplates).where(eq(expenseTemplates.id, billId));
+  if (!template || template.amountMinor === null || template.amountMinor <= 0 || template.active !== 1) return;
+  const every = repeat.repeat === 'yearly' ? 12 : (repeat.every ?? 12);
+  const currency = (await accountCurrency(tx, ws, accountId)) ?? ws.baseCurrency;
+  await writeSinkingFund(tx, ws, { billId, accountId, monthlyMinor: recalcMonthly(template.amountMinor, every, currency), startedMonth: billMonth.slice(0, 7), custom: false });
 }
 
 /** Takes recorded payments back: they are voided, so the months they settled are owed again. */

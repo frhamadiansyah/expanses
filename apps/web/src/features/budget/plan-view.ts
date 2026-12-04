@@ -49,8 +49,8 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
       { key: 'debt', label: 'Debt payments', minor: debtMinor, warn: false },
       { key: 'goals', label: GOALS_ROW_LABEL, minor: goalsMinor, warn: false },
       { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
-      { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
       ...(aside ? [{ key: 'setaside' as const, label: SET_ASIDE_LABEL, minor: setAsideMinor, warn: false }] : []),
+      { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
       // Over the take-home: the same row, colour and name, its figure below nought with a "−" (owner, 28 Nov 2026).
       { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
     ],
@@ -58,8 +58,8 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
       { key: 'debt', share: share(debtMinor) },
       { key: 'goals', share: share(goalsMinor) },
       { key: 'fixed', share: share(fixedMinor) },
-      { key: 'budgets', share: share(budgetsMinor) },
       ...(aside ? [{ key: 'setaside' as const, share: share(setAsideMinor) }] : []),
+      { key: 'budgets', share: share(budgetsMinor) },
     ],
   };
 }
@@ -390,6 +390,23 @@ export function fixedBillText(bill: FixedBill, currency: string, over: FixedBill
   const notes = [...(setting ? [{ text: setting, over: false }] : []), ...(over ? [{ text: over.text, over: true }] : [])];
   const month = setting ? `${setting}, ${bill.approx ? 'about ' : ''}${figure} a month` : figure;
   return { title: bill.name, figure, approx: bill.approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
+}
+
+/**
+ * A Set aside row (owner, 4 Dec 2026, 2A, mockup frame 3): the bill's name, what its fund puts aside this month (exact),
+ * and a grey line saying how the bill is set and where the fund keeps the money: "1.200.000 a year · City Savings".
+ */
+export function setAsideBillText(bill: FixedBill & { accountName: string }, currency: string): FixedBillText {
+  const figure = bareFigure(bill.minor, currency);
+  const setting = billSettingWords(bill.setting, currency);
+  const note = [setting, bill.accountName].filter(Boolean).join(' · ');
+  return {
+    title: bill.name,
+    figure,
+    approx: false,
+    notes: [{ text: note, over: false }],
+    label: `${bill.name}, ${setting ? `${setting}, ` : ''}${figure} a month set aside in ${bill.accountName}`,
+  };
 }
 
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */

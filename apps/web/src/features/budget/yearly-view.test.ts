@@ -1,7 +1,7 @@
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { planBox } from './plan-view';
-import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, withoutYearlyAmounts, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
+import { flexiblePlan, planBox } from './plan-view';
+import { flexibleAsides, yearlyRowOpens, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, withoutYearlyAmounts, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
 
 /*
  * The Yearly budget on the monthly Plan and the yearly page (owner, 3 Dec 2026). Invented names and figures.
@@ -84,8 +84,8 @@ describe('the monthly Plan without the Yearly budget', () => {
       ['Debt payments', 0],
       ['Goal funding', 0],
       ['Fixed budget', 5_050_000],
-      ['Flexible budget', 4_880_000],
       ['Set aside', 250_000],
+      ['Flexible budget', 4_880_000],
       ['Unplanned', 4_820_000],
     ]);
     const bills = [{ billId: 'electricity' }, { billId: 'car-tax' }, { billId: 'insurance' }];
@@ -124,6 +124,7 @@ describe('one read of a month (review 4 Dec 2026, finding 4)', () => {
 describe('the Yearly budget page', () => {
   const yearly = (patch: Partial<YearlyBudgetRow>): YearlyBudgetRow => ({
     amountId: 'x',
+    billId: null,
     categoryId: 'c',
     name: 'Health insurance',
     amountMinor: 9_000_000,
@@ -135,6 +136,17 @@ describe('the Yearly budget page', () => {
     stillMinor: 9_000_000,
     paidOn: null,
     ...patch,
+  });
+
+  it('a bill of the Yearly budget (5A: no fund, no yearly amount above it) opens its bill; a yearly amount its budget', () => {
+    expect(yearlyRowOpens(yearly({ amountId: 'bill:b1', billId: 'b1', categoryId: 'insurance' }))).toEqual({ to: 'bill', billId: 'b1' });
+    expect(yearlyRowOpens(yearly({ categoryId: 'insurance' }))).toEqual({ to: 'budget', categoryId: 'insurance' });
+    // Its words are a yearly amount's: how it is set, its year's figure, and Paid with the day or its month.
+    expect(yearlyRowText(yearly({ billId: 'b1', name: 'Health insurance', amountMinor: 1_200_000, yearMinor: 1_200_000, stillMinor: 1_200_000, dueMonths: ['2027-03'], startsIn: '2027-03' }), 'IDR')).toMatchObject({
+      title: 'Health insurance',
+      setting: '1.200.000 a year',
+      status: 'Mar',
+    });
   });
 
   it('says how each is set, its year, and Paid or its month', () => {
@@ -170,5 +182,31 @@ describe('the Mac’s Edit plan (the monthly plan)', () => {
     expect(plain).toBe(groceries);
     // A fund's budget is monthly (Set aside) and stays as it is; a wholly yearly one is not the monthly plan's.
     expect(withoutYearlyAmounts([motorTax, life])).toEqual([motorTax]);
+  });
+});
+
+describe('a budget with an amount following a bill saving up (review 2, 4 Dec 2026)', () => {
+  // Vehicle: Fuel 1.000.000 a month, and Car tax 2.400.000 a year copied from a bill saving up in its own fund (200.000
+  // set aside this month). The amount is the bill's Set aside, already off the monthly Plan's budgets: the bill's
+  // set-aside is not taken off Vehicle's Fuel again.
+  const vehicle = row(
+    'vehicle',
+    [
+      amount({ id: 'fuel', amountMinor: 1_000_000, monthMinor: 1_000_000 }),
+      amount({ id: 'tax', amountMinor: 2_400_000, frequency: 'months', every: 12, startsIn: '2027-01', copiedFromTemplateId: 'car-tax', billFund: true, fundBillId: 'car-tax' }),
+    ],
+    1_200_000,
+  );
+  const carTax = { billId: 'car-tax', categoryId: 'vehicle', minor: 200_000 };
+  const gym = { billId: 'gym-fee', categoryId: 'vehicle', minor: 150_000 };
+  const lines = [{ id: 'vehicle', name: 'Vehicle', ownMinor: 0, totalMinor: 0, capMinor: 1_000_000, overMinor: 0, children: [] }];
+
+  it('leaves out of Flexible budget the set-aside of a bill an amount follows; keeps one no amount follows', () => {
+    expect(flexibleAsides([carTax, gym], [vehicle])).toEqual([gym]);
+  });
+
+  it('Flexible budget keeps Fuel whole: 1.000.000, not 800.000', () => {
+    const monthly = monthlyPlanBudgets([vehicle]);
+    expect(flexiblePlan(lines, monthly, 'IDR', flexibleAsides([carTax], [vehicle])).minor).toBe(1_000_000);
   });
 });

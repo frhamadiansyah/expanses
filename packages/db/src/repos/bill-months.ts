@@ -1,4 +1,4 @@
-import { MONTH_START_LAST, monthStartOf, type MonthStartDay } from '@expanses/core';
+import { matchBillsToLines, MONTH_START_LAST, monthStartOf, type MonthStartDay } from '@expanses/core';
 import { type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../database';
 import { transactions } from '../schema';
@@ -99,4 +99,59 @@ export function periodMonthSql(date: SQL, startDay: MonthStartDay): SQL {
   if (day === MONTH_START_LAST) return sql`strftime('%Y-%m', ${date}, '+1 day')`;
   const back = sql.raw(`'-${day - 1} days'`);
   return day >= 16 ? sql`strftime('%Y-%m', ${date}, ${back}, 'start of month', '+1 month')` : sql`strftime('%Y-%m', ${date}, ${back})`;
+}
+
+/**
+ * For each transaction among these that settles several bills (0127): which of its expense lines pays each, as
+ * `${transactionId}|${templateId}|${billMonth}` → the line, or null when no part is left for it. A transaction of one bill
+ * is not in it: the bill's own category line, or its first expense line, speaks for it as ever.
+ */
+export async function billPartsOf<L extends { transactionId: string; accountId: string; amountMinor: number | bigint; kind: string }>(
+  db: Db,
+  transactionIds: readonly string[],
+  lines: readonly L[],
+): Promise<Map<string, L | null>> {
+  const out = new Map<string, L | null>();
+  const ids = [...new Set(transactionIds)];
+  if (ids.length === 0 || !(await billTablesExist(db))) return out;
+  const links = await db.values<[string, string, string, string, number | null, number]>(sql`
+    SELECT bp.transaction_id, bp.template_id, bp.bill_month, et.category_account_id, et.amount_minor, CASE WHEN bp.template_id = t.template_id THEN 1 ELSE 0 END
+    FROM bill_payments bp JOIN expense_templates et ON et.id = bp.template_id JOIN transactions t ON t.id = bp.transaction_id
+    WHERE bp.transaction_id IN ${ids}
+    ORDER BY bp.transaction_id, 6 DESC, bp.bill_month, et.name, bp.template_id`);
+  const byTx = new Map<string, typeof links>();
+  for (const link of links) byTx.set(link[0], [...(byTx.get(link[0]) ?? []), link]);
+  for (const [transactionId, list] of byTx) {
+    if (list.length < 2) continue;
+    const parts = lines.filter((l) => l.transactionId === transactionId && l.kind === 'expense' && Number(l.amountMinor) > 0);
+    const matched = matchBillsToLines(
+      list.map(([, , , categoryId, amountMinor]) => ({ categoryId, amountMinor: amountMinor === null ? null : Number(amountMinor) })),
+      parts.map((l) => ({ categoryId: l.accountId, amountMinor: Number(l.amountMinor) })),
+    );
+    list.forEach(([, templateId, billMonth], i) => out.set(`${transactionId}|${templateId}|${billMonth}`, matched[i] === null ? null : parts[matched[i]!]!));
+  }
+  return out;
+}
+
+/**
+ * The expense entries of the payments that settle several bills (0127), each with the bill its part pays (`billPartsOf`)
+ * or null for a part that pays none: one payment's lines are its bills' own parts, so a reader that asks for some of its
+ * bills takes only theirs (review, 4 Dec 2026: a 1.500.000 checkout paying a yearly 1.200.000 and a monthly 300.000).
+ * A payment of one bill is not in it.
+ */
+export async function severalBillEntries(db: Db, workspaceId: string): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  if (!(await billTablesExist(db))) return out;
+  const ids = (
+    await db.values<[string]>(sql`SELECT transaction_id FROM bill_payments WHERE workspace_id = ${workspaceId} GROUP BY transaction_id HAVING COUNT(*) >= 2`)
+  ).map(([id]) => id);
+  if (ids.length === 0) return out;
+  const lines = (
+    await db.values<[string, string, string, number, string]>(sql`
+      SELECT e.id, e.transaction_id, e.account_id, e.amount_minor, a.kind FROM entries e JOIN accounts a ON a.id = e.account_id
+      WHERE e.transaction_id IN ${ids} ORDER BY e.rowid`)
+  ).map(([id, transactionId, accountId, amountMinor, kind]) => ({ id, transactionId, accountId, amountMinor: Number(amountMinor), kind }));
+  for (const line of lines) if (line.kind === 'expense') out.set(line.id, null);
+  for (const [key, line] of await billPartsOf(db, ids, lines)) if (line) out.set(line.id, key.split('|')[1]!);
+  return out;
 }

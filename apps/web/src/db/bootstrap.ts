@@ -10,7 +10,7 @@ import {
   ensureDefaultCategorySets,
   fixBillFirstMonthsOnce,
   retireTypedFundMonthlies,
-  adoptBillFundsOnOpen,
+  moveBudgetFundsOnOpen,
   reserveGoalMonths,
   retireDefaultSetCategories,
   linkFundInstitutionsOnce,
@@ -205,12 +205,13 @@ export async function openAppDb(
     } catch (error) {
       console.warn(`Working out bills' funds again in ${each.name} failed`, error);
     }
-    // One fund per cost (owner, 27 Nov 2026): a budget copied from a bill that saves up takes the bill's fund over, from
-    // what it saved, and reads monthly. A shared workspace with a phone on an older build waits for the next open.
+    // A sinking fund is set on a bill only (owner, 4 Dec 2026, 1A/4A): a budget's fund from before moves to its bill, or
+    // becomes a goal — nothing lost, its record kept (0149). Asking again changes nothing; with the owner's devices linked
+    // it waits for the first pull instead (App, `whenSynced`), as goals' months do. adoptBillFundsOnOpen is retired.
     try {
-      await adoptBillFundsOnOpen(database, contextOf(each), isoDate());
+      if (!linked) await moveBudgetFundsOnOpen(database, contextOf(each), isoDate());
     } catch (error) {
-      console.warn(`Moving bills' funds to their budgets in ${each.name} failed`, error);
+      console.warn(`Moving budgets' sinking funds to their bills in ${each.name} failed`, error);
     }
     // A goal's Monthly reserves by itself on its day (owner, 28 Nov 2026): the months come since the last open are
     // reserved now, each once (one row a goal-month). With the owner's devices linked it waits for the first pull

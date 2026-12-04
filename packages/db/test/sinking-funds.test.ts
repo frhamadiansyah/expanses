@@ -152,9 +152,12 @@ it('paying by credit card with the fund: the purchase, the card payment from the
   // The card was charged and paid off: it nets to nothing. The savings account paid the card.
   expect((after[h.card.id] ?? 0) - (before[h.card.id] ?? 0)).toBe(0);
   expect((after[h.savings.id] ?? 0) - (before[h.savings.id] ?? 0)).toBe(-3_750_000);
-  expect(await listSinkingFunds(h.database.db, h.ws)).toEqual([]);
-  expect(await sinkingFundViews(h.database, h.ws, '2026-11-12')).toEqual([]);
-  expect(await setAsideOf(h, '2026-11-12')).toBe(0);
+  // Released, then saving again at once for next year's round (owner, 4 Dec 2026): 3.750.000 ÷ 12 from November.
+  expect((await listSinkingFunds(h.database.db, h.ws)).map((f) => [f.billId, f.startedMonth, f.monthlyMinor, f.entries.length])).toEqual([[h.insurance, '2026-11', 312_500, 0]]);
+  // The new round reads at once, for next November, not dropped for the rest of the month the bill reads as paid: its
+  // November 312.500 is set aside in the account.
+  expect((await sinkingFundViews(h.database, h.ws, '2026-11-12')).map((f) => [f.billId, f.dueMonth, f.savedMinor])).toEqual([[h.insurance, '2027-11', 312_500]]);
+  expect(await setAsideOf(h, '2026-11-12')).toBe(312_500);
   const rows = await h.database.db.values<[string]>(sql`SELECT description FROM transactions WHERE status = 'posted' AND occurred_on = '2026-11-12'`);
   expect(rows.map((r) => r[0]).sort()).toEqual(['Car insurance', 'Visa payment']);
 });
@@ -171,7 +174,8 @@ it('paying by card without paying the card from the fund records only the purcha
   const after = await balances(h);
   expect((after[h.card.id] ?? 0) - (before[h.card.id] ?? 0)).toBe(-3_750_000);
   expect(after[h.savings.id]).toBe(before[h.savings.id]);
-  expect(await listSinkingFunds(h.database.db, h.ws)).toEqual([]);
+  // Released, then saving again at once for next year's round (owner, 4 Dec 2026): 3.750.000 ÷ 12 from November.
+  expect((await listSinkingFunds(h.database.db, h.ws)).map((f) => [f.billId, f.startedMonth, f.monthlyMinor, f.entries.length])).toEqual([[h.insurance, '2026-11', 312_500, 0]]);
 });
 
 it('paying from the fund account is just the bill, and releases', async () => {
@@ -184,7 +188,8 @@ it('paying from the fund account is just the bill, and releases', async () => {
   });
   expect(ids).toHaveLength(1);
   expect(((await balances(h))[h.savings.id] ?? 0) - (before[h.savings.id] ?? 0)).toBe(-3_750_000);
-  expect(await listSinkingFunds(h.database.db, h.ws)).toEqual([]);
+  // Released, then saving again at once for next year's round (owner, 4 Dec 2026): 3.750.000 ÷ 12 from November.
+  expect((await listSinkingFunds(h.database.db, h.ws)).map((f) => [f.billId, f.startedMonth, f.monthlyMinor, f.entries.length])).toEqual([[h.insurance, '2026-11', 312_500, 0]]);
 });
 
 it('a failure in the batch undoes the purchase, the card payment and the release', async () => {

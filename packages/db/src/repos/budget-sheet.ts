@@ -1,4 +1,4 @@
-import { addMonths, type BudgetLine, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
+import { addMonths, billMonthIn, type BudgetLine, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -11,12 +11,13 @@ import { budgetTakeHome } from './budget-settings';
 import { goalContributionsFor } from './goal-contributions';
 import { listBudgets } from './budgets';
 import { resolvedCategoryNeeds } from './category-needs';
-import { committedByCategory } from './expense-templates';
+import { committedByCategory, listExpenseTemplates } from './expense-templates';
 import { periodFlows } from './flows';
 import { listLoans, scheduleFor } from './loans';
 import { goalPlansFor } from './goal-funding';
 import { categoryTotalsIn, eventSpendingBetween } from './reports';
 import { budgetSplitOf, monthlyCapOf } from './budget-split';
+import { fundPaidRounds } from './sinking-funds';
 import { eventOnlyExists, notShareCategory } from './event-only';
 
 export interface BudgetSheetResult extends BudgetSheet {
@@ -29,8 +30,9 @@ export interface BudgetSheetResult extends BudgetSheet {
   /** Amounts left out of the figures above: no rate reaches `currency` for that date or earlier. */
   unconverted: Unconverted[];
   /**
-   * What the sinking funds (0140) change in the category totals the sheet read: per funded category, the month's mark
-   * less what the fund paid. Inside every figure above; named so a reader of the plain totals can read the same month.
+   * What the sinking funds change in the category totals the sheet read: per category of a budget's fund (0140), the
+   * month's mark less what the fund paid; per category of a bill its own fund paid this month, less what that fund held.
+   * Inside every figure above; named so a reader of the plain totals can read the same month.
    */
   fundRows: { accountId: string; amountBaseMinor: number }[];
   /**
@@ -117,7 +119,8 @@ export async function budgetSheetFor(
   } = {},
 ): Promise<BudgetSheetResult> {
   // The workspace's month: the calendar month, or from its "Month starts on" day (0118), 25 Oct – 24 Nov for November.
-  const { from, to } = monthPeriod(month, await monthStartFor(database, ws));
+  const startDay = await monthStartFor(database, ws);
+  const { from, to } = monthPeriod(month, startDay);
   const { categories: allCategories, countEvents } = await budgetCategoriesOf(database, ws);
 
   const [amounts, budgets, income, flows, goals, contributions, eventSpending, committed, needs] = await Promise.all([
@@ -140,15 +143,47 @@ export async function budgetSheetFor(
 
   // The Yearly budget's categories leave the monthly sheet whole; a split budget's yearly bills' payments leave its part.
   const split = await budgetSplitOf(database, ws, allCategories, budgets);
+  // `wholeSpending` (the Mac Overview's month, as Cashflow reads it): every category and every payment counts whole.
   const categories = opts.wholeSpending ? allCategories : allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
+  // The rounds bills' own sinking funds paid, each in the workspace month its bill comes out in (`billMonthIn`): from the
+  // 25th, one out on 27 March is April's. Read with deleted bills too: a month already paid keeps its reading.
+  const rounds = opts.wholeSpending ? new Map<string, { heldMinor: number; currency: string }>() : await fundPaidRounds(database.db, ws);
+  const outDay =
+    rounds.size > 0 ? new Map((await listExpenseTemplates(database, ws, { withArchived: true })).map((bill) => [bill.id, bill.dayOfMonth])) : new Map<string, number>();
+  const fundPaidHere = [...rounds].flatMap(([round, held]) => {
+    const [billId, billMonth] = round.split('|') as [string, string];
+    const day = outDay.get(billId);
+    // A fund in another money than the sheet's is no fund here (review 3): its bill's payment is spent whole.
+    return day !== undefined && held.currency === amounts.currency && billMonthIn(month, day, startDay) === billMonth ? [{ billId, heldMinor: held.heldMinor }] : [];
+  });
+  const paidByFund = new Set(fundPaidHere.map((round) => round.billId));
+  // The Yearly budget's bills' payments (`yearlyBillIds`), in their bill's month, leave the monthly sheet whatever
+  // budget their category has — a split one's yearly part, a monthly one, or none (owner, 4 Dec 2026, 5A: no fund, the
+  // Yearly page, paid from yearly income). A Yearly budget's categories are out whole already; a round a bill's own fund
+  // paid is the fund's (below), never also taken off here (review finding 2).
+  const yearlyHere = opts.wholeSpending ? [] : split.yearlyBillIds.filter((id) => !paidByFund.has(id));
   const yearlyPart =
-    // Only its yearly bills' payments (`yearlyBillIds`): a bill its sinking fund pays stays the fund's (review finding 2).
-    !opts.wholeSpending && split.splitCategoryIds.size > 0 && split.yearlyBillIds.length > 0
-      ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: split.yearlyBillIds })).rows
-          .filter((row) => split.splitCategoryIds.has(row.accountId))
+    yearlyHere.length > 0
+      ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: yearlyHere })).rows
+          .filter((row) => !split.yearlyCategoryIds.has(row.accountId))
           .map((row) => ({ accountId: row.accountId, amountBaseMinor: -row.amountBaseMinor }))
       : [];
-  const monthlyRows = opts.wholeSpending ? amounts.rows : [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart];
+  // A bill's own sinking fund paying its round this month (ruling A, 4 Dec 2026): what the fund held is not the month's
+  // spending — the months before set it aside (the Plan's Set aside) — as a budget's fund paying the bills in its
+  // category is not; only what it did not hold is. Cashflow still lists the whole payment.
+  const billFundRows: { accountId: string; amountBaseMinor: number }[] = [];
+  for (const { billId, heldMinor } of fundPaidHere) {
+    if (heldMinor <= 0) continue;
+    let left = heldMinor;
+    const paid = await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: [billId] });
+    for (const row of paid.rows) {
+      if (left <= 0 || row.amountBaseMinor <= 0 || split.yearlyCategoryIds.has(row.accountId)) continue;
+      const take = Math.min(left, row.amountBaseMinor);
+      left -= take;
+      billFundRows.push({ accountId: row.accountId, amountBaseMinor: -take });
+    }
+  }
+  const monthlyRows = opts.wholeSpending ? amounts.rows : [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart, ...billFundRows];
 
   // A goal is kept in the owner's currency, and what it asks for every month is a plan rather than a payment: the
   // month's last day is the one rate that speaks for the whole of it.
@@ -226,7 +261,7 @@ export async function budgetSheetFor(
     incomeOverridden: income.overridden,
     incomeFromLastMonth: income.fromLastMonth,
     currency: amounts.currency,
-    fundRows,
+    fundRows: [...fundRows, ...billFundRows],
     unconverted: mergeMissing(amounts.missing, eventSpending.missing, flows.missing, committed.missing, money.missing()),
   };
 }

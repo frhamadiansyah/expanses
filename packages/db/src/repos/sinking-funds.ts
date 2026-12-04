@@ -1,4 +1,4 @@
-import { monthlyAt, type SinkingEntry, type SinkingFundFacts, uuidv7 } from '@expanses/core';
+import { monthlyAt, type SinkingEntry, type SinkingFundFacts, sinkingProgress, uuidv7 } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Db } from '../database';
@@ -197,6 +197,57 @@ export async function archiveSinkingFund(db: Db, ws: WorkspaceContext, billId: s
   await db.run(sql`UPDATE sinking_funds SET bill_id = ${key}, archived_at = ${at}, archived_reason = ${reason}, archived_bill_id = ${billId}, budget_amount_id = ${budgetAmountId}
     WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`);
   if (await sinkingEntriesTableExists(db)) await db.run(sql`UPDATE sinking_fund_entries SET bill_id = ${key} WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`);
+}
+
+/**
+ * The bill rounds its own sinking fund paid, as `billId|billMonth`, each with what the fund held when it paid — never above
+ * the bill — in the fund's money (a reader leaves out a fund in another money than its own, review 3): for each fund put aside as paid, the payment that let it go, the first of the bill's round from the fund's
+ * start on, recorded between the fund's start and its putting aside (as Cashflow's money flow reads it). The months
+ * before set that money aside, so it is no month's to find again; anything above it is.
+ */
+export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<string, { heldMinor: number; currency: string }>> {
+  const out = new Map<string, { heldMinor: number; currency: string }>();
+  if (!(await sinkingArchiveExists(db))) return out;
+  const funds = await db.values<[string, string, number, string, number, string, string, string | null]>(sql`
+    SELECT f.bill_id, f.archived_bill_id, f.monthly_minor, f.started_month, f.extra_minor, f.created_at, f.archived_at, a.currency FROM sinking_funds f
+    LEFT JOIN accounts a ON a.id = f.account_id
+    WHERE f.workspace_id = ${ws.workspaceId} AND f.archived_reason = 'paid' AND f.archived_bill_id IS NOT NULL`);
+  if (funds.length === 0) return out;
+  const billIds = [...new Set(funds.map(([, billId]) => billId))];
+  const payments = await db.values<[string, string, string, string]>(sql`
+    SELECT p.template_id, p.bill_month, t.occurred_on, t.created_at FROM bill_payments p
+    JOIN transactions t ON t.id = p.transaction_id AND t.status = 'posted'
+    WHERE p.workspace_id = ${ws.workspaceId} AND p.template_id IN ${billIds}
+    ORDER BY t.created_at`);
+  const targets = new Map(
+    (await db.values<[string, number | null]>(sql`SELECT id, amount_minor FROM expense_templates WHERE workspace_id = ${ws.workspaceId} AND id IN ${billIds}`)).map(([id, amount]) => [id, amount]),
+  );
+  const entries = new Map<string, SinkingEntry[]>();
+  if (await sinkingEntriesTableExists(db)) {
+    const keys = funds.map(([key]) => key);
+    const list = await db.values<[string, string, string, string | null, number, string]>(
+      sql`SELECT id, bill_id, kind, month, amount_minor, occurred_on FROM sinking_fund_entries WHERE workspace_id = ${ws.workspaceId} AND bill_id IN ${keys} ORDER BY occurred_on, created_at, id`,
+    );
+    for (const [id, key, kind, month, amountMinor, occurredOn] of list) {
+      entries.set(key, [...(entries.get(key) ?? []), { id, kind: kind as SinkingEntry['kind'], month, amountMinor: Number(amountMinor), occurredOn }]);
+    }
+  }
+  for (const [key, billId, monthlyMinor, startedMonth, extraMinor, createdAt, archivedAt, currency] of funds) {
+    const paid = payments.find(([id, billMonth, , recordedAt]) => id === billId && billMonth.slice(0, 7) >= startedMonth && recordedAt >= createdAt && recordedAt <= archivedAt);
+    if (!paid) continue;
+    const legacy = Number(extraMinor);
+    const own = entries.get(key) ?? [];
+    const facts: SinkingFundFacts = {
+      monthlyMinor: Number(monthlyMinor),
+      startedMonth,
+      entries: legacy > 0 ? [{ id: 'legacy-extra', kind: 'extra', month: null, amountMinor: legacy, occurredOn: createdAt.slice(0, 10) }, ...own] : own,
+    };
+    const target = targets.get(billId);
+    const month = paid[1].slice(0, 7);
+    const held = sinkingProgress(facts, target === null || target === undefined ? Number.MAX_SAFE_INTEGER : Number(target), month, paid[2]).savedMinor;
+    out.set(`${billId}|${month}`, { heldMinor: held, currency: currency ?? ws.baseCurrency });
+  }
+  return out;
 }
 
 /** A bill's funds put aside while its budget waits to take it over (paid in the meantime): their accounts, newest first. */

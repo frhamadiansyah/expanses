@@ -69,7 +69,8 @@ export function setAsideRows(
 ): SetAsideRow[] {
   return budgets.flatMap((row) =>
     row.amounts
-      .filter((amount) => amountSideRead(amount) === 'set-aside')
+      // An amount following a bill's own fund is the bill's row (planBillsMonthly's setAside), never a second one.
+      .filter((amount) => amountSideRead(amount) === 'set-aside' && !amount.billFund)
       .map((amount) => {
         const read = amount.fundRead;
         const month = read?.month ?? null;
@@ -110,12 +111,27 @@ export function monthlyFixedBills<T extends { billId: string }>(bills: readonly 
   return bills.filter((bill) => !out.has(bill.billId));
 }
 
+/**
+ * The bills saving up that Flexible budget takes off their budget (review 2, 4 Dec 2026): only those no budget amount
+ * follows. An amount following a bill (`fundBillId`) is that bill's Set aside and already off the monthly Plan's budgets
+ * (`monthlyPlanBudgets`); taking the bill's set-aside off the budget's other amounts too would count it twice.
+ */
+export function flexibleAsides<T extends { billId: string }>(asides: readonly T[], budgets: readonly Pick<BudgetRow, 'amounts'>[]): T[] {
+  const followed = new Set(budgets.flatMap((row) => row.amounts.flatMap((amount) => (amount.fundBillId ? [amount.fundBillId] : []))));
+  return asides.filter((bill) => !followed.has(bill.billId));
+}
+
 /** "Bills in USD are not counted: no USD→IDR rate." under Fixed budget, when a bill's money has no rate; null otherwise. */
 export function missingBillsNote(missing: readonly { currency: string }[], currency: string): string | null {
   if (missing.length === 0) return null;
   const names = [...new Set(missing.map((row) => row.currency))].sort();
   const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
   return `Bills in ${list} are not counted: no ${names.length === 1 ? `${names[0]}→${currency} rate` : `rate to ${currency}`}.`;
+}
+
+/** Where a Yearly budget row opens: a bill's row its bill (5A), a yearly amount its budget. */
+export function yearlyRowOpens(row: Pick<YearlyBudgetRow, 'billId' | 'categoryId'>): { to: 'bill'; billId: string } | { to: 'budget'; categoryId: string } {
+  return row.billId ? { to: 'bill', billId: row.billId } : { to: 'budget', categoryId: row.categoryId };
 }
 
 /** What a Yearly budget row says: its name, how it is set, its year's figure, and paid or when it is due. */

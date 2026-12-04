@@ -106,7 +106,9 @@ const A_MONTH = /^\d{4}-\d{2}$/;
  * Left to spend, J2 (owner, 2 Dec 2026), for a month whose sheet the screen has read: Budgeted − Spent − Bills still to
  * pay, the one reckoning Budget › Spending and Cashflow › Against budget both draw (`leftToSpend`). The bills are the
  * Plan's own Fixed budget for that month (`planBillsFor`), read with the screen's sheet rather than a second one, each
- * saying whether it is paid; a fund's set-aside ("· reserved") is money put by, not a bill to pay, so it is not one.
+ * saying whether it is paid; a fund's set-aside ("· reserved") is money put by, not a bill to pay, so it is not one. A
+ * bill its own fund pays is one only for what the fund does not hold ("· not reserved"): the fund's part is no month's
+ * spending (ruling A, 4 Dec 2026).
  *
  * Null until the sheet and its bills are both in: the gauge never shows a month with its bills not yet taken off. Read
  * as one answer for one sheet (its key carries when the sheet was read), so after a write — every query invalidated at

@@ -498,7 +498,7 @@ export async function listEarmarks(database: Database, ws: WorkspaceContext): Pr
 }
 
 /** Sets money aside from a savings account for a goal, replacing any earlier amount. */
-export async function saveEarmark(database: Database, ws: WorkspaceContext, input: EarmarkRow): Promise<void> {
+export async function saveEarmark(database: Database, ws: WorkspaceContext, input: EarmarkRow, options: { contributionId?: string } = {}): Promise<void> {
   if (!(input.amountMinor > 0)) throw new GoalDbError('Reserve an amount greater than zero');
   await database.transaction(async (tx) => {
     const [account] = await tx
@@ -523,7 +523,7 @@ export async function saveEarmark(database: Database, ws: WorkspaceContext, inpu
       .values(row)
       .onConflictDoUpdate({ target: [goalEarmarks.goalId, goalEarmarks.accountId], set: { amountMinor: input.amountMinor } });
     // Only the difference is a contribution: re-saving the same amount moved nothing.
-    await recordContributionTx(tx, ws, input.goalId, input.accountId, input.amountMinor - (before?.amountMinor ?? 0));
+    await recordContributionTx(tx, ws, input.goalId, input.accountId, input.amountMinor - (before?.amountMinor ?? 0), options.contributionId);
     markGoalDirtyTx(tx, input.goalId);
     // A joint account's summary carries what is set aside on it (the partner's Wallet takes it off Spending money).
     await markSetAsideAccountDirtyTx(tx, input.accountId);

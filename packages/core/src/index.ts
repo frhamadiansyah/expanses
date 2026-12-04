@@ -384,6 +384,7 @@ export {
   monthlyAt,
   monthsBetween,
   recalcMonthly,
+  reservedRefusal,
   type SinkingEntry,
   type SinkingEntryKind,
   type SinkingExtraPreview,
@@ -400,6 +401,7 @@ export {
   sinkingProgress,
   sinkingRecalc,
   sinkingSavePlan,
+  sinkingSheetLine,
   withPlan,
 } from './bills/sinking';
 export { type BillToMatch, type LineToMatch, matchBillsToLines } from './bills/match-lines';

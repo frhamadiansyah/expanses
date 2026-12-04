@@ -1,8 +1,9 @@
-import { isoDate, type SinkingFundFacts, type SinkingMonth, sinkingProgress } from '@expanses/core';
+import { addMonths, addMonthsToDate, isoDate, type SinkingFundFacts, type SinkingMonth, sinkingProgress } from '@expanses/core';
 import { eq } from 'drizzle-orm';
 import { ownerScope, type WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { accounts } from '../schema';
+import { bookMoneyFor } from './book-currency';
 import { yearlyBills } from './expense-templates';
 import { listSinkingFunds, type SinkingFundRow } from './sinking-funds';
 
@@ -34,8 +35,9 @@ export interface SinkingFundView extends SinkingFundRow {
 }
 
 /**
- * Every sinking fund with what it has set aside on `today`. A fund whose bill is gone, paid, skipped, or has no fixed
- * amount sets nothing aside: the rows are released when the bill is paid or deleted, and this is the belt and braces.
+ * Every sinking fund with what it has set aside on `today`. A fund whose bill is gone, skipped, or has no fixed amount
+ * sets nothing aside: the rows are released when the bill is deleted, and this is the belt and braces. One started again
+ * once its bill was paid reads for the next round.
  */
 export async function sinkingFundViews(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<SinkingFundView[]> {
   const funds = await listSinkingFunds(database.db, ws);
@@ -51,8 +53,18 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
   for (const fund of funds) {
     const bill = bills.get(fund.billId);
     const account = accountsById.get(fund.accountId);
-    if (!bill || !account || bill.amountMinor === null || bill.state === 'paid' || bill.state === 'skipped') continue;
-    const progress = sinkingProgress(sinkingFactsOf(fund), bill.amountMinor, bill.billMonth, today);
+    if (!bill || !account || bill.amountMinor === null || bill.state === 'skipped') continue;
+    // Paid, the round's fund was put aside and one of its own started again for the next round (owner, 4 Dec 2026): for
+    // the rest of the month the bill still reads as paid, so that fund is read against the round after it, never dropped.
+    let dueMonth = bill.billMonth;
+    let dueOn = bill.window.opensOn;
+    if (bill.state === 'paid') {
+      const every = bill.repeat === 'yearly' ? 12 : bill.repeat === 'months' ? (bill.repeatEvery ?? 0) : 0;
+      if (every <= 0 || fund.startedMonth < bill.billMonth) continue;
+      dueMonth = addMonths(bill.billMonth, every);
+      dueOn = addMonthsToDate(bill.window.opensOn, every);
+    }
+    const progress = sinkingProgress(sinkingFactsOf(fund), bill.amountMinor, dueMonth, today);
     views.push({
       ...fund,
       name: bill.name,
@@ -60,8 +72,8 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
       targetMinor: bill.amountMinor,
       currency: account.currency ?? ws.baseCurrency,
       accountName: account.name,
-      dueMonth: bill.billMonth,
-      dueOn: bill.window.opensOn,
+      dueMonth,
+      dueOn,
       ...progress,
     });
   }
@@ -70,4 +82,19 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
 
 export async function sinkingFundOf(database: Database, ws: WorkspaceContext, billId: string, today: string = isoDate()): Promise<SinkingFundView | null> {
   return (await sinkingFundViews(database, ws, today)).find((view) => view.billId === billId) ?? null;
+}
+
+/**
+ * The bills saving up in a running fund of their own in the open workspace's money (review 3, 4 Dec 2026). A fund in
+ * another money is read as no fund by the Plan, the sheet, the pot and the Yearly budget alike — as the dated reading
+ * leaves it out (`plannedBillsBetween`'s counted funds) — so its bill is counted as any bill is, on one page only.
+ */
+export async function billFundsInMoney(database: Database, ws: WorkspaceContext): Promise<Set<string>> {
+  const funds = await listSinkingFunds(database.db, ws);
+  if (funds.length === 0) return new Set();
+  const money = (await bookMoneyFor(database, ws)).currency;
+  const currencies = new Map(
+    (await database.db.select({ id: accounts.id, currency: accounts.currency }).from(accounts).where(eq(accounts.workspaceId, ws.workspaceId))).map((row) => [row.id, row.currency ?? ws.baseCurrency]),
+  );
+  return new Set(funds.filter((fund) => (currencies.get(fund.accountId) ?? ws.baseCurrency) === money).map((fund) => fund.billId));
 }

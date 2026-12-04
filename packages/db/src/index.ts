@@ -117,6 +117,7 @@ export * from './repos/kmk-rates';
 export * from './repos/expense-templates';
 export * from './repos/activity';
 export * from './repos/card-fee-waiver';
+export * from './repos/budget-fund-moves';
 export * from './repos/sinking-actions';
 export * from './repos/sinking-funds';
 export * from './repos/sinking-views';
@@ -302,12 +303,13 @@ export {
   planBillsMonthly,
   type PlanMonthlyBill,
   type PlanMonthlyBillsRead,
+  type PlanSetAsideBill,
   type PlannedBill,
   plannedBillsBetween,
   type PlannedBillsRead,
 } from './repos/planned-bills';
 export { paydayColumnsExist, potAdditionIdsOf, potSourceColumnExists, saveUntilPayday, setPotAddition, untilPaydayFor, UntilPaydayError, type UntilPaydayRead, type UntilPaydaySave } from './repos/until-payday';
-export { INSTALMENT_SPREAD_MIN_APP_VERSION, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION, SHARED_EVENTS_MIN_APP_VERSION, TRIP_SWITCHES_MIN_APP_VERSION, WEEKLY_BILLS_MIN_APP_VERSION, BUDGET_REPEAT_MIN_APP_VERSION, WEEKLY_STOPS_MIN_APP_VERSION, BUDGET_AMOUNTS_MIN_APP_VERSION, BUDGET_FUNDS_MIN_APP_VERSION, GOAL_KEPT_IN_MIN_APP_VERSION, REIMBURSEMENT_MIN_APP_VERSION, PRIVATE_FUND_MIN_APP_VERSION, PUT_AWAY_MIN_APP_VERSION, YEARLY_BUDGET_MIN_APP_VERSION, meetsVersion } from './sync/events/version';
+export { INSTALMENT_SPREAD_MIN_APP_VERSION, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION, SHARED_EVENTS_MIN_APP_VERSION, TRIP_SWITCHES_MIN_APP_VERSION, WEEKLY_BILLS_MIN_APP_VERSION, BUDGET_REPEAT_MIN_APP_VERSION, WEEKLY_STOPS_MIN_APP_VERSION, BUDGET_AMOUNTS_MIN_APP_VERSION, BUDGET_FUNDS_MIN_APP_VERSION, GOAL_KEPT_IN_MIN_APP_VERSION, REIMBURSEMENT_MIN_APP_VERSION, PRIVATE_FUND_MIN_APP_VERSION, PUT_AWAY_MIN_APP_VERSION, YEARLY_BUDGET_MIN_APP_VERSION, SINKING_BILL_MIN_APP_VERSION, meetsVersion } from './sync/events/version';
 export { personalFallbackTx, sharedPutAwayIn, type PutAwayItem, type PutAwayKind } from './sync/put-away';
 export { refreshAllPutAway, refreshPutAwayReserves } from './sync/put-away-reserves';
 export { bookInNetWorth, devicesBehindPutAway, netWorthScopeOf, PutAwayDevicesBehindError, setBookInNetWorth, type NetWorthScope } from './repos/business-net-worth';

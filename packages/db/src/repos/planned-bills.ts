@@ -9,6 +9,7 @@ import { billEstimates, billsDueBetween, listExpenseTemplates } from './expense-
 import { listBudgets } from './budgets';
 import { sinkingFundViews } from './sinking-views';
 import { setAsideViews } from './set-aside';
+import { fundPaidRounds } from './sinking-funds';
 import { monthStartFor } from './month-start';
 
 /*
@@ -52,12 +53,13 @@ export async function plannedBillsBetween(
 ): Promise<PlannedBillsRead> {
   const { month, from, to } = input;
   const today = input.today ?? isoDate();
-  const [sheet, due, funds, budgets, views] = await Promise.all([
+  const [sheet, due, funds, budgets, views, fundPaid] = await Promise.all([
     input.sheet ?? budgetSheetFor(database, ws, month),
     billsDueBetween(database, ws, from, to, today),
     sinkingFundViews(database, ws, today),
     listBudgets(database, ws, month),
     setAsideViews(database, ws, { date: today }),
+    fundPaidRounds(database.db, ws),
   ]);
   const coveredOf = (key: string) => {
     for (const view of Object.values(views)) {
@@ -93,6 +95,15 @@ export async function plannedBillsBetween(
   let bills: PlannedBill[] = due.bills.flatMap((bill) => {
     const billId = bill.id.split('|')[0]!;
     if (yearly.has(billId)) return [];
+    // Paid by its own fund (review, 4 Dec 2026): the months before set aside what it held, so the period finds no money
+    // for that again; what it did not hold keeps counting, '· not reserved', as before the payment (ruling B).
+    const round = bill.paid ? fundPaid.get(bill.id) : undefined;
+    // A fund in another money than the workspace's is no fund here (review 3), as `counted` leaves it out.
+    const held = round && round.currency === sheet.currency ? round.heldMinor : undefined;
+    if (held !== undefined) {
+      const short = Math.max(0, bill.minor - held);
+      return short > 0 ? [{ ...bill, id: `${bill.id}|short`, name: `${bill.name} · not reserved`, minor: short, billId, budgetFund: false }] : [];
+    }
     const fund = funded.get(billId);
     if (!fund) return [{ ...bill, billId, budgetFund: false }];
     const short = Math.max(0, bill.minor - coveredOf(fund.billId));
@@ -166,10 +177,19 @@ export interface PlanMonthlyBill {
   approx: boolean;
 }
 
+/** A bill saving up in its sinking fund, under the Plan tab's Set aside: what the fund puts aside this month. */
+export interface PlanSetAsideBill extends PlanMonthlyBill {
+  /** The account the fund keeps its money in. */
+  accountName: string;
+}
+
 export interface PlanMonthlyBillsRead {
-  /** Every active bill of the open book, by name. */
+  /** Every active bill of the open book with no sinking fund, by name: Fixed budget. */
   bills: PlanMonthlyBill[];
   minor: number;
+  /** Every bill saving up in a sinking fund, by name: Set aside (owner, 4 Dec 2026, 2A). */
+  setAside: PlanSetAsideBill[];
+  setAsideMinor: number;
   currency: string;
   /** Bills in a currency no rate reaches, left out. */
   missing: Unconverted[];
@@ -180,20 +200,28 @@ export interface PlanMonthlyBillsRead {
  * which fixed which not"): every active bill of the open book at its usual month, the same in every month — monthly as
  * it is, every N months ÷ N (a year ÷ 12), every N weeks × 52 ÷ (12·N) — averaged as a budget set the same way is
  * (`billAsAmount`, `amountAverageMinor`) and, when not monthly, rounded as the Plan rounds a budget (`roundPlanMinor`),
- * so a bill and its budget leave nothing between them. A skipped or paused month changes nothing; a sinking fund
- * neither (no "· reserved" row). A bill with no amount counts what it came to last time, or is left out; one in another
- * currency is converted at today's rate, or left out and named in `missing`. Left to spend, Until payday and Cashflow
- * keep the dated reading (`planBillsFor`).
+ * so a bill and its budget leave nothing between them. A skipped or paused month changes nothing. A bill with no amount
+ * counts what it came to last time, or is left out; one in another currency is converted at today's rate, or left out
+ * and named in `missing`.
+ *
+ * A bill saving up in a sinking fund (owner, 4 Dec 2026, 2A) is not ÷ N: it is listed apart, under Set aside, at what its
+ * fund really puts aside this month — the "· reserved" figure the dated reading (`planBillsFor`) counts in Left to
+ * spend, so the Plan, Left to spend and the account say the same (1.200.000 a year, 500.000 reserved, due March, in
+ * December: 233.334). A fund in another money than the workspace's is read as a bill without one, as the dated reading
+ * does. Left to spend, Until payday and Cashflow keep the dated reading.
  */
 export async function planBillsMonthly(database: Database, ws: WorkspaceContext, input: { today?: string } = {}): Promise<PlanMonthlyBillsRead> {
   const today = input.today ?? isoDate();
   const templates = (await listExpenseTemplates(database, ws)).filter((template) => template.active);
-  const [money, estimates, payerRows] = await Promise.all([
+  const [money, estimates, payerRows, funds] = await Promise.all([
     bookMoneyFor(database, ws, { foreign: true }),
     billEstimates(database, ws, templates),
     database.db.select({ id: accounts.id, currency: accounts.currency }).from(accounts).where(eq(accounts.workspaceId, ws.workspaceId)),
+    sinkingFundViews(database, ws, today),
   ]);
   const payers = new Map(payerRows.map((row) => [row.id, row.currency]));
+  const fundOf = new Map(funds.filter((fund) => fund.currency === money.currency).map((fund) => [fund.billId, fund]));
+  const setAside: PlanSetAsideBill[] = [];
   const bills = templates.flatMap((template): PlanMonthlyBill[] => {
     const amountMinor = estimates.get(template.id) ?? null;
     if (amountMinor === null) return [];
@@ -205,6 +233,23 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
     const exactMinor = amountAverageMinor(billAsAmount({ amountMinor: converted, repeat: template.repeat, every }));
     const monthly = template.repeat === 'monthly' || (template.repeat === 'months' && every === 1);
     const minor = monthly ? exactMinor : roundPlanMinor(exactMinor, money.currency);
+    const fund = monthly ? undefined : fundOf.get(template.id);
+    if (fund) {
+      // What this month adds, never past the bill: the dated reading's "· reserved". Exact, as the fund marks it.
+      const mark = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+      setAside.push({
+        id: template.id,
+        billId: template.id,
+        name: template.name,
+        minor: mark,
+        exactMinor: mark,
+        categoryId: template.categoryAccountId,
+        setting: { amountMinor, currency, repeat: template.repeat, every },
+        approx: false,
+        accountName: fund.accountName,
+      });
+      return [];
+    }
     return [
       {
         id: template.id,
@@ -218,8 +263,11 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
       },
     ];
   });
-  bills.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  return { bills, minor: bills.reduce((sum, bill) => sum + bill.minor, 0), currency: money.currency, missing: money.missing() };
+  const byName = (a: PlanMonthlyBill, b: PlanMonthlyBill) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  bills.sort(byName);
+  setAside.sort(byName);
+  const sum = (list: readonly PlanMonthlyBill[]) => list.reduce((total, bill) => total + bill.minor, 0);
+  return { bills, minor: sum(bills), setAside, setAsideMinor: sum(setAside), currency: money.currency, missing: money.missing() };
 }
 
 /** A category's name, from the sheet's tree. */

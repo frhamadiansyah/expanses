@@ -1,5 +1,6 @@
 import {
   addMonths,
+  reservedRefusal,
   AMOUNT_MONTH_GAPS,
   type AmountFrequency,
   amountAverageMinor,
@@ -33,6 +34,7 @@ import { accounts } from '../schema';
 import { budgetAmounts, budgetOverrides, budgets, budgetShares } from '../schema-budget';
 import { budgetFrequencies } from '../schema-health';
 import { bookOfCategory, hasBooks } from './books';
+import { listBudgetFundMoves } from './budget-fund-moves';
 import { budgetRepeatColumnsExist, healthTablesExist } from './health-tables';
 import { weeklyBillDatesIn, type WeeklyBillDates } from './expense-templates';
 import { monthStartFor } from './month-start';
@@ -42,7 +44,7 @@ import { budgetTakeHome } from './budget-settings';
 import { bookMoneyFor } from './book-currency';
 import { withCapture } from '../sync/capture';
 import { archiveSinkingFund, awaitingBudgetFunds, markAdopted, moveSinkingFund } from './sinking-funds';
-import { sinkingFundOf, sinkingFundViews } from './sinking-views';
+import { billFundsInMoney, sinkingFundOf, sinkingFundViews } from './sinking-views';
 import { phonesBehindBudgetFunds } from '../sync/weekly-bills';
 import { isPrivateFundAccount } from '../sync/private-fund';
 import { budgetAmountCopiedFrom, type BudgetAmountFund, type BudgetFundRead, type FundPins, fundFactsOf, fundSpendingReader, pinsBefore, pinsText, readBudgetFund, type StoredFund, storedBudgetFunds, writeBudgetFundTx } from './budget-funds';
@@ -119,6 +121,13 @@ export interface BudgetAmountRow extends BudgetAmount {
   fundPins: FundPins;
   /** That fund as the month listed reads it; null with no fund. */
   fundRead: BudgetFundRead | null;
+  /**
+   * Copied from a bill saving up in its own sinking fund, or its own fund moved to one (4A): set aside with that bill, on
+   * one page only (review, 4 Dec 2026).
+   */
+  billFund?: boolean;
+  /** With `billFund`: the bill it follows. */
+  fundBillId?: string;
 }
 
 export interface SetOverrideInput {
@@ -288,8 +297,8 @@ function checkedAmount(input: BudgetAmountInput): CheckedAmount {
   }
   // Already saved is part of the amount: never below nothing, never more than the amount itself.
   const opening = amount.fund?.openingMinor;
-  if (opening !== undefined && (!Number.isSafeInteger(opening) || opening < 0)) throw new BudgetError('FUND_OPENING', 'Reserved must be a figure of nothing or more');
-  if (opening !== undefined && opening > amount.amountMinor) throw new BudgetError('FUND_OPENING', 'Reserved cannot be more than the amount');
+  const refusal = opening === undefined ? null : reservedRefusal(opening, amount.amountMinor);
+  if (refusal) throw new BudgetError('FUND_OPENING', refusal);
   // Every reader of budgets.amount_minor that does not count a month's days (an older build, a book changing its money)
   // goes on reading the average month, so it must come to something.
   if (amountAverageMinor(amount) <= 0) throw new BudgetError('AMOUNT_RANGE', 'That comes to nothing a month; set it higher or choose a shorter period');
@@ -744,6 +753,9 @@ async function fundPinsFor(database: Database, ws: WorkspaceContext, checked: Ch
   return out;
 }
 
+/** Budgets no longer take bills' funds over (owner, 4 Dec 2026, 1A); the code is kept for reading what it did. */
+const ADOPTION_RETIRED = true;
+
 /** What taking bills' funds over does on a save, written inside its transaction. */
 interface Adoption {
   checked: Checked;
@@ -770,6 +782,9 @@ export const billFundDueNow = (fund: { dueMonth: string }, today: string): boole
  */
 async function adoptBillFunds(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<Adoption> {
   const out: Adoption = { checked, adopt: [], pending: [], billChoices: [] };
+  // A fund is set on a bill only now (owner, 4 Dec 2026, 1A): a budget's save never takes a bill's fund over nor ends it.
+  // (Ending a budget's fund from before — None, or its move to the bill — must leave the bill's own fund running.)
+  if (ADOPTION_RETIRED) return out;
   if (!checked.amounts.some((amount) => amount.copiedFromTemplateId && amount.fund !== undefined)) return out;
   const storedFunds = await storedBudgetFunds(database.db, ws);
   const waiting = await awaitingBudgetFunds(database.db, ws);
@@ -853,6 +868,8 @@ export async function setBudgetAmountFund(database: Database, ws: WorkspaceConte
  * workspace with a phone on an older build refuses it; it is tried again at the next open. Answers how many.
  */
 export async function adoptBillFundsOnOpen(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<number> {
+  // Retired with 1A (4 Dec 2026): it would take a bill's fund into its budget, the other way from the move.
+  if (ADOPTION_RETIRED) return 0;
   let adopted = 0;
   const take = async (billId: string, accountId: string) => {
     const amount = await budgetAmountCopiedFrom(database.db, ws, billId);
@@ -1056,6 +1073,17 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
     }
   }
 
+  // Bills saving up in their own fund: an amount copied from one follows it (one page only), as does an amount whose own
+  // fund moved to a bill (4A) — the bill found in its category, copied from or not.
+  // Only a fund in the workspace's money is one (review 3), as the sheet and the Plan read it.
+  const billFunded = await billFundsInMoney(database, ws);
+  const movedTo = new Map((await listBudgetFundMoves(database.db, ws)).flatMap((move) => (move.movedTo === 'bill' ? [[move.amountId, move.targetId] as const] : [])));
+  /** The bill saving up in its own fund an amount follows, or null. */
+  const fundFollowedBill = (amount: { id: string; copiedFromTemplateId: string | null }): string | null => {
+    if (amount.copiedFromTemplateId !== null && billFunded.has(amount.copiedFromTemplateId)) return amount.copiedFromTemplateId;
+    const moved = movedTo.get(amount.id);
+    return moved !== undefined && billFunded.has(moved) ? moved : null;
+  };
   const fixedOf = new Map(
     rows.map((row) => {
       const amounts = amountsOf.get(row.id)!;
@@ -1111,7 +1139,8 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
     let next = 0;
     const listed: BudgetAmountRow[] = amounts.map((amount) => {
       const fundRead = fundReads.get(amount.id) ?? null;
-      if (!amount.share) return { ...amount, monthMinor: fixed[next++]!, fundRead };
+      const fundBillId = !amount.fund && amount.frequency === 'months' ? fundFollowedBill(amount) : null;
+      if (!amount.share) return { ...amount, monthMinor: fixed[next++]!, fundRead, ...(fundBillId ? { billFund: true, fundBillId } : {}) };
       const figure = shareFigure(row, amount.share);
       return { ...amount, monthMinor: figure < 0 ? amount.amountMinor : figure, fundRead };
     });
