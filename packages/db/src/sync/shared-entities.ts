@@ -127,7 +127,7 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
       systemKey: 'system_key',
       sortOrder: 'sort_order',
       archivedAt: 'archived_at',
-      // yearlyIncome (0146): an income category counted on the Yearly budget page. A build before
+      // yearlyIncome (0148): an income category counted on the Yearly budget page. A build before
       // YEARLY_BUDGET_MIN_APP_VERSION drops it and keeps its clock; repair R16 sends it again once that phone updates.
       yearlyIncome: 'yearly_income',
     },
@@ -289,7 +289,7 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
     scopeRule: 'book_id = bookId',
     scope: (bookId) => sql`t.book_id = ${bookId}`,
     keyColumns: ['book_id'],
-    // expectedYearlyIncomeMinor (0146): the Yearly budget's expected yearly income. A build before
+    // expectedYearlyIncomeMinor (0148): the Yearly budget's expected yearly income. A build before
     // YEARLY_BUDGET_MIN_APP_VERSION drops it and keeps its clock; repair R16 sends it again once that phone updates.
     fields: { expectedIncomeMinor: 'expected_income_minor', expectedYearlyIncomeMinor: 'expected_yearly_income_minor' },
     localOnInsert: ['updated_at'],

@@ -7,7 +7,7 @@ import { SyncEngine } from '../../src/sync/engine';
 import { Household, skipsOf, type Device } from './household';
 
 /*
- * The Yearly budget in a shared workspace (0146): Sari and Dimas, two phones on one relay — one Yearly income switch per
+ * The Yearly budget in a shared workspace (0148): Sari and Dimas, two phones on one relay — one Yearly income switch per
  * category, one expected yearly income. Invented names and figures.
  */
 
@@ -65,8 +65,8 @@ describe('a phone on an older build (YEARLY_BUDGET_MIN_APP_VERSION)', () => {
     // Not sent again while the phone says the older build.
     expect((await runSharedBookRepairs(f.sari.database, f.h.bookId)).yearlyBudget).toBeNull();
 
-    // Migration 0146 on that phone as it updates, its columns already there: the clock drop alone.
-    const text = readFileSync(fileURLToPath(new URL('../../migrations/0146_yearly_budget.sql', import.meta.url)), 'utf8');
+    // Migration 0148 on that phone as it updates, its columns already there: the clock drop alone.
+    const text = readFileSync(fileURLToPath(new URL('../../migrations/0148_yearly_budget.sql', import.meta.url)), 'utf8');
     await f.dimas.database.execScript(text.replace(/^ALTER TABLE .*$/gm, ''));
     expect(await yearlyClocks(f.dimas)).toEqual([]);
     f.dimas.engine = new SyncEngine(f.dimas.database, f.dimas.transport, f.dimas.keys, undefined, { appVersion: BUILD, shareRecords: f.dimas.records });
@@ -86,7 +86,7 @@ describe('a phone on an older build (YEARLY_BUDGET_MIN_APP_VERSION)', () => {
     await runSharedBookRepairs(f.sari.database, f.h.bookId);
     await f.h.settle();
     await f.dimas.database.execScript(`UPDATE book_budget_settings SET expected_yearly_income_minor = 0`);
-    const text = readFileSync(fileURLToPath(new URL('../../migrations/0146_yearly_budget.sql', import.meta.url)), 'utf8');
+    const text = readFileSync(fileURLToPath(new URL('../../migrations/0148_yearly_budget.sql', import.meta.url)), 'utf8');
     await f.dimas.database.execScript(text.replace(/^ALTER TABLE .*$/gm, ''));
     f.dimas.engine = new SyncEngine(f.dimas.database, f.dimas.transport, f.dimas.keys, undefined, { appVersion: BUILD, shareRecords: f.dimas.records });
     await saveExpectedYearlyIncome(f.dimas.database, f.ws(f.dimas), 28_000_000);

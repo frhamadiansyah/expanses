@@ -69,7 +69,7 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  * R12 pot source (0137): Until payday's Manual or Automatic, a book field as R11's are, sent again the same way once a
  * device in the book is first seen at `PAYDAY_POT_MIN_APP_VERSION` or later.
  *
- * R16 yearly budget (0146): a category's Yearly income switch and the workspace's expected yearly income are fields an
+ * R16 yearly budget (0148): a category's Yearly income switch and the workspace's expected yearly income are fields an
  * older build takes the clocks of and drops, as R12's pot source is. Each time a device in the book is first seen at
  * `YEARLY_BUDGET_MIN_APP_VERSION` or later, this phone sends them again at the clocks it holds them at
  * (`resendYearlyBudgetTx`), and the updated phone, whose migration dropped the stale clocks, writes them.

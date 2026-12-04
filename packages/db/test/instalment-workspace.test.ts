@@ -153,7 +153,8 @@ describe('migration 0147', () => {
 
   it('is version 147, adds book_id, and leaves every plan saved before it with none (Personal)', async () => {
     expect(MIGRATIONS.find((m) => m.version === 147)).toMatchObject({ name: 'instalment_workspace' });
-    // 0146 is the Yearly budget's (feat/yearly-budget): a database may get either first, the migrator runs what is missing.
+    // 0146 is a gap: the Yearly budget is 0148.
+    expect(MIGRATIONS.some((m) => m.version === 146)).toBe(false);
     executor = createNodeExecutor();
     const database = createDatabase(executor);
     await migrate(database, MIGRATIONS.filter((m) => m.version < 147));
@@ -162,7 +163,7 @@ describe('migration 0147', () => {
       INSERT INTO card_installments (id, workspace_id, card_account_id, transaction_id, description, total_minor, months, monthly_minor, first_billed_month, rate_bps, conversion_fee_minor, earns_points, created_at)
       VALUES ('p-old', 'w-1', 'c-1', NULL, 'Sofa', 6000000, 6, 1000000, '2026-12', 0, 0, 1, '2026-11-10');
       PRAGMA foreign_keys = ON;`);
-    expect(await migrate(database)).toEqual([147]);
+    expect((await migrate(database))[0]).toBe(147);
     expect(await database.db.values(sql`SELECT id, book_id FROM card_installments`)).toEqual([['p-old', null]]);
   });
 });

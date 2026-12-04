@@ -1293,7 +1293,7 @@ function rowEntity(name: string): RowEntity {
 const wholeTables = new WeakMap<object, Set<string>>();
 
 /**
- * The entity's fields its table has on this database. A field a later migration adds (0146's `yearlyIncome`) is not
+ * The entity's fields its table has on this database. A field a later migration adds (0148's `yearlyIncome`) is not
  * there on a database stopped before it — one being migrated a step at a time — and is left out rather than failing the
  * write; it has nothing to send there.
  */

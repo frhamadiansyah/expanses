@@ -4,9 +4,9 @@ import { captureConfigOf, type SharedBook, writeChangeSetsTx } from './capture';
 import type { Op } from './types';
 
 /*
- * The Yearly budget in a shared workspace (0146): a category's Yearly income switch and the workspace's expected yearly
+ * The Yearly budget in a shared workspace (0148): a category's Yearly income switch and the workspace's expected yearly
  * income, one value on every phone in it. A phone on an older build has no columns for them: it applies the rest of the
- * category and the take-home, drops these and keeps their clocks. Once it updates, migration 0146 drops those clocks, and
+ * category and the take-home, drops these and keeps their clocks. Once it updates, migration 0148 drops those clocks, and
  * the other phones send the values again (repair R16, sync/repairs.ts) the first time they see it at
  * YEARLY_BUDGET_MIN_APP_VERSION or later.
  */
@@ -53,7 +53,7 @@ export async function resendYearlyBudgetTx(tx: Tx, database: Database, book: Sha
   return ops.length;
 }
 
-/** Whether this database has the columns (0146). */
+/** Whether this database has the columns (0148). */
 export async function yearlyBudgetColumnsTx(tx: Db): Promise<boolean> {
   return (await tx.values(sql`SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'yearly_income'`)).length > 0;
 }
