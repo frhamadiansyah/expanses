@@ -62,7 +62,7 @@ are kept as they read (Way 2) and the budget stays as a plain spending limit, ev
 
 ## Nothing lost: a record first
 
-Migration **0148** adds `budget_fund_moves` (a `replicate` table, not shared with the partner):
+Migration **0149** adds `budget_fund_moves` (a `replicate` table, not shared with the partner):
 `id, workspace_id, amount_id, category_id, account_id, started_month, opening_minor, marks, held_minor, moved_to
 ('bill'|'goal'), target_id, state ('pending'|'done'), moved_on, created_at`. It keeps every fact of the old fund, so the
 move can be undone by hand, and it is what makes a half-done move finish the same way:
@@ -76,6 +76,13 @@ move can be undone by hand, and it is what makes a half-done move finish the sam
 
 A stop between 2 and 3 leaves the money claimed twice until the next open (the account may read short), never lost;
 the next open redoes 2 (same rows) and 3.
+
+## Held: shared workspaces (4 Dec 2026, owner decision pending)
+
+A bill's fund (`sinking_funds`) syncs to the owner's own devices only, never to the partner, so a shared (Family)
+budget's fund moved to a bill would leave the partner's phone. Until that is decided, `moveBudgetFundsOnOpen` moves
+nothing in a workspace that is or was shared (any `shared_books` row): its budgets keep their funds. The partner-phone
+gate below applies once that hold is lifted.
 
 ## Two devices running it
 
@@ -100,14 +107,14 @@ Until then budget funds stay as they are and keep working (the sheet no longer s
 the account and Plan still read them). Why gate it: an older build still offers the budget's Sinking fund row and
 still runs `adoptBillFundsOnOpen`, which would take a moved bill fund back into the budget on that device.
 
-Ship order: every build that says 0.5.20 must contain migration 0148 and the move. The Mac ships at the same version.
+Ship order: every build that says 0.5.20 must contain migration 0149 and the move. The Mac ships at the same version.
 
 ## What a device on an old build sees
 
 - It does not get the move at all while it is behind (the gate). Once every device is new, an old build cannot be in
   the group (except one linked later): it would read the result fine — a plain budget (every N months), a bill fund
-  (0101/0103), a goal with Kept in (0142) — all known since 0.5.15. A linked device on a build before 0148 holds every
-  change of data version 0148 until it updates, as for any migration.
+  (0101/0103), a goal with Kept in (0142) — all known since 0.5.15. A linked device on a build before 0149 holds every
+  change of data version 0149 until it updates, as for any migration.
 - If an old build sets a budget fund again later, the next open of a new build moves it too (its own record, keyed
   by its start month).
 
@@ -116,7 +123,7 @@ Ship order: every build that says 0.5.20 must contain migration 0148 and the mov
 - Done: copied-from bill; bill found in the category, several → the one at the budget's amount; no bill → goal (name,
   target, due, earmark, Kept in from next month); the account's set-aside unchanged by the move; run twice = same row
   counts; a pending record with the budget's fund restored finishes with the same rows; a linked device behind →
-  nothing moves, named; an account this phone does not hold → left alone; 0148 adds the table; Cashflow's savings
+  nothing moves, named; an account this phone does not hold → left alone; 0149 adds the table; Cashflow's savings
   count December once.
 - Not yet: a shared workspace's phone behind (uses the same `phonesBehindOf` as every other gate); the move in
   `test/self/upkeep-twice.test.ts` (two devices, same ids) — worth adding before merge.

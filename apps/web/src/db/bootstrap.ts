@@ -206,7 +206,7 @@ export async function openAppDb(
       console.warn(`Working out bills' funds again in ${each.name} failed`, error);
     }
     // A sinking fund is set on a bill only (owner, 4 Dec 2026, 1A/4A): a budget's fund from before moves to its bill, or
-    // becomes a goal — nothing lost, its record kept (0148). Asking again changes nothing; with the owner's devices linked
+    // becomes a goal — nothing lost, its record kept (0149). Asking again changes nothing; with the owner's devices linked
     // it waits for the first pull instead (App, `whenSynced`), as goals' months do. adoptBillFundsOnOpen is retired.
     try {
       if (!linked) await moveBudgetFundsOnOpen(database, contextOf(each), isoDate());

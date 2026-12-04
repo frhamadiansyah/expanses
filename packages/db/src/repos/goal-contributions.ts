@@ -19,7 +19,7 @@ const PARKED = ['savings', 'investment', 'fund'];
 export async function recordContributionTx(tx: Db, ws: WorkspaceContext, goalId: string, accountId: string, deltaMinor: number, id?: string): Promise<void> {
   if (deltaMinor === 0) return;
   const now = new Date();
-  // `id`: one the app makes by itself, the same on every linked device that makes it (a moved budget fund's, 0148).
+  // `id`: one the app makes by itself, the same on every linked device that makes it (a moved budget fund's, 0149).
   await tx.insert(goalContributions).values({
     id: id ?? uuidv7(),
     workspaceId: ws.workspaceId,
