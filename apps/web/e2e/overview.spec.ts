@@ -57,7 +57,7 @@ test('opens first on a wide screen and shows money on hand, the accounts and the
   await expect(page).toHaveURL(/\/transactions\/new$/);
 });
 
-test('a month’s figures follow Cashflow’s not-monthly rule: a bill every 6 months makes no spike, and Budget still counts it', async ({ page }) => {
+test('a month’s figures follow Cashflow’s not-monthly rule: a bill every 6 months makes no spike, and the monthly Budget leaves it to the Yearly budget', async ({ page }) => {
   // Reads Cashflow's This month box and Overview's Money on hand chart and How long it lasts, v2 parts.
   await macV2(page);
   page.on('dialog', (dialog) => void dialog.accept());
@@ -88,9 +88,10 @@ test('a month’s figures follow Cashflow’s not-monthly rule: a bill every 6 m
   await page.goto('/overview');
   const chart = page.getByRole('region', { name: 'Money on hand' });
   await expect(chart.locator('title', { hasText: 'March 2027: spent' })).toHaveText(/^March 2027: spent Rp\s286\.000$/);
-  // Budget is as it was: the month spent the bill too.
+  // The monthly Budget leaves it out as well: a bill every 6 months with no sinking fund is the Yearly budget's (owner,
+  // 4 Dec 2026, 5A), paid whole from yearly income.
   await page.goto('/budget');
-  await expect(page.locator('body')).toContainText(/Not budgeted\s*Rp\s12\.286\.000/);
+  await expect(page.locator('body')).toContainText(/Not budgeted\s*Rp\s286\.000/);
 
   // A month on, Spent a month (the last three full months) is the dinner's third, not the bill's.
   await page.clock.setSystemTime(new Date('2027-04-10T12:00:00'));
