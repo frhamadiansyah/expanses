@@ -196,10 +196,13 @@ it('turning the fund off or deleting the bill releases the fund and its entries;
   expect(await entryCount(h)).toBeGreaterThan(0);
   vi.setSystemTime(new Date('2027-04-10T12:00:00'));
   await recordBillPayments(h.database, h.ws, { paidOn: '2027-04-10', payments: [{ templateId: third, billMonth: '2027-04', amountMinor: 612_385, moneyAccountId: h.bank.id }] });
-  expect((await listSinkingFunds(h.database.db, h.ws)).map((f) => f.billId)).not.toContain(third);
+  // Paid, the round's fund is put aside, and the bill saves up again for next April at once (owner, 4 Dec 2026: "then
+  // … a month"): a running fund of its own from April, the amount over the 12 months to it.
+  expect((await listSinkingFunds(h.database.db, h.ws)).filter((f) => f.billId === third).map((f) => [f.startedMonth, f.monthlyMinor, f.entries.length])).toEqual([['2027-04', 51_033, 0]]);
   // Paid, it is put aside rather than deleted (28 Nov 2026): its entries leave the bill's key with it, kept so the months
   // it reserved can still be read (Cashflow's money flow), and the bill's key is free for a fund of its own later.
   expect(Number((await h.database.db.values<[number]>(sql`SELECT COUNT(*) FROM sinking_fund_entries WHERE bill_id = ${third}`))[0]![0])).toBe(0);
+  expect(await sinkingFundOf(h.database, h.ws, third, '2027-05-02')).toMatchObject({ savedMinor: 102_066, dueMonth: '2028-04', accountId: h.jenius.id });
   expect(await h.database.db.values(sql`SELECT archived_reason, archived_bill_id FROM sinking_funds WHERE archived_bill_id = ${third}`)).toEqual([['paid', third]]);
   expect(await entryCount(h)).toBeGreaterThan(0);
 });

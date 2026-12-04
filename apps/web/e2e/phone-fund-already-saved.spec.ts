@@ -1,14 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount, openWalletAccount } from './accounts';
-import { pickSinkingFund } from './bill-form';
+import { pickBillCategory, pickBillPaidFrom, pickSinkingFund } from './bill-form';
 import { openCapFromAdd } from './budget';
-import { openWorkspacePage } from './workspace-page';
 
 /*
- * Already saved on a budget's sinking fund, and the fund before its first mark (owner, 3 Dec 2026, mockup "Sinking fund
- * flow"). Health insurance: 1.200.000 a year, paid in March, set up on 3 December in City Savings. With 500.000 already
- * in the account for it, that is reserved at once and the months cover the rest: 233.334 until March, then 100.000. With
- * nothing saved, the fund's row says when it starts instead of an empty bar. Invented bank and figures.
+ * A sinking fund in one place: the bill (owner, 4 Dec 2026, mockup "Sinking fund in one place", 1A 2A 3A). Health
+ * insurance: 1.200.000 a year, paid 15 March, its fund in City Savings set up on 3 December with 500.000 already there.
+ * Reserved is set once in the bill's Settings, and the months cover the rest: 233.334 until March, then 100.000. Budget ›
+ * Plan shows the bill under Set aside at that 233.334, not 1.200.000 ÷ 12. A budget sheet has no Sinking fund: one grey
+ * line points to the bill or a goal. Invented banks and figures.
  */
 
 const SHOTS = process.env.SHOTS_DIR;
@@ -26,89 +26,71 @@ test.beforeEach(async ({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
 });
 
-/** The insurance's budget, once a year in March, from Plan › ＋ Add, its Sinking fund in City Savings. Returns the sheet. */
-async function insuranceSheet(page: Page) {
-  await page.goto('/budget');
-  const sheet = await openCapFromAdd(page, HEALTH);
-  await sheet.getByLabel('Amount', { exact: true }).fill('1200000');
-  await sheet.getByLabel('Every', { exact: true }).selectOption('yearly');
-  await sheet.getByLabel('Starts in').selectOption('2027-03');
-  // No account, no Already saved.
-  await expect(sheet.getByTestId('fund-already-saved')).toHaveCount(0);
-  await pickSinkingFund(page, CITY, sheet);
-  const again = page.getByRole('dialog', { name: HEALTH });
-  await expect(again.getByTestId('sinking-fund-row')).toContainText(CITY);
-  return again;
-}
-
-test('Reserved is reserved in the account at once, and the months cover only the rest', async ({ page }) => {
+test("Reserved in a bill's Settings is reserved at once, the months cover the rest, and Plan sets aside the same", async ({ page }) => {
   await page.clock.setSystemTime(at('2026-12-03'));
   await openAccount(page, { subtype: 'savings', name: CITY, balance: '3000000', opened: '2026-11-01' });
-  const sheet = await insuranceSheet(page);
-  // Nothing saved yet: the first mark is on 1 January.
-  await expect(sheet.getByTestId('fund-line')).toHaveText('Starts 1 Jan · 400.000 a month until March, then 100.000 a month');
-  const saved = sheet.getByTestId('fund-already-saved');
-  await expect(saved).toBeVisible();
-  await expect(sheet.getByText(`In ${CITY} now · not counted in a budget.`)).toBeVisible();
-  await saved.fill('500000');
-  await expect(saved).toHaveValue('500.000');
-  // 700.000 still needed over January, February and March.
-  await expect(sheet.getByTestId('fund-line')).toHaveText('233.334 a month until March, then 100.000 a month');
-  await saved.evaluate((node) => (node as HTMLInputElement).blur());
-  await shot(page, '1-sheet-already-saved');
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '10000000', opened: '2026-11-01' });
 
-  // More than the amount is refused, in words.
-  await saved.fill('1300000');
-  await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(sheet.getByText('Reserved cannot be more than the amount')).toBeVisible();
-  await saved.fill('500000');
-  await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/bills/new');
+  await page.getByLabel('Name', { exact: true }).fill(HEALTH);
+  await page.getByLabel('Amount', { exact: true }).fill('1200000');
+  await pickBillCategory(page, HEALTH);
+  await pickBillPaidFrom(page, 'Bank Contoh');
+  await page.getByLabel('Repeats').selectOption('yearly');
+  await page.getByLabel('Month', { exact: true }).selectOption('3');
+  await page.getByLabel('Due by').selectOption('15');
+  // No fund, no Reserved.
+  await expect(page.getByTestId('fund-already-saved')).toHaveCount(0);
+  await pickSinkingFund(page, CITY);
+  await expect(page.getByTestId('fund-line')).toHaveText('400.000 a month until March, then 100.000 a month');
+  const reserved = page.getByTestId('fund-already-saved');
+  await expect(reserved).toBeVisible();
+  await expect(page.getByText(`In ${CITY} now · not counted in a budget.`)).toBeVisible();
+  await reserved.fill('500000');
+  await expect(reserved).toHaveValue('500.000');
+  // 700.000 still needed over December, January and February.
+  await expect(page.getByTestId('fund-line')).toHaveText('233.334 a month until March, then 100.000 a month');
+  await reserved.evaluate((node) => (node as HTMLInputElement).blur());
+  await page.getByTestId('sinking-fund-row').scrollIntoViewIfNeeded();
+  await shot(page, '1-bill-settings-reserved');
 
-  // The account reserves it the same day: 500.000 of 1.200.000, with its bar.
+  // More than the amount is refused, in the budget sheet's words.
+  await reserved.fill('1300000');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Reserved cannot be more than the amount')).toBeVisible();
+  await reserved.fill('500000');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/bills$/);
+
+  // The account reserves it the same day, with December's 233.334 on top.
   await openWalletAccount(page, CITY);
-  const fund = page.getByTestId(`fund-row-${HEALTH}`);
-  await expect(fund.getByTestId('fund-words')).toHaveText('500.000 of 1.200.000 · paid in March');
-  await expect(fund.getByTestId('fund-bar')).toBeVisible();
-  await expect(page.getByTestId('set-aside-reserved')).toContainText('500.000');
-  await fund.scrollIntoViewIfNeeded();
-  await shot(page, '2-account-reserved');
+  await expect(page.getByTestId(`fund-row-${HEALTH}`).getByTestId('fund-words')).toContainText('733.334 of 1.200.000');
 
-  // The sheet opens again on what was saved, its line from the stored fund.
+  // Plan: under Set aside at 233.334 — what the fund puts aside this month — with how it is set and where.
   await page.goto('/budget?tab=plan');
-  const heading = page.getByTestId('budget-group-Protection');
-  if ((await heading.count()) > 0 && (await heading.getAttribute('aria-expanded')) !== 'true') await heading.click();
-  await page.getByTestId(`plan-budget-${HEALTH}`).click();
-  const stored = page.getByRole('dialog', { name: HEALTH });
-  await expect(stored.getByTestId('fund-already-saved')).toHaveValue('500.000');
-  await expect(stored.getByTestId('fund-line')).toHaveText('233.334 a month until March, then 100.000 a month');
+  const row = page.getByTestId(`plan-set-aside-${HEALTH}`);
+  await expect(row).toContainText('233.334');
+  await expect(row).toContainText(`1.200.000 a year · ${CITY}`);
+  await expect(page.getByTestId('set-aside-line')).toContainText('233.334');
+  await expect(page.getByTestId(`plan-bill-${HEALTH}`)).toHaveCount(0);
+  await row.scrollIntoViewIfNeeded();
+  await shot(page, '3-plan-set-aside');
 });
 
-test('without money already saved, the fund says when it starts — the first day of the next budget month', async ({ page }) => {
+test('a budget sheet every year has no Sinking fund: one grey line points to the bill or a new goal', async ({ page }) => {
   await page.clock.setSystemTime(at('2026-12-03'));
-  await openAccount(page, { subtype: 'savings', name: CITY, balance: '3000000', opened: '2026-11-01' });
-  // Months from the 25th: December is 25 Nov – 24 Dec, so January's first mark is on 25 December.
-  await openWorkspacePage(page, 'Personal');
-  await page.getByTestId('ws-month-start-row').click();
-  await page.getByTestId('month-start-25').click();
-  await expect(page.getByTestId('month-start-25')).toHaveAttribute('aria-checked', 'true');
-
-  const sheet = await insuranceSheet(page);
-  await expect(sheet.getByTestId('fund-line')).toHaveText('Starts 25 Dec · 400.000 a month until March, then 100.000 a month');
-  await shot(page, '0-sheet-starts');
-  await sheet.getByRole('button', { name: 'Save budget' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-
-  await openWalletAccount(page, CITY);
-  const fund = page.getByTestId(`fund-row-${HEALTH}`);
-  await expect(fund.getByTestId('fund-words')).toHaveText('Starts 25 Dec · 400.000 a month · paid in March');
-  await expect(fund.getByTestId('fund-bar')).toHaveCount(0);
-  await fund.scrollIntoViewIfNeeded();
-  await shot(page, '3-account-starts');
-
-  // From 25 December it has marked: the bar is back.
-  await page.clock.setSystemTime(at('2026-12-26'));
-  await openWalletAccount(page, CITY);
-  await expect(page.getByTestId(`fund-row-${HEALTH}`).getByTestId('fund-words')).toHaveText('400.000 of 1.200.000 · paid in March');
-  await expect(page.getByTestId(`fund-row-${HEALTH}`).getByTestId('fund-bar')).toBeVisible();
+  await page.goto('/budget');
+  const sheet = await openCapFromAdd(page, HEALTH);
+  await sheet.getByLabel('Amount', { exact: true }).fill('3000000');
+  // A month's amount: nothing said.
+  await expect(sheet.getByTestId('fund-pointer')).toHaveCount(0);
+  await sheet.getByLabel('Every', { exact: true }).selectOption('yearly');
+  await sheet.getByLabel('Starts in').selectOption('2027-06');
+  await expect(sheet.getByTestId('sinking-fund-row')).toHaveCount(0);
+  await expect(sheet.getByTestId('fund-already-saved')).toHaveCount(0);
+  await expect(sheet.getByTestId('fund-pointer')).toHaveText('Saving up for it? Set a sinking fund on its bill, or make a goal.');
+  await page.locator('input:focus').evaluate((node) => (node as HTMLInputElement).blur()).catch(() => undefined);
+  await shot(page, '2-budget-sheet-pointer');
+  await sheet.getByTestId('fund-pointer-goal').click();
+  await expect(page).toHaveURL(/\/goals\/new$/);
 });

@@ -21,7 +21,7 @@ async function addFundedBill(page: Page, name: string, amount = '600000') {
   await page.getByLabel('Month', { exact: true }).selectOption(String(at.getMonth() + 1));
   await page.getByLabel('Due by').selectOption(String(at.getDate()));
   await pickSinkingFund(page, 'BCA Savings');
-  await expect(page.getByTestId('fund-line')).toContainText(/ a month · paid in /);
+  await expect(page.getByTestId('fund-line')).toContainText(/ a month( · paid in |, then )/);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 }
 

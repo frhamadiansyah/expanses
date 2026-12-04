@@ -31,7 +31,7 @@ test('a yearly bill saves up in a savings account, and is paid by card from the 
   await expect(page.getByTestId('sinking-fund-row')).toContainText('None');
   await pickSinkingFund(page, 'BCA Savings');
   await expect(page.getByTestId('sinking-fund-row')).toContainText('BCA Savings');
-  await expect(page.getByTestId('fund-line')).toContainText(/^[\d.]+ a month · paid in \w+$/);
+  await expect(page.getByTestId('fund-line')).toContainText(/^[\d.]+ a month( · paid in \w+|, then [\d.]+ a month)$/);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/bills$/);
 

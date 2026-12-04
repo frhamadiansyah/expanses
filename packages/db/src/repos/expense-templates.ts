@@ -18,6 +18,7 @@ import {
   type SinkingSaveResult,
   sinkingSavePlan,
   reservedRefusal,
+  recalcMonthly,
   splitExpenseLines,
   transferLines,
   isoDate,
@@ -1555,7 +1556,7 @@ export function recordBillPayments(
           }),
         );
       }
-      if (fund) await releasePaidBillFundTx(tx, ws, template.id);
+      if (fund) await releasePaidBillFundTx(tx, ws, template.id, payment.billMonth);
     }
     return ids;
   });
@@ -1647,7 +1648,7 @@ export function recordBillsAsOnePayment(
           }),
         );
       }
-      if (fund) await releasePaidBillFundTx(tx, ws, template.id);
+      if (fund) await releasePaidBillFundTx(tx, ws, template.id, payment.billMonth);
     }
     return ids;
   });
@@ -1660,11 +1661,32 @@ export function recordBillsAsOnePayment(
  * month by month stays readable — Cashflow's money flow counts it as Savings in those months, and the payment as what
  * it gave back (owner, 28 Nov 2026). Before 0141 there is nowhere to put it, so it is deleted as it always was.
  */
-async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<void> {
-  const waiting = await budgetAmountCopiedFrom(tx, ws, billId);
-  if (waiting && !waiting.stored.fund) await archiveSinkingFund(tx, ws, billId, 'awaiting-budget', null);
-  else if (await sinkingArchiveExists(tx)) await archiveSinkingFund(tx, ws, billId, 'paid', null);
+async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: string, billMonth: string): Promise<void> {
+  const fund = await getSinkingFund(tx, ws, billId);
+  // No budget waits to take a paid bill's fund over any more (owner, 4 Dec 2026, 1A): it is put aside as paid, and the
+  // bill saves up again for its next round at once.
+  if (await sinkingArchiveExists(tx)) {
+    await archiveSinkingFund(tx, ws, billId, 'paid', null);
+    if (fund) await renewBillFundTx(tx, ws, billId, fund.accountId, billMonth);
+    return;
+  }
   else await dropSinkingFund(tx, ws, billId);
+}
+
+/**
+ * A bill's fund saves up round after round (owner, 4 Dec 2026, mockup "Sinking fund in one place": "233.334 a month
+ * until March, then 100.000 a month"): once a round is paid, a fund of its own starts again in the same account from the
+ * month that round was due in, the amount over the months to the next one — a year's bill ÷ 12, every 6 months ÷ 6 —
+ * with nothing in it yet. A bill no longer every few months or a year, or with no fixed amount, does not start again.
+ */
+async function renewBillFundTx(tx: Db, ws: WorkspaceContext, billId: string, accountId: string, billMonth: string): Promise<void> {
+  const repeat = (await billRepeats(tx, ws)).get(billId);
+  if (!repeat || (repeat.repeat !== 'yearly' && repeat.repeat !== 'months')) return;
+  const [template] = await tx.select({ amountMinor: expenseTemplates.amountMinor, active: expenseTemplates.active }).from(expenseTemplates).where(eq(expenseTemplates.id, billId));
+  if (!template || template.amountMinor === null || template.amountMinor <= 0 || template.active !== 1) return;
+  const every = repeat.repeat === 'yearly' ? 12 : (repeat.every ?? 12);
+  const currency = (await accountCurrency(tx, ws, accountId)) ?? ws.baseCurrency;
+  await writeSinkingFund(tx, ws, { billId, accountId, monthlyMinor: recalcMonthly(template.amountMinor, every, currency), startedMonth: billMonth.slice(0, 7), custom: false });
 }
 
 /** Takes recorded payments back: they are voided, so the months they settled are owed again. */

@@ -745,6 +745,9 @@ async function fundPinsFor(database: Database, ws: WorkspaceContext, checked: Ch
   return out;
 }
 
+/** Budgets no longer take bills' funds over (owner, 4 Dec 2026, 1A); the code is kept for reading what it did. */
+const ADOPTION_RETIRED = true;
+
 /** What taking bills' funds over does on a save, written inside its transaction. */
 interface Adoption {
   checked: Checked;
@@ -771,6 +774,9 @@ export const billFundDueNow = (fund: { dueMonth: string }, today: string): boole
  */
 async function adoptBillFunds(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<Adoption> {
   const out: Adoption = { checked, adopt: [], pending: [], billChoices: [] };
+  // A fund is set on a bill only now (owner, 4 Dec 2026, 1A): a budget's save never takes a bill's fund over nor ends it.
+  // (Ending a budget's fund from before — None, or its move to the bill — must leave the bill's own fund running.)
+  if (ADOPTION_RETIRED) return out;
   if (!checked.amounts.some((amount) => amount.copiedFromTemplateId && amount.fund !== undefined)) return out;
   const storedFunds = await storedBudgetFunds(database.db, ws);
   const waiting = await awaitingBudgetFunds(database.db, ws);
@@ -854,6 +860,8 @@ export async function setBudgetAmountFund(database: Database, ws: WorkspaceConte
  * workspace with a phone on an older build refuses it; it is tried again at the next open. Answers how many.
  */
 export async function adoptBillFundsOnOpen(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<number> {
+  // Retired with 1A (4 Dec 2026): it would take a bill's fund into its budget, the other way from the move.
+  if (ADOPTION_RETIRED) return 0;
   let adopted = 0;
   const take = async (billId: string, accountId: string) => {
     const amount = await budgetAmountCopiedFrom(database.db, ws, billId);
