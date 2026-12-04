@@ -5,18 +5,8 @@ import { leftFigure } from '../budget/budget-tree';
 import { daysLeft } from '../budget/budget-view';
 import { overDark } from '../budget/over-bar';
 import type { BudgetProgress } from './budget-progress';
+import { arc, band, halfDisc, point, type Ring, type StripeLook, stripes } from './gauge-geometry';
 import { gaugeLeft, type GaugePiece, gaugePieces, gaugeSpent } from './gauge-pieces';
-
-/** Where a point sits on a circle, measured clockwise from twelve. */
-function point(cx: number, cy: number, r: number, angle: number): [number, number] {
-  return [cx + r * Math.cos(angle - Math.PI / 2), cy + r * Math.sin(angle - Math.PI / 2)];
-}
-
-function arc(cx: number, cy: number, r: number, from: number, to: number): string {
-  const [x1, y1] = point(cx, cy, r, from);
-  const [x2, y2] = point(cx, cy, r, to);
-  return `M ${x1} ${y1} A ${r} ${r} 0 ${to - from > Math.PI ? 1 : 0} 1 ${x2} ${y2}`;
-}
 
 /**
  * "Left in month": the Budget page's own days left, today counted (owner, 27 Nov 2026: the two read 4 and 3 days on the
@@ -46,8 +36,9 @@ const MONTH_WORDS: GaugeWords = {
  * The month against everything budgeted, V4b (owner, 2 Dec 2026), the one gauge Budget › Spending and Cashflow ›
  * Against budget both draw: the whole arc is what was set aside. From the left, green is what is left to spend; one gap;
  * then the bills still to pay in grey stripes, joined straight onto what is spent, solid grey, to the right end. The knob
- * marks the green's end. Only the arc's two outer ends are round (Pills); Thin has none, and its knob is a tick. No key:
- * the big figure and the three under the arc say it.
+ * marks the green's end. In Pills the arc's two outer ends are round, and so is the grey's end after the gap (3 Dec
+ * 2026: cut square there it read as broken off); Thin has no round ends, and its knob is a tick. No key: the big figure
+ * and the three under the arc say it.
  *
  * Over budget (O1, 1 Dec 2026): no green and no colour — the part over sits at the left end, the grey darker and striped
  * the other way, past a tick at the budget; the figure is what is left with a "−", in plain ink.
@@ -89,51 +80,76 @@ export function BudgetGauge({
   // Nine o'clock, over the top, round to three: the arc opens downwards, where the figures sit.
   const start = -Math.PI / 2;
   const px = (pixels: number) => pixels / radius;
-  // The air after the green clears the knob in Pills (its ring, then a little more); the budget's tick is a hairline.
-  const pieces = gaugePieces(progress, { gap: px(pills ? 17 : 7), tick: px(pills ? 3 : 2), sliver: px(3) });
+  // The air after the green clears the knob and then the grey's round end (Pills: the knob's ring, a little air, the
+  // half disc); a hairline-ish gap in Thin. The budget's tick is a hairline.
+  const pieces = gaugePieces(progress, { gap: px(pills ? 9.5 + 3 + width / 2 : 7), tick: px(pills ? 3 : 2), sliver: px(3) });
   const left = gaugeLeft(progress);
   const bills = progress.billsToPayMinor ?? 0;
   const over = left < 0;
-  // Ids for the two stripes, one pair per gauge on the page.
+  // Ids for the striped pieces' outlines, one set per gauge on the page.
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const billsPaint = `url(#gauge-bills-${id})`;
-  const pastPaint = `url(#gauge-past-${id})`;
+  const ring: Ring = { cx: centre, cy: middle, r: radius, width };
   const path = (piece: GaugePiece) => arc(centre, middle, radius, start + piece.from, start + piece.to);
+  // The first piece drawn carries the shape's marks for a test to read: the green, whenever there is any.
+  const firstKey = pieces.left ? 'left' : pieces.past ? 'past' : pieces.bills ? 'bills' : 'spent';
+  const arcMarks = (key: string) => (key === firstKey ? { 'data-testid': 'gauge-arc', 'data-shape': shape } : {});
 
-  // The arc's outer ends, round in Pills: a half disc in the end piece's own paint, so it never spills onto the next.
-  const ends = (() => {
-    if (!pills) return [];
-    const order = [
-      ['past', pieces.past, pastPaint],
-      ['left', pieces.left, 'var(--mean-good)'],
-      ['bills', pieces.bills, billsPaint],
-      ['spent', pieces.spent, 'var(--gauge-spent)'],
-    ] as const;
-    const drawn = order.filter(([, piece]) => piece !== null);
-    const first = drawn[0];
-    const lastOne = drawn.at(-1);
-    const half = width / 2;
-    // The chord sits half a unit inside the piece, so no hairline seam shows between the two.
-    const cap = (angle: number, paint: string, outwardSweep: 0 | 1, key: string) => {
-      const inward = (outwardSweep === 1 ? 0.5 : -0.5) / radius;
-      const [ix, iy] = point(centre, middle, radius - half, start + angle + inward);
-      const [ox, oy] = point(centre, middle, radius + half, start + angle + inward);
-      return <path key={key} d={`M ${ix} ${iy} A ${half} ${half} 0 0 ${outwardSweep} ${ox} ${oy} Z`} style={{ fill: paint }} data-testid={`gauge-end-${key}`} />;
-    };
-    return [
-      // The green's own left end is its round cap; any other first piece gets a half disc.
-      ...(first && first[0] !== 'left' ? [cap(0, first[2], 1, 'start')] : []),
-      ...(lastOne ? [cap(Math.PI, lastOne[2], 0, 'end')] : []),
-    ];
-  })();
+  // Round ends, Pills only: the arc's two outer ends, and the grey's own end after the gap (V4b: the grey is one piece,
+  // round at both its ends, as the green is). Thin has none.
+  type Key = 'past' | 'left' | 'bills' | 'spent';
+  const order = (['past', 'left', 'bills', 'spent'] as const).filter((key) => pieces[key] !== null);
+  const roundEnds = (key: Key): { angle: number; side: 'before' | 'after'; name: string }[] => {
+    const piece = pieces[key];
+    if (!pills || !piece || key === 'left') return [];
+    const out: { angle: number; side: 'before' | 'after'; name: string }[] = [];
+    if (order[0] === key) out.push({ angle: start, side: 'before', name: 'start' });
+    else if (!over && order[order.indexOf(key) - 1] === 'left') out.push({ angle: start + piece.from, side: 'before', name: 'gap' });
+    if (order.at(-1) === key) out.push({ angle: start + Math.PI, side: 'after', name: 'end' });
+    return out;
+  };
+
+  // A solid piece's round ends: half discs in its own paint, so they never spill onto the next piece.
+  const solidEnds = (key: Key, paint: string) =>
+    roundEnds(key).map((end) => <path key={end.name} d={halfDisc(ring, end.angle, end.side)} style={{ fill: paint }} data-testid={`gauge-end-${end.name}`} />);
+
+  /*
+   * A striped piece: its ground as a stroke, then stripes laid along the curve (never a page-fixed pattern, which turns
+   * them into rungs or streaks depending on where on the arc they fall), clipped to the piece and its round ends. The
+   * last stripe finishes at the piece's end, so the stripes meet what follows them the same way every time.
+   */
+  const striped = (key: 'bills' | 'past', ground: string, ink: string, look: StripeLook) => {
+    const piece = pieces[key];
+    if (!piece) return null;
+    const ends = roundEnds(key);
+    const outline = [band(ring, start + piece.from, start + piece.to), ...ends.map((end) => halfDisc(ring, end.angle, end.side))].join(' ');
+    const clip = `gauge-${key}-${id}`;
+    return (
+      <g>
+        <clipPath id={clip}>
+          <path d={outline} />
+        </clipPath>
+        <path d={path(piece)} style={{ stroke: ground }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece={key} {...arcMarks(key)} />
+        {ends.map((end) => (
+          <path key={end.name} d={halfDisc(ring, end.angle, end.side)} style={{ fill: ground }} data-testid={`gauge-end-${end.name}`} />
+        ))}
+        <path
+          d={stripes(ring, start + piece.from, start + piece.to, start + piece.to, look, width / 2)}
+          style={{ fill: ink }}
+          clipPath={`url(#${clip})`}
+          data-testid={`gauge-stripes-${key}`}
+        />
+      </g>
+    );
+  };
+  // The bills: the spent grey's own stripes on a paler ground, slanted a little ahead (20°, as the mockup's read), so
+  // they run into the solid grey as one piece. The part over (O1): the grey darker, slanted the other way, so it never reads as the bills.
+  const billStripes: StripeLook = { period: 5.5, share: 0.45, lean: Math.PI / 9 };
+  const pastStripes: StripeLook = { period: 5.5, share: 0.5, lean: -Math.PI / 9 };
 
   const knob = pieces.knob === null || over ? null : point(centre, middle, radius, start + pieces.knob);
   const [tickInX, tickInY] = pieces.knob === null ? [0, 0] : point(centre, middle, radius - width / 2 - 4, start + pieces.knob);
   const [tickOutX, tickOutY] = pieces.knob === null ? [0, 0] : point(centre, middle, radius + width / 2 + 4, start + pieces.knob);
   const nothing = !pieces.left && !pieces.bills && !pieces.spent && !pieces.past;
-  // The first piece drawn carries the shape's marks for a test to read: the green, whenever there is any.
-  const firstKey = pieces.left ? 'left' : pieces.past ? 'past' : pieces.bills ? 'bills' : 'spent';
-  const arcMarks = (key: string) => (key === firstKey ? { 'data-testid': 'gauge-arc', 'data-shape': shape } : {});
 
   const said = over
     ? `${words.over} ${formatMinor(-left, currency)}`
@@ -142,25 +158,13 @@ export function BudgetGauge({
   return (
     <div>
       <svg viewBox={`0 0 ${size} ${height}`} className="mx-auto block w-full max-w-[300px]" role="img" aria-label={said} data-testid="budget-gauge" data-over={over || undefined}>
-        <defs>
-          {/* Bills still to pay: the spent grey's stripes on a paler ground, one way. */}
-          <pattern id={`gauge-bills-${id}`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width={6} height={6} style={{ fill: 'var(--gauge-bills-ground)' }} />
-            <rect width={2.6} height={6} style={{ fill: 'var(--gauge-bills)' }} />
-          </pattern>
-          {/* Over (O1): the grey darker and striped the other way, so it never reads as the bills. */}
-          <pattern id={`gauge-past-${id}`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-            <rect width={6} height={6} style={{ fill: 'var(--ph-ink-3)' }} />
-            <rect width={3} height={6} style={{ fill: overDark('var(--ph-ink-3)') }} />
-          </pattern>
-        </defs>
         {nothing && <path d={arc(centre, middle, radius, start, start + Math.PI)} stroke="var(--ph-track)" strokeWidth={width} strokeLinecap={capFor(shape)} fill="none" />}
-        {pieces.past && <path d={path(pieces.past)} style={{ stroke: pastPaint }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="past" {...arcMarks('past')} />}
-        {pieces.bills && <path d={path(pieces.bills)} style={{ stroke: billsPaint }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="bills" {...arcMarks('bills')} />}
+        {striped('past', 'var(--ph-ink-3)', overDark('var(--ph-ink-3)'), pastStripes)}
         {pieces.spent && <path d={path(pieces.spent)} style={{ stroke: 'var(--gauge-spent)' }} strokeWidth={width} strokeLinecap="butt" fill="none" data-piece="spent" {...arcMarks('spent')} />}
+        {solidEnds('spent', 'var(--gauge-spent)')}
+        {striped('bills', 'var(--gauge-bills-ground)', 'var(--gauge-spent)', billStripes)}
         {/* The green last of the pieces: in Pills its inner round end tucks under the knob. */}
         {pieces.left && <path d={path(pieces.left)} stroke="var(--mean-good)" strokeWidth={width} strokeLinecap={capFor(shape)} fill="none" data-piece="left" {...arcMarks('left')} />}
-        {ends}
         {knob &&
           (pills ? (
             <circle cx={knob[0]} cy={knob[1]} r={7.5} fill="#ffffff" stroke="var(--mean-good)" strokeWidth={4} data-testid="gauge-knob" />

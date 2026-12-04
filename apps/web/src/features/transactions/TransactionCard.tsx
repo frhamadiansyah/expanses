@@ -91,7 +91,7 @@ import { WithdrawalLine } from './WithdrawalLine';
 import { PastBadge, PastBadgeOverRow } from './PastBadge';
 import { PaymentSheet, chosenPayment, removedCardPayment, sharedTitle, usePaymentDigits } from './PaymentSheet';
 import { useTransactionPhotoIds } from './queries';
-import { paymentOptions, placeholderLabel, withoutPlaceholders } from './quick-row';
+import { cardAccountDigits, paymentOptions, placeholderLabel, withoutPlaceholders } from './quick-row';
 import { extraRowRefusal, extraRows, offersTransferFee, pastMarkOn, postingCurrency, splitTotalMinor } from './tx-form';
 import { SplitSheet } from './SplitSheet';
 import { SplitCategoriesRows } from './SplitCategoriesRows';
@@ -862,8 +862,9 @@ function CardBody({
         onDone();
         return;
       }
-      // Money a workspace paid back: the ledger's own call, which makes the workspace's Reimbursement on first use.
-      if (draft.mode === 'transfer' && reimbursementBookIn(draft.moneyId)) {
+      // Money a workspace paid back: the ledger's own call, which makes the workspace's Reimbursement on first use. The
+      // statement's Pay saves its own way below, the purchases marked paid by the same write.
+      if (draft.mode === 'transfer' && reimbursementBookIn(draft.moneyId) && !paysPurchases) {
         const post = formToPost(draft, accounts);
         if (post.kind !== 'reimbursement') return;
         try {
@@ -893,7 +894,11 @@ function CardBody({
       const post = formToPost(filed, accounts);
       // The statement's Pay for ticked purchases: checked as a transfer above, saved by the statement's own call.
       if (paysPurchases) {
-        await paysPurchases.save(filed, setAside.choice);
+        try {
+          await paysPurchases.save(filed, setAside.choice);
+        } catch (e) {
+          throw reimbursementRefusal(e);
+        }
         await invalidate();
         onDone();
         return;
@@ -1070,6 +1075,10 @@ function CardBody({
   // row is for: "BCA Tahapan · ···· 0917" under Income as under Expense, as the account sheet lists it.
   const digitsOf = usePaymentDigits(accounts);
   const payingDigits = paying && !paying.cardId ? digitsOf(paying) : null;
+  // To reads as From does (owner, 3 Dec 2026): the account's digits when it has them — a card's own, a bank's number,
+  // a wallet's phone — else the word. A card being paid reads its primary card's digits.
+  const toDigits = toAccount ? (cardAccountDigits(toAccount, allCards) ?? digitsOf({ accountId: toAccount.id, last4: null })) : null;
+  const toCaption = toDigits ? `···· ${toDigits}` : 'To';
   /*
    * A credit card purchase can be recorded as already paid off: the spending it was, with a settlement beside it so
    * what the card owes today stays as it is. The card's icon on Paid with says so with a tick and is what changes it.
@@ -1141,11 +1150,12 @@ function CardBody({
     : landingAll.filter((a) => a.id === draft.toId || (canTransferWith(a) && (!account || canTransferBetween(account, a))));
   /*
    * The workspaces that pay back, offered on a transfer's From under the accounts — on a card's Pay too, when the card is
-   * in the base currency (the business pays the card itself). Never on a capture's draft, a shared event, the statement's
-   * Pay or a partner's transfer, none of which saves through `recordReimbursement`; an edit only of a reimbursement.
+   * in the base currency (the business pays the card itself), and on the statement's Pay for chosen purchases, which
+   * `payCardPurchases` then saves as a reimbursement that marks them paid (owner, 3 Dec 2026). Never on a capture's
+   * draft, a shared event or a partner's transfer, none of which saves a reimbursement; an edit only of a reimbursement.
    */
   const reimbursementOffered =
-    draft.mode === 'transfer' && sources.length > 0 && !finish && !sh && !paysPurchases && !accountsLocked &&
+    draft.mode === 'transfer' && sources.length > 0 && !finish && !sh && !accountsLocked &&
     (!initial || savedReimbursement) && (!payCard || cardPayReimburses(toAccount, ws.baseCurrency));
   // Income's Reimbursement row: a new transaction on the plain Add screen.
   const reimbursementFromIncome = sources.length > 0 && !finish && !sh && !initial && !fixedMode && !paysPurchases && !moveTo;
@@ -1656,7 +1666,7 @@ function CardBody({
                     </RowGlyph>
                   }
                   value={toAccount?.name ?? ''}
-                  caption="To"
+                  caption={toCaption}
                 />
               ) : (
               // Wrapped, for the ✓ laid over its icon, so it draws its own hairline under From.
@@ -1671,7 +1681,7 @@ function CardBody({
                 }
                 label="To"
                 value={partnerShown && draft.partner?.side === 'to' ? partnerShown.value : (toAccount?.name ?? '')}
-                caption={partnerShown && draft.partner?.side === 'to' ? partnerShown.caption : 'To'}
+                caption={partnerShown && draft.partner?.side === 'to' ? partnerShown.caption : toCaption}
                 disabled={accountsLocked}
                 chevron={!accountsLocked}
                 onClick={() => setSheet('to')}

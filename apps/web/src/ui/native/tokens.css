@@ -49,12 +49,12 @@
   --ph-fill: #efeff2;
   --ph-track: #e3e3e8;
   /*
-   * The Left to spend gauge (V4b, owner 2 Dec 2026): what is spent a solid grey, the bills still to pay that grey's
-   * stripes on a paler ground, joined to it. Never the track's grey, so an arc that is all spent still reads as filled.
+   * The Left to spend gauge (V4b, owner 2 Dec 2026): what is spent a solid grey, the bills still to pay that same grey's
+   * stripes on a paler ground, so they run into it. Never the track's grey, so an arc that is all spent still reads as
+   * filled.
    */
   --gauge-spent: #d1d1d6;
-  --gauge-bills: #a1a1a6;
-  --gauge-bills-ground: #ececf0;
+  --gauge-bills-ground: #f0f0f3;
   /* The pill that marks the chosen segment. */
   --ph-selected: #ffffff;
   /*
@@ -303,7 +303,6 @@
     --ph-fill: #2c2c2e;
     --ph-track: #2c2c2e;
     --gauge-spent: #545458;
-    --gauge-bills: #7c7c80;
     --gauge-bills-ground: #2c2c2e;
     --ph-selected: #636366;
     /* A lit surface on a black ground: the same fill a grey button already used, and no shadow either. */

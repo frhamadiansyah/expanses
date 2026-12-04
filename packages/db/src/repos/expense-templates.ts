@@ -1078,6 +1078,16 @@ async function allBills(database: Database, ws: WorkspaceContext, onDate: string
     .sort((a, b) => a.window.payBy.localeCompare(b.window.payBy) || a.name.localeCompare(b.name));
 }
 
+/**
+ * What each of these bills is expected to come to, as `billsInMonth` reads it: its amount, else what it came to the last
+ * time it was paid, else null.
+ */
+export async function billEstimates(database: Database, ws: WorkspaceContext, templates: ExpenseTemplateRow[]): Promise<Map<string, number | null>> {
+  const unknown = templates.filter((template) => template.amountMinor === null);
+  const facts = unknown.length > 0 ? await billFacts(database, ws, unknown) : null;
+  return new Map(templates.map((template) => [template.id, template.amountMinor ?? (facts ? paidMinorOf(facts.payments.get(template.id)?.[0]) : null) ?? null]));
+}
+
 /** A bill in any month: where that month stands, and what it is expected to come to. */
 export interface BillMonthRow extends BillHistoryRow {
   bill: ExpenseTemplateRow;
