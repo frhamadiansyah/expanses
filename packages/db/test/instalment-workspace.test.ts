@@ -162,7 +162,7 @@ describe('migration 0147', () => {
       INSERT INTO card_installments (id, workspace_id, card_account_id, transaction_id, description, total_minor, months, monthly_minor, first_billed_month, rate_bps, conversion_fee_minor, earns_points, created_at)
       VALUES ('p-old', 'w-1', 'c-1', NULL, 'Sofa', 6000000, 6, 1000000, '2026-12', 0, 0, 1, '2026-11-10');
       PRAGMA foreign_keys = ON;`);
-    expect(await migrate(database)).toEqual([147]);
+    expect(await migrate(database)).toEqual([147, 148]);
     expect(await database.db.values(sql`SELECT id, book_id FROM card_installments`)).toEqual([['p-old', null]]);
   });
 });

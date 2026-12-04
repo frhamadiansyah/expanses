@@ -1,0 +1,170 @@
+import { sql } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  budgetFundClaims,
+  createAccount,
+  inBook,
+  listBudgetFundMoves,
+  listBudgets,
+  listSinkingFunds,
+  moveBudgetFundsOnOpen,
+  personalBook,
+  saveBudgetAmounts,
+  saveExpenseTemplate,
+  setAsideView,
+  sinkingFundOf,
+} from '../src/index';
+import { setupDb, type TestDb } from './helpers';
+
+/*
+ * A budget's sinking fund moves to its bill, or becomes a goal (owner, 4 Dec 2026, 4A: "nothing lost"). After school
+ * club: 1.500.000 every 6 months from January, its budget's fund set up on 27 November 2026 in Tabungan Tagihan; by
+ * 15 December it holds December's 750.000. Every name and figure is invented.
+ */
+
+let current: TestDb | undefined;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-27T12:00:00'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  current?.executor.close();
+  current = undefined;
+});
+
+const MOVE_DAY = '2026-12-15';
+
+async function setup() {
+  current = await setupDb();
+  const { database } = current;
+  const ws = inBook(current.ws, (await personalBook(database, current.ws)).id);
+  const tagihan = await createAccount(database, ws, { name: 'Tabungan Tagihan', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 6_400_000, openedOn: '2026-01-01' });
+  const bca = await createAccount(database, ws, { name: 'BCA Tahapan', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 12_400_000, openedOn: '2026-01-01' });
+  const club = await createAccount(database, ws, { name: 'After school club', kind: 'expense', subtype: 'category', currency: null });
+  const bill = (name: string, amountMinor = 1_500_000) =>
+    saveExpenseTemplate(database, ws, { name, categoryAccountId: club.id, moneyAccountId: bca.id, amountMinor, dayOfMonth: 8, repeat: 'months', repeatMonth: 1, repeatEvery: 6 });
+  /** The budget with its fund, as a build before 4 Dec 2026 saved it. */
+  const fundedBudget = (copiedFromTemplateId: string | null = null) =>
+    saveBudgetAmounts(
+      database,
+      ws,
+      { categoryAccountId: club.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId, fund: { accountId: tagihan.id } }] },
+      '2026-11-27',
+    );
+  const amount = async () => (await listBudgets(database, ws, '2026-12')).find((r) => r.categoryAccountId === club.id)!.amounts[0]!;
+  const move = () => moveBudgetFundsOnOpen(database, ws, MOVE_DAY);
+  const counts = async () =>
+    (await database.db.values<[number, number, number, number]>(sql`SELECT
+      (SELECT COUNT(*) FROM sinking_funds WHERE archived_at IS NULL), (SELECT COUNT(*) FROM sinking_fund_entries),
+      (SELECT COUNT(*) FROM goals), (SELECT COUNT(*) FROM goal_earmarks)`))[0]!.map(Number);
+  return { database, ws, tagihan, bca, club, bill, fundedBudget, amount, move, counts };
+}
+
+describe('a budget fund with its bill', () => {
+  it('moves to the bill it was copied from: same account, what it held as Reserved, the budget a plain limit', async () => {
+    const h = await setup();
+    const billId = await h.bill('Club fee');
+    await h.fundedBudget(billId);
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    expect((await budgetFundClaims(h.database, h.ws, MOVE_DAY))[0]).toMatchObject({ heldMinor: 750_000 });
+
+    expect(await h.move()).toEqual({ moved: 1, behind: [] });
+    // The bill: the same account, 750.000 reserved from today, January's 750.000 still to come.
+    expect(await sinkingFundOf(h.database, h.ws, billId, MOVE_DAY)).toMatchObject({ accountId: h.tagihan.id, savedMinor: 750_000, startedMonth: '2027-01', dueMonth: '2027-01' });
+    expect(await sinkingFundOf(h.database, h.ws, billId, '2027-01-05')).toMatchObject({ savedMinor: 1_500_000 });
+    // The account holds the same money aside as before the move: nothing lost, nothing counted twice.
+    expect((await setAsideView(h.database, h.ws, h.tagihan.id, { date: MOVE_DAY }))!.setAsideMinor).toBe(750_000);
+    // The budget: no fund, every 6 months again; the old fund kept as it was in the record.
+    expect((await h.amount()).fund).toBeNull();
+    expect(await budgetFundClaims(h.database, h.ws, MOVE_DAY)).toEqual([]);
+    expect(await listBudgetFundMoves(h.database.db, h.ws)).toMatchObject([
+      { accountId: h.tagihan.id, startedMonth: '2026-11', openingMinor: 0, heldMinor: 750_000, movedTo: 'bill', targetId: billId, state: 'done', movedOn: MOVE_DAY },
+    ]);
+  });
+
+  it('a bill in the category is found without the copy; with several, the one at the budget amount', async () => {
+    const h = await setup();
+    await h.bill('Club kit', 400_000);
+    const fee = await h.bill('Club fee');
+    await h.fundedBudget();
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    await h.move();
+    expect((await listSinkingFunds(h.database.db, h.ws)).map((fund) => fund.billId)).toEqual([fee]);
+  });
+
+  it('asking again changes nothing; a move stopped before the budget was cleared finishes with the same rows', async () => {
+    const h = await setup();
+    const billId = await h.bill('Club fee');
+    await h.fundedBudget(billId);
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    await h.move();
+    const after = await h.counts();
+    expect(await h.move()).toEqual({ moved: 0, behind: [] });
+    expect(await h.counts()).toEqual(after);
+    // As if the open had stopped after the bill was written: the budget still holds its fund, the record is pending.
+    const amountId = (await h.amount()).id;
+    await h.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = ${h.tagihan.id}, fund_started_month = '2026-11' WHERE id = ${amountId}`);
+    await h.database.db.run(sql`UPDATE budget_fund_moves SET state = 'pending'`);
+    expect(await h.move()).toEqual({ moved: 1, behind: [] });
+    expect(await h.counts()).toEqual(after);
+    expect((await h.amount()).fund).toBeNull();
+    expect(await sinkingFundOf(h.database, h.ws, billId, MOVE_DAY)).toMatchObject({ savedMinor: 750_000 });
+  });
+});
+
+describe('a budget fund with no bill', () => {
+  it('becomes a goal: same name, target, month and account, holding what it held, its Monthly from next month', async () => {
+    const h = await setup();
+    await h.fundedBudget();
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    expect(await h.move()).toEqual({ moved: 1, behind: [] });
+    const [move] = await listBudgetFundMoves(h.database.db, h.ws);
+    expect(move).toMatchObject({ movedTo: 'goal', heldMinor: 750_000, state: 'done' });
+    const goal = await h.database.db.values(sql`SELECT g.name, s.target_minor, s.due_on FROM goals g JOIN goal_stages s ON s.goal_id = g.id WHERE g.id = ${move!.targetId}`);
+    expect(goal).toEqual([['After school club', 1_500_000, '2027-01-01']]);
+    expect(await h.database.db.values(sql`SELECT account_id, amount_minor FROM goal_earmarks WHERE goal_id = ${move!.targetId}`)).toEqual([[h.tagihan.id, 750_000]]);
+    expect(await h.database.db.values(sql`SELECT kept_in_account_id, started_month, active FROM goal_dues WHERE goal_id = ${move!.targetId}`)).toEqual([[h.tagihan.id, '2027-01', 1]]);
+    expect((await h.amount()).fund).toBeNull();
+    // The account: the same 750.000 aside, now the goal's.
+    expect((await setAsideView(h.database, h.ws, h.tagihan.id, { date: MOVE_DAY }))!.setAsideMinor).toBe(750_000);
+    // Again: no second goal, no second earmark.
+    const after = await h.counts();
+    await h.move();
+    expect(await h.counts()).toEqual(after);
+  });
+});
+
+describe('what is not moved', () => {
+  it('nothing while another linked device of the owner is on an older build, naming it', async () => {
+    const h = await setup();
+    await h.fundedBudget();
+    const at = new Date().toISOString();
+    await h.database.db.run(sql`INSERT INTO self_group (id, device_id, relay_book_id, epoch, cursor, state, joined_at) VALUES (1, 'phone-1', 'book-1', 1, 0, 'active', ${at})`);
+    for (const [id, name, version] of [['phone-1', 'iPhone', '0.5.20'], ['mac-1', 'Mac', '0.5.18']] as const) {
+      await h.database.db.run(sql`INSERT INTO self_devices (device_id, name, kind, sign_jwk, agree_jwk, app_version, added_at) VALUES (${id}, ${name}, 'other', '{}', '{}', ${version}, ${at})`);
+    }
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    expect(await h.move()).toEqual({ moved: 0, behind: ['Mac'] });
+    expect((await h.amount()).fund).not.toBeNull();
+    expect(await listBudgetFundMoves(h.database.db, h.ws)).toEqual([]);
+  });
+
+  it('a fund kept in an account this phone does not hold (the partner’s own) is left for its phone', async () => {
+    const h = await setup();
+    await h.fundedBudget();
+    const amountId = (await h.amount()).id;
+    await h.database.db.run(sql`UPDATE budget_amounts SET fund_account_id = 'an-account-elsewhere' WHERE id = ${amountId}`);
+    vi.setSystemTime(new Date(`${MOVE_DAY}T12:00:00`));
+    expect(await h.move()).toEqual({ moved: 0, behind: [] });
+    expect((await h.amount()).fund).toMatchObject({ accountId: 'an-account-elsewhere' });
+  });
+});
+
+describe('migration 0148', () => {
+  it('adds the moves record, empty', async () => {
+    const h = await setup();
+    expect(await h.database.db.values(sql`SELECT COUNT(*) FROM budget_fund_moves`)).toEqual([[0]]);
+    expect(await h.database.db.values(sql`SELECT MAX(version) FROM schema_migrations`)).toEqual([[148]]);
+  });
+});

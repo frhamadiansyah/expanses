@@ -1,4 +1,4 @@
-import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, refreshAllPutAway, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
+import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, moveBudgetFundsEverywhere, refreshAllPutAway, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -54,6 +54,12 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
     // A goal's Monthly reserves by itself only once a pull has brought what the other devices did (code review of
     // 22cb56de, item 2): after every run, and the screens re-read when it reserved something.
     const offUpkeep = app.self.whenSynced(() => {
+      // A budget's sinking fund from before moves to its bill or a goal (owner, 4 Dec 2026, 4A), on what the pull brought.
+      void moveBudgetFundsEverywhere(app.database)
+        .then((moved) => {
+          if (moved.moved > 0) void queryClient.invalidateQueries();
+        })
+        .catch((error: unknown) => console.warn("Moving budgets' sinking funds failed", error));
       void upkeepEverywhere(app.database).then((done) => {
         if (done && done.reserved + done.switched > 0) void queryClient.invalidateQueries();
       });

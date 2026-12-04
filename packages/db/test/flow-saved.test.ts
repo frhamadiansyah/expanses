@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import {
   type AccountRow,
-  adoptBillFundsOnOpen,
+  moveBudgetFundsOnOpen,
   categoryIdsByKey,
   categoryTotalsIn,
   createAccount,
@@ -255,9 +255,10 @@ describe('Savings: a bill\'s own sinking fund (0101)', () => {
     const { billId, fee } = await schoolFee(bca.id);
     vi.setSystemTime(new Date('2026-11-20T12:00:00'));
     await recordBillPayments(database, ws, { paidOn: '2026-11-20', payments: [{ templateId: billId, billMonth: '2027-04', amountMinor: 4_500_000 }] });
-    // Let go, but put aside rather than deleted, so October can still be read.
-    expect(await listSinkingFunds(database.db, ws)).toEqual([]);
-    expect(await database.db.values(sql`SELECT archived_reason, archived_bill_id FROM sinking_funds`)).toEqual([['paid', billId]]);
+    // Let go, but put aside rather than deleted, so October can still be read; the bill saves up again for its next
+    // round from April 2027, the round paid (owner, 4 Dec 2026), so nothing more is reserved before then.
+    expect((await listSinkingFunds(database.db, ws)).map((f) => [f.billId, f.startedMonth])).toEqual([[billId, '2027-04']]);
+    expect(await database.db.values(sql`SELECT archived_reason, archived_bill_id FROM sinking_funds WHERE archived_at IS NOT NULL`)).toEqual([['paid', billId]]);
     expect((await month(ws, '2026-10-01', '2026-10-31', '2026-11-30')).savingsParts.billFundReservesMinor).toBe(750_000);
     // November: its 750.000, then the 1.500.000 held given back by the payment; the fee is spending in its category.
     const november = await month(ws, '2026-11-01', '2026-11-30');
@@ -270,18 +271,15 @@ describe('Savings: a bill\'s own sinking fund (0101)', () => {
     expect((await month(ws, '2026-12-01', '2026-12-31')).savingsParts.billFundReservesMinor).toBe(0);
   });
 
-  it('taken over by a budget: counted once — the bill\'s fund up to the takeover, the budget\'s fund after', async () => {
+  it('a budget\'s fund moved to its bill (owner, 4 Dec 2026, 4A): counted once, December\'s money in the bill\'s Reserved', async () => {
     const book = inBook(ws, (await personalBook(database, ws)).id);
     vi.setSystemTime(new Date('2026-11-27T12:00:00'));
     const club = await createAccount(database, book, { name: 'After school club', kind: 'expense', subtype: 'category', currency: null });
-    const billId = await saveExpenseTemplate(database, book, { name: 'After school club', categoryAccountId: club.id, moneyAccountId: bca.id, amountMinor: 1_500_000, dayOfMonth: 8, repeat: 'months', repeatMonth: 1, repeatEvery: 6, fund: { accountId: bca.id } });
-    expect((await month(book, '2026-11-01', '2026-11-30')).savingsParts).toMatchObject({ billFundReservesMinor: 750_000, fundReservesMinor: 0 });
-    await saveBudgetAmounts(database, book, { categoryAccountId: club.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: billId }] }, '2026-11-27');
-    expect(await adoptBillFundsOnOpen(database, book, '2026-11-27')).toBe(1);
-    expect(await database.db.values(sql`SELECT archived_reason FROM sinking_funds`)).toEqual([['adopted']]);
-    // November: the bill's 750.000 (the budget's fund marks nothing in the month it was set up in). December: the
-    // budget's 375.000 only — the bill's fund stopped at the takeover and gave nothing back: the budget carries it.
-    expect((await month(book, '2026-11-01', '2026-11-30')).savingsParts).toMatchObject({ billFundReservesMinor: 750_000, fundReservesMinor: 0 });
-    expect((await month(book, '2026-12-01', '2026-12-31')).savingsParts).toMatchObject({ billFundReservesMinor: 0, fundReservesMinor: 375_000 });
+    const billId = await saveExpenseTemplate(database, book, { name: 'After school club', categoryAccountId: club.id, moneyAccountId: bca.id, amountMinor: 1_500_000, dayOfMonth: 8, repeat: 'months', repeatMonth: 1, repeatEvery: 6 });
+    await saveBudgetAmounts(database, book, { categoryAccountId: club.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: billId, fund: { accountId: bca.id } }] }, '2026-11-27');
+    vi.setSystemTime(new Date('2026-12-15T12:00:00'));
+    expect(await moveBudgetFundsOnOpen(database, book, '2026-12-15')).toMatchObject({ moved: 1 });
+    const december = (await month(book, '2026-12-01', '2026-12-31')).savingsParts;
+    expect(december.billFundReservesMinor + december.fundReservesMinor).toBe(750_000);
   });
 });

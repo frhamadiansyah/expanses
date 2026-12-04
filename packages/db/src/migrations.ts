@@ -144,6 +144,7 @@ import categoryCounts from '../migrations/0143_category_counts.sql?raw';
 import incomeNames from '../migrations/0144_income_names.sql?raw';
 import workspacePutAway from '../migrations/0145_workspace_put_away.sql?raw';
 import instalmentWorkspace from '../migrations/0147_instalment_workspace.sql?raw';
+import budgetFundMoves from '../migrations/0148_budget_fund_moves.sql?raw';
 import type { Database } from './database';
 import { dropSelfTriggers, installSelfCapture, selfCaptureOn } from './self/triggers';
 
@@ -300,6 +301,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 145, name: 'workspace_put_away', sql: workspacePutAway },
   // 0146 is taken by another branch.
   { version: 147, name: 'instalment_workspace', sql: instalmentWorkspace },
+  { version: 148, name: 'budget_fund_moves', sql: budgetFundMoves },
 ];
 
 /** The highest version this build of the app knows how to produce. */
