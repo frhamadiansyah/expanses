@@ -11,6 +11,7 @@ import { monthStartFor } from './month-start';
 import { categoryIdsByKeyAll } from './categories';
 import { resolvedCategoryNeeds } from './category-needs';
 import { plansWithStatementDays, purchaseWholes, spreadLinesIn, spreadPurchaseIds } from './instalment-spending';
+import { planBookResolverTx } from './installments';
 import { homeLoanAccountIds } from './loans';
 import { extrasTablesExist } from './transaction-extras';
 import { feeLeftOutIds } from './fee-left-out';
@@ -374,9 +375,13 @@ export async function periodFlows(
 
   // At purchase (a spending purchase the app has not yet moved to Each month, or an investment bought with the card): an
   // instalment billed in the period is a debt payment — paying back the card (owner, 28 Nov 2026) — though the purchase
-  // counted once, on its day: as spending, or as money put away. The card carries the debt between.
+  // counted once, on its day: as spending, or as money put away. The card carries the debt between. A plan counts in its
+  // own workspace only (0147, owner 4 Dec 2026: a Family bond paid back from Personal money is Personal's debt payment);
+  // read across every workspace, each plan once.
+  const planBook = ws.bookId ? await planBookResolverTx(database.db, ws.workspaceId) : null;
   for (const { plan, statementDay, recordsFrom } of plans) {
     if (plan.countMode === 'each_month') continue;
+    if (planBook && planBook(plan.bookId) !== ws.bookId) continue;
     for (let index = 0; index < plan.months; index += 1) {
       const month = addMonths(plan.firstBilledMonth, index);
       // Billed before the card's records start: inside its opening balance, in months the app was not kept — nowhere.
