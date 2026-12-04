@@ -43,10 +43,10 @@ test('Plan without dates: bills at their usual month, how each is set, and one a
   await addCap(page, { option: 'Groceries', amount: '3500000' });
   await openPlan(page);
 
-  // 200.000 + ≈1.300.000 + 3.050.000, the same in every month.
-  await expect(page.getByTestId('fixed-line')).toContainText('4.550.000');
-  await expect(page.getByTestId('plan-bill-Car tax').getByTestId('budget-figure')).toHaveText('200.000');
-  await expect(page.getByTestId('plan-bill-Car tax-setting')).toHaveText('2.400.000 a year');
+  // ≈1.300.000 + 3.050.000, the same in every month. Car tax, 2.400.000 a year with no sinking fund, is paid whole in
+  // January from yearly income: the Yearly budget's, never in the monthly Fixed budget (owner, 4 Dec 2026, 5A).
+  await expect(page.getByTestId('fixed-line')).toContainText('4.350.000');
+  await expect(page.getByTestId('plan-bill-Car tax')).toHaveCount(0);
   await expect(page.getByTestId('plan-bill-Power token').getByTestId('budget-figure')).toHaveText('≈1.300.000');
   await expect(page.getByTestId('plan-bill-Power token-setting')).toHaveText('900.000 every 3 weeks');
   await expect(page.getByTestId('plan-bill-School fee-over')).toHaveText('50.000 above Tuition fees budget');
