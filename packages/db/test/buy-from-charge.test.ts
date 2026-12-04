@@ -49,6 +49,8 @@ async function setup() {
   const { database } = current;
   const ws = inBook(current.ws, (await personalBook(database, current.ws)).id);
   const card = await createAccount(database, ws, { name: 'Visa Signature', kind: 'liability', subtype: 'credit_card', currency: 'IDR', openingBalanceMinor: 0, openedOn: '2026-10-01' });
+  // Counted from 1 October (no opening entry at Rp 0): the November charges here are owed, not paid off.
+  await database.db.run(sql`UPDATE accounts SET counted_from = '2026-10-01' WHERE id = ${card.id}`);
   await saveCardTerms(database, ws, { accountId: card.id, statementDay: 18, dueDay: 5, creditLimitMinor: null, annualFeeMinor: null });
   const bond = await createAccount(database, ws, { name: 'SBN ST014', kind: 'asset', subtype: 'investment', currency: 'IDR' });
   await saveAssetProfile(database, ws, { accountId: bond.id, assetKind: 'bond' });
