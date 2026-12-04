@@ -300,6 +300,7 @@ export {
   planBillsMonthly,
   type PlanMonthlyBill,
   type PlanMonthlyBillsRead,
+  type PlanSetAsideBill,
   type PlannedBill,
   plannedBillsBetween,
   type PlannedBillsRead,

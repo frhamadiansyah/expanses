@@ -253,7 +253,9 @@ async function planFund(
     openingMinor: fund.alreadySavedMinor,
   });
   const monthly = result.plan?.monthlyMinor ?? result.facts.monthlyMinor;
-  if (!(Number.isSafeInteger(monthly) && monthly > 0)) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
+  // Reserved can hold the whole bill already: then nothing is left to put aside each month.
+  const reservedAll = result.facts.entries.some((entry) => entry.kind === 'opening' && entry.amountMinor >= amountMinor);
+  if (!(Number.isSafeInteger(monthly) && (monthly > 0 || (monthly === 0 && reservedAll)))) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
 
   const promisedNow = sinkingProgress(result.facts, amountMinor, dueMonth, today).savedMinor;
   const heldNow = existing && existing.accountId === fund.accountId ? sinkingProgress(sinkingFactsOf(existing), amountMinor, dueMonth, today).savedMinor : 0;
@@ -337,9 +339,12 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
   // both phones of a shared workspace read; the row here sets that one — unless the bill's own fund is paying the round
   // due now, which stays the bill's until it is paid. Checked before anything is written (accounts, and the shared
   // workspace's gate), so a refusal leaves the bill as it was too.
+  // A fund is set only on a bill now (owner, 4 Dec 2026, 1A): a budget copied from it is the owner only while it still
+  // holds a running fund from before, until that fund moves to the bill.
   const ownDueNow = input.id ? await sinkingFundOf(database, ws, id, today) : null;
-  const budgetOwner =
+  const copiedInto =
     input.id && input.fund !== undefined && yearlyMonth !== null && !(ownDueNow && billFundDueNow(ownDueNow, today)) ? await budgetAmountCopiedFrom(database.db, ws, id) : null;
+  const budgetOwner = copiedInto?.stored.fund ? copiedInto : null;
   const budgetWanted = input.fund?.accountId ?? null;
   const budgetChanges = budgetOwner !== null && budgetWanted !== (budgetOwner.stored.fund?.accountId ?? null);
   if (budgetOwner && budgetChanges) await assertBudgetAmountFund(database, ws, budgetOwner.amountId, budgetWanted);

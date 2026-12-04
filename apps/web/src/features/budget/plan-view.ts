@@ -4,7 +4,7 @@ import { bareFigure } from '../networth/debt-rows';
 import { type BudgetGroup, budgetGroups, bySpot, inTreeOrder } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { FREQUENCY_WORDS } from './frequency-form';
-import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
+import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL, SET_ASIDE_LABEL } from './plan-names';
 
 /*
  * The Budget page's Plan tab (owner, 26 Nov 2026), worked out apart from the page: the take-home box and its five rows,
@@ -17,7 +17,7 @@ export const monthName = (month: string) => new Date(`${month}-01T00:00:00`).toL
 /** "Dec 2031", for a goal's "by" date. */
 export const shortMonth = (date: string) => new Date(`${date.slice(0, 7)}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 
-export type PlanPartKey = 'debt' | 'goals' | 'fixed' | 'budgets' | 'unplanned';
+export type PlanPartKey = 'debt' | 'goals' | 'fixed' | 'setAside' | 'budgets' | 'unplanned';
 
 export interface PlanBox {
   takeHomeMinor: number;
@@ -29,12 +29,15 @@ export interface PlanBox {
 /**
  * The take-home box (owner, 28 Nov 2026): Debt payments, the goals, Fixed budget (the month's bills), Flexible budget (the
  * budgets less what those bills take of them) and Unplanned — the take-home less the four. Below nought, Unplanned keeps
- * its name and colour and reads with a "−", as every over figure on the Budget page does.
+ * its name and colour and reads with a "−", as every over figure on the Budget page does. Set aside (owner, 4 Dec 2026,
+ * 2A), what bills saving up put aside this month, is a part of its own after Fixed budget, only when there is one.
  */
-export function planBox(input: { takeHomeMinor: number; debtMinor: number; goalsMinor: number; fixedMinor: number; budgetsMinor: number }): PlanBox {
+export function planBox(input: { takeHomeMinor: number; debtMinor: number; goalsMinor: number; fixedMinor: number; setAsideMinor?: number; budgetsMinor: number }): PlanBox {
   const { takeHomeMinor, debtMinor, goalsMinor, fixedMinor, budgetsMinor } = input;
-  const unplanned = takeHomeMinor - debtMinor - goalsMinor - fixedMinor - budgetsMinor;
-  const scale = Math.max(takeHomeMinor, debtMinor + goalsMinor + fixedMinor + budgetsMinor);
+  const setAsideMinor = input.setAsideMinor ?? 0;
+  const setAside = setAsideMinor > 0;
+  const unplanned = takeHomeMinor - debtMinor - goalsMinor - fixedMinor - setAsideMinor - budgetsMinor;
+  const scale = Math.max(takeHomeMinor, debtMinor + goalsMinor + fixedMinor + setAsideMinor + budgetsMinor);
   const share = (minor: number) => (scale > 0 ? Math.max(0, minor) / scale : 0);
   return {
     takeHomeMinor,
@@ -42,6 +45,7 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
       { key: 'debt', label: 'Debt payments', minor: debtMinor, warn: false },
       { key: 'goals', label: GOALS_ROW_LABEL, minor: goalsMinor, warn: false },
       { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
+      ...(setAside ? [{ key: 'setAside' as const, label: SET_ASIDE_LABEL, minor: setAsideMinor, warn: false }] : []),
       { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
       // Over the take-home: the same row, colour and name, its figure below nought with a "−" (owner, 28 Nov 2026).
       { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
@@ -50,6 +54,7 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
       { key: 'debt', share: share(debtMinor) },
       { key: 'goals', share: share(goalsMinor) },
       { key: 'fixed', share: share(fixedMinor) },
+      ...(setAside ? [{ key: 'setAside' as const, share: share(setAsideMinor) }] : []),
       { key: 'budgets', share: share(budgetsMinor) },
     ],
   };
@@ -381,6 +386,23 @@ export function fixedBillText(bill: FixedBill, currency: string, over: FixedBill
   const notes = [...(setting ? [{ text: setting, over: false }] : []), ...(over ? [{ text: over.text, over: true }] : [])];
   const month = setting ? `${setting}, ${bill.approx ? 'about ' : ''}${figure} a month` : figure;
   return { title: bill.name, figure, approx: bill.approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
+}
+
+/**
+ * A Set aside row (owner, 4 Dec 2026, 2A, mockup frame 3): the bill's name, what its fund puts aside this month (exact),
+ * and a grey line saying how the bill is set and where the fund keeps the money: "1.200.000 a year · City Savings".
+ */
+export function setAsideBillText(bill: FixedBill & { accountName: string }, currency: string): FixedBillText {
+  const figure = bareFigure(bill.minor, currency);
+  const setting = billSettingWords(bill.setting, currency);
+  const note = [setting, bill.accountName].filter(Boolean).join(' · ');
+  return {
+    title: bill.name,
+    figure,
+    approx: false,
+    notes: [{ text: note, over: false }],
+    label: `${bill.name}, ${setting ? `${setting}, ` : ''}${figure} a month set aside in ${bill.accountName}`,
+  };
 }
 
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */

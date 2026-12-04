@@ -134,10 +134,29 @@ describe('the Plan tab reads every bill at its usual month (owner, 3 Dec 2026)',
     expect(plan.missing.map((miss) => miss.currency)).toEqual(['USD']);
   });
 
-  it('a bill with a sinking fund counts at its usual month, with no "· reserved" row', async () => {
+  it('a bill with a sinking fund is under Set aside at what its fund really puts aside this month (owner, 4 Dec 2026, 2A)', async () => {
     const h = await setup();
-    await h.bill({ name: 'Car tax', categoryAccountId: h.internet, moneyAccountId: h.bank, amountMinor: 1_200_000, dayOfMonth: 5, repeat: 'yearly', repeatMonth: 12, fund: { accountId: h.savings } });
-    expect(figures(await read(h))).toEqual([['Car tax', 100_000, false]]);
+    // Health insurance: 1.200.000 a year, paid 15 March, 500.000 already reserved on 3 December: 700.000 over
+    // December..February is 233.334 a month — not 1.200.000 ÷ 12.
+    await h.bill({ name: 'Health insurance', categoryAccountId: h.internet, moneyAccountId: h.bank, amountMinor: 1_200_000, dayOfMonth: 15, repeat: 'yearly', repeatMonth: 3, fund: { accountId: h.savings, alreadySavedMinor: 500_000 } });
+    await h.bill({ name: 'Estate fee', categoryAccountId: h.internet, moneyAccountId: h.bank, amountMinor: 380_000, dayOfMonth: 5, startsMonth: '2026-09' });
+    const plan = await read(h);
+    expect(figures(plan)).toEqual([['Estate fee', 380_000, false]]);
+    expect(plan.minor).toBe(380_000);
+    expect(plan.setAside.map((bill) => [bill.name, bill.minor, bill.approx, bill.accountName])).toEqual([['Health insurance', 233_334, false, 'Tabungan Contoh']]);
+    expect(plan.setAsideMinor).toBe(233_334);
+    expect(plan.setAside[0]!.setting).toMatchObject({ amountMinor: 1_200_000, repeat: 'yearly', every: 12 });
+    // Left to spend reads the same 233.334 as the month's "· reserved".
+    const dated = await planBillsFor(h.database, h.ws, { today: '2026-12-03' });
+    expect(dated.bills.find((bill) => bill.name === 'Health insurance · reserved')?.minor).toBe(233_334);
+  });
+
+  it('a fund that already holds the whole bill puts nothing aside this month: Set aside shows 0', async () => {
+    const h = await setup();
+    await h.bill({ name: 'Car tax', categoryAccountId: h.internet, moneyAccountId: h.bank, amountMinor: 1_200_000, dayOfMonth: 5, repeat: 'yearly', repeatMonth: 3, fund: { accountId: h.savings, alreadySavedMinor: 1_200_000 } });
+    const plan = await read(h);
+    expect(plan.bills).toEqual([]);
+    expect(plan.setAside.map((bill) => [bill.name, bill.minor])).toEqual([['Car tax', 0]]);
   });
 
   it('reads only the open book’s bills', async () => {

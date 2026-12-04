@@ -9,6 +9,8 @@ import {
   postTransaction,
   budgetFundClaims,
   saveBudgetAmounts,
+  saveExpenseTemplate,
+  sinkingFundOf,
   setAsideView,
   setBookBaseCurrency,
   setBookMonthStart,
@@ -334,5 +336,16 @@ describe('a budget sinking fund with money already saved', () => {
     // From the first mark on it holds money and reads as a bar again.
     const [january] = await budgetFundClaims(database, ws, '2026-12-26');
     expect(january).toMatchObject({ heldMinor: 400_000, startsOn: null });
+  });
+});
+
+describe('a fund is set on the bill only (owner, 4 Dec 2026, 1A)', () => {
+  it('a bill copied into a budget with no fund keeps its Sinking fund on the bill, never on the budget', async () => {
+    const { database, ws, tagihan, bca, club, row } = await setup();
+    const bill = await saveExpenseTemplate(database, ws, { name: 'Club fee', categoryAccountId: club.id, moneyAccountId: bca.id, amountMinor: 1_500_000, dayOfMonth: 10, repeat: 'months', repeatMonth: 1, repeatEvery: 6 });
+    await saveBudgetAmounts(database, ws, { categoryAccountId: club.id, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: bill }] }, SET_UP);
+    await saveExpenseTemplate(database, ws, { id: bill, name: 'Club fee', categoryAccountId: club.id, moneyAccountId: bca.id, amountMinor: 1_500_000, dayOfMonth: 10, repeat: 'months', repeatMonth: 1, repeatEvery: 6, fund: { accountId: tagihan.id } });
+    expect(await sinkingFundOf(database, ws, bill)).toMatchObject({ accountId: tagihan.id });
+    expect((await row(isoDate().slice(0, 7))).amounts[0]!.fund).toBeNull();
   });
 });

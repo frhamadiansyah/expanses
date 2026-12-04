@@ -2,7 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { incomeHistoryOf } from './budget-view';
-import { addBudgetGroups, billSettingWords, fixedBillGroups, fixedBillOver, fixedBillText, flexibleBudgetMinor, flexiblePlan, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor, shownPlanMinor } from './plan-view';
+import { addBudgetGroups, billSettingWords, fixedBillGroups, setAsideBillText, fixedBillOver, fixedBillText, flexibleBudgetMinor, flexiblePlan, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor, shownPlanMinor } from './plan-view';
 import { shareBaseOf, shareRowLabel } from './share-form';
 import { withAmounts } from './test-rows';
 
@@ -55,6 +55,39 @@ describe('the take-home box', () => {
   it('with no take-home at all, everything planned is over', () => {
     const box = planBox({ takeHomeMinor: 0, debtMinor: 0, goalsMinor: 0, fixedMinor: 0, budgetsMinor: 500_000 });
     expect(box.rows[4]).toMatchObject({ label: 'Unplanned', minor: -500_000, warn: false });
+  });
+});
+
+describe('Set aside on the Plan (owner, 4 Dec 2026, 2A)', () => {
+  it('is a part of the take-home of its own, after Fixed budget, only when a bill saves up', () => {
+    const box = planBox({ takeHomeMinor: 20_000_000, debtMinor: 2_000_000, goalsMinor: 3_000_000, fixedMinor: 1_000_000, setAsideMinor: 233_334, budgetsMinor: 9_000_000 });
+    expect(box.rows.map((row) => [row.key, row.label, row.minor])).toEqual([
+      ['debt', 'Debt payments', 2_000_000],
+      ['goals', 'Goal funding', 3_000_000],
+      ['fixed', 'Fixed budget', 1_000_000],
+      ['setAside', 'Set aside', 233_334],
+      ['budgets', 'Flexible budget', 9_000_000],
+      ['unplanned', 'Unplanned', 20_000_000 - 2_000_000 - 3_000_000 - 1_000_000 - 233_334 - 9_000_000],
+    ]);
+    expect(box.bar.map((part) => part.key)).toEqual(['debt', 'goals', 'fixed', 'setAside', 'budgets']);
+    expect(planBox({ takeHomeMinor: 1, debtMinor: 0, goalsMinor: 0, fixedMinor: 0, budgetsMinor: 0 }).rows.map((row) => row.key)).not.toContain('setAside');
+  });
+
+  it('a bill saving up says how it is set and where its fund keeps the money; its figure is exact', () => {
+    const health = { id: 'h', name: 'Health insurance', minor: 233_334, categoryId: 'Health', approx: false, accountName: 'City Savings', setting: { amountMinor: 1_200_000, currency: 'IDR', repeat: 'yearly' as const, every: 12 } };
+    expect(setAsideBillText(health, 'IDR')).toEqual({
+      title: 'Health insurance',
+      figure: '233.334',
+      approx: false,
+      notes: [{ text: '1.200.000 a year · City Savings', over: false }],
+      label: 'Health insurance, 1.200.000 a year, 233.334 a month set aside in City Savings',
+    });
+  });
+
+  it('the budget a saving bill is in is less what it sets aside, as with any bill', () => {
+    const lines = [line('Health')];
+    const budgets = [budget('Health', { amountAsSetMinor: 300_000 })];
+    expect(flexibleBudgetMinor(lines, budgets, 'IDR', [{ categoryId: 'Health', minor: 233_334 }])).toBe(300_000 - 233_334);
   });
 });
 
