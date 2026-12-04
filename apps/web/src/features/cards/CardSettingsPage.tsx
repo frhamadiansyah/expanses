@@ -3,7 +3,7 @@ import { type CardRow, listProgrammes, renameAccount, type RewardProgramRow, sav
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
-import { type KeyboardEvent, type ReactNode, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react';
 import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { typedNameOf } from '../../lib/account-name';
@@ -26,6 +26,7 @@ import { useCatalogChoice } from './useCatalogChoice';
 import { FeeDayMonthRow } from './FeeDayMonthRow';
 import { FeeWaiverRow } from './AnnualFeeGroup';
 import { useInstallments } from '../loans/queries';
+import { useLightRow } from './light-row';
 
 const settingsRoute = getRouteApi('/cards/$cardId/settings');
 const productRoute = getRouteApi('/cards/$cardId/settings/product');
@@ -98,10 +99,12 @@ function AnnualFeeColumns({ page, rows }: { page: CardPage; rows: ReactNode[] })
  */
 export function CardSettingsPage() {
   const { cardId } = settingsRoute.useParams();
+  const { focus } = settingsRoute.useSearch();
   const { page, gate } = useCardPage(cardId);
   const { database, ws } = useApp();
   const navigate = useNavigate();
   const { error, run } = useCardAction();
+  useLightRow('card-billing-date', focus === 'billing', page !== null && page !== undefined);
   const goBack = useBack(`/cards/${cardId}`);
   const [name, setName] = useState('');
   const [statementDay, setStatementDay] = useState('');
@@ -196,7 +199,7 @@ export function CardSettingsPage() {
           footer={statementDay.trim() === '' ? 'The billing date decides which purchases count toward each points cycle.' : undefined}
           columns={[
             [
-              <TextRow label="Billing date"value={statementDay} onChange={(e) => setStatementDay(e.target.value)} inputMode="numeric" placeholder="Day" required />,
+              <TextRow id="card-billing-date" label="Billing date" value={statementDay} onChange={(e) => setStatementDay(e.target.value)} inputMode="numeric" placeholder="Day" required />,
               <TextRow label="Due date"value={dueDay} onChange={(e) => setDueDay(e.target.value)} inputMode="numeric" placeholder="Day" required />,
             ],
             [

@@ -404,7 +404,11 @@ const routeTree = rootRoute.addChildren([
     validateSearch: (search: Record<string, unknown>): { filter?: 'nothing' } => (search.filter === 'nothing' ? { filter: 'nothing' } : {}),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/points/check', component: CardPointsCheckPage }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings', component: CardSettingsPage }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings',
+    component: CardSettingsPage,
+    // `focus=billing` scrolls to the Billing date row and lights it for a moment: the pop-up and captions that ask for it lead here.
+    validateSearch: (search: Record<string, unknown>): { focus?: 'billing' } => (search.focus === 'billing' ? { focus: 'billing' } : {}),
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings/product', component: CardProductPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings/product/listed/$entryId', component: CardCatalogPreviewPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/cards/$cardId/settings/product/by-hand', component: CardByHandPage }),
