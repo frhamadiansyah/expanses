@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { openCard, openFace, walletCard, wideScreen } from './accounts';
 import { addTransaction, saveButton } from './add-transaction';
 import { cardPage, openStatementPay } from './card-section';
-import { receiptPeek } from './receipt-peek';
+import { openCashflowRow, receiptPeek } from './receipt-peek';
 import { workspaceLine } from './workspace-page';
 
 /*
@@ -81,8 +81,8 @@ export async function statementPayReimbursed(page: Page) {
   // Edited, it opens as a card payment does: To the card, fixed, so the purchases it paid stay on that card.
   const row = page.getByTestId('transaction-row').filter({ hasText: 'Credit card payment' });
   if (wideScreen(page)) {
-    // The Mac: the row's click is its receipt, the side peek, whose Edit opens the edit screen.
-    await row.click();
+    // The Mac: the row's open icon is its receipt, the side peek, whose Edit opens the edit screen.
+    await openCashflowRow(row);
     const peek = receiptPeek(page);
     await expect(peek.getByTestId('peek-title')).toBeVisible();
     await peek.getByRole('button', { name: /^Edit( payment)?$/ }).click();

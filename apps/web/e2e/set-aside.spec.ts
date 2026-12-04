@@ -1,4 +1,5 @@
 import { showBalance, walletCard } from './accounts';
+import { openCashflowRow } from './receipt-peek';
 import { pickView } from './wallet';
 import { expect, test } from '@playwright/test';
 import { editGoal, expectArchiveNote } from './goals';
@@ -145,7 +146,10 @@ test('deleting the purchase gives the promise back', async ({ page }) => {
   await page.goto('/transactions');
   // Rows are <li data-testid="transaction-row">, not ARIA rows; the two taps are TwoTapDelete's own names
   // (the armed one has a lower-case "d"), the pattern card-statements.spec.ts already uses.
-  await page.locator('li', { hasText: /7\.500\.000/ }).first().click();
+  // On a wide screen a row opens from its open icon (owner 2026-12-04); a phone's row is a tap.
+  const bought = page.locator('li', { hasText: /7\.500\.000/ }).first();
+  if ((page.viewportSize()?.width ?? 0) >= 768) await openCashflowRow(bought);
+  else await bought.click();
   await page.getByRole('button', { name: 'Delete this transaction' }).click();
   await page.getByRole('button', { name: 'Click again to delete' }).click();
   await expect(page.getByRole('button', { name: 'Click again to delete' })).toHaveCount(0);

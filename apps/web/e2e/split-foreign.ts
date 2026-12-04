@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
-import { openAccount } from './accounts';
+import { openAccount, wideScreen } from './accounts';
 import { addForm, choosePayment, fillFigure, saveButton } from './add-transaction';
-import { peekLine, receiptPeek } from './receipt-peek';
+import { openCashflowRow, peekLine, receiptPeek } from './receipt-peek';
 import { addPart, donePart, openPart, openSplit, pickPartCategory, splitSheet } from './split-row';
 
 /**
@@ -67,6 +67,7 @@ export async function splitForeignJourney(page: Page) {
   await expect(row).toBeVisible();
   const link = page.getByRole('link', { name: 'Receipt for Hotel Contoh' });
   if ((await link.count()) > 0) await link.first().click();
+  else if (wideScreen(page)) await openCashflowRow(row);
   else await row.click();
   // A wide screen (Mac) opens the receipt as its side peek, with the same split parts (`SplitPartLine`); a phone its page.
   const peek = receiptPeek(page);
