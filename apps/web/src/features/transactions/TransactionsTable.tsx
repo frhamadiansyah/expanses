@@ -38,7 +38,7 @@ export interface TableHandlers {
   /** Records drafts a paste made that read whole, together (`onRecorded` hears each draft and its transaction). */
   recordDrafts?: (items: readonly { id: string; values: QuickValues }[], onRecorded: (draftId: string, transactionId: string) => void) => Promise<boolean>;
   /** Takes a paste back whole: every row it made voided where recorded (since, too) and let go. */
-  takeBackPaste?: (draftIds: readonly string[]) => Promise<boolean>;
+  takeBackPaste?: (draftIds: readonly string[], onVoided?: (transactionIds: string[]) => void) => Promise<boolean>;
   /** The category history files this note under, paid with this account first when one is chosen. */
   guessCategory: (description: string, accountId: string | null) => Promise<string | null>;
   /** Saves a recorded row's cells. An edit replaces the row: `onSaved` hears the new row's id. */

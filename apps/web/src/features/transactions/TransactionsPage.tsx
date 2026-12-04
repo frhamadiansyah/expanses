@@ -4,6 +4,7 @@ import {
   cardTopsUpWallet,
   confirmDraft,
   currentVersionOf,
+  draftStatusOf,
   takeBackDrafts,
   createDraft,
   dismissDraft,
@@ -1072,6 +1073,8 @@ export function TransactionsPage() {
   const unrecord = (recorded: readonly { draftId: string; transactionId: string }[]) =>
     run('unrecord', async () => {
       for (const { draftId, transactionId } of [...recorded].reverse()) {
+        // A row discarded since (a paste taken back whole) stays discarded: there is nothing to put back waiting.
+        if ((await draftStatusOf(database, ws, draftId)) !== 'confirmed') continue;
         // An edit since stands under another id, and a row deleted since has nothing left to void.
         const now = await currentVersionOf(database, ws, transactionId);
         if (now && now.status !== 'void') await voidTransaction(database, ws, now.id);
@@ -1112,9 +1115,10 @@ export function TransactionsPage() {
    * A paste taken back whole (⌘Z, or its toast's Undo): every row it made — recorded at the paste or since, edited since
    * or not — voided where it stands now and let go (`takeBackDrafts`). A row that cannot be is said, by name.
    */
-  const takeBackPaste = (draftIds: readonly string[]) =>
+  const takeBackPaste = (draftIds: readonly string[], onVoided?: (transactionIds: string[]) => void) =>
     run('unrecord', async () => {
-      const { notTaken } = await takeBackDrafts(database, ws, draftIds);
+      const { notTaken, voided } = await takeBackDrafts(database, ws, draftIds);
+      onVoided?.(voided);
       for (const draftId of draftIds) filedUncategorised.current.delete(draftId);
       if (notTaken.length > 0) {
         const names = notTaken.map((row) => `${row.description || 'A row'} (${row.why})`).join('; ');

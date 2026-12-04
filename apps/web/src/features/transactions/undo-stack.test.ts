@@ -69,3 +69,35 @@ describe('a paste taken back from its toast', () => {
     expect(dropRows(state, 2, ['d1', 'd2']).done.map((one) => one.id)).toEqual([1, 4]);
   });
 });
+
+describe('a paste taken back leaves the other rows of a mixed change their ⌘Z', () => {
+  it('takes only the paste’s rows out of a change that also touched other rows, and drops it only when none are left', () => {
+    const kept: string[][] = [];
+    const mixed: UndoEntry = {
+      id: 5,
+      undo: () => undefined,
+      rows: ['d1', 'c7'],
+      // What the change itself still puts back: the rows not let go.
+      forget: (gone) => {
+        const left = ['d1', 'c7'].filter((row) => !gone.has(row));
+        kept.push(left);
+        return left;
+      },
+    };
+    const onlyPaste: UndoEntry = { id: 6, undo: () => undefined, rows: ['d2'], forget: () => [] };
+    let state = pushUndo(EMPTY_UNDO, { id: 2, undo: () => undefined, rows: ['d1', 'd2'] });
+    state = pushUndo(state, mixed);
+    state = pushUndo(state, onlyPaste);
+    const after = dropRows(state, 2, ['d1', 'd2']);
+    expect(after.done.map((one) => one.id)).toEqual([5]);
+    expect(after.done[0]!.rows).toEqual(['c7']);
+    expect(kept).toEqual([['c7']]);
+  });
+
+  it('reads a change’s rows as they are now (a recorded row edited stands under a new id)', () => {
+    let at = 't1';
+    const edit: UndoEntry = { id: 7, undo: () => undefined, rows: () => [at] };
+    at = 't2';
+    expect(dropRows(pushUndo(EMPTY_UNDO, edit), -1, ['t2']).done).toEqual([]);
+  });
+});

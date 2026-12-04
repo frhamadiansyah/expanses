@@ -1,6 +1,6 @@
 import { DeskNotices } from '../../app/DeskNotices';
 import { categoryTree, formatMinor, isUncategorisedKey, monthName, parseLooseDate, parsePeriod, periodLabel, periodMonthOf, stepPeriod } from '@expanses/core';
-import { type AccountRow, categoryTotalsIn, type DraftRow, firstTransactionDate } from '@expanses/db';
+import { type AccountRow, categoryTotalsIn, type DraftRow, firstTransactionDate, listDrafts } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChartColumn, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Equal, FileText, Inbox, PieChart, Plus, Repeat, Search, X } from 'lucide-react';
@@ -542,15 +542,21 @@ export function DesktopCashflow({
   // A not-recorded row open in the peek (its open icon): what it needs first, Record once whole.
   const [draftPeek, setDraftPeek] = useState<string | null>(null);
   const peekedDraft = draftPeek ? drafts.find((draft) => draft.id === draftPeek) : undefined;
-  // What the not-recorded row's peek last saved: once the peek is left (✕, Esc, another row or peek), a row of the
-  // table's own that is then whole records itself, as one left in the table does (owner 2026-12-04).
-  const peekLeft = useRef<{ id: string; values: QuickValues } | null>(null);
+  // The not-recorded row the peek changed, and its last save: once the peek is left (✕, Esc, another row or peek), a row
+  // of the table's own that is then whole records itself, as one left in the table does (owner 2026-12-04) — read as the
+  // row stands then, once that save has landed, so a change made to it in the table meanwhile is never written over.
+  const peekLeft = useRef<{ id: string; saving: Promise<unknown> } | null>(null);
   useEffect(() => {
     const left = peekLeft.current;
     if (!left || left.id === draftPeek) return;
     peekLeft.current = null;
-    const draft = drafts.find((one) => one.id === left.id);
-    if (draft && recordsItself(draft, needsOf(left.values))) void deskHandlers.saveDraft(left.id, left.values, true);
+    void (async () => {
+      await left.saving;
+      const now = (await listDrafts(database, ws)).find((one) => one.id === left.id);
+      if (!now) return;
+      const values = quickFromDraft(now, today, accounts);
+      if (recordsItself(now, needsOf(values))) await deskHandlers.saveDraft(left.id, values, true);
+    })();
   }, [draftPeek]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking rows opens their own peek: the form gives way, as one peek does to another.
   useEffect(() => {
@@ -670,13 +676,19 @@ export function DesktopCashflow({
   const [recorded, setRecordedState] = useState<{ items: { draftId: string; transactionId: string; month: string }[]; skipped: number; entry: number | null } | null>(null);
   const setRecorded = (next: { items: { draftId: string; transactionId: string; month: string }[]; skipped: number } | null) => {
     if (!next) return setRecordedState(null);
+    // A paste taken back from its toast lets its own rows go from here; the others keep their ⌘Z (`dropRows`).
+    let items = next.items;
     const entry = handlers.unrecord
       ? undo.push({
           undo: () => {
             setRecordedState(null);
-            return handlers.unrecord?.(next.items);
+            return handlers.unrecord?.(items);
           },
-          rows: next.items.map((item) => item.draftId),
+          rows: () => items.map((item) => item.draftId),
+          forget: (gone) => {
+            items = items.filter((item) => !gone.has(item.draftId));
+            return items.map((item) => item.draftId);
+          },
         })
       : null;
     const elsewhere = next.items.some((item) => item.month !== month);
@@ -774,9 +786,9 @@ export function DesktopCashflow({
    * off or a past purchase, as the Add form does — and the rest wait in place with their blue dot. One toast says what
    * happened; one ⌘Z (or its Undo) takes the whole paste back.
    */
-  const takeBack = async (made: readonly string[]) => {
+  const takeBack = async (made: readonly string[], onVoided?: (transactionIds: string[]) => void) => {
     setPasted(null);
-    await handlers.takeBackPaste?.(made);
+    await handlers.takeBackPaste?.(made, onVoided);
     for (const id of made) forgetMark(id);
     setMarks(readMarks());
   };
@@ -833,6 +845,8 @@ export function DesktopCashflow({
   deskHandlers.landPasted = (rowsPasted) => void landPasted(rowsPasted);
   // ＋ Add credit card or ＋ Add account from a Payment method list: the form in the peek, named after what was typed.
   const addPaid = (kind: 'card' | 'account', typed: string, target: AddedPaidTarget) => {
+    // Adding a card or account from the peek is no leaving of the row: it records only once the new one is chosen for it.
+    peekLeft.current = null;
     const four = lastFourOf(typed);
     dispatch({ type: 'close' });
     setDraftPeek(null);
@@ -969,17 +983,23 @@ export function DesktopCashflow({
     setRecorded(null);
     // One toast at a time, where they all stand: the newest.
     setPasted(null);
-    // On the table's stack: ⌘Z brings them back, ⇧⌘Z discards them again.
+    // On the table's stack: ⌘Z brings them back, ⇧⌘Z discards them again. A paste taken back lets its own rows go from
+    // here (`dropRows`).
+    let back = gone;
     const entry: number = undo.push({
       undo: () => {
         setDiscarded(null);
-        return handlers.undiscard?.(gone);
+        return handlers.undiscard?.(back);
       },
       redo: async () => {
-        for (const id of gone) await handlers.dismissDraft(id);
-        setDiscarded({ ids: gone, entry });
+        for (const id of back) await handlers.dismissDraft(id);
+        setDiscarded({ ids: back, entry });
       },
-      rows: gone,
+      rows: () => back,
+      forget: (left) => {
+        back = back.filter((id) => !left.has(id));
+        return back;
+      },
     });
     setDiscarded((was) => ({ ids: [...(was?.ids ?? []), ...gone], entry }));
   };
@@ -1570,8 +1590,7 @@ export function DesktopCashflow({
           baseCurrency={baseCurrency}
           busy={handlers.busy === peekedDraft.id}
           onSave={(values) => {
-            peekLeft.current = { id: peekedDraft.id, values };
-            void typedHandlers.saveDraft(peekedDraft.id, values, false);
+            peekLeft.current = { id: peekedDraft.id, saving: typedHandlers.saveDraft(peekedDraft.id, values, false) };
           }}
           onRecord={(values) => {
             peekLeft.current = null;
@@ -1615,7 +1634,8 @@ export function DesktopCashflow({
             const { made, entry } = pasted;
             setPasted(null);
             undo.dropWithRows(entry, made);
-            void takeBack(made);
+            // A recorded row of the paste changed since (its cells) is known by its transaction: that change goes too.
+            void takeBack(made, (voided) => undo.dropWithRows(-1, voided));
           }}
           onDone={() => setPasted(null)}
         />

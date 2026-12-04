@@ -15,9 +15,20 @@ export interface UndoEntry {
   ready?: Promise<unknown>;
   undo: () => Promise<unknown> | unknown;
   redo?: () => Promise<unknown> | unknown;
-  /** The rows (draft ids) the change touched: a take-back of those rows lets it go (`dropRows`). */
-  rows?: readonly string[];
+  /**
+   * The rows the change touched (draft ids, and a recorded row's transaction id), or how to read them as they are now (a
+   * recorded row edited stands under a new id): a take-back of those rows lets them go (`dropRows`).
+   */
+  rows?: readonly string[] | (() => readonly string[]);
+  /**
+   * Lets these rows go from the change, which then puts back only the others; says which rows it still touches. Without
+   * it, a change that touched a row let go is dropped whole.
+   */
+  forget?: (gone: ReadonlySet<string>) => readonly string[];
 }
+
+/** A change's rows, as they are now. */
+export const rowsOf = (entry: UndoEntry): readonly string[] => (typeof entry.rows === 'function' ? entry.rows() : (entry.rows ?? []));
 
 export interface UndoState {
   /** The changes made, oldest first: ⌘Z takes the last. */
@@ -62,8 +73,18 @@ export function dropUndo(state: UndoState, id: number): UndoState {
  */
 export function dropRows(state: UndoState, id: number, rows: readonly string[]): UndoState {
   const gone = new Set(rows);
-  const keep = (entry: UndoEntry) => entry.id !== id && !(entry.rows ?? []).some((row) => gone.has(row));
-  return { done: state.done.filter(keep), undone: state.undone.filter(keep) };
+  // A change of the paste's rows alone goes; one that touched other rows too keeps them (its `forget`), so their ⌘Z
+  // still puts them back.
+  const keep = (list: readonly UndoEntry[]) =>
+    list.flatMap((entry): UndoEntry[] => {
+      if (entry.id === id) return [];
+      const touched = rowsOf(entry);
+      if (!touched.some((row) => gone.has(row))) return [entry];
+      if (touched.every((row) => gone.has(row)) || !entry.forget) return [];
+      const left = entry.forget(gone);
+      return left.length > 0 ? [{ ...entry, rows: left }] : [];
+    });
+  return { done: keep(state.done), undone: keep(state.undone) };
 }
 
 /** ⌘Z or ⇧⌘Z (Ctrl off a Mac), or neither. */

@@ -672,9 +672,11 @@ export interface NotTakenBack {
  * it is), and every row is then let go. A row that cannot be taken back is said, never left half done: the others still
  * go, and every row the paste made is let go whatever happened before it.
  */
-export async function takeBackDrafts(database: Database, ws: WorkspaceContext, draftIds: readonly string[]): Promise<{ notTaken: NotTakenBack[] }> {
+export async function takeBackDrafts(database: Database, ws: WorkspaceContext, draftIds: readonly string[]): Promise<{ notTaken: NotTakenBack[]; voided: string[] }> {
   const notTaken: NotTakenBack[] = [];
-  if (draftIds.length === 0) return { notTaken };
+  // The transactions voided here: what stood for each row recorded (its latest version).
+  const voided: string[] = [];
+  if (draftIds.length === 0) return { notTaken, voided };
   const rows = await database.db
     .select({ id: draftTransactions.id, status: draftTransactions.status, transactionId: draftTransactions.transactionId, description: draftTransactions.description })
     .from(draftTransactions)
@@ -684,7 +686,10 @@ export async function takeBackDrafts(database: Database, ws: WorkspaceContext, d
       if (row.status !== 'confirmed' || !row.transactionId) continue;
       try {
         const now = await currentVersionOf(database, ws, row.transactionId);
-        if (now && now.status !== 'void') await voidTransaction(database, ws, now.id);
+        if (now && now.status !== 'void') {
+          await voidTransaction(database, ws, now.id);
+          voided.push(now.id);
+        }
         await reopenDraft(database, ws, row.id);
       } catch (error) {
         notTaken.push({ draftId: row.id, description: row.description, why: error instanceof Error ? error.message : String(error) });
@@ -696,7 +701,16 @@ export async function takeBackDrafts(database: Database, ws: WorkspaceContext, d
       await dismissDraft(database, ws, row.id);
     }
   }
-  return { notTaken };
+  return { notTaken, voided };
+}
+
+/** Where a draft stands now — waiting, recorded or discarded — or null when it is not in this workspace. */
+export async function draftStatusOf(database: Database, ws: WorkspaceContext, id: string): Promise<DraftRow['status'] | null> {
+  const [row] = await database.db
+    .select({ status: draftTransactions.status })
+    .from(draftTransactions)
+    .where(and(eq(draftTransactions.workspaceId, ws.workspaceId), eq(draftTransactions.id, id)));
+  return row?.status ?? null;
 }
 
 /**

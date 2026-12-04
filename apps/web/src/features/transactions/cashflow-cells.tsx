@@ -181,10 +181,18 @@ export function useCashflowCells({
     recordedBy.current = new Map();
     const recorded = recordedBy.current;
     let landed = () => undefined as void;
+    // The rows it touched, as they stand now (a recorded row's edit follows the row that took its place): a paste taken
+    // back from its toast lets its own rows go from here and leaves the others their ⌘Z (`dropRows`).
+    let live = changes;
     const entry = stack.push({
       ready: new Promise<void>((resolve) => (landed = resolve)),
-      undo: () => putBack(changes.filter((c) => saved.has(c)), 'before', recorded),
-      redo: () => putBack(changes.filter((c) => saved.has(c)), 'after', recorded),
+      undo: () => putBack(live.filter((c) => saved.has(c)), 'before', recorded),
+      redo: () => putBack(live.filter((c) => saved.has(c)), 'after', recorded),
+      rows: () => live.map((change) => change.id),
+      forget: (gone) => {
+        live = live.filter((change) => !gone.has(change.id));
+        return live.map((change) => change.id);
+      },
     });
     setBusy(true);
     const failed: { id: string; reason: SkipReason }[] = [];

@@ -374,3 +374,106 @@ test('a row made whole in its peek records itself once the peek is left', async 
   await expect(recordedRow(page, 'Roti Pagi')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
 });
+
+/* Re-review (4 Dec): what the toast's Undo leaves on the stack, and leaving a peek for ＋ Add. */
+
+/** The Payment method cells of these not-recorded rows, dragged blue, given Bank Contoh at once (one change). */
+async function payAllWithBank(page: Page, first: Locator, last: Locator) {
+  await cellOf(first, 'paid').hover({ position: { x: 6, y: 6 } });
+  await page.mouse.down();
+  await cellOf(last, 'paid').hover({ position: { x: 8, y: 8 } });
+  await page.mouse.up();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog', { name: /^Payment method, for \d rows$/ }).getByRole('button', { name: /Bank Contoh/ }).first().click();
+}
+
+test('after the toast’s Undo, ⌘Z and ⇧⌘Z bring back nothing of the paste, whatever was done to its rows since', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  await pasteAt(page, lines([TEN[3]!, TEN[6]!]));
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(2, { timeout: 20_000 });
+  // Both payment methods filled as one change: whole, both record.
+  await payAllWithBank(page, draftRow(page, 'Roti Pagi'), draftRow(page, 'Listrik Token'));
+  await expect(page.getByTestId('transaction-row')).toHaveCount(2, { timeout: 20_000 });
+  await page.getByTestId('paste-toast').getByRole('button', { name: /Undo/ }).click();
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.waitForTimeout(1_500);
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await page.waitForTimeout(1_500);
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0);
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+});
+
+test('after the toast’s Undo, ⌘Z does not trip over a recorded row of the paste edited since', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  await pasteAt(page, lines([TEN[1]!]));
+  await expect(page.getByTestId('transaction-row')).toHaveCount(1, { timeout: 20_000 });
+  await cellOf(recordedRow(page, 'Kedai Nasi'), 'amount').click();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '20.000');
+    (document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(recordedRow(page, 'Kedai Nasi')).toContainText('20.000', { timeout: 20_000 });
+  await page.getByTestId('paste-toast').getByRole('button', { name: /Undo/ }).click();
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0, { timeout: 20_000 });
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.waitForTimeout(1_500);
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0);
+  await expect(page.getByText(/already void/)).toHaveCount(0);
+});
+
+test('the toast’s Undo leaves a row of another paste its ⌘Z, though one change recorded both', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  // Two pastes, each a row naming a payment method no account here is named: both wait.
+  await pasteAt(page, lines([['2026-10-03', 'Toko Satu', 'Groceries', 'Kartu Kawan', '11.000']]));
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(1, { timeout: 20_000 });
+  await pasteAt(page, lines([['2026-10-04', 'Toko Dua', 'Groceries', 'Kartu Kawan', '12.000']]));
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(2, { timeout: 20_000 });
+  // Bank Contoh picked on the first paste's row: "Kartu Kawan" is learnt, the second paste's row fills in — one change.
+  await draftRow(page, 'Toko Satu').getByLabel('Row payment method').click();
+  await page.keyboard.type('Bank Contoh');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('transaction-row')).toHaveCount(2, { timeout: 20_000 });
+  // The second paste taken back from its toast: its row goes, the first paste's row stays recorded.
+  await page.getByTestId('paste-toast').getByRole('button', { name: /Undo/ }).click();
+  await expect(page.getByTestId('transaction-row')).toHaveCount(1, { timeout: 20_000 });
+  await expect(recordedRow(page, 'Toko Satu')).toHaveCount(1);
+  // ⌘Z still puts the first paste's row back waiting; the second paste's row does not come back.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(draftRow(page, 'Toko Satu')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0);
+  await expect(draftRow(page, 'Toko Dua')).toHaveCount(0);
+});
+
+test('choosing ＋ Add credit card in the peek is no leaving of the row: cancelled, it still waits', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  await pasteAt(page, lines([TEN[3]!]));
+  const roti = draftRow(page, 'Roti Pagi');
+  await expect(roti).toHaveCount(1, { timeout: 20_000 });
+  await roti.hover();
+  await roti.getByTestId('open-row').click();
+  const peek = page.getByTestId('draft-row-peek');
+  const paid = peek.getByLabel('Payment method');
+  await paid.click();
+  await page.keyboard.type('Bank');
+  await page.getByRole('listbox').getByRole('option', { name: /Bank Contoh/ }).click();
+  // Then, in the same box, a new card instead — and that form cancelled.
+  await paid.click();
+  await paid.fill('Star');
+  await page.getByRole('listbox').getByRole('option', { name: '＋ Add credit card “Star”' }).click();
+  const form = page.getByTestId('new-paid-peek');
+  await expect(form).toBeVisible();
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect(form).toHaveCount(0);
+  await page.waitForTimeout(1_500);
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0);
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
+});
