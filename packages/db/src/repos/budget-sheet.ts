@@ -147,7 +147,10 @@ export async function budgetSheetFor(
   const categories = opts.wholeSpending ? allCategories : allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
   // The rounds bills' own sinking funds paid, each in the workspace month its bill comes out in (`billMonthIn`): from the
   // 25th, one out on 27 March is April's. Read with deleted bills too: a month already paid keeps its reading.
-  const rounds = opts.wholeSpending ? new Map<string, { heldMinor: number; currency: string }>() : await fundPaidRounds(database.db, ws);
+  // With `leaveOutNotMonthly` every bill paid yearly or every 2 months or more is out of the spending already — a yearly
+  // bill's payment and a fund-paid round alike — so neither is taken off a second time below.
+  const wholeOrOut = opts.wholeSpending || opts.leaveOutNotMonthly;
+  const rounds = wholeOrOut ? new Map<string, { heldMinor: number; currency: string }>() : await fundPaidRounds(database.db, ws);
   const outDay =
     rounds.size > 0 ? new Map((await listExpenseTemplates(database, ws, { withArchived: true })).map((bill) => [bill.id, bill.dayOfMonth])) : new Map<string, number>();
   const fundPaidHere = [...rounds].flatMap(([round, held]) => {
@@ -161,7 +164,7 @@ export async function budgetSheetFor(
   // budget their category has — a split one's yearly part, a monthly one, or none (owner, 4 Dec 2026, 5A: no fund, the
   // Yearly page, paid from yearly income). A Yearly budget's categories are out whole already; a round a bill's own fund
   // paid is the fund's (below), never also taken off here (review finding 2).
-  const yearlyHere = opts.wholeSpending ? [] : split.yearlyBillIds.filter((id) => !paidByFund.has(id));
+  const yearlyHere = wholeOrOut ? [] : split.yearlyBillIds.filter((id) => !paidByFund.has(id));
   const yearlyPart =
     yearlyHere.length > 0
       ? (await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: yearlyHere })).rows

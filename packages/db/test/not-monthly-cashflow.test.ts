@@ -136,7 +136,7 @@ it('the bars and the income split leave them out alike, so the days add up to th
   expect(kept.split.spendingMinor).toBe(13_341_000);
 });
 
-it("Overview's month (the Budget sheet asked to leave them out) reads what Cashflow's month spent; Budget's own sheet still counts them", async () => {
+it("Overview's month (the Budget sheet asked to leave them out) reads what Cashflow's month spent, taken off once; Budget's own sheet leaves them to the Yearly budget (5A)", async () => {
   const h = await household();
   await h.pay(h.cover, 7_300_000);
   await h.pay(await h.every('Car service', 6), 6_000_000);
@@ -146,7 +146,9 @@ it("Overview's month (the Budget sheet asked to leave them out) reads what Cashf
   const cashflow = spent((await categoryTotalsIn(h.database, h.ws, 'expense', '2027-03-01', '2027-03-31', { excludeEvents: true, billMonths: true, leaveOutNotMonthly: true })).rows);
   expect(overview.spendingActualMinor).toBe(410_000 + 63_000);
   expect(overview.spendingActualMinor).toBe(cashflow);
-  expect((await budgetSheetFor(h.database, h.ws, '2027-03')).spendingActualMinor).toBe(7_300_000 + 6_000_000 + 410_000 + 63_000);
+  // A bill every few months or a year with no sinking fund is the Yearly budget's (owner, 4 Dec 2026, 5A): the monthly
+  // sheet leaves its payment out too, so the two read alike here.
+  expect((await budgetSheetFor(h.database, h.ws, '2027-03')).spendingActualMinor).toBe(410_000 + 63_000);
   // A month with none of them reads the same either way.
   await h.buy('2027-04-02', 88_000);
   expect((await budgetSheetFor(h.database, h.ws, '2027-04', { leaveOutNotMonthly: true })).spendingActualMinor).toBe(88_000);
