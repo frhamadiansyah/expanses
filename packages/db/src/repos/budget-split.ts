@@ -1,4 +1,4 @@
-import { amountSide, billSide, type BudgetSide, budgetSide, nearestBudgeted } from '@expanses/core';
+import { amountSide, amountSideRead, billSide, type BudgetSide, budgetSide, nearestBudgeted } from '@expanses/core';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import type { BudgetRow } from './budgets';
@@ -24,11 +24,9 @@ export interface BudgetSplit {
   setAsideBillIds: string[];
 }
 
-/**
- * An amount as the month read sees it: a month its sinking fund marked (kept as it was, Way 2) is that fund's, even once
- * the fund is set back to None — no month already read is rewritten.
- */
-const asRead = <T extends Pick<BudgetRow['amounts'][number], 'fund' | 'fundRead'>>(amount: T): T => (amount.fund || !amount.fundRead?.month ? amount : { ...amount, fund: amount.fundRead.month });
+/** An amount as the month read sees it (`amountSideRead`): a month its fund marked stays the fund's (Way 2). */
+const asRead = <T extends Pick<BudgetRow['amounts'][number], 'fund' | 'fundRead' | 'frequency' | 'share'>>(amount: T): T =>
+  amountSideRead(amount) === 'set-aside' && !amount.fund ? { ...amount, fund: amount.fundRead!.month } : amount;
 
 const notMonthlyRepeat = (bill: { repeat: string; repeatEvery: number | null }) => bill.repeat === 'yearly' || (bill.repeat === 'months' && (bill.repeatEvery ?? 1) >= 2);
 

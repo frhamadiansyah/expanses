@@ -33,6 +33,16 @@ export function amountSide(amount: SidedAmount): AmountSide {
   return amount.fund ? 'set-aside' : 'yearly';
 }
 
+/**
+ * The rule as one month reads it (review 4 Dec 2026, finding 4): a month its sinking fund marked is that fund's even
+ * once the fund is set back to None, since no month already read is rewritten (Way 2). `fundRead` is the amount's fund
+ * as that month reads it; every reader of a month — the sheet, the Plan, the Set aside box, the Yearly budget — asks
+ * this, so a month is counted on one side only.
+ */
+export function amountSideRead(amount: SidedAmount & { fundRead?: { month: unknown } | null }): AmountSide {
+  return amountSide(amount.fund || !amount.fundRead?.month ? amount : { ...amount, fund: amount.fundRead.month });
+}
+
 /** How a budget's amounts fall: all yearly, none, or some of each. */
 export type BudgetSide = 'monthly' | 'yearly' | 'split';
 

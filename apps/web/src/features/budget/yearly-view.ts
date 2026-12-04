@@ -1,4 +1,4 @@
-import { amountAverageMinor, amountSide, dueMonthsOfYear } from '@expanses/core';
+import { amountAverageMinor, amountSideRead, dueMonthsOfYear } from '@expanses/core';
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow, YearlyIncomeRow } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { amountWords } from './plan-view';
@@ -24,7 +24,7 @@ export const dayMonth = (date: string) => `${Number(date.slice(8, 10))} ${shortM
  */
 export function monthlyPlanBudgets(budgets: readonly BudgetRow[]): BudgetRow[] {
   return budgets.flatMap((row) => {
-    const amounts = row.amounts.filter((amount) => amountSide(amount) === 'monthly');
+    const amounts = row.amounts.filter((amount) => amountSideRead(amount) === 'monthly');
     if (amounts.length === row.amounts.length) return [row];
     if (amounts.length === 0) return [];
     const averageMinor = amounts.reduce((sum, amount) => sum + (amount.share ? amount.monthMinor : amountAverageMinor(amount)), 0);
@@ -69,7 +69,7 @@ export function setAsideRows(
 ): SetAsideRow[] {
   return budgets.flatMap((row) =>
     row.amounts
-      .filter((amount) => amountSide(amount) === 'set-aside')
+      .filter((amount) => amountSideRead(amount) === 'set-aside')
       .map((amount) => {
         const read = amount.fundRead;
         const month = read?.month ?? null;

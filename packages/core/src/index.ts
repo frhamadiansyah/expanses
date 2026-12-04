@@ -568,6 +568,7 @@ export {
 export {
   type AmountSide,
   amountSide,
+  amountSideRead,
   billSide,
   type BudgetSide,
   budgetSide,

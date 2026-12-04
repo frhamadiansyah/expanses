@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountSide, billSide, budgetSide, dueMonthsIn, monthsLeftInYear, nearestBudgeted, sharePaid, timesInYear, yearlyReading, yearMonths, yearPeriod } from '../src/index';
+import { amountSide, amountSideRead, billSide, budgetSide, dueMonthsIn, monthsLeftInYear, nearestBudgeted, sharePaid, timesInYear, yearlyReading, yearMonths, yearPeriod } from '../src/index';
 
 /*
  * The Yearly budget's one rule (owner, 3 Dec 2026): by the day, week or month is monthly; every N months or a year is
@@ -148,5 +148,16 @@ describe('the nearest budget', () => {
     ];
     const near = nearestBudgeted(categories, new Set(['insurance', 'car']));
     expect(Object.fromEntries(near)).toEqual({ insurance: 'insurance', life: 'insurance', car: 'car' });
+  });
+});
+
+describe('one read of a month (review 4 Dec 2026, finding 4)', () => {
+  it('a month its fund marked stays the fund’s once the fund is set back to None (Way 2); any other month by the rule', () => {
+    const off = { frequency: 'months' as const, share: null, fund: null };
+    expect(amountSideRead({ ...off, fundRead: { month: { markMinor: 200_000 } } })).toBe('set-aside');
+    expect(amountSideRead({ ...off, fundRead: { month: null } })).toBe('yearly');
+    expect(amountSideRead({ ...off, fundRead: null })).toBe('yearly');
+    expect(amountSideRead({ ...off, fund: { accountId: 'savings' } })).toBe('set-aside');
+    expect(amountSideRead({ frequency: 'monthly', share: null, fund: null, fundRead: { month: { markMinor: 1 } } })).toBe('monthly');
   });
 });

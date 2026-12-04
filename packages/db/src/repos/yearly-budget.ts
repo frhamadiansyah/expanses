@@ -1,5 +1,5 @@
 import {
-  amountSide,
+  amountSideRead,
   type BudgetLine,
   budgetSheet,
   dueMonthsIn,
@@ -169,7 +169,8 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
   const rows: YearlyBudgetRow[] = [];
   let paidMinor = 0;
   for (const budget of budgets) {
-    const yearly = budget.amounts.filter((amount) => amountSide(amount) === 'yearly');
+    // Read as the month the budgets were listed for reads it, as the sheet does (`amountSideRead`).
+    const yearly = budget.amounts.filter((amount) => amountSideRead(amount) === 'yearly');
     if (yearly.length === 0) continue;
     const paid = paidOf.get(budget.categoryAccountId) ?? { minor: 0, lastOn: null };
     paidMinor += paid.minor;

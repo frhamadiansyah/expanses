@@ -106,6 +106,21 @@ describe('the monthly Plan without the Yearly budget', () => {
   });
 });
 
+describe('one read of a month (review 4 Dec 2026, finding 4)', () => {
+  // The land tax's fund set back to None, in a month it had already marked (kept as it was, Way 2): that month it is
+  // still the fund's — Set aside on Spending, and nowhere in the monthly Plan's budgets — as the sheet counts it.
+  const kept = row(
+    'land',
+    [amount({ id: 'land-1', amountMinor: 600_000, frequency: 'months', every: 12, startsIn: '2027-08', fund: null, fundRead: fundRead(50_000, { markMinor: 50_000, paidMinor: 0, heldMinor: 400_000, dueMonth: '2027-08' }) })],
+    50_000,
+  );
+
+  it('is Set aside in the month its fund marked, and not a monthly budget', () => {
+    expect(setAsideRows([kept], () => 'Land & building tax', () => 'Savings', 'IDR').map((each) => [each.name, each.monthlyMinor, each.savedMinor])).toEqual([['Land & building tax', 50_000, 400_000]]);
+    expect(monthlyPlanBudgets([kept])).toEqual([]);
+  });
+});
+
 describe('the Yearly budget page', () => {
   const yearly = (patch: Partial<YearlyBudgetRow>): YearlyBudgetRow => ({
     amountId: 'x',
