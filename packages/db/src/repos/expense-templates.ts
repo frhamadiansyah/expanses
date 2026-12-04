@@ -17,6 +17,7 @@ import {
   sinkingProgress,
   type SinkingSaveResult,
   sinkingSavePlan,
+  reservedRefusal,
   splitExpenseLines,
   transferLines,
   isoDate,
@@ -227,9 +228,9 @@ async function planFund(
   if (fund.monthlyMinor != null && !(Number.isSafeInteger(fund.monthlyMinor) && fund.monthlyMinor > 0)) {
     throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
   }
-  if (fund.alreadySavedMinor != null && !(Number.isSafeInteger(fund.alreadySavedMinor) && fund.alreadySavedMinor >= 0)) {
-    throw new RecurringError('FUND_OPENING', 'Enter the amount already saved');
-  }
+  // Reserved (owner, 4 Dec 2026, 1A): the budget sheet's rule and words, now on the bill.
+  const refusal = fund.alreadySavedMinor == null ? null : reservedRefusal(fund.alreadySavedMinor, amountMinor);
+  if (refusal) throw new RecurringError('FUND_OPENING', refusal);
   const dueMonth = sinkingPlan({
     targetMinor: amountMinor,
     today,

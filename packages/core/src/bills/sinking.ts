@@ -1,3 +1,4 @@
+import type { FundLine } from '../budget/funds';
 import { roundUpToMajor } from '../money/money';
 import { addMonths, monthOf } from '../reports/periods';
 import { nextOccurrenceMonth } from './schedule';
@@ -266,6 +267,31 @@ export function sinkingSavePlan(input: SinkingSaveInput): SinkingSaveResult {
   }
   if (plan) facts = withPlan(facts, plan.from, plan.monthlyMinor);
   return { facts, custom, plan, openingMinor: opening };
+}
+
+/**
+ * Reserved (owner, 3–4 Dec 2026): money already in the fund's account for it, set once in a bill's Settings (and, before
+ * 4 Dec, on a budget's sheet). Never below nothing, never more than the amount it saves for. Null when it is fine; the
+ * refusal in words otherwise — the one wording both a bill and a budget give.
+ */
+export function reservedRefusal(openingMinor: number, amountMinor: number): string | null {
+  if (!Number.isSafeInteger(openingMinor) || openingMinor < 0) return 'Reserved must be a figure of nothing or more';
+  if (openingMinor > amountMinor) return 'Reserved cannot be more than the amount';
+  return null;
+}
+
+/**
+ * The grey line under a bill's Sinking fund row (owner, 4 Dec 2026, mockup "Sinking fund in one place" frame 1): the
+ * figure Save would set aside each month from here, worked out as `sinkingSavePlan` does, and — while this round needs
+ * more than the steady figure (the amount over the months between, rounded up) — "until <due month>, then <steady> a
+ * month". `every` is the months between (12 for a year).
+ */
+export function sinkingSheetLine(input: SinkingSaveInput & { every: number }): FundLine {
+  const result = sinkingSavePlan(input);
+  const monthly = result.plan?.monthlyMinor ?? (input.existing ? sinkingProgress(input.existing, input.targetMinor, input.dueMonth, input.today).monthlyMinor : result.facts.monthlyMinor);
+  const steady = recalcMonthly(input.targetMinor, Math.max(1, input.every), input.currency);
+  if (monthly > steady) return { kind: 'catch-up', monthlyMinor: monthly, untilMonth: input.dueMonth, thenMinor: steady };
+  return { kind: 'steady', monthlyMinor: monthly, dueMonth: input.dueMonth };
 }
 
 export interface SinkingHistoryRow {

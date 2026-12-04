@@ -1,4 +1,4 @@
-import { dayMonth, type FundLine, monthName } from '@expanses/core';
+import { dayMonth, type FundLine, monthName, parseMajor } from '@expanses/core';
 import { type AccountRow, isPrivateFundAccount } from '@expanses/db';
 import { SPENDABLE_SUBTYPES } from '../../lib/account-types';
 import { moneyHolders } from '../../lib/queries';
@@ -31,6 +31,20 @@ export function fundSheetLine(line: FundLine, currency: string, startsOn: string
   const words = fundLineWords(line, currency);
   return startsOn ? `Starts ${dayMonth(startsOn)} · ${words}` : words;
 }
+
+/** Reserved as typed under a Sinking fund row, as a figure: empty is nothing; throws, in words, when it cannot be read. */
+export function reservedOf(typed: string, currency: string): number {
+  const figure = typed.trim();
+  if (!figure) return 0;
+  try {
+    return parseMajor(figure, currency);
+  } catch {
+    throw new Error('Reserved cannot be read — type a figure');
+  }
+}
+
+/** Reserved's grey hint: where the money is, and that no month's budget counts it. */
+export const reservedHint = (accountName: string): string => `In ${accountName} now · not counted in a budget.`;
 
 /** A bill's fund: "375.000 a month · paid in June". */
 export function billFundWords(monthlyMinor: number, dueMonth: string, currency: string): string {

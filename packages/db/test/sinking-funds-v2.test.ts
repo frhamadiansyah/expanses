@@ -228,3 +228,15 @@ it('a budget copied from a bill sets the bill\'s own fund: moved with its start 
   await setBillFundAccount(h.database, h.ws, h.insurance, null, '2026-10-10');
   expect(await sinkingFundOf(h.database, h.ws, h.insurance)).toBeNull();
 });
+
+it('Reserved on a bill (owner, 4 Dec 2026, 1A): the budget sheet rule and words, and the months worked from it', async () => {
+  const h = await house();
+  await expect(h.land({ accountId: h.bank.id, alreadySavedMinor: -1 })).rejects.toMatchObject({ code: 'FUND_OPENING', message: 'Reserved must be a figure of nothing or more' });
+  await expect(h.land({ accountId: h.bank.id, alreadySavedMinor: 612_386 })).rejects.toMatchObject({ code: 'FUND_OPENING', message: 'Reserved cannot be more than the amount' });
+  // 612.385 due in April, 212.385 reserved: 400.000 over October..March = 66.667.
+  const id = await h.land({ accountId: h.bank.id, alreadySavedMinor: 212_385 });
+  expect(await sinkingFundOf(h.database, h.ws, id)).toMatchObject({ savedMinor: 212_385 + 66_667, monthlyMinor: 66_667 });
+  // Saved again with nothing reserved: the opening goes and the months are worked out again.
+  await h.land({ accountId: h.bank.id, alreadySavedMinor: 0 }, { id });
+  expect((await listSinkingFunds(h.database.db, h.ws)).find((f) => f.billId === id)!.entries.some((e) => e.kind === 'opening')).toBe(false);
+});
