@@ -1,7 +1,7 @@
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { planBox } from './plan-view';
-import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
+import { flexiblePlan, planBox } from './plan-view';
+import { flexibleAsides, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
 
 /*
  * The Yearly budget on the monthly Plan and the yearly page (owner, 3 Dec 2026). Invented names and figures.
@@ -159,5 +159,31 @@ describe('the Yearly budget page', () => {
   it('plans the yearly budgets against the yearly income: 35.000.000 − 27.000.000 = 8.000.000 unplanned', () => {
     expect(yearlyPlanBox(35_000_000, 27_000_000)).toEqual({ unplannedMinor: 8_000_000, share: 27 / 35 });
     expect(yearlyPlanBox(0, 1_000_000)).toEqual({ unplannedMinor: -1_000_000, share: 1 });
+  });
+});
+
+describe('a budget with an amount following a bill saving up (review 2, 4 Dec 2026)', () => {
+  // Vehicle: Fuel 1.000.000 a month, and Car tax 2.400.000 a year copied from a bill saving up in its own fund (200.000
+  // set aside this month). The amount is the bill's Set aside, already off the monthly Plan's budgets: the bill's
+  // set-aside is not taken off Vehicle's Fuel again.
+  const vehicle = row(
+    'vehicle',
+    [
+      amount({ id: 'fuel', amountMinor: 1_000_000, monthMinor: 1_000_000 }),
+      amount({ id: 'tax', amountMinor: 2_400_000, frequency: 'months', every: 12, startsIn: '2027-01', copiedFromTemplateId: 'car-tax', billFund: true, fundBillId: 'car-tax' }),
+    ],
+    1_200_000,
+  );
+  const carTax = { billId: 'car-tax', categoryId: 'vehicle', minor: 200_000 };
+  const gym = { billId: 'gym-fee', categoryId: 'vehicle', minor: 150_000 };
+  const lines = [{ id: 'vehicle', name: 'Vehicle', ownMinor: 0, totalMinor: 0, capMinor: 1_000_000, overMinor: 0, children: [] }];
+
+  it('leaves out of Flexible budget the set-aside of a bill an amount follows; keeps one no amount follows', () => {
+    expect(flexibleAsides([carTax, gym], [vehicle])).toEqual([gym]);
+  });
+
+  it('Flexible budget keeps Fuel whole: 1.000.000, not 800.000', () => {
+    const monthly = monthlyPlanBudgets([vehicle]);
+    expect(flexiblePlan(lines, monthly, 'IDR', flexibleAsides([carTax], [vehicle])).minor).toBe(1_000_000);
   });
 });

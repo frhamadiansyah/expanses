@@ -127,6 +127,8 @@ export interface BudgetAmountRow extends BudgetAmount {
    * one page only (review, 4 Dec 2026).
    */
   billFund?: boolean;
+  /** With `billFund`: the bill it follows. */
+  fundBillId?: string;
 }
 
 export interface SetOverrideInput {
@@ -1076,8 +1078,12 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
   // fund moved to a bill (4A) — the bill found in its category, copied from or not.
   const billFunded = new Set((await listSinkingFunds(database.db, ws)).map((fund) => fund.billId));
   const movedTo = new Map((await listBudgetFundMoves(database.db, ws)).flatMap((move) => (move.movedTo === 'bill' ? [[move.amountId, move.targetId] as const] : [])));
-  const followsBill = (amount: { id: string; copiedFromTemplateId: string | null }) =>
-    (amount.copiedFromTemplateId !== null && billFunded.has(amount.copiedFromTemplateId)) || billFunded.has(movedTo.get(amount.id) ?? '');
+  /** The bill saving up in its own fund an amount follows, or null. */
+  const fundFollowedBill = (amount: { id: string; copiedFromTemplateId: string | null }): string | null => {
+    if (amount.copiedFromTemplateId !== null && billFunded.has(amount.copiedFromTemplateId)) return amount.copiedFromTemplateId;
+    const moved = movedTo.get(amount.id);
+    return moved !== undefined && billFunded.has(moved) ? moved : null;
+  };
   const fixedOf = new Map(
     rows.map((row) => {
       const amounts = amountsOf.get(row.id)!;
@@ -1133,8 +1139,8 @@ export async function listBudgets(database: Database, ws: WorkspaceContext, mont
     let next = 0;
     const listed: BudgetAmountRow[] = amounts.map((amount) => {
       const fundRead = fundReads.get(amount.id) ?? null;
-      const billFund = !amount.fund && amount.frequency === 'months' && followsBill(amount);
-      if (!amount.share) return { ...amount, monthMinor: fixed[next++]!, fundRead, ...(billFund ? { billFund } : {}) };
+      const fundBillId = !amount.fund && amount.frequency === 'months' ? fundFollowedBill(amount) : null;
+      if (!amount.share) return { ...amount, monthMinor: fixed[next++]!, fundRead, ...(fundBillId ? { billFund: true, fundBillId } : {}) };
       const figure = shareFigure(row, amount.share);
       return { ...amount, monthMinor: figure < 0 ? amount.amountMinor : figure, fundRead };
     });

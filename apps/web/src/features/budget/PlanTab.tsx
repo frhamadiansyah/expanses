@@ -16,7 +16,7 @@ import { usePlanBills } from './queries';
 import { findLine } from './budget-view';
 import { useAccounts } from '../../lib/queries';
 import { fundAccountName } from '../funds/fund-words';
-import { missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows } from './yearly-view';
+import { flexibleAsides, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows } from './yearly-view';
 import { SET_ASIDE_LABEL } from './plan-view';
 
 // In the chosen palette (owner, 28 Nov 2026): Debt payments a quiet grey, Goal funding the goals' colour, Flexible
@@ -91,10 +91,11 @@ export function PlanTab({
   const bills = monthlyFixedBills(fixed?.bills ?? [], sheet);
   const fixedMinor = bills.reduce((sum, bill) => sum + bill.minor, 0);
   // Bills saving up in their own sinking fund (owner, 4 Dec 2026, 2A/5A): on the Monthly budget under Set aside, at
-  // what each fund puts aside this month; a budget is less every bill in it, saving up or not.
+  // what each fund puts aside this month; a budget is less every bill in it, saving up or not — unless one of its
+  // amounts follows that bill, which is already off its monthly part (review 2).
   const billAsides = fixed?.setAside ?? [];
   const monthly = monthlyPlanBudgets(budgets);
-  const flexible = flexiblePlan(sheet.lines, monthly, currency, [...bills, ...billAsides], rank);
+  const flexible = flexiblePlan(sheet.lines, monthly, currency, [...bills, ...flexibleAsides(billAsides, budgets)], rank);
   const flexibleMinor = flexible.minor;
   const accounts = useAccounts().data ?? [];
   const asides = setAsideRows(budgets, (id) => findLine(sheet.allLines, id)?.name ?? 'Budget', (id) => fundAccountName(accounts, id), currency);
