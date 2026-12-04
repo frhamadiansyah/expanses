@@ -1,7 +1,7 @@
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { flexiblePlan, planBox } from './plan-view';
-import { flexibleAsides, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
+import { flexibleAsides, yearlyRowOpens, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
 
 /*
  * The Yearly budget on the monthly Plan and the yearly page (owner, 3 Dec 2026). Invented names and figures.
@@ -124,6 +124,7 @@ describe('one read of a month (review 4 Dec 2026, finding 4)', () => {
 describe('the Yearly budget page', () => {
   const yearly = (patch: Partial<YearlyBudgetRow>): YearlyBudgetRow => ({
     amountId: 'x',
+    billId: null,
     categoryId: 'c',
     name: 'Health insurance',
     amountMinor: 9_000_000,
@@ -135,6 +136,17 @@ describe('the Yearly budget page', () => {
     stillMinor: 9_000_000,
     paidOn: null,
     ...patch,
+  });
+
+  it('a bill of the Yearly budget (5A: no fund, no yearly amount above it) opens its bill; a yearly amount its budget', () => {
+    expect(yearlyRowOpens(yearly({ amountId: 'bill:b1', billId: 'b1', categoryId: 'insurance' }))).toEqual({ to: 'bill', billId: 'b1' });
+    expect(yearlyRowOpens(yearly({ categoryId: 'insurance' }))).toEqual({ to: 'budget', categoryId: 'insurance' });
+    // Its words are a yearly amount's: how it is set, its year's figure, and Paid with the day or its month.
+    expect(yearlyRowText(yearly({ billId: 'b1', name: 'Health insurance', amountMinor: 1_200_000, yearMinor: 1_200_000, stillMinor: 1_200_000, dueMonths: ['2027-03'], startsIn: '2027-03' }), 'IDR')).toMatchObject({
+      title: 'Health insurance',
+      setting: '1.200.000 a year',
+      status: 'Mar',
+    });
   });
 
   it('says how each is set, its year, and Paid or its month', () => {

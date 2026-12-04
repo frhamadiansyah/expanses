@@ -129,6 +129,11 @@ export function missingBillsNote(missing: readonly { currency: string }[], curre
   return `Bills in ${list} are not counted: no ${names.length === 1 ? `${names[0]}→${currency} rate` : `rate to ${currency}`}.`;
 }
 
+/** Where a Yearly budget row opens: a bill's row its bill (5A), a yearly amount its budget. */
+export function yearlyRowOpens(row: Pick<YearlyBudgetRow, 'billId' | 'categoryId'>): { to: 'bill'; billId: string } | { to: 'budget'; categoryId: string } {
+  return row.billId ? { to: 'bill', billId: row.billId } : { to: 'budget', categoryId: row.categoryId };
+}
+
 /** What a Yearly budget row says: its name, how it is set, its year's figure, and paid or when it is due. */
 export interface YearlyRowText {
   title: string;
