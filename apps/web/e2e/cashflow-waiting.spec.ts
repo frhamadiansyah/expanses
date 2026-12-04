@@ -77,14 +77,14 @@ test('rows pasted from two months back: the whole ones recorded into September a
   const toast = page.getByTestId('paste-toast');
   await expect(toast).toContainText('Pasted 4 · 3 recorded · 1 needs a payment method');
   // November's table is November's: nothing of September's in it.
-  expect(await tableOrder(page)).toEqual(['Warung Pagi', 'Toko Siang', '(typing row)']);
+  await expect.poll(() => tableOrder(page)).toEqual(['Warung Pagi', 'Toko Siang', '(typing row)']);
   await expect(page.getByTestId('desk-title-line')).toHaveText('November 2026 · 2 recorded · 1 not recorded');
   await expectNoAmber(page);
 
   // Show September ›: the three recorded and the one waiting, in date order, its blue dot saying what it needs.
   await toast.getByRole('button', { name: 'Show September ›' }).click();
   await expect(page.getByTestId('chart-month')).toHaveText('September 2026');
-  expect(await tableOrder(page)).toEqual(['Kopi Contoh •', 'Bioskop Contoh', 'Teh Contoh', 'Kedai Contoh', '(typing row)']);
+  await expect.poll(() => tableOrder(page)).toEqual(['Kopi Contoh •', 'Bioskop Contoh', 'Teh Contoh', 'Kedai Contoh', '(typing row)']);
   await expect(dotOf(page, 'Kopi Contoh')).toHaveAttribute('title', 'Not recorded — needs a payment method');
   await expect(draftRow(page, 'Kopi Contoh').getByLabel('Row date')).toHaveValue('12 Sep');
   // Teh Contoh is recorded under Uncategorised, its cell blank; Filter's "Waiting for a category" lists it alone.
