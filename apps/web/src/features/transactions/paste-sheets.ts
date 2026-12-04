@@ -77,15 +77,6 @@ export function pasteToastLine(pasted: number, recorded: number, waiting: readon
   return parts.join(' · ');
 }
 
-/** What ⌘Z (or the toast's Undo) takes back of a paste: each recorded row voided and let go, each one waiting let go. */
-export function pasteUndoSet(
-  made: readonly string[],
-  recorded: readonly { draftId: string; transactionId: string }[],
-): { unrecord: { draftId: string; transactionId: string }[]; discard: string[] } {
-  const mine = new Set(made);
-  return { unrecord: recorded.filter((row) => mine.has(row.draftId)), discard: [...made] };
-}
-
 /**
  * The line under Cashflow's title: "October 2026 · 10 recorded · 2 not recorded". `notRecorded` is the part that filters
  * the table to those rows (null with none waiting).

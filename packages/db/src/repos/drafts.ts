@@ -2,11 +2,11 @@ import { expenseLines, incomeLines, type Reading, transferLines, uuidv7 } from '
 import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import { ownerScope, type WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
-import { accounts } from '../schema';
+import { accounts, transactions } from '../schema';
 import { draftTransactions } from '../schema-drafts';
 import { draftExactExists, exactForLinesTx, isExactFigure } from './exact-column';
 import { existingExternalRefs } from './imports';
-import { ledgerSourceOf, pastMarkDefault, type PostTransactionInput, postTransactionTx, startDayOfTx, type TransactionSource } from './ledger';
+import { ledgerSourceOf, pastMarkDefault, type PostTransactionInput, postTransactionTx, startDayOfTx, type TransactionSource, voidTransaction } from './ledger';
 import type { SetAsideChoice } from './set-aside-tx';
 import { moveIntoSharedEvent } from './shared-event-moves';
 import { sharedEventOf } from './shared-event-writes';
@@ -636,6 +636,67 @@ export async function reopenDraft(database: Database, ws: WorkspaceContext, id: 
       .set(reopened)
       .where(and(eq(draftTransactions.mergedInto, id), ne(draftTransactions.status, 'pending')));
   });
+}
+
+/**
+ * The version of a transaction that stands now: an edit replaces a transaction with a new one (`replaces_transaction_id`),
+ * so a row recorded and then edited is the last of that line. Null when the id is not in this workspace.
+ */
+export async function currentVersionOf(database: Database, ws: WorkspaceContext, id: string): Promise<{ id: string; status: string } | null> {
+  let at = id;
+  for (let step = 0; step < 100; step++) {
+    const [next] = await database.db
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(and(eq(transactions.workspaceId, ws.workspaceId), eq(transactions.replacesTransactionId, at)));
+    if (!next) break;
+    at = next.id;
+  }
+  const [row] = await database.db
+    .select({ id: transactions.id, status: transactions.status })
+    .from(transactions)
+    .where(and(eq(transactions.workspaceId, ws.workspaceId), eq(transactions.id, at)));
+  return row ?? null;
+}
+
+/** What a take-back could not take back: the row, and why, in the words the screen says. */
+export interface NotTakenBack {
+  draftId: string;
+  description: string;
+  why: string;
+}
+
+/**
+ * Takes back rows made together (the Mac table's paste, owner 2026-12-04) whole: each one recorded since — at the paste or
+ * afterwards, edited since or not — has the transaction that stands for it now voided (one already deleted is left as
+ * it is), and every row is then let go. A row that cannot be taken back is said, never left half done: the others still
+ * go, and every row the paste made is let go whatever happened before it.
+ */
+export async function takeBackDrafts(database: Database, ws: WorkspaceContext, draftIds: readonly string[]): Promise<{ notTaken: NotTakenBack[] }> {
+  const notTaken: NotTakenBack[] = [];
+  if (draftIds.length === 0) return { notTaken };
+  const rows = await database.db
+    .select({ id: draftTransactions.id, status: draftTransactions.status, transactionId: draftTransactions.transactionId, description: draftTransactions.description })
+    .from(draftTransactions)
+    .where(and(eq(draftTransactions.workspaceId, ws.workspaceId), inArray(draftTransactions.id, [...draftIds])));
+  try {
+    for (const row of [...rows].reverse()) {
+      if (row.status !== 'confirmed' || !row.transactionId) continue;
+      try {
+        const now = await currentVersionOf(database, ws, row.transactionId);
+        if (now && now.status !== 'void') await voidTransaction(database, ws, now.id);
+        await reopenDraft(database, ws, row.id);
+      } catch (error) {
+        notTaken.push({ draftId: row.id, description: row.description, why: error instanceof Error ? error.message : String(error) });
+      }
+    }
+  } finally {
+    for (const row of rows) {
+      if (notTaken.some((one) => one.draftId === row.id)) continue;
+      await dismissDraft(database, ws, row.id);
+    }
+  }
+  return { notTaken };
 }
 
 /**

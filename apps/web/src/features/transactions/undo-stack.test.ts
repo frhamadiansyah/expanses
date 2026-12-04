@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropUndo, EMPTY_UNDO, pushUndo, redoStep, type UndoEntry, undoKey, undoStep } from './undo-stack';
+import { dropRows, dropUndo, EMPTY_UNDO, pushUndo, redoStep, type UndoEntry, undoKey, undoStep } from './undo-stack';
 
 const entry = (id: number, again = true): UndoEntry => ({ id, undo: () => undefined, ...(again ? { redo: () => undefined } : {}) });
 const ids = (list: readonly UndoEntry[]) => list.map((one) => one.id);
@@ -54,5 +54,18 @@ describe('the table’s Undo and Redo', () => {
     expect(undoKey(key('z'))).toBeNull();
     expect(undoKey(key('z', { metaKey: true, altKey: true }))).toBeNull();
     expect(undoKey(key('y', { metaKey: true }))).toBeNull();
+  });
+});
+
+describe('a paste taken back from its toast', () => {
+  const entry = (id: number, rows?: string[]): UndoEntry => ({ id, undo: () => undefined, redo: () => undefined, ...(rows ? { rows } : {}) });
+  it('lets go of the paste and of every later change to its rows, and keeps the rest', () => {
+    let state = EMPTY_UNDO;
+    state = pushUndo(state, entry(1));
+    state = pushUndo(state, entry(2, ['d1', 'd2']));
+    // A row of the paste recorded since, and an unrelated cell typed.
+    state = pushUndo(state, entry(3, ['d2']));
+    state = pushUndo(state, entry(4, ['x9']));
+    expect(dropRows(state, 2, ['d1', 'd2']).done.map((one) => one.id)).toEqual([1, 4]);
   });
 });

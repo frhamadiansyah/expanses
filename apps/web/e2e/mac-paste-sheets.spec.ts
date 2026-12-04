@@ -262,3 +262,115 @@ test('a row typed by hand records when it is left, never mid-typing; one missing
   await expect(draftRow(page, 'Es Teh')).toHaveCount(1);
   await expect(draftRow(page, 'Es Teh').getByTestId('not-recorded-dot')).toHaveAttribute('title', 'Not recorded — needs a payment method');
 });
+
+/* Review fixes (4 Dec): what a paste's ⌘Z and its toast's Undo take back, whatever happened to its rows since. */
+
+test('a row filled in from what another taught records with it, and one ⌘Z puts them all back waiting', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  await expect(spent(page)).toContainText('Rp');
+  const before = (await spent(page).textContent()) ?? '';
+  // A payment method no account here is named: the three wait for it.
+  await pasteAt(page, lines([['2026-10-03', 'Toko Satu', 'Groceries', 'Kartu Kawan', '11.000'], ['2026-10-04', 'Toko Dua', 'Groceries', 'Kartu Kawan', '12.000'], ['2026-10-05', 'Toko Tiga', 'Groceries', 'Kartu Kawan', '13.000']]));
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(3, { timeout: 20_000 });
+  // Bank Contoh picked on the first and the row left: "Kartu Kawan" is learnt, the other two fill in, and all three record.
+  await draftRow(page, 'Toko Satu').getByLabel('Row payment method').click();
+  await page.keyboard.type('Bank Contoh');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('transaction-row')).toHaveCount(3, { timeout: 20_000 });
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+  // One ⌘Z: the three wait again; another: the paste is gone, and nothing was spent.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(3, { timeout: 20_000 });
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0);
+  await expect(spent(page)).toHaveText(before);
+});
+
+test('⌘Z takes a paste back even after one of its rows was edited: the edit is voided where it stands', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  await expect(spent(page)).toContainText('Rp');
+  const before = (await spent(page).textContent()) ?? '';
+  await pasteAt(page, lines(TEN.slice(0, 2)));
+  await expect(page.getByTestId('transaction-row')).toHaveCount(2, { timeout: 20_000 });
+  // The amount of one changed in its cell: the edit replaces the transaction under another id.
+  await cellOf(recordedRow(page, 'Kedai Nasi'), 'amount').click();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '20.000');
+    (document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(recordedRow(page, 'Kedai Nasi')).toContainText('20.000', { timeout: 20_000 });
+  // ⌘Z puts the amount back; ⌘Z again takes the whole paste back — the row edited twice included.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(recordedRow(page, 'Kedai Nasi')).toContainText('17.500', { timeout: 20_000 });
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+  await expect(spent(page)).toHaveText(before);
+});
+
+test('the toast’s Undo takes back a row of the paste recorded since, as ⌘Z would', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  await pasteAt(page, lines([TEN[3]!, TEN[6]!]));
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(2, { timeout: 20_000 });
+  const roti = draftRow(page, 'Roti Pagi');
+  await roti.getByLabel('Row payment method').click();
+  await page.keyboard.type('Bank Contoh');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(recordedRow(page, 'Roti Pagi')).toHaveCount(1, { timeout: 20_000 });
+  await page.getByTestId('paste-toast').getByRole('button', { name: /Undo/ }).click();
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+  // Nothing of it is left for ⌘Z to bring back.
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.waitForTimeout(1_000);
+  await expect(page.getByTestId('transaction-row')).toHaveCount(0);
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+});
+
+test('⌘Z pressed while a paste is still landing takes that paste back, not the change before it', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  const typing = page.getByTestId('typing-row');
+  await expect(typing.getByLabel('Row payment method')).toBeEnabled();
+  await typing.getByLabel('Row description').fill('Sate Malam');
+  await typing.getByLabel('Row payment method').click();
+  await page.keyboard.type('Bank Contoh');
+  await page.keyboard.press('Enter');
+  await typing.getByLabel('Row amount (IDR)').fill('42000');
+  await typing.getByLabel('Row amount (IDR)').press('Enter');
+  await expect(recordedRow(page, 'Sate Malam')).toHaveCount(1);
+  await pasteAt(page, lines(TEN));
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('transaction-row')).toHaveCount(1, { timeout: 30_000 });
+  await expect(recordedRow(page, 'Sate Malam')).toHaveCount(1);
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+  await expect(page.getByTestId('paste-toast')).toHaveCount(0);
+});
+
+test('a row made whole in its peek records itself once the peek is left', async ({ page }) => {
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '9000000', opened: '2026-09-01' });
+  await page.goto('/transactions');
+  await pasteAt(page, lines([TEN[3]!]));
+  const roti = draftRow(page, 'Roti Pagi');
+  await expect(roti).toHaveCount(1, { timeout: 20_000 });
+  await roti.hover();
+  await roti.getByTestId('open-row').click();
+  const peek = page.getByTestId('draft-row-peek');
+  await peek.getByLabel('Payment method').click();
+  await page.keyboard.type('Bank');
+  await page.getByRole('listbox').getByRole('option', { name: /Bank Contoh/ }).click();
+  // Still open, still waiting; ✕ leaves it, and whole, it records itself.
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(1);
+  await peek.getByRole('button', { name: 'Close' }).click();
+  await expect(peek).toHaveCount(0);
+  await expect(recordedRow(page, 'Roti Pagi')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.getByTestId('not-recorded-row')).toHaveCount(0);
+});

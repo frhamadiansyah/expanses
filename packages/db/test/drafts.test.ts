@@ -14,6 +14,9 @@ import {
   type NewDraft,
   purgeExpiredPayloads,
   reopenDraft,
+  replaceTransaction,
+  takeBackDrafts,
+  voidTransaction,
   typedInCashflow,
 } from '../src/index';
 import { setupDb, type TestDb } from './helpers';
@@ -88,6 +91,40 @@ describe('capturing drafts', () => {
     await confirmDraft(database, ws, pending!.id);
 
     expect(await captureDrafts(database, ws, [draft()])).toEqual({ captured: 0, skipped: 1 });
+  });
+});
+
+describe('taking a paste back whole', () => {
+  it('voids what stands now for each row recorded — edited since, deleted since, or as recorded — and lets every row go', async () => {
+    const { database, ws, card, groceries } = await workspace();
+    const typed = (description: string, amountMinor: number) =>
+      createDraft(database, ws, { source: 'manual', occurredOn: '2026-09-10', description, amountMinor, currency: 'IDR', accountId: card.id, categoryAccountId: groceries.id });
+    const edited = await typed('Toko Satu', 11_000);
+    const deleted = await typed('Toko Dua', 12_000);
+    const asIs = await typed('Toko Tiga', 13_000);
+    const waiting = await createDraft(database, ws, { source: 'manual', occurredOn: '2026-09-10', description: 'Toko Empat', amountMinor: 14_000, currency: 'IDR' });
+    const first = (await confirmDraft(database, ws, edited)).transactionId;
+    const second = (await confirmDraft(database, ws, deleted)).transactionId;
+    await confirmDraft(database, ws, asIs);
+    // Edited after it was recorded: the edit stands in its place under another id.
+    const replacement = await replaceTransaction(database, ws, first, {
+      occurredOn: '2026-09-10',
+      description: 'Toko Satu',
+      lines: [
+        { accountId: groceries.id, amountMinor: 15_000, currency: 'IDR' },
+        { accountId: card.id, amountMinor: -15_000, currency: 'IDR' },
+      ],
+    });
+    // Deleted after it was recorded.
+    await voidTransaction(database, ws, second);
+
+    const { notTaken } = await takeBackDrafts(database, ws, [edited, deleted, asIs, waiting]);
+    expect(notTaken).toEqual([]);
+    const live = (await listTransactions(database, ws, { from: '2026-09-01', to: '2026-09-30' })).filter((tx) => tx.status !== 'void');
+    expect(live.map((tx) => tx.id)).not.toContain(replacement);
+    expect(live.filter((tx) => ['Toko Satu', 'Toko Dua', 'Toko Tiga'].includes(tx.description))).toEqual([]);
+    expect(await listDrafts(database, ws)).toEqual([]);
+    expect((await listDrafts(database, ws, 'dismissed')).map((d) => d.id).sort()).toEqual([edited, deleted, asIs, waiting].sort());
   });
 });
 

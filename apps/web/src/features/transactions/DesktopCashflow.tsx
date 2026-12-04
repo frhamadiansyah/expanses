@@ -32,7 +32,7 @@ import { type CellColumn, isCellColumn } from './cell-range';
 import { useCashflowCells } from './cashflow-cells';
 import { type AddPaidChoice, addPaidChoices, fillAddedPaid, forgetMark, guessHint, keepMarks, learnFromSaved, paidHint, type PastedRow, pendingPaidLabel, pendingPaidOf, readMarks, rowsLine, unknownLinks, unknownLinksLine } from './paste-categories';
 import { NewPaidPeek } from './NewPaidPeek';
-import { cashflowLineParts, notRecordedTitle, pasteToastLine, pasteUndoSet, recordsItself } from './paste-sheets';
+import { cashflowLineParts, notRecordedTitle, pasteToastLine, recordsItself } from './paste-sheets';
 import { DraftRowPeek } from './DraftRowPeek';
 import { lastFourOf, quickFromDraft, type QuickValues, readQuick, shortDate } from './quick-row';
 import { UndoToast } from '../../ui/UndoToast';
@@ -542,6 +542,16 @@ export function DesktopCashflow({
   // A not-recorded row open in the peek (its open icon): what it needs first, Record once whole.
   const [draftPeek, setDraftPeek] = useState<string | null>(null);
   const peekedDraft = draftPeek ? drafts.find((draft) => draft.id === draftPeek) : undefined;
+  // What the not-recorded row's peek last saved: once the peek is left (✕, Esc, another row or peek), a row of the
+  // table's own that is then whole records itself, as one left in the table does (owner 2026-12-04).
+  const peekLeft = useRef<{ id: string; values: QuickValues } | null>(null);
+  useEffect(() => {
+    const left = peekLeft.current;
+    if (!left || left.id === draftPeek) return;
+    peekLeft.current = null;
+    const draft = drafts.find((one) => one.id === left.id);
+    if (draft && recordsItself(draft, needsOf(left.values))) void deskHandlers.saveDraft(left.id, left.values, true);
+  }, [draftPeek]); // eslint-disable-line react-hooks/exhaustive-deps
   // Picking rows opens their own peek: the form gives way, as one peek does to another.
   useEffect(() => {
     if (selection.ids.length > 0) {
@@ -666,6 +676,7 @@ export function DesktopCashflow({
             setRecordedState(null);
             return handlers.unrecord?.(next.items);
           },
+          rows: next.items.map((item) => item.draftId),
         })
       : null;
     const elsewhere = next.items.some((item) => item.month !== month);
@@ -699,23 +710,34 @@ export function DesktopCashflow({
       const filedNowhere = !values.categoryId || isUncategorisedKey(accounts.find((a) => a.id === values.categoryId)?.systemKey);
       const { fills } = learnFromSaved(id, filedNowhere ? { ...values, categoryId: '' } : values, record, waitingNow);
       const recordedMonth = record ? monthOf(values) : null;
+      // What this save records — the row, and the rows it fills in that are then whole — is one change: one ⌘Z (or the
+      // toast's Undo) puts them all back waiting.
+      const items: { draftId: string; transactionId: string; month: string }[] = [];
       const ok = await handlers.saveDraft(id, values, record, (transactionId) => {
         // A caller that hears what was recorded keeps its own way back (a change of several cells): no second Undo here.
         if (onRecorded) {
           onRecorded(transactionId);
           return;
         }
-        if (!recordedMonth) return;
-        const item = { draftId: id, transactionId, month: recordedMonth };
-        if (batch.current) batch.current.push(item);
-        else setRecorded({ items: [item], skipped: 0 });
+        if (recordedMonth) items.push({ draftId: id, transactionId, month: recordedMonth });
       });
       // Read back from the device, not from before the save: a paste made meanwhile has marks of its own.
       const now = readMarks();
       setMarks(!ok && mine ? keepMarks({ [id]: mine }, new Set(Object.keys(now))) : now);
-      if (!ok) return ok;
-      // The rows filled in from what this one taught are rows of the table too: whole, they record themselves.
-      for (const fill of fills) await handlers.saveDraft(fill.id, fill.values, recordsItself(drafts.find((draft) => draft.id === fill.id), needsOf(fill.values)));
+      if (ok) {
+        // The rows filled in from what this one taught are rows of the table too: whole, they record themselves.
+        for (const fill of fills) {
+          const fillMonth = monthOf(fill.values);
+          const whole = recordsItself(drafts.find((draft) => draft.id === fill.id), needsOf(fill.values));
+          await handlers.saveDraft(fill.id, fill.values, whole, (transactionId) => {
+            if (fillMonth) items.push({ draftId: fill.id, transactionId, month: fillMonth });
+          });
+        }
+      }
+      if (items.length > 0) {
+        if (batch.current) batch.current.push(...items);
+        else setRecorded({ items, skipped: 0 });
+      }
       return ok;
     },
     dismissDraft: async (id) => {
@@ -739,7 +761,7 @@ export function DesktopCashflow({
       // On the stack as the save starts, so ⌘Z straight after waits for it; a save that fails leaves it.
       const entry =
         !record && before && (Object.keys(values) as (keyof QuickValues)[]).some((key) => values[key] !== before[key])
-          ? undo.push({ ready: saving, undo: () => deskHandlers.saveDraft(id, before, false), redo: () => deskHandlers.saveDraft(id, values, false) })
+          ? undo.push({ ready: saving, undo: () => deskHandlers.saveDraft(id, before, false), redo: () => deskHandlers.saveDraft(id, values, false), rows: [id] })
           : null;
       const ok = await saving;
       if (!ok && entry !== null) undo.drop(entry);
@@ -752,51 +774,61 @@ export function DesktopCashflow({
    * off or a past purchase, as the Add form does — and the rest wait in place with their blue dot. One toast says what
    * happened; one ⌘Z (or its Undo) takes the whole paste back.
    */
-  const takeBack = async (made: readonly string[], recordedRows: readonly { draftId: string; transactionId: string }[]) => {
+  const takeBack = async (made: readonly string[]) => {
     setPasted(null);
-    const set = pasteUndoSet(made, recordedRows);
-    await handlers.takeBackPaste?.(set.unrecord, set.discard);
+    await handlers.takeBackPaste?.(made);
     for (const id of made) forgetMark(id);
     setMarks(readMarks());
   };
   const landPasted = async (rowsPasted: readonly PastedRow[]) => {
-    const values = rowsPasted.map((row) => row.values);
-    const made = await deskHandlers.keepPasted(
-      values,
-      rowsPasted.map((row) => row.mark),
-    );
-    if (!made || made.length === 0) return;
-    const whole: { id: string; values: QuickValues }[] = [];
-    const waitingNeeds: (readonly string[])[] = [];
-    made.forEach((id, i) => {
-      const needs = needsOf(values[i]!);
-      if (needs.length === 0) whole.push({ id, values: values[i]! });
-      else waitingNeeds.push(needs);
-    });
-    const recordedRows: { draftId: string; transactionId: string }[] = [];
-    if (whole.length > 0) await handlers.recordDrafts?.(whole, (draftId, transactionId) => recordedRows.push({ draftId, transactionId }));
-    // Recorded as it shows is the owner's yes (`learnFromSaved`): a Notion link or a name a recorded row carried is learnt
-    // as its category or payment method (the history guess too; Uncategorised teaches nothing), and the rows of this paste
-    // still waiting that name it fill in. Its mark goes.
-    const byDraft = new Map(made.map((id, i) => [id, values[i]!]));
-    const waitingNow = made.filter((id) => !recordedRows.some((row) => row.draftId === id)).map((id) => ({ id, values: byDraft.get(id)! }));
-    for (const row of recordedRows) {
-      const recordedValues = byDraft.get(row.draftId)!;
-      const { fills } = learnFromSaved(row.draftId, recordedValues.categoryId ? recordedValues : { ...recordedValues, categoryId: '' }, true, waitingNow);
-      for (const fill of fills) {
-        await handlers.saveDraft(fill.id, fill.values, false);
-        const at = waitingNow.findIndex((one) => one.id === fill.id);
-        if (at >= 0) waitingNow[at] = fill;
+    // On the table's stack from the start (⌘Z while it lands waits for it, then takes it back whole), never after a
+    // change made before it.
+    const made: string[] = [];
+    let landed = () => undefined as void;
+    const entry = undo.push({ ready: new Promise<void>((resolve) => (landed = resolve)), undo: () => takeBack(made), rows: made });
+    try {
+      const values = rowsPasted.map((row) => row.values);
+      made.push(
+        ...((await deskHandlers.keepPasted(
+          values,
+          rowsPasted.map((row) => row.mark),
+        )) ?? []),
+      );
+      if (made.length === 0) {
+        undo.drop(entry);
+        return;
       }
-      forgetMark(row.draftId);
+      const byDraft = new Map(made.map((id, i) => [id, values[i]!]));
+      const whole = made.filter((id) => needsOf(byDraft.get(id)!).length === 0).map((id) => ({ id, values: byDraft.get(id)! }));
+      const recordedRows: { draftId: string; transactionId: string }[] = [];
+      if (whole.length > 0) await handlers.recordDrafts?.(whole, (draftId, transactionId) => recordedRows.push({ draftId, transactionId }));
+      // Recorded as it shows is the owner's yes (`learnFromSaved`): a Notion link or a name a recorded row carried is
+      // learnt as its category or payment method (the history guess too; Uncategorised teaches nothing), and the rows of
+      // this paste still waiting that name it fill in — and, whole then, record themselves. Its mark goes.
+      const waitingNow = made.filter((id) => !recordedRows.some((row) => row.draftId === id)).map((id) => ({ id, values: byDraft.get(id)! }));
+      for (const row of [...recordedRows]) {
+        const recordedValues = byDraft.get(row.draftId)!;
+        const { fills } = learnFromSaved(row.draftId, recordedValues.categoryId ? recordedValues : { ...recordedValues, categoryId: '' }, true, waitingNow);
+        for (const fill of fills) {
+          const fillWhole = needsOf(fill.values).length === 0;
+          await handlers.saveDraft(fill.id, fill.values, fillWhole, (transactionId) => recordedRows.push({ draftId: fill.id, transactionId }));
+          byDraft.set(fill.id, fill.values);
+          const at = waitingNow.findIndex((one) => one.id === fill.id);
+          if (at >= 0) waitingNow[at] = fill;
+        }
+        forgetMark(row.draftId);
+      }
+      setMarks(readMarks());
+      const waitingNeeds = made.filter((id) => !recordedRows.some((row) => row.draftId === id)).map((id) => needsOf(byDraft.get(id)!));
+      const months = [...new Set(made.flatMap((id) => monthOf(byDraft.get(id)!) ?? []))].sort();
+      const show = /^\d{4}-\d{2}$/.test(month) && months.length > 0 && !months.includes(month) ? months.at(-1)! : null;
+      setDiscarded(null);
+      setRecordedState(null);
+      // Still on the stack (⌘Z while it landed already took it back otherwise): the toast says what happened.
+      if (undo.has(entry)) setPasted({ text: pasteToastLine(made.length, recordedRows.length, waitingNeeds), made, recorded: recordedRows, entry, show });
+    } finally {
+      landed();
     }
-    setMarks(readMarks());
-    const months = [...new Set(made.flatMap((_, i) => monthOf(values[i]!) ?? []))].sort();
-    const show = /^\d{4}-\d{2}$/.test(month) && months.length > 0 && !months.includes(month) ? months.at(-1)! : null;
-    const entry = undo.push({ undo: () => takeBack(made, recordedRows) });
-    setDiscarded(null);
-    setRecordedState(null);
-    setPasted({ text: pasteToastLine(made.length, recordedRows.length, waitingNeeds), made, recorded: recordedRows, entry, show });
   };
   deskHandlers.landPasted = (rowsPasted) => void landPasted(rowsPasted);
   // ＋ Add credit card or ＋ Add account from a Payment method list: the form in the peek, named after what was typed.
@@ -947,6 +979,7 @@ export function DesktopCashflow({
         for (const id of gone) await handlers.dismissDraft(id);
         setDiscarded({ ids: gone, entry });
       },
+      rows: gone,
     });
     setDiscarded((was) => ({ ids: [...(was?.ids ?? []), ...gone], entry }));
   };
@@ -1536,12 +1569,19 @@ export function DesktopCashflow({
           today={today}
           baseCurrency={baseCurrency}
           busy={handlers.busy === peekedDraft.id}
-          onSave={(values) => void typedHandlers.saveDraft(peekedDraft.id, values, false)}
+          onSave={(values) => {
+            peekLeft.current = { id: peekedDraft.id, values };
+            void typedHandlers.saveDraft(peekedDraft.id, values, false);
+          }}
           onRecord={(values) => {
+            peekLeft.current = null;
             setDraftPeek(null);
             void deskHandlers.saveDraft(peekedDraft.id, values, true);
           }}
-          onDiscard={() => void discardWaiting([peekedDraft.id])}
+          onDiscard={() => {
+            peekLeft.current = null;
+            void discardWaiting([peekedDraft.id]);
+          }}
           onClose={() => setDraftPeek(null)}
           {...(readOnly ? {} : { addPaid })}
         />
@@ -1570,10 +1610,12 @@ export function DesktopCashflow({
             ) : null
           }
           onUndo={() => {
-            const { made, recorded: recordedRows, entry } = pasted;
+            // The whole paste, whatever was done to its rows since (a row recorded after it, a cell typed): those changes
+            // leave the stack with it, as ⌘Z would have put them back first.
+            const { made, entry } = pasted;
             setPasted(null);
-            undo.drop(entry);
-            void takeBack(made, recordedRows);
+            undo.dropWithRows(entry, made);
+            void takeBack(made);
           }}
           onDone={() => setPasted(null)}
         />

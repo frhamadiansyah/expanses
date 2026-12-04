@@ -3,6 +3,8 @@ import {
   accountIdsInUse,
   cardTopsUpWallet,
   confirmDraft,
+  currentVersionOf,
+  takeBackDrafts,
   createDraft,
   dismissDraft,
   editDraft,
@@ -1070,7 +1072,9 @@ export function TransactionsPage() {
   const unrecord = (recorded: readonly { draftId: string; transactionId: string }[]) =>
     run('unrecord', async () => {
       for (const { draftId, transactionId } of [...recorded].reverse()) {
-        await voidTransaction(database, ws, transactionId);
+        // An edit since stands under another id, and a row deleted since has nothing left to void.
+        const now = await currentVersionOf(database, ws, transactionId);
+        if (now && now.status !== 'void') await voidTransaction(database, ws, now.id);
         await reopenDraft(database, ws, draftId);
         if (filedUncategorised.current.delete(draftId)) await editDraft(database, ws, draftId, { categoryAccountId: null });
       }
@@ -1104,15 +1108,18 @@ export function TransactionsPage() {
     return ok;
   }
 
-  /** A paste taken back whole (⌘Z, or its toast's Undo): what it recorded voided, then every row it made let go. */
-  const takeBackPaste = (recordedRows: readonly { draftId: string; transactionId: string }[], draftIds: readonly string[]) =>
+  /**
+   * A paste taken back whole (⌘Z, or its toast's Undo): every row it made — recorded at the paste or since, edited since
+   * or not — voided where it stands now and let go (`takeBackDrafts`). A row that cannot be is said, by name.
+   */
+  const takeBackPaste = (draftIds: readonly string[]) =>
     run('unrecord', async () => {
-      for (const { draftId, transactionId } of [...recordedRows].reverse()) {
-        await voidTransaction(database, ws, transactionId);
-        await reopenDraft(database, ws, draftId);
-        filedUncategorised.current.delete(draftId);
+      const { notTaken } = await takeBackDrafts(database, ws, draftIds);
+      for (const draftId of draftIds) filedUncategorised.current.delete(draftId);
+      if (notTaken.length > 0) {
+        const names = notTaken.map((row) => `${row.description || 'A row'} (${row.why})`).join('; ');
+        throw new Error(`${notTaken.length === 1 ? '1 pasted row was' : `${notTaken.length} pasted rows were`} not taken back: ${names}`);
       }
-      for (const draftId of draftIds) await dismissDraft(database, ws, draftId);
     });
 
   const undiscard = (draftIds: readonly string[]) =>

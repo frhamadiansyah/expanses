@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashflowLineParts, missingCells, needsLine, notRecordedTitle, pasteColumns, pasteToastLine, pasteUndoSet, recordsItself } from './paste-sheets';
+import { cashflowLineParts, missingCells, needsLine, notRecordedTitle, pasteColumns, pasteToastLine, recordsItself } from './paste-sheets';
 import { pastedCells, parsePastedRows } from './quick-row';
 
 /* The Mac table like Sheets (owner 2026-12-04). Every name and figure here is invented. */
@@ -66,25 +66,6 @@ describe('the toast after a paste', () => {
     expect(pasteToastLine(4, 2, [['date'], ['paid with']])).toBe('Pasted 4 · 2 recorded · 1 needs a date · 1 needs a payment method');
     expect(pasteToastLine(5, 2, [['date'], ['paid with'], ['amount']])).toBe('Pasted 5 · 2 recorded · 3 not recorded');
     expect(pasteToastLine(6, 6, [])).toBe('Pasted 6 · 6 recorded');
-  });
-});
-
-describe('⌘Z takes the whole paste back', () => {
-  it('voids what it recorded and lets every row it made go', () => {
-    const made = ['d1', 'd2', 'd3'];
-    const recorded = [
-      { draftId: 'd1', transactionId: 't1' },
-      { draftId: 'd3', transactionId: 't3' },
-      // Recorded by hand before the paste: not the paste's to take back.
-      { draftId: 'd0', transactionId: 't0' },
-    ];
-    expect(pasteUndoSet(made, recorded)).toEqual({
-      unrecord: [
-        { draftId: 'd1', transactionId: 't1' },
-        { draftId: 'd3', transactionId: 't3' },
-      ],
-      discard: ['d1', 'd2', 'd3'],
-    });
   });
 });
 

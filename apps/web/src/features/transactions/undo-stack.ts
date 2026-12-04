@@ -15,6 +15,8 @@ export interface UndoEntry {
   ready?: Promise<unknown>;
   undo: () => Promise<unknown> | unknown;
   redo?: () => Promise<unknown> | unknown;
+  /** The rows (draft ids) the change touched: a take-back of those rows lets it go (`dropRows`). */
+  rows?: readonly string[];
 }
 
 export interface UndoState {
@@ -51,6 +53,17 @@ export function redoStep(state: UndoState): { entry: UndoEntry; state: UndoState
 /** A change put back some other way (a toast's own Undo): out of the stack, so ⌘Z does not put it back twice. */
 export function dropUndo(state: UndoState, id: number): UndoState {
   return { done: state.done.filter((entry) => entry.id !== id), undone: state.undone.filter((entry) => entry.id !== id) };
+}
+
+/**
+ * A change put back with the rows it touched (a paste's toast Undo, which takes back every row the paste made, whatever
+ * was done to them since): out of the stack, with every change made to any of those rows, so ⌘Z never puts a row back
+ * that is gone.
+ */
+export function dropRows(state: UndoState, id: number, rows: readonly string[]): UndoState {
+  const gone = new Set(rows);
+  const keep = (entry: UndoEntry) => entry.id !== id && !(entry.rows ?? []).some((row) => gone.has(row));
+  return { done: state.done.filter(keep), undone: state.undone.filter(keep) };
 }
 
 /** ⌘Z or ⇧⌘Z (Ctrl off a Mac), or neither. */
@@ -92,6 +105,10 @@ export function useUndoStack() {
     undo: () => run(undoStep, (entry) => entry.undo),
     redo: () => run(redoStep, (entry) => entry.redo),
     drop: (id: number) => set(dropUndo(state.current, id)),
+    /** A change put back some other way, with every change to the rows it touched (`dropRows`). */
+    dropWithRows: (id: number, rows: readonly string[]) => set(dropRows(state.current, id, rows)),
+    /** Whether a change is still on the stack, to be put back by ⌘Z. */
+    has: (id: number): boolean => state.current.done.some((entry) => entry.id === id),
     /** The id of the change ⌘Z would put back, if any. */
     top: (): number | null => state.current.done[state.current.done.length - 1]?.id ?? null,
   };
