@@ -760,6 +760,31 @@ describe('a resend is no re-make: a fund row goes again from the clock it was ma
       await rerunChangesNothing(h, 9);
     });
 
+    it(`her December skip taken back while held on a build before the fix, he skips it again later; ${first} gate opens first: his skip stands on both`, async () => {
+      const h = await household();
+      const bill = await insuranceWithFund(h);
+      await setSinkingMonthSkipped(h.wife.database, h.fam(h.wife), bill, '2026-12', true, DAY);
+      await h.home.settle();
+
+      await close(h);
+      later(1);
+      await setSinkingMonthSkipped(h.wife.database, h.fam(h.wife), bill, '2026-12', false, DAY); // T1, held
+      // As a build before the held-removals fix left it: the tombstone alone, and no sweep run yet.
+      await h.wife.database.db.run(sql`DELETE FROM settings WHERE key LIKE 'sync.held-removals%'`);
+      later(2);
+      await setSinkingMonthSkipped(h.husband.database, h.fam(h.husband), bill, '2026-12', false, DAY); // held
+      later(3);
+      await setSinkingMonthSkipped(h.husband.database, h.fam(h.husband), bill, '2026-12', true, DAY); // T2 > T1, held
+      await h.home.settle();
+
+      await openInTurn(h, first, 4, NEW);
+      expect(await skipsIn(h.wife)).toEqual([[bill, '2026-12']]);
+      expect(await skipsIn(h.husband)).toEqual([[bill, '2026-12']]);
+      expect(await fundOn(h, h.husband, bill)).toEqual(await fundOn(h, h.wife, bill));
+      expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+      await rerunChangesNothing(h, 9);
+    });
+
     for (const version of [BUILD, NEW]) {
       it(`her fund set to None while held, his skip on another bill held; ${first} gate opens first, devices on ${version}: no fund comes back on either phone`, async () => {
         const h = await household();
@@ -773,8 +798,15 @@ describe('a resend is no re-make: a fund row goes again from the clock it was ma
         await setSinkingMonthSkipped(h.husband.database, h.fam(h.husband), car, '2026-12', true, DAY); // held
         await h.home.settle();
 
-        // His R17 has her running fund (made on her phone, from the log): it is never sent again, so it cannot come back.
         await openInTurn(h, first, 3, version);
+        if (version === BUILD) {
+          // Below 0.5.23 his R17 sends every row at a fresh clock, as before this build: the fund may come back, but
+          // alike on both phones (review: never skipped there, so no phone is left apart).
+          expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+          await rerunChangesNothing(h, 9);
+          return;
+        }
+        // His R17 has her running fund (made on her phone, from the log): it is never sent again, so it cannot come back.
         for (const d of [h.wife, h.husband]) {
           expect(await d.database.db.values(sql`SELECT count(*) FROM sinking_funds WHERE bill_id = ${bill}`)).toEqual([[0]]);
           expect(await d.database.db.values(sql`SELECT archived_reason FROM sinking_funds WHERE archived_bill_id = ${bill}`)).toEqual([['ended']]);

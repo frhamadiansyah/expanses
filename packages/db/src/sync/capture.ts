@@ -1475,8 +1475,11 @@ async function fieldClocksOf(tx: Db, bookId: string, entity: string, id: string,
 export async function recordClocks(tx: Db, bookId: string, op: Op, hlc: string): Promise<void> {
   if (op.op === 'delete') {
     const last = retainedValues.get(op);
+    // A removal sent again carrying the clock it was made at stays at that clock here, as on every receiver.
+    const carried = op.clocks?.[ROW_CLOCK];
+    const at = carried !== undefined && carried < hlc ? carried : hlc;
     await tx.run(
-      sql`INSERT INTO sync_tombstones (book_id, entity, id, hlc, last_json) VALUES (${bookId}, ${op.entity}, ${op.id}, ${hlc}, ${last ? JSON.stringify(last) : null}) ON CONFLICT (book_id, entity, id) DO UPDATE SET hlc = excluded.hlc, last_json = coalesce(excluded.last_json, last_json)`,
+      sql`INSERT INTO sync_tombstones (book_id, entity, id, hlc, last_json) VALUES (${bookId}, ${op.entity}, ${op.id}, ${at}, ${last ? JSON.stringify(last) : null}) ON CONFLICT (book_id, entity, id) DO UPDATE SET hlc = excluded.hlc, last_json = coalesce(excluded.last_json, last_json)`,
     );
     return;
   }
@@ -1526,10 +1529,12 @@ export async function rowUpsertsTx(tx: Db, book: SharedBook, entityName: string)
  * removal the partner made after the row but has not sent yet — one held while a device was on an older build, which
  * then lost to the resend on both phones: a link taken back, a fund dropped or a month added back, silently undone.
  *
- * - A row whose every clock here — its existence and each field's — is another member's device's holds nothing of this
- *   phone's: all of it came from the book's log, which every phone there has read (or has since removed the row). It is
- *   not sent again, so nothing of this phone's can bring it back, on any build. One field of this phone's own (a change
- *   held here, never sent) and it goes, whoever made the row: the resend is what carries it.
+ * - Once every device reads it: a row whose every clock here — its existence and each field's — is another member's
+ *   device's holds nothing of this phone's: all of it came from the book's log, which every phone there has read (or has
+ *   since removed the row). It is not sent again. One field of this phone's own (a change held here, never sent) and it
+ *   goes, whoever made the row: the resend is what carries it. Not below that version: a removal a 263 build's sweep
+ *   sent at a clock the relay already had reached no one, and the fresh resend is what keeps the phones alike until the
+ *   sweep goes again carrying its clock (held-removals.ts).
  * - Any other row goes with `clocks['@row']`, the clock it exists from here, once every other device in the book says
  *   RESEND_ROW_CLOCK_MIN_APP_VERSION or later: every receiver then takes it from that clock, and this phone keeps it
  *   there too (`recordClocks`). Before that, as before this build: a fresh clock, read alike on every phone.
@@ -1559,7 +1564,9 @@ export async function asResentTx(tx: Db, resend: RowResend, op: Op): Promise<Op 
   );
   const rowAt = clocks.get(ROW_CLOCK);
   if (rowAt === undefined) return op;
-  if (await fromLogOnlyTx(tx, resend, [rowAt, ...Object.keys(op.fields).map((field) => clocks.get(field))])) return null;
+  // Only once every device reads a carried clock: below it, a removal a 263 build's sweep lost may wait on the partner's
+  // phone, and this resend at a fresh clock is what keeps the two phones alike until the sweep runs again (review).
+  if (resend.carry && (await fromLogOnlyTx(tx, resend, [rowAt, ...Object.keys(op.fields).map((field) => clocks.get(field))]))) return null;
   return resend.carry ? { ...op, clocks: { ...op.clocks, [ROW_CLOCK]: rowAt } } : op;
 }
 
