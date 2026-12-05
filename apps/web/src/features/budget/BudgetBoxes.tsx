@@ -307,7 +307,15 @@ function BudgetBox({
             />
           ))}
           {box.own.map((row) => (
-            <BoxLine key={row.key} text={ownText(row)} colour={markOf(row.categoryId).colour} bar={ownLineBar(row)} onOpen={() => onOwn(row)} testId={`${row.kind === 'aside' ? 'aside' : 'bill'}-line-${row.name}`} />
+            <BoxLine
+              key={row.key}
+              text={ownText(row)}
+              colour={markOf(row.categoryId).colour}
+              bar={ownLineBar(row)}
+              note={ownText(row).notes?.[0]?.text ?? null}
+              onOpen={() => onOwn(row)}
+              testId={`${row.kind === 'aside' ? 'aside' : 'bill'}-line-${row.name}`}
+            />
           ))}
         </div>
       )}

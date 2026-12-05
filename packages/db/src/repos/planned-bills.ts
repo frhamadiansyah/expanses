@@ -186,6 +186,11 @@ export interface PlanSetAsideBill extends PlanMonthlyBill {
 export interface PlanMonthlyBillsRead {
   /** Every active bill of the open book with no sinking fund, by name: Fixed budget. */
   bills: PlanMonthlyBill[];
+  /**
+   * Bills in a money no rate reaches (owner, 5 Dec 2026): listed with their own figure alone, never added — `missing`
+   * names their money under the list.
+   */
+  noRate: PlanMonthlyBill[];
   minor: number;
   /** Every bill saving up in a sinking fund, by name: Set aside (owner, 4 Dec 2026, 2A). */
   setAside: PlanSetAsideBill[];
@@ -222,14 +227,19 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
   const payers = new Map(payerRows.map((row) => [row.id, row.currency]));
   const fundOf = new Map(funds.filter((fund) => fund.currency === money.currency).map((fund) => [fund.billId, fund]));
   const setAside: PlanSetAsideBill[] = [];
+  const noRate: PlanMonthlyBill[] = [];
   const bills = templates.flatMap((template): PlanMonthlyBill[] => {
     const amountMinor = estimates.get(template.id) ?? null;
     if (amountMinor === null) return [];
     const currency = template.currency ?? payers.get(template.moneyAccountId) ?? ws.baseCurrency;
     const convert = template.currency ? (money.convertForeign ?? money.convert) : money.convert;
     const converted = convert(amountMinor, currency, today);
-    if (converted === null) return [];
     const every = template.repeat === 'yearly' ? 12 : template.repeat === 'monthly' ? 1 : (template.repeatEvery ?? 1);
+    if (converted === null) {
+      // No rate: its own figure alone, out of every total (owner, 5 Dec 2026).
+      noRate.push({ id: template.id, billId: template.id, name: template.name, minor: 0, exactMinor: 0, categoryId: template.categoryAccountId, setting: { amountMinor, currency, repeat: template.repeat, every }, approx: false });
+      return [];
+    }
     const exactMinor = amountAverageMinor(billAsAmount({ amountMinor: converted, repeat: template.repeat, every }));
     const monthly = template.repeat === 'monthly' || (template.repeat === 'months' && every === 1);
     const minor = monthly ? exactMinor : roundPlanMinor(exactMinor, money.currency);
@@ -267,7 +277,8 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
   bills.sort(byName);
   setAside.sort(byName);
   const sum = (list: readonly PlanMonthlyBill[]) => list.reduce((total, bill) => total + bill.minor, 0);
-  return { bills, minor: sum(bills), setAside, setAsideMinor: sum(setAside), currency: money.currency, missing: money.missing() };
+  noRate.sort(byName);
+  return { bills, noRate, minor: sum(bills), setAside, setAsideMinor: sum(setAside), currency: money.currency, missing: money.missing() };
 }
 
 /** A category's name, from the sheet's tree. */

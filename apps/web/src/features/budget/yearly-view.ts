@@ -1,7 +1,8 @@
-import { amountAverageMinor, amountSideRead, dueMonthsOfYear } from '@expanses/core';
+import { amountAverageMinor, amountSideRead, dueMonthsOfYear, formatMinor } from '@expanses/core';
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow, YearlyIncomeRow } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
-import { amountWords } from './plan-view';
+import { amountWords, fixedBillGroups } from './plan-view';
+import type { BudgetLine } from '@expanses/core';
 
 /*
  * The Yearly budget (owner, 3 Dec 2026), worked out apart from the screens: the monthly Plan's budgets without their
@@ -147,8 +148,21 @@ export interface YearlyRowText {
 
 /** A yearly amount as the Yearly budget page lists it (Y2). */
 export function yearlyRowText(row: YearlyBudgetRow, currency: string): YearlyRowText {
-  const setting = amountWords({ amountMinor: row.amountMinor, share: null, frequency: 'months', every: row.every, startsOn: null, startsIn: row.startsIn }, currency, null);
-  const figure = bareFigure(row.yearMinor, currency);
+  // A bill in another money says its own figure (owner, 5 Dec 2026): "SGD 200,00 a year".
+  const setting = row.original
+    ? `${row.original.currency} ${amountWords({ amountMinor: row.original.minor, share: null, frequency: 'months', every: row.every, startsOn: null, startsIn: row.startsIn }, row.original.currency, null)}`
+    : amountWords({ amountMinor: row.amountMinor, share: null, frequency: 'months', every: row.every, startsOn: null, startsIn: row.startsIn }, currency, null);
+  if (row.original?.noRate) {
+    const figure = formatMinor(row.original.minor, row.original.currency);
+    const due = yearlyDueWords(row);
+    return { title: row.name, setting, figure, status: due, paid: false, label: `${row.name}, ${setting}, no rate to ${currency}, not counted${due ? `, ${due}` : ''}` };
+  }
+  // Due in none of the year's months (owner, 5 Dec 2026): no 0, never added; when it is next due instead.
+  if (row.nextDue && row.yearMinor === 0) {
+    const status = nextDueWords(row.nextDue);
+    return { title: row.name, setting, figure: NOT_THIS_YEAR, status, paid: false, label: `${row.name}, ${setting}, nothing this year, ${status}` };
+  }
+  const figure = `${row.original ? '≈ ' : ''}${bareFigure(row.yearMinor, currency)}`;
   const due = row.dueMonths.map(shortMonthName).join(', ');
   const paid = row.stillMinor === 0 && row.paidMinor > 0;
   const status = paid ? `Paid${row.paidOn ? ` ${dayMonth(row.paidOn)}` : ''}` : row.paidMinor > 0 ? `${bareFigure(row.paidMinor, currency)} paid${due ? ` · ${due}` : ''}` : due;
@@ -188,4 +202,77 @@ export function lastSpentOn(spent: readonly { accountId: string; onDate: string;
   let last: string | null = null;
   for (const line of spent) if (line.amountBaseMinor > 0 && under.has(line.accountId) && (!last || line.onDate > last)) last = line.onDate;
   return last;
+}
+
+/** The figure of a row due in none of the year's months: a dash, never 0. */
+export const NOT_THIS_YEAR = '—';
+
+const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "next: March 2027". */
+export const nextDueWords = (month: string) => `next: ${LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+
+/**
+ * A Yearly Plan row's grey line (owner, 5 Dec 2026, as the Monthly Plan does for a bill that is not monthly): its due
+ * months in the year, "March", "January, July"; "next: March 2027" when none falls in it; nothing for one spread over
+ * the months.
+ */
+export function yearlyDueWords(row: Pick<YearlyBudgetRow, 'dueMonths' | 'nextDue' | 'yearMinor'>): string {
+  if (row.dueMonths.length > 0) return row.dueMonths.map((month) => LONG[Number(month.slice(5, 7)) - 1]).join(', ');
+  if (row.nextDue && row.yearMinor === 0) return nextDueWords(row.nextDue);
+  return '';
+}
+
+/** One parent of a Yearly Plan group: its rows under it, or one row of the parent's own (a heading on its own). */
+export interface YearlyPlanParent {
+  id: string;
+  name: string;
+  /** What its rows come to in the year (a row not due this year adds nothing). */
+  minor: number;
+  rows: YearlyBudgetRow[];
+  /** The parent's own one row: drawn as one row with the parent's mark, nothing to fold (like Food on the Monthly Plan). */
+  single: boolean;
+}
+
+export interface YearlyPlanGroups {
+  bills: { parents: YearlyPlanParent[]; minor: number };
+  budgets: { parents: YearlyPlanParent[]; minor: number };
+}
+
+/**
+ * The Yearly Plan drawn like the Monthly Plan (owner, 5 Dec 2026, mockup 2026-12-05-yearly-plan-like-monthly.html):
+ * Yearly bills (bills on the Yearly page) and Yearly budgets (yearly amounts), each under its parent categories in the
+ * category list's order, as the Monthly Plan's Fixed budget groups its bills (`fixedBillGroups`), each with its total.
+ */
+export function yearlyPlanGroups(rows: readonly YearlyBudgetRow[], lines: readonly BudgetLine[], rank: ReadonlyMap<string, number> = new Map()): YearlyPlanGroups {
+  const side = (list: readonly YearlyBudgetRow[]) => {
+    const parents = fixedBillGroups(
+      list.map((row) => ({ row, categoryId: row.categoryId, minor: row.yearMinor })),
+      lines,
+      rank,
+    ).map((group) => ({
+      id: group.id,
+      name: group.name,
+      minor: group.minor,
+      rows: group.bills.map((each) => each.row),
+      single: group.bills.length === 1 && group.bills[0]!.row.categoryId === group.id,
+    }));
+    return { parents, minor: parents.reduce((sum, parent) => sum + parent.minor, 0) };
+  };
+  return { bills: side(rows.filter((row) => row.billId !== null)), budgets: side(rows.filter((row) => row.billId === null)) };
+}
+
+/**
+ * A Yearly Plan row's figure and grey line (owner, 5 Dec 2026): what it comes to in the year, "≈ 2.350.000" for a bill in
+ * another money with its own figure on the grey line ("August · SGD 200,00"); its own figure alone when no rate reaches
+ * the workspace's money; "—" when it is due in none of the year's months. Only `counted` rows add to a total.
+ */
+export function yearlyPlanRowText(row: YearlyBudgetRow, currency: string): { figure: string; note: string; counted: boolean; label: string } {
+  const due = yearlyDueWords(row);
+  const own = row.original ? formatMinor(row.original.minor, row.original.currency) : null;
+  const note = [due, own].filter(Boolean).join(' · ');
+  if (row.original?.noRate) return { figure: own!, note: due, counted: false, label: `${row.name}, ${own}${due ? `, ${due}` : ''}, no rate to ${currency}, not counted` };
+  if (row.nextDue && row.yearMinor === 0) return { figure: NOT_THIS_YEAR, note, counted: false, label: `${row.name}, nothing this year, ${due}` };
+  const figure = `${row.original ? '≈ ' : ''}${bareFigure(row.yearMinor, currency)}`;
+  return { figure, note, counted: true, label: `${row.name}, ${note ? `${note}, ` : ''}${row.original ? 'about ' : ''}${bareFigure(row.yearMinor, currency)} a year` };
 }

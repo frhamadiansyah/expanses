@@ -108,10 +108,12 @@ export function PlanTab({
   const groups = flexible.groups;
   const folded = useBudgetFold();
   // Fixed budget grouped like "No budget yet" (owner, 1 Dec 2026, 2a): under each parent category, Other last.
-  const billGroups = fixedBillGroups(bills, sheet.lines, rank);
+  // Bills no rate reaches are listed with their own figure, never added (owner, 5 Dec 2026).
+  const noRate = new Set((fixed?.noRate ?? []).map((bill) => bill.id));
+  const billGroups = fixedBillGroups([...bills, ...monthlyFixedBills(fixed?.noRate ?? [], sheet)], sheet.lines, rank);
   // A bill above its budget says so in red (owner, 3 Dec 2026, Qb): the last of a budget's bills in the list's order.
   const over = fixedBillOver(
-    billGroups.flatMap((group) => group.bills),
+    billGroups.flatMap((group) => group.bills).filter((bill) => !noRate.has(bill.id)),
     sheet.lines,
     monthly,
     currency,
@@ -213,7 +215,7 @@ export function PlanTab({
         {/* Every bill at its usual month (owner, 3 Dec 2026, N1): the name alone, a grey line saying how one that is not
             monthly is set, a red one when it is above its budget (Qb), each opening its bill. Under their parent categories
             on tree lines, as "No budget yet" draws them (owner, 1 Dec 2026, 2a). */}
-        {bills.length === 0 ? (
+        {billGroups.length === 0 ? (
           <PlanNoteRow text="No bills" testId="plan-fixed-none" />
         ) : (
           billGroups.flatMap((group) => {
@@ -234,7 +236,7 @@ export function PlanTab({
               ...(shut
                 ? []
                 : group.bills.map((bill, index) => {
-                    const text = fixedBillText(bill, currency, over.get(bill.id) ?? null);
+                    const text = fixedBillText(bill, currency, over.get(bill.id) ?? null, noRate.has(bill.id));
                     const billId = bill.billId;
                     return (
                       <BudgetTreeRow

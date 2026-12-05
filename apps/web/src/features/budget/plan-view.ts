@@ -1,4 +1,4 @@
-import { type BudgetAmount, type BudgetLine, formatBp, roundPlanMinor } from '@expanses/core';
+import { type BudgetAmount, type BudgetLine, formatBp, formatMinor, roundPlanMinor } from '@expanses/core';
 import type { BudgetRow, PlanBillSetting, PlanMonthlyBill } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { type BudgetGroup, budgetGroups, bySpot, inTreeOrder } from './budget-tree';
@@ -384,12 +384,21 @@ export interface FixedBillText {
  * A Fixed budget row (owner, 3 Dec 2026, N1): the bill's name with no date, its usual month's figure (≈ before one
  * rounded), a grey line saying how a bill that is not monthly is set, and the red line of a bill above its budget (Qb).
  */
-export function fixedBillText(bill: FixedBill, currency: string, over: FixedBillOver | null): FixedBillText {
-  const figure = bareFigure(bill.minor, currency);
+export function fixedBillText(bill: FixedBill, currency: string, over: FixedBillOver | null, noRate = false): FixedBillText {
   const setting = billSettingWords(bill.setting, currency);
-  const notes = [...(setting ? [{ text: setting, over: false }] : []), ...(over ? [{ text: over.text, over: true }] : [])];
-  const month = setting ? `${setting}, ${bill.approx ? 'about ' : ''}${figure} a month` : figure;
-  return { title: bill.name, figure, approx: bill.approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
+  // A bill in another money (owner, 5 Dec 2026): "≈" before the figure in the workspace's money, its own figure on the
+  // grey line; with no rate, its own figure alone, added to nothing.
+  const foreign = bill.setting.currency !== currency;
+  const own = foreign && !setting ? formatMinor(bill.setting.amountMinor, bill.setting.currency) : null;
+  const notes = [...(setting ? [{ text: setting, over: false }] : []), ...(own && !noRate ? [{ text: own, over: false }] : []), ...(over ? [{ text: over.text, over: true }] : [])];
+  if (noRate) {
+    const figure = formatMinor(bill.setting.amountMinor, bill.setting.currency);
+    return { title: bill.name, figure, approx: false, notes, label: `${bill.name}, ${setting ?? figure}, no rate to ${currency}, not counted` };
+  }
+  const figure = bareFigure(bill.minor, currency);
+  const approx = bill.approx || foreign;
+  const month = setting ? `${setting}, ${approx ? 'about ' : ''}${figure} a month` : `${own ? `${own}, about ` : ''}${figure}`;
+  return { title: bill.name, figure, approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
 }
 
 /**

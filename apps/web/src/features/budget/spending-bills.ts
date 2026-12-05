@@ -58,6 +58,8 @@ export interface OwnLine {
   share: number;
   /** A bill: the day it is due. */
   dueOn: string | null;
+  /** A bill in another money: its own figure for the month (the line reads ≈ in the workspace's money). */
+  original?: { minor: number; currency: string } | null;
 }
 
 export interface GaugeExtra {
@@ -185,6 +187,7 @@ export function spendingBills(
       leftMinor: left,
       share: item.paid || past ? 1 : month > 0 ? paid / month : 0,
       dueOn: item.dueOn,
+      ...(item.original ? { original: item.original } : {}),
     });
     gauge.capsMinor += month;
     gauge.spentMinor += paid;

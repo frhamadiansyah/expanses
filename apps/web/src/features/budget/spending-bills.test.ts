@@ -169,4 +169,8 @@ describe('Spending bills (Option 1)', () => {
     expect(read.own[0]).toMatchObject({ usedMinor: 200_000, leftMinor: 400_000 });
     expect([...read.billSpent]).toEqual([['electricity', 200_000]]);
   });
+  it('a bill in another money keeps its own figure for the line to show beside ≈', () => {
+    const read = spendingBills([line({ id: 'sports' })], [bill({ billId: 'gym', categoryId: 'sports', minor: 1_762_500, original: { minor: 15_000, currency: 'SGD' } })], { format });
+    expect(read.own[0]).toMatchObject({ leftMinor: 1_762_500, original: { minor: 15_000, currency: 'SGD' } });
+  });
 });

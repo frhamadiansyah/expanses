@@ -146,6 +146,13 @@ describe('Plan without dates: Fixed budget bills at their usual month (owner, 3 
     expect(fixedBillText(bill('Phone plan', 'Mobile', 120_000), 'IDR', null)).toEqual({ title: 'Phone plan', figure: '120.000', approx: false, notes: [], label: 'Phone plan, 120.000' });
   });
 
+  it('a monthly bill in another money: ≈ in the workspace’s money, its own figure on the grey line; no rate, its own alone', () => {
+    // Invented: a gym in Singapore, SGD 150 a month, about 1.762.500 at today's rate.
+    const gym = bill('Gym', 'Sports', 1_762_500, { amountMinor: 15_000, currency: 'SGD' });
+    expect(fixedBillText(gym, 'IDR', null)).toEqual({ title: 'Gym', figure: '1.762.500', approx: true, notes: [{ text: 'SGD\u00a0150,00', over: false }], label: 'Gym, SGD\u00a0150,00, about 1.762.500' });
+    expect(fixedBillText({ ...gym, minor: 0 }, 'IDR', null, true)).toMatchObject({ figure: 'SGD\u00a0150,00', approx: false, notes: [] });
+  });
+
   it('a bill above its budget gets a red line: how much, and the budget it is in', () => {
     const budgets = [budget('Tuition fees', { amountAsSetMinor: 3_000_000 })];
     const school = bill('School fee', 'Tuition fees', 3_050_000);

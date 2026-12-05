@@ -116,6 +116,24 @@ ruling in section 5 that linking is a confirmation only.**
   every fund). Version 0.5.22 with the gate.
 - **Status:** not built on this branch yet — see the report (2026-12-05-set-aside-spending-report.md).
 
+## 6. Yearly Plan drawn like the Monthly Plan (owner, 5 Dec 2026)
+
+Mockup `2026-12-05-yearly-plan-like-monthly.html`, right-hand column.
+
+- Two groups instead of one flat list: "Yearly bills" (bills on the Yearly page) and "Yearly budgets" (yearly amounts),
+  each with its total in the header. Names kept in constants (plan-names.ts): the legend names are still being chosen.
+- Inside each: parent headings with the fold and children on tree lines, as the Monthly Plan's Fixed budget; a category
+  with a single own row is a row on its own. Each row's due month(s) as its grey line ("March", "January, July").
+- Taps unchanged; ＋ Add budget stays at the end of Yearly budgets.
+- A yearly bill due in none of the year's months: row kept, grey "next: March 2027", figure "—", out of the totals. Same
+  on the Yearly Spending list.
+
+## 7. Bills in another money (owner, 5 Dec 2026)
+
+Wherever a bill line shows (Plan, Yearly page, Spending): the figure is "≈ 2.350.000" in the workspace's money (today's
+rate), the grey line keeps the month and adds the original ("August · SGD 200"); with no rate, the original alone and
+out of the totals (as missingBillsNote says). The Split sheet's ≈ pattern.
+
 ## Order
 
 - Step A (no migration expected): sections 1, 3, 4, and the line of section 2.
@@ -173,3 +191,11 @@ Controller's calls made while building (reversible; flagged in the report).
     0150's gap until family merges.
 17. **SetAsideBox** (budgets' own old funds, 0140, under the gauge) is left as it was: R1 concerns bill set-asides; budget
     funds still exist only in shared workspaces awaiting their move.
+18. **Yearly Plan fold** uses the Fixed budget's fold store with keys `yearly-bills:<id>` / `yearly-budgets:<id>`, so a
+    parent folded on one list is not folded on another.
+19. **The Mac's Yearly desk** (DeskYearly) is not on main: the Mac runs the same YearlyBudget component, so it has the
+    change. If feat/mac-v1 brings a DeskYearly, it should read `yearlyPlanGroups` / `yearlyPlanRowText`.
+20. **"≈" look** is the Plan's existing small grey ≈ before the figure on Plan rows; on Spending and Yearly rows it is
+    "≈ " in the figure text. The original is written as every amount is (`SGD 200,00`, the app's money format).
+21. **A bill with no rate** on Spending (`billsDueBetween` leaves it out) still has no line there; on the Plans it is
+    listed with its own figure.

@@ -36,6 +36,8 @@ export interface MonthBillItem {
   reservedMinor: number;
   /** An aside: the month it is linked under (the workspace month read). */
   month: string;
+  /** A bill in another money than the workspace's (owner, 5 Dec 2026): its own figure for the month, shown beside ≈. */
+  original?: { minor: number; currency: string } | null;
 }
 
 export async function monthBillItems(
@@ -56,6 +58,7 @@ export async function monthBillItems(
     reservedByBillMonth(database, ws, month),
   ]);
   const nameOf = new Map(templates.map((bill) => [bill.id, bill.name]));
+  const foreignOf = new Map(templates.flatMap((bill) => (bill.currency && bill.currency !== sheet.currency && bill.amountMinor !== null ? [[bill.id, { minor: bill.amountMinor, currency: bill.currency }] as const] : [])));
   const yearly = new Set(sheet.yearlyBillIds);
   // What each bill paid, by category: a line of one bill only (a payment of several is never guessed apart).
   const paidOf = new Map<string, Record<string, number>>();
@@ -96,9 +99,11 @@ export async function monthBillItems(
     const held = items.get(key);
     const paid = Boolean(bill.paid);
     if (!held) {
-      items.set(key, { key, billId: bill.billId, name, categoryId: bill.categoryId ?? null, kind: 'bill', minor: bill.minor, dueOn: bill.dueOn, paid, paidMinor: paidOf.get(bill.billId) ?? {}, reservedMinor: 0, month });
+      const foreign = foreignOf.get(bill.billId);
+      items.set(key, { key, billId: bill.billId, name, categoryId: bill.categoryId ?? null, kind: 'bill', minor: bill.minor, dueOn: bill.dueOn, paid, paidMinor: paidOf.get(bill.billId) ?? {}, reservedMinor: 0, month, original: foreign ? { ...foreign } : null });
       continue;
     }
+    if (held.original) held.original.minor += foreignOf.get(bill.billId)?.minor ?? 0;
     // Another occurrence of the same bill this month: one line, due on the soonest day still to pay (or, all paid, its last).
     held.minor += bill.minor;
     if (!paid && (held.paid || bill.dueOn < (held.dueOn ?? bill.dueOn))) held.dueOn = bill.dueOn;

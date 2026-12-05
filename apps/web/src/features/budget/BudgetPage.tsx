@@ -1,4 +1,4 @@
-import { addMonths, isoDate, periodMonthOf } from '@expanses/core';
+import { addMonths, formatMinor, isoDate, periodMonthOf } from '@expanses/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -217,12 +217,13 @@ export function BudgetPage() {
   };
   /** A bill or set-aside with no budget (cases 6 and 7): what is left to pay or to reserve. */
   const ownText = (row: OwnLine): TreeRowText => {
-    const figure = bare(row.leftMinor);
+    // A bill in another money (owner, 5 Dec 2026): ≈ in the workspace's money while some is left, its own figure under it.
+    const figure = `${row.original && row.leftMinor > 0 ? '≈ ' : ''}${bare(row.leftMinor)}`;
     const label =
       row.kind === 'aside'
         ? `${row.name}, set aside, ${figure} left to reserve of ${bare(row.monthMinor)}`
         : `${row.name}, bill, ${row.leftMinor > 0 ? `${figure} to pay${row.dueOn ? `, due ${dayMonth(row.dueOn)}` : ''}` : 'paid'}`;
-    return { title: row.name, figure, under: '', aside: '', label };
+    return { title: row.name, figure, under: '', aside: '', label, notes: row.original ? [{ text: formatMinor(row.original.minor, row.original.currency), over: false }] : undefined };
   };
   /** A budget's sheet's This month (T4): the month's Spent, Reserved (P2) and Left, as its line reads. */
   const capMonthOf = (id: string): CapMonth | null => {
@@ -289,6 +290,7 @@ export function BudgetPage() {
           read={yearRead}
           currency={yearRead.currency}
           markOf={markOf}
+          rank={rank}
           onIncome={() => setOpen({ kind: 'yearly-income' })}
           onBudget={openYearlyCap}
           onAdd={() => setOpen({ kind: 'add', yearly: true })}
