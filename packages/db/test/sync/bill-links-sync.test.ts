@@ -128,15 +128,17 @@ describe('a bill link in a shared workspace reaches the partner', () => {
     expect(await projectBook(husband.database, bookId)).toEqual(await projectBook(wife.database, bookId));
   });
 
-  it('a link leaves the October spending total where the purchase was spent, on both phones', async () => {
+  it('a link counts the purchase in its bill’s month, as Pay does, on both phones (owner, 5 Dec 2026)', async () => {
     const { home, wife, husband, bookId, cat, bill } = await couple();
     const purchase = await buy(wife, cat, '2026-10-12', 410_000, 'Fibre for September');
     await home.settle();
     await linkPurchaseToBill(wife.database, wife.ws, { templateId: bill, billMonth: '2026-09', transactionId: purchase, today: TODAY });
     await home.settle();
+    const total = async (d: typeof wife, from: string, to: string) =>
+      (await categoryTotalsIn(d.database, inBook(d.ws, bookId), 'expense', from, to, { billMonths: true })).rows.reduce((sum, r) => sum + r.amountBaseMinor, 0);
     for (const d of [wife, husband]) {
-      const { rows } = await categoryTotalsIn(d.database, inBook(d.ws, bookId), 'expense', '2026-10-01', '2026-10-31', { billMonths: true });
-      expect(rows.reduce((sum, r) => sum + r.amountBaseMinor, 0)).toBe(410_000);
+      expect(await total(d, '2026-09-01', '2026-09-30')).toBe(410_000);
+      expect(await total(d, '2026-10-01', '2026-10-31')).toBe(0);
     }
   });
 });

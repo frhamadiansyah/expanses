@@ -132,4 +132,26 @@ describe('a school fee paid early, moved from out on the 30th to the 1st', () =>
     await h.moveToFirst();
     await expectMonths(h);
   });
+
+  it('one purchase linked to two bills of December counts in December; to bills of two months, where it was spent', async () => {
+    const h = await school();
+    await h.moveToFirst();
+    // A uniform bill out on the 3rd, beside the fee out on the 1st (by then): December's both, 1 Dec and 3 Dec.
+    const uniform = await saveExpenseTemplate(h.database, h.ws, { name: 'Seragam', categoryAccountId: h.tuition, moneyAccountId: h.card.id, amountMinor: 400_000, dayOfMonth: 3, startsMonth: '2026-11' });
+    await postTransaction(h.database, h.ws, {
+      occurredOn: '2026-11-14',
+      description: 'Sekolah Cendekia',
+      lines: expenseLines({ categoryAccountId: h.tuition, paymentAccountId: h.card.id, amountMinor: 3_900_000, currency: 'IDR' }),
+      billLinks: [{ templateId: uniform, billMonth: '2026-12' }, { templateId: h.bill, billMonth: '2026-12' }],
+    });
+    expect({ nov: await h.totals('2026-11'), dec: await h.totals('2026-12') }).toEqual({ nov: 0, dec: 3_900_000 });
+    // November's uniform and January's fee in one purchase: no one month to move it to.
+    await postTransaction(h.database, h.ws, {
+      occurredOn: '2026-11-20',
+      description: 'Sekolah Cendekia',
+      lines: expenseLines({ categoryAccountId: h.tuition, paymentAccountId: h.card.id, amountMinor: 3_900_000, currency: 'IDR' }),
+      billLinks: [{ templateId: uniform, billMonth: '2026-11' }, { templateId: h.bill, billMonth: '2027-01' }],
+    });
+    expect({ nov: await h.totals('2026-11'), dec: await h.totals('2026-12'), jan: await h.totals('2027-01') }).toEqual({ nov: 3_900_000, dec: 3_900_000, jan: 0 });
+  });
 });
