@@ -59,7 +59,6 @@ export function useSyncState(book: BookRow, detail: SharingDetail | null): SyncS
     forgettable,
     forgetLine: ownersQuiet ? ownersGoneConfirm(book.name, ownerNames, health?.ownersGone.since ?? null) : forgettable ? forgetConfirm(book.name) : null,
     silenceText: active && health ? shareSilenceLine(health.silence, { syncedAt: lastSynced, nowMs: now }) : null,
-    outdated: phones.filter((phone) => phone.outdated).map((phone) => ({ name: phone.name || `${phone.owner}’s phone`, version: phone.version })),
     netWorthAsked: nwRow.pending?.kind === 'asked' ? nwRow.pending.line : null,
     reviewDue: household?.bookId === book.id && household.stage === 'active' && household.reviewDue,
   });
