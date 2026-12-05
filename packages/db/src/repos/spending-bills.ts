@@ -39,6 +39,11 @@ export interface MonthBillItem {
   month: string;
   /** A bill in another money than the workspace's (owner, 5 Dec 2026): its own figure for the month, shown beside ≈. */
   original?: { minor: number; currency: string } | null;
+  /**
+   * An aside whose fund already holds its whole round (A1, owner 5 Dec 2026): the round's target. `minor` is 0 then —
+   * nothing to reserve this month — and Spending reads the line as all of the target reserved.
+   */
+  fullySavedMinor?: number;
 }
 
 export async function monthBillItems(
@@ -112,7 +117,14 @@ export async function monthBillItems(
       if (then && then.countedMinor > 0) items.set(key, { ...base, minor: then.countedMinor, reservedMinor: then.countedMinor });
       continue;
     }
-    if (fund.dueThisMonthMinor <= 0) continue;
+    if (fund.dueThisMonthMinor <= 0) {
+      // A1 (owner, 5 Dec 2026): the fund already holds its whole round — saved in earlier months, nothing to reserve in
+      // this one or any up to the month it is due in. It still shows: 0 of the round's target, all of it reserved.
+      if (fund.targetMinor > 0 && fund.savedMinor >= fund.targetMinor && month <= fund.dueMonth) {
+        items.set(key, { ...base, minor: 0, reservedMinor: 0, fullySavedMinor: fund.targetMinor });
+      }
+      continue;
+    }
     const now = month === current ? fund.months.find((each) => each.current) : undefined;
     // This month counts by itself (it began before the update), or what is linked to it; a month to come, its links.
     const put = now ? (now.ticked === 'before' ? now.amountMinor : (reserved.get(fund.billId) ?? 0)) : (reserved.get(fund.billId) ?? 0);

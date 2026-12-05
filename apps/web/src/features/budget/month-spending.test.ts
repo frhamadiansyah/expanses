@@ -1,5 +1,5 @@
-import type { BudgetLine } from '@expanses/core';
-import { budgetSheetFor, createAccount, createDatabase, createWorkspace, inBook, listBudgets, migrate, personalBook, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate } from '@expanses/db';
+import { type BudgetLine, expenseLines } from '@expanses/core';
+import { budgetSheetFor, createAccount, createDatabase, createWorkspace, inBook, listBudgets, migrate, personalBook, postTransaction, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate } from '@expanses/db';
 import { createNodeExecutor } from '@expanses/db/node';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -132,7 +132,7 @@ describe('A1: a fully saved fund on Spending', () => {
     const base = await createWorkspace(database, { name: 'Personal', type: 'personal', baseCurrency: 'IDR' });
     const ws = inBook(base, (await personalBook(database, base)).id);
     const category = async (name: string) => (await database.db.values<[string]>(sql`SELECT id FROM accounts WHERE workspace_id = ${base.workspaceId} AND kind = 'expense' AND name = ${name}`))[0]![0]!;
-    const [protection, health, government, land, groceries] = await Promise.all(['Protection', 'Health insurance', 'Government & taxes', 'Land & building tax', 'Groceries'].map(category));
+    const [protection, health, government, land, groceries] = (await Promise.all(['Protection', 'Health insurance', 'Government & taxes', 'Land & building tax', 'Groceries'].map(category))) as [string, string, string, string, string];
     const bank = (await createAccount(database, ws, { name: 'Harbour Bank', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 20_000_000, openedOn: '2026-01-01' })).id;
     const savings = (await createAccount(database, ws, { name: 'Harbour Savings', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 9_000_000, openedOn: '2026-01-01' })).id;
     // Health insurance 1.200.000 a year, paid in March, its own fund already holding all of it; no budget over it.
@@ -145,7 +145,7 @@ describe('A1: a fully saved fund on Spending', () => {
       const sheet = await budgetSheetFor(database, ws, month);
       return { sheet, spending: await readMonthSpending(database, ws, { month, sheet, today, monthStart: 1 }) };
     };
-    return { protection, health, government, land, read };
+    return { database, ws, bank, protection, health, government, land, read };
   }
 
   for (const month of ['2026-12', '2027-01']) {
@@ -167,5 +167,17 @@ describe('A1: a fully saved fund on Spending', () => {
       expect(spending.reading).toMatchObject({ capsMinor: 3_000_000, spentMinor: 0, billsToPayMinor: 0, leftMinor: 3_000_000 });
     });
   }
+
+  it('the month it is paid in still holds the round (paid from the fund); the next round reads as a normal month again', async () => {
+    const h = await saved();
+    vi.setSystemTime(new Date('2027-04-20T12:00:00'));
+    await postTransaction(h.database, h.ws, { occurredOn: '2027-04-18', description: 'Land tax', lines: expenseLines({ categoryAccountId: h.land, paymentAccountId: h.bank, amountMinor: 480_000, currency: 'IDR' }) });
+    const april = (await h.read('2027-04', '2027-04-20')).spending;
+    expect(april.bills.lines.get(h.land)).toMatchObject({ capMinor: 480_000, spentMinor: 0, reservedMinor: 480_000, leftMinor: 0 });
+    // May begins the next round: its mark is the month, reserved by itself, as any month a fund marks.
+    vi.setSystemTime(new Date('2027-05-05T12:00:00'));
+    const may = (await h.read('2027-05', '2027-05-05')).spending;
+    expect(may.bills.lines.get(h.land)).toMatchObject({ capMinor: 40_000, reservedMinor: 40_000, asideMinor: 40_000, leftMinor: 0 });
+  });
 });
 
