@@ -1,6 +1,7 @@
-import { expenseLines, statementCycleFor, transferLines } from '@expanses/core';
+import { expenseLines, refundLines, statementCycleFor, transferLines } from '@expanses/core';
 import {
   type AccountRow,
+  cardCashbackCategory,
   cardStatement,
   createAccount,
   createCardAccount,
@@ -24,8 +25,8 @@ import { doorOfForm, spendingDoor } from '../goals/set-aside-question';
 import { ratesForSave } from '../transactions/tx-save';
 import { emptyForm, extraRows, formFromTransaction, formToPost, seeded } from '../transactions/tx-form';
 import { reimbursementFrom } from '../transactions/reimbursement-form';
-import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, isCardReimbursement, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPaySeed } from './card-pay';
-import { statementCover } from './statement-cover';
+import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, isCardReimbursement, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPayOffered, statementPaySeed } from './card-pay';
+import { paidHowText, statementCover, tickableLine, tickTogether } from './statement-cover';
 
 /*
  * A credit card's Pay used to be a sheet of its own on the card page ("Pay <card>", Record payment). It now opens the
@@ -150,7 +151,7 @@ describe('a card’s Pay, now the Add screen, records exactly what Record paymen
         const cover = statementCover(statement);
         return {
           leftToPayMinor: statement.leftToPayMinor,
-          cover: statement.lines.map((line) => ({ description: line.description, ...(({ by: _by, ...rest }) => rest)(cover.get(line.key) ?? { by: null }) })),
+          cover: statement.lines.map((line) => ({ description: line.description, ...(({ by: _by, creditKeys: _keys, ...rest }) => rest)(cover.get(line.key) ?? { by: null, creditKeys: [] }) })),
         };
       };
       expect(await statementOf(after)).toEqual(await statementOf(before));
@@ -362,6 +363,106 @@ describe('the statement’s Pay, now the Pay credit card screen, saves exactly w
     });
     // A note cleared by hand is sent as it is: the ledger then names the payment after the card, as the sheet's did.
     expect(statementPayInput({ cardAccountId: 'card-1', purchases, today: TODAY, currency: 'IDR' }, { moneyId: 'bank', occurredOn: TODAY, description: '', amount: '480000' }, null).description).toBe('');
+  });
+});
+
+describe('money back ticked with purchases (owner, 5 Dec 2026)', () => {
+  /** The card with July's bill still owed, so August's cashback went to it and stands on August's statement. */
+  async function withCashback(previousOwed = true) {
+    const s = await setUp();
+    const groceries = s.accounts.find((a) => a.systemKey === 'household.groceries')!.id;
+    if (previousOwed) {
+      await postTransaction(s.database, s.ws, { occurredOn: '2026-07-10', description: 'Older', lines: expenseLines({ categoryAccountId: groceries, paymentAccountId: s.visa.id, amountMinor: 300_000, currency: 'IDR' }) });
+    }
+    const category = await cardCashbackCategory(s.database, s.ws);
+    await postTransaction(s.database, s.ws, { occurredOn: '2026-08-05', description: 'Cashback', lines: refundLines({ categoryAccountId: category, paymentAccountId: s.visa.id, amountMinor: 20_000, currency: 'IDR' }) });
+    const statement = () => cardStatement(s.database, s.ws, s.visa.id, AUGUST, TODAY);
+    return { ...s, statement };
+  }
+
+  it('lets standing money back be ticked, and lists it under the purchases as a minus figure, the amount their difference', async () => {
+    const s = await withCashback();
+    const statement = await s.statement();
+    const cover = statementCover(statement);
+    const back = statement.lines.find((line) => line.description === 'Cashback')!;
+    expect(tickableLine(back, cover)).toBe(true);
+    const ids = await idsOf(s, 'Market', 'Ride', 'Cashback');
+    const purchases = statementPayChoice(statement, ids);
+    expect(purchases.map((p) => [p.description, p.leftMinor, p.moneyBack === true])).toEqual([
+      ['Market', 412_000, false],
+      ['Ride', 185_000, false],
+      ['Cashback', -20_000, true],
+    ]);
+    expect(statementPaySeed(s.visa.id, purchases, 'IDR').amount).toBe('577000');
+    expect(statementPayFixed(purchases)).toBe(true);
+    expect(statementPayOffered(purchases)).toBe(true);
+    // One purchase with money back: the amount is fixed too.
+    expect(statementPayFixed(statementPayChoice(statement, await idsOf(s, 'Market', 'Cashback')))).toBe(true);
+  });
+
+  it('saves through payCardPurchases: the purchases paid, the money back used by the same payment', async () => {
+    const s = await withCashback();
+    const ids = await idsOf(s, 'Market', 'Ride', 'Cashback');
+    const purchases = statementPayChoice(await s.statement(), ids);
+    const draft = { ...emptyForm(s.ws.bookId ?? '', '2026-08-28'), mode: 'transfer' as const, ...seeded(statementPaySeed(s.visa.id, purchases, 'IDR'), s.accounts), moneyId: s.bank.id };
+    expect(formToPost(draft, s.accounts).kind).toBe('post');
+    const input = statementPayInput({ cardAccountId: s.visa.id, purchases, today: TODAY, currency: 'IDR' }, draft, null);
+    expect(input.purchaseTransactionIds).toEqual(ids);
+    expect(input.amountsMinor).toEqual({});
+    expect(input).not.toHaveProperty('payMinor');
+    const before = (await nativeBalances(s.database, s.ws))[s.visa.id]!;
+    const payment = await payCardPurchases(s.database, s.ws, input);
+
+    const after = await s.statement();
+    const cover = statementCover(after);
+    const byName = (name: string) => after.lines.find((line) => line.description === name)!;
+    for (const name of ['Market', 'Ride', 'Cashback']) expect(byName(name).paidBy?.transactionId).toBe(payment);
+    expect(tickableLine(byName('Cashback'), cover)).toBe(false);
+    expect(paidHowText(byName('Cashback'), cover)).toMatch(/^Used with the 28 Aug payment$/);
+    expect((await nativeBalances(s.database, s.ws))[s.visa.id]! - before).toBe(577_000);
+  });
+
+  it('offers no Pay for money back alone, or for money back worth more than the purchases ticked with it', async () => {
+    const s = await withCashback();
+    const statement = await s.statement();
+    expect(statementPayOffered(statementPayChoice(statement, await idsOf(s, 'Cashback')))).toBe(false);
+    const small = [
+      { transactionId: 'a', description: 'Toko Contoh', owedMinor: 15_000, leftMinor: 15_000 },
+      { transactionId: 'b', description: 'Cashback', owedMinor: -20_000, leftMinor: -20_000, moneyBack: true as const },
+    ];
+    expect(statementPayOffered(small)).toBe(false);
+    expect(statementPayOffered(small.slice(0, 1))).toBe(true);
+  });
+
+  it('never goes with a purchase something already paid part of: ticking one unticks the other, and Pay leaves it out', async () => {
+    const s = await withCashback();
+    // A lump payment after the statement covers part of Market; the cashback is not among what covers it.
+    await oldRecordPayment(s, 400_000, '2026-08-25');
+    const statement = await s.statement();
+    const cover = statementCover(statement);
+    const [market, ride, back] = await idsOf(s, 'Market', 'Ride', 'Cashback');
+    expect(cover.get(statement.lines.find((line) => line.transactionId === market)!.key)).toMatchObject({ coveredMinor: 120_000, leftMinor: 292_000 });
+    expect(tickableLine(statement.lines.find((line) => line.transactionId === back)!, cover)).toBe(true);
+    // Money back ticked: the part-paid Market is unticked, Ride stays.
+    expect(tickTogether(statement.lines, new Set([market!, ride!]), back!, cover)).toEqual({ selected: new Set([ride, back]), dropped: true });
+    // Market ticked: the money back is unticked.
+    expect(tickTogether(statement.lines, new Set([ride!, back!]), market!, cover)).toEqual({ selected: new Set([ride, market]), dropped: true });
+    // Nothing clashes: ticked, or unticked, as ever.
+    expect(tickTogether(statement.lines, new Set([ride!]), back!, cover)).toEqual({ selected: new Set([ride, back]), dropped: false });
+    expect(tickTogether(statement.lines, new Set([ride!, back!]), back!, cover)).toEqual({ selected: new Set([ride]), dropped: false });
+    // An address naming both (opened before the tick changed): Pay leaves the money back out.
+    expect(statementPayChoice(statement, [market!, back!]).map((p) => p.description)).toEqual(['Market']);
+  });
+
+  it('keeps money back the statement’s cover already spent from being ticked, like a covered purchase', async () => {
+    const s = await withCashback(false);
+    const statement = await s.statement();
+    const cover = statementCover(statement);
+    const back = statement.lines.find((line) => line.description === 'Cashback')!;
+    // Nothing owed before: the cashback already lowers Market, the oldest purchase.
+    expect(cover.get(statement.lines.find((line) => line.description === 'Market')!.key)).toMatchObject({ coveredMinor: 20_000, leftMinor: 392_000 });
+    expect(tickableLine(back, cover)).toBe(false);
+    expect(statementPayChoice(statement, await idsOf(s, 'Market', 'Cashback')).map((p) => p.description)).toEqual(['Market']);
   });
 });
 

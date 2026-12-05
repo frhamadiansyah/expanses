@@ -364,7 +364,7 @@ export async function postTransferSideTx(tx: Tx, groupBookId: string, transferId
   if (Number(voided) === 1) {
     if (posted) {
       const { ws } = await bookContextTx(tx, groupBookId);
-      await withCaptureSuspended(tx, () => voidTransactionTx(tx, ws, posted[0], {}, author ?? undefined));
+      await withCaptureSuspended(tx, () => voidTransactionTx(tx, ws, posted[0], {}, author ?? undefined, { usedMoneyBack: true }));
     }
     return setUnposted(tx, groupBookId, transferId, null);
   }
@@ -425,7 +425,7 @@ export async function postTransferSideTx(tx: Tx, groupBookId: string, transferId
       return;
     }
     if (await postsAs(tx, posted[0], input)) return;
-    const id = await replaceTransactionTx(tx, ctx.ws, posted[0], input);
+    const id = await replaceTransactionTx(tx, ctx.ws, posted[0], input, { usedMoneyBack: true });
     await tx.run(sql`UPDATE member_transfer_postings SET transaction_id = ${id} WHERE book_id = ${groupBookId} AND transfer_id = ${transferId}`);
   });
   await setUnposted(tx, groupBookId, transferId, null);

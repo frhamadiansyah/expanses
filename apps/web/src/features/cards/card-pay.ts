@@ -4,7 +4,7 @@ import { MONEY_SUBTYPES } from '../../lib/account-types';
 import { classify } from '../transactions/classify';
 import { reimbursedFrom, reimbursementBookIn } from '../transactions/reimbursement-form';
 import type { CardSeed, ExtraRow, FormDraft } from '../transactions/tx-form';
-import { payableLine, statementCover } from './statement-cover';
+import { payableTogether, statementCover, tickableLine } from './statement-cover';
 
 /*
  * A credit card's round Pay (owner, 17 Nov 2026): the ordinary Add screen in its Transfer layout, locked to paying the
@@ -95,12 +95,16 @@ export function isCardReimbursement(tx: Pick<TransactionView, 'entries'>): boole
  * purchases paid, called as the old "Pay N purchases" sheet called it, the note added (`card-pay.test.ts`).
  */
 
-/** One chosen purchase as the screen lists it: its words, and what is left of it to pay (all of it, unless covered in part). */
+/**
+ * One chosen purchase as the screen lists it: its words, and what is left of it to pay (all of it, unless covered in
+ * part). Or money back ticked with them (owner, 5 Dec 2026): its whole amount, negative, which the payment does not bring.
+ */
 export interface StatementPayPurchase {
   transactionId: string;
   description: string;
   owedMinor: number;
   leftMinor: number;
+  moneyBack?: true;
 }
 
 /** The statement's Pay: the Pay screen's address, naming the purchases ticked and the statement they were ticked on. */
@@ -111,17 +115,35 @@ export function statementPayLink(cardId: string, cycle: Cycle, today: string, id
   };
 }
 
-/** The ticked purchases the statement still lets be paid, in its order, each with what is left of it: what the sheet listed. */
+/**
+ * The ticked purchases the statement still lets be paid, in its order, each with what is left of it: what the sheet
+ * listed. Money back ticked with them, still standing, comes along at its whole amount, negative, unless a purchase
+ * something already paid part of is among them (`payableTogether`).
+ */
 export function statementPayChoice(statement: CardStatement, ids: readonly string[]): StatementPayPurchase[] {
   const cover = statementCover(statement);
-  return statement.lines
-    .filter((line) => ids.includes(line.transactionId) && payableLine(line, cover))
-    .map((line) => ({ transactionId: line.transactionId, description: line.description, owedMinor: line.owedMinor, leftMinor: cover.get(line.key)?.leftMinor ?? line.owedMinor }));
+  return payableTogether(
+    statement.lines.filter((line) => ids.includes(line.transactionId) && tickableLine(line, cover)),
+    cover,
+  ).map((line) => ({
+    transactionId: line.transactionId,
+    description: line.description,
+    owedMinor: line.owedMinor,
+    leftMinor: line.owedMinor < 0 ? line.owedMinor : (cover.get(line.key)?.leftMinor ?? line.owedMinor),
+    ...(line.owedMinor < 0 ? { moneyBack: true as const } : {}),
+  }));
 }
+
+/** What Pay pays for the ticked lines: what is left of the purchases, less the money back ticked with them. */
+export const statementPayTotal = (purchases: readonly Pick<StatementPayPurchase, 'leftMinor'>[]) => purchases.reduce((sum, p) => sum + p.leftMinor, 0);
+
+/** Whether Pay is offered for the ticked lines: a purchase among them, and something left to pay once the money back is taken off. */
+export const statementPayOffered = (purchases: readonly Pick<StatementPayPurchase, 'leftMinor' | 'moneyBack'>[]) =>
+  purchases.some((p) => !p.moneyBack) && statementPayTotal(purchases) > 0;
 
 /** What the screen opens with: To the card, the note, the amount what is left of the purchases. From is chosen. */
 export function statementPaySeed(cardId: string, purchases: readonly StatementPayPurchase[], currency: string): CardSeed {
-  const totalMinor = purchases.reduce((sum, p) => sum + p.leftMinor, 0);
+  const totalMinor = statementPayTotal(purchases);
   return { toId: cardId, description: CARD_PAY_NOTE, amount: minorToMajorString(totalMinor, currency) };
 }
 
@@ -131,8 +153,11 @@ export function statementPaySeed(cardId: string, purchases: readonly StatementPa
  * their total, fixed, as before.
  */
 
-/** Whether the Pay screen's amount is the ticked purchases' total and not a control: unless exactly one is ticked. */
-export const statementPayFixed = (purchases: readonly StatementPayPurchase[]) => purchases.length !== 1;
+/**
+ * Whether the Pay screen's amount is the ticked purchases' total and not a control: unless exactly one purchase is
+ * ticked, with no money back beside it.
+ */
+export const statementPayFixed = (purchases: readonly StatementPayPurchase[]) => purchases.length !== 1 || purchases[0]!.moneyBack === true;
 
 /** The amount as typed, in minor units, when the screen lets it be typed (one purchase) and it reads; otherwise null. */
 export function statementPayTyped(purchases: readonly StatementPayPurchase[], amount: string, currency: string): number | null {

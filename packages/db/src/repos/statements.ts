@@ -154,6 +154,11 @@ export interface StatementCover {
   creditKey: string | null;
   /** How many credits went into its cover (credit carried from before counts none). */
   credits: number;
+  /**
+   * Those credits' line keys: a credit named by any charge here is spent on this statement, so money back named here
+   * is used and cannot be ticked to pay with (`tickableMoneyBack`).
+   */
+  creditKeys: string[];
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -168,7 +173,8 @@ async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): P
       EXISTS (SELECT 1 FROM entries x JOIN accounts xa ON xa.id = x.account_id WHERE x.transaction_id = t.id AND xa.kind IN ('expense', 'income'))
         OR EXISTS (SELECT 1 FROM entries y WHERE y.transaction_id = t.id AND y.spend_category_id IS NOT NULL),
       pay.id, pay.occurred_on, t.original_currency, t.original_amount_minor,
-      (SELECT COUNT(*) FROM card_settlements cs WHERE cs.payment_transaction_id = t.id),
+      (SELECT COUNT(*) FROM card_settlements cs WHERE cs.payment_transaction_id = t.id
+        AND (SELECT SUM(x.amount_minor) FROM entries x WHERE x.transaction_id = cs.purchase_transaction_id AND x.account_id = ${cardAccountId}) < 0),
       t.external_ref,
       EXISTS (SELECT 1 FROM investment_trades it WHERE it.transaction_id = t.id),
       COALESCE(
@@ -416,6 +422,17 @@ export function isCardCharge(line: Pick<StatementLine, 'spending' | 'trade' | 'o
 }
 
 /**
+ * Whether a line is money back that can be ticked beside purchases to pay them with (owner, 5 Dec 2026): cashback or a
+ * refund on the card, not yet used by a payment, not marked settled, and not an annual fee's settled money back. Whether
+ * its statement's cover has already spent it is the cover's question (`StatementCover.creditKeys`), asked beside this.
+ */
+export function tickableMoneyBack(line: StatementLine): boolean {
+  return (
+    line.owedMinor < 0 && line.countedMinor < 0 && isCardCharge(line) && !line.paidBy && !line.paidOff && !line.feeSettled && !line.balancing && !line.instalment && !line.convertedTo && !line.paysPartOf
+  );
+}
+
+/**
  * Whether a line can carry the paid-off mark (`setSettledBeforeApp`), or already does: a purchase there is still
  * something to pay for, or money back (a refund) whose credit was used up — left standing, it would sit on the card as
  * a credit for ever. Never a payment, a purchase a recorded payment settled, an instalment row or a purchase converted
@@ -562,9 +579,11 @@ function poolLinesOf(all: readonly StatementLine[], recorded: ReadonlyMap<string
   const settledBy = new Map<string, number>();
   // What the settled purchases count, not their price: one converted to a plan since counts nothing, so its payment is
   // an ordinary credit again and covers the plan's instalments, which are what the card now bills. Of a purchase paid
-  // in part first, only what those payments left of it.
+  // in part first, only what those payments left of it. Money back ticked with them (owner, 5 Dec 2026) paid part of
+  // them in the payment's place: it gives nothing to the pool itself, and the payment brought that much less.
+  const settledMinor = (line: StatementLine) => (line.countedMinor < 0 ? line.countedMinor : Math.max(0, line.countedMinor - partsPaid(line)));
   for (const line of all) {
-    if (line.paidBy && !line.instalment) settledBy.set(line.paidBy.transactionId, (settledBy.get(line.paidBy.transactionId) ?? 0) + Math.max(0, line.countedMinor - partsPaid(line)));
+    if (line.paidBy && !line.instalment) settledBy.set(line.paidBy.transactionId, (settledBy.get(line.paidBy.transactionId) ?? 0) + settledMinor(line));
   }
   const lines = all.map((line) => {
     let poolMinor = line.countedMinor;
@@ -620,15 +639,22 @@ async function recordedTimesOf(db: Db, ws: WorkspaceContext, cardAccountId: stri
 function statementCoverOf(pool: CardPool, cycle: Cycle, today: string): Record<string, StatementCover> {
   const out: Record<string, StatementCover> = {};
   for (const [key, c] of coverStatement({ lines: pool.lines, cycle, today })) {
-    out[key] = { coveredMinor: c.coveredMinor, leftMinor: c.leftMinor, whole: c.whole, creditKey: c.credit?.key ?? null, credits: c.credits };
+    out[key] = { coveredMinor: c.coveredMinor, leftMinor: c.leftMinor, whole: c.whole, creditKey: c.credit?.key ?? null, credits: c.credits, creditKeys: c.creditKeys };
   }
   for (const part of pool.parts.values()) {
     if (part.statementOn < cycle.start || part.statementOn > cycle.end) continue;
     const rest = out[part.key];
     const last = part.payments[part.payments.length - 1]!;
     out[part.key] = rest
-      ? { coveredMinor: part.paidMinor + rest.coveredMinor, leftMinor: rest.leftMinor, whole: rest.whole, creditKey: rest.coveredMinor > 0 ? rest.creditKey : last, credits: part.payments.length + rest.credits }
-      : { coveredMinor: part.paidMinor, leftMinor: 0, whole: true, creditKey: last, credits: part.payments.length };
+      ? {
+          coveredMinor: part.paidMinor + rest.coveredMinor,
+          leftMinor: rest.leftMinor,
+          whole: rest.whole,
+          creditKey: rest.coveredMinor > 0 ? rest.creditKey : last,
+          credits: part.payments.length + rest.credits,
+          creditKeys: [...part.payments, ...rest.creditKeys],
+        }
+      : { coveredMinor: part.paidMinor, leftMinor: 0, whole: true, creditKey: last, credits: part.payments.length, creditKeys: [...part.payments] };
   }
   return out;
 }
@@ -749,6 +775,10 @@ export async function postingDates(database: Database, ws: WorkspaceContext, tra
  * the purchase is never settled by it. More pays it as the call would without the amount, and what is over is an
  * ordinary card payment, covering the card's other purchases (`poolLinesOf`).
  *
+ * Money back still standing on its statement (cashback, a refund; owner, 5 Dec 2026) may be chosen with the purchases:
+ * all of it pays part of them, so the payment is what is left of them less it, and the payment settles it too, so no
+ * later payment or cover counts it again. Never money back alone, nor more than the purchases leave to pay.
+ *
  * Paid back by a Business or Work workspace (`reimbursementBookId`, owner, 3 Dec 2026) in place of `fromAccountId`: the
  * money comes from that workspace's Reimbursement, as card › Pay › From › Reimbursement records it — a transfer, never
  * income, off every Cashflow, filed in that workspace — and marks the chosen purchases paid all the same. The card must
@@ -821,13 +851,36 @@ export async function payCardPurchases(
       if (!covers.has(cycle.start)) covers.set(cycle.start, statementCoverOf(pool, cycle, today));
       return covers.get(cycle.start)![line.key];
     };
+    // Whether money back is spent on its own statement's charges already: the cover names it as one of their credits.
+    const creditUsed = (line: StatementLine) => {
+      if (terms?.statementDay == null) return false;
+      const cycle = statementCycleFor(line.statementOn, terms.statementDay);
+      if (!covers.has(cycle.start)) covers.set(cycle.start, statementCoverOf(pool, cycle, today));
+      return Object.values(covers.get(cycle.start)!).some((cover) => cover.creditKeys.includes(line.key));
+    };
     let totalMinor = 0;
     // Only a purchase this payment pays all that is left of is settled by it; one partly covered by the card's other
     // payments, paid for what they left, stays covered by payments. Of a purchase paid in part before, what is left is
     // what those payments left of it: paying that settles it.
     const settles: string[] = [];
+    let purchaseCount = 0;
+    let moneyBack = false;
+    // A purchase something already paid part of (a lump payment's cover, a payment for part of it): what is left of it is
+    // not settled by this payment, so money back ticked beside it would leave it owed again (review, 5 Dec 2026).
+    let partPaid = false;
     for (const id of ids) {
       const line = lines.get(id);
+      if (line && line.owedMinor < 0) {
+        // Money back ticked with the purchases (owner, 5 Dec 2026): all of it pays part of them, in the payment's place,
+        // and the payment settles it so nothing counts it again. Only money back still standing on its statement.
+        if (line.paidBy) throw new StatementError('ALREADY_PAID', `“${line.description}” was already used on ${line.paidBy.paidOn}`);
+        if (!tickableMoneyBack(line)) throw new StatementError('NOT_A_CHARGE', 'Only purchases and money back on this card can be paid this way');
+        if (creditUsed(line)) throw new StatementError('STALE_AMOUNT', 'Already used by a payment. Open the statement again.');
+        settles.push(id);
+        totalMinor += line.owedMinor;
+        moneyBack = true;
+        continue;
+      }
       if (!line || line.owedMinor <= 0) throw new StatementError('NOT_A_CHARGE', 'Only purchases on this card can be paid this way');
       if (line.paidBy) throw new StatementError('ALREADY_PAID', `“${line.description}” was already paid on ${line.paidBy.paidOn}`);
       const amountMinor = input.amountsMinor?.[id] ?? line.owedMinor;
@@ -841,7 +894,12 @@ export async function payCardPurchases(
       if (amountMinor > ownMinor) throw new StatementError('STALE_AMOUNT', 'Already partly paid. Open the statement again.');
       if (amountMinor === ownMinor) settles.push(id);
       totalMinor += amountMinor;
+      purchaseCount += 1;
+      if (amountMinor !== line.owedMinor) partPaid = true;
     }
+    if (moneyBack && partPaid) throw new StatementError('INVALID_AMOUNT', 'Money back pays only purchases nothing has paid part of');
+    if (purchaseCount === 0) throw new StatementError('NOTHING_TO_PAY', 'Choose the purchases to pay');
+    if (totalMinor <= 0) throw new StatementError('NOTHING_TO_PAY', 'The money back covers what the purchases left: nothing to pay');
     // One purchase, an amount of its own: less pays part of it and settles nothing; more is the call as it was, the
     // rest an ordinary payment.
     const partOf = input.payMinor !== undefined && input.payMinor < totalMinor ? ids[0]! : null;
