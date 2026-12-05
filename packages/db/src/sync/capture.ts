@@ -1334,10 +1334,26 @@ async function presentFields(tx: Db, entity: RowEntity): Promise<string[]> {
   return present;
 }
 
+const billFundsReadySeen = new WeakSet<object>();
+
+/**
+ * Whether this database has a bill fund as it travels (0150's account label and money, 0141's put-aside bill). One
+ * stopped before it — a migration test's, migrated a step at a time — has no bill fund to send, and its scope and
+ * account columns are not there to read.
+ */
+async function billFundsReady(tx: Db): Promise<boolean> {
+  if (billFundsReadySeen.has(tx)) return true;
+  const have = await tx.values(sql`SELECT 1 FROM pragma_table_info('sinking_funds') WHERE name = 'account_label'`);
+  if (have.length === 0) return false;
+  billFundsReadySeen.add(tx);
+  return true;
+}
+
 async function snapshot(tx: Db, books: readonly SharedBook[], targets: readonly CaptureTarget[]): Promise<Map<string, RowState>> {
   const out = new Map<string, RowState>();
   for (const target of targets) {
     const entity = rowEntity(target.entity);
+    if ((entity.entity === 'bill_fund' || entity.entity === 'bill_fund_entry') && !(await billFundsReady(tx))) continue;
     const fieldNames = await presentFields(tx, entity);
     const derivedNames = Object.keys(entity.derivedFields ?? {});
     const derivedColumns = derivedNames.flatMap((name) => entity.derivedFields![name]!);

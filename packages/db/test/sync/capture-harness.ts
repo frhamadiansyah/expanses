@@ -133,6 +133,14 @@ function purchaseDdl(entity: PurchaseEntity, bookId: string, columnsOf: Readonly
   return parts.join('\n');
 }
 
+/** Whether sinking_funds has 0150's account label (and so 0141's archived_bill_id): the bill fund entities' columns. */
+async function sinkingFundsTravel(database: Database, present: Map<string, ReadonlySet<string>>): Promise<boolean> {
+  if (!present.has('sinking_funds')) {
+    present.set('sinking_funds', new Set((await database.db.values<[string]>(sql`SELECT name FROM pragma_table_info('sinking_funds')`)).map(([name]) => name)));
+  }
+  return present.get('sinking_funds')!.has('account_label');
+}
+
 /** Installs §6.4's triggers for one shared book. Idempotent. */
 export async function installCaptureTriggers(database: Database, bookId: string): Promise<void> {
   const ddl = [
@@ -172,6 +180,9 @@ export async function installCaptureTriggers(database: Database, bookId: string)
     // The goal entities are scoped by goal_shares (0109): on a database stopped before it, a trigger naming it would
     // fail every write to goals, and no goal can be shared there anyway.
     if (entity.table.startsWith('goal') && !tables.has('goal_shares')) continue;
+    // The bill fund entities are scoped by 0141's archived_bill_id and travel with 0150's account label: on a database
+    // stopped before 0150 a trigger naming them would fail every later ALTER of sinking_funds, and capture sends nothing.
+    if ((entity.entity === 'bill_fund' || entity.entity === 'bill_fund_entry') && !(await sinkingFundsTravel(database, present))) continue;
     if (!present.has(entity.table)) present.set(entity.table, new Set((await database.db.values<[string]>(sql`SELECT name FROM pragma_table_info(${entity.table})`)).map(([name]) => name)));
     ddl.push(rowEntityDdl(entity, bookId, present.get(entity.table)));
   }
