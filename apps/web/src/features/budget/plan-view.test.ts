@@ -28,12 +28,20 @@ function budget(categoryAccountId: string, patch: Partial<BudgetRow> = {}): Budg
   });
 }
 
+describe('the Plan order (owner, 5 Dec 2026, c)', () => {
+  it('Debt payments · Goal funds · Sinking funds · Fixed budget · Flexible budget · Unplanned, in the legend and the bar', () => {
+    const box = planBox({ takeHomeMinor: 15_000_000, debtMinor: 1_500_000, goalsMinor: 1_000_000, fixedMinor: 4_000_000, budgetsMinor: 7_000_000, setAsideMinor: 433_334 });
+    expect(box.rows.map((row) => row.label)).toEqual(['Debt payments', 'Goal funds', 'Sinking funds', 'Fixed budget', 'Flexible budget', 'Unplanned']);
+    expect(box.bar.map((part) => part.key)).toEqual(['debt', 'goals', 'setaside', 'fixed', 'budgets']);
+  });
+});
+
 describe('the take-home box', () => {
   it('splits the take-home into debt, goals, the bills, the budgets and what is left unplanned (owner, 28 Nov 2026)', () => {
     const box = planBox({ takeHomeMinor: 20_000_000, debtMinor: 2_000_000, goalsMinor: 3_000_000, fixedMinor: 1_000_000, budgetsMinor: 9_000_000 });
     expect(box.rows.map((row) => [row.key, row.label, row.minor, row.warn])).toEqual([
       ['debt', 'Debt payments', 2_000_000, false],
-      ['goals', 'Goal funding', 3_000_000, false],
+      ['goals', 'Goal funds', 3_000_000, false],
       ['fixed', 'Fixed budget', 1_000_000, false],
       ['budgets', 'Flexible budget', 9_000_000, false],
       ['unplanned', 'Unplanned', 5_000_000, false],

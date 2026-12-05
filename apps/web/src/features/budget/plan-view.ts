@@ -26,8 +26,11 @@ export interface PlanBox {
   bar: { key: Exclude<PlanPartKey, 'unplanned'>; share: number }[];
 }
 
-/** The take-home box's row for the sinking funds' monthly amounts (the Yearly budget, owner 3 Dec 2026). */
-export const SET_ASIDE_LABEL = 'Set aside';
+/**
+ * The take-home box's row for the sinking funds' monthly amounts (the Yearly budget, owner 3 Dec 2026), named "Sinking
+ * funds" (owner, 5 Dec 2026, Plan order c); "Reserved" stays the word for the amounts themselves.
+ */
+export const SET_ASIDE_LABEL = 'Sinking funds';
 
 /**
  * The take-home box (owner, 28 Nov 2026): Debt payments, the goals, Fixed budget (the month's bills), Flexible budget (the
@@ -45,11 +48,12 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
   const aside = setAsideMinor !== 0;
   return {
     takeHomeMinor,
+    // Plan order c (owner, 5 Dec 2026): what is put away together — goals, then sinking funds — then the two budgets.
     rows: [
       { key: 'debt', label: 'Debt payments', minor: debtMinor, warn: false },
       { key: 'goals', label: GOALS_ROW_LABEL, minor: goalsMinor, warn: false },
-      { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
       ...(aside ? [{ key: 'setaside' as const, label: SET_ASIDE_LABEL, minor: setAsideMinor, warn: false }] : []),
+      { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
       { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
       // Over the take-home: the same row, colour and name, its figure below nought with a "−" (owner, 28 Nov 2026).
       { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
@@ -57,8 +61,8 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
     bar: [
       { key: 'debt', share: share(debtMinor) },
       { key: 'goals', share: share(goalsMinor) },
-      { key: 'fixed', share: share(fixedMinor) },
       ...(aside ? [{ key: 'setaside' as const, share: share(setAsideMinor) }] : []),
+      { key: 'fixed', share: share(fixedMinor) },
       { key: 'budgets', share: share(budgetsMinor) },
     ],
   };

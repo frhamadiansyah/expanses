@@ -40,7 +40,7 @@ export function SetAsideMonthsGroup({ fund }: { fund: SinkingFundView }) {
   const months = useSetAsideMonths(fund.billId).data ?? [];
   if (months.length === 0) return null;
   return (
-    <InsetGroup header="Set aside by month">
+    <InsetGroup header="Months">
       {months.map((month) => {
         const words = setAsideMonthWords(month, fund.currency);
         return (

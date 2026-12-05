@@ -83,9 +83,9 @@ describe('the monthly Plan without the Yearly budget', () => {
     const box = planBox({ takeHomeMinor: 15_000_000, debtMinor: 0, goalsMinor: 0, fixedMinor: 5_050_000, budgetsMinor: 4_880_000, setAsideMinor: 250_000 });
     expect(box.rows.map((each) => [each.label, each.minor])).toEqual([
       ['Debt payments', 0],
-      ['Goal funding', 0],
+      ['Goal funds', 0],
+      ['Sinking funds', 250_000],
       ['Fixed budget', 5_050_000],
-      ['Set aside', 250_000],
       ['Flexible budget', 4_880_000],
       ['Unplanned', 4_820_000],
     ]);

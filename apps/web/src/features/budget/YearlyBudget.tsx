@@ -17,6 +17,7 @@ import { leftFigure } from './budget-tree';
 import { BudgetHeading, BudgetTreeRow, PlanAddRow, PlanNoteRow } from './BudgetTree';
 import { toggleFixedFold, useFixedFold } from './budget-fold';
 import { YEARLY_BILLS_LABEL, YEARLY_BUDGETS_LABEL } from './plan-names';
+import { SET_ASIDE_LABEL } from './plan-view';
 import { fundBarParts } from '../funds/fund-words';
 import { monthsWords, type SetAsideRow, setAsideLine, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, type YearlyPlanParent, yearlyPlanRowText, yearlyRowOpens, yearlyRowText } from './yearly-view';
 
@@ -412,7 +413,7 @@ export function SetAsideBox({
   if (rows.length === 0) return null;
   const monthly = rows.reduce((sum, row) => sum + row.monthlyMinor, 0);
   return (
-    <InsetGroup header="Set aside" trailing={<span data-testid="set-aside-total">{`${bareFigure(monthly, currency)} a month`}</span>}>
+    <InsetGroup header={SET_ASIDE_LABEL} trailing={<span data-testid="set-aside-total">{`${bareFigure(monthly, currency)} a month`}</span>}>
       {rows.map((row) => {
         const line = setAsideLine(row, currency, keptIn(row), paidOn(row));
         const bar = fundBarParts(row.savedMinor, 0, row.targetMinor);
