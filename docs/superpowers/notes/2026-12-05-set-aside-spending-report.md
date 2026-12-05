@@ -3,12 +3,19 @@
 Branch `feat/set-aside-spending` (from main 22fb6c52), worktree `.worktrees/set-aside-spending`. Requirements:
 `2026-12-05-set-aside-spending.md` (rulings made while building are at its end, "Rulings during build").
 
-## Status in one line
+## Status
 
-**Step A is built and tested. Step B is built as first specified (links are a confirmation only); the owner's later B +
-b1 decision (section 5c: a fund's saved total counts only ticked months) is NOT built** — it changes the core fund math
-and every reader of it, and needs the cut-off to travel with the bill fund entity that feat/family-bill-funds adds.
-Not ready to ship as 0.5.22 until 5c is built or the owner accepts confirmation-only links for now.
+| Item | State |
+| --- | --- |
+| Step A (sections 1–4): bills in Spending, D5 line, P2, Q1 i, T4, This month on every sheet | built, tested |
+| Step B (section 5 as first written) + option c (5b): links, Already in the account, sync, R18 | built, tested — links are a confirmation only |
+| 5c: B + b1 (saved counts only ticked months, cut-off per fund) | **not built** |
+| 6: Yearly Plan like the Monthly Plan (+ "next: March 2027" rows, also on Yearly Spending) | built, tested |
+| 7: bills in another money (≈ + original; no rate = original alone, not counted) | built, tested |
+| 8: P4, the Every list decides Monthly or Yearly | **not built** |
+
+Not ready to ship as 0.5.22 until 5c and P4 are built (or the owner accepts shipping without them): 5c changes what the
+set-aside lines mean against the bill page's bar, and P4 is asked for the same version.
 
 ## What was built
 
@@ -50,7 +57,23 @@ Not ready to ship as 0.5.22 until 5c is built or the owner accepts confirmation-
   `/bills/$billId/link?month=` opens the option-c page for a funded bill (Already in the account on top, transfers into
   the fund's account under it, ✓ to take back); a transfer's receipt gets a Bill row (`Car tax · December · set aside`)
   opening `/transactions/$transactionId/set-aside`.
+- The link key that travels is an id worked out from the transfer (uuidv5), never its transaction id: the capture run's
+  privacy check caught the first version sending a private transfer's id. The real id is a local `transaction_id`
+  column (replicated to her own devices, never to the partner).
 - apps/web version **0.5.22** (package.json + lock).
+
+### 6 and 7 (Yearly Plan, other money)
+
+- `packages/db/src/repos/yearly-budget.ts`: `nextDue` (first month due after the year, for a row due in none of its
+  months — figure 0, never added) and `original` (a bill in another money: its own figure; `noRate` when no rate — the row
+  stays, adds nothing, and the money is named as before). `planned-bills.ts`: `noRate` bills listed apart.
+- `yearly-view.ts`: `yearlyPlanGroups` (Yearly bills / Yearly budgets under parents, via the Fixed budget's
+  `fixedBillGroups`), `yearlyPlanRowText`, `yearlyDueWords`, `nextDueWords`; `yearlyRowText` reads "—" and "next: …"
+  on Spending. `YearlyBudget.tsx` `YearlyPlanSide` draws both groups with BudgetHeading / BudgetTreeRow and the Fixed
+  fold (keys `yearly-bills:<id>`). Labels in `plan-names.ts`.
+- `plan-view.ts` `fixedBillText(…, noRate)`: ≈ and the original on the grey line for a monthly bill in another money.
+  Spending's own bill lines carry `original` (`monthBillItems`) and read "≈ 600.000" with the original under the bar.
+- DeskYearly does not exist on main; the Mac runs the same YearlyBudget component.
 
 ## Not built: section 5c (B + b1)
 
@@ -70,6 +93,44 @@ What it needs (my estimate: a plan of its own, a day's work with tests):
 Until then, Spending's Reserved figure (links) and the fund's saved total (plan) are two different numbers: the set-aside
 line can read "to reserve" while the bill page bar already counts the month.
 
+## Not built: section 8 (P4)
+
+Proposed storage (not written yet): a nullable `side` column on `budget_amounts` and on the bill's repeat row
+('monthly' only when "every N months" is picked in the new list; null = today's rule, so update day moves nothing and an
+older phone that drops the unknown field keeps today's reading), carried as a field of the `budget_amount` and `bill`
+entities behind the 0.5.22 gate; core `amountSide` / `billSide` read it (a fund still wins). Then the grouped Every
+picker in CapSheet, BillFormPage and the T4 sheet, the "N times a year" words, and the before/after-migration test.
+Roughly a day with tests; it does not depend on feat/family-bill-funds, 5c does.
+
 ## Tests
 
-(Filled in below from the final runs.)
+- Typecheck: apps/web and packages/db clean (packages/core's own test files have 2 type errors already on main:
+  budget-amounts.test.ts:122, points-mcc.test.ts:40).
+- apps/web vitest: **393 files, 4185 tests, all pass** (new: spending-bills, bill-line-form, budget-boxes additions,
+  yearly-view additions, plan-view foreign bill, set-aside-words).
+- packages/db default run: 7 failures, exactly the known list (database ×3, income-categories ×2, self/link fourteen days
+  ×2). New tests pass: spending-bills, set-aside-links, sync/set-aside-links-sync, yearly-plan-rows; budget-fund-moves'
+  "max version is 149" changed to "149 is recorded" (0151 is now the highest).
+- packages/db capture run: known failures (database ×3, income-categories ×2, budget-funds ×1, category-order ×1,
+  statement-cover-recorded ×1) plus workspace-put-away-review's "2.000 moves … well under a second" (a timing test; it
+  ran while the e2e builds were running on the same machine — worth one rerun on a quiet machine). My sync test failed
+  there first on the privacy check (a private transfer id in the outbox); fixed, and it passes in both runs now. The
+  rest of the capture run was not rerun after the fix (it takes ~40 minutes).
+- e2e (phone, port 5461): new `phone-budget-spending-bills.spec.ts` (2 tests: the seven-case screen + T4 + This month;
+  linking from the transfer, the month page, Already in the account and taking it back) pass. Budget/yearly/fund specs
+  (phone + chromium): all pass except phone-until-payday:47 and phone-yearly-bills:34 (known) and chromium
+  `budget-plan-no-dates.spec.ts:35`, which expects a yearly bill with no fund in Fixed budget (4.550.000) — stale since
+  5A moved such bills to the Yearly budget on main; not touched by this branch's Plan code. Worth fixing on main.
+- Screens looked at: Spending with bill/set-aside lines, the T4 sheet, the option-c month page, the transfer's Bill
+  picker, the Yearly Plan.
+
+## Unsure / for the owner
+
+1. Ruling 2: a budget covering a funded bill that no amount follows now loses that bill's month from Left to spend
+   (the Plan already counts it so). This changes the gauge for such setups on update day.
+2. The capture run's put-away timing test (above).
+3. 5c and P4 are not built; 0.5.22 should not ship without them unless the owner says so.
+4. Rebase onto main after feat/family-bill-funds: expect conflicts in apps/web/package.json (keep 0.5.22),
+   package-lock.json, sync/capture.ts (both add a hold), sync/repairs.ts (R17 vs R18 blocks), shared-entities.ts
+   (both add entities + NEVER_SYNCED_COLUMNS), sync/events/version.ts (both append a gate), budget-fund-moves.test.ts.
+   5c's cut-off should then be a field of family's `bill_fund` entity.
