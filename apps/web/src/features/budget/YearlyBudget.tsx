@@ -165,7 +165,8 @@ export function YearlySpending({
 /**
  * The Yearly budget's Plan (owner, 3 Dec 2026, D): the yearly income typed like the take-home (a tap opens its sheet),
  * a bar of the yearly budgets against it with what is unplanned, then every yearly budget — its month and what it comes
- * to in a year — and ＋ Add budget, which sets a yearly one.
+ * to in a year — and ＋ Add budget, which sets a yearly one. A usual year (Y3, owner 5 Dec 2026): `read` is
+ * `yearlyPlanFor`'s, the same whatever the year, so no ‹ year › here; only Spending reads real dates.
  */
 export function YearlyPlan({
   read,

@@ -258,9 +258,8 @@ export const NOT_THIS_YEAR = '—';
 export const nextDueWords = (month: string) => `next: ${LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 /**
- * A Yearly Plan row's grey line (owner, 5 Dec 2026, as the Monthly Plan does for a bill that is not monthly): its due
- * months in the year, "March", "January, July"; "next: March 2027" when none falls in it; nothing for one spread over
- * the months.
+ * A Yearly Spending row's due months in its real year, "March", "January, July"; "next: March 2027" when none falls in
+ * it; nothing for one spread over the months. The Plan reads no year (`yearlyUsualWords`).
  */
 export function yearlyDueWords(row: Pick<YearlyBudgetRow, 'dueMonths' | 'nextDue' | 'yearMinor'>): string {
   if (row.dueMonths.length > 0) return row.dueMonths.map((month) => LONG[Number(month.slice(5, 7)) - 1]).join(', ');
@@ -272,7 +271,7 @@ export function yearlyDueWords(row: Pick<YearlyBudgetRow, 'dueMonths' | 'nextDue
 export interface YearlyPlanParent {
   id: string;
   name: string;
-  /** What its rows come to in the year (a row not due this year adds nothing). */
+  /** What its rows come to in a usual year (a row no rate reaches adds nothing). */
   minor: number;
   rows: YearlyBudgetRow[];
   /** The parent's own one row: drawn as one row with the parent's mark, nothing to fold (like Food on the Monthly Plan). */
@@ -308,16 +307,26 @@ export function yearlyPlanGroups(rows: readonly YearlyBudgetRow[], lines: readon
 }
 
 /**
- * A Yearly Plan row's figure and grey line (owner, 5 Dec 2026): what it comes to in the year, "≈ 2.350.000" for a bill in
- * another money with its own figure on the grey line ("August · SGD 200,00"); its own figure alone when no rate reaches
- * the workspace's money; "—" when it is due in none of the year's months. Only `counted` rows add to a total.
+ * A Yearly Plan row's grey line (Y3, owner 5 Dec 2026): its usual months, "March", "January, July", with no year; "Every 8
+ * months" for one whose months move from year to year; nothing for one spread over the months.
+ */
+export function yearlyUsualWords(row: Pick<YearlyBudgetRow, 'months' | 'averaged' | 'every'>): string {
+  if (row.months.length > 0) return monthNames(row.months);
+  return row.averaged ? `Every ${row.every} months` : '';
+}
+
+/**
+ * A Yearly Plan row's figure and grey line (Y3, owner 5 Dec 2026: "plan will be always plan, no matter what year is"):
+ * what it comes to in a usual year, "≈ 2.350.000" for a bill in another money (its own figure on the grey line, "January ·
+ * SGD 200,00") or an average year (every 8 months); its own figure alone, not counted, when no rate reaches the
+ * workspace's money. Never a dash or a year. Only `counted` rows add to a total.
  */
 export function yearlyPlanRowText(row: YearlyBudgetRow, currency: string): { figure: string; note: string; counted: boolean; label: string } {
-  const due = yearlyDueWords(row);
+  const due = yearlyUsualWords(row);
   const own = row.original ? formatMinor(row.original.minor, row.original.currency) : null;
   const note = [due, own].filter(Boolean).join(' · ');
   if (row.original?.noRate) return { figure: own!, note: due, counted: false, label: `${row.name}, ${own}${due ? `, ${due}` : ''}, no rate to ${currency}, not counted` };
-  if (row.nextDue && row.yearMinor === 0) return { figure: NOT_THIS_YEAR, note, counted: false, label: `${row.name}, nothing this year, ${due}` };
-  const figure = `${row.original ? '≈ ' : ''}${bareFigure(row.yearMinor, currency)}`;
-  return { figure, note, counted: true, label: `${row.name}, ${note ? `${note}, ` : ''}${row.original ? 'about ' : ''}${bareFigure(row.yearMinor, currency)} a year` };
+  const about = row.original !== null || row.averaged;
+  const figure = `${about ? '≈ ' : ''}${bareFigure(row.yearMinor, currency)}`;
+  return { figure, note, counted: true, label: `${row.name}, ${note ? `${note}, ` : ''}${about ? 'about ' : ''}${bareFigure(row.yearMinor, currency)} a year` };
 }

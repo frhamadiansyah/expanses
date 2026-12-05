@@ -167,3 +167,42 @@ test('Yearly ＋ Add budget copies a bill every few months or a year: its amount
   await openPlan(page);
   await expect(page.getByTestId('plan-bill-Academic fee')).toHaveCount(0);
 });
+
+test('the Yearly Plan is a usual year (Y3): a bill set up in December, first due next January, counts at January; Spending keeps real years', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2026-12-05T10:00:00'));
+  await openAccount(page, { subtype: 'bank', name: 'Bank Contoh', balance: '30000000' });
+  await page.goto('/bills/new');
+  await page.getByLabel('Name', { exact: true }).fill('School fee');
+  await page.getByLabel('Amount', { exact: true }).fill('4100000');
+  await pickBillCategory(page, 'Tuition fees');
+  await pickBillPaidFrom(page, 'Bank Contoh');
+  await page.getByLabel('Repeats').selectOption('yearly');
+  await page.getByLabel('Month', { exact: true }).selectOption('1');
+  await page.getByLabel('Due by').selectOption('12');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/bills$/);
+
+  await page.goto('/budget');
+  await switchPage(page).click();
+  await expect(page.getByRole('heading', { name: 'Yearly budget', exact: true })).toBeVisible();
+
+  // The Plan: no year, no ‹ ›; the bill at its usual month, counted, never a dash.
+  await budgetTab(page, 'Plan');
+  await expect(page.getByTestId('yearly-year-picker')).toHaveCount(0);
+  const row = page.getByTestId('yearly-plan-row-School fee');
+  await expect(row).toContainText('January');
+  await expect(row).toContainText('4.100.000');
+  await expect(row).not.toContainText('—');
+  await expect(row).not.toContainText('2027');
+  await expect(page.getByTestId('yearly-plan-bills-total')).toHaveText('4.100.000');
+  await expect(page.getByTestId('yearly-plan-budgets')).toContainText('4.100.000');
+
+  // Spending keeps its real year: 2026 has no payment of it, next January 2027; 2027 has it in January.
+  await budgetTab(page, 'Spending');
+  await expect(page.getByTestId('yearly-year')).toHaveText('2026');
+  await expect(page.getByTestId('yearly-row-School fee')).toContainText('next: January 2027');
+  await page.getByRole('button', { name: 'Next year' }).click();
+  await expect(page.getByTestId('yearly-year')).toHaveText('2027');
+  await expect(page.getByTestId('yearly-row-School fee')).toContainText('Jan');
+  await expect(page.getByTestId('yearly-row-School fee')).toContainText('4.100.000');
+});

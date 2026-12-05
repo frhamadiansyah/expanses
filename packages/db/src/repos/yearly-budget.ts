@@ -4,6 +4,7 @@ import {
   type BudgetLine,
   budgetSheet,
   dueMonthsIn,
+  dueMonthsOfYear,
   isCardCashbackKey,
   isExchangeResultKey,
   isOwedMonth,
@@ -87,13 +88,27 @@ export interface YearlyBudgetRow {
   /** Months apart: 12 for a year. */
   every: number;
   startsIn: string | null;
-  /** The months of the year it is due in (YYYY-MM); none for one spread over the months. */
+  /**
+   * The months of the year it is due in (YYYY-MM); none for one spread over the months. The Plan's read (`usual`) reads
+   * no real year: none there, its `months` instead.
+   */
   dueMonths: string[];
-  /** What it comes to in the year: the amount × the times it is due. */
+  /**
+   * The months of a usual year it is due in, 1–12, whatever the year (Y3, owner 5 Dec 2026): the Plan's grey line. None
+   * for one spread over the months, or one every N months whose months move from year to year (every 8 months).
+   */
+  months: number[];
+  /**
+   * What it comes to in the year: the amount × the times it is due. In the Plan's read (`usual`), what it comes to in a
+   * usual year: the amount × 12 ÷ its months apart, whatever the year.
+   */
   yearMinor: number;
+  /** The Plan's read: its usual year is an average (every 8 months: 1.5 times a year), read "≈". False otherwise. */
+  averaged: boolean;
   /**
    * Due in none of the year's months (first due next year, or out late in December and so next year's January, owner
    * 5 Dec 2026): the first month it is due after the year (YYYY-MM); null otherwise. Its `yearMinor` is 0, never added.
+   * Always null in the Plan's read, which has no year.
    */
   nextDue: string | null;
   /** Its part of what its budget paid this year. */
@@ -113,6 +128,11 @@ export interface YearlyIncomeRow {
 
 export interface YearlyBudgetRead {
   year: string;
+  /**
+   * The Plan's read (Y3, owner 5 Dec 2026, "plan will be always plan, no matter what year is"): every running yearly bill
+   * and budget at its usual months and what it comes to in a usual year; nothing paid. False for Spending's, a real year.
+   */
+  usual: boolean;
   /** The days the year covers, by the workspace's month start. */
   from: string;
   to: string;
@@ -155,6 +175,26 @@ const merge = (...lists: readonly Unconverted[][]): Unconverted[] => {
  */
 export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, year: string, today: string = isoDate()): Promise<YearlyBudgetRead> {
   if (!/^\d{4}$/.test(year)) throw new BudgetError('BAD_MONTH', `"${year}" is not a year; write it as YYYY`);
+  return readYear(database, ws, year, today, false);
+}
+
+/**
+ * The Yearly budget's Plan (Y3, owner 5 Dec 2026): a usual year, as the Monthly Plan (N1) reads no dates. Every yearly
+ * bill and yearly budget running now — started or not — at its usual months and what it comes to in a usual year
+ * (`usualYearMinor`); a bill no longer running is not in it; nothing paid. The yearly income is the year holding today's.
+ */
+export async function yearlyPlanFor(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<YearlyBudgetRead> {
+  const monthStart = await monthStartFor(database, ws);
+  return readYear(database, ws, periodMonthOf(today, monthStart).slice(0, 4), today, true);
+}
+
+/** What an amount every `every` months comes to in a usual year: × 12 ÷ `every`, rounded when it does not divide 12. */
+export function usualYearMinor(amountMinor: number, every: number): number {
+  const gap = Math.max(1, every);
+  return 12 % gap === 0 ? amountMinor * (12 / gap) : Math.round((amountMinor * 12) / gap);
+}
+
+async function readYear(database: Database, ws: WorkspaceContext, year: string, today: string, usual: boolean): Promise<YearlyBudgetRead> {
   const monthStart = await monthStartFor(database, ws);
   const { from, to } = yearPeriod(year, monthStart);
   const currentMonth = periodMonthOf(today, monthStart);
@@ -213,6 +253,32 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
     // Read as the month the budgets were listed for reads it, as the sheet does (`amountSideRead`).
     const yearly = budget.amounts.filter((amount) => amountSideRead(amount) === 'yearly');
     if (yearly.length === 0) continue;
+    if (usual) {
+      // The Plan (Y3): each amount at its usual months, × the times in a usual year; nothing paid, no year.
+      for (const amount of yearly) {
+        const every = amount.every ?? 12;
+        const yearMinor = usualYearMinor(amount.amountMinor, every);
+        rows.push({
+          amountId: amount.id,
+          billId: null,
+          original: null,
+          categoryId: budget.categoryAccountId,
+          name: nameOf.get(budget.categoryAccountId) ?? 'Budget',
+          amountMinor: amount.amountMinor,
+          every,
+          startsIn: amount.startsIn,
+          dueMonths: [],
+          months: amount.startsIn ? dueMonthsOfYear(every, amount.startsIn) : [],
+          yearMinor,
+          averaged: 12 % Math.max(1, every) !== 0,
+          nextDue: null,
+          paidMinor: 0,
+          stillMinor: yearMinor,
+          paidOn: null,
+        });
+      }
+      continue;
+    }
     const paid = paidOf.get(budget.categoryAccountId) ?? { minor: 0, lastOn: null };
     paidMinor += paid.minor;
     const shaped = yearly.map((amount) => {
@@ -237,7 +303,9 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
         every: amount.every ?? 12,
         startsIn: amount.startsIn,
         dueMonths,
+        months: amount.startsIn ? dueMonthsOfYear(amount.every ?? 12, amount.startsIn) : [],
         yearMinor,
+        averaged: false,
         nextDue,
         paidMinor: part.paidMinor,
         stillMinor: part.stillMinor,
@@ -265,8 +333,36 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
       const every = bill.repeat === 'yearly' ? 12 : (bill.repeatEvery ?? 12);
       const paid = billPaid.get(bill.id) ?? { minor: 0, lastOn: null };
       const current = bill.active && !bill.archived;
-      // A bill no longer running is listed only in a year it was paid in, up to that payment.
-      if (!current && paid.minor <= 0) continue;
+      // A bill no longer running is listed only in a year it was paid in, up to that payment; never on the Plan, which
+      // is for what runs now (Y3).
+      if (!current && (usual || paid.minor <= 0)) continue;
+      // Its usual months (Y3): the workspace months it is due in, read in any year — its first month not minded — when
+      // its months apart divide the year; one whose months move from year to year (every 8 months) has none.
+      const gap = bill.repeat === 'months' ? bill.repeatEvery : null;
+      const owedUsually = (month: string) => isOwedMonth(billMonthIn(month, bill.dayOfMonth, monthStart), bill.repeatMonth, gap, bill.startsMonth);
+      const months = 12 % every === 0 ? yearMonths(year).filter(owedUsually).map((month) => Number(month.slice(5, 7))) : [];
+      if (usual) {
+        const yearMinor = usualYearMinor(amountMinor, every);
+        rows.push({
+          amountId: `bill:${bill.id}`,
+          billId: bill.id,
+          original,
+          categoryId: bill.categoryAccountId,
+          name: bill.name,
+          amountMinor,
+          every,
+          startsIn: bill.repeatMonth ? `${year}-${String(bill.repeatMonth).padStart(2, '0')}` : null,
+          dueMonths: [],
+          months,
+          yearMinor,
+          averaged: 12 % every !== 0,
+          nextDue: null,
+          paidMinor: 0,
+          stillMinor: yearMinor,
+          paidOn: null,
+        });
+        continue;
+      }
       // Each workspace month is due when the bill month its out day falls in is (`billMonthIn`, review 2): from the 25th,
       // a bill out on 27 December is January's, as its payment is counted.
       const lastMonth = !current && paid.lastOn ? periodMonthOf(paid.lastOn, monthStart) : null;
@@ -294,7 +390,9 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
         every,
         startsIn: dueMonths[0] ?? (bill.repeatMonth ? `${year}-${String(bill.repeatMonth).padStart(2, '0')}` : null),
         dueMonths,
+        months,
         yearMinor,
+        averaged: false,
         nextDue,
         paidMinor: paid.minor,
         stillMinor,
@@ -302,7 +400,9 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
       });
     }
   }
-  rows.sort((a, b) => (a.dueMonths[0] ?? '9999-99').localeCompare(b.dueMonths[0] ?? '9999-99') || a.name.localeCompare(b.name) || a.amountId.localeCompare(b.amountId));
+  // Soonest due first; the Plan's, by its first usual month. One with no month of its own last.
+  const firstOf = (row: YearlyBudgetRow) => (usual ? (row.months[0] ? `${year}-${String(row.months[0]).padStart(2, '0')}` : '9999-99') : (row.dueMonths[0] ?? '9999-99'));
+  rows.sort((a, b) => firstOf(a).localeCompare(firstOf(b)) || a.name.localeCompare(b.name) || a.amountId.localeCompare(b.amountId));
   const totalMinor = rows.reduce((sum, row) => sum + row.yearMinor, 0);
   // Still to pay is per budget, so one paid past its figure never makes up for another.
   const stillToPayMinor = rows.reduce((sum, row) => sum + row.stillMinor, 0);
@@ -354,6 +454,7 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
 
   return {
     year,
+    usual,
     from,
     to,
     currency: spending.currency,
