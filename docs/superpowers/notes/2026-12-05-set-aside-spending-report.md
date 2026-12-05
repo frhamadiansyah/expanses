@@ -12,10 +12,38 @@ Branch `feat/set-aside-spending` (from main 22fb6c52), worktree `.worktrees/set-
 | 5c: B + b1 (saved counts only ticked months, cut-off per fund) | **not built** |
 | 6: Yearly Plan like the Monthly Plan (+ "next: March 2027" rows, also on Yearly Spending) | built, tested |
 | 7: bills in another money (≈ + original; no rate = original alone, not counted) | built, tested |
-| 8: P4, the Every list decides Monthly or Yearly | **not built** |
+| 8: P4, the Every list decides Monthly or Yearly | built, targeted tests (round 2) |
+| 9: Plan order c, "Goal funds" / "Sinking funds" | built, targeted tests (round 2) |
+| 10: gauge stripes parallel on the page (T5) | built, targeted tests (round 2) |
 
-Not ready to ship as 0.5.22 until 5c and P4 are built (or the owner accepts shipping without them): 5c changes what the
-set-aside lines mean against the bill page's bar, and P4 is asked for the same version.
+Not ready to ship as 0.5.22 until 5c is built (after feat/family-bill-funds merges and this branch is rebased).
+
+## Round 2 (P4, Plan order c, T5)
+
+- **P4 storage:** `budget_amounts.side` and `expense_templates.repeat_side`, added to the same migration 0151, only ever
+  'monthly' or null; null = today's rule (Yearly), so update day moves nothing. Core `amountSide` / `billSide` read it (a
+  fund still wins). Travels as the `side` field of `budget_amount` and `repeatSide` of `bill`; an older build drops it
+  and reads Yearly, so setting 'monthly' (or every 4 months, "3 times a year", newly allowed) in a shared workspace is
+  refused while any phone there is below 0.5.22 (`EVERY_SIDE_MIN_APP_VERSION`). Files: core `budget/yearly.ts`,
+  `budget/amounts.ts`; db `repos/every-side.ts`, `budgets.ts`, `expense-templates.ts`, `budget-split.ts`,
+  `planned-bills.ts`, `sync/shared-entities.ts`, `sync/events/version.ts`; web `frequency-form.ts`
+  (`AMOUNT_UNIT_GROUPS`, `times-N` units), `cap-sheet-state.ts`, `CapSheet.tsx` (optgroups), `bills/bill-every.ts`,
+  `BillFormPage.tsx`, `bill-line-form.ts` / `BillLineSheet.tsx`, `plan-view.ts` (words). Rulings 22–24 in the note.
+- **Plan order c:** `planBox` rows and bar, and PlanTab's groups: Debt payments · Goal funds · Sinking funds · Fixed
+  budget · Flexible budget · Unplanned; `GOALS_ROW_LABEL` = "Goal funds", `SET_ASIDE_LABEL` = "Sinking funds" (also the
+  Until payday pot's row and Spending's old budget-fund box). No Cashflow/Health/Mac screen used the old words.
+- **T5:** `gauge-geometry.ts` `parallelStripes` (bands counted from the ring's centre, one page diagonal: "/" still to
+  pay, "\\" over), used by BudgetGauge for Spending, Cashflow › Against budget, the Yearly gauge and events. Rendered
+  and looked at; geometry tests for one slant everywhere, same bands for the same place, cover and the other diagonal.
+- **Targeted tests only (machine kept quiet):** core budget-yearly (+5); db every-side (update-day identical figures,
+  monthly amount and bill, every 4), sync/every-side-sync (travels; refused with a 0.5.21 partner), plus
+  set-aside-links*, spending-bills, yearly-plan-rows, plan-bills-monthly, budget-amounts, budget-funds, the budget/bill
+  sync files, shared-entities, self/tables — all pass; web budget, bills, transactions, wallet: 101 files, 1282 tests,
+  all pass. Typecheck clean. **No full db/capture suite and no e2e since round 1.** e2e specs updated but not run:
+  phone-budget-amounts and phone-budget-sheet-tidy now pick "times-2" (twice a year, the side those tests meant),
+  phone-budget-plan-fixed's legend/heading order, phone-until-payday's "Goal funds", the gauge spec's comment.
+- Test-only finding: two older-schema simulations (set-aside-links-sync, budget-amounts-sync) rebuild a table without
+  0151's P4 columns while this build's entities name them; a real older build never writes them. Both helpers adjusted.
 
 ## What was built
 
