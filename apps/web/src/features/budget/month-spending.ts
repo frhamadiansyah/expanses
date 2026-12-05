@@ -1,6 +1,5 @@
 import { type BudgetLine, monthPeriod } from '@expanses/core';
 import { type BudgetSheetResult, type Database, listBudgets, monthBillItems, planBillsFor, type WorkspaceContext } from '@expanses/db';
-import { bareFigure } from '../networth/debt-rows';
 import { type LeftToSpend, leftToSpend, monthlyBillsToPay } from './left-to-spend';
 import { budgetFundsToReserve, type SpendingBills, spendingBills } from './spending-bills';
 
@@ -41,6 +40,6 @@ export async function readMonthSpending(
   const toPay = monthlyBillsToPay(bills, sheet.yearlyBillIds);
   // A budget amount following a bill's own fund is off the budget's month (`monthlyCapOf`): its set-aside adds back.
   const followed = new Set(budgets.flatMap((row) => row.amounts.flatMap((amount) => (amount.fundBillId ? [amount.fundBillId] : []))));
-  const placed = spendingBills(sheet.lines, items, { followed, past, funds: budgetFundsToReserve(budgets, (id) => nameIn(sheet.allLines, id)), format: (minor) => bareFigure(minor, sheet.currency) });
+  const placed = spendingBills(sheet.lines, items, { followed, past, funds: budgetFundsToReserve(budgets, (id) => nameIn(sheet.allLines, id)) });
   return { reading: leftToSpend(sheet.lines, toPay, period, today, placed.gauge), bills: placed };
 }

@@ -35,8 +35,6 @@ export interface LineFigures {
   leftMinor: number;
   /** Still to pay (bills) and to reserve (set-asides) inside it this month. */
   pendingMinor: number;
-  /** "Bill 400.000 · 100.000 above budget" (case 4), when its unpaid bills are more than is left; null otherwise. */
-  above: { minor: number; words: string } | null;
   /** The soonest day an unpaid bill inside it is due; null for none. */
   dueOn: string | null;
 }
@@ -142,12 +140,11 @@ function pathOf(lines: readonly BudgetLine[], id: string): BudgetLine[] | null {
 export function spendingBills(
   lines: readonly BudgetLine[],
   items: readonly MonthBillItem[],
-  options: { followed?: ReadonlySet<string>; past?: boolean; funds?: readonly BudgetFundToReserve[]; format?: (minor: number) => string } = {},
+  options: { followed?: ReadonlySet<string>; past?: boolean; funds?: readonly BudgetFundToReserve[] } = {},
 ): SpendingBills {
   const followed = options.followed ?? new Set<string>();
   const past = options.past ?? false;
-  const format = options.format ?? ((minor: number) => String(minor));
-  type Acc = { line: BudgetLine; capAdd: number; reserved: number; aside: number; mark: number; pending: number; billsMinor: number; bills: number; dueOn: string | null };
+  type Acc = { line: BudgetLine; capAdd: number; reserved: number; aside: number; mark: number; pending: number; dueOn: string | null };
   const inside = new Map<string, Acc>();
   const own: OwnLine[] = [];
   const gauge: GaugeExtra = { capsMinor: 0, spentMinor: 0, toPayMinor: 0 };
@@ -163,7 +160,7 @@ export function spendingBills(
   };
   walk(lines, false);
   const accOf = (line: BudgetLine): Acc => {
-    const held = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, mark: 0, pending: 0, billsMinor: 0, bills: 0, dueOn: null };
+    const held = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, mark: 0, pending: 0, dueOn: null };
     inside.set(line.id, held);
     return held;
   };
@@ -271,13 +268,13 @@ export function spendingBills(
     }
     // A bill.
     if (budgets.length > 0) {
-      // Inside a budget: its payment is the budget's Spent and its still-to-pay J2's; only the words are here.
+      // Inside a budget: its payment is the budget's Spent and its still-to-pay J2's; only its due day is here
+      // ("bill due 20 Dec" under the box). No "above budget" line (owner, 5 Dec 2026): a bill still to pay can be skipped,
+      // so only real spending over the budget reads as over.
       if (past || item.paid || item.minor <= 0) continue;
       for (const line of budgets) {
         const acc = accOf(line);
         acc.pending += item.minor;
-        acc.billsMinor += item.minor;
-        acc.bills += 1;
         if (item.dueOn && (!acc.dueOn || item.dueOn < acc.dueOn)) acc.dueOn = item.dueOn;
       }
       continue;
@@ -321,8 +318,6 @@ export function spendingBills(
     const plain = cap - spent - acc.reserved;
     // Q1 i: the spending part over its own share is the true shortfall — what is still to reserve cannot cover it.
     const left = spent > spendCap ? Math.min(plain, spendCap - spent) : plain;
-    // Room for the bills still to pay: what is left once what is still to reserve is kept for the funds.
-    const room = Math.max(0, left - (acc.pending - acc.billsMinor));
     out.set(acc.line.id, {
       capMinor: cap,
       spentMinor: spent,
@@ -330,8 +325,6 @@ export function spendingBills(
       asideMinor: acc.aside,
       leftMinor: left,
       pendingMinor: acc.pending,
-      // Case 4: a bill bigger than what is left says so in grey. A set-aside never has a grey line (P2).
-      above: acc.billsMinor > room ? { minor: acc.billsMinor - room, words: `${acc.bills > 1 ? 'Bills' : 'Bill'} ${format(acc.billsMinor)} · ${format(acc.billsMinor - room)} above budget` } : null,
       dueOn: acc.dueOn,
     });
   }

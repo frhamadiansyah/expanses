@@ -232,27 +232,19 @@ function BudgetBox({
   const count = budgetLines.length + box.own.length;
   const ring = <Ring fraction={figure.fraction} percent={figure.percent} over={figure.over} limit={figure.limit} colour={mark.colour} />;
   const card = 'overflow-hidden bg-[var(--ph-surface)]';
-  // Case 4 on the parent's own budget: the grey line under its figure.
-  const rootNote = group?.own ? (inside.get(root.id)?.above?.words ?? null) : null;
-  const noteRow = rootNote ? (
-    <span className="block text-smallest leading-[14px] text-[var(--ph-ink-3)]" style={{ padding: `0 ${PAD_X}px ${count === 0 || folded ? 11 : 2}px` }} data-testid="line-note">
-      {rootNote}
-    </span>
-  ) : null;
 
   // The parent's budget with nothing under it: the whole box opens its sheet.
   if (count === 0) {
     return (
       <div className={card} style={{ borderRadius: GROUP_RADIUS }} data-testid={`budget-box-${root.name}`}>
-        <button type="button" onClick={() => onOpen(root.id)} aria-label={rootNote ? `${text.label}. ${rootNote}` : text.label} data-testid={`line-${root.name}`} className="ph-focus-inset block w-full bg-transparent text-left">
+        <button type="button" onClick={() => onOpen(root.id)} aria-label={text.label} data-testid={`line-${root.name}`} className="ph-focus-inset block w-full bg-transparent text-left">
           <span className={STRIP_CLASS} style={stripStyle(mark.colour)}>
             <Strip mark={mark} name={root.name} />
           </span>
-          <span className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px ${rootNote ? 2 : 11}px` }}>
+          <span className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px 11px` }}>
             <FigureLines figure={text.figure} ofLine={of} />
             {ring}
           </span>
-          {noteRow}
         </button>
       </div>
     );
@@ -263,10 +255,10 @@ function BudgetBox({
     <button
       type="button"
       onClick={() => onOpen(root.id)}
-      aria-label={rootNote ? `${text.label}. ${rootNote}` : text.label}
+      aria-label={text.label}
       data-testid={`line-${root.name}`}
       className={cx(FIGURE_CLASS, 'ph-focus-inset bg-transparent')}
-      style={{ padding: `8px ${PAD_X}px ${folded || rootNote ? (rootNote ? 2 : 11) : 2}px` }}
+      style={{ padding: `8px ${PAD_X}px ${folded ? 11 : 2}px` }}
     >
       <FigureLines figure={text.figure} ofLine={of} />
       {ring}
@@ -292,7 +284,6 @@ function BudgetBox({
         <Strip mark={mark} name={root.name} fold={folded ? 'folded' : 'open'} />
       </button>
       {figureRow}
-      {noteRow}
       {!folded && (
         <div style={{ padding: `0 ${PAD_X}px 11px` }}>
           {budgetLines.map((line) => (
@@ -301,7 +292,6 @@ function BudgetBox({
               text={rowText(line)}
               colour={markOf(line.id).colour}
               bar={budgetLineBar(line, inside.get(line.id))}
-              note={inside.get(line.id)?.above?.words ?? null}
               onOpen={() => onOpen(line.id)}
               testId={`line-${line.name}`}
             />
