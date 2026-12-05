@@ -1,0 +1,26 @@
+/* A bill's set-aside month confirmed (owner, 5 Dec 2026, H5 and option c; design note
+   docs/superpowers/notes/2026-12-05-set-aside-spending.md). A bill saving up in its own sinking fund puts aside a figure
+   each month; a month counts as reserved when what is linked to it reaches that figure. Linking is a confirmation only:
+   no money moves, and the fund's saved total stays the plan worked out from its months (core sinkingProgress).
+
+     template_id        the bill saving up
+     bill_month         YYYY-MM, the workspace month it confirms
+     link               the transfer into the fund's account it is (its transaction id), or 'held' for "Already in the
+                        account" — the money was there, nothing moved
+     amount_minor       how much of the transfer goes to this month (one transfer can be split across bills); for 'held',
+                        the month's figure when it was marked
+     created_at         when it was linked
+
+   The key is the bill, the month and the link: the same link made on two devices is one row, and a link taken back and
+   made again comes back. Travels to the owner's linked devices (replicate) and, in a shared workspace, to the partner's
+   phone as the set_aside_link entity once every phone there says 0.5.22 (SET_ASIDE_LINKS_MIN_APP_VERSION). */
+CREATE TABLE set_aside_links (
+  template_id TEXT NOT NULL,
+  bill_month TEXT NOT NULL,
+  link TEXT NOT NULL,
+  workspace_id TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (template_id, bill_month, link)
+);
+CREATE INDEX set_aside_links_link ON set_aside_links (link);

@@ -46,6 +46,11 @@ export interface BudgetSheetResult extends BudgetSheet {
   setAsideBillIds: string[];
   /** Every spending category's line, the yearly ones too: the tree ＋ Add budget and a budget's sheet read names from. */
   allLines: BudgetLine[];
+  /**
+   * What each bill's own sinking fund held of its payment this month, by bill and category: taken off the category above
+   * (`fundRows`), so a reader of the bill's payment lines takes it off too (Spending's bill lines, 5 Dec 2026).
+   */
+  billFundTaken: Record<string, Record<string, number>>;
 }
 
 /** One list of currencies, each with the earliest day a rate was wanted for and not found. */
@@ -155,6 +160,7 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   // spending — the months before set it aside (the Plan's Set aside) — as a budget's fund paying the bills in its
   // category is not; only what it did not hold is. Cashflow still lists the whole payment.
   const billFundRows: { accountId: string; amountBaseMinor: number }[] = [];
+  const billFundTaken: Record<string, Record<string, number>> = {};
   for (const { billId, heldMinor } of fundPaidHere) {
     if (heldMinor <= 0) continue;
     let left = heldMinor;
@@ -164,6 +170,8 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
       const take = Math.min(left, row.amountBaseMinor);
       left -= take;
       billFundRows.push({ accountId: row.accountId, amountBaseMinor: -take });
+      const taken = (billFundTaken[billId] ??= {});
+      taken[row.accountId] = (taken[row.accountId] ?? 0) + take;
     }
   }
   const monthlyRows = [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart, ...billFundRows];
@@ -241,6 +249,7 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
     yearlyBillIds: split.yearlyBillIds,
     setAsideBillIds: split.setAsideBillIds,
     allLines,
+    billFundTaken,
     incomeOverridden: income.overridden,
     incomeFromLastMonth: income.fromLastMonth,
     currency: amounts.currency,

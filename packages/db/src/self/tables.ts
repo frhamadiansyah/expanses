@@ -184,6 +184,7 @@ const REPLICATE: readonly string[] = [
   'securities',
   'security_price_choices',
   'security_prices',
+  'set_aside_links', // a bill's set-aside month confirmed by a transfer or as already in the account (0151)
   'settings',
   'shared_events',
   'shared_put_away', // a shared workspace's buys, sales and moves into savings, as both phones count them (0145)

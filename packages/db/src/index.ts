@@ -102,6 +102,8 @@ export * from './repos/budgets';
 export * from './repos/budget-funds';
 export * from './repos/budget-settings';
 export * from './repos/budget-sheet';
+export * from './repos/spending-bills';
+export * from './repos/set-aside-links';
 export * from './repos/budget-split';
 export * from './repos/yearly-budget';
 export * from './repos/goal-contributions';

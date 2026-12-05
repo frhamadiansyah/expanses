@@ -1,0 +1,217 @@
+import type { BudgetLine } from '@expanses/core';
+import type { MonthBillItem } from '@expanses/db';
+
+/*
+ * Bills and set-asides in Budget › Spending (owner, 5 Dec 2026, Option 1; docs/superpowers/notes/2026-12-05-set-aside-
+ * spending.md). Every bill of the month on the Monthly budget shows by itself:
+ *
+ * - One rule: a bill whose category is covered by a budget (that category or one above it, the walk `leftToSpend` and the
+ *   Plan's `flexiblePlan` use) goes inside that budget's line; a bill in a category with no budget gets its own line in
+ *   its category's box.
+ * - A monthly-side bill ("bill"): its own line's figure is what is left to pay this month, its bar what is paid.
+ * - A not-monthly bill saving up in its own sinking fund ("aside", D5): its own line's figure is what is left to reserve
+ *   this month, its bar striped; inside a budget (P2) the line's one figure is left to spend + left to reserve, and when
+ *   the spending part goes over, the spending overspend (Q1 i).
+ *
+ * Nothing counts twice: a bill's payment is in a budget's Spent (the sheet's) or in its own line's, never both, and a line
+ * of its own leaves Left to spend as it was — its month's amount goes into Budgeted and comes off it again (paid in Spent,
+ * still to pay or to reserve in the striped piece). Pure, so every figure is tested on its own.
+ */
+
+/** One bill of the month as the Spending tab reads it (`monthBillItems`): one per bill, its occurrences added up. */
+export type { MonthBillItem };
+
+/** A budget line with the bills and set-asides inside it. */
+export interface LineFigures {
+  /** The budget's figure for the month, its followed set-asides added (P2: "of 300.000"). */
+  capMinor: number;
+  /** What the sheet counted as spent in it. */
+  spentMinor: number;
+  /** What its set-asides have reserved this month (each never above its month's amount): the striped part. */
+  reservedMinor: number;
+  /** What its set-asides put aside this month in all. */
+  asideMinor: number;
+  /** The one figure (P2, Q1 i): what is left, below nought when over. */
+  leftMinor: number;
+  /** Still to pay (bills) and to reserve (set-asides) inside it this month. */
+  pendingMinor: number;
+  /** "Bill 400.000 · 100.000 above budget" (case 4), when its unpaid bills are more than is left; null otherwise. */
+  above: { minor: number; words: string } | null;
+  /** The soonest day an unpaid bill inside it is due; null for none. */
+  dueOn: string | null;
+}
+
+/** A bill or a set-aside with no budget: its own line in its category's box. */
+export interface OwnLine {
+  key: string;
+  billId: string;
+  kind: 'bill' | 'aside';
+  name: string;
+  categoryId: string;
+  /** Budgeted for it this month: the bill's amount (what it cost once paid), the fund's month. */
+  monthMinor: number;
+  /** Paid (a bill) or reserved (a set-aside) of it. */
+  usedMinor: number;
+  /** The figure: still to pay, or to reserve. 0 when done. */
+  leftMinor: number;
+  /** How full its bar is, 0 to 1: a bill paid is full whatever it cost. */
+  share: number;
+  /** A bill: the day it is due. */
+  dueOn: string | null;
+}
+
+export interface GaugeExtra {
+  capsMinor: number;
+  spentMinor: number;
+  toPayMinor: number;
+}
+
+export interface SpendingBills {
+  /** Each budget line with something inside it, by category id (every budget above a bill holds it). */
+  lines: ReadonlyMap<string, LineFigures>;
+  /** The bills and set-asides of their own, in the order given. */
+  own: OwnLine[];
+  /** What they add to the gauge: own lines, and set-asides inside budgets. Bills inside budgets are J2's already. */
+  gauge: GaugeExtra;
+  /** What own bill lines paid, by category: no longer "No budget yet" spending. */
+  billSpent: ReadonlyMap<string, number>;
+}
+
+/** Every budget above a category and the category's own, outermost first; null when the tree does not hold it. */
+function pathOf(lines: readonly BudgetLine[], id: string): BudgetLine[] | null {
+  for (const line of lines) {
+    if (line.id === id) return [line];
+    const below = pathOf(line.children, id);
+    if (below) return [line, ...below];
+  }
+  return null;
+}
+
+/**
+ * The month's bills placed in Spending: inside each budget above them, or as lines of their own. `followed`: bills a budget
+ * amount follows (copied from a bill saving up, `fundBillId`) — that amount is off the budget's monthly figure, so the
+ * set-aside adds its month to the budget's "of" and to Budgeted. `past`: a month already over counts nothing still to pay
+ * or to reserve (J2's rule): only what was paid or reserved shows.
+ */
+export function spendingBills(
+  lines: readonly BudgetLine[],
+  items: readonly MonthBillItem[],
+  options: { followed?: ReadonlySet<string>; past?: boolean; format?: (minor: number) => string } = {},
+): SpendingBills {
+  const followed = options.followed ?? new Set<string>();
+  const past = options.past ?? false;
+  const format = options.format ?? ((minor: number) => String(minor));
+  type Acc = { line: BudgetLine; capAdd: number; reserved: number; aside: number; pending: number; billsMinor: number; bills: number; dueOn: string | null };
+  const inside = new Map<string, Acc>();
+  const own: OwnLine[] = [];
+  const gauge: GaugeExtra = { capsMinor: 0, spentMinor: 0, toPayMinor: 0 };
+  const billSpent = new Map<string, number>();
+  // Every category no budget covers: a bill's payment there is its own line's, not a budget's.
+  const uncovered = new Set<string>();
+  const walk = (rows: readonly BudgetLine[], covered: boolean) => {
+    for (const row of rows) {
+      const here = covered || row.capMinor !== null;
+      if (!here) uncovered.add(row.id);
+      walk(row.children, here);
+    }
+  };
+  walk(lines, false);
+
+  for (const item of items) {
+    if (!item.categoryId) continue;
+    const path = pathOf(lines, item.categoryId);
+    if (!path) continue;
+    const budgets = path.filter((line) => line.capMinor !== null);
+    if (item.kind === 'aside') {
+      const reserved = Math.max(0, Math.min(item.reservedMinor, item.minor));
+      // A month already over: only what was reserved.
+      const month = past ? reserved : Math.max(0, item.minor);
+      if (month <= 0) continue;
+      if (budgets.length === 0) {
+        own.push({ key: item.key, billId: item.billId, kind: 'aside', name: item.name, categoryId: item.categoryId, monthMinor: month, usedMinor: reserved, leftMinor: month - reserved, share: reserved / month, dueOn: null });
+        gauge.capsMinor += month;
+        gauge.spentMinor += reserved;
+        gauge.toPayMinor += month - reserved;
+        continue;
+      }
+      const isFollowed = followed.has(item.billId);
+      for (const line of budgets) {
+        const acc = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, pending: 0, billsMinor: 0, bills: 0, dueOn: null };
+        if (isFollowed) acc.capAdd += month;
+        acc.reserved += reserved;
+        acc.aside += month;
+        acc.pending += month - reserved;
+        inside.set(line.id, acc);
+      }
+      if (isFollowed) gauge.capsMinor += month;
+      gauge.spentMinor += reserved;
+      gauge.toPayMinor += month - reserved;
+      continue;
+    }
+    // A bill.
+    if (budgets.length > 0) {
+      // Inside a budget: its payment is the budget's Spent and its still-to-pay J2's; only the words are here.
+      if (past || item.paid || item.minor <= 0) continue;
+      for (const line of budgets) {
+        const acc = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, pending: 0, billsMinor: 0, bills: 0, dueOn: null };
+        acc.pending += item.minor;
+        acc.billsMinor += item.minor;
+        acc.bills += 1;
+        if (item.dueOn && (!acc.dueOn || item.dueOn < acc.dueOn)) acc.dueOn = item.dueOn;
+        inside.set(line.id, acc);
+      }
+      continue;
+    }
+    // Its own line: what it paid where no budget covers it.
+    let paid = 0;
+    for (const [categoryId, minor] of Object.entries(item.paidMinor)) {
+      if (!uncovered.has(categoryId) || minor === 0) continue;
+      paid += minor;
+      billSpent.set(categoryId, (billSpent.get(categoryId) ?? 0) + minor);
+    }
+    paid = Math.max(0, paid);
+    if (past && paid <= 0) continue;
+    const left = past || item.paid ? 0 : Math.max(0, item.minor - paid);
+    const month = paid + left;
+    if (month <= 0 && !item.paid) continue;
+    own.push({
+      key: item.key,
+      billId: item.billId,
+      kind: 'bill',
+      name: item.name,
+      categoryId: item.categoryId,
+      monthMinor: month,
+      usedMinor: paid,
+      leftMinor: left,
+      share: item.paid || past ? 1 : month > 0 ? paid / month : 0,
+      dueOn: item.dueOn,
+    });
+    gauge.capsMinor += month;
+    gauge.spentMinor += paid;
+    gauge.toPayMinor += left;
+  }
+
+  const out = new Map<string, LineFigures>();
+  for (const acc of inside.values()) {
+    const cap = (acc.line.capMinor ?? 0) + acc.capAdd;
+    const spent = acc.line.totalMinor;
+    const spendCap = Math.max(0, cap - acc.aside);
+    const plain = cap - spent - acc.reserved;
+    // Q1 i: the spending part over its own share is the true shortfall — what is still to reserve cannot cover it.
+    const left = spent > spendCap ? Math.min(plain, spendCap - spent) : plain;
+    // Room for the bills still to pay: what is left once what is still to reserve is kept for the funds.
+    const room = Math.max(0, left - (acc.pending - acc.billsMinor));
+    out.set(acc.line.id, {
+      capMinor: cap,
+      spentMinor: spent,
+      reservedMinor: acc.reserved,
+      asideMinor: acc.aside,
+      leftMinor: left,
+      pendingMinor: acc.pending,
+      // Case 4: a bill bigger than what is left says so in grey. A set-aside never has a grey line (P2).
+      above: acc.billsMinor > room ? { minor: acc.billsMinor - room, words: `${acc.bills > 1 ? 'Bills' : 'Bill'} ${format(acc.billsMinor)} · ${format(acc.billsMinor - room)} above budget` } : null,
+      dueOn: acc.dueOn,
+    });
+  }
+  return { lines: out, own, gauge, billSpent };
+}
