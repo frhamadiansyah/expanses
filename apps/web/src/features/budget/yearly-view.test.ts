@@ -2,7 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { flexiblePlan, planBox } from './plan-view';
-import { flexibleAsides, yearlyRowOpens, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows, yearlyDueWords, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, yearlyPlanRowText, yearlyRowText } from './yearly-view';
+import { flexibleAsides, yearlyRowOpens, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows, sinkingFundGroups, sinkingFundRows, sinkingFundText, yearlyDueWords, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, yearlyPlanRowText, yearlyRowText } from './yearly-view';
 
 /*
  * The Yearly budget on the monthly Plan and the yearly page (owner, 3 Dec 2026). Invented names and figures.
@@ -97,6 +97,51 @@ describe('the monthly Plan without the Yearly budget', () => {
     expect(missingBillsNote([], 'IDR')).toBeNull();
     expect(missingBillsNote([{ currency: 'USD' }], 'IDR')).toBe('Bills in USD are not counted: no USD→IDR rate.');
     expect(missingBillsNote([{ currency: 'USD' }, { currency: 'EUR' }], 'IDR')).toBe('Bills in EUR and USD are not counted: no rate to IDR.');
+  });
+});
+
+describe('the Plan’s Sinking funds laid out like Fixed budget (owner, 5 Dec 2026)', () => {
+  const tree: BudgetLine[] = [
+    { id: 'protection', name: 'Protection', ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children: [
+      { id: 'health', name: 'Health insurance', ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children: [] },
+      { id: 'lifecat', name: 'Life insurance', ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children: [] },
+    ] },
+    { id: 'transport', name: 'Transport', ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children: [{ id: 'motor', name: 'Motor vehicle tax', ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children: [] }] },
+    { id: 'education', name: 'Education', ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children: [] },
+  ];
+  const rank = new Map([['protection', 0], ['transport', 1], ['education', 2]]);
+  const setting = { amountMinor: 1_200_000, currency: 'IDR', repeat: 'yearly' as const, every: 12 };
+  const billFund = (id: string, name: string, categoryId: string, minor: number, months: number[], accountName: string) => ({ id, billId: id, name, categoryId, minor, exactMinor: minor, setting, approx: false, accountName, months });
+  // A budget's old fund (Health insurance, 0140, never moved onto a bill), and three bills' own funds.
+  const health = row('health', [amount({ id: 'h-1', amountMinor: 1_200_000, frequency: 'months', every: 12, startsIn: '2027-03', fund: { accountId: 'city', startedMonth: '2026-03', openingMinor: 0 }, fundRead: fundRead(233_334, null) })], 233_334);
+  const budgets = setAsideRows([health], () => 'Health insurance', () => 'City Savings', 'IDR');
+  const bills = [
+    billFund('car', 'Car tax', 'motor', 200_000, [9], 'City Savings'),
+    billFund('school', 'School fee', 'education', 250_000, [1, 7], 'Bank Contoh'),
+    billFund('life', 'Life insurance', 'lifecat', 83_333, [8], 'City Savings'),
+    { ...billFund('misc', 'Club dues', '', 10_000, [5], 'City Savings'), categoryId: null as unknown as string },
+  ];
+
+  it('every row the same: its name, its figure a month, one grey line "Month · Account", and what it opens', () => {
+    const rows = sinkingFundRows(budgets, bills);
+    expect(rows.map((each) => [each.name, each.minor, sinkingFundText(each, 'IDR').notes[0]!.text, each.opens])).toEqual([
+      ['Car tax', 200_000, 'September · City Savings', { to: 'bill', billId: 'car' }],
+      ['Club dues', 10_000, 'May · City Savings', { to: 'bill', billId: 'misc' }],
+      ['Health insurance', 233_334, 'March · City Savings', { to: 'budget', categoryId: 'health' }],
+      ['Life insurance', 83_333, 'August · City Savings', { to: 'bill', billId: 'life' }],
+      ['School fee', 250_000, 'January, July · Bank Contoh', { to: 'bill', billId: 'school' }],
+    ]);
+    expect(sinkingFundText(rows[4]!, 'IDR')).toEqual({ title: 'School fee', figure: '250.000', approx: false, notes: [{ text: 'January, July · Bank Contoh', over: false }], label: 'School fee, 250.000 a month set aside, paid in January, July, kept in Bank Contoh' });
+  });
+
+  it('grouped under their parent categories in the category order, each heading its sum a month; no category under Other, last', () => {
+    const groups = sinkingFundGroups(sinkingFundRows(budgets, bills), tree, rank);
+    expect(groups.map((group) => [group.name, group.minor, group.bills.map((each) => each.name)])).toEqual([
+      ['Protection', 316_667, ['Health insurance', 'Life insurance']],
+      ['Transport', 200_000, ['Car tax']],
+      ['Education', 250_000, ['School fee']],
+      ['Other', 10_000, ['Club dues']],
+    ]);
   });
 });
 

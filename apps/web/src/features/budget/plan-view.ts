@@ -409,23 +409,6 @@ export function fixedBillText(bill: FixedBill, currency: string, over: FixedBill
   return { title: bill.name, figure, approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
 }
 
-/**
- * A Set aside row (owner, 4 Dec 2026, 2A, mockup frame 3): the bill's name, what its fund puts aside this month (exact),
- * and a grey line saying how the bill is set and where the fund keeps the money: "1.200.000 a year · City Savings".
- */
-export function setAsideBillText(bill: FixedBill & { accountName: string }, currency: string): FixedBillText {
-  const figure = bareFigure(bill.minor, currency);
-  const setting = billSettingWords(bill.setting, currency);
-  const note = [setting, bill.accountName].filter(Boolean).join(' · ');
-  return {
-    title: bill.name,
-    figure,
-    approx: false,
-    notes: [{ text: note, over: false }],
-    label: `${bill.name}, ${setting ? `${setting}, ` : ''}${figure} a month set aside in ${bill.accountName}`,
-  };
-}
-
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */
 export type AddRowValue = { kind: 'budget'; figure: string } | { kind: 'last'; figure: string } | { kind: 'none' };
 

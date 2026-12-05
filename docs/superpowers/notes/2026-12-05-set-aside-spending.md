@@ -293,3 +293,16 @@ Controller's calls made while building (reversible; flagged in the report).
     themselves, the b1 path. budget-fund-moves and set-aside-links were changed to the new figures.
 32. **Rebase:** onto main a0248577 (feat/family-bill-funds merged): kept R17 and R18 side by side, both holds in
     capture.ts, both gates; 0150 and 0151 in order; apps/web 0.5.22.
+
+## Build 261 (owner, 5 Dec 2026)
+
+33. **Every bill and set-aside shows on Spending.** A bill saving up in its own fund whose category has a yearly budget
+    was dropped (the month's tree leaves that category out). It is now a line of its own in its parent's box, placed
+    from `allLines`; no monthly budget above it holds it and the Yearly budget never does. A bill with no category, or
+    one no tree holds, sits in an Other box, last.
+34. **R1 for budgets' old funds** (ruling 17 replaced): no Sinking funds box under the gauge.
+35. **Gauge stripes, option 1** (section 10 replaced).
+36. **Plan › Sinking funds laid out like Fixed budget** (mockup `2026-12-05-sinking-funds-like-fixed.html`, right):
+    under parent categories (from `allLines`) on tree lines, each heading its sum a month and folding with its own keys
+    (`sinking:<id>` in the Fixed fold store), Other last; every row one line with one grey line "Month · Account"
+    ("January, July" for several months), a bill's fund and a budget's old one alike, opening the bill or the budget.

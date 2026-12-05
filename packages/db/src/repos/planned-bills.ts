@@ -1,4 +1,4 @@
-import { amountAverageMinor, billAsAmount, billsThisPeriod, isoDate, monthPeriod, type PeriodBill, periodMonthOf, roundPlanMinor } from '@expanses/core';
+import { amountAverageMinor, billAsAmount, billsThisPeriod, dueMonthsOfYear, isoDate, monthPeriod, type PeriodBill, periodMonthOf, roundPlanMinor } from '@expanses/core';
 import { eq } from 'drizzle-orm';
 import { accounts } from '../schema';
 import type { WorkspaceContext } from '../context';
@@ -184,6 +184,8 @@ export interface PlanMonthlyBill {
 export interface PlanSetAsideBill extends PlanMonthlyBill {
   /** The account the fund keeps its money in. */
   accountName: string;
+  /** The months of the year it is paid in, 1–12 (from the month it is next due, every `setting.every` months). */
+  months: number[];
 }
 
 export interface PlanMonthlyBillsRead {
@@ -261,6 +263,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
         setting: { amountMinor, currency, repeat: template.repeat, every, ...(template.repeatSide === 'monthly' ? { side: 'monthly' as const } : {}) },
         approx: false,
         accountName: fund.accountName,
+        months: dueMonthsOfYear(every, fund.dueMonth),
       });
       return [];
     }
