@@ -1,4 +1,4 @@
-import { transferLines } from '@expanses/core';
+import { expenseLines, transferLines } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, MIGRATIONS, personalBook, reservedByBillMonth, retickSetAsideMonth, voidTransaction, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside, untickSetAsideMonth } from '../../src/index';
@@ -53,7 +53,7 @@ async function household(dewiVersion = BUILD) {
     description: 'To savings',
     lines: transferLines({ fromAccountId: bank, toAccountId: savings, amountMinor: 200_000, currency: 'IDR' }),
   });
-  return { home, fandri, dewi, family, fam, bill, transfer };
+  return { home, fandri, dewi, family, fam, bill, transfer, bank, tax };
 }
 
 const linksOf = async (d: Device) => d.database.db.values(sql`SELECT template_id, bill_month, link, amount_minor FROM set_aside_links ORDER BY bill_month, link`);
@@ -208,7 +208,49 @@ describe('a held removal never beats a later change by anyone (review, fix/stand
     expect(await skipsOf(h.fandri.database)).toEqual([]);
   });
 
-  it('a removal held before this fix (only its tombstone left) goes once, at the clock it was taken back at', async () => {
+  it('a removal held before this fix, out of a change-set whose other ops went out, still reaches her phone (review minor)', async () => {
+    const h = await household();
+    await runSharedBookRepairs(h.fandri.database, h.family);
+    await h.home.settle();
+    await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+    await h.home.settle();
+    await close(h);
+    later(1);
+    await retickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+    // A purchase of his in the workspace goes out meanwhile: its change-set's clock is in the log.
+    await postTransaction(h.fandri.database, h.fam, {
+      occurredOn: '2026-12-04',
+      description: 'Samsat fee',
+      lines: expenseLines({ categoryAccountId: h.tax, paymentAccountId: h.bank, amountMinor: 35_000, currency: 'IDR' }),
+    });
+    const [[posted]] = (await h.fandri.database.db.values<[string]>(sql`SELECT hlc FROM sync_outbox ORDER BY hlc DESC LIMIT 1`)) as [[string]];
+    await h.home.settle();
+    // As a build before this fix left it: the removal held out of that very change-set, only its tombstone kept, at the
+    // clock the rest of the change-set went out at.
+    await h.fandri.database.db.run(sql`DELETE FROM settings WHERE key LIKE 'sync.held-removals%'`);
+    await h.fandri.database.db.run(sql`UPDATE sync_tombstones SET hlc = ${posted} WHERE entity = 'set_aside_link'`);
+    expect(await untickOf(h.dewi)).toEqual([['2026-11', 'untick']]);
+
+    later(2);
+    await open(h.fandri, h.dewi, h.family);
+    await open(h.dewi, h.fandri, h.family);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeGreaterThan(0);
+    await h.home.settle();
+    // It reaches her phone: the relay never took it as the entry it already had at that clock.
+    expect(await untickOf(h.dewi)).toEqual([]);
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+    const [[hers]] = (await h.dewi.database.db.values<[string]>(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)) as [[string]];
+    expect(hers > posted).toBe(true);
+    expect(await h.fandri.database.db.values(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)).toEqual([[hers]]);
+    // Once: not again.
+    later(3);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
+    expect(await h.fandri.database.db.values(sql`SELECT count(*) FROM sync_outbox`)).toEqual([[0]]);
+    expect(await skipsOf(h.dewi.database)).toEqual([]);
+    expect(await skipsOf(h.fandri.database)).toEqual([]);
+  });
+
+  it('a removal held before this fix (only its tombstone left) goes once, at a clock reserved when it goes; both phones keep it there', async () => {
     const h = await household();
     await runSharedBookRepairs(h.fandri.database, h.family);
     await h.home.settle();
@@ -226,9 +268,11 @@ describe('a held removal never beats a later change by anyone (review, fix/stand
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeGreaterThan(0);
     await h.home.settle();
     expect(await untickOf(h.dewi)).toEqual([]);
-    // Her phone took it at his clock, not a fresh one.
-    expect(await h.dewi.database.db.values(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)).toEqual([[taken]]);
-    expect(await h.fandri.database.db.values(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)).toEqual([[taken]]);
+    // Not at the clock it was held at (its change-set's, which may have gone out with other ops: review minor), but at one
+    // reserved as it goes — the same on both phones.
+    const [[hers]] = (await h.dewi.database.db.values<[string]>(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)) as [[string]];
+    expect(hers > taken).toBe(true);
+    expect(await h.fandri.database.db.values(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)).toEqual([[hers]]);
     // Once: not again.
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
     expect(await h.fandri.database.db.values(sql`SELECT count(*) FROM sync_outbox`)).toEqual([[0]]);

@@ -1,6 +1,7 @@
 import { uuidv7 } from '@expanses/core';
 import { sql } from 'drizzle-orm';
-import type { Db } from '../database';
+import type { Db, Tx } from '../database';
+import { reserveAndSplit } from './split';
 import type { ChangeSet, Op } from './types';
 
 /*
@@ -53,28 +54,32 @@ export async function keepHeldRemovalsTx(tx: Db, bookId: string, group: HeldRemo
 
 /**
  * Once the group's gate is open: every removal kept for it into the outbox, as it is, and the store emptied — sent once.
- * The first time, also each removal a build before this fix held and left only as this device's own tombstone, at the
- * tombstone's own clock (one change-set per clock): one the log has already is the same entry to the relay, and taken
- * as sent. Returns how many ops it put in the outbox.
+ * The first time, also each removal a build before this fix held and left only as this device's own tombstone. Never at
+ * the tombstone's own clock: that is the clock of the change-set it was held out of, whose other ops may have gone out
+ * at it, and the relay takes an entry at a clock it has already seen as that entry, unread (review minor, fix/resend-row-
+ * clock) — the removal would reach no one, and never be tried again. So it goes at a clock reserved now, and its
+ * tombstone here moves to that clock, as on every receiver. That is safe: a re-make of the row this phone has seen since
+ * cleared the tombstone (no sweep then), and one not seen yet loses to the removal alike on every phone.
+ * Returns how many ops it put in the outbox.
  */
-export async function releaseHeldRemovalsTx(tx: Db, bookId: string, group: HeldRemovalGroup, selfDeviceId: string, memberId: string): Promise<number> {
+export async function releaseHeldRemovalsTx(tx: Tx, bookId: string, group: HeldRemovalGroup, selfDeviceId: string, memberId: string): Promise<number> {
   const kept = await storedTx(tx, group, bookId);
   const out: ChangeSet[] = [...kept];
   const swept = (await tx.values(sql`SELECT 1 FROM settings WHERE key = ${sweptKey(group, bookId)}`)).length > 0;
   if (!swept) {
     const keptIds = new Set(kept.flatMap((changeSet) => changeSet.ops.map((op) => `${op.entity}\u0000${op.id}`)));
-    const byClock = new Map<string, Op[]>();
+    const removals: Op[] = [];
     for (const entity of ENTITIES[group]) {
-      const rows = await tx.values<[string, string]>(sql`
-        SELECT id, hlc FROM sync_tombstones WHERE book_id = ${bookId} AND entity = ${entity} AND substr(hlc, 18) = ${selfDeviceId} ORDER BY hlc, id`);
-      for (const [id, hlc] of rows) {
-        if (keptIds.has(`${entity}\u0000${id}`)) continue;
-        const ops = byClock.get(hlc) ?? [];
-        ops.push({ entity, id, op: 'delete' });
-        byClock.set(hlc, ops);
-      }
+      const rows = await tx.values<[string]>(sql`
+        SELECT id FROM sync_tombstones WHERE book_id = ${bookId} AND entity = ${entity} AND substr(hlc, 18) = ${selfDeviceId} ORDER BY hlc, id`);
+      for (const [id] of rows) if (!keptIds.has(`${entity}\u0000${id}`)) removals.push({ entity, id, op: 'delete' });
     }
-    for (const [hlc, ops] of [...byClock].sort(([a], [b]) => (a < b ? -1 : 1))) out.push({ v: 1, hlc, member: memberId, ops });
+    for (const changeSet of await reserveAndSplit(tx, selfDeviceId, memberId, removals)) {
+      for (const op of changeSet.ops) {
+        await tx.run(sql`UPDATE sync_tombstones SET hlc = ${changeSet.hlc} WHERE book_id = ${bookId} AND entity = ${op.entity} AND id = ${op.id}`);
+      }
+      out.push(changeSet);
+    }
     await tx.run(sql`INSERT INTO settings (key, value) VALUES (${sweptKey(group, bookId)}, ${new Date().toISOString()}) ON CONFLICT (key) DO NOTHING`);
   }
   const createdAt = new Date().toISOString();
