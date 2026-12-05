@@ -134,6 +134,26 @@ Wherever a bill line shows (Plan, Yearly page, Spending): the figure is "≈ 2.3
 rate), the grey line keeps the month and adds the original ("August · SGD 200"); with no rate, the original alone and
 out of the totals (as missingBillsNote says). The Split sheet's ≈ pattern.
 
+## 8. P4: the Every list decides Monthly or Yearly (owner, 5 Dec 2026)
+
+Mockup `2026-12-05-every-monthly-or-yearly.html`. No new row:
+
+- The Every picker (budget amounts and bills) has two headed groups: "On the Monthly budget · paid from monthly income":
+  Month, 2 months, 3 months, 6 months; "On the Yearly budget · paid from yearly income": Once a year, Twice a year,
+  3 times a year, 4 times a year.
+- "every N months" (no fund) is on the Monthly budget: the full amount in the months it falls in (Spending), the average
+  on the Plan. "N times a year" is on the Yearly budget, as every not-monthly amount without a fund is today
+  (core `amountSide`, budget/yearly.ts) — that rule changes.
+- A sinking fund still overrides: a funded bill is Monthly as Reserved, whatever its Every.
+- Update day: nothing moves. Every existing not-monthly amount or bill keeps its side (Yearly) and reads "N times a
+  year" where 12/N is whole (6 → Twice a year, 4 → 3 times, 3 → 4 times, 12 → Once a year); any other ("Every 5
+  months") keeps its words and stays Yearly. Only what is switched to "every N months" becomes Monthly. Test: identical
+  Plan / Yearly / Spending figures before and after the migration.
+- Likely a stored side or phrasing on budget amounts and bills (migration 0151 with the rest, synced, behind the 0.5.22
+  gate; an older phone ignoring the field stays on today's behaviour).
+- Monthly side in Spending: P2 / one-line rules apply when a budget mixes it with other amounts. No "you" in copy.
+- **Status:** not built on this branch yet — see the report.
+
 ## Order
 
 - Step A (no migration expected): sections 1, 3, 4, and the line of section 2.
@@ -181,7 +201,10 @@ Controller's calls made while building (reversible; flagged in the report).
     the workspace month with the same name. With a month start of 25 the two can be a few days apart; the figures are the
     same monthly figure.
 13. **Links are keyed by the transfer's first row** (its edit chain), so an edited transfer keeps its link and a deleted
-    one reserves nothing. "Already in the account" marks what the month still needs when it is marked.
+    one reserves nothing. "Already in the account" marks what the month still needs when it is marked. The key that
+    travels (`link`) is an id worked out from the transfer (uuidv5), never its transaction id: a transfer between one
+    person's own accounts is private (the capture run's privacy check caught the first version); the real id stays in
+    a local `transaction_id` column, sent to her own devices only.
 14. **Transfers offered** on a month's page are those into the fund's account from two months before it on, newest first;
     a transfer fully linked elsewhere is greyed with its bill and month. From a transfer, the bills are offered at the
     transfer's own workspace month.

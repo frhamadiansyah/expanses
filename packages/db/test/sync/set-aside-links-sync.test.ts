@@ -46,7 +46,7 @@ async function household(dewiVersion = BUILD) {
   return { home, fandri, dewi, family, fam, bill, transfer };
 }
 
-const linksOf = async (d: Device) => d.database.db.values(sql`SELECT template_id, bill_month, amount_minor FROM set_aside_links ORDER BY bill_month, link`);
+const linksOf = async (d: Device) => d.database.db.values(sql`SELECT template_id, bill_month, link, amount_minor FROM set_aside_links ORDER BY bill_month, link`);
 
 describe('set-aside links in a Family workspace', () => {
   it('a transfer linked and a month marked on his phone reach hers; taken back, they leave hers too', async () => {
@@ -55,7 +55,7 @@ describe('set-aside links in a Family workspace', () => {
     await markSetAsideHeld(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' }).catch(() => undefined);
     await h.home.settle();
     expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
-    expect((await linksOf(h.dewi)).some(([, month, amount]) => month === '2026-12' && Number(amount) === 150_000)).toBe(true);
+    expect((await linksOf(h.dewi)).some(([, month, , amount]) => month === '2026-12' && Number(amount) === 150_000)).toBe(true);
     await unlinkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer });
     await h.home.settle();
     expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
@@ -72,7 +72,10 @@ describe('set-aside links in a Family workspace', () => {
     await h.home.settle();
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBe(1);
     await h.home.settle();
-    expect(await linksOf(h.dewi)).toEqual([[h.bill, '2026-12', 200_000]]);
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+    expect((await linksOf(h.dewi)).map(([bill, month, , amount]) => [bill, month, Number(amount)])).toEqual([[h.bill, '2026-12', 200_000]]);
+    // The transfer is his own: its id never reaches her phone.
+    expect(await h.dewi.database.db.values(sql`SELECT transaction_id FROM set_aside_links`)).toEqual([[null]]);
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
   });
 });

@@ -5,8 +5,11 @@
 
      template_id        the bill saving up
      bill_month         YYYY-MM, the workspace month it confirms
-     link               the transfer into the fund's account it is (its transaction id), or 'held' for "Already in the
-                        account" — the money was there, nothing moved
+     link               'held' for "Already in the account" (the money was there, nothing moved), else an opaque id
+                        worked out from the transfer (never its transaction id: a transfer between one person's own
+                        accounts is private, and the key travels to a shared workspace's partner)
+     transaction_id     the transfer's first transaction id (its edit chain's), on this person's own devices only;
+                        null for 'held', and on the partner's phone
      amount_minor       how much of the transfer goes to this month (one transfer can be split across bills); for 'held',
                         the month's figure when it was marked
      created_at         when it was linked
@@ -18,9 +21,10 @@ CREATE TABLE set_aside_links (
   template_id TEXT NOT NULL,
   bill_month TEXT NOT NULL,
   link TEXT NOT NULL,
+  transaction_id TEXT,
   workspace_id TEXT NOT NULL,
   amount_minor INTEGER NOT NULL,
   created_at TEXT NOT NULL,
   PRIMARY KEY (template_id, bill_month, link)
 );
-CREATE INDEX set_aside_links_link ON set_aside_links (link);
+CREATE INDEX set_aside_links_transaction ON set_aside_links (transaction_id);

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
 import { withCapture } from '../sync/capture';
+import { namespaceOf, uuidv5 } from '../sync/uuidv5';
 import { listExpenseTemplates } from './expense-templates';
 import { monthStartFor } from './month-start';
 import { type SinkingFundView, sinkingFundViews } from './sinking-views';
@@ -52,7 +53,11 @@ export async function setAsideLinksExist(db: Db): Promise<boolean> {
   return true;
 }
 
-type Row = [string, string, string, number, string];
+
+/** The key of a transfer's link: worked out from it, never its id (a transfer between own accounts is private). */
+async function linkKeyOf(billId: string, transferId: string): Promise<string> {
+  return uuidv5(await namespaceOf(billId), `set-aside-transfer:${transferId}`);
+}
 
 /** The posted row of a transfer's edit chain, from its first row; null once it is deleted. */
 async function liveOf(db: Db, rootId: string): Promise<{ id: string; occurredOn: string } | null> {
@@ -85,17 +90,17 @@ async function rootOf(db: Db, transactionId: string): Promise<string> {
  */
 export async function listSetAsideLinks(database: Database, ws: WorkspaceContext): Promise<SetAsideLink[]> {
   if (!(await setAsideLinksExist(database.db))) return [];
-  const rows = await database.db.values<Row>(
-    sql`SELECT template_id, bill_month, link, amount_minor, created_at FROM set_aside_links WHERE workspace_id = ${ws.workspaceId} ORDER BY bill_month DESC, created_at`,
+  const rows = await database.db.values<[string, string, string, string | null, number, string]>(
+    sql`SELECT template_id, bill_month, link, transaction_id, amount_minor, created_at FROM set_aside_links WHERE workspace_id = ${ws.workspaceId} ORDER BY bill_month DESC, created_at`,
   );
   const out: SetAsideLink[] = [];
-  for (const [billId, month, link, amountMinor, createdAt] of rows) {
-    if (link !== HELD_LINK) {
-      const here = await database.db.values(sql`SELECT 1 FROM transactions WHERE id = ${link}`);
-      // A transfer this phone holds and has deleted reserves nothing.
-      if (here.length > 0 && !(await liveOf(database.db, link))) continue;
+  for (const [billId, month, link, transactionId, amountMinor, createdAt] of rows) {
+    // A transfer this phone holds and has deleted reserves nothing; one it does not hold (the partner's) counts as said.
+    if (transactionId && !(await liveOf(database.db, transactionId))) {
+      const here = await database.db.values(sql`SELECT 1 FROM transactions WHERE id = ${transactionId}`);
+      if (here.length > 0) continue;
     }
-    out.push({ billId, month, transferId: link === HELD_LINK ? null : link, amountMinor: Number(amountMinor), createdAt });
+    out.push({ billId, month, transferId: link === HELD_LINK ? null : (transactionId ?? link), amountMinor: Number(amountMinor), createdAt });
   }
   return out;
 }
@@ -221,15 +226,16 @@ export async function setAsideTransfers(database: Database, ws: WorkspaceContext
   return { accountId: fund.accountId, accountName: fund.accountName, transfers: await transfersInto(database, ws, fund.accountId, from) };
 }
 
-async function writeLink(database: Database, ws: WorkspaceContext, input: { billId: string; month: string; link: string; amountMinor: number }): Promise<void> {
+async function writeLink(database: Database, ws: WorkspaceContext, input: { billId: string; month: string; transferId: string | null; amountMinor: number }): Promise<void> {
   if (!(await setAsideLinksExist(database.db))) throw new SetAsideLinkError('NO_TABLE', 'This database cannot link a set-aside yet');
   const createdAt = new Date().toISOString();
+  const link = input.transferId === null ? HELD_LINK : await linkKeyOf(input.billId, input.transferId);
   await database.transaction(async (tx) => {
-    await withCapture(tx, { entity: 'set_aside_link', id: `${input.billId}|${input.month}|${input.link}` }, async () => {
+    await withCapture(tx, { entity: 'set_aside_link', id: `${input.billId}|${input.month}|${link}` }, async () => {
       await tx.run(sql`
-        INSERT INTO set_aside_links (template_id, bill_month, link, workspace_id, amount_minor, created_at)
-        VALUES (${input.billId}, ${input.month}, ${input.link}, ${ws.workspaceId}, ${input.amountMinor}, ${createdAt})
-        ON CONFLICT (template_id, bill_month, link) DO UPDATE SET amount_minor = excluded.amount_minor`);
+        INSERT INTO set_aside_links (template_id, bill_month, link, transaction_id, workspace_id, amount_minor, created_at)
+        VALUES (${input.billId}, ${input.month}, ${link}, ${input.transferId}, ${ws.workspaceId}, ${input.amountMinor}, ${createdAt})
+        ON CONFLICT (template_id, bill_month, link) DO UPDATE SET amount_minor = excluded.amount_minor, transaction_id = excluded.transaction_id`);
     });
   });
 }
@@ -258,7 +264,7 @@ export async function linkSetAside(
   const wanted = input.amountMinor ?? Math.min(free, month ? month.leftMinor + already : free);
   if (!Number.isSafeInteger(wanted) || wanted <= 0) throw new SetAsideLinkError(free <= 0 ? 'NOTHING_FREE' : 'BAD_AMOUNT', free <= 0 ? 'All of that transfer is linked already' : 'Link a figure above nothing');
   if (wanted > free) throw new SetAsideLinkError('NOTHING_FREE', 'More than is free of that transfer');
-  await writeLink(database, ws, { billId: input.billId, month: input.month, link: transferId, amountMinor: wanted });
+  await writeLink(database, ws, { billId: input.billId, month: input.month, transferId, amountMinor: wanted });
   return wanted;
 }
 
@@ -274,14 +280,14 @@ export async function markSetAsideHeld(database: Database, ws: WorkspaceContext,
   const already = (await listSetAsideLinks(database, ws)).find((link) => link.billId === input.billId && link.month === input.month && link.transferId === null)?.amountMinor ?? 0;
   const wanted = month ? month.leftMinor + already : 0;
   if (wanted <= 0) throw new SetAsideLinkError('BAD_AMOUNT', 'That month is reserved already');
-  await writeLink(database, ws, { billId: input.billId, month: input.month, link: HELD_LINK, amountMinor: wanted });
+  await writeLink(database, ws, { billId: input.billId, month: input.month, transferId: null, amountMinor: wanted });
   return wanted;
 }
 
 /** Takes a link back: a transfer's (by any row of its chain), or "Already in the account" with `transactionId` null. */
 export async function unlinkSetAside(database: Database, ws: WorkspaceContext, input: { billId: string; month: string; transactionId: string | null }): Promise<void> {
   if (!(await setAsideLinksExist(database.db))) return;
-  const link = input.transactionId === null ? HELD_LINK : await rootOf(database.db, input.transactionId);
+  const link = input.transactionId === null ? HELD_LINK : await linkKeyOf(input.billId, await rootOf(database.db, input.transactionId));
   await database.transaction(async (tx) => {
     await withCapture(tx, { entity: 'set_aside_link', id: `${input.billId}|${input.month}|${link}` }, async () => {
       await tx.run(sql`DELETE FROM set_aside_links WHERE template_id = ${input.billId} AND bill_month = ${input.month} AND link = ${link} AND workspace_id = ${ws.workspaceId}`);
