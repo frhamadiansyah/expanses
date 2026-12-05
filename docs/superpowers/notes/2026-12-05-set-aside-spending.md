@@ -317,3 +317,13 @@ Controller's calls made while building (reversible; flagged in the report).
     spend is as it was (as a set-aside a budget amount follows). With no budget line over it (not expected: its own budget
     is always monthly), a striped line of its own in its parent's box that opens its budget. A month already over counts
     none of it. A month it marks reads as before: the mark is the month, reserved by itself.
+38. **Why the old budget funds never moved (fix, 5 Dec 2026).** The move runs on every open (and after every pull of
+    the owner's own devices); in a personal workspace every realistic shape moves (a yearly amount alone, beside a
+    monthly one, under a parent with or without a budget, beside a yearly bill). In a shared workspace it waits until
+    every other device there says 0.5.21 — and the owner's linked Mac stands by in each shared workspace (Link my
+    devices, Drop 5) without ever syncing it, so its device row there keeps the version of the day it stood by, on every
+    phone, for good (only a device writes its own row). Every gate of the workspace read that row: the move, and the holds
+    of bill funds, set-aside links and the rest, waited for ever and said nothing (`behind` is shown nowhere). On the
+    owner's phones a device of hers now reads at the newer of its row and what it says in her own channel
+    (`bookDeviceVersionsTx`); a Mac really behind still holds. The partner's phone still reads her Mac at its row: the
+    standby device should say its version in the workspace's log (its own row, C1 allows it) — a Mac build change, open.

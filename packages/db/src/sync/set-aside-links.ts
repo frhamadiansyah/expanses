@@ -1,3 +1,4 @@
+import { otherDeviceVersionsTx } from './device-versions';
 import { sql } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
 import { captureConfigOf, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from './capture';
@@ -25,10 +26,8 @@ export const setAsideLinksCrossedKey = (bookId: string) => `repair.set-aside-lin
 
 /** Whether a set-aside link must wait: some other phone in the book says an older build (or none), or none is there yet. */
 export async function setAsideLinksWaitTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
-  const others = await tx
-    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
-    .catch(() => [] as [string, string | null][]);
-  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, SET_ASIDE_LINKS_MIN_APP_VERSION));
+  const others = await otherDeviceVersionsTx(tx, bookId, selfDeviceId);
+  return others.length === 0 || others.some((version) => !meetsVersion(version, SET_ASIDE_LINKS_MIN_APP_VERSION));
 }
 
 /** R18's sending: every set-aside link of the book's bills, at the clocks each field is held at (a fresh one for none). */

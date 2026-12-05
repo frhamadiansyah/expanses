@@ -1,3 +1,4 @@
+import { otherDeviceVersionsTx } from './device-versions';
 import { uuidv7 } from '@expanses/core';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
@@ -721,10 +722,8 @@ export const isPlanSpreadOp = (op: Op): boolean => op.entity === 'plan_spread';
  * and would stop its pull at that entry.
  */
 export async function planSpreadWaitsTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
-  const others = await tx
-    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
-    .catch(() => [] as [string, string | null][]);
-  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, PLAN_SPREAD_MIN_APP_VERSION));
+  const others = await otherDeviceVersionsTx(tx, bookId, selfDeviceId);
+  return others.length === 0 || others.some((version) => !meetsVersion(version, PLAN_SPREAD_MIN_APP_VERSION));
 }
 
 /**
@@ -732,10 +731,8 @@ export async function planSpreadWaitsTx(tx: Db, bookId: string, selfDeviceId: st
  * `PUT_AWAY_MIN_APP_VERSION` (or none), or no other phone is in the book yet — as `planSpreadWaitsTx`.
  */
 export async function putAwayWaitsTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
-  const others = await tx
-    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
-    .catch(() => [] as [string, string | null][]);
-  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, PUT_AWAY_MIN_APP_VERSION));
+  const others = await otherDeviceVersionsTx(tx, bookId, selfDeviceId);
+  return others.length === 0 || others.some((version) => !meetsVersion(version, PUT_AWAY_MIN_APP_VERSION));
 }
 
 /** Where repair R17 keeps the devices it has sent the book's bill funds to; cleared whenever one is held. */
@@ -749,10 +746,8 @@ export const isBillFundOp = (op: Op): boolean => op.entity === 'bill_fund' || op
  * `SHARED_BILL_FUNDS_MIN_APP_VERSION` (or none), or no other phone is in the book yet — as `planSpreadWaitsTx`.
  */
 export async function billFundsWaitTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
-  const others = await tx
-    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
-    .catch(() => [] as [string, string | null][]);
-  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, SHARED_BILL_FUNDS_MIN_APP_VERSION));
+  const others = await otherDeviceVersionsTx(tx, bookId, selfDeviceId);
+  return others.length === 0 || others.some((version) => !meetsVersion(version, SHARED_BILL_FUNDS_MIN_APP_VERSION));
 }
 
 /** Where repair R13 keeps the devices it has sent the book's budget amounts to; cleared whenever one is held. */
@@ -766,10 +761,8 @@ export const isBudgetAmountOp = (op: Op): boolean => op.entity === 'budget_amoun
  * `BUDGET_AMOUNTS_MIN_APP_VERSION` (or none), or no other phone is in the book yet — as `planSpreadWaitsTx`.
  */
 export async function budgetAmountsWaitTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
-  const others = await tx
-    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
-    .catch(() => [] as [string, string | null][]);
-  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, BUDGET_AMOUNTS_MIN_APP_VERSION));
+  const others = await otherDeviceVersionsTx(tx, bookId, selfDeviceId);
+  return others.length === 0 || others.some((version) => !meetsVersion(version, BUDGET_AMOUNTS_MIN_APP_VERSION));
 }
 
 /** Where repair R10 keeps the devices it has sent the book's several-bill lists to; cleared whenever one is held. */
@@ -802,10 +795,8 @@ function withoutSeveralBills(op: Op): Op[] {
  * field's clock and drop the list, reading one bill paid where this phone reads several — for good.
  */
 export async function severalBillsWaitTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
-  const others = await tx
-    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
-    .catch(() => [] as [string, string | null][]);
-  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, SEVERAL_BILLS_MIN_APP_VERSION));
+  const others = await otherDeviceVersionsTx(tx, bookId, selfDeviceId);
+  return others.length === 0 || others.some((version) => !meetsVersion(version, SEVERAL_BILLS_MIN_APP_VERSION));
 }
 
 /** Where repair R8 keeps the devices it has sent the book's instalment spreads to; cleared whenever a spread is held. */
@@ -834,10 +825,8 @@ function withoutSpread(op: Op): Op[] {
  * Such a build would not refuse it, but would show the purchase whole while this phone spreads it.
  */
 export async function spreadWaitsTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
-  const others = await tx
-    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
-    .catch(() => [] as [string, string | null][]);
-  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, INSTALMENT_SPREAD_MIN_APP_VERSION));
+  const others = await otherDeviceVersionsTx(tx, bookId, selfDeviceId);
+  return others.length === 0 || others.some((version) => !meetsVersion(version, INSTALMENT_SPREAD_MIN_APP_VERSION));
 }
 
 /**
@@ -877,10 +866,8 @@ export const isThirdMark = (op: Op): boolean => op.entity === 'category_need' &&
  * in the log cannot be taken back. Its table would refuse the mark, and on a phone that refusal stops the pull there.
  */
 export async function thirdMarkWaitsTx(tx: Db, bookId: string, selfDeviceId: string): Promise<boolean> {
-  const others = await tx
-    .values<[string, string | null]>(sql`SELECT device_id, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL AND device_id <> ${selfDeviceId}`)
-    .catch(() => [] as [string, string | null][]);
-  return others.length === 0 || others.some(([, version]) => !meetsVersion(version, NEEDS_THIRD_MARK_MIN_APP_VERSION));
+  const others = await otherDeviceVersionsTx(tx, bookId, selfDeviceId);
+  return others.length === 0 || others.some((version) => !meetsVersion(version, NEEDS_THIRD_MARK_MIN_APP_VERSION));
 }
 
 /** The capture config a database was made with (`createDatabase` registers it). */
