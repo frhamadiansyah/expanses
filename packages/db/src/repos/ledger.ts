@@ -116,7 +116,8 @@ export type LedgerErrorCode =
   | 'NOT_A_MONEY_PURCHASE'
   | 'CARD_NOT_FOUND'
   | 'NOT_ON_CARD'
-  | 'TRANSFER_NOT_MOVED';
+  | 'TRANSFER_NOT_MOVED'
+  | 'MONEY_BACK_USED';
 
 export class LedgerError extends Error {
   readonly code: LedgerErrorCode;
@@ -1243,9 +1244,40 @@ async function refuseEventPostingTx(tx: Db, id: string): Promise<void> {
   if (await eventPostingOfTx(tx, id)) throw new LedgerError('EVENT_POSTING', EVENT_POSTING_MESSAGE);
 }
 
+/**
+ * Money back on a credit card that a standing payment used to pay purchases with (the statement's Pay, owner, 5 Dec
+ * 2026): which card, how much went onto it, and the payment's day. Null for anything else.
+ */
+async function moneyBackUsedTx(tx: Db, ws: WorkspaceContext, id: string): Promise<{ cardAccountId: string; amountMinor: number; paidOn: string } | null> {
+  const [row] = await tx.values<[string, number, string]>(sql`
+    SELECT e.account_id, SUM(e.amount_minor), pay.occurred_on
+      FROM card_settlements cs
+      JOIN transactions pay ON pay.id = cs.payment_transaction_id AND pay.status = 'posted'
+      JOIN entries e ON e.transaction_id = cs.purchase_transaction_id
+      JOIN accounts a ON a.id = e.account_id AND a.kind = 'liability' AND a.subtype = 'credit_card'
+     WHERE cs.purchase_transaction_id = ${id} AND cs.workspace_id = ${ws.workspaceId}
+     GROUP BY e.account_id, pay.occurred_on
+    HAVING SUM(e.amount_minor) > 0
+     LIMIT 1`);
+  return row ? { cardAccountId: row[0], amountMinor: Number(row[1]), paidOn: row[2] } : null;
+}
+
+/**
+ * Deleting such money back, or editing less of it onto its card, would leave its payment's purchases shown paid while
+ * the card still owes the difference: refused until that payment is deleted. Its words, its date and more of it pass.
+ */
+async function refuseUsedMoneyBackTx(tx: Db, ws: WorkspaceContext, id: string, lines: readonly PostingLine[] | null): Promise<void> {
+  const used = await moneyBackUsedTx(tx, ws, id);
+  if (!used) return;
+  if (lines && lines.filter((line) => line.accountId === used.cardAccountId).reduce((sum, line) => sum + line.amountMinor, 0) >= used.amountMinor) return;
+  const day = new Date(`${used.paidOn}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  throw new LedgerError('MONEY_BACK_USED', `Used with the ${day} payment. Delete that payment first.`);
+}
+
 export async function voidTransaction(database: Database, ws: WorkspaceContext, id: string): Promise<void> {
   const before = await factsOf(database, ws, id);
   await database.transaction(async (tx) => {
+    await refuseUsedMoneyBackTx(tx, ws, id, null);
     await voidTransactionTx(tx, ws, id);
     await recordActivityTx(tx, ws, 'delete', id);
   });
@@ -1263,6 +1295,7 @@ export async function replaceTransaction(
   // A goal's due-month transfer keeps the new-money rule through an edit: its cap is read here, outside the transaction.
   const dueCap = await dueCapForEdit(database, ws, id, input);
   const replacement = await database.transaction(async (tx) => {
+    await refuseUsedMoneyBackTx(tx, ws, id, input.lines);
     const replacement = await replaceTransactionTx(tx, ws, id, input, { dueCap });
     await recordActivityTx(tx, ws, 'edit', replacement, { replaces: id });
     return replacement;

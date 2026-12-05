@@ -864,6 +864,10 @@ export async function payCardPurchases(
     // what those payments left of it: paying that settles it.
     const settles: string[] = [];
     let purchaseCount = 0;
+    let moneyBack = false;
+    // A purchase something already paid part of (a lump payment's cover, a payment for part of it): what is left of it is
+    // not settled by this payment, so money back ticked beside it would leave it owed again (review, 5 Dec 2026).
+    let partPaid = false;
     for (const id of ids) {
       const line = lines.get(id);
       if (line && line.owedMinor < 0) {
@@ -874,6 +878,7 @@ export async function payCardPurchases(
         if (creditUsed(line)) throw new StatementError('STALE_AMOUNT', 'Already used by a payment. Open the statement again.');
         settles.push(id);
         totalMinor += line.owedMinor;
+        moneyBack = true;
         continue;
       }
       if (!line || line.owedMinor <= 0) throw new StatementError('NOT_A_CHARGE', 'Only purchases on this card can be paid this way');
@@ -890,7 +895,9 @@ export async function payCardPurchases(
       if (amountMinor === ownMinor) settles.push(id);
       totalMinor += amountMinor;
       purchaseCount += 1;
+      if (amountMinor !== line.owedMinor) partPaid = true;
     }
+    if (moneyBack && partPaid) throw new StatementError('INVALID_AMOUNT', 'Money back pays only purchases nothing has paid part of');
     if (purchaseCount === 0) throw new StatementError('NOTHING_TO_PAY', 'Choose the purchases to pay');
     if (totalMinor <= 0) throw new StatementError('NOTHING_TO_PAY', 'The money back covers what the purchases left: nothing to pay');
     // One purchase, an amount of its own: less pays part of it and settles nothing; more is the call as it was, the

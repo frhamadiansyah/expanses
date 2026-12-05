@@ -10,6 +10,7 @@ import {
   nativeBalances,
   payCardPurchases,
   postTransaction,
+  replaceTransaction,
   saveCardTerms,
   voidTransaction,
 } from '../src/index';
@@ -174,5 +175,45 @@ describe('money back that cannot be ticked', () => {
     const c = await previousOwed();
     const lump = await c.lump('2026-11-25', 10_000);
     await expect(c.pay([c.a, lump])).rejects.toMatchObject({ code: 'NOT_A_CHARGE' });
+  });
+});
+
+describe('money back beside a purchase something already paid part of (review, 5 Dec 2026)', () => {
+  it('is refused: the payment would come up short and the purchase stay owed', async () => {
+    const c = await card();
+    await c.buy('2026-11-05', 'Toko Lama Contoh', 100_000);
+    const a = await c.buy('2026-11-22', 'Toko Satu Contoh', 80_000);
+    const back = await c.cashback('2026-11-22', 20_000);
+    await c.lump('2026-11-25', 130_000);
+    const s = await c.statement();
+    // The lump clears the previous bill and Rp 50.000 of the purchase; the cashback went to the previous bill.
+    expect(s.cover[a]).toMatchObject({ coveredMinor: 50_000, leftMinor: 30_000 });
+    expect(Object.values(s.cover).some((cover) => cover.creditKeys.includes(back))).toBe(false);
+    await expect(c.pay([a, back], { amountsMinor: { [a]: 30_000 } })).rejects.toMatchObject({ code: 'INVALID_AMOUNT' });
+    // Alone, the purchase is paid for what is left of it, as before.
+    await c.pay([a], { amountsMinor: { [a]: 30_000 } });
+    expect((await c.balances())[c.visa.id]).toBe(0);
+  });
+});
+
+describe('money back a payment used (review, 5 Dec 2026)', () => {
+  it('cannot be deleted, nor edited down, while that payment stands; deleting the payment first frees it', async () => {
+    const c = await previousOwed();
+    const payment = await c.pay([c.a, c.b, c.back]);
+    await expect(voidTransaction(c.database, c.ws, c.back)).rejects.toMatchObject({ code: 'MONEY_BACK_USED', message: 'Used with the 28 Nov payment. Delete that payment first.' });
+    const lines = (amountMinor: number) => refundLines({ categoryAccountId: c.cashbackCategory, paymentAccountId: c.visa.id, amountMinor, currency: 'IDR' });
+    await expect(replaceTransaction(c.database, c.ws, c.back, { occurredOn: '2026-11-24', description: 'Cashback Contoh', lines: lines(5_000) })).rejects.toMatchObject({ code: 'MONEY_BACK_USED' });
+    // Its words, its date, or more of it can still change.
+    const edited = await replaceTransaction(c.database, c.ws, c.back, { occurredOn: '2026-11-24', description: 'Cashback promo', lines: lines(20_000) });
+    expect((await c.line(edited)).paidBy?.transactionId).toBe(payment);
+    await voidTransaction(c.database, c.ws, payment);
+    await voidTransaction(c.database, c.ws, edited);
+    expect((await c.line(c.a)).paidBy).toBeNull();
+  });
+
+  it('a purchase a payment settled can still be deleted, as before', async () => {
+    const c = await previousOwed();
+    await c.pay([c.a, c.b, c.back]);
+    await voidTransaction(c.database, c.ws, c.a);
   });
 });
