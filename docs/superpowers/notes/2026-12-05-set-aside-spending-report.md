@@ -9,14 +9,14 @@ Branch `feat/set-aside-spending` (from main 22fb6c52), worktree `.worktrees/set-
 | --- | --- |
 | Step A (sections 1–4): bills in Spending, D5 line, P2, Q1 i, T4, This month on every sheet | built, tested |
 | Step B (section 5 as first written) + option c (5b): links, Already in the account, sync, R18 | built, tested — links are a confirmation only |
-| 5c: B + b1 (saved counts only ticked months, cut-off per fund) | **not built** |
+| 5c: B + b1 (saved counts only ticked months, cut-off per fund) | built after the rebase (round 3) |
 | 6: Yearly Plan like the Monthly Plan (+ "next: March 2027" rows, also on Yearly Spending) | built, tested |
 | 7: bills in another money (≈ + original; no rate = original alone, not counted) | built, tested |
 | 8: P4, the Every list decides Monthly or Yearly | built, targeted tests (round 2) |
 | 9: Plan order c, "Goal funds" / "Sinking funds" | built, targeted tests (round 2) |
 | 10: gauge stripes parallel on the page (T5) | built, targeted tests (round 2) |
 
-Not ready to ship as 0.5.22 until 5c is built (after feat/family-bill-funds merges and this branch is rebased).
+All of 0.5.22's decisions are built; see round 3 for the rebase, 5c, the review fixes and the test counts.
 
 ## Round 2 (P4, Plan order c, T5)
 
@@ -162,3 +162,41 @@ Roughly a day with tests; it does not depend on feat/family-bill-funds, 5c does.
    package-lock.json, sync/capture.ts (both add a hold), sync/repairs.ts (R17 vs R18 blocks), shared-entities.ts
    (both add entities + NEVER_SYNCED_COLUMNS), sync/events/version.ts (both append a gate), budget-fund-moves.test.ts.
    5c's cut-off should then be a field of family's `bill_fund` entity.
+
+## Round 3 (rebase, 5c, review fixes)
+
+- **Rebase** onto origin/main a0248577 (feat/family-bill-funds merged): R17 and R18 side by side, both capture holds,
+  both gates, 0150 then 0151, apps/web 0.5.22. Lockfile only changed its version line (no reinstall).
+- **5c (B + b1)**, commit 6265e0ef (+39ba83f2 tests). Stored as rows of 0151's `set_aside_links` ('from' stamp per fund,
+  'untick' for a month taken back) — no new column. Core `sinkingProgress`: `savedMinor` = what was really put by,
+  `planSavedMinor` = the plan, `dueThisMonthMinor` = this month plus earlier months not put by; recalculations stay on
+  the plan. Readers: bill page bar, account set-aside and Wallet (views), Savings (`billFundReserves`), paid rounds
+  (`fundPaidRounds`, so the fund-pays-bill path), Spending (carries what is owed), shared reserve rows refresh on a
+  tick. Month page: "Reserved · before the update", "Not reserved", undo. Rulings 26–32 in the note.
+- **Review fixes**, one commit each, each test-first:
+  1. e47cd46e — `/bills/$billId/link` opens a set-aside month only with `aside` (the bill page's month rows); Pay's Link a
+     purchase and Earlier months always link a purchase (`linkPageOf` unit test + an e2e step in the spending spec).
+  2. 405034df — the T4 grey line uses the fund's plan figure (`asideLineWords`), not Spending's carried amount.
+  3. a64c0f5f — deleting a transfer (its last posted row voided, `voidTransactionTx`) deletes its links as captured
+     set_aside_link deletes; R18 never resends a dead link. Never refuses. Two-phone test: link on A, delete on A, B
+     reads 0.
+  4. 004e411b — `['set_aside_links','transaction_id']` in GOES_WITH_TRANSACTION; step 6 deletes the bills' links and
+     marks. Test: erase a once-shared copy with a linked transaction and a stamp — no refusal, no row left.
+  5. f9d97a7b — a link to a month the fund has not begun takes no more than that month's figure (`monthlyAt`).
+  6. 682c886b — coordinator's ruling: the **latest** before-update stamp wins (MAX), so figures only rise or stay on
+     update day (e.g. partner updates in M, owner in M+3: M+1…M+3 count by themselves). Note updated.
+- **Tests:**
+  - core full: 170 files, 2417 tests, all pass.
+  - db full (after the fixes): 7 failures = the known list (database ×3, income-categories ×2, self/link fourteen days
+    ×2); 469 files pass.
+  - web full (before the fixes): 394 files, 4196 tests pass; after the fixes, bills/budget/transactions: 95 files, 1186
+    tests pass.
+  - capture full (before the fixes): known failures only (budget-funds ×1, category-order ×1, statement-cover-recorded
+    ×1, database ×3, income-categories ×2) once flow-saved was moved to bills saved "as before the update"; after the
+    fixes, the set-aside/ticks/erase/flow-saved files: 5 files, 67 tests pass.
+  - e2e phone (5470/8870, 2 workers): phone-budget-amounts, phone-budget-sheet-tidy, phone-budget-plan-fixed,
+    phone-budget-spending-bills pass; phone-until-payday: only :47 fails (known on main), its Goal funds test passes.
+    test-results and dist removed.
+- **Unsure:** a stamp now counts months by themselves up to the last phone's update, so a month left unticked by one
+  person can still read reserved until the other phone updates (the chosen trade-off). Older (0.5.21) partner phones read
+  every month as put by until they update.
