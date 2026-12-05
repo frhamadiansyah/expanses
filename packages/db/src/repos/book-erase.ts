@@ -156,6 +156,8 @@ const GOES_WITH_TRANSACTION: readonly [table: string, column: string][] = [
   ['goal_draws', 'transaction_id'],
   ['sync_lineage_last', 'transaction_id'],
   ['fx_gain_loss', 'transaction_id'],
+  // A transfer's set-aside links (0151) go with it (review fix 4).
+  ['set_aside_links', 'transaction_id'],
 ];
 
 /** References to a transaction that are cleared rather than taken with it: the row that named it stays. */
@@ -644,6 +646,8 @@ export async function eraseBookTx(tx: Db, ws: WorkspaceContext, bookId: string):
         for (const table of ['sinking_fund_entries', 'sinking_funds']) {
           if (has(table)) await tx.run(sql`DELETE FROM ${sql.raw(table)} WHERE bill_id IN ${bills}`);
         }
+        // Its set-aside links and month marks (0151): none left naming a bill that is gone (review fix 4).
+        if (has('set_aside_links')) await tx.run(sql`DELETE FROM set_aside_links WHERE template_id IN ${bills}`);
         await tx.run(sql`UPDATE transactions SET template_id = NULL WHERE template_id IN ${bills}`);
         await tx.run(sql`DELETE FROM expense_templates WHERE id IN ${bills}`);
       }

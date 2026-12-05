@@ -147,6 +147,19 @@ const SYNC_TABLES = [
 ];
 
 describe('deleting a once-shared workspace erases it (spec §5)', () => {
+  it('erases a copy whose transactions and bills have set-aside links: nothing refuses, no link is left (review fix 4)', async () => {
+    const w = await left();
+    const { fandri, bookId } = w;
+    const [bill] = (await fandri.database.db.values<[string]>(sql`SELECT id FROM expense_templates`)).map(([id]) => id);
+    // A transfer of the copy linked to a set-aside month, and the bill's first month that needs a tick (0151).
+    await fandri.database.db.run(sql`INSERT INTO set_aside_links (template_id, bill_month, link, transaction_id, workspace_id, amount_minor, created_at)
+      VALUES (${bill!}, '2026-10', 'opaque-1', ${w.own[0]!}, ${fandri.ws.workspaceId}, 30000, '2026-10-14'),
+             (${bill!}, '2026-10', 'from', NULL, ${fandri.ws.workspaceId}, 0, '2026-10-14')`);
+    expect(await planBookDelete(fandri.database, fandri.ws, bookId)).toMatchObject({ refusal: null, refusalCode: null, erases: true });
+    await deleteBook(fandri.database, fandri.ws, bookId);
+    expect(await fandri.database.db.values(sql`SELECT count(*) FROM set_aside_links`)).toEqual([[0]]);
+  });
+
   it('erases every row of a joined copy after leaving', async () => {
     const w = await left();
     const { fandri, bookId } = w;
