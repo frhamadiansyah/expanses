@@ -3,6 +3,7 @@ import type { Database, Db, Tx } from '../database';
 import { captureConfigOf, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from './capture';
 import { meetsVersion, SET_ASIDE_LINKS_MIN_APP_VERSION } from './events/version';
 import type { Op } from './types';
+import { deadLinkKeysTx } from '../repos/set-aside-ticks';
 
 /*
  * A bill's set-aside month confirmed (0151) in a shared workspace: the set_aside_link entity, keyed by the bill, the month
@@ -33,9 +34,11 @@ export async function setAsideLinksWaitTx(tx: Db, bookId: string, selfDeviceId: 
 /** R18's sending: every set-aside link of the book's bills, at the clocks each field is held at (a fresh one for none). */
 export async function resendSetAsideLinksTx(tx: Tx, database: Database, book: SharedBook): Promise<number> {
   const rows = await rowUpsertsTx(tx, book, ENTITY);
+  // A link to a transfer this phone has deleted is never sent again (review fix 3).
+  const dead = await deadLinkKeysTx(tx);
   const ops: Op[] = [];
   for (const row of rows) {
-    if (row.op !== 'upsert') continue;
+    if (row.op !== 'upsert' || dead.has(row.id)) continue;
     const clocks: Record<string, string> = {};
     for (const field of Object.keys(row.fields)) {
       const [clock] = await tx.values<[string]>(sql`

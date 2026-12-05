@@ -9,6 +9,7 @@ import { goals } from '../schema-goals';
 import { checkDueCapTx, type DueCap, dueCapForEdit, relinkDueMonthTx } from './goal-due-link';
 import { transactionPointActuals } from '../schema-points';
 import { captureCardChangingTx, captureRecategorisingTx, captureReorderingTx, captureVoidingTx, capturePostedTx, type PaidFrom, splitRefusalTx } from '../sync/capture';
+import { dropLinksOfDeletedTransferTx } from './set-aside-ticks';
 import { billPayments, expenseTemplates } from '../schema-recurring';
 import { BILL_KEY, billTablesExist } from './bill-months';
 import { notMonthlyBillPaymentsOf } from './bill-repeat';
@@ -1100,6 +1101,8 @@ async function markVoidTx(tx: Db, ws: WorkspaceContext, id: string, keep: VoidKe
  */
 export async function voidTransactionTx(tx: Db, ws: WorkspaceContext, id: string, keep: VoidKeep = {}, author?: string, door: LedgerDoor = {}): Promise<void> {
   await markVoidTx(tx, ws, id, keep, author, door);
+  // A transfer linked to a bill's set-aside month (0151) takes its links with it (review fix 3).
+  await dropLinksOfDeletedTransferTx(tx, ws, id);
   // A purchase paid off before the app takes its settlement with it: left behind, it would lower what the card owes.
   const settlement = await settlementOfTx(tx, ws, id);
   if (settlement) await voidTransactionTx(tx, ws, settlement, {}, author);

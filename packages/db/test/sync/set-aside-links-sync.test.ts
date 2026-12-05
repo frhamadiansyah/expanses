@@ -1,7 +1,7 @@
 import { transferLines } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, MIGRATIONS, personalBook, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside } from '../../src/index';
+import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, MIGRATIONS, personalBook, reservedByBillMonth, voidTransaction, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside } from '../../src/index';
 import { SyncEngine } from '../../src/sync/engine';
 import { categoryOf, type Device, Household } from './household';
 
@@ -73,6 +73,22 @@ describe('set-aside links in a Family workspace', () => {
     await h.home.settle();
     expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
     expect((await linksOf(h.dewi)).some(([, month, link]) => month === '2026-12' && link !== 'from')).toBe(false);
+  });
+
+  it('a linked transfer deleted on his phone reserves nothing on hers either (review fix 3)', async () => {
+    const h = await household();
+    await runSharedBookRepairs(h.fandri.database, h.family);
+    await h.home.settle();
+    await linkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer, amountMinor: 200_000 });
+    await h.home.settle();
+    expect((await reservedByBillMonth(h.dewi.database, inBook(h.dewi.ws, h.family), '2026-12')).get(h.bill)).toBe(200_000);
+    await voidTransaction(h.fandri.database, h.fandri.ws, h.transfer);
+    await h.home.settle();
+    expect((await reservedByBillMonth(h.fandri.database, h.fam, '2026-12')).get(h.bill) ?? 0).toBe(0);
+    expect((await reservedByBillMonth(h.dewi.database, inBook(h.dewi.ws, h.family), '2026-12')).get(h.bill) ?? 0).toBe(0);
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+    // Nothing dead goes again.
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
   });
 
   it('while her phone is on 0.5.21 nothing goes; once she updates, R18 sends every link', async () => {

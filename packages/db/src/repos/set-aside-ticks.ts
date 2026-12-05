@@ -90,3 +90,42 @@ export async function tickFromOf(db: Db, ws: WorkspaceContext, billId: string): 
   return row?.[0] ?? null;
 }
 
+
+/** The first row of a transaction's edit chain. */
+async function chainRootTx(db: Db, transactionId: string): Promise<string> {
+  const rows = await db.values<[string]>(sql`
+    WITH RECURSIVE chain(id, prev, depth) AS (
+      SELECT id, replaces_transaction_id, 0 FROM transactions WHERE id = ${transactionId}
+      UNION ALL
+      SELECT t.id, t.replaces_transaction_id, c.depth + 1 FROM transactions t JOIN chain c ON t.id = c.prev
+    )
+    SELECT id FROM chain ORDER BY depth DESC LIMIT 1`);
+  return rows[0]?.[0] ?? transactionId;
+}
+
+/**
+ * A transfer deleted (its last posted row voided) takes its set-aside links with it (review fix 3): each is removed as a
+ * captured set_aside_link delete, so the partner's phone — which never holds the transfer — stops counting it too. An
+ * edit keeps them (its chain still has a posted row). Never refuses: nothing here can stop a delete.
+ */
+export async function dropLinksOfDeletedTransferTx(tx: Db, ws: WorkspaceContext, transactionId: string): Promise<void> {
+  if (!(await setAsideLinksExist(tx))) return;
+  const root = await chainRootTx(tx, transactionId);
+  if (await transferStands(tx, root)) return;
+  const rows = await tx.values<[string, string, string]>(sql`
+    SELECT template_id, bill_month, link FROM set_aside_links WHERE transaction_id = ${root} AND workspace_id = ${ws.workspaceId}`);
+  for (const [billId, month, link] of rows) {
+    await withCapture(tx, { entity: 'set_aside_link', id: `${billId}|${month}|${link}` }, async () => {
+      await tx.run(sql`DELETE FROM set_aside_links WHERE template_id = ${billId} AND bill_month = ${month} AND link = ${link} AND workspace_id = ${ws.workspaceId}`);
+    });
+  }
+}
+
+/** The keys (`bill|month|link`) of links to a transfer this phone holds and has deleted: never sent again. */
+export async function deadLinkKeysTx(db: Db): Promise<Set<string>> {
+  if (!(await setAsideLinksExist(db))) return new Set();
+  const rows = await db.values<[string, string, string, string]>(sql`SELECT template_id, bill_month, link, transaction_id FROM set_aside_links WHERE transaction_id IS NOT NULL`);
+  const out = new Set<string>();
+  for (const [billId, month, link, transactionId] of rows) if (!(await transferStands(db, transactionId))) out.add(`${billId}|${month}|${link}`);
+  return out;
+}
