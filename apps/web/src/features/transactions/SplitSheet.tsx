@@ -333,7 +333,7 @@ export function SplitSheet({
                     </span>
                   )
                 }
-                valueTone={i === at ? 'ink-3' : 'ink'}
+                valueTone="ink"
                 onClick={() => {
                   setOver(null);
                   setChoosingBill(false);
@@ -393,7 +393,6 @@ export function SplitSheet({
                   value={current.amount}
                   inputMode="decimal"
                   placeholder="Amount"
-                  className={workedOut(current, part) === 'amount' ? '!text-[var(--ph-ink-3)]' : undefined}
                   info={part === at ? 'Works out from the other parts. Typing an amount here fixes it, and the part before it becomes the Rest.' : undefined}
                   // A worked-out figure is typed over whole, not added to.
                   onFocus={(e) => workedOut(current, part) === 'amount' && e.currentTarget.select()}
@@ -411,7 +410,6 @@ export function SplitSheet({
                     value={current.originalIn === foreign.currency ? (current.original ?? '') : ''}
                     inputMode="decimal"
                     placeholder="Amount"
-                    className={workedOut(current, part) === 'original' ? '!text-[var(--ph-ink-3)]' : undefined}
                     onFocus={(e) => workedOut(current, part) === 'original' && e.currentTarget.select()}
                     onChange={(e) => {
                       const edit = editOriginal(splits, part, groupTypedAmount(e.target.value, foreign.currency, current.originalIn === foreign.currency ? (current.original ?? '') : ''), total, currency, foreign);
