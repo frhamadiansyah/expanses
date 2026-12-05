@@ -19,8 +19,8 @@ import { useWorkspaceBadges } from '../workspaces/queries';
 import { StatementBand } from './StatementBand';
 import { cycleBack } from './statement-dates';
 import { groupStatementLines, shownStatementLine } from './statement-groups';
-import { isCharge, type LineCover, paidCountText, paidHowText, payableLine, showsPaid, statementCover } from './statement-cover';
-import { statementPayLink } from './card-pay';
+import { isCharge, type LineCover, paidCountText, paidHowText, showsPaid, statementCover, tickableLine } from './statement-cover';
+import { statementPayLink, statementPayOffered } from './card-pay';
 import { CardSheet } from './CardSheet';
 import { type BubbleAction, PaidBubble } from './PaidBubble';
 import { isPaymentLine, type PaidEntry, paidFootText, statementPaid } from './statement-payments';
@@ -122,6 +122,8 @@ export function StatementPanel({
 
   const currency = card.currency ?? ws.baseCurrency;
   const money = (minor: number) => formatMinor(minor, currency);
+  /** Money back reads with a true minus, as its row does. */
+  const signedMoney = (minor: number) => (minor < 0 ? `−${money(-minor)}` : money(minor));
   // Back from a check: what it came to, said once.
   const [note] = useState(takeCheckedNote);
   const [noteShown, setNoteShown] = useState(note !== null);
@@ -155,8 +157,9 @@ export function StatementPanel({
   // A charge that shows as paid either way has its amount greyed; so does a plan's instalment ticked paid.
   const done = (line: StatementLine) => (isCharge(line) && showsPaid(line, cover)) || (planRow(line) && line.paidOff);
   // A plan's instalments and the purchase it replaced are paid through the plan, not ticked off here; a purchase a
-  // payment already covers is paid, so it cannot be ticked to be paid twice.
-  const payable = (line: StatementLine) => payableLine(line, cover);
+  // payment already covers is paid, so it cannot be ticked to be paid twice. Money back still standing is ticked
+  // beside purchases, to pay them with (owner, 5 Dec 2026); once used, it cannot be ticked again.
+  const payable = (line: StatementLine) => tickableLine(line, cover);
   /*
    * What can be marked settled before the app: a purchase there is still something to pay for, or money back (a
    * refund) whose credit was used up before the app — left standing, it would sit on the card as a credit for ever.
@@ -180,8 +183,12 @@ export function StatementPanel({
   const assignable = (line: StatementLine) => isCardCharge(line) && !line.instalment?.noPurchase && plastic.length > 1 && !plastic.some((piece) => piece.id === line.cardId);
   const lines = useMemo(() => (statement.data?.lines ?? []).map(shownStatementLine), [statement.data]);
   const chosen = lines.filter((line) => selected.has(line.transactionId) && payable(line));
-  // What is left to pay of each, as Pay counts it: a purchase a payment covered in part owes only the rest.
-  const chosenTotal = chosen.reduce((total, line) => total + (cover.get(line.key)?.leftMinor ?? line.owedMinor), 0);
+  // What is left to pay of each, as Pay counts it: a purchase a payment covered in part owes only the rest; money back
+  // ticked beside them takes its whole amount off.
+  const chosenPay = chosen.map((line) => (line.owedMinor < 0 ? { leftMinor: line.owedMinor, moneyBack: true as const } : { leftMinor: cover.get(line.key)?.leftMinor ?? line.owedMinor }));
+  const chosenTotal = chosenPay.reduce((total, line) => total + line.leftMinor, 0);
+  // Pay needs a purchase ticked and something left to pay once the money back is off.
+  const payOffered = statementPayOffered(chosenPay);
   // Payments are kept off the list (owner, 21 Nov 2026): it holds what was charged and money back. Paid opens them.
   const shown = lines.filter((line) => !isPaymentLine(line));
   // One statement, split by card when the account carries more than one, the way the bank prints it.
@@ -359,7 +366,7 @@ export function StatementPanel({
         disabled={!payable(line)}
         checked={selected.has(line.transactionId)}
         onChange={() => toggle(line.transactionId)}
-        aria-label={`Pay ${line.description}`}
+        aria-label={`${line.owedMinor < 0 ? 'Use' : 'Pay'} ${line.description}`}
       />
       {/* A line picked to pay is an ink ring with a ✓, not filled. One paid in part is half filled green until picked. */}
       <span
@@ -978,8 +985,8 @@ export function StatementPanel({
             <X size={19} aria-hidden />
           </button>
           {/* The ticked purchases' total, what Pay would pay, rather than how many (owner, 25 Nov 2026); the count stays for a reader. */}
-          <span aria-live="polite" aria-label={`${money(chosenTotal)}, ${chosen.length} selected`} className="tabular min-w-0 flex-1 truncate text-center text-body font-semibold text-[var(--ph-ink)]">
-            {money(chosenTotal)}
+          <span aria-live="polite" aria-label={`${signedMoney(chosenTotal)}, ${chosen.length} selected`} className="tabular min-w-0 flex-1 truncate text-center text-body font-semibold text-[var(--ph-ink)]">
+            {signedMoney(chosenTotal)}
           </span>
           {/*
             Pay as the card's own Pay glyph, a circle matching Clear: the name stays for screen readers. It opens the
@@ -990,9 +997,11 @@ export function StatementPanel({
               <CircleCheck size={20} aria-hidden />
             </button>
           )}
-          <button type="button" aria-label="Pay" disabled={busy} onClick={() => void navigate(statementPayLink(card.id, cycle, today, chosen.map((line) => line.transactionId)))} className={`${SELECT_CIRCLE} text-[var(--ph-tint)] disabled:text-[var(--ph-ink-3)]`}>
-            <Banknote size={20} aria-hidden />
-          </button>
+          {payOffered && (
+            <button type="button" aria-label="Pay" disabled={busy} onClick={() => void navigate(statementPayLink(card.id, cycle, today, chosen.map((line) => line.transactionId)))} className={`${SELECT_CIRCLE} text-[var(--ph-tint)] disabled:text-[var(--ph-ink-3)]`}>
+              <Banknote size={20} aria-hidden />
+            </button>
+          )}
         </SelectBarFrame>
       )}
 

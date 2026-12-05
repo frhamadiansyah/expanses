@@ -1,4 +1,4 @@
-import { type CardStatement, isCardCharge, type StatementLine } from '@expanses/db';
+import { type CardStatement, isCardCharge, type StatementLine, tickableMoneyBack } from '@expanses/db';
 
 /** How much of one charge on a statement its payments have covered. */
 export interface LineCover {
@@ -11,6 +11,8 @@ export interface LineCover {
   by: StatementLine | null;
   /** How many payments (or money back) went into its cover; credit carried from before counts none. */
   creditCount: number;
+  /** Those credits' line keys: money back named here is spent on the statement already. */
+  creditKeys: readonly string[];
 }
 
 /** A charge the statement bills, as opposed to a payment, money back, or a purchase converted to a plan (counts nothing). */
@@ -28,7 +30,7 @@ export function statementCover(s: CardStatement): Map<string, LineCover> {
   const credits = new Map([...s.lines, ...s.laterCredits].map((line) => [line.key, line]));
   const out = new Map<string, LineCover>();
   for (const [key, c] of Object.entries(s.cover)) {
-    out.set(key, { coveredMinor: c.coveredMinor, leftMinor: c.leftMinor, whole: c.whole, by: c.creditKey ? (credits.get(c.creditKey) ?? null) : null, creditCount: c.credits });
+    out.set(key, { coveredMinor: c.coveredMinor, leftMinor: c.leftMinor, whole: c.whole, by: c.creditKey ? (credits.get(c.creditKey) ?? null) : null, creditCount: c.credits, creditKeys: c.creditKeys });
   }
   return out;
 }
@@ -49,6 +51,17 @@ export function paidCountText(paid: number, of: number): string | null {
 export const payableLine = (line: StatementLine, cover: ReadonlyMap<string, LineCover>) =>
   line.owedMinor > 0 && isCardCharge(line) && !line.paidBy && !line.paidOff && !line.instalment && !line.convertedTo && cover.get(line.key)?.whole !== true;
 
+/**
+ * Whether money back (cashback, a refund) can be ticked beside purchases to pay them with (owner, 5 Dec 2026): still
+ * standing on the statement — not used by a payment, not marked settled, and not spent by the statement's cover on its
+ * charges already, as a purchase covered whole cannot be ticked.
+ */
+export const moneyBackStands = (line: StatementLine, cover: ReadonlyMap<string, LineCover>) =>
+  tickableMoneyBack(line) && ![...cover.values()].some((c) => c.creditKeys.includes(line.key));
+
+/** Whether a statement line can be ticked in Select: a purchase to pay, or money back to pay it with. */
+export const tickableLine = (line: StatementLine, cover: ReadonlyMap<string, LineCover>) => payableLine(line, cover) || moneyBackStands(line, cover);
+
 const shortDay = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /**
@@ -67,6 +80,7 @@ export function paidHowText(line: StatementLine, cover: ReadonlyMap<string, Line
   // An annual fee's money back, and the fee row added beside one reversed before the app, are settled on their own.
   if (line.feeSettled) return 'Settled';
   if (line.paidOff) return line.instalment ? 'Paid' : line.owedMinor < 0 ? 'Settled' : 'Paid off';
-  if (line.paidBy) return `Paid ${shortDay(line.paidBy.paidOn)}`;
+  // Money back ticked with purchases is used by the payment that paid them.
+  if (line.paidBy) return line.owedMinor < 0 ? `Used with the ${shortDay(line.paidBy.paidOn)} payment` : `Paid ${shortDay(line.paidBy.paidOn)}`;
   return null;
 }

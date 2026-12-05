@@ -42,16 +42,19 @@ export function useStatementPay(address: StatementPayAddress | null) {
 }
 
 /**
- * Under the card's rows: "Paying 2 purchases", then each one's words and what is left of it to pay. No line under the
+ * Under the card's rows: "Paying 2 purchases", then each one's words and what is left of it to pay, money back ticked
+ * with them in the statement's order as a minus figure. No line under the
  * list (owner, 26 Nov 2026): what a typed amount does shows on the statement afterwards, as the half-filled ring.
  */
 export function PayingPurchases({ purchases, currency }: { purchases: readonly StatementPayPurchase[]; currency: string; amount?: string }) {
+  const count = purchases.filter((p) => !p.moneyBack).length;
   return (
     <div data-testid="paying-purchases">
       {/* The form's 10 px is the gap to the dock under it: no group gap of its own on top. */}
-      <InsetGroup wide className="!mb-0" header={`Paying ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}`}>
+      <InsetGroup wide className="!mb-0" header={`Paying ${count} purchase${count === 1 ? '' : 's'}`}>
+        {/* Money back ticked beside them (owner, 5 Dec 2026) is listed as what it takes off, a minus figure. */}
         {purchases.map((p) => (
-          <InsetRow key={p.transactionId} plain title={p.description} value={formatMinor(p.leftMinor, currency)} />
+          <InsetRow key={p.transactionId} plain title={p.description} value={p.leftMinor < 0 ? `−${formatMinor(-p.leftMinor, currency)}` : formatMinor(p.leftMinor, currency)} />
         ))}
       </InsetGroup>
     </div>

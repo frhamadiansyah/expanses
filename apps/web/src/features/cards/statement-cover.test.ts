@@ -173,7 +173,7 @@ describe('the words that say how a paid line was paid', () => {
     ...over,
   });
   const payment = line({ key: 'p1', transactionId: 'p1', occurredOn: '2026-11-15', owedMinor: -340_000, countedMinor: -340_000, spending: false });
-  const covered = (over: Partial<LineCover>): ReadonlyMap<string, LineCover> => new Map([['l1', { coveredMinor: 520_000, leftMinor: 0, whole: true, by: payment, creditCount: 1, ...over }]]);
+  const covered = (over: Partial<LineCover>): ReadonlyMap<string, LineCover> => new Map([['l1', { coveredMinor: 520_000, leftMinor: 0, whole: true, by: payment, creditCount: 1, creditKeys: ['p1'], ...over }]]);
   const none = new Map<string, LineCover>();
 
   it('says nothing for a line not paid, or only part covered', () => {
