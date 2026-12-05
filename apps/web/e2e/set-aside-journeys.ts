@@ -140,8 +140,8 @@ export const JOURNEYS: Journey[] = [
       await expect(ef.getByTestId('goal-missing')).toContainText(/Not in Jenius yet\s*Rp\s1\.000\.000/);
       await expectNotShort(await goalCard(page, 'Umrah 2027'));
       await expectFree(page, 'Jenius', '-Rp.1\\.000\\.000');
-      // B1 (owner, 5 Dec 2026): what it holds here, in red where it is short; the bar's Short part red. No words.
-      await expect(promiseRow(page, 'Emergency fund', '29\\.000\\.000')).toBeVisible();
+      // B1, option 1 (owner, 5 Dec 2026): what is promised to it here, red where short; the bar's Short part red. No words.
+      await expect(promiseRow(page, 'Emergency fund', '30\\.000\\.000')).toBeVisible();
       await expect(promiseRow(page, 'Emergency fund', '').getByTestId('set-aside-figure')).toHaveAttribute('data-short', 'true');
     },
   },

@@ -104,10 +104,15 @@ describe('B1: the account’s Reserved box', () => {
     expect(html).toContain('var(--mean-bad)');
     expect(html).toMatch(/<span class="[^"]*ph-alarm-tone[^"]*" data-testid="set-aside-free"/);
     expect(render(city)).not.toMatch(/<span class="[^"]*ph-alarm-tone[^"]*" data-testid="set-aside-free"/);
-    expect(reservedRows(short).map((row) => [row.name, row.short])).toEqual([
-      ['Emergency Fund', false],
-      ['Health insurance', true],
+    // Option 1 (owner, 5 Dec 2026): each line says what is promised to it here, red where short — so the lines always add
+    // up to Reserved, and what is missing is the bar's red part and Free to spend below nought.
+    expect(reservedRows(short).map((row) => [row.name, row.minor, row.short])).toEqual([
+      ['Emergency Fund', 3_000_000, false],
+      ['Health insurance', 733_334, true],
     ]);
+    expect(reservedRows(short).reduce((sum, row) => sum + row.minor, 0)).toBe(short.setAsideMinor);
+    expect(html).toContain('aria-label="Health insurance, March, Rp');
+    expect(html).toMatch(/aria-label="Health insurance, March, Rp\s?733\.334, short"/);
     expect(html).toMatch(/data-testid="fund-row-Health insurance"[\s\S]*?data-testid="set-aside-figure"[^>]*data-short="true"/);
     expect(text(html)).not.toMatch(/short by/i);
   });
@@ -121,6 +126,34 @@ describe('B1: the account’s Reserved box', () => {
   it('a row opens what it opened before: a goal the goals, a bill’s fund the bill, a budget’s fund the Plan', () => {
     const rows = reservedRows(view({ goals: [goal({ goalId: 'ef', name: 'EF', promisedMinor: 1 })], funds: [fund({ key: 'hi', name: 'HI', promisedMinor: 1 }), fund({ key: 'b1', billId: null, name: 'Club', promisedMinor: 1 })] }));
     expect(rows.map((row) => row.opens)).toEqual([{ kind: 'goals' }, { kind: 'bill', billId: 'hi' }, { kind: 'plan' }]);
+  });
+
+  it('a short goal reads what is promised to it, red; the lines add up to Reserved (option 1)', () => {
+    // Daily Bank holds 9.000.000 against 10.000.000 promised: Car tax is covered first, Emergency Fund is the one short.
+    const daily = view({
+      balanceMinor: 9_000_000,
+      goals: [goal({ goalId: 'ef', name: 'Emergency Fund', promisedMinor: 8_000_000, coveredMinor: 7_000_000, shortMinor: 1_000_000 })],
+      funds: [fund({ key: 'tax', name: 'Car tax', promisedMinor: 2_000_000, dueMonth: '2027-09' })],
+    });
+    expect(reservedRows(daily).map((row) => [row.name, row.minor, row.short])).toEqual([
+      ['Emergency Fund', 8_000_000, true],
+      ['Car tax', 2_000_000, false],
+    ]);
+    const html = render(daily);
+    expect(html).toMatch(/data-testid="set-aside-reserved"[^>]*>[^<]*<span[^>]*>Rp\s?10\.000\.000/);
+    expect(html).toMatch(/data-testid="goal-row-Emergency Fund"[\s\S]*?data-testid="set-aside-figure" data-short="true"><span[^>]*>Rp\s?8\.000\.000/);
+  });
+
+  it('two with the same name get test ids of their own; a unique name keeps its plain id', () => {
+    const twins = view({
+      goals: [goal({ goalId: 'g1', name: 'Holiday', promisedMinor: 1 }), goal({ goalId: 'g2', name: 'Holiday', promisedMinor: 1 })],
+      funds: [fund({ key: 'a', name: 'Insurance', promisedMinor: 1 }), fund({ key: 'b', name: 'Insurance', promisedMinor: 1 }), fund({ key: 'c', name: 'Car tax', promisedMinor: 1 })],
+    });
+    const ids = reservedRows(twins).map((row) => row.testId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual(['goal-row-Holiday-g1', 'goal-row-Holiday-g2', 'fund-row-Insurance-a', 'fund-row-Insurance-b', 'fund-row-Car tax']);
+    const html = render(twins);
+    for (const id of ids) expect(html).toContain(`data-testid="${id}"`);
   });
 
   it('no "you" or "your" in the box', () => {

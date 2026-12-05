@@ -19,10 +19,12 @@ export interface ReservedRow {
   name: string;
   /** The grey part after the name: "Goal", or the month a fund is paid ("March"), with "from January" while it waits. */
   grey: string;
-  /** What it holds in this account. */
+  /** What is promised to it from this account (option 1, owner 5 Dec 2026): the lines always add up to Reserved. */
   minor: number;
-  /** The account holds less than it promised: its figure red. */
+  /** The account holds less than is promised to it: its figure red. */
   short: boolean;
+  /** Its test id: by name, or — two of a kind with the same name — by name and goal id or fund key, so none collide. */
+  testId: string;
   /** Its dot's colour: the same as its piece of the bar. */
   className: string;
   /** What a tap opens, as before B1: the goals, a bill's page, or a budget's fund on the Plan. */
@@ -34,12 +36,16 @@ export interface ReservedRow {
  * them. A fund still waiting for its first mark keeps when it starts, shortened to its month.
  */
 export function reservedRows(view: AccountSetAsideRow): ReservedRow[] {
+  const named = new Map<string, number>();
+  for (const name of [...view.goals.map((goal) => `goal|${goal.name}`), ...view.funds.map((fund) => `fund|${fund.name}`)]) named.set(name, (named.get(name) ?? 0) + 1);
+  const testId = (kind: 'goal' | 'fund', name: string, id: string) => `${kind}-row-${name}${(named.get(`${kind}|${name}`) ?? 0) > 1 ? `-${id}` : ''}`;
   return [
     ...view.goals.map((goal, index) => ({
       key: `goal-${goal.goalId}`,
       name: goal.name,
       grey: 'Goal',
-      minor: goal.coveredMinor,
+      minor: goal.promisedMinor,
+      testId: testId('goal', goal.name, goal.goalId),
       short: goal.shortMinor > 0,
       className: GOAL_COLOURS[index % GOAL_COLOURS.length]!,
       opens: { kind: 'goals' as const },
@@ -48,7 +54,8 @@ export function reservedRows(view: AccountSetAsideRow): ReservedRow[] {
       key: `fund-${fund.key}`,
       name: fund.name,
       grey: [fund.dueMonth ? monthName(fund.dueMonth, 'long') : null, fund.startsOn ? `from ${monthName(fund.startsOn.slice(0, 7), 'long')}` : null].filter(Boolean).join(' · '),
-      minor: fund.coveredMinor,
+      minor: fund.promisedMinor,
+      testId: testId('fund', fund.name, fund.key),
       short: fund.shortMinor > 0,
       className: FUND_COLOUR,
       opens: fund.billId ? { kind: 'bill' as const, billId: fund.billId } : { kind: 'plan' as const },
@@ -72,7 +79,8 @@ const FIGURE = 'block text-[20px] leading-[25px] font-bold';
  * B1 (owner, 5 Dec 2026, mockup 2026-12-05-account-reserved-fold.html, top option): one box for what the account holds
  * for others. Reserved and Free to spend side by side (Free to spend in alarm below nought), the one share bar under them
  * with no key, and — unless folded with a tap on Reserved — each goal and sinking fund on one line: a round dot in its bar
- * colour, its name, a grey " · Goal" or " · <month it is paid>", what it holds here. No lines between rows, no bars of
+ * colour, its name, a grey " · Goal" or " · <month it is paid>", what is promised to it here (option 1, owner 5 Dec 2026:
+ * the lines add up to Reserved). No lines between rows, no bars of
  * their own. What the account is missing shows only as red — the bar's Short part and the short rows' figures — never as
  * "Short by" words (owner, 29 Nov 2026).
  */
@@ -111,7 +119,7 @@ export function SetAsideBox({ view, folded, onFold, onOpen }: { view: AccountSet
               onClick={() => onOpen(row)}
               aria-label={`${row.name}, ${row.grey ? `${row.grey}, ` : ''}${formatMinor(row.minor, currency)}${row.short ? ', short' : ''}`}
               className="ph-focus-inset flex w-full items-center gap-[10px] bg-transparent py-[7px] text-left text-subheadline"
-              data-testid={`${row.opens.kind === 'goals' ? 'goal' : 'fund'}-row-${row.name}`}
+              data-testid={row.testId}
             >
               <i className={cx('block h-[9px] w-[9px] shrink-0 rounded-full', row.className)} aria-hidden />
               <span className="min-w-0 flex-1 truncate text-[var(--ph-ink)]">

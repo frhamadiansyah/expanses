@@ -36,8 +36,10 @@ test('the laptop on a phone: borrowed from the Emergency fund, and the account p
   const free = page.getByText(/^-Rp.1\.800\.000$/);
   await expect(free).toBeVisible();
   await expect(free.locator('..')).toHaveClass(/ph-alarm-tone/);
-  // B1 (owner, 5 Dec 2026): one line each, what it holds here, red where it is short; no "Short by" words.
-  const efRow = page.getByRole('button', { name: /^Emergency fund, Goal, Rp.28\.200\.000/ });
+  // B1, option 1 (owner, 5 Dec 2026): one line each, what is promised to it here, red where it is short; no "Short by"
+  // words. The lines add up to Reserved: 30.000.000 + 7.500.000.
+  await expect(page.getByTestId('set-aside-reserved')).toHaveText(/37\.500\.000$/);
+  const efRow = page.getByRole('button', { name: /^Emergency fund, Goal, Rp.30\.000\.000, short$/ });
   await expect(efRow).toBeVisible();
   await expect(efRow.getByTestId('set-aside-figure')).toHaveAttribute('data-short', 'true');
   await expect(page.getByText(/Short by Rp/)).toHaveCount(0);
