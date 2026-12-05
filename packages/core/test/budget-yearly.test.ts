@@ -173,3 +173,31 @@ describe('an amount copied from a bill saving up in its own fund (review, 4 Dec 
     expect(amountSide({ frequency: 'months', share: null, fund: null })).toBe('yearly');
   });
 });
+
+describe('P4: the Every list decides Monthly or Yearly (owner, 5 Dec 2026)', () => {
+  const months = (extra: { side?: 'monthly' | null; fund?: unknown; copiedFromTemplateId?: string | null } = {}) => ({ ...amount('months', extra), side: extra.side ?? null });
+
+  it('"every N months" is the Monthly budget’s; "N times a year" (and everything set before: no side) the Yearly budget’s', () => {
+    expect(amountSide(months({ side: 'monthly' }))).toBe('monthly');
+    expect(amountSide(months())).toBe('yearly');
+    expect(amountSide({ ...amount('months') })).toBe('yearly');
+  });
+
+  it('a sinking fund still wins, whatever the Every', () => {
+    expect(amountSide(months({ side: 'monthly', fund }))).toBe('set-aside');
+  });
+
+  it('a budget of a monthly amount and "every 3 months" is monthly, not split', () => {
+    expect(budgetSide([amount('monthly'), months({ side: 'monthly' })])).toBe('monthly');
+    expect(budgetSide([amount('monthly'), months()])).toBe('split');
+  });
+
+  it('a bill picked as "every N months" is the Monthly budget’s under no budget, a monthly one or a split one; a fund still wins; a Yearly budget keeps its category', () => {
+    const bill = { id: 'b', notMonthly: true, side: 'monthly' as const };
+    expect(billSide(bill, null)).toBe('monthly');
+    expect(billSide({ ...bill, side: null }, null)).toBe('yearly');
+    expect(billSide({ ...bill, ownFund: true }, null)).toBe('set-aside');
+    expect(billSide(bill, { amounts: [amount('monthly'), months()] })).toBe('monthly');
+    expect(billSide(bill, { amounts: [months()] })).toBe('yearly');
+  });
+});

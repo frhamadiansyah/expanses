@@ -13,6 +13,7 @@ import {
   type BudgetPeriod,
   type BudgetRepeat,
   type BudgetShare,
+  type EverySide,
   isCardCashbackKey,
   type LegacyBudget,
   legacyOf,
@@ -45,7 +46,9 @@ import { bookMoneyFor } from './book-currency';
 import { withCapture } from '../sync/capture';
 import { archiveSinkingFund, awaitingBudgetFunds, markAdopted, moveSinkingFund } from './sinking-funds';
 import { billFundsInMoney, sinkingFundOf, sinkingFundViews } from './sinking-views';
-import { phonesBehindBudgetFunds } from '../sync/weekly-bills';
+import { phonesBehindBudgetFunds, phonesBehindOf } from '../sync/weekly-bills';
+import { amountSidesOf, writeAmountSideTx } from './every-side';
+import { EVERY_SIDE_MIN_APP_VERSION } from '../sync/events/version';
 import { isPrivateFundAccount } from '../sync/private-fund';
 import { budgetAmountCopiedFrom, type BudgetAmountFund, type BudgetFundRead, type FundPins, fundFactsOf, fundSpendingReader, pinsBefore, pinsText, readBudgetFund, type StoredFund, storedBudgetFunds, writeBudgetFundTx } from './budget-funds';
 
@@ -91,6 +94,11 @@ export interface BudgetAmountInput {
   share?: BudgetShare | null;
   /** The bill its amount and repeat were copied from, for the sheet's note; never a link. */
   copiedFromTemplateId?: string | null;
+  /**
+   * P4 (0151): every few months picked as "every N months" — the Monthly budget's — is 'monthly'; "N times a year" is
+   * null. Absent: as stored (a new amount: null). Only every few months keeps one.
+   */
+  side?: EverySide | null;
   /**
    * Its sinking fund (0140): the account part of the money is marked in each month. Only an amount every few months with
    * a Starts in takes one. Null: none. Absent: as stored (a new amount has none). `openingMinor` is Already saved (owner,
@@ -231,9 +239,11 @@ async function assertCategory(database: Database, ws: WorkspaceContext, accountI
 }
 
 /** One amount as it is written: its figure and repeat, checked, and the id it keeps when it is stored already. */
-interface CheckedAmount extends BudgetAmount {
+interface CheckedAmount extends Omit<BudgetAmount, 'side'> {
   id: string | null;
   copiedFromTemplateId: string | null;
+  /** P4: 'monthly', null, or as stored (undefined). */
+  side: EverySide | null | undefined;
   /** Its fund: an account (with what it carries over, when it takes over a bill's), none (null), or as stored (undefined). */
   fund: { accountId: string; openingMinor?: number } | null | undefined;
 }
@@ -273,7 +283,8 @@ function checkedAmount(input: BudgetAmountInput): CheckedAmount {
   }
   if (input.amountMinor <= 0) throw new BudgetError('AMOUNT_RANGE', 'A budget must be above zero; remove it instead');
   if (!AMOUNT_FREQUENCIES.includes(frequency)) throw new BudgetError('BAD_FREQUENCY', `${String(frequency)} is not a unit a budget can be set in`);
-  const base = { id: input.id ?? null, amountMinor: input.amountMinor, share: input.share ?? null, frequency, copiedFromTemplateId: input.copiedFromTemplateId ?? null, fund: input.fund };
+  const side = input.side === undefined ? undefined : frequency === 'months' && input.side === 'monthly' && !input.share ? ('monthly' as const) : null;
+  const base = { id: input.id ?? null, amountMinor: input.amountMinor, share: input.share ?? null, frequency, copiedFromTemplateId: input.copiedFromTemplateId ?? null, fund: input.fund, side };
   let amount: CheckedAmount;
   if (frequency === 'weekly') {
     const every = input.every ?? 1;
@@ -282,7 +293,7 @@ function checkedAmount(input: BudgetAmountInput): CheckedAmount {
     amount = { ...base, every, startsOn: every > 1 ? input.startsOn! : null, startsIn: null };
   } else if (frequency === 'months') {
     const every = input.every ?? 0;
-    if (!AMOUNT_MONTH_GAPS.includes(every)) throw new BudgetError('BAD_REPEAT', 'A budget repeats every 2, 3 or 6 months, or once a year');
+    if (!AMOUNT_MONTH_GAPS.includes(every)) throw new BudgetError('BAD_REPEAT', 'A budget repeats every 2, 3 or 6 months, or 1 to 4 times a year');
     const startsIn = input.startsIn ?? null;
     if (startsIn === null && !(every === 3 || every === 12)) throw new BudgetError('NO_START', 'Choose the month it starts in');
     if (startsIn !== null && !REAL_MONTH.test(startsIn)) throw new BudgetError('NO_START', 'Choose the month it starts in');
@@ -477,6 +488,27 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
       throw new BudgetError('FUND_PHONES_BEHIND', `Update cicis on ${behind.join(' and ')} first: an older version cannot read a sinking fund on a budget.`, checked.categoryAccountId);
     }
   }
+  // P4: "every N months" on the Monthly budget, and "3 times a year", are read only by 0.5.22 (EVERY_SIDE_MIN_APP_VERSION):
+  // set in a shared workspace only while every phone there reads them.
+  const storedSides = amountsTable ? await amountSidesOf(tx, ws) : new Map<string, EverySide>();
+  const storedEvery = new Map(
+    amountsTable && stored.length > 0
+      ? (await tx.select({ id: budgetAmounts.id, every: budgetAmounts.everyN }).from(budgetAmounts).where(inArray(budgetAmounts.id, stored))).map((row) => [row.id, row.every] as const)
+      : [],
+  );
+  const newWords = checked.amounts.some((amount, index) => {
+    const amountId = ids[index]!;
+    const monthly = amount.side === 'monthly' && storedSides.get(amountId) !== 'monthly';
+    const thrice = amount.frequency === 'months' && amount.every === 4 && storedEvery.get(amountId) !== 4;
+    return monthly || thrice;
+  });
+  if (newWords) {
+    const owner = (await hasBooks(tx)) ? await bookOfCategory(tx, checked.categoryAccountId) : null;
+    const behind = owner ? await phonesBehindOf(tx, owner, EVERY_SIDE_MIN_APP_VERSION) : [];
+    if (behind.length > 0) {
+      throw new BudgetError('EVERY_PHONES_BEHIND', `Update cicis on ${behind.join(' and ')} first: an older version cannot read this Every.`, checked.categoryAccountId);
+    }
+  }
   await withCapture(tx, targets, async () => {
     if (existing) {
       await tx.update(budgets).set({ amountMinor: legacy.amountMinor, updatedAt: now }).where(eq(budgets.id, id));
@@ -510,6 +542,9 @@ async function writeBudget(tx: Tx, ws: WorkspaceContext, checked: Checked, now: 
       const amountId = ids[index]!;
       if (stored.includes(amountId)) await tx.update(budgetAmounts).set(values).where(eq(budgetAmounts.id, amountId));
       else await tx.insert(budgetAmounts).values({ id: amountId, workspaceId: ws.workspaceId, budgetId: id, createdAt: now, ...values });
+      // As stored when not given; never kept on a repeat it means nothing for.
+      const side = amount.frequency !== 'months' ? null : amount.side === undefined ? (storedSides.get(amountId) ?? null) : amount.side;
+      if (side !== (storedSides.get(amountId) ?? null)) await writeAmountSideTx(tx, amountId, side);
       const fund = funds[index]!;
       if (!sameFund(wasOf(index), fund)) await writeBudgetFundTx(tx, amountId, fund);
     }
@@ -552,6 +587,7 @@ const inputOf = (amount: BudgetAmountRow): BudgetAmountInput => ({
   share: amount.share,
   copiedFromTemplateId: amount.copiedFromTemplateId,
   fund: amount.fund ? { accountId: amount.fund.accountId } : null,
+  side: amount.side ?? null,
 });
 
 /**
@@ -1287,6 +1323,7 @@ async function amountsByBudget(
   rows: readonly { id: string; amountMinor: number }[],
 ): Promise<Map<string, Omit<BudgetAmountRow, 'monthMinor' | 'fundRead'>[]>> {
   const funds = await storedBudgetFunds(database.db, ws);
+  const sides = await amountSidesOf(database.db, ws);
   const stored = (await budgetAmountsExist(database.db))
     ? await database.db.select().from(budgetAmounts).where(eq(budgetAmounts.workspaceId, ws.workspaceId)).orderBy(budgetAmounts.sortOrder, budgetAmounts.id)
     : [];
@@ -1302,6 +1339,7 @@ async function amountsByBudget(
       startsOn: row.startsOn,
       startsIn: row.startsIn,
       copiedFromTemplateId: row.copiedFromTemplateId,
+      side: row.frequency === 'months' ? (sides.get(row.id) ?? null) : null,
       fund: funds.get(row.id)?.fund ?? null,
       fundPins: funds.get(row.id)?.pins ?? {},
     });

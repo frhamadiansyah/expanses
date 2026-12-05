@@ -1,7 +1,7 @@
 import { transferLines } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, migrate, personalBook, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside } from '../../src/index';
+import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, MIGRATIONS, personalBook, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside } from '../../src/index';
 import { SyncEngine } from '../../src/sync/engine';
 import { categoryOf, type Device, Household } from './household';
 
@@ -15,8 +15,18 @@ const OLDER = '0.5.21';
 
 afterEach(() => vi.useRealTimers());
 
+/**
+ * A phone without the links table. (0151's P4 columns are kept: this build's own entities name them, which a real 0.5.21
+ * build's do not — its apply never writes them.)
+ */
 async function asOlderSchema(d: Device) {
   await d.database.execScript(`DROP TABLE set_aside_links; DELETE FROM schema_migrations WHERE version = 151;`);
+}
+
+/** The update: 0151's links table made again (its P4 columns are there already), 0151 recorded. */
+async function updateSchema(d: Device) {
+  const script = MIGRATIONS.find((m) => m.version === 151)!.sql.split('/* P4')[0]!;
+  await d.database.execScript(`${script}\nINSERT INTO schema_migrations (version, name, applied_at) VALUES (151, 'set_aside_links', '2026-12-05');`);
 }
 
 async function household(dewiVersion = BUILD) {
@@ -67,7 +77,7 @@ describe('set-aside links in a Family workspace', () => {
     await linkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer, amountMinor: 200_000 });
     await h.home.settle();
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
-    expect(await migrate(h.dewi.database)).toEqual([151]);
+    await updateSchema(h.dewi);
     h.dewi.engine = new SyncEngine(h.dewi.database, h.dewi.transport, h.dewi.keys, undefined, { appVersion: BUILD, shareRecords: h.dewi.records });
     await h.home.settle();
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBe(1);

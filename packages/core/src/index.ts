@@ -569,6 +569,7 @@ export {
 } from './budget/amounts';
 export {
   type AmountSide,
+  type EverySide,
   amountSide,
   amountSideRead,
   billSide,

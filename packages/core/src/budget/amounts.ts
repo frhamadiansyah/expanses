@@ -23,7 +23,8 @@ import type { BudgetShare } from './shares';
 export type AmountFrequency = 'daily' | 'weekly' | 'monthly' | 'months';
 
 /** The gaps every few months can take on the Every list: 2, 3 and 6 months, and 12 for a year. */
-export const AMOUNT_MONTH_GAPS: readonly number[] = [2, 3, 6, 12];
+// 4: "3 times a year" (P4, owner 5 Dec 2026).
+export const AMOUNT_MONTH_GAPS: readonly number[] = [2, 3, 4, 6, 12];
 
 /** One amount of a budget. */
 export interface BudgetAmount {
@@ -38,6 +39,8 @@ export interface BudgetAmount {
   startsOn: string | null;
   /** YYYY-MM: the first month every few months is due in. Null for one spread over every month (kept from before). */
   startsIn: string | null;
+  /** P4: picked as "every N months" — the Monthly budget's. Null or absent: "N times a year", the Yearly budget's. */
+  side?: 'monthly' | null;
 }
 
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;

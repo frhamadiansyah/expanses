@@ -28,3 +28,12 @@ CREATE TABLE set_aside_links (
   PRIMARY KEY (template_id, bill_month, link)
 );
 CREATE INDEX set_aside_links_transaction ON set_aside_links (transaction_id);
+
+/* P4 (owner, 5 Dec 2026): the Every list decides Monthly or Yearly. An amount every few months, or a bill every few
+   months, picked as "every N months" is the Monthly budget's (the whole amount in the months it falls in); picked as
+   "N times a year" — and everything set before this version — the Yearly budget's, as before. Only 'monthly' is
+   stored; null is today's rule, so nothing moves on update day, and an older build that drops the field reads it as
+   it always did. Travels as a field of budget_amount and bill; set to 'monthly' in a shared workspace only while every
+   phone there says 0.5.22 (EVERY_SIDE_MIN_APP_VERSION). */
+ALTER TABLE budget_amounts ADD COLUMN side TEXT;
+ALTER TABLE expense_templates ADD COLUMN repeat_side TEXT;

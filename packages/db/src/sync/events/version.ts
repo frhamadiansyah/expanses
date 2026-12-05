@@ -285,3 +285,12 @@ export const SHARED_BILL_FUNDS_MIN_APP_VERSION = '0.5.21';
  * Ship order: every build that says 0.5.22 must contain migration 0151. The Mac ships at the same version.
  */
 export const SET_ASIDE_LINKS_MIN_APP_VERSION = '0.5.22';
+
+/**
+ * P4 (owner, 5 Dec 2026): an amount or a bill every few months picked as "every N months" is the Monthly budget's
+ * (`budget_amounts.side`, `expense_templates.repeat_side`, migration 0151), and "3 times a year" (every 4 months) is a
+ * repeat a budget can have. A build before this one drops the field on apply and reads the amount as yearly — the two
+ * phones would disagree — so in a shared workspace either is set only while every other phone there says this version
+ * or later. Ship order: every build that says 0.5.22 contains 0151. The Mac ships at the same version.
+ */
+export const EVERY_SIDE_MIN_APP_VERSION = '0.5.22';

@@ -1,5 +1,6 @@
 import {
   addMonths,
+  type EverySide,
   isSupportedCurrency,
   billStanding,
   type BillStateKind,
@@ -55,7 +56,9 @@ import { bookCategories, books } from '../schema-books';
 import { billPauses, billPayments, billSkips, billWindows, expenseTemplates } from '../schema-recurring';
 import { billCurrencies, writeBillCurrency } from './bill-currency';
 import { type BillRepeatFacts, billRepeatEveryExists, billRepeats, writeBillRepeat } from './bill-repeat';
-import { phonesBehindWeeklyBills, phonesBehindWeeklyStops } from '../sync/weekly-bills';
+import { phonesBehindOf, phonesBehindWeeklyBills, phonesBehindWeeklyStops } from '../sync/weekly-bills';
+import { billSidesOf, writeBillSideTx } from './every-side';
+import { EVERY_SIDE_MIN_APP_VERSION } from '../sync/events/version';
 import { fundRoom, fundShortMessage } from './sinking-actions';
 import { budgetAmountCopiedFrom } from './budget-funds';
 import { assertBudgetAmountFund, billFundDueNow, setBudgetAmountFund } from './budgets';
@@ -114,6 +117,11 @@ export interface ExpenseTemplateRow {
   repeatMonth: number | null;
   /** 2-11: months between occurrences of an every-few-months bill; 1-8: weeks between a weekly bill's; null otherwise. */
   repeatEvery: number | null;
+  /**
+   * P4 (0151): an every-few-months bill picked as "every N months" — the Monthly budget's — is 'monthly'; null is "N
+   * times a year" (and every bill set before), the Yearly budget's. Absent on a row built by hand: null.
+   */
+  repeatSide?: EverySide | null;
 }
 
 export interface SaveExpenseTemplateInput {
@@ -140,6 +148,8 @@ export interface SaveExpenseTemplateInput {
   repeatMonth?: number | null;
   /** 2-11: required for an every-few-months bill; 1-8 (weeks) for a weekly one. */
   repeatEvery?: number | null;
+  /** P4: 'monthly' for "every N months" (the Monthly budget's), null for "N times a year". Absent: as stored. */
+  repeatSide?: EverySide | null;
   /**
    * A yearly bill's sinking fund (0101): the account it is set aside in and the monthly figure (worked out from the
    * amount and the months left when absent). Null turns the fund off; absent leaves an edited bill's as it was.
@@ -407,6 +417,13 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
       }
     }
 
+    // P4: "every N months" on the Monthly budget is read only by 0.5.22 (EVERY_SIDE_MIN_APP_VERSION): set in a shared
+    // workspace only while every phone there reads it.
+    if (input.repeatSide === 'monthly' && repeatNow?.repeat === 'months' && (await billSidesOf(tx, ws)).get(id) !== 'monthly') {
+      const owner = (await hasBooks(tx)) ? await bookOfCategory(tx, input.categoryAccountId) : null;
+      const behind = owner ? await phonesBehindOf(tx, owner, EVERY_SIDE_MIN_APP_VERSION) : [];
+      if (behind.length > 0) throw new RecurringError('EVERY_PHONES_BEHIND', `Update cicis on ${behind.join(' and ')} first: an older version cannot read this Every.`);
+    }
     await withCapture(tx, [{ entity: 'bill', id }, { entity: 'bill_window', id }], async () => {
       await tx
         .insert(expenseTemplates)
@@ -442,6 +459,10 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
           .onConflictDoUpdate({ target: billWindows.templateId, set: repeatChanged ? { payByDay, startsMonth } : { payByDay } });
       }
       if (input.repeat !== undefined) await writeBillRepeat(tx, ws, id, repeatNow);
+      // P4: only an every-few-months bill keeps a side; any other repeat clears it.
+      if (input.repeatSide !== undefined || (input.repeat !== undefined && repeatNow?.repeat !== 'months')) {
+        await writeBillSideTx(tx, ws, id, repeatNow?.repeat === 'months' && input.repeatSide === 'monthly' ? 'monthly' : null);
+      }
       // Inside the capture, so a shared workspace sees the currency change with the rest of the bill.
       if (input.currency !== undefined) await writeBillCurrency(tx, ws, id, input.currency);
     });
@@ -496,8 +517,10 @@ export async function listExpenseTemplates(
   const byTemplate = new Map(windows.map((w) => [w.templateId, w]));
   const currencies = await billCurrencies(database.db, ws);
   const repeats = await billRepeats(database.db, ws);
+  const sides = await billSidesOf(database.db, ws);
   return rows.map((row) => {
-    const out = toRow(row, byTemplate.get(row.id), currencies.get(row.id) ?? null, repeats.get(row.id) ?? null);
+    const base = toRow(row, byTemplate.get(row.id), currencies.get(row.id) ?? null, repeats.get(row.id) ?? null);
+    const out = { ...base, repeatSide: base.repeat === 'months' ? (sides.get(row.id) ?? null) : null };
     return row.archivedAt ? { ...out, archived: true } : out;
   });
 }
