@@ -75,6 +75,22 @@ export interface SinkingFundFacts {
   /** YYYY-MM the saving began; that month counts. */
   startedMonth: string;
   entries: readonly SinkingEntry[];
+  /** What was really put by, month by month (owner, 5 Dec 2026, B + b1). Absent: every begun month counts by itself. */
+  ticks?: SinkingTicks;
+}
+
+/**
+ * B + b1 (owner, 5 Dec 2026): a fund's saved total counts only what was really put by — its opening and extras, and each
+ * month ticked: linked transfers reaching the month's figure, or "Already in the account". Months that began before the
+ * update (before `from`) count by themselves, unless taken back ("Not reserved").
+ */
+export interface SinkingTicks {
+  /** YYYY-MM: the first month that needs a tick. Null: none yet (a fund not read since the update) — every month counts. */
+  from: string | null;
+  /** What is linked to each month (YYYY-MM): transfers' parts, or the month's whole figure for "Already in the account". */
+  linked: ReadonlyMap<string, number>;
+  /** Months before `from` taken back: they need a tick like any other. */
+  takenBack: ReadonlySet<string>;
 }
 
 export interface SinkingMonth {
@@ -85,15 +101,32 @@ export interface SinkingMonth {
   amountMinor: number;
   skipped: boolean;
   current: boolean;
+  /**
+   * What the month really put by (B): all of it when it counts by itself (before the update, not taken back), else what
+   * is linked to it, never more than its figure. The same as `amountMinor` for a fund with no ticks.
+   */
+  countedMinor: number;
+  /** How it counts: 'before' the update, 'linked' (or Already in the account) in full, 'part' linked, or 'none'. */
+  ticked: 'before' | 'linked' | 'part' | 'none';
 }
 
 export interface SinkingProgress {
-  /** What is set aside today, never above the target. */
+  /** What is set aside today, never above the target: opening, extras and what each begun month really put by (B). */
   savedMinor: number;
-  /** The same before the cap. */
+  /**
+   * What the plan has set aside by today, never above the target: every begun month counted (the saved total before B).
+   * What a month's set-aside figure is worked out from; `savedMinor` is never above it.
+   */
+  planSavedMinor: number;
+  /** The plan's total before the cap. The recalculations work from the plan, never from what is ticked (B). */
   rawMinor: number;
-  /** Opening, extras and every begun month before the current one (skips left out): what is settled for good. */
+  /** Opening, extras and every begun month before the current one (skips left out), by the plan: settled for good. */
   closedMinor: number;
+  /**
+   * What the fund needs this month (B): this month's figure and every earlier month not really put by — the "to
+   * reserve" a set-aside line carries. With every month counted, this month's figure alone (as before B).
+   */
+  dueThisMonthMinor: number;
   /** Months begun, this one included, never above `monthsTotal`. */
   monthsDone: number;
   /** Months from the start to the due month, at least one. */
@@ -102,6 +135,14 @@ export interface SinkingProgress {
   monthlyMinor: number;
   /** Every begun month, oldest first. */
   months: SinkingMonth[];
+}
+
+/** What one month really put by (B + b1). */
+export function sinkingMonthCounted(ticks: SinkingTicks | undefined, month: string, amountMinor: number): Pick<SinkingMonth, 'countedMinor' | 'ticked'> {
+  if (!ticks || ticks.from === null) return { countedMinor: amountMinor, ticked: 'before' };
+  if (month < ticks.from && !ticks.takenBack.has(month)) return { countedMinor: amountMinor, ticked: 'before' };
+  const linked = Math.max(0, Math.min(amountMinor, ticks.linked.get(month) ?? 0));
+  return { countedMinor: linked, ticked: amountMinor > 0 && linked >= amountMinor ? 'linked' : linked > 0 ? 'part' : 'none' };
 }
 
 /** The monthly figure in force for `month`: the latest plan entry taking effect on or before it, else the first plan. */
@@ -124,19 +165,30 @@ export function sinkingProgress(fund: SinkingFundFacts, targetMinor: number, due
   const months: SinkingMonth[] = [];
   let closed = lump;
   let raw = lump;
+  let put = lump;
+  let closedPut = lump;
+  const ticks = fund.ticks;
   for (let i = 0; i < begun; i++) {
     const month = addMonths(fund.startedMonth, i);
     const isSkipped = skipped.has(month);
     const amountMinor = isSkipped ? 0 : monthlyAt(fund, month);
     const isCurrent = month === current;
-    months.push({ month, index: i + 1, amountMinor, skipped: isSkipped, current: isCurrent });
+    const counted = sinkingMonthCounted(ticks, month, amountMinor);
+    months.push({ month, index: i + 1, amountMinor, skipped: isSkipped, current: isCurrent, ...counted });
     raw += amountMinor;
-    if (!isCurrent) closed += amountMinor;
+    put += counted.countedMinor;
+    if (!isCurrent) {
+      closed += amountMinor;
+      closedPut += counted.countedMinor;
+    }
   }
   const monthsTotal = Math.max(1, monthsBetween(fund.startedMonth, dueMonth));
   const next = addMonths(current > fund.startedMonth ? current : fund.startedMonth, 1);
+  const planSaved = Math.max(0, Math.min(targetMinor, raw));
   return {
-    savedMinor: Math.max(0, Math.min(targetMinor, raw)),
+    savedMinor: Math.max(0, Math.min(planSaved, put)),
+    planSavedMinor: planSaved,
+    dueThisMonthMinor: Math.max(0, planSaved - Math.min(planSaved, closedPut)),
     rawMinor: raw,
     closedMinor: closed,
     monthsDone: Math.min(monthsTotal, begun),

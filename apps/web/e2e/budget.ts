@@ -61,7 +61,7 @@ export interface CapInput {
   option: string;
   amount: string;
   /** A unit, every few weeks as 'weeks-3' (Budget C), or every few months as 'months-6' (budget amounts). */
-  every?: 'daily' | 'weekly' | 'monthly' | 'yearly' | `weeks-${number}` | `months-${number}`;
+  every?: 'daily' | 'weekly' | 'monthly' | 'yearly' | `weeks-${number}` | `months-${number}` | `times-${number}`;
   thisMonthOnly?: boolean;
   /** Typed a key at a time, as a thumb types, rather than filled at once. */
   typed?: boolean;

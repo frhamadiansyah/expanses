@@ -68,7 +68,8 @@ export async function budgetSplitOf(
       if (!current && !paid.has(bill.id)) continue;
       const budgetId = nearest.get(bill.categoryAccountId);
       const ownFund = ownFunds.has(bill.id) || (!current && savedUp.has(bill.id));
-      const side = billSide({ id: bill.id, notMonthly: notMonthlyRepeat(bill), ownFund }, budgetId ? (byCategory.get(budgetId) ?? null) : null);
+      // P4: a bill picked as "every N months" is the Monthly budget's (a fund still wins).
+      const side = billSide({ id: bill.id, notMonthly: notMonthlyRepeat(bill), ownFund, side: bill.repeatSide ?? null }, budgetId ? (byCategory.get(budgetId) ?? null) : null);
       if (side === 'yearly') yearlyBillIds.push(bill.id);
       else if (side === 'set-aside') setAsideBillIds.push(bill.id);
     }

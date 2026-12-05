@@ -14,9 +14,12 @@ import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
 import { bareFigure } from '../networth/debt-rows';
 import { BudgetGauge, type GaugeWords } from '../transactions/BudgetGauge';
 import { leftFigure } from './budget-tree';
-import { BudgetTreeRow, PlanAddRow, PlanNoteRow } from './BudgetTree';
+import { BudgetHeading, BudgetTreeRow, PlanAddRow, PlanNoteRow } from './BudgetTree';
+import { toggleFixedFold, useFixedFold } from './budget-fold';
+import { YEARLY_BILLS_LABEL, YEARLY_BUDGETS_LABEL } from './plan-names';
+import { SET_ASIDE_LABEL } from './plan-view';
 import { fundBarParts } from '../funds/fund-words';
-import { monthsWords, type SetAsideRow, setAsideLine, yearlyIncomeText, yearlyPlanBox, yearlyRowOpens, yearlyRowText, dueMonthsWords } from './yearly-view';
+import { monthsWords, type SetAsideRow, setAsideLine, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, type YearlyPlanParent, yearlyPlanRowText, yearlyRowOpens, yearlyRowText } from './yearly-view';
 
 type Mark = { icon: ReactNode; colour: string };
 
@@ -173,10 +176,13 @@ export function YearlyPlan({
   onIncome,
   onBudget,
   onAdd,
+  rank = new Map(),
 }: {
   read: YearlyBudgetRead;
   currency: string;
   markOf: (id: string) => Mark;
+  /** Where each category stands in the category list: the parents' order. */
+  rank?: ReadonlyMap<string, number>;
   onIncome: () => void;
   onBudget: (categoryId: string) => void;
   onAdd: () => void;
@@ -186,6 +192,7 @@ export function YearlyPlan({
   const bare = (minor: number) => bareFigure(minor, currency);
   const income = read.reading.baseMinor;
   const box = yearlyPlanBox(income, read.totalMinor);
+  const groups = yearlyPlanGroups(read.rows, read.lines, rank);
   return (
     <>
       <Panel className="space-y-3" testId="yearly-income-card">
@@ -222,23 +229,96 @@ export function YearlyPlan({
         </ul>
       </Panel>
 
-      <InsetGroup header="Yearly budgets" trailing={bare(read.totalMinor)}>
-        {read.rows.map((row) => {
-          const due = row.dueMonths.length > 0 ? dueMonthsWords({ every: row.every, startsIn: row.startsIn }) : '';
-          const figure = bare(row.yearMinor);
-          return (
-            <BudgetTreeRow
-              key={row.amountId}
-              testId={`yearly-plan-row-${row.name}`}
-              mark={markOf(row.categoryId)}
-              text={{ title: row.name, figure, under: due, aside: '', label: `${row.name}, ${due ? `${due}, ` : ''}${figure} a year` }}
-              onOpen={() => open(row)}
-            />
-          );
-        })}
-        <PlanAddRow text="Add budget" label="Add a yearly budget" testId="yearly-add-budget" onClick={onAdd} />
-      </InsetGroup>
+      {/* Drawn like the Monthly Plan (owner, 5 Dec 2026): bills and budgets in groups of their own, under their parent
+          categories on tree lines with the Fixed budget's fold, each row's months as its grey line. */}
+      <YearlyPlanSide
+        header={YEARLY_BILLS_LABEL}
+        side="bills"
+        parents={groups.bills.parents}
+        minor={groups.bills.minor}
+        currency={currency}
+        markOf={markOf}
+        onOpen={open}
+        empty="No yearly bills"
+      />
+      <YearlyPlanSide
+        header={YEARLY_BUDGETS_LABEL}
+        side="budgets"
+        parents={groups.budgets.parents}
+        minor={groups.budgets.minor}
+        currency={currency}
+        markOf={markOf}
+        onOpen={open}
+        add={<PlanAddRow text="Add budget" label="Add a yearly budget" testId="yearly-add-budget" onClick={onAdd} />}
+      />
     </>
+  );
+}
+
+/** One of the Yearly Plan's two groups: its parents as headings with their rows on tree lines, or one row of their own. */
+function YearlyPlanSide({
+  header,
+  side,
+  parents,
+  minor,
+  currency,
+  markOf,
+  onOpen,
+  add,
+  empty,
+}: {
+  header: string;
+  side: 'bills' | 'budgets';
+  parents: readonly YearlyPlanParent[];
+  minor: number;
+  currency: string;
+  markOf: (id: string) => Mark;
+  onOpen: (row: YearlyBudgetRead['rows'][number]) => void;
+  add?: ReactNode;
+  empty?: string;
+}) {
+  const folded = useFixedFold();
+  const bare = (figure: number) => bareFigure(figure, currency);
+  if (parents.length === 0 && !add) return null;
+  const rowOf = (row: YearlyBudgetRead['rows'][number], tree?: { first: boolean; last: boolean }, title = row.name) => {
+    const text = yearlyPlanRowText(row, currency);
+    return (
+      <BudgetTreeRow
+        key={row.amountId}
+        oneLine
+        testId={`yearly-plan-row-${row.name}`}
+        mark={markOf(row.categoryId)}
+        text={{ title, figure: text.figure, under: '', aside: '', label: text.label, notes: text.note ? [{ text: text.note, over: false }] : [] }}
+        onOpen={() => onOpen(row)}
+        {...(tree ? { tree } : {})}
+      />
+    );
+  };
+  return (
+    <InsetGroup header={header} trailing={<span data-testid={`yearly-plan-${side}-total`}>{bare(minor)}</span>}>
+      {parents.length === 0 && empty && <PlanNoteRow text={empty} testId={`yearly-plan-${side}-none`} />}
+      {parents.flatMap((parent) => {
+        // A parent's own one row: a row on its own with the parent's mark, nothing to fold.
+        if (parent.single) return [rowOf(parent.rows[0]!)];
+        const key = `yearly-${side}:${parent.id}`;
+        const shut = folded.has(key);
+        const figure = bare(parent.minor);
+        return [
+          <BudgetHeading
+            key={key}
+            oneLine
+            root={parent}
+            mark={markOf(parent.id)}
+            folded={shut}
+            text={{ title: parent.name, figure, under: '', aside: '', label: `${parent.name}, ${figure} a year` }}
+            testId={`yearly-plan-group-${parent.name}`}
+            onToggle={() => toggleFixedFold(key)}
+          />,
+          ...(shut ? [] : parent.rows.map((row, index) => rowOf(row, { first: index === 0, last: index === parent.rows.length - 1 }))),
+        ];
+      })}
+      {add}
+    </InsetGroup>
   );
 }
 
@@ -333,7 +413,7 @@ export function SetAsideBox({
   if (rows.length === 0) return null;
   const monthly = rows.reduce((sum, row) => sum + row.monthlyMinor, 0);
   return (
-    <InsetGroup header="Set aside" trailing={<span data-testid="set-aside-total">{`${bareFigure(monthly, currency)} a month`}</span>}>
+    <InsetGroup header={SET_ASIDE_LABEL} trailing={<span data-testid="set-aside-total">{`${bareFigure(monthly, currency)} a month`}</span>}>
       {rows.map((row) => {
         const line = setAsideLine(row, currency, keptIn(row), paidOn(row));
         const bar = fundBarParts(row.savedMinor, 0, row.targetMinor);

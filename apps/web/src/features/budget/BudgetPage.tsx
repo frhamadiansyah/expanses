@@ -1,7 +1,8 @@
-import { addMonths, isoDate, periodMonthOf } from '@expanses/core';
+import { addMonths, formatMinor, isoDate, periodMonthOf } from '@expanses/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { useApp } from '../../app/context';
 import { useAccounts } from '../../lib/queries';
@@ -12,22 +13,26 @@ import { Unconverted } from '../workspaces/Unconverted';
 import { bareFigure } from '../networth/debt-rows';
 import { useCategoryMarks } from './budget-rows';
 import { toggleNoBudgetOpen, useBudgetFold, useNoBudgetOpen } from './budget-fold';
-import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups, sumsOf } from './budget-tree';
+import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups } from './budget-tree';
 import { findLine } from './budget-view';
 import { BudgetHeading, BudgetTreeRow, type TreeRowText } from './BudgetTree';
 import { BudgetBoxes } from './BudgetBoxes';
 import { TakeHomeSheet } from './BudgetSheets';
 import { MonthSoFar } from './MonthSoFar';
-import { CapSheet } from './CapSheet';
+import { type CapMonth, CapSheet } from './CapSheet';
 import { dependantsOf, shareBaseOf } from './share-form';
-import { useBudgets, useBudgetSheet, useIncomeHistory, useLeftToSpend, useMonthSpendingLines, usePlanDebtPayments, useSpendingHistory, useYearlyBudget } from './queries';
+import { useBudgets, useBudgetSheet, useIncomeHistory, useMonthSpending, useMonthSpendingLines, usePlanDebtPayments, useSpendingHistory, useYearlyBudget } from './queries';
+import { boxOfLine, boxSums, lineSums, type SpendingBox, spendingBoxes } from './budget-boxes';
+import type { LineFigures, OwnLine } from './spending-bills';
+import { BillLineSheet } from './BillLineSheet';
+import { dayMonth } from './yearly-view';
 import { setBudgetPage, useBudgetPage } from './budget-page-pref';
 import { CalendarGlyph, SetAsideBox, YearlyIncomeSheet, YearlyPlan, YearlySpending } from './YearlyBudget';
 import { lastSpentOn, setAsideRows, subtreeIds } from './yearly-view';
 import { fundAccountName } from '../funds/fund-words';
 import { useBillTemplates } from '../bills/queries';
 import { type BillSuggestion, billSuggestionsOf } from './cap-sheet-state';
-import { isMonthsUnit } from './frequency-form';
+import { isYearlyUnit } from './frequency-form';
 import type { LeftToSpend } from './left-to-spend';
 import { BudgetGauge } from '../transactions/BudgetGauge';
 import { AddBudgetSheet } from './AddBudgetSheet';
@@ -48,7 +53,7 @@ function monthLabel(month: string) {
 type Tab = 'spending' | 'plan';
 /** A budget's sheet opened from the Yearly budget: adding a yearly amount (from a bill, or a year in the month on screen). */
 type YearlyOpen = { add: boolean; bill: BillSuggestion | null };
-type Open = { kind: 'cap'; id: string; yearly?: YearlyOpen } | { kind: 'take-home' } | { kind: 'add'; yearly?: boolean } | { kind: 'yearly-income' } | null;
+type Open = { kind: 'cap'; id: string; yearly?: YearlyOpen } | { kind: 'bill-line'; row: OwnLine } | { kind: 'take-home' } | { kind: 'add'; yearly?: boolean } | { kind: 'yearly-income' } | null;
 
 /** ‹ October 2026 ›, as Cashflow steps its months: at the top of the Left to spend card (owner, 2 Dec 2026, M2). */
 function MonthPicker({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
@@ -157,7 +162,7 @@ export function BudgetPage() {
   // budget sheet copies one): its amount, its repeat and its month.
   const yearlyBills = allBills.flatMap((bill) => {
     const [suggestion] = billSuggestionsOf([bill], bill.categoryAccountId, planCurrency, currencyOfAccount, new Set(), thisMonth);
-    return suggestion && isMonthsUnit(suggestion.unit) ? [{ suggestion, categoryId: bill.categoryAccountId }] : [];
+    return suggestion && isYearlyUnit(suggestion.unit) ? [{ suggestion, categoryId: bill.categoryAccountId }] : [];
   });
   // Spending's Set aside box: each sinking fund, and the day it paid in the month on screen (read only when one did).
   const nameOf = (id: string) => findLine(sheet?.allLines ?? [], id)?.name ?? 'Budget';
@@ -170,10 +175,17 @@ export function BudgetPage() {
   const groups = sheet ? budgetGroups(sheet.lines, (line) => line.capMinor !== null, rank) : [];
   const folded = useBudgetFold();
   const noBudgetOpen = useNoBudgetOpen();
-  const noBudget = sheet ? noBudgetGroups(sheet.lines, rank) : [];
+  // Bills and set-asides by themselves (owner, 5 Dec 2026, Option 1): inside their budgets, or lines of their own whose
+  // payments leave "No budget yet".
+  const spending = useMonthSpending(month, sheetQuery, !yearly);
+  const reading = tab === 'spending' ? (spending?.reading ?? null) : null;
+  const placed = spending?.bills;
+  const inside: ReadonlyMap<string, LineFigures> = placed?.lines ?? new Map();
+  const boxes = sheet ? spendingBoxes(groups, placed?.own ?? [], sheet.lines, rank) : [];
+  const noBudget = sheet ? noBudgetGroups(sheet.lines, rank, placed?.billSpent) : [];
   const bare = (minor: number) => bareFigure(minor, currency);
   // A row, or a folded parent: the figure alone (no "left" or "over" on screen, a "−" when over), then spent and its share.
-  const spendingText = (name: string, sums: BudgetSums, extra?: string | null, setAsideMinor = 0): TreeRowText => {
+  const spendingText = (name: string, sums: BudgetSums, extra?: string | null, setAsideMinor = 0, reservedMinor = 0): TreeRowText => {
     // A budget with a sinking fund (owner, 27 Nov 2026): the month's set-aside is its budget, used — line 2 says so.
     if (setAsideMinor > 0) {
       const other = sums.spentMinor - setAsideMinor;
@@ -187,19 +199,55 @@ export function BudgetPage() {
         label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(setAsideMinor)} reserved${other !== 0 ? `, ${bare(other)} spent` : ''}, of ${bare(sums.capMinor)}`,
       };
     }
+    // P2 (owner, 5 Dec 2026): one figure, left to spend and to reserve; what is reserved said apart.
+    const spent = sums.spentMinor - reservedMinor;
     return {
       title: name,
       figure: leftFigure(sums.leftMinor, bare),
       extra,
-      under: `Spent ${bare(sums.spentMinor)}`,
+      under: reservedMinor > 0 ? `Spent ${bare(spent)} · Reserved ${bare(reservedMinor)}` : `Spent ${bare(sums.spentMinor)}`,
       aside: `${sums.percent}% of ${bare(sums.capMinor)}`,
-      label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(sums.spentMinor)} of ${bare(sums.capMinor)}`,
+      label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(spent)}${reservedMinor > 0 ? ` spent and ${bare(reservedMinor)} reserved` : ''} of ${bare(sums.capMinor)}`,
     };
+  };
+  /** A budget line as Spending reads it: with the bills and set-asides inside it. */
+  const lineText = (line: BudgetLine): TreeRowText => {
+    const sums = lineSums(line, inside.get(line.id));
+    return spendingText(line.name, sums, undefined, line.setAsideMinor ?? 0, sums.reservedMinor);
+  };
+  /** A bill or set-aside with no budget (cases 6 and 7): what is left to pay or to reserve. */
+  const ownText = (row: OwnLine): TreeRowText => {
+    // A bill in another money (owner, 5 Dec 2026): ≈ in the workspace's money while some is left, its own figure under it.
+    const figure = `${row.original && row.leftMinor > 0 ? '≈ ' : ''}${bare(row.leftMinor)}`;
+    const label =
+      row.kind === 'aside'
+        ? `${row.name}, set aside, ${figure} left to reserve of ${bare(row.monthMinor)}`
+        : `${row.name}, bill, ${row.leftMinor > 0 ? `${figure} to pay${row.dueOn ? `, due ${dayMonth(row.dueOn)}` : ''}` : 'paid'}`;
+    return { title: row.name, figure, under: '', aside: '', label, notes: row.original ? [{ text: formatMinor(row.original.minor, row.original.currency), over: false }] : undefined };
+  };
+  /** A budget's sheet's This month (T4): the month's Spent, Reserved (P2) and Left, as its line reads. */
+  const capMonthOf = (id: string): CapMonth | null => {
+    const line = sheet ? findLine(sheet.lines, id) : undefined;
+    if (!line || line.capMinor === null) return null;
+    const held = inside.get(id);
+    const sums = lineSums(line, held);
+    const funded = held && held.asideMinor > 0 ? held : null;
+    return {
+      spentMinor: sums.realSpentMinor,
+      reserved: funded ? { minor: funded.reservedMinor, ofMinor: funded.asideMinor } : null,
+      spendOfMinor: funded ? Math.max(0, funded.capMinor - funded.asideMinor) : null,
+      leftMinor: sums.leftMinor,
+    };
+  };
+  /** A box: its own budget's figures, else its budgets' and its own lines' added. */
+  const boxText = (box: SpendingBox): TreeRowText => {
+    if (box.group?.own) return lineText(box.root);
+    const sums = boxSums(box, inside);
+    return { title: box.root.name, figure: leftFigure(sums.leftMinor, bare), under: '', aside: '', label: `${box.root.name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'} of ${bare(sums.capMinor)}` };
   };
 
   // Left to spend, J2: Budgeted − Spent − Bills still to pay, as Cashflow's Against budget reads it.
   // Null until the sheet and its bills are both read: Spending waits for both, as it always waited for the sheet.
-  const reading = useLeftToSpend(month, sheetQuery, tab === 'spending');
 
   return (
     <div className={SCREEN} data-testid="budget-page">
@@ -242,6 +290,7 @@ export function BudgetPage() {
           read={yearRead}
           currency={yearRead.currency}
           markOf={markOf}
+          rank={rank}
           onIncome={() => setOpen({ kind: 'yearly-income' })}
           onBudget={openYearlyCap}
           onAdd={() => setOpen({ kind: 'add', yearly: true })}
@@ -275,20 +324,23 @@ export function BudgetPage() {
 
           {/* One box per parent, two to a row, in the category list's order (owner, 28 Nov 2026, C6e): the parent's
               strip folds its budget lines away, and the fold is Plan's too. */}
-          {groups.length === 0 ? (
+          {boxes.length === 0 ? (
             <InsetGroup header="Budgeted">
               <InsetRow title="Set budgets" action onClick={() => setOpen({ kind: 'add' })} label="Set budgets" />
             </InsetGroup>
           ) : (
             <BudgetBoxes
-              groups={groups}
+              boxes={boxes}
               folded={folded}
               markOf={markOf}
               format={bare}
+              inside={inside}
               onOpen={openCap}
-              rowText={(line) => spendingText(line.name, sumsOf([line]), undefined, line.setAsideMinor ?? 0)}
-              // Its own budget when it has one — those under it are inside it — else the sum of its budgets.
-              groupText={(group) => (group.own ? spendingText(group.root.name, sumsOf([group.root]), undefined, group.root.setAsideMinor ?? 0) : spendingText(group.root.name, sumsOf(group.outer)))}
+              onOwn={(row) => setOpen({ kind: 'bill-line', row })}
+              rowText={lineText}
+              groupText={boxText}
+              ownText={ownText}
+              ofLine={(box, figure) => boxOfLine(box, figure, inside, dayMonth)}
             />
           )}
 
@@ -401,9 +453,11 @@ export function BudgetPage() {
           ready={planReady}
           lineOf={(id) => findLine(sheet.allLines, id)}
           rowOf={(id) => budgets.find((row) => row.categoryAccountId === id)}
+          thisMonth={open.yearly ? null : capMonthOf(open.id)}
           onClose={close}
         />
       )}
+      {open?.kind === 'bill-line' && <BillLineSheet row={open.row} month={month} currency={currency} onClose={close} />}
       {open?.kind === 'yearly-income' && yearRead && <YearlyIncomeSheet read={yearRead} currency={planCurrency} ready={planReady} onClose={close} />}
       {open?.kind === 'take-home' && sheet && <TakeHomeSheet sheet={sheet} month={month} currency={planCurrency} ready={planReady} history={incomeHistory} onClose={close} />}
     </div>

@@ -30,6 +30,8 @@ import { usePhotoUrls } from '../../photos/use-photo-urls';
 import { Card, cx, Empty, ErrorBox } from '../../ui';
 import { DestructiveRow, GROUP_GAP, InsetGroup, InsetRow, SwitchRow } from '../../ui/native';
 import { useBillOfPurchase } from '../bills/queries';
+import { useTransferSetAside } from '../bills/SetAsidePages';
+import { transferBillValue } from '../bills/set-aside-words';
 import { historyIndex, markReceiptAt } from '../bills/receipt-return';
 import { showToast } from '../../ui/Toast';
 import { useCardsWithArchived } from '../cards/card-queries';
@@ -145,6 +147,8 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
   const heldRates = useHeldRates(new Set(moneyCurrencies).size > 1 ? moneyCurrencies : [], tx?.occurredOn ?? today).data?.rates ?? {};
   // The recurring bill this purchase settles a month of, when it does (linked afterwards, or paid from the bill).
   const bill = useBillOfPurchase(transactionId).data ?? null;
+  // A transfer into a sinking fund's account: its Bill row links it to bills' set-aside months (owner, 5 Dec 2026, H5).
+  const setAside = useTransferSetAside(transactionId, tx?.status === 'posted').data ?? null;
   /*
    * A credit card purchase or refund that can carry the paid-off mark — the same answer the card's statement gives
    * before it offers Paid off — switches it here too, where a tap on the row lands. Null for everything else.
@@ -414,6 +418,18 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
          * tap opens the bill list (to link one, move it or let it go) — or the bill itself, for Pay's own payment. Paid
          * off is the switch the statement offers, where the row's tap lands: on, the purchase asks nothing of the statement.
          */}
+        {setAside && !billRow && (
+          <InsetGroup>
+            <InsetRow
+              title="Bill"
+              value={transferBillValue(setAside.transfer.linked)}
+              valueTone={setAside.transfer.linked.length > 0 ? 'ink-2' : 'ink-3'}
+              chevron
+              testId="receipt-set-aside"
+              onClick={() => void navigate({ to: '/transactions/$transactionId/set-aside', params: { transactionId } })}
+            />
+          </InsetGroup>
+        )}
         {(billRow || paidOffMark) && (
           <InsetGroup>
             {billRow && (

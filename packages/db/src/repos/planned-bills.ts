@@ -75,8 +75,9 @@ export async function plannedBillsBetween(
   const funded = new Map(counted.map((fund) => [fund.billId, fund]));
   const marks: PlannedBill[] = [
     ...counted.flatMap((fund) => {
-      // What this month adds, the fund never past its bill: nothing once it holds the whole amount.
-      const minor = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+      // What the fund needs this month (owner, 5 Dec 2026, B): this month's figure and every earlier month not really put
+      // by, the fund never past its bill — nothing once it holds the whole amount. With every month put by, this month's.
+      const minor = fund.dueThisMonthMinor;
       return minor > 0
         ? [{ id: `fund|${fund.billId}`, name: `${fund.name} · reserved`, dueOn: markOn, minor, settled: null, categoryId: fund.categoryAccountId, billId: fund.billId, budgetFund: false }]
         : [];
@@ -159,6 +160,8 @@ export interface PlanBillSetting {
   repeat: 'monthly' | 'yearly' | 'months' | 'weeks';
   /** Months apart (12 for a year, 1 for monthly), or weeks apart for a bill by weeks (1 = every week). */
   every: number;
+  /** P4: 'monthly' for a bill picked as "every N months". */
+  side?: 'monthly' | null;
 }
 
 /** One bill of the Plan tab's Fixed budget, at its usual month. */
@@ -186,6 +189,11 @@ export interface PlanSetAsideBill extends PlanMonthlyBill {
 export interface PlanMonthlyBillsRead {
   /** Every active bill of the open book with no sinking fund, by name: Fixed budget. */
   bills: PlanMonthlyBill[];
+  /**
+   * Bills in a money no rate reaches (owner, 5 Dec 2026): listed with their own figure alone, never added — `missing`
+   * names their money under the list.
+   */
+  noRate: PlanMonthlyBill[];
   minor: number;
   /** Every bill saving up in a sinking fund, by name: Set aside (owner, 4 Dec 2026, 2A). */
   setAside: PlanSetAsideBill[];
@@ -222,21 +230,27 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
   const payers = new Map(payerRows.map((row) => [row.id, row.currency]));
   const fundOf = new Map(funds.filter((fund) => fund.currency === money.currency).map((fund) => [fund.billId, fund]));
   const setAside: PlanSetAsideBill[] = [];
+  const noRate: PlanMonthlyBill[] = [];
   const bills = templates.flatMap((template): PlanMonthlyBill[] => {
     const amountMinor = estimates.get(template.id) ?? null;
     if (amountMinor === null) return [];
     const currency = template.currency ?? payers.get(template.moneyAccountId) ?? ws.baseCurrency;
     const convert = template.currency ? (money.convertForeign ?? money.convert) : money.convert;
     const converted = convert(amountMinor, currency, today);
-    if (converted === null) return [];
     const every = template.repeat === 'yearly' ? 12 : template.repeat === 'monthly' ? 1 : (template.repeatEvery ?? 1);
+    if (converted === null) {
+      // No rate: its own figure alone, out of every total (owner, 5 Dec 2026).
+      noRate.push({ id: template.id, billId: template.id, name: template.name, minor: 0, exactMinor: 0, categoryId: template.categoryAccountId, setting: { amountMinor, currency, repeat: template.repeat, every, ...(template.repeatSide === 'monthly' ? { side: 'monthly' as const } : {}) }, approx: false });
+      return [];
+    }
     const exactMinor = amountAverageMinor(billAsAmount({ amountMinor: converted, repeat: template.repeat, every }));
     const monthly = template.repeat === 'monthly' || (template.repeat === 'months' && every === 1);
     const minor = monthly ? exactMinor : roundPlanMinor(exactMinor, money.currency);
     const fund = monthly ? undefined : fundOf.get(template.id);
     if (fund) {
-      // What this month adds, never past the bill: the dated reading's "· reserved". Exact, as the fund marks it.
-      const mark = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+      // What this month adds by the plan, never past the bill. Exact, as the fund marks it. (A month not really put by is
+      // carried on Spending, never on the Plan, which plans every month alike.)
+      const mark = Math.max(0, fund.planSavedMinor - Math.min(fund.targetMinor, fund.closedMinor));
       setAside.push({
         id: template.id,
         billId: template.id,
@@ -244,7 +258,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
         minor: mark,
         exactMinor: mark,
         categoryId: template.categoryAccountId,
-        setting: { amountMinor, currency, repeat: template.repeat, every },
+        setting: { amountMinor, currency, repeat: template.repeat, every, ...(template.repeatSide === 'monthly' ? { side: 'monthly' as const } : {}) },
         approx: false,
         accountName: fund.accountName,
       });
@@ -258,7 +272,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
         minor,
         exactMinor,
         categoryId: template.categoryAccountId,
-        setting: { amountMinor, currency, repeat: template.repeat, every },
+        setting: { amountMinor, currency, repeat: template.repeat, every, ...(template.repeatSide === 'monthly' ? { side: 'monthly' as const } : {}) },
         approx: template.repeat === 'weeks' || minor !== exactMinor,
       },
     ];
@@ -267,7 +281,8 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
   bills.sort(byName);
   setAside.sort(byName);
   const sum = (list: readonly PlanMonthlyBill[]) => list.reduce((total, bill) => total + bill.minor, 0);
-  return { bills, minor: sum(bills), setAside, setAsideMinor: sum(setAside), currency: money.currency, missing: money.missing() };
+  noRate.sort(byName);
+  return { bills, noRate, minor: sum(bills), setAside, setAsideMinor: sum(setAside), currency: money.currency, missing: money.missing() };
 }
 
 /** A category's name, from the sheet's tree. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arc, band, halfDisc, point, type Ring, stripes } from './gauge-geometry';
+import { arc, band, halfDisc, parallelStripes, point, type Ring, stripes } from './gauge-geometry';
 
 /*
  * The gauge's drawing (owner, 3 Dec 2026): the grey's round ends, and stripes that follow the arc rather than the page.
@@ -102,5 +102,42 @@ describe('stripes along the arc', () => {
     expect(Math.max(...ends)).toBeGreaterThan(to + 6 / 112);
     const back = quads(stripes(ring, from, to, to, { ...look, lean: -look.lean }))[0]!;
     expect(back[2]!.angle).toBeLessThan(back[1]!.angle);
+  });
+});
+
+describe('stripes parallel on the page (owner, 5 Dec 2026, T5)', () => {
+  const look = { period: 5.5, share: 0.45, angle: -Math.PI / 4 };
+  /** Each stripe's four corners, as page points. */
+  const corners = (d: string) => d.split('Z').filter((part) => part.trim()).map((part) => pairs(part));
+  const slope = ([a, b]: [number, number][]) => Math.atan2(b![1] - a![1], b![0] - a![0]);
+
+  it('have one slant wherever the piece falls: on the top of the arc and low on its sides', () => {
+    for (const where of [-1.2, 0, 0.8, 1.4]) {
+      for (const stripe of corners(parallelStripes(ring, where - 0.1, where + 0.1, look))) {
+        expect(Math.abs(Math.sin(slope(stripe) - look.angle))).toBeLessThan(1e-3);
+      }
+    }
+  });
+
+  it('are bands counted from the ring’s centre: the same place for the same piece, whichever piece asks', () => {
+    const one = parallelStripes(ring, 0.1, 0.3, look);
+    expect(parallelStripes(ring, 0.1, 0.3, look)).toBe(one);
+    // A stripe of a bigger piece over the same place is the same band.
+    const first = corners(one)[3]!;
+    const wide = corners(parallelStripes(ring, -0.2, 0.6, look));
+    const across = ([x, y]: [number, number]) => (x - ring.cx) * Math.sin(-look.angle) + (y - ring.cy) * Math.cos(look.angle);
+    expect(wide.some((stripe) => Math.abs(across(stripe[0]!) - across(first[0]!)) < 1e-2)).toBe(true);
+  });
+
+  it('cover the piece and its round ends; the part over runs the other diagonal', () => {
+    const from = 0.2;
+    const to = 0.6;
+    const all = corners(parallelStripes(ring, from, to, look, 6)).flat().map(polar);
+    // Every edge point of the piece lies inside the stripes' reach.
+    const xs = all.map((c) => c.angle);
+    expect(Math.min(...xs)).toBeLessThan(from);
+    expect(Math.max(...xs)).toBeGreaterThan(to);
+    const back = corners(parallelStripes(ring, from, to, { ...look, angle: Math.PI / 4 }))[0]!;
+    expect(Math.abs(Math.sin(slope(back) - Math.PI / 4))).toBeLessThan(1e-3);
   });
 });

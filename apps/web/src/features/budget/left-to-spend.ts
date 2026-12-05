@@ -60,7 +60,19 @@ function coveredCategories(lines: readonly BudgetLine[]): Set<string> {
  * `today`: a month already over by then counts no bills still to pay (owner ruling, 2 Dec 2026) — a past month's gauge
  * is Budgeted − Spent. This month and months to come keep theirs.
  */
-export function leftToSpend(lines: readonly BudgetLine[], bills: readonly MonthBill[], period?: { from: string; to: string }, today?: string): LeftToSpend {
+export function leftToSpend(
+  lines: readonly BudgetLine[],
+  bills: readonly MonthBill[],
+  period?: { from: string; to: string },
+  today?: string,
+  /**
+   * The month's bills and set-asides in Spending (owner, 5 Dec 2026, Option 1; `spendingBills`'s `gauge`): lines of
+   * their own add their month to Budgeted, what is paid or reserved to Spent and the rest to the striped piece, so Left to
+   * spend is as it was; set-asides inside budgets add what is reserved to Spent and what is still to reserve to the
+   * striped piece. Already read for a month over (nothing still to come).
+   */
+  extra: { capsMinor: number; spentMinor: number; toPayMinor: number } = { capsMinor: 0, spentMinor: 0, toPayMinor: 0 },
+): LeftToSpend {
   const progress = budgetProgress(lines);
   const covered = coveredCategories(lines);
   const past = period !== undefined && today !== undefined && period.to < today;
@@ -69,8 +81,10 @@ export function leftToSpend(lines: readonly BudgetLine[], bills: readonly MonthB
     .filter((bill) => !period || (bill.dueOn >= period.from && bill.dueOn <= period.to))
     .reduce((sum, bill) => sum + Math.max(0, bill.minor), 0);
   // Refunds above the month's spending are nothing spent, as the gauge draws it (`gaugeSpent`).
-  const spentMinor = Math.max(0, progress.spentMinor);
-  return { ...progress, spentMinor, billsToPayMinor, leftMinor: progress.capsMinor - spentMinor - billsToPayMinor };
+  const spentMinor = Math.max(0, progress.spentMinor) + extra.spentMinor;
+  const capsMinor = progress.capsMinor + extra.capsMinor;
+  const toPay = billsToPayMinor + extra.toPayMinor;
+  return { ...progress, capsMinor, any: progress.any || capsMinor > 0, spentMinor, billsToPayMinor: toPay, leftMinor: capsMinor - spentMinor - toPay };
 }
 
 /**

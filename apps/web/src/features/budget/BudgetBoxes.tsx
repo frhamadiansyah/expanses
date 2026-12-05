@@ -2,13 +2,13 @@ import type { BudgetLine } from '@expanses/core';
 import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { cx } from '../../ui';
-import { capFor, pieceGap, ringWidth, useChartShape } from '../../ui/chart-shape';
+import { barRadius, barThickness, capFor, pieceGap, ringWidth, useChartShape } from '../../ui/chart-shape';
 import { GROUP_GAP, GROUP_RADIUS, iconTint, PanelHeader, RowIcon } from '../../ui/native';
 import { overDark, overShareOf, UseBar } from './budget-rows';
-import { boxFigure, boxLines, budgetCount, ringDash } from './budget-boxes';
+import { type BoxFigure, boxFigure, boxLines, boxSums, budgetCount, lineSums, ringDash, type SpendingBox } from './budget-boxes';
 import { toggleBudgetFold } from './budget-fold';
-import { type BudgetGroup, sumsOf } from './budget-tree';
 import type { TreeRowText } from './BudgetTree';
+import type { LineFigures, OwnLine } from './spending-bills';
 
 /*
  * The Spending tab's "Budgeted" section as parent boxes, two to a row (owner, 28 Nov 2026, C6e in
@@ -135,13 +135,50 @@ const STRIP_CLASS = 'flex w-full items-center gap-[6px]';
 const stripStyle = (colour: string) => ({ background: iconTint(colour).background, padding: `8px ${PAD_X}px`, minHeight: 38 });
 const FIGURE_CLASS = 'flex w-full items-center gap-[6px]';
 
-/** One budget under the parent: its name and what is left on one line, a thin bar under them. */
-function BoxLine({ line, text, colour, onOpen, testId }: { line: BudgetLine; text: TreeRowText; colour: string; onOpen: () => void; testId: string }) {
-  const sums = sumsOf([line]);
-  const over = sums.leftMinor < 0;
-  const share = over && sums.capMinor <= 0 ? Number.POSITIVE_INFINITY : overShareOf(sums.spentMinor, sums.capMinor);
+/** Set aside (D5, S3c): the category's colour in stripes on the track, never green or red. */
+const asideStripes = (colour: string): string => `repeating-linear-gradient(135deg, ${colour} 0 2.5px, color-mix(in srgb, ${colour} 30%, transparent) 2.5px 5px)`;
+
+/** What a line's bar shows: what is spent (solid) and reserved (striped), each a share of the line's month. */
+export interface LineBar {
+  spent: number;
+  reserved: number;
+}
+
+/**
+ * A line's bar: solid for what is spent or paid, then striped for what is reserved (P2, D5), in the line's own colour;
+ * past its month the existing over look (O1). A share above 1 is over; infinite is all over (a month of nothing).
+ */
+function LineBarView({ bar, colour }: { bar: LineBar; colour: string }) {
+  const shape = useChartShape();
+  const total = bar.spent + bar.reserved;
+  if (bar.reserved <= 0 || total > 1 || !Number.isFinite(total)) return <UseBar share={total} height={3} colour={colour} />;
   return (
-    <button type="button" onClick={onOpen} aria-label={text.label} data-testid={testId} className="ph-focus-inset block w-full bg-transparent pt-[9px] text-left">
+    <span className="block w-full overflow-hidden bg-[var(--ph-track)]" style={{ height: barThickness(shape, 3), borderRadius: barRadius(shape, 99) }} aria-hidden data-testid="use-bar">
+      <span className="flex h-full w-full">
+        {bar.spent > 0 && <span className="block h-full" style={{ width: `${bar.spent * 100}%`, background: colour }} data-testid="use-bar-fill" />}
+        <span className="block h-full" style={{ width: `${bar.reserved * 100}%`, background: asideStripes(colour) }} data-testid="use-bar-reserved" />
+      </span>
+    </span>
+  );
+}
+
+/** A budget line's bar from its figures: spent and reserved over its month (`lineSums`). */
+export function budgetLineBar(line: BudgetLine, inside?: LineFigures): LineBar {
+  const sums = lineSums(line, inside);
+  const of = (minor: number) => (sums.capMinor > 0 ? minor / sums.capMinor : minor > 0 ? Number.POSITIVE_INFINITY : 0);
+  if (!inside) return { spent: overShareOf(sums.spentMinor, sums.capMinor), reserved: 0 };
+  return { spent: of(Math.max(0, sums.realSpentMinor)), reserved: of(sums.reservedMinor) };
+}
+
+/** A bill or set-aside's own line: solid for what is paid, striped for what is reserved. */
+export function ownLineBar(row: OwnLine): LineBar {
+  return row.kind === 'aside' ? { spent: 0, reserved: row.share } : { spent: row.share, reserved: 0 };
+}
+
+/** One line under the parent: its name and figure on one line, a thin bar under them, a grey note under that when it has one. */
+function BoxLine({ text, colour, bar, note, onOpen, testId }: { text: TreeRowText; colour: string; bar: LineBar; note?: string | null; onOpen: () => void; testId: string }) {
+  return (
+    <button type="button" onClick={onOpen} aria-label={note ? `${text.label}. ${note}` : text.label} data-testid={testId} className="ph-focus-inset block w-full bg-transparent pt-[9px] text-left">
       <span className="flex items-baseline justify-between gap-[4px] text-footnote leading-[16px]">
         <span className="min-w-0 truncate text-[var(--ph-ink-2)]">{text.title}</span>
         <span className="tabular shrink-0 font-semibold whitespace-nowrap text-[var(--ph-ink)]" data-testid="budget-figure">
@@ -150,70 +187,93 @@ function BoxLine({ line, text, colour, onOpen, testId }: { line: BudgetLine; tex
       </span>
       <span className="mt-[3px] block">
         {/* The line's own category colour, fine or over: past its budget the part over darker and striped (O1). */}
-        <UseBar share={share} height={3} colour={colour} />
+        <LineBarView bar={bar} colour={colour} />
       </span>
+      {note && (
+        <span className="mt-[3px] block text-smallest leading-[14px] text-[var(--ph-ink-3)]" data-testid="line-note">
+          {note}
+        </span>
+      )}
     </button>
   );
 }
 
 function BudgetBox({
-  group,
+  box,
   folded,
   markOf,
   format,
+  inside,
   rowText,
   groupText,
+  ownText,
+  ofLine,
   onOpen,
+  onOwn,
 }: {
-  group: BudgetGroup;
+  box: SpendingBox;
   folded: boolean;
   markOf: (id: string) => Mark;
   format: (minor: number) => string;
+  inside: ReadonlyMap<string, LineFigures>;
   rowText: (line: BudgetLine) => TreeRowText;
-  groupText: (group: BudgetGroup) => TreeRowText;
+  groupText: (box: SpendingBox) => TreeRowText;
+  ownText: (row: OwnLine) => TreeRowText;
+  ofLine: (box: SpendingBox, figure: BoxFigure) => string;
   onOpen: (id: string) => void;
+  onOwn: (row: OwnLine) => void;
 }) {
-  const { root } = group;
+  const { root, group } = box;
   const mark = markOf(root.id);
-  const text = groupText(group);
-  const figure = boxFigure(sumsOf(group.outer), format);
-  const lines = boxLines(group);
+  const text = groupText(box);
+  const figure = boxFigure(boxSums(box, inside), format);
+  const of = ofLine(box, figure);
+  const budgetLines = group ? boxLines(group) : [];
+  const count = budgetLines.length + box.own.length;
   const ring = <Ring fraction={figure.fraction} percent={figure.percent} over={figure.over} limit={figure.limit} colour={mark.colour} />;
   const card = 'overflow-hidden bg-[var(--ph-surface)]';
+  // Case 4 on the parent's own budget: the grey line under its figure.
+  const rootNote = group?.own ? (inside.get(root.id)?.above?.words ?? null) : null;
+  const noteRow = rootNote ? (
+    <span className="block text-smallest leading-[14px] text-[var(--ph-ink-3)]" style={{ padding: `0 ${PAD_X}px ${count === 0 || folded ? 11 : 2}px` }} data-testid="line-note">
+      {rootNote}
+    </span>
+  ) : null;
 
   // The parent's budget with nothing under it: the whole box opens its sheet.
-  if (lines.length === 0) {
+  if (count === 0) {
     return (
       <div className={card} style={{ borderRadius: GROUP_RADIUS }} data-testid={`budget-box-${root.name}`}>
-        <button type="button" onClick={() => onOpen(root.id)} aria-label={text.label} data-testid={`line-${root.name}`} className="ph-focus-inset block w-full bg-transparent text-left">
+        <button type="button" onClick={() => onOpen(root.id)} aria-label={rootNote ? `${text.label}. ${rootNote}` : text.label} data-testid={`line-${root.name}`} className="ph-focus-inset block w-full bg-transparent text-left">
           <span className={STRIP_CLASS} style={stripStyle(mark.colour)}>
             <Strip mark={mark} name={root.name} />
           </span>
-          <span className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px 11px` }}>
-            <FigureLines figure={text.figure} ofLine={figure.ofLine} />
+          <span className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px ${rootNote ? 2 : 11}px` }}>
+            <FigureLines figure={text.figure} ofLine={of} />
             {ring}
           </span>
+          {noteRow}
         </button>
       </div>
     );
   }
 
-  const figureRow = group.own ? (
+  const figureRow = group?.own ? (
     // A parent with its own budget: what is left is that budget's, and tapping it opens its sheet.
     <button
       type="button"
       onClick={() => onOpen(root.id)}
-      aria-label={text.label}
+      aria-label={rootNote ? `${text.label}. ${rootNote}` : text.label}
       data-testid={`line-${root.name}`}
       className={cx(FIGURE_CLASS, 'ph-focus-inset bg-transparent')}
-      style={{ padding: `8px ${PAD_X}px ${folded ? 11 : 2}px` }}
+      style={{ padding: `8px ${PAD_X}px ${folded || rootNote ? (rootNote ? 2 : 11) : 2}px` }}
     >
-      <FigureLines figure={text.figure} ofLine={figure.ofLine} />
+      <FigureLines figure={text.figure} ofLine={of} />
       {ring}
     </button>
   ) : (
     <div className={FIGURE_CLASS} style={{ padding: `8px ${PAD_X}px ${folded ? 11 : 2}px` }} aria-label={text.label} role="group">
-      <FigureLines figure={text.figure} ofLine={figure.ofLine} />
+      <FigureLines figure={text.figure} ofLine={of} />
       {ring}
     </div>
   );
@@ -224,7 +284,7 @@ function BudgetBox({
         type="button"
         onClick={() => toggleBudgetFold(root.id)}
         aria-expanded={!folded}
-        aria-label={`${root.name}, ${budgetCount(lines.length)}`}
+        aria-label={`${root.name}, ${budgetCount(count)}`}
         data-testid={`budget-group-${root.name}`}
         className={cx(STRIP_CLASS, 'ph-focus-inset')}
         style={stripStyle(mark.colour)}
@@ -232,10 +292,30 @@ function BudgetBox({
         <Strip mark={mark} name={root.name} fold={folded ? 'folded' : 'open'} />
       </button>
       {figureRow}
+      {noteRow}
       {!folded && (
         <div style={{ padding: `0 ${PAD_X}px 11px` }}>
-          {lines.map((line) => (
-            <BoxLine key={line.id} line={line} text={rowText(line)} colour={markOf(line.id).colour} onOpen={() => onOpen(line.id)} testId={`line-${line.name}`} />
+          {budgetLines.map((line) => (
+            <BoxLine
+              key={line.id}
+              text={rowText(line)}
+              colour={markOf(line.id).colour}
+              bar={budgetLineBar(line, inside.get(line.id))}
+              note={inside.get(line.id)?.above?.words ?? null}
+              onOpen={() => onOpen(line.id)}
+              testId={`line-${line.name}`}
+            />
+          ))}
+          {box.own.map((row) => (
+            <BoxLine
+              key={row.key}
+              text={ownText(row)}
+              colour={markOf(row.categoryId).colour}
+              bar={ownLineBar(row)}
+              note={ownText(row).notes?.[0]?.text ?? null}
+              onOpen={() => onOwn(row)}
+              testId={`${row.kind === 'aside' ? 'aside' : 'bill'}-line-${row.name}`}
+            />
           ))}
         </div>
       )}
@@ -245,39 +325,54 @@ function BudgetBox({
 
 /** The "Budgeted" boxes: one per parent, in the category list's order, two to a row. */
 export function BudgetBoxes({
-  groups,
+  boxes,
   folded,
   markOf,
   format,
+  inside,
   rowText,
   groupText,
+  ownText,
+  ofLine,
   onOpen,
+  onOwn,
 }: {
-  groups: readonly BudgetGroup[];
+  boxes: readonly SpendingBox[];
   folded: ReadonlySet<string>;
   markOf: (id: string) => Mark;
   /** A figure without its currency, as the rows write it. */
   format: (minor: number) => string;
+  /** The budget lines holding bills or set-asides, by category id (`spendingBills`). */
+  inside: ReadonlyMap<string, LineFigures>;
   /** A budget line's name, its figure (what is left) and the words a screen reader hears. */
   rowText: (line: BudgetLine) => TreeRowText;
-  /** The box's figure and words: the parent's own budget, or the sum of those under it. */
-  groupText: (group: BudgetGroup) => TreeRowText;
+  /** The box's figure and words: the parent's own budget, or the sum of those under it and its own lines. */
+  groupText: (box: SpendingBox) => TreeRowText;
+  /** A bill or set-aside with no budget: its line's words. */
+  ownText: (row: OwnLine) => TreeRowText;
+  /** The grey line under the box's figure. */
+  ofLine: (box: SpendingBox, figure: BoxFigure) => string;
   onOpen: (id: string) => void;
+  onOwn: (row: OwnLine) => void;
 }) {
   return (
     <section className="w-full md:max-w-2xl" style={{ marginBottom: GROUP_GAP }} data-testid="budget-boxes">
       <PanelHeader title="Budgeted" />
       <div className="grid items-start" style={{ gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 9 }}>
-        {groups.map((group) => (
+        {boxes.map((box) => (
           <BudgetBox
-            key={group.root.id}
-            group={group}
-            folded={folded.has(group.root.id)}
+            key={box.root.id}
+            box={box}
+            folded={folded.has(box.root.id)}
             markOf={markOf}
             format={format}
+            inside={inside}
             rowText={rowText}
             groupText={groupText}
+            ownText={ownText}
+            ofLine={ofLine}
             onOpen={onOpen}
+            onOwn={onOwn}
           />
         ))}
       </div>

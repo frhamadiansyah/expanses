@@ -388,6 +388,7 @@ export {
   type SinkingEntryKind,
   type SinkingExtraPreview,
   type SinkingFundFacts,
+  type SinkingTicks,
   type SinkingHistoryRow,
   type SinkingMonth,
   type SinkingPlan,
@@ -398,6 +399,7 @@ export {
   sinkingHistory,
   sinkingPlan,
   sinkingProgress,
+  sinkingMonthCounted,
   sinkingRecalc,
   sinkingSavePlan,
   sinkingSheetLine,
@@ -569,6 +571,7 @@ export {
 } from './budget/amounts';
 export {
   type AmountSide,
+  type EverySide,
   amountSide,
   amountSideRead,
   billSide,

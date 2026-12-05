@@ -270,3 +270,27 @@ export const SINKING_BILL_MIN_APP_VERSION = '0.5.20';
  * Ship order: every build that says 0.5.21 must contain migration 0150. The Mac ships at the same version.
  */
 export const SHARED_BILL_FUNDS_MIN_APP_VERSION = '0.5.21';
+
+/**
+ * The first app version where a bill's set-aside month can be confirmed (owner, 5 Dec 2026, H5 and option c; design note
+ * docs/superpowers/notes/2026-12-05-set-aside-spending.md): migration 0151's `set_aside_links`, a transfer into the
+ * fund's account linked to the month or the month marked "Already in the account", read by Budget › Spending as the
+ * month's Reserved.
+ *
+ * - Household: the set_aside_link entity, which a build before this one does not know (its pull would stop on it): held
+ *   out of a shared book's log until every other phone there says this version or later (capture.ts), its clocks kept
+ *   as if sent; R18 sends every link of the book then (sync/set-aside-links.ts).
+ * - Link my devices: change-sets say data version 151; a linked device on an older build holds them until it updates.
+ *
+ * Ship order: every build that says 0.5.22 must contain migration 0151. The Mac ships at the same version.
+ */
+export const SET_ASIDE_LINKS_MIN_APP_VERSION = '0.5.22';
+
+/**
+ * P4 (owner, 5 Dec 2026): an amount or a bill every few months picked as "every N months" is the Monthly budget's
+ * (`budget_amounts.side`, `expense_templates.repeat_side`, migration 0151), and "3 times a year" (every 4 months) is a
+ * repeat a budget can have. A build before this one drops the field on apply and reads the amount as yearly — the two
+ * phones would disagree — so in a shared workspace either is set only while every other phone there says this version
+ * or later. Ship order: every build that says 0.5.22 contains 0151. The Mac ships at the same version.
+ */
+export const EVERY_SIDE_MIN_APP_VERSION = '0.5.22';

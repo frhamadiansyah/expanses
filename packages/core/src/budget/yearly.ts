@@ -27,12 +27,25 @@ export interface SidedAmount {
   fund: unknown;
   /** Copied from a bill that saves up in its own sinking fund: it follows that bill, set aside (review, 4 Dec 2026). */
   billFund?: boolean;
+  /**
+   * P4 (owner, 5 Dec 2026): the Every list's group it was picked from — 'monthly' for "every N months" (the Monthly
+   * budget: the whole amount in the months it falls in). Null or absent: today's rule, the Yearly budget ("N times a
+   * year"), so nothing set before moves.
+   */
+  side?: EverySide | null;
 }
 
-/** The one rule: every N months or a year is yearly unless a sinking fund sets it aside month by month. */
+/** Which group of the Every list an amount or a bill was picked from (P4); only 'monthly' is stored. */
+export type EverySide = 'monthly';
+
+/**
+ * The one rule: every N months or a year is yearly unless a sinking fund sets it aside month by month — or it was picked
+ * as "every N months" (P4), which is the Monthly budget's. A fund still wins.
+ */
 export function amountSide(amount: SidedAmount): AmountSide {
   if (amount.share || amount.frequency !== 'months') return 'monthly';
-  return amount.fund || amount.billFund ? 'set-aside' : 'yearly';
+  if (amount.fund || amount.billFund) return 'set-aside';
+  return amount.side === 'monthly' ? 'monthly' : 'yearly';
 }
 
 /**
@@ -63,16 +76,18 @@ export function budgetSide(amounts: readonly SidedAmount[]): BudgetSide {
  * counts it once, as Set aside). A monthly bill under a split budget stays monthly.
  */
 export function billSide(
-  bill: { id: string; notMonthly: boolean; ownFund?: boolean },
+  bill: { id: string; notMonthly: boolean; ownFund?: boolean; side?: EverySide | null },
   budget: { amounts: readonly (SidedAmount & { copiedFromTemplateId?: string | null })[] } | null,
 ): AmountSide {
   // 5A (owner, 4 Dec 2026): a bill every N months or a year with its own sinking fund is on the Monthly budget, as Set
   // aside, whatever budget it is under; without one, on the Yearly budget.
   if (bill.notMonthly && bill.ownFund) return 'set-aside';
-  if (!budget || budget.amounts.length === 0) return bill.notMonthly ? 'yearly' : 'monthly';
+  // P4: picked as "every N months", the bill is the Monthly budget's — paid in the months it falls in.
+  const monthlyPick = bill.notMonthly && bill.side === 'monthly';
+  if (!budget || budget.amounts.length === 0) return bill.notMonthly && !monthlyPick ? 'yearly' : 'monthly';
   const side = budgetSide(budget.amounts);
   if (side === 'yearly') return 'yearly';
-  if (!bill.notMonthly) return 'monthly';
+  if (!bill.notMonthly || monthlyPick) return 'monthly';
   const copied = budget.amounts.find((amount) => amount.copiedFromTemplateId === bill.id);
   if (copied) return amountSide(copied);
   if (side === 'split') return 'yearly';

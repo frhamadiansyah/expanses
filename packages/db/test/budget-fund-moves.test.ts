@@ -16,6 +16,7 @@ import {
   setAsideView,
   sinkingFundOf,
   yearlyBudgetFor,
+  markSetAsideHeld,
 } from '../src/index';
 import { stableId } from '../src/self/stable-id';
 import { configureCapture } from '../src/sync/capture';
@@ -77,6 +78,10 @@ describe('a budget fund with its bill', () => {
     expect(await h.move()).toEqual({ moved: 1, behind: [] });
     // The bill: the same account, 750.000 reserved from today, January's 750.000 still to come.
     expect(await sinkingFundOf(h.database, h.ws, billId, MOVE_DAY)).toMatchObject({ accountId: h.tagihan.id, savedMinor: 750_000, startedMonth: '2027-01', dueMonth: '2027-01' });
+    // B + b1 (owner, 5 Dec 2026): a fund moved in from this version on needs its months ticked — January counts once it
+    // is put by (here: Already in the account).
+    expect(await sinkingFundOf(h.database, h.ws, billId, '2027-01-05')).toMatchObject({ savedMinor: 750_000, planSavedMinor: 1_500_000 });
+    await markSetAsideHeld(h.database, h.ws, { billId, month: '2027-01', today: '2027-01-05' });
     expect(await sinkingFundOf(h.database, h.ws, billId, '2027-01-05')).toMatchObject({ savedMinor: 1_500_000 });
     // The account holds the same money aside as before the move: nothing lost, nothing counted twice.
     expect((await setAsideView(h.database, h.ws, h.tagihan.id, { date: MOVE_DAY }))!.setAsideMinor).toBe(750_000);

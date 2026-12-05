@@ -11,6 +11,7 @@ import {
   fixBillFirstMonthsOnce,
   retireTypedFundMonthlies,
   moveBudgetFundsOnOpen,
+  stampSetAsideTicks,
   reserveGoalMonths,
   retireDefaultSetCategories,
   linkFundInstitutionsOnce,
@@ -212,6 +213,13 @@ export async function openAppDb(
       if (!linked) await moveBudgetFundsOnOpen(database, contextOf(each), isoDate());
     } catch (error) {
       console.warn(`Moving budgets' sinking funds to their bills in ${each.name} failed`, error);
+    }
+    // b1 (owner, 5 Dec 2026): each fund's first month that needs a tick, stamped once — next month, so nothing moves the
+    // day this version arrives. With the owner's devices linked it waits for the first pull (App, `whenSynced`).
+    try {
+      if (!linked) await stampSetAsideTicks(database, contextOf(each), isoDate());
+    } catch (error) {
+      console.warn(`Stamping bills' set-aside months in ${each.name} failed`, error);
     }
     // A goal's Monthly reserves by itself on its day (owner, 28 Nov 2026): the months come since the last open are
     // reserved now, each once (one row a goal-month). With the owner's devices linked it waits for the first pull

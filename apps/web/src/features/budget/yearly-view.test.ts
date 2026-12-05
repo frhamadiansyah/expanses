@@ -1,7 +1,8 @@
+import type { BudgetLine } from '@expanses/core';
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { flexiblePlan, planBox } from './plan-view';
-import { flexibleAsides, yearlyRowOpens, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyIncomeText, yearlyPlanBox, yearlyRowText } from './yearly-view';
+import { flexibleAsides, yearlyRowOpens, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyDueWords, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, yearlyPlanRowText, yearlyRowText } from './yearly-view';
 
 /*
  * The Yearly budget on the monthly Plan and the yearly page (owner, 3 Dec 2026). Invented names and figures.
@@ -82,9 +83,9 @@ describe('the monthly Plan without the Yearly budget', () => {
     const box = planBox({ takeHomeMinor: 15_000_000, debtMinor: 0, goalsMinor: 0, fixedMinor: 5_050_000, budgetsMinor: 4_880_000, setAsideMinor: 250_000 });
     expect(box.rows.map((each) => [each.label, each.minor])).toEqual([
       ['Debt payments', 0],
-      ['Goal funding', 0],
+      ['Goal funds', 0],
+      ['Sinking funds', 250_000],
       ['Fixed budget', 5_050_000],
-      ['Set aside', 250_000],
       ['Flexible budget', 4_880_000],
       ['Unplanned', 4_820_000],
     ]);
@@ -125,6 +126,8 @@ describe('the Yearly budget page', () => {
   const yearly = (patch: Partial<YearlyBudgetRow>): YearlyBudgetRow => ({
     amountId: 'x',
     billId: null,
+    original: null,
+    nextDue: null,
     categoryId: 'c',
     name: 'Health insurance',
     amountMinor: 9_000_000,
@@ -157,7 +160,7 @@ describe('the Yearly budget page', () => {
       paid: true,
     });
     expect(yearlyRowText(yearly({ amountMinor: 1_500_000, every: 6, dueMonths: ['2027-06', '2027-12'], yearMinor: 3_000_000, paidMinor: 1_500_000, stillMinor: 1_500_000 }), 'IDR')).toMatchObject({
-      setting: '1.500.000 every 6 months',
+      setting: '1.500.000 twice a year',
       figure: '3.000.000',
       status: '1.500.000 paid · Jun, Dec',
     });
@@ -197,5 +200,69 @@ describe('a budget with an amount following a bill saving up (review 2, 4 Dec 20
   it('Flexible budget keeps Fuel whole: 1.000.000, not 800.000', () => {
     const monthly = monthlyPlanBudgets([vehicle]);
     expect(flexiblePlan(lines, monthly, 'IDR', flexibleAsides([carTax], [vehicle])).minor).toBe(1_000_000);
+  });
+});
+
+describe('the Yearly Plan drawn like the Monthly Plan (owner, 5 Dec 2026)', () => {
+  const row = (patch: Partial<YearlyBudgetRow>): YearlyBudgetRow => ({
+    amountId: patch.billId ? `bill:${patch.billId}` : (patch.name ?? 'x'),
+    billId: null,
+    original: null,
+    nextDue: null,
+    categoryId: 'c',
+    name: 'Row',
+    amountMinor: 1_000_000,
+    every: 12,
+    startsIn: '2027-03',
+    dueMonths: ['2027-03'],
+    yearMinor: 1_000_000,
+    paidMinor: 0,
+    stillMinor: 1_000_000,
+    paidOn: null,
+    ...patch,
+  });
+  const leaf = (id: string, children: BudgetLine[] = []): BudgetLine => ({ id, name: id, ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children });
+  const lines = [leaf('Protection', [leaf('Health insurance'), leaf('Life insurance')]), leaf('Education', [leaf('School')]), leaf('Transport', [leaf('Car service')]), leaf('Gifts')];
+  const rank = new Map(['Protection', 'Education', 'Transport', 'Gifts', 'Health insurance', 'Life insurance', 'School', 'Car service'].map((id, index) => [id, index]));
+
+  it('bills and budgets in groups of their own, under their parents in the list order, a parent’s own row on its own', () => {
+    const read = yearlyPlanGroups(
+      [
+        row({ billId: 'hi', name: 'Health insurance', categoryId: 'Health insurance', yearMinor: 3_000_000 }),
+        row({ billId: 'li', name: 'Life insurance', categoryId: 'Life insurance', yearMinor: 1_000_000, dueMonths: ['2027-08'] }),
+        row({ billId: 'sf', name: 'School fee', categoryId: 'School', yearMinor: 6_000_000, dueMonths: ['2027-01', '2027-07'] }),
+        row({ name: 'Car service', categoryId: 'Car service', yearMinor: 2_500_000 }),
+        row({ name: 'Gifts', categoryId: 'Gifts', yearMinor: 1_800_000, dueMonths: ['2027-12'] }),
+      ],
+      lines,
+      rank,
+    );
+    expect(read.bills.minor).toBe(10_000_000);
+    expect(read.bills.parents.map((parent) => [parent.name, parent.minor, parent.single, parent.rows.map((each) => each.name)])).toEqual([
+      ['Protection', 4_000_000, false, ['Health insurance', 'Life insurance']],
+      ['Education', 6_000_000, false, ['School fee']],
+    ]);
+    expect(read.budgets.minor).toBe(4_300_000);
+    expect(read.budgets.parents.map((parent) => [parent.name, parent.single])).toEqual([
+      ['Transport', false],
+      ['Gifts', true],
+    ]);
+    expect(yearlyDueWords(row({ dueMonths: ['2027-01', '2027-07'] }))).toBe('January, July');
+  });
+
+  it('a bill due in none of the year’s months reads "next: March 2028", a dash, and adds nothing', () => {
+    const next = row({ billId: 'late', name: 'Late bill', categoryId: 'Life insurance', dueMonths: [], yearMinor: 0, stillMinor: 0, nextDue: '2028-03' });
+    expect(yearlyPlanRowText(next, 'IDR')).toMatchObject({ figure: '—', note: 'next: March 2028', counted: false });
+    expect(yearlyRowText(next, 'IDR')).toMatchObject({ figure: '—', status: 'next: March 2028' });
+    const read = yearlyPlanGroups([next, row({ billId: 'hi', name: 'Health insurance', categoryId: 'Health insurance', yearMinor: 3_000_000 })], lines, rank);
+    expect(read.bills.minor).toBe(3_000_000);
+  });
+
+  it('a bill in another money: "≈" in the workspace’s money, its own figure on the grey line; no rate, its own figure alone, not counted', () => {
+    const sgd = row({ billId: 'li', name: 'Life insurance', categoryId: 'Life insurance', dueMonths: ['2027-08'], amountMinor: 2_350_000, yearMinor: 2_350_000, original: { minor: 20_000, currency: 'SGD', noRate: false } });
+    expect(yearlyPlanRowText(sgd, 'IDR')).toMatchObject({ figure: '≈ 2.350.000', note: 'August · SGD\u00a0200,00', counted: true });
+    const none = { ...sgd, amountMinor: 0, yearMinor: 0, stillMinor: 0, original: { minor: 20_000, currency: 'SGD', noRate: true } };
+    expect(yearlyPlanRowText(none, 'IDR')).toMatchObject({ figure: 'SGD\u00a0200,00', note: 'August', counted: false });
+    expect(yearlyRowText(sgd, 'IDR').figure).toBe('≈ 2.350.000');
   });
 });

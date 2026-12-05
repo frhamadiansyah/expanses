@@ -239,7 +239,7 @@ test('Automatic works the pot out from the plan, hides Exclude bills, and lists 
   await expect(takeHome).toContainText(grouped(8_000_000));
   await expect(takeHome).toContainText("From last pay period's income");
   await expect(page.getByTestId('payday-pot-debt')).toContainText('Debt payments');
-  await expect(page.getByTestId('payday-pot-goals')).toContainText('Goal funding');
+  await expect(page.getByTestId('payday-pot-goals')).toContainText('Goal funds');
   // The pay period's bills, named as the Plan tab's Fixed budget (owner, 28 Nov 2026).
   await expect(page.getByTestId('payday-pot-bills')).toContainText('Fixed budget');
   await expect(page.getByTestId('payday-pot-bills')).toContainText(`− ${grouped(300_000)}`);

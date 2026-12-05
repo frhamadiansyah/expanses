@@ -1,6 +1,7 @@
 import { incomeLines } from '@expanses/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAccount, inBook, listAccounts, paydayPotFor, personalBook, postTransaction, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate, skipBill } from '../src/index';
+import { createAccount, inBook, listAccounts, paydayPotFor, personalBook, postTransaction, saveBudgetAmounts, saveExpectedIncome, skipBill } from '../src/index';
+import { saveExpenseTemplate } from './before-update';
 import { setupDb, type TestDb } from './helpers';
 
 /*

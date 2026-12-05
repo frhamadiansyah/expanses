@@ -117,25 +117,28 @@ export interface NoBudgetGroup {
   rows: { line: BudgetLine; spentMinor: number }[];
 }
 
-/** What no budget covers in a line and everything under it, stopping at each budget (a budget's spending is its own). */
-function uncovered(line: BudgetLine): number {
+/**
+ * What no budget covers in a line and everything under it, stopping at each budget (a budget's spending is its own), less
+ * what bills with lines of their own paid there (`less`, owner 5 Dec 2026: a paid bill with no budget is its own line).
+ */
+function uncovered(line: BudgetLine, less?: ReadonlyMap<string, number>): number {
   if (line.capMinor !== null) return 0;
-  return line.children.reduce((total, child) => total + uncovered(child), line.ownMinor);
+  return line.children.reduce((total, child) => total + uncovered(child, less), line.ownMinor - (less?.get(line.id) ?? 0));
 }
 
 /**
  * The "No budget yet" list in the budgeted list's tree: each top-level category with no budget that spent something
  * outside every budget, in the category list's order, with its spending sub-categories under it in the same order.
  */
-export function noBudgetGroups(lines: readonly BudgetLine[], rank: ReadonlyMap<string, number>): NoBudgetGroup[] {
+export function noBudgetGroups(lines: readonly BudgetLine[], rank: ReadonlyMap<string, number>, billSpent?: ReadonlyMap<string, number>): NoBudgetGroup[] {
   const order = bySpot(rank);
   return [...lines].sort(order).flatMap((root) => {
     if (root.capMinor !== null) return [];
-    const spentMinor = uncovered(root);
+    const spentMinor = uncovered(root, billSpent);
     if (spentMinor <= 0) return [];
     const rows = [...root.children]
       .sort(order)
-      .map((line) => ({ line, spentMinor: uncovered(line) }))
+      .map((line) => ({ line, spentMinor: uncovered(line, billSpent) }))
       .filter((row) => row.spentMinor > 0);
     return [{ root, spentMinor, rows }];
   });

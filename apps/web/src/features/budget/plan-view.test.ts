@@ -28,12 +28,20 @@ function budget(categoryAccountId: string, patch: Partial<BudgetRow> = {}): Budg
   });
 }
 
+describe('the Plan order (owner, 5 Dec 2026, c)', () => {
+  it('Debt payments · Goal funds · Sinking funds · Fixed budget · Flexible budget · Unplanned, in the legend and the bar', () => {
+    const box = planBox({ takeHomeMinor: 15_000_000, debtMinor: 1_500_000, goalsMinor: 1_000_000, fixedMinor: 4_000_000, budgetsMinor: 7_000_000, setAsideMinor: 433_334 });
+    expect(box.rows.map((row) => row.label)).toEqual(['Debt payments', 'Goal funds', 'Sinking funds', 'Fixed budget', 'Flexible budget', 'Unplanned']);
+    expect(box.bar.map((part) => part.key)).toEqual(['debt', 'goals', 'setaside', 'fixed', 'budgets']);
+  });
+});
+
 describe('the take-home box', () => {
   it('splits the take-home into debt, goals, the bills, the budgets and what is left unplanned (owner, 28 Nov 2026)', () => {
     const box = planBox({ takeHomeMinor: 20_000_000, debtMinor: 2_000_000, goalsMinor: 3_000_000, fixedMinor: 1_000_000, budgetsMinor: 9_000_000 });
     expect(box.rows.map((row) => [row.key, row.label, row.minor, row.warn])).toEqual([
       ['debt', 'Debt payments', 2_000_000, false],
-      ['goals', 'Goal funding', 3_000_000, false],
+      ['goals', 'Goal funds', 3_000_000, false],
       ['fixed', 'Fixed budget', 1_000_000, false],
       ['budgets', 'Flexible budget', 9_000_000, false],
       ['unplanned', 'Unplanned', 5_000_000, false],
@@ -127,7 +135,8 @@ describe('Plan without dates: Fixed budget bills at their usual month (owner, 3 
     expect(words('weeks', 3, 900_000)).toBe('900.000 every 3 weeks');
     expect(words('weeks', 1, 350_000)).toBe('350.000 a week');
     expect(words('yearly', 12, 2_400_000)).toBe('2.400.000 a year');
-    expect(words('months', 6, 1_500_000)).toBe('1.500.000 every 6 months');
+    // Set before P4: twice a year (the Yearly budget's).
+    expect(words('months', 6, 1_500_000)).toBe('1.500.000 twice a year');
     // Another currency than the workspace's says which.
     expect(words('yearly', 12, 12_000, 'SGD')).toBe('SGD 120,00 a year');
   });
@@ -144,6 +153,13 @@ describe('Plan without dates: Fixed budget bills at their usual month (owner, 3 
     const car = bill('Car tax', 'Health', 200_000, { amountMinor: 2_400_000, repeat: 'yearly', every: 12 });
     expect(fixedBillText(car, 'IDR', null).label).toBe('Car tax, 2.400.000 a year, 200.000 a month');
     expect(fixedBillText(bill('Phone plan', 'Mobile', 120_000), 'IDR', null)).toEqual({ title: 'Phone plan', figure: '120.000', approx: false, notes: [], label: 'Phone plan, 120.000' });
+  });
+
+  it('a monthly bill in another money: ≈ in the workspace’s money, its own figure on the grey line; no rate, its own alone', () => {
+    // Invented: a gym in Singapore, SGD 150 a month, about 1.762.500 at today's rate.
+    const gym = bill('Gym', 'Sports', 1_762_500, { amountMinor: 15_000, currency: 'SGD' });
+    expect(fixedBillText(gym, 'IDR', null)).toEqual({ title: 'Gym', figure: '1.762.500', approx: true, notes: [{ text: 'SGD\u00a0150,00', over: false }], label: 'Gym, SGD\u00a0150,00, about 1.762.500' });
+    expect(fixedBillText({ ...gym, minor: 0 }, 'IDR', null, true)).toMatchObject({ figure: 'SGD\u00a0150,00', approx: false, notes: [] });
   });
 
   it('a bill above its budget gets a red line: how much, and the budget it is in', () => {
@@ -506,7 +522,7 @@ describe('a budget of several amounts on the Plan tab (owner, 27 Nov 2026)', () 
 
   it('reads its average month marked ≈; a budget of one monthly amount has no mark', () => {
     const rows = planBudgetRows(lines, [club, catering], null, '2026-11', 'IDR');
-    expect(rows.find((r) => r.id === 'club')).toMatchObject({ figure: '500.000', approx: true, label: 'club, 250.000 a month and 1.500.000 every 6 months, about 500.000 a month' });
+    expect(rows.find((r) => r.id === 'club')).toMatchObject({ figure: '500.000', approx: true, label: 'club, 250.000 a month and 1.500.000 twice a year, about 500.000 a month' });
     expect(rows.find((r) => r.id === 'catering')).toMatchObject({ figure: '800.000', approx: false });
   });
 

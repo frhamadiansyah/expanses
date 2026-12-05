@@ -18,6 +18,8 @@ import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meet
 import { billFundAccountOut } from './bill-funds';
 // A cycle with put-away.ts (it captures through this file); only functions cross it, used at call time.
 import { isPutAwayOp, putAwayCrossedKey, refreshPutAwayTx } from './put-away';
+// A cycle with set-aside-links.ts (it captures through this file); only functions cross it, used at call time.
+import { isSetAsideLinkOp, setAsideLinksCrossedKey, setAsideLinksWaitTx } from './set-aside-links';
 import { type PurchaseSpread, purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { holderLineageId } from './held';
 import { fundAccountOut } from './private-fund';
@@ -677,6 +679,9 @@ export async function writeChangeSetsTx(
   // A bill's fund and its entries (0150), held back whole as a put_away is; R17 sends them once every phone reads them.
   const holdFunds = ops.some(isBillFundOp) && (await billFundsWaitTx(tx, book.bookId, deviceId));
   if (holdFunds) await tx.run(sql`DELETE FROM settings WHERE key = ${billFundsCrossedKey(book.bookId)}`);
+  // A set-aside link (0151), held back whole as a put_away is; R18 sends them once every phone reads them.
+  const holdLinks = ops.some(isSetAsideLinkOp) && (await setAsideLinksWaitTx(tx, book.bookId, deviceId));
+  if (holdLinks) await tx.run(sql`DELETE FROM settings WHERE key = ${setAsideLinksCrossedKey(book.bookId)}`);
   // A mark held now was sent to nobody, whoever R7 has sent to before — a phone that left and comes back under the
   // same device id among them: the record of who was sent the marks goes, so the next all-clear sends every one again.
   if (hold) await tx.run(sql`DELETE FROM settings WHERE key = ${thirdMarksCrossedKey(book.bookId)}`);
@@ -688,7 +693,8 @@ export async function writeChangeSetsTx(
     const plansOut = holdPlans ? { ...billsOut, ops: billsOut.ops.filter((op) => !isPlanSpreadOp(op)) } : billsOut;
     const amountsOut = holdAmounts ? { ...plansOut, ops: plansOut.ops.filter((op) => !isBudgetAmountOp(op)) } : plansOut;
     const putAwayOut = holdPutAway ? { ...amountsOut, ops: amountsOut.ops.filter((op) => !isPutAwayOp(op)) } : amountsOut;
-    const sent = holdFunds ? { ...putAwayOut, ops: putAwayOut.ops.filter((op) => !isBillFundOp(op)) } : putAwayOut;
+    const fundsOut = holdFunds ? { ...putAwayOut, ops: putAwayOut.ops.filter((op) => !isBillFundOp(op)) } : putAwayOut;
+    const sent = holdLinks ? { ...fundsOut, ops: fundsOut.ops.filter((op) => !isSetAsideLinkOp(op)) } : fundsOut;
     if (sent.ops.length > 0 || sent.invite) {
       // Plaintext: the engine seals it when it drains (§6.3, §6.6).
       await tx.run(

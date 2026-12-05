@@ -16,6 +16,7 @@ import { contextOf, listWorkspaces } from './workspaces';
 import { saveGoalMonthly } from './goal-monthly';
 import { saveEarmark, saveGoal } from './goals';
 import { awaitingBudgetFunds, listSinkingFunds, sinkingArchiveExists, sinkingEntriesTableExists, writeSinkingFund } from './sinking-funds';
+import { FROM_LINK, tickFromOf, writeTickMarkTx } from './set-aside-ticks';
 
 /*
  * A sinking fund in one place: the bill (owner, 4 Dec 2026, 1A/4A, mockup "Sinking fund in one place"). Each budget
@@ -201,6 +202,8 @@ async function moveToBill(database: Database, ws: WorkspaceContext, move: Budget
   const openingId = await stableId(move.amountId, `fund-move-opening:${move.startedMonth}`);
   await database.transaction(async (tx) => {
     await writeSinkingFund(tx, ws, { billId: bill.id, accountId: move.accountId, monthlyMinor: monthly, startedMonth, custom: false });
+    // b1: its months from its start need their ticks (Reserved holds what the budget's fund had saved).
+    if (!(await tickFromOf(tx, ws, bill.id))) await writeTickMarkTx(tx, ws, { billId: bill.id, month: startedMonth, link: FROM_LINK });
     if (!(await sinkingEntriesTableExists(tx))) return;
     // Captured: in a shared workspace the bill's fund reaches the partner's phone (0150).
     await withCapture(tx, { entity: 'bill_fund_entry' }, async () => {

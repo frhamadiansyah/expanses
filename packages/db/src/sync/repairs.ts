@@ -9,6 +9,7 @@ import { TRIP_TRANSFERS_MIN_APP_VERSION } from '../repos/shared-event-transfers'
 import { partnerPurchaseRefusalTx, sharedRowTx, untagSharedRowsTx } from '../repos/shared-workspace-rows';
 import { putAwayCrossedKey, putAwayTablesExist, resendPutAwayTx } from './put-away';
 import { resendBillFundsTx, sendClashedFundsTx, sendRefiledEntriesTx } from './bill-funds';
+import { resendSetAsideLinksTx, setAsideLinksCrossedKey, setAsideLinksWaitTx, setAsideLinkTableTx } from './set-aside-links';
 import { billFundsCrossedKey, billFundsWaitTx, budgetAmountsCrossedKey, budgetAmountsWaitTx, putAwayWaitsTx, budgetFundField, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
 import { purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { memberOfDeviceTx } from './apply';
@@ -118,6 +119,12 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  * sends every fund and entry of the book, funds first, at the clocks it holds them at, and those from before 0.5.21 at a
  * fresh one (`resendBillFundsTx`). Every pass also sends any fund this phone put aside in a clash (`sendClashedFundsTx`), and any entry it
  * re-filed to a round put aside as ended (`sendRefiledEntriesTx`).
+ *
+ * R18 set-aside links (0151): a bill's set-aside month confirmed travels as a set_aside_link row, an entity an older build
+ * does not know, held back from the book's log while any other phone in it says a build before
+ * `SET_ASIDE_LINKS_MIN_APP_VERSION` (`setAsideLinksWaitTx`), its clocks kept as if sent. As R15, each time every other
+ * phone is first seen at that version or later — and for each phone that joins at it — this phone sends every link of the
+ * book's bills it holds at the clocks it holds them at (`resendSetAsideLinksTx`).
  *
  * R14 private fund accounts (Q2 option a, 1 Dec 2026): a budget's sinking fund kept in one of this person's own accounts
  * went out, before this build, with that account's id, which the partner's phone stored and never could read. Once per
@@ -269,6 +276,8 @@ export interface RepairReport {
   putAway?: number | null;
   /** R17: bill funds and entries sent; null while a phone in the book cannot read one, or none had newly crossed. */
   billFunds?: number | null;
+  /** R18: the book's set-aside links sent; null while a phone in the book cannot read one, or none had newly crossed. */
+  setAsideLinks?: number | null;
 }
 
 /** The shared book here, active and with its members known; null for anything else. */
@@ -910,6 +919,24 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${billFundsCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
       return sent + clashed;
+    });
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    report.setAsideLinks = await database.transaction(async (tx) => {
+      const book = await activeBookTx(tx, bookId);
+      if (!book || !(await setAsideLinkTableTx(tx))) return null;
+      // As R15: only once every other phone reads a set-aside link, then once per phone newly seen there.
+      const self = await localDeviceId(tx);
+      if (await setAsideLinksWaitTx(tx, bookId, self)) return null;
+      const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
+      const crossed = await crossedTx(tx, bookId, setAsideLinksCrossedKey(bookId));
+      if (others.every((id) => crossed.has(id))) return null;
+      const sent = await resendSetAsideLinksTx(tx, database, book);
+      const all = [...new Set([...crossed, ...others])].sort();
+      await tx.run(sql`INSERT INTO settings (key, value) VALUES (${setAsideLinksCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+      return sent;
     });
   } catch (error) {
     failures.push(error);

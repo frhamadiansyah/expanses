@@ -10,8 +10,8 @@ import { yearlyBills } from './expense-templates';
 import { listSinkingFunds, type SinkingFundRow } from './sinking-funds';
 
 /** The facts core's walk takes, from a fund or its view (whose `monthlyMinor` is the current figure, not the first plan's). */
-export function sinkingFactsOf(fund: Pick<SinkingFundRow, 'baseMonthlyMinor' | 'startedMonth' | 'entries'>): SinkingFundFacts {
-  return { monthlyMinor: fund.baseMonthlyMinor, startedMonth: fund.startedMonth, entries: fund.entries };
+export function sinkingFactsOf(fund: Pick<SinkingFundRow, 'baseMonthlyMinor' | 'startedMonth' | 'entries' | 'ticks'>): SinkingFundFacts {
+  return { monthlyMinor: fund.baseMonthlyMinor, startedMonth: fund.startedMonth, entries: fund.entries, ...(fund.ticks ? { ticks: fund.ticks } : {}) };
 }
 
 export interface SinkingFundView extends SinkingFundRow {
@@ -32,8 +32,12 @@ export interface SinkingFundView extends SinkingFundRow {
   dueMonth: string;
   /** YYYY-MM-DD the bill comes out. */
   dueOn: string;
-  /** What is set aside today. */
+  /** What is set aside today: what was really put by (owner, 5 Dec 2026, B + b1), never above the plan's. */
   savedMinor: number;
+  /** What the plan has set aside by today (every begun month counted): what a month's figure is worked out from. */
+  planSavedMinor: number;
+  /** What the fund needs this month: this month's figure and every earlier month not really put by (B). */
+  dueThisMonthMinor: number;
   /** What was settled before this month: opening, extras and the months before it (core `SinkingProgress`). */
   closedMinor: number;
   monthsDone: number;

@@ -1,4 +1,5 @@
-import { addMonths, isoDate, monthlyAt, monthPeriod, periodMonthOf, type SinkingEntry } from '@expanses/core';
+import { addMonths, isoDate, monthlyAt, monthPeriod, periodMonthOf, type SinkingEntry, sinkingMonthCounted } from '@expanses/core';
+import { setAsideTicksOf } from './set-aside-ticks';
 import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -427,6 +428,8 @@ async function billFundReserves(
     ORDER BY t.created_at`);
 
   const inRange = (day: string) => day >= range.from && day <= range.to;
+  // What each month really put by (owner, 5 Dec 2026, B + b1): a month counts only once ticked, or before the update.
+  const ticks = await setAsideTicksOf(database.db, ws);
   let total = 0;
   for (const [key, , monthlyMinor, startedMonth, extraMinor, createdAt, archivedAt, reason, archivedBillId] of funds) {
     const billId = archivedBillId ?? key;
@@ -453,7 +456,7 @@ async function billFundReserves(
     for (const entry of facts.entries) if (entry.kind === 'opening' || entry.kind === 'extra') steps.push({ on: entry.occurredOn, minor: entry.amountMinor });
     const skipped = new Set(facts.entries.filter((entry) => entry.kind === 'skip' && entry.month).map((entry) => entry.month!));
     for (let month = startedMonth; `${month}-01` <= until; month = addMonths(month, 1)) {
-      if (!skipped.has(month)) steps.push({ on: `${month}-01`, minor: monthlyAt(facts, month) });
+      if (!skipped.has(month)) steps.push({ on: `${month}-01`, minor: sinkingMonthCounted(ticks.get(billId), month, monthlyAt(facts, month)).countedMinor });
     }
     steps.sort((a, b) => a.on.localeCompare(b.on));
     let raw = 0;

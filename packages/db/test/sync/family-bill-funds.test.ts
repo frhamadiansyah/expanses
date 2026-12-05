@@ -16,13 +16,13 @@ import {
   recordBillPayments,
   runSharedBookRepairs,
   saveBudgetAmounts,
-  saveExpenseTemplate,
   savedAndInvestedIn,
   setBillFundAccount,
   setSinkingMonthSkipped,
   undoBillPayments,
   sinkingFundViews,
 } from '../../src/index';
+import { saveExpenseTemplate } from '../before-update';
 import { billFundClashTx } from '../../src/sync/bill-funds';
 import { SyncEngine } from '../../src/sync/engine';
 import { categoryOf, type Device, Household, skipsOf } from './household';

@@ -77,8 +77,13 @@ export interface YearlyBudgetRow {
   billId: string | null;
   categoryId: string;
   name: string;
-  /** As typed: each time it is due. */
+  /** As typed: each time it is due — in the workspace's money (a bill in another, at today's rate). */
   amountMinor: number;
+  /**
+   * A bill in another money than the workspace's (owner, 5 Dec 2026): its own figure, shown beside the approximate one;
+   * `noRate` when no rate reaches the workspace's money — then the row adds nothing to any total. Null for the rest.
+   */
+  original: { minor: number; currency: string; noRate: boolean } | null;
   /** Months apart: 12 for a year. */
   every: number;
   startsIn: string | null;
@@ -86,6 +91,11 @@ export interface YearlyBudgetRow {
   dueMonths: string[];
   /** What it comes to in the year: the amount × the times it is due. */
   yearMinor: number;
+  /**
+   * Due in none of the year's months (first due next year, or out late in December and so next year's January, owner
+   * 5 Dec 2026): the first month it is due after the year (YYYY-MM); null otherwise. Its `yearMinor` is 0, never added.
+   */
+  nextDue: string | null;
   /** Its part of what its budget paid this year. */
   paidMinor: number;
   stillMinor: number;
@@ -215,9 +225,12 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
     );
     shaped.forEach(({ amount, dueMonths, yearMinor }, index) => {
       const part = shared[index]!;
+      const later = String(Number(year) + 1);
+      const nextDue = amount.startsIn && dueMonths.length === 0 && yearMinor === 0 ? (dueMonthsIn(amount, later)[0] ?? null) : null;
       rows.push({
         amountId: amount.id,
         billId: null,
+        original: null,
         categoryId: budget.categoryAccountId,
         name: nameOf.get(budget.categoryAccountId) ?? 'Budget',
         amountMinor: amount.amountMinor,
@@ -225,6 +238,7 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
         startsIn: amount.startsIn,
         dueMonths,
         yearMinor,
+        nextDue,
         paidMinor: part.paidMinor,
         stillMinor: part.stillMinor,
         paidOn: yearMinor > 0 && part.stillMinor === 0 && part.paidMinor > 0 ? paid.lastOn : null,
@@ -243,11 +257,11 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
       if (estimate === null) continue;
       const currency = bill.currency ?? payers.get(bill.moneyAccountId) ?? ws.baseCurrency;
       const convert = bill.currency ? (money.convertForeign ?? money.convert) : money.convert;
-      const amountMinor = convert(estimate, currency, today);
-      if (amountMinor === null) {
-        billMissing.push({ currency, onDate: today });
-        continue;
-      }
+      const converted = convert(estimate, currency, today);
+      // No rate (owner, 5 Dec 2026): listed with its own figure alone, adding nothing to the year; named under the list.
+      if (converted === null) billMissing.push({ currency, onDate: today });
+      const amountMinor = converted ?? 0;
+      const original = currency !== money.currency ? { minor: estimate, currency, noRate: converted === null } : null;
       const every = bill.repeat === 'yearly' ? 12 : (bill.repeatEvery ?? 12);
       const paid = billPaid.get(bill.id) ?? { minor: 0, lastOn: null };
       const current = bill.active && !bill.archived;
@@ -262,11 +276,18 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
         return lastMonth === null || month <= lastMonth;
       });
       const yearMinor = amountMinor * dueMonths.length;
+      // Due in none of this year's months: the first one after it, for its grey line (never counted in the year).
+      const owedIn = (month: string) => {
+        const billMonth = billMonthIn(month, bill.dayOfMonth, monthStart);
+        return billMonth >= bill.startsMonth && isOwedMonth(billMonth, bill.repeatMonth, bill.repeat === 'months' ? bill.repeatEvery : null, bill.startsMonth);
+      };
+      const nextDue = dueMonths.length === 0 && current ? ([...yearMonths(String(Number(year) + 1)), ...yearMonths(String(Number(year) + 2))].find(owedIn) ?? null) : null;
       paidMinor += paid.minor;
       const stillMinor = Math.max(0, yearMinor - paid.minor);
       rows.push({
         amountId: `bill:${bill.id}`,
         billId: bill.id,
+        original,
         categoryId: bill.categoryAccountId,
         name: bill.name,
         amountMinor,
@@ -274,6 +295,7 @@ export async function yearlyBudgetFor(database: Database, ws: WorkspaceContext, 
         startsIn: dueMonths[0] ?? (bill.repeatMonth ? `${year}-${String(bill.repeatMonth).padStart(2, '0')}` : null),
         dueMonths,
         yearMinor,
+        nextDue,
         paidMinor: paid.minor,
         stillMinor,
         paidOn: yearMinor > 0 && stillMinor === 0 && paid.minor > 0 ? paid.lastOn : null,

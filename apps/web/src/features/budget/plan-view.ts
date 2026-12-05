@@ -1,4 +1,4 @@
-import { type BudgetAmount, type BudgetLine, formatBp, roundPlanMinor } from '@expanses/core';
+import { type BudgetAmount, type BudgetLine, formatBp, formatMinor, roundPlanMinor } from '@expanses/core';
 import type { BudgetRow, PlanBillSetting, PlanMonthlyBill } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { type BudgetGroup, budgetGroups, bySpot, inTreeOrder } from './budget-tree';
@@ -26,8 +26,11 @@ export interface PlanBox {
   bar: { key: Exclude<PlanPartKey, 'unplanned'>; share: number }[];
 }
 
-/** The take-home box's row for the sinking funds' monthly amounts (the Yearly budget, owner 3 Dec 2026). */
-export const SET_ASIDE_LABEL = 'Set aside';
+/**
+ * The take-home box's row for the sinking funds' monthly amounts (the Yearly budget, owner 3 Dec 2026), named "Sinking
+ * funds" (owner, 5 Dec 2026, Plan order c); "Reserved" stays the word for the amounts themselves.
+ */
+export const SET_ASIDE_LABEL = 'Sinking funds';
 
 /**
  * The take-home box (owner, 28 Nov 2026): Debt payments, the goals, Fixed budget (the month's bills), Flexible budget (the
@@ -45,11 +48,12 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
   const aside = setAsideMinor !== 0;
   return {
     takeHomeMinor,
+    // Plan order c (owner, 5 Dec 2026): what is put away together — goals, then sinking funds — then the two budgets.
     rows: [
       { key: 'debt', label: 'Debt payments', minor: debtMinor, warn: false },
       { key: 'goals', label: GOALS_ROW_LABEL, minor: goalsMinor, warn: false },
-      { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
       ...(aside ? [{ key: 'setaside' as const, label: SET_ASIDE_LABEL, minor: setAsideMinor, warn: false }] : []),
+      { key: 'fixed', label: FIXED_BUDGET_LABEL, minor: fixedMinor, warn: false },
       { key: 'budgets', label: FLEXIBLE_BUDGET_LABEL, minor: budgetsMinor, warn: false },
       // Over the take-home: the same row, colour and name, its figure below nought with a "−" (owner, 28 Nov 2026).
       { key: 'unplanned', label: 'Unplanned', minor: unplanned, warn: false },
@@ -57,8 +61,8 @@ export function planBox(input: { takeHomeMinor: number; debtMinor: number; goals
     bar: [
       { key: 'debt', share: share(debtMinor) },
       { key: 'goals', share: share(goalsMinor) },
-      { key: 'fixed', share: share(fixedMinor) },
       ...(aside ? [{ key: 'setaside' as const, share: share(setAsideMinor) }] : []),
+      { key: 'fixed', share: share(fixedMinor) },
       { key: 'budgets', share: share(budgetsMinor) },
     ],
   };
@@ -107,7 +111,11 @@ export function amountWords(amount: BudgetAmount, currency: string, parentName: 
   if (amount.frequency === 'daily') return `${figure} a day`;
   if (amount.frequency === 'weekly') return amount.every && amount.every > 1 ? `${figure} every ${amount.every} weeks` : `${figure} a week`;
   if (amount.frequency === 'monthly') return `${figure} a month`;
-  return amount.every === 12 ? `${figure} a year` : `${figure} every ${amount.every} months`;
+  // P4: "every N months" is the Monthly budget's; the Yearly side reads "N times a year" where it fits.
+  const every = amount.every ?? 12;
+  if (amount.side === 'monthly' || 12 % every !== 0) return `${figure} every ${every} months`;
+  const times = 12 / every;
+  return times === 1 ? `${figure} a year` : times === 2 ? `${figure} twice a year` : `${figure} ${times} times a year`;
 }
 
 /** "350.000 a week" or "250.000 a month and 1.500.000 every 6 months": a budget as it was set, for a screen reader. */
@@ -315,7 +323,7 @@ export function billSettingWords(setting: PlanBillSetting, currency: string): st
   const amount: BudgetAmount =
     setting.repeat === 'weeks'
       ? { amountMinor: setting.amountMinor, share: null, frequency: 'weekly', every: setting.every, startsOn: null, startsIn: null }
-      : { amountMinor: setting.amountMinor, share: null, frequency: 'months', every: setting.every, startsOn: null, startsIn: null };
+      : { amountMinor: setting.amountMinor, share: null, frequency: 'months', every: setting.every, startsOn: null, startsIn: null, side: setting.side ?? null };
   const words = amountWords(amount, setting.currency, null);
   return setting.currency === currency ? words : `${setting.currency} ${words}`;
 }
@@ -384,12 +392,21 @@ export interface FixedBillText {
  * A Fixed budget row (owner, 3 Dec 2026, N1): the bill's name with no date, its usual month's figure (≈ before one
  * rounded), a grey line saying how a bill that is not monthly is set, and the red line of a bill above its budget (Qb).
  */
-export function fixedBillText(bill: FixedBill, currency: string, over: FixedBillOver | null): FixedBillText {
-  const figure = bareFigure(bill.minor, currency);
+export function fixedBillText(bill: FixedBill, currency: string, over: FixedBillOver | null, noRate = false): FixedBillText {
   const setting = billSettingWords(bill.setting, currency);
-  const notes = [...(setting ? [{ text: setting, over: false }] : []), ...(over ? [{ text: over.text, over: true }] : [])];
-  const month = setting ? `${setting}, ${bill.approx ? 'about ' : ''}${figure} a month` : figure;
-  return { title: bill.name, figure, approx: bill.approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
+  // A bill in another money (owner, 5 Dec 2026): "≈" before the figure in the workspace's money, its own figure on the
+  // grey line; with no rate, its own figure alone, added to nothing.
+  const foreign = bill.setting.currency !== currency;
+  const own = foreign && !setting ? formatMinor(bill.setting.amountMinor, bill.setting.currency) : null;
+  const notes = [...(setting ? [{ text: setting, over: false }] : []), ...(own && !noRate ? [{ text: own, over: false }] : []), ...(over ? [{ text: over.text, over: true }] : [])];
+  if (noRate) {
+    const figure = formatMinor(bill.setting.amountMinor, bill.setting.currency);
+    return { title: bill.name, figure, approx: false, notes, label: `${bill.name}, ${setting ?? figure}, no rate to ${currency}, not counted` };
+  }
+  const figure = bareFigure(bill.minor, currency);
+  const approx = bill.approx || foreign;
+  const month = setting ? `${setting}, ${approx ? 'about ' : ''}${figure} a month` : `${own ? `${own}, about ` : ''}${figure}`;
+  return { title: bill.name, figure, approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
 }
 
 /**

@@ -1,10 +1,12 @@
 import { addMonths, isoDate, monthPeriod } from '@expanses/core';
-import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, categoryLinesIn, committedByCategory, listBudgets, planBillsFor, planBillsMonthly, planDebtPayments, yearlyBudgetFor, yearlyIncomeCategoryIds } from '@expanses/db';
+import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, categoryLinesIn, committedByCategory, listBudgets, monthBillItems, planBillsFor, planBillsMonthly, planDebtPayments, yearlyBudgetFor, yearlyIncomeCategoryIds } from '@expanses/db';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
 import { historyOf, incomeHistoryOf } from './budget-view';
 import { type LeftToSpend, leftToSpend, monthlyBillsToPay } from './left-to-spend';
+import { bareFigure } from '../networth/debt-rows';
+import { type SpendingBills, spendingBills } from './spending-bills';
 
 export function useBudgetSheet(month: string, enabled = true) {
   const { database, ws } = useApp();
@@ -100,6 +102,20 @@ const A_MONTH = /^\d{4}-\d{2}$/;
  * time (Cashflow) has no month and so no reading.
  */
 export function useLeftToSpend(month: string, sheet: { data?: BudgetSheetResult; dataUpdatedAt: number }, enabled = true): LeftToSpend | null {
+  return useMonthSpending(month, sheet, enabled)?.reading ?? null;
+}
+
+/** The month's Left to spend and the bills and set-asides Spending shows (owner, 5 Dec 2026, Option 1): one reading. */
+export interface MonthSpending {
+  reading: LeftToSpend;
+  bills: SpendingBills;
+}
+
+/**
+ * Left to spend (`useLeftToSpend`) with the month's bills and set-asides placed in Spending (`spendingBills`), read
+ * together from one sheet so a line and the gauge never disagree. Null until both are in, as `useLeftToSpend`.
+ */
+export function useMonthSpending(month: string, sheet: { data?: BudgetSheetResult; dataUpdatedAt: number }, enabled = true): MonthSpending | null {
   const { database, ws } = useApp();
   const queryClient = useQueryClient();
   const monthStart = useMonthStart();
@@ -109,12 +125,20 @@ export function useLeftToSpend(month: string, sheet: { data?: BudgetSheetResult;
   const today = isoDate();
   const query = useQuery({
     queryKey: ['left-to-spend', ws.workspaceId, ws.bookId ?? null, month, monthStart, sheet.dataUpdatedAt, today],
-    queryFn: async () => {
+    queryFn: async (): Promise<MonthSpending> => {
       const period = monthPeriod(month, monthStart);
-      // A month already over counts no bills still to pay (owner, 2 Dec 2026): its bills are not even read.
-      const bills = period.to < today ? [] : (await planBillsFor(database, ws, { month, sheet: read!, today })).bills;
+      const past = period.to < today;
+      // A month already over counts no bills still to pay (owner, 2 Dec 2026): its bills are not even read for the gauge.
+      const [bills, items, budgets] = await Promise.all([
+        past ? Promise.resolve([]) : planBillsFor(database, ws, { month, sheet: read!, today }).then((planned) => planned.bills),
+        monthBillItems(database, ws, { month, sheet: read!, today }),
+        listBudgets(database, ws, month),
+      ]);
       const toPay = monthlyBillsToPay(bills, read!.yearlyBillIds);
-      return leftToSpend(read!.lines, toPay, period, today);
+      // A budget amount following a bill's own fund is off the budget's month (`monthlyCapOf`): its set-aside adds back.
+      const followed = new Set(budgets.flatMap((row) => row.amounts.flatMap((amount) => (amount.fundBillId ? [amount.fundBillId] : []))));
+      const placed = spendingBills(read!.lines, items, { followed, past, format: (minor) => bareFigure(minor, read!.currency) });
+      return { reading: leftToSpend(read!.lines, toPay, period, today, placed.gauge), bills: placed };
     },
     // Not while the sheet it would be read with is out of date: a write has invalidated it and its new read is coming.
     enabled: () => enabled && A_MONTH.test(month) && read !== undefined && !queryClient.getQueryState(sheetKey)?.isInvalidated,

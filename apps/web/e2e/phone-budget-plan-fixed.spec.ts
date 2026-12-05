@@ -60,7 +60,7 @@ test('Plan: Fixed budget lists the bills, Flexible budget is the budgets less th
 
   // The box: six rows, Fixed budget between the goals and Set aside, then Flexible budget.
   const legend = page.getByTestId('plan-legend');
-  await expect(legend.locator('li')).toHaveText([/^Debt payments/, /^Goal funding/, /^Fixed budget/, /^Set aside/, /^Flexible budget/, /^Unplanned/]);
+  await expect(legend.locator('li')).toHaveText([/^Debt payments/, /^Goal funds/, /^Sinking funds/, /^Fixed budget/, /^Flexible budget/, /^Unplanned/]);
   // Car tax, 1.200.000 every March and saving up in a fund, is not in Fixed budget (owner, 4 Dec 2026, 2A/5A): it is under
   // Set aside at what its fund puts aside this month, 1.200.000 over November to February.
   await expect(page.getByTestId('plan-bill-Car tax')).toHaveCount(0);
@@ -76,7 +76,7 @@ test('Plan: Fixed budget lists the bills, Flexible budget is the budgets less th
 
   // Under the box: one group a row, each with the box's figure.
   const headings = page.getByRole('heading', { level: 2 });
-  await expect(headings).toHaveText(['Debt payments', 'Fixed budget', 'Set aside', 'Flexible budget']);
+  await expect(headings).toHaveText(['Debt payments', 'Sinking funds', 'Fixed budget', 'Flexible budget']);
   await expect(page.getByText(grouped(fixedMinor), { exact: true }).first()).toBeVisible();
   await expect(page.getByText('5.200.000', { exact: true }).first()).toBeVisible();
   // Grouped like No budget yet (owner, 1 Dec 2026, 2a): each parent category in the category list's order with its

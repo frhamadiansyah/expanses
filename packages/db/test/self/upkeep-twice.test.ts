@@ -18,6 +18,7 @@ import {
   listWorkspaces,
   moveHeldAtToInstitutions,
   moveBudgetFundsOnOpen,
+  stampSetAsideTicks,
   saveBudgetAmounts,
   saveExpenseTemplate,
   postTransaction,
@@ -175,6 +176,8 @@ async function upkeep(database: Database): Promise<void> {
   }
   await recalcPendingForeign(database);
   await moveBudgetFundsOnOpen(database, ws, TODAY);
+  // b1 (0151): each fund's first month that needs a tick — the same row on both.
+  await stampSetAsideTicks(database, ws, TODAY);
 }
 
 async function copyOf(database: Database): Promise<Database> {

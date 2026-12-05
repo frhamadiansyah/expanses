@@ -280,6 +280,8 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
       startsOn: 'starts_on',
       startsIn: 'starts_in',
       copiedFromTemplateId: 'copied_from_template_id',
+      // Optional (0151, P4): 'monthly' for an amount picked as "every N months"; older builds skip it (EVERY_SIDE gate).
+      side: 'side',
     },
     // 0140: the amount's sinking fund — its account, start month, what it carried over and the months kept — travels as
     // ONE field, so one phone's word wins for all four (never one phone's account with the other's start). A build before
@@ -333,6 +335,9 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
       repeatMonth: 'repeat_month',
       // Optional (0102): months between occurrences of a repeat = 'months' bill. Older builds skip it and read the bill as monthly.
       repeatEvery: 'repeat_every',
+      // Optional (0151, P4): 'monthly' for a bill picked as "every N months". Older builds skip it and read it as yearly;
+      // it is set in a shared workspace only once every phone there reads it (EVERY_SIDE_MIN_APP_VERSION).
+      repeatSide: 'repeat_side',
     },
     // `payer` = { memberId, label } stands for money_account_id, which names an owner-scope account (spec §4.4).
     derivedFields: { payer: ['money_account_id'] },
@@ -358,6 +363,19 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
     keyColumns: ['template_id', 'month'],
     fields: {},
     localOnInsert: ['created_at'],
+  },
+  {
+    kind: 'row',
+    entity: 'set_aside_link',
+    table: 'set_aside_links',
+    scopeRule: 'its template_id is a bill of the book',
+    scope: (bookId) => sql`t.template_id IN (${billsOfBook(bookId)})`,
+    // A bill's set-aside month confirmed (0151, 0.5.22): the link is 'held' or an opaque id worked out from the transfer;
+    // the transfer's own id (`transaction_id`) never travels — it is private. Held out of the log until every phone reads
+    // the entity (capture.ts, sync/set-aside-links.ts).
+    keyColumns: ['template_id', 'bill_month', 'link'],
+    fields: { amountMinor: 'amount_minor', createdAt: 'created_at' },
+    localOnInsert: [],
   },
   {
     kind: 'row',
@@ -864,6 +882,7 @@ export const NEVER_SYNCED_COLUMNS: Readonly<Record<string, readonly string[]>> =
   bill_pauses: ['workspace_id', 'created_at'],
   sinking_funds: ['workspace_id'],
   sinking_fund_entries: ['workspace_id'],
+  set_aside_links: ['workspace_id', 'transaction_id'],
   transactions: [
     'workspace_id',
     'source',
