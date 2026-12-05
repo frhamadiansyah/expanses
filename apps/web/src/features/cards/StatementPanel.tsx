@@ -19,7 +19,7 @@ import { useWorkspaceBadges } from '../workspaces/queries';
 import { StatementBand } from './StatementBand';
 import { cycleBack } from './statement-dates';
 import { groupStatementLines, shownStatementLine } from './statement-groups';
-import { isCharge, type LineCover, paidCountText, paidHowText, showsPaid, statementCover, tickableLine } from './statement-cover';
+import { isCharge, type LineCover, paidCountText, paidHowText, payableTogether, showsPaid, statementCover, tickableLine, tickTogether } from './statement-cover';
 import { statementPayLink, statementPayOffered } from './card-pay';
 import { CardSheet } from './CardSheet';
 import { type BubbleAction, PaidBubble } from './PaidBubble';
@@ -182,11 +182,15 @@ export function StatementPanel({
   // A plan bought before the card's records has no purchase here to set a card on (TF 136).
   const assignable = (line: StatementLine) => isCardCharge(line) && !line.instalment?.noPurchase && plastic.length > 1 && !plastic.some((piece) => piece.id === line.cardId);
   const lines = useMemo(() => (statement.data?.lines ?? []).map(shownStatementLine), [statement.data]);
-  const chosen = lines.filter((line) => selected.has(line.transactionId) && payable(line));
+  const chosen = payableTogether(
+    lines.filter((line) => selected.has(line.transactionId) && payable(line)),
+    cover,
+  );
   // What is left to pay of each, as Pay counts it: a purchase a payment covered in part owes only the rest; money back
   // ticked beside them takes its whole amount off.
   const chosenPay = chosen.map((line) => (line.owedMinor < 0 ? { leftMinor: line.owedMinor, moneyBack: true as const } : { leftMinor: cover.get(line.key)?.leftMinor ?? line.owedMinor }));
   const chosenTotal = chosenPay.reduce((total, line) => total + line.leftMinor, 0);
+  const chosenPurchases = chosen.filter((line) => line.owedMinor > 0);
   // Pay needs a purchase ticked and something left to pay once the money back is off.
   const payOffered = statementPayOffered(chosenPay);
   // Payments are kept off the list (owner, 21 Nov 2026): it holds what was charged and money back. Paid opens them.
@@ -252,13 +256,18 @@ export function StatementPanel({
     }
   }
 
-  const toggle = (id: string) =>
-    setSelected((was) => {
-      const next = new Set(was);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // Money back never goes with a purchase something paid part of: ticking one unticks the other, and a line says so.
+  const [clash, setClash] = useState(false);
+  useEffect(() => {
+    if (!clash) return;
+    const timer = window.setTimeout(() => setClash(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [clash]);
+  const toggle = (id: string) => {
+    const next = tickTogether(lines, selected, id, cover);
+    setSelected(next.selected);
+    if (next.dropped) setClash(true);
+  };
 
   const s = statement.data;
 
@@ -992,8 +1001,9 @@ export function StatementPanel({
             Pay as the card's own Pay glyph, a circle matching Clear: the name stays for screen readers. It opens the
             same "Pay credit card" screen as the card's Pay, the ticked purchases listed under it (owner, 17 Nov 2026).
           */}
-          {chosen.some(settleable) && (
-            <button type="button" aria-label="Paid off" disabled={busy} onClick={() => markChosenPaidOff(chosen.filter(settleable))} className={`${SELECT_CIRCLE} text-[var(--ph-tint)] disabled:text-[var(--ph-ink-3)]`}>
+          {/* Purchases only: money back is ticked in Select to pay with, never to be marked settled from here. */}
+          {chosenPurchases.some(settleable) && (
+            <button type="button" aria-label="Paid off" disabled={busy} onClick={() => markChosenPaidOff(chosenPurchases.filter(settleable))} className={`${SELECT_CIRCLE} text-[var(--ph-tint)] disabled:text-[var(--ph-ink-3)]`}>
               <CircleCheck size={20} aria-hidden />
             </button>
           )}
@@ -1007,6 +1017,7 @@ export function StatementPanel({
 
       <ErrorBox error={error ?? statement.error} />
       {noteShown && note && <ToastCard text={note} />}
+      {clash && <ToastCard text="Money back pays only purchases nothing has paid part of" />}
       {paidUndo && <UndoToast icon="paid" testId="statement-paid-off-toast" text={paidUndo.text} onUndo={undoPaidOff} onDone={() => setPaidUndo(null)} />}
     </div>
   );

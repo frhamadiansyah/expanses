@@ -62,6 +62,39 @@ export const moneyBackStands = (line: StatementLine, cover: ReadonlyMap<string, 
 /** Whether a statement line can be ticked in Select: a purchase to pay, or money back to pay it with. */
 export const tickableLine = (line: StatementLine, cover: ReadonlyMap<string, LineCover>) => payableLine(line, cover) || moneyBackStands(line, cover);
 
+/** A purchase something already paid part of (a lump payment's cover, a payment for part of it). */
+const partPaid = (line: StatementLine, cover: ReadonlyMap<string, LineCover>) => line.owedMinor > 0 && (cover.get(line.key)?.coveredMinor ?? 0) > 0;
+
+/**
+ * Ticks or unticks one line in Select. Money back never goes with a purchase something already paid part of (review,
+ * 5 Dec 2026): what is left of such a purchase is not settled by the payment, so the money back would leave it owed
+ * again. Ticking one of the two unticks the other kind; `dropped` says so, for the screen to tell.
+ */
+export function tickTogether(lines: readonly StatementLine[], selected: ReadonlySet<string>, id: string, cover: ReadonlyMap<string, LineCover>): { selected: Set<string>; dropped: boolean } {
+  const next = new Set(selected);
+  if (next.has(id)) {
+    next.delete(id);
+    return { selected: next, dropped: false };
+  }
+  next.add(id);
+  const line = lines.find((candidate) => candidate.transactionId === id && !candidate.instalment);
+  const clashes = !line ? null : line.owedMinor < 0 ? (other: StatementLine) => partPaid(other, cover) : partPaid(line, cover) ? (other: StatementLine) => other.owedMinor < 0 : null;
+  let dropped = false;
+  if (clashes) {
+    for (const other of lines) {
+      if (other.transactionId !== id && next.has(other.transactionId) && clashes(other)) {
+        next.delete(other.transactionId);
+        dropped = true;
+      }
+    }
+  }
+  return { selected: next, dropped };
+}
+
+/** Of the lines ticked to pay, the money back left out when a purchase something paid part of is among them. */
+export const payableTogether = (lines: readonly StatementLine[], cover: ReadonlyMap<string, LineCover>) =>
+  lines.some((line) => partPaid(line, cover)) ? lines.filter((line) => line.owedMinor > 0) : [...lines];
+
 const shortDay = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /**

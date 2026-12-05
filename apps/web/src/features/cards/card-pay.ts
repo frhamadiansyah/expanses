@@ -4,7 +4,7 @@ import { MONEY_SUBTYPES } from '../../lib/account-types';
 import { classify } from '../transactions/classify';
 import { reimbursedFrom, reimbursementBookIn } from '../transactions/reimbursement-form';
 import type { CardSeed, ExtraRow, FormDraft } from '../transactions/tx-form';
-import { statementCover, tickableLine } from './statement-cover';
+import { payableTogether, statementCover, tickableLine } from './statement-cover';
 
 /*
  * A credit card's round Pay (owner, 17 Nov 2026): the ordinary Add screen in its Transfer layout, locked to paying the
@@ -117,19 +117,21 @@ export function statementPayLink(cardId: string, cycle: Cycle, today: string, id
 
 /**
  * The ticked purchases the statement still lets be paid, in its order, each with what is left of it: what the sheet
- * listed. Money back ticked with them, still standing, comes along at its whole amount, negative.
+ * listed. Money back ticked with them, still standing, comes along at its whole amount, negative, unless a purchase
+ * something already paid part of is among them (`payableTogether`).
  */
 export function statementPayChoice(statement: CardStatement, ids: readonly string[]): StatementPayPurchase[] {
   const cover = statementCover(statement);
-  return statement.lines
-    .filter((line) => ids.includes(line.transactionId) && tickableLine(line, cover))
-    .map((line) => ({
-      transactionId: line.transactionId,
-      description: line.description,
-      owedMinor: line.owedMinor,
-      leftMinor: line.owedMinor < 0 ? line.owedMinor : (cover.get(line.key)?.leftMinor ?? line.owedMinor),
-      ...(line.owedMinor < 0 ? { moneyBack: true as const } : {}),
-    }));
+  return payableTogether(
+    statement.lines.filter((line) => ids.includes(line.transactionId) && tickableLine(line, cover)),
+    cover,
+  ).map((line) => ({
+    transactionId: line.transactionId,
+    description: line.description,
+    owedMinor: line.owedMinor,
+    leftMinor: line.owedMinor < 0 ? line.owedMinor : (cover.get(line.key)?.leftMinor ?? line.owedMinor),
+    ...(line.owedMinor < 0 ? { moneyBack: true as const } : {}),
+  }));
 }
 
 /** What Pay pays for the ticked lines: what is left of the purchases, less the money back ticked with them. */

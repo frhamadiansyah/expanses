@@ -52,6 +52,8 @@ test('cashback ticked with two purchases pays their total less it, and shows use
   const bar = page.getByTestId('statement-select-bar');
   await expect(bar).toContainText(/−Rp\s20\.000/);
   await expect(bar.getByRole('button', { name: 'Pay', exact: true })).toHaveCount(0);
+  // Nor Paid off: money back is ticked to pay with, never marked settled from the bar.
+  await expect(bar.getByRole('button', { name: 'Paid off', exact: true })).toHaveCount(0);
 
   await page.getByLabel('Pay Toko Satu Contoh', { exact: true }).check();
   await page.getByLabel('Pay Toko Dua Contoh', { exact: true }).check();

@@ -26,7 +26,7 @@ import { ratesForSave } from '../transactions/tx-save';
 import { emptyForm, extraRows, formFromTransaction, formToPost, seeded } from '../transactions/tx-form';
 import { reimbursementFrom } from '../transactions/reimbursement-form';
 import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, isCardReimbursement, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPayOffered, statementPaySeed } from './card-pay';
-import { paidHowText, statementCover, tickableLine } from './statement-cover';
+import { paidHowText, statementCover, tickableLine, tickTogether } from './statement-cover';
 
 /*
  * A credit card's Pay used to be a sheet of its own on the card page ("Pay <card>", Record payment). It now opens the
@@ -432,6 +432,26 @@ describe('money back ticked with purchases (owner, 5 Dec 2026)', () => {
     ];
     expect(statementPayOffered(small)).toBe(false);
     expect(statementPayOffered(small.slice(0, 1))).toBe(true);
+  });
+
+  it('never goes with a purchase something already paid part of: ticking one unticks the other, and Pay leaves it out', async () => {
+    const s = await withCashback();
+    // A lump payment after the statement covers part of Market; the cashback is not among what covers it.
+    await oldRecordPayment(s, 400_000, '2026-08-25');
+    const statement = await s.statement();
+    const cover = statementCover(statement);
+    const [market, ride, back] = await idsOf(s, 'Market', 'Ride', 'Cashback');
+    expect(cover.get(statement.lines.find((line) => line.transactionId === market)!.key)).toMatchObject({ coveredMinor: 120_000, leftMinor: 292_000 });
+    expect(tickableLine(statement.lines.find((line) => line.transactionId === back)!, cover)).toBe(true);
+    // Money back ticked: the part-paid Market is unticked, Ride stays.
+    expect(tickTogether(statement.lines, new Set([market!, ride!]), back!, cover)).toEqual({ selected: new Set([ride, back]), dropped: true });
+    // Market ticked: the money back is unticked.
+    expect(tickTogether(statement.lines, new Set([ride!, back!]), market!, cover)).toEqual({ selected: new Set([ride, market]), dropped: true });
+    // Nothing clashes: ticked, or unticked, as ever.
+    expect(tickTogether(statement.lines, new Set([ride!]), back!, cover)).toEqual({ selected: new Set([ride, back]), dropped: false });
+    expect(tickTogether(statement.lines, new Set([ride!, back!]), back!, cover)).toEqual({ selected: new Set([ride]), dropped: false });
+    // An address naming both (opened before the tick changed): Pay leaves the money back out.
+    expect(statementPayChoice(statement, [market!, back!]).map((p) => p.description)).toEqual(['Market']);
   });
 
   it('keeps money back the statement’s cover already spent from being ticked, like a covered purchase', async () => {
