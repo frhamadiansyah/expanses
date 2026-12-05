@@ -200,3 +200,14 @@ Roughly a day with tests; it does not depend on feat/family-bill-funds, 5c does.
 - **Unsure:** a stamp now counts months by themselves up to the last phone's update, so a month left unticked by one
   person can still read reserved until the other phone updates (the chosen trade-off). Older (0.5.21) partner phones read
   every month as put by until they update.
+
+## Round 4 (re-review of fix 3)
+
+- Deleting a transfer whose link names a bill of a workspace left here (read-only, `shared_books.state = 'unshared'`)
+  was refused by capture and rolled the delete back. Now such a link is deleted locally without capture
+  (`withCaptureSuspended`; a left copy sends nothing); links of shared and own workspaces still go as captured deletes.
+  Test: sync/set-aside-links-sync "a workspace no longer shared here…". Targeted set-aside/erase/sync files: 48 tests
+  pass (default run), 46 pass (capture run).
+- Noted, not changed (pair and settlement rows only): convert.ts:74 and ledger.ts:1627/1629 void and post again without a
+  `replaces_transaction_id` chain, so a set-aside link to such a row would read as deleted. Those rows are never
+  transfers a person links to a set-aside month.

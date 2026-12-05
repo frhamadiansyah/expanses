@@ -91,6 +91,17 @@ describe('set-aside links in a Family workspace', () => {
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
   });
 
+  it('a workspace no longer shared here (left, read-only): his own linked transfer still deletes, its link taken locally (re-review)', async () => {
+    const h = await household();
+    await linkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer, amountMinor: 200_000 });
+    await h.home.settle();
+    // The share left: its copy kept here, read-only (§8.6).
+    await h.fandri.database.db.run(sql`UPDATE shared_books SET state = 'unshared' WHERE book_id = ${h.family}`);
+    await expect(voidTransaction(h.fandri.database, h.fandri.ws, h.transfer)).resolves.toBeUndefined();
+    expect(await h.fandri.database.db.values(sql`SELECT status FROM transactions WHERE id = ${h.transfer}`)).toEqual([['void']]);
+    expect((await reservedByBillMonth(h.fandri.database, h.fam, '2026-12')).get(h.bill) ?? 0).toBe(0);
+  });
+
   it('while her phone is on 0.5.21 nothing goes; once she updates, R18 sends every link', async () => {
     const h = await household(OLDER);
     await linkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer, amountMinor: 200_000 });

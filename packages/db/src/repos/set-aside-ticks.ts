@@ -2,7 +2,7 @@ import type { SinkingTicks } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Db } from '../database';
-import { withCapture } from '../sync/capture';
+import { withCapture, withCaptureSuspended } from '../sync/capture';
 
 /*
  * What each bill's fund really put by, month by month (owner, 5 Dec 2026, B + b1), read from `set_aside_links` (0151):
@@ -117,11 +117,25 @@ export async function dropLinksOfDeletedTransferTx(tx: Db, ws: WorkspaceContext,
   if (await transferStands(tx, root)) return;
   const rows = await tx.values<[string, string, string]>(sql`
     SELECT template_id, bill_month, link FROM set_aside_links WHERE transaction_id = ${root} AND workspace_id = ${ws.workspaceId}`);
+  const frozen = await billsOfReadOnlyBooksTx(tx);
   for (const [billId, month, link] of rows) {
-    await withCapture(tx, { entity: 'set_aside_link', id: `${billId}|${month}|${link}` }, async () => {
-      await tx.run(sql`DELETE FROM set_aside_links WHERE template_id = ${billId} AND bill_month = ${month} AND link = ${link} AND workspace_id = ${ws.workspaceId}`);
-    });
+    const drop = () => tx.run(sql`DELETE FROM set_aside_links WHERE template_id = ${billId} AND bill_month = ${month} AND link = ${link} AND workspace_id = ${ws.workspaceId}`);
+    // A bill of a workspace no longer shared here (left, kept read-only, §8.6): taken here alone — that copy sends
+    // nothing, and capture would refuse the change and roll the whole delete back (re-review).
+    if (frozen.has(billId)) await withCaptureSuspended(tx, drop);
+    else await withCapture(tx, { entity: 'set_aside_link', id: `${billId}|${month}|${link}` }, drop);
   }
+}
+
+/** The bills of workspaces no longer shared here (`shared_books.state = 'unshared'`): read-only copies. */
+async function billsOfReadOnlyBooksTx(tx: Db): Promise<Set<string>> {
+  const has = await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'shared_books'`);
+  if (has.length === 0) return new Set();
+  const rows = await tx.values<[string]>(sql`
+    SELECT x.id FROM expense_templates x
+    JOIN book_categories bc ON bc.category_account_id = x.category_account_id
+    JOIN shared_books s ON s.book_id = bc.book_id AND s.state = 'unshared'`);
+  return new Set(rows.map(([id]) => id));
 }
 
 /** The keys (`bill|month|link`) of links to a transfer this phone holds and has deleted: never sent again. */
