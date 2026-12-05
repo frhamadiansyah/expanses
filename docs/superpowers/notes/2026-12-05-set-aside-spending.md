@@ -81,6 +81,19 @@ reversible). Mockups (render them: `http://127.0.0.1:8932/<file>`, files in `.wo
   New fields/kinds need a migration and a `*_MIN_APP_VERSION` gate (next version after 0.5.21 ⇒ **0.5.22**), shipped
   with a Mac build at the same version.
 
+### 5b. A month already in the account, no transfer (owner, 5 Dec 2026: option c)
+
+Mockup `2026-12-05-reserved-no-transfer.html`, section c.
+
+- Tapping a month in the bill's Sinking fund section opens ONE page. Header: `Car tax · December · 200.000 to reserve`.
+- First group: an action row `Already in the account`, grey line `The 200.000 is in City Savings; nothing moved`.
+- Then a group `Or link a transfer into City Savings` listing the transfers to link; already-linked ones show grey with
+  their bill and month.
+- Either way the month counts as reserved, shown as `Reserved · already in the account` or `Reserved · <date> transfer`.
+- Both are a confirmation only: no money moves, the fund's saved total (the plan) is unchanged, and ＋ Reserve stays
+  extra money on top. The "already in the account" mark is recorded (a link with no transaction) and syncs like the
+  links; it is undoable (tap the month again to take it back).
+
 ## Order
 
 - Step A (no migration expected): sections 1, 3, 4, and the line of section 2.
