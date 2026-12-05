@@ -9,6 +9,7 @@ import { completeLinkedCopy } from '../../src/self/join';
 import { markStandbyDone, offerStandby, standbyOffers, standbyWanted } from '../../src/self/standby';
 import { phonesBehindOf } from '../../src/sync/weekly-bills';
 import { billFundsWaitTx } from '../../src/sync/capture';
+import { devicesBelowTx } from '../../src/repos/shared-event-transfers';
 import type { SelfTransport } from '../../src/self/transport';
 import { categoryOf, Household, skipsOf } from '../sync/household';
 
@@ -115,6 +116,25 @@ describe('a linked Mac standing by in a shared workspace, updated since', () => 
     expect(await fundOf(budi)).toEqual(await fundOf(dewi));
     expect(await moveBudgetFundsOnOpen(dewi.database, ws, DAY)).toEqual({ moved: 0, behind: [] });
     expect(await skipsOf(budi.database)).toEqual([]);
+  });
+
+  it('a Mac unlinked since reads at its row again: its own channel no longer speaks for it', async () => {
+    const { dewi, bookId, macKeys } = await standingByOnAnOldBuild();
+    await dewi.database.db.run(sql`UPDATE self_devices SET removed_at = ${new Date().toISOString()} WHERE device_id = ${macKeys.deviceId}`);
+    expect(await phonesBehindOf(dewi.database.db, bookId, NOW)).toEqual(['Mac']);
+    expect(await billFundsWaitTx(dewi.database.db, bookId, dewi.deviceId)).toBe(true);
+  });
+
+  it('every other gate of the workspace reads the Mac as it is: trip transfers and joint net worth never name it', async () => {
+    const { dewi, bookId, macKeys } = await standingByOnAnOldBuild();
+    // A standby that never said a version in the workspace at all: its row says none.
+    await dewi.database.db.run(sql`UPDATE book_devices SET app_version = NULL WHERE book_id = ${bookId} AND device_id = ${macKeys.deviceId}`);
+    expect(await dewi.database.transaction((tx) => devicesBelowTx(tx, bookId))).toEqual([]);
+    expect(await dewi.engine.groupMembersReady(bookId, [dewi.memberId])).toEqual({ ready: true, outdated: [] });
+    // Really behind: named by both.
+    await dewi.database.db.run(sql`UPDATE self_devices SET app_version = '0.2.0' WHERE device_id = ${macKeys.deviceId}`);
+    expect(await dewi.database.transaction((tx) => devicesBelowTx(tx, bookId))).toEqual(['Mac']);
+    expect(await dewi.engine.groupMembersReady(bookId, [dewi.memberId])).toMatchObject({ ready: false, outdated: [{ memberId: dewi.memberId, deviceName: 'Mac' }] });
   });
 
   it('a Mac standing by that is really behind still holds the move, named', async () => {

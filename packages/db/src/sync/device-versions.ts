@@ -9,7 +9,8 @@ import { meetsVersion } from './events/version';
  * linked device standing by in the workspace (Link my devices, Drop 5: the owner's Mac) never syncs it: its row keeps the
  * version it had the day it stood by, on every phone, for good (C1: only a device writes its own row). That device says
  * its version in the owner's own channel instead (`self_devices`, each device's own row). So on the owner's phones a
- * device of hers reads at the newer of the two: both are versions it said itself, and a build never goes back. Before
+ * device of hers still linked reads at the newer of the two: both are versions it said itself, and a build never goes
+ * back. One unlinked since reads at its row alone: her channel no longer speaks for it. Before
  * this, a Mac that stood by on an old build held every gate of the workspace for ever — the move of its budget funds to
  * their bills, bill funds, set-aside links — though it, her phone and her partner's were all on the new build.
  *
@@ -35,7 +36,7 @@ export function newerVersion(a: string | null, b: string | null): string | null 
 export async function bookDeviceVersionsTx(db: Db, bookId: string): Promise<BookDeviceVersion[]> {
   const rows = await db
     .values<[string, string, string | null, string | null]>(sql`
-      SELECT d.device_id, d.name, d.app_version, (SELECT s.app_version FROM self_devices s WHERE s.device_id = d.device_id)
+      SELECT d.device_id, d.name, d.app_version, (SELECT s.app_version FROM self_devices s WHERE s.device_id = d.device_id AND s.removed_at IS NULL)
       FROM book_devices d WHERE d.book_id = ${bookId} AND d.removed_at IS NULL ORDER BY d.name, d.device_id`)
     .catch(() =>
       // A database from before Link my devices (no self_devices): the rows alone.

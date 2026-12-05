@@ -1,3 +1,4 @@
+import { bookDeviceVersionsTx } from '../device-versions';
 import { uuidv7 } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import type { Database, Tx } from '../../database';
@@ -773,12 +774,16 @@ type Readiness = { ready: boolean; outdated: { memberId: string; deviceName: str
 async function devicesReady(host: GroupLogHost, workspaceBookId: string, memberIds: readonly string[] | null): Promise<Readiness> {
   if (memberIds !== null && memberIds.length === 0) return { ready: true, outdated: [] };
   const only = memberIds === null ? sql`` : sql`AND d.member_id IN (${sql.join(memberIds.map((id) => sql`${id}`), sql`, `)})`;
-  const rows = await host.database.db.values<[string, string, string | null]>(sql`
-    SELECT d.member_id, d.name, d.app_version FROM book_devices d
+  const rows = await host.database.db.values<[string, string, string, string | null]>(sql`
+    SELECT d.device_id, d.member_id, d.name, d.app_version FROM book_devices d
     JOIN sync_authority_devices a ON a.book_id = d.book_id AND a.device_id = d.device_id
     WHERE d.book_id = ${workspaceBookId} AND a.removed_seq IS NULL ${only}
     ORDER BY d.member_id, d.added_at, d.device_id`);
-  const outdated = rows.filter(([, , version]) => !meetsMinVersion(version)).map(([memberId, deviceName]) => ({ memberId, deviceName }));
+  // A linked device of this owner standing by here reads at the version it says in her channel (`bookDeviceVersionsTx`).
+  const versions = new Map((await bookDeviceVersionsTx(host.database.db, workspaceBookId)).map((device) => [device.deviceId, device.version]));
+  const outdated = rows
+    .filter(([deviceId, , , version]) => !meetsMinVersion(versions.has(deviceId) ? versions.get(deviceId)! : version))
+    .map(([, memberId, deviceName]) => ({ memberId, deviceName }));
   return { ready: outdated.length === 0, outdated };
 }
 

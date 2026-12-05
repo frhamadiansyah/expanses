@@ -1,3 +1,4 @@
+import { bookDeviceVersionsTx } from '../sync/device-versions';
 import { FX_LOT_SUBTYPES, isExchangeResultKey, type PostingLine, transferName, transferSideOf } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { ownerScope, type WorkspaceContext } from '../context';
@@ -75,11 +76,11 @@ async function liveRowTx(tx: Db, transactionId: string): Promise<LiveRow | null>
 }
 
 /** The other devices in the workspace on a build that would keep the transfer in it, by name. */
-async function devicesBelowTx(tx: Db, bookId: string): Promise<string[]> {
+export async function devicesBelowTx(tx: Db, bookId: string): Promise<string[]> {
   const self = await localDeviceId(tx);
-  const rows = await tx.values<[string, string, string | null]>(sql`
-    SELECT device_id, name, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL ORDER BY name, device_id`);
-  return rows.filter(([id, , version]) => id !== self && !meetsVersion(version, TRIP_TRANSFERS_MIN_APP_VERSION)).map(([, name]) => name || 'another phone');
+  // A linked device of this owner standing by here reads at the version it says in her channel, as R3 reads it.
+  const rows = await bookDeviceVersionsTx(tx, bookId);
+  return rows.filter((device) => device.deviceId !== self && !meetsVersion(device.version, TRIP_TRANSFERS_MIN_APP_VERSION)).map((device) => device.name || 'another phone');
 }
 
 /**
