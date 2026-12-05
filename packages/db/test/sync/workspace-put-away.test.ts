@@ -194,3 +194,42 @@ describe('while her phone is on 0.5.17', () => {
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).putAway).toBeNull();
   });
 });
+
+describe('R15 sends a row again from the clock it was made at (review, fix/resend-row-clock)', () => {
+  const rowClock = async (d: Device) => d.database.db.values(sql`SELECT id, hlc FROM sync_field_clocks WHERE entity = 'put_away' AND field = '@row' ORDER BY id`);
+  const putAwayOut = async (d: Device) =>
+    (await d.database.db.values<[string]>(sql`SELECT entry_json FROM sync_outbox ORDER BY hlc`))
+      .flatMap(([json]) => (JSON.parse(json) as { ops: { entity: string; id: string; op: string; clocks?: Record<string, string> }[] }).ops)
+      .filter((op) => op.entity === 'put_away' && op.op === 'upsert');
+
+  for (const [version, carried] of [['0.5.23', true], ['0.5.22', false]] as const) {
+    it(`her phone read at ${version}: the clock it exists from ${carried ? 'goes with each row, and neither phone moves it' : 'is not sent: a fresh clock, as before this build'}; both phones agree`, async () => {
+      const h = await household();
+      await buy(h, 10_000_000, h.family);
+      await move(h.fandri, h.fam(h.fandri), h.fandri.bank, h.vault, 500_000);
+      await h.home.settle();
+      const before = await rowClock(h.fandri);
+      expect(before).toHaveLength(2);
+      expect(await rowClock(h.dewi)).toEqual(before);
+
+      // A phone newly seen (his record of who was sent the rows cleared): R15 sends his rows again.
+      await h.fandri.database.db.run(sql`DELETE FROM settings WHERE key LIKE 'repair.put-away-crossed%'`);
+      await h.fandri.database.db.run(sql`UPDATE book_devices SET app_version = ${version} WHERE book_id = ${h.family} AND device_id = ${h.dewi.deviceId}`);
+      expect((await runSharedBookRepairs(h.fandri.database, h.family)).putAway).toBe(2);
+      const out = await putAwayOut(h.fandri);
+      expect(out).toHaveLength(2);
+      for (const op of out) expect(op.clocks?.['@row']).toBe(carried ? before.find(([id]) => id === op.id)?.[1] : undefined);
+      await h.home.settle();
+      if (carried) {
+        expect(await rowClock(h.fandri)).toEqual(before);
+        expect(await rowClock(h.dewi)).toEqual(before);
+      } else {
+        expect(await rowClock(h.dewi)).toEqual(await rowClock(h.fandri));
+      }
+      expect(await figures(h.dewi, h.fam(h.dewi))).toEqual(await figures(h.fandri, h.fam(h.fandri)));
+      expect(await skipsOf(h.dewi.database)).toEqual([]);
+      // Again: nothing goes.
+      expect((await runSharedBookRepairs(h.fandri.database, h.family)).putAway).toBeNull();
+    });
+  }
+});

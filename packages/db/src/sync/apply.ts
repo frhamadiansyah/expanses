@@ -462,9 +462,13 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
   // A non-owner's member edit never brings a deleted row back nor moves its existence clock (fix round 2, N1).
   const noRevive = NO_REVIVE.has(op);
   if (noRevive && !exists && tomb === null) return;
+  // A row sent again as it stands (a repair's resend, fix/resend-row-clock) carries the clock it was made at: it exists
+  // from then, never from the resend's clock — so a removal made after it, anywhere, still wins. Never later than the
+  // change-set (as every carried clock, NEW-1).
+  const rowAt = revivable ? (carriedAt(op.clocks?.[ROW_CLOCK], hlc) ?? hlc) : hlc;
   if (tomb !== null) {
     if (!revivable) return;
-    if (hlc <= tomb || noRevive) {
+    if (rowAt <= tomb || noRevive) {
       // Still dead here, but its fields merge into what the tombstone kept, so a later revive reads them.
       if (winners.size === 0) return;
       const retained = await retainedOf(tx, ctx, entity.entity, op.id);
@@ -476,7 +480,7 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
   }
   if (revivable && !noRevive) {
     const alive = await clockOf(tx, ctx, entity.entity, op.id, ROW_CLOCK);
-    if (alive === null || hlc > alive) await setClock(tx, ctx, entity.entity, op.id, ROW_CLOCK, hlc);
+    if (alive === null || rowAt > alive) await setClock(tx, ctx, entity.entity, op.id, ROW_CLOCK, rowAt);
   }
   if (exists) {
     // Sharing resilience D-A3, D-A4: a row under this id that is not this book's is either another copy's here — set

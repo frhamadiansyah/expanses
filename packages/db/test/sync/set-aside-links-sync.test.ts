@@ -2,6 +2,7 @@ import { expenseLines, transferLines } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, MIGRATIONS, personalBook, reservedByBillMonth, retickSetAsideMonth, voidTransaction, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside, untickSetAsideMonth } from '../../src/index';
+import { captureConfigOf, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from '../../src/sync/capture';
 import { SyncEngine } from '../../src/sync/engine';
 import { categoryOf, type Device, Household, skipsOf } from './household';
 
@@ -276,5 +277,199 @@ describe('a held removal never beats a later change by anyone (review, fix/stand
     // Once: not again.
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
     expect(await h.fandri.database.db.values(sql`SELECT count(*) FROM sync_outbox`)).toEqual([[0]]);
+  });
+});
+
+describe('a resend is no re-make: a row goes again from the clock it was made at (review, fix/resend-row-clock)', () => {
+  /** This build: its apply reads a resent row's own clock (RESEND_ROW_CLOCK_MIN_APP_VERSION). */
+  const NEW = '0.5.23';
+  const close = async (h: Awaited<ReturnType<typeof household>>) => {
+    await h.fandri.database.db.run(sql`UPDATE book_devices SET app_version = ${OLDER} WHERE book_id = ${h.family} AND device_id = ${h.dewi.deviceId}`);
+    await h.dewi.database.db.run(sql`UPDATE book_devices SET app_version = ${OLDER} WHERE book_id = ${h.family} AND device_id = ${h.fandri.deviceId}`);
+  };
+  const open = async (d: Device, other: Device, family: string, version = NEW) =>
+    d.database.db.run(sql`UPDATE book_devices SET app_version = ${version} WHERE book_id = ${family} AND device_id = ${other.deviceId}`);
+  const untickOf = async (d: Device) => d.database.db.values(sql`SELECT bill_month, link FROM set_aside_links WHERE link = 'untick' ORDER BY bill_month`);
+  const later = (minutes: number) => vi.setSystemTime(new Date(new Date('2026-12-05T10:00:00').getTime() + minutes * 60_000));
+  /** The set-aside link upserts waiting in a phone's outbox, with the clocks each carries. */
+  const linksOut = async (d: Device) =>
+    (await d.database.db.values<[string]>(sql`SELECT entry_json FROM sync_outbox ORDER BY hlc`))
+      .flatMap(([json]) => (JSON.parse(json) as { ops: { entity: string; id: string; op: string; clocks?: Record<string, string> }[] }).ops)
+      .filter((op) => op.entity === 'set_aside_link' && op.op === 'upsert');
+  /** Each phone opens its gate in turn and runs its repairs: `first` the one to go first. */
+  const openInTurn = async (h: Awaited<ReturnType<typeof household>>, first: 'his' | 'hers', from: number, version = NEW) => {
+    const order = first === 'his' ? [h.fandri, h.dewi] : [h.dewi, h.fandri];
+    for (const [i, d] of order.entries()) {
+      later(from + i);
+      await open(d, d === h.fandri ? h.dewi : h.fandri, h.family, version);
+      await runSharedBookRepairs(d.database, h.family);
+      await h.home.settle();
+    }
+  };
+  const rerunChangesNothing = async (h: Awaited<ReturnType<typeof household>>, at: number) => {
+    const before = [await linksOf(h.fandri), await linksOf(h.dewi)];
+    later(at);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
+    expect((await runSharedBookRepairs(h.dewi.database, h.family)).setAsideLinks).toBeNull();
+    await h.home.settle();
+    expect([await linksOf(h.fandri), await linksOf(h.dewi)]).toEqual(before);
+    expect(await skipsOf(h.dewi.database)).toEqual([]);
+    expect(await skipsOf(h.fandri.database)).toEqual([]);
+  };
+
+  for (const first of ['his', 'hers'] as const) {
+    it(`his November mark, taken back on her phone while held, he marks October; ${first} gate opens first: November stays taken back on both`, async () => {
+      const h = await household();
+      await runSharedBookRepairs(h.fandri.database, h.family);
+      await h.home.settle();
+      await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+      await h.home.settle();
+      expect(await untickOf(h.dewi)).toEqual([['2026-11', 'untick']]);
+
+      await close(h);
+      later(1);
+      await retickSetAsideMonth(h.dewi.database, inBook(h.dewi.ws, h.family), { billId: h.bill, month: '2026-11' }); // held at Y1
+      later(2);
+      await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-10' }); // held
+      await h.home.settle();
+
+      // His R18 sends November again, as he still has it — from the clock he made it at, not a fresh one.
+      await openInTurn(h, first, 3);
+      expect(await untickOf(h.fandri)).toEqual([['2026-10', 'untick']]);
+      expect(await untickOf(h.dewi)).toEqual([['2026-10', 'untick']]);
+      expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+      await rerunChangesNothing(h, 9);
+    });
+
+    it(`he marks November again at T1 while held, she takes it back at T2; ${first} gate opens first: her later removal stands on both`, async () => {
+      const h = await household();
+      await runSharedBookRepairs(h.fandri.database, h.family);
+      await h.home.settle();
+      await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+      await h.home.settle();
+
+      await close(h);
+      later(1);
+      await retickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' }); // removal held
+      later(2);
+      await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' }); // made again at T1, held
+      later(3);
+      await retickSetAsideMonth(h.dewi.database, inBook(h.dewi.ws, h.family), { billId: h.bill, month: '2026-11' }); // T2, held
+      await h.home.settle();
+
+      await openInTurn(h, first, 4);
+      expect(await untickOf(h.fandri)).toEqual([]);
+      expect(await untickOf(h.dewi)).toEqual([]);
+      expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+      await rerunChangesNothing(h, 9);
+    });
+
+    it(`her own November mark, taken back on her phone while held; ${first} gate opens first, a phone still on 0.5.22: his R18 never sends hers again`, async () => {
+      const h = await household();
+      await runSharedBookRepairs(h.fandri.database, h.family);
+      await h.home.settle();
+      const herWs = inBook(h.dewi.ws, h.family);
+      await untickSetAsideMonth(h.dewi.database, herWs, { billId: h.bill, month: '2026-11' });
+      await h.home.settle();
+      expect(await untickOf(h.fandri)).toEqual([['2026-11', 'untick']]);
+
+      await close(h);
+      later(1);
+      await retickSetAsideMonth(h.dewi.database, herWs, { billId: h.bill, month: '2026-11' }); // held at Y1
+      later(2);
+      await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-10' }); // held
+      await h.home.settle();
+
+      // Each reads the other at 0.5.22: no clock carried, yet her row came from the log, so his phone leaves it be.
+      await openInTurn(h, first, 3, BUILD);
+      expect(await untickOf(h.fandri)).toEqual([['2026-10', 'untick']]);
+      expect(await untickOf(h.dewi)).toEqual([['2026-10', 'untick']]);
+      expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+      await rerunChangesNothing(h, 9);
+    });
+  }
+
+  it('her phone on 0.5.22: his own row goes again at a fresh clock, as before this build, and both phones agree', async () => {
+    const h = await household();
+    await runSharedBookRepairs(h.fandri.database, h.family);
+    await h.home.settle();
+    await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+    await h.home.settle();
+    await close(h);
+    later(1);
+    await retickSetAsideMonth(h.dewi.database, inBook(h.dewi.ws, h.family), { billId: h.bill, month: '2026-11' }); // held at Y1
+    later(2);
+    await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-10' }); // held
+    await h.home.settle();
+
+    later(3);
+    await open(h.fandri, h.dewi, h.family, BUILD);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeGreaterThan(0);
+    const out = await linksOut(h.fandri);
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.some((op) => op.clocks?.['@row'] !== undefined)).toBe(false);
+    await h.home.settle();
+    later(4);
+    await open(h.dewi, h.fandri, h.family, BUILD);
+    await runSharedBookRepairs(h.dewi.database, h.family);
+    await h.home.settle();
+    // Read as November made again: back on both phones, as before this build — never one phone apart from the other.
+    expect(await untickOf(h.fandri)).toEqual([['2026-10', 'untick'], ['2026-11', 'untick']]);
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+    await rerunChangesNothing(h, 9);
+  });
+
+  it('a resend carrying the row clock, sent to a phone that took the row back: applied with no skip, alike on both (checked on b814a62f too)', async () => {
+    const h = await household();
+    await runSharedBookRepairs(h.fandri.database, h.family);
+    await h.home.settle();
+    await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+    await h.home.settle();
+    later(1);
+    await retickSetAsideMonth(h.dewi.database, inBook(h.dewi.ws, h.family), { billId: h.bill, month: '2026-11' });
+    // His phone sends every link as a 0.5.23 resend does — and a clock key no build knows, which every build passes over.
+    later(2);
+    await h.fandri.database.transaction(async (tx) => {
+      const book: SharedBook = { bookId: h.family, memberId: h.fandri.memberId, epoch: 0 };
+      const ops = [];
+      for (const op of await rowUpsertsTx(tx, book, 'set_aside_link')) {
+        if (op.op !== 'upsert') continue;
+        const clocks = Object.fromEntries(
+          await tx.values<[string, string]>(sql`SELECT field, hlc FROM sync_field_clocks WHERE book_id = ${h.family} AND entity = 'set_aside_link' AND id = ${op.id}`),
+        ) as Record<string, string>;
+        ops.push({ ...op, changed: [], clocks: { ...clocks, '@later': clocks['@row']! } });
+      }
+      await writeChangeSetsTx(tx, captureConfigOf(h.fandri.database), book, ops);
+    });
+    await h.home.settle();
+    expect(await skipsOf(h.dewi.database)).toEqual([]);
+    expect(await skipsOf(h.fandri.database)).toEqual([]);
+    // November was taken back after his mark: it stays taken back on both.
+    expect(await untickOf(h.dewi)).toEqual([]);
+    expect(await untickOf(h.fandri)).toEqual([]);
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+  });
+
+  it('every other device on 0.5.23: the resend carries each row at the clock it exists from, and neither phone moves it', async () => {
+    const h = await household();
+    await runSharedBookRepairs(h.fandri.database, h.family);
+    await h.home.settle();
+    await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+    await h.home.settle();
+    const rowClock = async (d: Device) => d.database.db.values(sql`SELECT id, hlc FROM sync_field_clocks WHERE entity = 'set_aside_link' AND field = '@row' ORDER BY id`);
+    const before = await rowClock(h.fandri);
+    expect(await rowClock(h.dewi)).toEqual(before);
+    // A phone newly seen (its record of who was sent the links cleared): R18 sends every link again.
+    later(1);
+    await h.fandri.database.db.run(sql`DELETE FROM settings WHERE key LIKE 'repair.set-aside-links-crossed%'`);
+    await open(h.fandri, h.dewi, h.family);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeGreaterThan(0);
+    const out = await linksOut(h.fandri);
+    expect(out.length).toBeGreaterThan(0);
+    for (const op of out) expect(op.clocks?.['@row']).toBe(before.find(([id]) => id === op.id)?.[1]);
+    await h.home.settle();
+    expect(await rowClock(h.fandri)).toEqual(before);
+    expect(await rowClock(h.dewi)).toEqual(before);
+    expect(await skipsOf(h.dewi.database)).toEqual([]);
   });
 });

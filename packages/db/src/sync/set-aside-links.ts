@@ -1,7 +1,7 @@
 import { otherDeviceVersionsTx } from './device-versions';
 import { sql } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
-import { captureConfigOf, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from './capture';
+import { asResentTx, captureConfigOf, rowResendTx, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from './capture';
 import { meetsVersion, SET_ASIDE_LINKS_MIN_APP_VERSION } from './events/version';
 import type { Op } from './types';
 import { deadLinkKeysTx } from '../repos/set-aside-ticks';
@@ -30,9 +30,13 @@ export async function setAsideLinksWaitTx(tx: Db, bookId: string, selfDeviceId: 
   return others.length === 0 || others.some((version) => !meetsVersion(version, SET_ASIDE_LINKS_MIN_APP_VERSION));
 }
 
-/** R18's sending: every set-aside link of the book's bills, at the clocks each field is held at (a fresh one for none). */
+/**
+ * R18's sending: every set-aside link of the book's bills, at the clocks each field is held at (a fresh one for none),
+ * each as a resend sends a row (`asResentTx`: one from the log is not sent again; the rest exist from their own clock).
+ */
 export async function resendSetAsideLinksTx(tx: Tx, database: Database, book: SharedBook): Promise<number> {
   const rows = await rowUpsertsTx(tx, book, ENTITY);
+  const resend = await rowResendTx(tx, book);
   // A link to a transfer this phone has deleted is never sent again (review fix 3).
   const dead = await deadLinkKeysTx(tx);
   const ops: Op[] = [];
@@ -44,7 +48,8 @@ export async function resendSetAsideLinksTx(tx: Tx, database: Database, book: Sh
         SELECT hlc FROM sync_field_clocks WHERE book_id = ${book.bookId} AND entity = ${ENTITY} AND id = ${row.id} AND field = ${field}`);
       if (clock) clocks[field] = clock[0];
     }
-    ops.push(Object.keys(clocks).length === Object.keys(row.fields).length ? { ...row, changed: [], clocks } : row);
+    const resent = await asResentTx(tx, resend, Object.keys(clocks).length === Object.keys(row.fields).length ? { ...row, changed: [], clocks } : row);
+    if (resent) ops.push(resent);
   }
   // A link this phone took back while held goes by itself, once, at the clock it was taken back at (held-removals.ts).
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
