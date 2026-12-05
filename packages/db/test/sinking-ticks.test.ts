@@ -1,4 +1,5 @@
 import { transferLines } from '@expanses/core';
+import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createAccount,
@@ -133,6 +134,15 @@ describe('after the update (B)', () => {
     expect((await monthBillItems(w.database, w.ws, { month: '2026-12', today: '2026-12-05' })).find((each) => each.kind === 'aside')).toMatchObject({ minor: 2 * M, reservedMinor: M });
     await retickSetAsideMonth(w.database, w.ws, { billId: w.bill, month: '2026-10' });
     expect((await figures(w.database, w.ws, w.savings, '2026-12-05')).saved).toBe(3 * M);
+  });
+
+  it('two stamps (her phone in December, his in March): the latest wins, so no month drops on update day (review ruling 6)', async () => {
+    const w = await updated();
+    // His phone, still on 0.5.21 until March, stamps then; its row arrives here.
+    await w.database.db.run(sql`INSERT INTO set_aside_links (template_id, bill_month, link, transaction_id, workspace_id, amount_minor, created_at)
+      VALUES (${w.bill}, '2027-04', 'from', NULL, ${w.ws.workspaceId}, 0, '2027-03-05')`);
+    // January to March began before the last phone updated: they count by themselves.
+    expect((await figures(w.database, w.ws, w.savings, '2027-03-05')).saved).toBe(6 * M);
   });
 
   it('a fund set after the update needs every month ticked, from its first', async () => {

@@ -8,8 +8,9 @@ import { withCapture } from '../sync/capture';
  * What each bill's fund really put by, month by month (owner, 5 Dec 2026, B + b1), read from `set_aside_links` (0151):
  *
  * - links: a transfer's part ('<opaque id>' with its transaction id kept here) or "Already in the account" ('held');
- * - 'from': the first month that needs a tick, one row per stamp (`stampSetAsideTicks`); the earliest stamp wins, so two
- *   devices (or two phones) that stamped on different days agree once their rows have met;
+ * - 'from': the first month that needs a tick, one row per stamp (`stampSetAsideTicks`); the latest stamp wins (review
+ *   ruling 6), so two devices (or two phones) that stamped on different days agree once their rows have met, and no figure
+ *   drops on the day a later stamp arrives;
  * - 'untick': a month before `from` taken back ("Not reserved").
  *
  * A link to a transfer this phone holds and has deleted counts for nothing. Kept apart from set-aside-links.ts so the
@@ -59,7 +60,9 @@ export async function setAsideTicksOf(db: Db, ws: WorkspaceContext): Promise<Map
     const held = out.get(billId) ?? { from: null, linked: new Map<string, number>(), takenBack: new Set<string>() };
     out.set(billId, held);
     if (link === FROM_LINK) {
-      if (held.from === null || month < held.from) held.from = month;
+      // The latest stamp wins (review ruling 6): months begun before the last phone or device updated count by themselves,
+      // so no figure drops the day a stamp arrives; MAX meets the same answer on every device as MIN would.
+      if (held.from === null || month > held.from) held.from = month;
       continue;
     }
     if (link === UNTICK_LINK) {
@@ -86,7 +89,7 @@ export async function writeTickMarkTx(tx: Db, ws: WorkspaceContext, input: { bil
 /** Whether a bill's fund has its first month that needs a tick stamped (b1). */
 export async function tickFromOf(db: Db, ws: WorkspaceContext, billId: string): Promise<string | null> {
   if (!(await setAsideLinksExist(db))) return null;
-  const [row] = await db.values<[string | null]>(sql`SELECT MIN(bill_month) FROM set_aside_links WHERE workspace_id = ${ws.workspaceId} AND template_id = ${billId} AND link = ${FROM_LINK}`);
+  const [row] = await db.values<[string | null]>(sql`SELECT MAX(bill_month) FROM set_aside_links WHERE workspace_id = ${ws.workspaceId} AND template_id = ${billId} AND link = ${FROM_LINK}`);
   return row?.[0] ?? null;
 }
 

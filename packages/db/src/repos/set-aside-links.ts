@@ -345,8 +345,8 @@ export async function setAsideChoicesForTransfer(
 /**
  * b1 (owner, 5 Dec 2026): every running fund not stamped yet gets its first month that needs a tick — next month, so
  * every month begun by today counts by itself, as before the update: nothing moves the day it arrives. Run on open
- * (after a pull with the owner's devices linked). Two devices stamping on different days each write a row; the earliest
- * wins on every device once the rows have met. Stamped already: nothing. Answers how many were stamped.
+ * (after a pull with the owner's devices linked). Two devices stamping on different days each write a row; the latest
+ * wins on every device once the rows have met (review ruling 6). Stamped already: nothing. Answers how many were stamped.
  */
 export async function stampSetAsideTicks(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<number> {
   if (!(await setAsideLinksExist(database.db))) return 0;

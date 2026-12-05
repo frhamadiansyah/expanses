@@ -60,7 +60,7 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
           if (moved.moved > 0) void queryClient.invalidateQueries();
         })
         .catch((error: unknown) => console.warn("Moving budgets' sinking funds failed", error));
-      // b1: each fund's first month that needs a tick, stamped once, on what the pull brought (earliest wins).
+      // b1: each fund's first month that needs a tick, stamped once, on what the pull brought (the latest stamp wins).
       void stampSetAsideTicksEverywhere(app.database)
         .then((stamped) => {
           if (stamped > 0) void queryClient.invalidateQueries();

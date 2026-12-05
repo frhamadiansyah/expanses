@@ -108,7 +108,8 @@ ruling in section 5 that linking is a confirmation only.**
 - **b1:** months that began before this update count as ticked ("Reserved · before the update"), so nothing changes on
   update day. Any such month can be taken back on its month page ("Not reserved", undoable); it then shows "200.000 left"
   and is to reserve. The cut-off is deterministic and the same on her phone, her Mac and the partner's phone: a per-fund
-  month stored once (record-first, synced, earliest wins), never "whenever this device first opened 0.5.22". A fund made
+  month stored once (record-first, synced; **latest wins** — coordinator's ruling 6 after review, replacing "earliest
+  wins": figures can only rise or stay on update day), never "whenever this device first opened 0.5.22". A fund made
   after the update has no such months.
 - Every reader of saved follows, each with tests: bill page bar, Spending lines and gauge, Plan, flow-saved /
   billFundReserves (Savings), Wallet set-aside (wallet-balance.ts), paid rounds (fundPaidRounds), the fund-pays-bill path.
@@ -258,7 +259,9 @@ Controller's calls made while building (reversible; flagged in the report).
     travel like links (own devices; the partner once every phone says 0.5.22). The cut-off is stamped once per fund
     (`stampSetAsideTicks`: on open, or after a pull with devices linked) at next month — every month begun by the update
     counts by itself, so nothing moves that day (test: identical saved, account set-aside, Savings and Plan before and
-    after 0151). Two devices stamping on different days write two rows; the earliest wins on every device once they meet.
+    after 0151). Two devices stamping on different days write two rows; the latest wins on every device once they meet
+    (ruling 6: months begun before the last phone or device updated count by themselves, so no figure ever drops the day
+    a stamp arrives — e.g. the partner updating in M and the owner in M+3 never leaves three months to tick).
     A fund made from 0.5.22 on (a bill's Sinking fund set, a budget fund moved to its bill) is stamped at its start month.
 27. **Core:** `SinkingFundFacts.ticks`; `sinkingProgress.savedMinor` is what was really put by, `planSavedMinor` the plan
     (what it was before), `dueThisMonthMinor` this month's figure plus every earlier month not put by. `rawMinor` /
