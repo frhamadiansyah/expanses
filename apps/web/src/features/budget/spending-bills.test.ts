@@ -263,6 +263,116 @@ describe('Spending bills (Option 1)', () => {
     });
   });
 
+  describe('A1 (owner, 5 Dec 2026): a fund line says what is left to reserve, never minus, never over', () => {
+    const fund = (categoryId: string, minor: number, fullySavedMinor?: number) => ({ key: `budget-fund|${categoryId}`, categoryId, name: categoryId, minor, ...(fullySavedMinor ? { fullySavedMinor } : {}) });
+
+    it('1 · a normal month: 287.200 left of 587.200, its bar 51% reserved', () => {
+      const lines = [line({ id: 'government', children: [line({ id: 'motor' })] })];
+      const read = spendingBills(lines, [aside({ billId: 'mvt', name: 'Motor vehicle tax', categoryId: 'motor', minor: 587_200, reservedMinor: 300_000 })], { format });
+      expect(read.own).toEqual([{ key: 'mvt|aside', billId: 'mvt', kind: 'aside', name: 'Motor vehicle tax', categoryId: 'motor', monthMinor: 587_200, usedMinor: 300_000, leftMinor: 287_200, share: 300_000 / 587_200, dueOn: null }]);
+      expect(Math.round(read.own[0]!.share * 100)).toBe(51);
+      expect(read.gauge).toEqual({ capsMinor: 587_200, spentMinor: 300_000, toPayMinor: 287_200 });
+    });
+
+    it('2 · reserved more than its month (1.000.000 of 587.200): 0 left, full, the gauge as at exactly 100%', () => {
+      const lines = [line({ id: 'government', children: [line({ id: 'motor' })] })];
+      const over = spendingBills(lines, [aside({ billId: 'mvt', categoryId: 'motor', minor: 587_200, reservedMinor: 1_000_000 })], { format });
+      const exact = spendingBills(lines, [aside({ billId: 'mvt', categoryId: 'motor', minor: 587_200, reservedMinor: 587_200 })], { format });
+      expect(over.own[0]).toMatchObject({ monthMinor: 587_200, usedMinor: 587_200, leftMinor: 0, share: 1 });
+      expect(over.gauge).toEqual(exact.gauge);
+      expect(over.gauge).toEqual({ capsMinor: 587_200, spentMinor: 587_200, toPayMinor: 0 });
+      expect(leftToSpend(lines, [], undefined, undefined, over.gauge).leftMinor).toBe(0);
+    });
+
+    it('2 · reserved more inside a budget, followed or not: the line and the gauge as at exactly 100%, never over', () => {
+      const lines = [line({ id: 'government', capMinor: 1_000_000, totalMinor: 200_000, children: [line({ id: 'motor' }), line({ id: 'fees', ownMinor: 200_000, totalMinor: 200_000 })] })];
+      for (const followed of [new Set<string>(), new Set(['mvt'])]) {
+        const over = spendingBills(lines, [aside({ billId: 'mvt', categoryId: 'motor', minor: 587_200, reservedMinor: 1_000_000 })], { followed, format });
+        const exact = spendingBills(lines, [aside({ billId: 'mvt', categoryId: 'motor', minor: 587_200, reservedMinor: 587_200 })], { followed, format });
+        expect(over.lines.get('government')).toEqual(exact.lines.get('government'));
+        expect(over.lines.get('government')).toMatchObject({ reservedMinor: 587_200, pendingMinor: 0 });
+        expect(over.lines.get('government')!.leftMinor).toBeGreaterThanOrEqual(0);
+        expect(over.gauge).toEqual(exact.gauge);
+        const reading = leftToSpend(lines, [], undefined, undefined, over.gauge);
+        expect(reading).toEqual(leftToSpend(lines, [], undefined, undefined, exact.gauge));
+        expect(reading.leftMinor).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it('3 · a bill’s fund fully saved, no budget over it: 0 of the round’s 1.200.000, full; nothing on the gauge', () => {
+      const lines = [line({ id: 'protection', children: [line({ id: 'health' })] })];
+      const read = spendingBills(lines, [aside({ billId: 'hi', name: 'Health insurance', categoryId: 'health', minor: 0, fullySavedMinor: 1_200_000 })], { format });
+      expect(read.own).toEqual([{ key: 'hi|aside', billId: 'hi', kind: 'aside', name: 'Health insurance', categoryId: 'health', monthMinor: 1_200_000, usedMinor: 1_200_000, leftMinor: 0, share: 1, dueOn: null }]);
+      // Saved in earlier months: this month's Budgeted, Spent and still to reserve gain nothing.
+      expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+    });
+
+    it('3 · a bill’s fund fully saved inside a budget: its target in the line’s "of" and Reserved, Left and the gauge as they were', () => {
+      const lines = [line({ id: 'transport', capMinor: 1_000_000, totalMinor: 360_000, children: [line({ id: 'fuel', ownMinor: 360_000, totalMinor: 360_000 }), line({ id: 'cartax' })] })];
+      for (const followed of [new Set<string>(), new Set(['tax'])]) {
+        const read = spendingBills(lines, [aside({ billId: 'tax', categoryId: 'cartax', minor: 0, fullySavedMinor: 1_200_000 })], { followed, format });
+        expect(read.lines.get('transport')).toMatchObject({ capMinor: 2_200_000, spentMinor: 360_000, reservedMinor: 1_200_000, asideMinor: 1_200_000, leftMinor: 640_000, pendingMinor: 0, above: null });
+        expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+        expect(leftToSpend(lines, [], undefined, undefined, read.gauge).leftMinor).toBe(640_000);
+      }
+    });
+
+    it('3 · a budget’s old fund fully saved: "0 of 1.200.000", all reserved, not "0 of 0"; nothing on the gauge', () => {
+      const lines = [line({ id: 'protection', children: [line({ id: 'health', capMinor: 0 })] })];
+      const read = spendingBills(lines, [], { funds: [fund('health', 0, 1_200_000)], format });
+      expect(read.lines.get('health')).toMatchObject({ capMinor: 1_200_000, spentMinor: 0, reservedMinor: 1_200_000, asideMinor: 1_200_000, leftMinor: 0, pendingMinor: 0, above: null });
+      expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+      expect(leftToSpend(lines, [], undefined, undefined, read.gauge)).toMatchObject({ capsMinor: 0, spentMinor: 0, billsToPayMinor: 0, leftMinor: 0 });
+    });
+
+    it('3 · a budget’s old fund fully saved beside a monthly amount: Left as it was', () => {
+      const lines = [line({ id: 'education', capMinor: 2_000_000, totalMinor: 500_000, ownMinor: 500_000 })];
+      const read = spendingBills(lines, [], { funds: [fund('education', 0, 1_800_000)], format });
+      expect(read.lines.get('education')).toMatchObject({ capMinor: 3_800_000, spentMinor: 500_000, reservedMinor: 1_800_000, leftMinor: 1_500_000 });
+      expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+    });
+
+    it('3 · a budget’s old fund fully saved with no budget line over it: its own line, full, opening its budget', () => {
+      const read = spendingBills([line({ id: 'protection', children: [line({ id: 'health' })] })], [], { funds: [fund('health', 0, 1_200_000)], format });
+      expect(read.own).toEqual([{ key: 'budget-fund|health', billId: '', budgetCategoryId: 'health', kind: 'aside', name: 'health', categoryId: 'health', monthMinor: 1_200_000, usedMinor: 1_200_000, leftMinor: 0, share: 1, dueOn: null }]);
+      expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+    });
+
+    it('3 · a month already over still reads a budget’s fully saved fund as all reserved (nothing still to come)', () => {
+      const read = spendingBills([line({ id: 'health', capMinor: 0 })], [], { funds: [fund('health', 0, 1_200_000)], past: true, format });
+      expect(read.lines.get('health')).toMatchObject({ capMinor: 1_200_000, reservedMinor: 1_200_000, leftMinor: 0, pendingMinor: 0 });
+      expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+    });
+
+    it('budgetFundsToReserve: a fund marking nothing because it holds the whole round is fully saved, at the round’s amount', () => {
+      const amount = (patch: Partial<BudgetAmountRow>): BudgetAmountRow => ({ id: 'a', amountMinor: 1_200_000, share: null, frequency: 'months', every: 12, startsOn: null, startsIn: '2027-03', copiedFromTemplateId: null, monthMinor: 0, fund: { accountId: 'savings', startedMonth: '2026-11', openingMinor: 1_200_000 }, fundPins: {}, fundRead: null, ...patch });
+      const read = (planMinor: number, heldMinor: number, month: { markMinor: number; paidMinor?: number } | null) => ({
+        month: month ? { month: '2026-12', markMinor: month.markMinor, paidMinor: month.paidMinor ?? 0, heldMinor, dueMonth: '2027-03' } : null,
+        planMinor,
+        line: null,
+        paidInMonth: '2027-03',
+        heldMinor,
+        waiting: false,
+      });
+      const row = (categoryAccountId: string, amounts: BudgetAmountRow[]): BudgetRow => ({ id: categoryAccountId, categoryAccountId, planMinor: 0, amountMinor: 0, overridden: false, frequency: 'monthly', amountAsSetMinor: 0, everyWeeks: null, startsOn: null, share: null, amounts, averageMinor: 0, setAsideMinor: 0, fundPaidMinor: 0 });
+      const budgets = [
+        // Marking, all held: mark 0.
+        row('health', [amount({ id: 'h', fundRead: read(0, 1_200_000, { markMinor: 0 }) })]),
+        // The month it was set up in, all already saved: its first mark is 0.
+        row('life', [amount({ id: 'l', amountMinor: 600_000, fundRead: read(0, 600_000, null) })]),
+        // Its due month, paid from the fund: held 0 after paying, all of it paid.
+        row('auto', [amount({ id: 'u', amountMinor: 900_000, fundRead: read(0, 0, { markMinor: 0, paidMinor: 900_000 }) })]),
+        // A kept month of nothing, the fund not full: no line.
+        row('critical', [amount({ id: 'c', amountMinor: 900_000, fundRead: read(0, 300_000, { markMinor: 0 }) })]),
+      ];
+      expect(budgetFundsToReserve(budgets, (id) => id)).toEqual([
+        { key: 'budget-fund|h', categoryId: 'health', name: 'health', minor: 0, fullySavedMinor: 1_200_000 },
+        { key: 'budget-fund|l', categoryId: 'life', name: 'life', minor: 0, fullySavedMinor: 600_000 },
+        { key: 'budget-fund|u', categoryId: 'auto', name: 'auto', minor: 0, fullySavedMinor: 900_000 },
+      ]);
+    });
+  });
+
   it('a bill in another money keeps its own figure for the line to show beside ≈', () => {
     const read = spendingBills([line({ id: 'sports' })], [bill({ billId: 'gym', categoryId: 'sports', minor: 1_762_500, original: { minor: 15_000, currency: 'SGD' } })], { format });
     expect(read.own[0]).toMatchObject({ leftMinor: 1_762_500, original: { minor: 15_000, currency: 'SGD' } });

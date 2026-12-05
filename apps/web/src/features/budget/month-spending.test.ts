@@ -1,9 +1,9 @@
 import type { BudgetLine } from '@expanses/core';
-import { budgetSheetFor, createAccount, createDatabase, createWorkspace, inBook, listBudgets, migrate, personalBook, saveBudgetAmounts, saveExpectedIncome } from '@expanses/db';
+import { budgetSheetFor, createAccount, createDatabase, createWorkspace, inBook, listBudgets, migrate, personalBook, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate } from '@expanses/db';
 import { createNodeExecutor } from '@expanses/db/node';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { boxSums, spendingBoxes } from './budget-boxes';
+import { boxFigure, boxSums, spendingBoxes } from './budget-boxes';
 import { budgetGroups } from './budget-tree';
 import { readMonthSpending } from './month-spending';
 
@@ -115,3 +115,57 @@ describe('a budget’s own old sinking fund on Spending, in a month it marks not
     expect(spending.reading.billsToPayMinor).toBe(0);
   });
 });
+
+/*
+ * A1 (owner, 5 Dec 2026, mockup 2026-12-05-fund-fully-saved-3.html): a fund already holding its whole round reads "0 of"
+ * the round's target, all of it reserved, the ring at 100% — a bill's own fund and a budget's old fund alike. The gauge
+ * stays this month's: nothing of it in Budgeted, Spent or still to reserve. Built-in categories; invented figures.
+ */
+describe('A1: a fully saved fund on Spending', () => {
+  async function saved() {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+    const executor = createNodeExecutor();
+    close = () => executor.close();
+    const database = createDatabase(executor);
+    await migrate(database);
+    const base = await createWorkspace(database, { name: 'Personal', type: 'personal', baseCurrency: 'IDR' });
+    const ws = inBook(base, (await personalBook(database, base)).id);
+    const category = async (name: string) => (await database.db.values<[string]>(sql`SELECT id FROM accounts WHERE workspace_id = ${base.workspaceId} AND kind = 'expense' AND name = ${name}`))[0]![0]!;
+    const [protection, health, government, land, groceries] = await Promise.all(['Protection', 'Health insurance', 'Government & taxes', 'Land & building tax', 'Groceries'].map(category));
+    const bank = (await createAccount(database, ws, { name: 'Harbour Bank', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 20_000_000, openedOn: '2026-01-01' })).id;
+    const savings = (await createAccount(database, ws, { name: 'Harbour Savings', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 9_000_000, openedOn: '2026-01-01' })).id;
+    // Health insurance 1.200.000 a year, paid in March, its own fund already holding all of it; no budget over it.
+    await saveExpenseTemplate(database, ws, { name: 'Health insurance', categoryAccountId: health, moneyAccountId: bank, amountMinor: 1_200_000, dayOfMonth: 15, repeat: 'yearly', repeatMonth: 3, fund: { accountId: savings, alreadySavedMinor: 1_200_000 } });
+    // Land & building tax 480.000 due April, a budget's own old fund set up with all of it already saved.
+    await saveBudgetAmounts(database, ws, { categoryAccountId: land, amounts: [{ amountMinor: 480_000, frequency: 'months', every: 12, startsIn: '2027-04', fund: { accountId: savings, openingMinor: 480_000 } }] }, '2026-12-02');
+    await saveBudgetAmounts(database, ws, { categoryAccountId: groceries, amounts: [{ amountMinor: 3_000_000, frequency: 'monthly' }] }, '2026-12-02');
+    await saveExpectedIncome(database, ws, 20_000_000);
+    const read = async (month: string, today = TODAY) => {
+      const sheet = await budgetSheetFor(database, ws, month);
+      return { sheet, spending: await readMonthSpending(database, ws, { month, sheet, today, monthStart: 1 }) };
+    };
+    return { protection, health, government, land, read };
+  }
+
+  for (const month of ['2026-12', '2027-01']) {
+    it(`${month}: each reads 0 of its round, full; the boxes "0 of" the target at 100%; the gauge this month’s alone`, async () => {
+      const h = await saved();
+      const { sheet, spending } = await h.read(month);
+      // The bill's fund: its own line in Protection's box.
+      expect(spending.bills.own).toEqual([
+        { key: expect.any(String), billId: expect.any(String), kind: 'aside', name: 'Health insurance', categoryId: h.health, monthMinor: 1_200_000, usedMinor: 1_200_000, leftMinor: 0, share: 1, dueOn: null },
+      ]);
+      const protection = boxOf(sheet.lines, sheet.allLines, spending.bills.own, h.protection);
+      expect(boxSums(protection, spending.bills.lines)).toEqual({ spentMinor: 1_200_000, capMinor: 1_200_000, leftMinor: 0, percent: 100 });
+      expect(boxFigure(boxSums(protection, spending.bills.lines), (minor) => minor.toLocaleString('id-ID'))).toMatchObject({ over: false, fraction: 1, percent: '100%', ofLine: 'of 1.200.000' });
+      // The budget's old fund: its budget's line, not "0 of 0".
+      expect(spending.bills.lines.get(h.land)).toMatchObject({ capMinor: 480_000, spentMinor: 0, reservedMinor: 480_000, asideMinor: 480_000, leftMinor: 0, pendingMinor: 0 });
+      const government = boxOf(sheet.lines, sheet.allLines, spending.bills.own, h.government);
+      expect(boxSums(government, spending.bills.lines)).toEqual({ spentMinor: 480_000, capMinor: 480_000, leftMinor: 0, percent: 100 });
+      // The gauge: Groceries alone — saved in earlier months, neither fund is this month's.
+      expect(spending.reading).toMatchObject({ capsMinor: 3_000_000, spentMinor: 0, billsToPayMinor: 0, leftMinor: 3_000_000 });
+    });
+  }
+});
+

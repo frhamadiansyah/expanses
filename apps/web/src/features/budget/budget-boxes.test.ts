@@ -118,4 +118,33 @@ describe('Spending boxes with bills (owner, 5 Dec 2026)', () => {
     ]);
     expect(boxes.at(-1)!.root.name).toBe('Other');
   });
+
+  describe('A1 (owner, 5 Dec 2026): a box of one fund line', () => {
+    const government = lineOf({ id: 'government', children: [lineOf({ id: 'motor' })] });
+    const protection = lineOf({ id: 'protection', children: [lineOf({ id: 'health' })] });
+    const boxOf = (row: OwnLine) => spendingBoxes([], [row], [government, protection], new Map())[0]!;
+
+    it('1 · a normal month: 287.200 of 587.200, 51%', () => {
+      const box = boxOf(own({ categoryId: 'motor', kind: 'aside', monthMinor: 587_200, usedMinor: 300_000, leftMinor: 287_200, share: 300_000 / 587_200 }));
+      const sums = boxSums(box, new Map());
+      expect(sums).toEqual({ spentMinor: 300_000, capMinor: 587_200, leftMinor: 287_200, percent: 51 });
+      expect(boxFigure(sums, dots)).toMatchObject({ over: false, percent: '51%', ofLine: 'of 587.200' });
+    });
+
+    it('2 · reserved more than its month: 0 of 587.200, the ring stops at 100%, never over', () => {
+      const box = boxOf(own({ categoryId: 'motor', kind: 'aside', monthMinor: 587_200, usedMinor: 587_200, leftMinor: 0, share: 1 }));
+      const sums = boxSums(box, new Map());
+      expect(sums).toEqual({ spentMinor: 587_200, capMinor: 587_200, leftMinor: 0, percent: 100 });
+      expect(boxFigure(sums, dots)).toEqual({ over: false, fraction: 1, limit: null, percent: '100%', ofLine: 'of 587.200' });
+    });
+
+    it('3 · fully saved: 0 of the round’s 1.200.000, 100%, its grey line the "of"', () => {
+      const box = boxOf(own({ categoryId: 'health', kind: 'aside', monthMinor: 1_200_000, usedMinor: 1_200_000, leftMinor: 0, share: 1 }));
+      const sums = boxSums(box, new Map());
+      expect(sums).toEqual({ spentMinor: 1_200_000, capMinor: 1_200_000, leftMinor: 0, percent: 100 });
+      const figure = boxFigure(sums, dots);
+      expect(figure).toEqual({ over: false, fraction: 1, limit: null, percent: '100%', ofLine: 'of 1.200.000' });
+      expect(boxOfLine(box, figure, new Map(), (day) => day)).toBe('of 1.200.000');
+    });
+  });
 });
