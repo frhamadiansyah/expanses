@@ -58,6 +58,7 @@ import { billCurrencies, writeBillCurrency } from './bill-currency';
 import { type BillRepeatFacts, billRepeatEveryExists, billRepeats, writeBillRepeat } from './bill-repeat';
 import { phonesBehindOf, phonesBehindWeeklyBills, phonesBehindWeeklyStops } from '../sync/weekly-bills';
 import { billSidesOf, writeBillSideTx } from './every-side';
+import { FROM_LINK, tickFromOf, writeTickMarkTx } from './set-aside-ticks';
 import { EVERY_SIDE_MIN_APP_VERSION } from '../sync/events/version';
 import { fundRoom, fundShortMessage } from './sinking-actions';
 import { budgetAmountCopiedFrom } from './budget-funds';
@@ -472,6 +473,8 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
       const { existing, result } = fundPlan;
       if (!existing) {
         await writeSinkingFund(tx, ws, { billId: id, accountId: fundPlan.accountId, monthlyMinor: result.facts.monthlyMinor, startedMonth: result.facts.startedMonth, custom: result.custom });
+        // b1: a fund set from this version on has no months before the update — its first month needs its tick.
+        if (!(await tickFromOf(tx, ws, id))) await writeTickMarkTx(tx, ws, { billId: id, month: result.facts.startedMonth, link: FROM_LINK });
       } else {
         await moveSinkingFund(tx, ws, id, fundPlan.accountId);
       }

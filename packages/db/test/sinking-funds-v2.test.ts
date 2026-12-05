@@ -10,7 +10,6 @@ import {
   putInSinkingExtra,
   recordBillPayments,
   saveEarmark,
-  saveExpenseTemplate,
   saveGoal,
   setAsideView,
   retireTypedFundMonthlies,
@@ -19,6 +18,7 @@ import {
   sinkingFundOf,
   sinkingHistoryOf,
 } from '../src/index';
+import { saveExpenseTemplate } from './before-update';
 import { setupDb, type TestDb } from './helpers';
 
 let current: TestDb | undefined;

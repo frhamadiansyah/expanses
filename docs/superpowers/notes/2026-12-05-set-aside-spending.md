@@ -114,7 +114,7 @@ ruling in section 5 that linking is a confirmation only.**
   billFundReserves (Savings), Wallet set-aside (wallet-balance.ts), paid rounds (fundPaidRounds), the fund-pays-bill path.
 - Data safety: no existing figure changes on update day (same db before and after: identical saved / Savings / Wallet for
   every fund). Version 0.5.22 with the gate.
-- **Status:** not built on this branch yet — see the report (2026-12-05-set-aside-spending-report.md).
+- **Built** after the rebase onto main with feat/family-bill-funds (rulings 26–32).
 
 ## 6. Yearly Plan drawn like the Monthly Plan (owner, 5 Dec 2026)
 
@@ -253,3 +253,30 @@ Controller's calls made while building (reversible; flagged in the report).
     (a bill could be every 2–11 months before) — Yearly, as before.
 25. **Plan order c** also renames Spending's old budget-fund box header to "Sinking funds"; the bill page's month list is
     headed "Months" (b1 mockup), its rows still say "Reserved".
+26. **5c storage:** no new column. The per-fund cut-off ("from") and a month taken back ("untick") are rows of 0151's
+    `set_aside_links` (link 'from' / 'untick', amount 0), beside the transfer links and "Already in the account". They
+    travel like links (own devices; the partner once every phone says 0.5.22). The cut-off is stamped once per fund
+    (`stampSetAsideTicks`: on open, or after a pull with devices linked) at next month — every month begun by the update
+    counts by itself, so nothing moves that day (test: identical saved, account set-aside, Savings and Plan before and
+    after 0151). Two devices stamping on different days write two rows; the earliest wins on every device once they meet.
+    A fund made from 0.5.22 on (a bill's Sinking fund set, a budget fund moved to its bill) is stamped at its start month.
+27. **Core:** `SinkingFundFacts.ticks`; `sinkingProgress.savedMinor` is what was really put by, `planSavedMinor` the plan
+    (what it was before), `dueThisMonthMinor` this month's figure plus every earlier month not put by. `rawMinor` /
+    `closedMinor` stay the plan, so every recalculation (skip, ＋ Reserve, Save) works from the plan: a month not ticked
+    never moves the monthly figure. A month part-linked counts the part.
+28. **Readers:** the bill page bar, the account's set-aside and the Wallet (all through `sinkingFundViews.savedMinor`),
+    Savings (`billFundReserves`: each month counts what it put by, on its 1st), paid rounds (`fundPaidRounds`: what the
+    round held at payment), and so the fund-pays-bill path in the sheet; the shared workspace's reserve rows refresh when
+    a link changes. The Plan's Sinking funds row stays the month's plan figure (the Plan plans every month alike);
+    Spending's line carries what is owed (`dueThisMonthMinor`) and counts this month as reserved when it began before the
+    update.
+29. **A month before the update** reads "Reserved · before the update"; its page shows Reserved (before the update) and
+    a "Not reserved" row; taken back, "Not reserved · 200.000 left", and the same row reads "Reserved before the update"
+    to undo it.
+30. **An older partner phone** (0.5.21) knows no ticks: it reads every month as put by until it updates (links and
+    stamps are held for it, then sent by R18).
+31. **Tests written before B** that test other things (fund sums, their sync, the pot, ruling A) save their bills "as
+    before the update" (`test/before-update.ts`, and inline in web's bill-fund-counted-once): their months count by
+    themselves, the b1 path. budget-fund-moves and set-aside-links were changed to the new figures.
+32. **Rebase:** onto main a0248577 (feat/family-bill-funds merged): kept R17 and R18 side by side, both holds in
+    capture.ts, both gates; 0150 and 0151 in order; apps/web 0.5.22.

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { budgetSheetFor, createAccount, inBook, listAccounts, paydayPotFor, personalBook, planBillsFor, plannedBillsBetween, recordBillPayments, saveBudgetAmounts, saveExpectedIncome, saveExpenseTemplate } from '../src/index';
+import { budgetSheetFor, createAccount, inBook, listAccounts, paydayPotFor, personalBook, planBillsFor, plannedBillsBetween, recordBillPayments, saveBudgetAmounts, saveExpectedIncome, } from '../src/index';
+import { saveExpenseTemplate } from './before-update';
 import { setupDb, type TestDb } from './helpers';
 
 /*

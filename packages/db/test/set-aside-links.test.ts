@@ -52,9 +52,13 @@ const reserved = async (w: Awaited<ReturnType<typeof world>>, billId: string, mo
   (await monthBillItems(w.database, w.ws, { month, today: '2026-12-05' })).find((item) => item.billId === billId && item.kind === 'aside')?.reservedMinor;
 
 describe('set-aside links', () => {
-  it('a transfer split across two bills reserves each month; the fund’s saved total stays its plan', async () => {
+  it('a transfer split across two bills reserves each month; each fund’s saved total counts what was put by (B)', async () => {
     const w = await world();
-    const before = (await sinkingFundViews(w.database, w.ws, '2026-12-05')).map((fund) => [fund.name, fund.savedMinor]);
+    // Funds set from this version on: December needs its tick, so nothing is put by yet.
+    expect((await sinkingFundViews(w.database, w.ws, '2026-12-05')).map((fund) => [fund.name, fund.savedMinor, fund.planSavedMinor])).toEqual([
+      ['Health cover', 0, 400_000],
+      ['Car tax', 0, 266_667],
+    ]);
     const transfer = await w.move('2026-12-03', 500_000);
     // Linked with no figure: what the month still needs, from what is free of the transfer.
     expect(await linkSetAside(w.database, w.ws, { billId: w.carTax, month: '2026-12', transactionId: transfer })).toBe(266_667);
@@ -63,7 +67,11 @@ describe('set-aside links', () => {
     expect(await reserved(w, w.health)).toBe(233_333);
     // Nothing of it is free now.
     await expect(linkSetAside(w.database, w.ws, { billId: w.health, month: '2026-11', transactionId: transfer })).rejects.toThrow('All of that transfer is linked already');
-    expect((await sinkingFundViews(w.database, w.ws, '2026-12-05')).map((fund) => [fund.name, fund.savedMinor])).toEqual(before);
+    // Car tax's December is put by in full; Health cover's in part (233.333 of 400.000).
+    expect((await sinkingFundViews(w.database, w.ws, '2026-12-05')).map((fund) => [fund.name, fund.savedMinor])).toEqual([
+      ['Health cover', 233_333],
+      ['Car tax', 266_667],
+    ]);
     const listed = (await setAsideTransfers(w.database, w.ws, w.carTax, '2026-12', '2026-12-05')).transfers;
     expect(listed.map((row) => [row.amountMinor, row.freeMinor, row.linked.map((link) => link.billName).sort()])).toEqual([[500_000, 0, ['Car tax', 'Health cover']]]);
   });

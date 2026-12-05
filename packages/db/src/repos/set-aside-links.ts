@@ -7,6 +7,9 @@ import { namespaceOf, uuidv5 } from '../sync/uuidv5';
 import { listExpenseTemplates } from './expense-templates';
 import { monthStartFor } from './month-start';
 import { type SinkingFundView, sinkingFundViews } from './sinking-views';
+import { listSinkingFunds } from './sinking-funds';
+import { contextOf, listWorkspaces } from './workspaces';
+import { FROM_LINK, HELD_LINK, setAsideLinksExist, tickFromOf, transferStands, UNTICK_LINK, writeTickMarkTx } from './set-aside-ticks';
 
 /*
  * A bill's set-aside month confirmed (owner, 5 Dec 2026, H5 and option c; migration 0151): a transfer into the fund's
@@ -18,8 +21,8 @@ import { type SinkingFundView, sinkingFundViews } from './sinking-views';
  * links; one deleted (no posted row left in its chain) reserves nothing, and its links read as nothing.
  */
 
-/** The link of "Already in the account": no transfer, the money was there. */
-export const HELD_LINK = 'held';
+
+export { HELD_LINK, setAsideLinksExist };
 
 export class SetAsideLinkError extends Error {
   constructor(
@@ -41,18 +44,6 @@ export interface SetAsideLink {
   amountMinor: number;
   createdAt: string;
 }
-
-const seen = new WeakSet<object>();
-
-/** Whether this database has 0151's table: one stopped before it links nothing. */
-export async function setAsideLinksExist(db: Db): Promise<boolean> {
-  if (seen.has(db)) return true;
-  const rows = await db.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'set_aside_links'`);
-  if (rows.length === 0) return false;
-  seen.add(db);
-  return true;
-}
-
 
 /** The key of a transfer's link: worked out from it, never its id (a transfer between own accounts is private). */
 async function linkKeyOf(billId: string, transferId: string): Promise<string> {
@@ -95,11 +86,10 @@ export async function listSetAsideLinks(database: Database, ws: WorkspaceContext
   );
   const out: SetAsideLink[] = [];
   for (const [billId, month, link, transactionId, amountMinor, createdAt] of rows) {
+    // A month's tick marks ('from', 'untick') are no link of money.
+    if (link === FROM_LINK || link === UNTICK_LINK) continue;
     // A transfer this phone holds and has deleted reserves nothing; one it does not hold (the partner's) counts as said.
-    if (transactionId && !(await liveOf(database.db, transactionId))) {
-      const here = await database.db.values(sql`SELECT 1 FROM transactions WHERE id = ${transactionId}`);
-      if (here.length > 0) continue;
-    }
+    if (transactionId && !(await transferStands(database.db, transactionId))) continue;
     out.push({ billId, month, transferId: link === HELD_LINK ? null : (transactionId ?? link), amountMinor: Number(amountMinor), createdAt });
   }
   return out;
@@ -178,6 +168,10 @@ export interface SetAsideMonth {
   held: boolean;
   transferDays: string[];
   current: boolean;
+  /** b1: it began before the update and counts by itself ("Reserved · before the update"); "Not reserved" takes it back. */
+  before: boolean;
+  /** b1: a month before the update taken back: it needs a tick like any other; undone from its page. */
+  takenBack: boolean;
 }
 
 /**
@@ -195,13 +189,19 @@ export async function setAsideMonths(database: Database, ws: WorkspaceContext, b
     const live = await liveOf(database.db, link.transferId);
     if (live) days.set(link.transferId, live.occurredOn);
   }
-  const thisMonth = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+  // A month before the update counts by itself unless taken back (b1): its figure is reserved, with no link.
+  // This month by the plan, never past the bill (the Plan's Sinking funds figure); a month before, what it planned then.
+  const thisMonth = Math.max(0, fund.planSavedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+  const takenBack = fund.ticks?.takenBack ?? new Set<string>();
   return fund.months
     .filter((month) => !month.skipped)
     .map((month) => {
       const amountMinor = month.current ? thisMonth : month.amountMinor;
       const mine = links.filter((link) => link.month === month.month);
-      const reservedMinor = mine.reduce((sum, link) => sum + link.amountMinor, 0);
+      const linkedMinor = mine.reduce((sum, link) => sum + link.amountMinor, 0);
+      // What the month really put by (B): all of it before the update, else what is linked.
+      const before = month.ticked === 'before';
+      const reservedMinor = before ? amountMinor : linkedMinor;
       return {
         month: month.month,
         amountMinor,
@@ -210,6 +210,8 @@ export async function setAsideMonths(database: Database, ws: WorkspaceContext, b
         held: mine.some((link) => link.transferId === null),
         transferDays: mine.flatMap((link) => (link.transferId && days.has(link.transferId) ? [days.get(link.transferId)!] : [])),
         current: month.current,
+        before,
+        takenBack: takenBack.has(month.month),
       };
     })
     .filter((month) => month.amountMinor > 0 || month.reservedMinor > 0)
@@ -335,4 +337,46 @@ export async function setAsideChoicesForTransfer(
     return { transfer, choices: choices.sort((a, b) => a.name.localeCompare(b.name)) };
   }
   return null;
+}
+
+/**
+ * b1 (owner, 5 Dec 2026): every running fund not stamped yet gets its first month that needs a tick — next month, so
+ * every month begun by today counts by itself, as before the update: nothing moves the day it arrives. Run on open
+ * (after a pull with the owner's devices linked). Two devices stamping on different days each write a row; the earliest
+ * wins on every device once the rows have met. Stamped already: nothing. Answers how many were stamped.
+ */
+export async function stampSetAsideTicks(database: Database, ws: WorkspaceContext, today: string = isoDate()): Promise<number> {
+  if (!(await setAsideLinksExist(database.db))) return 0;
+  const funds = await listSinkingFunds(database.db, ws);
+  const from = addMonths(today.slice(0, 7), 1);
+  let stamped = 0;
+  for (const fund of funds) {
+    if (await tickFromOf(database.db, ws, fund.billId)) continue;
+    await database.transaction((tx) => writeTickMarkTx(tx, ws, { billId: fund.billId, month: from, link: FROM_LINK }));
+    stamped += 1;
+  }
+  return stamped;
+}
+
+/** "Not reserved" (b1): a month before the update taken back — it then needs a tick. Taken back again: nothing more. */
+export async function untickSetAsideMonth(database: Database, ws: WorkspaceContext, input: { billId: string; month: string }): Promise<void> {
+  if (!MONTH.test(input.month)) throw new SetAsideLinkError('BAD_MONTH', `"${input.month}" is not a month`);
+  await database.transaction((tx) => writeTickMarkTx(tx, ws, { billId: input.billId, month: input.month, link: UNTICK_LINK }));
+}
+
+/** Undoes "Not reserved": the month before the update counts by itself again. */
+export async function retickSetAsideMonth(database: Database, ws: WorkspaceContext, input: { billId: string; month: string }): Promise<void> {
+  if (!(await setAsideLinksExist(database.db))) return;
+  await database.transaction(async (tx) => {
+    await withCapture(tx, { entity: 'set_aside_link', id: `${input.billId}|${input.month}|${UNTICK_LINK}` }, async () => {
+      await tx.run(sql`DELETE FROM set_aside_links WHERE template_id = ${input.billId} AND bill_month = ${input.month} AND link = ${UNTICK_LINK} AND workspace_id = ${ws.workspaceId}`);
+    });
+  });
+}
+
+/** `stampSetAsideTicks` in every workspace: on open, or after a pull with the owner's devices linked. */
+export async function stampSetAsideTicksEverywhere(database: Database, today: string = isoDate()): Promise<number> {
+  let stamped = 0;
+  for (const workspace of await listWorkspaces(database)) stamped += await stampSetAsideTicks(database, contextOf(workspace), today);
+  return stamped;
 }

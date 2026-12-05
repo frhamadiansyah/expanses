@@ -9,11 +9,11 @@ import {
   listSinkingFunds,
   nativeBalances,
   recordBillPayments,
-  saveExpenseTemplate,
   setAsideView,
   sinkingFundOf,
   sinkingFundViews,
 } from '../src/index';
+import { saveExpenseTemplate } from './before-update';
 import { setupDb, type TestDb } from './helpers';
 
 let current: TestDb | undefined;

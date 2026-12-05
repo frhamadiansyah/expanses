@@ -61,6 +61,9 @@ const linksOf = async (d: Device) => d.database.db.values(sql`SELECT template_id
 describe('set-aside links in a Family workspace', () => {
   it('a transfer linked and a month marked on his phone reach hers; taken back, they leave hers too', async () => {
     const h = await household();
+    // The fund's first month that needs a tick (b1), stamped before the workspace was shared, goes once she is there.
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBe(1);
+    await h.home.settle();
     await linkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer, amountMinor: 150_000 });
     await markSetAsideHeld(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' }).catch(() => undefined);
     await h.home.settle();
@@ -69,7 +72,7 @@ describe('set-aside links in a Family workspace', () => {
     await unlinkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer });
     await h.home.settle();
     expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
-    expect((await linksOf(h.dewi)).some(([, month]) => month === '2026-12')).toBe(false);
+    expect((await linksOf(h.dewi)).some(([, month, link]) => month === '2026-12' && link !== 'from')).toBe(false);
   });
 
   it('while her phone is on 0.5.21 nothing goes; once she updates, R18 sends every link', async () => {
@@ -80,12 +83,16 @@ describe('set-aside links in a Family workspace', () => {
     await updateSchema(h.dewi);
     h.dewi.engine = new SyncEngine(h.dewi.database, h.dewi.transport, h.dewi.keys, undefined, { appVersion: BUILD, shareRecords: h.dewi.records });
     await h.home.settle();
-    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBe(1);
+    // The link, and the fund's first month that needs a tick (b1).
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBe(2);
     await h.home.settle();
     expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
-    expect((await linksOf(h.dewi)).map(([bill, month, , amount]) => [bill, month, Number(amount)])).toEqual([[h.bill, '2026-12', 200_000]]);
+    expect((await linksOf(h.dewi)).map(([bill, month, link, amount]) => [bill, month, link === 'from' ? 'from' : 'transfer', Number(amount)]).sort()).toEqual([
+      [h.bill, '2026-12', 'from', 0],
+      [h.bill, '2026-12', 'transfer', 200_000],
+    ]);
     // The transfer is his own: its id never reaches her phone.
-    expect(await h.dewi.database.db.values(sql`SELECT transaction_id FROM set_aside_links`)).toEqual([[null]]);
+    expect(await h.dewi.database.db.values(sql`SELECT transaction_id FROM set_aside_links`)).toEqual([[null], [null]]);
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
   });
 });

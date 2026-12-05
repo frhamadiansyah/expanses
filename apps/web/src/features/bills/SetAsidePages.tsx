@@ -2,6 +2,8 @@ import { dayMonth, isoDate, monthName } from '@expanses/core';
 import {
   linkSetAside,
   markSetAsideHeld,
+  retickSetAsideMonth,
+  untickSetAsideMonth,
   type SetAsideMonth,
   type SetAsideTransfer,
   setAsideChoicesForTransfer,
@@ -107,6 +109,23 @@ export function SetAsideLinkPage({ fund, month }: { fund: SinkingFundView; month
       <p className={`${GROUP_HEADER_CLASS} px-[4px] pb-[6px]`} data-testid="aside-context">
         {context}
       </p>
+      {/* b1 (owner, 5 Dec 2026): a month begun before the update counts by itself; "Not reserved" takes it back (when its
+          money was never really put by), and the same row on a month taken back puts it back. */}
+      {row && (row.before || row.takenBack) && (
+        <InsetGroup footer={row.before ? 'Counted as done: it began before the update. Not reserved shows it as still to reserve.' : undefined}>
+          {row.before && <InsetRow title="Reserved" subtitle="Before the update" value={bare(row.amountMinor)} valueTone="ink" chevron={false} testId="aside-before" />}
+          <InsetRow
+            testId="aside-untick"
+            title={<span className="text-[var(--ph-tint)]">{row.before ? 'Not reserved' : 'Reserved before the update'}</span>}
+            chevron={false}
+            label={row.before ? 'Not reserved' : 'Reserved before the update'}
+            disabled={busy}
+            onClick={() => void run(() => (row.before ? untickSetAsideMonth(database, ws, { billId: fund.billId, month }) : retickSetAsideMonth(database, ws, { billId: fund.billId, month })))}
+          />
+        </InsetGroup>
+      )}
+      {!row?.before && (
+        <>
       <InsetGroup>
         <InsetRow
           testId="aside-held"
@@ -157,6 +176,8 @@ export function SetAsideLinkPage({ fund, month }: { fund: SinkingFundView; month
           })
         )}
       </InsetGroup>
+        </>
+      )}
     </div>
   );
 }

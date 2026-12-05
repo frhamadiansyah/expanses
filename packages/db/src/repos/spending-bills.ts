@@ -1,4 +1,4 @@
-import { isoDate, monthPeriod } from '@expanses/core';
+import { isoDate, monthPeriod, periodMonthOf } from '@expanses/core';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { type BudgetSheetResult, budgetSheetFor } from './budget-sheet';
@@ -7,6 +7,7 @@ import { monthStartFor } from './month-start';
 import { planBillsFor } from './planned-bills';
 import { categoryLinesIn } from './reports';
 import { reservedByBillMonth } from './set-aside-links';
+import { sinkingFundViews } from './sinking-views';
 
 /*
  * The month's bills as Budget › Spending shows them (owner, 5 Dec 2026, Option 1; design note 2026-12-05-set-aside-
@@ -50,12 +51,13 @@ export async function monthBillItems(
   const startDay = await monthStartFor(database, ws);
   const { from, to } = monthPeriod(month, startDay);
   const sheet = input.sheet ?? (await budgetSheetFor(database, ws, month));
-  const [planned, spent, templates, reserved] = await Promise.all([
+  const [planned, spent, templates, reserved, funds] = await Promise.all([
     planBillsFor(database, ws, { month, today, sheet }),
     // As the sheet reads the month: each bill's payment in its bill's month, events as the workspace counts them.
     categoryLinesIn(database, ws, 'expense', from, to, { excludeEvents: !sheet.eventsInCaps, billMonths: true }),
     listExpenseTemplates(database, ws, { withArchived: true }),
     reservedByBillMonth(database, ws, month),
+    sinkingFundViews(database, ws, today),
   ]);
   const nameOf = new Map(templates.map((bill) => [bill.id, bill.name]));
   const foreignOf = new Map(templates.flatMap((bill) => (bill.currency && bill.currency !== sheet.currency && bill.amountMinor !== null ? [[bill.id, { minor: bill.amountMinor, currency: bill.currency }] as const] : [])));
@@ -79,22 +81,8 @@ export async function monthBillItems(
   for (const bill of planned.bills) {
     if (bill.billId === null || bill.budgetFund || yearly.has(bill.billId) || bill.settled) continue;
     const name = nameOf.get(bill.billId) ?? bill.name;
-    if (bill.id.startsWith('fund|')) {
-      items.set(`${bill.billId}|aside`, {
-        key: `${bill.billId}|aside`,
-        billId: bill.billId,
-        name,
-        categoryId: bill.categoryId ?? null,
-        kind: 'aside',
-        minor: bill.minor,
-        dueOn: null,
-        paid: false,
-        paidMinor: {},
-        reservedMinor: reserved.get(bill.billId) ?? 0,
-        month,
-      });
-      continue;
-    }
+    // A fund's set-aside is read from the fund itself below (B + b1): what it needs this month, and what is put by.
+    if (bill.id.startsWith('fund|')) continue;
     const key = `${bill.billId}|bill`;
     const held = items.get(key);
     const paid = Boolean(bill.paid);
@@ -110,15 +98,25 @@ export async function monthBillItems(
     else if (paid && held.paid && bill.dueOn > (held.dueOn ?? '')) held.dueOn = bill.dueOn;
     held.paid = held.paid && paid;
   }
-  // A month already over reads no bills still to come, so a set-aside reserved then is read from its links alone.
-  if (to < today) {
-    for (const [billId, minor] of reserved) {
-      const key = `${billId}|aside`;
-      if (items.has(key) || minor <= 0) continue;
-      const bill = templates.find((row) => row.id === billId);
-      if (!bill) continue;
-      items.set(key, { key, billId, name: bill.name, categoryId: bill.categoryAccountId, kind: 'aside', minor, dueOn: null, paid: false, paidMinor: {}, reservedMinor: minor, month });
+  // Each bill saving up in its own fund (owner, 5 Dec 2026, B + b1): this month, what it needs — this month's figure and
+  // every earlier month not really put by — and what this month put by; a month over, what that month put by; a month to
+  // come, what it needs now. A fund in another money than the sheet's is no fund here, as the Plan reads it.
+  const current = periodMonthOf(today, startDay);
+  for (const fund of funds) {
+    if (fund.currency !== sheet.currency || yearly.has(fund.billId)) continue;
+    const key = `${fund.billId}|aside`;
+    const name = nameOf.get(fund.billId) ?? fund.name;
+    const base = { key, billId: fund.billId, name, categoryId: fund.categoryAccountId, kind: 'aside' as const, dueOn: null, paid: false, paidMinor: {}, month };
+    if (month < current) {
+      const then = fund.months.find((each) => each.month === month);
+      if (then && then.countedMinor > 0) items.set(key, { ...base, minor: then.countedMinor, reservedMinor: then.countedMinor });
+      continue;
     }
+    if (fund.dueThisMonthMinor <= 0) continue;
+    const now = month === current ? fund.months.find((each) => each.current) : undefined;
+    // This month counts by itself (it began before the update), or what is linked to it; a month to come, its links.
+    const put = now ? (now.ticked === 'before' ? now.amountMinor : (reserved.get(fund.billId) ?? 0)) : (reserved.get(fund.billId) ?? 0);
+    items.set(key, { ...base, minor: fund.dueThisMonthMinor, reservedMinor: put });
   }
   return [...items.values()];
 }

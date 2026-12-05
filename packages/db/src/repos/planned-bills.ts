@@ -75,8 +75,9 @@ export async function plannedBillsBetween(
   const funded = new Map(counted.map((fund) => [fund.billId, fund]));
   const marks: PlannedBill[] = [
     ...counted.flatMap((fund) => {
-      // What this month adds, the fund never past its bill: nothing once it holds the whole amount.
-      const minor = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+      // What the fund needs this month (owner, 5 Dec 2026, B): this month's figure and every earlier month not really put
+      // by, the fund never past its bill — nothing once it holds the whole amount. With every month put by, this month's.
+      const minor = fund.dueThisMonthMinor;
       return minor > 0
         ? [{ id: `fund|${fund.billId}`, name: `${fund.name} · reserved`, dueOn: markOn, minor, settled: null, categoryId: fund.categoryAccountId, billId: fund.billId, budgetFund: false }]
         : [];
@@ -247,8 +248,9 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
     const minor = monthly ? exactMinor : roundPlanMinor(exactMinor, money.currency);
     const fund = monthly ? undefined : fundOf.get(template.id);
     if (fund) {
-      // What this month adds, never past the bill: the dated reading's "· reserved". Exact, as the fund marks it.
-      const mark = Math.max(0, fund.savedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+      // What this month adds by the plan, never past the bill. Exact, as the fund marks it. (A month not really put by is
+      // carried on Spending, never on the Plan, which plans every month alike.)
+      const mark = Math.max(0, fund.planSavedMinor - Math.min(fund.targetMinor, fund.closedMinor));
       setAside.push({
         id: template.id,
         billId: template.id,

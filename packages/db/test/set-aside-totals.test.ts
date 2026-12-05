@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { archiveGoal, createAccount, listAccounts, saveEarmark, saveExpenseTemplate, saveGoal, setAsideTotals, setAsideViews } from '../src/index';
+import { archiveGoal, createAccount, listAccounts, saveEarmark, saveGoal, setAsideTotals, setAsideViews } from '../src/index';
+import { saveExpenseTemplate } from './before-update';
 import { setupDb, type TestDb } from './helpers';
 
 /*

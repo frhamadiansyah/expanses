@@ -13,7 +13,9 @@ import { bareFigure } from '../networth/debt-rows';
  */
 export function setAsideMonthWords(month: SetAsideMonth, currency: string): { status: string; left: string } {
   const left = `${bareFigure(month.leftMinor, currency)} left`;
-  if (month.reservedMinor <= 0) return { status: 'Not reserved yet', left };
+  // b1 (owner, 5 Dec 2026): a month begun before the update counts by itself; one taken back says so.
+  if (month.before) return { status: 'Reserved · before the update', left };
+  if (month.reservedMinor <= 0) return { status: month.takenBack ? 'Not reserved' : 'Not reserved yet', left };
   const how = [month.held ? 'already in the account' : null, month.transferDays.length > 0 ? `${month.transferDays.map(dayMonth).join(', ')} ${month.transferDays.length === 1 ? 'transfer' : 'transfers'}` : null]
     .filter(Boolean)
     .join(' · ');

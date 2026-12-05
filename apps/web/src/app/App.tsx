@@ -1,4 +1,4 @@
-import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, moveBudgetFundsEverywhere, refreshAllPutAway, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
+import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, moveBudgetFundsEverywhere, stampSetAsideTicksEverywhere, refreshAllPutAway, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -60,6 +60,12 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
           if (moved.moved > 0) void queryClient.invalidateQueries();
         })
         .catch((error: unknown) => console.warn("Moving budgets' sinking funds failed", error));
+      // b1: each fund's first month that needs a tick, stamped once, on what the pull brought (earliest wins).
+      void stampSetAsideTicksEverywhere(app.database)
+        .then((stamped) => {
+          if (stamped > 0) void queryClient.invalidateQueries();
+        })
+        .catch((error: unknown) => console.warn("Stamping bills' set-aside months failed", error));
       void upkeepEverywhere(app.database).then((done) => {
         if (done && done.reserved + done.switched > 0) void queryClient.invalidateQueries();
       });

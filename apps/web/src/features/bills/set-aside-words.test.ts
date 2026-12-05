@@ -3,7 +3,7 @@ import { setAsideMonthWords, setAsideTransferLine, transferBillValue, transferCh
 
 /* H5 and option c (owner, 5 Dec 2026): a set-aside month's words. Invented figures. */
 
-const month = (over: Partial<Parameters<typeof setAsideMonthWords>[0]>) => ({ month: '2026-12', amountMinor: 200_000, reservedMinor: 0, leftMinor: 200_000, held: false, transferDays: [], current: true, ...over });
+const month = (over: Partial<Parameters<typeof setAsideMonthWords>[0]>) => ({ month: '2026-12', amountMinor: 200_000, reservedMinor: 0, leftMinor: 200_000, held: false, transferDays: [], current: true, before: false, takenBack: false, ...over });
 
 describe('set-aside words', () => {
   it('a month not reserved, reserved in the account, by a transfer, or in part', () => {
@@ -11,6 +11,9 @@ describe('set-aside words', () => {
     expect(setAsideMonthWords(month({ reservedMinor: 200_000, leftMinor: 0, held: true }), 'IDR')).toEqual({ status: 'Reserved · already in the account', left: '0 left' });
     expect(setAsideMonthWords(month({ reservedMinor: 200_000, leftMinor: 0, transferDays: ['2026-12-03'] }), 'IDR').status).toBe('Reserved · 3 Dec transfer');
     expect(setAsideMonthWords(month({ reservedMinor: 100_000, leftMinor: 100_000, transferDays: ['2026-12-03'] }), 'IDR').status).toBe('100.000 reserved · 3 Dec transfer');
+    // b1: before the update, and one taken back.
+    expect(setAsideMonthWords(month({ before: true, reservedMinor: 200_000, leftMinor: 0 }), 'IDR')).toEqual({ status: 'Reserved · before the update', left: '0 left' });
+    expect(setAsideMonthWords(month({ takenBack: true }), 'IDR')).toEqual({ status: 'Not reserved', left: '200.000 left' });
   });
 
   it('a transfer names what it is linked to, and what is free of it', () => {

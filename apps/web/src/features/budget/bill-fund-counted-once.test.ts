@@ -13,10 +13,20 @@ import {
   recordBillPayments,
   saveBudgetAmounts,
   saveExpectedIncome,
-  saveExpenseTemplate,
   setSinkingMonthSkipped,
   yearlyBudgetFor,
 } from '@expanses/db';
+import { saveExpenseTemplate as saveBill } from '@expanses/db';
+
+/**
+ * A bill saved as before 0.5.22 (B + b1, owner 5 Dec 2026): its fund's months count by themselves — the path these
+ * figures test (ruling A), not the ticks (spending-bills and sinking-ticks test those).
+ */
+async function saveExpenseTemplate(database: Parameters<typeof saveBill>[0], ws: Parameters<typeof saveBill>[1], input: Parameters<typeof saveBill>[2]): Promise<string> {
+  const id = await saveBill(database, ws, input);
+  await database.execScript(`DELETE FROM set_aside_links WHERE template_id = '${id}' AND link = 'from'`);
+  return id;
+}
 import { createNodeExecutor } from '@expanses/db/node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { capReadings } from '../transactions/budget-progress';

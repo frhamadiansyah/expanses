@@ -56,6 +56,8 @@ async function fingerprintOf(db: Db, today: string): Promise<string> {
     await part(sql`SELECT group_concat(goal_id || book_id || state) FROM goal_shares`),
     await part(sql`SELECT count(*) || ':' || coalesce(max(rowid), 0) || ':' || count(archived_at) FROM sinking_funds`),
     await part(sql`SELECT count(*) || ':' || coalesce(max(rowid), 0) FROM sinking_fund_entries`),
+    // What each fund's months really put by (B + b1, 0151): a tick changes its reserve.
+    await part(sql`SELECT count(*) || ':' || coalesce(sum(amount_minor), 0) || ':' || coalesce(max(rowid), 0) FROM set_aside_links`),
     await part(sql`SELECT group_concat(coalesce(fund_account_id, '') || coalesce(fund_started_month, '') || amount_minor) FROM budget_amounts WHERE fund_account_id IS NOT NULL`),
     await part(sql`SELECT count(*) FROM bill_payments`),
     // The day each workspace's months start on: every month row is cut by it.

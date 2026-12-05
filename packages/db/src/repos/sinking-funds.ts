@@ -1,4 +1,5 @@
 import { monthlyAt, type SinkingEntry, type SinkingFundFacts, sinkingProgress, uuidv7 } from '@expanses/core';
+import { setAsideTicksOf } from './set-aside-ticks';
 import { type SQL, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Db } from '../database';
@@ -123,11 +124,14 @@ export async function listSinkingFunds(db: Db, ws: WorkspaceContext): Promise<Si
       entries.set(billId, [...(entries.get(billId) ?? []), entry]);
     }
   }
+  // What each month really put by (owner, 5 Dec 2026, B + b1; 0151).
+  const ticks = await setAsideTicksOf(db, ws);
   return rows.map(([billId, accountId, monthlyMinor, startedMonth, extraMinor, createdAt, custom, accountLabel, accountCurrency]) => {
     const own = entries.get(billId) ?? [];
     const legacy = Number(extraMinor);
     const all: SinkingEntry[] = legacy > 0 ? [{ id: 'legacy-extra', kind: 'extra', month: null, amountMinor: legacy, occurredOn: createdAt.slice(0, 10) }, ...own] : own;
-    const facts: SinkingFundFacts = { monthlyMinor: Number(monthlyMinor), startedMonth, entries: all };
+    const tick = ticks.get(billId);
+    const facts: SinkingFundFacts = { monthlyMinor: Number(monthlyMinor), startedMonth, entries: all, ...(tick ? { ticks: tick } : {}) };
     return {
       ...facts,
       billId,
@@ -370,6 +374,7 @@ export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<
     (await db.values<[string, number | null]>(sql`SELECT id, amount_minor FROM expense_templates WHERE workspace_id = ${ws.workspaceId} AND id IN ${billIds}`)).map(([id, amount]) => [id, amount]),
   );
   const entries = new Map<string, SinkingEntry[]>();
+  const ticks = await setAsideTicksOf(db, ws);
   if (await sinkingEntriesTableExists(db)) {
     const keys = funds.map(([key]) => key);
     const list = await db.values<[string, string, string, string | null, number, string]>(
@@ -393,10 +398,13 @@ export async function fundPaidRounds(db: Db, ws: WorkspaceContext): Promise<Map<
     if (!paid) continue;
     const legacy = Number(extraMinor);
     const own = entries.get(key) ?? [];
+    // What the round's months really put by (B + b1): its bill's ticks.
+    const tick = ticks.get(billId);
     const facts: SinkingFundFacts = {
       monthlyMinor: Number(monthlyMinor),
       startedMonth,
       entries: legacy > 0 ? [{ id: 'legacy-extra', kind: 'extra', month: null, amountMinor: legacy, occurredOn: createdAt.slice(0, 10) }, ...own] : own,
+      ...(tick ? { ticks: tick } : {}),
     };
     const target = targets.get(billId);
     const month = paid[1].slice(0, 7);
