@@ -1,3 +1,4 @@
+import { bookDeviceVersionsTx } from './device-versions';
 import { isoDate } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { ownerScope, type WorkspaceContext } from '../context';
@@ -159,10 +160,8 @@ export const BILL_LINKS_EVERYWHERE = '0.5.1';
 
 /** The book's devices still in it (not removed), each with its name and the version it last said. */
 async function bookDevicesTx(tx: Db, bookId: string): Promise<{ deviceId: string; name: string; version: string | null }[]> {
-  const rows = await tx
-    .values<[string, string, string | null]>(sql`SELECT device_id, name, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL ORDER BY device_id`)
-    .catch(() => [] as [string, string, string | null][]);
-  return rows.map(([deviceId, name, version]) => ({ deviceId, name, version }));
+  // A linked device of this owner standing by here reads at the version it says in her channel (`bookDeviceVersionsTx`).
+  return (await bookDeviceVersionsTx(tx, bookId)).sort((a, b) => (a.deviceId < b.deviceId ? -1 : a.deviceId > b.deviceId ? 1 : 0));
 }
 
 /** Where R3 keeps the devices it has already sent for once each reached `TRIP_TRANSFERS_MIN_APP_VERSION`. */

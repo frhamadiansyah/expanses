@@ -1,5 +1,5 @@
-import type { BudgetLine } from '@expanses/core';
-import type { MonthBillItem } from '@expanses/db';
+import { amountSideRead, type BudgetLine } from '@expanses/core';
+import type { BudgetRow, MonthBillItem } from '@expanses/db';
 
 /*
  * Bills and set-asides in Budget › Spending (owner, 5 Dec 2026, Option 1; docs/superpowers/notes/2026-12-05-set-aside-
@@ -44,7 +44,10 @@ export interface LineFigures {
 /** A bill or a set-aside with no budget: its own line in its category's box. */
 export interface OwnLine {
   key: string;
+  /** The bill it is; '' for a budget's own old fund (`budgetCategoryId`). */
   billId: string;
+  /** A budget's own old fund with no budget line over it: its budget's category, whose sheet a tap opens. */
+  budgetCategoryId?: string;
   kind: 'bill' | 'aside';
   name: string;
   /** Its category; null for a bill with none (its line is under Other). */
@@ -80,6 +83,34 @@ export interface SpendingBills {
   billSpent: ReadonlyMap<string, number>;
 }
 
+/**
+ * A budget's own old sinking fund (0140, never moved onto a bill) in a month it marks nothing yet — the month it was set
+ * up in, its first mark the next (fix, 5 Dec 2026): the Plan's Sinking funds counts it at its figure (`fundRead.planMinor`),
+ * but the sheet has nothing of it (its budget's month and mark are 0). Spending reads it as the Plan does: a set-aside
+ * of that figure, nothing reserved yet.
+ */
+export interface BudgetFundToReserve {
+  /** `budget-fund|<amount id>`. */
+  key: string;
+  /** Its budget's category. */
+  categoryId: string;
+  name: string;
+  minor: number;
+}
+
+/** Each running budget fund marking nothing in the month `budgets` were read for, at the Plan's figure for it. */
+export function budgetFundsToReserve(budgets: readonly BudgetRow[], nameOf: (categoryId: string) => string = () => ''): BudgetFundToReserve[] {
+  return budgets.flatMap((row) =>
+    row.amounts.flatMap((amount) => {
+      // The Plan's own filter (`setAsideRows`): an amount following a bill's fund is the bill's set-aside, never a second.
+      if (amountSideRead(amount) !== 'set-aside' || amount.billFund || !amount.fund) return [];
+      const read = amount.fundRead;
+      if (!read || read.month || read.planMinor <= 0) return [];
+      return [{ key: `budget-fund|${amount.id}`, categoryId: row.categoryAccountId, name: nameOf(row.categoryAccountId), minor: read.planMinor }];
+    }),
+  );
+}
+
 /** Every budget above a category and the category's own, outermost first; null when the tree does not hold it. */
 function pathOf(lines: readonly BudgetLine[], id: string): BudgetLine[] | null {
   for (const line of lines) {
@@ -99,7 +130,7 @@ function pathOf(lines: readonly BudgetLine[], id: string): BudgetLine[] | null {
 export function spendingBills(
   lines: readonly BudgetLine[],
   items: readonly MonthBillItem[],
-  options: { followed?: ReadonlySet<string>; past?: boolean; format?: (minor: number) => string } = {},
+  options: { followed?: ReadonlySet<string>; past?: boolean; funds?: readonly BudgetFundToReserve[]; format?: (minor: number) => string } = {},
 ): SpendingBills {
   const followed = options.followed ?? new Set<string>();
   const past = options.past ?? false;
@@ -146,6 +177,26 @@ export function spendingBills(
     }
   };
   marks(lines, []);
+
+  // The same fund in a month it marks nothing yet (`budgetFundsToReserve`): the Plan's figure is the month's set-aside,
+  // nothing of it reserved. Its budget's month leaves it out (it is 0 there), so — as a set-aside a budget amount follows
+  // — it adds its month to its budget's "of" (and each budget's above) and to Budgeted once, and all of it is still to
+  // reserve: Left to spend is as it was. With no budget line over it, a striped line of its own, opening its budget.
+  for (const fund of past ? [] : (options.funds ?? [])) {
+    const budgets = (pathOf(lines, fund.categoryId) ?? []).filter((line) => line.capMinor !== null);
+    if (budgets.length === 0) {
+      own.push({ key: fund.key, billId: '', budgetCategoryId: fund.categoryId, kind: 'aside', name: fund.name, categoryId: fund.categoryId, monthMinor: fund.minor, usedMinor: 0, leftMinor: fund.minor, share: 0, dueOn: null });
+    } else {
+      for (const line of budgets) {
+        const acc = accOf(line);
+        acc.capAdd += fund.minor;
+        acc.aside += fund.minor;
+        acc.pending += fund.minor;
+      }
+    }
+    gauge.capsMinor += fund.minor;
+    gauge.toPayMinor += fund.minor;
+  }
 
   for (const item of items) {
     // Every bill and set-aside of the month shows (fix, 5 Dec 2026): one in a category the month's tree does not hold — a

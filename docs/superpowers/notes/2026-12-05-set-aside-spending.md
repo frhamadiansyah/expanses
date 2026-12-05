@@ -306,3 +306,24 @@ Controller's calls made while building (reversible; flagged in the report).
     under parent categories (from `allLines`) on tree lines, each heading its sum a month and folding with its own keys
     (`sinking:<id>` in the Fixed fold store), Other last; every row one line with one grey line "Month · Account"
     ("January, July" for several months), a bill's fund and a budget's old one alike, opening the bill or the budget.
+
+## Build 262 (fix, 5 Dec 2026)
+
+37. **A budget's old fund in a month it marks nothing yet** (the month it was set up in; its first mark is the next):
+    the Plan's Sinking funds counted it at its figure (`fundRead.planMinor`) but Spending read 0 — its budget's month and
+    mark are 0 there — so Government & taxes read "0 of 0" with Motor vehicle tax and Land & building tax at 0.
+    Spending now reads it as the Plan does (`budgetFundsToReserve`): a set-aside of that figure inside its budget's line
+    (and each budget above), Reserved 0, all of it still to reserve; in Budgeted and the striped piece once, so Left to
+    spend is as it was (as a set-aside a budget amount follows). With no budget line over it (not expected: its own budget
+    is always monthly), a striped line of its own in its parent's box that opens its budget. A month already over counts
+    none of it. A month it marks reads as before: the mark is the month, reserved by itself.
+38. **Why the old budget funds never moved (fix, 5 Dec 2026).** The move runs on every open (and after every pull of
+    the owner's own devices); in a personal workspace every realistic shape moves (a yearly amount alone, beside a
+    monthly one, under a parent with or without a budget, beside a yearly bill). In a shared workspace it waits until
+    every other device there says 0.5.21 — and the owner's linked Mac stands by in each shared workspace (Link my
+    devices, Drop 5) without ever syncing it, so its device row there keeps the version of the day it stood by, on every
+    phone, for good (only a device writes its own row). Every gate of the workspace read that row: the move, and the holds
+    of bill funds, set-aside links and the rest, waited for ever and said nothing (`behind` is shown nowhere). On the
+    owner's phones a device of hers now reads at the newer of its row and what it says in her own channel
+    (`bookDeviceVersionsTx`); a Mac really behind still holds. The partner's phone still reads her Mac at its row: the
+    standby device should say its version in the workspace's log (its own row, C1 allows it) — a Mac build change, open.

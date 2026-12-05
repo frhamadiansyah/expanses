@@ -1,0 +1,117 @@
+import type { BudgetLine } from '@expanses/core';
+import { budgetSheetFor, createAccount, createDatabase, createWorkspace, inBook, listBudgets, migrate, personalBook, saveBudgetAmounts, saveExpectedIncome } from '@expanses/db';
+import { createNodeExecutor } from '@expanses/db/node';
+import { sql } from 'drizzle-orm';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { boxSums, spendingBoxes } from './budget-boxes';
+import { budgetGroups } from './budget-tree';
+import { readMonthSpending } from './month-spending';
+
+/*
+ * A budget whose only amount is a yearly amount with its own old sinking fund (0140), never moved onto a bill (owner,
+ * 5 Dec 2026, build 261): the Plan's Sinking funds lists it at its month's figure, but Spending read it at 0 — "0 of 0"
+ * in the Government & taxes box — in the month its fund was set up in, where it marks nothing yet. It must read as a
+ * set-aside line at the Plan's figure: Reserved 0 of it, Left all of it, in Budgeted and still to reserve on the gauge.
+ * Built-in categories; every figure and name invented.
+ */
+
+let close: (() => void) | undefined;
+afterEach(() => {
+  close?.();
+  close = undefined;
+  vi.useRealTimers();
+});
+
+const TODAY = '2026-12-05';
+
+async function setup() {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+  const executor = createNodeExecutor();
+  close = () => executor.close();
+  const database = createDatabase(executor);
+  await migrate(database);
+  const base = await createWorkspace(database, { name: 'Personal', type: 'personal', baseCurrency: 'IDR' });
+  const ws = inBook(base, (await personalBook(database, base)).id);
+  const category = async (name: string) => (await database.db.values<[string]>(sql`SELECT id FROM accounts WHERE workspace_id = ${base.workspaceId} AND kind = 'expense' AND name = ${name}`))[0]![0];
+  const [government, motor, land, education, tuition, protection, groceries] = await Promise.all(
+    ['Government & taxes', 'Motor vehicle tax', 'Land & building tax', 'Education', 'Tuition fees', 'Protection', 'Groceries'].map(category),
+  );
+  const savings = (await createAccount(database, ws, { name: 'Harbour Savings', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 9_000_000, openedOn: '2026-01-01' })).id;
+  const fund = { accountId: savings };
+  /** A budget's fund as a build before 4 Dec 2026 set it up: on 2 December, so its first mark is January's. */
+  const yearly = (categoryAccountId: string, amountMinor: number, startsIn: string, more: Parameters<typeof saveBudgetAmounts>[2]['amounts'] = []) =>
+    saveBudgetAmounts(database, ws, { categoryAccountId, amounts: [{ amountMinor, frequency: 'months', every: 12, startsIn, fund }, ...more] }, '2026-12-02');
+  // Motor vehicle tax 3.120.000 due May: January to May, 624.000 a month. Land & building tax 480.000 due April: 120.000.
+  await yearly(motor!, 3_120_000, '2027-05');
+  await yearly(land!, 480_000, '2027-04');
+  // A fund on a parent itself, beside a monthly amount: Education 2.000.000 a month and 1.800.000 due June (300.000).
+  await yearly(education!, 1_800_000, '2027-06', [{ amountMinor: 2_000_000, frequency: 'monthly' }]);
+  await saveBudgetAmounts(database, ws, { categoryAccountId: tuition!, amounts: [{ amountMinor: 1_500_000, frequency: 'monthly' }] }, '2026-12-02');
+  // A fund on a parent with nothing else: Protection 900.000 due March (300.000).
+  await yearly(protection!, 900_000, '2027-03');
+  await saveBudgetAmounts(database, ws, { categoryAccountId: groceries!, amounts: [{ amountMinor: 3_000_000, frequency: 'monthly' }] }, '2026-12-02');
+  await saveExpectedIncome(database, ws, 20_000_000);
+  const read = async (month: string, today = TODAY) => {
+    const sheet = await budgetSheetFor(database, ws, month);
+    return { sheet, spending: await readMonthSpending(database, ws, { month, sheet, today, monthStart: 1 }) };
+  };
+  return { database, ws, government: government!, motor: motor!, land: land!, education: education!, protection: protection!, read };
+}
+
+const boxOf = (lines: readonly BudgetLine[], all: readonly BudgetLine[], own: Parameters<typeof spendingBoxes>[1], id: string) =>
+  spendingBoxes(
+    budgetGroups(lines, (line) => line.capMinor !== null, new Map()),
+    own,
+    lines,
+    new Map(),
+    all,
+  ).find((box) => box.root.id === id)!;
+
+describe('a budget’s own old sinking fund on Spending, in a month it marks nothing yet', () => {
+  it('the Plan’s figure is its month: each a set-aside line, Reserved 0, Left all of it', async () => {
+    const h = await setup();
+    // What the Plan's Sinking funds says each sets aside a month (its first mark, before it begins).
+    const plan = Object.fromEntries((await listBudgets(h.database, h.ws, '2026-12')).flatMap((row) => row.amounts.filter((amount) => amount.fund).map((amount) => [row.categoryAccountId, amount.fundRead!.planMinor])));
+    expect(plan).toEqual({ [h.motor]: 624_000, [h.land]: 120_000, [h.education]: 300_000, [h.protection]: 300_000 });
+
+    const { sheet, spending } = await h.read('2026-12');
+    const lines = spending.bills.lines;
+    expect(lines.get(h.motor)).toMatchObject({ capMinor: 624_000, spentMinor: 0, reservedMinor: 0, asideMinor: 624_000, leftMinor: 624_000, pendingMinor: 624_000 });
+    expect(lines.get(h.land)).toMatchObject({ capMinor: 120_000, reservedMinor: 0, asideMinor: 120_000, leftMinor: 120_000 });
+    // On the parent itself, beside its monthly 2.000.000 (and Tuition fees' 1.500.000 inside it).
+    expect(lines.get(h.education)).toMatchObject({ capMinor: 2_300_000, reservedMinor: 0, asideMinor: 300_000, leftMinor: 2_300_000 });
+    expect(lines.get(h.protection)).toMatchObject({ capMinor: 300_000, reservedMinor: 0, asideMinor: 300_000, leftMinor: 300_000 });
+
+    // The Government & taxes box: 744.000 left of 744.000, its two lines.
+    const box = boxOf(sheet.lines, sheet.allLines, spending.bills.own, h.government);
+    expect(boxSums(box, lines)).toMatchObject({ capMinor: 744_000, spentMinor: 0, leftMinor: 744_000 });
+  });
+
+  it('the gauge: each in Budgeted and still to reserve, Left to spend as it was, nothing on the Yearly budget', async () => {
+    const h = await setup();
+    const { sheet, spending } = await h.read('2026-12');
+    const funds = 624_000 + 120_000 + 300_000 + 300_000;
+    // Budgeted: Groceries 3.000.000, Education 2.000.000 (Tuition fees inside it), the funds' months; none spent.
+    expect(spending.reading).toMatchObject({ capsMinor: 5_000_000 + funds, spentMinor: 0, billsToPayMinor: funds, leftMinor: 5_000_000 });
+    // Counted once: no fund's category is on the Yearly budget, and the sheet's own caps leave the month out.
+    expect(sheet.yearlyCategoryIds).not.toContain(h.motor);
+    expect(spending.bills.own).toEqual([]);
+  });
+
+  it('once it marks (January), the mark is the month, reserved by itself: Left 0, the gauge as the sheet reads it', async () => {
+    const h = await setup();
+    const { spending } = await h.read('2027-01');
+    expect(spending.bills.lines.get(h.motor)).toMatchObject({ capMinor: 624_000, spentMinor: 0, reservedMinor: 624_000, asideMinor: 624_000, leftMinor: 0 });
+    expect(spending.bills.lines.get(h.education)).toMatchObject({ capMinor: 2_300_000, reservedMinor: 300_000, leftMinor: 2_000_000 });
+    // The marks are in the sheet's Budgeted and Spent already: nothing still to reserve.
+    expect(spending.reading).toMatchObject({ billsToPayMinor: 0, leftMinor: 5_000_000 });
+  });
+
+  it('a month over in which it marked nothing shows nothing still to reserve', async () => {
+    const h = await setup();
+    const { spending } = await h.read('2026-12', '2027-01-03');
+    expect(spending.bills.lines.get(h.motor)).toBeUndefined();
+    expect(spending.reading.billsToPayMinor).toBe(0);
+  });
+});

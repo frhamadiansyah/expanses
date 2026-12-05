@@ -1,3 +1,4 @@
+import { bookDeviceVersionsTx } from '../sync/device-versions';
 import { CATEGORY_NEEDS, type CategoryNeed, readNeed, resolveNeeds } from '@expanses/core';
 import { and, eq, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
@@ -102,8 +103,7 @@ export async function phonesBehindThirdMark(database: Database, ws: WorkspaceCon
     const shared = await tx.values(sql`SELECT 1 FROM shared_books WHERE book_id = ${bookId} AND state = 'active'`).catch(() => []);
     if (shared.length === 0) return [];
     const self = await localDeviceId(tx).catch(() => null);
-    const rows = await tx.values<[string, string, string | null]>(sql`
-      SELECT device_id, name, app_version FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL ORDER BY name, device_id`);
-    return rows.filter(([id, , version]) => id !== self && !meetsVersion(version, NEEDS_THIRD_MARK_MIN_APP_VERSION)).map(([, name]) => name || 'another phone');
+    const rows = await bookDeviceVersionsTx(tx, bookId);
+    return rows.filter((device) => device.deviceId !== self && !meetsVersion(device.version, NEEDS_THIRD_MARK_MIN_APP_VERSION)).map((device) => device.name || 'another phone');
   });
 }

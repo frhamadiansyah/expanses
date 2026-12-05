@@ -1,7 +1,8 @@
 import type { BudgetLine } from '@expanses/core';
+import type { BudgetAmountRow, BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { leftToSpend } from './left-to-spend';
-import { type MonthBillItem, spendingBills } from './spending-bills';
+import { budgetFundsToReserve, type MonthBillItem, spendingBills } from './spending-bills';
 
 /*
  * Bills and set-asides in Spending (owner, 5 Dec 2026, Option 1): the seven cases of mockup
@@ -210,6 +211,56 @@ describe('Spending bills (Option 1)', () => {
     expect(read.lines.get('land')).toMatchObject({ spentMinor: 0, reservedMinor: 300_000, leftMinor: 0 });
     // Only the bill's set-aside reaches the gauge.
     expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 40_000, toPayMinor: 60_000 });
+  });
+
+  describe('a budget’s own old fund in a month it marks nothing yet (fix, 5 Dec 2026)', () => {
+    const fund = (categoryId: string, minor: number) => ({ key: `budget-fund|${categoryId}`, categoryId, name: categoryId, minor });
+
+    it('its month is the Plan’s figure inside its budget’s line: Reserved 0, Left all of it, in Budgeted and still to reserve', () => {
+      // Motor tax under Government & taxes: its budget's month is 0 (no mark yet), the Plan says 624.000.
+      const lines = [line({ id: 'government', children: [line({ id: 'motor', capMinor: 0 })] })];
+      const read = spendingBills(lines, [], { funds: [fund('motor', 624_000)], format });
+      expect(read.lines.get('motor')).toMatchObject({ capMinor: 624_000, spentMinor: 0, reservedMinor: 0, asideMinor: 624_000, leftMinor: 624_000, pendingMinor: 624_000, above: null });
+      expect(read.lines.has('government')).toBe(false);
+      expect(read.own).toEqual([]);
+      // Budgeted and still to reserve both: Left to spend as it was.
+      expect(read.gauge).toEqual({ capsMinor: 624_000, spentMinor: 0, toPayMinor: 624_000 });
+      expect(leftToSpend(lines, [], undefined, undefined, read.gauge)).toMatchObject({ capsMinor: 624_000, billsToPayMinor: 624_000, leftMinor: 0 });
+    });
+
+    it('beside a monthly amount and under a parent budget: each budget above holds it, the gauge counts it once', () => {
+      const lines = [line({ id: 'education', capMinor: 2_000_000, totalMinor: 500_000, ownMinor: 500_000, children: [line({ id: 'tuition', capMinor: 1_500_000 })] })];
+      const read = spendingBills(lines, [], { funds: [fund('education', 300_000), fund('tuition', 100_000)], format });
+      expect(read.lines.get('education')).toMatchObject({ capMinor: 2_400_000, spentMinor: 500_000, reservedMinor: 0, asideMinor: 400_000, leftMinor: 1_900_000 });
+      expect(read.lines.get('tuition')).toMatchObject({ capMinor: 1_600_000, asideMinor: 100_000, leftMinor: 1_600_000 });
+      expect(read.gauge).toEqual({ capsMinor: 400_000, spentMinor: 0, toPayMinor: 400_000 });
+    });
+
+    it('with no budget line over it, a striped line of its own that opens its budget', () => {
+      const read = spendingBills([line({ id: 'government', children: [line({ id: 'motor' })] })], [], { funds: [fund('motor', 624_000)], format });
+      expect(read.own).toEqual([{ key: 'budget-fund|motor', billId: '', budgetCategoryId: 'motor', kind: 'aside', name: 'motor', categoryId: 'motor', monthMinor: 624_000, usedMinor: 0, leftMinor: 624_000, share: 0, dueOn: null }]);
+      expect(read.gauge).toEqual({ capsMinor: 624_000, spentMinor: 0, toPayMinor: 624_000 });
+    });
+
+    it('a month already over counts none of it', () => {
+      const read = spendingBills([line({ id: 'motor', capMinor: 0 })], [], { funds: [fund('motor', 624_000)], past: true, format });
+      expect(read.lines.size).toBe(0);
+      expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+    });
+
+    it('only a running fund marking nothing this month, never one following a bill or one already marking', () => {
+      const amount = (patch: Partial<BudgetAmountRow>): BudgetAmountRow => ({ id: 'a', amountMinor: 3_120_000, share: null, frequency: 'months', every: 12, startsOn: null, startsIn: '2027-05', copiedFromTemplateId: null, monthMinor: 0, fund: { accountId: 'savings', startedMonth: '2026-12', openingMinor: 0 }, fundPins: {}, fundRead: null, ...patch });
+      const read = (planMinor: number, month: { markMinor: number } | null) => ({ month: month ? { month: '2026-12', markMinor: month.markMinor, paidMinor: 0, heldMinor: 0, dueMonth: '2027-05' } : null, planMinor, line: null, paidInMonth: '2027-05', heldMinor: 0, waiting: true });
+      const row = (categoryAccountId: string, amounts: BudgetAmountRow[]): BudgetRow => ({ id: categoryAccountId, categoryAccountId, planMinor: 0, amountMinor: 0, overridden: false, frequency: 'monthly', amountAsSetMinor: 0, everyWeeks: null, startsOn: null, share: null, amounts, averageMinor: 0, setAsideMinor: 0, fundPaidMinor: 0 });
+      const budgets = [
+        row('motor', [amount({ id: 'm', fundRead: read(624_000, null) })]),
+        row('land', [amount({ id: 'l', fundRead: read(120_000, { markMinor: 120_000 }) })]),
+        row('school', [amount({ id: 's', fund: null, billFund: true, fundBillId: 'fee', fundRead: null })]),
+        row('ended', [amount({ id: 'e', fund: null, fundRead: read(80_000, null) })]),
+        row('food', [amount({ id: 'f', frequency: 'monthly', every: null, startsIn: null, fund: null, monthMinor: 3_000_000 })]),
+      ];
+      expect(budgetFundsToReserve(budgets, (id) => `${id} name`)).toEqual([{ key: 'budget-fund|m', categoryId: 'motor', name: 'motor name', minor: 624_000 }]);
+    });
   });
 
   it('a bill in another money keeps its own figure for the line to show beside ≈', () => {

@@ -1,3 +1,4 @@
+import { bookDeviceVersionsTx } from './device-versions';
 import { sql } from 'drizzle-orm';
 import type { Db } from '../database';
 import { localDeviceId } from './capture';
@@ -10,12 +11,11 @@ import { BUDGET_FUNDS_MIN_APP_VERSION, BUDGET_REPEAT_MIN_APP_VERSION, meetsVersi
 async function phonesBehind(db: Db, bookId: string, version: string): Promise<string[]> {
   const tables = await db.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'book_devices'`);
   if (tables.length === 0) return [];
+  if ((await db.values(sql`SELECT 1 FROM shared_books WHERE book_id = ${bookId} AND state = 'active'`)).length === 0) return [];
   const self = await localDeviceId(db).catch(() => null);
-  const rows = await db.values<[string, string, string | null]>(sql`
-    SELECT d.device_id, d.name, d.app_version FROM book_devices d
-    JOIN shared_books s ON s.book_id = d.book_id AND s.state = 'active'
-    WHERE d.book_id = ${bookId} AND d.removed_at IS NULL ORDER BY d.name, d.device_id`);
-  return rows.filter(([id, , have]) => id !== self && !meetsVersion(have, version)).map(([, name]) => name || 'another phone');
+  // A linked device of this owner standing by here reads at the version it says in her channel (`bookDeviceVersionsTx`).
+  const rows = await bookDeviceVersionsTx(db, bookId);
+  return rows.filter((device) => device.deviceId !== self && !meetsVersion(device.version, version)).map((device) => device.name || 'another phone');
 }
 
 /** `phonesBehind`, for a version gate kept elsewhere. */

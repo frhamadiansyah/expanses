@@ -1,3 +1,4 @@
+import { bookDeviceVersionsTx } from '../sync/device-versions';
 import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
@@ -37,8 +38,8 @@ export async function goalShareTargets(database: Database): Promise<GoalShareTar
     // Only who is still in the workspace sees the goal (C1, C31): `book_members` keeps a member who left.
     const others = shared.members.filter((m) => m.memberId !== shared.memberId && inBook.has(m.memberId)).map(({ memberId, name }) => ({ memberId, name }));
     if (others.length === 0) continue;
-    const versions = await database.db.values<[string | null]>(sql`SELECT app_version FROM book_devices WHERE book_id = ${shared.bookId} AND removed_at IS NULL`);
-    if (!versions.every(([v]) => meetsVersion(v, SHARED_GOALS_MIN_APP_VERSION))) continue;
+    const versions = await bookDeviceVersionsTx(database.db, shared.bookId);
+    if (!versions.every((device) => meetsVersion(device.version, SHARED_GOALS_MIN_APP_VERSION))) continue;
     const [book] = await database.db.values<[string]>(sql`SELECT name FROM books WHERE id = ${shared.bookId}`);
     if (!book) continue;
     out.push({ bookId: shared.bookId, bookName: book[0], me: shared.memberId, others });

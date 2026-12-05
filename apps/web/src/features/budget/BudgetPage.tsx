@@ -196,8 +196,15 @@ export function BudgetPage() {
   };
   /** A budget line as Spending reads it: with the bills and set-asides inside it. */
   const lineText = (line: BudgetLine): TreeRowText => {
-    const sums = lineSums(line, inside.get(line.id));
-    return spendingText(line.name, sums, undefined, sums.reservedMinor);
+    const held = inside.get(line.id);
+    const sums = lineSums(line, held);
+    const text = spendingText(line.name, sums, undefined, sums.reservedMinor);
+    // A line holding a set-aside with nothing reserved yet (a budget's fund in the month it marks nothing): it says so.
+    if (held && held.asideMinor > 0 && sums.reservedMinor === 0) {
+      const spent = sums.realSpentMinor;
+      return { ...text, under: spent !== 0 ? `Spent ${bare(spent)} · Reserved 0` : 'Reserved 0', label: `${text.label}, nothing reserved yet` };
+    }
+    return text;
   };
   /** A bill or set-aside with no budget (cases 6 and 7): what is left to pay or to reserve. */
   const ownText = (row: OwnLine): TreeRowText => {
@@ -313,7 +320,7 @@ export function BudgetPage() {
               format={bare}
               inside={inside}
               onOpen={openCap}
-              onOwn={(row) => setOpen({ kind: 'bill-line', row })}
+              onOwn={(row) => (row.budgetCategoryId ? openCap(row.budgetCategoryId) : setOpen({ kind: 'bill-line', row }))}
               rowText={lineText}
               groupText={boxText}
               ownText={ownText}

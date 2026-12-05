@@ -1,3 +1,4 @@
+import { bookDeviceVersionsTx } from './device-versions';
 import { sql } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
 import { captureConfigOf, localDeviceId, type SharedBook, writeChangeSetsTx } from './capture';
@@ -56,12 +57,10 @@ export async function phonesBehindPaydayPot(database: Database, bookId: string):
 async function phonesBehind(database: Database, bookId: string, version: string): Promise<string[]> {
   const tables = await database.db.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'book_devices'`);
   if (tables.length === 0) return [];
+  if ((await database.db.values(sql`SELECT 1 FROM shared_books WHERE book_id = ${bookId} AND state = 'active'`)).length === 0) return [];
   const self = await localDeviceId(database.db).catch(() => null);
-  const rows = await database.db.values<[string, string, string | null]>(sql`
-    SELECT d.device_id, d.name, d.app_version FROM book_devices d
-    JOIN shared_books s ON s.book_id = d.book_id AND s.state = 'active'
-    WHERE d.book_id = ${bookId} AND d.removed_at IS NULL ORDER BY d.name, d.device_id`);
-  return rows.filter(([id, , at]) => id !== self && !meetsVersion(at, version)).map(([, name]) => name || 'another phone');
+  const rows = await bookDeviceVersionsTx(database.db, bookId);
+  return rows.filter((device) => device.deviceId !== self && !meetsVersion(device.version, version)).map((device) => device.name || 'another phone');
 }
 
 /**
