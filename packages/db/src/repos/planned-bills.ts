@@ -239,7 +239,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
     const every = template.repeat === 'yearly' ? 12 : template.repeat === 'monthly' ? 1 : (template.repeatEvery ?? 1);
     if (converted === null) {
       // No rate: its own figure alone, out of every total (owner, 5 Dec 2026).
-      noRate.push({ id: template.id, billId: template.id, name: template.name, minor: 0, exactMinor: 0, categoryId: template.categoryAccountId, setting: { amountMinor, currency, repeat: template.repeat, every, side: template.repeatSide ?? null }, approx: false });
+      noRate.push({ id: template.id, billId: template.id, name: template.name, minor: 0, exactMinor: 0, categoryId: template.categoryAccountId, setting: { amountMinor, currency, repeat: template.repeat, every, ...(template.repeatSide === 'monthly' ? { side: 'monthly' as const } : {}) }, approx: false });
       return [];
     }
     const exactMinor = amountAverageMinor(billAsAmount({ amountMinor: converted, repeat: template.repeat, every }));
@@ -256,7 +256,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
         minor: mark,
         exactMinor: mark,
         categoryId: template.categoryAccountId,
-        setting: { amountMinor, currency, repeat: template.repeat, every, side: template.repeatSide ?? null },
+        setting: { amountMinor, currency, repeat: template.repeat, every, ...(template.repeatSide === 'monthly' ? { side: 'monthly' as const } : {}) },
         approx: false,
         accountName: fund.accountName,
       });
@@ -270,7 +270,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
         minor,
         exactMinor,
         categoryId: template.categoryAccountId,
-        setting: { amountMinor, currency, repeat: template.repeat, every, side: template.repeatSide ?? null },
+        setting: { amountMinor, currency, repeat: template.repeat, every, ...(template.repeatSide === 'monthly' ? { side: 'monthly' as const } : {}) },
         approx: template.repeat === 'weeks' || minor !== exactMinor,
       },
     ];

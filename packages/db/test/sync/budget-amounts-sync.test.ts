@@ -25,6 +25,8 @@ async function asOlderSchema(d: Device) {
 async function update(d: Device) {
   // 0140 adds a fund's columns to the table 0138 makes, so the two run again together.
   expect(await migrate(d.database)).toEqual([138, 140]);
+  // 0151's P4 column on the table made again here (this build's entity names it; a real older build's does not).
+  await d.database.execScript(`ALTER TABLE budget_amounts ADD COLUMN side TEXT;`);
   d.engine = new SyncEngine(d.database, d.transport, d.keys, undefined, { appVersion: BUILD, shareRecords: d.records });
 }
 

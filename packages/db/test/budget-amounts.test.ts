@@ -123,7 +123,8 @@ describe('a budget of several amounts', () => {
     const { database, ws, groceries } = await setup();
     const refused = (amounts: Parameters<typeof saveBudgetAmounts>[2]['amounts']) => saveBudgetAmounts(database, ws, { categoryAccountId: groceries, amounts });
     await expect(refused([{ amountMinor: 1_500_000, frequency: 'months', every: 6 }])).rejects.toMatchObject({ code: 'NO_START' });
-    await expect(refused([{ amountMinor: 1_500_000, frequency: 'months', every: 4, startsIn: '2026-01' }])).rejects.toMatchObject({ code: 'BAD_REPEAT' });
+    // Every 4 months is "3 times a year" now (P4); 5 is still off the list.
+    await expect(refused([{ amountMinor: 1_500_000, frequency: 'months', every: 5, startsIn: '2026-01' }])).rejects.toMatchObject({ code: 'BAD_REPEAT' });
     await expect(refused([{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-13' }])).rejects.toMatchObject({ code: 'NO_START' });
     await expect(refused([])).rejects.toBeInstanceOf(BudgetError);
     await expect(refused([{ amountMinor: 100_000, frequency: 'weekly', every: 3 }])).rejects.toMatchObject({ code: 'NO_START' });
