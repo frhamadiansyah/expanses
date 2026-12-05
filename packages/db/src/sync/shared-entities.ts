@@ -361,6 +361,18 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
   },
   {
     kind: 'row',
+    entity: 'set_aside_link',
+    table: 'set_aside_links',
+    scopeRule: 'its template_id is a bill of the book',
+    scope: (bookId) => sql`t.template_id IN (${billsOfBook(bookId)})`,
+    // A bill's set-aside month confirmed (0151, 0.5.22): the link is a transfer's first transaction id, or 'held'. Held
+    // out of the log until every phone reads the entity (capture.ts, sync/set-aside-links.ts).
+    keyColumns: ['template_id', 'bill_month', 'link'],
+    fields: { amountMinor: 'amount_minor', createdAt: 'created_at' },
+    localOnInsert: [],
+  },
+  {
+    kind: 'row',
     entity: 'bill_pause',
     table: 'bill_pauses',
     scopeRule: 'its template_id is a bill of the book',
@@ -864,6 +876,7 @@ export const NEVER_SYNCED_COLUMNS: Readonly<Record<string, readonly string[]>> =
   bill_pauses: ['workspace_id', 'created_at'],
   sinking_funds: ['workspace_id'],
   sinking_fund_entries: ['workspace_id'],
+  set_aside_links: ['workspace_id'],
   transactions: [
     'workspace_id',
     'source',

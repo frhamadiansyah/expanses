@@ -1,0 +1,78 @@
+import { transferLines } from '@expanses/core';
+import { sql } from 'drizzle-orm';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, migrate, personalBook, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside } from '../../src/index';
+import { SyncEngine } from '../../src/sync/engine';
+import { categoryOf, type Device, Household } from './household';
+
+/*
+ * A bill's set-aside month confirmed (0151) in a Family workspace: the set_aside_link entity travels so both phones read
+ * the same Reserved; held while the partner is on a build before 0.5.22, sent by R18 once she updates. Invented names.
+ */
+
+const BUILD = '0.5.22';
+const OLDER = '0.5.21';
+
+afterEach(() => vi.useRealTimers());
+
+async function asOlderSchema(d: Device) {
+  await d.database.execScript(`DROP TABLE set_aside_links; DELETE FROM schema_migrations WHERE version = 151;`);
+}
+
+async function household(dewiVersion = BUILD) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-05T10:00:00'));
+  const home = new Household();
+  const fandri = await home.device('Fandri', undefined, 'IDR', BUILD, { phoneErrors: true });
+  const dewi = await home.device('Dewi', undefined, 'IDR', dewiVersion, { phoneErrors: true });
+  if (dewiVersion !== BUILD) await asOlderSchema(dewi);
+  const personal = (await personalBook(fandri.database, fandri.ws)).id;
+  const family = await createBook(fandri.database, fandri.ws, { name: 'Family', kind: 'family', baseCurrency: 'IDR', copyCategoriesFrom: personal });
+  const bank = (await createAccount(fandri.database, fandri.ws, { name: 'Bank Contoh', kind: 'asset', subtype: 'bank', currency: 'IDR', openingBalanceMinor: 10_000_000, openedOn: '2026-11-01' })).id;
+  const savings = (await createAccount(fandri.database, fandri.ws, { name: 'City Savings', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 1_000_000, openedOn: '2026-11-01' })).id;
+  const tax = await categoryOf(fandri.database, family, 'Motor vehicle tax');
+  const fam = inBook(fandri.ws, family);
+  const bill = await saveExpenseTemplate(fandri.database, fam, { name: 'Car tax', categoryAccountId: tax, moneyAccountId: bank, amountMinor: 2_400_000, dayOfMonth: 10, repeat: 'yearly', repeatMonth: 9, fund: { accountId: savings } });
+  const { relayBookId } = await fandri.engine.shareBook(family, { memberId: fandri.memberId, memberName: 'Fandri', deviceName: 'Fandri’s phone' });
+  home.bookId = family;
+  home.relayBookId = relayBookId;
+  await home.join(dewi, fandri);
+  await home.settle();
+  const transfer = await postTransaction(fandri.database, fandri.ws, {
+    occurredOn: '2026-12-03',
+    description: 'To savings',
+    lines: transferLines({ fromAccountId: bank, toAccountId: savings, amountMinor: 200_000, currency: 'IDR' }),
+  });
+  return { home, fandri, dewi, family, fam, bill, transfer };
+}
+
+const linksOf = async (d: Device) => d.database.db.values(sql`SELECT template_id, bill_month, amount_minor FROM set_aside_links ORDER BY bill_month, link`);
+
+describe('set-aside links in a Family workspace', () => {
+  it('a transfer linked and a month marked on his phone reach hers; taken back, they leave hers too', async () => {
+    const h = await household();
+    await linkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer, amountMinor: 150_000 });
+    await markSetAsideHeld(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' }).catch(() => undefined);
+    await h.home.settle();
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+    expect((await linksOf(h.dewi)).some(([, month, amount]) => month === '2026-12' && Number(amount) === 150_000)).toBe(true);
+    await unlinkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer });
+    await h.home.settle();
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+    expect((await linksOf(h.dewi)).some(([, month]) => month === '2026-12')).toBe(false);
+  });
+
+  it('while her phone is on 0.5.21 nothing goes; once she updates, R18 sends every link', async () => {
+    const h = await household(OLDER);
+    await linkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer, amountMinor: 200_000 });
+    await h.home.settle();
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
+    expect(await migrate(h.dewi.database)).toEqual([151]);
+    h.dewi.engine = new SyncEngine(h.dewi.database, h.dewi.transport, h.dewi.keys, undefined, { appVersion: BUILD, shareRecords: h.dewi.records });
+    await h.home.settle();
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBe(1);
+    await h.home.settle();
+    expect(await linksOf(h.dewi)).toEqual([[h.bill, '2026-12', 200_000]]);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
+  });
+});
