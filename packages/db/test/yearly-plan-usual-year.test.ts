@@ -1,8 +1,10 @@
+import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createAccount,
   deleteExpenseTemplate,
   inBook,
+  listBudgets,
   personalBook,
   recordBillPayments,
   saveBudgetAmounts,
@@ -116,6 +118,19 @@ describe('the Yearly Plan: a usual year', () => {
     expect(plan.rows.find((each) => each.categoryId === service)).toMatchObject({ months: [6, 12], yearMinor: 2_500_000, nextDue: null });
     expect(plan.rows.find((each) => each.categoryId === gifts)).toMatchObject({ months: [12], yearMinor: 1_800_000 });
     expect(plan.totalMinor).toBe(4_300_000);
+  });
+
+  it('a yearly budget every 8 months (not from the form; months move year to year): no months, its average year, averaged', async () => {
+    const { database, ws, category } = await world();
+    const tyres = await category('Tyres');
+    // The form offers every 2, 3, 4, 6 or 12 months; an amount every 8 can still arrive from elsewhere.
+    await saveBudgetAmounts(database, ws, { categoryAccountId: tyres, amounts: [{ amountMinor: 2_000_000, frequency: 'months', every: 6, startsIn: '2027-06' }] }, '2026-12-01');
+    await database.db.run(sql`UPDATE budget_amounts SET every_n = 8 WHERE workspace_id = ${ws.workspaceId}`);
+    // The budget's own column holds its average month (2.000.000 ÷ 8), as a save would.
+    await database.db.run(sql`UPDATE budgets SET amount_minor = 250000 WHERE workspace_id = ${ws.workspaceId} AND category_account_id = ${tyres}`);
+    expect((await listBudgets(database, ws, '2026-12'))[0]!.amounts[0]).toMatchObject({ every: 8, startsIn: '2027-06' });
+    const plan = await yearlyPlanFor(database, ws, TODAY);
+    expect(plan.rows.find((each) => each.categoryId === tyres)).toMatchObject({ every: 8, months: [], yearMinor: 3_000_000, averaged: true });
   });
 
   it('an ended bill is off the Plan, though Spending keeps it in the year it was paid in', async () => {

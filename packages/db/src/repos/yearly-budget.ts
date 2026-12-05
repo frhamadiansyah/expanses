@@ -258,6 +258,8 @@ async function readYear(database: Database, ws: WorkspaceContext, year: string, 
       for (const amount of yearly) {
         const every = amount.every ?? 12;
         const yearMinor = usualYearMinor(amount.amountMinor, every);
+        // As a bill's: every N months that does not divide the year moves month to month, so it names none.
+        const averaged = 12 % Math.max(1, every) !== 0;
         rows.push({
           amountId: amount.id,
           billId: null,
@@ -268,9 +270,9 @@ async function readYear(database: Database, ws: WorkspaceContext, year: string, 
           every,
           startsIn: amount.startsIn,
           dueMonths: [],
-          months: amount.startsIn ? dueMonthsOfYear(every, amount.startsIn) : [],
+          months: !averaged && amount.startsIn ? dueMonthsOfYear(every, amount.startsIn) : [],
           yearMinor,
-          averaged: 12 % Math.max(1, every) !== 0,
+          averaged,
           nextDue: null,
           paidMinor: 0,
           stillMinor: yearMinor,
