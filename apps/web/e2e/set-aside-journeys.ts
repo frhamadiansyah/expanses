@@ -82,14 +82,15 @@ async function openTransfer(page: Page, from: string, to: string) {
   return form;
 }
 
-/** The account page's "Free to spend" row, whole: a leading minus is part of what it says. */
+/** The account page's Free to spend figure (B1), whole: a leading minus is part of what it says. */
 async function expectFree(page: Page, account: string, figure: string) {
   await openAccountPage(page, account);
-  await expect(page.getByText('Free to spend', { exact: true }).locator('xpath=ancestor::div[@style][1]')).toHaveText(new RegExp(`^Free to spend\\s*${figure}$`));
+  await expect(page.getByText('Free to spend', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('set-aside-free')).toHaveText(new RegExp(`^${figure}$`));
 }
 
-/** One goal's row on an account page: its name, Covered or "X of Y" under a bar, and what it promised there. */
-const promiseRow = (page: Page, goal: string, rest: string) => page.getByRole('link', { name: new RegExp(`^${goal}.*${rest}`) });
+/** One goal's line in the account's Reserved list (B1): its name, " · Goal", and what it holds there. */
+const promiseRow = (page: Page, goal: string, rest: string) => page.getByRole('button', { name: new RegExp(`^${goal}, Goal.*${rest}`) });
 
 async function expenseBorrowingEf(page: Page, amount: string, over: RegExp, note = 'Laptop') {
   const form = await openExpense(page, 'Jenius');
@@ -139,9 +140,9 @@ export const JOURNEYS: Journey[] = [
       await expect(ef.getByTestId('goal-missing')).toContainText(/Not in Jenius yet\s*Rp\s1\.000\.000/);
       await expectNotShort(await goalCard(page, 'Umrah 2027'));
       await expectFree(page, 'Jenius', '-Rp.1\\.000\\.000');
-      // Owner, 29 Nov 2026 (2b): the missing part red in the row's bar, "held of promised" under it.
-      await expect(promiseRow(page, 'Emergency fund', '29\\.000\\.000 of 30\\.000\\.000')).toBeVisible();
-      await expect(promiseRow(page, 'Emergency fund', '').getByTestId('fund-bar-missing')).toBeVisible();
+      // B1 (owner, 5 Dec 2026): what it holds here, in red where it is short; the bar's Short part red. No words.
+      await expect(promiseRow(page, 'Emergency fund', '29\\.000\\.000')).toBeVisible();
+      await expect(promiseRow(page, 'Emergency fund', '').getByTestId('set-aside-figure')).toHaveAttribute('data-short', 'true');
     },
   },
   {
@@ -178,16 +179,16 @@ export const JOURNEYS: Journey[] = [
 
       // 20.000.000 − 5.000.000 free = 15.000.000 of the fund's promise follows the money.
       await expectFree(page, 'Jenius', 'Rp.0');
-      await expect(promiseRow(page, 'Emergency fund', 'Covered.*15\\.000\\.000')).toBeVisible();
+      await expect(promiseRow(page, 'Emergency fund', '15\\.000\\.000')).toBeVisible();
       await expectFree(page, 'BCA', 'Rp.5\\.000\\.000');
-      await expect(promiseRow(page, 'Emergency fund', 'Covered.*15\\.000\\.000')).toBeVisible();
+      await expect(promiseRow(page, 'Emergency fund', '15\\.000\\.000')).toBeVisible();
       await page.goto('/goals');
       await expectNotShort(await goalCard(page, 'Emergency fund'));
       await expectNotShort(await goalCard(page, 'Umrah 2027'));
 
       await deleteFromReceipt(page, 'To BCA', 'Jenius');
       await expectFree(page, 'Jenius', 'Rp.5\\.000\\.000');
-      await expect(promiseRow(page, 'Emergency fund', 'Covered.*30\\.000\\.000')).toBeVisible();
+      await expect(promiseRow(page, 'Emergency fund', '30\\.000\\.000')).toBeVisible();
       await openAccountPage(page, 'BCA');
       await expect(page.getByText('Free to spend', { exact: true })).toHaveCount(0);
     },
@@ -209,9 +210,9 @@ export const JOURNEYS: Journey[] = [
 
       // 15.000.000 × 123.465 ÷ 20.000.000 = 92.598,75 cents: US$925,98 — rounding would say US$925,99.
       await openAccountPage(page, 'Wise USD');
-      await expect(promiseRow(page, 'Emergency fund', 'Covered.*US\\$.?925,98')).toBeVisible();
+      await expect(promiseRow(page, 'Emergency fund', 'US\\$.?925,98')).toBeVisible();
       await openAccountPage(page, 'Jenius');
-      await expect(promiseRow(page, 'Emergency fund', 'Covered.*15\\.000\\.000')).toBeVisible();
+      await expect(promiseRow(page, 'Emergency fund', '15\\.000\\.000')).toBeVisible();
       // The goal names the dollars in dollars only (owner, 28 Nov 2026) — never added in as rupiah.
       await page.goto('/goals');
       const wise = (await goalCard(page, 'Emergency fund')).getByTestId('goal-link').filter({ hasText: 'Wise USD' });
@@ -232,7 +233,7 @@ export const JOURNEYS: Journey[] = [
       await saveForm(form);
 
       await expectFree(page, 'BCA', 'Rp.0');
-      await expect(promiseRow(page, 'Umrah 2027', 'Covered.*7\\.500\\.000')).toBeVisible();
+      await expect(promiseRow(page, 'Umrah 2027', '7\\.500\\.000')).toBeVisible();
       // Jenius: 35.000.000 held, the fund's 30.000.000 promised — still 5.000.000 free, and no Umrah row.
       await expectFree(page, 'Jenius', 'Rp.5\\.000\\.000');
       await expect(promiseRow(page, 'Umrah 2027', '')).toHaveCount(0);
@@ -291,8 +292,8 @@ export const JOURNEYS: Journey[] = [
       await expectNotShort(await goalCard(page, 'Umrah 2027'));
       // 42.500.000 − 21.500.000 − 100.000 + 16.600.000 = 37.500.000: exactly what is promised.
       await expectFree(page, 'Jenius', 'Rp.0');
-      await expect(promiseRow(page, 'Emergency fund', 'Covered')).toBeVisible();
-      await expect(promiseRow(page, 'Umrah 2027', 'Covered')).toBeVisible();
+      await expect(promiseRow(page, 'Emergency fund', '').getByTestId('set-aside-figure')).not.toHaveAttribute('data-short', 'true');
+      await expect(promiseRow(page, 'Umrah 2027', '').getByTestId('set-aside-figure')).not.toHaveAttribute('data-short', 'true');
     },
   },
   {
@@ -380,7 +381,7 @@ export const JOURNEYS: Journey[] = [
 
       await deleteFromReceipt(page, 'Books');
       await expectFree(page, 'Wise USD', 'US\\$.?400,00');
-      await expect(promiseRow(page, 'Education', 'Covered.*US\\$.?100,03')).toBeVisible();
+      await expect(promiseRow(page, 'Education', 'US\\$.?100,03')).toBeVisible();
     },
   },
 ];
