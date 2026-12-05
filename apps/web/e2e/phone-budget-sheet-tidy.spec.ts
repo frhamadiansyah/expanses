@@ -62,7 +62,7 @@ test('one amount: no lines under it, Add an amount a button, the % row one line 
   await budgetTab(page, 'Plan');
   await page.getByTestId('yearly-plan-row-Groceries').click();
   const sheet = page.getByRole('dialog', { name: 'Groceries' });
-  await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('months-6');
+  await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('times-2');
   await expect(sheet.getByText(/Due in/)).toHaveCount(0);
   await expect(sheet.getByText(/Copied from/)).toHaveCount(0);
   const add = sheet.getByRole('button', { name: 'Add an amount' });

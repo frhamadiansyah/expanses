@@ -105,7 +105,7 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await shot(page, '4a-line-editor-bills');
   await suggestion(page, 'Futsal').click();
   await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('1.500.000');
-  await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('months-6');
+  await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('times-2');
   await expect(sheet.getByLabel('Starts in')).toHaveValue('2026-01');
   // No line under the fields: Every and Starts in say when it is due, and the copied bill is not named.
   await expect(sheet.getByText(/Copied from/)).toHaveCount(0);
