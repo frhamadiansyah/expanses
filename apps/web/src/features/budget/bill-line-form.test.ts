@@ -1,6 +1,6 @@
 import type { ExpenseTemplateRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
-import { billLineEdit, billLineSaved } from './bill-line-form';
+import { asideLineWords, billLineEdit, billLineSaved } from './bill-line-form';
 
 /* T4 (owner, 5 Dec 2026): the bill's own values, saved on the bill. Invented bills. */
 
@@ -65,5 +65,13 @@ describe('the T4 sheet', () => {
     expect(billLineSaved(net, { ...billLineEdit(net, String), day: 22 }, 400_000, null)).toEqual({ id: 'b1', name: 'Internet', categoryAccountId: 'cat', moneyAccountId: 'bank', amountMinor: 400_000, dayOfMonth: 5, payByDay: 22 });
     const power = bill({ repeat: 'monthly', repeatMonth: null, dayOfMonth: 22 });
     expect(billLineSaved(power, { ...billLineEdit(power, String), day: 25 }, 2_400_000, null)).toMatchObject({ dayOfMonth: 25, payByDay: null });
+  });
+});
+
+describe('the grey line of a bill saving up (review fix 2)', () => {
+  it('says the fund’s own month by the plan, never what this month carries from months not put by', () => {
+    // 2.400.000 by September, 200.000 a month; three months begun, one put by: Spending carries 400.000, the line 200.000.
+    const fund = { planSavedMinor: 600_000, closedMinor: 400_000, targetMinor: 2_400_000, dueMonth: '2027-09', accountName: 'City Savings' };
+    expect(asideLineWords(fund, (minor) => minor.toLocaleString('de-DE'))).toBe('200.000 a month until September · into City Savings');
   });
 });

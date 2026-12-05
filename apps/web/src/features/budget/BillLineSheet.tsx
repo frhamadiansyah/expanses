@@ -11,7 +11,7 @@ import { useBillTemplates, useSinkingFunds } from '../bills/queries';
 import { bareFigure } from '../networth/debt-rows';
 import { monthName } from './plan-view';
 import type { OwnLine } from './spending-bills';
-import { billLineEdit, type BillLineForm, billLineSaved, EVERY_GROUPS, everyChoiceWord } from './bill-line-form';
+import { asideLineWords, billLineEdit, type BillLineForm, billLineSaved, EVERY_GROUPS, everyChoiceWord } from './bill-line-form';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -37,7 +37,7 @@ export function BillLineSheet({ row, month, currency, onClose }: { row: OwnLine;
     );
   }
   const billCurrency = bill.currency ?? accounts.find((account) => account.id === bill.moneyAccountId)?.currency ?? ws.baseCurrency;
-  return <Editor key={bill.id} bill={bill} billCurrency={billCurrency} fund={fund ? { accountId: fund.accountId, accountName: fund.accountName, dueMonth: fund.dueMonth } : null} row={row} month={month} currency={currency} onClose={onClose} save={async (input) => {
+  return <Editor key={bill.id} bill={bill} billCurrency={billCurrency} fund={fund ? { accountId: fund.accountId, accountName: fund.accountName, dueMonth: fund.dueMonth, planSavedMinor: fund.planSavedMinor, closedMinor: fund.closedMinor, targetMinor: fund.targetMinor } : null} row={row} month={month} currency={currency} onClose={onClose} save={async (input) => {
     await saveExpenseTemplate(database, ws, input);
     await invalidate();
   }} />;
@@ -66,7 +66,7 @@ function Editor({
 }: {
   bill: ExpenseTemplateRow;
   billCurrency: string;
-  fund: { accountId: string; accountName: string; dueMonth: string } | null;
+  fund: { accountId: string; accountName: string; dueMonth: string; planSavedMinor: number; closedMinor: number; targetMinor: number } | null;
   row: OwnLine;
   month: string;
   currency: string;
@@ -101,7 +101,7 @@ function Editor({
 
   return (
     <Sheet grouped title={row.name} onClose={onClose} dirty={dirty} confirm={{ label: 'Save bill', disabled: busy, run: () => void run() }}>
-      <InsetGroup footer={fund && row.kind === 'aside' ? <span data-testid="aside-line">{`${bareFigure(row.monthMinor, currency)} a month until ${monthName(fund.dueMonth)} · into ${fund.accountName}`}</span> : undefined}>
+      <InsetGroup footer={fund && row.kind === 'aside' ? <span data-testid="aside-line">{asideLineWords(fund, (minor) => bareFigure(minor, currency))}</span> : undefined}>
         <TextRow
           label="Amount"
           value={form.amount}

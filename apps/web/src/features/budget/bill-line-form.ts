@@ -84,3 +84,18 @@ export function billLineSaved(bill: ExpenseTemplateRow, form: BillLineForm, amou
     ...(fundAccountId ? { fund: { accountId: fundAccountId, monthlyMinor: null } } : {}),
   };
 }
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/**
+ * The T4 sheet's grey line for a bill saving up: "200.000 a month until September · into City Savings" — the fund's own
+ * month by the plan (as the Plan's Sinking funds row), never this month's line on Spending, which also carries months
+ * not put by (review fix 2).
+ */
+export function asideLineWords(
+  fund: { planSavedMinor: number; closedMinor: number; targetMinor: number; dueMonth: string; accountName: string },
+  format: (minor: number) => string,
+): string {
+  const month = Math.max(0, fund.planSavedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+  return `${format(month)} a month until ${MONTH_NAMES[Number(fund.dueMonth.slice(5, 7)) - 1]} · into ${fund.accountName}`;
+}
