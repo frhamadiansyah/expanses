@@ -26,7 +26,8 @@ import { type ChangeSet, type SyncTransport, SyncTransportError } from './types'
  * - Never back: nothing goes when the workspace's row already says this version or a newer one.
  * - A rotation the device never saw (a device taken out since it stood by): the new key was sealed for it in the
  *   rotation entry. Only rotation entries are looked at — signed by a device the seat's copy pins, the key sealed for
- *   this device opened — and how far it looked is kept, so the log is read once. Change entries are never opened.
+ *   this device opened — and how far it looked is kept per relay book, so a log is read once. A rotation with no key
+ *   this device can open is where it waits. Change entries are never opened.
  */
 
 export type StandbySaid = 'said' | 'nothing' | 'waiting';
@@ -47,7 +48,8 @@ interface Memo {
 
 /** This install's own (`sync.` keys never travel to the owner's other devices). */
 const memoKey = (bookId: string) => `sync.standby-version.${bookId}`;
-const keysSeenKey = (bookId: string) => `sync.standby-keys.${bookId}`;
+/** By the relay's book, not the local one: a workspace shared again has a new log, read from its start. */
+const keysSeenKey = (relayBookId: string) => `sync.standby-keys.${relayBookId}`;
 
 async function setting(database: Database, key: string): Promise<string | null> {
   const [row] = await database.db.values<[string]>(sql`SELECT value FROM settings WHERE key = ${key}`);
@@ -75,25 +77,27 @@ async function newestKeyEpoch(database: Database, bookId: string): Promise<numbe
 
 /**
  * The keys of rotations since the last look, sealed for this device in the log's rotation entries. Stops — and looks
- * again next time from there — at a rotation by a device the seat's copy does not pin yet.
+ * again next time from there — at a rotation by a device the seat's copy does not pin yet, and at one with no key this
+ * device can open (left to the ordinary "needs invite" path: never read past). Returns false when it stopped there.
  */
-async function catchUpKeys(host: StandbyHost, bookId: string, relayBookId: string): Promise<void> {
+async function catchUpKeys(host: StandbyHost, bookId: string, relayBookId: string): Promise<boolean> {
   const { database, transport, sealer } = host;
   const self = sealer.deviceId;
-  let since = Number((await setting(database, keysSeenKey(bookId))) ?? 0) || 0;
+  let since = Number((await setting(database, keysSeenKey(relayBookId))) ?? 0) || 0;
   for (;;) {
     const { entries } = await transport.pull(relayBookId, since);
-    if (entries.length === 0) return;
+    if (entries.length === 0) return true;
     for (const entry of entries) {
       if (entry.kind === 'rotation') {
         const [pinned] = await database.db.values<[string]>(sql`SELECT sign_jwk FROM book_devices WHERE book_id = ${bookId} AND device_id = ${entry.deviceId}`);
-        if (!pinned || !(await verifyEntry(JSON.parse(pinned[0]) as JsonWebKey, bookId, entry))) return;
+        if (!pinned || !(await verifyEntry(JSON.parse(pinned[0]) as JsonWebKey, bookId, entry))) return false;
         const mine = entry.sealed.find((sealed) => sealed.deviceId === self && sealed.epoch === entry.epoch);
         const key = mine ? await openSealedKey(sealer.device.agree.privateKey, bookId, mine).catch(() => null) : null;
-        if (key) await database.transaction((tx) => sealer.storeEpochKeyTx(tx, bookId, entry.epoch, key));
+        if (!key) return false;
+        await database.transaction((tx) => sealer.storeEpochKeyTx(tx, bookId, entry.epoch, key));
       }
       since = entry.seq;
-      await putSetting(database, keysSeenKey(bookId), String(since));
+      await putSetting(database, keysSeenKey(relayBookId), String(since));
     }
   }
 }
@@ -130,7 +134,7 @@ export async function sayStandbyVersion(host: StandbyHost, bookId: string): Prom
   }
   let epoch = await newestKeyEpoch(database, bookId);
   if (epoch === null || epoch < sharedEpoch) {
-    await catchUpKeys(host, bookId, relayBookId);
+    if (!(await catchUpKeys(host, bookId, relayBookId))) return 'waiting';
     epoch = await newestKeyEpoch(database, bookId);
   }
   if (epoch === null) return 'waiting';
@@ -140,7 +144,7 @@ export async function sayStandbyVersion(host: StandbyHost, bookId: string): Prom
     if (error instanceof SyncTransportError && error.status === 403) return 'nothing'; // taken out of the workspace: nothing to say
     if (!(error instanceof SyncTransportError && error.status === 409)) throw error;
     // Rotated past the newest key held here: the rotation's key, sealed for this device, then once more.
-    await catchUpKeys(host, bookId, relayBookId);
+    if (!(await catchUpKeys(host, bookId, relayBookId))) return 'waiting';
     const newer = await newestKeyEpoch(database, bookId);
     if (newer === null || newer <= epoch) return 'waiting';
     await transport.append(relayBookId, await sealer.seal(bookId, newer, memo.changeSet));

@@ -220,6 +220,45 @@ describe('a standby Mac says its version in the shared workspace', () => {
     expect(await skipsOf(s.dewi.database)).toEqual([]);
   });
 
+  /** Sari joins and is taken out again: the workspace rotates to epoch 2 while the Mac stands by. Returns the rotation's seq. */
+  async function rotated(s: Standby, before?: () => Promise<void>): Promise<number> {
+    const sari = await s.household.device('Sari', undefined, 'IDR', NOW);
+    await s.household.join(sari, s.dewi);
+    await s.household.settle([s.dewi, s.budi, sari]);
+    await before?.();
+    await s.dewi.engine.removeDevice(s.bookId, sari.deviceId);
+    await s.household.settle([s.dewi, s.budi]);
+    await s.phoneSelf.sync();
+    const [[relayBookId]] = (await s.dewi.database.db.values<[string]>(sql`SELECT relay_book_id FROM shared_books WHERE book_id = ${s.bookId}`)) as [[string]];
+    const { entries } = await s.dewi.transport.pull(relayBookId, 0);
+    return entries.find((entry) => entry.kind === 'rotation')!.seq;
+  }
+
+  it('a workspace shared again: how far it looked for keys in an earlier log is not used on this one (review)', async () => {
+    const s = await standingBy();
+    await rotated(s);
+    // A position kept for the workspace's earlier log, past where this log's rotation sits.
+    await s.macDatabase.db.run(sql`INSERT INTO settings (key, value) VALUES (${`sync.standby-keys.${s.bookId}`}, '9999')`);
+    await s.macDatabase.db.run(sql`INSERT INTO settings (key, value) VALUES ('sync.standby-keys.relay-of-the-earlier-share', '9999')`);
+    const mac = await s.open(NOW);
+    expect(await mac.sayStandbyVersion(s.bookId)).toBe('said');
+    expect((await macEntries(s)).at(-1)).toMatchObject({ kind: 'change', epoch: 2 });
+  });
+
+  it('a rotation with no key it can open waits there: never read past, never posted under an old key (review)', async () => {
+    const s = await standingBy();
+    // Her phone seals the new key for the Mac under another device's key: nothing in it opens for the Mac.
+    const seq = await rotated(s, async () => {
+      await s.dewi.database.db.run(sql`UPDATE book_devices SET agree_jwk = (SELECT agree_jwk FROM book_devices WHERE book_id = ${s.bookId} AND device_id = ${s.budi.deviceId}) WHERE book_id = ${s.bookId} AND device_id = ${s.macKeys.deviceId}`);
+    });
+    const mac = await s.open(NOW);
+    expect(await mac.sayStandbyVersion(s.bookId)).toBe('waiting');
+    expect(await mac.sayStandbyVersion(s.bookId)).toBe('waiting');
+    expect((await macEntries(s)).length).toBe(1); // its introduction alone
+    const kept = await s.macDatabase.db.values<[string]>(sql`SELECT value FROM settings WHERE key LIKE 'sync.standby-keys.%'`);
+    for (const [value] of kept) expect(Number(value)).toBeLessThan(seq);
+  });
+
   it('a Mac really behind still holds the gates on both phones: on its old build it says nothing; updated part-way, only what it reads opens', async () => {
     const s = await standingBy();
     await budiSavesUp(s);
