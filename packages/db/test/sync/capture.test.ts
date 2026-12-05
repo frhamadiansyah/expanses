@@ -277,6 +277,8 @@ describe('capture: rows edited in place', () => {
           repeat: null,
           repeatMonth: null,
           repeatEvery: null,
+          // P4 (0151): which group of the Every list; null for a monthly bill.
+          repeatSide: null,
           payer: { memberId: 'member-me', label: 'BCA Tahapan' },
         },
       },

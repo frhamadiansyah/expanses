@@ -18,11 +18,11 @@ import {
   saveAssetProfile,
   saveBudgetAmounts,
   saveEarmark,
-  saveExpenseTemplate,
   saveGoal,
   savedAndInvestedIn,
   type WorkspaceContext,
 } from '../src/index';
+import { saveExpenseTemplate } from './before-update';
 import { setupDb } from './helpers';
 
 /*
