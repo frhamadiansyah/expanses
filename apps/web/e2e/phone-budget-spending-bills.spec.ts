@@ -61,12 +61,14 @@ test('bills show by themselves: inside a budget, or a line of their own; a set-a
   await page.goto('/budget');
   await expect(page.getByTestId('left-to-spend')).toBeVisible();
 
-  // Utilities: Internet's budget holds its bill (300.000 left, the bill 100.000 above it), PLN is a line of its own.
+  // Utilities: Internet's budget holds its bill (300.000 left), PLN is a line of its own. No grey "above budget" line
+  // under it (owner, 5 Dec 2026): a bill still to pay can be skipped, so only real spending over reads as over.
   const utilities = page.getByTestId('budget-box-Utilities');
   await expect(utilities.getByTestId('budget-figure').first()).toHaveText('900.000');
   await expect(utilities.getByTestId('box-of')).toHaveText('of 900.000 · bill due 20 Dec');
   await expect(page.getByTestId('line-Internet provider').getByTestId('budget-figure')).toHaveText('300.000');
-  await expect(page.getByTestId('line-Internet provider').getByTestId('line-note')).toHaveText('Bill 400.000 · 100.000 above budget');
+  await expect(page.getByTestId('line-Internet provider').getByTestId('line-note')).toHaveCount(0);
+  await expect(page.getByText(/above budget/)).toHaveCount(0);
   await expect(page.getByTestId('bill-line-PLN').getByTestId('budget-figure')).toHaveText('600.000');
 
   // Government & taxes: Car tax's set-aside alone, what is left to reserve this month (2.400.000 over Dec–Aug).

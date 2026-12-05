@@ -327,3 +327,23 @@ Controller's calls made while building (reversible; flagged in the report).
     owner's phones a device of hers now reads at the newer of its row and what it says in her own channel
     (`bookDeviceVersionsTx`); a Mac really behind still holds. The partner's phone still reads her Mac at its row: the
     standby device should say its version in the workspace's log (its own row, C1 allows it) — a Mac build change, open.
+
+## Build 263: fund lines, A1 (owner picked A1 on 5 Dec 2026)
+
+Mockup `docs/mockups/2026-12-05-fund-fully-saved-3.html`, column A1. A bill's own fund and a budget's old fund alike.
+
+39. **A normal month:** a fund line's figure is what is left to reserve, month − reserved, "of" the month, the ring
+    reserved ÷ month (287.200 of 587.200, 51%). Already so; pinned by tests.
+40. **Reserved more than its month:** left 0, never minus; ring and percent stop at 100%; never red or over in the box,
+    the line or the gauge. The gauge counts min(reserved, month), so reserving more never grows Spent or the over piece
+    nor lowers Left to spend below what exactly 100% reserved gives. Already so (`spendingBills` caps what is reserved at
+    the month); pinned by tests. The extra counts toward later months as 5c does.
+41. **Fully saved:** the fund already holds its whole round, so this month's figure is 0. Its line reads 0 with a full
+    striped bar, "of" the round's target, ring 100% (a box holding only it: "0 of 1.200.000", 100%); inside a budget the
+    target is added to the line's "of" and to Reserved, so what is left is as it was. The fund's sheet agrees (T4 and a
+    budget's This month: Reserved = target, Left 0). A bill's fund: `monthBillItems` gives `fullySavedMinor` for this
+    month and months to come up to its due month. A budget's fund: `budgetFundsToReserve` gives it when the month's mark
+    (or the first one, before it begins) is 0 and it holds the amount (with what it paid that month, in its due month),
+    in any month, one over too. Once the round is paid and the next begins, it reads as a normal month again.
+    **Box figures may include a fully saved fund's target, while the gauge counts only this month:** a fully saved fund
+    adds 0 to this month's Budgeted, Spent and still to reserve — it was saved in earlier months.

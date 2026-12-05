@@ -64,7 +64,8 @@ test("Reserved in a bill's Settings is reserved at once, the months cover the re
 
   // The account reserves it the same day, with December's 233.334 on top.
   await openWalletAccount(page, CITY);
-  await expect(page.getByTestId(`fund-row-${HEALTH}`).getByTestId('fund-words')).toContainText('733.334 of 1.200.000');
+  await expect(page.getByTestId(`fund-row-${HEALTH}`).getByTestId('set-aside-figure')).toHaveText(/733\.334$/);
+  await expect(page.getByTestId(`fund-row-${HEALTH}`)).toContainText('· March');
 
   // Plan: under Sinking funds at 233.334 — what the fund puts aside this month — with the month it is paid and where.
   await page.goto('/budget?tab=plan');

@@ -74,4 +74,44 @@ describe('monthBillItems', () => {
     const item = (await monthBillItems(database, ws, { month: '2026-12', sheet, today: '2026-12-21' })).find((row) => row.billId === electricity)!;
     expect(item).toMatchObject({ paid: true, paidMinor: { [power]: 625_000 } });
   });
+
+  describe('A1 (owner, 5 Dec 2026): a fund already holding its whole round', () => {
+    async function fullySaved() {
+      const w = await world();
+      const reserve = (await createAccount(w.database, w.ws, { name: 'Harbour Savings', kind: 'asset', subtype: 'savings', currency: 'IDR', openingBalanceMinor: 3_000_000, openedOn: '2026-01-01' })).id;
+      // Car tax's fund already holds all 2.400.000 of this round (due September): nothing left to reserve this month.
+      await saveExpenseTemplate(w.database, w.ws, {
+        id: w.tax,
+        name: 'Car tax',
+        categoryAccountId: w.carTax,
+        moneyAccountId: w.bank,
+        amountMinor: 2_400_000,
+        dayOfMonth: 10,
+        repeat: 'yearly',
+        repeatMonth: 9,
+        fund: { accountId: reserve, alreadySavedMinor: 2_400_000 },
+      });
+      return w;
+    }
+
+    it('is listed with nothing to reserve this month and the round’s target as what it holds', async () => {
+      const { database, ws, tax, carTax } = await fullySaved();
+      const item = (await monthBillItems(database, ws, { month: '2026-12', today: '2026-12-05' })).find((row) => row.billId === tax);
+      expect(item).toMatchObject({ kind: 'aside', categoryId: carTax, minor: 0, reservedMinor: 0, fullySavedMinor: 2_400_000 });
+    });
+
+    it('a month to come up to its due month reads the same; one after the round, nothing', async () => {
+      const { database, ws, tax } = await fullySaved();
+      const at = async (month: string) => (await monthBillItems(database, ws, { month, today: '2026-12-05' })).find((row) => row.billId === tax);
+      expect(await at('2027-03')).toMatchObject({ minor: 0, fullySavedMinor: 2_400_000 });
+      expect(await at('2027-09')).toMatchObject({ minor: 0, fullySavedMinor: 2_400_000 });
+      expect(await at('2027-10')).toBeUndefined();
+    });
+
+    it('a fund still saving is no fully saved one', async () => {
+      const { database, ws, tax } = await world();
+      const item = (await monthBillItems(database, ws, { month: '2026-12', today: '2026-12-05' })).find((row) => row.billId === tax);
+      expect(item?.fullySavedMinor).toBeUndefined();
+    });
+  });
 });

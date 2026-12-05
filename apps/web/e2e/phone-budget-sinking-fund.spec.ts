@@ -81,17 +81,17 @@ test('the account lists every bill\'s fund together, a short one with its missin
   await setUpClub(page, TAGIHAN);
   await page.clock.setSystemTime(at('2026-12-02'));
   await openWalletAccount(page, TAGIHAN);
-  await expect(page.getByText('Sinking funds', { exact: true })).toBeVisible();
+  // B1 (owner, 5 Dec 2026): one line each under Reserved — name · month it is paid, what it holds here.
   const club = page.getByTestId(`fund-row-${CLUB}`);
   const car = page.getByTestId('fund-row-Car insurance');
-  await expect(club.getByTestId('fund-words')).toHaveText('1.500.000 of 1.500.000 · paid in January');
-  await expect(car.getByTestId('fund-words')).toHaveText('1.285.716 of 4.500.000 · paid in June');
-  // The shortage lands on the fund listed last: its missing part is red beside the green saved part. No "Short by".
-  await expect(car.getByTestId('fund-bar-missing')).toBeVisible();
-  await expect(car.getByTestId('fund-bar-saved')).toBeVisible();
+  await expect(club).toContainText('· January');
+  await expect(club.getByTestId('set-aside-figure')).toHaveText(/1\.500\.000$/);
+  await expect(car).toContainText('· June');
+  // The shortage lands on the fund listed last: its figure red, the bar's Short part red. No "Short by".
+  await expect(car.getByTestId('set-aside-figure')).toHaveAttribute('data-short', 'true');
+  await expect(club.getByTestId('set-aside-figure')).not.toHaveAttribute('data-short', 'true');
   await expect(page.getByText(/Short by/)).toHaveCount(0);
-  const red = await car.getByTestId('fund-bar-missing').evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(red).toMatch(/^rgb\(255, 59, 48\)$/);
+  await expect(page.getByTestId('fund-bar-missing')).toHaveCount(0);
   await car.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 120));
   await shot(page, '9-account-funds');

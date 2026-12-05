@@ -36,11 +36,16 @@ test('the laptop on a phone: borrowed from the Emergency fund, and the account p
   const free = page.getByText(/^-Rp.1\.800\.000$/);
   await expect(free).toBeVisible();
   await expect(free.locator('..')).toHaveClass(/ph-alarm-tone/);
-  const efRow = page.getByRole('link', { name: /^Emergency fund.*28\.200\.000 of 30\.000\.000.*30\.000\.000/ });
+  // B1, option 1 (owner, 5 Dec 2026): one line each, what is promised to it here, red where it is short; no "Short by"
+  // words. The lines add up to Reserved: 30.000.000 + 7.500.000.
+  await expect(page.getByTestId('set-aside-reserved')).toHaveText(/37\.500\.000$/);
+  const efRow = page.getByRole('button', { name: /^Emergency fund, Goal, Rp.30\.000\.000, short$/ });
   await expect(efRow).toBeVisible();
-  await expect(efRow.getByTestId('fund-bar-missing')).toBeVisible();
+  await expect(efRow.getByTestId('set-aside-figure')).toHaveAttribute('data-short', 'true');
   await expect(page.getByText(/Short by Rp/)).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /^Umrah 2027.*Covered.*7\.500\.000/ })).toBeVisible();
+  const umrah = page.getByRole('button', { name: /^Umrah 2027, Goal, Rp.7\.500\.000/ });
+  await expect(umrah).toBeVisible();
+  await expect(umrah.getByTestId('set-aside-figure')).not.toHaveAttribute('data-short', 'true');
 
   // The probe sees the light page's white groups (so it can fail)...
   expect(await textOnWhite(page)).toContain('Free to spend');

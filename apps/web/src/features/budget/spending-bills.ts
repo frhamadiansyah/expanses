@@ -35,8 +35,6 @@ export interface LineFigures {
   leftMinor: number;
   /** Still to pay (bills) and to reserve (set-asides) inside it this month. */
   pendingMinor: number;
-  /** "Bill 400.000 · 100.000 above budget" (case 4), when its unpaid bills are more than is left; null otherwise. */
-  above: { minor: number; words: string } | null;
   /** The soonest day an unpaid bill inside it is due; null for none. */
   dueOn: string | null;
 }
@@ -96,17 +94,29 @@ export interface BudgetFundToReserve {
   categoryId: string;
   name: string;
   minor: number;
+  /** A1 (owner, 5 Dec 2026): the fund already holds its whole round — its amount; `minor` is 0 then. */
+  fullySavedMinor?: number;
 }
 
-/** Each running budget fund marking nothing in the month `budgets` were read for, at the Plan's figure for it. */
+/**
+ * Each running budget fund marking nothing in the month `budgets` were read for, at the Plan's figure for it; and each
+ * fund marking nothing because it already holds its whole round (A1): its mark, or its first one before it begins, is 0
+ * and what it holds (with what it paid this month, in the month it is due) is the amount. Any month, one over too: the
+ * fund's month is read for that month.
+ */
 export function budgetFundsToReserve(budgets: readonly BudgetRow[], nameOf: (categoryId: string) => string = () => ''): BudgetFundToReserve[] {
   return budgets.flatMap((row) =>
     row.amounts.flatMap((amount) => {
       // The Plan's own filter (`setAsideRows`): an amount following a bill's fund is the bill's set-aside, never a second.
       if (amountSideRead(amount) !== 'set-aside' || amount.billFund || !amount.fund) return [];
       const read = amount.fundRead;
-      if (!read || read.month || read.planMinor <= 0) return [];
-      return [{ key: `budget-fund|${amount.id}`, categoryId: row.categoryAccountId, name: nameOf(row.categoryAccountId), minor: read.planMinor }];
+      if (!read) return [];
+      const base = { key: `budget-fund|${amount.id}`, categoryId: row.categoryAccountId, name: nameOf(row.categoryAccountId) };
+      const mark = read.month ? read.month.markMinor : read.planMinor;
+      const holds = read.heldMinor + (read.month?.paidMinor ?? 0);
+      if (mark <= 0 && amount.amountMinor > 0 && holds >= amount.amountMinor) return [{ ...base, minor: 0, fullySavedMinor: amount.amountMinor }];
+      if (read.month || read.planMinor <= 0) return [];
+      return [{ ...base, minor: read.planMinor }];
     }),
   );
 }
@@ -130,12 +140,11 @@ function pathOf(lines: readonly BudgetLine[], id: string): BudgetLine[] | null {
 export function spendingBills(
   lines: readonly BudgetLine[],
   items: readonly MonthBillItem[],
-  options: { followed?: ReadonlySet<string>; past?: boolean; funds?: readonly BudgetFundToReserve[]; format?: (minor: number) => string } = {},
+  options: { followed?: ReadonlySet<string>; past?: boolean; funds?: readonly BudgetFundToReserve[] } = {},
 ): SpendingBills {
   const followed = options.followed ?? new Set<string>();
   const past = options.past ?? false;
-  const format = options.format ?? ((minor: number) => String(minor));
-  type Acc = { line: BudgetLine; capAdd: number; reserved: number; aside: number; mark: number; pending: number; billsMinor: number; bills: number; dueOn: string | null };
+  type Acc = { line: BudgetLine; capAdd: number; reserved: number; aside: number; mark: number; pending: number; dueOn: string | null };
   const inside = new Map<string, Acc>();
   const own: OwnLine[] = [];
   const gauge: GaugeExtra = { capsMinor: 0, spentMinor: 0, toPayMinor: 0 };
@@ -151,7 +160,7 @@ export function spendingBills(
   };
   walk(lines, false);
   const accOf = (line: BudgetLine): Acc => {
-    const held = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, mark: 0, pending: 0, billsMinor: 0, bills: 0, dueOn: null };
+    const held = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, mark: 0, pending: 0, dueOn: null };
     inside.set(line.id, held);
     return held;
   };
@@ -178,12 +187,35 @@ export function spendingBills(
   };
   marks(lines, []);
 
+  // A1 (owner, 5 Dec 2026, mockup 2026-12-05-fund-fully-saved-3.html): a fund already holding its whole round reads as
+  // what it holds — the round's target, all of it reserved, nothing left: "0 of 1.200.000" and a full striped bar, its
+  // own line or inside each budget above it (the target in the "of" and in Reserved, so what is left is as it was). The
+  // gauge stays this month's: it was saved in earlier months, so nothing of it is in Budgeted, Spent or still to reserve.
+  const fullySaved = (budgets: readonly BudgetLine[], row: Pick<OwnLine, 'key' | 'billId' | 'budgetCategoryId' | 'name' | 'categoryId'>, target: number) => {
+    if (budgets.length === 0) {
+      own.push({ ...row, kind: 'aside', monthMinor: target, usedMinor: target, leftMinor: 0, share: 1, dueOn: null });
+      return;
+    }
+    for (const line of budgets) {
+      const acc = accOf(line);
+      acc.capAdd += target;
+      acc.reserved += target;
+      acc.aside += target;
+    }
+  };
+
   // The same fund in a month it marks nothing yet (`budgetFundsToReserve`): the Plan's figure is the month's set-aside,
   // nothing of it reserved. Its budget's month leaves it out (it is 0 there), so — as a set-aside a budget amount follows
   // — it adds its month to its budget's "of" (and each budget's above) and to Budgeted once, and all of it is still to
   // reserve: Left to spend is as it was. With no budget line over it, a striped line of its own, opening its budget.
-  for (const fund of past ? [] : (options.funds ?? [])) {
+  for (const fund of options.funds ?? []) {
     const budgets = (pathOf(lines, fund.categoryId) ?? []).filter((line) => line.capMinor !== null);
+    if (fund.fullySavedMinor) {
+      fullySaved(budgets, { key: fund.key, billId: '', budgetCategoryId: fund.categoryId, name: fund.name, categoryId: fund.categoryId }, fund.fullySavedMinor);
+      continue;
+    }
+    // A month already over counts none of what was still to reserve.
+    if (past) continue;
     if (budgets.length === 0) {
       own.push({ key: fund.key, billId: '', budgetCategoryId: fund.categoryId, kind: 'aside', name: fund.name, categoryId: fund.categoryId, monthMinor: fund.minor, usedMinor: 0, leftMinor: fund.minor, share: 0, dueOn: null });
     } else {
@@ -206,6 +238,10 @@ export function spendingBills(
     const path = item.categoryId ? (pathOf(lines, item.categoryId) ?? []) : [];
     const budgets = path.filter((line) => line.capMinor !== null);
     if (item.kind === 'aside') {
+      if (item.fullySavedMinor) {
+        fullySaved(budgets, { key: item.key, billId: item.billId, name: item.name, categoryId: item.categoryId }, item.fullySavedMinor);
+        continue;
+      }
       const reserved = Math.max(0, Math.min(item.reservedMinor, item.minor));
       // A month already over: only what was reserved.
       const month = past ? reserved : Math.max(0, item.minor);
@@ -232,13 +268,13 @@ export function spendingBills(
     }
     // A bill.
     if (budgets.length > 0) {
-      // Inside a budget: its payment is the budget's Spent and its still-to-pay J2's; only the words are here.
+      // Inside a budget: its payment is the budget's Spent and its still-to-pay J2's; only its due day is here
+      // ("bill due 20 Dec" under the box). No "above budget" line (owner, 5 Dec 2026): a bill still to pay can be skipped,
+      // so only real spending over the budget reads as over.
       if (past || item.paid || item.minor <= 0) continue;
       for (const line of budgets) {
         const acc = accOf(line);
         acc.pending += item.minor;
-        acc.billsMinor += item.minor;
-        acc.bills += 1;
         if (item.dueOn && (!acc.dueOn || item.dueOn < acc.dueOn)) acc.dueOn = item.dueOn;
       }
       continue;
@@ -282,8 +318,6 @@ export function spendingBills(
     const plain = cap - spent - acc.reserved;
     // Q1 i: the spending part over its own share is the true shortfall — what is still to reserve cannot cover it.
     const left = spent > spendCap ? Math.min(plain, spendCap - spent) : plain;
-    // Room for the bills still to pay: what is left once what is still to reserve is kept for the funds.
-    const room = Math.max(0, left - (acc.pending - acc.billsMinor));
     out.set(acc.line.id, {
       capMinor: cap,
       spentMinor: spent,
@@ -291,8 +325,6 @@ export function spendingBills(
       asideMinor: acc.aside,
       leftMinor: left,
       pendingMinor: acc.pending,
-      // Case 4: a bill bigger than what is left says so in grey. A set-aside never has a grey line (P2).
-      above: acc.billsMinor > room ? { minor: acc.billsMinor - room, words: `${acc.bills > 1 ? 'Bills' : 'Bill'} ${format(acc.billsMinor)} · ${format(acc.billsMinor - room)} above budget` } : null,
       dueOn: acc.dueOn,
     });
   }
