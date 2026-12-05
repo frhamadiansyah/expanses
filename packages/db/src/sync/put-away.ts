@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
-import { BookReadOnlyError, captureConfigOf, lineageOfTransaction, rowUpsertsTx, type SharedBook, withCapture, writeChangeSetsTx } from './capture';
+import { asResentTx, BookReadOnlyError, captureConfigOf, lineageOfTransaction, rowResendTx, rowUpsertsTx, type SharedBook, withCapture, writeChangeSetsTx } from './capture';
 import type { Op } from './types';
 import { uuidv5 } from './uuidv5';
 
@@ -375,6 +375,8 @@ export const isPutAwayOp = (op: Op): boolean => op.entity === ENTITY;
 /** R15's sending: this phone's own put_away rows in the book, at the clocks each field is held at. */
 export async function resendPutAwayTx(tx: Tx, database: Database, book: SharedBook): Promise<number> {
   const rows = (await rowUpsertsTx(tx, book, ENTITY)).filter((op) => op.op === 'upsert' && op.fields.recordedBy === book.memberId);
+  // Each as a resend sends a row (`asResentTx`): it exists from its own clock, never the resend's (fix/resend-row-clock).
+  const resend = await rowResendTx(tx, book);
   const ops: Op[] = [];
   for (const row of rows) {
     if (row.op !== 'upsert') continue;
@@ -384,7 +386,8 @@ export async function resendPutAwayTx(tx: Tx, database: Database, book: SharedBo
         SELECT hlc FROM sync_field_clocks WHERE book_id = ${book.bookId} AND entity = ${ENTITY} AND id = ${row.id} AND field = ${field}`);
       if (clock) clocks[field] = clock[0];
     }
-    ops.push(Object.keys(clocks).length === Object.keys(row.fields).length ? { ...row, changed: [], clocks } : row);
+    const resent = await asResentTx(tx, resend, Object.keys(clocks).length === Object.keys(row.fields).length ? { ...row, changed: [], clocks } : row);
+    if (resent) ops.push(resent);
   }
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
   return ops.length;

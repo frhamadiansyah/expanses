@@ -296,6 +296,19 @@ export const SET_ASIDE_LINKS_MIN_APP_VERSION = '0.5.22';
 export const EVERY_SIDE_MIN_APP_VERSION = '0.5.22';
 
 /**
+ * The first app version whose apply reads a resent row's existence clock (review, fix/resend-row-clock, 5 Dec 2026): an
+ * upsert of a revivable row may carry `clocks['@row']`, the clock the row was made at on the sender, and the receiver
+ * decides revive or stay deleted — and records the row's existence — at the earlier of that and the change-set's clock.
+ * A blanket resend (R15 put-away, R17 bill funds, R18 set-aside links) carries it only while every other device in the
+ * book says this version or later: a build before it reads the resend as the row made again at a fresh clock, so the
+ * sender, keeping its own clock, would part from it. Below it, the resend goes as before this build (a fresh clock, read
+ * alike on both phones). Nothing is held or refused for it, so it is not a gate a device "waits" on (NEWEST_GATE_VERSION).
+ *
+ * Ship order: every build that says 0.5.23 contains this apply. The Mac ships at the same version.
+ */
+export const RESEND_ROW_CLOCK_MIN_APP_VERSION = '0.5.23';
+
+/**
  * The newest of this build's version gates (fix/standby-version, 5 Dec 2026): a device of a shared workspace that says
  * an older build (or none) holds some changes back — held out of the log, or refused with "Update cicis on … first" —
  * until it updates. The one rule the Sharing screens name a device by. A new gate goes in this list (a test checks

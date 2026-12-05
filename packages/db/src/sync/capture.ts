@@ -15,7 +15,8 @@ import { localDate, sendSummariesTx } from './net-worth/summaries';
 import { sendGoalSummariesTx } from './goals/summaries';
 import { type HeldRemovalGroup, keepHeldRemovalsTx } from './held-removals';
 import { reserveAndSplit } from './split';
-import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, PUT_AWAY_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION, SHARED_BILL_FUNDS_MIN_APP_VERSION } from './events/version';
+import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, PUT_AWAY_MIN_APP_VERSION, RESEND_ROW_CLOCK_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION, SHARED_BILL_FUNDS_MIN_APP_VERSION } from './events/version';
+import { decodeHlc } from './hlc';
 // A cycle with bill-funds.ts (it captures through this file); only functions cross it, used at call time.
 import { billFundAccountOut } from './bill-funds';
 // A cycle with put-away.ts (it captures through this file); only functions cross it, used at call time.
@@ -1474,8 +1475,11 @@ async function fieldClocksOf(tx: Db, bookId: string, entity: string, id: string,
 export async function recordClocks(tx: Db, bookId: string, op: Op, hlc: string): Promise<void> {
   if (op.op === 'delete') {
     const last = retainedValues.get(op);
+    // A removal sent again carrying the clock it was made at stays at that clock here, as on every receiver.
+    const carried = op.clocks?.[ROW_CLOCK];
+    const at = carried !== undefined && carried < hlc ? carried : hlc;
     await tx.run(
-      sql`INSERT INTO sync_tombstones (book_id, entity, id, hlc, last_json) VALUES (${bookId}, ${op.entity}, ${op.id}, ${hlc}, ${last ? JSON.stringify(last) : null}) ON CONFLICT (book_id, entity, id) DO UPDATE SET hlc = excluded.hlc, last_json = coalesce(excluded.last_json, last_json)`,
+      sql`INSERT INTO sync_tombstones (book_id, entity, id, hlc, last_json) VALUES (${bookId}, ${op.entity}, ${op.id}, ${at}, ${last ? JSON.stringify(last) : null}) ON CONFLICT (book_id, entity, id) DO UPDATE SET hlc = excluded.hlc, last_json = coalesce(excluded.last_json, last_json)`,
     );
     return;
   }
@@ -1487,7 +1491,10 @@ export async function recordClocks(tx: Db, bookId: string, op: Op, hlc: string):
   // clock here either, so an owner's delete that crossed it wins on this device as it does everywhere.
   // A rename alone (D-D2) never does, an owner's included: a rename racing a removal stays dead.
   const existence = entity.kind === 'row' && isRevivable(entity) && (op.entity !== 'member' || makesMember(op) || (!renamesOnly(op) && (await selfIsOwner(tx, bookId))));
-  const fields = existence ? [...named, ROW_CLOCK] : named;
+  // A row sent again at the clock it was made at (`clocks['@row']`, a repair's resend: fix/resend-row-clock) keeps that
+  // existence clock here, as every receiver takes it — the resend is no re-make.
+  const carriesRow = op.clocks?.[ROW_CLOCK] !== undefined;
+  const fields = existence && !carriesRow ? [...named, ROW_CLOCK] : named;
   for (const field of fields) {
     await tx.run(
       sql`INSERT INTO sync_field_clocks (book_id, entity, id, field, hlc) VALUES (${bookId}, ${op.entity}, ${op.id}, ${field}, ${hlc}) ON CONFLICT (book_id, entity, id, field) DO UPDATE SET hlc = excluded.hlc`,
@@ -1497,7 +1504,7 @@ export async function recordClocks(tx: Db, bookId: string, op: Op, hlc: string):
   // that clock here too, as on every receiver that takes it.
   // Never later than the change-set (re-review, NEW-1), as every receiver takes it.
   for (const [field, carried] of Object.entries(op.clocks ?? {})) {
-    if (named.includes(field)) continue;
+    if (named.includes(field) || (field === ROW_CLOCK && !existence)) continue;
     const at = carried > hlc ? hlc : carried;
     await tx.run(
       sql`INSERT INTO sync_field_clocks (book_id, entity, id, field, hlc) VALUES (${bookId}, ${op.entity}, ${op.id}, ${field}, ${at}) ON CONFLICT (book_id, entity, id, field) DO UPDATE SET hlc = max(hlc, excluded.hlc)`,
@@ -1514,6 +1521,68 @@ export async function rowUpsertsTx(tx: Db, book: SharedBook, entityName: string)
   const ops: Op[] = [];
   for (const row of rows.values()) ops.push(await fullUpsert(tx, row, [book]));
   return ops;
+}
+
+/**
+ * How a repair's blanket resend (R15 put-away, R17 bill funds, R18 set-aside links) sends a revivable row it holds
+ * again (review, fix/resend-row-clock). Such a resend goes at a fresh clock; read as the row made then, it would beat a
+ * removal the partner made after the row but has not sent yet — one held while a device was on an older build, which
+ * then lost to the resend on both phones: a link taken back, a fund dropped or a month added back, silently undone.
+ *
+ * - Once every device reads it: a row whose every clock here — its existence and each field's — is another member's
+ *   device's holds nothing of this phone's: all of it came from the book's log, which every phone there has read (or has
+ *   since removed the row). It is not sent again. One field of this phone's own (a change held here, never sent) and it
+ *   goes, whoever made the row: the resend is what carries it. Not below that version: a removal a 263 build's sweep
+ *   sent at a clock the relay already had reached no one, and the fresh resend is what keeps the phones alike until the
+ *   sweep goes again carrying its clock (held-removals.ts).
+ * - Any other row goes with `clocks['@row']`, the clock it exists from here, once every other device in the book says
+ *   RESEND_ROW_CLOCK_MIN_APP_VERSION or later: every receiver then takes it from that clock, and this phone keeps it
+ *   there too (`recordClocks`). Before that, as before this build: a fresh clock, read alike on every phone.
+ * - A row no clock knows here (from before the entity travelled) goes at a fresh clock, as before.
+ *
+ * Never holds the resend itself: only how a row goes changes.
+ */
+export interface RowResend {
+  bookId: string;
+  self: string;
+  memberId: string;
+  /** Whether every other device in the book reads `clocks['@row']`. */
+  carry: boolean;
+}
+
+export async function rowResendTx(tx: Db, book: SharedBook): Promise<RowResend> {
+  const self = await localDeviceId(tx);
+  const others = await otherDeviceVersionsTx(tx, book.bookId, self);
+  return { bookId: book.bookId, self, memberId: book.memberId, carry: others.every((version) => meetsVersion(version, RESEND_ROW_CLOCK_MIN_APP_VERSION)) };
+}
+
+/** A revivable row's upsert as a blanket resend sends it (`RowResend`), or null when it is not sent again. */
+export async function asResentTx(tx: Db, resend: RowResend, op: Op): Promise<Op | null> {
+  if (op.op !== 'upsert') return op;
+  const clocks = new Map(
+    await tx.values<[string, string]>(sql`SELECT field, hlc FROM sync_field_clocks WHERE book_id = ${resend.bookId} AND entity = ${op.entity} AND id = ${op.id}`),
+  );
+  const rowAt = clocks.get(ROW_CLOCK);
+  if (rowAt === undefined) return op;
+  // Only once every device reads a carried clock: below it, a removal a 263 build's sweep lost may wait on the partner's
+  // phone, and this resend at a fresh clock is what keeps the two phones alike until the sweep runs again (review).
+  if (resend.carry && (await fromLogOnlyTx(tx, resend, [rowAt, ...Object.keys(op.fields).map((field) => clocks.get(field))]))) return null;
+  return resend.carry ? { ...op, clocks: { ...op.clocks, [ROW_CLOCK]: rowAt } } : op;
+}
+
+/** Whether every clock given is known, and each a device's of another member of the book (none this phone's, nor unknown). */
+async function fromLogOnlyTx(tx: Db, resend: RowResend, clocks: readonly (string | undefined)[]): Promise<boolean> {
+  const devices = new Set<string>();
+  for (const clock of clocks) {
+    if (clock === undefined) return false;
+    devices.add(decodeHlc(clock).deviceId);
+  }
+  for (const device of devices) {
+    if (device === resend.self) return false;
+    const [member] = await tx.values<[string]>(sql`SELECT member_id FROM book_devices WHERE book_id = ${resend.bookId} AND device_id = ${device}`);
+    if (!member || member[0] === resend.memberId) return false;
+  }
+  return true;
 }
 
 /* ---------------------------------------------------------------- purchases */

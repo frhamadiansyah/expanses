@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
-import { captureConfigOf, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from './capture';
+import { asResentTx, captureConfigOf, rowResendTx, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from './capture';
 import { isPrivateFundAccount, privateFundAccount, privateFundMember } from './private-fund';
 import type { Op } from './types';
 
@@ -105,6 +105,8 @@ export const PARTNER_FUND_WORDS = "This sinking fund is kept in another person's
  */
 export async function resendBillFundsTx(tx: Tx, database: Database, book: SharedBook): Promise<number> {
   const ops: Op[] = [];
+  // Each as a resend sends a row (`asResentTx`): one from the log is not sent again; the rest exist from their own clock.
+  const resend = await rowResendTx(tx, book);
   for (const entity of ['bill_fund', 'bill_fund_entry'] as const) {
     for (const op of await rowUpsertsTx(tx, book, entity)) {
       if (op.op !== 'upsert') continue;
@@ -113,7 +115,8 @@ export async function resendBillFundsTx(tx: Tx, database: Database, book: Shared
       ) as Record<string, string>;
       const held = Object.fromEntries(Object.entries(clocks).filter(([field]) => field in op.fields));
       const fresh = Object.keys(op.fields).filter((field) => !(field in held));
-      ops.push({ ...op, changed: fresh, ...(Object.keys(held).length > 0 ? { clocks: held } : {}) });
+      const resent = await asResentTx(tx, resend, { ...op, changed: fresh, ...(Object.keys(held).length > 0 ? { clocks: held } : {}) });
+      if (resent) ops.push(resent);
     }
   }
   // A removal held goes once, at the clock it was taken back at (held-removals.ts, released by R17): never again here at

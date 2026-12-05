@@ -36,7 +36,17 @@ export type Op =
        */
       clocks?: Record<string, string>;
     }
-  | { entity: string; id: string; op: 'delete' };
+  | {
+      entity: string;
+      id: string;
+      op: 'delete';
+      /**
+       * A revivable row's removal sent again in a change-set of its own (the held-removals sweep, fix/resend-row-clock):
+       * `'@row'` is the clock it was made at. A receiver from RESEND_ROW_CLOCK_MIN_APP_VERSION applies it at the earlier
+       * of that and the change-set's; an older one passes it over (sent only once every device reads it).
+       */
+      clocks?: Record<string, string>;
+    };
 
 /** A batch of ops, cut to size by split.ts and sealed into a `LogEntry` of kind `change` (spec §6.2). */
 export interface ChangeSet {
