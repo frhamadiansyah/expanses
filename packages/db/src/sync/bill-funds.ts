@@ -117,6 +117,18 @@ async function metTx(tx: Db, bookId: string, memberId: string, billId: string): 
 }
 
 /**
+ * Whether this phone's running fund of a bill (made at `createdAt`) is one the other phone put aside: a round of the
+ * bill set aside there (`'<bill>~paid~…'`, `'<bill>~clash~…'`) with this fund's own `created_at`, arriving in the same
+ * change-set or already here (a change-set split in two). Any order of the ops gives the same answer.
+ */
+async function putAsideThereTx(tx: Db, billId: string, createdAt: string, arriving: readonly Op[]): Promise<boolean> {
+  const prefix = `${billId}~`;
+  if (arriving.some((op) => op.entity === 'bill_fund' && op.op === 'upsert' && op.id.startsWith(prefix) && op.fields.createdAt === createdAt)) return true;
+  const kept = await tx.values(sql`SELECT 1 FROM sinking_funds WHERE archived_bill_id = ${billId} AND archived_at IS NOT NULL AND created_at = ${createdAt} LIMIT 1`);
+  return kept.length > 0;
+}
+
+/**
  * Two funds made for one bill on two phones before either saw the other's (a fund set on a Family bill on each phone
  * before 0.5.21, or on both at once offline): merged field by field, both Reserveds would count. The one made first
  * (`created_at`; a tie, the lower member id) stays the bill's on both phones; the other is put aside under
@@ -130,10 +142,14 @@ export async function billFundClashTx(
   billId: string,
   fields: Record<string, unknown>,
   authorMember: string | null,
+  arriving: readonly Op[] = [],
 ): Promise<'apply' | 'skip'> {
   if (billId.includes('~') || typeof fields.createdAt !== 'string' || fields.archivedAt) return 'apply';
   const [here] = await tx.values<[string, string | null]>(sql`SELECT created_at, archived_at FROM sinking_funds WHERE bill_id = ${billId}`);
   if (!here || here[1] !== null || here[0] === fields.createdAt) return 'apply';
+  // The sending phone put this phone's running fund aside (its round paid there, or lost in a clash there) and started
+  // the bill's next one: it knew this fund, so this is the same fund going on — never a second one made apart.
+  if (await putAsideThereTx(tx, billId, here[0], arriving)) return 'apply';
   if (await metTx(tx, ctx.bookId, ctx.memberId, billId)) return 'apply';
   const theirs = fields.createdAt;
   const ours = here[0];

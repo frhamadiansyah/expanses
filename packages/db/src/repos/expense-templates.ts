@@ -68,6 +68,7 @@ import { BookReadOnlyError, captureBillLinkingTx, withCapture } from '../sync/ca
 import { PARTNER_FUND_WORDS, partnersFundAccountTx } from '../sync/bill-funds';
 import { bookMoneyFor, type Unconverted } from './book-currency';
 import { bookOfCategory, hasBooks } from './books';
+import { bookIsSharedTx } from './move-group';
 import { postTransactionTx, voidTransactionTx } from './ledger';
 import { partnerPurchaseRefusalTx } from './shared-workspace-rows';
 import type { SetAsideChoice } from './set-aside-tx';
@@ -519,9 +520,23 @@ export async function deleteExpenseTemplate(database: Database, ws: WorkspaceCon
         .set({ archivedAt: new Date().toISOString() })
         .where(and(eq(expenseTemplates.workspaceId, ws.workspaceId), eq(expenseTemplates.id, id))),
     );
-    // Its saving is released with it.
-    await dropSinkingFund(tx, ws, id);
+    // Its saving is released with it. In a shared workspace (0150) the fund is put aside as ended, its entries with it,
+    // never deleted: it travels, and a delete would take it off every phone — the holder's own included, when the bill
+    // is stopped on the partner's phone. So too a fund kept in a partner's own account.
+    if (await fundPutAsideOnStopTx(tx, ws, id)) await archiveSinkingFund(tx, ws, id, 'ended', null);
+    else await dropSinkingFund(tx, ws, id);
   });
+}
+
+/** Whether stopping a bill puts its fund aside rather than deleting it: a fund that travels (a shared workspace's, 0150). */
+async function fundPutAsideOnStopTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<boolean> {
+  if (!(await sinkingArchiveExists(tx))) return false;
+  const fund = await getSinkingFund(tx, ws, billId);
+  if (!fund) return false;
+  if (await partnersFundAccountTx(tx, fund.accountId)) return true;
+  const [template] = await tx.select({ categoryAccountId: expenseTemplates.categoryAccountId }).from(expenseTemplates).where(eq(expenseTemplates.id, billId));
+  const book = template && (await hasBooks(tx)) ? await bookOfCategory(tx, template.categoryAccountId) : null;
+  return book !== null && (await bookIsSharedTx(tx, book));
 }
 
 /**

@@ -406,7 +406,7 @@ async function settleSiblings(tx: Db, ctx: BookContext, entity: RowEntity, op: E
   return false;
 }
 
-async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, hlc: string): Promise<void> {
+async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, hlc: string, arriving: readonly Op[] = []): Promise<void> {
   const key = parseOpId(entity, op.id);
   const where = keyWhere(entity, key, ctx);
   const revivable = isRevivable(entity);
@@ -432,8 +432,8 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
   // Two funds made for one bill on two phones before either saw the other's (0150): the first made stays the bill's.
   if (entity.entity === 'bill_fund' && exists && tomb === null) {
     const author = await memberOfDeviceTx(tx, ctx.bookId, decodeHlc(hlc).deviceId);
-    if ((await billFundClashTx(tx, ctx, op.id, op.fields, author)) === 'skip') return;
-    if (!(await rowExists(tx, entity, where))) return applyRowOp(tx, ctx, entity, op, hlc);
+    if ((await billFundClashTx(tx, ctx, op.id, op.fields, author, arriving)) === 'skip') return;
+    if (!(await rowExists(tx, entity, where))) return applyRowOp(tx, ctx, entity, op, hlc, arriving);
   }
   const winners = await rowWinnersOf(tx, ctx, op, hlc);
   // Joint net worth §7.2: a transfer between partners once void stays void — a later op never brings it back.
@@ -1545,7 +1545,7 @@ export async function applyChangeSetTx(tx: Tx, ctx: BookContext, changeSet: Chan
       // before the op, while a deleted stage still names its goal; sent by this phone's next own transaction (R9).
       const editedGoal =
         entity.entity === 'goal' || entity.entity === 'goal_stage' ? await goalOfRowTx(tx, entity.entity, parseOpId(entity, op.id), op.op === 'upsert' ? op.fields : {}) : null;
-      await applyRowOp(tx, ctx, entity, op, changeSet.hlc);
+      await applyRowOp(tx, ctx, entity, op, changeSet.hlc, changeSet.ops);
       if (editedGoal !== null) await addPendingSummaryGoalsTx(tx, [editedGoal]);
       await noteGoalLinkTx(tx, ctx.bookId, op, changeSet.hlc);
       // §8.3: every phone makes its own follow-up of a link or a leave — a private copy, the others' lines dropped.

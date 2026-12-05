@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAccount,
   createBook,
+  deleteExpenseTemplate,
   inBook,
   listBudgets,
   budgetSheetFor,
@@ -179,6 +180,30 @@ describe("a Family bill's sinking fund on both phones", () => {
     expect((await sinkingFundViews(h.husband.database, h.fam(h.husband), DAY))[0]?.accountId).toBe(marker);
   });
 
+  it('Stop this bill on his phone puts her fund aside as ended on both phones: nothing deleted, every entry kept', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    await putInSinkingExtra(h.wife.database, h.fam(h.wife), bill, { amountMinor: 25_000, date: DAY, today: DAY });
+    await h.home.settle();
+    const entries = (await rowsOf(h.wife)).entries.length;
+    await deleteExpenseTemplate(h.husband.database, h.fam(h.husband), bill);
+    await h.home.settle();
+    for (const d of [h.wife, h.husband]) {
+      const funds = await d.database.db.values<[string, string | null, string | null]>(sql`SELECT bill_id, archived_reason, archived_bill_id FROM sinking_funds`);
+      expect(funds).toEqual([[expect.stringMatching(new RegExp(`^${bill}~`)), 'ended', bill]]);
+      expect((await rowsOf(d)).entries).toHaveLength(entries);
+      expect(await d.database.db.values(sql`SELECT count(*) FROM sinking_fund_entries WHERE bill_id = ${bill}`)).toEqual([[0]]);
+    }
+    // No fund runs on either phone any more (her account's money is free again); the round put aside keeps its money.
+    for (const d of [h.wife, h.husband]) {
+      expect(await sinkingFundViews(d.database, h.fam(d), DAY)).toEqual([]);
+      expect(await d.database.db.values(sql`SELECT coalesce(a.currency, f.account_currency) FROM sinking_funds f LEFT JOIN accounts a ON a.id = f.account_id`)).toEqual([['IDR']]);
+    }
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+  });
+
   it('both phones paying the round before either sees the other: one round put aside, one next round', async () => {
     const h = await household();
     const bill = await insuranceWithFund(h);
@@ -195,6 +220,49 @@ describe("a Family bill's sinking fund on both phones", () => {
     expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
     expect(await fundOn(h, h.husband, bill)).toEqual(await fundOn(h, h.wife, bill));
     expect(await fundOn(h, h.wife, bill)).toMatchObject({ startedMonth: '2027-03', dueMonth: '2028-03', entries: [] });
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+  });
+
+  it('only his phone pays the round of her fund: one round put aside, a fresh next round, and his later edits still reach her', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    vi.setSystemTime(new Date('2027-03-10T09:00:00Z'));
+    await recordBillPayments(h.husband.database, h.fam(h.husband), { paidOn: '2027-03-10', payments: [{ templateId: bill, billMonth: '2027-03', amountMinor: 1_200_000, moneyAccountId: h.husband.bank }] });
+    await h.home.settle();
+    await runSharedBookRepairs(h.wife.database, h.family);
+    await runSharedBookRepairs(h.husband.database, h.family);
+    await h.home.settle();
+    for (const d of [h.wife, h.husband]) {
+      const keys = await d.database.db.values<[string, string | null]>(sql`SELECT bill_id, archived_reason FROM sinking_funds ORDER BY bill_id`);
+      expect(keys).toEqual([
+        [bill, null],
+        [`${bill}~paid~2027-03`, 'paid'],
+      ]);
+      // Her Reserved went with the round it was put in, counted there once.
+      const opening = await d.database.db.values(sql`SELECT bill_id FROM sinking_fund_entries WHERE kind = 'opening'`);
+      expect(opening).toEqual([[`${bill}~paid~2027-03`]]);
+    }
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    const hers = await fundOn(h, h.wife, bill, '2027-03-10');
+    expect(hers).toMatchObject({ startedMonth: '2027-03', dueMonth: '2028-03', entries: [] });
+    expect(await fundOn(h, h.husband, bill, '2027-03-10')).toEqual(hers);
+
+    // Later, on his phone: a skipped month and a reserve on the new round reach her phone too.
+    await setSinkingMonthSkipped(h.husband.database, h.fam(h.husband), bill, '2027-03', true, '2027-03-10');
+    await putInSinkingExtra(h.husband.database, h.fam(h.husband), bill, { amountMinor: 40_000, date: '2027-03-10', today: '2027-03-10' });
+    vi.setSystemTime(new Date('2027-03-11T09:00:00Z'));
+    const category = await categoryOf(h.husband.database, h.family, 'Groceries');
+    await saveExpenseTemplate(h.husband.database, h.fam(h.husband), {
+      id: bill, name: 'Health insurance', categoryAccountId: category, moneyAccountId: h.husband.bank, amountMinor: 1_200_000, dayOfMonth: 10, repeat: 'yearly', repeatMonth: 3,
+      fund: { accountId: `private:${h.wife.memberId}`, alreadySavedMinor: 70_000 },
+    });
+    await h.home.settle();
+    const after = await fundOn(h, h.wife, bill, '2027-03-11');
+    expect(after?.entries.map((e) => e.kind)).toEqual(expect.arrayContaining(['extra', 'opening', 'skip']));
+    expect(after?.entries.find((e) => e.kind === 'opening')?.amountMinor).toBe(70_000);
+    expect(await fundOn(h, h.husband, bill, '2027-03-11')).toEqual(after);
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
     expect(await skipsOf(h.wife.database)).toEqual([]);
     expect(await skipsOf(h.husband.database)).toEqual([]);
   });
@@ -386,6 +454,31 @@ describe('while his phone is on 0.5.20', () => {
     }
     expect((await sinkingFundViews(h.husband.database, h.fam(h.husband), '2026-12-06'))[0]).toMatchObject({ accountId: `private:${h.wife.memberId}`, accountHeld: false });
     expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+
+    // Then his phone, whose fund lost, pays the round: the same as any payment, never a second clash.
+    vi.setSystemTime(new Date('2027-03-10T09:00:00Z'));
+    await recordBillPayments(h.husband.database, h.fam(h.husband), { paidOn: '2027-03-10', payments: [{ templateId: bill, billMonth: '2027-03', amountMinor: 1_200_000, moneyAccountId: h.husband.bank }] });
+    await h.home.settle();
+    await runSharedBookRepairs(h.wife.database, h.family);
+    await runSharedBookRepairs(h.husband.database, h.family);
+    await h.home.settle();
+    for (const d of [h.wife, h.husband]) {
+      const keys = await d.database.db.values<[string, string | null]>(sql`SELECT bill_id, archived_reason FROM sinking_funds ORDER BY bill_id`);
+      expect(keys).toEqual([
+        [bill, null],
+        [`${bill}~clash~2026-12-06T09:00:00.000Z`, 'clash'],
+        [`${bill}~paid~2027-03`, 'paid'],
+      ]);
+      expect(await d.database.db.values(sql`SELECT bill_id FROM sinking_fund_entries WHERE kind = 'opening' ORDER BY id`)).toEqual(
+        expect.arrayContaining([[`${bill}~paid~2027-03`], [`${bill}~clash~2026-12-06T09:00:00.000Z`]]),
+      );
+    }
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    const hers = await fundOn(h, h.wife, bill, '2027-03-10');
+    expect(hers).toMatchObject({ startedMonth: '2027-03', entries: [] });
+    expect(await fundOn(h, h.husband, bill, '2027-03-10')).toEqual(hers);
     expect(await skipsOf(h.husband.database)).toEqual([]);
     expect(await skipsOf(h.wife.database)).toEqual([]);
   });
