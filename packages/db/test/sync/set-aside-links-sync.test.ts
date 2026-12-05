@@ -1,7 +1,7 @@
 import { transferLines } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, MIGRATIONS, personalBook, reservedByBillMonth, voidTransaction, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside } from '../../src/index';
+import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, MIGRATIONS, personalBook, reservedByBillMonth, retickSetAsideMonth, voidTransaction, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside, untickSetAsideMonth } from '../../src/index';
 import { SyncEngine } from '../../src/sync/engine';
 import { categoryOf, type Device, Household, skipsOf } from './household';
 
@@ -148,5 +148,89 @@ describe('a hold that comes back after the link went out (fix/standby-version)',
     expect((await reservedByBillMonth(h.dewi.database, inBook(h.dewi.ws, h.family), '2026-12')).get(h.bill) ?? 0).toBe(0);
     expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
     expect(await skipsOf(h.dewi.database)).toEqual([]);
+  });
+});
+
+describe('a held removal never beats a later change by anyone (review, fix/standby-version)', () => {
+  /** Each phone reads the other below 0.5.22 (a Mac standing by on an older build): both hold their set-aside links. */
+  const close = async (h: Awaited<ReturnType<typeof household>>) => {
+    await h.fandri.database.db.run(sql`UPDATE book_devices SET app_version = ${OLDER} WHERE book_id = ${h.family} AND device_id = ${h.dewi.deviceId}`);
+    await h.dewi.database.db.run(sql`UPDATE book_devices SET app_version = ${OLDER} WHERE book_id = ${h.family} AND device_id = ${h.fandri.deviceId}`);
+  };
+  const open = async (d: Device, other: Device, family: string) => d.database.db.run(sql`UPDATE book_devices SET app_version = ${BUILD} WHERE book_id = ${family} AND device_id = ${other.deviceId}`);
+  const untickOf = async (d: Device) => d.database.db.values(sql`SELECT bill_month, link FROM set_aside_links WHERE link = 'untick' ORDER BY bill_month`);
+  const later = (minutes: number) => vi.setSystemTime(new Date(new Date('2026-12-05T10:00:00').getTime() + minutes * 60_000));
+
+  it('he takes November back at T1, she marks it Not reserved again at T2; his gate opens first: her mark stands on both phones', async () => {
+    const h = await household();
+    await runSharedBookRepairs(h.fandri.database, h.family);
+    await h.home.settle();
+    // November "Not reserved", on both phones.
+    await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+    await h.home.settle();
+    expect(await untickOf(h.dewi)).toEqual([['2026-11', 'untick']]);
+
+    await close(h);
+    later(1);
+    await retickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' }); // T1, held
+    later(2);
+    const herWs = inBook(h.dewi.ws, h.family);
+    await retickSetAsideMonth(h.dewi.database, herWs, { billId: h.bill, month: '2026-11' }); // held
+    later(3);
+    await untickSetAsideMonth(h.dewi.database, herWs, { billId: h.bill, month: '2026-11' }); // T2 > T1, held
+    await h.home.settle();
+    expect(await untickOf(h.fandri)).toEqual([]);
+    expect(await untickOf(h.dewi)).toEqual([['2026-11', 'untick']]);
+
+    // His gate opens first, then hers.
+    later(4);
+    await open(h.fandri, h.dewi, h.family);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeGreaterThan(0);
+    await h.home.settle();
+    expect(await untickOf(h.dewi)).toEqual([['2026-11', 'untick']]);
+    later(5);
+    await open(h.dewi, h.fandri, h.family);
+    expect((await runSharedBookRepairs(h.dewi.database, h.family)).setAsideLinks).toBeGreaterThan(0);
+    await h.home.settle();
+    // Her later word stands on both phones.
+    expect(await untickOf(h.fandri)).toEqual([['2026-11', 'untick']]);
+    expect(await untickOf(h.dewi)).toEqual([['2026-11', 'untick']]);
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+
+    // Running the repairs again changes nothing and sends no removal again.
+    later(6);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
+    expect((await runSharedBookRepairs(h.dewi.database, h.family)).setAsideLinks).toBeNull();
+    await h.home.settle();
+    expect(await untickOf(h.fandri)).toEqual([['2026-11', 'untick']]);
+    expect(await untickOf(h.dewi)).toEqual([['2026-11', 'untick']]);
+    expect(await skipsOf(h.dewi.database)).toEqual([]);
+    expect(await skipsOf(h.fandri.database)).toEqual([]);
+  });
+
+  it('a removal held before this fix (only its tombstone left) goes once, at the clock it was taken back at', async () => {
+    const h = await household();
+    await runSharedBookRepairs(h.fandri.database, h.family);
+    await h.home.settle();
+    await untickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+    await h.home.settle();
+    await close(h);
+    later(1);
+    await retickSetAsideMonth(h.fandri.database, h.fam, { billId: h.bill, month: '2026-11' });
+    // As a build before this fix kept it: the tombstone alone, and this build not run on it yet.
+    await h.fandri.database.db.run(sql`DELETE FROM settings WHERE key LIKE 'sync.held-removals%'`);
+    const [[taken]] = (await h.fandri.database.db.values<[string]>(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)) as [[string]];
+    later(2);
+    await open(h.fandri, h.dewi, h.family);
+    await open(h.dewi, h.fandri, h.family);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeGreaterThan(0);
+    await h.home.settle();
+    expect(await untickOf(h.dewi)).toEqual([]);
+    // Her phone took it at his clock, not a fresh one.
+    expect(await h.dewi.database.db.values(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)).toEqual([[taken]]);
+    expect(await h.fandri.database.db.values(sql`SELECT hlc FROM sync_tombstones WHERE entity = 'set_aside_link'`)).toEqual([[taken]]);
+    // Once: not again.
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
+    expect(await h.fandri.database.db.values(sql`SELECT count(*) FROM sync_outbox`)).toEqual([[0]]);
   });
 });

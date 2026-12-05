@@ -1,7 +1,7 @@
 import { otherDeviceVersionsTx } from './device-versions';
 import { sql } from 'drizzle-orm';
 import type { Database, Db, Tx } from '../database';
-import { captureConfigOf, localDeviceId, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from './capture';
+import { captureConfigOf, rowUpsertsTx, type SharedBook, writeChangeSetsTx } from './capture';
 import { meetsVersion, SET_ASIDE_LINKS_MIN_APP_VERSION } from './events/version';
 import type { Op } from './types';
 import { deadLinkKeysTx } from '../repos/set-aside-ticks';
@@ -46,12 +46,7 @@ export async function resendSetAsideLinksTx(tx: Tx, database: Database, book: Sh
     }
     ops.push(Object.keys(clocks).length === Object.keys(row.fields).length ? { ...row, changed: [], clocks } : row);
   }
-  // A link this phone took back (unlinked, a month ticked again, its transfer deleted) — held too while a device read an
-  // older build (fix/standby-version): a phone that took the link before the hold would reserve it for good. Only
-  // removals made here, and only of links not made again since (a re-make clears the tombstone).
-  const self = await localDeviceId(tx);
-  const removed = await tx.values<[string]>(sql`SELECT id FROM sync_tombstones WHERE book_id = ${book.bookId} AND entity = ${ENTITY} AND substr(hlc, 18) = ${self} ORDER BY id`);
-  for (const [id] of removed) ops.push({ entity: ENTITY, id, op: 'delete' });
+  // A link this phone took back while held goes by itself, once, at the clock it was taken back at (held-removals.ts).
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
   return ops.length;
 }

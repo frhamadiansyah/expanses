@@ -639,3 +639,52 @@ describe('while his phone is on 0.5.20', () => {
     expect(await skipsOf(h.wife.database)).toEqual([]);
   });
 });
+
+describe('a held removal of a fund entry never beats a later change by anyone (review, fix/standby-version)', () => {
+  const skipsIn = async (d: Device) => d.database.db.values(sql`SELECT month FROM sinking_fund_entries WHERE kind = 'skip' ORDER BY month`);
+  const later = (minutes: number) => vi.setSystemTime(new Date(new Date(`${DAY}T09:00:00Z`).getTime() + minutes * 60_000));
+
+  it('she adds December back at T1, he skips it again at T2; her gate opens first: his skip stands on both phones', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    await setSinkingMonthSkipped(h.wife.database, h.fam(h.wife), bill, '2026-12', true, DAY);
+    await h.home.settle();
+    expect(await skipsIn(h.husband)).toEqual([['2026-12']]);
+
+    // Each phone reads the other below 0.5.21 (a Mac standing by on an older build): both hold their fund rows.
+    await h.wife.database.db.run(sql`UPDATE book_devices SET app_version = ${OLDER} WHERE book_id = ${h.family} AND device_id = ${h.husband.deviceId}`);
+    await h.husband.database.db.run(sql`UPDATE book_devices SET app_version = ${OLDER} WHERE book_id = ${h.family} AND device_id = ${h.wife.deviceId}`);
+    later(1);
+    await setSinkingMonthSkipped(h.wife.database, h.fam(h.wife), bill, '2026-12', false, DAY); // T1, held
+    later(2);
+    await setSinkingMonthSkipped(h.husband.database, h.fam(h.husband), bill, '2026-12', false, DAY); // held
+    later(3);
+    await setSinkingMonthSkipped(h.husband.database, h.fam(h.husband), bill, '2026-12', true, DAY); // T2 > T1, held
+    await h.home.settle();
+    expect(await skipsIn(h.wife)).toEqual([]);
+    expect(await skipsIn(h.husband)).toEqual([['2026-12']]);
+
+    later(4);
+    await h.wife.database.db.run(sql`UPDATE book_devices SET app_version = ${BUILD} WHERE book_id = ${h.family} AND device_id = ${h.husband.deviceId}`);
+    expect((await runSharedBookRepairs(h.wife.database, h.family)).billFunds).toBeGreaterThan(0);
+    await h.home.settle();
+    expect(await skipsIn(h.husband)).toEqual([['2026-12']]);
+    later(5);
+    await h.husband.database.db.run(sql`UPDATE book_devices SET app_version = ${BUILD} WHERE book_id = ${h.family} AND device_id = ${h.wife.deviceId}`);
+    expect((await runSharedBookRepairs(h.husband.database, h.family)).billFunds).toBeGreaterThan(0);
+    await h.home.settle();
+    expect(await skipsIn(h.wife)).toEqual([['2026-12']]);
+    expect(await skipsIn(h.husband)).toEqual([['2026-12']]);
+    expect(await fundOn(h, h.husband, bill)).toEqual(await fundOn(h, h.wife, bill));
+
+    // Again: nothing goes, nothing changes.
+    later(6);
+    expect((await runSharedBookRepairs(h.wife.database, h.family)).billFunds).toBeNull();
+    expect((await runSharedBookRepairs(h.husband.database, h.family)).billFunds).toBeNull();
+    await h.home.settle();
+    expect(await skipsIn(h.wife)).toEqual([['2026-12']]);
+    expect(await skipsIn(h.husband)).toEqual([['2026-12']]);
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+  });
+});
