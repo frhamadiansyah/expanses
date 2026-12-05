@@ -76,6 +76,13 @@ describe('set-aside links', () => {
     expect(listed.map((row) => [row.amountMinor, row.freeMinor, row.linked.map((link) => link.billName).sort()])).toEqual([[500_000, 0, ['Car tax', 'Health cover']]]);
   });
 
+  it('a month not begun yet takes no more than the fund’s monthly figure, never the whole transfer (review fix 5)', async () => {
+    const w = await world();
+    // Late in the month: a workspace month the fund has not begun yet.
+    const transfer = await w.move('2026-12-28', 1_000_000);
+    expect(await linkSetAside(w.database, w.ws, { billId: w.carTax, month: '2027-01', transactionId: transfer, today: '2026-12-28' })).toBe(266_667);
+  });
+
   it('Already in the account reserves what the month still needs, and taken back reserves nothing', async () => {
     const w = await world();
     expect(await markSetAsideHeld(w.database, w.ws, { billId: w.carTax, month: '2026-12' })).toBe(266_667);

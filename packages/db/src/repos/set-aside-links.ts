@@ -1,4 +1,4 @@
-import { addMonths, isoDate, monthPeriod, periodMonthOf } from '@expanses/core';
+import { addMonths, isoDate, monthlyAt, monthPeriod, periodMonthOf } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
@@ -6,7 +6,7 @@ import { withCapture } from '../sync/capture';
 import { namespaceOf, uuidv5 } from '../sync/uuidv5';
 import { listExpenseTemplates } from './expense-templates';
 import { monthStartFor } from './month-start';
-import { type SinkingFundView, sinkingFundViews } from './sinking-views';
+import { type SinkingFundView, sinkingFactsOf, sinkingFundViews } from './sinking-views';
 import { listSinkingFunds } from './sinking-funds';
 import { contextOf, listWorkspaces } from './workspaces';
 import { FROM_LINK, HELD_LINK, setAsideLinksExist, tickFromOf, transferStands, UNTICK_LINK, writeTickMarkTx } from './set-aside-ticks';
@@ -263,7 +263,10 @@ export async function linkSetAside(
   const already = transfer.linked.find((link) => link.billId === input.billId && link.month === input.month)?.amountMinor ?? 0;
   const free = transfer.freeMinor + already;
   const month = (await setAsideMonths(database, ws, input.billId, today)).find((row) => row.month === input.month);
-  const wanted = input.amountMinor ?? Math.min(free, month ? month.leftMinor + already : free);
+  // A month the fund has not begun (a transfer late in the month, already the next workspace month): no more than the
+  // fund's figure for that month, never the whole transfer (review fix 5).
+  const need = month ? month.leftMinor + already : monthlyAt(sinkingFactsOf(fund), input.month);
+  const wanted = input.amountMinor ?? Math.min(free, need);
   if (!Number.isSafeInteger(wanted) || wanted <= 0) throw new SetAsideLinkError(free <= 0 ? 'NOTHING_FREE' : 'BAD_AMOUNT', free <= 0 ? 'All of that transfer is linked already' : 'Link a figure above nothing');
   if (wanted > free) throw new SetAsideLinkError('NOTHING_FREE', 'More than is free of that transfer');
   await writeLink(database, ws, { billId: input.billId, month: input.month, transferId, amountMinor: wanted });
