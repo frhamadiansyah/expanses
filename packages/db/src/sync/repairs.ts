@@ -8,7 +8,7 @@ import { moveIntoSharedEvent, refundMatchedByName } from '../repos/shared-event-
 import { TRIP_TRANSFERS_MIN_APP_VERSION } from '../repos/shared-event-transfers';
 import { partnerPurchaseRefusalTx, sharedRowTx, untagSharedRowsTx } from '../repos/shared-workspace-rows';
 import { putAwayCrossedKey, putAwayTablesExist, resendPutAwayTx } from './put-away';
-import { resendBillFundsTx, sendClashedFundsTx } from './bill-funds';
+import { resendBillFundsTx, sendClashedFundsTx, sendRefiledEntriesTx } from './bill-funds';
 import { billFundsCrossedKey, billFundsWaitTx, budgetAmountsCrossedKey, budgetAmountsWaitTx, putAwayWaitsTx, budgetFundField, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
 import { purchaseSpreadOfTx } from '../repos/instalment-spending';
 import { memberOfDeviceTx } from './apply';
@@ -116,7 +116,8 @@ export function repairExpenseId(lineageId: string, eventId: string): Promise<str
  * says a build before `SHARED_BILL_FUNDS_MIN_APP_VERSION` (`billFundsWaitTx`), their clocks kept as if sent. As R15, each
  * time every other phone is first seen at that version or later — and for each phone that joins at it — this phone
  * sends every fund and entry of the book, funds first, at the clocks it holds them at, and those from before 0.5.21 at a
- * fresh one (`resendBillFundsTx`). Every pass also sends any fund this phone put aside in a clash (`sendClashedFundsTx`).
+ * fresh one (`resendBillFundsTx`). Every pass also sends any fund this phone put aside in a clash (`sendClashedFundsTx`), and any entry it
+ * re-filed to a round put aside as ended (`sendRefiledEntriesTx`).
  *
  * R14 private fund accounts (Q2 option a, 1 Dec 2026): a budget's sinking fund kept in one of this person's own accounts
  * went out, before this build, with that account's id, which the partner's phone stored and never could read. Once per
@@ -900,7 +901,8 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       const self = await localDeviceId(tx);
       if (await billFundsWaitTx(tx, bookId, self)) return null;
       // A fund this phone put aside in a clash goes first, with its entries' new key (bill-funds.ts).
-      const clashed = await sendClashedFundsTx(tx, database, book);
+      // So do the entries it re-filed to a round put aside as ended (bill-funds.ts).
+      const clashed = (await sendClashedFundsTx(tx, database, book)) + (await sendRefiledEntriesTx(tx, database, book));
       const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
       const crossed = await crossedTx(tx, bookId, billFundsCrossedKey(bookId));
       if (others.every((id) => crossed.has(id))) return clashed > 0 ? clashed : null;

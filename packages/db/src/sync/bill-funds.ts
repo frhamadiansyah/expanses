@@ -206,6 +206,31 @@ export async function billFundClashTx(
   return 'apply';
 }
 
+/** Where a phone keeps the entries it re-filed to a round put aside as ended on apply, to send at its next repairs pass. */
+const refiledKey = (bookId: string) => `sync.bill-fund-refiled.${bookId}`;
+
+/** Notes entries apply re-filed to an ended round (sync/apply.ts `deleteRow`): sent again by `sendRefiledEntriesTx`. */
+export async function noteRefiledEntriesTx(tx: Db, bookId: string, ids: readonly string[]): Promise<void> {
+  const [list] = await tx.values<[string]>(sql`SELECT value FROM settings WHERE key = ${refiledKey(bookId)}`);
+  const all = new Set<string>([...(list ? (JSON.parse(list[0]) as string[]) : []), ...ids]);
+  await tx.run(sql`INSERT INTO settings (key, value) VALUES (${refiledKey(bookId)}, ${JSON.stringify([...all].sort())}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+}
+
+/**
+ * The entries this phone re-filed to an ended round, sent whole at a fresh clock: a phone that filed one under a fund
+ * made again under the bill's key since (it met the entry before the end) takes it to the round as well, last word
+ * winning, so both phones hold it in one place. Run with the repairs, after a pull. Returns how many ops.
+ */
+export async function sendRefiledEntriesTx(tx: Tx, database: Database, book: SharedBook): Promise<number> {
+  const [list] = await tx.values<[string]>(sql`SELECT value FROM settings WHERE key = ${refiledKey(book.bookId)}`);
+  if (!list) return 0;
+  const ids = new Set(JSON.parse(list[0]) as string[]);
+  const ops = (await rowUpsertsTx(tx, book, 'bill_fund_entry')).filter((op) => op.op === 'upsert' && ids.has(op.id));
+  await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
+  await tx.run(sql`DELETE FROM settings WHERE key = ${refiledKey(book.bookId)}`);
+  return ops.length;
+}
+
 /**
  * The funds this phone put aside in a clash, sent with their entries' new key at a fresh clock, so the other phone
  * takes those entries off the bill too. Run with the repairs, after a pull. Returns how many ops.

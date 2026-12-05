@@ -47,7 +47,7 @@ import { dropOthersLinesTx, followGoalLeaveTx, followGoalShareTx, followMemberGo
 import { restoreRefusedOwnEventOpTx } from './events/log-rows';
 import { type EventPostingKind, followEventOpTx, followSharedEventTx, recordsReadingTx } from '../repos/shared-event-postings';
 import { fundAccountIn, isPrivateFundAccount } from './private-fund';
-import { type BillFundAccount, billFundAccountIn, billFundClashTx, endedRoundOfTx, heldFundAccountOfBillTx } from './bill-funds';
+import { type BillFundAccount, billFundAccountIn, billFundClashTx, endedRoundOfTx, heldFundAccountOfBillTx, noteRefiledEntriesTx } from './bill-funds';
 
 /*
  * Apply and merge (household-sharing spec §7). The pull loop reads the relay's log from this device's cursor, and
@@ -291,7 +291,7 @@ async function rowExists(tx: Db, entity: RowEntity, where: SQL): Promise<boolean
 }
 
 /** Deletes a row and what only made sense against it (a budget's frequency and overrides, a category's settings). */
-async function deleteRow(tx: Db, entity: RowEntity, where: SQL, key: Record<string, string>): Promise<void> {
+async function deleteRow(tx: Db, entity: RowEntity, where: SQL, key: Record<string, string>, bookId?: string): Promise<void> {
   if (entity.entity === 'budget') {
     await tx.run(sql`DELETE FROM budget_frequencies WHERE budget_id = ${key.id}`);
     if (await budgetSharesExist(tx)) await tx.run(sql`DELETE FROM budget_shares WHERE budget_id = ${key.id}`);
@@ -305,8 +305,13 @@ async function deleteRow(tx: Db, entity: RowEntity, where: SQL, key: Record<stri
   if (entity.entity === 'bill_fund') {
     const [row] = await tx.values<[string]>(sql`SELECT created_at FROM sinking_funds WHERE ${where}`);
     const aside = row ? await endedRoundOfTx(tx, key.bill_id!, row[0]) : null;
-    if (aside) await tx.run(sql`UPDATE sinking_fund_entries SET bill_id = ${aside} WHERE bill_id = ${key.bill_id}`);
-    else await tx.run(sql`DELETE FROM sinking_fund_entries WHERE bill_id = ${key.bill_id}`);
+    if (aside) {
+      // Re-filed here, not captured: sent again at the next repairs pass at a fresh clock, so a phone that filed it under
+      // a fund made again under the bill's key since takes it to the round too (bill-funds.ts).
+      const ids = (await tx.values<[string]>(sql`SELECT id FROM sinking_fund_entries WHERE bill_id = ${key.bill_id}`)).map(([id]) => id);
+      await tx.run(sql`UPDATE sinking_fund_entries SET bill_id = ${aside} WHERE bill_id = ${key.bill_id}`);
+      if (bookId && ids.length > 0) await noteRefiledEntriesTx(tx, bookId, ids);
+    } else await tx.run(sql`DELETE FROM sinking_fund_entries WHERE bill_id = ${key.bill_id}`);
   }
   await tx.run(sql`DELETE FROM ${sql.raw(entity.table)} WHERE ${where}`);
 }
@@ -427,7 +432,7 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
     if (!revivable) {
       // Rule 3: an entity keyed by its own id never comes back; the first delete ends it.
       await setTombstone(tx, ctx, entity.entity, op.id, hlc);
-      if (exists) await deleteRow(tx, entity, where, key);
+      if (exists) await deleteRow(tx, entity, where, key, ctx.bookId);
       return;
     }
     if (tomb !== null && tomb >= hlc) return;
@@ -435,7 +440,7 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
     if (alive !== null && alive > hlc) return; // made again after this delete: the delete lost
     // Its last values and field clocks stay, so a later revive merges with them field by field.
     await setTombstone(tx, ctx, entity.entity, op.id, hlc, exists ? await rowValuesOf(tx, entity, where) : null);
-    if (exists) await deleteRow(tx, entity, where, key);
+    if (exists) await deleteRow(tx, entity, where, key, ctx.bookId);
     return;
   }
 

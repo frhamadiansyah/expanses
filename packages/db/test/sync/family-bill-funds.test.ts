@@ -258,6 +258,34 @@ describe("a Family bill's sinking fund on both phones", () => {
     });
   }
 
+  it('None, then an account picked again, while his ＋ Reserve is not yet sent: it stays with the round it was put in, on both, once', async () => {
+    const h = await household();
+    const bill = await insuranceWithFund(h);
+    const category = await categoryOf(h.wife.database, h.family, 'Groceries');
+    const form = { id: bill, name: 'Health insurance', categoryAccountId: category, moneyAccountId: h.wife.bank, amountMinor: 1_200_000, dayOfMonth: 10, repeat: 'yearly' as const, repeatMonth: 3 };
+    // Her phone, offline: None (the fund put aside as ended)…
+    await setBillFundAccount(h.wife.database, h.fam(h.wife), bill, null, DAY);
+    // …his phone, offline: ＋ Reserve on the fund as it still stands there…
+    await putInSinkingExtra(h.husband.database, h.fam(h.husband), bill, { amountMinor: 100_000, date: DAY, today: DAY });
+    // …her phone again, a minute on: an account picked again, a new fund under the bill.
+    vi.setSystemTime(new Date(`${DAY}T09:01:00Z`));
+    await saveExpenseTemplate(h.wife.database, h.fam(h.wife), { ...form, fund: { accountId: h.tagihan } });
+    await h.home.settle();
+    await runSharedBookRepairs(h.husband.database, h.family);
+    await runSharedBookRepairs(h.wife.database, h.family);
+    await h.home.settle();
+    for (const d of [h.wife, h.husband]) {
+      const [aside] = (await d.database.db.values<[string]>(sql`SELECT bill_id FROM sinking_funds WHERE archived_reason = 'ended'`))[0]!;
+      // His 100.000 went with the fund he put it in: the ended round, never the new fund's Reserved.
+      expect(await d.database.db.values(sql`SELECT bill_id FROM sinking_fund_entries WHERE kind = 'extra'`)).toEqual([[aside]]);
+      expect((await fundOn(h, d, bill))?.entries.filter((e) => e.kind === 'extra')).toEqual([]);
+    }
+    expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+    expect(await fundOn(h, h.husband, bill)).toEqual(await fundOn(h, h.wife, bill));
+    expect(await skipsOf(h.wife.database)).toEqual([]);
+    expect(await skipsOf(h.husband.database)).toEqual([]);
+  });
+
   it('his edit of the fund made offline arrives after her payment: the next round stays, one round put aside, his edit applied', async () => {
     const h = await household();
     const bill = await insuranceWithFund(h);
