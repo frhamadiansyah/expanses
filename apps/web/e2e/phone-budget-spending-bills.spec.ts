@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openAccount } from './accounts';
-import { addTransaction } from './add-transaction';
+import { openAccount, openWalletAccount } from './accounts';
+import { addTransaction, addTransfer } from './add-transaction';
 import { addCap } from './budget';
-import { pickBillCategory, pickBillPaidFrom, pickSinkingFund } from './bill-form';
+import { pickBillCategory, pickBillPaidFrom, pickSinkingFund, showRepeating } from './bill-form';
 
 /*
  * Bills and set-asides in Budget › Spending (owner, 5 Dec 2026, Option 1, D5, T4; mockups 2026-12-05-option1-existing-
@@ -111,4 +111,49 @@ test('bills show by themselves: inside a budget, or a line of their own; a set-a
   await expect(fuel.getByTestId('month-spent')).toContainText('360.000');
   await expect(fuel.getByTestId('month-left')).toContainText('640.000');
   await shot(page, '3-fuel-sheet');
+});
+
+test('a set-aside month is reserved by a transfer linked from the transfer, or marked already in the account from the bill', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.clock.setSystemTime(new Date('2026-12-05T10:00:00'));
+  await openAccount(page, { subtype: 'savings', name: 'Tabungan Tagihan', balance: '2000000', opened: '2026-11-01' });
+  await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '30000000', opened: '2026-11-01' });
+  await addBill(page, { name: 'Car tax', amount: '2400000', category: 'Motor vehicle tax', day: '10', yearlyIn: '9', fund: 'Tabungan Tagihan' });
+  await page.goto('/transactions');
+  await addTransfer(page, { from: 'BCA Tahapan', to: 'Tabungan Tagihan', amount: '100000', note: 'Car tax money' });
+
+  // From the transfer: its Bill row lists the bill saving up in Tabungan Tagihan, a tap links it.
+  // Own transfers are off Cashflow: the account's own list holds it.
+  await openWalletAccount(page, 'Tabungan Tagihan');
+  await page.getByRole('button', { name: /Car tax money/ }).first().click();
+  await expect(page.getByTestId('receipt-set-aside')).toContainText('None');
+  await page.getByTestId('receipt-set-aside').click();
+  await expect(page.getByTestId('aside-choice-Car tax')).toContainText('December · set aside · 266.667 left');
+  await shot(page, '4-transfer-bill-picker');
+  await page.getByTestId('aside-choice-Car tax').click();
+  await expect(page.getByTestId('aside-choice-Car tax')).toContainText('100.000');
+  await page.goBack();
+  await expect(page.getByTestId('receipt-set-aside')).toContainText('Car tax · December · set aside');
+
+  // Spending: 100.000 reserved, 166.667 left to reserve, the bar half striped.
+  await page.goto('/budget');
+  await expect(page.getByTestId('aside-line-Car tax').getByTestId('budget-figure')).toHaveText('166.667');
+  await expect(page.getByTestId('aside-line-Car tax').getByTestId('use-bar-reserved')).toHaveCount(1);
+  await shot(page, '5-spending-reserved');
+
+  // From the bill: December reads what is reserved and how; its page marks the rest already in the account.
+  await page.goto('/bills');
+  await showRepeating(page);
+  await page.getByTestId('yearly-bill-row').filter({ hasText: 'Car tax' }).click();
+  await expect(page.getByTestId('aside-month-2026-12')).toContainText('100.000 reserved · 5 Dec transfer');
+  await page.getByTestId('aside-month-2026-12').click();
+  await expect(page.getByTestId('aside-context')).toHaveText('Car tax · December · 166.667 to reserve');
+  await shot(page, '6-month-page');
+  await page.getByTestId('aside-held').click();
+  await expect(page.getByTestId('aside-month-2026-12')).toContainText('Reserved · already in the account · 5 Dec transfer');
+  await expect(page.getByTestId('aside-month-2026-12')).toContainText('0 left');
+  // Taken back: a tap on the month, then on the ✓.
+  await page.getByTestId('aside-month-2026-12').click();
+  await page.getByTestId('aside-held').click();
+  await expect(page.getByTestId('aside-month-2026-12')).toContainText('166.667 left');
 });

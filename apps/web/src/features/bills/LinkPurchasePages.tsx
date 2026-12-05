@@ -16,7 +16,8 @@ import { Wheel } from '../networth/AssetRows';
 import { billCurrencyOf } from './bill-view';
 import { billsForPurchase, billTapAction, candidateLine, monthWithYear, purchaseCount, refusalText, repeatWords, wheelYears } from './bill-link-view';
 import { returnToReceipt } from './receipt-return';
-import { useBillDetail, useBillLinkCandidates, useBillLinkMonths, useBillLinkRefusal, useBillMonthsBefore, useBillOfPurchase, useBillTemplates } from './queries';
+import { useBillDetail, useBillLinkCandidates, useBillLinkMonths, useBillLinkRefusal, useBillMonthsBefore, useBillOfPurchase, useBillTemplates, useSinkingFunds } from './queries';
+import { SetAsideLinkPage } from './SetAsidePages';
 
 /* The two ways to link a purchase that is already recorded to a bill's month: from the bill (these first two pages) and from the purchase. */
 
@@ -38,6 +39,11 @@ function useStepBack() {
 export function LinkPurchaseRoute() {
   const { billId } = useParams({ from: '/bills/$billId/link' });
   const { month, earlier } = useSearch({ from: '/bills/$billId/link' });
+  // A bill saving up in its own fund (owner, 5 Dec 2026, H5 option c): the same page, for its set-aside month.
+  const funds = useSinkingFunds(isoDate());
+  const fund = (funds.data ?? []).find((each) => each.billId === billId);
+  if (funds.isPending) return null;
+  if (fund) return <SetAsideLinkPage fund={fund} month={month} />;
   return <LinkPurchasePage billId={billId} month={month} earlier={earlier === true} />;
 }
 

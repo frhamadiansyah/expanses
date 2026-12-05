@@ -93,6 +93,7 @@ import { BillFormPage, EditBillRoute } from '../features/bills/BillFormPage';
 import { BillRoute } from '../features/bills/BillPage';
 import { FundHistoryRoute } from '../features/bills/FundHistoryPage';
 import { EarlierMonthsRoute, LinkBillMonthRoute, LinkPurchaseRoute, LinkToBillRoute } from '../features/bills/LinkPurchasePages';
+import { TransferSetAsideRoute } from '../features/bills/SetAsidePages';
 import { RecurringPage } from '../features/bills/RecurringPage';
 import { YearlyBillsPage } from '../features/bills/YearlyBillsPage';
 import { DuplicateTransactionRoute, EditTransactionRoute, NewTransactionRoute } from '../features/transactions/FormPage';
@@ -278,6 +279,8 @@ const routeTree = rootRoute.addChildren([
   // The same linking, from the purchase: which bill, then which month of it.
   createRoute({ getParentRoute: () => rootRoute, path: '/transactions/$transactionId/bill', component: LinkToBillRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: '/transactions/$transactionId/bill/$billId', component: LinkBillMonthRoute }),
+  // A transfer into a sinking fund's account, linked to the bills' set-aside months (owner, 5 Dec 2026, H5).
+  createRoute({ getParentRoute: () => rootRoute, path: '/transactions/$transactionId/set-aside', component: TransferSetAsideRoute }),
   // The Add screen again, started from one transaction: Duplicate on a row's swipe, the receipt and the desktop's editor.
   createRoute({ getParentRoute: () => rootRoute, path: '/transactions/$transactionId/duplicate', component: DuplicateTransactionRoute }),
   // Spending was its own page; the chart it held now leads the transactions it adds up.

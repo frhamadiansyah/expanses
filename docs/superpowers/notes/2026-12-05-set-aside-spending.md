@@ -94,6 +94,28 @@ Mockup `2026-12-05-reserved-no-transfer.html`, section c.
   extra money on top. The "already in the account" mark is recorded (a link with no transaction) and syncs like the
   links; it is undoable (tap the month again to take it back).
 
+### 5c. B + b1: a fund's set aside counts only what was really put by (owner, 5 Dec 2026)
+
+Mockups `2026-12-05-set-aside-by-itself-or-ticked.html` (B) and `2026-12-05-b1-or-b2.html` (b1). **This replaces the
+ruling in section 5 that linking is a confirmation only.**
+
+- A fund's saved total = opening (Reserved) + extras (＋ Reserve), as today, **plus each month that is ticked**. A month
+  is ticked when linked transfers reach its amount, or by "Already in the account" (option c), which records it as
+  reserved with no money moved.
+- A begun month that is not ticked adds nothing (today `sinkingProgress` adds every begun month by itself; that changes).
+  An unticked past month stays "to reserve": the Spending line carries it (January shows 400.000 = December + January).
+  The monthly figure must not silently recalculate because a month is unticked; plan entries and skips work as today.
+- **b1:** months that began before this update count as ticked ("Reserved · before the update"), so nothing changes on
+  update day. Any such month can be taken back on its month page ("Not reserved", undoable); it then shows "200.000 left"
+  and is to reserve. The cut-off is deterministic and the same on her phone, her Mac and the partner's phone: a per-fund
+  month stored once (record-first, synced, earliest wins), never "whenever this device first opened 0.5.22". A fund made
+  after the update has no such months.
+- Every reader of saved follows, each with tests: bill page bar, Spending lines and gauge, Plan, flow-saved /
+  billFundReserves (Savings), Wallet set-aside (wallet-balance.ts), paid rounds (fundPaidRounds), the fund-pays-bill path.
+- Data safety: no existing figure changes on update day (same db before and after: identical saved / Savings / Wallet for
+  every fund). Version 0.5.22 with the gate.
+- **Status:** not built on this branch yet — see the report (2026-12-05-set-aside-spending-report.md).
+
 ## Order
 
 - Step A (no migration expected): sections 1, 3, 4, and the line of section 2.
@@ -102,3 +124,52 @@ Mockup `2026-12-05-reserved-no-transfer.html`, section c.
 - Phone first; Mac desk equivalent in the same branch (Mac never weaker).
 
 Copy rules: no "you"/"your", no "before the app", country-neutral. Invented data only in tests and fixtures.
+
+## Rulings during build
+
+Controller's calls made while building (reversible; flagged in the report).
+
+1. **Nested budgets.** A bill or set-aside inside a budget is inside every budget above its category (the nearest and
+   each one over it), so every line and box reads it; the gauge counts it once.
+2. **A set-aside inside a budget that no amount follows** (e.g. Transport 1.000.000 covering Car tax with its own fund):
+   it is part of that budget's money, as the Plan already reads it (Flexible budget = budget − set-aside). What is
+   reserved counts in Spent, what is still to reserve in the striped piece, so **Left to spend drops by that month's
+   set-aside against today** (today's gauge ignores it). A set-aside a budget amount follows (P2, `fundBillId`) adds its
+   month to that budget's "of" and to Budgeted instead, so Left to spend is unchanged there. Lines of their own never
+   change Left to spend.
+3. **The "above budget" grey line** (case 4) is for unpaid bills only — `Bill 400.000 · 100.000 above budget`, `Bills …`
+   for several — measured against what is left once what is still to reserve is kept aside. A set-aside never gets a
+   grey line (P2: "No grey sub-line").
+4. **Q1 i generalised:** figure = budget − spent − reserved, unless the spending part is over its own share (budget less
+   the set-asides, never below nought): then the spending overspend.
+5. **More linked than the month's figure** counts only the month's figure in Spending and the gauge (extra is money on
+   top, like ＋ Reserve). The sheet shows Reserved capped the same way.
+6. **A month already over** shows only what was paid or reserved: an unpaid bill or nothing-reserved set-aside of a past
+   month has no line (J2's rule: no bills still to come in a past month).
+7. **A bill by weeks** (several occurrences in a month) is one line: its occurrences added, due on the soonest unpaid.
+8. **A payment of several bills with no parts** is not split by guessing: its line stays in "No budget yet".
+9. **Boxes of only lines of their own** say what the figure is under it: `to pay · due 22 Dec`, `to reserve`, or
+   `to pay and reserve`; with nothing left, `of <month total>`. A box with budgets adds ` · bill due 20 Dec` while a bill
+   inside them is unpaid (case 1).
+10. **T4 sheet:** Every keeps the bill's kind — a bill saving up offers Year and every 2–11 months; a monthly bill shows
+    Month (read-only), a bill by weeks its weeks (read-only). Changing that is the bill page's (a fund would end). Due day
+    for a monthly bill edits its pay-by day when it has one, else the day it comes out. ✓ with nothing changed writes
+    nothing (a typed monthly figure is never worked out again for nothing); a change sends the fund's account with no
+    figure, exactly as the bill page's Save does.
+11. **This month on every budget sheet** appears when the budget has a line in the month (Spending or Plan); not on the
+    Yearly budget's sheet, nor for a category with no budget yet. P2 rows read `Spent 250.000 of 200.000`, `Reserved
+    50.000 of 100.000`, `Left −50.000` (Q1 mockup); other budgets `Spent 360.000`, `Left 640.000`.
+12. **Months of a fund** are the fund's own months (YYYY-MM as `sinkingProgress` counts them); Spending reads the link of
+    the workspace month with the same name. With a month start of 25 the two can be a few days apart; the figures are the
+    same monthly figure.
+13. **Links are keyed by the transfer's first row** (its edit chain), so an edited transfer keeps its link and a deleted
+    one reserves nothing. "Already in the account" marks what the month still needs when it is marked.
+14. **Transfers offered** on a month's page are those into the fund's account from two months before it on, newest first;
+    a transfer fully linked elsewhere is greyed with its bill and month. From a transfer, the bills are offered at the
+    transfer's own workspace month.
+15. **Household:** only the figure travels — a transfer between one person's own accounts never does — so the partner's
+    phone counts the link's amount without seeing the transfer. Repair R18 (R17 is feat/family-bill-funds').
+16. **Version:** apps/web says 0.5.22 (family-bill-funds says 0.5.21; on rebase keep 0.5.22). Migration 0151 sits after
+    0150's gap until family merges.
+17. **SetAsideBox** (budgets' own old funds, 0140, under the gauge) is left as it was: R1 concerns bill set-asides; budget
+    funds still exist only in shared workspaces awaiting their move.

@@ -46,6 +46,7 @@ import { usePaidFromLabels } from './PaidFromSheet';
 import { PauseSheet } from './PauseSheet';
 import { PaySheet } from './PaySheet';
 import { BudgetFundGroup, SinkingFundGroup } from './SinkingFundGroup';
+import { SetAsideMonthsGroup } from './SetAsidePages';
 import { fundAccountHeld, fundAccountName } from '../funds/fund-words';
 import { useBillDetail, useBillMonthsBefore, useBudgetFundClaims, useSinkingFunds } from './queries';
 import { useOpenFromSearch } from '../../lib/open-once';
@@ -338,6 +339,8 @@ export function BillPage({ billId }: { billId: string }) {
       </InsetGroup>
 
       {bill.repeat !== 'monthly' && fund && <SinkingFundGroup fund={fund} />}
+      {/* Each month of the fund and what is left to reserve; a tap confirms it (owner, 5 Dec 2026, H5 option c). */}
+      {bill.repeat !== 'monthly' && fund && <SetAsideMonthsGroup fund={fund} />}
       {bill.repeat !== 'monthly' && !fund && budgetFund && (
         <BudgetFundGroup claim={budgetFund} accountName={fundAccountName(accounts, budgetFund.accountId)} held={fundAccountHeld(accounts, budgetFund.accountId)} />
       )}
