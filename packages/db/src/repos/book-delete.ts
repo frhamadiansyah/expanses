@@ -320,7 +320,8 @@ export async function deleteBook(
       const [status] = await tx.values<[string]>(sql`SELECT status FROM transactions WHERE id = ${id}`);
       if (status?.[0] !== 'posted') continue;
       try {
-        await voidTransactionTx(tx, ws, id);
+        // A whole workspace goes: its money back goes too, whatever payment used it.
+        await voidTransactionTx(tx, ws, id, {}, undefined, { usedMoneyBack: true });
       } catch (failure) {
         if (failure instanceof LedgerError) throw new BookError('CANNOT_VOID', `${failure.message} Nothing was deleted.`);
         throw failure;

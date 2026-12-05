@@ -1143,9 +1143,10 @@ async function applyPurchase(
         originalCurrency: null,
         originalAmountMinor: null,
         syncAuthor: changeSet.member,
-      });
+      }, { usedMoneyBack: true });
     } else {
-      await voidTransactionTx(tx, ctx.ws, lineage!.head!, {}, changeSet.member);
+      // Another phone's delete is replayed as it was made, money back a payment here used included.
+      await voidTransactionTx(tx, ctx.ws, lineage!.head!, {}, changeSet.member, { usedMoneyBack: true });
     }
     await rememberLastHeadTx(tx, op.id);
     await tx.run(sql`UPDATE sync_lineage SET head_transaction_id = NULL WHERE lineage_id = ${op.id}`);
@@ -1227,7 +1228,7 @@ async function applyPurchase(
     await settleTwicePaidBillsTx(tx, [id]);
   } else {
     const was = lineage.head!;
-    const id = await replaceTransactionTx(tx, ctx.ws, was, input);
+    const id = await replaceTransactionTx(tx, ctx.ws, was, input, { usedMoneyBack: true });
     if (!kept) await fileInOwnBookTx(tx, ctx, id);
     if ('billLink' in winners) await applyBillLinkTx(tx, ctx, id, winners.billLink);
     if ('severalBills' in winners) await applySeveralBillsTx(tx, ctx, id, winners.severalBills);

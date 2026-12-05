@@ -1,8 +1,8 @@
 import { CARD_CASHBACK, expenseLines, refundLines } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { cardCashbackCategory, categoryTotalsIn, createCardAccount, inBook, listTransactions, periodFlows, postTransaction } from '../../src/index';
-import { categoryOf, Household, skipsOf, type Device } from './household';
+import { cardCashbackCategory, categoryTotalsIn, createCardAccount, inBook, listTransactions, payCardPurchases, periodFlows, postTransaction, voidTransaction } from '../../src/index';
+import { categoryOf, headOf, Household, skipsOf, type Device } from './household';
 
 /** Invented figures: Rp 320.000 of groceries on the card and a Rp 75.000 promo cashback onto it, in November. */
 async function setup() {
@@ -57,5 +57,22 @@ describe('Cashback & rewards into a credit card in a shared workspace', () => {
     expect(await skipsOf(b.database)).toEqual([]);
     expect(await cashbackRows(a, bookId)).toHaveLength(1);
     expect(await cashbackRows(b, bookId)).toHaveLength(1);
+  });
+});
+
+describe('cashback a payment used on one phone, deleted on the partner’s (owner, 5 Dec 2026)', () => {
+  it('is deleted on the first phone too: a replayed delete is never refused', async () => {
+    const { home, a, b, card, groceries } = await setup();
+    const shop = await postTransaction(a.database, a.ws, { occurredOn: '2026-11-10', description: 'Supermarket', lines: expenseLines({ categoryAccountId: groceries, paymentAccountId: card.id, amountMinor: 320_000, currency: 'IDR' }) });
+    const cashback = await cardCashbackCategory(a.database, a.ws);
+    const back = await postTransaction(a.database, a.ws, { occurredOn: '2026-11-17', description: 'Promo cashback', lines: refundLines({ categoryAccountId: cashback, paymentAccountId: card.id, amountMinor: 75_000, currency: 'IDR' }) });
+    await home.settle();
+    // Paid on the first phone with the cashback: refused there, the delete is the partner's.
+    await payCardPurchases(a.database, a.ws, { cardAccountId: card.id, fromAccountId: a.bank, occurredOn: '2026-11-20', purchaseTransactionIds: [shop, back], today: '2026-11-20' });
+    await expect(voidTransaction(a.database, a.ws, back)).rejects.toMatchObject({ code: 'MONEY_BACK_USED' });
+    await voidTransaction(b.database, b.ws, (await headOf(b.database, back))!);
+    await home.settle();
+    expect(await skipsOf(a.database)).toEqual([]);
+    expect(await headOf(a.database, back)).toBeNull();
   });
 });

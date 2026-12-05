@@ -415,7 +415,7 @@ export async function keepInPersonalTx(
         lines.push({ ...line, accountId: await there(line.accountId), ...(line.spendCategoryId ? { spendCategoryId: await there(line.spendCategoryId) } : {}) });
       }
       try {
-        const next = await replaceTransactionTx(tx, inBook(ws, bookId), id, { ...input, lines, moveToBook: true, toBookId: personal });
+        const next = await replaceTransactionTx(tx, inBook(ws, bookId), id, { ...input, lines, moveToBook: true, toBookId: personal }, { usedMoneyBack: true });
         await tx.run(sql`UPDATE transactions SET replaces_transaction_id = NULL WHERE id = ${next}`);
         out.push(next);
       } catch (failure) {
@@ -595,7 +595,7 @@ export async function eraseBookTx(tx: Db, ws: WorkspaceContext, bookId: string):
       const [status] = await tx.values<[string]>(sql`SELECT status FROM transactions WHERE id = ${id}`);
       if (status?.[0] !== 'posted') continue;
       try {
-        await voidTransactionTx(tx, ws, id);
+        await voidTransactionTx(tx, ws, id, {}, undefined, { usedMoneyBack: true });
       } catch (failure) {
         if (failure instanceof LedgerError) throw new BookError('CANNOT_VOID', `${failure.message} Nothing was deleted.`);
         throw failure;

@@ -724,7 +724,7 @@ async function settleTwiceEdited(run: Run): Promise<void> {
         for (const victim of chain.reverse()) {
           const [ws] = await run.tx.values<[string, string]>(sql`SELECT w.id, w.base_currency FROM transactions t JOIN workspaces w ON w.id = t.workspace_id WHERE t.id = ${victim}`);
           const [status] = await run.tx.values<[string]>(sql`SELECT status FROM transactions WHERE id = ${victim}`);
-          if (status?.[0] === 'posted') await voidTransactionTx(run.tx, { workspaceId: ws![0], baseCurrency: ws![1] }, victim);
+          if (status?.[0] === 'posted') await voidTransactionTx(run.tx, { workspaceId: ws![0], baseCurrency: ws![1] }, victim, {}, undefined, { usedMoneyBack: true });
           // Its void line, dated by the edit that won rather than by this device's clock: every device writes it alike.
           const at = new Date(decodeHlc(madeAt.get(keep)! || run.hlc).ms).toISOString();
           await run.tx.run(sql`UPDATE audit_log SET created_at = ${at} WHERE id = ${await stableId(victim, 'audit:void')}`);

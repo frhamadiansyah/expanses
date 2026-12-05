@@ -1026,10 +1026,52 @@ async function factsOf(database: Database, ws: WorkspaceContext, id: string): Pr
  * answer are taken back, unless `keep` says an edit carries them on (set-aside rulings I1, I2, I4). What else a void
  * means (a deposit event reopened) is `voidTransactionTx`'s; an edit keeps that (`replaceTransaction`).
  */
+/**
+ * Money back on a credit card that a standing payment used to pay purchases with (the statement's Pay, owner, 5 Dec
+ * 2026): which card, the payment's day, and how much of it the payment needs to stay whole — what the purchases it
+ * settled charged, less the payment and any other money back it used. Null for anything else.
+ */
+async function moneyBackUsedTx(tx: Db, ws: WorkspaceContext, id: string): Promise<{ cardAccountId: string; paidOn: string; neededMinor: number } | null> {
+  const [row] = await tx.values<[string, string, string]>(sql`
+    SELECT e.account_id, pay.id, pay.occurred_on
+      FROM card_settlements cs
+      JOIN transactions pay ON pay.id = cs.payment_transaction_id AND pay.status = 'posted'
+      JOIN entries e ON e.transaction_id = cs.purchase_transaction_id
+      JOIN accounts a ON a.id = e.account_id AND a.kind = 'liability' AND a.subtype = 'credit_card'
+     WHERE cs.purchase_transaction_id = ${id} AND cs.workspace_id = ${ws.workspaceId}
+     GROUP BY e.account_id, pay.id, pay.occurred_on
+    HAVING SUM(e.amount_minor) > 0
+     LIMIT 1`);
+  if (!row) return null;
+  const [cardAccountId, paymentId, paidOn] = row;
+  // On the card, purchases are minus and money back and the payment plus: what the rest of them leave short.
+  const [rest] = await tx.values<[number | null]>(sql`
+    SELECT SUM(e.amount_minor) FROM entries e JOIN transactions t ON t.id = e.transaction_id AND t.status = 'posted'
+     WHERE e.account_id = ${cardAccountId}
+       AND (t.id = ${paymentId} OR t.id IN (SELECT purchase_transaction_id FROM card_settlements WHERE payment_transaction_id = ${paymentId} AND purchase_transaction_id <> ${id}))`);
+  return { cardAccountId, paidOn, neededMinor: -Number(rest?.[0] ?? 0) };
+}
+
+/**
+ * Voiding such money back, or editing it to less than its payment used (or off its card), would leave the payment's
+ * purchases shown paid while the card still owes the difference: refused at every door the owner has — Delete, Edit,
+ * Activity's Undo, a statement check — until that payment is deleted. `lines` are an edit's replacement lines.
+ */
+async function refuseUsedMoneyBackTx(tx: Db, ws: WorkspaceContext, id: string, lines: readonly PostingLine[] | null): Promise<void> {
+  const used = await moneyBackUsedTx(tx, ws, id);
+  if (!used || used.neededMinor <= 0) return;
+  const onCard = (lines ?? []).filter((line) => line.accountId === used.cardAccountId).reduce((sum, line) => sum + line.amountMinor, 0);
+  if (onCard >= used.neededMinor) return;
+  const day = new Date(`${used.paidOn}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  throw new LedgerError('MONEY_BACK_USED', `Used with the ${day} payment. Delete that payment first.`);
+}
+
 async function markVoidTx(tx: Db, ws: WorkspaceContext, id: string, keep: VoidKeep = {}, author?: string, door: LedgerDoor = {}): Promise<void> {
   if (!door.eventDerivation) await refuseEventPostingTx(tx, id);
   if (!door.fundSwitch) await guardFundSwitchTx(tx, ws, id, author);
   if (!door.assetSale) await guardAssetSaleTx(tx, ws, id);
+  // Sync and a shared event's own derivation replay what was already decided: skipped, as the event's guard is above.
+  if (!door.usedMoneyBack && !door.eventDerivation) await refuseUsedMoneyBackTx(tx, ws, id, door.replacementLines ?? null);
   const [row] = await tx
     .select({ status: transactions.status, goalId: transactions.goalId })
     .from(transactions)
@@ -1177,6 +1219,13 @@ export interface LedgerDoor {
   /** The caller is `asset-sales.ts` taking back a sale it wrote (Undo sale). */
   assetSale?: boolean;
   /**
+   * The caller replays another device's change (sync apply) or deletes a whole workspace: money back a payment here used
+   * goes or changes as told, as a shared event's posting does there. Every door the owner has is refused instead.
+   */
+  usedMoneyBack?: boolean;
+  /** Set by an edit for its own void: the replacement's lines, so money back a payment used may change but not shrink. */
+  replacementLines?: readonly PostingLine[];
+  /**
    * An edit of a goal's due-month transfer (`goal-due-link.ts`): the new-money rule, worked out before the transaction.
    * Only what goes past From's free money may move the goal's own promise there.
    */
@@ -1244,40 +1293,9 @@ async function refuseEventPostingTx(tx: Db, id: string): Promise<void> {
   if (await eventPostingOfTx(tx, id)) throw new LedgerError('EVENT_POSTING', EVENT_POSTING_MESSAGE);
 }
 
-/**
- * Money back on a credit card that a standing payment used to pay purchases with (the statement's Pay, owner, 5 Dec
- * 2026): which card, how much went onto it, and the payment's day. Null for anything else.
- */
-async function moneyBackUsedTx(tx: Db, ws: WorkspaceContext, id: string): Promise<{ cardAccountId: string; amountMinor: number; paidOn: string } | null> {
-  const [row] = await tx.values<[string, number, string]>(sql`
-    SELECT e.account_id, SUM(e.amount_minor), pay.occurred_on
-      FROM card_settlements cs
-      JOIN transactions pay ON pay.id = cs.payment_transaction_id AND pay.status = 'posted'
-      JOIN entries e ON e.transaction_id = cs.purchase_transaction_id
-      JOIN accounts a ON a.id = e.account_id AND a.kind = 'liability' AND a.subtype = 'credit_card'
-     WHERE cs.purchase_transaction_id = ${id} AND cs.workspace_id = ${ws.workspaceId}
-     GROUP BY e.account_id, pay.occurred_on
-    HAVING SUM(e.amount_minor) > 0
-     LIMIT 1`);
-  return row ? { cardAccountId: row[0], amountMinor: Number(row[1]), paidOn: row[2] } : null;
-}
-
-/**
- * Deleting such money back, or editing less of it onto its card, would leave its payment's purchases shown paid while
- * the card still owes the difference: refused until that payment is deleted. Its words, its date and more of it pass.
- */
-async function refuseUsedMoneyBackTx(tx: Db, ws: WorkspaceContext, id: string, lines: readonly PostingLine[] | null): Promise<void> {
-  const used = await moneyBackUsedTx(tx, ws, id);
-  if (!used) return;
-  if (lines && lines.filter((line) => line.accountId === used.cardAccountId).reduce((sum, line) => sum + line.amountMinor, 0) >= used.amountMinor) return;
-  const day = new Date(`${used.paidOn}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  throw new LedgerError('MONEY_BACK_USED', `Used with the ${day} payment. Delete that payment first.`);
-}
-
 export async function voidTransaction(database: Database, ws: WorkspaceContext, id: string): Promise<void> {
   const before = await factsOf(database, ws, id);
   await database.transaction(async (tx) => {
-    await refuseUsedMoneyBackTx(tx, ws, id, null);
     await voidTransactionTx(tx, ws, id);
     await recordActivityTx(tx, ws, 'delete', id);
   });
@@ -1295,7 +1313,6 @@ export async function replaceTransaction(
   // A goal's due-month transfer keeps the new-money rule through an edit: its cap is read here, outside the transaction.
   const dueCap = await dueCapForEdit(database, ws, id, input);
   const replacement = await database.transaction(async (tx) => {
-    await refuseUsedMoneyBackTx(tx, ws, id, input.lines);
     const replacement = await replaceTransactionTx(tx, ws, id, input, { dueCap });
     await recordActivityTx(tx, ws, 'edit', replacement, { replaces: id });
     return replacement;
@@ -1489,7 +1506,7 @@ export async function replaceTransactionTx(tx: Tx, ws: WorkspaceContext, id: str
   // A transfer shown to a shared workspace's partner: its redacted row follows the edit (read before the void).
   const sharedTransferBooks = await sharedTransferBooksTx(tx, id);
   // An edit voids without reopening a deposit event: the replacement carries on what the original was.
-  await markVoidTx(tx, ws, id, { answer: keepAnswer, tagged: keepTagged }, input.syncAuthor, { ...door, keepSharedTransfer: true });
+  await markVoidTx(tx, ws, id, { answer: keepAnswer, tagged: keepTagged }, input.syncAuthor, { ...door, keepSharedTransfer: true, replacementLines: input.lines });
   if (moveToBook) await voidSharedTransferTx(tx, id);
   // The same spend answered afresh (from another account) stays on the stage it paid: never the next one.
   const setAside = keepAnswer ? null : withSavedStage(answered, saved);
