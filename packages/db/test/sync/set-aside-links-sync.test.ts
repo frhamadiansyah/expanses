@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAccount, createBook, inBook, linkSetAside, markSetAsideHeld, MIGRATIONS, personalBook, reservedByBillMonth, voidTransaction, postTransaction, runSharedBookRepairs, saveExpenseTemplate, unlinkSetAside } from '../../src/index';
 import { SyncEngine } from '../../src/sync/engine';
-import { categoryOf, type Device, Household } from './household';
+import { categoryOf, type Device, Household, skipsOf } from './household';
 
 /*
  * A bill's set-aside month confirmed (0151) in a Family workspace: the set_aside_link entity travels so both phones read
@@ -121,5 +121,32 @@ describe('set-aside links in a Family workspace', () => {
     // The transfer is his own: its id never reaches her phone.
     expect(await h.dewi.database.db.values(sql`SELECT transaction_id FROM set_aside_links`)).toEqual([[null], [null]]);
     expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
+  });
+});
+
+describe('a hold that comes back after the link went out (fix/standby-version)', () => {
+  it('a link taken back while another device reads below 0.5.22 leaves her phone too, once that device updates', async () => {
+    const h = await household();
+    await runSharedBookRepairs(h.fandri.database, h.family);
+    await h.home.settle();
+    await linkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer, amountMinor: 150_000 });
+    await h.home.settle();
+    expect((await reservedByBillMonth(h.dewi.database, inBook(h.dewi.ws, h.family), '2026-12')).get(h.bill)).toBe(150_000);
+    // Another device of the workspace reads below 0.5.22 on his phone (a Mac that stood by on an older build): held.
+    await h.fandri.database.db.run(sql`UPDATE book_devices SET app_version = ${OLDER} WHERE book_id = ${h.family} AND device_id = ${h.dewi.deviceId}`);
+    vi.setSystemTime(new Date('2026-12-05T10:05:00'));
+    await unlinkSetAside(h.fandri.database, h.fam, { billId: h.bill, month: '2026-12', transactionId: h.transfer });
+    await h.home.settle();
+    expect((await reservedByBillMonth(h.fandri.database, h.fam, '2026-12')).get(h.bill) ?? 0).toBe(0);
+    expect((await reservedByBillMonth(h.dewi.database, inBook(h.dewi.ws, h.family), '2026-12')).get(h.bill)).toBe(150_000);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeNull();
+
+    // It updates: R18 sends the removal it held, and both phones reserve the same.
+    await h.fandri.database.db.run(sql`UPDATE book_devices SET app_version = ${BUILD} WHERE book_id = ${h.family} AND device_id = ${h.dewi.deviceId}`);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).setAsideLinks).toBeGreaterThan(0);
+    await h.home.settle();
+    expect((await reservedByBillMonth(h.dewi.database, inBook(h.dewi.ws, h.family), '2026-12')).get(h.bill) ?? 0).toBe(0);
+    expect(await linksOf(h.dewi)).toEqual(await linksOf(h.fandri));
+    expect(await skipsOf(h.dewi.database)).toEqual([]);
   });
 });

@@ -284,3 +284,27 @@ describe('while her phone is on 0.5.4', () => {
     expect(await familyFigures(h, h.dewi)).toEqual(await familyFigures(h, h.fandri));
   });
 });
+
+describe('a hold that comes back after the spread went out (fix/standby-version)', () => {
+  it('a plan back at At purchase while another device reads below 0.5.5: her phone counts it whole too, once that device updates', async () => {
+    const h = await household();
+    expect(await h.dewi.database.db.values(sql`SELECT count(*) FROM purchase_spreads`)).not.toEqual([[0]]);
+    // Another device of the workspace reads below 0.5.5 on his phone (a Mac that stood by on an older build): held.
+    await h.fandri.database.db.run(sql`UPDATE book_devices SET app_version = ${OLDER} WHERE book_id = ${h.family} AND device_id = ${h.dewi.deviceId}`);
+    await tick();
+    await setInstallmentCountMode(h.fandri.database, h.fandri.ws, h.planId, 'at_purchase');
+    await h.home.settle();
+    expect(await h.dewi.database.db.values(sql`SELECT count(*) FROM purchase_spreads`)).not.toEqual([[0]]);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).instalmentSpreads).toBeNull();
+
+    // It updates: R8 sends the spread it held — none — and the two phones count the same.
+    await h.fandri.database.db.run(sql`UPDATE book_devices SET app_version = ${BUILD} WHERE book_id = ${h.family} AND device_id = ${h.dewi.deviceId}`);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).instalmentSpreads).toBe(1);
+    await h.home.settle();
+    expect(await h.dewi.database.db.values(sql`SELECT * FROM purchase_spreads`)).toEqual([]);
+    expect(await familyFigures(h, h.dewi)).toEqual(await familyFigures(h, h.fandri));
+    expect(await projectBook(h.dewi.database, h.family)).toEqual(await projectBook(h.fandri.database, h.family));
+    expect(await skipsOf(h.dewi.database)).toEqual([]);
+    expect((await runSharedBookRepairs(h.fandri.database, h.family)).instalmentSpreads).toBeNull();
+  });
+});

@@ -540,6 +540,23 @@ async function resendSpreadsTx(tx: Tx, database: Database, book: SharedBook): Pr
     const fields = { spread };
     ops.push(clock ? { entity: 'purchase', id: lineageId, op: 'upsert', fields, changed: [], clocks: { spread: clock[0] } } : { entity: 'purchase', id: lineageId, op: 'upsert', fields });
   }
+  // A spread this phone took back (the plan back at At purchase, removed, or tied to another purchase) is said as null —
+  // held too while a device read below 0.5.5 (fix/standby-version): a phone that took the spread before the hold would
+  // otherwise spread the purchase for good. At the clock it was taken back at, so a later word still wins.
+  const self = await localDeviceId(tx);
+  const sent = new Set(ops.map((op) => op.id));
+  const cleared = await tx
+    .values<[string, string, string]>(sql`
+      SELECT c.id, c.hlc, l.head_transaction_id FROM sync_field_clocks c
+      JOIN sync_lineage l ON l.lineage_id = c.id AND l.book_id = c.book_id
+      JOIN transactions t ON t.id = l.head_transaction_id
+      WHERE c.book_id = ${book.bookId} AND c.entity = 'purchase' AND c.field = 'spread' AND substr(c.hlc, 18) = ${self} AND t.status = 'posted'
+      ORDER BY c.id`)
+    .catch(() => [] as [string, string, string][]);
+  for (const [lineageId, clock, head] of cleared) {
+    if (sent.has(lineageId) || (await purchaseSpreadOfTx(tx, head, book.bookId))) continue;
+    ops.push({ entity: 'purchase', id: lineageId, op: 'upsert', fields: { spread: null }, changed: [], clocks: { spread: clock } });
+  }
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
   return ops.length;
 }
@@ -584,8 +601,18 @@ async function resendPlanSpreadsTx(tx: Tx, database: Database, book: SharedBook)
     }
     ops.push(Object.keys(clocks).length === Object.keys(row.fields).length ? { ...row, changed: [], clocks } : row);
   }
+  // A plan this phone took out of the book (moved back to Personal, At purchase, deleted) — held too while a device read
+  // below 0.5.6 (fix/standby-version): a phone that took the plan before the hold would count it for good. Only removals
+  // made here; an id-keyed row's delete is for good everywhere, so one sent before already changes nothing.
+  for (const [id] of await ownRemovalsTx(tx, book.bookId, 'plan_spread')) ops.push({ entity: 'plan_spread', id, op: 'delete' });
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
   return ops.length;
+}
+
+/** The rows of an entity this phone removed from the book itself (its tombstone's hlc names this device). */
+async function ownRemovalsTx(tx: Db, bookId: string, entity: string): Promise<[string][]> {
+  const self = await localDeviceId(tx);
+  return tx.values<[string]>(sql`SELECT id FROM sync_tombstones WHERE book_id = ${bookId} AND entity = ${entity} AND substr(hlc, 18) = ${self} ORDER BY id`);
 }
 
 /**
