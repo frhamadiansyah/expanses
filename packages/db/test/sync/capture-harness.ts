@@ -6,7 +6,7 @@ import type { ChangeLogEntry } from '../../src/sync/seal';
 import { bookSplitsExist, filedInBook } from '../../src/repos/book-splits';
 import { exactForTransactionTx } from '../../src/repos/exact-column';
 import { viewMember } from '../../src/sync/authority';
-import { budgetAmountsWaitTx, configureCapture, localDeviceId, paidFromOf, planSpreadWaitsTx, projectPurchase, putAwayWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx } from '../../src/sync/capture';
+import { billFundsWaitTx, budgetAmountsWaitTx, configureCapture, localDeviceId, paidFromOf, planSpreadWaitsTx, projectPurchase, putAwayWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx } from '../../src/sync/capture';
 import { parseOpId, SHARED_ENTITIES, type PurchaseEntity, type RowEntity } from '../../src/sync/shared-entities';
 import type { ChangeSet, Op } from '../../src/sync/types';
 
@@ -133,6 +133,14 @@ function purchaseDdl(entity: PurchaseEntity, bookId: string, columnsOf: Readonly
   return parts.join('\n');
 }
 
+/** Whether sinking_funds has 0150's account label (and so 0141's archived_bill_id): the bill fund entities' columns. */
+async function sinkingFundsTravel(database: Database, present: Map<string, ReadonlySet<string>>): Promise<boolean> {
+  if (!present.has('sinking_funds')) {
+    present.set('sinking_funds', new Set((await database.db.values<[string]>(sql`SELECT name FROM pragma_table_info('sinking_funds')`)).map(([name]) => name)));
+  }
+  return present.get('sinking_funds')!.has('account_label');
+}
+
 /** Installs §6.4's triggers for one shared book. Idempotent. */
 export async function installCaptureTriggers(database: Database, bookId: string): Promise<void> {
   const ddl = [
@@ -172,6 +180,9 @@ export async function installCaptureTriggers(database: Database, bookId: string)
     // The goal entities are scoped by goal_shares (0109): on a database stopped before it, a trigger naming it would
     // fail every write to goals, and no goal can be shared there anyway.
     if (entity.table.startsWith('goal') && !tables.has('goal_shares')) continue;
+    // The bill fund entities are scoped by 0141's archived_bill_id and travel with 0150's account label: on a database
+    // stopped before 0150 a trigger naming them would fail every later ALTER of sinking_funds, and capture sends nothing.
+    if ((entity.entity === 'bill_fund' || entity.entity === 'bill_fund_entry') && !(await sinkingFundsTravel(database, present))) continue;
     if (!present.has(entity.table)) present.set(entity.table, new Set((await database.db.values<[string]>(sql`SELECT name FROM pragma_table_info(${entity.table})`)).map(([name]) => name)));
     ddl.push(rowEntityDdl(entity, bookId, present.get(entity.table)));
   }
@@ -408,12 +419,15 @@ export async function uncapturedWrites(database: Database, bookId: string): Prom
   const amountsHeld = await budgetAmountsWaitTx(database.db, bookId, await localDeviceId(database.db)).catch(() => false);
   // A put_away (0145) likewise, while no other phone in the book says PUT_AWAY_MIN_APP_VERSION or later.
   const putAwayHeld = await putAwayWaitsTx(database.db, bookId, await localDeviceId(database.db)).catch(() => false);
+  // A bill's fund and its entries (0150) likewise, while no other phone in the book says SHARED_BILL_FUNDS_MIN_APP_VERSION.
+  const fundsHeld = await billFundsWaitTx(database.db, bookId, await localDeviceId(database.db)).catch(() => false);
   const marksHeld = await thirdMarkOwed(database, bookId);
   for (const w of firstWrite.values()) {
     const entity = SHARED_ENTITIES.find((e) => e.kind === 'row' && e.table === w.table) as RowEntity;
     if (entity.entity === 'plan_spread' && plansHeld) continue;
     if (entity.entity === 'budget_amount' && amountsHeld) continue;
     if (entity.entity === 'put_away' && putAwayHeld) continue;
+    if ((entity.entity === 'bill_fund' || entity.entity === 'bill_fund_entry') && fundsHeld) continue;
     const columns = syncedColumns(entity, presentColumns.get(database)?.get(entity.table));
     const key = parseOpId(entity, w.key);
     // The row as it stands in the watched book: a key alone (a member id) may name a row of another shared book too.

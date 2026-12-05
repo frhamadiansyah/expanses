@@ -190,7 +190,10 @@ it('turning the fund off or deleting the bill releases the fund and its entries;
   // Insurance has entries? Only its own plan, none yet.
   const second = await h.land({ accountId: h.jenius.id, alreadySavedMinor: 100_000 }, { name: 'Tax 2' });
   await deleteExpenseTemplate(h.database, h.ws, second);
-  expect(await entryCount(h)).toBe(0);
+  // Released: no fund runs for it and nothing is left on its key (in a shared workspace it is put aside as ended, 0150).
+  expect(await sinkingFundOf(h.database, h.ws, second)).toBeNull();
+  expect(await h.database.db.values(sql`SELECT COUNT(*) FROM sinking_fund_entries WHERE bill_id = ${second}`)).toEqual([[0]]);
+  expect(await h.database.db.values(sql`SELECT COUNT(*) FROM sinking_funds WHERE bill_id = ${second}`)).toEqual([[0]]);
 
   const third = await h.land({ accountId: h.jenius.id, alreadySavedMinor: 100_000 }, { name: 'Tax 3' });
   expect(await entryCount(h)).toBeGreaterThan(0);

@@ -273,7 +273,14 @@ async function projectRows(database: Database, bookId: string, entity: RowEntity
     const key = Object.fromEntries(entity.keyColumns.map((c, i) => [c, String(row[i])]));
     const values: Record<string, unknown> = {};
     fields.forEach(([name], i) => (values[name] = row[entity.keyColumns.length + i]));
-    if (derived.length) {
+    if (entity.entity === 'bill_fund') {
+      // A bill fund's account (0150): an account held here reads as whose it is, as it travels.
+      const accountId = String(row[entity.keyColumns.length + fields.length]);
+      const [held] = await database.db.values<[string | null]>(
+        sql`SELECT (SELECT m.member_id FROM book_member_accounts m WHERE m.account_id = a.id) FROM accounts a WHERE a.id = ${accountId}`,
+      );
+      values.account = held ? `private:${held[0] ?? (await memberOf(database, bookId))}` : accountId;
+    } else if (derived.length) {
       const accountId = String(row[entity.keyColumns.length + fields.length]);
       const [placeholder] = await database.db.values<[string]>(sql`SELECT member_id FROM book_member_accounts WHERE account_id = ${accountId}`);
       values.payer = placeholder ? placeholder[0] : await memberOf(database, bookId);

@@ -60,13 +60,15 @@ import { fundRoom, fundShortMessage } from './sinking-actions';
 import { budgetAmountCopiedFrom } from './budget-funds';
 import { assertBudgetAmountFund, billFundDueNow, setBudgetAmountFund } from './budgets';
 import { sinkingFundOf } from './sinking-views';
-import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, type SinkingFundRow, setSinkingCustom, sinkingArchiveExists, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
+import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, partnerAccountFacts, type SinkingFundRow, setSinkingCustom, sinkingArchiveExists, withBillFundsCaptured, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
 import { BILL_MONTH, billPartsOf, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
 import { monthStartFor } from './month-start';
 import { BookReadOnlyError, captureBillLinkingTx, withCapture } from '../sync/capture';
+import { PARTNER_FUND_WORDS, partnersFundAccountTx } from '../sync/bill-funds';
 import { bookMoneyFor, type Unconverted } from './book-currency';
 import { bookOfCategory, hasBooks } from './books';
+import { bookIsSharedTx } from './move-group';
 import { postTransactionTx, voidTransactionTx } from './ledger';
 import { partnerPurchaseRefusalTx } from './shared-workspace-rows';
 import type { SetAsideChoice } from './set-aside-tx';
@@ -222,8 +224,11 @@ async function planFund(
     .select({ kind: accounts.kind, currency: accounts.currency })
     .from(accounts)
     .where(and(eq(accounts.id, fund.accountId), eq(accounts.workspaceId, ws.workspaceId)));
-  if (!fundAccount || fundAccount.kind !== 'asset') throw new RecurringError('FUND_ACCOUNT', 'Choose an account to reserve the money in');
-  const fundCurrency = fundAccount.currency ?? ws.baseCurrency;
+  // A fund kept in a partner's own account (a shared workspace, 0150) stays in it: read in the money its holder sent.
+  const kept = fundAccount ? null : await getSinkingFund(db, ws, ctx.id);
+  const partners = kept !== null && kept.accountId === fund.accountId && (await partnersFundAccountTx(db, kept.accountId));
+  if (!partners && (!fundAccount || fundAccount.kind !== 'asset')) throw new RecurringError('FUND_ACCOUNT', 'Choose an account to reserve the money in');
+  const fundCurrency = fundAccount?.currency ?? kept?.accountCurrency ?? ws.baseCurrency;
   const own = input.currency !== undefined ? input.currency : ((await billCurrencies(db, ws)).get(ctx.id) ?? null);
   const billCurrency = own ?? (await accountCurrency(db, ws, input.moneyAccountId)) ?? ws.baseCurrency;
   if (fundCurrency !== billCurrency) throw new RecurringError('FUND_CURRENCY', `Reserve the money in an account in ${billCurrency}`);
@@ -348,6 +353,13 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
   // A fund is set only on a bill now (owner, 4 Dec 2026, 1A): a budget copied from it is the owner only while it still
   // holds a running fund from before, until that fund moves to the bill.
   const ownDueNow = input.id ? await sinkingFundOf(database, ws, id, today) : null;
+  // A fund kept in a partner's own account (a shared workspace, 0150): only its holder moves it or ends it — by None, or
+  // by the bill no longer saving up (monthly). Reserved, the figures and the bill itself are anyone's.
+  const keptFund = input.id ? await getSinkingFund(database.db, ws, id) : null;
+  if (keptFund && (await partnersFundAccountTx(database.db, keptFund.accountId))) {
+    const ends = input.fund === null || yearlyMonth === null || (input.fund !== undefined && input.fund.accountId !== keptFund.accountId);
+    if (ends) throw new RecurringError('FUND_ACCOUNT_PRIVATE', PARTNER_FUND_WORDS);
+  }
   const copiedInto =
     input.id && input.fund !== undefined && yearlyMonth !== null && !(ownDueNow && billFundDueNow(ownDueNow, today)) ? await budgetAmountCopiedFrom(database.db, ws, id) : null;
   const budgetOwner = copiedInto?.stored.fund ? copiedInto : null;
@@ -448,7 +460,7 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
       if (result.plan) await writeSinkingPlan(tx, ws, id, result.plan.from, result.plan.monthlyMinor, result.custom, today);
       else if (existing) await setSinkingCustom(tx, ws, id, result.custom);
     } else if ((input.fund === null && !budgetOwner) || yearlyMonth === null) {
-      await dropSinkingFund(tx, ws, id);
+      await endBillFundTx(tx, ws, id);
     }
     return id;
   }).then(async (saved) => {
@@ -509,8 +521,30 @@ export async function deleteExpenseTemplate(database: Database, ws: WorkspaceCon
         .where(and(eq(expenseTemplates.workspaceId, ws.workspaceId), eq(expenseTemplates.id, id))),
     );
     // Its saving is released with it.
-    await dropSinkingFund(tx, ws, id);
+    await endBillFundTx(tx, ws, id);
   });
+}
+
+/**
+ * A bill's fund let go — the bill stopped, or its fund set to None (from the account picker or the bill form). In a
+ * shared workspace (0150) it is put aside as ended, its entries with it, never deleted: it travels, and a delete would
+ * take it off every phone, with an entry the partner has not sent yet; so too a fund kept in a partner's own account.
+ * A personal workspace's is deleted, as it always was.
+ */
+export async function endBillFundTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<void> {
+  if (await fundPutAsideOnEndTx(tx, ws, billId)) await archiveSinkingFund(tx, ws, billId, 'ended', null);
+  else await dropSinkingFund(tx, ws, billId);
+}
+
+/** Whether a bill's fund let go is put aside rather than deleted: a fund that travels (a shared workspace's, 0150). */
+async function fundPutAsideOnEndTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<boolean> {
+  if (!(await sinkingArchiveExists(tx))) return false;
+  const fund = await getSinkingFund(tx, ws, billId);
+  if (!fund) return false;
+  if (await partnersFundAccountTx(tx, fund.accountId)) return true;
+  const [template] = await tx.select({ categoryAccountId: expenseTemplates.categoryAccountId }).from(expenseTemplates).where(eq(expenseTemplates.id, billId));
+  const book = template && (await hasBooks(tx)) ? await bookOfCategory(tx, template.categoryAccountId) : null;
+  return book !== null && (await bookIsSharedTx(tx, book));
 }
 
 /**
@@ -1517,6 +1551,8 @@ export function recordBillPayments(
       const fundAccountId = fund?.accountId ?? (await budgetAmountCopiedFrom(tx, ws, template.id))?.stored.fund?.accountId ?? null;
       let cardFromFund = false;
       if (fundAccountId && payment.payCardFromFund && wallet.kind === 'liability' && wallet.id !== fundAccountId) {
+        // A fund kept in a partner's own account (0150) is not this phone's to move money out of.
+        if (await partnersFundAccountTx(tx, fundAccountId)) throw new RecurringError('FUND_ACCOUNT_PRIVATE', PARTNER_FUND_WORDS);
         if (((await accountCurrency(tx, ws, fundAccountId)) ?? ws.baseCurrency) !== currency) throw new RecurringError('FUND_CURRENCY', `The card is in ${currency}, the fund's account is not`);
         cardFromFund = true;
       }
@@ -1633,6 +1669,8 @@ export function recordBillsAsOnePayment(
       const fundAccountId = fund?.accountId ?? (await budgetAmountCopiedFrom(tx, ws, template.id))?.stored.fund?.accountId ?? null;
       if (!fundAccountId) continue;
       if (payment.payCardFromFund && wallet.kind === 'liability' && wallet.id !== fundAccountId) {
+        // A fund kept in a partner's own account (0150) is not this phone's to move money out of.
+        if (await partnersFundAccountTx(tx, fundAccountId)) throw new RecurringError('FUND_ACCOUNT_PRIVATE', PARTNER_FUND_WORDS);
         if (((await accountCurrency(tx, ws, fundAccountId)) ?? ws.baseCurrency) !== currency) throw new RecurringError('FUND_CURRENCY', `The card is in ${currency}, the fund's account is not`);
         ids.push(
           await postTransactionTx(tx, ws, {
@@ -1663,9 +1701,13 @@ async function releasePaidBillFundTx(tx: Db, ws: WorkspaceContext, billId: strin
   // No budget waits to take a paid bill's fund over any more (owner, 4 Dec 2026, 1A): it is put aside as paid, and the
   // bill saves up again for its next round at once.
   if (await sinkingArchiveExists(tx)) {
-    await archiveSinkingFund(tx, ws, billId, 'paid', null);
-    // Never from a month already over: a late payment restarts in the month it is paid in.
-    if (fund) await renewBillFundTx(tx, ws, billId, fund.accountId, billMonth.slice(0, 7) < monthOf(isoDate()) ? monthOf(isoDate()) : billMonth);
+    // One captured change (0150): the round put aside and the next one started are one edit of the bill's fund.
+    await withBillFundsCaptured(tx, async () => {
+      // Under the round's own key, so two phones of a shared workspace recording the same round put the same row aside.
+      await archiveSinkingFund(tx, ws, billId, 'paid', null, undefined, billMonth.slice(0, 7));
+      // Never from a month already over: a late payment restarts in the month it is paid in.
+      if (fund) await renewBillFundTx(tx, ws, billId, fund.accountId, billMonth.slice(0, 7) < monthOf(isoDate()) ? monthOf(isoDate()) : billMonth);
+    });
     return;
   }
   else await dropSinkingFund(tx, ws, billId);
@@ -1683,8 +1725,10 @@ export async function renewBillFundTx(tx: Db, ws: WorkspaceContext, billId: stri
   const [template] = await tx.select({ amountMinor: expenseTemplates.amountMinor, active: expenseTemplates.active }).from(expenseTemplates).where(eq(expenseTemplates.id, billId));
   if (!template || template.amountMinor === null || template.amountMinor <= 0 || template.active !== 1) return;
   const every = repeat.repeat === 'yearly' ? 12 : (repeat.every ?? 12);
-  const currency = (await accountCurrency(tx, ws, accountId)) ?? ws.baseCurrency;
-  await writeSinkingFund(tx, ws, { billId, accountId, monthlyMinor: recalcMonthly(template.amountMinor, every, currency), startedMonth: billMonth.slice(0, 7), custom: false });
+  const currency = (await accountCurrency(tx, ws, accountId)) ?? (await partnerAccountFacts(tx, accountId)).currency ?? ws.baseCurrency;
+  // Its `created_at` is its first day: every phone that starts this round makes the same row (0150).
+  const startedMonth = billMonth.slice(0, 7);
+  await writeSinkingFund(tx, ws, { billId, accountId, monthlyMinor: recalcMonthly(template.amountMinor, every, currency), startedMonth, custom: false, createdAt: `${startedMonth}-01T00:00:00.000Z` });
 }
 
 /** Takes recorded payments back: they are voided, so the months they settled are owed again. */

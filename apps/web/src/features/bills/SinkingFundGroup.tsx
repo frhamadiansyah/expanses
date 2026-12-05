@@ -35,7 +35,8 @@ export function SinkingFundGroup({ fund }: { fund: SinkingFundView }) {
           coveredMinor={covered}
           shortMinor={short}
           targetMinor={fund.targetMinor}
-          onClick={() => void navigate({ to: '/accounts/$accountId', params: { accountId: fund.accountId } })}
+          // A Family bill's fund kept in the partner's own account (0150) is not on this phone: nothing to open.
+          onClick={fund.accountHeld ? () => void navigate({ to: '/accounts/$accountId', params: { accountId: fund.accountId } }) : undefined}
         />
         <InsetRow testId="sinking-history" title="History" value={`${entries} ${entries === 1 ? 'entry' : 'entries'}`} to="/bills/$billId/fund-history" params={{ billId: fund.billId }} />
         <InsetRow action title={<span className="text-[var(--ph-tint)]">＋ Reserve</span>} label="Reserve" onClick={() => setAdding(true)} />

@@ -1,13 +1,14 @@
 import { addMonths, formatMinor, isoDate, monthOf, sinkingExtraPreview, sinkingHistory, type SinkingHistoryRow, sinkingRecalc } from '@expanses/core';
 import { stableId } from '../self/stable-id';
+import { PARTNER_FUND_WORDS, partnersFundAccountTx } from '../sync/bill-funds';
 import { eq, and } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { accounts } from '../schema';
-import { RecurringError } from './expense-templates';
+import { endBillFundTx, RecurringError } from './expense-templates';
 import { nativeBalances } from './ledger';
 import { setAsideView } from './set-aside';
-import { addSinkingExtra, dropSinkingFund, moveSinkingFund, setSinkingCustom, setSinkingSkip, writeSinkingPlan } from './sinking-funds';
+import { addSinkingExtra, moveSinkingFund, setSinkingCustom, setSinkingSkip, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf, sinkingFundOf, sinkingFundViews } from './sinking-views';
 
 /*
@@ -128,6 +129,8 @@ export async function setBillFundAccount(database: Database, ws: WorkspaceContex
   const fund = await sinkingFundOf(database, ws, billId, today);
   if (!fund) throw new RecurringError('NO_FUND', 'This bill has no sinking fund');
   if (accountId === fund.accountId) return;
+  // Kept in a partner's own account in a shared workspace (0150): only its holder moves it or ends it.
+  if (await partnersFundAccountTx(database.db, fund.accountId)) throw new RecurringError('FUND_ACCOUNT_PRIVATE', PARTNER_FUND_WORDS);
   if (accountId !== null) {
     const room = await fundRoom(database, ws, accountId, today);
     if (!room) throw new RecurringError('FUND_ACCOUNT', 'Choose an account to reserve the money in');
@@ -135,7 +138,8 @@ export async function setBillFundAccount(database: Database, ws: WorkspaceContex
     if (fund.savedMinor > room.freeMinor) throw new RecurringError('FUND_SHORT', fundShortMessage(room, fund.savedMinor));
   }
   await database.transaction(async (tx) => {
-    if (accountId === null) await dropSinkingFund(tx, ws, billId);
+    // None: in a shared workspace put aside as ended, as Stop this bill does (0150); a personal one's deleted.
+    if (accountId === null) await endBillFundTx(tx, ws, billId);
     else await moveSinkingFund(tx, ws, billId, accountId);
   });
 }

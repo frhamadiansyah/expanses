@@ -86,7 +86,8 @@ export function PaySheet({
   // On a credit card, a bill that was saving up can also pay the card from the fund's account.
   const [fromFund, setFromFund] = useState(true);
   const payerAccount = accounts.find((account) => account.id === payer);
-  const cardFromFund = !!fund && payerAccount?.kind === 'liability' && payer !== fund.accountId && payerCurrency === fund.currency;
+  // Only from an account held on this phone: a Family fund kept in the partner's own account is theirs to move (0150).
+  const cardFromFund = !!fund && accounts.some((account) => account.id === fund.accountId) && payerAccount?.kind === 'liability' && payer !== fund.accountId && payerCurrency === fund.currency;
   const payFromFund = cardFromFund && fromFund;
   // The money that leaves is the fund account's when it pays the card, else the payer's. A bill paid out of its own
   // fund's account has the fund's money as room: it is what was set aside for exactly this.

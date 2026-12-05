@@ -112,6 +112,8 @@ export function BillFormPage({ billId }: { billId?: string }) {
       : null;
   const storedFund = billId ? (funds.data ?? []).find((f) => f.billId === billId) : undefined;
   const savedBill = billId ? (templates.data ?? []).find((t) => t.id === billId) : undefined;
+  // A Family bill's fund kept in the partner's own account (0150): named as it was sent, with whose it is.
+  const sentName = storedFund && storedFund.accountId === fundAccountId && !storedFund.accountHeld ? storedFund.accountName : null;
   // A fund already running reads as it is while the bill is as saved; anything changed is worked out afresh.
   const budgetFund = billId ? (budgetFunds.data ?? []).find((claim) => claim.billId === billId) : undefined;
   // The bill's own fund (a budget's that still owns it is read as before, until it moves to the bill): Reserved shows.
@@ -391,7 +393,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
               line of what each month sets aside. */}
           {(repeat === 'yearly' || repeat === 'months') && (
             <SinkingFundRow
-              accountName={fundOn ? fundAccountName(accounts.data ?? [], fundAccountId) : null}
+              accountName={fundOn ? fundAccountName(accounts.data ?? [], fundAccountId, sentName) : null}
               line={fundWords}
               onOpen={() => setPickingFund(true)}
               // A partner's own account (Q2 option a): named, never changed from here.
@@ -403,7 +405,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
                   value={reserved}
                   placeholder="Optional"
                   inputMode={billCurrency === 'IDR' ? 'numeric' : 'decimal'}
-                  hint={reservedHint(fundAccountName(accounts.data ?? [], fundAccountId))}
+                  hint={reservedHint(fundAccountName(accounts.data ?? [], fundAccountId, sentName))}
                   data-testid="fund-already-saved"
                   onFocus={(e) => selectFigure(e.currentTarget)}
                   onChange={(e) => setReserved(groupTypedAmount(e.target.value, billCurrency, reserved))}

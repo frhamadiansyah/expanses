@@ -273,11 +273,14 @@ export async function seedSampleData(database: Database, ws: WorkspaceContext, t
       const plan = (target: number, on: string, from: string) =>
         sinkingPlan({ targetMinor: target, today: from, repeatMonth: Number(on.slice(5, 7)), dayOfMonth: Math.min(28, Number(on.slice(8))), currency: 'IDR' }).monthlyMinor;
       // The insurance fund began nine months ago on a plan made eleven months before it falls due: about nine tenths saved.
-      await writeSinkingFund(database.db, ws, { billId: insurance, accountId: sinking.id, monthlyMinor: plan(4_800_000, insuranceOn, monthStart(insuranceOn, 11)), startedMonth: monthStart(today, 9).slice(0, 7) });
-      // The property tax fund began three months ago, with 500,000 put in extra: about half saved.
-      const taxStart = monthStart(today, 3);
-      await writeSinkingFund(database.db, ws, { billId: propertyTax, accountId: sinking.id, monthlyMinor: plan(6_000_000, taxOn, taxStart), startedMonth: taxStart.slice(0, 7) });
-      await addSinkingExtra(database.db, ws, propertyTax, 500_000);
+      // In a transaction, as the app writes funds: in a shared workspace each one is captured for the partner's phone.
+      await database.transaction(async (tx) => {
+        await writeSinkingFund(tx, ws, { billId: insurance, accountId: sinking.id, monthlyMinor: plan(4_800_000, insuranceOn, monthStart(insuranceOn, 11)), startedMonth: monthStart(today, 9).slice(0, 7) });
+        // The property tax fund began three months ago, with 500,000 put in extra: about half saved.
+        const taxStart = monthStart(today, 3);
+        await writeSinkingFund(tx, ws, { billId: propertyTax, accountId: sinking.id, monthlyMinor: plan(6_000_000, taxOn, taxStart), startedMonth: taxStart.slice(0, 7) });
+        await addSinkingExtra(tx, ws, propertyTax, 500_000);
+      });
     }
   }
 

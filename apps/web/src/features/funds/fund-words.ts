@@ -71,11 +71,12 @@ export function fundProgressWords(savedMinor: number, targetMinor: number, dueMo
 
 /**
  * The name of the account a fund is kept in, as this phone can say it: the account's own name when it is held here; a
- * partner's own account in a shared workspace, which never leaves their phones, "Private account" (Q2 option a); an id
+ * partner's own account in a shared workspace, which never leaves their phones, by the name its holder's phone sent with
+ * whose it is — a bill's fund, "Tabungan Tagihan · Wife’s" (`sent`, 0150) — else "Private account" (Q2 option a); an id
  * from before that, which this phone cannot look up, "Another account".
  */
-export function fundAccountName(accounts: readonly Pick<AccountRow, 'id' | 'name'>[], accountId: string): string {
-  return accounts.find((account) => account.id === accountId)?.name ?? (isPrivateFundAccount(accountId) ? 'Private account' : 'Another account');
+export function fundAccountName(accounts: readonly Pick<AccountRow, 'id' | 'name'>[], accountId: string, sent?: string | null): string {
+  return accounts.find((account) => account.id === accountId)?.name ?? (sent || (isPrivateFundAccount(accountId) ? 'Private account' : 'Another account'));
 }
 
 /** Whether a fund's account is one held on this phone: only then can it be opened or changed from here. */

@@ -42,6 +42,12 @@ export interface RowEntity {
    * `apply.ts`'s `applyRowOp`.
    */
   writer?: (fields: Record<string, unknown>, key: Record<string, string>) => string | 'either-party' | null;
+  /**
+   * An entity keyed by its own `id` that is nonetheless made again under the same id (`isRevivable`): its ids are worked
+   * out the same on every phone (a bill fund's Reserved, 0150), so a row removed and set again must come back, and a
+   * removal races a re-make by hlc like any field. Unset: an `id`-keyed row's tombstone wins for ever (rule 3).
+   */
+  revivable?: true;
 }
 
 /** The purchase: a lineage of `transactions` rows and the rows about them, captured at the ledger's doors. */
@@ -366,6 +372,49 @@ export const SHARED_ENTITIES: readonly SharedEntity[] = [
     keyColumns: ['template_id', 'month'],
     fields: { untilOn: 'until_on' },
     localOnInsert: ['created_at'],
+  },
+  /*
+   * A bill's sinking fund in a shared workspace (owner, 5 Dec 2026, "Family A"; migration 0150): the fund and its entries
+   * travel so both phones read the same fund, Reserved, bar and monthly line. Rounds put aside (paid, `'<bill>~…'`
+   * keys) travel too: History and Cashflow read them. Entities a build before SHARED_BILL_FUNDS_MIN_APP_VERSION does not
+   * know: held back from the book's log until every other phone there reads them (capture.ts), and sent then by R17.
+   */
+  {
+    kind: 'row',
+    entity: 'bill_fund',
+    table: 'sinking_funds',
+    scopeRule: "bill_id (a running fund's) or archived_bill_id (a round put aside) is a bill of the book",
+    scope: (bookId) => sql`(t.bill_id IN (${billsOfBook(bookId)}) OR t.archived_bill_id IN (${billsOfBook(bookId)}))`,
+    keyColumns: ['bill_id'],
+    fields: {
+      monthlyMinor: 'monthly_minor',
+      startedMonth: 'started_month',
+      extraMinor: 'extra_minor',
+      createdAt: 'created_at',
+      custom: 'monthly_custom',
+      archivedAt: 'archived_at',
+      archivedReason: 'archived_reason',
+      archivedBillId: 'archived_bill_id',
+      budgetAmountId: 'budget_amount_id',
+    },
+    // `account` = { accountId, label, currency }: the account is one person's own and never leaves their phones — it
+    // travels as `private:<member>` with its name and money (sync/bill-funds.ts), which the other phone keeps (0150).
+    derivedFields: { account: ['account_id', 'account_label', 'account_currency'] },
+    localOnInsert: [],
+  },
+  {
+    kind: 'row',
+    entity: 'bill_fund_entry',
+    table: 'sinking_fund_entries',
+    scopeRule: 'bill_id is a bill of the book, or the key of a round of its fund put aside',
+    scope: (bookId) =>
+      sql`(t.bill_id IN (${billsOfBook(bookId)}) OR t.bill_id IN (SELECT f.bill_id FROM sinking_funds f WHERE f.archived_bill_id IN (${billsOfBook(bookId)})))`,
+    // Reserved, a plan and a skip are made under ids worked out from the fund (repos/sinking-funds.ts), so a cleared
+    // Reserved set again comes back under its id; ＋ Reserve is a fresh id each time.
+    keyColumns: ['id'],
+    revivable: true,
+    fields: { billId: 'bill_id', kind: 'kind', month: 'month', amountMinor: 'amount_minor', occurredOn: 'occurred_on', createdAt: 'created_at' },
+    localOnInsert: [],
   },
   {
     kind: 'row',
@@ -813,6 +862,8 @@ export const NEVER_SYNCED_COLUMNS: Readonly<Record<string, readonly string[]>> =
   bill_windows: ['workspace_id'],
   bill_skips: ['workspace_id', 'created_at'],
   bill_pauses: ['workspace_id', 'created_at'],
+  sinking_funds: ['workspace_id'],
+  sinking_fund_entries: ['workspace_id'],
   transactions: [
     'workspace_id',
     'source',

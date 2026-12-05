@@ -46,7 +46,8 @@ import { goalLinkOfTx, goalOfRowTx, goalOpDroppedTx, goalOpRefusalTx, noteGoalLi
 import { dropOthersLinesTx, followGoalLeaveTx, followGoalShareTx, followMemberGoneTx, memberInBookTx } from './goals/follow';
 import { restoreRefusedOwnEventOpTx } from './events/log-rows';
 import { type EventPostingKind, followEventOpTx, followSharedEventTx, recordsReadingTx } from '../repos/shared-event-postings';
-import { fundAccountIn } from './private-fund';
+import { fundAccountIn, isPrivateFundAccount } from './private-fund';
+import { type BillFundAccount, billFundAccountIn, billFundClashTx, endedRoundOfTx, heldFundAccountOfBillTx, noteRefiledEntriesTx } from './bill-funds';
 
 /*
  * Apply and merge (household-sharing spec §7). The pull loop reads the relay's log from this device's cursor, and
@@ -255,7 +256,7 @@ const UNIQUE_SIBLINGS: Record<string, readonly string[]> = {
 };
 
 /** What a row cannot be inserted without: the table and column its parent lives in, and the field or key naming it. */
-const PARENTS: Record<string, { table: string; from: 'field' | 'key'; name: string }> = {
+const PARENTS: Record<string, { table: string; from: 'field' | 'key'; name: string; column?: string }> = {
   category_need: { table: 'accounts', from: 'key', name: 'category_account_id' },
   category_colour: { table: 'accounts', from: 'key', name: 'category_account_id' },
   budget: { table: 'accounts', from: 'field', name: 'categoryAccountId' },
@@ -274,6 +275,8 @@ const PARENTS: Record<string, { table: string; from: 'field' | 'key'; name: stri
   goal_member_move: { table: 'goals', from: 'field', name: 'goalId' },
   goal_calculator: { table: 'goals', from: 'key', name: 'goal_id' },
   goal_member_funding: { table: 'goals', from: 'key', name: 'goal_id' },
+  // A bill fund's entry needs its fund (0150): one whose fund is gone for good is dropped, as the fund's own were.
+  bill_fund_entry: { table: 'sinking_funds', from: 'field', name: 'billId', column: 'bill_id' },
 };
 
 function keyWhere(entity: RowEntity, key: Record<string, string>, ctx: BookContext): SQL {
@@ -288,7 +291,7 @@ async function rowExists(tx: Db, entity: RowEntity, where: SQL): Promise<boolean
 }
 
 /** Deletes a row and what only made sense against it (a budget's frequency and overrides, a category's settings). */
-async function deleteRow(tx: Db, entity: RowEntity, where: SQL, key: Record<string, string>): Promise<void> {
+async function deleteRow(tx: Db, entity: RowEntity, where: SQL, key: Record<string, string>, bookId?: string): Promise<void> {
   if (entity.entity === 'budget') {
     await tx.run(sql`DELETE FROM budget_frequencies WHERE budget_id = ${key.id}`);
     if (await budgetSharesExist(tx)) await tx.run(sql`DELETE FROM budget_shares WHERE budget_id = ${key.id}`);
@@ -296,6 +299,20 @@ async function deleteRow(tx: Db, entity: RowEntity, where: SQL, key: Record<stri
     await tx.run(sql`DELETE FROM budget_overrides WHERE budget_id = ${key.id}`);
   }
   if (entity.entity === 'category') await removeCategorySettingsTx(tx, key.id!);
+  // A bill's fund goes with its entries (0150): an entry another phone added meanwhile never outlives it here either —
+  // unless the fund was put aside as ended (its round arrived first): then an entry still under the bill's key, made
+  // here and not yet sent, goes aside with it, as the phone that ended it files that entry when it arrives.
+  if (entity.entity === 'bill_fund') {
+    const [row] = await tx.values<[string]>(sql`SELECT created_at FROM sinking_funds WHERE ${where}`);
+    const aside = row ? await endedRoundOfTx(tx, key.bill_id!, row[0]) : null;
+    if (aside) {
+      // Re-filed here, not captured: sent again at the next repairs pass at a fresh clock, so a phone that filed it under
+      // a fund made again under the bill's key since takes it to the round too (bill-funds.ts).
+      const ids = (await tx.values<[string]>(sql`SELECT id FROM sinking_fund_entries WHERE bill_id = ${key.bill_id}`)).map(([id]) => id);
+      await tx.run(sql`UPDATE sinking_fund_entries SET bill_id = ${aside} WHERE bill_id = ${key.bill_id}`);
+      if (bookId && ids.length > 0) await noteRefiledEntriesTx(tx, bookId, ids);
+    } else await tx.run(sql`DELETE FROM sinking_fund_entries WHERE bill_id = ${key.bill_id}`);
+  }
   await tx.run(sql`DELETE FROM ${sql.raw(entity.table)} WHERE ${where}`);
 }
 
@@ -323,6 +340,14 @@ async function columnValues(tx: Db, ctx: BookContext, entity: RowEntity, fields:
       const [stored] = exists ? await tx.values<[string | null]>(sql`SELECT fund_account_id FROM budget_amounts WHERE ${where}`) : [];
       const accountId = await fundAccountIn(tx, fund?.accountId ?? null, stored?.[0] ?? null);
       out.push(['fund_account_id', accountId], ['fund_started_month', fund?.startedMonth ?? null], ['fund_opening_minor', fund?.openingMinor ?? 0], ['fund_marks', fund?.marks ?? null]);
+    }
+    // A bill fund's account (0150): whose it is, its name and money; this phone's own account stays where it holds one.
+    else if (entity.entity === 'bill_fund' && field === 'account') {
+      const [stored] = exists ? await tx.values<[string | null]>(sql`SELECT account_id FROM sinking_funds WHERE ${where}`) : [];
+      // A round put aside on the other phone arrives under a key new here: its account is the one this phone's fund of
+      // the same bill is kept in, so this phone's money figures read it as they would had the round been put aside here.
+      const held = stored?.[0] && !isPrivateFundAccount(stored[0]) ? stored[0] : await heldFundAccountOfBillTx(tx, fields.archivedBillId);
+      out.push(...(await billFundAccountIn(tx, value as BillFundAccount | null, held ?? stored?.[0] ?? null)));
     }
   }
   return out;
@@ -357,7 +382,7 @@ async function insertRow(tx: Db, ctx: BookContext, entity: RowEntity, key: Recor
 }
 
 /** The entity a parent table's rows are, for reading its tombstone. */
-const PARENT_ENTITY: Record<string, string> = { accounts: 'category', budgets: 'budget', expense_templates: 'bill', goals: 'goal' };
+const PARENT_ENTITY: Record<string, string> = { accounts: 'category', budgets: 'budget', expense_templates: 'bill', goals: 'goal', sinking_funds: 'bill_fund' };
 
 /**
  * Whether a row's parent is absent here: `'ended'` when the parent's own tombstone says it is gone for good (a deleted
@@ -369,7 +394,7 @@ async function parentMissing(tx: Db, ctx: BookContext, entity: RowEntity, key: R
   const id = parent ? (parent.from === 'key' ? key[parent.name] : fields[parent.name]) : entity.entity === 'category' ? fields.parentId : null;
   if (id === null || id === undefined) return null;
   const table = parent?.table ?? 'accounts';
-  if ((await tx.values(sql`SELECT 1 FROM ${sql.raw(table)} WHERE id = ${id as string}`)).length > 0) return null;
+  if ((await tx.values(sql`SELECT 1 FROM ${sql.raw(table)} WHERE ${sql.raw(parent?.column ?? 'id')} = ${id as string}`)).length > 0) return null;
   return (await tombstoneOf(tx, ctx, PARENT_ENTITY[table]!, id as string)) !== null ? 'ended' : 'unknown';
 }
 
@@ -396,7 +421,7 @@ async function settleSiblings(tx: Db, ctx: BookContext, entity: RowEntity, op: E
   return false;
 }
 
-async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, hlc: string): Promise<void> {
+async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, hlc: string, arriving: readonly Op[] = []): Promise<void> {
   const key = parseOpId(entity, op.id);
   const where = keyWhere(entity, key, ctx);
   const revivable = isRevivable(entity);
@@ -407,7 +432,7 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
     if (!revivable) {
       // Rule 3: an entity keyed by its own id never comes back; the first delete ends it.
       await setTombstone(tx, ctx, entity.entity, op.id, hlc);
-      if (exists) await deleteRow(tx, entity, where, key);
+      if (exists) await deleteRow(tx, entity, where, key, ctx.bookId);
       return;
     }
     if (tomb !== null && tomb >= hlc) return;
@@ -415,10 +440,16 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
     if (alive !== null && alive > hlc) return; // made again after this delete: the delete lost
     // Its last values and field clocks stay, so a later revive merges with them field by field.
     await setTombstone(tx, ctx, entity.entity, op.id, hlc, exists ? await rowValuesOf(tx, entity, where) : null);
-    if (exists) await deleteRow(tx, entity, where, key);
+    if (exists) await deleteRow(tx, entity, where, key, ctx.bookId);
     return;
   }
 
+  // Two funds made for one bill on two phones before either saw the other's (0150): the first made stays the bill's.
+  if (entity.entity === 'bill_fund' && exists && tomb === null) {
+    const author = await memberOfDeviceTx(tx, ctx.bookId, decodeHlc(hlc).deviceId);
+    if ((await billFundClashTx(tx, ctx, op.id, op.fields, author, arriving, decodeHlc(hlc).deviceId)) === 'skip') return;
+    if (!(await rowExists(tx, entity, where))) return applyRowOp(tx, ctx, entity, op, hlc, arriving);
+  }
   const winners = await rowWinnersOf(tx, ctx, op, hlc);
   // Joint net worth §7.2: a transfer between partners once void stays void — a later op never brings it back.
   if (entity.entity === 'member_transfer' && exists && winners.has('void') && !Number(winners.get('void')!.value)) {
@@ -467,7 +498,13 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
     return;
   }
   const orphan = await parentMissing(tx, ctx, entity, key, op.fields);
-  if (orphan === 'ended') return;
+  // An entry for a bill's fund this phone put aside as ended (made on the other phone before the end reached it): kept,
+  // with the round the fund became, as that phone kept it (`deleteRow`).
+  const endedRound =
+    orphan === 'ended' && entity.entity === 'bill_fund_entry'
+      ? await endedRoundOfTx(tx, String(op.fields.billId), (await retainedOf(tx, ctx, 'bill_fund', String(op.fields.billId))).createdAt)
+      : null;
+  if (orphan === 'ended' && endedRound === null) return;
   if (orphan === 'unknown') throw new SkipOp('its parent is gone here');
   if (await settleSiblings(tx, ctx, entity, op, hlc)) return;
   // Made again (a revive), or new here: each field is the winner's value, else what the tombstone kept, else the op's.
@@ -476,6 +513,7 @@ async function applyRowOp(tx: Db, ctx: BookContext, entity: RowEntity, op: Op, h
   for (const [field, value] of Object.entries(op.fields)) {
     values[field] = winners.has(field) ? winners.get(field)!.value : field in retained ? retained[field] : value;
   }
+  if (endedRound !== null) values.billId = endedRound;
   if (tomb !== null) await tx.run(sql`DELETE FROM sync_tombstones WHERE book_id = ${ctx.bookId} AND entity = ${entity.entity} AND id = ${op.id}`);
   await insertRow(tx, ctx, entity, key, values, where);
   await record();
@@ -1529,7 +1567,7 @@ export async function applyChangeSetTx(tx: Tx, ctx: BookContext, changeSet: Chan
       // before the op, while a deleted stage still names its goal; sent by this phone's next own transaction (R9).
       const editedGoal =
         entity.entity === 'goal' || entity.entity === 'goal_stage' ? await goalOfRowTx(tx, entity.entity, parseOpId(entity, op.id), op.op === 'upsert' ? op.fields : {}) : null;
-      await applyRowOp(tx, ctx, entity, op, changeSet.hlc);
+      await applyRowOp(tx, ctx, entity, op, changeSet.hlc, changeSet.ops);
       if (editedGoal !== null) await addPendingSummaryGoalsTx(tx, [editedGoal]);
       await noteGoalLinkTx(tx, ctx.bookId, op, changeSet.hlc);
       // §8.3: every phone makes its own follow-up of a link or a leave — a private copy, the others' lines dropped.
