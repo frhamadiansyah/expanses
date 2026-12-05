@@ -93,19 +93,6 @@ export function setAsideRows(
   );
 }
 
-/**
- * The Set aside box's grey line (owner, 3 Dec 2026): "400.000 of 600.000 · due Aug · Kept in Savings", or once the fund
- * paid in the month read "2.400.000 of 2.400.000 · paid 12 Jan from the fund" (the month when the day is not known).
- */
-export function setAsideLine(row: SetAsideRow, currency: string, kept: string | null, paidOn: string | null): string {
-  const held = `${bareFigure(row.savedMinor, currency)} of ${bareFigure(row.targetMinor, currency)}`;
-  if (row.paidMinor > 0) {
-    const when = paidOn ? dayMonth(paidOn) : row.dueMonth ? `in ${shortMonthName(row.dueMonth)}` : null;
-    return `${held} · paid${when ? ` ${when}` : ''} from the fund`;
-  }
-  return [held, row.dueMonth ? `due ${shortMonthName(row.dueMonth)}` : null, kept].filter(Boolean).join(' · ');
-}
-
 /** The Plan's Fixed budget without the bills a yearly budget or a fund pays (owner, 3 Dec 2026): each counted once, elsewhere. */
 export function monthlyFixedBills<T extends { billId: string }>(bills: readonly T[], away: { yearlyBillIds: readonly string[]; setAsideBillIds: readonly string[] }): T[] {
   const out = new Set([...away.yearlyBillIds, ...away.setAsideBillIds]);
@@ -184,25 +171,6 @@ export function yearlyPlanBox(incomeMinor: number, budgetsMinor: number): { unpl
 
 /** "8 months", "1 month": what is left of the year. */
 export const monthsWords = (months: number) => (months === 1 ? '1 month' : `${months} months`);
-
-/** A category and every category under it, from a tree of lines. */
-export function subtreeIds(lines: readonly { id: string; children: readonly unknown[] }[], id: string): Set<string> {
-  const out = new Set<string>([id]);
-  const collect = (line: { id: string; children: readonly unknown[] }) => {
-    out.add(line.id);
-    for (const child of line.children as typeof lines) collect(child);
-  };
-  const find = (rows: typeof lines): boolean => rows.some((line) => (line.id === id ? (collect(line), true) : find(line.children as typeof lines)));
-  find(lines);
-  return out;
-}
-
-/** The last day anything was spent in a category or under it, of the lines given; null for none. */
-export function lastSpentOn(spent: readonly { accountId: string; onDate: string; amountBaseMinor: number }[], under: ReadonlySet<string>): string | null {
-  let last: string | null = null;
-  for (const line of spent) if (line.amountBaseMinor > 0 && under.has(line.accountId) && (!last || line.onDate > last)) last = line.onDate;
-  return last;
-}
 
 /** The figure of a row due in none of the year's months: a dash, never 0. */
 export const NOT_THIS_YEAR = '—';

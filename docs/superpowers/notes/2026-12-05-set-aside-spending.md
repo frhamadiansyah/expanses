@@ -230,7 +230,10 @@ Controller's calls made while building (reversible; flagged in the report).
 16. **Version:** apps/web says 0.5.22 (family-bill-funds says 0.5.21; on rebase keep 0.5.22). Migration 0151 sits after
     0150's gap until family merges.
 17. **SetAsideBox** (budgets' own old funds, 0140, under the gauge) is left as it was: R1 concerns bill set-asides; budget
-    funds still exist only in shared workspaces awaiting their move.
+    funds still exist only in shared workspaces awaiting their move. **Replaced (build 261, 5 Dec 2026):** R1 holds for
+    them too — the box is gone; a budget's old fund is a set-aside inside its own budget's line (and each budget above):
+    its month's mark is Reserved and striped, not Spent, with Reserved / Left on its sheet; the figure, the cap and the
+    gauge are as the sheet read them. The Plan's Sinking funds still lists it.
 18. **Yearly Plan fold** uses the Fixed budget's fold store with keys `yearly-bills:<id>` / `yearly-budgets:<id>`, so a
     parent folded on one list is not folded on another.
 19. **The Mac's Yearly desk** (DeskYearly) is not on main: the Mac runs the same YearlyBudget component, so it has the

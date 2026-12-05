@@ -2,7 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { flexiblePlan, planBox } from './plan-view';
-import { flexibleAsides, yearlyRowOpens, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideLine, setAsideRows, yearlyDueWords, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, yearlyPlanRowText, yearlyRowText } from './yearly-view';
+import { flexibleAsides, yearlyRowOpens, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows, yearlyDueWords, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, yearlyPlanRowText, yearlyRowText } from './yearly-view';
 
 /*
  * The Yearly budget on the monthly Plan and the yearly page (owner, 3 Dec 2026). Invented names and figures.
@@ -91,13 +91,6 @@ describe('the monthly Plan without the Yearly budget', () => {
     ]);
     const bills = [{ billId: 'electricity' }, { billId: 'car-tax' }, { billId: 'insurance' }];
     expect(monthlyFixedBills(bills, { yearlyBillIds: ['insurance'], setAsideBillIds: ['car-tax'] })).toEqual([{ billId: 'electricity' }]);
-  });
-
-  it('says on Spending what each fund holds, and when it paid', () => {
-    const [motor, land] = setAsideRows([motorTax, landTax], (id) => id, () => 'Savings', 'IDR');
-    expect(setAsideLine(land!, 'IDR', 'Kept in Savings', null)).toBe('400.000 of 600.000 · due Aug · Kept in Savings');
-    expect(setAsideLine(motor!, 'IDR', 'Kept in Savings', '2027-01-12')).toBe('2.400.000 of 2.400.000 · paid 12 Jan from the fund');
-    expect(setAsideLine(motor!, 'IDR', 'Kept in Savings', null)).toBe('2.400.000 of 2.400.000 · paid in Jan from the fund');
   });
 
   it('notes the bills a missing rate leaves out of Fixed budget', () => {

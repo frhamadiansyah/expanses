@@ -17,9 +17,7 @@ import { leftFigure } from './budget-tree';
 import { BudgetHeading, BudgetTreeRow, PlanAddRow, PlanNoteRow } from './BudgetTree';
 import { toggleFixedFold, useFixedFold } from './budget-fold';
 import { YEARLY_BILLS_LABEL, YEARLY_BUDGETS_LABEL } from './plan-names';
-import { SET_ASIDE_LABEL } from './plan-view';
-import { fundBarParts } from '../funds/fund-words';
-import { monthsWords, type SetAsideRow, setAsideLine, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, type YearlyPlanParent, yearlyPlanRowText, yearlyRowOpens, yearlyRowText } from './yearly-view';
+import { monthsWords, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, type YearlyPlanParent, yearlyPlanRowText, yearlyRowOpens, yearlyRowText } from './yearly-view';
 
 type Mark = { icon: ReactNode; colour: string };
 
@@ -388,53 +386,5 @@ export function YearlyIncomeSheet({ read, currency, ready, onClose }: { read: Ye
         </InsetGroup>
       )}
     </Sheet>
-  );
-}
-
-/**
- * Spending's Set aside box (owner, 3 Dec 2026), under the gauge: each sinking fund, what it holds of what it saves for,
- * when it is due and where it is kept — or, the month it paid, when it paid from the fund — over its bar.
- */
-export function SetAsideBox({
-  rows,
-  currency,
-  markOf,
-  keptIn,
-  paidOn,
-  onBudget,
-}: {
-  rows: readonly SetAsideRow[];
-  currency: string;
-  markOf: (id: string) => Mark;
-  keptIn: (row: SetAsideRow) => string | null;
-  paidOn: (row: SetAsideRow) => string | null;
-  onBudget: (categoryId: string) => void;
-}) {
-  if (rows.length === 0) return null;
-  const monthly = rows.reduce((sum, row) => sum + row.monthlyMinor, 0);
-  return (
-    <InsetGroup header={SET_ASIDE_LABEL} trailing={<span data-testid="set-aside-total">{`${bareFigure(monthly, currency)} a month`}</span>}>
-      {rows.map((row) => {
-        const line = setAsideLine(row, currency, keptIn(row), paidOn(row));
-        const bar = fundBarParts(row.savedMinor, 0, row.targetMinor);
-        return (
-          <InsetRow
-            key={row.amountId}
-            testId={`set-aside-${row.name}`}
-            icon={markOf(row.categoryId).icon}
-            iconColour={markOf(row.categoryId).colour}
-            title={row.name}
-            subtitle={line}
-            label={`${row.name}, ${line}`}
-            onClick={() => onBudget(row.categoryId)}
-            below={
-              <span aria-hidden className="mt-[5px] block h-[5px] overflow-hidden rounded-full bg-[var(--ph-track)]">
-                <span className="block h-full rounded-full bg-[var(--mean-good)]" style={{ width: `${bar.saved * 100}%` }} />
-              </span>
-            }
-          />
-        );
-      })}
-    </InsetGroup>
   );
 }

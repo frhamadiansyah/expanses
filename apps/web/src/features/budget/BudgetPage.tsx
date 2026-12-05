@@ -21,15 +21,13 @@ import { TakeHomeSheet } from './BudgetSheets';
 import { MonthSoFar } from './MonthSoFar';
 import { type CapMonth, CapSheet } from './CapSheet';
 import { dependantsOf, shareBaseOf } from './share-form';
-import { useBudgets, useBudgetSheet, useIncomeHistory, useMonthSpending, useMonthSpendingLines, usePlanDebtPayments, useSpendingHistory, useYearlyBudget } from './queries';
+import { useBudgets, useBudgetSheet, useIncomeHistory, useMonthSpending, usePlanDebtPayments, useSpendingHistory, useYearlyBudget } from './queries';
 import { boxOfLine, boxSums, lineSums, OTHER_BOX, type SpendingBox, spendingBoxes } from './budget-boxes';
 import type { LineFigures, OwnLine } from './spending-bills';
 import { BillLineSheet } from './BillLineSheet';
 import { dayMonth } from './yearly-view';
 import { setBudgetPage, useBudgetPage } from './budget-page-pref';
-import { CalendarGlyph, SetAsideBox, YearlyIncomeSheet, YearlyPlan, YearlySpending } from './YearlyBudget';
-import { lastSpentOn, setAsideRows, subtreeIds } from './yearly-view';
-import { fundAccountName } from '../funds/fund-words';
+import { CalendarGlyph, YearlyIncomeSheet, YearlyPlan, YearlySpending } from './YearlyBudget';
 import { useBillTemplates } from '../bills/queries';
 import { type BillSuggestion, billSuggestionsOf } from './cap-sheet-state';
 import { isYearlyUnit } from './frequency-form';
@@ -164,10 +162,6 @@ export function BudgetPage() {
     const [suggestion] = billSuggestionsOf([bill], bill.categoryAccountId, planCurrency, currencyOfAccount, new Set(), thisMonth);
     return suggestion && isYearlyUnit(suggestion.unit) ? [{ suggestion, categoryId: bill.categoryAccountId }] : [];
   });
-  // Spending's Set aside box: each sinking fund, and the day it paid in the month on screen (read only when one did).
-  const nameOf = (id: string) => findLine(sheet?.allLines ?? [], id)?.name ?? 'Budget';
-  const asides = setAsideRows(budgets, nameOf, (id) => fundAccountName(accounts, id), currency);
-  const spentLines = useMonthSpendingLines(month, !yearly && tab === 'spending' && asides.some((row) => row.paidMinor > 0)).data ?? [];
   const close = () => setOpen(null);
 
   // Budget tree B (owner, 27 Nov 2026): the budgets in the category list's order, under their parents, on both tabs.
@@ -187,21 +181,9 @@ export function BudgetPage() {
   const noBudget = sheet ? noBudgetGroups(sheet.lines, rank, placed?.billSpent) : [];
   const bare = (minor: number) => bareFigure(minor, currency);
   // A row, or a folded parent: the figure alone (no "left" or "over" on screen, a "−" when over), then spent and its share.
-  const spendingText = (name: string, sums: BudgetSums, extra?: string | null, setAsideMinor = 0, reservedMinor = 0): TreeRowText => {
-    // A budget with a sinking fund (owner, 27 Nov 2026): the month's set-aside is its budget, used — line 2 says so.
-    if (setAsideMinor > 0) {
-      const other = sums.spentMinor - setAsideMinor;
-      const onlyFund = sums.capMinor === setAsideMinor;
-      return {
-        title: name,
-        figure: leftFigure(sums.leftMinor, bare),
-        extra,
-        under: other !== 0 ? `Spent ${bare(other)} · Reserved ${bare(setAsideMinor)}` : `Reserved ${bare(setAsideMinor)}`,
-        aside: onlyFund ? '' : `${sums.percent}% of ${bare(sums.capMinor)}`,
-        label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(setAsideMinor)} reserved${other !== 0 ? `, ${bare(other)} spent` : ''}, of ${bare(sums.capMinor)}`,
-      };
-    }
-    // P2 (owner, 5 Dec 2026): one figure, left to spend and to reserve; what is reserved said apart.
+  const spendingText = (name: string, sums: BudgetSums, extra?: string | null, reservedMinor = 0): TreeRowText => {
+    // P2 (owner, 5 Dec 2026): one figure, left to spend and to reserve; what is reserved said apart — a bill's set-aside
+    // and a budget's own old fund alike (R1).
     const spent = sums.spentMinor - reservedMinor;
     return {
       title: name,
@@ -215,7 +197,7 @@ export function BudgetPage() {
   /** A budget line as Spending reads it: with the bills and set-asides inside it. */
   const lineText = (line: BudgetLine): TreeRowText => {
     const sums = lineSums(line, inside.get(line.id));
-    return spendingText(line.name, sums, undefined, line.setAsideMinor ?? 0, sums.reservedMinor);
+    return spendingText(line.name, sums, undefined, sums.reservedMinor);
   };
   /** A bill or set-aside with no budget (cases 6 and 7): what is left to pay or to reserve. */
   const ownText = (row: OwnLine): TreeRowText => {
@@ -311,15 +293,8 @@ export function BudgetPage() {
             more={<MonthSoFar sheet={sheet} currency={currency} />}
           />
 
-          {/* Each sinking fund, under the gauge (owner, 3 Dec 2026): what it holds, when it is due, where it is kept. */}
-          <SetAsideBox
-            rows={asides}
-            currency={currency}
-            markOf={markOf}
-            keptIn={(row) => (row.accountId ? `Kept in ${fundAccountName(accounts, row.accountId)}` : null)}
-            paidOn={(row) => (row.paidMinor > 0 ? lastSpentOn(spentLines, subtreeIds(sheet.allLines, row.categoryId)) : null)}
-            onBudget={openCap}
-          />
+          {/* Nothing under the gauge but the lines (owner, 5 Dec 2026, R1): a budget's own old sinking fund is Reserved
+              inside its budget's line, as a bill's set-aside is (`spendingBills`); the Plan's Sinking funds lists them all. */}
 
           {/* The Essential · Lifestyle · Debts & savings box is not on Spending (owner, 2 Dec 2026): it stays on Cashflow ›
               Income's second page and on Health. */}

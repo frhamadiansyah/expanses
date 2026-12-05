@@ -192,6 +192,26 @@ describe('Spending bills (Option 1)', () => {
     expect(read.own[0]).toMatchObject({ usedMinor: 200_000, leftMinor: 400_000 });
     expect([...read.billSpent]).toEqual([['electricity', 200_000]]);
   });
+  it('a budget’s own old sinking fund reads like a set-aside inside its line: Reserved, striped, the figure and the gauge as they were', () => {
+    // Land tax 300.000 a month, all of it its fund's (the sheet counts the month's mark, 300.000, as used); 20.000 spent.
+    const lines = [line({ id: 'land', capMinor: 300_000, ownMinor: 320_000, totalMinor: 320_000, setAsideMinor: 300_000 })];
+    const read = spendingBills(lines, [], { format });
+    expect(read.lines.get('land')).toMatchObject({ capMinor: 300_000, spentMinor: 20_000, reservedMinor: 300_000, asideMinor: 300_000, leftMinor: -20_000, pendingMinor: 0, above: null });
+    // The mark is in the sheet's Spent already: nothing more for the gauge.
+    expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+  });
+
+  it('a budget’s old fund under a parent budget is the parent’s too, and sits beside a bill’s set-aside in the same line', () => {
+    const lines = [
+      line({ id: 'home', capMinor: 2_000_000, totalMinor: 700_000, children: [line({ id: 'land', capMinor: 300_000, ownMinor: 300_000, totalMinor: 300_000, setAsideMinor: 300_000 }), line({ id: 'repairs', ownMinor: 400_000, totalMinor: 400_000 })] }),
+    ];
+    const read = spendingBills(lines, [aside({ billId: 'roof', categoryId: 'repairs', minor: 100_000, reservedMinor: 40_000 })], { format });
+    expect(read.lines.get('home')).toMatchObject({ capMinor: 2_000_000, spentMinor: 400_000, reservedMinor: 340_000, asideMinor: 400_000, leftMinor: 1_260_000 });
+    expect(read.lines.get('land')).toMatchObject({ spentMinor: 0, reservedMinor: 300_000, leftMinor: 0 });
+    // Only the bill's set-aside reaches the gauge.
+    expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 40_000, toPayMinor: 60_000 });
+  });
+
   it('a bill in another money keeps its own figure for the line to show beside ≈', () => {
     const read = spendingBills([line({ id: 'sports' })], [bill({ billId: 'gym', categoryId: 'sports', minor: 1_762_500, original: { minor: 15_000, currency: 'SGD' } })], { format });
     expect(read.own[0]).toMatchObject({ leftMinor: 1_762_500, original: { minor: 15_000, currency: 'SGD' } });
