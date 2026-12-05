@@ -5,7 +5,7 @@ import { leftFigure } from '../budget/budget-tree';
 import { daysLeft } from '../budget/budget-view';
 import { overDark } from '../budget/over-bar';
 import type { BudgetProgress } from './budget-progress';
-import { arc, band, halfDisc, point, type Ring, type StripeLook, stripes } from './gauge-geometry';
+import { arc, band, halfDisc, type ParallelLook, parallelStripes, point, type Ring } from './gauge-geometry';
 import { gaugeLeft, type GaugePiece, gaugePieces, gaugeSpent } from './gauge-pieces';
 
 /**
@@ -113,11 +113,14 @@ export function BudgetGauge({
     roundEnds(key).map((end) => <path key={end.name} d={halfDisc(ring, end.angle, end.side)} style={{ fill: paint }} data-testid={`gauge-end-${end.name}`} />);
 
   /*
-   * A striped piece: its ground as a stroke, then stripes laid along the curve (never a page-fixed pattern, which turns
-   * them into rungs or streaks depending on where on the arc they fall), clipped to the piece and its round ends. The
-   * last stripe finishes at the piece's end, so the stripes meet what follows them the same way every time.
+   * A striped piece: its ground as a stroke, then its stripes, clipped to the piece and its round ends. The stripes are
+   * all parallel on the page (owner, 5 Dec 2026, T5), one fixed slant wherever the piece falls on the arc — chosen over
+   * the stripes laid along the curve of 3 Dec, which read as fanning out. (A page-fixed pattern was avoided before
+   * because the same slant crosses the arc at different angles on its top and its sides; the owner preferred the even
+   * look of one slant.) Drawn as paths in the gauge's own coordinates, never a CSS or SVG pattern, so the stripes sit in
+   * the same place in Pills and Thin, light and dark, on the phone and the Mac.
    */
-  const striped = (key: 'bills' | 'past', ground: string, ink: string, look: StripeLook) => {
+  const striped = (key: 'bills' | 'past', ground: string, ink: string, look: ParallelLook) => {
     const piece = pieces[key];
     if (!piece) return null;
     const ends = roundEnds(key);
@@ -133,7 +136,7 @@ export function BudgetGauge({
           <path key={end.name} d={halfDisc(ring, end.angle, end.side)} style={{ fill: ground }} data-testid={`gauge-end-${end.name}`} />
         ))}
         <path
-          d={stripes(ring, start + piece.from, start + piece.to, start + piece.to, look, width / 2)}
+          d={parallelStripes(ring, start + piece.from, start + piece.to, look, width / 2)}
           style={{ fill: ink }}
           clipPath={`url(#${clip})`}
           data-testid={`gauge-stripes-${key}`}
@@ -141,10 +144,10 @@ export function BudgetGauge({
       </g>
     );
   };
-  // The bills: the spent grey's own stripes on a paler ground, slanted a little ahead (20°, as the mockup's read), so
-  // they run into the solid grey as one piece. The part over (O1): the grey darker, slanted the other way, so it never reads as the bills.
-  const billStripes: StripeLook = { period: 5.5, share: 0.45, lean: Math.PI / 9 };
-  const pastStripes: StripeLook = { period: 5.5, share: 0.5, lean: -Math.PI / 9 };
+  // The bills: the spent grey's own stripes on a paler ground, "/" on the page (T5). The part over (O1): the grey darker,
+  // "\" — the other diagonal — so it never reads as the bills.
+  const billStripes: ParallelLook = { period: 5.5, share: 0.45, angle: -Math.PI / 4 };
+  const pastStripes: ParallelLook = { period: 5.5, share: 0.5, angle: Math.PI / 4 };
 
   const knob = pieces.knob === null || over ? null : point(centre, middle, radius, start + pieces.knob);
   const [tickInX, tickInY] = pieces.knob === null ? [0, 0] : point(centre, middle, radius - width / 2 - 4, start + pieces.knob);

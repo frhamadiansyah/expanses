@@ -152,7 +152,23 @@ Mockup `2026-12-05-every-monthly-or-yearly.html`. No new row:
 - Likely a stored side or phrasing on budget amounts and bills (migration 0151 with the rest, synced, behind the 0.5.22
   gate; an older phone ignoring the field stays on today's behaviour).
 - Monthly side in Spending: P2 / one-line rules apply when a budget mixes it with other amounts. No "you" in copy.
-- **Status:** not built on this branch yet — see the report.
+- **Built** (see "Rulings during build" 22–25 for how it is stored and the bill form's list).
+
+## 9. Plan order and names (owner, 5 Dec 2026, option c)
+
+Mockup `2026-12-05-plan-order-abc.html`, c. The same order for the bar, the legend and the groups below: Debt payments ·
+Goal funds · Sinking funds · Fixed budget · Flexible budget · Unplanned. "Goal funding" is "Goal funds" and "Set aside" is
+"Sinking funds" (`GOALS_ROW_LABEL`, `SET_ASIDE_LABEL`). "Reserved" stays the word for amounts (the bill page's Reserved,
+This month Reserved / Left). Fixed budget and Flexible budget keep their names.
+
+## 10. Gauge stripes all parallel on the page (owner, 5 Dec 2026, T5)
+
+Mockup `2026-12-05-gauge-stripe-look.html`, T5. Every piece stays where it is; the stripes inside "still to pay" are all
+parallel on the page (one fixed diagonal, "/"), not laid along the curve; the part over budget takes the other diagonal
+("\"); the Yearly gauge is the same component. Why a page-fixed slant was avoided before (3 Dec): one slant crosses the
+arc at different angles on its top and its sides, so stripes read as rungs on one part and streaks on another; the owner
+prefers the even look of one slant. Drawn as paths in the gauge's own coordinates (bands counted from the ring's centre),
+never a CSS/SVG pattern, so they sit the same in Pills and Thin, light and dark, phone and Mac.
 
 ## Order
 
@@ -222,3 +238,18 @@ Controller's calls made while building (reversible; flagged in the report).
     "≈ " in the figure text. The original is written as every amount is (`SGD 200,00`, the app's money format).
 21. **A bill with no rate** on Spending (`billsDueBetween` leaves it out) still has no line there; on the Plans it is
     listed with its own figure.
+22. **P4 storage:** `budget_amounts.side` and `expense_templates.repeat_side` (migration 0151, raw SQL beside the
+    drizzle tables), only ever 'monthly' or null. Null = today's rule (Yearly), so every existing row reads as before on
+    update day (test: identical sheet / Plan / Yearly / Spending figures before and after 0151). Saving without saying
+    keeps what is stored (an amount by its id); a bill made monthly, weekly or yearly clears it. They travel as fields of
+    `budget_amount` (`side`) and `bill` (`repeatSide`); an older build drops them and reads Yearly, so setting 'monthly'
+    — or "3 times a year" (every 4, newly allowed on budgets) — in a shared workspace is refused while any phone there is
+    below 0.5.22 (`EVERY_SIDE_MIN_APP_VERSION`, "Update cicis on … first").
+23. **Words:** every few months with no side reads "N times a year" where 12 ÷ N is whole ("Twice a year", "3 times a
+    year", "Once a year"; a budget's old every 2 months reads "6 times a year" and is offered in the list where it sits);
+    any other gap keeps "every N months" and stays Yearly. The Plan's grey lines follow ("1.500.000 twice a year").
+24. **The bill form's list** keeps its label "Repeats" (the bill page says Repeats) and its values `monthly`, `weeks` and
+    `yearly`; the Yearly group also keeps "Every few months" with its Months row, for any gap the list has no row for
+    (a bill could be every 2–11 months before) — Yearly, as before.
+25. **Plan order c** also renames Spending's old budget-fund box header to "Sinking funds"; the bill page's month list is
+    headed "Months" (b1 mockup), its rows still say "Reserved".

@@ -89,3 +89,55 @@ export function stripes({ cx, cy, r, width }: Ring, from: number, to: number, an
   }
   return out.join(' ');
 }
+
+/** Parallel stripes' look (owner, 5 Dec 2026, T5): one fixed slant on the page. */
+export interface ParallelLook {
+  /** From one stripe to the next, measured straight across them. */
+  period: number;
+  /** How much of each period the stripe takes. */
+  share: number;
+  /** The stripes' direction on the page, in radians from the x axis (SVG's y runs down): −π/4 is "/", π/4 is "\". */
+  angle: number;
+}
+
+/**
+ * Stripes all parallel on the page (owner, 5 Dec 2026, T5), one fixed slant wherever they fall on the arc, not laid
+ * along the curve. They are bands of the plane at `look.period` steps counted from the ring's centre, so where one falls
+ * depends only on the page — the same gauge draws the same stripes in Pills and Thin, light and dark, on a phone and a
+ * Mac. They cover `from`–`to` and `reach` beyond either end (for a round end). Clip them to the piece's outline.
+ */
+export function parallelStripes({ cx, cy, r, width }: Ring, from: number, to: number, look: ParallelLook, reach = 0): string {
+  const half = width / 2 + 1;
+  const margin = reach / r + 0.02;
+  const [dx, dy] = [Math.cos(look.angle), Math.sin(look.angle)];
+  const [nx, ny] = [-dy, dx];
+  // The piece's extent across the stripes and along them, from points on its edges (relative to the centre).
+  let pMin = Infinity;
+  let pMax = -Infinity;
+  let qMin = Infinity;
+  let qMax = -Infinity;
+  const steps = Math.max(8, Math.ceil(((to - from + 2 * margin) * r) / 2));
+  for (let i = 0; i <= steps; i++) {
+    const at = from - margin + ((to - from + 2 * margin) * i) / steps;
+    for (const radius of [r - half - reach, r + half + reach]) {
+      const [x, y] = point(0, 0, radius, at);
+      const p = x * nx + y * ny;
+      const q = x * dx + y * dy;
+      pMin = Math.min(pMin, p);
+      pMax = Math.max(pMax, p);
+      qMin = Math.min(qMin, q);
+      qMax = Math.max(qMax, q);
+    }
+  }
+  const thick = look.period * look.share;
+  const out: string[] = [];
+  const corner = (p: number, q: number) => `${round(cx + p * nx + q * dx)} ${round(cy + p * ny + q * dy)}`;
+  for (let k = Math.floor(pMin / look.period) - 1; k * look.period <= pMax; k++) {
+    const p0 = k * look.period;
+    const p1 = p0 + thick;
+    out.push(`M ${corner(p0, qMin - 1)} L ${corner(p0, qMax + 1)} L ${corner(p1, qMax + 1)} L ${corner(p1, qMin - 1)} Z`);
+  }
+  return out.join(' ');
+}
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
