@@ -227,6 +227,37 @@ describe("a Family bill's sinking fund on both phones", () => {
     expect(await skipsOf(h.husband.database)).toEqual([]);
   });
 
+  for (const via of ['the account picker', 'the bill form'] as const) {
+    it(`None on her phone (${via}) while his phone holds a ＋ Reserve not yet sent: the fund is put aside as ended on both, his reserve with it`, async () => {
+      const h = await household();
+      const bill = await insuranceWithFund(h);
+      await putInSinkingExtra(h.husband.database, h.fam(h.husband), bill, { amountMinor: 40_000, date: DAY, today: DAY });
+      if (via === 'the account picker') await setBillFundAccount(h.wife.database, h.fam(h.wife), bill, null, DAY);
+      else {
+        const category = await categoryOf(h.wife.database, h.family, 'Groceries');
+        await saveExpenseTemplate(h.wife.database, h.fam(h.wife), {
+          id: bill, name: 'Health insurance', categoryAccountId: category, moneyAccountId: h.wife.bank, amountMinor: 1_200_000, dayOfMonth: 10, repeat: 'yearly', repeatMonth: 3, fund: null,
+        });
+      }
+      await h.home.settle();
+      for (const d of [h.wife, h.husband]) {
+        const funds = await d.database.db.values<[string, string | null, string | null]>(sql`SELECT bill_id, archived_reason, archived_bill_id FROM sinking_funds`);
+        expect(funds).toEqual([[expect.stringMatching(new RegExp(`^${bill}~`)), 'ended', bill]]);
+        const aside = funds[0]![0];
+        expect(await d.database.db.values(sql`SELECT kind, amount_minor FROM sinking_fund_entries WHERE bill_id = ${aside} AND kind IN ('opening', 'extra') ORDER BY kind`)).toEqual([
+          ['extra', 40_000],
+          ['opening', 500_000],
+        ]);
+        expect(await d.database.db.values(sql`SELECT count(*) FROM sinking_fund_entries WHERE bill_id = ${bill}`)).toEqual([[0]]);
+        expect(await sinkingFundViews(d.database, h.fam(d), DAY)).toEqual([]);
+      }
+      expect(await h.wife.database.db.values(sql`SELECT account_id FROM sinking_funds`)).toEqual([[h.tagihan]]);
+      expect(await rowsOf(h.husband)).toEqual(await rowsOf(h.wife));
+      expect(await skipsOf(h.wife.database)).toEqual([]);
+      expect(await skipsOf(h.husband.database)).toEqual([]);
+    });
+  }
+
   it('his edit of the fund made offline arrives after her payment: the next round stays, one round put aside, his edit applied', async () => {
     const h = await household();
     const bill = await insuranceWithFund(h);

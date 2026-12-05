@@ -315,8 +315,10 @@ export async function archiveSinkingFund(
   if (!row) return;
   // Paid: '<bill>~paid~<round>' — two phones recording the same round's payment put the same row aside (0150). The
   // same round paid again here: '~2', '~3'…
-  let key = round ? `${billId}~paid~${round}` : `${billId}~${at}`;
-  for (let n = 2; round && (await db.values(sql`SELECT 1 FROM sinking_funds WHERE bill_id = ${key}`)).length > 0; n += 1) key = `${billId}~paid~${round}~${n}`;
+  // Any other: '<bill>~<at>', and '~2', '~3'… for a second one put aside in the same instant.
+  const base = round ? `${billId}~paid~${round}` : `${billId}~${at}`;
+  let key = base;
+  for (let n = 2; (await db.values(sql`SELECT 1 FROM sinking_funds WHERE bill_id = ${key}`)).length > 0; n += 1) key = `${base}~${n}`;
   // In this order, each captured on its own (0150): the round put aside under its key, then its entries moved to it, then
   // the bill's key ended. A receiver meets the round while the bill's own fund is still there to read its account from,
   // never an entry under a key it has no fund for, and moves an entry the fund ended under (one not sent yet) to the

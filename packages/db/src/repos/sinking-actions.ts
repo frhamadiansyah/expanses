@@ -5,10 +5,10 @@ import { eq, and } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { accounts } from '../schema';
-import { RecurringError } from './expense-templates';
+import { endBillFundTx, RecurringError } from './expense-templates';
 import { nativeBalances } from './ledger';
 import { setAsideView } from './set-aside';
-import { addSinkingExtra, dropSinkingFund, moveSinkingFund, setSinkingCustom, setSinkingSkip, writeSinkingPlan } from './sinking-funds';
+import { addSinkingExtra, moveSinkingFund, setSinkingCustom, setSinkingSkip, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf, sinkingFundOf, sinkingFundViews } from './sinking-views';
 
 /*
@@ -138,7 +138,8 @@ export async function setBillFundAccount(database: Database, ws: WorkspaceContex
     if (fund.savedMinor > room.freeMinor) throw new RecurringError('FUND_SHORT', fundShortMessage(room, fund.savedMinor));
   }
   await database.transaction(async (tx) => {
-    if (accountId === null) await dropSinkingFund(tx, ws, billId);
+    // None: in a shared workspace put aside as ended, as Stop this bill does (0150); a personal one's deleted.
+    if (accountId === null) await endBillFundTx(tx, ws, billId);
     else await moveSinkingFund(tx, ws, billId, accountId);
   });
 }

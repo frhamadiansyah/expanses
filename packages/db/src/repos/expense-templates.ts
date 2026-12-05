@@ -460,7 +460,7 @@ export async function saveExpenseTemplate(database: Database, ws: WorkspaceConte
       if (result.plan) await writeSinkingPlan(tx, ws, id, result.plan.from, result.plan.monthlyMinor, result.custom, today);
       else if (existing) await setSinkingCustom(tx, ws, id, result.custom);
     } else if ((input.fund === null && !budgetOwner) || yearlyMonth === null) {
-      await dropSinkingFund(tx, ws, id);
+      await endBillFundTx(tx, ws, id);
     }
     return id;
   }).then(async (saved) => {
@@ -520,16 +520,24 @@ export async function deleteExpenseTemplate(database: Database, ws: WorkspaceCon
         .set({ archivedAt: new Date().toISOString() })
         .where(and(eq(expenseTemplates.workspaceId, ws.workspaceId), eq(expenseTemplates.id, id))),
     );
-    // Its saving is released with it. In a shared workspace (0150) the fund is put aside as ended, its entries with it,
-    // never deleted: it travels, and a delete would take it off every phone — the holder's own included, when the bill
-    // is stopped on the partner's phone. So too a fund kept in a partner's own account.
-    if (await fundPutAsideOnStopTx(tx, ws, id)) await archiveSinkingFund(tx, ws, id, 'ended', null);
-    else await dropSinkingFund(tx, ws, id);
+    // Its saving is released with it.
+    await endBillFundTx(tx, ws, id);
   });
 }
 
-/** Whether stopping a bill puts its fund aside rather than deleting it: a fund that travels (a shared workspace's, 0150). */
-async function fundPutAsideOnStopTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<boolean> {
+/**
+ * A bill's fund let go — the bill stopped, or its fund set to None (from the account picker or the bill form). In a
+ * shared workspace (0150) it is put aside as ended, its entries with it, never deleted: it travels, and a delete would
+ * take it off every phone, with an entry the partner has not sent yet; so too a fund kept in a partner's own account.
+ * A personal workspace's is deleted, as it always was.
+ */
+export async function endBillFundTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<void> {
+  if (await fundPutAsideOnEndTx(tx, ws, billId)) await archiveSinkingFund(tx, ws, billId, 'ended', null);
+  else await dropSinkingFund(tx, ws, billId);
+}
+
+/** Whether a bill's fund let go is put aside rather than deleted: a fund that travels (a shared workspace's, 0150). */
+async function fundPutAsideOnEndTx(tx: Db, ws: WorkspaceContext, billId: string): Promise<boolean> {
   if (!(await sinkingArchiveExists(tx))) return false;
   const fund = await getSinkingFund(tx, ws, billId);
   if (!fund) return false;
