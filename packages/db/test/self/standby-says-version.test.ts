@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAccount, createDatabase, inBook, migrate, runSharedBookRepairs, saveExpenseTemplate } from '../../src/index';
+import * as db from '../../src/index';
+import { createAccount, createDatabase, inBook, meetsVersion, migrate, NEWEST_GATE_VERSION, runSharedBookRepairs, saveExpenseTemplate, sharingDetail } from '../../src/index';
 import { createNodeExecutor } from '../../src/node';
 import { SyncEngine } from '../../src/sync/engine';
 import { generateDevice, requestSignerOf, type DeviceKeys } from '../../src/sync/keys';
@@ -257,5 +258,36 @@ describe('a standby Mac says its version in the shared workspace', () => {
   it('the seat itself says nothing this way: its own syncs say its version', async () => {
     const s = await standingBy();
     expect(await s.dewi.engine.sayStandbyVersion(s.bookId)).toBe('nothing');
+  });
+});
+
+describe('a device that holds changes back is named where the workspace’s devices are listed', () => {
+  const macOn = async (d: Device, s: Standby) => {
+    const detail = await sharingDetail(d.database, s.bookId, d.deviceId);
+    const mac = detail!.members.flatMap((member) => member.devices).find((device) => device.deviceId === s.macKeys.deviceId)!;
+    return { version: mac.version, waits: mac.waits };
+  };
+
+  it('on both phones, the standby Mac on an older build waits; once it says its update, it no longer does', async () => {
+    const s = await standingBy();
+    expect(await macOn(s.budi, s)).toEqual({ version: OLD, waits: true });
+    expect(await macOn(s.dewi, s)).toEqual({ version: OLD, waits: true });
+    const mac = await s.open(NOW);
+    // Her phone reads it from her own channel at once; his, once the Mac has said it in the workspace.
+    expect(await macOn(s.dewi, s)).toEqual({ version: NOW, waits: false });
+    expect(await macOn(s.budi, s)).toEqual({ version: OLD, waits: true });
+    await mac.sayStandbyVersion(s.bookId);
+    await s.household.settle([s.dewi, s.budi]);
+    expect(await macOn(s.budi, s)).toEqual({ version: NOW, waits: false });
+    // This device itself is never said to wait.
+    const detail = await sharingDetail(s.budi.database, s.bookId, s.budi.deviceId);
+    expect(detail!.members.flatMap((member) => member.devices).find((device) => device.mine)).toMatchObject({ version: NOW, waits: false });
+  });
+
+  it('one rule: below the newest version gate this build knows — every gate there is meets it', () => {
+    const gates = Object.entries(db).filter(([name, value]) => name.endsWith('_MIN_APP_VERSION') && typeof value === 'string') as [string, string][];
+    expect(gates.length).toBeGreaterThan(15);
+    for (const [, version] of gates) expect(meetsVersion(NEWEST_GATE_VERSION, version)).toBe(true);
+    expect(gates.some(([, version]) => version === NEWEST_GATE_VERSION)).toBe(true);
   });
 });

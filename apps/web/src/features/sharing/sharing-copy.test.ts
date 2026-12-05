@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { stringLiterals } from '../../lib/string-literals';
 import { DISCARD_LABEL, discardConfirm, heldLine, KEEP_OWN_LABEL, keepOwnTitle, lastChangeLine, LOST_LINE, otherCopyLine, copyLabel, thisCopyLine, holdsForLine, isNewerLine, leftNotDeletedLine, ownersGoneConfirm, PLACE_LABEL, placedLine, shareSilenceLine, silenceLine } from './sharing-copy';
-import { currencyRefusal, inviteText, endedLine, lastFailedLine, lastSyncedLine, shareStatusLine, FORGET_ROW, forgetConfirm, replaceConfirm, FROZEN_NOTE, leaveConfirm, postedAgainstPlaceholder, READ_ONLY_NOTE, sayError, statusLineOf, stopConfirm, deviceName, ownerName, payerLine, preparing, sharedWith, sinceWhen, syncedAgo } from './sharing-copy';
+import { currencyRefusal, inviteText, endedLine, lastFailedLine, lastSyncedLine, shareStatusLine, FORGET_ROW, forgetConfirm, replaceConfirm, FROZEN_NOTE, leaveConfirm, postedAgainstPlaceholder, READ_ONLY_NOTE, sayError, statusLineOf, stopConfirm, deviceName, ownerName, payerLine, preparing, sharedWith, sinceWhen, syncedAgo, deviceWaitLine } from './sharing-copy';
 
 const fandri = { memberId: 'f', name: 'Fandri', role: 'owner' as const };
 const dewi = { memberId: 'd', name: 'Dewi', role: 'member' as const };
@@ -354,5 +354,13 @@ describe('the invite text', () => {
     expect(inviteText('workspace', 'Budi', 'Home', 'cicis://join/X', 'AAAA')).toBe(
       'Budi sent an invite to Home. Open cicis://join/X — or choose Add workspace › Join with a code in the app and enter AAAA',
     );
+  });
+});
+
+describe('the line under a device that holds changes back (fix/standby-version)', () => {
+  it('says the version it is on and that some changes wait, with no “you”', () => {
+    expect(deviceWaitLine('0.5.16')).toBe('On 0.5.16 · some changes wait until it updates');
+    expect(deviceWaitLine(null)).toBe('On an older version · some changes wait until it updates');
+    expect(deviceWaitLine('0.5.16')).not.toMatch(/\byou(r)?\b/i);
   });
 });

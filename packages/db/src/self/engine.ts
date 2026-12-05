@@ -424,8 +424,11 @@ export class SelfEngine {
     if (!group) throw new SelfError('NOT_LINKED', 'This device is not linked to other devices');
     if (group.state === 'unlinked') return { sent: 0, applied: 0, unlinked: true };
     try {
-      const last = (await this.devices()).find((d) => d.thisDevice)?.lastSyncedAt;
-      if (!last || this.now() - Date.parse(last) > SEEN_EVERY_MS) await this.writeOwnRow(new Date(this.now()).toISOString());
+      const own = (await this.devices()).find((d) => d.thisDevice);
+      const last = own?.lastSyncedAt;
+      // An update is said at once (fix/standby-version): the owner's phones read a standby device's gates by it.
+      const updated = own !== undefined && (own.appVersion ?? null) !== (this.info.appVersion ?? null);
+      if (!last || updated || this.now() - Date.parse(last) > SEEN_EVERY_MS) await this.writeOwnRow(new Date(this.now()).toISOString());
       await collectSelfChanges(this.database, this.deviceId);
       const pulled = await this.pull();
       if (pulled.unlinked || pulled.held) return { sent: 0, ...pulled };

@@ -1,6 +1,4 @@
-import { BILL_LINKS_EVERYWHERE, type BookRow, meetsVersion, type SharingDetail, sharingDiagnostics } from '@expanses/db';
-import { useQuery } from '@tanstack/react-query';
-import { useApp } from '../../app/context';
+import type { BookRow, SharingDetail } from '@expanses/db';
 import { heldLineOf } from './copy-roles';
 import { useBookStatus, useCopyRoles, useLostHere, useShareHealth, useSyncStatus } from './queries';
 import { forgetConfirm, lastFailedLine, ownersGoneConfirm, shareSilenceLine } from './sharing-copy';
@@ -24,18 +22,16 @@ export interface SyncState {
   active: boolean;
   frozen: boolean;
   ownersQuiet: boolean;
-  /** Each phone still in the share: whose, its name, its app version, when it was last heard from. */
+  /** Each device still in the share: whose, its name, its app version, when it was last heard from, whether changes wait for it. */
   phones: { deviceId: string; owner: string; name: string; mine: boolean; version: string | null; seenAt: number | null; outdated: boolean }[];
 }
 
 export function useSyncState(book: BookRow, detail: SharingDetail | null): SyncState {
-  const { database } = useApp();
   const lost = useLostHere(book.id);
   const live = useSyncStatus(book.id);
   const engineStatus = useBookStatus(book.id);
   const health = useShareHealth(book.id).data;
   const roles = useCopyRoles(book.id).data;
-  const diag = useQuery({ queryKey: ['sharing', book.id, 'diagnostics'], queryFn: () => sharingDiagnostics(database, book.id) });
   const household = useHousehold().data;
   const group = useNetWorthGroup(book.id).data;
   const nwRow = netWorthRowOf(group, detail?.members ?? []);
@@ -48,12 +44,9 @@ export function useSyncState(book: BookRow, detail: SharingDetail | null): SyncS
   const storedSync = status && 'syncedAt' in status && status.syncedAt ? Date.parse(status.syncedAt) : status?.state === 'stale' ? Date.parse(status.since) : null;
   const lastSynced = live.lastSyncedAt ?? (storedSync !== null && Number.isFinite(storedSync) ? storedSync : null);
   const held = active ? (health?.held ?? []) : [];
-  const versions = new Map((diag.data?.devices ?? []).filter((device) => !device.removed).map((device) => [device.deviceId, device.appVersion]));
+  // Each device at the version every gate of the workspace reads it at; one below the newest gate holds changes back.
   const phones = (detail?.members ?? []).flatMap((member) =>
-    member.devices.map((device) => {
-      const version = versions.get(device.deviceId) ?? null;
-      return { deviceId: device.deviceId, owner: member.name, name: device.name, mine: device.mine, version, seenAt: device.seenAt, outdated: !device.mine && !meetsVersion(version, BILL_LINKS_EVERYWHERE) };
-    }),
+    member.devices.map((device) => ({ deviceId: device.deviceId, owner: member.name, name: device.name, mine: device.mine, version: device.version, seenAt: device.seenAt, outdated: device.waits })),
   );
   const ownerNames = (detail?.members ?? []).filter((member) => member.role === 'owner' && !member.me).map((member) => member.name);
   const problems = syncProblemsOf({
@@ -66,7 +59,7 @@ export function useSyncState(book: BookRow, detail: SharingDetail | null): SyncS
     forgettable,
     forgetLine: ownersQuiet ? ownersGoneConfirm(book.name, ownerNames, health?.ownersGone.since ?? null) : forgettable ? forgetConfirm(book.name) : null,
     silenceText: active && health ? shareSilenceLine(health.silence, { syncedAt: lastSynced, nowMs: now }) : null,
-    outdated: phones.filter((phone) => phone.outdated).map((phone) => ({ name: phone.owner, version: phone.version })),
+    outdated: phones.filter((phone) => phone.outdated).map((phone) => ({ name: phone.name || `${phone.owner}’s phone`, version: phone.version })),
     netWorthAsked: nwRow.pending?.kind === 'asked' ? nwRow.pending.line : null,
     reviewDue: household?.bookId === book.id && household.stage === 'active' && household.reviewDue,
   });

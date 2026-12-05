@@ -294,3 +294,30 @@ export const SET_ASIDE_LINKS_MIN_APP_VERSION = '0.5.22';
  * or later. Ship order: every build that says 0.5.22 contains 0151. The Mac ships at the same version.
  */
 export const EVERY_SIDE_MIN_APP_VERSION = '0.5.22';
+
+/**
+ * The newest of this build's version gates (fix/standby-version, 5 Dec 2026): a device of a shared workspace that says
+ * an older build (or none) holds some changes back — held out of the log, or refused with "Update cicis on … first" —
+ * until it updates. The one rule the Sharing screens name a device by. A new gate goes in this list (a test checks
+ * that every exported gate meets it).
+ */
+export const NEWEST_GATE_VERSION: string = [
+  NEEDS_THIRD_MARK_MIN_APP_VERSION,
+  INSTALMENT_SPREAD_MIN_APP_VERSION,
+  PLAN_SPREAD_MIN_APP_VERSION,
+  SEVERAL_BILLS_MIN_APP_VERSION,
+  WEEKLY_BILLS_MIN_APP_VERSION,
+  BUDGET_REPEAT_MIN_APP_VERSION,
+  WEEKLY_STOPS_MIN_APP_VERSION,
+  BUDGET_AMOUNTS_MIN_APP_VERSION,
+  BUDGET_FUNDS_MIN_APP_VERSION,
+  GOAL_KEPT_IN_MIN_APP_VERSION,
+  REIMBURSEMENT_MIN_APP_VERSION,
+  PRIVATE_FUND_MIN_APP_VERSION,
+  PUT_AWAY_MIN_APP_VERSION,
+  YEARLY_BUDGET_MIN_APP_VERSION,
+  SINKING_BILL_MIN_APP_VERSION,
+  SHARED_BILL_FUNDS_MIN_APP_VERSION,
+  SET_ASIDE_LINKS_MIN_APP_VERSION,
+  EVERY_SIDE_MIN_APP_VERSION,
+].reduce((newest, version) => (meetsVersion(newest, version) ? newest : version));

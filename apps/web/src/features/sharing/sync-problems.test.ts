@@ -33,7 +33,7 @@ describe('the Sync row and its To fix list (redesign A1)', () => {
       forgettable: true,
       forgetLine: 'Kept here as it was',
       silenceText: 'Nothing from Andi for 3 days',
-      outdated: [{ name: 'Andi', version: '0.5.1' }],
+      outdated: [{ name: 'Andi’s phone', version: '0.5.1' }],
     });
     expect(problems.map((problem) => [problem.key, problem.fix?.kind ?? null])).toEqual([
       ['lost', 'discard'],
@@ -41,10 +41,11 @@ describe('the Sync row and its To fix list (redesign A1)', () => {
       ['held', 'place'],
       ['holder:b-old', 'holder'],
       ['silence', null],
-      ['outdated:Andi', null],
+      ['outdated:Andi’s phone', null],
       ['forget', 'forget'],
     ]);
-    expect(problems.find((problem) => problem.key === 'outdated:Andi')!.title).toBe('Andi’s phone is on 0.5.1');
+    const outdated = problems.find((problem) => problem.key === 'outdated:Andi’s phone')!;
+    expect([outdated.title, outdated.subtitle]).toEqual(['Andi’s phone is on 0.5.1', 'Some changes wait until it updates']);
     expect(problems.find((problem) => problem.key === 'forget')!.title).toBe(KEEP_OWN_PROBLEM);
   });
 
@@ -61,7 +62,15 @@ describe('the Sync row and its To fix list (redesign A1)', () => {
   });
 
   it('never says you or your', () => {
-    const all = syncProblemsOf({ ...quiet, lost: true, failedLine: 'x', heldText: 'x', placeable: true, holders: [{ bookId: 'b', label: 'Home' }], forgettable: true, outdated: [{ name: 'Andi', version: null }] });
+    const all = syncProblemsOf({ ...quiet, lost: true, failedLine: 'x', heldText: 'x', placeable: true, holders: [{ bookId: 'b', label: 'Home' }], forgettable: true, outdated: [{ name: 'Mac', version: null }] });
     for (const problem of all) expect(`${problem.title} ${problem.subtitle ?? ''}`).not.toMatch(/\byou(r)?\b/i);
+  });
+});
+
+describe('a device holding changes back (fix/standby-version)', () => {
+  it('is named by its own name, a Mac as much as a phone, with the version it is on', () => {
+    const [problem] = syncProblemsOf({ ...quiet, outdated: [{ name: 'Mac', version: '0.5.16' }] });
+    expect(problem).toMatchObject({ key: 'outdated:Mac', title: 'Mac is on 0.5.16', subtitle: 'Some changes wait until it updates', fix: null });
+    expect(syncProblemsOf({ ...quiet, outdated: [{ name: 'Mac', version: null }] })[0]!.title).toBe('Mac is on an older version');
   });
 });

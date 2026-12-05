@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../database';
-import { meetsVersion } from './events/version';
+import { meetsVersion, NEWEST_GATE_VERSION } from './events/version';
 
 /*
  * The version each device of a shared workspace is on, as every version gate of the workspace reads it (fix, 5 Dec 2026).
@@ -51,4 +51,9 @@ export async function bookDeviceVersionsTx(db: Db, bookId: string): Promise<Book
 /** The versions of every device in the workspace but `selfDeviceId`: what a hold of this phone's ops waits on. */
 export async function otherDeviceVersionsTx(db: Db, bookId: string, selfDeviceId: string): Promise<(string | null)[]> {
   return (await bookDeviceVersionsTx(db, bookId)).filter((device) => device.deviceId !== selfDeviceId).map((device) => device.version);
+}
+
+/** Whether a device on `version` holds some changes of the workspace back until it updates: below the newest gate. */
+export function holdsChangesBack(version: string | null): boolean {
+  return !meetsVersion(version, NEWEST_GATE_VERSION);
 }
