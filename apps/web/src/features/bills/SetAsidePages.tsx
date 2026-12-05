@@ -54,7 +54,7 @@ export function SetAsideMonthsGroup({ fund }: { fund: SinkingFundView }) {
             value={words.left}
             valueTone={month.leftMinor > 0 ? 'ink' : 'ink-3'}
             label={`${monthName(month.month, 'long')}, ${words.status}, ${words.left}`}
-            onClick={() => void navigate({ to: '/bills/$billId/link', params: { billId: fund.billId }, search: { month: month.month } })}
+            onClick={() => void navigate({ to: '/bills/$billId/link', params: { billId: fund.billId }, search: { month: month.month, aside: true } })}
           />
         );
       })}

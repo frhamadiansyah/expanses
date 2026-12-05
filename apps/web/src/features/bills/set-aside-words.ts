@@ -44,3 +44,11 @@ export function transferBillValue(linked: SetAsideTransfer['linked']): string {
   if (linked.length > 1) return `${linked.length} bills`;
   return `${linked[0]!.billName} · ${monthName(linked[0]!.month, 'long')} · set aside`;
 }
+
+/**
+ * Which page `/bills/$billId/link` opens (review fix 1): a set-aside month only when the bill page's month row asked for
+ * it (`aside`) on a bill saving up; every other way in — Pay's "Link a purchase", Earlier months — links a purchase.
+ */
+export function linkPageOf(input: { hasFund: boolean; aside: boolean }): 'set-aside' | 'purchase' {
+  return input.hasFund && input.aside ? 'set-aside' : 'purchase';
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setAsideMonthWords, setAsideTransferLine, transferBillValue, transferChoiceWords } from './set-aside-words';
+import { linkPageOf, setAsideMonthWords, setAsideTransferLine, transferBillValue, transferChoiceWords } from './set-aside-words';
 
 /* H5 and option c (owner, 5 Dec 2026): a set-aside month's words. Invented figures. */
 
@@ -23,5 +23,14 @@ describe('set-aside words', () => {
     expect(transferBillValue(transfer.linked)).toBe('Health insurance · November · set aside');
     expect(transferBillValue([])).toBe('None');
     expect(transferChoiceWords({ billId: 'car', name: 'Car tax', month: '2026-12', leftMinor: 100_000, linkedMinor: 0 }, 'IDR').line).toBe('December · set aside · 100.000 left');
+  });
+});
+
+describe('which page /bills/$billId/link opens (review fix 1)', () => {
+  it('a set-aside month only when the bill page’s month row asked; otherwise the purchases to link, fund or not', () => {
+    expect(linkPageOf({ hasFund: true, aside: true })).toBe('set-aside');
+    expect(linkPageOf({ hasFund: true, aside: false })).toBe('purchase');
+    expect(linkPageOf({ hasFund: false, aside: true })).toBe('purchase');
+    expect(linkPageOf({ hasFund: false, aside: false })).toBe('purchase');
   });
 });

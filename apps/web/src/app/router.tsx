@@ -308,6 +308,8 @@ const routeTree = rootRoute.addChildren([
       month: typeof search.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month) ? search.month : '',
       // Opened from Earlier months: a link steps back past them to the bill.
       ...(search.earlier === true || search.earlier === 'true' ? { earlier: true as const } : {}),
+      // A bill's set-aside month (H5, option c), from its page's month rows only (review fix 1).
+      ...(search.aside === true || search.aside === 'true' ? { aside: true as const } : {}),
     }),
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/bills/$billId/earlier', component: EarlierMonthsRoute, validateSearch: fromSearch }),

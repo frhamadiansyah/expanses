@@ -145,6 +145,12 @@ test('a set-aside month is reserved by a transfer linked from the transfer, or m
   await page.goto('/bills');
   await showRepeating(page);
   await page.getByTestId('yearly-bill-row').filter({ hasText: 'Car tax' }).click();
+  // Pay's "Link a purchase" (no month row asked for the set-aside) still lists the purchases (review fix 1).
+  const billPath = new URL(page.url()).pathname;
+  await page.goto(`${billPath}/link?month=2026-12`);
+  await expect(page.getByRole('heading', { name: 'Link a purchase' })).toBeVisible();
+  await expect(page.getByTestId('aside-held')).toHaveCount(0);
+  await page.goto(billPath);
   await expect(page.getByTestId('aside-month-2026-12')).toContainText('100.000 reserved · 5 Dec transfer');
   await page.getByTestId('aside-month-2026-12').click();
   await expect(page.getByTestId('aside-context')).toHaveText('Car tax · December · 166.667 to reserve');
