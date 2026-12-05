@@ -11,7 +11,7 @@ import { budgetAmountCopiedFrom, budgetFundClaims, type BudgetFundClaim, storedB
 import { setBudgetAmountFund } from './budgets';
 import { bookIsSharedTx } from './move-group';
 import { billCurrencies } from './bill-currency';
-import { billRoundSettled, listExpenseTemplates, renewBillFundTx } from './expense-templates';
+import { billRoundSettled, listExpenseTemplates, renewBillFundTx, saveExpenseTemplate } from './expense-templates';
 import { contextOf, listWorkspaces } from './workspaces';
 import { saveGoalMonthly } from './goal-monthly';
 import { saveEarmark, saveGoal } from './goals';
@@ -135,6 +135,50 @@ async function billFor(database: Database, ws: WorkspaceContext, claim: BudgetFu
   return same.length === 1 ? same[0]!.id : null;
 }
 
+/** The id of the bill a move makes for a budget amount with no bill (1A): the same on every open and every device. */
+const madeBillId = (amountId: string, startedMonth: string) => stableId(amountId, `fund-move-bill:${startedMonth}`);
+
+/** The repeat a budget amount every few months or a year has, as a bill's: null for any other (no bill made for it). */
+async function amountRepeat(db: Db, amountId: string): Promise<{ every: number } | null> {
+  const [row] = await db.values<[string, number | null]>(sql`SELECT frequency, every_n FROM budget_amounts WHERE id = ${amountId}`);
+  if (!row || row[0] !== 'months') return null;
+  const every = Number(row[1] ?? 0);
+  return every >= 2 && every <= 12 ? { every } : null;
+}
+
+/**
+ * Whether a move makes a bill for its fund (1A): the budget amount repeats every few months or a year, and no active bill
+ * every few months or a year is in its category or under it.
+ */
+async function billMadeFor(db: Db, ws: WorkspaceContext, claim: BudgetFundClaim): Promise<boolean> {
+  if (!(await amountRepeat(db, claim.amountId))) return false;
+  const under = await subtreeOf(db, ws, claim.categoryId);
+  const bills = await db.values<[string]>(sql`
+    SELECT category_account_id FROM expense_templates WHERE workspace_id = ${ws.workspaceId} AND active = 1 AND archived_at IS NULL AND repeat IN ('yearly', 'months')`);
+  return !bills.some(([category]) => under.has(category));
+}
+
+/**
+ * The bill a move with no bill makes (1A), before its fund goes there: the budget amount's name, amount, repeat and month,
+ * paid from the account the fund is kept in. Made once: nothing when its id is a bill that was found, or one already made.
+ */
+async function makeBillOfMove(database: Database, ws: WorkspaceContext, move: BudgetFundMove, claim: BudgetFundClaim): Promise<void> {
+  if (move.targetId !== (await madeBillId(move.amountId, move.startedMonth))) return;
+  if ((await database.db.values(sql`SELECT 1 FROM expense_templates WHERE id = ${move.targetId}`)).length > 0) return;
+  const repeat = await amountRepeat(database.db, move.amountId);
+  if (!repeat) throw new Error('The budget amount a bill was to be made from no longer repeats every few months or a year');
+  const repeatMonth = Number(claim.paidInMonth.slice(5, 7));
+  await saveExpenseTemplate(database, ws, {
+    id: move.targetId,
+    name: claim.name,
+    categoryAccountId: move.categoryId,
+    moneyAccountId: move.accountId,
+    amountMinor: claim.targetMinor,
+    dayOfMonth: 1,
+    ...(repeat.every === 12 ? { repeat: 'yearly' as const, repeatMonth } : { repeat: 'months' as const, repeatMonth, repeatEvery: repeat.every }),
+  });
+}
+
 /** The bill's fund from the month after the move: Reserved what the budget's fund held, the rest over the months left. */
 async function moveToBill(database: Database, ws: WorkspaceContext, move: BudgetFundMove, currency: string): Promise<void> {
   const bill = (await listExpenseTemplates(database, { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency })).find((each) => each.id === move.targetId);
@@ -231,7 +275,10 @@ export async function moveBudgetFundsOnOpen(database: Database, ws: WorkspaceCon
     const id = await stableId(claim.amountId, `fund-move:${fund.startedMonth}`);
     let move = (await listBudgetFundMoves(db, owner)).find((each) => each.id === id);
     if (!move) {
-      const billId = await billFor(database, owner, claim, currency);
+      // No bill in the category (owner, 5 Dec 2026, 1A): one is made from the budget amount, under an id worked out from
+      // it, so a second open never makes a second one. Bills there that do not fit (several, or one with a fund of its
+      // own already): a goal, as before. A record already made stays as it said — a goal from 0.5.20 stays a goal.
+      const billId = (await billFor(database, owner, claim, currency)) ?? ((await billMadeFor(db, owner, claim)) ? await madeBillId(claim.amountId, fund.startedMonth) : null);
       move = {
         id,
         amountId: claim.amountId,
@@ -252,7 +299,10 @@ export async function moveBudgetFundsOnOpen(database: Database, ws: WorkspaceCon
     }
     // One fund that cannot move (its bill gone, a refusal) is left for the next open and never stops the others.
     try {
-      if (move.movedTo === 'bill') await moveToBill(database, owner, move, currency);
+      if (move.movedTo === 'bill') {
+        await makeBillOfMove(database, book ? inBook(owner, book) : owner, move, claim);
+        await moveToBill(database, owner, move, currency);
+      }
       else await moveToGoal(database, owner, move, claim);
       await setBudgetAmountFund(database, book ? inBook(owner, book) : owner, claim.amountId, null, today);
       await db.run(sql`UPDATE budget_fund_moves SET state = 'done' WHERE id = ${move.id}`);
