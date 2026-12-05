@@ -102,7 +102,8 @@ describe('B1: the account’s Reserved box', () => {
     });
     const html = render(short);
     expect(html).toContain('var(--mean-bad)');
-    expect(html).toMatch(/data-testid="set-aside-free"[^>]*class="[^"]*ph-alarm-tone/);
+    expect(html).toMatch(/<span class="[^"]*ph-alarm-tone[^"]*" data-testid="set-aside-free"/);
+    expect(render(city)).not.toMatch(/<span class="[^"]*ph-alarm-tone[^"]*" data-testid="set-aside-free"/);
     expect(reservedRows(short).map((row) => [row.name, row.short])).toEqual([
       ['Emergency Fund', false],
       ['Health insurance', true],
