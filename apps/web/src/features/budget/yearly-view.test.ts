@@ -172,6 +172,8 @@ describe('the Yearly budget page', () => {
     every: 12,
     startsIn: '2027-06',
     dueMonths: ['2027-06'],
+    months: [6],
+    averaged: false,
     yearMinor: 9_000_000,
     paidMinor: 0,
     stillMinor: 9_000_000,
@@ -253,6 +255,8 @@ describe('the Yearly Plan drawn like the Monthly Plan (owner, 5 Dec 2026)', () =
     every: 12,
     startsIn: '2027-03',
     dueMonths: ['2027-03'],
+    months: [3],
+    averaged: false,
     yearMinor: 1_000_000,
     paidMinor: 0,
     stillMinor: 1_000_000,
@@ -267,10 +271,10 @@ describe('the Yearly Plan drawn like the Monthly Plan (owner, 5 Dec 2026)', () =
     const read = yearlyPlanGroups(
       [
         row({ billId: 'hi', name: 'Health insurance', categoryId: 'Health insurance', yearMinor: 3_000_000 }),
-        row({ billId: 'li', name: 'Life insurance', categoryId: 'Life insurance', yearMinor: 1_000_000, dueMonths: ['2027-08'] }),
-        row({ billId: 'sf', name: 'School fee', categoryId: 'School', yearMinor: 6_000_000, dueMonths: ['2027-01', '2027-07'] }),
+        row({ billId: 'li', name: 'Life insurance', categoryId: 'Life insurance', yearMinor: 1_000_000, dueMonths: ['2027-08'], months: [8] }),
+        row({ billId: 'sf', name: 'School fee', categoryId: 'School', yearMinor: 6_000_000, dueMonths: ['2027-01', '2027-07'], months: [1, 7] }),
         row({ name: 'Car service', categoryId: 'Car service', yearMinor: 2_500_000 }),
-        row({ name: 'Gifts', categoryId: 'Gifts', yearMinor: 1_800_000, dueMonths: ['2027-12'] }),
+        row({ name: 'Gifts', categoryId: 'Gifts', yearMinor: 1_800_000, dueMonths: ['2027-12'], months: [12] }),
       ],
       lines,
       rank,
@@ -288,19 +292,45 @@ describe('the Yearly Plan drawn like the Monthly Plan (owner, 5 Dec 2026)', () =
     expect(yearlyDueWords(row({ dueMonths: ['2027-01', '2027-07'] }))).toBe('January, July');
   });
 
-  it('a bill due in none of the year’s months reads "next: March 2028", a dash, and adds nothing', () => {
+  it('Spending: a bill due in none of the year’s months reads "next: March 2028" and a dash', () => {
     const next = row({ billId: 'late', name: 'Late bill', categoryId: 'Life insurance', dueMonths: [], yearMinor: 0, stillMinor: 0, nextDue: '2028-03' });
-    expect(yearlyPlanRowText(next, 'IDR')).toMatchObject({ figure: '—', note: 'next: March 2028', counted: false });
     expect(yearlyRowText(next, 'IDR')).toMatchObject({ figure: '—', status: 'next: March 2028' });
-    const read = yearlyPlanGroups([next, row({ billId: 'hi', name: 'Health insurance', categoryId: 'Health insurance', yearMinor: 3_000_000 })], lines, rank);
-    expect(read.bills.minor).toBe(3_000_000);
+  });
+
+  it('the Plan is a usual year (Y3): a bill first due next January reads January, counted, never a dash or a year', () => {
+    // The Plan's read: its usual months, no due months of a real year, no next.
+    const school = row({ billId: 'sf', name: 'School fee', categoryId: 'School', dueMonths: [], months: [1], nextDue: null, yearMinor: 4_100_000, amountMinor: 4_100_000 });
+    const text = yearlyPlanRowText(school, 'IDR');
+    expect(text).toMatchObject({ figure: '4.100.000', note: 'January', counted: true });
+    expect(text.label).toBe('School fee, January, 4.100.000 a year');
+    expect(text.note).not.toMatch(/\d{4}|next/);
+    expect(yearlyPlanGroups([school], lines, rank).bills.minor).toBe(4_100_000);
+  });
+
+  it('the Plan: twice a year names both months, the amount twice', () => {
+    const term = row({ billId: 'tf', name: 'Term fee', categoryId: 'School', every: 6, dueMonths: [], months: [1, 7], amountMinor: 3_000_000, yearMinor: 6_000_000 });
+    expect(yearlyPlanRowText(term, 'IDR')).toMatchObject({ figure: '6.000.000', note: 'January, July', counted: true });
+  });
+
+  it('the Plan: every 8 months (months move year to year) is its average year with "≈", its gap on the grey line', () => {
+    const tyres = row({ billId: 'ty', name: 'Tyres', categoryId: 'Car service', every: 8, dueMonths: [], months: [], averaged: true, amountMinor: 2_000_000, yearMinor: 3_000_000 });
+    expect(yearlyPlanRowText(tyres, 'IDR')).toMatchObject({ figure: '≈ 3.000.000', note: 'Every 8 months', counted: true });
+    expect(yearlyPlanRowText(tyres, 'IDR').label).toBe('Tyres, Every 8 months, about 3.000.000 a year');
+  });
+
+  it('the Plan: no rate keeps its own figure, its usual month, not counted', () => {
+    const club = row({ billId: 'cl', name: 'Club', categoryId: 'Gifts', dueMonths: [], months: [4], amountMinor: 0, yearMinor: 0, original: { minor: 7_000, currency: 'MYR', noRate: true } });
+    expect(yearlyPlanRowText(club, 'IDR')).toMatchObject({ figure: 'MYR\u00a070,00', note: 'April', counted: false });
   });
 
   it('a bill in another money: "≈" in the workspace’s money, its own figure on the grey line; no rate, its own figure alone, not counted', () => {
-    const sgd = row({ billId: 'li', name: 'Life insurance', categoryId: 'Life insurance', dueMonths: ['2027-08'], amountMinor: 2_350_000, yearMinor: 2_350_000, original: { minor: 20_000, currency: 'SGD', noRate: false } });
+    const sgd = row({ billId: 'li', name: 'Life insurance', categoryId: 'Life insurance', dueMonths: ['2027-08'], months: [8], amountMinor: 2_350_000, yearMinor: 2_350_000, original: { minor: 20_000, currency: 'SGD', noRate: false } });
     expect(yearlyPlanRowText(sgd, 'IDR')).toMatchObject({ figure: '≈ 2.350.000', note: 'August · SGD\u00a0200,00', counted: true });
     const none = { ...sgd, amountMinor: 0, yearMinor: 0, stillMinor: 0, original: { minor: 20_000, currency: 'SGD', noRate: true } };
     expect(yearlyPlanRowText(none, 'IDR')).toMatchObject({ figure: 'SGD\u00a0200,00', note: 'August', counted: false });
     expect(yearlyRowText(sgd, 'IDR').figure).toBe('≈ 2.350.000');
+    // The Plan's read (Y3): set up now, first due next January — "≈" and "January · SGD 200,00", counted.
+    const january = { ...sgd, dueMonths: [], months: [1], nextDue: null };
+    expect(yearlyPlanRowText(january, 'IDR')).toMatchObject({ figure: '≈ 2.350.000', note: 'January · SGD\u00a0200,00', counted: true });
   });
 });
