@@ -1,7 +1,7 @@
 import { amountAverageMinor, amountSideRead, dueMonthsOfYear, formatMinor } from '@expanses/core';
-import type { BudgetAmountRow, BudgetRow, YearlyBudgetRow, YearlyIncomeRow } from '@expanses/db';
+import type { BudgetAmountRow, BudgetRow, PlanSetAsideBill, YearlyBudgetRow, YearlyIncomeRow } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
-import { amountWords, fixedBillGroups } from './plan-view';
+import { amountWords, type FixedBillGroup, type FixedBillText, fixedBillGroups } from './plan-view';
 import type { BudgetLine } from '@expanses/core';
 
 /*
@@ -48,6 +48,8 @@ export interface SetAsideRow {
   name: string;
   /** The account it is kept in; null for none. */
   accountId: string | null;
+  /** That account's name; null for none. */
+  keptIn: string | null;
   /** What it sets aside a month: the fund's Plan figure (its mark, or its first one before it begins). */
   monthlyMinor: number;
   /** "2.400.000 a year · Jan · Kept in Savings": the Plan's grey line. */
@@ -57,6 +59,8 @@ export interface SetAsideRow {
   targetMinor: number;
   /** YYYY-MM it saves for. */
   dueMonth: string | null;
+  /** The months of the year it is paid in, 1–12. */
+  months: number[];
   /** What it paid in the month read, or 0. */
   paidMinor: number;
 }
@@ -82,11 +86,13 @@ export function setAsideRows(
           categoryId: row.categoryAccountId,
           name: nameOf(row.categoryAccountId),
           accountId: amount.fund?.accountId ?? null,
+          keptIn: amount.fund ? accountName(amount.fund.accountId) : null,
           monthlyMinor: read?.planMinor ?? amountAverageMinor(amount),
           planLine: [amountWords(amount, currency, null), due || null, kept].filter(Boolean).join(' · '),
           savedMinor: month ? month.heldMinor + month.paidMinor : (read?.heldMinor ?? 0),
           targetMinor: amount.amountMinor,
           dueMonth: month?.dueMonth ?? read?.paidInMonth ?? null,
+          months: amount.startsIn ? dueMonthsOfYear(amount.every ?? 12, amount.startsIn) : month?.dueMonth ? [Number(month.dueMonth.slice(5, 7))] : [],
           paidMinor: month?.paidMinor ?? 0,
         };
       }),
@@ -94,16 +100,75 @@ export function setAsideRows(
 }
 
 /**
- * The Set aside box's grey line (owner, 3 Dec 2026): "400.000 of 600.000 · due Aug · Kept in Savings", or once the fund
- * paid in the month read "2.400.000 of 2.400.000 · paid 12 Jan from the fund" (the month when the day is not known).
+ * One row of the Plan's Sinking funds, laid out like Fixed budget (owner, 5 Dec 2026, mockup 2026-12-05-sinking-funds-
+ * like-fixed.html, right): a bill saving up in its own fund, or a budget's old fund not moved onto a bill yet — every row
+ * the same, each opening what it is (the bill's page, the budget's sheet).
  */
-export function setAsideLine(row: SetAsideRow, currency: string, kept: string | null, paidOn: string | null): string {
-  const held = `${bareFigure(row.savedMinor, currency)} of ${bareFigure(row.targetMinor, currency)}`;
-  if (row.paidMinor > 0) {
-    const when = paidOn ? dayMonth(paidOn) : row.dueMonth ? `in ${shortMonthName(row.dueMonth)}` : null;
-    return `${held} · paid${when ? ` ${when}` : ''} from the fund`;
-  }
-  return [held, row.dueMonth ? `due ${shortMonthName(row.dueMonth)}` : null, kept].filter(Boolean).join(' · ');
+export interface SinkingFundRow {
+  id: string;
+  name: string;
+  /** Its category; null for none (under Other). */
+  categoryId: string | null;
+  /** What it sets aside a month: the Plan's figure. */
+  minor: number;
+  /** The months of the year it is paid in, 1–12. */
+  months: readonly number[];
+  /** The account it is kept in; null for none. */
+  accountName: string | null;
+  opens: { to: 'bill'; billId: string } | { to: 'budget'; categoryId: string };
+}
+
+/** Every sinking fund of the monthly Plan, by name: the budgets' old ones (`setAsideRows`) and the bills' own. */
+export function sinkingFundRows(budgetFunds: readonly SetAsideRow[], billFunds: readonly PlanSetAsideBill[]): SinkingFundRow[] {
+  const rows: SinkingFundRow[] = [
+    ...budgetFunds.map((row) => ({
+      id: `budget|${row.amountId}`,
+      name: row.name,
+      categoryId: row.categoryId,
+      minor: row.monthlyMinor,
+      months: row.months,
+      accountName: row.keptIn,
+      opens: { to: 'budget' as const, categoryId: row.categoryId },
+    })),
+    ...billFunds.map((bill) => ({
+      id: `bill|${bill.id}`,
+      name: bill.name,
+      categoryId: bill.categoryId || null,
+      minor: bill.minor,
+      months: bill.months,
+      accountName: bill.accountName || null,
+      opens: { to: 'bill' as const, billId: bill.billId },
+    })),
+  ];
+  return rows.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
+
+const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "January, July": the months of the year, in full. */
+export const monthNames = (months: readonly number[]) => months.map((month) => LONG[month - 1]).join(', ');
+
+/** A Sinking funds row: its name, its figure a month, and one grey line, "March · City Savings" (the month it is paid · where it is kept). */
+export function sinkingFundText(row: SinkingFundRow, currency: string): FixedBillText {
+  const figure = bareFigure(row.minor, currency);
+  const months = monthNames(row.months);
+  const note = [months, row.accountName].filter(Boolean).join(' · ');
+  return {
+    title: row.name,
+    figure,
+    approx: false,
+    notes: note ? [{ text: note, over: false }] : [],
+    label: [`${row.name}, ${figure} a month set aside`, months ? `paid in ${months}` : null, row.accountName ? `kept in ${row.accountName}` : null].filter(Boolean).join(', '),
+  };
+}
+
+/**
+ * The Sinking funds list under each parent category, as Fixed budget's (`fixedBillGroups`): the headings in the category
+ * list's order, each its rows' sum a month; a fund with no category, or one the tree does not hold, under Other, last.
+ * `lines` is every category's tree (the sheet's `allLines`): a fund whose category has a yearly budget still has its parent.
+ */
+export function sinkingFundGroups(rows: readonly SinkingFundRow[], lines: readonly BudgetLine[], rank: ReadonlyMap<string, number>): FixedBillGroup<SinkingFundRow>[] {
+  return fixedBillGroups(rows, lines, rank);
 }
 
 /** The Plan's Fixed budget without the bills a yearly budget or a fund pays (owner, 3 Dec 2026): each counted once, elsewhere. */
@@ -185,29 +250,9 @@ export function yearlyPlanBox(incomeMinor: number, budgetsMinor: number): { unpl
 /** "8 months", "1 month": what is left of the year. */
 export const monthsWords = (months: number) => (months === 1 ? '1 month' : `${months} months`);
 
-/** A category and every category under it, from a tree of lines. */
-export function subtreeIds(lines: readonly { id: string; children: readonly unknown[] }[], id: string): Set<string> {
-  const out = new Set<string>([id]);
-  const collect = (line: { id: string; children: readonly unknown[] }) => {
-    out.add(line.id);
-    for (const child of line.children as typeof lines) collect(child);
-  };
-  const find = (rows: typeof lines): boolean => rows.some((line) => (line.id === id ? (collect(line), true) : find(line.children as typeof lines)));
-  find(lines);
-  return out;
-}
-
-/** The last day anything was spent in a category or under it, of the lines given; null for none. */
-export function lastSpentOn(spent: readonly { accountId: string; onDate: string; amountBaseMinor: number }[], under: ReadonlySet<string>): string | null {
-  let last: string | null = null;
-  for (const line of spent) if (line.amountBaseMinor > 0 && under.has(line.accountId) && (!last || line.onDate > last)) last = line.onDate;
-  return last;
-}
-
 /** The figure of a row due in none of the year's months: a dash, never 0. */
 export const NOT_THIS_YEAR = '—';
 
-const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "next: March 2027". */
 export const nextDueWords = (month: string) => `next: ${LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;

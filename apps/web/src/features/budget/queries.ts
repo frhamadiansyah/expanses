@@ -1,5 +1,5 @@
 import { addMonths, isoDate, monthPeriod } from '@expanses/core';
-import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, categoryLinesIn, committedByCategory, listBudgets, monthBillItems, planBillsFor, planBillsMonthly, planDebtPayments, yearlyBudgetFor, yearlyIncomeCategoryIds } from '@expanses/db';
+import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, committedByCategory, listBudgets, monthBillItems, planBillsFor, planBillsMonthly, planDebtPayments, yearlyBudgetFor, yearlyIncomeCategoryIds } from '@expanses/db';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
@@ -166,18 +166,4 @@ export function useYearlyBudget(year: string, enabled = true) {
 export function useYearlyIncomeCategories() {
   const { database, ws } = useApp();
   return useQuery({ queryKey: ['yearly-income-categories', ws.workspaceId, ws.bookId ?? null], queryFn: () => yearlyIncomeCategoryIds(database, ws) });
-}
-
-/** The month's spending line by line, with its days: when a sinking fund paid (only read while one did). */
-export function useMonthSpendingLines(month: string, enabled: boolean) {
-  const { database, ws } = useApp();
-  const monthStart = useMonthStart();
-  return useQuery({
-    queryKey: ['month-spending-lines', ws.workspaceId, ws.bookId ?? null, month, monthStart],
-    enabled,
-    queryFn: async () => {
-      const { from, to } = monthPeriod(month, monthStart);
-      return (await categoryLinesIn(database, ws, 'expense', from, to, { billMonths: true })).lines;
-    },
-  });
 }

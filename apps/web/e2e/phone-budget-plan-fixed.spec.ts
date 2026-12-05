@@ -65,7 +65,16 @@ test('Plan: Fixed budget lists the bills, Flexible budget is the budgets less th
   // Set aside at what its fund puts aside this month, 1.200.000 over November to February.
   await expect(page.getByTestId('plan-bill-Car tax')).toHaveCount(0);
   await expect(page.getByTestId('plan-set-aside-Car tax').getByTestId('budget-figure')).toHaveText('300.000');
-  await expect(page.getByTestId('plan-set-aside-Car tax')).toHaveAttribute('aria-label', 'Car tax, 1.200.000 a year, 300.000 a month set aside in BCA Savings');
+  // Laid out like Fixed budget (owner, 5 Dec 2026): under its parent, one grey line — the month it is paid · where it is kept.
+  await expect(page.getByTestId('plan-set-aside-Car tax')).toHaveAttribute('aria-label', 'Car tax, 300.000 a month set aside, paid in March, kept in BCA Savings');
+  await expect(page.getByTestId('plan-set-aside-Car tax')).toContainText('March · BCA Savings');
+  const sinkingGroup = page.getByTestId('plan-sinking-group-Government & taxes');
+  await expect(sinkingGroup.getByTestId('budget-figure')).toHaveText('300.000');
+  // Its parent folds with a memory of its own: Fixed budget's headings stay as they are.
+  await sinkingGroup.tap();
+  await expect(page.getByTestId('plan-set-aside-Car tax')).toHaveCount(0);
+  await sinkingGroup.tap();
+  await expect(page.getByTestId('plan-set-aside-Car tax')).toBeVisible();
   await expect(page.getByTestId('set-aside-line')).toContainText('300.000');
   const grouped = (minor: number) => minor.toLocaleString('id-ID');
   const fixedMinor = 900_000 + 400_000 + 350_000;

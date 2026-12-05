@@ -2,7 +2,7 @@ import type { BudgetLine } from '@expanses/core';
 import type { BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { incomeHistoryOf } from './budget-view';
-import { addBudgetGroups, billSettingWords, fixedBillGroups, setAsideBillText, fixedBillOver, fixedBillText, flexibleBudgetMinor, flexiblePlan, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor, shownPlanMinor } from './plan-view';
+import { addBudgetGroups, billSettingWords, fixedBillGroups, fixedBillOver, fixedBillText, flexibleBudgetMinor, flexiblePlan, planBox, planBudgetRows, planBudgetsMinor, planGoalRows, planSumMinor, roundPlanMinor, shownPlanMinor } from './plan-view';
 import { shareBaseOf, shareRowLabel } from './share-form';
 import { withAmounts } from './test-rows';
 
@@ -67,17 +67,6 @@ describe('the take-home box', () => {
 });
 
 describe('Set aside on the Plan (owner, 4 Dec 2026, 2A)', () => {
-  it('a bill saving up says how it is set and where its fund keeps the money; its figure is exact', () => {
-    const health = { id: 'h', name: 'Health insurance', minor: 233_334, categoryId: 'Health', approx: false, accountName: 'City Savings', setting: { amountMinor: 1_200_000, currency: 'IDR', repeat: 'yearly' as const, every: 12 } };
-    expect(setAsideBillText(health, 'IDR')).toEqual({
-      title: 'Health insurance',
-      figure: '233.334',
-      approx: false,
-      notes: [{ text: '1.200.000 a year · City Savings', over: false }],
-      label: 'Health insurance, 1.200.000 a year, 233.334 a month set aside in City Savings',
-    });
-  });
-
   it('the budget a saving bill is in is less what it sets aside, as with any bill', () => {
     const lines = [line('Health')];
     const budgets = [budget('Health', { amountAsSetMinor: 300_000 })];
@@ -554,5 +543,37 @@ describe('a plain monthly budget on the Plan tab shows exactly what was typed (o
     expect(total).toBe(1_967_016);
     const box = planBox({ takeHomeMinor: 10_000_000, debtMinor: 0, goalsMinor: 0, fixedMinor: 0, budgetsMinor: total });
     expect(box.rows.find((row) => row.key === 'unplanned')!.minor).toBe(8_032_984);
+  });
+});
+
+describe('a budget of several monthly amounts is plain monthly (owner, 5 Dec 2026)', () => {
+  // Courses or lessons: three amounts a month, 200.035 + 1.200.000 + 500.000 = 1.900.035; its bills come to exactly that.
+  const monthlyAmount = (id: string, amountMinor: number) => ({ id, amountMinor, share: null, frequency: 'monthly' as const, every: null, startsOn: null, startsIn: null, copiedFromTemplateId: null, monthMinor: amountMinor, fund: null, fundPins: {}, fundRead: null });
+  const courses = budget('Courses', {
+    planMinor: 1_900_035,
+    amountMinor: 1_900_035,
+    amounts: [monthlyAmount('c1', 200_035), monthlyAmount('c2', 1_200_000), monthlyAmount('c3', 500_000)],
+  });
+  const lines = [line('Education', [line('Courses')])];
+  const bill = (id: string, minor: number) => ({ id, billId: id, name: id, minor, exactMinor: minor, categoryId: 'Courses', approx: false, setting: { amountMinor: minor, currency: 'IDR', repeat: 'monthly' as const, every: 1 } });
+  const bills = [bill('Piano', 200_035), bill('Language school', 1_200_000), bill('Swimming', 500_000)];
+
+  it('reads its exact figure, 1.900.035, with no ≈, and adds exactly into the totals', () => {
+    expect(shownPlanMinor(courses, 'IDR')).toBe(1_900_035);
+    const [row] = planBudgetRows(lines, [courses], null, '2026-11', 'IDR');
+    expect(row).toMatchObject({ minor: 1_900_035, figure: '1.900.035', approx: false });
+    expect(planBudgetsMinor(lines, [courses], 'IDR')).toBe(1_900_035);
+  });
+
+  it('bills summing to it exactly are not above it, and leave nothing in Flexible budget', () => {
+    expect(fixedBillOver(bills, lines, [courses], 'IDR').size).toBe(0);
+    expect(flexiblePlan(lines, [courses], 'IDR', bills).minor).toBe(0);
+  });
+
+  it('a % share is monthly too; any amount not monthly still makes it ≈', () => {
+    const share = { ...monthlyAmount('s1', 300_000), share: { basis: 'take-home' as const, bp: 500 } };
+    expect(shownPlanMinor(budget('Mixed', { amounts: [monthlyAmount('m1', 100_007), share], averageMinor: 400_007 }), 'IDR')).toBe(400_007);
+    const weekly = { ...monthlyAmount('w1', 100_000), frequency: 'weekly' as const, every: 1 };
+    expect(shownPlanMinor(budget('Weekly', { amounts: [monthlyAmount('m2', 100_007), weekly], averageMinor: 533_340 }), 'IDR')).not.toBe(533_340);
   });
 });

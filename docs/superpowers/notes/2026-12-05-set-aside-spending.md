@@ -171,6 +171,13 @@ arc at different angles on its top and its sides, so stripes read as rungs on on
 prefers the even look of one slant. Drawn as paths in the gauge's own coordinates (bands counted from the ring's centre),
 never a CSS/SVG pattern, so they sit the same in Pills and Thin, light and dark, phone and Mac.
 
+**Replaced (owner, 5 Dec 2026, option 1 of `2026-12-05-gauge-stripes-1-4.html`):** option 1 replaces T5's page-fixed
+slant because it looked wide on the left and narrow on the right. Every stripe now crosses the band at the same angle,
+laid along the arc (gauge-geometry's `stripes`): bills still to pay lean +π/4, so they read "/" at the top of the arc;
+the part over budget leans −π/4 ("\"). Period 5.5; share 0.45 for bills, 0.5 for over. Each piece's stripes are
+anchored at the piece's end, so they meet the next piece the same way; the pieces stay where they were. One component
+draws it everywhere: Spending, Cashflow › Against budget, the Yearly gauge and events, phone and Mac.
+
 ## Order
 
 - Step A (no migration expected): sections 1, 3, 4, and the line of section 2.
@@ -230,7 +237,10 @@ Controller's calls made while building (reversible; flagged in the report).
 16. **Version:** apps/web says 0.5.22 (family-bill-funds says 0.5.21; on rebase keep 0.5.22). Migration 0151 sits after
     0150's gap until family merges.
 17. **SetAsideBox** (budgets' own old funds, 0140, under the gauge) is left as it was: R1 concerns bill set-asides; budget
-    funds still exist only in shared workspaces awaiting their move.
+    funds still exist only in shared workspaces awaiting their move. **Replaced (build 261, 5 Dec 2026):** R1 holds for
+    them too — the box is gone; a budget's old fund is a set-aside inside its own budget's line (and each budget above):
+    its month's mark is Reserved and striped, not Spent, with Reserved / Left on its sheet; the figure, the cap and the
+    gauge are as the sheet read them. The Plan's Sinking funds still lists it.
 18. **Yearly Plan fold** uses the Fixed budget's fold store with keys `yearly-bills:<id>` / `yearly-budgets:<id>`, so a
     parent folded on one list is not folded on another.
 19. **The Mac's Yearly desk** (DeskYearly) is not on main: the Mac runs the same YearlyBudget component, so it has the
@@ -283,3 +293,16 @@ Controller's calls made while building (reversible; flagged in the report).
     themselves, the b1 path. budget-fund-moves and set-aside-links were changed to the new figures.
 32. **Rebase:** onto main a0248577 (feat/family-bill-funds merged): kept R17 and R18 side by side, both holds in
     capture.ts, both gates; 0150 and 0151 in order; apps/web 0.5.22.
+
+## Build 261 (owner, 5 Dec 2026)
+
+33. **Every bill and set-aside shows on Spending.** A bill saving up in its own fund whose category has a yearly budget
+    was dropped (the month's tree leaves that category out). It is now a line of its own in its parent's box, placed
+    from `allLines`; no monthly budget above it holds it and the Yearly budget never does. A bill with no category, or
+    one no tree holds, sits in an Other box, last.
+34. **R1 for budgets' old funds** (ruling 17 replaced): no Sinking funds box under the gauge.
+35. **Gauge stripes, option 1** (section 10 replaced).
+36. **Plan › Sinking funds laid out like Fixed budget** (mockup `2026-12-05-sinking-funds-like-fixed.html`, right):
+    under parent categories (from `allLines`) on tree lines, each heading its sum a month and folding with its own keys
+    (`sinking:<id>` in the Fixed fold store), Other last; every row one line with one grey line "Month · Account"
+    ("January, July" for several months), a bill's fund and a budget's old one alike, opening the bill or the budget.

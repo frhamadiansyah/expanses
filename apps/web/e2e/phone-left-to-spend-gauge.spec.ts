@@ -114,7 +114,7 @@ test('by thumb: the Left to spend gauge takes off the bills still to pay, a chea
   await expect(card.locator('[data-piece="spent"]')).toHaveCount(0);
   await expect(card.getByTestId('gauge-knob')).toHaveCount(1);
   // Pills: the grey is round at both its ends, after the gap as at the arc's right end (owner, 3 Dec 2026), and the
-  // bills' stripes are drawn, all parallel on the page (owner, 5 Dec 2026, T5).
+  // bills' stripes are drawn, each at the same angle to the band (owner, 5 Dec 2026, option 1).
   await expect(card.getByTestId('gauge-end-gap')).toHaveCount(1);
   await expect(card.getByTestId('gauge-end-end')).toHaveCount(1);
   await expect(card.getByTestId('gauge-stripes-bills')).toHaveCount(1);

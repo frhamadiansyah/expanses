@@ -1,6 +1,6 @@
 import type { BudgetLine } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { boxFigure, boxLines, boxOfLine, boxSums, budgetCount, ringDash, spendingBoxes } from './budget-boxes';
+import { boxFigure, boxLines, boxOfLine, boxSums, budgetCount, OTHER_BOX, ringDash, spendingBoxes } from './budget-boxes';
 import type { OwnLine } from './spending-bills';
 import { budgetGroups, sumsOf } from './budget-tree';
 
@@ -77,7 +77,7 @@ describe('Spending boxes with bills (owner, 5 Dec 2026)', () => {
   const carTax = lineOf({ id: 'cartax' });
   const transport = lineOf({ id: 'transport', children: [fuel, carTax] });
   const power = lineOf({ id: 'power', children: [lineOf({ id: 'electricity' })] });
-  const own = (over: Partial<OwnLine> & { categoryId: string; kind: OwnLine['kind'] }): OwnLine => ({ key: over.categoryId, billId: over.categoryId, name: over.categoryId, monthMinor: 0, usedMinor: 0, leftMinor: 0, share: 0, dueOn: null, ...over });
+  const own = (over: Partial<OwnLine> & { categoryId: string | null; kind: OwnLine['kind'] }): OwnLine => ({ key: over.name ?? over.categoryId ?? 'none', billId: over.categoryId ?? 'none', name: over.categoryId ?? 'none', monthMinor: 0, usedMinor: 0, leftMinor: 0, share: 0, dueOn: null, ...over });
   const rank = new Map([['power', 0], ['transport', 1], ['electricity', 2], ['fuel', 3], ['cartax', 4]]);
 
   it('a box for a parent with only lines of its own, in the category order; Transport adds its set-aside: 740.000 of 1.200.000', () => {
@@ -91,5 +91,31 @@ describe('Spending boxes with bills (owner, 5 Dec 2026)', () => {
     const figure = boxFigure(boxSums(boxes[0]!, new Map()), String);
     expect(boxOfLine(boxes[0]!, figure, new Map(), (day) => day.slice(8))).toBe('to pay · due 22');
     expect(boxOfLine(boxes[1]!, boxFigure(boxSums(boxes[1]!, new Map()), String), new Map(), (day) => day)).toBe('of 1200000');
+  });
+
+  it('a line whose category is only in the whole tree (a Yearly budget category) sits in its parent box; one with none, under Other, last', () => {
+    // Car tax is the Yearly budget's: the month's tree leaves it out, the whole tree has it under Transport.
+    const monthly = lineOf({ id: 'transport', children: [fuel] });
+    const health = lineOf({ id: 'health', children: [lineOf({ id: 'insurance' })] });
+    const all = [power, transport, health];
+    const groups = budgetGroups([power, monthly], (line) => line.capMinor !== null, rank);
+    const boxes = spendingBoxes(
+      groups,
+      [
+        own({ categoryId: null, kind: 'bill', name: 'Rent', monthMinor: 500_000, leftMinor: 500_000 }),
+        own({ categoryId: 'cartax', kind: 'aside', monthMinor: 200_000, leftMinor: 200_000 }),
+        own({ categoryId: 'insurance', kind: 'aside', monthMinor: 100_000, leftMinor: 100_000 }),
+        own({ categoryId: 'gone', kind: 'bill', name: 'Old', monthMinor: 50_000, leftMinor: 50_000 }),
+      ],
+      [power, monthly],
+      rank,
+      all,
+    );
+    expect(boxes.map((box) => [box.root.id, box.group !== null, box.own.map((row) => row.name)])).toEqual([
+      ['transport', true, ['cartax']],
+      ['health', false, ['insurance']],
+      [OTHER_BOX.id, false, ['Old', 'Rent']],
+    ]);
+    expect(boxes.at(-1)!.root.name).toBe('Other');
   });
 });

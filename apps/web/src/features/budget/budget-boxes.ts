@@ -69,26 +69,49 @@ export interface SpendingBox {
   own: OwnLine[];
 }
 
-/** The top-level category a category sits under, from the month's tree. */
+/** The top-level category a category sits under. */
 function rootOf(lines: readonly BudgetLine[], id: string): BudgetLine | null {
   const holds = (line: BudgetLine): boolean => line.id === id || line.children.some(holds);
   return lines.find(holds) ?? null;
 }
 
-/** The boxes in the category list's order: every budget group, and a box for each parent with only lines of its own. */
-export function spendingBoxes(groups: readonly BudgetGroup[], own: readonly OwnLine[], lines: readonly BudgetLine[], rank: ReadonlyMap<string, number>): SpendingBox[] {
+/**
+ * The box of the bills with no category, or one no tree holds: "Other", last, as the Plan's Fixed budget lists them
+ * (`OTHER_GROUP`). Its id is no category's.
+ */
+export const OTHER_BOX: BudgetLine = { id: 'spending-other', name: 'Other', ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children: [] };
+
+/**
+ * The boxes in the category list's order: every budget group, and a box for each parent with only lines of its own.
+ * `allLines` is every category's tree, the Yearly budget's too (the sheet's `allLines`): a line whose category the month's
+ * tree leaves out (a Yearly budget's category) still sits in its parent's box (fix, 5 Dec 2026). A line with no category,
+ * or one neither tree holds, is in the Other box, last.
+ */
+export function spendingBoxes(
+  groups: readonly BudgetGroup[],
+  own: readonly OwnLine[],
+  lines: readonly BudgetLine[],
+  rank: ReadonlyMap<string, number>,
+  allLines: readonly BudgetLine[] = lines,
+): SpendingBox[] {
   const boxes = new Map<string, SpendingBox>(groups.map((group) => [group.root.id, { root: group.root, group, own: [] }]));
-  const spot = new Map(inTreeOrder(lines, rank).map(({ line }, index) => [line.id, index]));
+  const spot = new Map(inTreeOrder(allLines, rank).map(({ line }, index) => [line.id, index]));
+  const other: SpendingBox = { root: OTHER_BOX, group: null, own: [] };
   for (const row of own) {
-    const root = rootOf(lines, row.categoryId);
-    if (!root) continue;
+    const root = row.categoryId ? (rootOf(lines, row.categoryId) ?? rootOf(allLines, row.categoryId)) : null;
+    if (!root) {
+      other.own.push(row);
+      continue;
+    }
     const box = boxes.get(root.id) ?? { root, group: null, own: [] };
     box.own.push(row);
     boxes.set(root.id, box);
   }
-  for (const box of boxes.values()) box.own.sort((a, b) => (spot.get(a.categoryId) ?? 0) - (spot.get(b.categoryId) ?? 0) || a.name.localeCompare(b.name));
+  const spotOf = (row: OwnLine) => (row.categoryId ? (spot.get(row.categoryId) ?? 0) : 0);
+  for (const box of [...boxes.values(), other]) box.own.sort((a, b) => spotOf(a) - spotOf(b) || a.name.localeCompare(b.name));
   const order = bySpot(rank);
-  return [...boxes.values()].sort((a, b) => order(a.root, b.root));
+  const sorted = [...boxes.values()].sort((a, b) => order(a.root, b.root));
+  return other.own.length > 0 ? [...sorted, other] : sorted;
 }
 
 /** A budget line as Spending reads it: its own figures, or with what is inside it (`LineFigures`). */

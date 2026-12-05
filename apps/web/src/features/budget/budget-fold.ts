@@ -142,3 +142,9 @@ export function toggleFixedFold(id: string): void {
   }
   for (const listen of fixedListeners) listen();
 }
+
+/**
+ * The Plan's Sinking funds list's fold (owner, 5 Dec 2026, laid out like Fixed budget): its own memory, kept in the Fixed
+ * budget's store under keys of its own (as the Yearly Plan's are), so folding a parent's funds leaves its bills open.
+ */
+export const sinkingFoldKey = (groupId: string) => `sinking:${groupId}`;

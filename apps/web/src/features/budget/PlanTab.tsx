@@ -1,22 +1,23 @@
 import { formatMinor } from '@expanses/core';
 import type { BudgetRow, BudgetSheetResult, PlanDebtPayment } from '@expanses/db';
-import { CreditCard, Landmark, Receipt, Target } from 'lucide-react';
+import { CreditCard, Landmark, Target } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { barRadius, barThickness, pieceGap, swatchRadius, useChartShape } from '../../ui/chart-shape';
 import { InsetGroup, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
-import { toggleFixedFold, useBudgetFold, useFixedFold } from './budget-fold';
+import { NO_CATEGORY } from './budget-rows';
+import { sinkingFoldKey, toggleFixedFold, useBudgetFold, useFixedFold } from './budget-fold';
 import { leftFigure } from './budget-tree';
 import type { SpendHistory } from './budget-view';
 import { BudgetHeading, BudgetTreeRow, budgetTreeRows, PlanAddRow, PlanLineRow, PlanNoteRow } from './BudgetTree';
-import { fixedBillGroups, fixedBillOver, fixedBillText, flexiblePlan, OTHER_GROUP, type PlanGoalRow, planBox, type PlanPartKey, setAsideBillText } from './plan-view';
+import { fixedBillGroups, fixedBillOver, fixedBillText, flexiblePlan, OTHER_GROUP, type PlanGoalRow, planBox, type PlanPartKey } from './plan-view';
 import { FIXED_BUDGET_LABEL, FLEXIBLE_BUDGET_LABEL, GOALS_ROW_LABEL } from './plan-names';
 import { usePlanBills } from './queries';
 import { findLine } from './budget-view';
 import { useAccounts } from '../../lib/queries';
 import { fundAccountName } from '../funds/fund-words';
-import { flexibleAsides, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows } from './yearly-view';
+import { flexibleAsides, missingBillsNote, monthlyFixedBills, monthlyPlanBudgets, setAsideRows, sinkingFundGroups, sinkingFundRows, sinkingFundText } from './yearly-view';
 import { SET_ASIDE_LABEL } from './plan-view';
 
 // In the chosen palette (owner, 28 Nov 2026): Debt payments a quiet grey, Goal funds the goals' colour, Flexible
@@ -32,9 +33,6 @@ const PART_COLOURS: Record<PlanPartKey, string> = {
 };
 
 type Mark = { icon: ReactNode; colour: string };
-
-/** A bill with no category, and Fixed budget's "Other" heading over them. */
-const NO_CATEGORY: Mark = { icon: <Receipt size={15} strokeWidth={2.2} aria-hidden />, colour: 'var(--ph-ink-2)' };
 
 /** The box's rows by the names the Plan tab's figures always had. */
 const ROW_TEST_IDS: Record<PlanPartKey, string> = { debt: 'debt-line', goals: 'goals-line', fixed: 'fixed-line', budgets: 'caps-total', setaside: 'set-aside-line', unplanned: 'left-over-plan' };
@@ -100,6 +98,8 @@ export function PlanTab({
   const accounts = useAccounts().data ?? [];
   const asides = setAsideRows(budgets, (id) => findLine(sheet.allLines, id)?.name ?? 'Budget', (id) => fundAccountName(accounts, id), currency);
   const setAsideMinor = asides.reduce((sum, row) => sum + row.monthlyMinor, 0) + (fixed?.setAsideMinor ?? 0);
+  // Sinking funds under their parents from the whole tree: a fund whose category has a yearly budget keeps its parent.
+  const sinkingGroups = sinkingFundGroups(sinkingFundRows(asides, billAsides), sheet.allLines, rank);
   const missingNote = missingBillsNote(fixed?.missing ?? [], currency);
   const box = planBox({ takeHomeMinor: sheet.incomePlanMinor, debtMinor: sheet.debtPaymentsPlanMinor, goalsMinor: sheet.savingsPlanMinor, fixedMinor, budgetsMinor: flexibleMinor, setAsideMinor });
   const rows = flexible.rows;
@@ -211,34 +211,45 @@ export function PlanTab({
         </InsetGroup>
       )}
 
-      {/* Plan order c (owner, 5 Dec 2026): Sinking funds after the goals, before the two budgets. Each sinking fund's monthly amount (owner, 3 Dec 2026): how it is set, its month and where it is kept. */}
-      {asides.length + billAsides.length > 0 && (
+      {/* Plan order c (owner, 5 Dec 2026): Sinking funds after the goals, before the two budgets. Laid out like Fixed budget
+          (owner, 5 Dec 2026): under each parent category on tree lines, the parent folding (⌄), Other last; one row per
+          fund, a bill's or a budget's old one alike — its name, its figure a month and one grey line, "March · City
+          Savings" (the month it is paid · where it is kept) — each opening what it is. */}
+      {sinkingGroups.length > 0 && (
         <InsetGroup header={SET_ASIDE_LABEL} trailing={bareFigure(setAsideMinor, currency)}>
-          {asides.map((row) => {
-            const figure = bareFigure(row.monthlyMinor, currency);
-            return (
-              <BudgetTreeRow
-                key={row.amountId}
-                testId={`plan-set-aside-${row.name}`}
-                mark={markOf(row.categoryId)}
-                text={{ title: row.name, figure, under: row.planLine, aside: '', label: `${row.name}, ${row.planLine}, ${figure} a month` }}
-                onOpen={() => onBudget(row.categoryId)}
-              />
-            );
-          })}
-          {billAsides.map((bill) => {
-            const text = setAsideBillText(bill, currency);
-            const billId = bill.billId;
-            return (
-              <BudgetTreeRow
-                key={bill.id}
+          {sinkingGroups.flatMap((group) => {
+            const figure = bareFigure(group.minor, currency);
+            const shut = fixedFolded.has(sinkingFoldKey(group.id));
+            const mark = group.id === OTHER_GROUP.id ? NO_CATEGORY : markOf(group.id);
+            return [
+              <BudgetHeading
+                key={`sinking-${group.id}`}
                 oneLine
-                testId={`plan-set-aside-${text.title}`}
-                mark={markOf(bill.categoryId)}
-                text={{ ...text, under: '', aside: '' }}
-                onOpen={() => void navigate({ to: '/bills/$billId', params: { billId } })}
-              />
-            );
+                root={group}
+                mark={mark}
+                folded={shut}
+                text={{ title: group.name, figure, under: '', aside: '', label: `${group.name}, ${figure} a month set aside` }}
+                testId={`plan-sinking-group-${group.name}`}
+                onToggle={() => toggleFixedFold(sinkingFoldKey(group.id))}
+              />,
+              ...(shut
+                ? []
+                : group.bills.map((row, index) => {
+                    const text = sinkingFundText(row, currency);
+                    const opens = row.opens;
+                    return (
+                      <BudgetTreeRow
+                        key={row.id}
+                        oneLine
+                        testId={`plan-set-aside-${row.name}`}
+                        mark={row.categoryId ? markOf(row.categoryId) : NO_CATEGORY}
+                        text={{ ...text, under: '', aside: '' }}
+                        onOpen={() => (opens.to === 'bill' ? void navigate({ to: '/bills/$billId', params: { billId: opens.billId } }) : onBudget(opens.categoryId))}
+                        tree={{ first: index === 0, last: index === group.bills.length - 1 }}
+                      />
+                    );
+                  })),
+            ];
           })}
         </InsetGroup>
       )}

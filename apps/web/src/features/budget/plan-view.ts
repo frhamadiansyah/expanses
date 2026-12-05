@@ -85,15 +85,13 @@ export interface PlanBudgetRow {
 export { roundPlanMinor };
 
 /**
- * Whether a budget is one amount each month (a % of take-home or of the parent is one): no ≈ on the Plan tab. A budget
- * with a sinking fund is monthly too (owner, 27 Nov 2026): its figure is the month's mark, exact, with any amounts a
- * month beside it.
+ * Whether a budget is plain monthly: every amount of it a month — however many (owner, 5 Dec 2026: three amounts a month
+ * adding up to 1.900.035 are 1.900.035, never ≈1.900.000) — a % of take-home or of the parent counting as one. No ≈ on the
+ * Plan tab. A budget with a sinking fund is monthly too (owner, 27 Nov 2026): its figure is the month's mark, exact, with
+ * any amounts a month beside it.
  */
-export const isPlainMonthly = (row: Pick<BudgetRow, 'amounts'>): boolean => {
-  if (row.amounts.length === 1 && row.amounts[0]!.frequency === 'monthly') return true;
-  const funded = row.amounts.some((amount) => amount.fundRead);
-  return funded && row.amounts.every((amount) => amount.fundRead || amount.frequency === 'monthly');
-};
+export const isPlainMonthly = (row: Pick<BudgetRow, 'amounts'>): boolean =>
+  row.amounts.length > 0 && row.amounts.every((amount) => amount.fundRead || amount.share || amount.frequency === 'monthly');
 
 /**
  * A budget's figure as the Plan tab shows it (owner, 27 Nov 2026): a plain monthly one exactly as it was typed —
@@ -407,23 +405,6 @@ export function fixedBillText(bill: FixedBill, currency: string, over: FixedBill
   const approx = bill.approx || foreign;
   const month = setting ? `${setting}, ${approx ? 'about ' : ''}${figure} a month` : `${own ? `${own}, about ` : ''}${figure}`;
   return { title: bill.name, figure, approx, notes, label: [`${bill.name}, ${month}`, ...(over ? [over.text] : [])].join(', ') };
-}
-
-/**
- * A Set aside row (owner, 4 Dec 2026, 2A, mockup frame 3): the bill's name, what its fund puts aside this month (exact),
- * and a grey line saying how the bill is set and where the fund keeps the money: "1.200.000 a year · City Savings".
- */
-export function setAsideBillText(bill: FixedBill & { accountName: string }, currency: string): FixedBillText {
-  const figure = bareFigure(bill.minor, currency);
-  const setting = billSettingWords(bill.setting, currency);
-  const note = [setting, bill.accountName].filter(Boolean).join(' · ');
-  return {
-    title: bill.name,
-    figure,
-    approx: false,
-    notes: [{ text: note, over: false }],
-    label: `${bill.name}, ${setting ? `${setting}, ` : ''}${figure} a month set aside in ${bill.accountName}`,
-  };
 }
 
 /** What the ＋ Add a budget sheet says on a row's right (style "i", owner 26 Nov 2026). */

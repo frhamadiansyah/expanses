@@ -66,11 +66,11 @@ test("Reserved in a bill's Settings is reserved at once, the months cover the re
   await openWalletAccount(page, CITY);
   await expect(page.getByTestId(`fund-row-${HEALTH}`).getByTestId('fund-words')).toContainText('733.334 of 1.200.000');
 
-  // Plan: under Set aside at 233.334 — what the fund puts aside this month — with how it is set and where.
+  // Plan: under Sinking funds at 233.334 — what the fund puts aside this month — with the month it is paid and where.
   await page.goto('/budget?tab=plan');
   const row = page.getByTestId(`plan-set-aside-${HEALTH}`);
   await expect(row).toContainText('233.334');
-  await expect(row).toContainText(`1.200.000 a year · ${CITY}`);
+  await expect(row).toContainText(`March · ${CITY}`);
   await expect(page.getByTestId('set-aside-line')).toContainText('233.334');
   await expect(page.getByTestId(`plan-bill-${HEALTH}`)).toHaveCount(0);
   await row.scrollIntoViewIfNeeded();

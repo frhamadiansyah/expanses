@@ -47,7 +47,8 @@ export interface OwnLine {
   billId: string;
   kind: 'bill' | 'aside';
   name: string;
-  categoryId: string;
+  /** Its category; null for a bill with none (its line is under Other). */
+  categoryId: string | null;
   /** Budgeted for it this month: the bill's amount (what it cost once paid), the fund's month. */
   monthMinor: number;
   /** Paid (a bill) or reserved (a set-aside) of it. */
@@ -103,7 +104,7 @@ export function spendingBills(
   const followed = options.followed ?? new Set<string>();
   const past = options.past ?? false;
   const format = options.format ?? ((minor: number) => String(minor));
-  type Acc = { line: BudgetLine; capAdd: number; reserved: number; aside: number; pending: number; billsMinor: number; bills: number; dueOn: string | null };
+  type Acc = { line: BudgetLine; capAdd: number; reserved: number; aside: number; mark: number; pending: number; billsMinor: number; bills: number; dueOn: string | null };
   const inside = new Map<string, Acc>();
   const own: OwnLine[] = [];
   const gauge: GaugeExtra = { capsMinor: 0, spentMinor: 0, toPayMinor: 0 };
@@ -118,11 +119,40 @@ export function spendingBills(
     }
   };
   walk(lines, false);
+  const accOf = (line: BudgetLine): Acc => {
+    const held = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, mark: 0, pending: 0, billsMinor: 0, bills: 0, dueOn: null };
+    inside.set(line.id, held);
+    return held;
+  };
+
+  // A budget's own old sinking fund (0140, an amount with a fund that never moved onto a bill): the sheet counts its
+  // month's mark as used in the line (`setAsideMinor`). R1 (owner, 5 Dec 2026): no Sinking funds box under the gauge, so
+  // it reads as a set-aside inside its budget's line — and every budget above it — Reserved and striped, never Spent.
+  // Its whole month is reserved by the mark; the figure, the cap and the gauge are as the sheet read them.
+  const marks = (rows: readonly BudgetLine[], above: readonly BudgetLine[]) => {
+    for (const row of rows) {
+      const path = [...above, row];
+      const mark = row.setAsideMinor ?? 0;
+      if (mark > 0) {
+        for (const line of path) {
+          if (line.capMinor === null) continue;
+          const acc = accOf(line);
+          acc.mark += mark;
+          acc.reserved += mark;
+          acc.aside += mark;
+        }
+      }
+      marks(row.children, path);
+    }
+  };
+  marks(lines, []);
 
   for (const item of items) {
-    if (!item.categoryId) continue;
-    const path = pathOf(lines, item.categoryId);
-    if (!path) continue;
+    // Every bill and set-aside of the month shows (fix, 5 Dec 2026): one in a category the month's tree does not hold — a
+    // Yearly budget's category (its bill saving up in its own fund is the Monthly budget's, 5A), one no longer listed, or
+    // none — has no monthly budget over it, so it is a line of its own (`spendingBoxes` puts it in its parent's box from
+    // the whole tree, or under Other). A Yearly budget never holds it: the Yearly page is paid from yearly income.
+    const path = item.categoryId ? (pathOf(lines, item.categoryId) ?? []) : [];
     const budgets = path.filter((line) => line.capMinor !== null);
     if (item.kind === 'aside') {
       const reserved = Math.max(0, Math.min(item.reservedMinor, item.minor));
@@ -138,12 +168,11 @@ export function spendingBills(
       }
       const isFollowed = followed.has(item.billId);
       for (const line of budgets) {
-        const acc = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, pending: 0, billsMinor: 0, bills: 0, dueOn: null };
+        const acc = accOf(line);
         if (isFollowed) acc.capAdd += month;
         acc.reserved += reserved;
         acc.aside += month;
         acc.pending += month - reserved;
-        inside.set(line.id, acc);
       }
       if (isFollowed) gauge.capsMinor += month;
       gauge.spentMinor += reserved;
@@ -155,12 +184,11 @@ export function spendingBills(
       // Inside a budget: its payment is the budget's Spent and its still-to-pay J2's; only the words are here.
       if (past || item.paid || item.minor <= 0) continue;
       for (const line of budgets) {
-        const acc = inside.get(line.id) ?? { line, capAdd: 0, reserved: 0, aside: 0, pending: 0, billsMinor: 0, bills: 0, dueOn: null };
+        const acc = accOf(line);
         acc.pending += item.minor;
         acc.billsMinor += item.minor;
         acc.bills += 1;
         if (item.dueOn && (!acc.dueOn || item.dueOn < acc.dueOn)) acc.dueOn = item.dueOn;
-        inside.set(line.id, acc);
       }
       continue;
     }
@@ -197,7 +225,8 @@ export function spendingBills(
   const out = new Map<string, LineFigures>();
   for (const acc of inside.values()) {
     const cap = (acc.line.capMinor ?? 0) + acc.capAdd;
-    const spent = acc.line.totalMinor;
+    // An old fund's mark is in the sheet's total: it is Reserved here, not Spent.
+    const spent = acc.line.totalMinor - acc.mark;
     const spendCap = Math.max(0, cap - acc.aside);
     const plain = cap - spent - acc.reserved;
     // Q1 i: the spending part over its own share is the true shortfall — what is still to reserve cannot cover it.
