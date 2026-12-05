@@ -1,5 +1,6 @@
 import type { BudgetLine } from '@expanses/core';
-import type { BudgetGroup, BudgetSums } from './budget-tree';
+import { type BudgetGroup, type BudgetSums, bySpot, inTreeOrder, sumsOf } from './budget-tree';
+import type { LineFigures, OwnLine } from './spending-bills';
 
 /*
  * The Spending tab's parent boxes (owner, 28 Nov 2026, C6e in docs/mockups/2026-11-28-budget-spending-tiles.html): one
@@ -53,4 +54,95 @@ export function ringDash(fraction: number, radius: number): string {
 /** A folded box's line: "1 budget", "3 budgets". */
 export function budgetCount(count: number): string {
   return count === 1 ? '1 budget' : `${count} budgets`;
+}
+
+/*
+ * Bills and set-asides in the boxes (owner, 5 Dec 2026, Option 1, D5, P2): a budget line holding them reads its
+ * adjusted figures (`spendingBills`' `LineFigures`); a bill or set-aside with no budget is a line of its own in its
+ * category's box, and a box exists for it alone when nothing in that category is budgeted.
+ */
+
+/** One box of Spending: a parent's budgets (when it has any) and its bills and set-asides with no budget. */
+export interface SpendingBox {
+  root: BudgetLine;
+  group: BudgetGroup | null;
+  own: OwnLine[];
+}
+
+/** The top-level category a category sits under, from the month's tree. */
+function rootOf(lines: readonly BudgetLine[], id: string): BudgetLine | null {
+  const holds = (line: BudgetLine): boolean => line.id === id || line.children.some(holds);
+  return lines.find(holds) ?? null;
+}
+
+/** The boxes in the category list's order: every budget group, and a box for each parent with only lines of its own. */
+export function spendingBoxes(groups: readonly BudgetGroup[], own: readonly OwnLine[], lines: readonly BudgetLine[], rank: ReadonlyMap<string, number>): SpendingBox[] {
+  const boxes = new Map<string, SpendingBox>(groups.map((group) => [group.root.id, { root: group.root, group, own: [] }]));
+  const spot = new Map(inTreeOrder(lines, rank).map(({ line }, index) => [line.id, index]));
+  for (const row of own) {
+    const root = rootOf(lines, row.categoryId);
+    if (!root) continue;
+    const box = boxes.get(root.id) ?? { root, group: null, own: [] };
+    box.own.push(row);
+    boxes.set(root.id, box);
+  }
+  for (const box of boxes.values()) box.own.sort((a, b) => (spot.get(a.categoryId) ?? 0) - (spot.get(b.categoryId) ?? 0) || a.name.localeCompare(b.name));
+  const order = bySpot(rank);
+  return [...boxes.values()].sort((a, b) => order(a.root, b.root));
+}
+
+/** A budget line as Spending reads it: its own figures, or with what is inside it (`LineFigures`). */
+export function lineSums(line: BudgetLine, inside?: LineFigures): BudgetSums & { reservedMinor: number; realSpentMinor: number } {
+  if (!inside) return { ...sumsOf([line]), reservedMinor: 0, realSpentMinor: line.totalMinor };
+  const used = inside.spentMinor + inside.reservedMinor;
+  return {
+    spentMinor: used,
+    capMinor: inside.capMinor,
+    leftMinor: inside.leftMinor,
+    percent: inside.capMinor > 0 ? Math.round((used / inside.capMinor) * 100) : 0,
+    reservedMinor: inside.reservedMinor,
+    realSpentMinor: inside.spentMinor,
+  };
+}
+
+/** A box's figures: its outermost budgets (as Spending reads them) and its own lines, added. */
+export function boxSums(box: SpendingBox, inside: ReadonlyMap<string, LineFigures>): BudgetSums {
+  const outer = box.group?.outer ?? [];
+  let spent = 0;
+  let cap = 0;
+  let left = 0;
+  for (const line of outer) {
+    const sums = lineSums(line, inside.get(line.id));
+    spent += sums.spentMinor;
+    cap += sums.capMinor;
+    left += sums.leftMinor;
+  }
+  for (const row of box.own) {
+    spent += row.usedMinor;
+    cap += row.monthMinor;
+    left += row.leftMinor;
+  }
+  return { spentMinor: spent, capMinor: cap, leftMinor: left, percent: cap > 0 ? Math.round((spent / cap) * 100) : 0 };
+}
+
+/**
+ * The grey line under a box's figure: "of 1.200.000", with " · bill due 20 Dec" while a bill inside its budgets is unpaid
+ * (case 1); a box of lines of its own alone says what its figure is: "to pay · due 22 Dec", "to reserve", or both.
+ */
+export function boxOfLine(box: SpendingBox, figure: BoxFigure, inside: ReadonlyMap<string, LineFigures>, dayMonth: (date: string) => string): string {
+  const budgets = box.group?.outer ?? [];
+  if (budgets.length === 0) {
+    const pay = box.own.filter((row) => row.kind === 'bill' && row.leftMinor > 0);
+    const reserve = box.own.some((row) => row.kind === 'aside' && row.leftMinor > 0);
+    const due = pay.map((row) => row.dueOn).filter((day): day is string => Boolean(day)).sort()[0];
+    if (pay.length > 0 && reserve) return 'to pay and reserve';
+    if (pay.length > 0) return due ? `to pay · due ${dayMonth(due)}` : 'to pay';
+    if (reserve) return 'to reserve';
+    return figure.ofLine;
+  }
+  const due = budgets
+    .map((line) => inside.get(line.id)?.dueOn)
+    .filter((day): day is string => Boolean(day))
+    .sort()[0];
+  return due ? `${figure.ofLine} · bill due ${dayMonth(due)}` : figure.ofLine;
 }

@@ -1,6 +1,7 @@
 import type { BudgetLine } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { boxFigure, boxLines, budgetCount, ringDash } from './budget-boxes';
+import { boxFigure, boxLines, boxOfLine, boxSums, budgetCount, ringDash, spendingBoxes } from './budget-boxes';
+import type { OwnLine } from './spending-bills';
 import { budgetGroups, sumsOf } from './budget-tree';
 
 function line(id: string, ownMinor: number, capMinor: number | null, children: BudgetLine[] = []): BudgetLine {
@@ -67,5 +68,28 @@ describe('the ring and the fold line', () => {
   it('counts the budgets folded away', () => {
     expect(budgetCount(1)).toBe('1 budget');
     expect(budgetCount(4)).toBe('4 budgets');
+  });
+});
+
+describe('Spending boxes with bills (owner, 5 Dec 2026)', () => {
+  const lineOf = (over: Partial<BudgetLine> & { id: string }): BudgetLine => ({ name: over.id, ownMinor: 0, totalMinor: 0, capMinor: null, overMinor: 0, children: [], ...over });
+  const fuel = lineOf({ id: 'fuel', capMinor: 1_000_000, totalMinor: 360_000 });
+  const carTax = lineOf({ id: 'cartax' });
+  const transport = lineOf({ id: 'transport', children: [fuel, carTax] });
+  const power = lineOf({ id: 'power', children: [lineOf({ id: 'electricity' })] });
+  const own = (over: Partial<OwnLine> & { categoryId: string; kind: OwnLine['kind'] }): OwnLine => ({ key: over.categoryId, billId: over.categoryId, name: over.categoryId, monthMinor: 0, usedMinor: 0, leftMinor: 0, share: 0, dueOn: null, ...over });
+  const rank = new Map([['power', 0], ['transport', 1], ['electricity', 2], ['fuel', 3], ['cartax', 4]]);
+
+  it('a box for a parent with only lines of its own, in the category order; Transport adds its set-aside: 740.000 of 1.200.000', () => {
+    const groups = budgetGroups([power, transport], (line) => line.capMinor !== null, rank);
+    const boxes = spendingBoxes(groups, [own({ categoryId: 'cartax', kind: 'aside', monthMinor: 200_000, usedMinor: 100_000, leftMinor: 100_000 }), own({ categoryId: 'electricity', kind: 'bill', monthMinor: 600_000, leftMinor: 600_000, dueOn: '2026-12-22' })], [power, transport], rank);
+    expect(boxes.map((box) => [box.root.id, box.group !== null, box.own.map((row) => row.categoryId)])).toEqual([
+      ['power', false, ['electricity']],
+      ['transport', true, ['cartax']],
+    ]);
+    expect(boxSums(boxes[1]!, new Map())).toEqual({ spentMinor: 460_000, capMinor: 1_200_000, leftMinor: 740_000, percent: 38 });
+    const figure = boxFigure(boxSums(boxes[0]!, new Map()), String);
+    expect(boxOfLine(boxes[0]!, figure, new Map(), (day) => day.slice(8))).toBe('to pay · due 22');
+    expect(boxOfLine(boxes[1]!, boxFigure(boxSums(boxes[1]!, new Map()), String), new Map(), (day) => day)).toBe('of 1200000');
   });
 });

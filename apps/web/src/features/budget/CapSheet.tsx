@@ -303,6 +303,29 @@ function FundPointer({ onGoal }: { onGoal: () => void }) {
   );
 }
 
+/** A budget's month as Spending reads it (owner, 5 Dec 2026, T4): read-only, never saved from the sheet. */
+export interface CapMonth {
+  spentMinor: number;
+  /** P2: a funded yearly amount's part — what is reserved of what it puts aside this month. Null without one. */
+  reserved: { minor: number; ofMinor: number } | null;
+  /** With `reserved`: the spending part's own share, for "Spent 250.000 of 200.000" (Q1). */
+  spendOfMinor: number | null;
+  leftMinor: number;
+}
+
+/** "This month · December": Spent, Reserved (P2) and Left, figures only (Q2 a: the word is "Reserved"). */
+function ThisMonthRows({ figures, currency, monthName }: { figures: CapMonth; currency: string; monthName: string }) {
+  const bare = (minor: number) => bareFigure(minor, currency);
+  const left = figures.leftMinor < 0 ? `−${bare(-figures.leftMinor)}` : bare(figures.leftMinor);
+  return (
+    <InsetGroup header={`This month · ${monthName}`}>
+      <InsetRow title="Spent" value={figures.spendOfMinor !== null ? `${bare(figures.spentMinor)} of ${bare(figures.spendOfMinor)}` : bare(figures.spentMinor)} chevron={false} testId="month-spent" />
+      {figures.reserved && <InsetRow title="Reserved" value={`${bare(figures.reserved.minor)} of ${bare(figures.reserved.ofMinor)}`} chevron={false} testId="month-reserved" />}
+      <InsetRow title="Left" value={left} chevron={false} testId="month-left" />
+    </InsetGroup>
+  );
+}
+
 /** The line being edited inside a budget of several amounts: its place in the list (the list's length for a new one). */
 type Editing = { index: number; draft: CapForm; fromOne: boolean } | null;
 
@@ -330,7 +353,10 @@ export function CapSheet({
   rowOf,
   onClose,
   yearly,
+  thisMonth,
 }: {
+  /** The month's Spent, Reserved and Left, read-only (owner, 5 Dec 2026, T4); none for a category with no budget yet. */
+  thisMonth?: CapMonth | null;
   /**
    * Opened from the Yearly budget (owner, 3 Dec 2026): only bills every few months or a year are offered to copy, and with
    * `add` a new amount opens a year in the month on screen — or the bill's amount, repeat and month when one was picked —
@@ -627,6 +653,8 @@ export function CapSheet({
           />
         </InsetGroup>
 
+        {thisMonth && <ThisMonthRows figures={thisMonth} currency={currency} monthName={monthName} />}
+
         <ErrorBox error={error} />
         {row && (
           <InsetGroup>
@@ -654,6 +682,7 @@ export function CapSheet({
         {/* Only a cap that exists can be changed for one month: there is nothing to override before it. */}
         {row && <SwitchRow label="Just this month" checked={form.thisMonthOnly} onChange={(on) => setLines((was) => [switchMonth(was[0]!, on, row, base, currency)])} />}
       </AmountFields>
+      {thisMonth && <ThisMonthRows figures={thisMonth} currency={currency} monthName={monthName} />}
       {/* A button like Remove budget (owner, 27 Nov 2026), not a line of tint text. */}
       {!form.thisMonthOnly && (
         <InsetGroup>
