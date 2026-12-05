@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from '../database';
 import { sharingTablesExist } from '../sync/placeholder';
+import { bookDeviceVersionsTx, holdsChangesBack } from '../sync/device-versions';
 
 /*
  * What the sharing screens read (household sharing spec §11). Reads only, plus one bookkeeping write — when each
@@ -44,6 +45,10 @@ export interface SharedDevice {
   mine: boolean;
   /** When this device was last heard from — a sync of its own, or the newest change it wrote — in ms, or null. */
   seenAt: number | null;
+  /** The version it is on, as every version gate of the workspace reads it (`bookDeviceVersionsTx`); null when never said. */
+  version: string | null;
+  /** Another device below the newest version gate: some changes wait until it updates (fix/standby-version). */
+  waits: boolean;
 }
 
 export interface SharedMemberDetail extends SharedBookMember {
@@ -251,12 +256,16 @@ export async function sharingDetail(database: Database, bookId: string, deviceId
   const deviceRows = await database.db.values<[string, string, string]>(
     sql`SELECT device_id, member_id, name FROM book_devices WHERE book_id = ${bookId} AND removed_at IS NULL ORDER BY added_at, device_id`,
   );
+  const versions = new Map((await bookDeviceVersionsTx(database.db, bookId)).map((device) => [device.deviceId, device.version]));
   const members = (await membersOf(database, bookId)).map((member) => ({
     ...member,
     me: member.memberId === memberId,
     devices: deviceRows
       .filter(([, owner]) => owner === member.memberId)
-      .map(([id, , name]) => ({ deviceId: id, name, mine: id === deviceId, seenAt: seen[id] ?? null })),
+      .map(([id, , name]) => {
+        const version = versions.get(id) ?? null;
+        return { deviceId: id, name, mine: id === deviceId, seenAt: seen[id] ?? null, version, waits: id !== deviceId && holdsChangesBack(version) };
+      }),
   }));
   const [waiting] = await database.db.values<[number]>(sql`SELECT count(*) FROM sync_outbox WHERE book_id = ${bookId}`);
   return {

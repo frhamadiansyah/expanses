@@ -1,6 +1,6 @@
 import { SyncTransportError } from '@expanses/db';
 import { describe, expect, it, vi } from 'vitest';
-import { removeGone } from './standby-step';
+import { removeGone, sayVersions } from './standby-step';
 
 /*
  * Link my devices, review fix C: taking unlinked devices out of shared workspaces goes item by item. One failure holds
@@ -27,6 +27,25 @@ describe('taking unlinked devices out of shared workspaces', () => {
     expect(household.removeDevice).toHaveBeenCalledTimes(3);
     expect(removed).toEqual(['book-c:mac']);
     expect(synced).toEqual(['book-b']);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});
+
+describe('a standby device saying its version in each shared workspace (fix/standby-version)', () => {
+  it('says it in every workspace it stands by in; one that fails holds up none of the others', async () => {
+    const said: string[] = [];
+    const household = {
+      sayStandbyVersion: vi.fn(async (bookId: string) => {
+        if (bookId === 'book-a') throw new Error('offline');
+        said.push(bookId);
+        return 'said';
+      }),
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await sayVersions(household, ['book-a', 'book-b', 'book-c']);
+    expect(household.sayStandbyVersion).toHaveBeenCalledTimes(3);
+    expect(said).toEqual(['book-b', 'book-c']);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });

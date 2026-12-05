@@ -67,6 +67,7 @@ import {
 } from './net-worth/transfers';
 import { heldElsewhereOf } from './held';
 import { MissingEpochKeyError, Sealer } from './seal';
+import { sayStandbyVersion, type StandbySaid } from './standby-version';
 import type { ShareRecord, ShareRecordStore } from './share-records';
 import { assertShareableTx, catchUpTx, emitNewerTx, keepClocksTx, MEMBER_NAME_MAX, REMEMBERED_MEMBER_KEY, SeenLog, SharingError, seedBookTx } from './seed';
 import type { ChangeSet, InviteRecord, InviteTerms, SyncTransport } from './types';
@@ -919,6 +920,14 @@ export class SyncEngine {
     });
     await this.drain(bookId);
     return { bookId };
+  }
+
+  /**
+   * On a standby device (fix/standby-version): its own version into the shared workspace's log when the workspace's
+   * row of it says an older one — its device row's version alone, nothing pulled or applied (`standby-version.ts`).
+   */
+  sayStandbyVersion(bookId: string): Promise<StandbySaid> {
+    return sayStandbyVersion({ database: this.database, transport: this.transport, sealer: this.sealer, now: this.now, ...(this.appVersion ? { appVersion: this.appVersion } : {}) }, bookId);
   }
 
   /**

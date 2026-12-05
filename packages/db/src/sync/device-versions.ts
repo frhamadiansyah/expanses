@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { Db } from '../database';
-import { meetsVersion } from './events/version';
+import { meetsVersion, NEWEST_GATE_VERSION } from './events/version';
 
 /*
  * The version each device of a shared workspace is on, as every version gate of the workspace reads it (fix, 5 Dec 2026).
@@ -14,8 +14,8 @@ import { meetsVersion } from './events/version';
  * this, a Mac that stood by on an old build held every gate of the workspace for ever — the move of its budget funds to
  * their bills, bill funds, set-aside links — though it, her phone and her partner's were all on the new build.
  *
- * On the partner's phone her Mac still reads at its row (her channel never reaches it): that phone's own holds wait for
- * the Mac to say its version in the workspace, which a standby device does not do yet.
+ * On the partner's phone her Mac reads at its row (her channel never reaches it): the standby device says its version in
+ * the workspace's log itself once it updates (`standby-version.ts`, fix/standby-version), so the row moves on there too.
  */
 
 export interface BookDeviceVersion {
@@ -51,4 +51,9 @@ export async function bookDeviceVersionsTx(db: Db, bookId: string): Promise<Book
 /** The versions of every device in the workspace but `selfDeviceId`: what a hold of this phone's ops waits on. */
 export async function otherDeviceVersionsTx(db: Db, bookId: string, selfDeviceId: string): Promise<(string | null)[]> {
   return (await bookDeviceVersionsTx(db, bookId)).filter((device) => device.deviceId !== selfDeviceId).map((device) => device.version);
+}
+
+/** Whether a device on `version` holds some changes of the workspace back until it updates: below the newest gate. */
+export function holdsChangesBack(version: string | null): boolean {
+  return !meetsVersion(version, NEWEST_GATE_VERSION);
 }

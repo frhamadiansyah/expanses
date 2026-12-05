@@ -16,7 +16,7 @@ import { useBookStatus, useSharingDetail, useSyncStatus } from './queries';
 import { RingColourRow, RingColourSheet } from './RingColour';
 import { useActionRunner, useShareBook } from './share-hooks';
 import { rememberName } from './SharingSection';
-import { syncedAgo } from './sharing-copy';
+import { deviceWaitLine, syncedAgo } from './sharing-copy';
 
 type MadeInvite = { invite: CreatedInvite; kind: 'someone' | 'device'; forName?: string };
 
@@ -176,7 +176,7 @@ function Member({ bookId, bookName, detail, member }: { bookId: string; bookName
               label={`${device.name}, ${member.name}`}
               icon={/phone|iPhone|Android/i.test(device.name) ? <Smartphone size={15} aria-hidden /> : <Laptop size={15} aria-hidden />}
               title={device.name}
-              subtitle={device.mine ? `This device · ${syncedAgo(device.seenAt ?? live.lastSyncedAt, now)}` : syncedAgo(device.seenAt, now)}
+              subtitle={device.mine ? `This device · ${syncedAgo(device.seenAt ?? live.lastSyncedAt, now)}` : device.waits ? deviceWaitLine(device.version) : syncedAgo(device.seenAt, now)}
               chevron={removable}
               onClick={removable ? () => setArmed((was) => (was?.deviceId === device.deviceId ? null : device)) : undefined}
             />

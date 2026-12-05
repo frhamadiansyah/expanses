@@ -153,6 +153,17 @@ export function replaceConfirm(bookName: string, inviterName: string): string {
   return `This replaces the sharing of ${bookName} on this device with ${inviterName}’s share. Existing rows stay and are merged.`;
 }
 
+/**
+ * Under a device of the shared workspace on a build below the newest version gate (fix/standby-version): some changes
+ * wait — held from the log, or refused with "Update cicis on … first" — until it updates. One rule, said where the
+ * workspace's devices are listed.
+ */
+export const DEVICE_WAITS = 'some changes wait until it updates';
+
+export function deviceWaitLine(version: string | null): string {
+  return `On ${version ?? 'an older version'} · ${DEVICE_WAITS}`;
+}
+
 /** Under a device: "synced just now", "synced 2 min ago", "synced 3 h ago", "synced Tue". */
 export function syncedAgo(ms: number | null, now: number): string {
   if (ms === null) return 'not synced yet';

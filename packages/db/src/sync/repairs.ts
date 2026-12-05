@@ -13,6 +13,7 @@ import { resendBillFundsTx, sendClashedFundsTx, sendRefiledEntriesTx } from './b
 import { resendSetAsideLinksTx, setAsideLinksCrossedKey, setAsideLinksWaitTx, setAsideLinkTableTx } from './set-aside-links';
 import { billFundsCrossedKey, billFundsWaitTx, budgetAmountsCrossedKey, budgetAmountsWaitTx, putAwayWaitsTx, budgetFundField, captureConfigOf, isThirdMark, lineageOfTransaction, localDeviceId, projectPurchase, rowUpsertsTx, type SharedBook, planSpreadsCrossedKey, planSpreadWaitsTx, severalBillsCrossedKey, severalBillsWaitTx, spreadsCrossedKey, spreadWaitsTx, thirdMarksCrossedKey, thirdMarkWaitsTx, writeChangeSetsTx } from './capture';
 import { purchaseSpreadOfTx } from '../repos/instalment-spending';
+import { releaseHeldRemovalsTx } from './held-removals';
 import { memberOfDeviceTx } from './apply';
 import { itemsWithStaleFaceTx, sendSummariesTx } from './net-worth/summaries';
 import { decodeHlc } from './hlc';
@@ -540,6 +541,23 @@ async function resendSpreadsTx(tx: Tx, database: Database, book: SharedBook): Pr
     const fields = { spread };
     ops.push(clock ? { entity: 'purchase', id: lineageId, op: 'upsert', fields, changed: [], clocks: { spread: clock[0] } } : { entity: 'purchase', id: lineageId, op: 'upsert', fields });
   }
+  // A spread this phone took back (the plan back at At purchase, removed, or tied to another purchase) is said as null —
+  // held too while a device read below 0.5.5 (fix/standby-version): a phone that took the spread before the hold would
+  // otherwise spread the purchase for good. At the clock it was taken back at, so a later word still wins.
+  const self = await localDeviceId(tx);
+  const sent = new Set(ops.map((op) => op.id));
+  const cleared = await tx
+    .values<[string, string, string]>(sql`
+      SELECT c.id, c.hlc, l.head_transaction_id FROM sync_field_clocks c
+      JOIN sync_lineage l ON l.lineage_id = c.id AND l.book_id = c.book_id
+      JOIN transactions t ON t.id = l.head_transaction_id
+      WHERE c.book_id = ${book.bookId} AND c.entity = 'purchase' AND c.field = 'spread' AND substr(c.hlc, 18) = ${self} AND t.status = 'posted'
+      ORDER BY c.id`)
+    .catch(() => [] as [string, string, string][]);
+  for (const [lineageId, clock, head] of cleared) {
+    if (sent.has(lineageId) || (await purchaseSpreadOfTx(tx, head, book.bookId))) continue;
+    ops.push({ entity: 'purchase', id: lineageId, op: 'upsert', fields: { spread: null }, changed: [], clocks: { spread: clock } });
+  }
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
   return ops.length;
 }
@@ -833,13 +851,15 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       if ((await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'plan_spreads'`)).length === 0) return null;
       const self = await localDeviceId(tx);
       if (await planSpreadWaitsTx(tx, bookId, self)) return null;
+      // What it removed while held goes once, at the clock it was taken back at (held-removals.ts).
+      const released = await releaseHeldRemovalsTx(tx, bookId, 'plan_spread', self, book.memberId);
       const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
       const crossed = await crossedTx(tx, bookId, planSpreadsCrossedKey(bookId));
-      if (others.every((id) => crossed.has(id))) return null;
+      if (others.every((id) => crossed.has(id))) return released > 0 ? released : null;
       const sent = await resendPlanSpreadsTx(tx, database, book);
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${planSpreadsCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
-      return sent;
+      return sent + released;
     });
   } catch (error) {
     failures.push(error);
@@ -889,13 +909,15 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       // As R9: only once every other phone reads a put_away, then once per phone newly seen there.
       const self = await localDeviceId(tx);
       if (await putAwayWaitsTx(tx, bookId, self)) return null;
+      // What it removed while held goes once, at the clock it was taken back at (held-removals.ts).
+      const released = await releaseHeldRemovalsTx(tx, bookId, 'put_away', self, book.memberId);
       const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
       const crossed = await crossedTx(tx, bookId, putAwayCrossedKey(bookId));
-      if (others.every((id) => crossed.has(id))) return null;
+      if (others.every((id) => crossed.has(id))) return released > 0 ? released : null;
       const sent = await resendPutAwayTx(tx, database, book);
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${putAwayCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
-      return sent;
+      return sent + released;
     });
   } catch (error) {
     failures.push(error);
@@ -908,16 +930,18 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       // As R15: only once every other phone reads a bill fund, then once per phone newly seen there.
       const self = await localDeviceId(tx);
       if (await billFundsWaitTx(tx, bookId, self)) return null;
+      // What it removed while held goes once, at the clock it was taken back at (held-removals.ts).
+      const released = await releaseHeldRemovalsTx(tx, bookId, 'bill_fund', self, book.memberId);
       // A fund this phone put aside in a clash goes first, with its entries' new key (bill-funds.ts).
       // So do the entries it re-filed to a round put aside as ended (bill-funds.ts).
       const clashed = (await sendClashedFundsTx(tx, database, book)) + (await sendRefiledEntriesTx(tx, database, book));
       const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
       const crossed = await crossedTx(tx, bookId, billFundsCrossedKey(bookId));
-      if (others.every((id) => crossed.has(id))) return clashed > 0 ? clashed : null;
+      if (others.every((id) => crossed.has(id))) return clashed + released > 0 ? clashed + released : null;
       const sent = await resendBillFundsTx(tx, database, book);
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${billFundsCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
-      return sent + clashed;
+      return sent + released + clashed;
     });
   } catch (error) {
     failures.push(error);
@@ -929,13 +953,15 @@ export async function runSharedBookRepairs(database: Database, bookId: string, o
       // As R15: only once every other phone reads a set-aside link, then once per phone newly seen there.
       const self = await localDeviceId(tx);
       if (await setAsideLinksWaitTx(tx, bookId, self)) return null;
+      // What it removed while held goes once, at the clock it was taken back at (held-removals.ts).
+      const released = await releaseHeldRemovalsTx(tx, bookId, 'set_aside_link', self, book.memberId);
       const others = (await bookDevicesTx(tx, bookId)).filter((d) => d.deviceId !== self).map((d) => d.deviceId);
       const crossed = await crossedTx(tx, bookId, setAsideLinksCrossedKey(bookId));
-      if (others.every((id) => crossed.has(id))) return null;
+      if (others.every((id) => crossed.has(id))) return released > 0 ? released : null;
       const sent = await resendSetAsideLinksTx(tx, database, book);
       const all = [...new Set([...crossed, ...others])].sort();
       await tx.run(sql`INSERT INTO settings (key, value) VALUES (${setAsideLinksCrossedKey(bookId)}, ${JSON.stringify(all)}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
-      return sent;
+      return sent + released;
     });
   } catch (error) {
     failures.push(error);

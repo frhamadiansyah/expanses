@@ -46,6 +46,7 @@ export async function resendSetAsideLinksTx(tx: Tx, database: Database, book: Sh
     }
     ops.push(Object.keys(clocks).length === Object.keys(row.fields).length ? { ...row, changed: [], clocks } : row);
   }
+  // A link this phone took back while held goes by itself, once, at the clock it was taken back at (held-removals.ts).
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
   return ops.length;
 }

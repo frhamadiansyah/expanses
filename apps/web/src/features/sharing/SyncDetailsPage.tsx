@@ -11,7 +11,7 @@ import { PlaceHeldSheet } from './PlaceHeldSheet';
 import { useBookStatus, useSharingDetail, useSyncStatus } from './queries';
 import { useActionRunner, useShareBook } from './share-hooks';
 import { DiscardSheet } from './SharePage';
-import { KEEP_OWN_LABEL, keepOwnTitle, shareStatusLine, sinceWhen } from './sharing-copy';
+import { DEVICE_WAITS, KEEP_OWN_LABEL, keepOwnTitle, shareStatusLine, sinceWhen } from './sharing-copy';
 import { collectSyncDetails, SYNC_DETAILS_FOOTER, syncDetailsText } from './sync-details';
 import type { SyncProblem } from './sync-problems';
 import { useSyncState } from './sync-state';
@@ -102,7 +102,7 @@ function DetailsBody({ book, detail }: { book: BookRow; detail: SharingDetail | 
               key={phone.deviceId}
               testId="sync-phone"
               title={phone.name || `${phone.owner}’s phone`}
-              subtitle={[phone.mine ? 'This phone' : phone.owner, phone.version ?? 'version not known', !phone.mine && phone.seenAt ? `seen ${sinceWhen(phone.seenAt, now)}` : null, phone.outdated ? 'older version' : null]
+              subtitle={[phone.mine ? 'This phone' : phone.owner, phone.version ?? 'version not known', !phone.mine && phone.seenAt ? `seen ${sinceWhen(phone.seenAt, now)}` : null, phone.outdated ? DEVICE_WAITS : null]
                 .filter(Boolean)
                 .join(' · ')}
               chevron={false}

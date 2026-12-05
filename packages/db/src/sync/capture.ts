@@ -13,6 +13,7 @@ import { goalLinkOfTx, goalOfRowTx, leftWithLinkTx } from './goals/scope';
 import { activeNetWorthGroup, NetWorthError } from '../repos/net-worth-sharing';
 import { localDate, sendSummariesTx } from './net-worth/summaries';
 import { sendGoalSummariesTx } from './goals/summaries';
+import { type HeldRemovalGroup, keepHeldRemovalsTx } from './held-removals';
 import { reserveAndSplit } from './split';
 import { BUDGET_AMOUNTS_MIN_APP_VERSION, INSTALMENT_SPREAD_MIN_APP_VERSION, meetsVersion, NEEDS_THIRD_MARK_MIN_APP_VERSION, PLAN_SPREAD_MIN_APP_VERSION, PUT_AWAY_MIN_APP_VERSION, SEVERAL_BILLS_MIN_APP_VERSION, SHARED_BILL_FUNDS_MIN_APP_VERSION } from './events/version';
 // A cycle with bill-funds.ts (it captures through this file); only functions cross it, used at call time.
@@ -686,6 +687,17 @@ export async function writeChangeSetsTx(
   // A mark held now was sent to nobody, whoever R7 has sent to before — a phone that left and comes back under the
   // same device id among them: the record of who was sent the marks goes, so the next all-clear sends every one again.
   if (hold) await tx.run(sql`DELETE FROM settings WHERE key = ${thirdMarksCrossedKey(book.bookId)}`);
+  // A held removal (review, fix/standby-version): kept as the change-set it will go out in, at a clock reserved now — never
+  // resent at a fresh one, which would beat a later re-make by anyone (sync/held-removals.ts).
+  const removalGroupOf = (op: Op): HeldRemovalGroup | null => {
+    if (op.op !== 'delete') return null;
+    if (holdPlans && isPlanSpreadOp(op)) return 'plan_spread';
+    if (holdPutAway && isPutAwayOp(op)) return 'put_away';
+    if (holdFunds && isBillFundOp(op)) return 'bill_fund';
+    if (holdLinks && isSetAsideLinkOp(op)) return 'set_aside_link';
+    return null;
+  };
+  const heldRemovals = new Map<HeldRemovalGroup, Op[]>();
   let written = 0;
   for (const changeSet of changeSets) {
     const marksOut = hold ? { ...changeSet, ops: changeSet.ops.filter((op) => !isThirdMark(op)) } : changeSet;
@@ -705,7 +717,16 @@ export async function writeChangeSetsTx(
     }
     // A held mark's clocks too, as if it went: a partner's older word arriving meanwhile does not overwrite it here, and
     // R7 sends it at exactly these clocks once every phone can store it.
-    for (const op of changeSet.ops) await recordClocks(tx, book.bookId, op, changeSet.hlc);
+    for (const op of changeSet.ops) {
+      const group = removalGroupOf(op);
+      if (group) heldRemovals.set(group, [...(heldRemovals.get(group) ?? []), op]);
+      else await recordClocks(tx, book.bookId, op, changeSet.hlc);
+    }
+  }
+  for (const [group, removals] of heldRemovals) {
+    const kept = await reserveAndSplit(tx, deviceId, book.memberId, removals, config.now?.());
+    for (const changeSet of kept) for (const op of changeSet.ops) await recordClocks(tx, book.bookId, op, changeSet.hlc);
+    await keepHeldRemovalsTx(tx, book.bookId, group, kept);
   }
   return written;
 }

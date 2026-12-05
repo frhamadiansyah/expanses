@@ -45,8 +45,6 @@ export interface ProblemInput {
   forgetLine: string | null;
   /** The other side has been quiet a long time (`shareSilenceLine`). */
   silenceText: string | null;
-  /** Each other phone still in the share on an app too old to keep in step. */
-  outdated: readonly { name: string; version: string | null }[];
   /** Net worth asked of this phone, in words ("Rina set up household net worth: one tax ID."), or null. */
   netWorthAsked?: string | null;
   /** The active group's review is this person's to answer. */
@@ -62,7 +60,8 @@ export function syncProblemsOf(input: ProblemInput): SyncProblem[] {
   if (input.heldText) out.push({ key: 'held', title: input.heldText, subtitle: input.placeable ? 'Place them now' : null, fix: input.placeable ? { kind: 'place' } : null });
   for (const holder of input.holders) out.push({ key: `holder:${holder.bookId}`, title: `${holder.label} holds part of this share`, subtitle: 'Open it to delete it', fix: { kind: 'holder', bookId: holder.bookId } });
   if (input.silenceText) out.push({ key: 'silence', title: input.silenceText, subtitle: null, fix: null });
-  for (const phone of input.outdated) out.push({ key: `outdated:${phone.name}`, title: `${phone.name}’s phone is on ${phone.version ?? 'an older version'}`, subtitle: 'Update the app on it', fix: null });
+  // A device on an older build is no problem to fix here (ruling, 5 Dec 2026): a phone one update behind in a rollout
+  // would turn the Sync row red. It is named on its own line instead — the member page and Sync details › Phones.
   if (input.netWorthAsked) out.push({ key: 'nw-asked', title: input.netWorthAsked, subtitle: 'Confirm or choose differently in the Tax report', fix: { kind: 'tax' } });
   if (input.reviewDue) out.push({ key: 'nw-review', title: 'Net worth waits for a review', subtitle: 'Nothing new is shared until it is answered', fix: { kind: 'review' } });
   if (input.forgettable) out.push({ key: 'forget', title: KEEP_OWN_PROBLEM, subtitle: input.forgetLine, fix: { kind: 'forget' } });

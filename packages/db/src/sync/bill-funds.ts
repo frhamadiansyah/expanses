@@ -100,7 +100,7 @@ export const PARTNER_FUND_WORDS = "This sinking fund is kept in another person's
 
 /**
  * R17's sending: every fund of the book (funds first, so a receiver never meets an entry before its fund), then every
- * entry, then a delete for each this phone removed. A field with a clock goes at it (none `changed`, so a later word
+ * entry; what it removed while held goes by itself (held-removals.ts). A field with a clock goes at it (none `changed`, so a later word
  * still wins); a field with none — a row from before 0.5.21, never sent — goes at a fresh one. Returns how many ops.
  */
 export async function resendBillFundsTx(tx: Tx, database: Database, book: SharedBook): Promise<number> {
@@ -116,10 +116,8 @@ export async function resendBillFundsTx(tx: Tx, database: Database, book: Shared
       ops.push({ ...op, changed: fresh, ...(Object.keys(held).length > 0 ? { clocks: held } : {}) });
     }
   }
-  const removed = await tx.values<[string, string]>(
-    sql`SELECT entity, id FROM sync_tombstones WHERE book_id = ${book.bookId} AND entity IN ('bill_fund', 'bill_fund_entry') ORDER BY entity, id`,
-  );
-  for (const [entity, id] of removed) ops.push({ entity, id, op: 'delete' });
+  // A removal held goes once, at the clock it was taken back at (held-removals.ts, released by R17): never again here at
+  // a fresh clock, which would beat a later re-make of the round or entry by anyone (review, fix/standby-version).
   await writeChangeSetsTx(tx, captureConfigOf(database), book, ops);
   return ops.length;
 }
