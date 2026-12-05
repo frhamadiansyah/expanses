@@ -1,4 +1,4 @@
-import { dropStandbyOffer, markStandbyDone, offerStandby, type SelfEngine, SharingError, standbyGone, standbyOffers, standbyWanted, SyncTransportError } from '@expanses/db';
+import { dropStandbyOffer, markStandbyDone, offerStandby, type SelfEngine, SharingError, standbyBooks, standbyGone, standbyOffers, standbyWanted, SyncTransportError } from '@expanses/db';
 import type { SyncService } from './sync-service';
 
 /*
@@ -34,6 +34,22 @@ export async function standbyStep(sync: SyncService, engine: SelfEngine, inviter
       // Used or run out: the seat is asked for a fresh one. Anything else is tried again after the next run.
       if (error instanceof SharingError && (error.code === 'INVITE_CLAIMED' || error.code === 'INVITE_EXPIRED')) await dropStandbyOffer(database, offer.relayBookId, me);
       else throw error;
+    }
+  }
+  // Its own version, said in each workspace it stands by in, so every member's gates read it as it is (fix/standby-version).
+  await sayVersions(household, await standbyBooks(database, me));
+}
+
+/**
+ * A standby device's version into each shared workspace it stands by in, one at a time: one that fails is tried again
+ * after the next run and holds up none of the others.
+ */
+export async function sayVersions(household: { sayStandbyVersion: (bookId: string) => Promise<unknown> }, bookIds: readonly string[]): Promise<void> {
+  for (const bookId of bookIds) {
+    try {
+      await household.sayStandbyVersion(bookId);
+    } catch (error) {
+      console.warn('A standby device could not say its version in a shared workspace; tried again after the next run', error);
     }
   }
 }

@@ -347,4 +347,5 @@ export { seatIsElsewhere, SeatElsewhereError } from './sync/capture';
 export { linkQrText, parseLinkCode } from './self/link-crypto';
 export { heldHere, putSyncedPref, syncedPrefRows } from './self/app-reads';
 export { clearSentPhoto, markPhotoHeld, PHOTO_RESEND_AFTER_MS, photosEveryoneHolds, photosMissingHere, photosToFetch, photosToSend, recordSentPhoto } from './self/photos';
+export { sayStandbyVersion, type StandbySaid } from './sync/standby-version';
 export { becomeSeat, dropStandbyOffer, markStandbyDone, offerStandby, standbyBooks, standbyGone, standbyOffers, standbyWanted, type StandbyWanted } from './self/standby';

@@ -14,8 +14,8 @@ import { meetsVersion } from './events/version';
  * this, a Mac that stood by on an old build held every gate of the workspace for ever — the move of its budget funds to
  * their bills, bill funds, set-aside links — though it, her phone and her partner's were all on the new build.
  *
- * On the partner's phone her Mac still reads at its row (her channel never reaches it): that phone's own holds wait for
- * the Mac to say its version in the workspace, which a standby device does not do yet.
+ * On the partner's phone her Mac reads at its row (her channel never reaches it): the standby device says its version in
+ * the workspace's log itself once it updates (`standby-version.ts`, fix/standby-version), so the row moves on there too.
  */
 
 export interface BookDeviceVersion {
