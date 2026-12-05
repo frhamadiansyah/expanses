@@ -44,6 +44,17 @@ describe('covering a statement’s purchases with its lump payments, oldest firs
     expect(['market', 'ride', 'shop', 'dinner'].map((key) => cover.get(key)!.credits)).toEqual([1, 1, 2, 1]);
   });
 
+  it('names every credit that went into a purchase’s cover, so a credit spent on the statement can be told apart', () => {
+    const credits = [credit('first', '2026-11-10', 600_000), credit('second', '2026-11-15', 926_000)];
+    const cover = coverOldestFirst({ charges: FOUR, poolMinor: 1_526_000, credits });
+    expect(cover.get('market')!.creditKeys).toEqual(['first']);
+    expect(cover.get('shop')!.creditKeys).toEqual(['first', 'second']);
+    expect(cover.get('dinner')!.creditKeys).toEqual(['second']);
+    // Credit carried from before names none.
+    const carried = coverOldestFirst({ charges: FOUR, poolMinor: 412_000, credits: [] });
+    expect(carried.get('market')!.creditKeys).toEqual([]);
+  });
+
   it('takes the pool from the latest credits: earlier ones went to the older bill', () => {
     // Rp 500.000 paid mid-cycle cleared the previous bill; only the later payment reaches these purchases.
     const credits = [credit('older', '2026-10-05', 500_000), credit('later', '2026-11-10', 597_000)];

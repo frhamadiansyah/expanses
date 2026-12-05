@@ -46,6 +46,8 @@ export interface ChargeCover {
   credit: CoverCredit | null;
   /** How many of the credits given went into its cover: more than one, and no single payment paid for it. */
   credits: number;
+  /** Those credits' keys, in the order they were spent: a credit named here is spent on this statement's charges. */
+  creditKeys: string[];
 }
 
 const byDate = <T extends { on: string }>(items: readonly T[]) => [...items].sort((a, b) => a.on.localeCompare(b.on));
@@ -115,7 +117,7 @@ export function coverOldestFirst(input: { charges: readonly CoverCharge[]; poolM
       if (at.credit && take > 0) from.add(at.credit.key);
       if (at.minor === 0) source += 1;
     }
-    out.set(charge.key, { coveredMinor: covered, leftMinor: amount - covered, whole: amount > 0 && covered === amount, credit: covered > 0 ? last : null, credits: from.size });
+    out.set(charge.key, { coveredMinor: covered, leftMinor: amount - covered, whole: amount > 0 && covered === amount, credit: covered > 0 ? last : null, credits: from.size, creditKeys: [...from] });
   }
   return out;
 }
