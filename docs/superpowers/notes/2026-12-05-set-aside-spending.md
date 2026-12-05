@@ -171,6 +171,13 @@ arc at different angles on its top and its sides, so stripes read as rungs on on
 prefers the even look of one slant. Drawn as paths in the gauge's own coordinates (bands counted from the ring's centre),
 never a CSS/SVG pattern, so they sit the same in Pills and Thin, light and dark, phone and Mac.
 
+**Replaced (owner, 5 Dec 2026, option 1 of `2026-12-05-gauge-stripes-1-4.html`):** option 1 replaces T5's page-fixed
+slant because it looked wide on the left and narrow on the right. Every stripe now crosses the band at the same angle,
+laid along the arc (gauge-geometry's `stripes`): bills still to pay lean +π/4, so they read "/" at the top of the arc;
+the part over budget leans −π/4 ("\"). Period 5.5; share 0.45 for bills, 0.5 for over. Each piece's stripes are
+anchored at the piece's end, so they meet the next piece the same way; the pieces stay where they were. One component
+draws it everywhere: Spending, Cashflow › Against budget, the Yearly gauge and events, phone and Mac.
+
 ## Order
 
 - Step A (no migration expected): sections 1, 3, 4, and the line of section 2.
