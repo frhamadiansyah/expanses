@@ -160,7 +160,7 @@ describe('the Yearly budget page', () => {
       paid: true,
     });
     expect(yearlyRowText(yearly({ amountMinor: 1_500_000, every: 6, dueMonths: ['2027-06', '2027-12'], yearMinor: 3_000_000, paidMinor: 1_500_000, stillMinor: 1_500_000 }), 'IDR')).toMatchObject({
-      setting: '1.500.000 every 6 months',
+      setting: '1.500.000 twice a year',
       figure: '3.000.000',
       status: '1.500.000 paid · Jun, Dec',
     });

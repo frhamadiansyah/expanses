@@ -131,10 +131,10 @@ describe('an amount every few months (owner, 27 Nov 2026)', () => {
     const form = setUnit(typeFigure(openLine(undefined, 'IDR', '2026-11', '2026-11-25'), '1.500.000'), 'months-6');
     expect(form.startsIn).toBe('2026-11');
     const jan = setStartsIn(form, '2026-01');
-    expect(savedOf(jan, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: null, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' } });
+    expect(savedOf(jan, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: null, amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01', side: 'monthly' } });
     expect(lineFigures(jan, base, 'IDR', at('2026-11'))).toEqual({ monthMinor: 0, averageMinor: 250_000 });
     expect(lineFigures(jan, base, 'IDR', at('2027-01'))).toEqual({ monthMinor: 1_500_000, averageMinor: 250_000 });
-    expect(savedOf(setUnit(jan, 'yearly'), base, 'IDR')).toMatchObject({ amount: { frequency: 'months', every: 12, startsIn: '2026-01' } });
+    expect(savedOf(setUnit(jan, 'yearly'), base, 'IDR')).toMatchObject({ amount: { frequency: 'months', every: 12, startsIn: '2026-01', side: null } });
   });
 
   it('keeps a Year from before amounts spread over the months until a month is chosen', () => {
@@ -176,20 +176,23 @@ describe('the category’s bills over the keyboard', () => {
 
   it('offers each fixed bill of the category in the budget’s money with a repeat the Every list has', () => {
     const offered = billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(), '2026-11');
-    expect(offered.map((s) => s.templateId)).toEqual(['swim', 'futsal', 'power', 'fees']);
+    // Every 4 months is "3 times a year" now (P4).
+    expect(offered.map((s) => s.templateId)).toEqual(['swim', 'futsal', 'power', 'odd', 'fees']);
     // Counted in the year on screen: March and September 2026, the months the bill falls in.
-    expect(offered[3]).toMatchObject({ unit: 'months-6', startsIn: '2026-03' });
-    expect(offered[1]).toMatchObject({ unit: 'months-6', startsIn: '2026-01' });
+    // Every bill set before is "twice a year" (P4): the Yearly budget's.
+    expect(offered[4]).toMatchObject({ unit: 'times-2', startsIn: '2026-03' });
+    expect(offered[3]).toMatchObject({ unit: 'times-3' });
+    expect(offered[1]).toMatchObject({ unit: 'times-2', startsIn: '2026-01' });
     expect(offered[2]).toMatchObject({ unit: 'weeks-3', startsOn: '2026-11-03' });
-    expect(offered.map((s) => repeatWords(s.unit))).toEqual(['every month', 'every 6 months', 'every 3 weeks', 'every 6 months']);
+    expect(offered.map((s) => repeatWords(s.unit))).toEqual(['every month', 'twice a year', 'every 3 weeks', '3 times a year', 'twice a year']);
   });
 
   it('copies the amount and the repeat, and is not offered again once copied', () => {
     const futsal = billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(), '2026-11')[1]!;
     const form = takeBill(openLine(undefined, 'IDR', '2026-11'), futsal, 'IDR');
-    expect(form).toMatchObject({ amount: '1.500.000', frequency: 'months-6', startsIn: '2026-01', copiedFrom: 'futsal' });
-    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: 'futsal', amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01' } });
-    expect(billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(['futsal']), '2026-11').map((s) => s.templateId)).toEqual(['swim', 'power', 'fees']);
+    expect(form).toMatchObject({ amount: '1.500.000', frequency: 'times-2', startsIn: '2026-01', copiedFrom: 'futsal' });
+    expect(savedOf(form, base, 'IDR')).toEqual({ kind: 'plan', amount: { copiedFromTemplateId: 'futsal', amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2026-01', side: null } });
+    expect(billSuggestionsOf(bills, 'club', 'IDR', currencyOf, new Set(['futsal']), '2026-11').map((s) => s.templateId)).toEqual(['swim', 'power', 'odd', 'fees']);
   });
 });
 

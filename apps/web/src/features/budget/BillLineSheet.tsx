@@ -11,7 +11,7 @@ import { useBillTemplates, useSinkingFunds } from '../bills/queries';
 import { bareFigure } from '../networth/debt-rows';
 import { monthName } from './plan-view';
 import type { OwnLine } from './spending-bills';
-import { billLineEdit, type BillLineForm, billLineSaved, EVERY_CHOICES, everyChoiceWord } from './bill-line-form';
+import { billLineEdit, type BillLineForm, billLineSaved, EVERY_GROUPS, everyChoiceWord } from './bill-line-form';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -117,10 +117,15 @@ function Editor({
             bill stays monthly — anything else is the bill page's. */}
         {months ? (
           <SelectRow label="Every" value={form.every} onChange={(e) => setForm((was) => ({ ...was, every: e.target.value as BillLineForm['every'] }))}>
-            {EVERY_CHOICES.map((choice) => (
-              <option key={choice} value={choice}>
-                {everyChoiceWord(choice)}
-              </option>
+            {/* Two headed groups (P4): what each is paid from. A gap the list has no row for stays where it sits. */}
+            {EVERY_GROUPS.map((group, index) => (
+              <optgroup key={group.header} label={group.header}>
+                {[...group.choices, ...(index === 1 && form.every === 'months' ? ['months'] : [])].map((choice) => (
+                  <option key={choice} value={choice}>
+                    {everyChoiceWord(choice, bill.repeatEvery)}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </SelectRow>
         ) : (

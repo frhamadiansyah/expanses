@@ -18,6 +18,8 @@ import { FundPickerSheet, SinkingFundRow } from '../funds/FundRows';
 import { billPageWords, fundAccountHeld, fundAccountName, fundAccountsOf, fundSheetLine, reservedHint, reservedOf } from '../funds/fund-words';
 import { selectFigure } from '../../lib/caret';
 import { useBudgetFundClaims, useSinkingFunds } from './queries';
+import { billEveryChoice, everyChoiceRepeat } from './bill-every';
+import { MONTHLY_EVERY_HEADER, YEARLY_EVERY_HEADER } from '../budget/frequency-form';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const EVERY = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -58,6 +60,9 @@ export function BillFormPage({ billId }: { billId?: string }) {
   const [repeat, setRepeat] = useState<'monthly' | 'weeks' | 'months' | 'yearly'>('monthly');
   const [month, setMonth] = useState('');
   const [every, setEvery] = useState('3');
+  // P4 (owner, 5 Dec 2026): which row of the Every list — "every N months" (m-N, the Monthly budget's) or "N times a year"
+  // (t-N, the Yearly budget's); 'months' keeps any other gap, on the Yearly budget as before.
+  const [choice, setChoice] = useState<string>('monthly');
   const [weeks, setWeeks] = useState('3');
   // A bill by weeks is first due on this day; after that, N weeks after each payment.
   const [startsOn, setStartsOn] = useState(() => isoDate());
@@ -167,6 +172,7 @@ export function BillFormPage({ billId }: { billId?: string }) {
     setRepeat(bill.repeat);
     setMonth(bill.repeatMonth === null ? '' : String(bill.repeatMonth));
     setEvery(String(bill.repeat === 'months' ? (bill.repeatEvery ?? 3) : 3));
+    setChoice(billEveryChoice(bill));
     if (bill.repeat === 'weeks') {
       setWeeks(String(bill.repeatEvery ?? 3));
       setStartsOn(weeklyStartOn(bill.startsMonth, bill.dayOfMonth));
@@ -222,6 +228,8 @@ export function BillFormPage({ billId }: { billId?: string }) {
         repeat,
         repeatMonth: repeat === 'monthly' || weekly ? null : Number(month),
         repeatEvery: repeat === 'months' ? Number(every) : weekly ? Number(weeks) : null,
+        // P4: "every N months" is the Monthly budget's; every other repeat clears it.
+        repeatSide: repeat === 'months' && choice.startsWith('m-') ? 'monthly' : null,
         // A bill by weeks is kept by its start day; the one date of a yearly or every-few-months bill is both the day
         // it comes out and the day it is due.
         ...(weekly ? { startsOn } : {}),
@@ -314,20 +322,33 @@ export function BillFormPage({ billId }: { billId?: string }) {
           >
             <SelectRow
               label="Repeats"
-              value={repeat}
+              value={choice}
               onChange={(e) => {
-                const next = e.target.value === 'yearly' ? 'yearly' : e.target.value === 'months' ? 'months' : e.target.value === 'weeks' ? 'weeks' : 'monthly';
-                setRepeat(next);
+                const picked = everyChoiceRepeat(e.target.value);
+                setChoice(e.target.value);
+                setRepeat(picked.repeat);
+                if (picked.every !== null) setEvery(String(picked.every));
                 // Every few months starts from this month unless another is chosen.
-                if (next === 'months' && month === '') setMonth(String(Number(isoDate().slice(5, 7))));
+                if (picked.repeat === 'months' && month === '') setMonth(String(Number(isoDate().slice(5, 7))));
               }}
             >
-              <option value="monthly">Every month</option>
-              <option value="weeks">Every few weeks</option>
-              <option value="months">Every few months</option>
-              <option value="yearly">Every year</option>
+              {/* Two headed groups (owner, 5 Dec 2026, P4): what each is paid from decides Monthly or Yearly. */}
+              <optgroup label={MONTHLY_EVERY_HEADER}>
+                <option value="monthly">Every month</option>
+                <option value="weeks">Every few weeks</option>
+                <option value="m-2">Every 2 months</option>
+                <option value="m-3">Every 3 months</option>
+                <option value="m-6">Every 6 months</option>
+              </optgroup>
+              <optgroup label={YEARLY_EVERY_HEADER}>
+                <option value="yearly">Once a year</option>
+                <option value="t-2">Twice a year</option>
+                <option value="t-3">3 times a year</option>
+                <option value="t-4">4 times a year</option>
+                <option value="months">Every few months</option>
+              </optgroup>
             </SelectRow>
-            {repeat === 'months' && (
+            {choice === 'months' && (
               <SelectRow label="Months" value={every} onChange={(e) => setEvery(e.target.value)}>
                 {EVERY.map((n) => (
                   <option key={n} value={n}>

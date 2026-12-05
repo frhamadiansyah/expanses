@@ -55,7 +55,7 @@ async function expectShareRowOneLine(sheet: Locator) {
 test('one amount: no lines under it, Add an amount a button, the % row one line with its figure', async ({ page }) => {
   await page.goto('/budget');
   await setTakeHome(page, '10000000');
-  await addCap(page, { option: 'Groceries', amount: '1500000', every: 'months-6' });
+  await addCap(page, { option: 'Groceries', amount: '1500000', every: 'times-2' });
 
   // Every 6 months with no sinking fund is the Yearly budget's (owner, 3 Dec 2026): its sheet opens from there.
   await page.getByTestId('budget-page-switch').click();

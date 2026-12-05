@@ -32,7 +32,7 @@ import { lastSpentOn, setAsideRows, subtreeIds } from './yearly-view';
 import { fundAccountName } from '../funds/fund-words';
 import { useBillTemplates } from '../bills/queries';
 import { type BillSuggestion, billSuggestionsOf } from './cap-sheet-state';
-import { isMonthsUnit } from './frequency-form';
+import { isYearlyUnit } from './frequency-form';
 import type { LeftToSpend } from './left-to-spend';
 import { BudgetGauge } from '../transactions/BudgetGauge';
 import { AddBudgetSheet } from './AddBudgetSheet';
@@ -162,7 +162,7 @@ export function BudgetPage() {
   // budget sheet copies one): its amount, its repeat and its month.
   const yearlyBills = allBills.flatMap((bill) => {
     const [suggestion] = billSuggestionsOf([bill], bill.categoryAccountId, planCurrency, currencyOfAccount, new Set(), thisMonth);
-    return suggestion && isMonthsUnit(suggestion.unit) ? [{ suggestion, categoryId: bill.categoryAccountId }] : [];
+    return suggestion && isYearlyUnit(suggestion.unit) ? [{ suggestion, categoryId: bill.categoryAccountId }] : [];
   });
   // Spending's Set aside box: each sinking fund, and the day it paid in the month on screen (read only when one did).
   const nameOf = (id: string) => findLine(sheet?.allLines ?? [], id)?.name ?? 'Budget';

@@ -40,14 +40,18 @@ describe('the T4 sheet', () => {
       repeat: 'yearly',
       repeatMonth: 9,
       repeatEvery: null,
+      repeatSide: null,
       fund: { accountId: 'savings', monthlyMinor: null },
     });
   });
 
-  it('every 6 months from March', () => {
+  it('twice a year from March is the Yearly budget’s; every 3 months the Monthly budget’s (P4)', () => {
     const car = bill({});
-    const saved = billLineSaved(car, { ...billLineEdit(car, String), every: 'months-6', month: 3 }, 2_400_000, 'savings');
-    expect(saved).toMatchObject({ repeat: 'months', repeatMonth: 3, repeatEvery: 6 });
+    expect(billLineSaved(car, { ...billLineEdit(car, String), every: 't-2', month: 3 }, 2_400_000, 'savings')).toMatchObject({ repeat: 'months', repeatMonth: 3, repeatEvery: 6, repeatSide: null });
+    expect(billLineSaved(car, { ...billLineEdit(car, String), every: 'm-3', month: 3 }, 2_400_000, 'savings')).toMatchObject({ repeat: 'months', repeatEvery: 3, repeatSide: 'monthly' });
+    // Every bill set before reads as times a year where it fits.
+    expect(billLineEdit(bill({ repeat: 'months', repeatEvery: 6 }), String).every).toBe('t-2');
+    expect(billLineEdit(bill({ repeat: 'months', repeatEvery: 5 }), String).every).toBe('months');
   });
 
   it('refuses a bill saving up with no amount', () => {

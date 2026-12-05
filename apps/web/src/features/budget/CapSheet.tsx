@@ -13,8 +13,10 @@ import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from
 import { useBillTemplates } from '../bills/queries';
 import { bareFigure } from '../networth/debt-rows';
 import {
+  AMOUNT_UNIT_GROUPS,
   AMOUNT_UNITS,
   type AmountUnit,
+  isYearlyUnit,
   amountRepeatOf,
   amountUnitWord,
   everyLine,
@@ -205,11 +207,20 @@ function AmountFields({
         )}
         {!thisMonthOnly && !sharing && (
           <SelectRow label="Every" value={frequency} onChange={(e) => setForm((was) => setUnit(was, e.target.value as AmountUnit))}>
-            {AMOUNT_UNITS.map((key) => (
-              <option key={key} value={key}>
-                {amountUnitWord(key)}
-              </option>
-            ))}
+            {/* Two headed groups (owner, 5 Dec 2026, P4): what each is paid from decides Monthly or Yearly. */}
+            {AMOUNT_UNIT_GROUPS.map((group, index) => {
+              // A repeat kept from before that the list has no row for ("6 times a year"): offered where it sits.
+              const kept = !AMOUNT_UNITS.includes(frequency) && isYearlyUnit(frequency) === (index === 1) ? [frequency] : [];
+              return (
+                <optgroup key={group.header} label={group.header}>
+                  {[...group.units, ...kept].map((key) => (
+                    <option key={key} value={key}>
+                      {amountUnitWord(key)}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
           </SelectRow>
         )}
         {/* A week budget still counts on its bill's dates when it has one; the sheet does not say so (owner, 26 Nov 2026). */}
@@ -430,7 +441,7 @@ export function CapSheet({
   /** The bills to offer while `form` is typed: none already copied into another amount of the budget, nor into it. */
   const billsFor = (form: CapForm, others: readonly CapForm[]) =>
     billSuggestionsOf(allBills, categoryId, currency, currencyOf, new Set([...others, form].map((other) => other.copiedFrom).filter((id): id is string => id !== null)), month).filter(
-      (bill) => !yearly || isMonthsUnit(bill.unit),
+      (bill) => !yearly || isYearlyUnit(bill.unit),
     );
 
   async function run(write: () => Promise<void>) {

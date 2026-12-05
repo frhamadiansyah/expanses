@@ -1,7 +1,7 @@
 import { amountAverageMinor, type BudgetAmount, amountMonthMinor, bpOf, dueMonthsOfYear, formatBp, isoDate, parseMajor, parsePercentBp, shareOfMinor } from '@expanses/core';
 import { type BudgetAmountInput, type BudgetAmountRow, type BudgetMonth, type BudgetRow, followedBill } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
-import { type AmountUnit, amountRepeatOf, amountUnitOf, isAmountWeeksUnit, isMonthsUnit } from './frequency-form';
+import { type AmountUnit, amountRepeatOf, amountUnitOf, amountUnitWord, isAmountWeeksUnit, isMonthsUnit, isYearlyUnit } from './frequency-form';
 import { type ShareBase, toAmount } from './share-form';
 
 /** What the field holds and what it is typed as: the part of the form a switch changes. */
@@ -198,11 +198,12 @@ export function amountInputOf(form: CapForm, base: ShareBase, currency: string):
     return { ...kept, amountMinor: shareOfMinor(base.minor, bp, currency), frequency: 'monthly', share: { basis: base.basis, bp } };
   }
   const minor = parseMajor(form.amount, currency);
-  const { frequency, every } = amountRepeatOf(form.frequency);
+  const { frequency, every, side } = amountRepeatOf(form.frequency);
   if (frequency === 'weekly') return { ...kept, amountMinor: minor, frequency, every, ...(every !== null && every > 1 ? { startsOn: form.startsOn } : {}) };
   // A budget sets no sinking fund (owner, 4 Dec 2026, 1A): `fund` is left out, so one stored from before stays as it is
   // until it moves to its bill or a goal.
-  if (frequency === 'months') return { ...kept, amountMinor: minor, frequency, every, startsIn: form.spread ? null : form.startsIn };
+  // P4: which group of the Every list it was picked from — "every N months" is the Monthly budget's.
+  if (frequency === 'months') return { ...kept, amountMinor: minor, frequency, every, startsIn: form.spread ? null : form.startsIn, side };
   return { ...kept, amountMinor: minor, frequency };
 }
 
@@ -262,6 +263,8 @@ export interface BillForSuggestion {
   repeat: 'monthly' | 'yearly' | 'months' | 'weeks';
   repeatMonth: number | null;
   repeatEvery: number | null;
+  /** P4: 'monthly' for a bill picked as "every N months". */
+  repeatSide?: 'monthly' | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -275,8 +278,11 @@ function unitOfBill(bill: BillForSuggestion, month: string): Pick<BillSuggestion
   const firstIn = (every: number, repeatMonth: number) => `${year}-${pad(dueMonthsOfYear(every, `${year}-${pad(repeatMonth)}`)[0]!)}`;
   if (bill.repeat === 'monthly') return { unit: 'monthly', startsIn: null, startsOn: null };
   if (bill.repeat === 'yearly' && bill.repeatMonth) return { unit: 'yearly', startsIn: firstIn(12, bill.repeatMonth), startsOn: null };
-  if (bill.repeat === 'months' && bill.repeatMonth && [2, 3, 6].includes(bill.repeatEvery ?? 0)) {
-    return { unit: `months-${bill.repeatEvery!}`, startsIn: firstIn(bill.repeatEvery!, bill.repeatMonth), startsOn: null };
+  // P4: the bill's own side — "every N months" on the Monthly budget, "N times a year" on the Yearly one.
+  if (bill.repeat === 'months' && bill.repeatMonth && bill.repeatEvery) {
+    const every = bill.repeatEvery;
+    const unit: AmountUnit | null = bill.repeatSide === 'monthly' ? ([2, 3, 6].includes(every) ? `months-${every}` : null) : [3, 4, 6].includes(every) ? `times-${12 / every}` : null;
+    if (unit) return { unit, startsIn: firstIn(every, bill.repeatMonth), startsOn: null };
   }
   if (bill.repeat === 'weeks' && bill.repeatEvery && bill.repeatEvery >= 1 && bill.repeatEvery <= 8) {
     return { unit: bill.repeatEvery === 1 ? 'weekly' : `weeks-${bill.repeatEvery}`, startsIn: null, startsOn: `${bill.startsMonth}-${pad(bill.dayOfMonth)}` };
@@ -308,6 +314,8 @@ export function billSuggestionsOf(
 
 /** "every month", "every 6 months", "every year", "every 3 weeks": a suggestion's repeat, under its name. */
 export function repeatWords(unit: AmountUnit): string {
+  // "twice a year", "once a year" (P4): the Yearly budget's rows say how often in the year.
+  if (isYearlyUnit(unit)) return amountUnitWord(unit).toLowerCase();
   const { frequency, every } = amountRepeatOf(unit);
   if (frequency === 'daily') return 'every day';
   if (frequency === 'monthly') return 'every month';

@@ -1,21 +1,36 @@
 import type { ExpenseTemplateRow, SaveExpenseTemplateInput } from '@expanses/db';
+import { billEveryChoice, everyChoiceRepeat } from '../bills/bill-every';
+import { MONTHLY_EVERY_HEADER, YEARLY_EVERY_HEADER } from './frequency-form';
 
 /*
  * The T4 sheet's form (owner, 5 Dec 2026): a bill's own Amount, Every and Paid in (or due day), edited from its line in
  * Spending and saved on the bill itself — one value in both places. Pure, so what is written is tested apart.
  */
 
-/** Every, as the sheet offers it: a bill saving up stays every few months or a year; a monthly bill stays monthly. */
-export type EveryChoice = 'monthly' | 'weeks' | 'yearly' | `months-${number}`;
+/**
+ * Every, as the sheet offers it (the bill's Every list, P4): a bill not monthly stays not monthly — "every N months"
+ * (m-N, the Monthly budget's) or "N times a year" (t-N, "yearly" once; the Yearly budget's), or the gap it has
+ * ("months"); a monthly bill stays monthly.
+ */
+export type EveryChoice = string;
 
-export const EVERY_CHOICES: readonly EveryChoice[] = ['yearly', 'months-6', 'months-4', 'months-3', 'months-2', 'months-5', 'months-7', 'months-8', 'months-9', 'months-10', 'months-11'];
+/** The two headed groups of a not-monthly bill's Every list (P4). */
+export const EVERY_GROUPS: readonly { header: string; choices: readonly EveryChoice[] }[] = [
+  { header: MONTHLY_EVERY_HEADER, choices: ['m-2', 'm-3', 'm-6'] },
+  { header: YEARLY_EVERY_HEADER, choices: ['yearly', 't-2', 't-3', 't-4'] },
+];
 
-/** "Year", "6 months". */
-export function everyChoiceWord(choice: EveryChoice): string {
-  if (choice === 'yearly') return 'Year';
+/** "Once a year", "Twice a year", "3 months", "5 months". */
+export function everyChoiceWord(choice: EveryChoice, every?: number | null): string {
+  if (choice === 'yearly') return 'Once a year';
   if (choice === 'monthly') return 'Month';
   if (choice === 'weeks') return 'Week';
-  return `${choice.slice('months-'.length)} months`;
+  if (choice === 't-2') return 'Twice a year';
+  const times = /^t-(\d+)$/.exec(choice);
+  if (times) return `${times[1]} times a year`;
+  const months = /^m-(\d+)$/.exec(choice);
+  if (months) return `${months[1]} months`;
+  return `${every ?? ''} months`;
 }
 
 export interface BillLineForm {
@@ -29,7 +44,7 @@ export interface BillLineForm {
 
 /** The form as the bill stands. */
 export function billLineEdit(bill: ExpenseTemplateRow, format: (minor: number) => string): BillLineForm {
-  const every: EveryChoice = bill.repeat === 'yearly' ? 'yearly' : bill.repeat === 'months' ? `months-${bill.repeatEvery ?? 3}` : bill.repeat === 'weeks' ? 'weeks' : 'monthly';
+  const every = billEveryChoice(bill);
   return {
     amount: bill.amountMinor === null ? '' : format(bill.amountMinor),
     every,
@@ -56,7 +71,8 @@ export function billLineSaved(bill: ExpenseTemplateRow, form: BillLineForm, amou
   }
   // A bill not monthly has one date, its due-by day, as the bill page saves it.
   const day = bill.payByDay !== null && bill.payByDay >= bill.dayOfMonth ? bill.payByDay : bill.dayOfMonth;
-  const every = form.every === 'yearly' ? null : Number(form.every.slice('months-'.length));
+  const picked = everyChoiceRepeat(form.every);
+  const every = picked.repeat === 'months' ? (picked.every ?? bill.repeatEvery) : null;
   return {
     ...base,
     dayOfMonth: day,
@@ -64,6 +80,7 @@ export function billLineSaved(bill: ExpenseTemplateRow, form: BillLineForm, amou
     repeat: every === null ? 'yearly' : 'months',
     repeatMonth: form.month,
     repeatEvery: every,
+    repeatSide: form.every.startsWith('m-') ? 'monthly' : null,
     ...(fundAccountId ? { fund: { accountId: fundAccountId, monthlyMinor: null } } : {}),
   };
 }

@@ -127,7 +127,8 @@ describe('Plan without dates: Fixed budget bills at their usual month (owner, 3 
     expect(words('weeks', 3, 900_000)).toBe('900.000 every 3 weeks');
     expect(words('weeks', 1, 350_000)).toBe('350.000 a week');
     expect(words('yearly', 12, 2_400_000)).toBe('2.400.000 a year');
-    expect(words('months', 6, 1_500_000)).toBe('1.500.000 every 6 months');
+    // Set before P4: twice a year (the Yearly budget's).
+    expect(words('months', 6, 1_500_000)).toBe('1.500.000 twice a year');
     // Another currency than the workspace's says which.
     expect(words('yearly', 12, 12_000, 'SGD')).toBe('SGD 120,00 a year');
   });
@@ -513,7 +514,7 @@ describe('a budget of several amounts on the Plan tab (owner, 27 Nov 2026)', () 
 
   it('reads its average month marked ≈; a budget of one monthly amount has no mark', () => {
     const rows = planBudgetRows(lines, [club, catering], null, '2026-11', 'IDR');
-    expect(rows.find((r) => r.id === 'club')).toMatchObject({ figure: '500.000', approx: true, label: 'club, 250.000 a month and 1.500.000 every 6 months, about 500.000 a month' });
+    expect(rows.find((r) => r.id === 'club')).toMatchObject({ figure: '500.000', approx: true, label: 'club, 250.000 a month and 1.500.000 twice a year, about 500.000 a month' });
     expect(rows.find((r) => r.id === 'catering')).toMatchObject({ figure: '800.000', approx: false });
   });
 

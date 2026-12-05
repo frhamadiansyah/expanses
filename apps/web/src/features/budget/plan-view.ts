@@ -107,7 +107,11 @@ export function amountWords(amount: BudgetAmount, currency: string, parentName: 
   if (amount.frequency === 'daily') return `${figure} a day`;
   if (amount.frequency === 'weekly') return amount.every && amount.every > 1 ? `${figure} every ${amount.every} weeks` : `${figure} a week`;
   if (amount.frequency === 'monthly') return `${figure} a month`;
-  return amount.every === 12 ? `${figure} a year` : `${figure} every ${amount.every} months`;
+  // P4: "every N months" is the Monthly budget's; the Yearly side reads "N times a year" where it fits.
+  const every = amount.every ?? 12;
+  if (amount.side === 'monthly' || 12 % every !== 0) return `${figure} every ${every} months`;
+  const times = 12 / every;
+  return times === 1 ? `${figure} a year` : times === 2 ? `${figure} twice a year` : `${figure} ${times} times a year`;
 }
 
 /** "350.000 a week" or "250.000 a month and 1.500.000 every 6 months": a budget as it was set, for a screen reader. */
@@ -315,7 +319,7 @@ export function billSettingWords(setting: PlanBillSetting, currency: string): st
   const amount: BudgetAmount =
     setting.repeat === 'weeks'
       ? { amountMinor: setting.amountMinor, share: null, frequency: 'weekly', every: setting.every, startsOn: null, startsIn: null }
-      : { amountMinor: setting.amountMinor, share: null, frequency: 'months', every: setting.every, startsOn: null, startsIn: null };
+      : { amountMinor: setting.amountMinor, share: null, frequency: 'months', every: setting.every, startsOn: null, startsIn: null, side: setting.side ?? null };
   const words = amountWords(amount, setting.currency, null);
   return setting.currency === currency ? words : `${setting.currency} ${words}`;
 }

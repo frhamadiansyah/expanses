@@ -2,7 +2,7 @@ import { monthPeriod } from '@expanses/core';
 import type { BudgetMonth, BudgetRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { withAmounts } from './test-rows';
-import { AMOUNT_UNITS, amountRepeatOf, amountUnitOf, amountUnitWord, BUDGET_UNITS, everyLine, monthFigureOf, monthWords, startsInChoices, perMonthPreview, repeatLine, repeatOfUnit, unitOf, unitWord } from './frequency-form';
+import { AMOUNT_UNIT_GROUPS, AMOUNT_UNITS, amountRepeatOf, amountUnitOf, amountUnitWord, BUDGET_UNITS, everyLine, monthFigureOf, monthWords, startsInChoices, perMonthPreview, repeatLine, repeatOfUnit, unitOf, unitWord } from './frequency-form';
 
 const NOV: BudgetMonth = { period: monthPeriod('2026-11'), bills: {} };
 const DEC: BudgetMonth = { period: monthPeriod('2026-12'), bills: {} };
@@ -85,20 +85,31 @@ describe('the second line on the Budget page', () => {
 });
 
 describe('an amount’s Every (budget amounts, 27 Nov 2026)', () => {
-  it('lists day, week, every 2–8 weeks, month, every 2, 3 or 6 months and year', () => {
-    expect(AMOUNT_UNITS.map(amountUnitWord)).toEqual(['Day', 'Week', '2 weeks', '3 weeks', '4 weeks', '5 weeks', '6 weeks', '7 weeks', '8 weeks', 'Month', '2 months', '3 months', '6 months', 'Year']);
+  it('lists the Monthly budget’s rows, then the Yearly budget’s (P4, owner 5 Dec 2026)', () => {
+    expect(AMOUNT_UNIT_GROUPS.map((group) => [group.header, group.units.map(amountUnitWord)])).toEqual([
+      ['On the Monthly budget · paid from monthly income', ['Day', 'Week', '2 weeks', '3 weeks', '4 weeks', '5 weeks', '6 weeks', '7 weeks', '8 weeks', 'Month', '2 months', '3 months', '6 months']],
+      ['On the Yearly budget · paid from yearly income', ['Once a year', 'Twice a year', '3 times a year', '4 times a year']],
+    ]);
     for (const unit of AMOUNT_UNITS) expect(amountUnitOf(amountRepeatOf(unit))).toBe(unit);
-    expect(amountRepeatOf('yearly')).toEqual({ frequency: 'months', every: 12 });
+    expect(amountRepeatOf('months-3')).toEqual({ frequency: 'months', every: 3, side: 'monthly' });
+    expect(amountRepeatOf('times-3')).toEqual({ frequency: 'months', every: 4, side: null });
+    expect(amountRepeatOf('yearly')).toEqual({ frequency: 'months', every: 12, side: null });
+    // Set before P4 (no side): "N times a year".
+    expect(amountUnitOf({ frequency: 'months', every: 6 })).toBe('times-2');
+    expect(amountUnitOf({ frequency: 'months', every: 2 })).toBe('times-6');
+    expect(amountUnitWord('times-6')).toBe('6 times a year');
   });
 
   it('says each amount’s line and the months it falls in', () => {
     const base = { share: null, startsOn: null } as const;
     expect(everyLine({ ...base, frequency: 'monthly', every: null, startsIn: null })).toBe('Every month');
-    expect(everyLine({ ...base, frequency: 'months', every: 6, startsIn: '2026-01' })).toBe('Every 6 months · Jan, Jul');
-    expect(everyLine({ ...base, frequency: 'months', every: 12, startsIn: '2026-03' })).toBe('Every year · March');
-    expect(everyLine({ ...base, frequency: 'months', every: 3, startsIn: null })).toBe('Every 3 months, spread over the months');
+    expect(everyLine({ ...base, frequency: 'months', every: 6, startsIn: '2026-01' })).toBe('Twice a year · Jan, Jul');
+    expect(everyLine({ ...base, frequency: 'months', every: 6, startsIn: '2026-01', side: 'monthly' })).toBe('Every 6 months · Jan, Jul');
+    expect(everyLine({ ...base, frequency: 'months', every: 12, startsIn: '2026-03' })).toBe('Once a year · March');
+    expect(everyLine({ ...base, frequency: 'months', every: 3, startsIn: null })).toBe('4 times a year, spread over the months');
     expect(everyLine({ ...base, frequency: 'weekly', every: 3, startsIn: null })).toBe('Every 3 weeks');
-    expect(everyLine({ ...base, frequency: 'months', every: 3, startsIn: '2026-02' })).toBe('Every 3 months · Feb, May, Aug, Nov');
+    expect(everyLine({ ...base, frequency: 'months', every: 3, startsIn: '2026-02' })).toBe('4 times a year · Feb, May, Aug, Nov');
+    expect(everyLine({ ...base, frequency: 'months', every: 3, startsIn: '2026-02', side: 'monthly' })).toBe('Every 3 months · Feb, May, Aug, Nov');
     expect(monthWords('2026-01')).toBe('January 2026');
     expect(startsInChoices('2026-11', null)).toHaveLength(25);
     expect(startsInChoices('2026-11', null)[0]).toBe('2025-11');

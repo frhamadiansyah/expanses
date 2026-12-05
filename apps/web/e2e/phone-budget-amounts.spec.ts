@@ -100,7 +100,7 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(sheet.getByLabel('Amount', { exact: true })).toHaveValue('');
   await sheet.getByLabel('Amount', { exact: true }).click();
   await expect(suggestion(page, 'Swimming lessons')).toBeVisible();
-  await expect(suggestion(page, 'Futsal')).toContainText('every 6 months');
+  await expect(suggestion(page, 'Futsal')).toContainText('twice a year');
   await expect(suggestion(page, 'Futsal')).toContainText('1.500.000');
   await shot(page, '4a-line-editor-bills');
   await suggestion(page, 'Futsal').click();
@@ -120,10 +120,10 @@ test('a budget of two amounts: due months on Spending, the average on Plan, bill
   await expect(sheet.getByTestId('amount-line-0')).toContainText('250.000');
   await expect(sheet.getByTestId('amount-line-0')).toContainText('Every month');
   await expect(sheet.getByTestId('amount-line-1')).toContainText('1.500.000');
-  await expect(sheet.getByTestId('amount-line-1')).toContainText('Every 6 months · Jan, Jul');
+  await expect(sheet.getByTestId('amount-line-1')).toContainText('Twice a year · Jan, Jul');
   // Each amount is one line: the repeat at the left, the figure at the right, as tall as Just this month.
   await expectOneLine(sheet, 'amount-line-0', 'Every month', '250.000');
-  await expectOneLine(sheet, 'amount-line-1', 'Every 6 months · Jan, Jul', '1.500.000');
+  await expectOneLine(sheet, 'amount-line-1', 'Twice a year · Jan, Jul', '1.500.000');
   await expectButtonLikeRemove(sheet);
   await expect(sheet.getByText(/older version/)).toHaveCount(0);
   await expect(sheet.getByTestId('this-month-figure')).toHaveText('250.000');
@@ -190,7 +190,7 @@ test('Plan rows are one line: the average month rounded, ≈ when not monthly, h
   await addCap(page, { option: 'Food & beverage', amount: '2000000' });
   await addCap(page, { option: 'Cafe & dessert', amount: '300000' });
   await addCap(page, { option: 'Fuel cost', amount: '1500000' });
-  await addCap(page, { option: CLUB, amount: '1500000', every: 'months-6' });
+  await addCap(page, { option: CLUB, amount: '1500000', every: 'times-2' });
 
   await page.goto('/budget?tab=plan');
   // The club's 1.500.000 every 6 months, with no sinking fund, is the Yearly budget's (owner, 3 Dec 2026): not here.

@@ -159,6 +159,8 @@ export interface PlanBillSetting {
   repeat: 'monthly' | 'yearly' | 'months' | 'weeks';
   /** Months apart (12 for a year, 1 for monthly), or weeks apart for a bill by weeks (1 = every week). */
   every: number;
+  /** P4: 'monthly' for a bill picked as "every N months". */
+  side?: 'monthly' | null;
 }
 
 /** One bill of the Plan tab's Fixed budget, at its usual month. */
@@ -237,7 +239,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
     const every = template.repeat === 'yearly' ? 12 : template.repeat === 'monthly' ? 1 : (template.repeatEvery ?? 1);
     if (converted === null) {
       // No rate: its own figure alone, out of every total (owner, 5 Dec 2026).
-      noRate.push({ id: template.id, billId: template.id, name: template.name, minor: 0, exactMinor: 0, categoryId: template.categoryAccountId, setting: { amountMinor, currency, repeat: template.repeat, every }, approx: false });
+      noRate.push({ id: template.id, billId: template.id, name: template.name, minor: 0, exactMinor: 0, categoryId: template.categoryAccountId, setting: { amountMinor, currency, repeat: template.repeat, every, side: template.repeatSide ?? null }, approx: false });
       return [];
     }
     const exactMinor = amountAverageMinor(billAsAmount({ amountMinor: converted, repeat: template.repeat, every }));
@@ -254,7 +256,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
         minor: mark,
         exactMinor: mark,
         categoryId: template.categoryAccountId,
-        setting: { amountMinor, currency, repeat: template.repeat, every },
+        setting: { amountMinor, currency, repeat: template.repeat, every, side: template.repeatSide ?? null },
         approx: false,
         accountName: fund.accountName,
       });
@@ -268,7 +270,7 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
         minor,
         exactMinor,
         categoryId: template.categoryAccountId,
-        setting: { amountMinor, currency, repeat: template.repeat, every },
+        setting: { amountMinor, currency, repeat: template.repeat, every, side: template.repeatSide ?? null },
         approx: template.repeat === 'weeks' || minor !== exactMinor,
       },
     ];
