@@ -310,7 +310,7 @@ function BudgetBox({
             <BoxLine
               key={row.key}
               text={ownText(row)}
-              colour={markOf(row.categoryId).colour}
+              colour={markOf(row.categoryId ?? root.id).colour}
               bar={ownLineBar(row)}
               note={ownText(row).notes?.[0]?.text ?? null}
               onOpen={() => onOwn(row)}

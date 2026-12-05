@@ -157,10 +157,33 @@ describe('Spending bills (Option 1)', () => {
     expect(read.gauge).toEqual({ capsMinor: 650_000, spentMinor: 650_000, toPayMinor: 0 });
   });
 
-  it('a bill or set-aside the month tree does not hold is left out', () => {
+  it('a bill or set-aside no tree holds is never dropped: a line of its own (the boxes put it under Other)', () => {
     const read = spendingBills([line({ id: 'food' })], [bill({ billId: 'x', categoryId: 'gone', minor: 100 }), aside({ billId: 'y', categoryId: 'gone', minor: 100 })], { format });
-    expect(read.own).toEqual([]);
-    expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+    expect(read.own.map((row) => [row.billId, row.kind, row.categoryId, row.leftMinor])).toEqual([
+      ['x', 'bill', 'gone', 100],
+      ['y', 'aside', 'gone', 100],
+    ]);
+    // Each adds its month to Budgeted and comes off it again: Left to spend as it was.
+    expect(read.gauge).toEqual({ capsMinor: 200, spentMinor: 0, toPayMinor: 200 });
+  });
+
+  it('a set-aside whose category is on the Yearly budget is its own line in its parent box, the Yearly budget never holds it', () => {
+    // Car tax has a yearly budget (out of the monthly tree); its bill saves up in its own fund, so it is the Monthly
+    // budget's (5A). Transport's monthly budget does not cover Car tax: the category is the Yearly budget's.
+    const lines = [line({ id: 'transport', capMinor: 1_500_000, totalMinor: 360_000, children: [line({ id: 'fuel', ownMinor: 360_000, totalMinor: 360_000 })] })];
+    const read = spendingBills(lines, [aside({ billId: 'tax', name: 'Car tax', categoryId: 'cartax', minor: 200_000, reservedMinor: 50_000 })], { format });
+    expect(read.own).toEqual([{ key: 'tax|aside', billId: 'tax', kind: 'aside', name: 'Car tax', categoryId: 'cartax', monthMinor: 200_000, usedMinor: 50_000, leftMinor: 150_000, share: 0.25, dueOn: null }]);
+    expect(read.lines.get('transport')).toBeUndefined();
+    expect(read.gauge).toEqual({ capsMinor: 200_000, spentMinor: 50_000, toPayMinor: 150_000 });
+    // Left to spend unchanged by it: 1.500.000 − 360.000.
+    expect(leftToSpend(lines, [], undefined, undefined, read.gauge).leftMinor).toBe(1_140_000);
+  });
+
+  it('a bill with no category is a line of its own, paid from where no budget covers it', () => {
+    const lines = [line({ id: 'misc' }), line({ id: 'food', capMinor: 1_000_000 })];
+    const read = spendingBills(lines, [bill({ billId: 'rent', categoryId: null as unknown as string, minor: 500_000, paidMinor: { misc: 200_000, food: 10_000 } })], { format });
+    expect(read.own).toEqual([{ key: 'rent|bill', billId: 'rent', kind: 'bill', name: 'rent', categoryId: null, monthMinor: 500_000, usedMinor: 200_000, leftMinor: 300_000, share: 0.4, dueOn: '2026-12-20' }]);
+    expect(read.gauge).toEqual({ capsMinor: 500_000, spentMinor: 200_000, toPayMinor: 300_000 });
   });
 
   it('a bill paid into a covered category is that budget’s, not its own line’s', () => {

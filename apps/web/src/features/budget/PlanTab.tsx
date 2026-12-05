@@ -1,11 +1,12 @@
 import { formatMinor } from '@expanses/core';
 import type { BudgetRow, BudgetSheetResult, PlanDebtPayment } from '@expanses/db';
-import { CreditCard, Landmark, Receipt, Target } from 'lucide-react';
+import { CreditCard, Landmark, Target } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { barRadius, barThickness, pieceGap, swatchRadius, useChartShape } from '../../ui/chart-shape';
 import { InsetGroup, Panel } from '../../ui/native';
 import { bareFigure } from '../networth/debt-rows';
+import { NO_CATEGORY } from './budget-rows';
 import { toggleFixedFold, useBudgetFold, useFixedFold } from './budget-fold';
 import { leftFigure } from './budget-tree';
 import type { SpendHistory } from './budget-view';
@@ -32,9 +33,6 @@ const PART_COLOURS: Record<PlanPartKey, string> = {
 };
 
 type Mark = { icon: ReactNode; colour: string };
-
-/** A bill with no category, and Fixed budget's "Other" heading over them. */
-const NO_CATEGORY: Mark = { icon: <Receipt size={15} strokeWidth={2.2} aria-hidden />, colour: 'var(--ph-ink-2)' };
 
 /** The box's rows by the names the Plan tab's figures always had. */
 const ROW_TEST_IDS: Record<PlanPartKey, string> = { debt: 'debt-line', goals: 'goals-line', fixed: 'fixed-line', budgets: 'caps-total', setaside: 'set-aside-line', unplanned: 'left-over-plan' };

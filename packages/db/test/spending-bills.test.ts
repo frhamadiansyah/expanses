@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { budgetSheetFor, createAccount, inBook, monthBillItems, personalBook, recordBillPayments, saveExpenseTemplate } from '../src/index';
+import { budgetSheetFor, createAccount, inBook, monthBillItems, personalBook, recordBillPayments, saveBudgetAmounts, saveExpenseTemplate } from '../src/index';
 import { setupDb, type TestDb } from './helpers';
 
 /*
@@ -51,6 +51,20 @@ describe('monthBillItems', () => {
     expect(byName['Car tax']).toMatchObject({ billId: tax, kind: 'aside', categoryId: carTax, reservedMinor: 0, month: '2026-12' });
     // 2.400.000 by September: December to August, nine months, 266.667 rounded up to a whole rupiah.
     expect(byName['Car tax']!.minor).toBe(266_667);
+  });
+
+  it('a funded bill in a category on the Yearly budget is still listed, though the month’s tree leaves its category out (fix, 5 Dec 2026)', async () => {
+    // The case Spending dropped: Road tax has a yearly budget, so the monthly sheet's lines leave it out; Car tax saves up
+    // in its own fund, so it is the Monthly budget's (5A) and Spending must show it, placed from the whole tree.
+    const { database, ws, carTax, tax } = await world();
+    await saveBudgetAmounts(database, ws, { categoryAccountId: carTax, amounts: [{ amountMinor: 2_400_000, frequency: 'months', every: 12, startsIn: '2027-09' }] });
+    const sheet = await budgetSheetFor(database, ws, '2026-12');
+    expect(sheet.yearlyCategoryIds).toContain(carTax);
+    const holds = (lines: typeof sheet.lines): boolean => lines.some((line) => line.id === carTax || holds(line.children));
+    expect(holds(sheet.lines)).toBe(false);
+    expect(holds(sheet.allLines)).toBe(true);
+    const items = await monthBillItems(database, ws, { month: '2026-12', sheet, today: '2026-12-05' });
+    expect(items.find((item) => item.billId === tax)).toMatchObject({ kind: 'aside', categoryId: carTax, minor: 266_667 });
   });
 
   it('a paid bill says what it cost, by category', async () => {

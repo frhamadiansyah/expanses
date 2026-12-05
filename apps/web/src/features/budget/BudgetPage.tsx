@@ -11,7 +11,7 @@ import { InsetGroup, InsetRow, LargeTitle, Panel, SCREEN, SegmentedControl } fro
 import { useBooks, useMonthStart, useOpenBook } from '../workspaces/queries';
 import { Unconverted } from '../workspaces/Unconverted';
 import { bareFigure } from '../networth/debt-rows';
-import { useCategoryMarks } from './budget-rows';
+import { NO_CATEGORY, useCategoryMarks } from './budget-rows';
 import { toggleNoBudgetOpen, useBudgetFold, useNoBudgetOpen } from './budget-fold';
 import { budgetGroups, type BudgetSums, categoryRank, leftFigure, noBudgetGroups } from './budget-tree';
 import { findLine } from './budget-view';
@@ -22,7 +22,7 @@ import { MonthSoFar } from './MonthSoFar';
 import { type CapMonth, CapSheet } from './CapSheet';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { useBudgets, useBudgetSheet, useIncomeHistory, useMonthSpending, useMonthSpendingLines, usePlanDebtPayments, useSpendingHistory, useYearlyBudget } from './queries';
-import { boxOfLine, boxSums, lineSums, type SpendingBox, spendingBoxes } from './budget-boxes';
+import { boxOfLine, boxSums, lineSums, OTHER_BOX, type SpendingBox, spendingBoxes } from './budget-boxes';
 import type { LineFigures, OwnLine } from './spending-bills';
 import { BillLineSheet } from './BillLineSheet';
 import { dayMonth } from './yearly-view';
@@ -181,7 +181,9 @@ export function BudgetPage() {
   const reading = tab === 'spending' ? (spending?.reading ?? null) : null;
   const placed = spending?.bills;
   const inside: ReadonlyMap<string, LineFigures> = placed?.lines ?? new Map();
-  const boxes = sheet ? spendingBoxes(groups, placed?.own ?? [], sheet.lines, rank) : [];
+  // A line whose category is a Yearly budget's sits in its parent's box from the whole tree; one with none, under Other.
+  const boxes = sheet ? spendingBoxes(groups, placed?.own ?? [], sheet.lines, rank, sheet.allLines) : [];
+  const boxMarkOf = (id: string) => (id === OTHER_BOX.id ? NO_CATEGORY : markOf(id));
   const noBudget = sheet ? noBudgetGroups(sheet.lines, rank, placed?.billSpent) : [];
   const bare = (minor: number) => bareFigure(minor, currency);
   // A row, or a folded parent: the figure alone (no "left" or "over" on screen, a "−" when over), then spent and its share.
@@ -332,7 +334,7 @@ export function BudgetPage() {
             <BudgetBoxes
               boxes={boxes}
               folded={folded}
-              markOf={markOf}
+              markOf={boxMarkOf}
               format={bare}
               inside={inside}
               onOpen={openCap}

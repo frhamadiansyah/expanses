@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount, openWalletAccount } from './accounts';
 import { addTransaction, addTransfer } from './add-transaction';
-import { addCap } from './budget';
+import { addCap, openCapFromAdd } from './budget';
 import { pickBillCategory, pickBillPaidFrom, pickSinkingFund, showRepeating } from './bill-form';
 
 /*
@@ -111,6 +111,31 @@ test('bills show by themselves: inside a budget, or a line of their own; a set-a
   await expect(fuel.getByTestId('month-spent')).toContainText('360.000');
   await expect(fuel.getByTestId('month-left')).toContainText('640.000');
   await shot(page, '3-fuel-sheet');
+});
+
+test('a funded bill whose category has a Yearly budget still shows on Spending, in its parent’s box (fix, 5 Dec 2026)', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.clock.setSystemTime(new Date('2026-12-05T10:00:00'));
+  await openAccount(page, { subtype: 'savings', name: 'Tabungan Tagihan', balance: '2000000', opened: '2026-11-01' });
+  await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '30000000', opened: '2026-11-01' });
+  await addBill(page, { name: 'Car tax', amount: '2400000', category: 'Motor vehicle tax', day: '10', yearlyIn: '9', fund: 'Tabungan Tagihan' });
+  // Motor vehicle tax gets a budget a year: the category is the Yearly budget's, out of the month's tree.
+  await page.goto('/budget');
+  const sheet = await openCapFromAdd(page, 'Motor vehicle tax');
+  await sheet.getByLabel('Amount', { exact: true }).fill('2400000');
+  await sheet.getByLabel('Every', { exact: true }).selectOption('yearly');
+  await sheet.getByLabel('Starts in').selectOption('2027-09');
+  await sheet.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/budget');
+  await expect(page.getByTestId('left-to-spend')).toBeVisible();
+  // Car tax saves up in its own fund, so it is the Monthly budget's: its set-aside line is in Government & taxes.
+  const taxes = page.getByTestId('budget-box-Government & taxes');
+  await expect(taxes.getByTestId('aside-line-Car tax').getByTestId('budget-figure')).toHaveText('266.667');
+  await expect(taxes.getByTestId('box-of')).toHaveText('to reserve');
+  // Nothing budgeted monthly and nothing spent: Left to spend is nought, the line adding to Budgeted and coming off it.
+  await expect(page.getByTestId('gauge-figure')).toHaveText('Rp 0');
+  await shot(page, '7-yearly-category-aside');
 });
 
 test('a set-aside month is reserved by a transfer linked from the transfer, or marked already in the account from the bill', async ({ page }) => {

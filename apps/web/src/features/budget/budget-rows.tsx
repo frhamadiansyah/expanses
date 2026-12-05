@@ -1,5 +1,5 @@
 import type { AccountRow } from '@expanses/db';
-import { Info } from 'lucide-react';
+import { Info, Receipt } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useCategoryColours } from '../../lib/queries';
 import { cx } from '../../ui';
@@ -9,6 +9,9 @@ import { categoryMark } from '../categories/CategoryIcon';
 import { overStripes } from './over-bar';
 
 export { overDark, overShareOf, overStripes } from './over-bar';
+
+/** A bill with no category, and the "Other" heading or box over such bills (the Plan's Fixed budget, Spending's boxes). */
+export const NO_CATEGORY: { icon: ReactNode; colour: string } = { icon: <Receipt size={15} strokeWidth={2.2} aria-hidden />, colour: 'var(--ph-ink-2)' };
 
 /**
  * What a bar holds once it is past its limit (owner, 1 Dec 2026, O1): the bar's own colour up to the limit, a thin tick

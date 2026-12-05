@@ -47,7 +47,8 @@ export interface OwnLine {
   billId: string;
   kind: 'bill' | 'aside';
   name: string;
-  categoryId: string;
+  /** Its category; null for a bill with none (its line is under Other). */
+  categoryId: string | null;
   /** Budgeted for it this month: the bill's amount (what it cost once paid), the fund's month. */
   monthMinor: number;
   /** Paid (a bill) or reserved (a set-aside) of it. */
@@ -120,9 +121,11 @@ export function spendingBills(
   walk(lines, false);
 
   for (const item of items) {
-    if (!item.categoryId) continue;
-    const path = pathOf(lines, item.categoryId);
-    if (!path) continue;
+    // Every bill and set-aside of the month shows (fix, 5 Dec 2026): one in a category the month's tree does not hold — a
+    // Yearly budget's category (its bill saving up in its own fund is the Monthly budget's, 5A), one no longer listed, or
+    // none — has no monthly budget over it, so it is a line of its own (`spendingBoxes` puts it in its parent's box from
+    // the whole tree, or under Other). A Yearly budget never holds it: the Yearly page is paid from yearly income.
+    const path = item.categoryId ? (pathOf(lines, item.categoryId) ?? []) : [];
     const budgets = path.filter((line) => line.capMinor !== null);
     if (item.kind === 'aside') {
       const reserved = Math.max(0, Math.min(item.reservedMinor, item.minor));
