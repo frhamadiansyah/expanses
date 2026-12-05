@@ -59,6 +59,30 @@ export async function billFundAccountIn(tx: Db, incoming: BillFundAccount | null
 }
 
 /**
+ * The account this phone keeps a bill's fund in, for a round of it put aside on the other phone (`archivedBillId`): the
+ * bill's running fund's, else the latest round's put aside here — an account held here, never a marker. Null when none.
+ */
+export async function heldFundAccountOfBillTx(tx: Db, archivedBillId: unknown): Promise<string | null> {
+  if (typeof archivedBillId !== 'string' || archivedBillId === '') return null;
+  const [row] = await tx.values<[string]>(sql`
+    SELECT account_id FROM sinking_funds WHERE (bill_id = ${archivedBillId} OR archived_bill_id = ${archivedBillId}) AND account_id IS NOT NULL AND account_id NOT LIKE 'private:%'
+    ORDER BY CASE WHEN bill_id = ${archivedBillId} THEN 0 ELSE 1 END, archived_at DESC LIMIT 1`);
+  return row?.[0] ?? null;
+}
+
+/**
+ * The round a bill's fund made at `createdAt` became when it was put aside as ended (Stop this bill): where an entry
+ * left under the bill's key goes — on the phone that meets the end with such an entry not yet sent, and on the phone
+ * that ended it when that entry arrives — so it is kept on both, with the fund it was put in. Null when there is none.
+ */
+export async function endedRoundOfTx(tx: Db, billId: string, createdAt: unknown): Promise<string | null> {
+  if (typeof createdAt !== 'string') return null;
+  const [row] = await tx.values<[string]>(sql`
+    SELECT bill_id FROM sinking_funds WHERE archived_bill_id = ${billId} AND archived_reason = 'ended' AND created_at = ${createdAt} ORDER BY archived_at DESC, bill_id LIMIT 1`);
+  return row?.[0] ?? null;
+}
+
+/**
  * Whether a fund's account is another member's own, kept on their phones only (a marker naming someone else): then the
  * account is never changed, nor the fund ended, from this phone. A marker of this phone's own member is not — its owner
  * can always pick the account again.
@@ -119,13 +143,24 @@ async function metTx(tx: Db, bookId: string, memberId: string, billId: string): 
 /**
  * Whether this phone's running fund of a bill (made at `createdAt`) is one the other phone put aside: a round of the
  * bill set aside there (`'<bill>~paid~…'`, `'<bill>~clash~…'`) with this fund's own `created_at`, arriving in the same
- * change-set or already here (a change-set split in two). Any order of the ops gives the same answer.
+ * change-set, or already here from that same phone (a change-set split in two) — a round this phone put aside itself
+ * (the same round paid twice here starts the next one on the same day) says nothing of what the sender knew. Any order
+ * of the ops gives the same answer.
  */
-async function putAsideThereTx(tx: Db, billId: string, createdAt: string, arriving: readonly Op[]): Promise<boolean> {
+async function putAsideThereTx(tx: Db, billId: string, createdAt: string, arriving: readonly Op[], authorDevice: string | null): Promise<boolean> {
   const prefix = `${billId}~`;
   if (arriving.some((op) => op.entity === 'bill_fund' && op.op === 'upsert' && op.id.startsWith(prefix) && op.fields.createdAt === createdAt)) return true;
-  const kept = await tx.values(sql`SELECT 1 FROM sinking_funds WHERE archived_bill_id = ${billId} AND archived_at IS NOT NULL AND created_at = ${createdAt} LIMIT 1`);
+  if (authorDevice === null) return false;
+  const kept = await tx.values(sql`
+    SELECT 1 FROM sinking_funds f JOIN sync_field_clocks c ON c.entity = 'bill_fund' AND c.id = f.bill_id AND c.field = 'createdAt'
+    WHERE f.archived_bill_id = ${billId} AND f.archived_at IS NOT NULL AND f.created_at = ${createdAt} AND substr(c.hlc, 18) = ${authorDevice} LIMIT 1`);
   return kept.length > 0;
+}
+
+/** Whether a fund starting at `createdAt` is a round of the bill this phone already holds put aside. */
+async function roundPutAsideHereTx(tx: Db, billId: string, createdAt: string): Promise<boolean> {
+  const rows = await tx.values(sql`SELECT 1 FROM sinking_funds WHERE archived_bill_id = ${billId} AND archived_at IS NOT NULL AND created_at = ${createdAt} LIMIT 1`);
+  return rows.length > 0;
 }
 
 /**
@@ -143,13 +178,17 @@ export async function billFundClashTx(
   fields: Record<string, unknown>,
   authorMember: string | null,
   arriving: readonly Op[] = [],
+  authorDevice: string | null = null,
 ): Promise<'apply' | 'skip'> {
   if (billId.includes('~') || typeof fields.createdAt !== 'string' || fields.archivedAt) return 'apply';
   const [here] = await tx.values<[string, string | null]>(sql`SELECT created_at, archived_at FROM sinking_funds WHERE bill_id = ${billId}`);
   if (!here || here[1] !== null || here[0] === fields.createdAt) return 'apply';
+  // The arriving fund is a round this phone already put aside (an edit made there before this phone's payment reached
+  // it): the same fund, merged field by field — its start carried at its old clock, so this phone's next round stays.
+  if (await roundPutAsideHereTx(tx, billId, fields.createdAt)) return 'apply';
   // The sending phone put this phone's running fund aside (its round paid there, or lost in a clash there) and started
   // the bill's next one: it knew this fund, so this is the same fund going on — never a second one made apart.
-  if (await putAsideThereTx(tx, billId, here[0], arriving)) return 'apply';
+  if (await putAsideThereTx(tx, billId, here[0], arriving, authorDevice)) return 'apply';
   if (await metTx(tx, ctx.bookId, ctx.memberId, billId)) return 'apply';
   const theirs = fields.createdAt;
   const ours = here[0];

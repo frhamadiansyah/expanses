@@ -1,5 +1,5 @@
 import { monthlyAt, type SinkingEntry, type SinkingFundFacts, sinkingProgress, uuidv7 } from '@expanses/core';
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Db } from '../database';
 import { stableId } from '../self/stable-id';
@@ -317,14 +317,29 @@ export async function archiveSinkingFund(
   // same round paid again here: '~2', '~3'…
   let key = round ? `${billId}~paid~${round}` : `${billId}~${at}`;
   for (let n = 2; round && (await db.values(sql`SELECT 1 FROM sinking_funds WHERE bill_id = ${key}`)).length > 0; n += 1) key = `${billId}~paid~${round}~${n}`;
-  // The fund first, then its entries: a receiver never meets an entry under a key it has no fund for.
-  await captured(db, null, () =>
-    db.run(sql`UPDATE sinking_funds SET bill_id = ${key}, archived_at = ${at}, archived_reason = ${reason}, archived_bill_id = ${billId}, budget_amount_id = ${budgetAmountId}
-      WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`),
+  // In this order, each captured on its own (0150): the round put aside under its key, then its entries moved to it, then
+  // the bill's key ended. A receiver meets the round while the bill's own fund is still there to read its account from,
+  // never an entry under a key it has no fund for, and moves an entry the fund ended under (one not sent yet) to the
+  // round too (sync/apply.ts) rather than losing it. Inside one captured change (a payment) only the net change goes.
+  const columns = (await db.values<[string]>(sql`SELECT name FROM pragma_table_info('sinking_funds')`)).map(([name]) => name);
+  const set: Record<string, SQL> = {
+    bill_id: sql`${key}`,
+    archived_at: sql`${at}`,
+    archived_reason: sql`${reason}`,
+    archived_bill_id: sql`${billId}`,
+    budget_amount_id: sql`${budgetAmountId}`,
+  };
+  const picked = sql.join(
+    columns.map((column) => set[column] ?? sql.raw(column)),
+    sql`, `,
+  );
+  await captured(db, key, () =>
+    db.run(sql`INSERT INTO sinking_funds (${sql.raw(columns.join(', '))}) SELECT ${picked} FROM sinking_funds WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`),
   );
   if (await sinkingEntriesTableExists(db)) {
     await withCapture(db, { entity: 'bill_fund_entry' }, () => db.run(sql`UPDATE sinking_fund_entries SET bill_id = ${key} WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`));
   }
+  await captured(db, billId, () => db.run(sql`DELETE FROM sinking_funds WHERE bill_id = ${billId} AND workspace_id = ${ws.workspaceId}`));
 }
 
 /**
