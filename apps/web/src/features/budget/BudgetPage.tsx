@@ -21,7 +21,7 @@ import { TakeHomeSheet } from './BudgetSheets';
 import { MonthSoFar } from './MonthSoFar';
 import { type CapMonth, CapSheet } from './CapSheet';
 import { dependantsOf, shareBaseOf } from './share-form';
-import { useBudgets, useBudgetSheet, useIncomeHistory, useMonthSpending, usePlanDebtPayments, useSpendingHistory, useYearlyBudget } from './queries';
+import { useBudgets, useBudgetSheet, useIncomeHistory, useMonthSpending, usePlanDebtPayments, useSpendingHistory, useYearlyBudget, useYearlyPlan } from './queries';
 import { boxOfLine, boxSums, lineSums, OTHER_BOX, type SpendingBox, spendingBoxes } from './budget-boxes';
 import type { LineFigures, OwnLine } from './spending-bills';
 import { BillLineSheet } from './BillLineSheet';
@@ -130,9 +130,11 @@ export function BudgetPage() {
   const yearly = page === 'yearly';
   const thisYear = thisMonth.slice(0, 4);
   const [pickedYear, setYear] = useState<string | null>(null);
-  // The Plan plans the year holding today; Spending reads the year picked.
-  const year = tab === 'plan' ? thisYear : (pickedYear ?? thisYear);
-  const yearlyQuery = useYearlyBudget(year, yearly);
+  // Spending reads the year picked; the Plan is a usual year, no year at all (Y3, owner 5 Dec 2026).
+  const year = pickedYear ?? thisYear;
+  const spendingYearQuery = useYearlyBudget(year, yearly && tab === 'spending');
+  const planYearQuery = useYearlyPlan(yearly && tab === 'plan');
+  const yearlyQuery = tab === 'plan' ? planYearQuery : spendingYearQuery;
   const yearRead = yearlyQuery.data;
 
   const accounts = useAccounts().data ?? [];

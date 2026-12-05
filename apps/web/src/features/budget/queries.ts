@@ -1,5 +1,5 @@
 import { addMonths, isoDate } from '@expanses/core';
-import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, committedByCategory, listBudgets, planBillsMonthly, planDebtPayments, yearlyBudgetFor, yearlyIncomeCategoryIds } from '@expanses/db';
+import { budgetMonthOf, type BudgetSheetResult, budgetSheetFor, committedByCategory, listBudgets, planBillsMonthly, planDebtPayments, yearlyBudgetFor, yearlyIncomeCategoryIds, yearlyPlanFor } from '@expanses/db';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { useMonthStart } from '../workspaces/queries';
@@ -141,6 +141,13 @@ export function useYearlyBudget(year: string, enabled = true) {
   const { database, ws } = useApp();
   const today = isoDate();
   return useQuery({ queryKey: ['yearly-budget', ws.workspaceId, ws.bookId ?? null, year, today], queryFn: () => yearlyBudgetFor(database, ws, year, today), enabled });
+}
+
+/** The Yearly budget's Plan (Y3): a usual year, the same whatever the year — no year picked. */
+export function useYearlyPlan(enabled = true) {
+  const { database, ws } = useApp();
+  const today = isoDate();
+  return useQuery({ queryKey: ['yearly-budget', ws.workspaceId, ws.bookId ?? null, 'plan', today], queryFn: () => yearlyPlanFor(database, ws, today), enabled });
 }
 
 /** The open workspace's income categories marked Yearly income. */
