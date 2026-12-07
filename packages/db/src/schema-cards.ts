@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /** Which bank issued a card account. A side table: see migration 0034. */
 export const cardIdentity = sqliteTable('card_identity', {
@@ -42,3 +42,18 @@ export const cardPartPayments = sqliteTable('card_part_payments', {
   purchaseTransactionId: text('purchase_transaction_id').notNull(),
   workspaceId: text('workspace_id').notNull(),
 });
+
+/**
+ * A payment that paid part of more than one purchase, or part of one beside others it settled (several ticked, 0152):
+ * each purchase, with what the payment paid of it.
+ */
+export const cardPaymentParts = sqliteTable(
+  'card_payment_parts',
+  {
+    paymentTransactionId: text('payment_transaction_id').notNull(),
+    purchaseTransactionId: text('purchase_transaction_id').notNull(),
+    workspaceId: text('workspace_id').notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.paymentTransactionId, t.purchaseTransactionId] })],
+);

@@ -91,9 +91,8 @@ test('chosen purchases are paid before the statement, and show as paid', async (
   await expect(form).toContainText('Superindo');
   await expect(form).toContainText('Ranch Market');
   await expect(form.getByLabel('Amount', { exact: true })).toHaveValue(/^530\.?000$/);
-  // The total is fixed, and payCardPurchases records no fee, so neither is offered.
-  await expect(form.getByLabel('Amount', { exact: true })).toBeDisabled();
-  await expect(form.getByRole('button', { name: 'Clear amount' })).toHaveCount(0);
+  // The total can be typed over (owner, 7 Dec 2026); payCardPurchases records no fee, so none is offered.
+  await expect(form.getByLabel('Amount', { exact: true })).toBeEnabled();
   await expect(form.getByLabel(/^Fee in /)).toHaveCount(0);
   await expect(form.getByLabel('Remarks')).toHaveValue('Credit card payment');
   await expect(form.getByRole('radio')).toHaveCount(0);

@@ -245,13 +245,10 @@ describe('one purchase paid with more than is left of it', () => {
     expect(await a.balance()).toBe(0);
   });
 
-  it('refuses an amount of its own for several purchases, or nothing', async () => {
+  it('refuses nothing as an amount (several purchases with an amount of their own: pay-several-amount.test.ts)', async () => {
     const c = await card();
     const one = await c.buy('2026-11-03', 'Toko Sepatu Contoh', 450_000);
-    const two = await c.buy('2026-11-04', 'Toko Contoh', 50_000);
-    await expect(
-      payCardPurchases(c.database, c.ws, { cardAccountId: c.visa.id, fromAccountId: c.bank.id, occurredOn: TODAY, purchaseTransactionIds: [one, two], payMinor: 100_000, today: TODAY }),
-    ).rejects.toMatchObject({ code: 'INVALID_AMOUNT' });
+    await c.buy('2026-11-04', 'Toko Contoh', 50_000);
     for (const payMinor of [0, -1, 1.5]) await expect(c.payOne(one, payMinor)).rejects.toMatchObject({ code: 'INVALID_AMOUNT' });
     expect(await c.balance()).toBe(-500_000);
   });
