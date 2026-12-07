@@ -34,6 +34,12 @@ const OPEN_KEY = 'sync.put-away-open';
  * reserves, earmarks and shares, sinking funds, budget funds, workspaces shared and the day each one's months start on.
  * Two equal fingerprints: nothing to do.
  */
+/**
+ * The rules the rows are worked out by: changed, every row is worked out again on the next open, once — 7 Dec 2026: a
+ * broker's cash counts as savings, and a bill's fund in a savings account takes its share of it.
+ */
+const RULES = 'rules:2026-12-07';
+
 async function fingerprintOf(db: Db, today: string): Promise<string> {
   const part = async (query: ReturnType<typeof sql>) => {
     try {
@@ -44,6 +50,7 @@ async function fingerprintOf(db: Db, today: string): Promise<string> {
     }
   };
   return [
+    RULES,
     today,
     await part(sql`SELECT count(*) || ':' || coalesce(max(rowid), 0) FROM transactions WHERE status = 'posted'`),
     await part(sql`SELECT count(*) || ':' || coalesce(max(rowid), 0) || ':' || coalesce(sum(length(coalesce(book_id, ''))), 0) FROM investment_trades WHERE status = 'active'`),

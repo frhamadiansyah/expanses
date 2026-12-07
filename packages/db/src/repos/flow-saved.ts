@@ -14,11 +14,12 @@ import { monthStartFor } from './month-start';
 import { setAsideTablesExist } from './set-aside-tx';
 import { budgetFundColumnsExist } from './share-tables';
 import { sinkingArchiveExists, sinkingEntriesTableExists, sinkingLabelExists, sinkingTableExists } from './sinking-funds';
-import { EVERYDAY_SUBTYPES, personalFallbackTx, putAwayTablesExist, SAVINGS_SUBTYPES, sharedPutAwayIn } from '../sync/put-away';
+import { BROKER_CASH_SUBTYPES, EVERYDAY_SUBTYPES, personalFallbackTx, putAwayTablesExist, SAVINGS_SUBTYPES, sharedPutAwayIn } from '../sync/put-away';
 
 /*
  * Where money that was not spent went (Cashflow › Overview's money flow, owner 28 Nov 2026, mockup c): Savings — moved
- * into a savings account or a time deposit, or reserved for a goal or a sinking fund — and Investments — things bought, less things sold.
+ * into a savings account, a time deposit or a broker's cash (owner, 7 Dec 2026), or reserved for a goal or a sinking
+ * fund — and Investments — things bought, less things sold.
  * Read beside `periodFlows`, never inside it: its put-away figure mixes loan principal and broker cash in, which the
  * flow already shows in a category or leaves as cash.
  */
@@ -28,8 +29,9 @@ const MAX_FUND_MONTHS = 12;
 
 export interface SavedAndInvested {
   /**
-   * Money put away in the period, net, never below nought: what came into savings accounts and time deposits less what
-   * left them (spending paid from them, moves out to everyday accounts, a buy paid from them), plus the net change in
+   * Money put away in the period, net, never below nought: what came into savings accounts, time deposits and a broker's
+   * cash (an RDN) less what left them (spending paid from them, moves out to everyday accounts, a buy paid from a savings
+   * account — never one paid from a broker's cash, counted when the money moved there), plus the net change in
    * what is reserved on everyday accounts for goals and for sinking funds (budgets' and bills'). A move between two savings
    * accounts, and a reserve that moved with its money into a savings account, count nothing.
    */
@@ -44,7 +46,8 @@ export interface SavedAndInvested {
   savingsParts: { intoSavingsMinor: number; intoFundAccountsMinor: number; goalReservesMinor: number; fundReservesMinor: number; billFundReservesMinor: number };
   /**
    * What was bought in the period (bonds, shares, funds, gold…, its fee and tax included, goal or no goal) less what
-   * sales brought back to cash, never below nought.
+   * sales brought back to cash, never below nought. A buy paid from a broker's cash, and a sale whose money stayed in
+   * savings or a broker's cash, are neither: that money was put away when it moved there (owner, 7 Dec 2026).
    */
   investmentsMinor: number;
   investmentParts: { boughtMinor: number; soldMinor: number };
@@ -146,6 +149,7 @@ export async function savedAndInvestedIn(
     const account = byId.get(id);
     return !!account && account.kind === 'asset' && SAVINGS_SUBTYPES.includes(account.subtype) && !invest.has(id);
   };
+  const isBrokerCash = (id: string) => isSavings(id) && BROKER_CASH_SUBTYPES.includes(byId.get(id)!.subtype);
   const isEveryday = (id: string) => {
     const account = byId.get(id);
     return !!account && account.kind === 'asset' && EVERYDAY_SUBTYPES.includes(account.subtype) && !invest.has(id);
@@ -215,10 +219,13 @@ export async function savedAndInvestedIn(
   // A sale whose cash landed in a savings account or a time deposit is money moving from investments into savings, not
   // new money put away (owner review, 1 Dec 2026): it is left out of both Savings here and what was sold below.
   const saleIntoSavings = new Set(trades.filter((trade) => trade.kind === 'sell' && trade.transactionId && trade.cashAccountId && isSavings(trade.cashAccountId)).map((trade) => trade.transactionId!));
+  // A buy paid from a broker's cash (owner, 7 Dec 2026, option 1): the money was put away when it moved there, so the buy
+  // is neither money out of savings here nor bought below.
+  const buyFromBrokerCash = new Set(trades.filter((trade) => trade.kind === 'buy' && trade.transactionId && trade.cashAccountId && isBrokerCash(trade.cashAccountId)).map((trade) => trade.transactionId!));
   const perTransaction = new Map<string, { savingsMinor: number; byAccount: Map<string, number>; leftOut: boolean }>();
   for (const row of rows) {
     if (!txHere(row.transactionId)) continue;
-    const roll = perTransaction.get(row.transactionId) ?? { savingsMinor: 0, byAccount: new Map<string, number>(), leftOut: saleIntoSavings.has(row.transactionId) };
+    const roll = perTransaction.get(row.transactionId) ?? { savingsMinor: 0, byAccount: new Map<string, number>(), leftOut: saleIntoSavings.has(row.transactionId) || buyFromBrokerCash.has(row.transactionId) };
     // An opening balance or a correction (equity) is no money moving, and a loan or a payable taken out is borrowed money.
     if (row.kind === 'equity') roll.leftOut = true;
     if (row.kind === 'liability' && (row.subtype === 'loan' || row.subtype === 'payable') && row.amountBaseMinor < 0) roll.leftOut = true;
@@ -246,8 +253,8 @@ export async function savedAndInvestedIn(
   const goalHere = (goalId: string | null) => !scope || (goalId !== null && (goalBook.get(goalId) ?? scope.personalId) === scope.bookId);
 
   // ── Reserved on everyday accounts for goals, net ───────────────────────────────────────────────────────────────
-  // A reserve on a savings account is already in the move that brought the money there; one on broker cash or a holding
-  // is counted when bought. On an everyday account it is the only sign the money was put away.
+  // A reserve on a savings account or a broker's cash is already in the move that brought the money there (owner, 7 Dec
+  // 2026); one on a holding is counted when bought. On an everyday account it is the only sign the money was put away.
   let goalReservesMinor = 0;
   const reserve = (accountId: string | null, amountMinor: number, onDate: string) => {
     if (!accountId || !isEveryday(accountId) || amountMinor === 0) return;
@@ -337,7 +344,8 @@ export async function savedAndInvestedIn(
   // old dates). A buy costs its amount with fee and tax; a sale gives back what came to cash (its gain included: that
   // is Realized gains income on the left as well). What the period's income does not cover is the flow's Rollover. A
   // fund switch (a sell and a buy sharing one transaction) is money that stayed invested: neither half counts. A sale's
-  // cash landing in a savings account or a time deposit stayed put away too: neither sold here nor Savings above.
+  // cash landing in a savings account, a time deposit or a broker's cash stayed put away too: neither sold here nor
+  // Savings above; so did a buy paid from a broker's cash (owner, 7 Dec 2026), counted when the money moved there.
   const perTrade = new Map<string, number>();
   for (const trade of trades) if (trade.transactionId) perTrade.set(trade.transactionId, (perTrade.get(trade.transactionId) ?? 0) + 1);
   let boughtMinor = 0;
@@ -346,7 +354,7 @@ export async function savedAndInvestedIn(
     if (!tradeHere(trade.id)) continue;
     if (trade.transactionId && (perTrade.get(trade.transactionId) ?? 0) > 1) continue;
     const currency = byId.get(trade.accountId)?.currency ?? null;
-    if (trade.kind === 'buy') boughtMinor += readIn(trade.grossMinor + trade.feeMinor + trade.taxMinor, currency, trade.occurredOn);
+    if (trade.kind === 'buy' && !(trade.transactionId && buyFromBrokerCash.has(trade.transactionId))) boughtMinor += readIn(trade.grossMinor + trade.feeMinor + trade.taxMinor, currency, trade.occurredOn);
     if (trade.kind === 'sell' && !(trade.transactionId && saleIntoSavings.has(trade.transactionId))) soldMinor += readIn(trade.grossMinor - trade.feeMinor - trade.taxMinor, currency, trade.occurredOn);
   }
 
