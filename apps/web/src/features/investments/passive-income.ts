@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useApp } from '../../app/context';
 import { useAssetValues, useBondCoupons, useTrades } from '../networth/queries';
 import { useDividendHistory } from '../prices/yahoo';
+import { dividendPayments, type PaymentsYear, type RecordedIncome } from './dividend-payments';
 import { usePortfolio } from './queries';
 
 const DAY = 86_400_000;
@@ -44,19 +45,29 @@ export function usePassiveIncome() {
   );
   const bondIds = useMemo(() => new Set(bonds.map((b) => b.term.accountId)), [bonds]);
 
-  const view = useMemo((): DividendView | null => {
+  /*
+   * Every payer the history knows, with what it pays by: each listed share across all its holdings, and each bond with
+   * coupon terms. `dividendView` reads them for the hero; the Payments list (`dividendPayments`) reads them with the
+   * holdings each records its payments on, and a bond's tax from its terms.
+   */
+  const payers = useMemo((): { holding: DividendHolding; accountIds: string[]; kind: 'dividend' | 'coupon'; taxBps: number | null }[] | null => {
     if (!portfolio || !trades.data || !history.data) return null;
     const byAccount = new Map<string, TradeRow[]>();
     for (const trade of trades.data) byAccount.set(trade.accountId, [...(byAccount.get(trade.accountId) ?? []), trade]);
-    const holdings: DividendHolding[] = listed.map(({ row, security }) => ({
-      securityId: security.id,
-      title: row.title,
-      currency: row.currency,
-      unitsMicro: row.unitsMicro,
-      unitsOn: (date) => row.holdings.reduce((sum, h) => sum + holdingPositionAfter(byAccount.get(h.accountId) ?? [], date).unitsMicro, 0),
-      costBaseMinor: row.costBaseMinor,
-      valueBaseMinor: row.valueBaseMinor,
-      payments: history.data[security.id] ?? null,
+    const out: { holding: DividendHolding; accountIds: string[]; kind: 'dividend' | 'coupon'; taxBps: number | null }[] = listed.map(({ row, security }) => ({
+      holding: {
+        securityId: security.id,
+        title: row.title,
+        currency: row.currency,
+        unitsMicro: row.unitsMicro,
+        unitsOn: (date) => row.holdings.reduce((sum, h) => sum + holdingPositionAfter(byAccount.get(h.accountId) ?? [], date).unitsMicro, 0),
+        costBaseMinor: row.costBaseMinor,
+        valueBaseMinor: row.valueBaseMinor,
+        payments: history.data[security.id] ?? null,
+      },
+      accountIds: row.holdings.map((h) => h.accountId),
+      kind: 'dividend',
+      taxBps: null,
     }));
     for (const { term, value } of bonds) {
       // A coupon per unit of par: the rate a year over the payments a year. Two years back and the year ahead cover
@@ -64,19 +75,67 @@ export function usePassiveIncome() {
       const perUnit = term.rateBps / 10_000 / term.perYear;
       const dates = couponDatesBetween({ nextOn: term.nextOn, perYear: term.perYear, payDay: term.payDay, maturesOn: term.maturesOn, from: shiftDays(today, -800), to: today });
       const own = byAccount.get(term.accountId) ?? [];
-      holdings.push({
-        securityId: term.accountId,
-        title: value.name,
-        currency: value.currency,
-        unitsMicro: holdingPositionAfter(own, today).unitsMicro,
-        unitsOn: (date) => holdingPositionAfter(own, date).unitsMicro,
-        costBaseMinor: value.currency === base ? value.costMinor : null,
-        valueBaseMinor: value.currency === base ? value.valueMinor : null,
-        payments: dates.map((exDate) => ({ exDate, perShare: perUnit })),
+      out.push({
+        holding: {
+          securityId: term.accountId,
+          title: value.name,
+          currency: value.currency,
+          unitsMicro: holdingPositionAfter(own, today).unitsMicro,
+          unitsOn: (date) => holdingPositionAfter(own, date).unitsMicro,
+          costBaseMinor: value.currency === base ? value.costMinor : null,
+          valueBaseMinor: value.currency === base ? value.valueMinor : null,
+          payments: dates.map((exDate) => ({ exDate, perShare: perUnit })),
+        },
+        accountIds: [term.accountId],
+        kind: 'coupon',
+        taxBps: term.taxBps,
       });
     }
-    return dividendView({ holdings, today, baseCurrency: base, ratesToBase: rates });
-  }, [portfolio, trades.data, history.data, listed, bonds, today, base, rates]);
+    return out;
+  }, [portfolio, trades.data, history.data, listed, bonds, today, base]);
 
-  return { view, listed, bonds, bondIds, portfolio, rates, isPending, error, trades, couponTermsLoaded: couponTerms.data !== undefined };
+  const view = useMemo(
+    (): DividendView | null => (payers ? dividendView({ holdings: payers.map((p) => p.holding), today, baseCurrency: base, ratesToBase: rates }) : null),
+    [payers, today, base, rates],
+  );
+
+  return { view, payers, listed, bonds, bondIds, portfolio, rates, isPending, error, trades, couponTermsLoaded: couponTerms.data !== undefined };
+}
+
+/**
+ * The year's payments (owner, 7 Dec 2026, "build d1"): each payer's expected dividends and coupons set against every
+ * payment recorded on a holding, by `dividendPayments`' rules — matched, late, received, still to come, by the month
+ * the money arrives. A payment recorded on a holding no history knows (a fund named by hand) is named by its holding.
+ * Read off the page's own `usePassiveIncome`, so the history is walked once.
+ */
+export function useDividendPayments({ payers, rates, trades }: Pick<ReturnType<typeof usePassiveIncome>, 'payers' | 'rates' | 'trades'>): PaymentsYear | null {
+  const { ws } = useApp();
+  const values = useAssetValues();
+  return useMemo(() => {
+    if (!payers || !trades.data) return null;
+    const recorded: RecordedIncome[] = trades.data
+      .filter((t) => t.kind === 'income')
+      .map((t) => ({ id: t.id, accountId: t.accountId, occurredOn: t.occurredOn, grossMinor: t.grossMinor, taxMinor: t.taxMinor, cashAccountId: t.cashAccountId, transactionId: t.transactionId }));
+    return dividendPayments({
+      payers: payers.map(({ holding, accountIds, kind, taxBps }) => ({
+        key: holding.securityId,
+        title: holding.title,
+        currency: holding.currency,
+        kind,
+        accountIds,
+        unitsMicro: holding.unitsMicro,
+        unitsOn: holding.unitsOn,
+        payments: holding.payments,
+        taxBps,
+      })),
+      recorded,
+      holdingOf: (accountId) => {
+        const row = (values.data ?? []).find((v) => v.accountId === accountId);
+        return row ? { title: row.name, currency: row.currency } : undefined;
+      },
+      today: isoDate(),
+      baseCurrency: ws.baseCurrency,
+      ratesToBase: rates,
+    });
+  }, [payers, trades.data, values.data, ws.baseCurrency, rates]);
 }

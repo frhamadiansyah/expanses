@@ -78,7 +78,7 @@ test('by thumb: Plan replaces Edit budgets, ＋ Add opens the tree, and a change
   const monthBox = (await page.getByTestId('budget-month').boundingBox())!;
   expect(tabsBox.y).toBeLessThan(monthBox.y);
   await expect(page.getByRole('button', { name: 'Edit budgets' })).toHaveCount(0);
-  await expect(page.getByTestId('left-to-spend')).toContainText('Left in month');
+  await expect(page.getByTestId('left-to-spend')).toContainText('Bills to pay');
   // Restaurants spent with no budget: under Food & beverage's heading in No budget yet, folded until tapped.
   await expect(page.getByTestId('no-budget-group-Food & beverage')).toBeVisible();
   // The Essential · Lifestyle · Debts & savings box is not on Spending (owner, 2 Dec 2026).

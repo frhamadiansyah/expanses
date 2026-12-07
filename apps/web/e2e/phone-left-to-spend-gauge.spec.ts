@@ -104,10 +104,11 @@ test('by thumb: the Left to spend gauge takes off the bills still to pay, a chea
   let card = await spending(page);
   const gauge = card.getByTestId('budget-gauge');
   await expect(card.getByTestId('gauge-figure')).toHaveText(rp('5.000.000'));
-  await expect(gauge).toHaveAttribute('aria-label', /^Rp\s?5\.000\.000 left to spend, Rp\s?2\.000\.000 of bills still to pay$/);
+  await expect(gauge).toHaveAttribute('aria-label', /^Rp\s?5\.000\.000 left to spend for 30 days, Rp\s?2\.000\.000 of bills still to pay$/);
   await expect(under(card, 'Budgeted')).toHaveText(rp('7.000.000'));
   await expect(under(card, 'Spent')).toHaveText(rp('0'));
-  await expect(under(card, 'Left in month')).toHaveText('30 days');
+  await expect(under(card, 'Bills to pay')).toHaveText(rp('2.000.000'));
+  await expect(card.getByTestId('gauge-words')).toHaveText('Left to spend for 30 days');
   // Green, then the bills' stripes; nothing spent, so no solid grey. No key.
   await expect(card.locator('[data-piece="left"]')).toHaveCount(1);
   await expect(card.locator('[data-piece="bills"]')).toHaveCount(1);
@@ -137,10 +138,11 @@ test('by thumb: the Left to spend gauge takes off the bills still to pay, a chea
   await payBill(page, 'Mobile phone', '200000');
   card = await spending(page);
   await expect(card.getByTestId('gauge-figure')).toHaveText(rp('4.100.000'));
-  await expect(card.getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Rp\s?4\.100\.000 left to spend, Rp\s?700\.000 of bills still to pay$/);
+  await expect(card.getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Rp\s?4\.100\.000 left to spend for 22 days, Rp\s?700\.000 of bills still to pay$/);
   await expect(under(card, 'Budgeted')).toHaveText(rp('7.000.000'));
   await expect(under(card, 'Spent')).toHaveText(rp('2.200.000'));
-  await expect(under(card, 'Left in month')).toHaveText('22 days');
+  await expect(under(card, 'Bills to pay')).toHaveText(rp('700.000'));
+  await expect(card.getByTestId('gauge-words')).toHaveText('Left to spend for 22 days');
   await expect(card.locator('[data-piece="spent"]')).toHaveCount(1);
   await shootAll(page, 'mid-month-cheaper-bill');
 
@@ -163,6 +165,7 @@ test('by thumb: the Left to spend gauge takes off the bills still to pay, a chea
   await expect(report.getByTestId('gauge-figure')).toHaveText(rp('4.100.000'));
   await expect(under(report, 'Budgeted')).toHaveText(rp('7.000.000'));
   await expect(under(report, 'Spent')).toHaveText(rp('2.200.000'));
+  await expect(under(report, 'Bills to pay')).toHaveText(rp('700.000'));
   await expect(report.locator('[data-piece="bills"]')).toHaveCount(1);
   await expect(report.getByTestId('budget-gauge')).toBeInViewport({ ratio: 1 });
   await page.waitForTimeout(600);
@@ -196,5 +199,6 @@ test('by thumb: the Left to spend gauge takes off the bills still to pay, a chea
   await expect(card.getByTestId('gauge-figure')).toHaveText(rp('300.000'));
   await expect(card.getByTestId('budget-gauge')).toHaveAttribute('aria-label', /^Rp\s?300\.000 left to spend$/);
   await expect(card.locator('[data-piece="bills"]')).toHaveCount(0);
-  await expect(under(card, 'Left in month')).toHaveText('0 days');
+  await expect(under(card, 'Bills to pay')).toHaveText(rp('0'));
+  await expect(card.getByTestId('gauge-words')).toHaveText('Left to spend');
 });

@@ -99,7 +99,7 @@ test('from the 25th: November is 25 Oct – 24 Nov on Cashflow and Budget, and n
   const gauge = page.getByTestId('left-to-spend');
   await expect(gauge).toContainText(/Rp\s?1\.040\.000\s*Spent/);
   await expect(gauge).toContainText(/Rp\s?2\.000\.000\s*Budgeted/);
-  await expect(gauge).toContainText(/9 days\s*Left in month/);
+  await expect(gauge.getByTestId('gauge-words')).toHaveText('Left to spend for 9 days');
   await shot(page, 'month-start-budget-november');
 
   // Back to the 1st: every figure is the calendar's again — nothing was moved.

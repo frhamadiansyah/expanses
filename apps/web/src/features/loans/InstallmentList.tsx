@@ -1,5 +1,5 @@
 import { clampPaidSoFar, formatMinor, groupTypedAmount, installmentSchedule, installmentSplit, isoDate, monthYear, paidSoFarOn } from '@expanses/core';
-import { type CardInstallmentRow, deleteInstallment, saveInstallment, updateInstallment } from '@expanses/db';
+import { type CardInstallmentRow, type CardRow, deleteInstallment, saveInstallment, updateInstallment } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
@@ -11,6 +11,8 @@ import { type GroupChild, InsetGroup, InsetRow, ProgressBar, ReadOnlyRow, Select
 import { ROW_PAD_X, ROW_PAD_Y, rowHeight } from '../../ui/native/metrics';
 import { useMonthStart } from '../workspaces/queries';
 import { ALERT_ROW, NoticeAlert } from '../../ui/native/NoticeAlert';
+import { usePlanPlastic } from '../cards/card-queries';
+import { plasticRowTail } from '../cards/plan-plastic';
 import { Line, SUBTITLE, TextLine, TITLE } from '../cards/rows';
 import { blankPlanForm, type PlanForm, planFields, planFormOf, purchaseChoices, shownPurchase } from './plan-form';
 import { PaidList } from './PaidList';
@@ -46,8 +48,17 @@ export const INVESTMENT_CHOICE = '__investment';
  * One plan on the card page: its name and what is left to pay on the top line, then how many are paid and when it ends,
  * and the bar under them across the whole row. Paid is what the plan's own page says (`planInstalmentStatuses`): ticked,
  * or covered by the card's payments — never the calendar. The whole row is the tap target; it opens the plan's own page.
+ * On an account with more than one card, the plastic its purchase was made with ends the second line — "4 of 12 paid ·
+ * ends Aug 2027 · ···· 8820" (owner, 7 Dec 2026, E1); `plastic` is null otherwise, and the line reads as it always did.
  */
-export function InstallmentRow({ plan, currency, today, position, onOpen }: GroupChild & { plan: CardInstallmentRow; currency: string; today: string; onOpen: () => void }) {
+export function InstallmentRow({
+  plan,
+  currency,
+  today,
+  plastic = null,
+  position,
+  onOpen,
+}: GroupChild & { plan: CardInstallmentRow; currency: string; today: string; plastic?: CardRow | null; onOpen: () => void }) {
   const progress = planProgress(plan.totalMinor, useAllPlanInstalments(today).data?.[plan.id] ?? []);
   const paid = progress.paid;
   const ends = progress.endsMonth ?? installmentSplit(plan, today).lastMonth;
@@ -69,6 +80,7 @@ export function InstallmentRow({ plan, currency, today, position, onOpen }: Grou
         <ProgressBar className="my-[4px] w-full" currentMinor={paid} targetMinor={plan.months} label={`${plan.description}: ${paid} of ${plan.months} paid`} />
         <span className={`block w-full ${SUBTITLE}`}>
           {paid} of {plan.months} paid · ends {monthYear(ends)}
+          {plastic && <span data-testid="instalment-plastic" className="tabular">{` · ${plasticRowTail(plastic)}`}</span>}
         </span>
       </button>
     </Line>
@@ -347,6 +359,7 @@ export function InstallmentList({ cardAccountId, currency }: { cardAccountId: st
   const today = isoDate();
   const navigate = useNavigate();
   const editor = usePlanEditor(cardAccountId, currency);
+  const plasticOf = usePlanPlastic(cardAccountId);
   const list = plans.data ?? [];
   return (
     <div data-testid="card-instalments">
@@ -360,6 +373,7 @@ export function InstallmentList({ cardAccountId, currency }: { cardAccountId: st
             plan={plan}
             currency={currency}
             today={today}
+            plastic={plasticOf(plan)}
             onOpen={() => void navigate({ to: '/cards/$cardId/settings/instalments/$planId', params: { cardId: cardAccountId, planId: plan.id } })}
           />
         ))}

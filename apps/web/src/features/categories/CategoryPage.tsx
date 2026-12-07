@@ -2,13 +2,12 @@ import { type CategoryNeed, mccName, needOf, type ResolvedNeed } from '@expanses
 import type { AccountRow } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Archive, CircleHelp, Info, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
-import { saveCountsAs, setYearlyIncome, type StoredCountsAs } from '@expanses/db';
+import { saveCountsAs, type StoredCountsAs } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useCategoryColours, useInOpenBook, useInvalidateAll } from '../../lib/queries';
 import { Empty, ErrorBox } from '../../ui';
-import { type GroupChild, InsetGroup, InsetRow, PushedTitle, ROW_PAD_X, ROW_PAD_Y, SCREEN, SwitchRow, TAP } from '../../ui/native';
-import { useYearlyIncomeCategories } from '../budget/queries';
+import { type GroupChild, InsetGroup, InsetRow, PushedTitle, ROW_PAD_X, ROW_PAD_Y, SCREEN, TAP } from '../../ui/native';
 import { useOpenBook, useReimbursementReady } from '../workspaces/queries';
 import { categoryMcc } from './category-mcc';
 import { useCountsAs } from './counts-queries';
@@ -98,9 +97,6 @@ export function CategoryPage() {
   // Counts as waits for every linked device to be on 0.5.16 (saveCountsAs refuses it till then): not shown meanwhile.
   const countsReady = useReimbursementReady();
   const [countsError, setCountsError] = useState<unknown>(null);
-  // Yearly income (owner, 3 Dec 2026): an income category counted on the Yearly budget page, off until turned on.
-  const yearlyIncome = useYearlyIncomeCategories();
-  const [yearlyError, setYearlyError] = useState<unknown>(null);
 
   const category = all.find((a) => a.id === categoryId && a.archivedAt === null);
   const usage = useCategoryUsage(categoryId, category !== undefined);
@@ -184,7 +180,6 @@ export function CategoryPage() {
       />
       <ErrorBox error={actions.error} />
       <ErrorBox error={countsError} />
-      <ErrorBox error={yearlyError} />
 
       <section className="flex flex-col items-center gap-1 pb-[18px] text-center md:max-w-2xl" data-testid="category-hero">
         <CategoryIcon categoryId={c.id} accounts={all} size="lg" />
@@ -281,19 +276,8 @@ export function CategoryPage() {
         </InsetGroup>
       )}
 
-      {c.kind === 'income' && !inSet && yearlyIncome.isSuccess && (
-        <InsetGroup footer="Counted on the Yearly budget page.">
-          <SwitchRow
-            label="Yearly income"
-            testId="yearly-income-switch"
-            checked={yearlyIncome.data.has(c.id)}
-            onChange={(on) => {
-              setYearlyError(null);
-              void setYearlyIncome(database, ws, c.id, on).then(invalidate, setYearlyError);
-            }}
-          />
-        </InsetGroup>
-      )}
+      {/* No Yearly income switch here any more (owner, 7 Dec 2026, W1): the income categories counted as yearly income
+          are ticked under Counted from on Budget › Yearly › Plan › Yearly income, where the yearly figure is typed. */}
 
       {!c.parentId && !inSet && (
         <InsetGroup header="Subcategories">
