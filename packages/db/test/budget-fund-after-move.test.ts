@@ -21,8 +21,11 @@ import {
   saveBudgets,
   saveExpenseTemplate,
   setAsideView,
+  putInSinkingExtra,
   setBookMonthStart,
+  setSinkingMonthSkipped,
   sinkingFundOf,
+  sinkingHistoryOf,
 } from '../src/index';
 import { configureCapture } from '../src/sync/capture';
 import { setupDb, type TestDb } from './helpers';
@@ -161,6 +164,14 @@ describe('C1 · Remove budget never frees reserved money', () => {
     expect(await h.reserved(TODAY)).toBe(1_527_273);
   });
 
+  it('Edit budgets saving a budget again as a plain monthly figure (the Mac’s typed cell) moves its fund first', async () => {
+    const h = await setup(true);
+    at(TODAY);
+    await saveBudgets(h.database, h.ws, { save: [{ categoryAccountId: h.pbb.id, amountMinor: 100_000 }], remove: [] }, '2026-12', TODAY);
+    expect(await listBudgetFundMoves(h.database.db, h.ws)).toMatchObject([{ categoryId: h.pbb.id, state: 'done', heldMinor: 327_273 }]);
+    expect(await h.reserved(TODAY)).toBe(1_527_273);
+  });
+
   it('an amount saved again as monthly (the Mac’s typed cell, the sheet) would end its fund: it moves first', async () => {
     const h = await setup(true);
     at(TODAY);
@@ -254,6 +265,23 @@ describe('C3 · fund months follow the workspace month start', () => {
     expect(january.savingsParts.billFundReservesMinor).toBe(124_676);
   });
 
+  it('shared with a device before 0.5.26: every phone walks the calendar’s months, which its put_away rows are sent by', async () => {
+    const h = await family('bank');
+    const book = h.ws.bookId!;
+    configureCapture(h.database, { standInDeviceId: true });
+    await h.database.db.run(sql`INSERT OR IGNORE INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${book}, 'relay-1', 1, 'member-1', 'active', '2026-10-01T00:00:00Z')`);
+    await h.database.db.run(sql`INSERT INTO book_devices (book_id, device_id, member_id, name, sign_jwk, agree_jwk, added_at, removed_at, app_version)
+      VALUES (${book}, 'partner-phone', 'member-2', 'Partner phone', '{}', '{}', '2026-10-01T00:00:00Z', NULL, '0.5.25')`);
+    at(MOVE_DAY);
+    await moveBudgetFundsOnOpen(h.database, h.ws, MOVE_DAY);
+    at('2026-12-27');
+    await markSetAsideHeld(h.database, h.ws, { billId: h.bills.pbb!, month: '2027-01', today: '2026-12-27' });
+    const january = async () => (await savedAndInvestedIn(h.database, h.ws, { from: '2026-12-25', to: '2027-01-24' }, { today: '2026-12-27', local: true })).savingsParts.billFundReservesMinor;
+    expect(await january()).toBe(0);
+    await h.database.db.run(sql`UPDATE book_devices SET app_version = '0.5.26' WHERE device_id = 'partner-phone'`);
+    expect(await january()).toBe(124_676);
+  });
+
   it('a fund moved on 27 December (in January) starts the bill in February: January is not reserved twice', async () => {
     const h = await family();
     at('2026-12-27');
@@ -262,6 +290,45 @@ describe('C3 · fund months follow the workspace month start', () => {
     expect((await listBudgetFundMoves(h.database.db, h.ws)).find((move) => move.categoryId === h.pbb.id)).toMatchObject({ heldMinor: 4 * 109_091 });
     expect(await sinkingFundOf(h.database, h.ws, h.bills.pbb!, '2026-12-27')).toMatchObject({ startedMonth: '2027-02', dueThisMonthMinor: 0 });
     expect((await monthBillItems(h.database, h.ws, { month: '2027-01', today: '2026-12-27' })).find((item) => item.billId === h.bills.pbb)).toMatchObject({ minor: 0, coveredMinor: expect.any(Number) });
+  });
+});
+
+describe('C3 · a fund’s changes follow the workspace month too', () => {
+  // Months from the 25th: on 27 December "January" is running, so what is written reads from January, as the view does.
+  async function insurance(createdOn: string) {
+    const h = await setup(false, 'bank');
+    await setBookMonthStart(h.database, h.ws, h.ws.bookId!, 25);
+    const category = await createAccount(h.database, h.ws, { name: 'Asuransi', kind: 'expense', subtype: 'category', currency: null });
+    at(createdOn);
+    const billId = await saveExpenseTemplate(h.database, h.ws, { name: 'Asuransi mobil', categoryAccountId: category.id, moneyAccountId: h.bca.id, amountMinor: 1_800_000, dayOfMonth: 10, repeat: 'yearly', repeatMonth: 9, fund: { accountId: h.bca.id } });
+    return { ...h, billId };
+  }
+  const plans = async (h: Awaited<ReturnType<typeof insurance>>, today: string) =>
+    (await sinkingFundOf(h.database, h.ws, h.billId, today))!.entries.filter((entry) => entry.kind === 'plan').map((entry) => entry.month);
+
+  it('a fund set up on 27 December starts in January: no December closed, nothing carried into January', async () => {
+    const h = await insurance('2026-12-27');
+    const fund = (await sinkingFundOf(h.database, h.ws, h.billId, '2026-12-27'))!;
+    expect(fund.startedMonth).toBe('2027-01');
+    expect(fund.months.map((month) => month.month)).toEqual(['2027-01']);
+    expect(fund.dueThisMonthMinor).toBe(fund.months[0]!.amountMinor);
+    expect((await sinkingHistoryOf(h.database, h.ws, h.billId, '2026-12-27'))!.rows.filter((row) => row.kind === 'month').map((row) => row.key)).toEqual(['2027-01-01']);
+  });
+
+  it('money put in on 27 December recalculates from February, the month after the one running', async () => {
+    const h = await insurance('2026-11-10');
+    at('2026-12-27');
+    await putInSinkingExtra(h.database, h.ws, h.billId, { amountMinor: 300_000, today: '2026-12-27' });
+    expect(await plans(h, '2026-12-27')).toContain('2027-02');
+    expect(await plans(h, '2026-12-27')).not.toContain('2027-01');
+  });
+
+  it('a month skipped on 27 December recalculates from February', async () => {
+    const h = await insurance('2026-11-10');
+    at('2026-12-27');
+    await setSinkingMonthSkipped(h.database, h.ws, h.billId, '2026-12', true, '2026-12-27');
+    expect(await plans(h, '2026-12-27')).toContain('2027-02');
+    expect(await plans(h, '2026-12-27')).not.toContain('2027-01');
   });
 });
 
@@ -325,21 +392,36 @@ describe('C4 · Cashflow history keeps the months before the move', () => {
     expect(await history(h)).toEqual(before);
   });
 
-  it('in a shared workspace with a device before 0.5.26: every phone keeps the rule before it (gated)', async () => {
+  it('in a shared workspace every phone keeps the rule before it, whatever build (its moves never reach the partner); unshared again, the new one', async () => {
     const h = await setup(true, 'bank');
     const book = h.ws.bookId!;
     configureCapture(h.database, { standInDeviceId: true });
     await h.database.db.run(sql`INSERT OR IGNORE INTO shared_books (book_id, relay_book_id, epoch, member_id, state, shared_at) VALUES (${book}, 'relay-1', 1, 'member-1', 'active', '2026-10-01T00:00:00Z')`);
+    await h.database.db.run(sql`UPDATE shared_books SET state = 'active' WHERE book_id = ${book}`);
     await h.database.db.run(sql`INSERT INTO book_devices (book_id, device_id, member_id, name, sign_jwk, agree_jwk, added_at, removed_at, app_version)
-      VALUES (${book}, 'partner-phone', 'member-2', 'Partner phone', '{}', '{}', '2026-10-01T00:00:00Z', NULL, '0.5.25')`);
+      VALUES (${book}, 'partner-phone', 'member-2', 'Partner phone', '{}', '{}', '2026-10-01T00:00:00Z', NULL, '0.5.26')`);
     at(MOVE_DAY);
     expect(await moveBudgetFundsOnOpen(h.database, h.ws, MOVE_DAY)).toMatchObject({ moved: 2 });
     at(TODAY);
     const local = async (from: string, to: string) => (await savedAndInvestedIn(h.database, h.ws, { from, to }, { today: TODAY, local: true })).savingsParts;
+    // Every device on 0.5.26, yet the partner's phone never holds the move's record: both read the rule before it.
     expect(await local('2026-11-01', '2026-11-30')).toMatchObject({ fundReservesMinor: 0, billFundReservesMinor: 0 });
     expect(await local('2026-12-01', '2026-12-31')).toMatchObject({ fundReservesMinor: 0, billFundReservesMinor: 1_527_273 });
-    await h.database.db.run(sql`UPDATE book_devices SET app_version = '0.5.26' WHERE device_id = 'partner-phone'`);
+    // Left (no longer shared): the workspace is hers alone again, and its months before the move read back.
+    await h.database.db.run(sql`UPDATE shared_books SET state = 'unshared' WHERE book_id = ${book}`);
     expect(await local('2026-11-01', '2026-11-30')).toMatchObject({ fundReservesMinor: 509_091, billFundReservesMinor: 0 });
     expect(await local('2026-12-01', '2026-12-31')).toMatchObject({ fundReservesMinor: 509_091, billFundReservesMinor: 0 });
+  });
+
+  it('a budget given a fund again after its move: the months up to the move are counted once', async () => {
+    const h = await setup(true, 'bank');
+    at(TODAY);
+    const before = await history(h);
+    at(MOVE_DAY);
+    await moveBudgetFundsOnOpen(h.database, h.ws, MOVE_DAY);
+    at(TODAY);
+    const amount = (await listBudgets(h.database, h.ws, '2026-12')).find((row) => row.categoryAccountId === h.pbb.id)!.amounts[0]!;
+    await saveBudgetAmounts(h.database, h.ws, { categoryAccountId: h.pbb.id, amounts: [{ id: amount.id, amountMinor: 1_200_000, frequency: 'months', every: 12, startsIn: '2027-08', fund: { accountId: h.bca.id } }] }, TODAY);
+    expect(await history(h)).toEqual(before);
   });
 });

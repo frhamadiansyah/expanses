@@ -45,6 +45,11 @@ export interface SinkingFundView extends SinkingFundRow {
   monthsTotal: number;
   /** Every begun month, oldest first. */
   months: SinkingMonth[];
+  /**
+   * The month today is in, as the fund's bill's workspace counts months (owner, 7 Dec 2026, C3): what a change made today
+   * (money put in, a month skipped) counts its months from, so writing reads the months the view shows.
+   */
+  currentMonth: string;
 }
 
 /**
@@ -81,7 +86,8 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
       dueMonth = addMonths(bill.billMonth, every);
       dueOn = addMonthsToDate(bill.window.opensOn, every);
     }
-    const progress = sinkingProgress(sinkingFactsOf(fund), bill.amountMinor, dueMonth, today, periodMonthOf(today, startOf.get(bill.categoryAccountId) ?? 1));
+    const currentMonth = periodMonthOf(today, startOf.get(bill.categoryAccountId) ?? 1);
+    const progress = sinkingProgress(sinkingFactsOf(fund), bill.amountMinor, dueMonth, today, currentMonth);
     views.push({
       ...fund,
       name: bill.name,
@@ -93,6 +99,7 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
       dueMonth,
       dueOn,
       ...progress,
+      currentMonth,
     });
   }
   return views.sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.name.localeCompare(b.name));

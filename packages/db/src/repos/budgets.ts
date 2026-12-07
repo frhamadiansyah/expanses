@@ -1040,8 +1040,10 @@ export async function saveBudgets(database: Database, ws: WorkspaceContext, chan
     }
   }
   if (checked.length === 0 && changes.remove.length === 0) return;
-  // A removed budget's sinking fund (never moved) moves to its bill first (owner, 7 Dec 2026, C1), as Remove budget does.
+  // A removed budget's sinking fund (never moved) moves to its bill first (owner, 7 Dec 2026, C1), as Remove budget does;
+  // so does one a saved row would end — a budget saved again as one plain figure (the Mac's typed cell) keeps no fund.
   for (const categoryAccountId of changes.remove) await moveBudgetFundsBeforeRemoving(database, ws, categoryAccountId, today);
+  for (const budget of checked) await moveFundsBeforeRemoving(database, ws, await fundEndingAmountIds(database, ws, budget), today);
   const now = new Date().toISOString();
   const figures = changes.remove.length > 0 ? await planFiguresOf(database, ws, month) : new Map<string, BudgetRow>();
   const changed = new Set([...(await changedPlans(database, ws, checked, today)), ...(await shareChildrenOf(database, ws, changes.remove, month))]);

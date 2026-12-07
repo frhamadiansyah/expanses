@@ -1,5 +1,5 @@
 import { addMonths, isoDate, monthlyAt, monthPeriod, type MonthStartDay, periodMonthOf, type SinkingEntry, sinkingMonthCounted } from '@expanses/core';
-import { BILL_FUND_SPLIT_MIN_APP_VERSION } from '../sync/events/version';
+import { BILL_FUND_SPLIT_MIN_APP_VERSION, FUND_WORKSPACE_MONTHS_MIN_APP_VERSION } from '../sync/events/version';
 import { phonesBehindOf } from '../sync/weekly-bills';
 import { setAsideTicksOf } from './set-aside-ticks';
 import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
@@ -13,7 +13,7 @@ import { type BookMoney, bookMoneyFor, type Unconverted } from './book-currency'
 import { listBudgets } from './budgets';
 import { eventOnlyExists, notEventOnly } from './event-only';
 import { billMonthStartsOf, monthStartFor } from './month-start';
-import { movedFundCarriedIds, movedFundHistoryOn, movedFundMonths } from './moved-fund-history';
+import { movedFundCarriedIds, movedFundHistoryOn, movedFundMonths, movedUntilOf } from './moved-fund-history';
 import { setAsideTablesExist } from './set-aside-tx';
 import { budgetFundColumnsExist } from './share-tables';
 import { sinkingArchiveExists, sinkingEntriesTableExists, sinkingLabelExists, sinkingTableExists } from './sinking-funds';
@@ -320,9 +320,13 @@ export async function savedAndInvestedIn(
       // A month the period ends inside (a week, two chosen dates) has not been read whole: its mark is left out.
       if (to <= range.to) months.push(month);
     }
+    // A month up to an amount's move is read from the move alone (C4): a fund given to the amount again after it never
+    // counts those months a second time (its kept months), as the split's fund rows read them (`fundRowsIn`).
+    const movedUntil = history ? await movedUntilOf(database, ws) : new Map<string, string>();
     for (const month of months) {
       for (const budget of await listBudgets(database, ws, month)) {
         for (const amount of budget.amounts) {
+          if (month <= (movedUntil.get(amount.id) ?? '')) continue;
           const read = amount.fundRead?.month;
           if (amount.fund && isSavings(amount.fund.accountId)) fundMarks.set(amount.fund.accountId, (fundMarks.get(amount.fund.accountId) ?? 0) + (read?.markMinor ?? 0) - (read?.paidMinor ?? 0));
           if (!read || !amount.fund || !isEveryday(amount.fund.accountId)) continue;
@@ -468,7 +472,11 @@ export async function billFundWalks(database: Database, ws: WorkspaceContext, to
   const targets = new Map(billRows.map(([id, amount]) => [id, amount === null ? null : Number(amount)]));
   // Each month begins on its bill's workspace's first day of it (owner, 7 Dec 2026, C3): from the 25th, January's
   // set-aside begins on 25 December, as the Spending line and every other figure of that month read it.
-  const startOf = await billMonthStartsOf(database.db, ws, billRows.map(([, , category]) => category));
+  // In a shared workspace once every device there walks so (FUND_WORKSPACE_MONTHS_MIN_APP_VERSION): the walk is sent in
+  // put_away rows; until then every phone walks the calendar's months.
+  const walkBook = bookId ?? ws.bookId ?? null;
+  const byWorkspace = !walkBook || (await phonesBehindOf(database.db, walkBook, FUND_WORKSPACE_MONTHS_MIN_APP_VERSION)).length === 0;
+  const startOf = byWorkspace ? await billMonthStartsOf(database.db, ws, billRows.map(([, , category]) => category)) : new Map<string, number>();
   const monthStartOfBill = new Map(billRows.map(([id, , category]) => [id, startOf.get(category) ?? 1]));
   // The payments of these bills: their round, their own date, and when they were recorded.
   const payments = await database.db.values<[string, string, string, string]>(sql`

@@ -31,9 +31,9 @@ const OPEN_KEY = 'sync.put-away-open';
 
 /**
  * The rules the rows are worked out by: changed, every row is worked out again on the next open, once — 7 Dec 2026: a
- * broker's cash counts as savings, and a bill's fund in a savings account takes its share of it; then (C4,
- * MOVED_FUND_HISTORY_MIN_APP_VERSION) a budget fund moved to its bill keeps its months before the move, and the opening
- * that carried its money over is no new saving.
+ * broker's cash counts as savings, and a bill's fund in a savings account takes its share of it; then (C3/C4) a bill
+ * fund's months begin on its workspace's first day of them (FUND_WORKSPACE_MONTHS_MIN_APP_VERSION), and, in a workspace
+ * of one's own, a budget fund moved to its bill keeps its months before the move (the opening is no new saving).
  */
 const RULES = 'rules:2026-12-07:c4';
 
@@ -41,7 +41,7 @@ const RULES = 'rules:2026-12-07:c4';
  * A cheap fingerprint of everything put-away is worked out from: transactions, trades, redacted transfers, rows, goal
  * reserves, earmarks and shares, sinking funds, budget funds, workspaces shared and the day each one's months start on,
  * budget funds moved, and the version each device of a shared workspace says (a rule waits on it: BILL_FUND_SPLIT_MIN_APP_VERSION,
- * MOVED_FUND_HISTORY_MIN_APP_VERSION).
+ * FUND_WORKSPACE_MONTHS_MIN_APP_VERSION).
  * Two equal fingerprints: nothing to do.
  */
 async function fingerprintOf(db: Db, today: string): Promise<string> {

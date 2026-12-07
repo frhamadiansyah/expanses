@@ -1,9 +1,10 @@
-import { categoryPath, currencyInfo, groupedMajorString, sinkingSheetLine, groupTypedAmount, isNotMonthlyRepeat, isoDate, monthName, ordinal, parseGroupedMajor, refaceTypedAmount, WEEKS_EVERY_MAX, WEEKS_EVERY_MIN, weeklyStartOn } from '@expanses/core';
+import { categoryPath, currencyInfo, groupedMajorString, sinkingSheetLine, groupTypedAmount, isNotMonthlyRepeat, isoDate, monthName, ordinal, parseGroupedMajor, periodMonthOf, refaceTypedAmount, WEEKS_EVERY_MAX, WEEKS_EVERY_MIN, weeklyStartOn } from '@expanses/core';
 import { deleteExpenseTemplate, saveExpenseTemplate } from '@expanses/db';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
+import { useMonthStart } from '../workspaces/queries';
 import { canPayWith } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
@@ -42,6 +43,7 @@ export function EditBillRoute() {
  */
 export function BillFormPage({ billId }: { billId?: string }) {
   const { database, ws } = useApp();
+  const monthStart = useMonthStart();
   const navigate = useNavigate();
   const invalidate = useInvalidateAll();
   const accounts = useAccounts();
@@ -143,6 +145,8 @@ export function BillFormPage({ billId }: { billId?: string }) {
           currency: billCurrency,
           typedMonthlyMinor: null,
           openingMinor: reservedMinor,
+          // The month running as the workspace counts months (C3), as Save works the fund out.
+          currentMonth: periodMonthOf(isoDate(), monthStart),
           every: repeat === 'months' ? Number(every) : 12,
         })
       : null;

@@ -3,8 +3,6 @@ import { sql } from 'drizzle-orm';
 import { inBook, type WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
 import { stableId } from '../self/stable-id';
-import { MOVED_FUND_HISTORY_MIN_APP_VERSION } from '../sync/events/version';
-import { phonesBehindOf } from '../sync/weekly-bills';
 import { bookOfCategory, hasBooks } from './books';
 import { type BudgetFundMove, listBudgetFundMoves } from './budget-fund-moves';
 import { fundSpendingReader, parsePins, readBudgetFund } from './budget-funds';
@@ -29,8 +27,8 @@ import { budgetFundColumnsExist } from './share-tables';
  * the money over is no new saving: it is counted in neither. The bill's own months add from the month after the move.
  * No money moves; nothing stored changes.
  *
- * The record is the owner's own (Link my devices), never the household's: in a shared workspace only the phone that moved
- * the fund reads its months this way (see `movedFundHistoryOn`).
+ * The record is the owner's own (Link my devices), never the household's: the partner's phone never holds it. So in a
+ * shared workspace no phone reads the months this way (`movedFundHistoryOn`), and both read one rule — the one before.
  */
 
 /** One month a moved fund reserved before its move: its mark less what it paid that month, in its account's money. */
@@ -47,14 +45,19 @@ export interface MovedFundMonth {
 }
 
 /**
- * Whether the months before a move are read back (C4, MOVED_FUND_HISTORY_MIN_APP_VERSION): always where no household
- * shares the workspace read; in a shared one once every other device there says that version or later — the figures are
- * sent in the member's put_away rows, which a build before it works out the old way, and the split reads them against
- * its own fund rows, so every phone reads (and sends) by one rule.
+ * Whether the months before a move are read back (C4): only in a workspace no household shares (owner's review, 7 Dec
+ * 2026). The move's record (0149) travels to the owner's own linked devices alone, so on the partner's phone a shared
+ * workspace's moves are not there: had the owner's phone read and sent (in its put_away rows) the months before a move,
+ * the two phones' splits would differ for them. Shared — sharing or waiting on an invite — every phone keeps the rule
+ * before it (the move month counts the bill fund's opening); left again, or never shared, the new one. Carrying the
+ * history to the partner is a later step (it needs the months, or the record, in the household's own data).
  */
 export async function movedFundHistoryOn(database: Database, ws: WorkspaceContext): Promise<boolean> {
   if (!ws.bookId) return true;
-  return (await phonesBehindOf(database.db, ws.bookId, MOVED_FUND_HISTORY_MIN_APP_VERSION)).length === 0;
+  const shared = await database.db
+    .values(sql`SELECT 1 FROM shared_books WHERE book_id = ${ws.bookId} AND state IN ('active', 'needs_invite') LIMIT 1`)
+    .catch(() => [] as unknown[][]);
+  return shared.length === 0;
 }
 
 /** The moves whose fund counted in the workspace read: done, its category in it (every one with none open). */
