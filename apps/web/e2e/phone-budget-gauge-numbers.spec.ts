@@ -52,7 +52,9 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   await expect(page.getByTestId('line-Fuel cost').getByTestId('budget-figure')).toHaveText('\u2212200.000');
   await expect(page.getByTestId('line-Food & beverage')).toHaveAttribute('aria-label', 'Food & beverage, 1.150.000 left, 850.000 of 2.000.000');
   await expect(page.getByTestId('line-Food & beverage').getByTestId('budget-figure')).toHaveText('1.150.000');
-  const budgetDays = Number((await under('Left in month').textContent())?.match(/(\d+) days?/)?.[1]);
+  // The days join the big figure's words (owner, 7 Dec 2026): "Left to spend for N days", the last day "today".
+  const budgetWords = (await card.getByTestId('gauge-words').textContent()) ?? '';
+  const budgetDays = budgetWords === 'Left to spend today' ? 1 : Number(budgetWords.match(/for (\d+) days$/)?.[1]);
   // Today counted: the month's last day reads 1, its first all of them.
   const now = await page.evaluate(() => {
     const d = new Date();
@@ -64,14 +66,14 @@ test('the Budget page and Cashflow’s Against budget agree on every figure', as
   await page.goto('/transactions');
   await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'Expense' }).click();
   await page.getByRole('button', { name: 'Against budget' }).click();
-  const gauge = page.locator('div:has(> svg[role="img"])').filter({ hasText: 'Left in month' });
+  const gauge = page.locator('div:has(> svg[role="img"])').filter({ hasText: 'Bills to pay' });
   await expect(gauge).toContainText(rp('4.700.000'));
   // Over reads as the Budget page reads it (6.2c): no "budgets over" line under the figure.
   await expect(gauge).not.toContainText('budget over');
   const figure = (label: string) => gauge.locator('div.flex-1', { has: page.locator(`span:text-is("${label}")`) }).locator('b');
   await expect(figure('Budgeted')).toHaveText(rp('8.500.000'));
   await expect(figure('Spent')).toHaveText(rp('3.800.000'));
-  await expect(figure('Left in month')).toHaveText(budgetDays === 1 ? '1 day' : `${budgetDays} days`);
+  await expect(gauge.getByTestId('gauge-words')).toHaveText(budgetWords);
 
   await page.getByTestId('see-categories').click();
   const row = (name: string) => page.getByTestId('report-row').filter({ hasText: name });
