@@ -323,6 +323,22 @@ export const RESEND_ROW_CLOCK_MIN_APP_VERSION = '0.5.23';
 export const BILL_FUND_SPLIT_MIN_APP_VERSION = '0.5.25';
 
 /**
+ * The first app version where Cashflow keeps a moved sinking fund's months before its move (owner, 7 Dec 2026, C4;
+ * repos/moved-fund-history.ts): each month from the old budget fund's first to the move's own reads what that fund
+ * reserved in it, and the bill fund's opening (or the goal's earmark) that carried the money over is no new saving. Both
+ * the money flow's Savings — sent in a member's put_away rows (`fund_reserve`, `bill_fund_reserve`, `fund_share`) — and
+ * the split's fund rows change for those months. A build before this one works its rows out the old way (the move month
+ * gets everything at once) and reads the split by it, so a phone reading the new rule against an older one's rows would
+ * count a fund's share of its savings account in one month and its marks in others. So in a shared workspace the new
+ * rule — read and sent alike — waits until every other device there says this version or later; until then every phone
+ * reads and sends the rule before it. A workspace no household shares reads the new rule at once. Nothing is held or
+ * refused for it, so it is not a gate a device "waits" on (NEWEST_GATE_VERSION).
+ *
+ * Ship order: the iPhone and the Mac ship at the same version.
+ */
+export const MOVED_FUND_HISTORY_MIN_APP_VERSION = '0.5.26';
+
+/**
  * The newest of this build's version gates (fix/standby-version, 5 Dec 2026): a device of a shared workspace that says
  * an older build (or none) holds some changes back — held out of the log, or refused with "Update cicis on … first" —
  * until it updates. The one rule the Sharing screens name a device by. A new gate goes in this list (a test checks

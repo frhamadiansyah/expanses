@@ -64,6 +64,8 @@ const UNSHARED_PREMISE: readonly [file: string, test: string][] = [
   // The money flow of a moved budget fund (owner, 7 Dec 2026, C3/C4): read locally in a workspace of one's own; a shared
   // one reads its members' put_away rows, which the harness has none of (the gate is in budget-fund-after-move's C4).
   ['test/budget-fund-after-move.test.ts', 'C3 · fund months follow the workspace month start January’s set-aside, once marked, counts in January’s money flow from 25 December'],
+  ['test/budget-fund-after-move.test.ts', 'C4 · Cashflow history keeps the months before the move a fund kept in an everyday account: October, November and December read as before the move, budget kept or removed'],
+  ['test/budget-fund-after-move.test.ts', 'C4 · Cashflow history keeps the months before the move the bill’s own months add from January; its opening is counted in no month'],
 ];
 
 function unsharedPremise(): boolean {

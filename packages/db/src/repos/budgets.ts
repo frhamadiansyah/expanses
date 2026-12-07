@@ -36,6 +36,7 @@ import { budgetAmounts, budgetOverrides, budgets, budgetShares } from '../schema
 import { budgetFrequencies } from '../schema-health';
 import { bookOfCategory, hasBooks } from './books';
 import { listBudgetFundMoves, moveBudgetFundsBeforeRemoving, moveFundsBeforeRemoving } from './budget-fund-moves';
+import { movedFundHistoryOn, movedFundMonths, movedUntilOf } from './moved-fund-history';
 import { budgetRepeatColumnsExist, healthTablesExist } from './health-tables';
 import { weeklyBillDatesIn, type WeeklyBillDates } from './expense-templates';
 import { monthStartFor } from './month-start';
@@ -1257,6 +1258,17 @@ export async function fundRowsIn(database: Database, ws: WorkspaceContext, month
   const out = new Map<string, FundRow[]>(months.map((month) => [month, []]));
   if (months.length === 0) return out;
   for (const month of months) assertMonth(month);
+  // A budget's fund moved to its bill or a goal (owner, 7 Dec 2026, C4): its months up to the move read as its fund read
+  // them — from the move's record, the budget kept or removed — and never also from what the amount keeps.
+  const history = await movedFundHistoryOn(database, ws);
+  const movedUntil = history ? await movedUntilOf(database, ws) : new Map<string, string>();
+  const add = (month: string, accountId: string, minor: number) => {
+    const list = out.get(month)!;
+    const row = list.find((each) => each.accountId === accountId);
+    if (row) row.amountBaseMinor += minor;
+    else list.push({ accountId, amountBaseMinor: minor });
+  };
+  if (history) for (const at of await movedFundMonths(database, ws, months)) if (at.markMinor !== 0 || at.paidMinor !== 0) add(at.month, at.categoryId, at.markMinor - at.paidMinor);
   const rows = await database.db
     .select({ id: budgets.id, categoryAccountId: budgets.categoryAccountId, amountMinor: budgets.amountMinor })
     .from(budgets)
@@ -1274,18 +1286,18 @@ export async function fundRowsIn(database: Database, ws: WorkspaceContext, month
   // One reader for every month: each due month's spending is read once.
   const spent = fundSpendingReader(database, ws);
   for (const month of months) {
-    const list = out.get(month)!;
     for (const row of rows) {
       let markMinor = 0;
       let paidMinor = 0;
       for (const amount of amountsOf.get(row.id)!) {
+        if (month <= (movedUntil.get(amount.id) ?? '')) continue;
         const facts = fundFactsOf(amount, { fund: amount.fund, pins: amount.fundPins }, money.currency);
         if (!facts) continue;
         const read = (await readBudgetFund(facts, row.categoryAccountId, month, currentMonth, spent)).month;
         markMinor += read?.markMinor ?? 0;
         paidMinor += read?.paidMinor ?? 0;
       }
-      if (markMinor !== 0 || paidMinor !== 0) list.push({ accountId: row.categoryAccountId, amountBaseMinor: markMinor - paidMinor });
+      if (markMinor !== 0 || paidMinor !== 0) add(month, row.categoryAccountId, markMinor - paidMinor);
     }
   }
   return out;
