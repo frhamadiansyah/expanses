@@ -170,10 +170,9 @@ test('the statement’s Pay for ticked purchases opens “Pay credit card” wit
   await expect(page.getByRole('heading', { name: /BCA Visa/ })).toHaveCount(0);
   await expect(form.getByTestId('pay-card-to')).toContainText('BCA Visa');
   await expect(form.getByRole('button', { name: 'From' })).not.toContainText('BCA Tahapan');
-  // The total of the two, fixed: no keypad, no ✕. No fee, which the statement's payment cannot record.
+  // The total of the two, which can be typed over (owner, 7 Dec 2026). No fee, which the statement's payment cannot record.
   await expect(form.getByRole('button', { name: 'Amount', exact: true })).toHaveText('530.000');
-  await expect(form.getByRole('button', { name: 'Amount', exact: true })).toBeDisabled();
-  await expect(form.getByRole('button', { name: 'Clear amount' })).toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Amount', exact: true })).toBeEnabled();
   await expect(form.getByText('Fees & charges')).toHaveCount(0);
   await expect(form.getByLabel('Remarks')).toHaveValue('Credit card payment');
   const listed = page.getByTestId('paying-purchases');

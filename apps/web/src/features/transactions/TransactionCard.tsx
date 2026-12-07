@@ -182,7 +182,7 @@ export interface SharedSeed {
 export interface PaysPurchases {
   /** Drawn under the card's rows: the purchases the payment is for, read against the amount as it stands. */
   list: (draft: FormDraft) => ReactNode;
-  /** The amount is their total and not a control; false when one purchase is paid and its amount may be typed. */
+  /** The amount is their total and not a control; false when its amount may be typed (any purchase among them). */
   fixed: boolean;
   /** Saves the form in the caller's own way; a throw is shown on the card, as a failed save is. */
   save: (draft: FormDraft, setAside: SetAsideChoice | null) => Promise<void>;
@@ -233,7 +233,7 @@ export function TransactionCard(props: {
    */
   payCard?: boolean;
   /**
-   * The statement's Pay for ticked purchases (owner, 17 Nov 2026), with `payCard`: the amount is their total and fixed,
+   * The statement's Pay for ticked purchases (owner, 17 Nov 2026), with `payCard`: the amount opens at their total,
    * `list` names them under the card's rows, and Save is `save`'s — `payCardPurchases`, which marks exactly those
    * purchases paid — rather than a plain transfer. What it cannot record is not offered: no fee, no goal, no photos.
    */

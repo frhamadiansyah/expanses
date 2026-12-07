@@ -1,4 +1,4 @@
-import { type Cycle, evaluateAmount, formatMinor, minorToMajorString } from '@expanses/core';
+import { type Cycle, evaluateAmount, formatMinor, minorToMajorString, payTopDown } from '@expanses/core';
 import type { AccountRow, CardStatement, payCardPurchases, SetAsideChoice, TransactionView } from '@expanses/db';
 import { MONEY_SUBTYPES } from '../../lib/account-types';
 import { classify } from '../transactions/classify';
@@ -91,8 +91,8 @@ export function isCardReimbursement(tx: Pick<TransactionView, 'entries'>): boole
 
 /*
  * The statement's Pay for chosen purchases (owner, 17 Nov 2026): the same "Pay credit card" screen, the purchases
- * listed under it and the amount their total, fixed. It saves with `payCardPurchases`, which marks exactly those
- * purchases paid, called as the old "Pay N purchases" sheet called it, the note added (`card-pay.test.ts`).
+ * listed under it and the amount their total, which can be typed (below). It saves with `payCardPurchases`, which marks
+ * those purchases paid, called as the old "Pay N purchases" sheet called it, the note added (`card-pay.test.ts`).
  */
 
 /**
@@ -105,6 +105,8 @@ export interface StatementPayPurchase {
   owedMinor: number;
   leftMinor: number;
   moneyBack?: true;
+  /** The day it was made, shown under its words. */
+  occurredOn?: string;
 }
 
 /** The statement's Pay: the Pay screen's address, naming the purchases ticked and the statement they were ticked on. */
@@ -131,6 +133,7 @@ export function statementPayChoice(statement: CardStatement, ids: readonly strin
     owedMinor: line.owedMinor,
     leftMinor: line.owedMinor < 0 ? line.owedMinor : (cover.get(line.key)?.leftMinor ?? line.owedMinor),
     ...(line.owedMinor < 0 ? { moneyBack: true as const } : {}),
+    occurredOn: line.occurredOn,
   }));
 }
 
@@ -148,18 +151,16 @@ export function statementPaySeed(cardId: string, purchases: readonly StatementPa
 }
 
 /*
- * One purchase ticked, its own amount (owner, 25 Nov 2026): the Amount can be typed. Less than what is left of it pays
- * part of it, and it keeps the rest to pay; more pays it, and the extra is an ordinary card payment. Several ticked:
- * their total, fixed, as before.
+ * The Amount can be typed (one purchase, owner, 25 Nov 2026; several, 7 Dec 2026, option A). Less than what is left of
+ * the ticked purchases pays them in the statement's order, top down: those it reaches the end of are paid, the one where
+ * it runs out is paid in part, the rest are not paid. More pays them all, and the extra is an ordinary card payment.
+ * Money back ticked with them is taken off first. One rule, worked out by `payTopDown` here and in the ledger alike.
  */
 
-/**
- * Whether the Pay screen's amount is the ticked purchases' total and not a control: unless exactly one purchase is
- * ticked, with no money back beside it.
- */
-export const statementPayFixed = (purchases: readonly StatementPayPurchase[]) => purchases.length !== 1 || purchases[0]!.moneyBack === true;
+/** Whether the Pay screen's amount is the ticked lines' total and not a control: only with no purchase among them. */
+export const statementPayFixed = (purchases: readonly StatementPayPurchase[]) => !purchases.some((p) => !p.moneyBack);
 
-/** The amount as typed, in minor units, when the screen lets it be typed (one purchase) and it reads; otherwise null. */
+/** The amount as typed, in minor units, when the screen lets it be typed and it reads; otherwise null. */
 export function statementPayTyped(purchases: readonly StatementPayPurchase[], amount: string, currency: string): number | null {
   if (statementPayFixed(purchases)) return null;
   try {
@@ -170,23 +171,51 @@ export function statementPayTyped(purchases: readonly StatementPayPurchase[], am
   }
 }
 
+const topDownOf = (purchases: readonly StatementPayPurchase[], typed: number) =>
+  payTopDown(
+    purchases.map((p) => ({ id: p.transactionId, leftMinor: p.leftMinor })),
+    typed,
+  );
+
+/** What a row says under its date once the amount typed is less than the total: its outcome, and its colour. */
+export interface StatementPayOutcome {
+  transactionId: string;
+  text: string;
+  /** Green for paid (and money back used), orange for paid in part, grey for not paid. */
+  tone: 'paid' | 'part' | 'none';
+}
+
 /**
- * The line under the purchase when its amount was typed: "Toko …: Rp 150.000 left to pay" for less, "Rp 50.000 extra
- * goes to the card’s other purchases" for more, nothing at what is left of it or with nothing typed.
+ * Each row's outcome when the amount typed is less than the total (the mockup's column A): "paid", "Rp 35.000 left",
+ * "not paid", and money back "used". Null at the total, above it, or with nothing typed: the rows say what they say today.
+ */
+export function statementPayOutcomes(purchases: readonly StatementPayPurchase[], amount: string, currency: string): StatementPayOutcome[] | null {
+  const typed = statementPayTyped(purchases, amount, currency);
+  if (typed === null || typed >= statementPayTotal(purchases)) return null;
+  return topDownOf(purchases, typed).shares.map((share) => ({
+    transactionId: share.id,
+    text: share.outcome === 'paid' ? 'paid' : share.outcome === 'used' ? 'used' : share.outcome === 'part' ? `${formatMinor(share.leftMinor, currency)} left` : 'not paid',
+    tone: share.outcome === 'part' ? 'part' : share.outcome === 'none' ? 'none' : 'paid',
+  }));
+}
+
+/**
+ * The line under the list when an amount was typed: "Rp 250.000 left to pay" for less, "Rp 2.000 extra goes to the
+ * card’s other purchases" for more, nothing at the total or with nothing typed.
  */
 export function statementPayNote(purchases: readonly StatementPayPurchase[], amount: string, currency: string): string | null {
   const typed = statementPayTyped(purchases, amount, currency);
-  const one = purchases[0];
-  if (typed === null || !one || typed === one.leftMinor) return null;
-  return typed < one.leftMinor
-    ? `${one.description}: ${formatMinor(one.leftMinor - typed, currency)} left to pay`
-    : `${formatMinor(typed - one.leftMinor, currency)} extra goes to the card’s other purchases`;
+  if (typed === null) return null;
+  const { leftToPayMinor, extraMinor } = topDownOf(purchases, typed);
+  if (leftToPayMinor > 0) return `${formatMinor(leftToPayMinor, currency)} left to pay`;
+  if (extraMinor > 0) return `${formatMinor(extraMinor, currency)} extra goes to the card’s other purchases`;
+  return null;
 }
 
 /**
  * The `payCardPurchases` call Save makes: the sheet's own (the card, From, the day, the purchases, what is left of any
  * covered in part, the day the statement was read, the set-aside answer), with the screen's note as the description.
- * One purchase with an amount typed other than what is left of it adds that amount (`payMinor`).
+ * An amount typed other than what is left of them adds that amount (`payMinor`), for one purchase or several.
  */
 export function statementPayInput(
   o: { cardAccountId: string; purchases: readonly StatementPayPurchase[]; today: string; currency: string },
@@ -206,6 +235,6 @@ export function statementPayInput(
     today: o.today,
     setAside,
     description: draft.description,
-    ...(typed !== null && typed !== o.purchases[0]!.leftMinor ? { payMinor: typed } : {}),
+    ...(typed !== null && typed !== statementPayTotal(o.purchases) ? { payMinor: typed } : {}),
   };
 }

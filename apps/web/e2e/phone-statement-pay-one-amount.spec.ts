@@ -6,7 +6,7 @@ import { cardPage, chooseCardPayFrom, openStatementPay, paidTick } from './card-
 /*
  * Pay one purchase, own amount (owner, 25 Nov 2026): one purchase ticked on the statement, Pay lets its amount be typed.
  * Less pays part of it, which then shows half paid with what is left, and ticking it again pays the rest; more pays it
- * and the extra goes to the card's other purchases. Several ticked: their total, fixed. Invented names and figures.
+ * and the extra goes to the card's other purchases. Several ticked: phone-statement-pay-several.spec.ts. Invented names and figures.
  * With PAY_ONE_SHOTS set to a folder, the Pay screen (less, more) and the statement after a part payment are saved there.
  */
 const SHOTS = process.env.PAY_ONE_SHOTS;
@@ -46,7 +46,9 @@ test('one purchase paid with less keeps the rest to pay, and ticking it again pa
   await openStatement(page);
 
   const form = await payTyped(page, 'Toko Sepatu Contoh', '300000', /^450\.000$/);
-  await expect(page.getByTestId('paying-note')).toHaveCount(0);
+  // The row says what is left of it, and the line under the list what is left to pay (owner, 7 Dec 2026).
+  await expect(page.getByTestId('paying-purchases')).toContainText(/Rp\s150\.000 left/);
+  await expect(page.getByTestId('paying-note')).toHaveText(/^Rp\s150\.000 left to pay$/);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-less.png` });
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
@@ -79,17 +81,8 @@ test('one purchase paid with more is paid whole, and the extra goes to the cardâ
   await setUp(page);
   await openStatement(page);
 
-  // Two ticked: their total, fixed, as before.
-  await page.getByLabel('Pay Warung Contoh', { exact: true }).check();
-  await page.getByLabel('Pay Toko Sepatu Contoh', { exact: true }).check();
-  const both = await openStatementPay(page);
-  await expect(both.getByRole('button', { name: 'Amount', exact: true })).toBeDisabled();
-  // Back on the statement afresh, nothing ticked.
-  await openStatement(page);
-  await expect(page.getByTestId('statement-select-bar')).toHaveCount(0);
-
   const form = await payTyped(page, 'Toko Sepatu Contoh', '500000', /^450\.000$/);
-  await expect(page.getByTestId('paying-note')).toHaveCount(0);
+  await expect(page.getByTestId('paying-note')).toHaveText(/^Rp\s50\.000 extra goes to the cardâ€™s other purchases$/);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pay-more.png` });
   await saveButton(form).click();
   await expect(form).toHaveCount(0);
