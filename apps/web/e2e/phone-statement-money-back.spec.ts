@@ -61,10 +61,12 @@ test('cashback ticked with two purchases pays their total less it, and shows use
   const form = await openStatementPay(page);
   const paying = page.getByTestId('paying-purchases');
   await expect(paying).toContainText('Paying 2 purchases');
-  await expect(paying).toContainText(/Cashback Contoh\s*−Rp\s20\.000/);
+  // Its date under its words (owner, 7 Dec 2026), then the minus figure.
+  await expect(paying).toContainText(/Cashback Contoh\s*(\d{1,2} \w{3})?\s*−Rp\s20\.000/);
   const amount = form.getByRole('button', { name: 'Amount', exact: true });
   await expect(amount).toHaveText(/^60\.000$/);
-  await expect(amount).toBeDisabled();
+  // It can be typed over (owner, 7 Dec 2026): the money back is taken off first (pay-several-amount spec).
+  await expect(amount).toBeEnabled();
   await chooseCardPayFrom(form, 'Bank Contoh');
   await saveButton(form).click();
   await expect(form).toHaveCount(0);

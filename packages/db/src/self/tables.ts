@@ -107,6 +107,7 @@ const REPLICATE: readonly string[] = [
   'card_identity',
   'card_installments',
   'card_part_payments',
+  'card_payment_parts', // what one payment paid of each purchase it paid part of (0152)
   'card_postings',
   'card_settlements',
   'card_statement_settings',

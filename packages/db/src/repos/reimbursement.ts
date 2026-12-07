@@ -124,6 +124,10 @@ async function paidPurchasesCardTx(tx: Db, ws: WorkspaceContext, transactionId: 
   const parts = (await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_part_payments'`)).length > 0
     ? await tx.values(sql`SELECT 1 FROM card_part_payments WHERE payment_transaction_id = ${transactionId} AND workspace_id = ${ws.workspaceId} LIMIT 1`)
     : [];
+  // Or parts of several (0152).
+  if (parts.length === 0 && (await tx.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_payment_parts'`)).length > 0) {
+    parts.push(...(await tx.values(sql`SELECT 1 FROM card_payment_parts WHERE payment_transaction_id = ${transactionId} AND workspace_id = ${ws.workspaceId} LIMIT 1`)));
+  }
   if (settles.length === 0 && parts.length === 0) return null;
   const [card] = await tx.values<[string]>(sql`SELECT account_id FROM entries WHERE transaction_id = ${transactionId} AND amount_minor > 0 LIMIT 1`);
   return card?.[0] ?? null;

@@ -25,7 +25,7 @@ import { doorOfForm, spendingDoor } from '../goals/set-aside-question';
 import { ratesForSave } from '../transactions/tx-save';
 import { emptyForm, extraRows, formFromTransaction, formToPost, seeded } from '../transactions/tx-form';
 import { reimbursementFrom } from '../transactions/reimbursement-form';
-import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, isCardReimbursement, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPayOffered, statementPaySeed } from './card-pay';
+import { CARD_PAY_NOTE, CARD_PAY_OMITS, cardPayFrom, offersTransferGoal, cardPayLink, cardPaySeed, isCardPayment, isCardReimbursement, statementPayChoice, statementPayFixed, statementPayInput, statementPayLink, statementPayNote, statementPayOffered, statementPayOutcomes, statementPaySeed, type StatementPayPurchase } from './card-pay';
 import { paidHowText, statementCover, tickableLine, tickTogether } from './statement-cover';
 
 /*
@@ -394,10 +394,12 @@ describe('money back ticked with purchases (owner, 5 Dec 2026)', () => {
       ['Cashback', -20_000, true],
     ]);
     expect(statementPaySeed(s.visa.id, purchases, 'IDR').amount).toBe('577000');
-    expect(statementPayFixed(purchases)).toBe(true);
+    // The amount can be typed with money back ticked too (owner, 7 Dec 2026): it is taken off first.
+    expect(statementPayFixed(purchases)).toBe(false);
     expect(statementPayOffered(purchases)).toBe(true);
-    // One purchase with money back: the amount is fixed too.
-    expect(statementPayFixed(statementPayChoice(statement, await idsOf(s, 'Market', 'Cashback')))).toBe(true);
+    expect(statementPayFixed(statementPayChoice(statement, await idsOf(s, 'Market', 'Cashback')))).toBe(false);
+    // Each line carries its date, for the row under it.
+    expect(purchases.map((p) => p.occurredOn)).toEqual(['2026-08-02', '2026-08-03', '2026-08-05']);
   });
 
   it('saves through payCardPurchases: the purchases paid, the money back used by the same payment', async () => {
@@ -466,33 +468,77 @@ describe('money back ticked with purchases (owner, 5 Dec 2026)', () => {
   });
 });
 
-describe('one purchase ticked: its amount can be typed (owner, 25 Nov 2026)', () => {
-  const one = [{ transactionId: 'a', description: 'Toko Sepatu Contoh', owedMinor: 450_000, leftMinor: 450_000 }];
-  const two = [...one, { transactionId: 'b', description: 'Toko Contoh', owedMinor: 80_000, leftMinor: 80_000 }];
-  const input = (purchases: typeof two, amount: string) =>
+describe('an amount typed: one purchase or several, top down (owner, 25 Nov and 7 Dec 2026, option A)', () => {
+  const one = [{ transactionId: 'a', description: 'Toko Sepatu Contoh', owedMinor: 450_000, leftMinor: 450_000, occurredOn: '2026-11-20' }];
+  const three = [
+    ...one,
+    { transactionId: 'b', description: 'Kedai Kopi Contoh', owedMinor: 85_000, leftMinor: 85_000, occurredOn: '2026-11-21' },
+    { transactionId: 'c', description: 'Apotek Contoh', owedMinor: 215_000, leftMinor: 215_000, occurredOn: '2026-11-23' },
+  ];
+  const withBack = [...three.slice(0, 2), { transactionId: 'm', description: 'Cashback', owedMinor: -20_000, leftMinor: -20_000, moneyBack: true as const }];
+  const input = (purchases: readonly StatementPayPurchase[], amount: string) =>
     statementPayInput({ cardAccountId: 'card-1', purchases, today: TODAY, currency: 'IDR' }, { moneyId: 'bank', occurredOn: TODAY, description: CARD_PAY_NOTE, amount }, null);
 
-  it('unfixes the amount for one purchase only', () => {
+  it('the amount can be typed for one purchase or several, money back ticked or not; fixed only with no purchase', () => {
     expect(statementPayFixed(one)).toBe(false);
-    expect(statementPayFixed(two)).toBe(true);
+    expect(statementPayFixed(three)).toBe(false);
+    expect(statementPayFixed(withBack)).toBe(false);
+    expect(statementPayFixed(withBack.slice(2))).toBe(true);
   });
 
-  it('says what less and more do, and nothing at what is left or with nothing typed', () => {
-    expect(statementPayNote(one, '300000', 'IDR')).toMatch(/^Toko Sepatu Contoh: Rp\s150\.000 left to pay$/);
+  it('less: each row says paid, what is left, or not paid — the mockup’s Rp 500.000', () => {
+    expect(statementPayOutcomes(three, '500000', 'IDR')).toEqual([
+      { transactionId: 'a', text: 'paid', tone: 'paid' },
+      { transactionId: 'b', text: expect.stringMatching(/^Rp\s35\.000 left$/), tone: 'part' },
+      { transactionId: 'c', text: 'not paid', tone: 'none' },
+    ]);
+    expect(statementPayNote(three, '500000', 'IDR')).toMatch(/^Rp\s250\.000 left to pay$/);
+  });
+
+  it('at the total, more, or nothing typed: the rows say nothing more than today', () => {
+    for (const amount of ['750000', '800000', '', 'abc']) expect(statementPayOutcomes(three, amount, 'IDR')).toBeNull();
+  });
+
+  it('more: one line for the extra; at the total or nothing typed, no line', () => {
+    expect(statementPayNote(three, '752000', 'IDR')).toMatch(/^Rp\s2\.000 extra goes to the card’s other purchases$/);
+    expect(statementPayNote(three, '750000', 'IDR')).toBeNull();
+    expect(statementPayNote(three, '', 'IDR')).toBeNull();
+  });
+
+  it('one purchase is the same rule', () => {
+    expect(statementPayOutcomes(one, '300000', 'IDR')).toEqual([{ transactionId: 'a', text: expect.stringMatching(/^Rp\s150\.000 left$/), tone: 'part' }]);
+    expect(statementPayNote(one, '300000', 'IDR')).toMatch(/^Rp\s150\.000 left to pay$/);
     expect(statementPayNote(one, '500000', 'IDR')).toMatch(/^Rp\s50\.000 extra goes to the card’s other purchases$/);
     expect(statementPayNote(one, '450000', 'IDR')).toBeNull();
-    expect(statementPayNote(one, '', 'IDR')).toBeNull();
-    expect(statementPayNote(two, '300000', 'IDR')).toBeNull();
-    for (const amount of ['300000', '500000']) expect(statementPayNote(one, amount, 'IDR')).not.toMatch(/\byou(r)?\b/i);
   });
 
-  it('sends the typed amount for one purchase, and the very call of before at what is left, or with several', () => {
+  it('money back is taken off first, then the same rule; its row says it is used', () => {
+    // 450.000 + 85.000 − 20.000 = 515.000; typed 500.000 makes 520.000 to share out.
+    expect(statementPayOutcomes(withBack, '500000', 'IDR')).toEqual([
+      { transactionId: 'a', text: 'paid', tone: 'paid' },
+      { transactionId: 'b', text: expect.stringMatching(/^Rp\s15\.000 left$/), tone: 'part' },
+      { transactionId: 'm', text: 'used', tone: 'paid' },
+    ]);
+    expect(statementPayNote(withBack, '500000', 'IDR')).toMatch(/^Rp\s15\.000 left to pay$/);
+  });
+
+  it('never says you or your', () => {
+    for (const amount of ['300000', '500000', '900000']) {
+      expect(statementPayNote(three, amount, 'IDR') ?? '').not.toMatch(/\byou(r)?\b/i);
+      for (const row of statementPayOutcomes(three, amount, 'IDR') ?? []) expect(row.text).not.toMatch(/\byou(r)?\b/i);
+    }
+  });
+
+  it('sends the typed amount whenever it is not the total, for one purchase or several', () => {
     expect(input(one, '300000').payMinor).toBe(300_000);
     expect(input(one, '250000+250000').payMinor).toBe(500_000);
     expect(input(one, '450000')).not.toHaveProperty('payMinor');
-    expect(input(two, '300000')).not.toHaveProperty('payMinor');
-    const { payMinor: _less, ...rest } = input(one, '300000');
-    expect(rest).toEqual(input(one, '450000'));
+    expect(input(three, '500000').payMinor).toBe(500_000);
+    expect(input(three, '800000').payMinor).toBe(800_000);
+    expect(input(three, '750000')).not.toHaveProperty('payMinor');
+    expect(input(withBack, '100000').payMinor).toBe(100_000);
+    const { payMinor: _less, ...rest } = input(three, '500000');
+    expect(rest).toEqual(input(three, '750000'));
   });
 });
 

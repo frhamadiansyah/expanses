@@ -121,9 +121,8 @@ describe('money back ticked with purchases', () => {
     expect(await c.amountOf(again)).toBe(-60_000);
   });
 
-  it('pays one purchase with the money back, the amount fixed: an amount of its own is refused', async () => {
+  it('pays one purchase with the money back (an amount of its own: pay-several-amount.test.ts)', async () => {
     const c = await previousOwed();
-    await expect(c.pay([c.a, c.back], { payMinor: 10_000 })).rejects.toMatchObject({ code: 'INVALID_AMOUNT' });
     const payment = await c.pay([c.a, c.back]);
     expect(await c.amountOf(payment)).toBe(-30_000);
     expect((await c.line(c.a)).paidBy?.transactionId).toBe(payment);
