@@ -22,7 +22,7 @@ import { MonthSoFar } from './MonthSoFar';
 import { type CapMonth, CapSheet } from './CapSheet';
 import { dependantsOf, shareBaseOf } from './share-form';
 import { useBudgets, useBudgetSheet, useIncomeHistory, useMonthSpending, usePlanDebtPayments, useSpendingHistory, useYearlyBudget, useYearlyPlan } from './queries';
-import { boxOfLine, boxSums, lineSums, OTHER_BOX, type SpendingBox, spendingBoxes } from './budget-boxes';
+import { boxOfLine, boxSums, lineSums, NONE_FIGURE, noBudgetLabel, noBudgetThisMonth, OTHER_BOX, type SpendingBox, spendingBoxes } from './budget-boxes';
 import type { LineFigures, OwnLine } from './spending-bills';
 import { BillLineSheet } from './BillLineSheet';
 import { dayMonth } from './yearly-view';
@@ -196,10 +196,16 @@ export function BudgetPage() {
       label: `${name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'}, ${bare(spent)}${reservedMinor > 0 ? ` spent and ${bare(reservedMinor)} reserved` : ''} of ${bare(sums.capMinor)}`,
     };
   };
-  /** A budget line as Spending reads it: with the bills and set-asides inside it. */
-  const lineText = (line: BudgetLine): TreeRowText => {
+  /**
+   * A budget line as Spending reads it: with the bills and set-asides inside it. `none` false: a box's own budget, whose
+   * box decides "none" from the box's sums (`boxText`).
+   */
+  const lineText = (line: BudgetLine, none = true): TreeRowText => {
     const held = inside.get(line.id);
     const sums = lineSums(line, held);
+    // Nothing budgeted and nothing spent this month (owner, 7 Dec 2026, option 3): "–", never "0 left" — its bar is full
+    // in its colour (`budgetLineBar`), so it can never read as a budget used up.
+    if (none && noBudgetThisMonth(sums)) return { ...spendingText(line.name, sums), figure: NONE_FIGURE, label: noBudgetLabel(line.name) };
     const text = spendingText(line.name, sums, undefined, sums.reservedMinor);
     // A line holding a set-aside with nothing reserved yet (a budget's fund in the month it marks nothing): it says so.
     if (held && held.asideMinor > 0 && sums.reservedMinor === 0) {
@@ -234,8 +240,11 @@ export function BudgetPage() {
   };
   /** A box: its own budget's figures, else its budgets' and its own lines' added. */
   const boxText = (box: SpendingBox): TreeRowText => {
-    if (box.group?.own) return lineText(box.root);
     const sums = boxSums(box, inside);
+    // A box with nothing budgeted and nothing spent this month (owner, 7 Dec 2026, option 3), read off the same sums as its
+    // ring (`boxFigure`): "–" beside a whole ring in its colour.
+    if (noBudgetThisMonth(sums)) return { title: box.root.name, figure: NONE_FIGURE, under: '', aside: '', label: noBudgetLabel(box.root.name) };
+    if (box.group?.own) return lineText(box.root, false);
     return { title: box.root.name, figure: leftFigure(sums.leftMinor, bare), under: '', aside: '', label: `${box.root.name}, ${bare(Math.abs(sums.leftMinor))} ${sums.leftMinor < 0 ? 'over' : 'left'} of ${bare(sums.capMinor)}` };
   };
 
@@ -323,7 +332,7 @@ export function BudgetPage() {
               inside={inside}
               onOpen={openCap}
               onOwn={(row) => (row.budgetCategoryId ? openCap(row.budgetCategoryId) : setOpen({ kind: 'bill-line', row }))}
-              rowText={lineText}
+              rowText={(line) => lineText(line)}
               groupText={boxText}
               ownText={ownText}
               ofLine={(box, figure) => boxOfLine(box, figure, inside, dayMonth)}

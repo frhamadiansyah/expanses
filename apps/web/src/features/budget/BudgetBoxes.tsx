@@ -5,7 +5,7 @@ import { cx } from '../../ui';
 import { barRadius, barThickness, capFor, pieceGap, ringWidth, useChartShape } from '../../ui/chart-shape';
 import { GROUP_GAP, GROUP_RADIUS, iconTint, PanelHeader, RowIcon } from '../../ui/native';
 import { overDark, overShareOf, UseBar } from './budget-rows';
-import { type BoxFigure, boxFigure, boxLines, boxSums, budgetCount, lineSums, ringDash, type SpendingBox } from './budget-boxes';
+import { type BoxFigure, boxFigure, boxLines, boxSums, budgetCount, lineSums, noBudgetThisMonth, ringDash, type SpendingBox } from './budget-boxes';
 import { toggleBudgetFold } from './budget-fold';
 import type { TreeRowText } from './BudgetTree';
 import type { LineFigures, OwnLine } from './spending-bills';
@@ -41,8 +41,10 @@ const PILLS_RING_GAP = 1.6;
  * The share in the ring, or once over a warning triangle in the share's own grey (ink-3, never red; owner, 28 Nov 2026).
  * Over, the ring is the category's colour up to where the budget ended, a small gap, then the part over in the same
  * colour, darker (owner, 1 Dec 2026, O1); with no budget to end at, all of it in the category's colour (S3c).
+ * `none`: nothing budgeted and nothing spent this month (owner, 7 Dec 2026, option 3) — the whole ring in the category's
+ * colour, as the line bars under it are full, and no share inside it ("0%" of 0 says nothing); the figure beside it is "–".
  */
-function Ring({ fraction, percent, over, limit, colour }: { fraction: number; percent: string; over: boolean; limit: number | null; colour: string }) {
+function Ring({ fraction, percent, over, none, limit, colour }: { fraction: number; percent: string; over: boolean; none: boolean; limit: number | null; colour: string }) {
   const centre = RING / 2;
   const round = 2 * Math.PI * RING_R;
   const upTo = (limit ?? 1) * round;
@@ -51,9 +53,11 @@ function Ring({ fraction, percent, over, limit, colour }: { fraction: number; pe
   const ringW = ringWidth(shape, PILLS_RING_W);
   const gap = pieceGap(shape, PILLS_RING_GAP);
   return (
-    <span aria-hidden className="relative block shrink-0" style={{ width: RING, height: RING }} data-testid="box-ring" data-over={over || undefined} data-shape={shape}>
+    <span aria-hidden className="relative block shrink-0" style={{ width: RING, height: RING }} data-testid="box-ring" data-over={over || undefined} data-none={none || undefined} data-shape={shape}>
       <svg viewBox={`0 0 ${RING} ${RING}`} width={RING} height={RING} className="block -rotate-90">
-        {over && limit === 0 ? (
+        {none ? (
+          <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={colour} strokeWidth={ringW} data-testid="box-ring-full" />
+        ) : over && limit === 0 ? (
           // Nothing budgeted: all of the ring is the part over, no gap (owner review, 1 Dec 2026).
           <circle cx={centre} cy={centre} r={RING_R} fill="none" stroke={overDark(colour)} strokeWidth={ringW} data-testid="box-ring-past" />
         ) : over && limit !== null ? (
@@ -83,7 +87,7 @@ function Ring({ fraction, percent, over, limit, colour }: { fraction: number; pe
         )}
       </svg>
       <span className="absolute inset-0 flex items-center justify-center">
-        {over ? (
+        {none ? null : over ? (
           // Smaller and thinner (owner, 1 Dec 2026): about 70% of the old 14px, a fine line.
           <TriangleAlert size={RING_TRIANGLE} strokeWidth={1.8} className="text-[var(--ph-ink-3)]" data-testid="box-ring-triangle" />
         ) : (
@@ -162,9 +166,14 @@ function LineBarView({ bar, colour }: { bar: LineBar; colour: string }) {
   );
 }
 
-/** A budget line's bar from its figures: spent and reserved over its month (`lineSums`). */
+/**
+ * A budget line's bar from its figures: spent and reserved over its month (`lineSums`). A month of 0 with nothing spent
+ * (`noBudgetThisMonth`, owner 7 Dec 2026, option 3) is a full bar in its own colour, as a used-up line's is — never the
+ * empty grey one that read as "0 left" to go; its figure is "–". Spent in a month of 0 is over, as before.
+ */
 export function budgetLineBar(line: BudgetLine, inside?: LineFigures): LineBar {
   const sums = lineSums(line, inside);
+  if (noBudgetThisMonth(sums)) return { spent: 1, reserved: 0 };
   const of = (minor: number) => (sums.capMinor > 0 ? minor / sums.capMinor : minor > 0 ? Number.POSITIVE_INFINITY : 0);
   if (!inside) return { spent: overShareOf(sums.spentMinor, sums.capMinor), reserved: 0 };
   return { spent: of(Math.max(0, sums.realSpentMinor)), reserved: of(sums.reservedMinor) };
@@ -230,7 +239,7 @@ function BudgetBox({
   const of = ofLine(box, figure);
   const budgetLines = group ? boxLines(group) : [];
   const count = budgetLines.length + box.own.length;
-  const ring = <Ring fraction={figure.fraction} percent={figure.percent} over={figure.over} limit={figure.limit} colour={mark.colour} />;
+  const ring = <Ring fraction={figure.fraction} percent={figure.percent} over={figure.over} none={figure.none} limit={figure.limit} colour={mark.colour} />;
   const card = 'overflow-hidden bg-[var(--ph-surface)]';
 
   // The parent's budget with nothing under it: the whole box opens its sheet.

@@ -15,9 +15,40 @@ export function boxLines(group: BudgetGroup): BudgetLine[] {
   return group.own ? group.lines.slice(1) : group.lines;
 }
 
+/*
+ * Nothing budgeted this month (owner, 7 Dec 2026, option 3 in docs/mockups/2026-12-07-open-questions.html section B): a
+ * budget typed by repeat is watched monthly as its amount × the times it falls in the month, so a budget by weeks none of
+ * whose weeks fall in the month ("After-school club", "Pocket money") has a month of 0. With nothing spent it read
+ * "0 left" on an all-grey bar — the very words a budget used up exactly reads on a full bar in its colour: the same words,
+ * the opposite look. Such a line now reads "–" in plain ink on a FULL bar in its own category's colour (nothing more to
+ * spend, as a used-up line's bar says), and a screen reader hears "…, no budget this month". Anything spent or reserved in
+ * a month of 0 is over, exactly as before; a budget above 0 is as before.
+ */
+
+/** The figure of a budget with nothing budgeted and nothing spent this month: an en dash (U+2013), as the mockup draws it. */
+export const NONE_FIGURE = '–';
+
+/**
+ * A budget, or a box of them, with a month of exactly 0 and nothing spent or reserved in it (`lineSums`, `boxSums`). A
+ * refund that nets the month to 0 against something reserved is not "none": something moved.
+ */
+export function noBudgetThisMonth(sums: BudgetSums & { reservedMinor?: number; realSpentMinor?: number }): boolean {
+  return sums.capMinor === 0 && sums.spentMinor === 0 && (sums.reservedMinor ?? 0) === 0 && (sums.realSpentMinor ?? 0) === 0;
+}
+
+/** The words a screen reader hears for such a line or box: impersonal, no figure to read. */
+export function noBudgetLabel(name: string): string {
+  return `${name}, no budget this month`;
+}
+
 /** What a box's figure row reads beside its ring. */
 export interface BoxFigure {
   over: boolean;
+  /**
+   * Nothing budgeted and nothing spent this month (`noBudgetThisMonth`, owner 7 Dec 2026, option 3): the ring is whole in
+   * the category's colour, as a full line bar is, with no share inside it.
+   */
+  none: boolean;
   /** How far round the ring is filled, 0 to 1. */
   fraction: number;
   /**
@@ -37,6 +68,7 @@ export function boxFigure(sums: BudgetSums, format: (minor: number) => string): 
   const percent = Math.max(0, sums.percent);
   return {
     over,
+    none: noBudgetThisMonth(sums),
     fraction,
     // A budget of nothing with spending: the budget ends at the very start, all of the ring is over.
     limit: !over ? null : sums.capMinor > 0 && sums.spentMinor > 0 ? sums.capMinor / sums.spentMinor : sums.capMinor <= 0 ? 0 : null,
