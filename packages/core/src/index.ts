@@ -106,6 +106,7 @@ export { addMonths, daysInMonth, isoDate, lastNMonths, monthOf, monthRange } fro
 export {
   billCountedOn,
   billMonthIn,
+  billMonthName,
   isMonthStartDay,
   MONTH_START_LAST,
   monthPeriod,

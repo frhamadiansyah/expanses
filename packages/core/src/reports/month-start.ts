@@ -128,3 +128,16 @@ export function billCountedOn(billMonth: string, outDay: number, startDay: Month
   if (monthStartOf(startDay) !== MONTH_START_LAST || outDay >= MONTH_START_LAST) return out;
   return out === startIn(billMonth, MONTH_START_LAST) ? dayBefore(out) : out;
 }
+
+/**
+ * The name a bill month's bill goes by (owner, 7 Dec 2026): the workspace month its out day falls in. From the 25th,
+ * the bill out 30 November — stored, as always, under its calendar month "2026-11" — is "December"'s bill, and a yearly
+ * bill out 28 December 2025 is January 2026's. Only the name moves: every stored month (payments, skips, pauses, a
+ * bill's first month and month of the year) keeps its calendar meaning, so older and newer builds read each row alike.
+ * The inverse of `billMonthIn` — a named month's own bill month — so every name names one bill month and no month is
+ * skipped. A month from the 1st, and a weekly bill's date, name themselves.
+ */
+export function billMonthName(billMonth: string, outDay: number, startDay: MonthStartDay = 1): string {
+  if (billMonth.length !== 7 || monthStartOf(startDay) === 1) return billMonth;
+  return periodMonthOf(billCountedOn(billMonth, outDay, startDay), startDay);
+}

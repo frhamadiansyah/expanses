@@ -2,6 +2,8 @@ import { addMonths, monthName, monthYear, pausedMonths } from '@expanses/core';
 import { type MonthlyBill, pauseBill } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
+import { useMonthStart } from '../workspaces/queries';
+import { namedBillMonth } from './bill-view';
 import { Sheet } from '../../app/Sheet';
 import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
@@ -11,9 +13,12 @@ const SPANS = [1, 2, 3, 6] as const;
 
 const PAUSE_INFO = 'No bill comes out while paused; it adds nothing to Still to pay, Budget or Cashflow, and comes back by itself.';
 
-/** "Oct 2026", or "Oct – Nov 2026", or "Dec 2026 – Jan 2027": the months a pause covers. */
-export function pauseSpan(from: string, until: string): string {
-  const months = pausedMonths(from, until);
+/**
+ * "Oct 2026", or "Oct – Nov 2026", or "Dec 2026 – Jan 2027": the months a pause covers, each named by the workspace
+ * month its bill comes out in (`named`, `billMonthName`; owner 7 Dec 2026). The pause itself keeps calendar months.
+ */
+export function pauseSpan(from: string, until: string, named: (month: string) => string = (month) => month): string {
+  const months = pausedMonths(from, until).map(named);
   const first = months[0]!;
   const last = months[months.length - 1]!;
   if (first === last) return monthYear(first);
@@ -27,6 +32,8 @@ export function pauseSpan(from: string, until: string): string {
 export function PauseSheet({ bill, onClose, onPaused }: { bill: MonthlyBill; onClose: () => void; onPaused: () => void }) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
+  const monthStart = useMonthStart();
+  const named = (month: string) => namedBillMonth(bill, month, monthStart);
   const from = bill.pauseFrom;
   const [until, setUntil] = useState(addMonths(from, 1));
   const [busy, setBusy] = useState(false);
@@ -62,11 +69,11 @@ export function PauseSheet({ bill, onClose, onPaused }: { bill: MonthlyBill; onC
         <SelectRow label="Until" id="pause-until" info={PAUSE_INFO} value={until} onChange={(e) => setUntil(e.target.value)}>
           {comebacks.map((month) => (
             <option key={month} value={month}>
-              {`${monthName(month, 'long')} ${month.slice(0, 4)}`}
+              {`${monthName(named(month), 'long')} ${named(month).slice(0, 4)}`}
             </option>
           ))}
         </SelectRow>
-        <ReadOnlyRow label="Paused" value={pauseSpan(from, until)} />
+        <ReadOnlyRow label="Paused" value={pauseSpan(from, until, named)} />
       </InsetGroup>
     </Sheet>
   );

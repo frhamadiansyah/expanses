@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addMonths,
   billMonthIn,
+  billMonthName,
   isMonthStartDay,
   MONTH_START_LAST,
   monthOf,
@@ -238,5 +239,53 @@ describe('a purchase linked to a bill goes to the bill month of its own month', 
     const input = { today: '2026-11-16', startsMonth: '2026-01', outDay: 27, payByDay: 5, settled: {}, startDay: 25 };
     expect(linkChoice('2026-11-03', input)).toEqual({ month: '2026-10', ask: false });
     expect(linkChoice('2026-11-28', input)).toEqual({ month: '2026-11', ask: false });
+  });
+});
+
+describe('a bill month is named by the workspace month its bill comes out in (owner, 7 Dec 2026)', () => {
+  it('from the 25th, the bill out 30 November (stored "2026-11") is December’s; out 10 December stays December’s', () => {
+    expect(billMonthName('2026-11', 30, 25)).toBe('2026-12');
+    expect(billMonthName('2026-12', 30, 25)).toBe('2027-01');
+    expect(billMonthName('2026-11', 27, 25)).toBe('2026-12');
+    expect(billMonthName('2026-11', 25, 25)).toBe('2026-12');
+    expect(billMonthName('2026-12', 10, 25)).toBe('2026-12');
+    expect(billMonthName('2026-12', 24, 25)).toBe('2026-12');
+  });
+
+  it('a yearly bill out 28 December 2025 (stored "2025-12") is January 2026’s', () => {
+    expect(billMonthName('2025-12', 28, 25)).toBe('2026-01');
+  });
+
+  it('February keeps one name per bill: out 28 Feb (the 30th, clamped) is March’s, out 30 Jan February’s', () => {
+    expect(billMonthName('2027-01', 30, 25)).toBe('2027-02');
+    expect(billMonthName('2027-02', 30, 25)).toBe('2027-03');
+    expect(billMonthName('2027-03', 30, 25)).toBe('2027-04');
+    expect(billMonthName('2027-02', 31, 25)).toBe('2027-03');
+  });
+
+  it('from the 1st nothing moves, and a weekly bill’s date names itself', () => {
+    for (let out = 1; out <= 31; out += 1) expect(billMonthName('2026-11', out, 1)).toBe('2026-11');
+    expect(billMonthName('2026-11-30', 30, 25)).toBe('2026-11-30');
+  });
+
+  it('from the 5th, a bill out on the 3rd is the month before’s; from the last day only the 31st moves', () => {
+    expect(billMonthName('2027-01', 3, 5)).toBe('2026-12');
+    expect(billMonthName('2027-01', 5, 5)).toBe('2027-01');
+    expect(billMonthName('2026-10', 31, MONTH_START_LAST)).toBe('2026-11');
+    expect(billMonthName('2026-11', 30, MONTH_START_LAST)).toBe('2026-11');
+  });
+
+  it('names and the bill months they name are one to one, no gaps, for every start day and out day (36 months)', () => {
+    for (const day of DAYS) {
+      for (let out = 1; out <= 31; out += 1) {
+        let previous: string | null = null;
+        for (let key = '2026-01'; key <= '2028-12'; key = addMonths(key, 1)) {
+          const name = billMonthName(key, out, day);
+          expect([day, out, key, billMonthIn(name, out, day)]).toEqual([day, out, key, key]);
+          if (previous !== null) expect([day, out, key, name]).toEqual([day, out, key, addMonths(previous, 1)]);
+          previous = name;
+        }
+      }
+    }
   });
 });

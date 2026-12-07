@@ -29,6 +29,7 @@ import {
   pauseStart,
   thisBillMonth,
   billMonthIn,
+  billMonthName,
   type MonthStartDay,
   uuidv7,
   yearlyListed,
@@ -1894,10 +1895,10 @@ export async function paymentBills(
   database: Database,
   ws: WorkspaceContext,
   transactionId: string,
-): Promise<{ totalMinor: number; currency: string; bills: { templateId: string; name: string; billMonth: string }[] } | null> {
+): Promise<{ totalMinor: number; currency: string; bills: { templateId: string; name: string; billMonth: string; dayOfMonth: number }[] } | null> {
   if (!(await billTablesExist(database.db))) return null;
-  const rows = await database.db.values<[string, string, string, number]>(sql`
-    SELECT p.template_id, et.name, p.bill_month, CASE WHEN p.template_id = t.template_id THEN 1 ELSE 0 END
+  const rows = await database.db.values<[string, string, string, number, number]>(sql`
+    SELECT p.template_id, et.name, p.bill_month, CASE WHEN p.template_id = t.template_id THEN 1 ELSE 0 END, et.day_of_month
     FROM bill_payments p JOIN expense_templates et ON et.id = p.template_id JOIN transactions t ON t.id = p.transaction_id
     WHERE p.transaction_id = ${transactionId} AND p.workspace_id = ${ws.workspaceId}
     ORDER BY 4 DESC, p.bill_month, et.name`);
@@ -1908,7 +1909,8 @@ export async function paymentBills(
   return {
     totalMinor: Number(money?.[0] ?? 0),
     currency: money?.[1] ?? ws.baseCurrency,
-    bills: rows.map(([templateId, name, billMonth]) => ({ templateId, name, billMonth })),
+    // Each bill's out day names its month (`billMonthName`, core).
+    bills: rows.map(([templateId, name, billMonth, , dayOfMonth]) => ({ templateId, name, billMonth, dayOfMonth: Number(dayOfMonth) })),
   };
 }
 
@@ -1917,6 +1919,8 @@ export interface BillChoice {
   templateId: string;
   name: string;
   billMonth: string;
+  /** The bill's out day, which names its month (`billMonthName`, core). */
+  dayOfMonth: number;
   categoryAccountId: string;
   amountMinor: number | null;
 }
@@ -1936,7 +1940,7 @@ export async function billChoicesForPurchase(
   const today = input.today ?? isoDate();
   const out: BillChoice[] = [];
   for (const template of templates) {
-    const base = { templateId: template.id, name: template.name, categoryAccountId: template.categoryAccountId, amountMinor: template.amountMinor };
+    const base = { templateId: template.id, name: template.name, dayOfMonth: template.dayOfMonth, categoryAccountId: template.categoryAccountId, amountMinor: template.amountMinor };
     const own = (facts.payments.get(template.id) ?? []).filter((p) => input.transactionId && p.transactionId === input.transactionId);
     for (const payment of own) out.push({ ...base, billMonth: payment.billMonth });
     if (isWeekly(template)) {
@@ -2075,10 +2079,10 @@ export async function billOfPurchase(
   database: Database,
   ws: WorkspaceContext,
   transactionId: string,
-): Promise<{ templateId: string; name: string; billMonth: string; linked: boolean; count: number } | null> {
+): Promise<{ templateId: string; name: string; billMonth: string; dayOfMonth: number; linked: boolean; count: number } | null> {
   if (!(await billTablesExist(database.db))) return null;
   const rows = await database.db
-    .select({ templateId: billPayments.templateId, billMonth: billPayments.billMonth, name: expenseTemplates.name, paidBy: transactions.templateId })
+    .select({ templateId: billPayments.templateId, billMonth: billPayments.billMonth, name: expenseTemplates.name, dayOfMonth: expenseTemplates.dayOfMonth, paidBy: transactions.templateId })
     .from(billPayments)
     .innerJoin(transactions, eq(transactions.id, billPayments.transactionId))
     .innerJoin(expenseTemplates, eq(expenseTemplates.id, billPayments.templateId))
@@ -2086,7 +2090,7 @@ export async function billOfPurchase(
   if (rows.length === 0) return null;
   rows.sort((a, b) => Number(b.templateId === b.paidBy) - Number(a.templateId === a.paidBy) || a.billMonth.localeCompare(b.billMonth) || a.name.localeCompare(b.name));
   const row = rows[0]!;
-  return { templateId: row.templateId, name: row.name, billMonth: row.billMonth, linked: row.paidBy === null, count: rows.length };
+  return { templateId: row.templateId, name: row.name, billMonth: row.billMonth, dayOfMonth: row.dayOfMonth, linked: row.paidBy === null, count: rows.length };
 }
 
 export interface BillLinkCandidate {
@@ -2103,7 +2107,7 @@ export interface BillLinkCandidate {
 }
 
 /** The bill's category purchases that are posted, are expenses and are linked to no bill, newest first. */
-async function categoryPurchases(database: Database, ws: WorkspaceContext, template: ExpenseTemplateRow, month: string | null): Promise<BillLinkCandidate[]> {
+async function categoryPurchases(database: Database, ws: WorkspaceContext, template: ExpenseTemplateRow, dates: { from: string; to: string } | null): Promise<BillLinkCandidate[]> {
   const db = database.db;
   const rows = await db
     .select({
@@ -2118,7 +2122,7 @@ async function categoryPurchases(database: Database, ws: WorkspaceContext, templ
       and(
         eq(transactions.workspaceId, ws.workspaceId),
         eq(transactions.status, 'posted'),
-        ...(month ? [sql`substr(${transactions.occurredOn}, 1, 7) = ${month}`] : []),
+        ...(dates ? [sql`${transactions.occurredOn} BETWEEN ${dates.from} AND ${dates.to}`] : []),
         sql`${transactions.id} IN (SELECT transaction_id FROM entries WHERE account_id = ${template.categoryAccountId} AND amount_minor > 0)`,
         sql`${transactions.id} NOT IN (SELECT transaction_id FROM bill_payments)`,
       ),
@@ -2150,7 +2154,17 @@ export async function billLinkCandidates(database: Database, ws: WorkspaceContex
   const template = await liveTemplate(database, ws, input.templateId);
   // A weekly bill's due day names a month too: the purchases in it, each linked on its own day.
   if (!isWeekly(template) && !BILL_MONTH.test(input.billMonth)) throw new RecurringError('MONTH_FORMAT', 'A month is written YYYY-MM');
-  return categoryPurchases(database, ws, template, input.billMonth.slice(0, 7));
+  if (isWeekly(template)) return categoryPurchases(database, ws, template, monthPeriod(input.billMonth.slice(0, 7)));
+  return categoryPurchases(database, ws, template, billMonthDates(input.billMonth, template.dayOfMonth, await monthStartFor(database, ws)));
+}
+
+/**
+ * The dates a bill month's purchases are looked for in: the workspace month its bill is named by (`billMonthName`,
+ * owner 7 Dec 2026) — from the 25th, the bill out 30 November ("2026-11", named December) looks from 25 Nov to 24 Dec.
+ * From the 1st, the calendar month, as always.
+ */
+function billMonthDates(billMonth: string, outDay: number, startDay: MonthStartDay): { from: string; to: string } {
+  return monthPeriod(billMonthName(billMonth, outDay, startDay), startDay);
 }
 
 export interface BillEarlierMonth {
@@ -2184,9 +2198,13 @@ export async function billMonthsBefore(
   if (isWeekly(template)) return { months: [], nextFrom: null };
   const facts = await billFacts(database, ws, [template]);
   const settled = settledOf(template, facts);
-  const purchases = (await categoryPurchases(database, ws, template, null)).filter((p) => p.occurredOn.slice(0, 7) < template.startsMonth);
+  // Each month's purchases are those dated in the workspace month it is named by (`billMonthDates`).
+  const startDay = await monthStartFor(database, ws);
+  const datesOf = (month: string) => billMonthDates(month, template.dayOfMonth, startDay);
+  const purchases = (await categoryPurchases(database, ws, template, null)).filter((p) => p.occurredOn < datesOf(template.startsMonth).from);
   if (purchases.length === 0) return { months: [], nextFrom: null };
-  const earliest = purchases.reduce((min, p) => (p.occurredOn < min ? p.occurredOn : min), purchases[0]!.occurredOn).slice(0, 7);
+  const earliestOn = purchases.reduce((min, p) => (p.occurredOn < min ? p.occurredOn : min), purchases[0]!.occurredOn);
+  const earliest = billMonthIn(periodMonthOf(earliestOn, startDay), template.dayOfMonth, startDay);
   const limit = Math.max(1, input.limitMonths ?? 12);
   const months: BillEarlierMonth[] = [];
   let month = input.fromMonth ?? addMonths(template.startsMonth, -1);
@@ -2195,7 +2213,8 @@ export async function billMonthsBefore(
   for (; month >= earliest && walked < limit; month = addMonths(month, -1), walked += 1) {
     if (settled[month] === 'paid' || settled[month] === 'skipped') continue;
     if (!isOwedMonth(month, template.repeatMonth, template.repeatEvery, template.startsMonth)) continue;
-    const inMonth = purchases.filter((p) => p.occurredOn.slice(0, 7) === month);
+    const { from, to } = datesOf(month);
+    const inMonth = purchases.filter((p) => p.occurredOn >= from && p.occurredOn <= to);
     months.push({ month, count: inMonth.length, closeCount: inMonth.filter((p) => p.isClose).length });
   }
   return { months, nextFrom: month >= earliest ? month : null };

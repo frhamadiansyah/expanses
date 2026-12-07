@@ -1,4 +1,4 @@
-import { dayMonth, monthName } from '@expanses/core';
+import { billMonthName, dayMonth, monthName } from '@expanses/core';
 import type { BillChoice } from '@expanses/db';
 import type { SplitBill, SplitRow } from './tx-form';
 
@@ -7,9 +7,13 @@ import type { SplitBill, SplitRow } from './tx-form';
  * Bill row. These are its rules, kept off the screen so they can be read and tested on their own.
  */
 
-/** "Mobile phone · Nov": a bill and its month, as a part names it; a bill by weeks by its day, "Electricity · 24 Nov". */
-export function billLabel(bill: Pick<SplitBill, 'billMonth'> & { name: string }): string {
-  return `${bill.name} · ${bill.billMonth.length === 10 ? dayMonth(bill.billMonth) : monthName(bill.billMonth, 'short')}`;
+/**
+ * "Mobile phone · Nov": a bill and its month, as a part names it — the workspace month the bill comes out in
+ * (`billMonthName`, owner 7 Dec 2026); a bill by weeks by its day, "Electricity · 24 Nov".
+ */
+export function billLabel(bill: Pick<SplitBill, 'billMonth'> & { name: string; dayOfMonth?: number }, monthStart = 1): string {
+  if (bill.billMonth.length === 10) return `${bill.name} · ${dayMonth(bill.billMonth)}`;
+  return `${bill.name} · ${monthName(bill.dayOfMonth === undefined ? bill.billMonth : billMonthName(bill.billMonth, bill.dayOfMonth, monthStart), 'short')}`;
 }
 
 const same = (a: Pick<SplitBill, 'templateId' | 'billMonth'>, b: Pick<SplitBill, 'templateId' | 'billMonth'>) => a.templateId === b.templateId && a.billMonth === b.billMonth;
@@ -44,8 +48,16 @@ function withoutBill(row: SplitRow): SplitRow {
 }
 
 /** A part's bill named, by the choices and the bills known, or null when neither knows it (a bill since stopped). */
-export function partBillLabel(bill: SplitBill | null | undefined, choices: readonly BillChoice[], names: ReadonlyMap<string, string>): string | null {
+export function partBillLabel(
+  bill: SplitBill | null | undefined,
+  choices: readonly BillChoice[],
+  names: ReadonlyMap<string, string>,
+  monthStart = 1,
+  days: ReadonlyMap<string, number> = new Map(),
+): string | null {
   if (!bill) return null;
-  const name = choices.find((choice) => choice.templateId === bill.templateId)?.name ?? names.get(bill.templateId);
-  return name ? billLabel({ name, billMonth: bill.billMonth }) : null;
+  const choice = choices.find((each) => each.templateId === bill.templateId);
+  const name = choice?.name ?? names.get(bill.templateId);
+  const dayOfMonth = choice?.dayOfMonth ?? days.get(bill.templateId);
+  return name ? billLabel({ name, billMonth: bill.billMonth, ...(dayOfMonth === undefined ? {} : { dayOfMonth }) }, monthStart) : null;
 }

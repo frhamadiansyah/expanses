@@ -1,4 +1,5 @@
 import { type BudgetLine, formatMinor, groupTypedAmount, isoDate, parseMajor, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
+import { useMonthStart } from '../workspaces/queries';
 import { type BudgetRow, clearBudgetOverride, removeBudget, saveBudgetAmounts, setBudgetOverride } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { ReceiptText } from 'lucide-react';
@@ -422,6 +423,7 @@ export function CapSheet({
   const at: LineMonth = { month, calendar, categoryId };
   const accounts = useAccounts().data ?? [];
   const allBills = useBillTemplates().data ?? [];
+  const monthStart = useMonthStart();
   const currencyOf = (id: string) => accounts.find((account) => account.id === id)?.currency ?? null;
   const navigate = useNavigate();
   // Under an amount every few months, where its Sinking fund row was: the way to a bill's fund or a new goal.
@@ -440,7 +442,7 @@ export function CapSheet({
 
   /** The bills to offer while `form` is typed: none already copied into another amount of the budget, nor into it. */
   const billsFor = (form: CapForm, others: readonly CapForm[]) =>
-    billSuggestionsOf(allBills, categoryId, currency, currencyOf, new Set([...others, form].map((other) => other.copiedFrom).filter((id): id is string => id !== null)), month).filter(
+    billSuggestionsOf(allBills, categoryId, currency, currencyOf, new Set([...others, form].map((other) => other.copiedFrom).filter((id): id is string => id !== null)), month, monthStart).filter(
       (bill) => !yearly || isYearlyUnit(bill.unit),
     );
 

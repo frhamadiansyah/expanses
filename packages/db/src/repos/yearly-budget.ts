@@ -1,6 +1,7 @@
 import {
   amountSideRead,
   billMonthIn,
+  billMonthName,
   type BudgetLine,
   budgetSheet,
   dueMonthsIn,
@@ -341,6 +342,9 @@ async function readYear(database: Database, ws: WorkspaceContext, year: string, 
       // Its usual months (Y3): the workspace months it is due in, read in any year — its first month not minded — when
       // its months apart divide the year; one whose months move from year to year (every 8 months) has none.
       const gap = bill.repeat === 'months' ? bill.repeatEvery : null;
+      // Its month of the year by the workspace month it comes out in (`billMonthName`, owner 7 Dec 2026): from the 25th, a
+      // yearly bill out 28 December starts in January.
+      const namedStart = bill.repeatMonth ? `${year}-${billMonthName(`${year}-${String(bill.repeatMonth).padStart(2, '0')}`, bill.dayOfMonth, monthStart).slice(5, 7)}` : null;
       const owedUsually = (month: string) => isOwedMonth(billMonthIn(month, bill.dayOfMonth, monthStart), bill.repeatMonth, gap, bill.startsMonth);
       const months = 12 % every === 0 ? yearMonths(year).filter(owedUsually).map((month) => Number(month.slice(5, 7))) : [];
       if (usual) {
@@ -353,7 +357,7 @@ async function readYear(database: Database, ws: WorkspaceContext, year: string, 
           name: bill.name,
           amountMinor,
           every,
-          startsIn: bill.repeatMonth ? `${year}-${String(bill.repeatMonth).padStart(2, '0')}` : null,
+          startsIn: namedStart,
           dueMonths: [],
           months,
           yearMinor,
@@ -390,7 +394,7 @@ async function readYear(database: Database, ws: WorkspaceContext, year: string, 
         name: bill.name,
         amountMinor,
         every,
-        startsIn: dueMonths[0] ?? (bill.repeatMonth ? `${year}-${String(bill.repeatMonth).padStart(2, '0')}` : null),
+        startsIn: dueMonths[0] ?? namedStart,
         dueMonths,
         months,
         yearMinor,

@@ -16,7 +16,7 @@ const accounts = [
 ] as AccountRow[];
 
 const choice = (templateId: string, name: string, categoryAccountId: string, amountMinor: number | null, billMonth = '2026-11'): BillChoice => ({
-  templateId, name, categoryAccountId, amountMinor, billMonth,
+  templateId, name, categoryAccountId, amountMinor, billMonth, dayOfMonth: 5,
 });
 const CHOICES = [choice('b-net', 'Internet', 'internet', 385_000), choice('b-ph', 'Mobile phone', 'phone', 150_000), choice('b-ph2', 'Mobile phone 2', 'phone', 100_000)];
 

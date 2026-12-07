@@ -30,6 +30,7 @@ import { CategoryIcon } from '../categories/CategoryIcon';
 import {
   billCurrencyOf,
   heroLineOf,
+  namedBillMonth,
   pauseSpanNote,
   pauseSpanWords,
   pillOf,
@@ -50,6 +51,7 @@ import { SetAsideMonthsGroup } from './SetAsidePages';
 import { fundAccountHeld, fundAccountName } from '../funds/fund-words';
 import { useBillDetail, useBillMonthsBefore, useBudgetFundClaims, useSinkingFunds } from './queries';
 import { useOpenFromSearch } from '../../lib/open-once';
+import { useMonthStart } from '../workspaces/queries';
 
 /** How many months the history shows before See all. */
 const HISTORY_SHOWN = 3;
@@ -93,6 +95,7 @@ export function BillPage({ billId }: { billId: string }) {
   // A bill another member pays from an account of their own names no account here (spec §4.4): it says whose it is.
   const memberPayers = useMemberPayers().data;
   const today = isoDate();
+  const monthStart = useMonthStart();
   const detail = useBillDetail(billId, today);
   const fund = (useSinkingFunds(today).data ?? []).find((f) => f.billId === billId);
   // One fund per cost: a budget copied from this bill owns its fund.
@@ -156,7 +159,10 @@ export function BillPage({ billId }: { billId: string }) {
   // The month Pay and Skip act on: the oldest one still owed, else the next one ahead. A paused month comes last, so
   // it is never the one picked — it can still be chosen in the pay sheet's For.
   const actMonth = bill.payableMonths[0] ?? null;
-  const actName = actMonth ? monthName(actMonth, 'long') : '';
+  // Months are stored by the calendar month the bill comes out in and named by the workspace month that holds that day
+  // (`billMonthName`, owner 7 Dec 2026): from the 25th, the bill out 30 November is "December".
+  const named = (month: string) => namedBillMonth(bill, month, monthStart);
+  const actName = actMonth ? monthName(named(actMonth), 'long') : '';
   // Plain "Pay" while it pays the month the card shows; once that is settled, the button names the month it moves on to.
   const payLabel = actMonth === bill.billMonth ? 'Pay' : `Pay ${actName}`;
 
@@ -247,8 +253,8 @@ export function BillPage({ billId }: { billId: string }) {
               weeklyRepeat(weeks.everyWeeks)
             ) : (
               <>
-                {monthName(bill.billMonth, 'long')}
-                {bill.repeat !== 'monthly' && ` ${bill.billMonth.slice(0, 4)}`} bill
+                {monthName(named(bill.billMonth), 'long')}
+                {bill.repeat !== 'monthly' && ` ${named(bill.billMonth).slice(0, 4)}`} bill
               </>
             )}
           </p>
@@ -297,7 +303,7 @@ export function BillPage({ billId }: { billId: string }) {
           testId="just-paid"
           icon="paid"
           text={`Paid ${formatMinor(justPaid.amountMinor, currency)}`}
-          detail={weeks ? dayMonth(justPaid.paidOn) : `${justPaid.month !== bill.billMonth ? `${monthName(justPaid.month, 'long')} bill · ` : ''}${dayMonth(justPaid.paidOn)}`}
+          detail={weeks ? dayMonth(justPaid.paidOn) : `${justPaid.month !== bill.billMonth ? `${monthName(named(justPaid.month), 'long')} bill · ` : ''}${dayMonth(justPaid.paidOn)}`}
           onUndo={() => void undo()}
           onDone={() => setJustPaid(null)}
         />
@@ -373,9 +379,9 @@ export function BillPage({ billId }: { billId: string }) {
               const title =
                 bill.repeat !== 'monthly'
                   ? row.state === 'paid'
-                    ? `Paid in ${row.month.slice(0, 4)}`
-                    : `${row.month.slice(0, 4)} bill`
-                  : `${monthName(row.month, 'long')} bill`;
+                    ? `Paid in ${named(row.month).slice(0, 4)}`
+                    : `${named(row.month).slice(0, 4)} bill`
+                  : `${monthName(named(row.month), 'long')} bill`;
               return (
               <HistoryRow
                 key={row.month}
@@ -520,7 +526,7 @@ export function BillPage({ billId }: { billId: string }) {
                 void (async () => {
                   // A payment is deleted, not hidden: ask once — naming every bill it pays, when it pays several.
                   const several = payments.length === 1 ? await paymentBills(database, ws, payments[0]!.id).catch(() => null) : null;
-                  if (!window.confirm(undoPaymentQuestion(title, several))) return;
+                  if (!window.confirm(undoPaymentQuestion(title, several, monthStart))) return;
                   setPaidOpen(null);
                   if (justPaid && payments.some((p) => justPaid.ids.includes(p.id))) setJustPaid(null);
                   await act(() => undoBillPayments(database, ws, payments.map((p) => p.id)));

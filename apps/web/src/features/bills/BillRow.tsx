@@ -1,4 +1,4 @@
-import { dayMonth, monthName } from '@expanses/core';
+import { dayMonth } from '@expanses/core';
 import { useMonthStart } from '../workspaces/queries';
 import type { AccountRow, MonthlyBill } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
@@ -7,7 +7,7 @@ import { Banknote, MoreHorizontal, SkipForward } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cx, Money } from '../../ui';
 import { CategoryIcon } from '../categories/CategoryIcon';
-import { isPaused, isSettled, statusOf, sublineOf } from './bill-view';
+import { billMonthWords, isPaused, isSettled, statusOf, sublineOf } from './bill-view';
 import { SwipeRow } from '../../ui/SwipeRow';
 import { ROW_PAD_X, ROW_PAD_Y, rowHeight, SelectCircle, toneClass } from '../../ui/native';
 
@@ -49,7 +49,7 @@ export function BillRow({
   const monthStart = useMonthStart();
   // A paused month is as done with as a paid one here: nothing to swipe, nothing to tick. Its own page can still pay it.
   const settled = isSettled(bill) || isPaused(bill);
-  const status = statusOf(bill);
+  const status = statusOf(bill, monthStart);
   const navigate = useNavigate();
   // Opened from Cashflow, the list says so on to the bill, so the bill's way back keeps Recurring's.
   const from = useFrom();
@@ -170,7 +170,7 @@ export function BillRow({
               )}
               {!settled && (
                 <button type="button" role="menuitem" onClick={choose(() => onSkip(bill))} className={MENU_ITEM}>
-                  {bill.repeat === 'weeks' ? `Skip ${dayMonth(bill.billMonth)}` : `Skip ${monthName(bill.billMonth, 'short')} bill`}
+                  {bill.repeat === 'weeks' ? `Skip ${dayMonth(bill.billMonth)}` : `Skip ${billMonthWords(bill.billMonth, bill.dayOfMonth, monthStart, 'short')} bill`}
                 </button>
               )}
               <button type="button" role="menuitem" onClick={choose(seeBill)} className={MENU_ITEM}>

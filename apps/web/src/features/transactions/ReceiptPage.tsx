@@ -41,7 +41,7 @@ import { useEvents } from '../events/queries';
 import { useGoals } from '../goals/queries';
 import { usePurchasePayers } from '../sharing/queries';
 import { WorkspaceBadge } from '../workspaces/WorkspaceBadge';
-import { useWorkspaceBadges } from '../workspaces/queries';
+import { useMonthStart, useWorkspaceBadges } from '../workspaces/queries';
 import { SwitchToEdit } from '../workspaces/SwitchToEdit';
 import { classify } from './classify';
 import { pastMoveRow } from './tx-form';
@@ -88,6 +88,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
   const cards = useCardsWithArchived().data ?? [];
   const goals = useGoals().data ?? [];
   const today = isoDate();
+  const monthStart = useMonthStart();
 
   const [editing, setEditing] = useState(false);
   // Turn into instalments (option A): the sheet, open or not.
@@ -194,6 +195,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
     today,
     ratesToBase: heldRates,
     memberNames,
+    monthStart,
   });
 
   /*

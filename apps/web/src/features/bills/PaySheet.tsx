@@ -7,9 +7,10 @@ import { canPayWith } from '../../lib/account-types';
 import { moneyHolders, useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox, Money } from '../../ui';
 import { InsetGroup, InsetRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
-import { billCurrencyOf } from './bill-view';
+import { billCurrencyOf, namedBillMonth } from './bill-view';
 import { chargedEstimateText, useChargedRates } from './charged';
 import { useBillFunds } from './queries';
+import { useMonthStart } from '../workspaces/queries';
 import { spendingDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 
@@ -38,6 +39,7 @@ export function PaySheet({
 }) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
+  const monthStart = useMonthStart();
   const accounts = useAccounts().data ?? [];
   // The bill's own fund, or its budget's (one fund per cost).
   const fund = useBillFunds(today).find((f) => f.billId === bill.id) ?? null;
@@ -178,8 +180,8 @@ export function PaySheet({
             <SelectRow label="For" id="pay-for" value={month} onChange={(e) => setMonth(e.target.value)}>
               {months.map((m) => (
                 <option key={m} value={m}>
-                  {monthName(m, 'long')}
-                  {bill.repeat !== 'monthly' && ` ${m.slice(0, 4)}`} bill
+                  {monthName(namedBillMonth(bill, m, monthStart), 'long')}
+                  {bill.repeat !== 'monthly' && ` ${namedBillMonth(bill, m, monthStart).slice(0, 4)}`} bill
                 </option>
               ))}
             </SelectRow>
