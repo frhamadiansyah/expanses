@@ -18,8 +18,8 @@ import { yearByHolding, yearSum } from './income-year';
  * Every holding bought and sold by the unit or by money, and what All trades reads of them: what the year's sells
  * realized, the wide screen's holdings table, and the trades of every holding by day. These were Buy & sell's, folded
  * into Income and then on into All trades (owner, 23 Oct): a trade is recorded and changed on its holding's page, so
- * here it is read, and a line opens that page. What each holding recorded as paid this year stays in `year` for Income,
- * which sets it against what the dividend history estimates.
+ * here it is read, and a line opens that page. What each holding realized and recorded as paid this year is in `year`,
+ * for the holdings table; Passive income reads each recorded payment itself (`useDividendPayments`, 7 Dec 2026).
  */
 export function useTradeBook() {
   const { ws } = useApp();

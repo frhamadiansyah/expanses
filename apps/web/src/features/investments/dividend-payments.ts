@@ -15,9 +15,11 @@ import { type TradeDraft, typedAmount } from '../networth/trade-form';
  * about two months of the ex-date; one with no expected payment near it is a ✓ row of its own. Bonds' coupons follow
  * the same rows, a coupon's day standing in for the ex-date.
  *
- * The bars under the hero are by ex-dividend month (as they always were), so each row carries the month it went ex in;
- * a recorded dividend with no ex-date this year (its own row, or last December's paid in January) sits in the month
- * it was paid. Tapping a bar lists that month's rows only (D1, owner 7 Dec 2026).
+ * Months are the month the money arrives (owner, 7 Dec 2026, R2 "B"): a received payment in the month it was paid, an
+ * expected or late one in the month it should land (its ex-date and the usual wait). The year is the money arriving
+ * in it: a December ex-date paid in January belongs to January's year, and last December's, never recorded, shows late
+ * in this January. The hero's bars and the Month by month list both read these months; the ex-date is kept on a row
+ * for matching and the form's note only, never shown in the list.
  */
 
 const DAY = 86_400_000;
@@ -80,7 +82,7 @@ export interface PaymentRow {
   /** The ex-date and the usual wait after it: the day it should have landed by. */
   expectedOn: string | null;
   paidOn: string | null;
-  /** 1–12: the ex-date's month this year, else the month it was paid. */
+  /** 1–12: the month the money arrived, or should arrive. */
   month: number;
   /** In base: what was recorded after tax, or the estimate after tax. */
   amountMinor: number;
@@ -91,6 +93,14 @@ export interface PaymentRow {
 
 export interface PaymentMonth {
   month: number;
+  /** Its payments, oldest first. */
+  rows: PaymentRow[];
+  /** Everything in it, received and estimated. In base. */
+  totalMinor: number;
+  /** Some of the total is an estimate: written with "~". */
+  estimate: boolean;
+  /** Who pays in it, each once, in the order they pay. */
+  titles: string[];
   /** Received: the recorded figures, after tax. In base. */
   paidMinor: number;
   /** Expected and late: the estimates, after tax. In base. */
@@ -195,13 +205,13 @@ export function dividendPayments(o: {
     for (const r of own.filter((r) => r.occurredOn.startsWith(year))) pushRecorded(r, payer.title, payer.kind, payer.currency, matched.get(r)?.exDate ?? null);
 
     for (const e of expected) {
-      if (!e.exDate.startsWith(year) || paidFor.has(e)) continue;
+      const expectedOn = shiftDays(e.exDate, wait);
+      if (!expectedOn.startsWith(year) || paidFor.has(e)) continue;
       // Shares held the day before the ex-date qualify; one still to come is paid on the shares held now.
       const units = e.projected || e.exDate > o.today ? payer.unitsMicro : payer.unitsOn(shiftDays(e.exDate, -1));
       const grossMinor = Math.round((units / 1_000_000) * e.perShare * 10 ** currencyInfo(payer.currency).exponent);
       if (grossMinor <= 0) continue;
       const taxMinor = taxAt(grossMinor, taxBps);
-      const expectedOn = shiftDays(e.exDate, wait);
       rows.push({
         key: `${payer.key}:${e.exDate}`,
         status: o.today > expectedOn ? 'late' : 'expected',
@@ -211,7 +221,7 @@ export function dividendPayments(o: {
         exDate: e.exDate,
         expectedOn,
         paidOn: null,
-        month: Number(e.exDate.slice(5, 7)),
+        month: Number(expectedOn.slice(5, 7)),
         amountMinor: toBase(grossMinor - taxMinor, payer.currency) ?? 0,
         estimate: { currency: payer.currency, grossMinor, taxMinor, cashAccountId: lastInto },
         recorded: null,
@@ -238,49 +248,55 @@ export function dividendPayments(o: {
       exDate,
       expectedOn: null,
       paidOn: r.occurredOn,
-      month: Number((exDate?.startsWith(year) ? exDate : r.occurredOn).slice(5, 7)),
+      month: Number(r.occurredOn.slice(5, 7)),
       amountMinor,
       estimate: null,
       recorded: { tradeId: r.id, transactionId: r.transactionId },
     });
   }
 
-  rows.sort((a, b) => (a.exDate ?? a.paidOn ?? '').localeCompare(b.exDate ?? b.paidOn ?? '') || a.title.localeCompare(b.title));
-  const months: PaymentMonth[] = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, paidMinor: 0, toComeMinor: 0 }));
+  const arrives = (r: PaymentRow) => r.paidOn ?? r.expectedOn ?? '';
+  rows.sort((a, b) => arrives(a).localeCompare(arrives(b)) || a.title.localeCompare(b.title));
+  const months: PaymentMonth[] = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, rows: [], totalMinor: 0, estimate: false, titles: [], paidMinor: 0, toComeMinor: 0 }));
   let receivedMinor = 0;
   let toComeMinor = 0;
   for (const row of rows) {
     const at = months[row.month - 1]!;
+    at.rows.push(row);
+    at.totalMinor += row.amountMinor;
+    if (!at.titles.includes(row.title)) at.titles.push(row.title);
     if (row.status === 'received') {
       receivedMinor += row.amountMinor;
       at.paidMinor += row.amountMinor;
     } else {
       toComeMinor += row.amountMinor;
       at.toComeMinor += row.amountMinor;
+      at.estimate = true;
     }
   }
   return { year, rows, receivedMinor, toComeMinor, receivedCount: rows.filter((r) => r.status === 'received').length, months };
 }
 
-/** The rows a tapped bar lists (by ex-dividend month, as the bars are), with their total; null is the whole year. */
-export function paymentsInMonth(year: PaymentsYear, month: number | null): { rows: PaymentRow[]; totalMinor: number; estimate: boolean } {
-  const rows = month === null ? year.rows : year.rows.filter((r) => r.month === month);
-  return { rows, totalMinor: rows.reduce((sum, r) => sum + r.amountMinor, 0), estimate: rows.some((r) => r.status !== 'received') };
-}
-
-const monthWord = (month: number, width: 'short' | 'long') => new Intl.DateTimeFormat('en', { month: width, timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 1)));
-/** "14 Apr": the day in a row's line, no year (a December ex-date paid in January reads plainly). */
+const monthWord = (month: number) => new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 1)));
+/** "14 Apr": the day in a row's line, no year. */
 export const shortDay = (date: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 
-/** The header chip while a month is chosen: "Mar · Rp 587.250", "~" before a total that holds an estimate. */
-export function monthChip(month: number, shown: { totalMinor: number; estimate: boolean }, currency: string): string {
-  return `${monthWord(month, 'short')} · ${shown.estimate ? '~' : ''}${formatMinor(shown.totalMinor, currency)}`;
+/** "January": a month row's name, written in full (owner, 7 Dec 2026). */
+export const monthName = monthWord;
+
+/** A payment's grey line: "Paid 14 Apr", "Expected ~ 9 Jan", or, late, "Expected 20 Nov" — the ex-date is not said. */
+export function paymentLine(row: PaymentRow): string {
+  if (row.status === 'received') return `Paid ${shortDay(row.paidOn ?? '')}`;
+  return row.status === 'late' ? `Expected ${shortDay(row.expectedOn ?? '')}` : `Expected ~ ${shortDay(row.expectedOn ?? '')}`;
 }
 
-/** What a chosen month with no payment says in place of rows. */
-export const nothingIn = (month: number) => `Nothing expected in ${monthWord(month, 'long')}`;
+/** A month's figure on its row: "~" before a total that holds an estimate; a month with nothing is a plain 0. */
+export const monthTotal = (m: PaymentMonth, currency: string) => `${m.estimate ? '~' : ''}${formatMinor(m.totalMinor, currency)}`;
 
-export const monthName = (month: number) => monthWord(month, 'long');
+/** A month row as a screen reader hears it: "April, Rp 587.250, ABCD, opens payments"; an empty month just its 0. */
+export function monthLabel(m: PaymentMonth, currency: string): string {
+  return m.rows.length === 0 ? `${monthWord(m.month)}, ${monthTotal(m, currency)}` : `${monthWord(m.month)}, ${monthTotal(m, currency)}, ${m.titles.join(', ')}, opens payments`;
+}
 
 /**
  * What tapping a late or expected row opens: the Dividend (or Coupon) form on that holding, dated today — a payment

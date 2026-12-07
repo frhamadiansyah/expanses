@@ -1,11 +1,11 @@
 import { formatMinor } from '@expanses/core';
 import { describe, expect, it } from 'vitest';
-import { dividendPayments, monthChip, nothingIn, type PaymentPayer, paymentPrefill, paymentsInMonth, prefillNote, type RecordedIncome } from './dividend-payments';
+import { dividendPayments, monthLabel, monthTotal, type PaymentPayer, paymentLine, paymentPrefill, prefillNote, type RecordedIncome } from './dividend-payments';
 
 /*
  * Invented tickers and figures throughout (owner's rule: no real statement data in the repo). Today is 7 Dec 2026,
  * the day the mockup is drawn on, and the main case is the mockup's own: ABCD paid in April and owes a December one,
- * EFGH paid in July, IJKL went ex in November and nothing has been recorded since.
+ * EFGH paid in July, IJKL went ex in November and nothing has been recorded since; QRST is owed in December.
  */
 const TODAY = '2026-12-07';
 const SHARES = 1_000_000_000; // 1.000 shares, in micro-units
@@ -46,61 +46,78 @@ const ijkl = share('ijkl', [
   { exDate: '2025-11-12', perShare: 250 },
   { exDate: '2026-11-13', perShare: 272 },
 ]);
+// Nothing recorded for it ever: four weeks' wait, taxed at the last rate recorded on any share.
+const qrst = share('qrst', [
+  { exDate: '2025-12-01', perShare: 100 },
+  { exDate: '2026-11-30', perShare: 150 },
+]);
 const recorded = [
-  // Last year's, which teach each share its pay gap (16 and 15 days), its tax (10%) and where it lands.
+  // Last year's, which teach each share its pay gap, its tax (10%) and where it lands.
   record('a25', 'abcd-broker', '2025-04-12', 600_000, 60_000),
   record('i25', 'ijkl-broker', '2025-11-27', 250_000, 25_000, 'rdn-ijkl'),
-  // This year's: ABCD 17 days after its ex-date, EFGH 17 days after.
+  // Last December's ABCD, paid in January (18 days); this year's ABCD 17 days after its ex-date, EFGH 17 days after.
+  record('a25b', 'abcd-broker', '2026-01-06', 200_000, 20_000),
   record('a26', 'abcd-broker', '2026-04-14', 652_500, 65_250),
   record('e26', 'efgh-broker', '2026-07-22', 470_000, 47_000),
 ];
 const holdingOf = (accountId: string) => (accountId === 'fund-x' ? { title: 'Fund X', currency: 'IDR' } : undefined);
 const build = (o: { payers?: PaymentPayer[]; recorded?: RecordedIncome[]; today?: string } = {}) =>
-  dividendPayments({ payers: o.payers ?? [abcd, efgh, ijkl], recorded: o.recorded ?? recorded, holdingOf, today: o.today ?? TODAY, baseCurrency: 'IDR', ratesToBase: {} });
+  dividendPayments({ payers: o.payers ?? [abcd, efgh, ijkl, qrst], recorded: o.recorded ?? recorded, holdingOf, today: o.today ?? TODAY, baseCurrency: 'IDR', ratesToBase: {} });
 
-describe('the year’s payments, as the mockup draws them', () => {
-  it('lists every payment of the year oldest first: two received, one late, one expected', () => {
+describe('the year’s payments, by the month the money arrives (owner, 7 Dec 2026)', () => {
+  it('lists every payment arriving this year, oldest first: three received, one late, one expected', () => {
     const year = build();
     expect(year.year).toBe('2026');
-    expect(year.rows.map((r) => [r.title, r.status, r.amountMinor])).toEqual([
-      ['ABCD', 'received', 587_250],
-      ['EFGH', 'received', 423_000],
-      ['IJKL', 'late', 244_800],
-      ['ABCD', 'expected', 180_000],
+    expect(year.rows.map((r) => [r.title, r.status, r.month, r.amountMinor])).toEqual([
+      ['ABCD', 'received', 1, 180_000],
+      ['ABCD', 'received', 4, 587_250],
+      ['EFGH', 'received', 7, 423_000],
+      ['IJKL', 'late', 11, 244_800],
+      ['QRST', 'expected', 12, 135_000],
     ]);
-    const [a, e, i, next] = year.rows;
-    expect(a).toMatchObject({ paidOn: '2026-04-14', exDate: '2026-03-28', month: 3, recorded: { tradeId: 'a26', transactionId: 'tx-a26' } });
-    expect(e).toMatchObject({ paidOn: '2026-07-22', exDate: '2026-07-05', month: 7 });
+    expect(year.rows[1]).toMatchObject({ paidOn: '2026-04-14', exDate: '2026-03-28', recorded: { tradeId: 'a26', transactionId: 'tx-a26' } });
     // IJKL's usual gap is 15 days: expected by 28 Nov, passed by 7 Dec with nothing recorded.
-    expect(i).toMatchObject({ exDate: '2026-11-13', expectedOn: '2026-11-28', paidOn: null, month: 11 });
-    // ABCD's December one is last year's, a year on; its longest gap is 17 days, so it is expected on 5 Jan.
-    expect(next).toMatchObject({ exDate: '2026-12-19', expectedOn: '2027-01-05', month: 12 });
+    expect(year.rows[3]).toMatchObject({ exDate: '2026-11-13', expectedOn: '2026-11-28', paidOn: null });
+    // QRST has never been recorded: four weeks after 30 Nov.
+    expect(year.rows[4]).toMatchObject({ exDate: '2026-11-30', expectedOn: '2026-12-28' });
+  });
+
+  it('leaves a payment arriving next year to next year’s list', () => {
+    // ABCD's December one (last year's, a year on) goes ex 19 Dec and, at its longest gap of 18 days, lands 6 Jan 2027.
+    expect(build().rows.some((r) => r.exDate === '2026-12-19')).toBe(false);
   });
 
   it('counts received from what was recorded after tax, and still to come from the estimates not received', () => {
     const year = build();
-    expect(year.receivedMinor).toBe(587_250 + 423_000);
-    expect(year.toComeMinor).toBe(244_800 + 180_000);
-    expect(year.receivedCount).toBe(2);
-    expect(year.rows).toHaveLength(4);
+    expect(year.receivedMinor).toBe(180_000 + 587_250 + 423_000);
+    expect(year.toComeMinor).toBe(244_800 + 135_000);
+    expect(year.receivedCount).toBe(3);
+    expect(year.rows).toHaveLength(5);
   });
 
-  it('draws each month’s bar from the rows: received solid, the rest still to come', () => {
+  it('gives all twelve months their payments, total, payers, and whether an estimate is in it', () => {
     const { months } = build();
     expect(months).toHaveLength(12);
-    expect(months[2]).toEqual({ month: 3, paidMinor: 587_250, toComeMinor: 0 });
-    expect(months[6]).toEqual({ month: 7, paidMinor: 423_000, toComeMinor: 0 });
-    expect(months[10]).toEqual({ month: 11, paidMinor: 0, toComeMinor: 244_800 });
-    expect(months[11]).toEqual({ month: 12, paidMinor: 0, toComeMinor: 180_000 });
-    expect(months[0]).toEqual({ month: 1, paidMinor: 0, toComeMinor: 0 });
+    expect(months[0]).toMatchObject({ month: 1, paidMinor: 180_000, toComeMinor: 0, totalMinor: 180_000, estimate: false, titles: ['ABCD'] });
+    expect(months[3]).toMatchObject({ month: 4, paidMinor: 587_250, totalMinor: 587_250, estimate: false });
+    expect(months[3]!.rows.map((r) => r.title)).toEqual(['ABCD']);
+    expect(months[10]).toMatchObject({ month: 11, paidMinor: 0, toComeMinor: 244_800, totalMinor: 244_800, estimate: true, titles: ['IJKL'] });
+    expect(months[11]).toMatchObject({ month: 12, toComeMinor: 135_000, estimate: true, titles: ['QRST'] });
+    expect(months[1]).toEqual({ month: 2, paidMinor: 0, toComeMinor: 0, totalMinor: 0, estimate: false, titles: [], rows: [] });
   });
 
-  it('ticks the late row once the dividend is recorded, with the real figure, and moves it out of still to come', () => {
+  it('names each payer once in a month, in the order they pay', () => {
+    const two = share('wxyz', [{ exDate: '2026-03-01', perShare: 10 }, { exDate: '2026-03-10', perShare: 10 }]);
+    const year = build({ payers: [two, ijkl], recorded: [record('w1', 'wxyz-broker', '2026-03-20', 10_000, 0), record('w2', 'wxyz-broker', '2026-03-25', 10_000, 0), record('i1', 'ijkl-broker', '2026-03-22', 5_000, 0)] });
+    expect(year.months[2]!.titles).toEqual(['WXYZ', 'IJKL']);
+  });
+
+  it('ticks the late row once the dividend is recorded, with the real figure, and moves it to the month it was paid', () => {
     const year = build({ recorded: [...recorded, record('i26', 'ijkl-broker', TODAY, 272_000, 27_200)] });
-    expect(year.rows[2]).toMatchObject({ title: 'IJKL', status: 'received', amountMinor: 244_800, paidOn: TODAY, exDate: '2026-11-13' });
-    expect(year.receivedMinor).toBe(1_255_050);
-    expect(year.toComeMinor).toBe(180_000);
-    expect(year.receivedCount).toBe(3);
+    expect(year.rows.find((r) => r.title === 'IJKL')).toMatchObject({ status: 'received', amountMinor: 244_800, paidOn: TODAY, month: 12 });
+    expect(year.receivedMinor).toBe(1_190_250 + 244_800);
+    expect(year.toComeMinor).toBe(135_000);
+    expect(year.receivedCount).toBe(4);
   });
 });
 
@@ -109,9 +126,9 @@ describe('matching a recorded dividend to its expected payment', () => {
     // Recorded 70 days after the only ex-date: too far, so it is a row of its own and the payment stays owed.
     const late = share('mnop', [{ exDate: '2026-03-01', perShare: 100 }]);
     const year = build({ payers: [late], recorded: [record('m', 'mnop-broker', '2026-05-10', 100_000, 0)] });
-    expect(year.rows.map((r) => [r.status, r.exDate, r.paidOn])).toEqual([
-      ['late', '2026-03-01', null],
-      ['received', null, '2026-05-10'],
+    expect(year.rows.map((r) => [r.status, r.month, r.paidOn])).toEqual([
+      ['late', 3, null],
+      ['received', 5, '2026-05-10'],
     ]);
   });
 
@@ -128,7 +145,7 @@ describe('matching a recorded dividend to its expected payment', () => {
     const once = share('uvwx', [{ exDate: '2026-03-28', perShare: 100 }]);
     const year = build({ payers: [once], recorded: [record('u1', 'uvwx-broker', '2026-04-10', 100_000, 0), record('u2', 'uvwx-broker', '2026-04-14', 100_000, 0)] });
     expect(year.rows.map((r) => [r.status, r.exDate, r.paidOn, r.month])).toEqual([
-      ['received', '2026-03-28', '2026-04-10', 3],
+      ['received', '2026-03-28', '2026-04-10', 4],
       ['received', null, '2026-04-14', 4],
     ]);
     expect(year.receivedMinor).toBe(200_000);
@@ -142,18 +159,9 @@ describe('matching a recorded dividend to its expected payment', () => {
     expect(year.receivedMinor).toBe(50_000);
   });
 
-  it('keeps last year’s December dividend paid in January as a received row of this year, in its paid month', () => {
-    const dec = share('yzab', [
-      { exDate: '2025-06-10', perShare: 100 },
-      { exDate: '2025-12-19', perShare: 100 },
-      { exDate: '2026-06-10', perShare: 100 },
-    ]);
-    const year = build({ payers: [dec], recorded: [record('y1', 'yzab-broker', '2026-01-08', 100_000, 0), record('y2', 'yzab-broker', '2026-06-28', 100_000, 0)] });
-    expect(year.rows.map((r) => [r.status, r.exDate, r.month])).toEqual([
-      ['received', '2025-12-19', 1],
-      ['received', '2026-06-10', 6],
-      ['expected', '2026-12-19', 12],
-    ]);
+  it('shows last December’s dividend, never recorded, as late in January when its pay day fell this year', () => {
+    const dec = share('yzab', [{ exDate: '2025-12-20', perShare: 100 }]);
+    expect(build({ payers: [dec], recorded: [] }).rows.map((r) => [r.status, r.expectedOn, r.month])).toEqual([['late', '2026-01-17', 1]]);
   });
 
   it('leaves out a payment from before the shares were held', () => {
@@ -203,38 +211,28 @@ describe('late: the usual gap after the ex-date has passed with nothing recorded
   });
 });
 
-describe('a month tapped on the bars', () => {
+describe('the words on the page', () => {
   const year = build();
 
-  it('lists only the payments that went ex in that month, with the month’s total', () => {
-    const march = paymentsInMonth(year, 3);
-    expect(march.rows.map((r) => r.title)).toEqual(['ABCD']);
-    expect(march.totalMinor).toBe(587_250);
-    expect(march.estimate).toBe(false);
-    expect(monthChip(3, march, 'IDR')).toBe(`Mar · ${formatMinor(587_250, 'IDR')}`);
+  it('says when each payment came or should come, never its ex-date', () => {
+    expect(year.rows.map(paymentLine)).toEqual(['Paid 6 Jan', 'Paid 14 Apr', 'Paid 22 Jul', 'Expected 28 Nov', 'Expected ~ 28 Dec']);
   });
 
-  it('marks a total that holds an estimate with ~', () => {
-    const december = paymentsInMonth(year, 12);
-    expect(december.rows.map((r) => r.status)).toEqual(['expected']);
-    expect(monthChip(12, december, 'IDR')).toBe(`Dec · ~${formatMinor(180_000, 'IDR')}`);
+  it('writes a month’s total with ~ when an estimate is in it, and Rp 0 for a month with nothing', () => {
+    expect(monthTotal(year.months[3]!, 'IDR')).toBe(formatMinor(587_250, 'IDR'));
+    expect(monthTotal(year.months[11]!, 'IDR')).toBe(`~${formatMinor(135_000, 'IDR')}`);
+    expect(monthTotal(year.months[1]!, 'IDR')).toBe(formatMinor(0, 'IDR'));
   });
 
-  it('says so when the month has nothing', () => {
-    const april = paymentsInMonth(year, 4);
-    expect(april.rows).toEqual([]);
-    expect(april.totalMinor).toBe(0);
-    expect(nothingIn(4)).toBe('Nothing expected in April');
-  });
-
-  it('is the whole year with no month chosen', () => {
-    expect(paymentsInMonth(year, null).rows).toHaveLength(4);
+  it('names a month row for a screen reader: month, total, payers, and that it opens', () => {
+    expect(monthLabel(year.months[3]!, 'IDR')).toBe(`April, ${formatMinor(587_250, 'IDR')}, ABCD, opens payments`);
+    expect(monthLabel(year.months[1]!, 'IDR')).toBe(`February, ${formatMinor(0, 'IDR')}`);
   });
 });
 
 describe('the Dividend form, filled in from an expected payment', () => {
   it('opens on today, the estimate before tax, the tax at the share’s usual rate, and where its last dividend went', () => {
-    const late = build().rows[2]!;
+    const late = build().rows[3]!;
     expect(paymentPrefill(late, TODAY)).toEqual({
       holdingId: 'ijkl-broker',
       initial: { kind: 'income', occurredOn: TODAY, gross: '272.000', tax: '27.200', cashAccountId: 'rdn-ijkl' },

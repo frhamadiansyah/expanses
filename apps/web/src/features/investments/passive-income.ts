@@ -103,15 +103,13 @@ export function usePassiveIncome() {
 }
 
 /**
- * The year's Payments (owner, 7 Dec 2026, "build d1"): each payer's expected dividends and coupons set against every
- * payment recorded on a holding, by `dividendPayments`' rules — matched, late, received, still to come, by month. A
- * payment recorded on a holding no history knows (a fund named by hand) is named from the trade book.
- *
- * Built and tested ahead of the list's layout, which the owner is choosing again (7 Dec 2026): nothing draws it yet.
+ * The year's payments (owner, 7 Dec 2026, "build d1"): each payer's expected dividends and coupons set against every
+ * payment recorded on a holding, by `dividendPayments`' rules — matched, late, received, still to come, by the month
+ * the money arrives. A payment recorded on a holding no history knows (a fund named by hand) is named by its holding.
+ * Read off the page's own `usePassiveIncome`, so the history is walked once.
  */
-export function useDividendPayments(): PaymentsYear | null {
+export function useDividendPayments({ payers, rates, trades }: Pick<ReturnType<typeof usePassiveIncome>, 'payers' | 'rates' | 'trades'>): PaymentsYear | null {
   const { ws } = useApp();
-  const { payers, rates, trades } = usePassiveIncome();
   const values = useAssetValues();
   return useMemo(() => {
     if (!payers || !trades.data) return null;
