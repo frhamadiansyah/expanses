@@ -30,16 +30,17 @@ const reservesKey = (bookId: string) => `sync.put-away-reserves.${bookId}`;
 const OPEN_KEY = 'sync.put-away-open';
 
 /**
- * A cheap fingerprint of everything put-away is worked out from: transactions, trades, redacted transfers, rows, goal
- * reserves, earmarks and shares, sinking funds, budget funds, workspaces shared and the day each one's months start on.
- * Two equal fingerprints: nothing to do.
- */
-/**
  * The rules the rows are worked out by: changed, every row is worked out again on the next open, once — 7 Dec 2026: a
  * broker's cash counts as savings, and a bill's fund in a savings account takes its share of it.
  */
 const RULES = 'rules:2026-12-07';
 
+/**
+ * A cheap fingerprint of everything put-away is worked out from: transactions, trades, redacted transfers, rows, goal
+ * reserves, earmarks and shares, sinking funds, budget funds, workspaces shared and the day each one's months start on,
+ * and the version each device of a shared workspace says (a rule waits on it: BILL_FUND_SPLIT_MIN_APP_VERSION).
+ * Two equal fingerprints: nothing to do.
+ */
 async function fingerprintOf(db: Db, today: string): Promise<string> {
   const part = async (query: ReturnType<typeof sql>) => {
     try {
@@ -70,6 +71,9 @@ async function fingerprintOf(db: Db, today: string): Promise<string> {
     // The day each workspace's months start on: every month row is cut by it.
     await part(sql`SELECT group_concat(id || ':' || month_start_day) FROM books`),
     await part(sql`SELECT count(*) || ':' || coalesce(sum(amount_minor), 0) || ':' || coalesce(max(rowid), 0) FROM goal_earmarks`),
+    // The version each device says: a rule the rows are worked out by waits until every device of the workspace has it.
+    await part(sql`SELECT group_concat(book_id || device_id || coalesce(app_version, '') || coalesce(removed_at, '')) FROM book_devices`),
+    await part(sql`SELECT group_concat(device_id || coalesce(app_version, '') || coalesce(removed_at, '')) FROM self_devices`),
   ].join('|');
 }
 

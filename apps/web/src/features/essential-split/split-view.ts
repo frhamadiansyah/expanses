@@ -111,12 +111,13 @@ export function splitView(split: EssentialSplit, guide: SpendingGuide, events: r
     filters: key !== 'debtsSavings',
   }));
   // Not spent yet whenever it is not nought (owner review, 1 Dec 2026): below nought too — more went out than came in, or
-  // money of earlier months was put away — with no share of the income then, as on the Budget box. Below nought with
-  // nothing overspent (owner, 7 Dec 2026): only what was put away went past the month's pay, so the minus is named for
-  // where the money came from, in grey; real overspending keeps its own name.
+  // money of earlier months was put away — with no share of the income then, as on the Budget box. Below nought only for
+  // what was put away (owner, 7 Dec 2026) — Essential, Lifestyle and what Debts & savings spent fit inside the pay, put
+  // away left out — the minus is named for where the money came from, in grey. Real overspending keeps its own name,
+  // cashback under a Debts & savings mark netting the spending down included (money back is not less spent).
   if (split.notSpentMinor !== 0) {
     const percent = split.percents && split.notSpentMinor > 0 ? `${split.percents.notSpent}%` : null;
-    const earlier = split.notSpentMinor < 0 && split.overspentMinor === 0;
+    const earlier = split.notSpentMinor < 0 && split.notSpentMinor + split.putAwayMinor >= 0;
     rows.push({
       key: 'notSpent',
       label: earlier ? FROM_EARLIER_LABEL : notSpentLabel,

@@ -1,4 +1,6 @@
-import { addMonths, isoDate, monthlyAt, monthPeriod, periodMonthOf, type SinkingEntry, sinkingMonthCounted } from '@expanses/core';
+import { addMonths, isoDate, monthlyAt, monthPeriod, type MonthStartDay, periodMonthOf, type SinkingEntry, sinkingMonthCounted } from '@expanses/core';
+import { BILL_FUND_SPLIT_MIN_APP_VERSION } from '../sync/events/version';
+import { phonesBehindOf } from '../sync/weekly-bills';
 import { setAsideTicksOf } from './set-aside-ticks';
 import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
@@ -303,8 +305,8 @@ export async function savedAndInvestedIn(
   let fundReservesMinor = 0;
   // The savings accounts budgets' sinking funds are kept in, with what those funds marked less what they paid, over the same months.
   const fundMarks = new Map<string, number>();
+  const startDay = await monthStartFor(database, ws);
   if (await budgetFundColumnsExist(database.db)) {
-    const startDay = await monthStartFor(database, ws);
     const today = opts.today ?? isoDate();
     const months: string[] = [];
     for (let month = periodMonthOf(range.to < today ? range.to : today, startDay); months.length < MAX_FUND_MONTHS; month = addMonths(month, -1)) {
@@ -331,7 +333,10 @@ export async function savedAndInvestedIn(
   // one in a savings account (in the read money) is in the money moved there, and takes its share of it below, as a
   // budget's fund does.
   const inMoney = (accountId: string) => (byId.get(accountId)?.currency ?? money.currency) === money.currency;
-  const billFunds = await billFundReserves(database, ws, range, opts.today ?? isoDate(), (accountId) => inMoney(accountId) && (isEveryday(accountId) || isSavings(accountId)), scope?.bookId ?? null);
+  // Its share of a savings account only with the split's rule for bills' funds (BILL_FUND_SPLIT_MIN_APP_VERSION): sent in a
+  // shared workspace's fund_share rows, which every phone there must read by the same rule.
+  const billShares = await billFundSplitOn(database, ws);
+  const billFunds = await billFundReserves(database, ws, range, opts.today ?? isoDate(), startDay, (accountId) => inMoney(accountId) && (isEveryday(accountId) || (billShares && isSavings(accountId))), scope?.bookId ?? null);
   let billFundReservesMinor = 0;
   for (const [accountId, net] of billFunds) {
     if (isEveryday(accountId)) billFundReservesMinor += net;
@@ -500,22 +505,58 @@ export async function billFundWalks(database: Database, ws: WorkspaceContext, to
   return walks;
 }
 
+/** No more months of sinking funds than this are read for one period: two years, the newest. */
+export const FUND_MONTHS_MAX = 24;
+
+/**
+ * The workspace months whose sinking funds a period counts: the period's own month when it is exactly one (any month,
+ * as the Budget page reads it); otherwise each whole month inside it up to this month, the newest `FUND_MONTHS_MAX`.
+ */
+export function fundMonthsIn(from: string, to: string, monthStart: MonthStartDay, currentMonth: string): string[] {
+  const first = periodMonthOf(from, monthStart);
+  const own = monthPeriod(first, monthStart);
+  if (own.from === from && own.to === to) return [first];
+  const last = [periodMonthOf(to, monthStart), currentMonth].sort()[0]!;
+  const months: string[] = [];
+  for (let at = last; months.length < FUND_MONTHS_MAX && at >= first; at = addMonths(at, -1)) {
+    const days = monthPeriod(at, monthStart);
+    if (days.from >= from && days.to <= to) months.push(at);
+  }
+  return months.reverse();
+}
+
+/**
+ * Whether a bill's own sinking fund counts in the split as a budget's does, and takes its share of the savings account it
+ * is kept in (BILL_FUND_SPLIT_MIN_APP_VERSION): always where no household shares the workspace read; in a shared one once
+ * every other device there says that version or later.
+ */
+export async function billFundSplitOn(database: Database, ws: WorkspaceContext): Promise<boolean> {
+  if (!ws.bookId) return true;
+  return (await phonesBehindOf(database.db, ws.bookId, BILL_FUND_SPLIT_MIN_APP_VERSION)).length === 0;
+}
+
 /**
  * What bills' own sinking funds reserved in the period, net, by the account each is kept in (`billFundWalks`), for the
- * accounts `counts` lets in.
+ * accounts `counts` lets in: each month's set-aside in the workspace month named for it, when the period counts that
+ * month's funds (`fundMonthsIn`, the months the split marks it in — so what it takes off put away is exactly what it
+ * counts as spending); an opening, an extra and letting go on their own days. From the 5th, "November" runs 5 November –
+ * 4 December: its set-aside counts there, whatever month its 1st falls in.
  */
 async function billFundReserves(
   database: Database,
   ws: WorkspaceContext,
   range: { from: string; to: string },
   today: string,
+  startDay: MonthStartDay,
   counts: (accountId: string) => boolean,
   bookId: string | null = null,
 ): Promise<Map<string, number>> {
   const out = new Map<string, number>();
+  const months = new Set(fundMonthsIn(range.from, range.to, startDay, periodMonthOf(today, startDay)));
+  const inPeriod = (step: BillFundStep) => (step.month !== null ? months.has(step.month) : step.on >= range.from && step.on <= range.to);
   for (const walk of await billFundWalks(database, ws, today, bookId)) {
     if (!counts(walk.accountId)) continue;
-    const net = walk.steps.filter((step) => step.on >= range.from && step.on <= range.to).reduce((sum, step) => sum + step.minor, 0);
+    const net = walk.steps.filter(inPeriod).reduce((sum, step) => sum + step.minor, 0);
     out.set(walk.accountId, (out.get(walk.accountId) ?? 0) + net);
   }
   return out;

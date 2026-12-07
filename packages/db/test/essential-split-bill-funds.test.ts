@@ -16,6 +16,7 @@ import {
   saveCategoryNeed,
   saveExpenseTemplate as saveTicked,
   savedAndInvestedIn,
+  setBookMonthStart,
   type WorkspaceContext,
 } from '../src/index';
 import { saveExpenseTemplate } from './before-update';
@@ -157,8 +158,22 @@ describe("a bill's sinking fund on an everyday account", () => {
     vi.setSystemTime(new Date('2026-11-28T09:00:00'));
     const week = await essentialSplitIn(database, ws, '2026-11-01', '2026-11-07', { excludeEvents: true, leaveOutNotMonthly: true });
     expect(week.split.essentialMinor).toBe(9_000_000);
-    // Its reserve stays put away there, as before.
-    expect(week.split.putAwayMinor).toBe(2_000_000 + 1_000_000);
+    // Nor is its month's reserve put away there: a week reads no month whole, for the money flow's Savings either.
+    expect(week.split.putAwayMinor).toBe(2_000_000);
+    expect((await savedAndInvestedIn(database, ws, { from: '2026-11-01', to: '2026-11-07' })).savingsParts.billFundReservesMinor).toBe(0);
+  });
+
+  it('a period ending inside a month: the whole months count as spending, the month cut short in neither — nothing dropped', async () => {
+    await schoolFees(bank.id);
+    vi.setSystemTime(new Date('2026-11-28T09:00:00'));
+    // 1 October – 15 November: October whole, November cut short (months from the 1st).
+    const range = ['2026-10-01', '2026-11-15'] as const;
+    const read = await essentialSplitIn(database, ws, ...range, { excludeEvents: true, leaveOutNotMonthly: true });
+    // October's 1.000.000 is School fees; November's is in neither, as a budget's fund's mark there.
+    expect(read.split.essentialMinor).toBe(9_000_000 + 1_000_000);
+    expect(read.split.putAwayMinor).toBe(2_000_000);
+    // The money flow's Savings reads the reserve of the same whole months the split takes off it.
+    expect((await savedAndInvestedIn(database, ws, { from: range[0], to: range[1] })).savingsParts.billFundReservesMinor).toBe(1_000_000);
   });
 
   it('a Paid with filter reads what one account paid: no set-aside', async () => {
@@ -225,6 +240,20 @@ describe("a bill's sinking fund kept in a savings account", () => {
     await payInJanuary(billId, tagihan.id);
     expect(parts(await cashflow(JANUARY))).toEqual(PROPOSED);
     expect(parts(await budgetBox(JANUARY))).toEqual(PROPOSED);
+  });
+
+  it('months from the 5th: a month’s set-aside counts in the month named for it, in the split and the money flow alike', async () => {
+    await setBookMonthStart(database, ws, ws.bookId!, 5);
+    await schoolFees(tagihan.id);
+    await move('2026-11-10', bank.id, tagihan.id, 1_000_000);
+    // "November" runs 5 November – 4 December; its set-aside sits on 1 November, inside "October".
+    vi.setSystemTime(new Date('2026-11-28T09:00:00'));
+    const range = ['2026-11-05', '2026-12-04'] as const;
+    const read = await essentialSplitIn(database, ws, ...range, { excludeEvents: true, leaveOutNotMonthly: true });
+    expect(read.rows.spending.filter((row) => row.accountId === fees.id).reduce((sum, row) => sum + row.amountBaseMinor, 0)).toBe(1_000_000);
+    // The 1.000.000 moved into its account is November's share, not put away again: only the pot's 2.000.000 is.
+    expect(read.split.putAwayMinor).toBe(2_000_000);
+    expect((await savedAndInvestedIn(database, ws, { from: range[0], to: range[1] })).savingsParts).toMatchObject({ intoSavingsMinor: 3_000_000, intoFundAccountsMinor: 1_000_000 });
   });
 
   it('only the fund’s part of what came in is left out: more moved in is put away as any saving', async () => {

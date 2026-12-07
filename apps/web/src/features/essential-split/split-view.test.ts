@@ -117,6 +117,25 @@ describe('Cashflow Income page 2', () => {
     expect(splitView(month(20_000_000, 10_000_000, 4_000_000, 3_000_000), DEFAULT_SPENDING_GUIDE).rows[3]).toMatchObject({ label: 'Not spent yet', percent: '15%' });
   });
 
+  it('never names real overspending "From earlier months", when cashback under a Debts & savings mark nets the spending inside the pay', () => {
+    // Invented month: 8.000.000 in, Essential 6.300.000 + Lifestyle 2.150.000 spent past it, 700.000 cashback back on the
+    // card (Debts & savings, below nought), 400.000 put away. The net spending fits (7.750.000), nothing reads overspent.
+    const split = essentialSplit({
+      incomeMinor: 8_000_000,
+      spending: [
+        { accountId: 'rent', amountBaseMinor: 6_300_000 },
+        { accountId: 'dining', amountBaseMinor: 2_150_000 },
+        { accountId: 'cashback', amountBaseMinor: -700_000 },
+      ],
+      needs: { ...needs, cashback: 'debts_savings' },
+      putAwayMinor: 400_000,
+    });
+    expect(split.overspentMinor).toBe(0);
+    const row = splitView(split, DEFAULT_SPENDING_GUIDE, [], 'Not spent').rows.find((each) => each.key === 'notSpent')!;
+    expect(row).toMatchObject({ label: 'Not spent', amountMinor: -850_000, percent: null });
+    expect(row.muted).toBeUndefined();
+  });
+
   it('names the fourth row by the period: Not spent yet while it runs, Not spent once it has ended', () => {
     expect(notSpentName({ from: '2026-12-01', to: '2026-12-31' }, '2026-12-04')).toBe('Not spent yet');
     expect(notSpentName({ from: '2026-11-01', to: '2026-11-30' }, '2026-12-04')).toBe('Not spent');

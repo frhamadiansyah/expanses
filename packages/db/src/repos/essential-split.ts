@@ -22,7 +22,7 @@ import { type FundRow, fundRowsIn } from './budgets';
 import { monthStartFor } from './month-start';
 import { categoryTotalsIn, type CategoryTotalsOptions, type EventTotal, eventTotalsIn } from './reports';
 import { billFundPaidIn, takenByBillFund } from './bill-fund-paid';
-import { billFundWalks, type SavedAndInvested, savedAndInvestedIn } from './flow-saved';
+import { billFundSplitOn, billFundWalks, fundMonthsIn, type SavedAndInvested, savedAndInvestedIn } from './flow-saved';
 
 export interface EssentialSplitResult {
   split: EssentialSplit;
@@ -39,25 +39,8 @@ export interface EssentialSplitResult {
   events: EventTotal[];
 }
 
-/** No more months of sinking funds than this are read for one period: two years, the newest. */
-const FUND_MONTHS_MAX = 24;
-
-/**
- * The workspace months whose sinking funds a period counts: the period's own month when it is exactly one (any month,
- * as the Budget page reads it); otherwise each whole month inside it up to this month, the newest `FUND_MONTHS_MAX`.
- */
-export function fundMonthsIn(from: string, to: string, monthStart: MonthStartDay, currentMonth: string): string[] {
-  const first = periodMonthOf(from, monthStart);
-  const own = monthPeriod(first, monthStart);
-  if (own.from === from && own.to === to) return [first];
-  const last = [periodMonthOf(to, monthStart), currentMonth].sort()[0]!;
-  const months: string[] = [];
-  for (let at = last; months.length < FUND_MONTHS_MAX && at >= first; at = addMonths(at, -1)) {
-    const days = monthPeriod(at, monthStart);
-    if (days.from >= from && days.to <= to) months.push(at);
-  }
-  return months.reverse();
-}
+// The months a period counts sinking funds in, kept with the money flow's Savings, which counts a bill's fund's months by them too.
+export { fundMonthsIn };
 
 /**
  * Essential · Lifestyle · Debts & savings over a period, read through exactly what Cashflow's two rings read: the
@@ -113,11 +96,14 @@ export async function essentialSplitIn(
   // Each workspace puts away only what was recorded in it (0145, owner 2 Dec 2026), a Business one included: its own
   // investments and savings, never the household's (`savedAndInvestedIn` reads the workspace alone).
   const extra = funds.length > 0 && opts.leaveOutNotMonthly ? await paymentsUnderFunds(database, ws, from, to, read, spending.rows, funds) : [];
-  const billFunds = await billFundRowsIn(database, ws, fundMonths, read, spending.currency, funds);
+  // A bill's own fund counts as a budget's once every device of a shared workspace reads it so (BILL_FUND_SPLIT_MIN_APP_VERSION);
+  // until then the rule before it: its reserve put away, its bill's payment spent whole.
+  const billRule = await billFundSplitOn(database, ws);
+  const billFunds = billRule ? await billFundRowsIn(database, ws, fundMonths, read, spending.currency, funds) : [];
   // Whenever the split reads funds' months, every fund's reserve is read as its months' spending, never also as put away
   // (with no fund at all the two readings are one): an opening or ＋ Reserve of a bill's fund counts in neither.
-  const fundsCounted = fundMonths.months.length > 0;
-  const putAway = putAwayFor(saved, fundsCounted);
+  const fundsCounted = billRule ? fundMonths.months.length > 0 : funds.length > 0;
+  const putAway = putAwayFor(saved, fundsCounted, billRule);
   const missing = new Map<string, string>();
   for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? []), ...saved.missing]) {
     const held = missing.get(row.currency);
@@ -148,9 +134,11 @@ export async function essentialSplitIn(
  * categories (`fundsCounted`), so a fund counts once (owner review, 1 Dec 2026): the reserve on an everyday account, and
  * the money moved into the savings account a fund is kept in, are not put away again.
  */
-export function putAwayFor(saved: SavedAndInvested, fundsCounted: boolean): { savingsMinor: number; investmentsMinor: number } {
+export function putAwayFor(saved: SavedAndInvested, fundsCounted: boolean, billRule = true): { savingsMinor: number; investmentsMinor: number } {
   const parts = saved.savingsParts;
-  const savingsMinor = fundsCounted ? Math.max(0, parts.intoSavingsMinor - parts.intoFundAccountsMinor + parts.goalReservesMinor) : saved.savingsMinor;
+  // `billRule` false: the rule before BILL_FUND_SPLIT_MIN_APP_VERSION, a bill's fund's reserve still put away.
+  const bills = billRule ? 0 : parts.billFundReservesMinor;
+  const savingsMinor = fundsCounted ? Math.max(0, parts.intoSavingsMinor - parts.intoFundAccountsMinor + parts.goalReservesMinor + bills) : saved.savingsMinor;
   return { savingsMinor, investmentsMinor: saved.investmentsMinor };
 }
 

@@ -40,6 +40,8 @@ const UNSHARED_PREMISE: readonly [file: string, test: string][] = [
   // the sync engine writes, which the harness has none of; shared, see test/sync/family-bill-fund-split.test.ts.
   ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund on an everyday account a usual month: the 1.000.000 set aside is School fees, so Essential — not Debts & savings"],
   ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund on an everyday account a week counts no month of the fund, as a budget’s fund counts none"],
+  ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund on an everyday account a period ending inside a month: the whole months count as spending, the month cut short in neither — nothing dropped"],
+  ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund kept in a savings account months from the 5th: a month’s set-aside counts in the month named for it, in the split and the money flow alike"],
   ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund kept in a savings account the money moved into it each month is not put away again; the set-aside is Essential"],
   ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund kept in a savings account only the fund’s part of what came in is left out: more moved in is put away as any saving"],
   ['test/flow-saved.test.ts', "Savings: a bill's own sinking fund (0101) taken over by a budget: counted once — the bill's fund up to the takeover, the budget's fund after"],
