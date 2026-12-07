@@ -20,7 +20,8 @@ export const NOT_SPENT_COLOUR = 'var(--flow-not-spent)';
  * money.html): what was spent fitted inside the month's pay, but Debts & savings — put away — took more than was left. The
  * money flow's grey Rollover source is the same money (put away past what the period left).
  */
-export const FROM_EARLIER_LABEL = 'From earlier months';
+// "Rollover", the money flow's own word for the same money (owner, 7 Dec 2026).
+export const FROM_EARLIER_LABEL = 'Rollover';
 
 /**
  * One plain rule for the name (owner, 1 Dec 2026): "Not spent yet" while the period is still running — today inside it —

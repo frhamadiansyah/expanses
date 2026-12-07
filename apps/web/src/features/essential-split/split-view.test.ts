@@ -103,7 +103,7 @@ describe('Cashflow Income page 2', () => {
       ['Essential', '50%', 10_000_000],
       ['Lifestyle', '20%', 4_000_000],
       ['Debts & savings', '30%', 9_000_000],
-      ['From earlier months', null, -3_000_000],
+      ['Rollover', null, -3_000_000],
     ]);
     expect(view.rows[3]).toMatchObject({ muted: true, colour: NOT_SPENT_COLOUR });
     expect(view.overspentMinor).toBe(0);
