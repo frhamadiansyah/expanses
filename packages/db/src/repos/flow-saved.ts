@@ -12,7 +12,7 @@ import { goalDraws } from '../schema-goals';
 import { type BookMoney, bookMoneyFor, type Unconverted } from './book-currency';
 import { listBudgets } from './budgets';
 import { eventOnlyExists, notEventOnly } from './event-only';
-import { monthStartFor } from './month-start';
+import { billMonthStartsOf, monthStartFor } from './month-start';
 import { setAsideTablesExist } from './set-aside-tx';
 import { budgetFundColumnsExist } from './share-tables';
 import { sinkingArchiveExists, sinkingEntriesTableExists, sinkingLabelExists, sinkingTableExists } from './sinking-funds';
@@ -448,9 +448,12 @@ export async function billFundWalks(database: Database, ws: WorkspaceContext, to
     }
   }
   const billIds = [...new Set(funds.map(([key, , , , , , , , billId]) => billId ?? key))];
-  const targets = new Map(
-    (await database.db.values<[string, number | null]>(sql`SELECT id, amount_minor FROM expense_templates WHERE workspace_id = ${ws.workspaceId} AND id IN ${billIds}`)).map(([id, amount]) => [id, amount === null ? null : Number(amount)]),
-  );
+  const billRows = await database.db.values<[string, number | null, string]>(sql`SELECT id, amount_minor, category_account_id FROM expense_templates WHERE workspace_id = ${ws.workspaceId} AND id IN ${billIds}`);
+  const targets = new Map(billRows.map(([id, amount]) => [id, amount === null ? null : Number(amount)]));
+  // Each month begins on its bill's workspace's first day of it (owner, 7 Dec 2026, C3): from the 25th, January's
+  // set-aside begins on 25 December, as the Spending line and every other figure of that month read it.
+  const startOf = await billMonthStartsOf(database.db, ws, billRows.map(([, , category]) => category));
+  const monthStartOfBill = new Map(billRows.map(([id, , category]) => [id, startOf.get(category) ?? 1]));
   // The payments of these bills: their round, their own date, and when they were recorded.
   const payments = await database.db.values<[string, string, string, string]>(sql`
     SELECT p.template_id, p.bill_month, t.occurred_on, t.created_at FROM bill_payments p
@@ -485,8 +488,9 @@ export async function billFundWalks(database: Database, ws: WorkspaceContext, to
     if (legacy > 0) ups.push({ on: createdAt.slice(0, 10), minor: legacy, month: null });
     for (const entry of facts.entries) if (entry.kind === 'opening' || entry.kind === 'extra') ups.push({ on: entry.occurredOn, minor: entry.amountMinor, month: null });
     const skipped = new Set(facts.entries.filter((entry) => entry.kind === 'skip' && entry.month).map((entry) => entry.month!));
-    for (let month = startedMonth; `${month}-01` <= until; month = addMonths(month, 1)) {
-      if (!skipped.has(month)) ups.push({ on: `${month}-01`, minor: sinkingMonthCounted(ticks.get(billId), month, monthlyAt(facts, month)).countedMinor, month });
+    const begins = (month: string) => monthPeriod(month, monthStartOfBill.get(billId) ?? 1).from;
+    for (let month = startedMonth; begins(month) <= until; month = addMonths(month, 1)) {
+      if (!skipped.has(month)) ups.push({ on: begins(month), minor: sinkingMonthCounted(ticks.get(billId), month, monthlyAt(facts, month)).countedMinor, month });
     }
     ups.sort((a, b) => a.on.localeCompare(b.on));
     const steps: BillFundStep[] = [];

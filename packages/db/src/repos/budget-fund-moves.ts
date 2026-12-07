@@ -1,4 +1,4 @@
-import { addMonths, isoDate, monthOf, monthsBetween, recalcMonthly, sinkingPlan } from '@expanses/core';
+import { addMonths, isoDate, monthOf, monthsBetween, periodMonthOf, recalcMonthly, sinkingPlan } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { inBook, type WorkspaceContext } from '../context';
 import type { Database, Db } from '../database';
@@ -15,6 +15,7 @@ import { budgetFundColumnsExist } from './share-tables';
 import { billCurrencies } from './bill-currency';
 import { billRoundSettled, listExpenseTemplates, renewBillFundTx, saveExpenseTemplate } from './expense-templates';
 import { contextOf, listWorkspaces } from './workspaces';
+import { billMonthStartOf } from './month-start';
 import { saveGoalMonthly } from './goal-monthly';
 import { saveEarmark, saveGoal } from './goals';
 import { awaitingBudgetFunds, listSinkingFunds, sinkingArchiveExists, sinkingEntriesTableExists, writeSinkingFund } from './sinking-funds';
@@ -187,7 +188,10 @@ async function makeBillOfMove(database: Database, ws: WorkspaceContext, move: Bu
 async function moveToBill(database: Database, ws: WorkspaceContext, move: BudgetFundMove, currency: string): Promise<void> {
   const bill = (await listExpenseTemplates(database, { workspaceId: ws.workspaceId, baseCurrency: ws.baseCurrency })).find((each) => each.id === move.targetId);
   if (!bill || bill.amountMinor === null || bill.repeatMonth === null) throw new Error('The bill a sinking fund was moving to is gone');
-  const startedMonth = addMonths(monthOf(move.movedOn), 1);
+  // The workspace month after the move's (owner, 7 Dec 2026, C3): what the budget's fund held was read for its workspace
+  // month, that month's mark in it, so the bill's own months begin with the next one — from the 25th, a move on
+  // 27 December (in "January") starts the bill in February, never January again.
+  const startedMonth = addMonths(periodMonthOf(move.movedOn, await billMonthStartOf(database.db, ws, move.categoryId)), 1);
   let dueMonth = sinkingPlan({
     targetMinor: bill.amountMinor,
     today: move.movedOn,

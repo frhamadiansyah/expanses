@@ -222,3 +222,45 @@ describe('C2 · no confusing 0 for a month already covered', () => {
     expect((await read(h, '2026-12', TODAY)).line).toBeNull();
   });
 });
+
+describe('C3 · fund months follow the workspace month start', () => {
+  // The Family workspace's months start on the 25th: "January" is 25 December – 24 January.
+  async function family(fundIn: 'savings' | 'bank' = 'savings') {
+    const h = await setup(true, fundIn);
+    await setBookMonthStart(h.database, h.ws, h.ws.bookId!, 25);
+    return h;
+  }
+
+  it('27 December is in January: the line reads January’s figure to reserve, not December’s 0', async () => {
+    const h = await family();
+    at(MOVE_DAY);
+    await moveBudgetFundsOnOpen(h.database, h.ws, MOVE_DAY);
+    expect(await sinkingFundOf(h.database, h.ws, h.bills.pbb!, MOVE_DAY)).toMatchObject({ startedMonth: '2027-01' });
+    at('2026-12-27');
+    const items = await monthBillItems(h.database, h.ws, { month: '2027-01', today: '2026-12-27' });
+    expect(items.find((item) => item.billId === h.bills.pbb)).toMatchObject({ kind: 'aside', minor: 124_676 });
+    expect(await sinkingFundOf(h.database, h.ws, h.bills.pbb!, '2026-12-27')).toMatchObject({ dueThisMonthMinor: 124_676, months: [{ month: '2027-01', current: true }] });
+    // December (25 Nov – 24 Dec), the move month, reads as covered.
+    expect((await monthBillItems(h.database, h.ws, { month: '2026-12', today: '2026-12-20' })).find((item) => item.billId === h.bills.pbb)).toMatchObject({ coveredMinor: 124_676 });
+  });
+
+  it('January’s set-aside, once marked, counts in January’s money flow from 25 December', async () => {
+    const h = await family('bank');
+    at(MOVE_DAY);
+    await moveBudgetFundsOnOpen(h.database, h.ws, MOVE_DAY);
+    at('2026-12-27');
+    await markSetAsideHeld(h.database, h.ws, { billId: h.bills.pbb!, month: '2027-01', today: '2026-12-27' });
+    const january = await savedAndInvestedIn(h.database, h.ws, { from: '2026-12-25', to: '2027-01-24' }, { today: '2026-12-27' });
+    expect(january.savingsParts.billFundReservesMinor).toBe(124_676);
+  });
+
+  it('a fund moved on 27 December (in January) starts the bill in February: January is not reserved twice', async () => {
+    const h = await family();
+    at('2026-12-27');
+    await moveBudgetFundsOnOpen(h.database, h.ws, '2026-12-27');
+    // The budget's fund held January's mark too (four months, October to January).
+    expect((await listBudgetFundMoves(h.database.db, h.ws)).find((move) => move.categoryId === h.pbb.id)).toMatchObject({ heldMinor: 4 * 109_091 });
+    expect(await sinkingFundOf(h.database, h.ws, h.bills.pbb!, '2026-12-27')).toMatchObject({ startedMonth: '2027-02', dueThisMonthMinor: 0 });
+    expect((await monthBillItems(h.database, h.ws, { month: '2027-01', today: '2026-12-27' })).find((item) => item.billId === h.bills.pbb)).toMatchObject({ minor: 0, coveredMinor: expect.any(Number) });
+  });
+});

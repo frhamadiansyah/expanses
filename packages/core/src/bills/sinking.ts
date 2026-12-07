@@ -157,8 +157,13 @@ export function monthlyAt(fund: SinkingFundFacts, month: string): number {
 
 const MAX_WALK = 600;
 
-export function sinkingProgress(fund: SinkingFundFacts, targetMinor: number, dueMonth: string, today: string): SinkingProgress {
-  const current = monthOf(today);
+/**
+ * `currentMonth`: the month today is in, when it is not today's calendar month — the workspace's month, for one whose
+ * months start on another day (owner, 7 Dec 2026, C3: from the 25th, 27 December is in "January", so January's figure is
+ * the one to reserve). A fund's month 'YYYY-MM' is that workspace month; only which month is "this one" moves.
+ */
+export function sinkingProgress(fund: SinkingFundFacts, targetMinor: number, dueMonth: string, today: string, currentMonth?: string): SinkingProgress {
+  const current = currentMonth ?? monthOf(today);
   const skipped = new Set(fund.entries.filter((e) => e.kind === 'skip' && e.month).map((e) => e.month!));
   const lump = fund.entries.filter((e) => e.kind === 'opening' || e.kind === 'extra').reduce((sum, e) => sum + e.amountMinor, 0);
   const begun = Math.max(0, Math.min(MAX_WALK, monthsBetween(fund.startedMonth, current) + 1));
@@ -362,8 +367,8 @@ export interface SinkingHistoryRow {
 }
 
 /** Every entry and every begun month, newest first. Months not begun are not listed. */
-export function sinkingHistory(fund: SinkingFundFacts, targetMinor: number, dueMonth: string, today: string): SinkingHistoryRow[] {
-  const progress = sinkingProgress(fund, targetMinor, dueMonth, today);
+export function sinkingHistory(fund: SinkingFundFacts, targetMinor: number, dueMonth: string, today: string, currentMonth?: string): SinkingHistoryRow[] {
+  const progress = sinkingProgress(fund, targetMinor, dueMonth, today, currentMonth);
   const rows: SinkingHistoryRow[] = progress.months.map((m) => ({
     kind: 'month',
     key: `${m.month}-01`,

@@ -61,6 +61,9 @@ const UNSHARED_PREMISE: readonly [file: string, test: string][] = [
   ['test/workspace-put-away.test.ts', 'I3: a workspace deleted its trades are Personal’s, its accounts the owner’s'],
   ['test/workspace-put-away.test.ts', 'two workspaces, each with a trade and a move into savings a buy paid from savings in the business takes the savings out of the business, not out of Personal'],
   ['test/workspace-put-away.test.ts', 'two workspaces, each with a trade and a move into savings each reads only its own; read across every workspace it is all there'],
+  // The money flow of a moved budget fund (owner, 7 Dec 2026, C3/C4): read locally in a workspace of one's own; a shared
+  // one reads its members' put_away rows, which the harness has none of (the gate is in budget-fund-after-move's C4).
+  ['test/budget-fund-after-move.test.ts', 'C3 · fund months follow the workspace month start January’s set-aside, once marked, counts in January’s money flow from 25 December'],
 ];
 
 function unsharedPremise(): boolean {

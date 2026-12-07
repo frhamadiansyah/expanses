@@ -1,4 +1,4 @@
-import { addMonths, addMonthsToDate, isoDate, type SinkingFundFacts, type SinkingMonth, sinkingProgress } from '@expanses/core';
+import { addMonths, addMonthsToDate, isoDate, periodMonthOf, type SinkingFundFacts, type SinkingMonth, sinkingProgress } from '@expanses/core';
 import { eq } from 'drizzle-orm';
 import { ownerScope, type WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import { bookMoneyFor } from './book-currency';
 import { yearlyBills } from './expense-templates';
 import { listSinkingFunds, type SinkingFundRow } from './sinking-funds';
+import { billMonthStartsOf } from './month-start';
 
 /** The facts core's walk takes, from a fund or its view (whose `monthlyMinor` is the current figure, not the first plan's). */
 export function sinkingFactsOf(fund: Pick<SinkingFundRow, 'baseMonthlyMinor' | 'startedMonth' | 'entries' | 'ticks'>): SinkingFundFacts {
@@ -61,6 +62,9 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
     .from(accounts)
     .where(eq(accounts.workspaceId, ws.workspaceId));
   const accountsById = new Map(accountRows.map((row) => [row.id, row]));
+  // Each fund's months are its bill's workspace's (owner, 7 Dec 2026, C3): from the 25th, 27 December is in "January", so
+  // January is the month begun and the one to reserve, as every other figure of that workspace's month reads it.
+  const startOf = await billMonthStartsOf(database.db, ws, [...bills.values()].map((bill) => bill.categoryAccountId));
   const views: SinkingFundView[] = [];
   for (const fund of funds) {
     const bill = bills.get(fund.billId);
@@ -77,7 +81,7 @@ export async function sinkingFundViews(database: Database, ws: WorkspaceContext,
       dueMonth = addMonths(bill.billMonth, every);
       dueOn = addMonthsToDate(bill.window.opensOn, every);
     }
-    const progress = sinkingProgress(sinkingFactsOf(fund), bill.amountMinor, dueMonth, today);
+    const progress = sinkingProgress(sinkingFactsOf(fund), bill.amountMinor, dueMonth, today, periodMonthOf(today, startOf.get(bill.categoryAccountId) ?? 1));
     views.push({
       ...fund,
       name: bill.name,
