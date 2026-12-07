@@ -9,12 +9,15 @@ import { arc, band, BILL_STRIPES, halfDisc, PAST_STRIPES, pieceStripes, point, t
 import { gaugeLeft, type GaugePiece, gaugePieces, gaugeSpent } from './gauge-pieces';
 
 /**
- * "Left in month": the Budget page's own days left, today counted (owner, 27 Nov 2026: the two read 4 and 3 days on the
- * same day), so the two cannot drift apart. A month already past has none.
+ * The big figure's words on a month, with the days it has to last (owner, 7 Dec 2026, option a): "Left to spend for 25
+ * days"; on the month's last day "Left to spend today"; a month already past has no days, just "Left to spend". The days
+ * are the Budget page's own, today counted (owner, 27 Nov 2026: the two read 4 and 3 days on the same day), so the two
+ * cannot drift apart.
  */
-export function leftInMonth(month: string, today: string, monthStart = 1): string {
+export function leftWords(left: string, month: string, today: string, monthStart = 1): string {
   const days = daysLeft(month, today, monthStart) ?? 0;
-  return days === 1 ? '1 day' : `${days} days`;
+  if (days <= 0) return left;
+  return days === 1 ? `${left} today` : `${left} for ${days} days`;
 }
 
 export interface GaugeWords {
@@ -38,7 +41,8 @@ const MONTH_WORDS: GaugeWords = {
  * then the bills still to pay in grey stripes, joined straight onto what is spent, solid grey, to the right end. The knob
  * marks the green's end. In Pills the arc's two outer ends are round, and so is the grey's end after the gap (3 Dec
  * 2026: cut square there it read as broken off); Thin has no round ends, and its knob is a tick. No key: the big figure
- * and the three under the arc say it.
+ * and the three under the arc say it — Budgeted, Spent, Bills to pay (7 Dec 2026), so Budgeted − Spent − Bills to pay is
+ * the big figure.
  *
  * Over budget (O1, 1 Dec 2026): no green and no colour — the part over sits at the left end, the grey darker and striped
  * the other way, past a tick at the budget; the figure is what is left with a "−", in plain ink.
@@ -62,7 +66,10 @@ export function BudgetGauge({
   today: string;
   /** How the gauge talks: a month has budgets, an event has a plan. */
   words?: GaugeWords;
-  /** The third figure under the arc. Left out, it is the days left in the month. */
+  /**
+   * The third figure under the arc, and the sign of an event's (or a year's) gauge. Left out, the gauge is a month's: the
+   * third figure is the bills still to pay (owner, 7 Dec 2026), and the days left join the big figure's words.
+   */
   last?: { label: string; value: string };
   /** The day the workspace's months start on; the days left count to that month's last day. */
   monthStart?: number;
@@ -86,6 +93,8 @@ export function BudgetGauge({
   const left = gaugeLeft(progress);
   const bills = progress.billsToPayMinor ?? 0;
   const over = left < 0;
+  // A month's words carry its days; over budget, or an event's plan, they stay as they are.
+  const leftLine = last || over ? words.left : leftWords(words.left, month, today, monthStart);
   // Ids for the striped pieces' outlines, one set per gauge on the page.
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const ring: Ring = { cx: centre, cy: middle, r: radius, width };
@@ -156,7 +165,7 @@ export function BudgetGauge({
 
   const said = over
     ? `${words.over} ${formatMinor(-left, currency)}`
-    : `${formatMinor(left, currency)} ${words.left.toLowerCase()}${bills > 0 ? `, ${formatMinor(bills, currency)} of bills still to pay` : ''}`;
+    : `${formatMinor(left, currency)} ${leftLine.toLowerCase()}${bills > 0 ? `, ${formatMinor(bills, currency)} of bills still to pay` : ''}`;
 
   return (
     <div>
@@ -174,8 +183,8 @@ export function BudgetGauge({
           ) : (
             <line x1={tickInX} y1={tickInY} x2={tickOutX} y2={tickOutY} stroke="var(--ph-ink)" strokeWidth={3} strokeLinecap="butt" data-testid="gauge-tick" />
           ))}
-        <text x={centre} y={middle - 44} textAnchor="middle" className="fill-slate-500 text-[11.5px]">
-          {words.left}
+        <text x={centre} y={middle - 44} textAnchor="middle" className="fill-slate-500 text-[11.5px]" data-testid="gauge-words">
+          {leftLine}
         </text>
         {/* Over reads as the Budget page's rows read it (6.2c): what is left, a "−" once past — and in plain ink, never in
             a colour (O1). What is left is in the palette's good, as a word's ink. */}
@@ -187,7 +196,8 @@ export function BudgetGauge({
         {[
           [words.set, formatMinor(progress.capsMinor, currency)],
           [words.spent, formatMinor(gaugeSpent(progress), currency)],
-          last ? [last.label, last.value] : ['Left in month', leftInMonth(month, today, monthStart)],
+          // No swatch beside it (owner, 7 Dec 2026): the stripes on the arc are the bills, and the words say so.
+          last ? [last.label, last.value] : ['Bills to pay', formatMinor(bills, currency)],
         ].map(([label, value]) => (
           <div key={label} className="flex-1 px-1 not-first:border-l not-first:border-slate-200">
             <b className="tabular block text-footnote font-semibold">{value}</b>

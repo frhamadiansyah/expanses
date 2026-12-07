@@ -23,7 +23,7 @@ test('on a phone: Spending first, Plan a tap away, a row opens its cap, and No b
   await expect(card).toContainText('Rp 880.000');
   await expect(card).toContainText(/Rp\s?1\.000\.000\s*Budgeted/);
   await expect(card).toContainText(/Rp\s?120\.000\s*Spent/);
-  await expect(card).toContainText('Left in month');
+  await expect(card).toContainText('Bills to pay');
 
   // A capped row: what is left, of what. It opens the cap sheet: ✕ · its name · ✓.
   const row = page.getByTestId('line-Transportation');
