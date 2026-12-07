@@ -37,7 +37,7 @@ async function yearlyBudget(page: Page, category: string, amount: string, month:
 
 const switchPage = (page: Page) => page.getByTestId('budget-page-switch');
 
-test('Monthly and Yearly budget: the 1 | 12 switch, Y2 against yearly income, its Plan, and Yearly income on a category', async ({ page }) => {
+test('Monthly and Yearly budget: the 1 | 12 switch, Y2 against yearly income, its Plan, and Yearly income Counted from', async ({ page }) => {
   await page.clock.setSystemTime(new Date('2027-03-01T10:00:00'));
   await openAccount(page, { subtype: 'bank', name: 'BCA Tahapan', balance: '100000000' });
   await page.clock.setSystemTime(new Date('2027-04-20T10:00:00'));
@@ -45,13 +45,11 @@ test('Monthly and Yearly budget: the 1 | 12 switch, Y2 against yearly income, it
   await addTransaction(page, { mode: 'Income', description: 'Year-end bonus', paidWith: 'BCA Tahapan', category: 'Bonus & benefits', amount: '20000000', date: '2027-03-10' });
   await addTransaction(page, { description: 'Life cover', paidWith: 'BCA Tahapan', category: 'Life insurance', amount: '6000000', date: '2027-03-15' });
 
-  // Yearly income, on the income category's own page: off until turned on.
+  // No Yearly income switch on the income category's own page any more (owner, 7 Dec 2026, W1).
   await openCategory(page, 'Bonus & benefits', 'income');
-  const yearlyIncome = page.getByTestId('yearly-income-switch');
-  await expect(yearlyIncome).not.toBeChecked();
-  await expect(page.getByText('Counted on the Yearly budget page.')).toBeVisible();
-  await yearlyIncome.click();
-  await expect(yearlyIncome).toBeChecked();
+  await expect(page.getByTestId('category-hero')).toBeVisible();
+  await expect(page.getByTestId('yearly-income-switch')).toHaveCount(0);
+  await expect(page.getByText('Counted on the Yearly budget page.')).toHaveCount(0);
 
   // The monthly page: its title, and a calendar reading 1.
   await page.goto('/budget');
@@ -72,9 +70,42 @@ test('Monthly and Yearly budget: the 1 | 12 switch, Y2 against yearly income, it
   await expect(page.getByTestId('uncapped-Life insurance')).toHaveCount(0);
   await shot(page, '1-monthly-spending');
 
-  // The yearly page (Y2): 20.000.000 received − 6.000.000 paid − 9.000.000 still to pay = 5.000.000.
+  // The yearly page: nothing counted yet, and its Spending says where to pick the categories.
   await switchPage(page).click();
   await expect(page.getByRole('heading', { name: 'Yearly budget', exact: true })).toBeVisible();
+  await expect(page.getByTestId('yearly-income-none')).toHaveText('No income counted yet. Pick categories in Plan › Yearly income.');
+
+  // Counted from (W1), on the Plan's Yearly income sheet: tick Bonus & benefits, back, and ✓ saves the tick alone with
+  // no figure typed. ✕ first throws a tick away.
+  await budgetTab(page, 'Plan');
+  await page.getByTestId('yearly-income-line').click();
+  let sheet = page.getByRole('dialog', { name: 'Yearly income' });
+  await expect(sheet.getByTestId('counted-from-row')).toContainText('None');
+  await expect(sheet.getByText('Income in these categories shows in the Yearly income list.')).toBeVisible();
+  await sheet.getByTestId('counted-from-row').click();
+  let counted = page.getByRole('dialog', { name: 'Counted from' });
+  await expect(counted.getByText('Income categories. Tick each one that comes once a year.')).toBeVisible();
+  await counted.getByTestId('counted-from-Bonus & benefits').click();
+  await expect(counted.getByTestId('counted-from-Bonus & benefits')).toHaveAttribute('aria-checked', 'true');
+  await counted.getByRole('button', { name: 'Yearly income', exact: true }).click();
+  sheet = page.getByRole('dialog', { name: 'Yearly income' });
+  await expect(sheet.getByTestId('counted-from-row')).toContainText('Bonus & benefits');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('discard-changes').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('yearly-income-line').click();
+  sheet = page.getByRole('dialog', { name: 'Yearly income' });
+  await expect(sheet.getByTestId('counted-from-row')).toContainText('None');
+  await sheet.getByTestId('counted-from-row').click();
+  counted = page.getByRole('dialog', { name: 'Counted from' });
+  await counted.getByTestId('counted-from-Bonus & benefits').click();
+  await counted.getByRole('button', { name: 'Yearly income', exact: true }).click();
+  sheet = page.getByRole('dialog', { name: 'Yearly income' });
+  await sheet.getByRole('button', { name: 'Save yearly income' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await budgetTab(page, 'Spending');
+
+  // Y2: 20.000.000 received − 6.000.000 paid − 9.000.000 still to pay = 5.000.000.
   await expect(switchPage(page).getByTestId('budget-page-glyph')).toHaveAttribute('data-figure', '12');
   await expect(page.getByTestId('yearly-year')).toHaveText('2027');
   const card = page.getByTestId('yearly-left-card');
