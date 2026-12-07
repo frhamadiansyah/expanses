@@ -50,7 +50,10 @@ export interface ReceiptInput {
   ratesToBase?: Readonly<Record<string, number>>;
   /** Each household placeholder's member, by the name the workspace holds now (`memberPayerAccounts`): who a transfer went to. */
   memberNames?: ReadonlyMap<string, { name: string }>;
-  /** The workspace's "Month starts on": a bill month is named by the workspace month its bill comes out in. */
+  /**
+   * The open workspace's "Month starts on", for a bill whose own workspace's is not known. A bill month is named by its
+   * own workspace's month (`TransactionBill.monthStart`), whichever workspace is open.
+   */
   monthStart?: number;
 }
 
@@ -204,8 +207,8 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   // Named by the workspace month the bill comes out in (`billMonthName`, owner 7 Dec 2026): from the 25th, the bill out
   // 30 November ("2026-11") is December 2026's.
   if (tx.billMonth && tx.billMonth.length === 7) {
-    const day = tx.bills?.find((bill) => bill.billMonth === tx.billMonth)?.dayOfMonth;
-    const named = day === undefined ? tx.billMonth : billMonthName(tx.billMonth, day, input.monthStart ?? 1);
+    const bill = tx.bills?.find((each) => each.billMonth === tx.billMonth);
+    const named = bill?.dayOfMonth === undefined ? tx.billMonth : billMonthName(tx.billMonth, bill.dayOfMonth, bill.monthStart ?? input.monthStart ?? 1);
     lines.push({ label: 'Bill month', value: `${monthName(named, 'long')} ${named.slice(0, 4)}` });
   }
   return lines;

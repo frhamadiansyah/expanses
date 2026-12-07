@@ -110,6 +110,30 @@ describe('the bill out 30 Nov (stored "2026-11"), months from the 25th', () => {
     const calendar = receiptLines({ tx, accounts, cards: [], currency: 'IDR', points: null, owed: [], monthStart: 1 });
     expect(calendar.find((line) => line.label === 'Bill month')?.value).toBe('November 2026');
   });
+
+  it('a receipt names a bill by its own workspace’s months, not the open one’s (Business from the 25th, Family from the 1st open)', () => {
+    const own = (monthStart: number) =>
+      ({
+        id: 'tx-2',
+        occurredOn: '2026-11-30',
+        description: 'Sewa kantor',
+        status: 'posted',
+        cardId: null,
+        billMonth: '2026-11',
+        bills: [{ templateId: 'rent', billMonth: '2026-11', name: 'Sewa kantor', categoryAccountId: 'office', amountMinor: 5_000_000, own: true, dayOfMonth: 30, monthStart }],
+        entries: [
+          { accountId: 'bank', accountKind: 'asset', amountMinor: -5_000_000, amountBaseMinor: -5_000_000, currency: 'IDR' },
+          { accountId: 'office', accountKind: 'expense', amountMinor: 5_000_000, amountBaseMinor: 5_000_000, currency: 'IDR' },
+        ],
+      }) as unknown as TransactionView;
+    const accounts = [
+      { id: 'bank', name: 'Bank Merapi', kind: 'asset', subtype: 'bank', currency: 'IDR' },
+      { id: 'office', name: 'Sewa', kind: 'expense', subtype: 'category', currency: null },
+    ] as AccountRow[];
+    const read = (tx: TransactionView) => receiptLines({ tx, accounts, cards: [], currency: 'IDR', points: null, owed: [], monthStart: 1 }).find((line) => line.label === 'Bill month')?.value;
+    expect(read(own(25))).toBe('December 2026');
+    expect(read(own(1))).toBe('November 2026');
+  });
 });
 
 describe('a yearly bill out 28 Dec, months from the 25th', () => {

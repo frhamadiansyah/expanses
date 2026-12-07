@@ -50,6 +50,7 @@ import { feeLeftOutIds } from './fee-left-out';
 import { purchaseSpreadsExist } from './instalment-spending';
 import { stableId } from '../self/stable-id';
 import { placeholderLinesOf } from '../sync/placeholder';
+import { billMonthStartsOf } from './month-start';
 
 export type TransactionSource = 'manual' | 'csv' | 'voice' | 'receipt' | 'email' | 'notification' | 'screen' | 'photo';
 
@@ -83,6 +84,11 @@ export interface TransactionBill {
   own: boolean;
   /** The bill's out day, which names its month (`billMonthName`, core). Optional so a view built by hand need not name it. */
   dayOfMonth?: number;
+  /**
+   * The start day of the bill's own workspace (`billMonthStartOf`), which names its month with `dayOfMonth` — whichever
+   * workspace is open, so a receipt read owner-wide names a Business bill by Business's months. Optional likewise.
+   */
+  monthStart?: number;
 }
 
 /** A month of a bill a purchase settles: the bill, and its month (YYYY-MM). */
@@ -2060,6 +2066,7 @@ async function listWith(database: Database, ws: WorkspaceContext, opts: ListTran
         .where(inArray(billPayments.transactionId, txs.map((t) => t.id)))
     : [];
   const ownBill = new Map(txs.map((t) => [t.id, t.templateId] as const));
+  const billStarts = await billMonthStartsOf(database.db, ws, billRows.flatMap((row) => (row.categoryAccountId === null ? [] : [row.categoryAccountId])));
   const billsOf = new Map<string, TransactionBill[]>();
   // The month a row names stands even when its bill is no longer here (a bill a partner removed): it is listed by none.
   const anyMonth = new Map<string, string>();
@@ -2067,7 +2074,7 @@ async function listWith(database: Database, ws: WorkspaceContext, opts: ListTran
     if (!anyMonth.has(row.transactionId) || ownBill.get(row.transactionId) === row.templateId) anyMonth.set(row.transactionId, row.billMonth);
     if (row.name === null || row.categoryAccountId === null) continue;
     const list = billsOf.get(row.transactionId) ?? [];
-    list.push({ templateId: row.templateId, billMonth: row.billMonth, name: row.name, categoryAccountId: row.categoryAccountId, amountMinor: row.amountMinor, own: ownBill.get(row.transactionId) === row.templateId, ...(row.dayOfMonth === null ? {} : { dayOfMonth: row.dayOfMonth }) });
+    list.push({ templateId: row.templateId, billMonth: row.billMonth, name: row.name, categoryAccountId: row.categoryAccountId, amountMinor: row.amountMinor, own: ownBill.get(row.transactionId) === row.templateId, ...(row.dayOfMonth === null ? {} : { dayOfMonth: row.dayOfMonth }), monthStart: billStarts.get(row.categoryAccountId) ?? 1 });
     billsOf.set(row.transactionId, list);
   }
   for (const list of billsOf.values()) list.sort((a, b) => Number(b.own) - Number(a.own) || a.billMonth.localeCompare(b.billMonth) || a.name.localeCompare(b.name) || a.templateId.localeCompare(b.templateId));

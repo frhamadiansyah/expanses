@@ -14,6 +14,7 @@ import {
   inBook,
   linkPurchaseToBill,
   listAccounts,
+  listTransactions,
   monthlyBills,
   paymentBills,
   personalBook,
@@ -210,5 +211,18 @@ describe('what does not move', () => {
     const after = (await billDetail(h.database, h.ws, fee, '2026-12-07')).history.find((m) => m.month === '2026-11')!;
     expect(after).toMatchObject({ state: 'paid', window: { opensOn: '2026-11-30' } });
     expect(billMonthName(after.month, 30, await billMonthStartOf(h.database.db, h.ws, h.school))).toBe('2026-11');
+  });
+});
+
+describe('a receipt read with another workspace open (review of 2a36194b)', () => {
+  it('a Family bill (from the 25th) carries its own start day, read owner-wide or in its workspace', async () => {
+    const h = await family();
+    const fee = await saveExpenseTemplate(h.database, h.ws, { name: 'Sekolah Tunas', categoryAccountId: h.school, moneyAccountId: h.bank.id, amountMinor: 1_350_000, dayOfMonth: 30, payByDay: null, startsMonth: '2026-11' });
+    const [paid] = await recordBillPayments(h.database, h.ws, { paidOn: '2026-11-30', payments: [{ templateId: fee, billMonth: '2026-11', amountMinor: 1_350_000 }] });
+    const owner = { workspaceId: h.root.workspaceId, baseCurrency: h.root.baseCurrency };
+    for (const ws of [owner, h.ws]) {
+      const tx = (await listTransactions(h.database, ws)).find((t) => t.id === paid)!;
+      expect(tx.bills).toEqual([expect.objectContaining({ templateId: fee, billMonth: '2026-11', dayOfMonth: 30, monthStart: 25 })]);
+    }
   });
 });
