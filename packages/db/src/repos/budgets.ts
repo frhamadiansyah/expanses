@@ -35,7 +35,7 @@ import { accounts } from '../schema';
 import { budgetAmounts, budgetOverrides, budgets, budgetShares } from '../schema-budget';
 import { budgetFrequencies } from '../schema-health';
 import { bookOfCategory, hasBooks } from './books';
-import { listBudgetFundMoves } from './budget-fund-moves';
+import { listBudgetFundMoves, moveBudgetFundsBeforeRemoving, moveFundsBeforeRemoving } from './budget-fund-moves';
 import { budgetRepeatColumnsExist, healthTablesExist } from './health-tables';
 import { weeklyBillDatesIn, type WeeklyBillDates } from './expense-templates';
 import { monthStartFor } from './month-start';
@@ -927,6 +927,9 @@ export async function adoptBillFundsOnOpen(database: Database, ws: WorkspaceCont
 /** Saves one checked budget: past months keep their figures (Way 2), then it is written. */
 async function saveChecked(database: Database, ws: WorkspaceContext, checked: Checked, today: string): Promise<string> {
   await assertCategory(database, ws, checked.categoryAccountId);
+  // An amount left out goes with its row, and one saved as a repeat that keeps no fund (monthly, a %) ends its fund: a
+  // sinking fund still on it (never moved) moves to its bill first (C1). None chosen for it (the move's own ending) is not.
+  await moveFundsBeforeRemoving(database, ws, await fundEndingAmountIds(database, ws, checked), today);
   await assertFundAccounts(database, ws, checked.categoryAccountId, checked.amounts.flatMap((amount) => (amount.fund ? [amount.fund.accountId] : [])));
   const fundMonth = periodMonthOf(today, await monthStartFor(database, ws));
   const adopted = await adoptBillFunds(database, ws, checked, today);
@@ -953,6 +956,33 @@ async function saveChecked(database: Database, ws: WorkspaceContext, checked: Ch
   });
 }
 
+/**
+ * The stored amounts of a budget whose fund a save would end by the way: those it leaves out (they go with it), and those
+ * it keeps as a repeat that holds no fund — not every few months, no start month, or a % (`writeBudget`'s `running`).
+ * An amount given None (`fund: null`) is not one: that ending is asked for. None for a budget not saved yet.
+ */
+async function fundEndingAmountIds(database: Database, ws: WorkspaceContext, checked: Checked): Promise<string[]> {
+  if (!(await budgetAmountsExist(database.db))) return [];
+  const [budget] = await database.db
+    .select({ id: budgets.id })
+    .from(budgets)
+    .where(and(eq(budgets.workspaceId, ws.workspaceId), eq(budgets.categoryAccountId, checked.categoryAccountId)));
+  if (!budget) return [];
+  const stored = await storedAmountIds(database.db, budget.id);
+  const keptAs = new Map<string, CheckedAmount>();
+  checked.amounts.forEach((amount, index) => {
+    // Saved the way it was before amounts, its one amount takes the place of the first (`writeBudget`).
+    const id = checked.fromLegacy && index === 0 && stored[0] !== undefined ? stored[0] : amount.id;
+    if (id && stored.includes(id) && !keptAs.has(id)) keptAs.set(id, amount);
+  });
+  return stored.filter((id) => {
+    const amount = keptAs.get(id);
+    if (!amount) return true;
+    if (amount.fund === null) return false;
+    return amount.frequency !== 'months' || amount.startsIn === null || Boolean(amount.share);
+  });
+}
+
 /** Sets a budget of one amount, the way it was set before amounts: it becomes that one amount. */
 export async function saveBudget(database: Database, ws: WorkspaceContext, input: SaveBudgetInput, today: string = isoDate()): Promise<string> {
   return saveChecked(database, ws, checkedMonthly(input), today);
@@ -967,9 +997,15 @@ export async function saveBudgetAmounts(database: Database, ws: WorkspaceContext
   return saveChecked(database, ws, checkedAmounts(input), today);
 }
 
-/** Removes the budget and every override that only made sense against it; its %-children keep their plan in `month`. */
+/**
+ * Removes the budget and every override that only made sense against it; its %-children keep their plan in `month`.
+ * A sinking fund still on it (0140, never moved) moves to its bill first, as on open (owner, 7 Dec 2026, C1): deleting
+ * the amount would free the money it reserved. One that cannot move on this device refuses the removal
+ * (FUND_NOT_MOVED), and nothing is removed.
+ */
 export async function removeBudget(database: Database, ws: WorkspaceContext, categoryAccountId: string, month: string, today: string = isoDate()): Promise<void> {
   assertMonth(month);
+  await moveBudgetFundsBeforeRemoving(database, ws, categoryAccountId, today);
   const figures = await planFiguresOf(database, ws, month);
   // Its %-children become amounts: the months already over keep the share they came to then.
   const kept = await pastMonthsKept(database, ws, await shareChildrenOf(database, ws, [categoryAccountId], month), today);
@@ -1003,6 +1039,8 @@ export async function saveBudgets(database: Database, ws: WorkspaceContext, chan
     }
   }
   if (checked.length === 0 && changes.remove.length === 0) return;
+  // A removed budget's sinking fund (never moved) moves to its bill first (owner, 7 Dec 2026, C1), as Remove budget does.
+  for (const categoryAccountId of changes.remove) await moveBudgetFundsBeforeRemoving(database, ws, categoryAccountId, today);
   const now = new Date().toISOString();
   const figures = changes.remove.length > 0 ? await planFiguresOf(database, ws, month) : new Map<string, BudgetRow>();
   const changed = new Set([...(await changedPlans(database, ws, checked, today)), ...(await shareChildrenOf(database, ws, changes.remove, month))]);

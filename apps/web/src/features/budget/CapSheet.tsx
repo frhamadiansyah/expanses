@@ -1,6 +1,6 @@
 import { type BudgetLine, formatMinor, groupTypedAmount, isoDate, parseMajor, parsePercentBp, roundUpToMajor, shareOfMinor } from '@expanses/core';
 import { useMonthStart } from '../workspaces/queries';
-import { type BudgetRow, clearBudgetOverride, removeBudget, saveBudgetAmounts, setBudgetOverride } from '@expanses/db';
+import { type BudgetRow, budgetFundsLeaving, clearBudgetOverride, removeBudget, saveBudgetAmounts, setBudgetOverride } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { ReceiptText } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
@@ -11,6 +11,7 @@ import { Sheet, useChanged } from '../../app/Sheet';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { InsetGroup, InsetRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { ALERT_ROW, NoticeAlert } from '../../ui/native/NoticeAlert';
 import { useBillTemplates } from '../bills/queries';
 import { bareFigure } from '../networth/debt-rows';
 import {
@@ -50,6 +51,7 @@ import {
 } from './cap-sheet-state';
 import { useBudgetMonth } from './queries';
 import { type Dependant, keptWarning, type ShareBase, shareRowLabel } from './share-form';
+import { type RemoveFundAsk, removeFundAsk } from './remove-budget-fund';
 
 /** The figures to start from, over the keyboard (owner, 26 Nov 2026): last month, the 3-month average, the month so far. */
 function figureChips(history: SpendHistory | null, line: BudgetLine | undefined, currency: string) {
@@ -417,6 +419,8 @@ export function CapSheet({
   const [monthFigure, setMonthFigure] = useState(row?.overridden ? bareFigure(row.amountMinor, currency) : '');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // Remove budget with a sinking fund still on it (owner, 7 Dec 2026, C1): asked first, in an alert.
+  const [fundAsk, setFundAsk] = useState<RemoveFundAsk | null>(null);
   const dirty = useChanged([lines, list, monthOnly, monthFigure]);
 
   const calendar = useBudgetMonth(month).data ?? null;
@@ -486,12 +490,49 @@ export function CapSheet({
     if (dependants.length > 0 && !(thisMonthOnly && row?.overridden && !list)) {
       if (!window.confirm(keptWarning(dependants, currency))) return;
     }
-    await run(async () => {
-      // With Just this month on, the sheet of one amount takes away only this month's own figure, and the plan stands.
-      if (!list && thisMonthOnly && row?.overridden) await clearBudgetOverride(database, ws, categoryId, month);
-      else await removeBudget(database, ws, categoryId, month);
-    });
+    // With Just this month on, the sheet of one amount takes away only this month's own figure, and the plan stands.
+    if (!list && thisMonthOnly && row?.overridden) {
+      await run(() => clearBudgetOverride(database, ws, categoryId, month));
+      return;
+    }
+    // A sinking fund still on the budget (never moved to its bill) would be freed with it (C1): the alert says it moves
+    // to its bill first — or, when it cannot move here, why — and only Move fund and remove goes on.
+    try {
+      const ask = removeFundAsk(name, await budgetFundsLeaving(database, ws, categoryId, today));
+      if (ask) {
+        setFundAsk(ask);
+        return;
+      }
+    } catch (e) {
+      setError(e);
+      return;
+    }
+    await run(() => removeBudget(database, ws, categoryId, month));
   }
+
+  /** The fund alert's answer: its fund moves to its bill, then the budget goes (`removeBudget` moves it first). */
+  const fundAlert = fundAsk && (
+    <NoticeAlert
+      title={fundAsk.title}
+      text={fundAsk.text}
+      actions={
+        fundAsk.action ? (
+          <button
+            type="button"
+            className={`${ALERT_ROW} font-semibold`}
+            onClick={() => {
+              setFundAsk(null);
+              void run(() => removeBudget(database, ws, categoryId, month));
+            }}
+          >
+            {fundAsk.action}
+          </button>
+        ) : undefined
+      }
+      closeLabel={fundAsk.close}
+      onClose={() => setFundAsk(null)}
+    />
+  );
 
   /** Add an amount from the sheet of one: that amount becomes the list's first, and a new one opens. */
   function addFromOne() {
@@ -674,6 +715,7 @@ export function CapSheet({
             <InsetRow title="Remove budget" action onClick={() => void remove()} label="Remove budget" />
           </InsetGroup>
         )}
+        {fundAlert}
       </Sheet>
     );
   }
@@ -710,6 +752,7 @@ export function CapSheet({
           <InsetRow title="Remove budget" action onClick={() => void remove()} label="Remove budget" />
         </InsetGroup>
       )}
+      {fundAlert}
     </Sheet>
   );
 }
