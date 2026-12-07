@@ -309,6 +309,20 @@ export const EVERY_SIDE_MIN_APP_VERSION = '0.5.22';
 export const RESEND_ROW_CLOCK_MIN_APP_VERSION = '0.5.23';
 
 /**
+ * The first app version where a bill's own sinking fund counts in Essential · Lifestyle · Debts & savings as a budget's
+ * fund does (owner, 7 Dec 2026): its months as spending in its category, its reserve and its share of the savings
+ * account it is kept in no longer put away (repos/essential-split.ts, `billFundSplitOn`). The share travels in a member's
+ * `fund_share` rows, which a build before this one sends without it: a phone reading the new rule against them would
+ * count a partner's fund twice, as spending and as the money moved into its account. So in a shared workspace the new
+ * rule — read and sent alike — waits until every other device there says this version or later; until then every phone
+ * reads and sends the rule before it, and the phones agree. A workspace no household shares reads the new rule at once.
+ * Nothing is held or refused for it, so it is not a gate a device "waits" on (NEWEST_GATE_VERSION).
+ *
+ * Ship order: the iPhone and the Mac ship at the same version.
+ */
+export const BILL_FUND_SPLIT_MIN_APP_VERSION = '0.5.25';
+
+/**
  * The newest of this build's version gates (fix/standby-version, 5 Dec 2026): a device of a shared workspace that says
  * an older build (or none) holds some changes back — held out of the log, or refused with "Update cicis on … first" —
  * until it updates. The one rule the Sharing screens name a device by. A new gate goes in this list (a test checks

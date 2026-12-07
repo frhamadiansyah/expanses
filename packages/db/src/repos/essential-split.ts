@@ -21,7 +21,8 @@ import { healthTablesExist } from './health-tables';
 import { type FundRow, fundRowsIn } from './budgets';
 import { monthStartFor } from './month-start';
 import { categoryTotalsIn, type CategoryTotalsOptions, type EventTotal, eventTotalsIn } from './reports';
-import { type SavedAndInvested, savedAndInvestedIn } from './flow-saved';
+import { billFundPaidIn, takenByBillFund } from './bill-fund-paid';
+import { billFundSplitOn, billFundWalks, fundMonthsIn, type SavedAndInvested, savedAndInvestedIn } from './flow-saved';
 
 export interface EssentialSplitResult {
   split: EssentialSplit;
@@ -38,25 +39,8 @@ export interface EssentialSplitResult {
   events: EventTotal[];
 }
 
-/** No more months of sinking funds than this are read for one period: two years, the newest. */
-const FUND_MONTHS_MAX = 24;
-
-/**
- * The workspace months whose sinking funds a period counts: the period's own month when it is exactly one (any month,
- * as the Budget page reads it); otherwise each whole month inside it up to this month, the newest `FUND_MONTHS_MAX`.
- */
-export function fundMonthsIn(from: string, to: string, monthStart: MonthStartDay, currentMonth: string): string[] {
-  const first = periodMonthOf(from, monthStart);
-  const own = monthPeriod(first, monthStart);
-  if (own.from === from && own.to === to) return [first];
-  const last = [periodMonthOf(to, monthStart), currentMonth].sort()[0]!;
-  const months: string[] = [];
-  for (let at = last; months.length < FUND_MONTHS_MAX && at >= first; at = addMonths(at, -1)) {
-    const days = monthPeriod(at, monthStart);
-    if (days.from >= from && days.to <= to) months.push(at);
-  }
-  return months.reverse();
-}
+// The months a period counts sinking funds in, kept with the money flow's Savings, which counts a bill's fund's months by them too.
+export { fundMonthsIn };
 
 /**
  * Essential · Lifestyle · Debts & savings over a period, read through exactly what Cashflow's two rings read: the
@@ -74,12 +58,15 @@ export function fundMonthsIn(from: string, to: string, monthStart: MonthStartDay
  * each month's fund rows (`fundRowsIn`, what the Budget page reads), added to the spending. Where Cashflow leaves a
  * not-monthly bill's payment out (`leaveOutNotMonthly`), the payments under a funded category are read back in first,
  * so the fund's row replaces them exactly as on the Budget page; elsewhere a not-monthly payment stays left out. A Paid
- * with filter reads what one account paid, and a mark is paid by no account: no fund rows then.
+ * with filter reads what one account paid, and a mark is paid by no account: no fund rows then. A bill's own sinking fund
+ * counts exactly so (owner, 7 Dec 2026, `billFundRowsIn`): each month's set-aside in the bill's category, and in the
+ * month it pays the bill only what it did not hold.
  *
  * Debts & savings is what was put away or paid on debts (owner, 1 Dec 2026, D1): the spending marked so, and Savings
  * and Investments exactly as Cashflow › Overview's money flow reads them (`savedAndInvestedIn`, over the same period
- * and workspace, not narrowed by Paid with or Not monthly, as the flow does). A budget's sinking fund already counts
- * its month's mark in its category here, so what that fund reserved is not counted again as put away (`putAwayFor`).
+ * and workspace, not narrowed by Paid with or Not monthly, as the flow does). A sinking fund — a budget's or a bill's —
+ * already counts its month's mark in its category here, so what that fund reserved is not counted again as put away
+ * (`putAwayFor`).
  */
 export async function essentialSplitIn(
   database: Database,
@@ -96,24 +83,33 @@ export async function essentialSplitIn(
 ): Promise<EssentialSplitResult> {
   const read = { excludeEvents: opts.excludeEvents, billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly };
   const apart = opts.eventsApart === true && opts.excludeEvents;
+  // The months whose sinking funds count: none with a Paid with filter (a mark is paid by no account).
+  const fundMonths = opts.paidAccountId ? { months: [], monthStart: 1 as MonthStartDay } : await fundMonthsOver(database, ws, from, to);
   const [income, spending, needs, events, funds, saved] = await Promise.all([
     categoryTotalsIn(database, ws, 'income', from, to, read),
     categoryTotalsIn(database, ws, 'expense', from, to, read),
     resolvedCategoryNeeds(database.db, ws),
     apart ? eventTotalsIn(database, ws, from, to, { billMonths: true, paidAccountId: opts.paidAccountId, leaveOutNotMonthly: opts.leaveOutNotMonthly }) : null,
-    opts.paidAccountId ? [] : fundRowsOver(database, ws, from, to),
+    fundMonths.months.length > 0 ? fundRowsIn(database, ws, fundMonths.months).then((byMonth) => [...byMonth.values()].flat()) : [],
     savedAndInvestedIn(database, ws, { from, to }),
   ]);
   // Each workspace puts away only what was recorded in it (0145, owner 2 Dec 2026), a Business one included: its own
   // investments and savings, never the household's (`savedAndInvestedIn` reads the workspace alone).
-  const putAway = putAwayFor(saved, funds.length > 0);
   const extra = funds.length > 0 && opts.leaveOutNotMonthly ? await paymentsUnderFunds(database, ws, from, to, read, spending.rows, funds) : [];
+  // A bill's own fund counts as a budget's once every device of a shared workspace reads it so (BILL_FUND_SPLIT_MIN_APP_VERSION);
+  // until then the rule before it: its reserve put away, its bill's payment spent whole.
+  const billRule = await billFundSplitOn(database, ws);
+  const billFunds = billRule ? await billFundRowsIn(database, ws, fundMonths, read, spending.currency, funds) : [];
+  // Whenever the split reads funds' months, every fund's reserve is read as its months' spending, never also as put away
+  // (with no fund at all the two readings are one): an opening or ＋ Reserve of a bill's fund counts in neither.
+  const fundsCounted = billRule ? fundMonths.months.length > 0 : funds.length > 0;
+  const putAway = putAwayFor(saved, fundsCounted, billRule);
   const missing = new Map<string, string>();
   for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? []), ...saved.missing]) {
     const held = missing.get(row.currency);
     if (!held || row.onDate < held) missing.set(row.currency, row.onDate);
   }
-  const spendingRows = (funds.length > 0 ? [...spending.rows, ...extra, ...funds] : spending.rows).map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
+  const spendingRows = (fundsCounted ? [...spending.rows, ...extra, ...funds, ...billFunds] : spending.rows).map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
   const incomeRows = await takeHomeRows(database, ws, income.rows);
   return {
     split: essentialSplit({
@@ -133,14 +129,16 @@ export async function essentialSplitIn(
 }
 
 /**
- * What the split counts as put away: Savings and Investments as `savedAndInvestedIn` reads them, less what budgets'
- * sinking funds hold when their months are already counted as spending in their categories (`fundsCounted`), so a fund
- * counts once (owner review, 1 Dec 2026): the reserve on an everyday account, and the money moved into the savings
- * account a fund is kept in, are not put away again.
+ * What the split counts as put away: Savings and Investments as `savedAndInvestedIn` reads them, less what sinking funds
+ * — budgets' and bills' own alike (owner, 7 Dec 2026) — hold when their months are already counted as spending in their
+ * categories (`fundsCounted`), so a fund counts once (owner review, 1 Dec 2026): the reserve on an everyday account, and
+ * the money moved into the savings account a fund is kept in, are not put away again.
  */
-export function putAwayFor(saved: SavedAndInvested, fundsCounted: boolean): { savingsMinor: number; investmentsMinor: number } {
+export function putAwayFor(saved: SavedAndInvested, fundsCounted: boolean, billRule = true): { savingsMinor: number; investmentsMinor: number } {
   const parts = saved.savingsParts;
-  const savingsMinor = fundsCounted ? Math.max(0, parts.intoSavingsMinor - parts.intoFundAccountsMinor + parts.goalReservesMinor + parts.billFundReservesMinor) : saved.savingsMinor;
+  // `billRule` false: the rule before BILL_FUND_SPLIT_MIN_APP_VERSION, a bill's fund's reserve still put away.
+  const bills = billRule ? 0 : parts.billFundReservesMinor;
+  const savingsMinor = fundsCounted ? Math.max(0, parts.intoSavingsMinor - parts.intoFundAccountsMinor + parts.goalReservesMinor + bills) : saved.savingsMinor;
   return { savingsMinor, investmentsMinor: saved.investmentsMinor };
 }
 
@@ -169,11 +167,61 @@ async function takeHomeRows(database: Database, ws: WorkspaceContext, rows: read
   return rows.filter((row) => (totals.get(rootOf(row.accountId)) ?? 0) >= 0).map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor }));
 }
 
-/** Every fund row of the months the period counts (`fundMonthsIn`), in one list. */
-async function fundRowsOver(database: Database, ws: WorkspaceContext, from: string, to: string): Promise<FundRow[]> {
+/** The months the period counts sinking funds in (`fundMonthsIn`), and the day the workspace's months start on. */
+async function fundMonthsOver(database: Database, ws: WorkspaceContext, from: string, to: string): Promise<{ months: string[]; monthStart: MonthStartDay }> {
   const monthStart = await monthStartFor(database, ws);
-  const months = fundMonthsIn(from, to, monthStart, periodMonthOf(isoDate(), monthStart));
-  return [...(await fundRowsIn(database, ws, months)).values()].flat();
+  return { months: fundMonthsIn(from, to, monthStart, periodMonthOf(isoDate(), monthStart)), monthStart };
+}
+
+/**
+ * A bill's own sinking fund, counted as a budget's is (owner, 7 Dec 2026, mockup 2026-12-07-bill-fund-split.html): each
+ * month's set-aside is spending in the bill's category (so its mark), what the money flow's Savings counts as its reserve
+ * (`billFundWalks`, the same steps); the month the fund pays the bill, what it held comes off the payment
+ * (`billFundPaidIn`, as the Budget page takes it off), so only what it did not hold counts there. Where Cashflow leaves
+ * the not-monthly payment out (`leaveOutNotMonthly`), it is read back in first — unless a budget's fund above its
+ * category already read it back (`paymentsUnderFunds`) — so the fund's taking replaces it exactly. A fund in another money
+ * than the split's is no fund here, as the Plan reads it: its bill's payment is spent whole.
+ */
+async function billFundRowsIn(
+  database: Database,
+  ws: WorkspaceContext,
+  fundMonths: { months: readonly string[]; monthStart: MonthStartDay },
+  read: CategoryTotalsOptions,
+  currency: string,
+  budgetFunds: readonly FundRow[],
+): Promise<FundRow[]> {
+  const { months, monthStart } = fundMonths;
+  if (months.length === 0) return [];
+  const counted = new Set(months);
+  const walks = (await billFundWalks(database, ws, isoDate(), ws.bookId ?? null)).filter((walk) => (walk.currency ?? ws.baseCurrency) === currency);
+  const paidIn = await billFundPaidIn(database, ws, months, monthStart, currency);
+  if (walks.length === 0 && [...paidIn.values()].every((list) => list.length === 0)) return [];
+  const categoryOf = new Map(
+    await database.db.values<[string, string | null]>(sql`SELECT id, category_account_id FROM expense_templates WHERE workspace_id = ${ws.workspaceId}`),
+  );
+  const out: FundRow[] = [];
+  // Each month's set-aside, in the fund's month: what it really put by (B + b1), never past the bill's amount.
+  for (const walk of walks) {
+    const category = categoryOf.get(walk.billId);
+    if (!category) continue;
+    for (const step of walk.steps) if (step.month !== null && counted.has(step.month) && step.minor !== 0) out.push({ accountId: category, amountBaseMinor: step.minor });
+  }
+  // The rounds the funds paid: the payment read whole, less what the fund held, less what the split already counted of it.
+  const underBudgetFund = read.leaveOutNotMonthly && budgetFunds.length > 0 ? await underFundsOf(database, ws, budgetFunds) : () => false;
+  for (const month of months) {
+    const { from, to } = monthPeriod(month, monthStart);
+    for (const { billId, heldMinor } of paidIn.get(month)!) {
+      const whole = (await categoryTotalsIn(database, ws, 'expense', from, to, { ...read, leaveOutNotMonthly: false, onlyBillIds: [billId] })).rows;
+      const already = read.leaveOutNotMonthly ? new Map((await categoryTotalsIn(database, ws, 'expense', from, to, { ...read, onlyBillIds: [billId] })).rows.map((row) => [row.accountId, row.amountBaseMinor])) : null;
+      const taken = takenByBillFund(whole, heldMinor);
+      for (const row of whole) {
+        const before = !already || underBudgetFund(row.accountId) ? row.amountBaseMinor : (already.get(row.accountId) ?? 0);
+        const change = row.amountBaseMinor - before - (taken.get(row.accountId) ?? 0);
+        if (change !== 0) out.push({ accountId: row.accountId, amountBaseMinor: change });
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -191,19 +239,24 @@ async function paymentsUnderFunds(
   funds: readonly FundRow[],
 ): Promise<FundRow[]> {
   const kept = await categoryTotalsIn(database, ws, 'expense', from, to, { ...read, leaveOutNotMonthly: false });
-  const parents = new Map(
-    await database.db.values<[string, string | null]>(sql`SELECT id, parent_id FROM accounts WHERE workspace_id = ${ws.workspaceId} AND kind = 'expense'`),
-  );
-  const funded = new Set(funds.map((row) => row.accountId));
-  const underFund = (id: string) => {
-    for (let at: string | null | undefined = id, steps = 0; at && steps < 32; at = parents.get(at), steps += 1) if (funded.has(at)) return true;
-    return false;
-  };
+  const underFund = await underFundsOf(database, ws, funds);
   const counted = new Map(without.map((row) => [row.accountId, row.amountBaseMinor]));
   return kept.rows
     .filter((row) => underFund(row.accountId))
     .map((row) => ({ accountId: row.accountId, amountBaseMinor: row.amountBaseMinor - (counted.get(row.accountId) ?? 0) }))
     .filter((row) => row.amountBaseMinor !== 0);
+}
+
+/** Whether a category is a funded one or under it: a budget's fund pays the spending of its category and everything under it. */
+async function underFundsOf(database: Database, ws: WorkspaceContext, funds: readonly FundRow[]): Promise<(id: string) => boolean> {
+  const parents = new Map(
+    await database.db.values<[string, string | null]>(sql`SELECT id, parent_id FROM accounts WHERE workspace_id = ${ws.workspaceId} AND kind = 'expense'`),
+  );
+  const funded = new Set(funds.map((row) => row.accountId));
+  return (id: string) => {
+    for (let at: string | null | undefined = id, steps = 0; at && steps < 32; at = parents.get(at), steps += 1) if (funded.has(at)) return true;
+    return false;
+  };
 }
 
 /*

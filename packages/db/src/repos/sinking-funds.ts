@@ -69,7 +69,7 @@ export interface SinkingFundRow extends SinkingFundFacts {
 
 const labelSeen = new WeakSet<object>();
 /** Whether 0150 has run here: a fund kept in a partner's account keeps that account's name and money. */
-async function sinkingLabelExists(db: Db): Promise<boolean> {
+export async function sinkingLabelExists(db: Db): Promise<boolean> {
   if (labelSeen.has(db)) return true;
   if (!(await sinkingTableExists(db))) return false;
   const rows = await db.values(sql`SELECT 1 FROM pragma_table_info('sinking_funds') WHERE name = 'account_label'`);

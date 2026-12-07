@@ -27,8 +27,14 @@ import { uuidv5 } from './uuidv5';
 
 const ENTITY = 'put_away';
 
-/** A savings pot: still cash, but put away. A broker's cash and a holding are not: money there is counted when bought. */
-export const SAVINGS_SUBTYPES: readonly string[] = ['savings', 'time_deposit'];
+/**
+ * A savings pot: still cash, but put away — a broker's cash (an RDN, 'fund') too (owner, 7 Dec 2026, mockup
+ * 2026-12-07-shares-earlier-money.html, option 1): money moved there is put away the month it moves, and a buy paid from
+ * it was counted then (`BROKER_CASH_SUBTYPES`). A holding is not: money there is counted when bought.
+ */
+export const SAVINGS_SUBTYPES: readonly string[] = ['savings', 'time_deposit', 'fund'];
+/** A broker's cash: a buy paid from it is money that stayed put away, neither out of savings nor bought (owner, 7 Dec 2026). */
+export const BROKER_CASH_SUBTYPES: readonly string[] = ['fund'];
 /** Everyday money: where a reserve (a goal's set-aside, a sinking fund's mark) is the only sign the money was put away. */
 export const EVERYDAY_SUBTYPES: readonly string[] = ['cash', 'bank', 'ewallet', 'emoney', 'other_cash'];
 
@@ -180,7 +186,8 @@ const ITEM_NAMESPACE = '6f1d2c3a-0145-5a5e-9c1e-7075742d6177';
  * the same rows): what came into savings accounts and time deposits less what left them, by currency, and — for a buy
  * or a sale — what was bought (with its fee and tax) or what the sale brought back. The same rules as
  * `savedAndInvestedIn`: an opening balance, a correction or money borrowed moves nothing into savings; a fund switch (two
- * trades on one transaction) stayed invested; a sale whose cash landed in savings stayed put away (neither half counts).
+ * trades on one transaction) stayed invested; a sale whose cash landed in savings, and a buy paid from a broker's cash,
+ * stayed put away (neither half counts).
  * A partner's placeholder account is not this phone's, and a savings account planned as an investment is a holding.
  */
 async function itemsOf(facts: Facts, lineageId: string, transactionId: string): Promise<PutAwayItem[]> {
@@ -194,6 +201,9 @@ async function itemsOf(facts: Facts, lineageId: string, transactionId: string): 
   const trades = facts.trades.get(transactionId) ?? [];
   // A sale whose cash landed in savings: money moving from investments into savings, not new money put away.
   if (trades.some((trade) => trade.kind === 'sell' && trade.cashAccountId !== null && savingsIds.has(trade.cashAccountId))) return [];
+  // A buy paid from a broker's cash: put away when the money moved there, so neither out of savings nor bought.
+  const brokerCash = new Set(lines.filter((line) => savingsIds.has(line.accountId) && BROKER_CASH_SUBTYPES.includes(line.subtype)).map((line) => line.accountId));
+  if (trades.some((trade) => trade.kind === 'buy' && trade.cashAccountId !== null && brokerCash.has(trade.cashAccountId))) return [];
   const out: PutAwayItem[] = [];
   const leftOut = lines.some((line) => line.kind === 'equity' || (line.kind === 'liability' && (line.subtype === 'loan' || line.subtype === 'payable') && line.baseMinor < 0));
   if (!leftOut) {
