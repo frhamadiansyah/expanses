@@ -242,6 +242,13 @@ export function spendingBills(
         fullySaved(budgets, { key: item.key, billId: item.billId, name: item.name, categoryId: item.categoryId }, item.fullySavedMinor);
         continue;
       }
+      // C2 (owner, 7 Dec 2026): a month its fund already covers — the money a budget's fund carried over to the bill
+      // reserved it — reads as A1 reads a done month: 0 left, the bar full in stripes, no ✓ and no words, at the fund's
+      // usual month. It was reserved before this month, so the gauge counts none of it, as a fully saved fund's.
+      if (item.coveredMinor) {
+        fullySaved(budgets, { key: item.key, billId: item.billId, name: item.name, categoryId: item.categoryId }, item.coveredMinor);
+        continue;
+      }
       const reserved = Math.max(0, Math.min(item.reservedMinor, item.minor));
       // A month already over: only what was reserved.
       const month = past ? reserved : Math.max(0, item.minor);

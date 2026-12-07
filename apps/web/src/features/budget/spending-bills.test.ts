@@ -380,3 +380,30 @@ describe('Spending bills (Option 1)', () => {
     expect(read.own[0]).toMatchObject({ leftMinor: 1_762_500, original: { minor: 15_000, currency: 'SGD' } });
   });
 });
+
+/*
+ * C2 (owner, 7 Dec 2026, mockup 2026-12-07-c-sinking-fund-flow.html, step 5): PBB's fund moved from its budget to the
+ * bill on 4 Dec; the bill's own months start in January, December already reserved by what the budget's fund carried
+ * over. December keeps the line, done: 0, the bar full in stripes — no ✓, no words. Invented figures.
+ */
+describe('C2 · a month the moved fund already covers', () => {
+  it('its own line: 0 left, full stripes at the usual 118.500, nothing on the gauge', () => {
+    const lines = [line({ id: 'home', capMinor: 2_150_000 }), line({ id: 'pbb' })];
+    const read = spendingBills(lines, [aside({ billId: 'pbb-bill', name: 'PBB', categoryId: 'pbb', minor: 0, coveredMinor: 118_500 })]);
+    expect(read.own).toEqual([{ key: 'pbb-bill|aside', billId: 'pbb-bill', kind: 'aside', name: 'PBB', categoryId: 'pbb', monthMinor: 118_500, usedMinor: 118_500, leftMinor: 0, share: 1, dueOn: null }]);
+    expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+  });
+
+  it('inside a budget: its month in the "of" and Reserved, what is left as it was', () => {
+    const lines = [line({ id: 'home', capMinor: 2_150_000, totalMinor: 150_000, children: [line({ id: 'pbb' })] })];
+    const read = spendingBills(lines, [aside({ billId: 'pbb-bill', categoryId: 'pbb', minor: 0, coveredMinor: 118_500 })]);
+    expect(read.lines.get('home')).toMatchObject({ capMinor: 2_268_500, reservedMinor: 118_500, leftMinor: 2_000_000, pendingMinor: 0 });
+    expect(read.gauge).toEqual({ capsMinor: 0, spentMinor: 0, toPayMinor: 0 });
+  });
+
+  it('a month already over shows it the same: it was reserved', () => {
+    const lines = [line({ id: 'pbb' })];
+    const read = spendingBills(lines, [aside({ billId: 'pbb-bill', categoryId: 'pbb', minor: 0, coveredMinor: 118_500 })], { past: true });
+    expect(read.own).toMatchObject([{ leftMinor: 0, share: 1 }]);
+  });
+});

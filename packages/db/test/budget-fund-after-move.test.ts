@@ -170,3 +170,55 @@ describe('C1 · Remove budget never frees reserved money', () => {
     expect(await h.reserved(TODAY)).toBe(1_527_273);
   });
 });
+
+describe('C2 · no confusing 0 for a month already covered', () => {
+  /** PBB's line in Budget › Spending for a month, and its Plan › Sinking funds row. */
+  async function read(h: Awaited<ReturnType<typeof setup>>, month: string, today: string) {
+    const items = await monthBillItems(h.database, h.ws, { month, today });
+    const plan = await planBillsMonthly(h.database, h.ws, { today });
+    return {
+      line: items.find((item) => item.billId === h.bills.pbb) ?? null,
+      row: plan.setAside.find((row) => row.billId === h.bills.pbb) ?? null,
+    };
+  }
+
+  it('December, the move month: the line stays, done (0 left at the usual month); the Plan row reads the usual month', async () => {
+    const h = await setup(true);
+    at(MOVE_DAY);
+    await moveBudgetFundsOnOpen(h.database, h.ws, MOVE_DAY);
+    at(TODAY);
+    // The bill's fund: 327.273 carried over, 124.676 a month from January (875.000 more by August's 1.200.000).
+    for (const removed of [false, true]) {
+      if (removed) await removeBudget(h.database, h.ws, h.pbb.id, '2026-12', TODAY);
+      const december = await read(h, '2026-12', TODAY);
+      expect(december.line).toMatchObject({ kind: 'aside', minor: 0, reservedMinor: 0, coveredMinor: 124_676 });
+      expect(december.line?.fullySavedMinor).toBeUndefined();
+      expect(december.row).toMatchObject({ name: 'PBB rumah', minor: 124_676, accountName: 'Tabungan Tagihan', months: [8] });
+    }
+  });
+
+  it('January onwards: as before — the month’s figure to reserve, the Plan row the same', async () => {
+    const h = await setup(true);
+    at(MOVE_DAY);
+    await moveBudgetFundsOnOpen(h.database, h.ws, MOVE_DAY);
+    at('2027-01-05');
+    const january = await read(h, '2027-01', '2027-01-05');
+    expect(january.line).toMatchObject({ minor: 124_676 });
+    expect(january.line?.coveredMinor).toBeUndefined();
+    expect(january.row).toMatchObject({ minor: 124_676 });
+    // December, now over, still reads as covered.
+    expect((await read(h, '2026-12', '2027-01-05')).line).toMatchObject({ coveredMinor: 124_676 });
+    // November was before the move: the bill had nothing then (the budget's own line held it).
+    expect((await read(h, '2026-11', '2027-01-05')).line).toBeNull();
+  });
+
+  it('a fund started again after its bill was paid early holds nothing: the month before it begins has no line, as before', async () => {
+    const h = await setup(true);
+    at(MOVE_DAY);
+    await moveBudgetFundsOnOpen(h.database, h.ws, MOVE_DAY);
+    // The fund as a paid round leaves it: started again from January, nothing in it.
+    await h.database.db.run(sql`DELETE FROM sinking_fund_entries WHERE bill_id = ${h.bills.pbb}`);
+    at(TODAY);
+    expect((await read(h, '2026-12', TODAY)).line).toBeNull();
+  });
+});
