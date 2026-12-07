@@ -16,7 +16,9 @@ import { ChoiceSheet } from '../transactions/ChoiceSheet';
 import { FormRow, RowGlyph } from '../transactions/FormRow';
 import { useBooks, useMonthStart } from '../workspaces/queries';
 import { planWorkspaceOf } from './plan-workspace';
+import { useCards } from './card-queries';
 import { CardScreen, useCardPage } from './card-page';
+import { planPlastic, plasticLabel } from './plan-plastic';
 import { Line, SUBTITLE, TextLine, TITLE } from './rows';
 
 const route = getRouteApi('/cards/$cardId/settings/instalments/$planId');
@@ -42,6 +44,7 @@ export function CardInstalmentPlanPage() {
   const statementDay = days?.statementDay ?? 1;
   const monthStart = useMonthStart();
   const lines = useCardLines(cardId);
+  const plastics = useCards(cardId).data ?? [];
   const categories = usePlanCategoryChoices(!!plan && !plan.transactionId).data ?? [];
   const hasOpening = useCardHasOpening(cardId, !!plan && !plan.transactionId).data ?? false;
   const { database, ws } = useApp();
@@ -66,6 +69,9 @@ export function CardInstalmentPlanPage() {
   const currency = page.currency;
   const progress = planProgress(plan.totalMinor, statuses.data ?? []);
   const purchase = plan.transactionId ? (lines.data ?? []).find((line) => line.transactionId === plan.transactionId && !line.instalment) : undefined;
+  // Which of the account's cards it was bought on (owner, 7 Dec 2026, E1): a Card row only where the account holds two or
+  // more and the purchase names one; a plan with no purchase has none to read.
+  const plastic = planPlastic(plan, lines.data ?? [], plastics);
   const categoryName = plan.categoryAccountId ? categoryLabel(plan.categoryAccountId, categories) || null : null;
   // How it counts is the app's (TF 139): an investment buy, or Investment chosen with no purchase, is saving.
   const investment = plan.countMode === 'at_purchase' && (plan.linkedToTrade || !plan.transactionId);
@@ -163,6 +169,7 @@ export function CardInstalmentPlanPage() {
           <ReadOnlyRow label="Amount" value={formatMinor(plan.totalMinor, currency)} />
           <ReadOnlyRow label="Months" value={String(plan.months)} />
           <ReadOnlyRow label="Each month" value={formatMinor(plan.monthlyMinor, currency)} />
+          {plastic && <ReadOnlyRow label="Card" testId="plan-card" value={plasticLabel(plastic)} />}
           <ReadOnlyRow label="Purchase" value={purchase ? `${purchase.description} · ${dayMonthYear(purchase.occurredOn)}` : plan.transactionId ? 'Chosen' : 'None'} />
           {!plan.transactionId && <ReadOnlyRow label="Category" value={investment ? 'Investment (not spending)' : (categoryName ?? 'Personal · Uncategorised')} />}
         </InsetGroup>
