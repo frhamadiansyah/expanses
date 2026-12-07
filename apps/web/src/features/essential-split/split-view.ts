@@ -16,6 +16,13 @@ export const SPLIT_TITLE = 'Essential · Lifestyle · Debts & savings';
 export const NOT_SPENT_COLOUR = 'var(--flow-not-spent)';
 
 /**
+ * The minus row's name when money of earlier months was put away (owner, 7 Dec 2026, mockup 2026-12-07-shares-earlier-
+ * money.html): what was spent fitted inside the month's pay, but Debts & savings — put away — took more than was left. The
+ * money flow's grey Rollover source is the same money (put away past what the period left).
+ */
+export const FROM_EARLIER_LABEL = 'From earlier months';
+
+/**
  * One plain rule for the name (owner, 1 Dec 2026): "Not spent yet" while the period is still running — today inside it —
  * and "Not spent" for a period that has ended (or not begun).
  */
@@ -36,6 +43,8 @@ export interface SplitRowView {
    * buys that are no one's spending), and Not spent yet no spending at all, so neither filters.
    */
   filters: boolean;
+  /** Drawn in grey (ink-3), its label and figure: "From earlier months", a minus that is no overspending. */
+  muted?: boolean;
 }
 
 /** An event's spending in the period, as `eventTotalsIn` reads it. */
@@ -102,10 +111,21 @@ export function splitView(split: EssentialSplit, guide: SpendingGuide, events: r
     filters: key !== 'debtsSavings',
   }));
   // Not spent yet whenever it is not nought (owner review, 1 Dec 2026): below nought too — more went out than came in, or
-  // money of earlier months was put away — with no share of the income then, as on the Budget box.
+  // money of earlier months was put away — with no share of the income then, as on the Budget box. Below nought with
+  // nothing overspent (owner, 7 Dec 2026): only what was put away went past the month's pay, so the minus is named for
+  // where the money came from, in grey; real overspending keeps its own name.
   if (split.notSpentMinor !== 0) {
     const percent = split.percents && split.notSpentMinor > 0 ? `${split.percents.notSpent}%` : null;
-    rows.push({ key: 'notSpent', label: notSpentLabel, colour: NOT_SPENT_COLOUR, percent, amountMinor: split.notSpentMinor, filters: false });
+    const earlier = split.notSpentMinor < 0 && split.overspentMinor === 0;
+    rows.push({
+      key: 'notSpent',
+      label: earlier ? FROM_EARLIER_LABEL : notSpentLabel,
+      colour: NOT_SPENT_COLOUR,
+      percent,
+      amountMinor: split.notSpentMinor,
+      filters: false,
+      ...(earlier ? { muted: true } : {}),
+    });
   }
   return {
     incomeMinor: split.incomeMinor,

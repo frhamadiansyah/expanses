@@ -96,6 +96,27 @@ describe('Cashflow Income page 2', () => {
     expect(splitView(month(10_000_000, 10_000_000, 0), DEFAULT_SPENDING_GUIDE).rows.map((each) => each.key)).not.toContain('notSpent');
   });
 
+  it('names a minus that only putting money away made "From earlier months", in grey, with no share (owner, 7 Dec 2026)', () => {
+    // The mockup's month: 20.000.000 in, Essential 10.000.000, Lifestyle 4.000.000, 9.000.000 put away — 3.000.000 of it earlier money.
+    const view = splitView(month(20_000_000, 10_000_000, 4_000_000, 9_000_000), DEFAULT_SPENDING_GUIDE, [], 'Not spent yet');
+    expect(view.rows.map((row) => [row.label, row.percent, row.amountMinor])).toEqual([
+      ['Essential', '50%', 10_000_000],
+      ['Lifestyle', '20%', 4_000_000],
+      ['Debts & savings', '30%', 9_000_000],
+      ['From earlier months', null, -3_000_000],
+    ]);
+    expect(view.rows[3]).toMatchObject({ muted: true, colour: NOT_SPENT_COLOUR });
+    expect(view.overspentMinor).toBe(0);
+    // Spent past the pay (Essential + Lifestyle over it): today's name, put away or not.
+    for (const putAway of [0, 2_000_000]) {
+      const over = splitView(month(9_000_000, 7_100_000, 2_650_000, putAway), DEFAULT_SPENDING_GUIDE, [], 'Not spent');
+      expect(over.rows[3]).toMatchObject({ label: 'Not spent', percent: null });
+      expect(over.rows[3]!.muted).toBeUndefined();
+    }
+    // Something left: today's name and share.
+    expect(splitView(month(20_000_000, 10_000_000, 4_000_000, 3_000_000), DEFAULT_SPENDING_GUIDE).rows[3]).toMatchObject({ label: 'Not spent yet', percent: '15%' });
+  });
+
   it('names the fourth row by the period: Not spent yet while it runs, Not spent once it has ended', () => {
     expect(notSpentName({ from: '2026-12-01', to: '2026-12-31' }, '2026-12-04')).toBe('Not spent yet');
     expect(notSpentName({ from: '2026-11-01', to: '2026-11-30' }, '2026-12-04')).toBe('Not spent');
