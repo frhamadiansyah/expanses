@@ -1,4 +1,4 @@
-import { coverStatement, type Cycle, installmentSchedule, nextStatementStart, type PoolLine, statementCycleFor, transferLines, uuidv7Ms } from '@expanses/core';
+import { coverStatement, type Cycle, installmentSchedule, nextStatementStart, payTopDown, type PoolLine, statementCycleFor, transferLines, uuidv7Ms } from '@expanses/core';
 import { cardOpeningOfTx, PLAN_OWED_REF } from './plan-owed';
 import { cardInstallments } from '../schema-loans';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -91,6 +91,11 @@ export interface StatementLine {
    * purchase still charged went to it; anything over is an ordinary card payment (`poolLinesOf`).
    */
   paysPartOf?: string;
+  /**
+   * For such a payment that paid other purchases too (several ticked with an amount typed, 0152): how much of it went to
+   * that purchase. Absent: as much as the purchase still charged.
+   */
+  paysPartMinor?: number;
   /** A purchase recorded as already paid off before the app: its balancing settlement stands beside it. */
   paidOff: boolean;
   /**
@@ -233,7 +238,8 @@ async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): P
       originalAmountMinor: originalAmount === null ? null : Number(originalAmount),
       paidBy: paymentId && paidOn ? { transactionId: paymentId, paidOn } : null,
       settles: Number(settles),
-      ...(partOf.has(transactionId) ? { paysPartOf: partOf.get(transactionId)! } : {}),
+      ...(partOf.has(transactionId) ? { paysPartOf: partOf.get(transactionId)!.purchase } : {}),
+      ...(partOf.get(transactionId)?.amountMinor != null ? { paysPartMinor: partOf.get(transactionId)!.amountMinor! } : {}),
       paidOff: settled.has(transactionId),
       balancing: (ref?.startsWith(BEFORE_APP) || ref?.startsWith(PLAN_OWED_REF)) ?? false,
       ...(ref?.startsWith(PLAN_OWED_REF) ? { owedOf: ref.slice(PLAN_OWED_REF.length) } : {}),
@@ -246,14 +252,17 @@ async function cardLines(db: Db, ws: WorkspaceContext, cardAccountId: string): P
 }
 
 /**
- * Which purchase each of the card's payments that paid part of one was for (0130), by payment id. None before 0130 ran.
+ * Which purchase each of the card's payments that paid part of one was for (0130), and how much of the payment went to
+ * it when stored (0152), by payment id. None before 0130 ran.
  */
-async function partPaymentsOf(db: Db, ws: WorkspaceContext, cardAccountId: string): Promise<Map<string, string>> {
+async function partPaymentsOf(db: Db, ws: WorkspaceContext, cardAccountId: string): Promise<Map<string, { purchase: string; amountMinor: number | null }>> {
   if ((await db.values(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'card_part_payments'`)).length === 0) return new Map();
-  const rows = await db.values<[string, string]>(sql`
-    SELECT payment_transaction_id, purchase_transaction_id FROM card_part_payments
+  // A database stopped before 0152 stores no amounts: every row is all of its payment.
+  const stored = (await db.values(sql`SELECT 1 FROM pragma_table_info('card_part_payments') WHERE name = 'amount_minor'`)).length > 0;
+  const rows = await db.values<[string, string, number | null]>(sql`
+    SELECT payment_transaction_id, purchase_transaction_id, ${stored ? sql`amount_minor` : sql`NULL`} FROM card_part_payments
     WHERE workspace_id = ${ws.workspaceId} AND payment_transaction_id IN (SELECT e.transaction_id FROM entries e WHERE e.account_id = ${cardAccountId})`);
-  return new Map(rows);
+  return new Map(rows.map(([payment, purchase, amountMinor]) => [payment, { purchase, amountMinor: amountMinor === null ? null : Number(amountMinor) }]));
 }
 
 /**
@@ -547,7 +556,9 @@ interface CardPool {
  *
  * A payment for part of one purchase (`paysPartOf`, 0130) pays that purchase first: as much of it as the purchase still
  * charges, after any such payments recorded before it, comes off both, and only the rest of the purchase is left to the
- * card's other payments. What it paid beyond that is an ordinary credit. A purchase paid off before the app, or turned
+ * card's other payments. What it paid beyond that is an ordinary credit. One that also settled purchases (several
+ * ticked, an amount typed, 7 Dec 2026) paid those first: of the purchase it pays only the amount stored
+ * (`paysPartMinor`, 0152), and never more than it brings beside what it settled. A purchase paid off before the app, or turned
  * into a plan (it counts nothing), takes nothing from it. A purchase such payments paid part of and a payment then
  * settled is settled for what they had left of it.
  *
@@ -563,25 +574,33 @@ function poolLinesOf(all: readonly StatementLine[], recorded: ReadonlyMap<string
     .sort((a, b) => (recordedOf(a) ?? -1) - (recordedOf(b) ?? -1) || a.statementOn.localeCompare(b.statementOn) || a.key.localeCompare(b.key));
   const parts = new Map<string, PartsPaid>();
   const partOf = new Map<string, number>();
+  const partsPaid = (line: StatementLine) => (line.instalment ? 0 : (parts.get(line.transactionId)?.paidMinor ?? 0));
+  // What the settled purchases count, not their price: one converted to a plan since counts nothing, so its payment is
+  // an ordinary credit again and covers the plan's instalments, which are what the card now bills. Of a purchase paid
+  // in part first, only what those payments left of it. Money back ticked with them (owner, 5 Dec 2026) paid part of
+  // them in the payment's place: it gives nothing to the pool itself, and the payment brought that much less.
+  const settledMinor = (line: StatementLine) => (line.countedMinor < 0 ? line.countedMinor : Math.max(0, line.countedMinor - partsPaid(line)));
+  const settledLines = new Map<string, StatementLine[]>();
+  for (const line of all) {
+    if (line.paidBy && !line.instalment) settledLines.set(line.paidBy.transactionId, [...(settledLines.get(line.paidBy.transactionId) ?? []), line]);
+  }
   for (const payment of partPayments) {
     const purchase = purchases.get(payment.paysPartOf!);
     if (!purchase || purchase.countedMinor <= 0 || purchase.balancing || purchase.paidOff) continue;
     const paid = parts.get(purchase.transactionId) ?? { key: purchase.key, statementOn: purchase.statementOn, paidMinor: 0, payments: [] };
-    const take = Math.min(-payment.countedMinor, purchase.countedMinor - paid.paidMinor);
+    // Several ticked with an amount typed (0152): the payment settled the purchases above this one first, and paid it the
+    // amount stored — never more than the payment brings beside what it settled, so an edit of the payment follows.
+    // A payment that settled nothing (one purchase) gives it all it brings, as before.
+    const besides = (settledLines.get(payment.transactionId) ?? []).reduce((sum, line) => sum + settledMinor(line), 0);
+    const take = Math.min(payment.paysPartMinor ?? Number.POSITIVE_INFINITY, -payment.countedMinor - besides, purchase.countedMinor - paid.paidMinor);
     if (take <= 0) continue;
     paid.paidMinor += take;
     paid.payments.push(payment.key);
     parts.set(purchase.transactionId, paid);
     partOf.set(payment.transactionId, take);
   }
-  const partsPaid = (line: StatementLine) => (line.instalment ? 0 : (parts.get(line.transactionId)?.paidMinor ?? 0));
 
   const settledBy = new Map<string, number>();
-  // What the settled purchases count, not their price: one converted to a plan since counts nothing, so its payment is
-  // an ordinary credit again and covers the plan's instalments, which are what the card now bills. Of a purchase paid
-  // in part first, only what those payments left of it. Money back ticked with them (owner, 5 Dec 2026) paid part of
-  // them in the payment's place: it gives nothing to the pool itself, and the payment brought that much less.
-  const settledMinor = (line: StatementLine) => (line.countedMinor < 0 ? line.countedMinor : Math.max(0, line.countedMinor - partsPaid(line)));
   for (const line of all) {
     if (line.paidBy && !line.instalment) settledBy.set(line.paidBy.transactionId, (settledBy.get(line.paidBy.transactionId) ?? 0) + settledMinor(line));
   }
@@ -770,10 +789,12 @@ export async function postingDates(database: Database, ws: WorkspaceContext, tra
  * their total, remembered as paying exactly those purchases. A purchase a payment already partly covers (the
  * statement's oldest-first cover) is paid for what is left of it, given in `amountsMinor`; never more than it charged.
  *
- * One purchase may be paid with an amount of its own (`payMinor`; owner, 25 Nov 2026). Less than what is left of it
- * pays part of it: the payment is remembered as paying part of that purchase (0130), which keeps the rest to pay, and
- * the purchase is never settled by it. More pays it as the call would without the amount, and what is over is an
- * ordinary card payment, covering the card's other purchases (`poolLinesOf`).
+ * The purchases may be paid with an amount of their own (`payMinor`; one purchase, owner, 25 Nov 2026; several, 7 Dec
+ * 2026, option A). More than what is left of them pays them as the call would without the amount, and what is over is
+ * an ordinary card payment, covering the card's other purchases (`poolLinesOf`). Less pays them in the order given —
+ * the statement's, top down (`payTopDown`), any money back taken off first: those it pays all that is left of are
+ * settled, the one where the money runs out is paid in part (0130; how much stored when less than the payment, 0152),
+ * which keeps the rest to pay, and the rest are not paid at all.
  *
  * Money back still standing on its statement (cashback, a refund; owner, 5 Dec 2026) may be chosen with the purchases:
  * all of it pays part of them, so the payment is what is left of them less it, and the payment settles it too, so no
@@ -803,18 +824,15 @@ export async function payCardPurchases(
     /** Which goal the money came out of, when it took more than was free (spec §4.4). */
     setAside?: SetAsideChoice | null;
     /**
-     * What the payment is, as typed, when exactly one purchase is paid: less than what is left of it pays part of it,
-     * more pays it and the rest goes to the card's other purchases. Not given: what is left of the purchases.
+     * What the payment is, as typed: less than what is left of the purchases pays them top down, the one where it runs
+     * out in part; more pays them all and the rest goes to the card's other purchases. Not given: what is left of them.
      */
     payMinor?: number;
   },
 ): Promise<string> {
   const ids = [...new Set(input.purchaseTransactionIds)];
   if (ids.length === 0) throw new StatementError('NOTHING_TO_PAY', 'Choose the purchases to pay');
-  if (input.payMinor !== undefined) {
-    if (ids.length !== 1) throw new StatementError('INVALID_AMOUNT', 'An amount of its own pays one purchase at a time');
-    if (!Number.isInteger(input.payMinor) || input.payMinor <= 0) throw new StatementError('INVALID_AMOUNT', 'Pay more than nothing');
-  }
+  if (input.payMinor !== undefined && (!Number.isInteger(input.payMinor) || input.payMinor <= 0)) throw new StatementError('INVALID_AMOUNT', 'Pay more than nothing');
   const paidBackBy = input.reimbursementBookId ?? null;
   if (!paidBackBy === !input.fromAccountId) throw new StatementError('NOT_FOUND', 'Choose the card and the account paying it');
   return database.transaction(async (tx) => {
@@ -863,6 +881,8 @@ export async function payCardPurchases(
     // payments, paid for what they left, stays covered by payments. Of a purchase paid in part before, what is left is
     // what those payments left of it: paying that settles it.
     const settles: string[] = [];
+    // The ticked lines in the order given (the statement's), each with what this payment would pay of it whole.
+    const ticked: { id: string; leftMinor: number; own: boolean }[] = [];
     let purchaseCount = 0;
     let moneyBack = false;
     // A purchase something already paid part of (a lump payment's cover, a payment for part of it): what is left of it is
@@ -877,6 +897,7 @@ export async function payCardPurchases(
         if (!tickableMoneyBack(line)) throw new StatementError('NOT_A_CHARGE', 'Only purchases and money back on this card can be paid this way');
         if (creditUsed(line)) throw new StatementError('STALE_AMOUNT', 'Already used by a payment. Open the statement again.');
         settles.push(id);
+        ticked.push({ id, leftMinor: line.owedMinor, own: true });
         totalMinor += line.owedMinor;
         moneyBack = true;
         continue;
@@ -893,6 +914,7 @@ export async function payCardPurchases(
       const ownMinor = line.owedMinor - (pool.parts.get(id)?.paidMinor ?? 0);
       if (amountMinor > ownMinor) throw new StatementError('STALE_AMOUNT', 'Already partly paid. Open the statement again.');
       if (amountMinor === ownMinor) settles.push(id);
+      ticked.push({ id, leftMinor: amountMinor, own: amountMinor === ownMinor });
       totalMinor += amountMinor;
       purchaseCount += 1;
       if (amountMinor !== line.owedMinor) partPaid = true;
@@ -900,10 +922,19 @@ export async function payCardPurchases(
     if (moneyBack && partPaid) throw new StatementError('INVALID_AMOUNT', 'Money back pays only purchases nothing has paid part of');
     if (purchaseCount === 0) throw new StatementError('NOTHING_TO_PAY', 'Choose the purchases to pay');
     if (totalMinor <= 0) throw new StatementError('NOTHING_TO_PAY', 'The money back covers what the purchases left: nothing to pay');
-    // One purchase, an amount of its own: less pays part of it and settles nothing; more is the call as it was, the
-    // rest an ordinary payment.
-    const partOf = input.payMinor !== undefined && input.payMinor < totalMinor ? ids[0]! : null;
-    if (partOf) settles.length = 0;
+    // An amount of its own (owner, 7 Dec 2026, option A, the one rule for one purchase or several): more is the call as
+    // it was, the rest an ordinary payment. Less pays the ticked lines top down (`payTopDown`), the money back taken off
+    // first: those it reaches the end of are settled — or, one something else already paid part of, left covered by
+    // payments as above — the one where it runs out is paid in part, the rest not at all.
+    let partOf: { id: string; amountMinor: number } | null = null;
+    if (input.payMinor !== undefined && input.payMinor < totalMinor) {
+      const plan = payTopDown(ticked, input.payMinor);
+      settles.length = 0;
+      for (const [i, share] of plan.shares.entries()) {
+        if (share.outcome === 'used' || (share.outcome === 'paid' && ticked[i]!.own)) settles.push(share.id);
+        if (share.outcome === 'part') partOf = { id: share.id, amountMinor: share.paidMinor };
+      }
+    }
     if (input.payMinor !== undefined) totalMinor = input.payMinor;
 
     const post = {
@@ -932,7 +963,15 @@ export async function payCardPurchases(
         .values({ purchaseTransactionId: id, paymentTransactionId: paymentId, workspaceId: ws.workspaceId })
         .onConflictDoUpdate({ target: cardSettlements.purchaseTransactionId, set: { paymentTransactionId: paymentId } });
     }
-    if (partOf) await tx.insert(cardPartPayments).values({ paymentTransactionId: paymentId, purchaseTransactionId: partOf, workspaceId: ws.workspaceId });
+    // How much went to it is stored only when it is less than the payment (0152): the payment paid other lines too.
+    if (partOf) {
+      await tx.insert(cardPartPayments).values({
+        paymentTransactionId: paymentId,
+        purchaseTransactionId: partOf.id,
+        workspaceId: ws.workspaceId,
+        amountMinor: partOf.amountMinor === totalMinor ? null : partOf.amountMinor,
+      });
+    }
     return paymentId;
   });
 }

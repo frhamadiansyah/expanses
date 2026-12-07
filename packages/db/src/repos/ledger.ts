@@ -1050,7 +1050,11 @@ async function moneyBackUsedTx(tx: Db, ws: WorkspaceContext, id: string): Promis
     SELECT SUM(e.amount_minor) FROM entries e JOIN transactions t ON t.id = e.transaction_id AND t.status = 'posted'
      WHERE e.account_id = ${cardAccountId}
        AND (t.id = ${paymentId} OR t.id IN (SELECT purchase_transaction_id FROM card_settlements WHERE payment_transaction_id = ${paymentId} AND purchase_transaction_id <> ${id}))`);
-  return { cardAccountId, paidOn, neededMinor: -Number(rest?.[0] ?? 0) };
+  // Several ticked with an amount typed (0152): what the payment paid of the purchase where its money ran out was paid
+  // with the money back too.
+  const stored = (await tx.values(sql`SELECT 1 FROM pragma_table_info('card_part_payments') WHERE name = 'amount_minor'`)).length > 0;
+  const [part] = stored ? await tx.values<[number | null]>(sql`SELECT amount_minor FROM card_part_payments WHERE payment_transaction_id = ${paymentId} AND workspace_id = ${ws.workspaceId}`) : [];
+  return { cardAccountId, paidOn, neededMinor: -Number(rest?.[0] ?? 0) + Number(part?.[0] ?? 0) };
 }
 
 /**
