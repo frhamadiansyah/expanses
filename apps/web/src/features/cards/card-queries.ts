@@ -1,13 +1,27 @@
 import { CATALOG } from '@expanses/catalog';
-import { accountNumberLast4s, listCardIdentities, listCards, listCardTiers, listIssuers, listProgrammeTiers, listPrograms, listWalletLast4 } from '@expanses/db';
+import { accountNumberLast4s, type CardInstallmentRow, type CardRow, listCardIdentities, listCards, listCardTiers, listIssuers, listProgrammeTiers, listPrograms, listWalletLast4 } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useApp } from '../../app/context';
+import { useCardLines } from '../loans/queries';
+import { planPlastic } from './plan-plastic';
 
 export function useCards(accountId?: string) {
   const { database, ws } = useApp();
   return useQuery({ queryKey: ['cards', ws.workspaceId, accountId ?? 'all'], queryFn: () => listCards(database, ws, accountId) });
 }
+
+/**
+ * Which plastic each of a card account's instalment plans is on (owner, 7 Dec 2026, E1), as `planPlastic` reads it. The
+ * statement lines are read only for an account holding two or more cards: with one, every plan answers null at no cost.
+ */
+export function usePlanPlastic(cardAccountId: string): (plan: Pick<CardInstallmentRow, 'transactionId'>) => CardRow | null {
+  const cards = useCards(cardAccountId).data ?? EMPTY_CARDS;
+  const lines = useCardLines(cardAccountId, cards.length > 1).data;
+  return useCallback((plan) => (lines ? planPlastic(plan, lines, cards) : null), [lines, cards]);
+}
+
+const EMPTY_CARDS: readonly CardRow[] = [];
 
 /**
  * Every card ever recorded, archived ones marked: what a list of transactions reads a row's card from, so a row that named
