@@ -94,6 +94,8 @@ function move(occurredOn: string, from: string, to: string, amountMinor: number)
   return postTransaction(database, ws, {
     occurredOn,
     description: 'Move',
+    // Filed in the workspace read, so it counts there when the workspace is shared too.
+    fileTransfer: true,
     lines: [
       { accountId: to, amountMinor, currency: 'IDR' },
       { accountId: from, amountMinor: -amountMinor, currency: 'IDR' },

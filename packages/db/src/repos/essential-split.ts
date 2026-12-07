@@ -114,7 +114,9 @@ export async function essentialSplitIn(
   // investments and savings, never the household's (`savedAndInvestedIn` reads the workspace alone).
   const extra = funds.length > 0 && opts.leaveOutNotMonthly ? await paymentsUnderFunds(database, ws, from, to, read, spending.rows, funds) : [];
   const billFunds = await billFundRowsIn(database, ws, fundMonths, read, spending.currency, funds);
-  const fundsCounted = funds.length > 0 || billFunds.length > 0;
+  // Whenever the split reads funds' months, every fund's reserve is read as its months' spending, never also as put away
+  // (with no fund at all the two readings are one): an opening or ＋ Reserve of a bill's fund counts in neither.
+  const fundsCounted = fundMonths.months.length > 0;
   const putAway = putAwayFor(saved, fundsCounted);
   const missing = new Map<string, string>();
   for (const row of [...income.missing, ...spending.missing, ...(events?.missing ?? []), ...saved.missing]) {

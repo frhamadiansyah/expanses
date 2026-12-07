@@ -36,6 +36,12 @@ const UNSHARED_PREMISE: readonly [file: string, test: string][] = [
   ['test/essential-split-review.test.ts', "1b. a fund's savings account that holds general savings too takes off the month less what the fund paid: 5.000.000 in, a 1.500.000 bill paid from the fund, 4.500.000 put away"],
   ['test/essential-split-review.test.ts', '2. the money flow reads the same result gives the rows and the Savings and Investments the split counted'],
   ['test/essential-split-review.test.ts', '3. a business book puts away only what was recorded in it (0145, owner 2 Dec 2026) a move filed nowhere counts in Personal, never in the business'],
+  // A bill's fund in the split (owner, 7 Dec 2026): its reserve and its share of a savings account travel as month rows
+  // the sync engine writes, which the harness has none of; shared, see test/sync/family-bill-fund-split.test.ts.
+  ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund on an everyday account a usual month: the 1.000.000 set aside is School fees, so Essential — not Debts & savings"],
+  ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund on an everyday account a week counts no month of the fund, as a budget’s fund counts none"],
+  ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund kept in a savings account the money moved into it each month is not put away again; the set-aside is Essential"],
+  ['test/essential-split-bill-funds.test.ts', "a bill's sinking fund kept in a savings account only the fund’s part of what came in is left out: more moved in is put away as any saving"],
   ['test/flow-saved.test.ts', "Savings: a bill's own sinking fund (0101) taken over by a budget: counted once — the bill's fund up to the takeover, the budget's fund after"],
   ['test/flow-saved.test.ts', "Savings: a budget's sinking fund on an everyday account counts the month's mark, and a mark paid out the same month cancels"],
   // Moving a budget's fund to its bill or a goal (4A) is held in a shared workspace (owner decision pending, 4 Dec 2026):
