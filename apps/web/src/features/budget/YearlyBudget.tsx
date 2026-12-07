@@ -1,23 +1,27 @@
 import { FROM_BUDGET } from '../../app/from-search';
-import { formatMinor, groupTypedAmount, parseMajor } from '@expanses/core';
-import { saveExpectedYearlyIncome, type YearlyBudgetRead } from '@expanses/db';
+import { formatMinor, groupTypedAmount } from '@expanses/core';
+import { saveExpectedYearlyIncome, setYearlyIncome, type YearlyBudgetRead } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
-import { Sheet, useChanged } from '../../app/Sheet';
+import { Sheet } from '../../app/Sheet';
 import { selectFigure } from '../../lib/caret';
-import { useInvalidateAll } from '../../lib/queries';
+import { useAccounts, useInOpenBook, useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
 import { barRadius, barThickness, swatchRadius, useChartShape } from '../../ui/chart-shape';
-import { InsetGroup, InsetRow, Panel, TextRow } from '../../ui/native';
+import { InsetGroup, InsetRow, Panel, PickerRow, TextRow } from '../../ui/native';
 import { KeyboardStrip } from '../../ui/native/KeyboardStrip';
+import { useCategorySetMembership } from '../categories/set-queries';
 import { bareFigure } from '../networth/debt-rows';
+import { CategoryCard } from '../transactions/CategoryPicker';
 import { BudgetGauge, type GaugeWords } from '../transactions/BudgetGauge';
 import { leftFigure } from './budget-tree';
 import { BudgetHeading, BudgetTreeRow, PlanAddRow, PlanNoteRow } from './BudgetTree';
 import { toggleFixedFold, useFixedFold } from './budget-fold';
 import { YEARLY_BILLS_LABEL, YEARLY_BUDGETS_LABEL } from './plan-names';
+import { useYearlyIncomeCategories } from './queries';
+import { applyYearlyIncomeSave, countedFromGroups, countedFromSummary, tickChanges, toggleTick, type YearlyIncomeSave, yearlyIncomeDirty, yearlyIncomeSave } from './yearly-income-form';
 import { monthsWords, yearlyIncomeText, yearlyPlanBox, yearlyPlanGroups, type YearlyPlanParent, yearlyPlanRowText, yearlyRowOpens, yearlyRowText } from './yearly-view';
 
 type Mark = { icon: ReactNode; colour: string };
@@ -134,7 +138,8 @@ export function YearlySpending({
 
       <InsetGroup header="Yearly income" trailing={<span data-testid="yearly-received-of">{`${bare(read.receivedMinor)} of ${bare(reading.baseMinor)}`}</span>}>
         {read.income.length === 0 ? (
-          <PlanNoteRow text="No income category is marked Yearly income" testId="yearly-income-none" />
+          // Where the categories are picked now (owner, 7 Dec 2026, W1): Counted from, on the Plan's Yearly income sheet.
+          <PlanNoteRow text="No income counted yet. Pick categories in Plan › Yearly income." testId="yearly-income-none" />
         ) : (
           read.income.map((row) => {
             const text = yearlyIncomeText(row, currency);
@@ -322,23 +327,55 @@ function YearlyPlanSide({
   );
 }
 
-/** The yearly income expected in a year, typed as the take-home is; nought clears it (the page then reads what came in). */
+/** No flags yet: the sheet's ticks before the flags are read. */
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * The yearly income expected in a year, typed as the take-home is; nought clears it (the page then reads what came in).
+ *
+ * Counted from (owner, 7 Dec 2026, W1): under the figure, the income categories whose income is yearly income — what the
+ * Yearly page's Spending lists and, with no figure typed, adds up. They were a switch on each category's page; they are
+ * picked here now, where the figure is, on a step inside this sheet (‹ back, as Institution's Other place) drawing the
+ * category picker's own cards with a ✓ on each ticked one. The ticks are the sheet's draft like the figure: ✓ saves
+ * both, ✕ throws both away (asking first), and the step itself saves nothing. The flag stored is the switch's own
+ * (`setYearlyIncome`), so nothing moves for a book that already had some marked.
+ */
 export function YearlyIncomeSheet({ read, currency, ready, onClose }: { read: YearlyBudgetRead; currency: string; ready: boolean; onClose: () => void }) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
-  const [amount, setAmount] = useState(read.expectedMinor > 0 ? bareFigure(read.expectedMinor, currency) : '');
+  const accounts = useAccounts().data ?? [];
+  const membership = useCategorySetMembership().data ?? {};
+  const inOpenBook = useInOpenBook();
+  const flagged = useYearlyIncomeCategories();
+  // The figure as the sheet opened with it, kept so a refetch under the open sheet does not move what counts as changed.
+  const [opened] = useState(() => (read.expectedMinor > 0 ? bareFigure(read.expectedMinor, currency) : ''));
+  const [amount, setAmount] = useState(opened);
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const dirty = useChanged([amount]);
+  /** The ticks as changed here; null until the first tap, the stored flags meanwhile. */
+  const [ticks, setTicks] = useState<ReadonlySet<string> | null>(null);
+  const [picking, setPicking] = useState(false);
+  /** Back from Counted from, the figure's field does not take the focus again and bring the keyboard up. */
+  const [stepped, setStepped] = useState(false);
+  const before = flagged.data ?? NONE;
+  const after = ticks ?? before;
+  const dirty = yearlyIncomeDirty(amount, opened, before, after);
+  const groups = countedFromGroups(accounts, membership, inOpenBook);
+  const listed = groups.flatMap((group) => [group.root, ...group.children]);
   const chips = read.receivedMinor > 0 ? [{ key: 'received', label: 'Received this year', minor: read.receivedMinor }] : [];
+  // The flags are read before anything can be saved, so a save never turns off a flag it did not know was on.
+  const canSave = ready && !busy && flagged.isSuccess;
 
-  async function run(minor: () => number) {
+  async function run(save: () => YearlyIncomeSave) {
     setError(null);
-    if (!ready || busy) return;
+    if (!canSave) return;
     try {
       setBusy(true);
-      await saveExpectedYearlyIncome(database, ws, minor());
+      await applyYearlyIncomeSave(save(), {
+        flag: (categoryId, on) => setYearlyIncome(database, ws, categoryId, on),
+        figure: (minor) => saveExpectedYearlyIncome(database, ws, minor),
+      });
       await invalidate();
       onClose();
     } catch (e) {
@@ -346,21 +383,33 @@ export function YearlyIncomeSheet({ read, currency, ready, onClose }: { read: Ye
       setBusy(false);
     }
   }
-  const save = () =>
-    run(() => {
-      if (!amount.trim()) throw new Error('The yearly income is empty — type a figure');
-      return parseMajor(amount, currency);
-    });
+  const save = () => void run(() => yearlyIncomeSave({ typed: amount, opened, currency, before, after }));
+  // Use the income received clears the figure, and saves whatever was ticked here with it.
+  const takeReceived = () => void run(() => ({ minor: 0, ...tickChanges(before, after) }));
+
+  if (picking) {
+    return (
+      <Sheet grouped title="Counted from" onClose={onClose} dirty={dirty} back={{ label: 'Yearly income', run: () => setPicking(false) }}>
+        <div className="flex flex-col gap-[10px]" data-testid="counted-from-list">
+          {groups.map((group) => (
+            <CategoryCard key={group.root.id} group={group} accounts={accounts} ticked={after} onPick={(id) => setTicks(toggleTick(after, id))} />
+          ))}
+          {groups.length === 0 && <p className="px-1 py-3 text-subheadline text-[var(--ph-ink-3)]">No income categories in this workspace yet.</p>}
+          <p className="px-[4px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">Income categories. Tick each one that comes once a year.</p>
+        </div>
+      </Sheet>
+    );
+  }
 
   return (
-    <Sheet grouped title="Yearly income" onClose={onClose} dirty={dirty} confirm={{ label: 'Save yearly income', disabled: !ready || busy, run: () => void save() }}>
+    <Sheet grouped title="Yearly income" onClose={onClose} dirty={dirty} confirm={{ label: 'Save yearly income', disabled: !canSave, run: save }}>
       <InsetGroup footer="Bonuses and other income that comes once a year. The monthly take-home does not change.">
         <TextRow
           label="Yearly income"
           value={amount}
           placeholder="Amount"
           inputMode={currency === 'IDR' ? 'numeric' : 'decimal'}
-          autoFocus
+          autoFocus={!stepped}
           onFocus={(e) => {
             setFocused(true);
             selectFigure(e.currentTarget);
@@ -381,10 +430,24 @@ export function YearlyIncomeSheet({ read, currency, ready, onClose }: { read: Ye
           }))}
         />
       )}
+      {flagged.isSuccess && (
+        <InsetGroup footer="Income in these categories shows in the Yearly income list.">
+          <PickerRow
+            label="Counted from"
+            value={countedFromSummary(listed, after)}
+            placeholder="None"
+            testId="counted-from-row"
+            onOpen={() => {
+              setStepped(true);
+              setPicking(true);
+            }}
+          />
+        </InsetGroup>
+      )}
       <ErrorBox error={error} />
       {read.expectedMinor > 0 && (
         <InsetGroup>
-          <InsetRow title="Use the income received" action onClick={() => void run(() => 0)} label="Use the income received" />
+          <InsetRow title="Use the income received" action onClick={takeReceived} label="Use the income received" />
         </InsetGroup>
       )}
     </Sheet>

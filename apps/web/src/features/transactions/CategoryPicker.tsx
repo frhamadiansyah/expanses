@@ -124,6 +124,7 @@ function PickerRow({
   stem = false,
   title,
   testId,
+  ticks = false,
   onClick,
 }: {
   icon?: ReactNode;
@@ -134,12 +135,14 @@ function PickerRow({
   stem?: boolean;
   title?: string;
   testId?: string;
+  /** A row of a list that ticks several (Counted from): a checkbox to a screen reader, its ✓ whether it is ticked. */
+  ticks?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      aria-current={chosen ? 'true' : undefined}
+      {...(ticks ? { role: 'checkbox', 'aria-checked': chosen } : { 'aria-current': chosen ? ('true' as const) : undefined })}
       onClick={onClick}
       title={title}
       data-testid={testId}
@@ -162,18 +165,37 @@ function PickerRow({
   );
 }
 
-/** One card of the tree: the root with its icon, then what hangs off it with its own; the whole path as `title`. */
-function CategoryCard({ group, accounts, value, onPick }: { group: PickerGroup; accounts: AccountRow[]; value?: string; onPick: (id: string) => void }) {
+/**
+ * One card of the tree: the root with its icon, then what hangs off it with its own; the whole path as `title`. With
+ * `ticked`, a list that ticks several (owner, 7 Dec 2026, W1: Yearly income's Counted from) draws the same card, a ✓
+ * on each ticked row, and a tap toggles that row rather than picking it.
+ */
+export function CategoryCard({
+  group,
+  accounts,
+  value,
+  ticked,
+  onPick,
+}: {
+  group: PickerGroup;
+  accounts: AccountRow[];
+  value?: string;
+  ticked?: ReadonlySet<string>;
+  onPick: (id: string) => void;
+}) {
   const { root, children } = group;
+  const chosen = (id: string) => (ticked ? ticked.has(id) : id === value);
   return (
     <div className="overflow-hidden rounded-[18px] bg-[var(--ph-surface)]">
       <PickerRow
         icon={<CategoryIcon categoryId={root.id} accounts={accounts} size="row" />}
         name={root.name}
-        chosen={root.id === value}
+        chosen={chosen(root.id)}
         separator={false}
         stem={children.length > 0}
         title={categoryPath(accounts, root.id)}
+        ticks={!!ticked}
+        testId={ticked ? `counted-from-${root.name}` : undefined}
         onClick={() => onPick(root.id)}
       />
       {children.map((child, index) => (
@@ -181,10 +203,12 @@ function CategoryCard({ group, accounts, value, onPick }: { group: PickerGroup; 
           key={child.id}
           icon={<CategoryIcon categoryId={child.id} accounts={accounts} size="sm" />}
           name={child.name}
-          chosen={child.id === value}
+          chosen={chosen(child.id)}
           separator
           tree={{ first: index === 0, last: index === children.length - 1 }}
           title={categoryPath(accounts, child.id)}
+          ticks={!!ticked}
+          testId={ticked ? `counted-from-${child.name}` : undefined}
           onClick={() => onPick(child.id)}
         />
       ))}
