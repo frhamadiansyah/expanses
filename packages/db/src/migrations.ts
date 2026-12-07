@@ -148,7 +148,7 @@ import yearlyBudget from '../migrations/0148_yearly_budget.sql?raw';
 import budgetFundMoves from '../migrations/0149_budget_fund_moves.sql?raw';
 import sharedBillFunds from '../migrations/0150_shared_bill_funds.sql?raw';
 import setAsideLinks from '../migrations/0151_set_aside_links.sql?raw';
-import cardPartAmount from '../migrations/0152_card_part_amount.sql?raw';
+import cardPaymentParts from '../migrations/0152_card_payment_parts.sql?raw';
 import type { Database } from './database';
 import { dropSelfTriggers, installSelfCapture, selfCaptureOn } from './self/triggers';
 
@@ -309,7 +309,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 149, name: 'budget_fund_moves', sql: budgetFundMoves },
   { version: 150, name: 'shared_bill_funds', sql: sharedBillFunds },
   { version: 151, name: 'set_aside_links', sql: setAsideLinks },
-  { version: 152, name: 'card_part_amount', sql: cardPartAmount },
+  { version: 152, name: 'card_payment_parts', sql: cardPaymentParts },
 ];
 
 /** The highest version this build of the app knows how to produce. */

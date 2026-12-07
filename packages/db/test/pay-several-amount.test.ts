@@ -1,4 +1,4 @@
-import { expenseLines, refundLines, statementCycleFor, transferLines, uuidv7 } from '@expanses/core';
+import { expenseLines, payTopDown, refundLines, statementCycleFor, transferLines, uuidv7 } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -68,7 +68,11 @@ async function card() {
   const statement = (cycle = DECEMBER) => cardStatement(database, ws, visa.id, cycle, TODAY);
   const line = async (id: string, cycle = DECEMBER) => (await statement(cycle)).lines.find((l) => l.transactionId === id && !l.instalment)!;
   const owed = async () => -((await nativeBalances(database, ws))[visa.id] ?? 0) || 0;
-  const parts = () => database.db.values<[string, string, number | null]>(sql`SELECT payment_transaction_id, purchase_transaction_id, amount_minor FROM card_part_payments ORDER BY 1`);
+  /** Every part a payment paid: a 0130 row (its amount the payment's own, null) or a 0152 row with its amount. */
+  const parts = () =>
+    database.db.values<[string, string, number | null]>(sql`
+      SELECT payment_transaction_id, purchase_transaction_id, NULL FROM card_part_payments
+      UNION ALL SELECT payment_transaction_id, purchase_transaction_id, amount_minor FROM card_payment_parts ORDER BY 1, 2`);
   const settled = () => database.db.values<[string, string]>(sql`SELECT purchase_transaction_id, payment_transaction_id FROM card_settlements ORDER BY 1`);
   return { database, ws, visa, bank, cashbackCategory, buy, buyInput, cashback, lump, payInput, pay, statement, line, owed, parts, settled };
 }
@@ -120,10 +124,12 @@ describe('the owner’s double-count check: a purchase a lump payment covered pa
     const c = await withLump();
     const payment = await c.pay([c.sepatu, c.kopi, c.apotek], { amountsMinor: { [c.sepatu]: 448_000 } });
     const s = await c.statement();
-    // The lump-covered purchase is not settled: it stays covered by payments, the lump's Rp 2.000 still on it.
+    // The lump-covered purchase is not settled: the lump's Rp 2.000 stays on it, and this payment pays it the Rp 448.000
+    // that left, as a part (never an ordinary credit an older purchase could take).
     expect((await c.line(c.sepatu)).paidBy).toBeNull();
     expect(s.cover[c.sepatu]).toMatchObject({ whole: true, coveredMinor: 450_000 });
-    expect(s.cover[c.sepatu]!.creditKeys).toEqual([c.lump, payment]);
+    expect(s.cover[c.sepatu]!.creditKeys).toEqual([payment, c.lump]);
+    expect(await c.parts()).toEqual([[payment, c.sepatu, 448_000]]);
     expect((await c.line(c.kopi)).paidBy?.transactionId).toBe(payment);
     expect((await c.line(c.apotek)).paidBy?.transactionId).toBe(payment);
     expect(s.cover[c.older]).toMatchObject({ coveredMinor: 0, leftMinor: 100_000 });
@@ -145,7 +151,7 @@ describe('the owner’s double-count check: a purchase a lump payment covered pa
     expect(accountedFor(s)).toBe(752_000);
     expect(await c.owed()).toBe(98_000);
     expect(shownLeft(s)).toBe(98_000);
-    expect(await c.parts()).toEqual([]);
+    expect(await c.parts()).toEqual([[payment, c.sepatu, 448_000]]);
   });
 });
 
@@ -210,7 +216,7 @@ describe('several purchases, less than their total: top down', () => {
     // 600.000 − 448.000 − 85.000 = 67.000 of Apotek.
     expect(s.cover[c.apotek]).toMatchObject({ coveredMinor: 67_000, leftMinor: 148_000, whole: false });
     expect(s.cover[c.older]).toMatchObject({ coveredMinor: 0, leftMinor: 100_000 });
-    expect(await c.parts()).toEqual([[payment, c.apotek, 67_000]]);
+    expect(await c.parts()).toEqual([[payment, c.sepatu, 448_000], [payment, c.apotek, 67_000]].sort((x, y) => String(x[1]).localeCompare(String(y[1]))));
     expect(accountedFor(s)).toBe(602_000);
     expect(await c.owed()).toBe(248_000);
     expect(shownLeft(s)).toBe(248_000);
@@ -338,5 +344,76 @@ describe('on the owner’s other linked device', () => {
     const [p, m] = [await coverOn(phone), await coverOn(mac)];
     expect(m).toEqual(p);
     expect(p[ids[1]!]).toMatchObject({ coveredMinor: 50_000, leftMinor: 35_000 });
+  });
+});
+
+describe('a ticked purchase a lump payment covered part of: the screen’s outcome is the statement’s (review, 7 Dec 2026)', () => {
+  /** Z unticked and older, recorded after the lump; A and B recorded before it, the lump covering Rp 40.000 of A. */
+  async function zab() {
+    const c = await card();
+    const a = await c.buy('2026-11-22', 'Toko A Contoh', 100_000, at(0));
+    const b = await c.buy('2026-11-23', 'Toko B Contoh', 100_000, at(1));
+    const lump = await c.lump('2026-11-24', 40_000, at(10));
+    const z = await c.buy('2026-11-21', 'Toko Z Contoh', 50_000, at(60));
+    return { ...c, a, b, z, lump };
+  }
+
+  it('before: the lump covers Rp 40.000 of A, Z untouched', async () => {
+    const c = await zab();
+    const s = await c.statement();
+    expect(s.cover[c.a]).toMatchObject({ coveredMinor: 40_000, leftMinor: 60_000 });
+    expect(s.cover[c.z]).toMatchObject({ coveredMinor: 0 });
+  });
+
+  for (const [what, payMinor, left] of [
+    ['typed less (Rp 100.000): A paid, B Rp 60.000 left', 100_000, { a: 0, b: 60_000, z: 50_000 }],
+    ['the exact total (Rp 160.000): A and B paid', undefined, { a: 0, b: 0, z: 50_000 }],
+    ['typed more (Rp 180.000): A and B paid, the extra to Z', 180_000, { a: 0, b: 0, z: 30_000 }],
+  ] as const) {
+    it(what, async () => {
+      const c = await zab();
+      await c.pay([c.a, c.b], { amountsMinor: { [c.a]: 60_000 }, ...(payMinor === undefined ? {} : { payMinor }) });
+      const s = await c.statement();
+      const leftOf = (id: string) => (s.lines.find((l) => l.transactionId === id)!.paidBy ? 0 : (s.cover[id]?.leftMinor ?? 0));
+      expect({ a: leftOf(c.a), b: leftOf(c.b), z: leftOf(c.z) }).toEqual(left);
+      // What the Pay screen said of each ticked purchase (payTopDown, its rule) is what the statement says after.
+      for (const share of payTopDown([{ id: c.a, leftMinor: 60_000 }, { id: c.b, leftMinor: 100_000 }], payMinor ?? 160_000).shares) {
+        expect(leftOf(share.id)).toBe(share.leftMinor);
+      }
+      expect(shownLeft(s)).toBe(await c.owed());
+    });
+  }
+
+  it('on an earlier statement owed: A’s share still goes to A, not to the older bill', async () => {
+    const c = await card();
+    const old = await c.buy('2026-11-10', 'Toko Lama Contoh', 50_000, at(0));
+    const a = await c.buy('2026-11-22', 'Toko A Contoh', 100_000, at(1));
+    const b = await c.buy('2026-11-23', 'Toko B Contoh', 100_000, at(2));
+    // The lump pays the older bill first, then 40.000 of A.
+    await c.lump('2026-11-24', 90_000, at(10));
+    expect((await c.statement()).cover[a]).toMatchObject({ coveredMinor: 40_000, leftMinor: 60_000 });
+    await c.pay([a, b], { amountsMinor: { [a]: 60_000 }, payMinor: 100_000 });
+    const s = await c.statement();
+    expect(s.cover[a]).toMatchObject({ whole: true });
+    expect(s.cover[b]).toMatchObject({ coveredMinor: 40_000, leftMinor: 60_000 });
+    expect((await c.statement(NOVEMBER)).cover[old]).toMatchObject({ whole: true });
+    expect(await c.owed()).toBe(60_000);
+  });
+
+  it('an older bill recorded after the payment never takes this payment’s share of A, only the lump’s', async () => {
+    const c = await card();
+    const a = await c.buy('2026-11-22', 'Toko A Contoh', 100_000, at(0));
+    const b = await c.buy('2026-11-23', 'Toko B Contoh', 100_000, at(1));
+    await c.lump('2026-11-24', 40_000, at(10));
+    await c.pay([a, b], { amountsMinor: { [a]: 60_000 }, payMinor: 100_000 });
+    // Recorded now, dated on November's statement: a bank clears the older bill first, from the ordinary credit (the
+    // lump). This payment's Rp 60.000 stays on A, its Rp 40.000 on B.
+    const old = await c.buy('2026-11-10', 'Toko Lama Contoh', 50_000);
+    const s = await c.statement();
+    expect(s.cover[a]).toMatchObject({ coveredMinor: 60_000, leftMinor: 40_000 });
+    expect(s.cover[b]).toMatchObject({ coveredMinor: 40_000, leftMinor: 60_000 });
+    expect((await c.statement(NOVEMBER)).cover[old]).toMatchObject({ coveredMinor: 40_000, leftMinor: 10_000 });
+    // 250.000 charged, 140.000 paid: 10.000 + 40.000 + 60.000 shown.
+    expect(await c.owed()).toBe(110_000);
   });
 });
