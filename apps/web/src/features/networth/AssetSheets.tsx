@@ -263,8 +263,8 @@ export function TradeActionsSheet({
     <Sheet grouped title={title} onClose={onClose}>
       {(goals || reinvested) && (
         <InsetGroup>
-          {goals ? <InsetRow title="Goals…" value={goals.value} onClick={goals.open} /> : null}
-          {reinvested ? <InsetRow title="Reinvested…" value={reinvested.value} onClick={reinvested.open} /> : null}
+          {goals ? <InsetRow plain title="Goals" value={goals.value} onClick={goals.open} /> : null}
+          {reinvested ? <InsetRow plain title="Reinvested" value={reinvested.value} onClick={reinvested.open} /> : null}
         </InsetGroup>
       )}
       <InsetGroup>

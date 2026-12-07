@@ -608,8 +608,10 @@ function AssetBody({ value }: { value: AssetValueRow }) {
           coupon ? (
             <InsetRow
               key="coupon"
+              plain
               title="Next coupon"
               value={matured ? 'Matured' : nextCoupon ? `${dayLabel(coupon.nextOn)} · ${formatMinor(nextCoupon.grossMinor - nextCoupon.taxMinor, currency)}` : dayLabel(coupon.nextOn)}
+              valueTone="ink"
               to="/net-worth/assets/$accountId/settings"
               params={{ accountId }}
             />
@@ -650,6 +652,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
           {forGoals.map((link) => (
             <InsetRow
               key={link.goalId}
+              plain
               title={(goals.data ?? []).find((goal) => goal.id === link.goalId)?.name ?? 'A goal'}
               subtitle={link.unitsMicro !== null ? `${formatUnits(link.unitsMicro)} ${unitLabel}` : link.moneyMinor != null ? `${formatMinor(link.moneyMinor, currency)} put in` : undefined}
               value={<Money minor={link.valueMinor} currency={currency} />}

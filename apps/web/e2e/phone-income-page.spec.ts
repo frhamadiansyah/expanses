@@ -36,5 +36,5 @@ test('by thumb: Income and All trades fit the screen, and a trade’s line opens
   await page.getByRole('button', { name: /^More for Bought 10 g/ }).tap();
   const sheet = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Delete' }) });
   await expect(sheet.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Goals…/ })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: /^Goals/ })).toHaveCount(0);
 });
