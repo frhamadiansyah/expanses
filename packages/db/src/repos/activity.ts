@@ -1,10 +1,11 @@
-import { dayMonth, formatMinor, monthName, type PostingLine, uuidv7 } from '@expanses/core';
+import { billMonthName, dayMonth, formatMinor, monthName, type PostingLine, uuidv7 } from '@expanses/core';
 import { sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db, Tx } from '../database';
 import { auditLog } from '../schema';
 import { unarchiveAccountTx } from './accounts';
 import { hasBooks } from './books';
+import { billMonthStartOf } from './month-start';
 import { excludedLinesTx, splitBooksOfTx } from './book-splits';
 import { dayOrderExists } from './day-order-column';
 import { eventPostingOfTx } from './event-only';
@@ -326,11 +327,13 @@ async function lineOf(db: Db, ws: WorkspaceContext, event: AuditEvent, undone: R
     // A bill month paid on two phones before they met (bill-settle.ts): the earlier payment keeps it, on both.
     const templateId = String(event.payload.templateId ?? '');
     const month = String(event.payload.billMonth ?? '');
-    const [bill] = await db.values<[string]>(sql`SELECT name FROM expense_templates WHERE id = ${templateId}`);
+    const [bill] = await db.values<[string, number, string]>(sql`SELECT name, day_of_month, category_account_id FROM expense_templates WHERE id = ${templateId}`);
     const v = await versionOf(db, ws, event.entityId);
+    // Named by the workspace month the bill comes out in (`billMonthName`, owner 7 Dec 2026).
+    const named = bill && /^\d{4}-\d{2}$/.test(month) ? billMonthName(month, Number(bill[1]), await billMonthStartOf(db, ws, bill[2])) : month;
     // A weekly bill's payment is keyed by its day (2026-11-25): paid twice on that day.
     const when = /^\d{4}-\d{2}$/.test(month)
-      ? `for ${monthName(month, 'long')} ${month.slice(0, 4)}`
+      ? `for ${monthName(named, 'long')} ${named.slice(0, 4)}`
       : /^\d{4}-\d{2}-\d{2}$/.test(month)
         ? `on ${dayMonth(month)} ${month.slice(0, 4)}`
         : 'for that month';

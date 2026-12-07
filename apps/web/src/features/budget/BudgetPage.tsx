@@ -161,7 +161,7 @@ export function BudgetPage() {
   // ＋ Add budget on the Yearly budget offers the open workspace's bills every few months or a year, to copy (as the
   // budget sheet copies one): its amount, its repeat and its month.
   const yearlyBills = allBills.flatMap((bill) => {
-    const [suggestion] = billSuggestionsOf([bill], bill.categoryAccountId, planCurrency, currencyOfAccount, new Set(), thisMonth);
+    const [suggestion] = billSuggestionsOf([bill], bill.categoryAccountId, planCurrency, currencyOfAccount, new Set(), thisMonth, monthStart);
     return suggestion && isYearlyUnit(suggestion.unit) ? [{ suggestion, categoryId: bill.categoryAccountId }] : [];
   });
   const close = () => setOpen(null);

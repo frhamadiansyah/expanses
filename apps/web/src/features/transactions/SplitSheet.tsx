@@ -14,7 +14,7 @@ import { categoryGroups, offeredCategories } from '../categories/offered';
 import { useCategorySetMembership } from '../categories/set-queries';
 import { useSharedBooks } from '../sharing/queries';
 import { WorkspaceBadge } from '../workspaces/WorkspaceBadge';
-import { useBooks, useCategoryBooks } from '../workspaces/queries';
+import { useBooks, useCategoryBooks, useMonthStart } from '../workspaces/queries';
 import { excludedWhole, type FormDraft, isNotCountedRow, NOT_COUNTED, splitBasis, splitCentsRefusal, type SplitRow, splitTotalMinor, typedCurrency, withPartExcluded, withSplitCategory } from './tx-form';
 import { useBillChoices, useBillTemplates } from '../bills/queries';
 import { billChoicesForPart, billLabel, partBillLabel, withPartBill } from './split-bills';
@@ -218,8 +218,11 @@ export function SplitSheet({
   // A part's Bill list (one payment, several bills; 0127): the bills not paid yet for the purchase's month.
   const [choosingBill, setChoosingBill] = useState(false);
   const billChoices = useBillChoices(draft.occurredOn, draft.billsOpened?.transactionId ?? null).data ?? [];
-  const billNames = new Map((useBillTemplates().data ?? []).map((bill) => [bill.id, bill.name] as const));
-  const billOf = (row: SplitRow) => partBillLabel(row.bill, billChoices, billNames);
+  const billTemplates = useBillTemplates().data ?? [];
+  const billNames = new Map(billTemplates.map((bill) => [bill.id, bill.name] as const));
+  const billDays = new Map(billTemplates.map((bill) => [bill.id, bill.dayOfMonth] as const));
+  const monthStart = useMonthStart();
+  const billOf = (row: SplitRow) => partBillLabel(row.bill, billChoices, billNames, monthStart, billDays);
   const [picking, setPicking] = useState<{ index: number; workspaceFirst: boolean } | null>(null);
   // Why the last typed figure was not taken ("Over by …"): the field keeps its last good value meanwhile.
   const [over, setOver] = useState<string | null>(null);
@@ -470,7 +473,7 @@ export function SplitSheet({
                 <InsetRow
                   key={choice ? `${choice.templateId}|${choice.billMonth}` : 'none'}
                   testId="split-bill-choice"
-                  title={choice ? billLabel(choice) : 'None'}
+                  title={choice ? billLabel(choice, monthStart) : 'None'}
                   value={picked ? <Check size={18} aria-label="Chosen" className="text-[var(--ph-tint)]" /> : undefined}
                   onClick={() => {
                     setSplits(withPartBill(splits, part, choice));

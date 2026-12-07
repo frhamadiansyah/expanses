@@ -202,7 +202,7 @@ export function RecurringPage() {
     try {
       await skipBill(database, ws, bill.id, month);
       await invalidate();
-      setToast({ icon: 'skipped', text: skippedText(bill.name, month, today, thisBillMonth(today, bill.dayOfMonth, monthStart)), undo: () => unskipBill(database, ws, bill.id, month) });
+      setToast({ icon: 'skipped', text: skippedText(bill.name, month, today, thisBillMonth(today, bill.dayOfMonth, monthStart), bill.dayOfMonth, monthStart), undo: () => unskipBill(database, ws, bill.id, month) });
     } catch (e) {
       setError(e);
     }
@@ -395,7 +395,7 @@ export function RecurringPage() {
           onSkipped={(month) => {
             const b = paying;
             setPaying(null);
-            setToast({ icon: 'skipped', text: skippedText(b.name, month, today, thisBillMonth(today, b.dayOfMonth, monthStart)), undo: () => unskipBill(database, ws, b.id, month) });
+            setToast({ icon: 'skipped', text: skippedText(b.name, month, today, thisBillMonth(today, b.dayOfMonth, monthStart), b.dayOfMonth, monthStart), undo: () => unskipBill(database, ws, b.id, month) });
           }}
           onSeeBill={() => navigate({ to: '/bills/$billId', params: { billId: paying.id }, search: from })}
           onLink={(month) => navigate({ to: '/bills/$billId/link', params: { billId: paying.id }, search: { ...from, month } })}

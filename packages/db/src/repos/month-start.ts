@@ -33,3 +33,18 @@ export async function monthStartFor(database: Database, ws: WorkspaceContext): P
   const [row] = await database.db.values<[unknown]>(sql`SELECT month_start_day FROM books WHERE id = ${ws.bookId} AND workspace_id = ${ws.workspaceId}`);
   return row ? monthStartOf(Number(row[0])) : 1;
 }
+
+/**
+ * The start day a bill's months are named by (`billMonthName`, owner 7 Dec 2026): its own workspace's — the one its
+ * category is filed in — else the open workspace's; 1 before books or 0118. Names only: no stored month depends on it.
+ */
+export async function billMonthStartOf(db: Db, ws: WorkspaceContext, categoryAccountId: string): Promise<MonthStartDay> {
+  if (!(await monthStartColumnExists(db))) return 1;
+  const [own] = await db.values<[unknown]>(sql`
+    SELECT b.month_start_day FROM book_categories bc JOIN books b ON b.id = bc.book_id
+    WHERE bc.category_account_id = ${categoryAccountId} AND bc.workspace_id = ${ws.workspaceId}`);
+  if (own) return monthStartOf(Number(own[0]));
+  if (!ws.bookId) return 1;
+  const [open] = await db.values<[unknown]>(sql`SELECT month_start_day FROM books WHERE id = ${ws.bookId} AND workspace_id = ${ws.workspaceId}`);
+  return open ? monthStartOf(Number(open[0])) : 1;
+}

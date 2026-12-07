@@ -1,4 +1,4 @@
-import { amountAverageMinor, type BudgetAmount, amountMonthMinor, bpOf, dueMonthsOfYear, formatBp, isoDate, parseMajor, parsePercentBp, shareOfMinor } from '@expanses/core';
+import { amountAverageMinor, billMonthName, type BudgetAmount, amountMonthMinor, bpOf, dueMonthsOfYear, formatBp, isoDate, parseMajor, parsePercentBp, shareOfMinor } from '@expanses/core';
 import { type BudgetAmountInput, type BudgetAmountRow, type BudgetMonth, type BudgetRow, followedBill } from '@expanses/db';
 import { bareFigure } from '../networth/debt-rows';
 import { type AmountUnit, amountRepeatOf, amountUnitOf, amountUnitWord, isAmountWeeksUnit, isMonthsUnit, isYearlyUnit } from './frequency-form';
@@ -273,9 +273,12 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * A bill's repeat as an amount's, or null when the Every list has none for it (every 4 or 5 months, say). Every few
  * months and a year start in their first month of the year on screen (`month`), the same months as the bill's.
  */
-function unitOfBill(bill: BillForSuggestion, month: string): Pick<BillSuggestion, 'unit' | 'startsIn' | 'startsOn'> | null {
+function unitOfBill(bill: BillForSuggestion, month: string, monthStart: number): Pick<BillSuggestion, 'unit' | 'startsIn' | 'startsOn'> | null {
   const year = month.slice(0, 4);
-  const firstIn = (every: number, repeatMonth: number) => `${year}-${pad(dueMonthsOfYear(every, `${year}-${pad(repeatMonth)}`)[0]!)}`;
+  // The bill's month of the year as the workspace month it comes out in (`billMonthName`, owner 7 Dec 2026): from the
+  // 25th, a yearly bill out 28 December starts the budget in January.
+  const named = (repeatMonth: number) => Number(billMonthName(`${year}-${pad(repeatMonth)}`, bill.dayOfMonth, monthStart).slice(5, 7));
+  const firstIn = (every: number, repeatMonth: number) => `${year}-${pad(dueMonthsOfYear(every, `${year}-${pad(named(repeatMonth))}`)[0]!)}`;
   if (bill.repeat === 'monthly') return { unit: 'monthly', startsIn: null, startsOn: null };
   if (bill.repeat === 'yearly' && bill.repeatMonth) return { unit: 'yearly', startsIn: firstIn(12, bill.repeatMonth), startsOn: null };
   // P4: the bill's own side — "every N months" on the Monthly budget, "N times a year" on the Yearly one.
@@ -302,12 +305,13 @@ export function billSuggestionsOf(
   currencyOfAccount: (accountId: string) => string | null,
   taken: ReadonlySet<string>,
   month: string,
+  monthStart = 1,
 ): BillSuggestion[] {
   return bills.flatMap((bill) => {
     if (bill.categoryAccountId !== categoryId || !bill.active || taken.has(bill.id)) return [];
     if (bill.amountMinor === null || bill.amountMinor <= 0) return [];
     if ((bill.currency ?? currencyOfAccount(bill.moneyAccountId)) !== currency) return [];
-    const unit = unitOfBill(bill, month);
+    const unit = unitOfBill(bill, month, monthStart);
     return unit ? [{ templateId: bill.id, name: bill.name, amountMinor: bill.amountMinor, ...unit }] : [];
   });
 }

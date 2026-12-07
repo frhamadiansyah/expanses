@@ -81,6 +81,8 @@ export interface TransactionBill {
   amountMinor: number | null;
   /** Pay's own bill (transactions.template_id): the one its Undo is about. */
   own: boolean;
+  /** The bill's out day, which names its month (`billMonthName`, core). Optional so a view built by hand need not name it. */
+  dayOfMonth?: number;
 }
 
 /** A month of a bill a purchase settles: the bill, and its month (YYYY-MM). */
@@ -2051,6 +2053,7 @@ async function listWith(database: Database, ws: WorkspaceContext, opts: ListTran
           name: expenseTemplates.name,
           categoryAccountId: expenseTemplates.categoryAccountId,
           amountMinor: expenseTemplates.amountMinor,
+          dayOfMonth: expenseTemplates.dayOfMonth,
         })
         .from(billPayments)
         .leftJoin(expenseTemplates, eq(expenseTemplates.id, billPayments.templateId))
@@ -2064,7 +2067,7 @@ async function listWith(database: Database, ws: WorkspaceContext, opts: ListTran
     if (!anyMonth.has(row.transactionId) || ownBill.get(row.transactionId) === row.templateId) anyMonth.set(row.transactionId, row.billMonth);
     if (row.name === null || row.categoryAccountId === null) continue;
     const list = billsOf.get(row.transactionId) ?? [];
-    list.push({ templateId: row.templateId, billMonth: row.billMonth, name: row.name, categoryAccountId: row.categoryAccountId, amountMinor: row.amountMinor, own: ownBill.get(row.transactionId) === row.templateId });
+    list.push({ templateId: row.templateId, billMonth: row.billMonth, name: row.name, categoryAccountId: row.categoryAccountId, amountMinor: row.amountMinor, own: ownBill.get(row.transactionId) === row.templateId, ...(row.dayOfMonth === null ? {} : { dayOfMonth: row.dayOfMonth }) });
     billsOf.set(row.transactionId, list);
   }
   for (const list of billsOf.values()) list.sort((a, b) => Number(b.own) - Number(a.own) || a.billMonth.localeCompare(b.billMonth) || a.name.localeCompare(b.name) || a.templateId.localeCompare(b.templateId));

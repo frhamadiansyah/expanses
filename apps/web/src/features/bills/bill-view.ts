@@ -1,4 +1,4 @@
-import { BILL_DUE_SOON_DAYS, billPill, type BillTone, convertMinor, dayMonth, daysFrom, minorToMajorString, monthName, monthYear, periodMonthOf, sinkingPlan, thisBillMonth, weeklyMonthlyMinor } from '@expanses/core';
+import { BILL_DUE_SOON_DAYS, billMonthName, billPill, type BillTone, convertMinor, dayMonth, daysFrom, minorToMajorString, monthName, monthYear, periodMonthOf, sinkingPlan, thisBillMonth, weeklyMonthlyMinor } from '@expanses/core';
 import type { BookMoney, MemberPayer, MonthlyBill, PurchasePayer, WeeklySchedule } from '@expanses/db';
 import type { Tone } from '../../ui/native/row';
 import { payerLine } from '../sharing/sharing-copy';
@@ -189,11 +189,24 @@ export function billAccountName(
   return bill.paidFromAccountId !== null && !member.self ? `Paid by ${member.name}` : member.name;
 }
 
+/**
+ * A bill month in words, by the workspace month its bill comes out in (`billMonthName`, owner 7 Dec 2026): from the
+ * 25th, the bill out 30 November is "December". The stored month underneath keeps its calendar meaning; only words move.
+ */
+export function billMonthWords(billMonth: string, outDay: number, monthStart = 1, width: 'long' | 'short' = 'long'): string {
+  return monthName(billMonthName(billMonth, outDay, monthStart), width);
+}
+
+/** A bill's month by name (`billMonthWords`), as a month string; a bill by weeks is keyed by its days and keeps them. */
+export function namedBillMonth(bill: { repeat?: string | null; dayOfMonth: number }, month: string, monthStart = 1): string {
+  return bill.repeat === 'weeks' ? month : billMonthName(month, bill.dayOfMonth, monthStart);
+}
+
 /** An older month's bill still owed is named by its month: older than this month's bill (`thisBillMonth`, "Month starts on"). */
 export function sublineOf(bill: MonthlyBill, accountName: string, today: string, monthStart = 1): string {
   // A bill by weeks is keyed by its day, not a month: the day it is due is under its amount already.
   if (bill.repeat === 'weeks') return accountName;
-  return bill.billMonth < thisBillMonth(today, bill.dayOfMonth, monthStart) ? `${monthName(bill.billMonth, 'short')} bill · ${accountName}` : accountName;
+  return bill.billMonth < thisBillMonth(today, bill.dayOfMonth, monthStart) ? `${billMonthWords(bill.billMonth, bill.dayOfMonth, monthStart, 'short')} bill · ${accountName}` : accountName;
 }
 
 /** Each tone as a capsule on its own tinted ground, from the kit's panel tokens so a dark screen gets a dark pill. */
@@ -242,7 +255,7 @@ export function heroLineOf(
  * The small line under a row's amount: how late, how soon, or the day it is due — the same states the pill names,
  * in fewer words. Late in alarm, soon in warning, the rest quiet.
  */
-export function statusOf(bill: Pick<MonthlyBill, 'state' | 'days' | 'window' | 'paidOn' | 'pausedUntil'>): { text: string; tone: Tone } {
+export function statusOf(bill: Pick<MonthlyBill, 'state' | 'days' | 'window' | 'paidOn' | 'pausedUntil'> & { dayOfMonth?: number; repeat?: string | null }, monthStart = 1): { text: string; tone: Tone } {
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
   switch (bill.state) {
     case 'overdue':
@@ -259,7 +272,7 @@ export function statusOf(bill: Pick<MonthlyBill, 'state' | 'days' | 'window' | '
     case 'skipped':
       return { text: 'Skipped', tone: 'ink-3' };
     case 'paused':
-      return { text: bill.pausedUntil ? `until ${monthYear(bill.pausedUntil)}` : 'Paused', tone: 'ink-3' };
+      return { text: bill.pausedUntil ? `until ${monthYear(namedBillMonth({ repeat: bill.repeat ?? null, dayOfMonth: bill.dayOfMonth ?? 1 }, bill.pausedUntil, monthStart))}` : 'Paused', tone: 'ink-3' };
   }
 }
 
@@ -316,9 +329,9 @@ export function paidText(names: readonly string[]): string {
  * The toast after a skip. Last month's or next month's bill is named, so the skip is not mistaken for this month's. A
  * bill by weeks is skipped by its day (`month` is then 'YYYY-MM-DD'), which is named instead.
  */
-export function skippedText(name: string, month: string, today: string, thisMonth: string = today.slice(0, 7)): string {
+export function skippedText(name: string, month: string, today: string, thisMonth: string = today.slice(0, 7), outDay = 1, monthStart = 1): string {
   if (month.length === 10) return weeklySkippedText(name, month);
-  return month === thisMonth ? `Skipped ${name} this month` : `Skipped ${name}’s ${monthName(month, 'long')} bill`;
+  return month === thisMonth ? `Skipped ${name} this month` : `Skipped ${name}’s ${billMonthWords(month, outDay, monthStart)} bill`;
 }
 
 /* ---------------------------------------------- bills by weeks (2026-11-25) ---------------------------------------------- */

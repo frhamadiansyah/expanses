@@ -1,4 +1,4 @@
-import { dayMonth, formatMinor, isoDate, monthName } from '@expanses/core';
+import { billMonthIn, dayMonth, formatMinor, isoDate, monthName } from '@expanses/core';
 import { billLinkMonth, billLinkRefusal, eventPostingOf, linkPurchaseToBill, listTransactions, ownerScope, RecurringError, relinkPurchaseToBill, unlinkPurchaseFromBill } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useRouter, useSearch } from '@tanstack/react-router';
@@ -14,6 +14,8 @@ import { CategoryIcon } from '../categories/CategoryIcon';
 import { classify } from '../transactions/classify';
 import { Wheel } from '../networth/AssetRows';
 import { billCurrencyOf } from './bill-view';
+import { namedBillMonth } from './bill-view';
+import { useMonthStart } from '../workspaces/queries';
 import { billsForPurchase, billTapAction, candidateLine, monthWithYear, purchaseCount, refusalText, repeatWords, wheelYears } from './bill-link-view';
 import { returnToReceipt } from './receipt-return';
 import { useBillDetail, useBillLinkCandidates, useBillLinkMonths, useBillLinkRefusal, useBillMonthsBefore, useBillOfPurchase, useBillTemplates, useSinkingFunds } from './queries';
@@ -63,6 +65,7 @@ export function LinkPurchasePage({ billId, month, earlier = false }: { billId: s
   const accounts = useAccounts().data ?? [];
   const today = isoDate();
   const detail = useBillDetail(billId, today);
+  const monthStart = useMonthStart();
   const candidates = useBillLinkCandidates(billId, month);
   const refusal = useBillLinkRefusal(billId, month, today);
   const [error, setError] = useState<unknown>(null);
@@ -70,6 +73,8 @@ export function LinkPurchasePage({ billId, month, earlier = false }: { billId: s
 
   const bill = detail.data?.bill;
   const currency = bill ? billCurrencyOf(bill, accounts, ws.baseCurrency) : ws.baseCurrency;
+  // The month by the workspace month its bill comes out in (owner, 7 Dec 2026); the link is stored under `month`.
+  const named = bill ? namedBillMonth(bill, month, monthStart) : month;
 
   async function link(transactionId: string) {
     setError(null);
@@ -90,10 +95,10 @@ export function LinkPurchasePage({ billId, month, earlier = false }: { billId: s
     <div className={SCREEN}>
       <PushedTitle title="Link a purchase" back={bill?.name ?? 'Bill'} onBack={back} />
       <ErrorBox error={error ?? candidates.error ?? detail.error} />
-      {bill && month && <ContextLine>{`${bill.name} · ${monthWithYear(month)}`}</ContextLine>}
+      {bill && month && <ContextLine>{`${bill.name} · ${monthWithYear(named)}`}</ContextLine>}
       {refusal.data && (
         <p role="alert" data-testid="link-refusal" className="px-[4px] pb-[10px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
-          {refusalText(refusal.data.code, month, refusal.data.message)}
+          {refusalText(refusal.data.code, named, refusal.data.message)}
         </p>
       )}
       <InsetGroup header="In the bill's category, newest first">
@@ -139,13 +144,15 @@ export function EarlierMonthsPage({ billId }: { billId: string }) {
   const [pages, setPages] = useState(1);
   const months = useBillMonthsBefore(billId, pages);
   const bill = detail.data?.bill;
+  const monthStart = useMonthStart();
+  const named = (month: string) => (bill ? namedBillMonth(bill, month, monthStart) : month);
 
   return (
     <div className={SCREEN}>
       <PushedTitle title="Earlier months" back={bill?.name ?? 'Bill'} onBack={back} />
       <ErrorBox error={months.error ?? detail.error} />
       {bill && months.data && (
-        <InsetGroup header={`Before ${monthWithYear(bill.startsMonth)}`}>
+        <InsetGroup header={`Before ${monthWithYear(named(bill.startsMonth))}`}>
           {[
             ...(months.data.months.length === 0
               ? [<InsetRow key="none" title={<span className="font-normal text-[var(--ph-ink-3)]">None found</span>} />]
@@ -153,7 +160,7 @@ export function EarlierMonthsPage({ billId }: { billId: string }) {
                   <InsetRow
                     key={m.month}
                     testId={`earlier-${m.month}`}
-                    title={monthWithYear(m.month)}
+                    title={monthWithYear(named(m.month))}
                     plain
                     value={purchaseCount(m.count)}
                     valueTone="ink-3"
@@ -226,6 +233,7 @@ export function LinkToBillPage({ transactionId }: { transactionId: string }) {
   const unlisted = current !== null && !bills.some((bill) => bill.id === current.templateId) ? current : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const monthStart = useMonthStart();
   // The month a tap on each bill links to, named on its row.
   const linkMonths = useBillLinkMonths(
     bills.map((bill) => bill.id),
@@ -291,7 +299,7 @@ export function LinkToBillPage({ transactionId }: { transactionId: string }) {
     const action = billTapAction({ settled, linked: current !== null, locked, hasPurchase: tx !== null });
     const month = linked ? current.billMonth : (linkMonths?.[bill.id]?.month ?? null);
     // A tap that would open the month page rather than link says so: the month is offered, to be chosen.
-    const monthWords = month ? `${monthWithYear(month)}${!linked && (current !== null || linkMonths?.[bill.id]?.ask) ? ' · choose' : ''}` : null;
+    const monthWords = month ? `${monthWithYear(namedBillMonth(bill, month, monthStart))}${!linked && (current !== null || linkMonths?.[bill.id]?.ask) ? ' · choose' : ''}` : null;
     return (
       <InsetRow
         key={bill.id}
@@ -323,7 +331,7 @@ export function LinkToBillPage({ transactionId }: { transactionId: string }) {
       <ErrorBox error={error} />
       {unlisted && (
         <InsetGroup header="Linked to">
-          <InsetRow testId={`bill-choice-${unlisted.templateId}`} title={unlisted.name} subtitle={monthWithYear(unlisted.billMonth)} value={tick} valueTone="ink-2" chevron={false} />
+          <InsetRow testId={`bill-choice-${unlisted.templateId}`} title={unlisted.name} subtitle={monthWithYear(namedBillMonth(unlisted, unlisted.billMonth, monthStart))} value={tick} valueTone="ink-2" chevron={false} />
         </InsetGroup>
       )}
       {bills.length === 0 ? (
@@ -379,6 +387,11 @@ export function LinkBillMonthPage({ transactionId, billId }: { transactionId: st
   const today = isoDate();
   const tx = usePurchase(transactionId).data ?? null;
   const bill = useBillDetail(billId, today).data?.bill;
+  // Months are stored by the calendar month the bill comes out in and offered by the workspace month that holds that
+  // day (owner, 7 Dec 2026): from the 25th, "December" on the wheel is the bill out 30 November, stored "2026-11".
+  const monthStart = useMonthStart();
+  const named = (key: string) => (bill ? namedBillMonth(bill, key, monthStart) : key);
+  const keyOf = (name: string) => (bill && bill.repeat !== 'weeks' ? billMonthIn(name, bill.dayOfMonth, monthStart) : name);
   // The bill the purchase settles a month of already, if any: its month is where this page starts, and ✓ moves the link.
   const currentQuery = useBillOfPurchase(transactionId);
   const current = currentQuery.data ?? null;
@@ -409,7 +422,7 @@ export function LinkBillMonthPage({ transactionId, billId }: { transactionId: st
       // Back to the receipt's own entry, so its ‹ goes where it was opened from (Cashflow), however it was reached.
       returnToReceipt(router.history, transactionId, originHref);
     } catch (e) {
-      setError(e instanceof RecurringError ? new Error(refusalText(e.code, month, e.message)) : e);
+      setError(e instanceof RecurringError ? new Error(refusalText(e.code, named(month), e.message)) : e);
     } finally {
       setBusy(false);
     }
@@ -434,26 +447,26 @@ export function LinkBillMonthPage({ transactionId, billId }: { transactionId: st
       />
       <ErrorBox error={error} />
       <InsetGroup>
-        <PickerRow label="Month" value={monthWithYear(month)} onOpen={() => setPicking(true)} testId="link-month" />
+        <PickerRow label="Month" value={monthWithYear(named(month))} onOpen={() => setPicking(true)} testId="link-month" />
         <ReadOnlyRow label="Purchase" value={tx && kind ? `${formatMinor(kind.amountMinor, kind.currency)} · ${tx.occurredOn.slice(8, 10).replace(/^0/, '')} ${monthName(tx.occurredOn.slice(0, 7), 'short')}` : ''} />
       </InsetGroup>
       {refused && (
         <p role="alert" data-testid="link-refusal" className="px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
-          {refusalText(refused.code, month, refused.message)}
+          {refusalText(refused.code, named(month), refused.message)}
         </p>
       )}
       {!refused && notOutYet && (
         <p data-testid="link-not-out" className="px-[4px] text-footnote leading-[17px] text-[var(--ph-ink-2)]">
-          {`${monthWithYear(month)} is not out until ${dayMonth(notOutYet)}`}
+          {`${monthWithYear(named(month))} is not out until ${dayMonth(notOutYet)}`}
         </p>
       )}
       {picking && (
         <MonthYearSheet
-          month={month}
-          years={wheelYears(tx?.occurredOn.slice(0, 7) ?? today.slice(0, 7), today.slice(0, 7))}
+          month={named(month)}
+          years={wheelYears(tx?.occurredOn.slice(0, 7) ?? today.slice(0, 7), named(today.slice(0, 7)))}
           onClose={() => setPicking(false)}
           onPick={(picked) => {
-            setChosen(picked);
+            setChosen(keyOf(picked));
             setPicking(false);
           }}
         />
