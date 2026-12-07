@@ -24,7 +24,9 @@ const percent = (bps: number) => new Intl.NumberFormat('id-ID', { maximumFractio
 /**
  * A bond's coupon, on its Settings: the rate a year, how often and from when it pays, when it matures, the tax withheld,
  * where it is paid into, and whether the app records it on the day. Kept as soon as the rate and the next payment are
- * there; each row saves when it is left or changed, as the page's other rows do.
+ * there; each row saves when it is left or changed, as the page's other rows do. The two dates save when left, not on
+ * each change: a save remounts these rows (the key below), and on a phone the date wheel reports every turn of year or
+ * month as a change, so saving then closed the picker before the month and day were chosen.
  */
 export function CouponGroup({ accountId, heldAt }: { accountId: string; heldAt: string | null }) {
   const terms = useBondCoupons();
@@ -111,9 +113,9 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
           label="Next payment on"
           type="date"
           value={nextOn}
-          onChange={(e) => {
-            setNextOn(e.target.value);
-            void save({ nextOn: e.target.value });
+          onChange={(e) => setNextOn(e.target.value)}
+          onBlur={() => {
+            if (nextOn !== (saved?.nextOn ?? '')) void save();
           }}
           info="Its day of the month is the day every payment falls on; a shorter month pays on its last day."
         />
@@ -121,9 +123,9 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
           label="Matures on"
           type="date"
           value={maturesOn}
-          onChange={(e) => {
-            setMaturesOn(e.target.value);
-            void save({ maturesOn: e.target.value });
+          onChange={(e) => setMaturesOn(e.target.value)}
+          onBlur={() => {
+            if (maturesOn !== (saved?.maturesOn ?? '')) void save();
           }}
         />
         <TextRow label="Tax withheld (%)" value={tax} onChange={(e) => setTax(e.target.value)} onBlur={() => void save()} inputMode="decimal" placeholder="None" />
