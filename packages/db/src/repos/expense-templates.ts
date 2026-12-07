@@ -68,7 +68,7 @@ import { sinkingFundOf } from './sinking-views';
 import { archiveSinkingFund, dropSinkingFund, getSinkingFund, moveSinkingFund, partnerAccountFacts, type SinkingFundRow, setSinkingCustom, sinkingArchiveExists, withBillFundsCaptured, writeSinkingFund, writeSinkingOpening, writeSinkingPlan } from './sinking-funds';
 import { sinkingFactsOf } from './sinking-views';
 import { BILL_MONTH, billPartsOf, billPausesExist, billPauseUntilExists, billTablesExist } from './bill-months';
-import { monthStartFor } from './month-start';
+import { billMonthStartOf, monthStartFor } from './month-start';
 import { BookReadOnlyError, captureBillLinkingTx, withCapture } from '../sync/capture';
 import { PARTNER_FUND_WORDS, partnersFundAccountTx } from '../sync/bill-funds';
 import { bookMoneyFor, type Unconverted } from './book-currency';
@@ -264,6 +264,9 @@ async function planFund(
   const every = ctx.repeatNow?.repeat === 'months' ? (ctx.repeatNow.every ?? 12) : 12;
   for (let step = 0; step < 6 && (await isSettled(db, ws, ctx.id, dueMonth)); step += 1) dueMonth = addMonths(dueMonth, every);
   const existing = await getSinkingFund(db, ws, ctx.id);
+  // The month running, as the bill's workspace counts months (owner, 7 Dec 2026, C3): from the 25th, a fund set up on
+  // 27 December starts in January — the month its view reads as begun — never in a December already closed.
+  const currentMonth = periodMonthOf(today, await billMonthStartOf(db, ws, input.categoryAccountId));
   const result = sinkingSavePlan({
     existing: existing ? sinkingFactsOf(existing) : null,
     existingCustom: existing?.custom ?? false,
@@ -274,14 +277,15 @@ async function planFund(
     currency: billCurrency,
     typedMonthlyMinor: fund.monthlyMinor ?? null,
     openingMinor: fund.alreadySavedMinor,
+    currentMonth,
   });
   const monthly = result.plan?.monthlyMinor ?? result.facts.monthlyMinor;
   // Reserved can hold the whole bill already: then nothing is left to put aside each month.
   const reservedAll = result.facts.entries.some((entry) => entry.kind === 'opening' && entry.amountMinor >= amountMinor);
   if (!(Number.isSafeInteger(monthly) && (monthly > 0 || (monthly === 0 && reservedAll)))) throw new RecurringError('FUND_MONTHLY', 'Enter the amount to reserve each month');
 
-  const promisedNow = sinkingProgress(result.facts, amountMinor, dueMonth, today).savedMinor;
-  const heldNow = existing && existing.accountId === fund.accountId ? sinkingProgress(sinkingFactsOf(existing), amountMinor, dueMonth, today).savedMinor : 0;
+  const promisedNow = sinkingProgress(result.facts, amountMinor, dueMonth, today, currentMonth).savedMinor;
+  const heldNow = existing && existing.accountId === fund.accountId ? sinkingProgress(sinkingFactsOf(existing), amountMinor, dueMonth, today, currentMonth).savedMinor : 0;
   // Nothing new is promised, so an account already short for other reasons does not block an unrelated edit.
   if (promisedNow > heldNow) {
     const room = await fundRoom(database, ws, fund.accountId, today, ctx.id);

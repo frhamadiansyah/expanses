@@ -21,7 +21,7 @@ export function SinkingFundGroup({ fund }: { fund: SinkingFundView }) {
   const [adding, setAdding] = useState(false);
   const navigate = useNavigate();
   const { currency } = fund;
-  const entries = sinkingHistory(sinkingFactsOf(fund), fund.targetMinor, fund.dueMonth, isoDate()).length;
+  const entries = sinkingHistory(sinkingFactsOf(fund), fund.targetMinor, fund.dueMonth, isoDate(), fund.currentMonth).length;
   const share = useSetAsideView(fund.accountId).data?.funds.find((each) => each.billId === fund.billId);
   const covered = share?.coveredMinor ?? fund.savedMinor;
   const short = share?.shortMinor ?? 0;
@@ -96,7 +96,8 @@ function PutInExtraSheet({ fund, onClose }: { fund: SinkingFundView; onClose: ()
       return 0;
     }
   })();
-  const after = sinkingExtraPreview(sinkingFactsOf(fund), fund.targetMinor, fund.dueMonth, today, fund.currency, minor, keep);
+  // From the month the fund reads as running (C3): what Put in will write.
+  const after = sinkingExtraPreview(sinkingFactsOf(fund), fund.targetMinor, fund.dueMonth, today, fund.currency, minor, keep, fund.currentMonth);
   const short = room.data && minor > 0 && after.promisedMinor > room.data.freeMinor ? fundShortMessage(room.data, after.promisedMinor) : null;
 
   async function save(event: FormEvent) {

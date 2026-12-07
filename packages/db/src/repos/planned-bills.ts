@@ -1,4 +1,4 @@
-import { amountAverageMinor, billAsAmount, billsThisPeriod, dueMonthsOfYear, isoDate, monthPeriod, type PeriodBill, periodMonthOf, roundPlanMinor } from '@expanses/core';
+import { amountAverageMinor, billAsAmount, billsThisPeriod, dueMonthsOfYear, isoDate, monthlyAt, monthPeriod, type PeriodBill, periodMonthOf, roundPlanMinor } from '@expanses/core';
 import { eq } from 'drizzle-orm';
 import { accounts } from '../schema';
 import type { WorkspaceContext } from '../context';
@@ -7,7 +7,7 @@ import { bookMoneyFor, type Unconverted } from './book-currency';
 import { type BudgetSheetResult, budgetSheetFor } from './budget-sheet';
 import { billEstimates, billsDueBetween, listExpenseTemplates } from './expense-templates';
 import { listBudgets } from './budgets';
-import { sinkingFundViews } from './sinking-views';
+import { sinkingFactsOf, sinkingFundViews } from './sinking-views';
 import { setAsideViews } from './set-aside';
 import { fundPaidRounds } from './sinking-funds';
 import { monthStartFor } from './month-start';
@@ -251,8 +251,10 @@ export async function planBillsMonthly(database: Database, ws: WorkspaceContext,
     const fund = monthly ? undefined : fundOf.get(template.id);
     if (fund) {
       // What this month adds by the plan, never past the bill. Exact, as the fund marks it. (A month not really put by is
-      // carried on Spending, never on the Plan, which plans every month alike.)
-      const mark = Math.max(0, fund.planSavedMinor - Math.min(fund.targetMinor, fund.closedMinor));
+      // carried on Spending, never on the Plan, which plans every month alike.) A fund that has not begun yet — one moved
+      // from a budget starts the month after, this month already covered by what it carried over — is planned at its
+      // usual monthly figure (owner, 7 Dec 2026, C2; N1, 3 Dec: the Plan has no dates), never 0 for the month covered.
+      const mark = fund.months.length === 0 ? monthlyAt(sinkingFactsOf(fund), fund.startedMonth) : Math.max(0, fund.planSavedMinor - Math.min(fund.targetMinor, fund.closedMinor));
       setAside.push({
         id: template.id,
         billId: template.id,

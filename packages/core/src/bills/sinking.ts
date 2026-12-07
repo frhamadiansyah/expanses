@@ -157,8 +157,13 @@ export function monthlyAt(fund: SinkingFundFacts, month: string): number {
 
 const MAX_WALK = 600;
 
-export function sinkingProgress(fund: SinkingFundFacts, targetMinor: number, dueMonth: string, today: string): SinkingProgress {
-  const current = monthOf(today);
+/**
+ * `currentMonth`: the month today is in, when it is not today's calendar month — the workspace's month, for one whose
+ * months start on another day (owner, 7 Dec 2026, C3: from the 25th, 27 December is in "January", so January's figure is
+ * the one to reserve). A fund's month 'YYYY-MM' is that workspace month; only which month is "this one" moves.
+ */
+export function sinkingProgress(fund: SinkingFundFacts, targetMinor: number, dueMonth: string, today: string, currentMonth?: string): SinkingProgress {
+  const current = currentMonth ?? monthOf(today);
   const skipped = new Set(fund.entries.filter((e) => e.kind === 'skip' && e.month).map((e) => e.month!));
   const lump = fund.entries.filter((e) => e.kind === 'opening' || e.kind === 'extra').reduce((sum, e) => sum + e.amountMinor, 0);
   const begun = Math.max(0, Math.min(MAX_WALK, monthsBetween(fund.startedMonth, current) + 1));
@@ -201,7 +206,9 @@ export function sinkingProgress(fund: SinkingFundFacts, targetMinor: number, due
 /**
  * The monthly figure that reaches the bill from here. 'next': a change made today (skip, extra) — the current month is
  * settled, so it is worked out from what is saved over the months from next month up to the due month. 'now': the
- * form saved again — the current month is still to be settled and counts among the months left.
+ * form saved again — the current month is still to be settled and counts among the months left. `currentMonth`: the
+ * workspace month today is in, as `sinkingProgress` takes it (owner, 7 Dec 2026, C3), so a change counts its months from
+ * the month the fund's view says is running.
  */
 export function sinkingRecalc(
   fund: SinkingFundFacts,
@@ -210,9 +217,10 @@ export function sinkingRecalc(
   today: string,
   currency: string,
   from: 'now' | 'next' = 'next',
+  currentMonth?: string,
 ): { monthlyMinor: number; monthsLeft: number; effectiveFrom: string } {
-  const progress = sinkingProgress(fund, targetMinor, dueMonth, today);
-  const current = monthOf(today);
+  const progress = sinkingProgress(fund, targetMinor, dueMonth, today, currentMonth);
+  const current = currentMonth ?? monthOf(today);
   const base = current > fund.startedMonth ? current : fund.startedMonth;
   if (from === 'now') {
     const monthsLeft = Math.max(1, monthsBetween(base, dueMonth));
@@ -237,7 +245,10 @@ export interface SinkingExtraPreview {
   promisedMinor: number;
 }
 
-/** What putting in `amountMinor` today leaves: the new Saved figure and the monthly figure (kept as it was or recalculated). */
+/**
+ * What putting in `amountMinor` today leaves: the new Saved figure and the monthly figure (kept as it was or recalculated).
+ * `currentMonth`: the workspace month today is in (C3).
+ */
 export function sinkingExtraPreview(
   fund: SinkingFundFacts,
   targetMinor: number,
@@ -246,11 +257,12 @@ export function sinkingExtraPreview(
   currency: string,
   amountMinor: number,
   keepMonthly: boolean,
+  currentMonth?: string,
 ): SinkingExtraPreview {
-  const before = sinkingProgress(fund, targetMinor, dueMonth, today);
+  const before = sinkingProgress(fund, targetMinor, dueMonth, today, currentMonth);
   const after: SinkingFundFacts = { ...fund, entries: [...fund.entries, { id: 'new-extra', kind: 'extra', month: null, amountMinor, occurredOn: today }] };
-  const recalculated = sinkingRecalc(after, targetMinor, dueMonth, today, currency, 'next');
-  const saved = sinkingProgress(after, targetMinor, dueMonth, today).savedMinor;
+  const recalculated = sinkingRecalc(after, targetMinor, dueMonth, today, currency, 'next', currentMonth);
+  const saved = sinkingProgress(after, targetMinor, dueMonth, today, currentMonth).savedMinor;
   return {
     savedMinor: saved,
     monthlyMinor: keepMonthly ? before.monthlyMinor : recalculated.monthlyMinor,
@@ -274,6 +286,11 @@ export interface SinkingSaveInput {
   typedMonthlyMinor: number | null;
   /** 'Already saved': undefined leaves it as it was, 0 or null clears it. */
   openingMinor?: number | null;
+  /**
+   * The workspace month today is in (owner, 7 Dec 2026, C3): a new fund starts in it and a change counts from it, as the
+   * fund's view reads its months. Today's calendar month when not given.
+   */
+  currentMonth?: string;
 }
 
 export interface SinkingSaveResult {
@@ -288,7 +305,7 @@ export interface SinkingSaveResult {
 
 /** What saving the bill form does to a fund: a new fund, or an edit of one. Pure, so the refusal can be checked first. */
 export function sinkingSavePlan(input: SinkingSaveInput): SinkingSaveResult {
-  const month = monthOf(input.today);
+  const month = input.currentMonth ?? monthOf(input.today);
   const opening = input.openingMinor === undefined ? undefined : input.openingMinor && input.openingMinor > 0 ? input.openingMinor : null;
   const withOpening = (fund: SinkingFundFacts): SinkingFundFacts => {
     if (opening === undefined) return fund;
@@ -303,7 +320,7 @@ export function sinkingSavePlan(input: SinkingSaveInput): SinkingSaveResult {
     return { facts: { ...seed, monthlyMinor: monthly }, custom: input.typedMonthlyMinor !== null, plan: null, openingMinor: opening };
   }
   let facts = withOpening(input.existing);
-  const latest = sinkingProgress(input.existing, input.targetMinor, input.dueMonth, input.today).monthlyMinor;
+  const latest = sinkingProgress(input.existing, input.targetMinor, input.dueMonth, input.today, month).monthlyMinor;
   const openingOf = (fund: SinkingFundFacts) => fund.entries.find((e) => e.kind === 'opening')?.amountMinor ?? 0;
   const openingChanged = opening !== undefined && openingOf(facts) !== openingOf(input.existing);
   const targetChanged = input.oldTargetMinor != null && input.oldTargetMinor !== input.targetMinor;
@@ -314,7 +331,7 @@ export function sinkingSavePlan(input: SinkingSaveInput): SinkingSaveResult {
     if (input.typedMonthlyMinor !== latest) plan = { from: month > facts.startedMonth ? month : facts.startedMonth, monthlyMinor: input.typedMonthlyMinor };
   } else if (input.existingCustom || targetChanged || openingChanged) {
     custom = false;
-    const r = sinkingRecalc(facts, input.targetMinor, input.dueMonth, input.today, input.currency, 'now');
+    const r = sinkingRecalc(facts, input.targetMinor, input.dueMonth, input.today, input.currency, 'now', month);
     if (r.monthlyMinor > 0 && r.monthlyMinor !== latest) plan = { from: r.effectiveFrom, monthlyMinor: r.monthlyMinor };
   }
   if (plan) facts = withPlan(facts, plan.from, plan.monthlyMinor);
@@ -340,7 +357,7 @@ export function reservedRefusal(openingMinor: number, amountMinor: number): stri
  */
 export function sinkingSheetLine(input: SinkingSaveInput & { every: number }): FundLine {
   const result = sinkingSavePlan(input);
-  const monthly = result.plan?.monthlyMinor ?? (input.existing ? sinkingProgress(input.existing, input.targetMinor, input.dueMonth, input.today).monthlyMinor : result.facts.monthlyMinor);
+  const monthly = result.plan?.monthlyMinor ?? (input.existing ? sinkingProgress(input.existing, input.targetMinor, input.dueMonth, input.today, input.currentMonth).monthlyMinor : result.facts.monthlyMinor);
   const steady = recalcMonthly(input.targetMinor, Math.max(1, input.every), input.currency);
   if (monthly > steady) return { kind: 'catch-up', monthlyMinor: monthly, untilMonth: input.dueMonth, thenMinor: steady };
   return { kind: 'steady', monthlyMinor: monthly, dueMonth: input.dueMonth };
@@ -362,8 +379,8 @@ export interface SinkingHistoryRow {
 }
 
 /** Every entry and every begun month, newest first. Months not begun are not listed. */
-export function sinkingHistory(fund: SinkingFundFacts, targetMinor: number, dueMonth: string, today: string): SinkingHistoryRow[] {
-  const progress = sinkingProgress(fund, targetMinor, dueMonth, today);
+export function sinkingHistory(fund: SinkingFundFacts, targetMinor: number, dueMonth: string, today: string, currentMonth?: string): SinkingHistoryRow[] {
+  const progress = sinkingProgress(fund, targetMinor, dueMonth, today, currentMonth);
   const rows: SinkingHistoryRow[] = progress.months.map((m) => ({
     kind: 'month',
     key: `${m.month}-01`,

@@ -61,6 +61,14 @@ const UNSHARED_PREMISE: readonly [file: string, test: string][] = [
   ['test/workspace-put-away.test.ts', 'I3: a workspace deleted its trades are Personal’s, its accounts the owner’s'],
   ['test/workspace-put-away.test.ts', 'two workspaces, each with a trade and a move into savings a buy paid from savings in the business takes the savings out of the business, not out of Personal'],
   ['test/workspace-put-away.test.ts', 'two workspaces, each with a trade and a move into savings each reads only its own; read across every workspace it is all there'],
+  // The money flow of a moved budget fund (owner, 7 Dec 2026, C3/C4): read locally in a workspace of one's own; a shared
+  // one reads its members' put_away rows, which the harness has none of, and reads no moved fund's months back at all
+  // (C4 is off in a shared workspace: the move's record never reaches the partner). See budget-fund-after-move's C4.
+  ['test/budget-fund-after-move.test.ts', 'C3 · fund months follow the workspace month start January’s set-aside, once marked, counts in January’s money flow from 25 December'],
+  ['test/budget-fund-after-move.test.ts', 'C4 · Cashflow history keeps the months before the move a fund kept in an everyday account: October, November and December read as before the move, budget kept or removed'],
+  ['test/budget-fund-after-move.test.ts', 'C4 · Cashflow history keeps the months before the move the bill’s own months add from January; its opening is counted in no month'],
+  ['test/budget-fund-after-move.test.ts', 'C4 · Cashflow history keeps the months before the move a fund kept in a savings account takes its share of what came in, month by month, as before the move'],
+  ['test/budget-fund-after-move.test.ts', 'C4 · Cashflow history keeps the months before the move a budget given a fund again after its move: the months up to the move are counted once'],
 ];
 
 function unsharedPremise(): boolean {

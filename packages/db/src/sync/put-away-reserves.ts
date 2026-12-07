@@ -31,14 +31,17 @@ const OPEN_KEY = 'sync.put-away-open';
 
 /**
  * The rules the rows are worked out by: changed, every row is worked out again on the next open, once — 7 Dec 2026: a
- * broker's cash counts as savings, and a bill's fund in a savings account takes its share of it.
+ * broker's cash counts as savings, and a bill's fund in a savings account takes its share of it; then (C3/C4) a bill
+ * fund's months begin on its workspace's first day of them (FUND_WORKSPACE_MONTHS_MIN_APP_VERSION), and, in a workspace
+ * of one's own, a budget fund moved to its bill keeps its months before the move (the opening is no new saving).
  */
-const RULES = 'rules:2026-12-07';
+const RULES = 'rules:2026-12-07:c4';
 
 /**
  * A cheap fingerprint of everything put-away is worked out from: transactions, trades, redacted transfers, rows, goal
  * reserves, earmarks and shares, sinking funds, budget funds, workspaces shared and the day each one's months start on,
- * and the version each device of a shared workspace says (a rule waits on it: BILL_FUND_SPLIT_MIN_APP_VERSION).
+ * budget funds moved, and the version each device of a shared workspace says (a rule waits on it: BILL_FUND_SPLIT_MIN_APP_VERSION,
+ * FUND_WORKSPACE_MONTHS_MIN_APP_VERSION).
  * Two equal fingerprints: nothing to do.
  */
 async function fingerprintOf(db: Db, today: string): Promise<string> {
@@ -67,6 +70,8 @@ async function fingerprintOf(db: Db, today: string): Promise<string> {
     // What each fund's months really put by (B + b1, 0151): a tick changes its reserve.
     await part(sql`SELECT count(*) || ':' || coalesce(sum(amount_minor), 0) || ':' || coalesce(max(rowid), 0) FROM set_aside_links`),
     await part(sql`SELECT group_concat(coalesce(fund_account_id, '') || coalesce(fund_started_month, '') || amount_minor) FROM budget_amounts WHERE fund_account_id IS NOT NULL`),
+    // A budget fund moved (0149): its months before the move are read from the record (C4), its budget kept or removed.
+    await part(sql`SELECT count(*) || ':' || coalesce(max(rowid), 0) || ':' || coalesce(sum(state = 'done'), 0) || ':' || (SELECT count(*) FROM budget_amounts) FROM budget_fund_moves`),
     await part(sql`SELECT count(*) FROM bill_payments`),
     // The day each workspace's months start on: every month row is cut by it.
     await part(sql`SELECT group_concat(id || ':' || month_start_day) FROM books`),
