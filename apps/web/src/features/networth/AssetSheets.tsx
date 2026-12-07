@@ -156,6 +156,7 @@ export function TradeSheet({
   initial,
   editing,
   templateId = null,
+  note,
   onClose,
 }: {
   title: string;
@@ -165,6 +166,11 @@ export function TradeSheet({
   editing: TradeRow | null;
   /** A monthly plan this buy answers, so the plan stops being due. */
   templateId?: string | null;
+  /**
+   * A short grey line over the form, saying where its figures came from: Passive income's expected payment, "Filled in
+   * from the expected payment, ex 13 Nov. Change what the bank actually paid." (owner, 7 Dec 2026, mockup screen 2).
+   */
+  note?: string;
   onClose: () => void;
 }) {
   const accounts = useAccounts();
@@ -207,6 +213,11 @@ export function TradeSheet({
       onClose={onClose}
       confirm={{ label: editing ? 'Save changes' : 'Record', disabled: !loaded || !ready, run: () => formRef.current?.requestSubmit() }}
     >
+      {note && (
+        <p data-testid="trade-prefill-note" className="px-[4px] pb-[10px] text-footnote leading-[18px] text-[var(--ph-ink-3)]">
+          {note}
+        </p>
+      )}
       {loaded && (
         <TradeForm
           holdings={[holding]}
