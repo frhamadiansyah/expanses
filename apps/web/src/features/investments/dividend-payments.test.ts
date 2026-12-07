@@ -122,13 +122,50 @@ describe('the year’s payments, by the month the money arrives (owner, 7 Dec 20
 });
 
 describe('matching a recorded dividend to its expected payment', () => {
-  it('takes the nearest expected payment within about two months of the ex-date', () => {
-    // Recorded 70 days after the only ex-date: too far, so it is a row of its own and the payment stays owed.
-    const late = share('mnop', [{ exDate: '2026-03-01', perShare: 100 }]);
-    const year = build({ payers: [late], recorded: [record('m', 'mnop-broker', '2026-05-10', 100_000, 0)] });
+  it('ticks a late payment recorded however late: the 100-day case', () => {
+    // Gone ex 100 days before today, nothing recorded, so late; recorded today from its row, it is received.
+    const slow = share('mnop', [{ exDate: '2026-08-29', perShare: 100 }]);
+    expect(build({ payers: [slow], recorded: [] }).rows.map((r) => r.status)).toEqual(['late']);
+    const year = build({ payers: [slow], recorded: [record('m', 'mnop-broker', TODAY, 100_000, 0)] });
+    expect(year.rows.map((r) => [r.status, r.exDate, r.paidOn, r.month])).toEqual([['received', '2026-08-29', TODAY, 12]]);
+    expect(year.toComeMinor).toBe(0);
+  });
+
+  it('never takes a payment past a nearer one still unrecorded', () => {
+    const two = share('mnop', [
+      { exDate: '2026-06-01', perShare: 100 },
+      { exDate: '2026-09-01', perShare: 100 },
+    ]);
+    const year = build({ payers: [two], recorded: [record('m', 'mnop-broker', TODAY, 100_000, 0)] });
+    expect(year.rows.map((r) => [r.status, r.exDate])).toEqual([
+      ['late', '2026-06-01'],
+      ['received', '2026-09-01'],
+    ]);
+  });
+
+  it('ticks a late payment rather than one not yet gone ex', () => {
+    // Seen on 1 Oct: one gone ex 100 days before, late; the next goes ex in two weeks, nearer, but has not gone ex.
+    const both = share('mnop', [
+      { exDate: '2026-06-23', perShare: 100 },
+      { exDate: '2026-10-15', perShare: 100 },
+    ]);
+    const year = build({ payers: [both], recorded: [record('m', 'mnop-broker', '2026-10-01', 100_000, 0)], today: '2026-10-01' });
+    expect(year.rows.find((r) => r.status === 'received')).toMatchObject({ exDate: '2026-06-23' });
+    expect(year.rows.find((r) => r.exDate === '2026-10-15')).toMatchObject({ status: 'expected' });
+  });
+
+  it('takes a payment going ex within about two months when none has gone ex: a coupon recorded early', () => {
+    const early = share('mnop', [{ exDate: '2026-05-20', perShare: 100 }]);
+    const year = build({ payers: [early], recorded: [record('m', 'mnop-broker', '2026-05-18', 100_000, 0)] });
+    expect(year.rows.map((r) => [r.status, r.exDate])).toEqual([['received', '2026-05-20']]);
+  });
+
+  it('keeps a dividend recorded long before any payment goes ex as a row of its own', () => {
+    const later = share('mnop', [{ exDate: '2026-09-01', perShare: 100 }]);
+    const year = build({ payers: [later], recorded: [record('m', 'mnop-broker', '2026-05-10', 100_000, 0)] });
     expect(year.rows.map((r) => [r.status, r.month, r.paidOn])).toEqual([
-      ['late', 3, null],
       ['received', 5, '2026-05-10'],
+      ['late', 9, null],
     ]);
   });
 
@@ -181,6 +218,15 @@ describe('late: the usual gap after the ex-date has passed with nothing recorded
       ['2026-11-01', '2026-11-29', 'late'],
       ['2026-11-20', '2026-12-18', 'expected'],
     ]);
+  });
+
+  it('learns its wait only from payments recorded within about two months, so one very late record does not stretch it', () => {
+    const once = share('stuv', [
+      { exDate: '2026-01-10', perShare: 100 },
+      { exDate: '2026-11-20', perShare: 100 },
+    ]);
+    const year = build({ payers: [once], recorded: [record('s', 'stuv-broker', '2026-05-01', 100_000, 0)] });
+    expect(year.rows.find((r) => r.exDate === '2026-11-20')).toMatchObject({ expectedOn: '2026-12-18', status: 'expected' });
   });
 
   it('waits the longest gap the share has taken before, so a normal wait never shows late', () => {

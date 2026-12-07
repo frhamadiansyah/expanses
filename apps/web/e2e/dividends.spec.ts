@@ -21,8 +21,8 @@ const withDividends = (paid: { on: string; perShare: number }[]) => {
 };
 
 test('Passive income shows a year at today’s holdings, both yields, Month by month and who pays it, from Yahoo’s history', async ({ page }) => {
-  // Gone ex 40 days ago: past the four weeks' wait, so late, and inside the two months a recorded dividend is matched in.
-  const paidOn = await todayIn(page, 40);
+  // Gone ex 100 days ago: long past the four weeks' wait, so late; recorded from its row however late, it is ticked.
+  const paidOn = await todayIn(page, 100);
   await page.route(YAHOO, (route: Route) =>
     route.fulfill({ json: route.request().url().includes('events=div') ? withDividends([{ on: paidOn, perShare: 50 }]) : yahooChart(6_150) }),
   );
@@ -47,7 +47,7 @@ test('Passive income shows a year at today’s holdings, both yields, Month by m
    * has passed — late, in the month the money should have arrived (owner, 7 Dec 2026). When that day fell last year,
    * this year has nothing of it.
    */
-  const dueOn = await todayIn(page, 40 - 28);
+  const dueOn = await todayIn(page, 100 - 28);
   const thisYear = dueOn.slice(0, 4) === (await todayIn(page)).slice(0, 4);
   const month = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(`${dueOn}T00:00:00Z`));
   await expect(page.getByLabel('Received this year', { exact: true })).toHaveText(/^Rp\s?0$/);

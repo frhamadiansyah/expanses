@@ -11,9 +11,11 @@ import { type TradeDraft, typedAmount } from '../networth/trade-form';
  * - Late: an expected payment whose usual pay day has passed with nothing recorded.
  * Still to come is the expected and late estimates together.
  *
- * Matching (mockup footer): a recorded dividend counts as the expected payment of that share nearest its date, within
- * about two months of the ex-date; one with no expected payment near it is a ✓ row of its own. Bonds' coupons follow
- * the same rows, a coupon's day standing in for the ex-date.
+ * Matching: a recorded dividend counts as the share's nearest payment still unrecorded that had gone ex by its date,
+ * however long ago — so recording from a late row always ticks it, and never one past a nearer unrecorded payment
+ * (coordinator fix, 7 Dec 2026, on the owner's "nearest its date"). Only when none has gone ex may it take one going
+ * ex within about two months after it (a coupon recorded a day early). One with neither is a ✓ row of its own. Bonds'
+ * coupons follow the same rows, a coupon's day standing in for the ex-date.
  *
  * Months are the month the money arrives (owner, 7 Dec 2026, R2 "B"): a received payment in the month it was paid, an
  * expected or late one in the month it should land (its ex-date and the usual wait). The year is the money arriving
@@ -23,7 +25,10 @@ import { type TradeDraft, typedAmount } from '../networth/trade-form';
  */
 
 const DAY = 86_400_000;
-/** "About two months" either side of an ex-date, inside which a recorded dividend is that payment's. */
+/**
+ * "About two months": how far ahead of a payment going ex a recorded one may still be that payment's, and the longest
+ * gap after an ex-date that teaches a share its usual wait.
+ */
 const MATCH_DAYS = 62;
 /** The wait a share with no dividend recorded before is given: four weeks, the top of the usual two to four. */
 const DIVIDEND_WAIT_DAYS = 28;
@@ -142,18 +147,20 @@ function expectedOf(payments: readonly YahooDividend[], year: string): Expected[
 }
 
 /**
- * Pairs each recorded payment with the expected payment of that payer nearest its date, within about two months:
- * one already gone ex first (a dividend is paid after its ex-date), else the nearest still to go ex (a coupon recorded
- * a day early). Each expected payment is taken once, in the order the payments were recorded.
+ * Pairs each recorded payment with the payer's nearest payment still unrecorded that had gone ex by its date, however
+ * long before (a dividend is paid after its ex-date, and a late one may be recorded months on); with none, the
+ * nearest going ex within about two months after it (a coupon recorded a day early). Each expected payment is taken
+ * once, in the order the payments were recorded, so a record never passes over a nearer unrecorded payment.
  */
 function matchPayments(expected: readonly Expected[], recorded: readonly RecordedIncome[]): Map<RecordedIncome, Expected> {
   const taken = new Set<Expected>();
   const out = new Map<RecordedIncome, Expected>();
   const ordered = [...recorded].sort((a, b) => a.occurredOn.localeCompare(b.occurredOn) || a.id.localeCompare(b.id));
   for (const r of ordered) {
-    const near = expected.filter((e) => !taken.has(e) && Math.abs(daysBetween(e.exDate, r.occurredOn)) <= MATCH_DAYS);
+    const open = expected.filter((e) => !taken.has(e));
     const nearest = (list: Expected[]) => list.sort((a, b) => Math.abs(daysBetween(a.exDate, r.occurredOn)) - Math.abs(daysBetween(b.exDate, r.occurredOn)))[0];
-    const pick = nearest(near.filter((e) => e.exDate <= r.occurredOn)) ?? nearest(near.filter((e) => e.exDate > r.occurredOn));
+    const pick =
+      nearest(open.filter((e) => e.exDate <= r.occurredOn)) ?? nearest(open.filter((e) => e.exDate > r.occurredOn && daysBetween(r.occurredOn, e.exDate) <= MATCH_DAYS));
     if (!pick) continue;
     taken.add(pick);
     out.set(r, pick);
@@ -194,8 +201,12 @@ export function dividendPayments(o: {
     const matched = matchPayments(expected, own);
     const paidFor = new Map([...matched].map(([r, e]) => [e, r]));
 
-    // The usual wait: the longest the share has taken to pay after its ex-date, so a normal wait never shows late.
-    const gaps = [...matched].filter(([r, e]) => !e.projected && r.occurredOn >= e.exDate).map(([r, e]) => daysBetween(e.exDate, r.occurredOn));
+    // The usual wait: the longest the share has taken to pay after its ex-date, so a normal wait never shows late. A
+    // payment recorded more than about two months on was late, not usual, and teaches nothing.
+    const gaps = [...matched]
+      .filter(([r, e]) => !e.projected && r.occurredOn >= e.exDate)
+      .map(([r, e]) => daysBetween(e.exDate, r.occurredOn))
+      .filter((gap) => gap <= MATCH_DAYS);
     const wait = gaps.length > 0 ? Math.max(...gaps) : payer.kind === 'coupon' ? COUPON_WAIT_DAYS : DIVIDEND_WAIT_DAYS;
     const last = [...own].sort(latestFirst)[0];
     const lastPaid = own.filter((r) => r.grossMinor > 0).sort(latestFirst)[0];
