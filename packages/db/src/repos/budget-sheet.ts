@@ -1,4 +1,4 @@
-import { addMonths, billMonthIn, type BudgetLine, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
+import { addMonths, type BudgetLine, type BudgetSheet, budgetSheet, isCardCashbackKey, isExchangeResultKey, isUncategorisedKey, monthPeriod } from '@expanses/core';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -17,7 +17,7 @@ import { listLoans, scheduleFor } from './loans';
 import { goalPlansFor } from './goal-funding';
 import { categoryTotalsIn, eventSpendingBetween } from './reports';
 import { budgetSplitOf, monthlyCapOf } from './budget-split';
-import { fundPaidRounds } from './sinking-funds';
+import { billFundPaidIn, takenByBillFund } from './bill-fund-paid';
 import { eventOnlyExists, notShareCategory } from './event-only';
 
 export interface BudgetSheetResult extends BudgetSheet {
@@ -133,17 +133,8 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   // The Yearly budget's categories leave the monthly sheet whole; a split budget's yearly bills' payments leave its part.
   const split = await budgetSplitOf(database, ws, allCategories, budgets);
   const categories = allCategories.filter((category) => !split.yearlyCategoryIds.has(category.id));
-  // The rounds bills' own sinking funds paid, each in the workspace month its bill comes out in (`billMonthIn`): from the
-  // 25th, one out on 27 March is April's. Read with deleted bills too: a month already paid keeps its reading.
-  const rounds = await fundPaidRounds(database.db, ws);
-  const outDay =
-    rounds.size > 0 ? new Map((await listExpenseTemplates(database, ws, { withArchived: true })).map((bill) => [bill.id, bill.dayOfMonth])) : new Map<string, number>();
-  const fundPaidHere = [...rounds].flatMap(([round, held]) => {
-    const [billId, billMonth] = round.split('|') as [string, string];
-    const day = outDay.get(billId);
-    // A fund in another money than the sheet's is no fund here (review 3): its bill's payment is spent whole.
-    return day !== undefined && held.currency === amounts.currency && billMonthIn(month, day, startDay) === billMonth ? [{ billId, heldMinor: held.heldMinor }] : [];
-  });
+  // The rounds bills' own sinking funds paid this month (`billFundPaidIn`), in the sheet's money.
+  const fundPaidHere = (await billFundPaidIn(database, ws, [month], startDay, amounts.currency)).get(month)!;
   const paidByFund = new Set(fundPaidHere.map((round) => round.billId));
   // The Yearly budget's bills' payments (`yearlyBillIds`), in their bill's month, leave the monthly sheet whatever
   // budget their category has — a split one's yearly part, a monthly one, or none (owner, 4 Dec 2026, 5A: no fund, the
@@ -163,15 +154,11 @@ export async function budgetSheetFor(database: Database, ws: WorkspaceContext, m
   const billFundTaken: Record<string, Record<string, number>> = {};
   for (const { billId, heldMinor } of fundPaidHere) {
     if (heldMinor <= 0) continue;
-    let left = heldMinor;
     const paid = await categoryTotalsIn(database, ws, 'expense', from, to, { excludeEvents: !countEvents, billMonths: true, onlyBillIds: [billId] });
-    for (const row of paid.rows) {
-      if (left <= 0 || row.amountBaseMinor <= 0 || split.yearlyCategoryIds.has(row.accountId)) continue;
-      const take = Math.min(left, row.amountBaseMinor);
-      left -= take;
-      billFundRows.push({ accountId: row.accountId, amountBaseMinor: -take });
+    for (const [accountId, take] of takenByBillFund(paid.rows, heldMinor, (id) => split.yearlyCategoryIds.has(id))) {
+      billFundRows.push({ accountId, amountBaseMinor: -take });
       const taken = (billFundTaken[billId] ??= {});
-      taken[row.accountId] = (taken[row.accountId] ?? 0) + take;
+      taken[accountId] = (taken[accountId] ?? 0) + take;
     }
   }
   const monthlyRows = [...amounts.rows.filter((row) => !split.yearlyCategoryIds.has(row.accountId)), ...yearlyPart, ...billFundRows];
