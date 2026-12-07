@@ -1,3 +1,4 @@
+import { FROM_BUDGET } from '../../app/from-search';
 import { formatMinor } from '@expanses/core';
 import type { BudgetRow, BudgetSheetResult, PlanDebtPayment } from '@expanses/db';
 import { CreditCard, Landmark, Target } from 'lucide-react';
@@ -244,7 +245,7 @@ export function PlanTab({
                         testId={`plan-set-aside-${row.name}`}
                         mark={row.categoryId ? markOf(row.categoryId) : NO_CATEGORY}
                         text={{ ...text, under: '', aside: '' }}
-                        onOpen={() => (opens.to === 'bill' ? void navigate({ to: '/bills/$billId', params: { billId: opens.billId } }) : onBudget(opens.categoryId))}
+                        onOpen={() => (opens.to === 'bill' ? void navigate({ to: '/bills/$billId', params: { billId: opens.billId }, search: FROM_BUDGET }) : onBudget(opens.categoryId))}
                         tree={{ first: index === 0, last: index === group.bills.length - 1 }}
                       />
                     );
@@ -288,7 +289,7 @@ export function PlanTab({
                         testId={`plan-bill-${text.title}`}
                         mark={bill.categoryId ? markOf(bill.categoryId) : NO_CATEGORY}
                         text={{ ...text, under: '', aside: '' }}
-                        onOpen={() => void navigate({ to: '/bills/$billId', params: { billId } })}
+                        onOpen={() => void navigate({ to: '/bills/$billId', params: { billId }, search: FROM_BUDGET })}
                         tree={{ first: index === 0, last: index === group.bills.length - 1 }}
                       />
                     );

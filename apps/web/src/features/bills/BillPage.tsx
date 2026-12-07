@@ -21,7 +21,7 @@ import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
 import { Sheet } from '../../app/Sheet';
 import { useBack } from '../../app/BackHeader';
-import { useFrom, useFromTransaction } from '../../app/from-search';
+import { useFrom, useFromBudget, useFromTransaction } from '../../app/from-search';
 import { moneyHolders, useAccounts, useInvalidateAll, useMemberPayers } from '../../lib/queries';
 import { cx, ErrorBox, Money } from '../../ui';
 import { type ToastIcon, UndoToast } from '../../ui/UndoToast';
@@ -86,8 +86,14 @@ export function BillPage({ billId }: { billId: string }) {
   const from = useFrom();
   // Opened from a transaction (its receipt, or the receipt's bill list): ‹ goes back there, a step through history.
   const fromTransaction = useFromTransaction();
+  // Opened from Budget (Plan, the Yearly budget): ‹ steps back there, not to Recurring (owner, 7 Dec 2026).
+  const fromBudget = useFromBudget();
   const stepBack = useBack('/bills');
-  const backWay = fromTransaction ? { back: 'Transaction', onBack: stepBack } : { back: 'Recurring', backTo: '/bills' as const, backSearch: from };
+  const backWay = fromTransaction
+    ? { back: 'Transaction', onBack: stepBack }
+    : fromBudget
+      ? { back: 'Budget', onBack: stepBack }
+      : { back: 'Recurring', backTo: '/bills' as const, backSearch: from };
   const navigate = useNavigate();
   const invalidate = useInvalidateAll();
   const accounts = useAccounts().data ?? [];

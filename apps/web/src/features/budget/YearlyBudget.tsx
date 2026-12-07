@@ -1,3 +1,4 @@
+import { FROM_BUDGET } from '../../app/from-search';
 import { formatMinor, groupTypedAmount, parseMajor } from '@expanses/core';
 import { saveExpectedYearlyIncome, type YearlyBudgetRead } from '@expanses/db';
 import { useNavigate } from '@tanstack/react-router';
@@ -68,7 +69,7 @@ function useRowOpen(onBudget: (categoryId: string) => void) {
   const navigate = useNavigate();
   return (row: YearlyBudgetRead['rows'][number]) => {
     const to = yearlyRowOpens(row);
-    if (to.to === 'bill') void navigate({ to: '/bills/$billId', params: { billId: to.billId } });
+    if (to.to === 'bill') void navigate({ to: '/bills/$billId', params: { billId: to.billId }, search: FROM_BUDGET });
     else onBudget(to.categoryId);
   };
 }

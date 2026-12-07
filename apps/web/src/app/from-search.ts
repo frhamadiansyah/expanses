@@ -33,15 +33,26 @@ export function reviewSearch(search: Record<string, unknown>): ReviewSearch {
  * the receipt lands (`trackOrigin`). It is never passed on: the pages a bill opens keep `useFrom`, Cashflow alone.
  */
 export interface BillFromSearch {
-  from?: 'cashflow' | 'transaction';
+  from?: 'cashflow' | 'transaction' | 'budget';
 }
 
 /** The search a receipt opens its bill with. */
 export const FROM_TRANSACTION = { from: 'transaction' } as const;
 
-/** A bill route's origin: a transaction, or what `fromSearch` keeps. */
+/** The search Budget (Plan, the Yearly budget) opens a bill with: its ‹ steps back there (owner, 7 Dec 2026). */
+export const FROM_BUDGET = { from: 'budget' } as const;
+
+/** A bill route's origin: a transaction, Budget, or what `fromSearch` keeps. */
 export function billFromSearch(search: Record<string, unknown>): BillFromSearch {
-  return search.from === 'transaction' ? { ...FROM_TRANSACTION } : fromSearch(search);
+  if (search.from === 'transaction') return { ...FROM_TRANSACTION };
+  if (search.from === 'budget') return { ...FROM_BUDGET };
+  return fromSearch(search);
+}
+
+/** Whether this bill was opened from Budget (`FROM_BUDGET`). */
+export function useFromBudget(): boolean {
+  const search = useSearch({ strict: false }) as BillFromSearch;
+  return search.from === 'budget';
 }
 
 /** Whether this page was opened from a transaction's receipt (`FROM_TRANSACTION`). */
