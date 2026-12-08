@@ -94,6 +94,28 @@ function monthEndOf(item: ReceivedItem, month: string): number | null {
   return item.monthEnds.find((end) => end.month === month)?.balanceMinor ?? null;
 }
 
+/**
+ * A received item's balance today in `baseCurrency`, as its owner's phone valued it (`ItemSummary.base`, household same
+ * net worth, 8 Dec 2026) — so both phones count the very same figure whatever rate each holds — else, from an owner on
+ * an older build or in another base currency, converted at this phone's rate (null with none).
+ */
+export function receivedBaseMinor(item: Pick<ReceivedItem, 'balanceMinor' | 'currency' | 'base'>, baseCurrency: string, ratesToBase: Record<string, number>): number | null {
+  if (item.currency !== baseCurrency && item.base && item.base.currency === baseCurrency) return item.base.minor;
+  return toBase(item.balanceMinor, item.currency, baseCurrency, ratesToBase);
+}
+
+/**
+ * A received item's balance as one amount of a `sumToBase`: the owner's base figure, in the base currency, when it
+ * carries one (`receivedBaseMinor`); else its own balance in its own currency, for this phone's rates.
+ */
+export function receivedAmount(item: Pick<ReceivedItem, 'balanceMinor' | 'currency' | 'base'>, baseCurrency: string): { minor: number; currency: string } {
+  if (item.currency !== baseCurrency && item.base && item.base.currency === baseCurrency) return { minor: item.base.minor, currency: baseCurrency };
+  return { minor: item.balanceMinor, currency: item.currency };
+}
+
+/** Whether a figure read for `date` is the item's balance of its summary's day, which its `base` values. */
+const todaysBalance = (item: ReceivedItem, date: string | undefined) => date === undefined || date >= item.asOf;
+
 /** An item's amount in the base currency: null with no rate for its currency. A zero needs no rate. */
 function toBase(nativeMinor: number, currency: string, baseCurrency: string, ratesToBase: Record<string, number>): number | null {
   if (currency === baseCurrency || nativeMinor === 0) return nativeMinor;
@@ -103,9 +125,10 @@ function toBase(nativeMinor: number, currency: string, baseCurrency: string, rat
 
 /**
  * The joint sheet. `own` is this phone's own inputs (base currency, own `missing`); `received` the other members'
- * summaries, each converted with this viewer's `ratesToBase` exactly as an own row is (a missing rate leaves the row
- * with its native balance and blanks its owner's subtotal and the total). `date`, when earlier than a summary's day,
- * reads that item's month-end instead of today's balance.
+ * summaries, each at the base figure its owner's phone valued it at (`receivedBaseMinor`), else converted with this
+ * viewer's `ratesToBase` exactly as an own row is (a missing rate leaves the row with its native balance and blanks its
+ * owner's subtotal and the total). `date`, when earlier than a summary's day, reads that item's month-end instead of
+ * today's balance, at this viewer's rates.
  */
 export function jointRows(
   own: OwnSheet,
@@ -145,7 +168,8 @@ export function jointRows(
     const known = balanceOn(item, date);
     if (known === null) noHistory.push(item.name);
     const nativeMinor = known ?? 0;
-    const amountMinor = known === null ? null : toBase(known, item.currency, baseCurrency, ratesToBase);
+    // Today's balance at its owner's own figure (`receivedBaseMinor`); an earlier month-end at this phone's rates.
+    const amountMinor = known === null ? null : todaysBalance(item, date) ? receivedBaseMinor(item, baseCurrency, ratesToBase) : toBase(known, item.currency, baseCurrency, ratesToBase);
     if (known !== null && amountMinor === null) missing.add(item.currency);
     const side = item.kind === 'liability' ? 'liability' : 'asset';
     rows.push({ accountId: item.itemId, side, name: item.name, subtype: item.subtype, currency: item.currency, nativeMinor, amountMinor, received: true, owner: item.owner });
@@ -275,7 +299,8 @@ export function jointSeries(points: readonly NetWorthPoint[], received: readonly
         unknown = true;
         continue;
       }
-      const minor = toBase(native, item.currency, baseCurrency, ratesToBase);
+      // The month of its summary reads its balance: at its owner's own figure, as the sheet counts it.
+      const minor = point.month >= item.asOf.slice(0, 7) ? receivedBaseMinor(item, baseCurrency, ratesToBase) : toBase(native, item.currency, baseCurrency, ratesToBase);
       if (minor === null) {
         missing.add(item.currency);
         continue;

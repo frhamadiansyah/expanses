@@ -2,6 +2,7 @@ import { assetItemOfCode, type PlanGroup, SHEET_SECTION_LABELS, SHEET_SECTIONS, 
 import { type AccountRow, type AssetProfileRow, type AssetValueRow, pocketParentIds } from '@expanses/db';
 import { SUBTYPE_LABELS } from '../../lib/account-types';
 import { CORETAX_SECTION_LABELS, METHOD_LABELS } from './labels';
+import { sortByName } from './by-name';
 import { type RowKind, rowKindOf } from './sheet-drawers';
 
 export interface AssetRow {
@@ -41,6 +42,12 @@ export interface AssetRow {
   owner?: string;
   /** Another member's shared item (`accountId` is its itemId): it opens their item's page, read-only. */
   received?: boolean;
+  /**
+   * On a received item in another currency: its balance in the base currency as its owner's phone valued it
+   * (`ItemSummary.base`), which every total over the row counts instead of converting `valueMinor` here. Absent on
+   * every other row, and from an owner on an older build.
+   */
+  ownerBaseMinor?: number;
   /**
    * The line under a name another row shares: two brokers' cash at one custodian bank both read "CIMB Niaga", so each
    * says its broker, "Mirae Sekuritas", under the drawer that already says "Fund account". Absent on every other row.
@@ -163,8 +170,8 @@ function assetDrawers(rows: readonly AssetRow[], under: ReadonlyMap<string, read
 }
 
 /**
- * Assets in balance-sheet order. Sold holdings are listed but never counted in a total. An account with pockets is
- * one row, where its first pocket stood, at their ≈ total. Every total is converted into the base currency through
+ * Assets in balance-sheet order, each section's rows by name. Sold holdings are listed but never counted in a total. An
+ * account with pockets is one row, by its own name, at their ≈ total. Every total is converted into the base currency through
  * `sumToBase` over the underlying values — each pocket on its own, never the rounded parent figure — and is null,
  * naming the rate, when one is missing.
  */
@@ -220,12 +227,18 @@ export function groupAssets(values: AssetValueRow[], profiles: AssetProfileRow[]
   }
 
   /*
+   * Every list by name (owner, 8 Dec 2026), never by Wallet's Reorder cards: a row of pockets by its account's name. The
+   * drawers then stand in the order their kinds first appear in.
+   */
+  const listed = sortByName(rows);
+
+  /*
    * The categories the list is drawn in are the picker's own, in its own order: a page that filed a car and a house
    * under "Personal use" while the form that opened them asked "Movable property" or "Immovable property" was two
    * taxonomies for one set of things.
    */
   return SHEET_SECTIONS.map((section) => {
-    const groupRows = rows.filter((row) => row.section === section);
+    const groupRows = listed.filter((row) => row.section === section);
     const counted = values.filter((value) => sectionOf(value.coretaxCode, value.subtype) === section && !isSold(value));
     const total = sumToBase({ amounts: counted.map((value) => ({ minor: value.valueMinor, currency: value.currency })), baseCurrency, ratesToBase });
     return { group: section, label: SHEET_SECTION_LABELS[section], totalMinor: total.totalMinor, missing: total.missing, rows: groupRows, drawers: assetDrawers(groupRows, under, baseCurrency, ratesToBase) };

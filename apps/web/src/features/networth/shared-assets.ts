@@ -1,3 +1,4 @@
+import { compareNames } from './by-name';
 import { type ReceivedItem, memberName } from './joint-rows';
 
 /*
@@ -26,7 +27,7 @@ export function sharedAssetGroups(
       items: shared.items
         .filter((item) => item.owner === owner && item.kind === 'asset')
         .map((item) => ({ itemId: item.itemId, name: item.name, currency: item.currency, balanceMinor: item.balanceMinor }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
+        .sort((a, b) => compareNames(a.name, b.name)),
     }))
     .filter((group) => group.items.length > 0);
 }

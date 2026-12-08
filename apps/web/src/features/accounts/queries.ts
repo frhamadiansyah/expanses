@@ -3,14 +3,24 @@ import { listCountedFrom, listTransactions, openingsOf, ownerScope } from '@expa
 import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { daysBefore } from './balance-series';
-import { useStoredRates } from '../../lib/queries';
+import { useRatesBehind, useStoredRates } from '../../lib/queries';
 
-/** Rates this device already holds for a day — never fetched just because a screen opened (see `useStoredRates`). */
-export function useHeldRates(currencies: readonly string[], onDate: string = isoDate()) {
+/**
+ * Rates this device already holds for a day — never fetched just because a screen opened (see `useStoredRates`).
+ *
+ * `behind`: the Net worth lists (Assets, Liabilities) read their own rows' rates as Net worth's sheet and the partner's
+ * rows do (`useRatesBehind`): the held rate at once, today's fetched behind it, and the list re-read once it is saved —
+ * so this phone's own figures, its sheet and what its partner is sent all end on one rate (owner, 8 Dec 2026).
+ */
+export function useHeldRates(currencies: readonly string[], onDate: string = isoDate(), { behind = false }: { behind?: boolean } = {}) {
   const { ws } = useApp();
   const stored = useStoredRates();
+  const fetched = useRatesBehind();
   const codes = [...new Set(currencies)].filter((code) => code && code !== ws.baseCurrency).sort();
-  return useQuery({ queryKey: ['held-rates', ws.workspaceId, onDate, codes.join(',')], queryFn: () => stored(codes, onDate) });
+  return useQuery({
+    queryKey: ['held-rates', ws.workspaceId, onDate, codes.join(','), behind ? 'behind' : 'stored'],
+    queryFn: () => (behind ? fetched(codes, onDate) : stored(codes, onDate)),
+  });
 }
 
 export function useOpenings(accountIds: readonly string[]) {

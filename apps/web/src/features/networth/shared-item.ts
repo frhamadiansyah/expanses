@@ -1,5 +1,5 @@
 import { cardBar, formatMinor, sumToBase } from '@expanses/core';
-import { memberName, type ReceivedItem } from './joint-rows';
+import { memberName, receivedAmount, type ReceivedItem } from './joint-rows';
 
 /*
  * An item of the other's (joint-net-worth spec §8.3, D11, D13): what the read-only page says, worked out here so the
@@ -250,7 +250,8 @@ export function pocketAccountView(
   const items = (shared?.items ?? []).filter((item) => item.kind === 'asset' && item.pocketOf?.id === accountId).sort((a, b) => a.currency.localeCompare(b.currency));
   const first = items[0];
   if (!shared || !first) return null;
-  const total = sumToBase({ amounts: items.map((item) => ({ minor: item.balanceMinor, currency: item.currency })), baseCurrency, ratesToBase });
+  // Each pocket at its owner's own base figure when it carries one, so the total is the one their phone shows.
+  const total = sumToBase({ amounts: items.map((item) => receivedAmount(item, baseCurrency)), baseCurrency, ratesToBase });
   return {
     name: first.pocketOf!.name,
     subtype: first.subtype,

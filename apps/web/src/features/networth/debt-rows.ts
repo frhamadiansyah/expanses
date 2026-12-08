@@ -3,6 +3,7 @@ import type { AccountRow, LoanTermsRow, PersonDebtRow } from '@expanses/db';
 import { rateTextPer } from '../loans/loan-view';
 import { totalOf } from './asset-rows';
 import { debtKind } from './sheet-drawers';
+import { sortByName } from './by-name';
 
 /**
  * The Debts page: everything owed, grouped the way the Assets page groups what is owned.
@@ -252,7 +253,8 @@ export function groupDebts(input: DebtInputs, today: string = new Date().toISOSt
   }
 
   const groups = ORDER.map((kind): DebtGroup => {
-    const own = rows.filter((row) => row.kind === kind);
+    // Each group's rows by name (owner, 8 Dec 2026), never by Wallet's Reorder cards.
+    const own = sortByName(rows.filter((row) => row.kind === kind));
     const total = sumToBase({ amounts: own.map((row) => ({ minor: row.minor, currency: row.currency })), baseCurrency, ratesToBase });
     const group: DebtGroup = { kind, label: DEBT_GROUP_LABELS[kind], totalMinor: total.totalMinor, missing: total.missing, rows: own, drawers: [] };
     return { ...group, drawers: debtDrawers(group, items) };
