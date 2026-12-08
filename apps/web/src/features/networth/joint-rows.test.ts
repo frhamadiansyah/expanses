@@ -1,7 +1,7 @@
 import { balanceSheet, type ItemSummary, resolveRings } from '@expanses/core';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { figureOf, groupItems, jointRows, jointSeries, jointStatus, ownerRing, type ReceivedItem, receivedPocketAccounts, sheetOwnerOf } from './joint-rows';
+import { figureOf, groupItems, jointRows, jointSeries, jointStatus, ownerRing, receivedAmount, receivedBaseMinor, type ReceivedItem, receivedPocketAccounts, sheetOwnerOf } from './joint-rows';
 import { foldPockets } from './overview-rows';
 import { rowKindOf, sheetDrawers } from './sheet-drawers';
 
@@ -331,5 +331,37 @@ describe('the partner’s account with pockets on the household sheet (owner, 13
     const old = pockets.map(({ pocketOf: _pocketOf, ...rest }) => rest);
     const joint = jointRows(own, old, RINA, rates, 'IDR');
     expect(receivedPocketAccounts(old, joint.rows, 'IDR').pockets.size).toBe(0);
+  });
+});
+
+/*
+ * Household same net worth (owner, 8 Dec 2026): a foreign item is valued in the base currency on its owner's phone, and
+ * that figure travels (`ItemSummary.base`), so the partner's phone counts exactly what the owner's shows — whatever
+ * rate the partner's phone holds. An owner on an older build sends none: the partner converts it at its own rate.
+ */
+describe('a received item carries its owner’s base figure', () => {
+  // Andi's phone held 17 000 a dollar: 100.00 USD is Rp 1.700.000 there. Rina's phone holds 16 000.
+  const carried = item({ itemId: 'i-usd', currency: 'USD', balanceMinor: 10_000, base: { currency: 'IDR', minor: 1_700_000, rate: 17_000, on: '2026-09-30' } });
+  const older = item({ itemId: 'i-usd', currency: 'USD', balanceMinor: 10_000 });
+
+  it('is counted as it is, not converted at this phone’s rate; with none, this phone converts it', () => {
+    expect(receivedBaseMinor(carried, 'IDR', { USD: 16_000 })).toBe(1_700_000);
+    expect(receivedBaseMinor(carried, 'IDR', {})).toBe(1_700_000);
+    expect(receivedBaseMinor(older, 'IDR', { USD: 16_000 })).toBe(1_600_000);
+    expect(receivedBaseMinor(older, 'IDR', {})).toBeNull();
+    expect(receivedAmount(carried, 'IDR')).toEqual({ minor: 1_700_000, currency: 'IDR' });
+    expect(receivedAmount(older, 'IDR')).toEqual({ minor: 10_000, currency: 'USD' });
+    // A figure in another base currency than this phone's is never taken.
+    expect(receivedBaseMinor(carried, 'SGD', { USD: 1.35 })).toBe(135_00);
+  });
+
+  it('the household sheet counts it, and the line’s month of its summary too; an earlier month-end stays at this phone’s rate', () => {
+    const joint = jointRows(own, [carried], RINA, { USD: 16_000 }, 'IDR');
+    expect(joint.byOwner[ANDI]).toBe(1_700_000);
+    expect(joint.rows.find((row) => row.accountId === 'i-usd')).toMatchObject({ currency: 'USD', nativeMinor: 10_000, amountMinor: 1_700_000 });
+    expect(jointRows(own, [older], RINA, { USD: 16_000 }, 'IDR').byOwner[ANDI]).toBe(1_600_000);
+    const withHistory = { ...carried, monthEnds: [{ month: '2026-08', balanceMinor: 5_000 }] };
+    const point = (month: string) => ({ month, onDate: `${month}-28`, assetsMinor: 0, liabilitiesMinor: 0, netWorthMinor: 0, missing: [] as string[], stack: null });
+    expect(jointSeries([point('2026-08'), point('2026-09')], [withHistory], { USD: 16_000 }, 'IDR').map((p) => p.netWorthMinor)).toEqual([800_000, 1_700_000]);
   });
 });

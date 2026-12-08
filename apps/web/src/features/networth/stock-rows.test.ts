@@ -33,8 +33,8 @@ const securities = [
 ];
 
 describe('linesByStock', () => {
-  it('folds a stock held at two brokers into one line where its first holding stood, adding up value and units', () => {
-    const rows = [row('bbca-stockbit', { valueMinor: 10_944_000 }), row('aapl-1', { currency: 'USD' }), row('bbca-ajaib', { valueMinor: 2_736_000 })];
+  it('folds a stock held at two brokers into one line, by its ticker among the names, adding up value and units', () => {
+    const rows = [row('bbca-stockbit', { name: 'BBCA · Stockbit', valueMinor: 10_944_000 }), row('aapl-1', { name: 'Zeta Apple', currency: 'USD' }), row('bbca-ajaib', { name: 'BBCA · Ajaib', valueMinor: 2_736_000 })];
     const lines = linesByStock('stock', rows, {
       links: [
         { accountId: 'bbca-stockbit', securityId: 'bbca', brokerAccountId: 'stockbit' },
@@ -88,7 +88,8 @@ describe('linesByStock', () => {
     ];
     const rows = [row('live'), row('sold', { sold: true, valueMinor: 0 }), row('n1'), row('n2'), row('loose')];
     const lines = linesByStock('stock', rows, { links, securities, units: new Map() });
-    expect(lines.map((line) => line.row?.accountId)).toEqual(['live', 'sold', 'n1', 'n2', 'loose']);
+    // Every line by its name (owner, 8 Dec 2026).
+    expect(lines.map((line) => line.row?.accountId)).toEqual(['live', 'loose', 'n1', 'n2', 'sold']);
     // Another drawer is never read by stock, even when its rows are linked.
     const bonds = [row('live', { kind: { key: 'bond', label: 'Government bonds' } }), row('other', { kind: { key: 'bond', label: 'Government bonds' } })];
     const other = linesByStock('bond', bonds, { links: [...links, { accountId: 'other', securityId: 'bbca', brokerAccountId: 'y' }], securities, units: new Map() });
@@ -135,7 +136,7 @@ describe('linesByStock, mutual funds', () => {
       ],
       securities: [{ id: 'mm', ticker: null, name: HMM, lotSize: null }],
     };
-    expect(linesByStock('fund', rows, tied).map((line) => line.row?.accountId)).toEqual(['mm-app', 'mm-bank']);
+    expect(linesByStock('fund', rows, tied).map((line) => line.row?.accountId)).toEqual(['mm-bank', 'mm-app']);
     // A rename apart ("Harbour Money Market Bareksa") splits a pair that was one.
     expect(linesByStock('fund', [fund('mm-app', HMM), fund('mm-bank', `${HMM} Bareksa`)], noLinks).every((line) => line.row)).toBe(true);
   });

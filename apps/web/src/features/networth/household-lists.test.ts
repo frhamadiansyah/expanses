@@ -130,7 +130,7 @@ describe('householdAssetGroups (one square per kind, the same on both phones giv
       expect(budi).toEqual(rina);
       expect(rina.total.totalMinor).toBe(rinaPhone.total.totalMinor! + 2_500_000 + 4_000_000);
       const bank = (budi.list[0]![2] as [string, number, string[]][]).find(([key]) => key === 'bank')![2];
-      expect(bank).toEqual(['Rina: BCA Tahapan', 'Rina: Multicurrency', 'Budi: Dollar savings', 'Budi: Mandiri Payroll']);
+      expect(bank).toEqual(['Rina: BCA Tahapan', 'Budi: Dollar savings', 'Budi: Mandiri Payroll', 'Rina: Multicurrency']);
     });
 
     it('on the partner’s phone the row is the account, at its pockets’ total in the base currency, opening to them', () => {
@@ -169,9 +169,71 @@ describe('householdAssetGroups (one square per kind, the same on both phones giv
     ]);
   });
 
-  it('mixes both people’s accounts in one list per kind, in the group’s order then by name', () => {
+  it('mixes both people’s accounts in one list per kind, by name alone (owner, 8 Dec 2026)', () => {
     const liquid = rinaPhone.list[0]![2] as [string, number, string[]][];
     expect(liquid.find(([key]) => key === 'bank')![2]).toEqual(['Rina: BCA Tahapan', 'Budi: Dollar savings', 'Budi: Mandiri Payroll']);
+    // Budi's "Arta" before Rina's "BCA", Rina's "zebra" (any case) last: never grouped by whose.
+    const rina = [...rinaValues, value({ accountId: 'z', name: 'zebra savings', valueMinor: 1 })];
+    const budi = [...budiValues, value({ accountId: 'a', name: 'Arta', valueMinor: 1 })];
+    const onRina = assetsOn(RINA, rina, budi.map((row) => sent(BUDI, row)));
+    const onBudi = assetsOn(BUDI, budi, rina.map((row) => sent(RINA, row)));
+    const bank = (list: typeof onRina.list) => (list[0]![2] as [string, number, string[]][]).find(([key]) => key === 'bank')![2];
+    expect(bank(onRina.list)).toEqual(['Budi: Arta', 'Rina: BCA Tahapan', 'Budi: Dollar savings', 'Budi: Mandiri Payroll', 'Rina: zebra savings']);
+    expect(bank(onBudi.list)).toEqual(bank(onRina.list));
+  });
+
+  it('the own view lists by name too, whatever order the accounts were placed in (Reorder cards is Wallet’s)', () => {
+    const placed = [value({ accountId: 'm', name: 'Mandiri' }), value({ accountId: 'b', name: 'bca' }), value({ accountId: 'c', name: 'Cimb' })];
+    const groups = groupAssets(placed, [], { accounts: [], baseCurrency: 'IDR', ratesToBase: {} });
+    expect(groups[0]!.rows.map((row) => row.name)).toEqual(['bca', 'Cimb', 'Mandiri']);
+  });
+
+  describe('a foreign item counts its owner’s base figure (household same net worth)', () => {
+    // Budi's phone values his $100 at 17 000; Rina's phone holds 16 000 a dollar.
+    const base = { currency: 'IDR', minor: 1_700_000, rate: 17_000, on: '2026-11-12' };
+    const carried = budiValues.map((row) => (row.currency === 'USD' ? { ...sent(BUDI, row), base } : sent(BUDI, row)));
+
+    it('on the partner’s phone, the same total and squares as on its owner’s phone at the owner’s rate', () => {
+      const onRina = assetsOn(RINA, rinaValues, carried);
+      const owned = 18_200_000 + 640_000 + 12_000_000 + 9_450_000 + 215_000 + 25_000_000 + 7_000_000 + 1_700_000;
+      expect(onRina.total).toEqual({ totalMinor: owned, missing: [] });
+      expect(onRina.segments[0]).toEqual(['liquid', 18_200_000 + 640_000 + 9_450_000 + 215_000 + 1_700_000]);
+      // Budi's own phone at 17 000: the very same page.
+      const household: Household = { me: BUDI, members, names, received: rinaValues.map((row) => sent(RINA, row)), ratesToBase: { USD: 17_000 } };
+      const page = householdAssetPage(budiValues, [], { accounts: [], baseCurrency: 'IDR', ratesToBase: { USD: 17_000 } }, household, new Set(budiValues.map((row) => row.accountId)));
+      expect(page.total).toEqual(onRina.total);
+    });
+
+    it('with no rate on the partner’s phone at all, it is still counted', () => {
+      const household: Household = { me: RINA, members, names, received: carried, ratesToBase: {} };
+      const live = householdAssetGroups(liveGroups(groupAssets(rinaValues, [], { accounts: [], baseCurrency: 'IDR', ratesToBase: {} })), household, 'IDR');
+      expect(totalOf(live).missing).toEqual([]);
+    });
+
+    it('from an owner on an older build (no base), the partner converts at its own rate, as before', () => {
+      expect(assetsOn(RINA, rinaValues, budiValues.map((row) => sent(BUDI, row))).total).toEqual(rinaPhone.total);
+    });
+
+    it('a pocket carries its own: the account’s row on the partner’s phone adds the owner’s figures', () => {
+      const pocketOf = { id: 'item-multi', name: 'Multicurrency' };
+      const pockets = [
+        { ...sent(RINA, value({ accountId: 'multi-idr', name: 'Multicurrency · IDR', valueMinor: 2_500_000 })), pocketOf },
+        { ...sent(RINA, value({ accountId: 'multi-usd', name: 'Multicurrency · USD', currency: 'USD', valueMinor: 250_00 })), pocketOf, base: { currency: 'IDR', minor: 4_250_000, rate: 17_000, on: '2026-11-12' } },
+      ];
+      const household: Household = { me: BUDI, members, names, received: pockets, ratesToBase: rates };
+      const { live } = householdAssetPage([], [], { accounts: [], baseCurrency: 'IDR', ratesToBase: rates }, household, new Set());
+      expect(live.flatMap((group) => group.rows).find((row) => row.name === 'Multicurrency')).toMatchObject({ valueMinor: 6_750_000, pockets: 2 });
+      expect(totalOf(live)).toEqual({ totalMinor: 6_750_000, missing: [] });
+    });
+
+    it('a debt in another currency: its row shows and counts the owner’s figure and rate', () => {
+      const debt = summary(BUDI, { itemId: 'i-usd-card', kind: 'liability', subtype: 'credit_card', name: 'Dollar card', currency: 'USD', balanceMinor: 100_00, base });
+      const household: Household = { me: RINA, members, names, received: [debt], ratesToBase: rates };
+      const own = groupDebts({ accounts: [], balances: {}, loans: [], cards: {}, people: [], sheet: null, baseCurrency: 'IDR', ratesToBase: {}, items: {} }, '2026-11-12');
+      const sheet = householdDebtSheet(own, household, 'IDR');
+      expect(sheet.groups[0]!.rows[0]).toMatchObject({ baseMinor: 1_700_000, rate: 17_000 });
+      expect(sheet.total).toEqual({ totalMinor: 1_700_000, missing: [] });
+    });
   });
 
   it('names a missing rate rather than adding the rest', () => {

@@ -49,7 +49,7 @@ describe('the rates a screen reads', () => {
     await settle();
     // Saved exactly as a fetch while the screen waited would have saved it, and the figures that read rates re-read.
     expect(await findRate(database, 'USD', 'IDR', TODAY)).toMatchObject({ rate: 16_310, source: 'frankfurter', stale: false });
-    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['sheet-inputs'], ['net-worth-series'], ['net-worth', 'received-rates']]);
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([['sheet-inputs'], ['net-worth-series'], ['net-worth', 'received-rates'], ['held-rates']]);
     // That re-read ends on the very rates the old waiting resolver gives.
     const again = await ratesBehind(o, ['USD', 'IDR'], TODAY);
     expect(again).toEqual(await resolveRates(database, { currencies: ['USD', 'IDR'], baseCurrency: 'IDR', onDate: TODAY, today: TODAY, fetcher: server.fetcher }));
