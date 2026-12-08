@@ -45,6 +45,8 @@ import { InstitutionSheet } from './InstitutionSheet';
 import { PriceSheet, TradeActionsSheet, TradeSheet, ValueSheet } from './AssetSheets';
 import { ReinvestedSheet, TradeGoalsSheet } from './TradeTagSheets';
 import { BASIS_LABELS, UNIT_LABELS } from './labels';
+import { CouponBars } from './CouponBars';
+import { couponBars } from './coupon-bars';
 import { useAcquiredDates, useAssetProfile, useAssetProfiles, useAssetValues, useBondCoupons, useMonthEndValues, usePositions, usePrices, useTrades, useValuations } from './queries';
 import { NEW_BROKER, NewBrokerSheet } from './NewBrokerSheet';
 import { useStockAndBroker } from './StockAndBroker';
@@ -231,6 +233,9 @@ function AssetBody({ value }: { value: AssetValueRow }) {
     : history.data
       ? months.map((month, index) => ({ on: monthEnd(month) < today ? monthEnd(month) : today, minor: history.data[index] ?? 0 }))
       : null;
+  // A bond with coupon terms draws its coupons month by month in the line's place (owner, 8 Dec 2026): what came in
+  // over the last year, solid, and what the terms say is still to come over the next, pale. Without terms, the line.
+  const bars = coupon && trades.data ? couponBars({ today, terms: coupon, trades: trades.data, currency }) : null;
 
   // Where the price came from and the day it is for ("Typed · 24 Sep 2026"): behind the price figure's ⓘ rather than
   // a line of its own, since it only matters when someone asks how current the figure is.
@@ -506,6 +511,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
         minor={value.valueMinor}
         currency={currency}
         series={series}
+        chart={bars ? <CouponBars view={bars} currency={currency} /> : undefined}
         ends={estimated ? ['12 months ago', 'today'] : ['30 days ago', 'today']}
         throughZero={false}
         testId="asset-card"
