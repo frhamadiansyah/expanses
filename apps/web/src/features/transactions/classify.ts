@@ -42,6 +42,24 @@ export function classify(tx: TransactionView): Classified {
   const names = [...new Set([...money].sort((a, b) => a.amountMinor - b.amountMinor).map((e) => e.accountName))];
 
   /*
+   * A sell is a move, like a buy (owner, 8 Dec 2026, option A): money went from the holding to the bank. Its figure is
+   * what reached the bank; its realized gain or loss and the tax withheld on it are no spending and no income, so they
+   * name nothing here. The trade keeps them (`tx.trade`), for its receipt, its holding and the tax report.
+   */
+  if (tx.trade?.kind === 'sell') {
+    const holding = tx.trade.holdingAccountId;
+    const cash = money.filter((e) => e.accountId !== holding).sort((a, b) => b.amountMinor - a.amountMinor)[0];
+    const held = money.find((e) => e.accountId === holding);
+    return {
+      type: 'transfer',
+      amountMinor: Math.abs(cash?.amountMinor ?? 0),
+      currency: cash?.currency ?? held?.currency ?? tx.entries[0]!.currency,
+      categoryIds: [],
+      moneyAccountNames: names,
+    };
+  }
+
+  /*
    * A transfer with a fee beside it — GoPay topped up from a card, Rp 1.000.000 landing and Rp 10.000 charged on top —
    * is a transfer: money moved from one place it is held to another, the fee its only spending. A purchase never
    * lands money anywhere; a holding bought, a loan repaid or a bill shared lands it on something that is not money.

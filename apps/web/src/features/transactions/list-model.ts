@@ -533,7 +533,7 @@ export function buildRows(
     const baseOf = (kind: 'expense' | 'income', counted = false) =>
       (kind === 'expense' ? 1 : -1) *
         tx.entries.filter((e) => sideOf(e) === kind && !isExchangeResultKey(e.accountSystemKey) && !(counted && lineOff(e))).reduce((sum, e) => sum + e.amountBaseMinor, 0) || 0;
-    // A coupon or a dividend is named after its holding (a sell keeps its own name until the owner decides).
+    // A coupon or a dividend is named after its holding, and so is a sell ("Sell · Contoh Tbk"), never after its tax.
     const traded = whole.trade ? tradeRowName(whole.trade) : null;
     return {
       kind: 'tx',
@@ -725,6 +725,8 @@ export function amountLook(row: ListRow, view: AmountView = 'report'): { sign: -
   if (row.type === 'debt' && row.spentMinor > 0) return { sign: -1, plus: false, muted: false };
   if (row.type === 'debt' && row.earnedMinor > 0) return { sign: 1, plus: false, muted: false };
   if (row.moneyIn) return { sign: 0, plus: true, muted: true };
+  // A sell is a move (owner, 8 Dec 2026), money that came back from a holding: a plus, in no colour, as no income.
+  if (row.type === 'transfer' && row.tx?.trade?.kind === 'sell') return { sign: 0, plus: true, muted: false };
   return { sign: 0, plus: false, muted: false };
 }
 
