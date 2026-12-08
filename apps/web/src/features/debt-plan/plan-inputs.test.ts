@@ -75,7 +75,8 @@ describe('planDebts', () => {
 
   it('active first, then paid off; borrowed is always left plus repaid', () => {
     const debts = planDebts(readings(), TODAY);
-    expect(debts.map((d) => d.key)).toEqual(['L1', 'L2', 'C1', 'person:Dewi:IDR', 'L3']);
+    // In the Liabilities page's own order: each kind's debts by name (owner, 8 Dec 2026) — Dollar car loan before Kredit.
+    expect(debts.map((d) => d.key)).toEqual(['L2', 'L1', 'C1', 'person:Dewi:IDR', 'L3']);
     for (const d of debts) expect(d.borrowedMinor).toBe(d.leftMinor + d.repaidMinor);
   });
 });

@@ -10,7 +10,7 @@ import { addForm, addTransaction, addTransfer, choosePayment, fillAmount, openAm
 import { cardPage, chooseCatalogueCard, saveCardTerms } from './card-section';
 import { openDrawers } from './drawers';
 import { expectOneHeight, readChartBoxPerRange } from './net-worth-chart-box';
-import { openWithPockets } from './pockets';
+import { mockRates, openWithPockets } from './pockets';
 import { pickView } from './wallet';
 import { openMemberPage, openSharePage, openWorkspacePage, openWorkspaceSharePage, putOffShareList, renameWorkspace, shareWorkspace } from './workspace-page';
 
@@ -1720,4 +1720,51 @@ test('in a joint household every row of Net worth is ringed in its owner’s col
     await page.screenshot({ path: fileURLToPath(new URL('../../../docs/mockups/2026-11-28-budget-tree-lines-built/6-assets-parent-line.png', import.meta.url)) });
     await page.setViewportSize({ width: 390, height: 844 });
   }
+});
+
+/*
+ * Household same net worth (owner, 8 Dec 2026): her husband's phone and hers read different figures for an account in
+ * dollars, and listed Assets in a different order. Now each item is valued in rupiah on its owner's phone — at the rate
+ * its own Net worth uses, a hand-typed one included — and that figure travels, so both phones read the same; and every
+ * Net worth list is by name, both people's rows mixed. Here the two phones' rate services answer different rates.
+ */
+test('a dollar account reads the same rupiah on both phones whatever rate each holds, and Assets lists by name on both', async ({ page, browser }, info) => {
+  test.setTimeout(900_000);
+  page.on('dialog', (dialog) => void dialog.accept());
+  const dewi = await secondDevice(browser, info);
+  // Each phone's rate service says another day's rate: 15 000 a dollar on Fandri's, 17 000 on Dewi's.
+  await mockRates(page, { USD: 15_000 });
+  await mockRates(dewi, { USD: 17_000 });
+  await openAccount(page, { subtype: 'bank', name: 'Fandri Bank', balance: '10000000' });
+  // Fandri types the day's rate himself, 16 000: his own Net worth converts at it, so his phone values it Rp 1.600.000.
+  await openAccount(page, { subtype: 'savings', name: 'Zeta Dollars', balance: '100', currency: 'USD', rate: '16000' });
+  await openAccount(dewi, { subtype: 'bank', name: 'Dewi Bank', balance: '5000000' });
+  await openAccount(dewi, { subtype: 'bank', name: 'Arta Bank', balance: '1000000' });
+  await page.goto('/transactions');
+  await shareAndJoin(page, dewi);
+  await filesTogether(page, dewi, info, 'same-nw');
+
+  // 10.000.000 + 1.600.000 + 5.000.000 + 1.000.000, on both phones: Dewi's 17 000 never touches Fandri's dollars.
+  for (const phone of [page, dewi]) {
+    await eventually(phone, async () => {
+      await phone.goto('/net-worth/assets');
+      await expect(phone.getByTestId('assets-total')).toContainText('17.600.000', { timeout: 2_000 });
+    });
+    await netWorthReads(phone, '17.600.000', null);
+  }
+  await shot(dewi, info, 'same-nw-dewi-assets');
+
+  // The current accounts by name on both phones, both people's mixed: Arta (Dewi's), Dewi Bank, Fandri Bank.
+  const order = async (phone: Page) => {
+    await phone.goto('/net-worth/assets');
+    await openDrawers(phone);
+    const ys = await Promise.all(
+      ['Fandri Bank', 'Dewi Bank', 'Arta Bank'].map(async (name) => {
+        const row = phone.locator('a, button').filter({ hasText: name }).filter({ has: phone.locator('[data-ring]') }).first();
+        return { name, y: (await row.boundingBox())!.y };
+      }),
+    );
+    return ys.sort((one, two) => one.y - two.y).map((one) => one.name);
+  };
+  for (const phone of [page, dewi]) await eventually(phone, async () => expect(await order(phone)).toEqual(['Arta Bank', 'Dewi Bank', 'Fandri Bank']));
 });
