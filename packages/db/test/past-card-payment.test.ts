@@ -392,19 +392,29 @@ describe('review fixes (22 Nov 2026)', () => {
     expect(await checkLedgerIntegrity(w.database, w.ws)).toEqual([]);
   });
 
-  it('an old payment recorded with no pair keeps none when only its note changes, whatever the form says', async () => {
+  it('an old payment recorded with no pair keeps none when an edit does not mention the rule (a re-file from the list)', async () => {
     const w = await world();
     const lines = transferLines({ fromAccountId: w.bank.id, toAccountId: w.card.id, amountMinor: 1_710_000, currency: 'IDR' });
-    // Recorded before this build: dated before the bank was added, the bank moved.
+    // Recorded before the rule: dated before the bank was added, the bank moved.
     const id = await postTransaction(w.database, w.ws, { occurredOn: '2026-11-12', description: 'Credit card payment', lines });
     const before = await nativeBalances(w.database, w.ws);
-    const edited = await replaceTransaction(w.database, w.ws, id, { occurredOn: '2026-11-12', description: 'Bayar kartu Oktober', lines, beforeStart: true });
+    await replaceTransaction(w.database, w.ws, id, { occurredOn: '2026-11-12', description: 'Bayar kartu Oktober', lines });
     expect(await nativeBalances(w.database, w.ws)).toEqual(before);
     expect(await w.pairs()).toEqual([]);
-    // Its date changed, it is decided again.
-    await replaceTransaction(w.database, w.ws, edited, { occurredOn: '2026-11-11', description: 'Bayar kartu Oktober', lines, beforeStart: true });
+  });
+
+  it('an old payment recorded with no pair is decided again by a Save from the edit screen, nothing changed (owner, 8 Dec 2026)', async () => {
+    const w = await world();
+    const lines = transferLines({ fromAccountId: w.bank.id, toAccountId: w.card.id, amountMinor: 1_710_000, currency: 'IDR' });
+    const id = await postTransaction(w.database, w.ws, { occurredOn: '2026-11-12', description: 'Credit card payment', lines });
+    const edited = await replaceTransaction(w.database, w.ws, id, { occurredOn: '2026-11-12', description: 'Credit card payment', lines, beforeStart: true });
     expect(await w.balance(w.bank.id)).toBe(7_350_000);
     expect(await w.pairs()).toHaveLength(1);
+    // Saved again: still one pair, the bank still as it was.
+    await replaceTransaction(w.database, w.ws, edited, { occurredOn: '2026-11-12', description: 'Credit card payment', lines, beforeStart: true });
+    expect(await w.balance(w.bank.id)).toBe(7_350_000);
+    expect(await w.pairs()).toHaveLength(1);
+    expect(await checkLedgerIntegrity(w.database, w.ws)).toEqual([]);
   });
 
   it('an old payment with no pair is decided again when its amount changes', async () => {

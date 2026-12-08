@@ -788,14 +788,6 @@ async function pairKindTx(tx: Db, ws: WorkspaceContext, lines: readonly PostingL
   return (await moneyLinesOf(tx, ws, lines)).length > 0 ? 'money' : 'none';
 }
 
-/** A move's balance account lines (account and amount), in one order: what says whether an edit changed the move. */
-async function moneyShapeTx(tx: Db, ws: WorkspaceContext, lines: readonly Pick<PostingLine, 'accountId' | 'amountMinor'>[]): Promise<string> {
-  const ids = [...new Set(lines.map((line) => line.accountId))];
-  const rows = ids.length ? await tx.select({ id: accounts.id, kind: accounts.kind }).from(accounts).where(and(eq(accounts.workspaceId, ws.workspaceId), inArray(accounts.id, ids))) : [];
-  const balance = new Set(rows.filter((row) => row.kind === 'asset' || row.kind === 'liability').map((row) => row.id));
-  return lines.filter((line) => balance.has(line.accountId)).map((line) => `${line.accountId}:${line.amountMinor}`).sort().join('|');
-}
-
 /**
  * The balancing pair of a move between own accounts: each side `pastSidesTx` names is reversed in its own currency
  * against Before the app, line by line, so that account ends where it started; the other sides keep what they moved.
@@ -1525,11 +1517,10 @@ export async function replaceTransactionTx(tx: Tx, ws: WorkspaceContext, id: str
   const moves = await movesOwnMoneyTx(tx, ws, input.lines);
   const hadPair = await settlementOfTx(tx, ws, id);
   const sameKind = hadPair !== null && (await pairKindTx(tx, ws, oldLines)) === (await pairKindTx(tx, ws, input.lines));
-  // A move with no pair (one recorded before the start day rule) keeps none when the edit leaves its day, accounts and
-  // amounts as they were: a new note or category never changes a balance. A move that changed is decided again.
-  const unmoved = moves && hadPair === null && original?.occurredOn === input.occurredOn && (await moneyShapeTx(tx, ws, oldLines)) === (await moneyShapeTx(tx, ws, input.lines));
-  // A move says the start day rule as `beforeStart`; a purchase its own mark.
-  const settle = moves ? (unmoved && beforeStart === true ? undefined : beforeStart) : (settleCard ?? pastPurchase);
+  // A move says the start day rule as `beforeStart`; a purchase its own mark. A Save from the edit screen says it
+  // every time, so a move recorded before the rule (no pair) is decided again even when nothing on it changed (owner,
+  // 8 Dec 2026); an edit that does not mention it (a category re-filed from the list) leaves the balance as it was.
+  const settle = moves ? beforeStart : (settleCard ?? pastPurchase);
   // The sides the edited move keeps unchanged: no goal's money is drawn from them, and none is parked on them.
   const pastNow = moves && (settle === true || (settle === undefined && sameKind)) ? await pastSidesTx(tx, ws, input.lines.map((line) => line.accountId), input.occurredOn) : [];
   const saved = tables ? await setAsideChoiceOfTx(tx, ws, id) : null;

@@ -643,20 +643,14 @@ function CardBody({
    * A transfer or a card's payment dated before an account was added (owner, 22 Nov 2026): that account's balance stays,
    * by the rule the ledger posts by (`pastSidesOf`) — a money account only, so a card being paid always owes less. No
    * words and no choice: that row's icon carries a small ✓ (`PastBadge`). A partner's transfer and a card's top-up of a
-   * wallet are not this. A saved move with no pair (recorded before the rule) keeps none until its day, accounts or amounts change, as the ledger keeps it (review fix).
+   * wallet are not this. A saved move with no pair (recorded before the rule) is decided again by this Save, changed or not (owner, 8 Dec 2026).
    */
   const startSides = useQuery({
     queryKey: ['past-sides', ws.workspaceId, draft.moneyId, draft.toId, draft.occurredOn],
     enabled: draft.mode === 'transfer' && !draft.partner && !!account && account.subtype !== 'credit_card',
     queryFn: () => pastSidesOf(database, ws, [draft.moneyId, draft.toId].filter(Boolean), draft.occurredOn),
   });
-  const savedMove = useMemo(() => (initial && draft.mode === 'transfer' ? formFromTransaction(initial, accounts) : null), [initial, accounts, draft.mode]);
-  const moveDecided =
-    !initial ||
-    initial.past === true ||
-    !savedMove ||
-    (['occurredOn', 'moneyId', 'toId', 'amount', 'toAmount', 'fee'] as const).some((field) => savedMove[field] !== draft[field]);
-  const keptSides = draft.mode === 'transfer' && !draft.partner && startSides.isSuccess && moveDecided ? startSides.data : [];
+  const keptSides = draft.mode === 'transfer' && !draft.partner && startSides.isSuccess ? startSides.data : [];
   const toKept = !!draft.toId && keptSides.includes(draft.toId);
   // Money that left before its account was added draws on no goal: the question is not asked (the ledger agrees).
   const fromKept = keptSides.includes(draft.moneyId);
