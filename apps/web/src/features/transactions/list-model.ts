@@ -1,4 +1,4 @@
-import { compareWithinDay, dayNet, formatMinor, isExchangeResultKey, isNotCountedKey, isReimbursementKey, isUncategorisedKey, isWithheldTaxLine, matchesSearch, parsePeriod, tradeRowName, transferName, transferSideOf } from '@expanses/core';
+import { compareWithinDay, dayNet, formatMinor, isExchangeResultKey, isNotCountedKey, isReimbursementKey, isTaxedIncomeLine, isUncategorisedKey, isWithheldTaxLine, matchesSearch, parsePeriod, tradeRowName, transferName, transferSideOf } from '@expanses/core';
 import type { AccountRow, CardRow, DraftRow, InstalmentRepayment, SharedTransferRow, SpreadLine, TransactionEntryView, TransactionView } from '@expanses/db';
 import type { PurchasePoints } from '../../lib/purchase-points';
 import { formatPoints } from '../cards/format-points';
@@ -524,21 +524,24 @@ export function buildRows(
     // Signed, so money back on a purchase (a refund credits its category) takes away from spending rather than adding to it.
     // `counted` leaves out the lines switched to Exclude from report on their own (0096), which the day's total must not add.
     // An exchange's gain or loss is never one of its lines: it counts nowhere (owner, 17 Nov 2026).
-    // Tax withheld on a coupon or a dividend (owner, 8 Dec 2026, option A) is read on the income side, taken off it.
-    const sideOf = (e: TransactionEntryView) => (isWithheldTaxLine(e, tx.entries) ? 'income' : e.accountKind);
+    // Tax withheld on a coupon or a dividend (owner, 8 Dec 2026, option A) is read on the income side, taken off it — and
+    // left out with it: when every income line it was withheld from is excluded, so is the tax, never a lone minus.
+    const withheld = (e: TransactionEntryView) => isWithheldTaxLine(e, tx.entries);
+    const incomeOff = tx.entries.filter(isTaxedIncomeLine).every((e) => e.excluded);
+    const sideOf = (e: TransactionEntryView) => (withheld(e) ? 'income' : e.accountKind);
+    const lineOff = (e: TransactionEntryView) => e.excluded || (withheld(e) && incomeOff);
     const baseOf = (kind: 'expense' | 'income', counted = false) =>
       (kind === 'expense' ? 1 : -1) *
-        tx.entries.filter((e) => sideOf(e) === kind && !isExchangeResultKey(e.accountSystemKey) && !(counted && e.excluded)).reduce((sum, e) => sum + e.amountBaseMinor, 0) || 0;
-    // A trade is named after its holding; a sell reads what reached the money account, as the bank shows it.
+        tx.entries.filter((e) => sideOf(e) === kind && !isExchangeResultKey(e.accountSystemKey) && !(counted && lineOff(e))).reduce((sum, e) => sum + e.amountBaseMinor, 0) || 0;
+    // A coupon or a dividend is named after its holding (a sell keeps its own name until the owner decides).
     const traded = whole.trade ? tradeRowName(whole.trade) : null;
-    const landed = whole.trade?.kind === 'sell' ? money.find((e) => e.amountMinor > 0 && !isPerson(e.accountId) && e.accountId !== whole.trade!.holdingAccountId) : undefined;
     return {
       kind: 'tx',
       id: tx.id,
       date: tx.occurredOn,
       description: tx.description,
-      amountMinor: landed?.amountMinor ?? part?.amountMinor ?? c.amountMinor,
-      currency: landed?.currency ?? part?.currency ?? c.currency,
+      amountMinor: part?.amountMinor ?? c.amountMinor,
+      currency: part?.currency ?? c.currency,
       baseMinor: type === 'expense' || type === 'income' ? baseOf(type, !!part) : 0,
       // A transfer's fee is spending all the same: the day's total counts it, as Cashflow does.
       spentMinor: type === 'expense' || type === 'debt' || c.feeMinor ? baseOf('expense', true) : 0,

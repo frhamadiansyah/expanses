@@ -1,4 +1,4 @@
-import { type DayTotal, displayAmount, FINAL_TAX_KEY, installmentSchedule, instalmentsFrom, type PartWeight } from '@expanses/core';
+import { type DayTotal, displayAmount, FINAL_TAX_KEY, installmentSchedule, REALIZED_GAINS_KEY, instalmentsFrom, type PartWeight } from '@expanses/core';
 import { and, eq, gte, inArray, isNotNull, isNull, lte, notInArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -66,13 +66,25 @@ async function categoryRows(
 ): Promise<{ where: SQL; onDate: SQL<string>; share: SQL<number>; categoryId: SQL<string> }> {
   /*
    * Tax withheld (`isWithheldTaxLine`, owner 8 Dec 2026, option A "net"): a final-tax line on a transaction with an income
-   * line is no spending, and on the income side it is read as part of that income line — taken off it, so a coupon's
-   * category holds what reached the bank. `categoryId` is the category a row counts in: its own, or for such a tax line
-   * the transaction's income line (its largest, should there be several).
+   * line this reading counts is no spending, and on the income side it is read as part of that income line — taken off
+   * it, so a coupon's category holds what reached the bank. `categoryId` is the category a row counts in: its own, or for
+   * such a tax line the transaction's income line (its largest, should there be several). A sell's realized gain is no
+   * such line (sells undecided), and an income line left out of the report, or out of this workspace, takes its tax with
+   * it: the tax is then neither spending nor income here.
    */
+  const incomeCounted = [
+    sql`ia.kind = 'income'`,
+    notExchangeResult(sql`ia.system_key`),
+    sql`(ia.system_key IS NULL OR ia.system_key <> ${REALIZED_GAINS_KEY})`,
+    ...(await partCountedWhere(database.db, transactions.id, sql`ie.account_id`)),
+    ...(ws.bookId ? [sql`ie.account_id IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})`] : []),
+  ];
   const incomeLine = (column: SQL) => sql`(SELECT ${column} FROM entries ie INNER JOIN accounts ia ON ia.id = ie.account_id
-    WHERE ie.transaction_id = ${transactions.id} AND ia.kind = 'income' AND ${notExchangeResult(sql`ia.system_key`)}
+    WHERE ie.transaction_id = ${transactions.id} AND ${and(...incomeCounted)}
     ORDER BY ie.amount_minor, ie.account_id LIMIT 1)`;
+  // Beside an income line left out (or not this workspace's), the tax counts nowhere: not spending, and no lone minus.
+  const besideIncome = sql`(${accounts.kind} = 'expense' AND ${accounts.systemKey} IS ${FINAL_TAX_KEY} AND EXISTS (SELECT 1 FROM entries ie INNER JOIN accounts ia ON ia.id = ie.account_id
+    WHERE ie.transaction_id = ${transactions.id} AND ia.kind = 'income' AND ${notExchangeResult(sql`ia.system_key`)} AND (ia.system_key IS NULL OR ia.system_key <> ${REALIZED_GAINS_KEY})))`;
   const withheld = sql`(${accounts.kind} = 'expense' AND ${accounts.systemKey} IS ${FINAL_TAX_KEY} AND EXISTS ${incomeLine(sql`1`)})`;
   const categoryId = kind === 'income' ? sql<string>`(CASE WHEN ${accounts.kind} = 'income' THEN ${entries.accountId} ELSE ${incomeLine(sql`ie.account_id`)} END)` : sql<string>`${entries.accountId}`;
   // The budget and Cashflow ask for bills in the month they came out; every other reader keeps the day paid.
@@ -93,7 +105,7 @@ async function categoryRows(
     where: and(
       eq(entries.workspaceId, ws.workspaceId),
       eq(transactions.status, 'posted'),
-      kind === 'income' ? sql`(${accounts.kind} = 'income' OR ${withheld})` : and(eq(accounts.kind, kind), sql`NOT ${withheld}`),
+      kind === 'income' ? sql`(${accounts.kind} = 'income' OR ${withheld})` : and(eq(accounts.kind, kind), sql`NOT ${besideIncome}`),
       // An exchange's gain or loss is neither spending nor income (owner, 17 Nov 2026): no ring, bar, budget or split.
       notExchangeResult(accounts.systemKey),
       ...inPeriod,

@@ -50,6 +50,12 @@ const groceries = tx('Groceries', [['groceries', 85_000], ['bca', -85_000]]);
 const sell = tx('Sold Saham Contoh', [['bca', 2_997_000], ['tax', 3_000], ['shares', -2_500_000], ['gains', -500_000]], { kind: 'sell', holdingAccountId: 'shares', holdingName: 'Saham Contoh', assetKind: 'stock' });
 
 const rowOf = (view: TransactionView) => buildRows([view], [], accounts, [])[0]!;
+// What main (ab17966cc) printed for this sell, read off main itself: the receipt keeps these lines.
+const SELL_RECEIPT_ON_MAIN = [
+  ['Payment method', 'Saham Contoh'],
+  ['Into', 'BCA Tahapan'],
+  ['Total', 'Rp 2.500.000'],
+];
 
 describe('a coupon with tax withheld, in a list', () => {
   it('is income of what reached the bank, never the tax', () => {
@@ -102,12 +108,23 @@ describe('what stays as it was', () => {
   });
 });
 
-describe('a sell with tax', () => {
-  it('lists as a sell of its holding with what reached the bank, its tax no spending', () => {
+describe('a sell with tax, while the owner decides', () => {
+  // Exactly as on main (ab17966cc): the tax names the row and is its spending; the gain is not touched.
+  it('reads as it did: Estimated tax, its tax the row’s figure and its Out', () => {
+    expect(classify(sell)).toMatchObject({ type: 'expense', amountMinor: 3_000, categoryIds: ['tax'] });
+    expect(classify(sell).taxWithheldMinor).toBeUndefined();
     const row = rowOf(sell);
-    expect(row).toMatchObject({ tradeName: 'Sell · Saham Contoh', amountMinor: 2_997_000, currency: 'IDR', spentMinor: 0 });
-    // Its gain counts as before, less the tax withheld on the sale.
-    expect(row.earnedMinor).toBe(497_000);
+    expect(row).toMatchObject({ type: 'expense', categoryName: 'Estimated tax', amountMinor: 3_000, currency: 'IDR', spentMinor: 3_000, earnedMinor: 0, baseMinor: 3_000 });
+    expect(row.tradeName).toBeUndefined();
+    expect(totals([row])).toEqual({ count: 1, spentMinor: 3_000, incomeMinor: 0 });
+  });
+});
+
+describe('a coupon whose income line is left out of the report', () => {
+  it('leaves its tax out with it: no Out, no lone minus In', () => {
+    const off = { ...coupon, entries: coupon.entries.map((e) => (e.accountId === 'inv' ? { ...e, excluded: true } : e)) };
+    const row = rowOf(off);
+    expect(row).toMatchObject({ type: 'income', spentMinor: 0, earnedMinor: 0 });
   });
 });
 
@@ -124,14 +141,9 @@ describe('the receipt of a coupon with tax withheld', () => {
     ]);
   });
 
-  it('a sell keeps the lines it had, and names the tax withheld', () => {
+  it('a sell keeps the lines it had on main', () => {
     const lines = receiptLines({ tx: sell, accounts, cards: [], currency: 'IDR', points: null, owed: [] });
-    expect(said(lines)).toEqual([
-      ['Payment method', 'Saham Contoh'],
-      ['Into', 'BCA Tahapan'],
-      ['Total', 'Rp 2.500.000'],
-      ['Tax withheld', 'Rp 3.000'],
-    ]);
+    expect(said(lines)).toEqual(SELL_RECEIPT_ON_MAIN);
   });
 
   it('a coupon with no tax keeps one Total line', () => {

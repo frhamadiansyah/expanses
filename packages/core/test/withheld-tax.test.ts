@@ -29,6 +29,12 @@ describe('tax withheld on a payment', () => {
     expect(withheldTaxMinor(other)).toBe(0);
   });
 
+  it('is not a sell’s tax: a realized gain is no income it is withheld from (sells undecided, 8 Dec 2026)', () => {
+    const sell = [line('asset', 2_997_000), line('expense', 3_000, FINAL_TAX_KEY), line('asset', -2_500_000), line('income', -500_000, 'income.realized_gains')];
+    expect(isWithheldTaxLine(sell[1]!, sell)).toBe(false);
+    expect(withheldTaxMinor(sell)).toBe(0);
+  });
+
   it('does not count an exchange gain as the income it came off', () => {
     const exchange = [line('asset', 100), line('expense', 10, FINAL_TAX_KEY), line('income', -110, 'income.exchange_gain')];
     expect(withheldTaxMinor(exchange)).toBe(0);
@@ -43,8 +49,8 @@ describe('a trade’s row name', () => {
     expect(tradeRowName({ kind: 'income', holdingName: 'Reksa Contoh', assetKind: null })).toBe('Income · Reksa Contoh');
   });
 
-  it('names a sell after the holding, and leaves a buy as it was', () => {
-    expect(tradeRowName({ kind: 'sell', holdingName: 'Saham Contoh', assetKind: 'stock' })).toBe('Sell · Saham Contoh');
+  it('leaves a sell and a buy as they were', () => {
+    expect(tradeRowName({ kind: 'sell', holdingName: 'Saham Contoh', assetKind: 'stock' })).toBeNull();
     expect(tradeRowName({ kind: 'buy', holdingName: 'Saham Contoh', assetKind: 'stock' })).toBeNull();
     expect(tradeRowName({ kind: 'unit_change', holdingName: 'Saham Contoh', assetKind: 'stock' })).toBeNull();
   });

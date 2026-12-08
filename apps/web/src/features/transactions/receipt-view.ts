@@ -135,11 +135,9 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   const kind = classify(tx);
   const transfer = kind.type === 'transfer';
   // A coupon or a dividend (owner, 8 Dec 2026): its bank is the Deposit method, as its form calls it, and tax withheld on
-  // it shows what it came to before the tax, the tax, and what was received. A sell's income is its gain, never what it
-  // sold for: it names the tax withheld beside its Total, and keeps Paid into.
+  // it shows what it came to before the tax, the tax, and what was received.
   const withheld = kind.taxWithheldMinor ?? 0;
-  const sell = tx.trade?.kind === 'sell';
-  const deposit = kind.type === 'income' && !sell && (tx.trade?.kind === 'income' || withheld !== 0);
+  const deposit = kind.type === 'income' && (tx.trade?.kind === 'income' || withheld !== 0);
   const partnerName = (accountId: string) =>
     transfer && tx.entries.some((entry) => entry.accountId === accountId && entry.placeholder)
       ? (input.memberNames?.get(accountId)?.name ?? tx.entries.find((entry) => entry.accountId === accountId)?.accountName ?? '')
@@ -181,14 +179,11 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   const cashback = refund && spent.every((entry) => isCardCashbackKey(entry.accountSystemKey));
   if (cashback) lines.push({ label: 'Cashback', value: 'Lowers spending' });
   else if (refund) lines.push({ label: 'Refund', value: 'Money back' });
-  if (paid && !across && withheld !== 0 && !sell) {
+  if (paid && !across && withheld !== 0) {
     lines.push({ label: 'Gross', value: formatMinor(kind.amountMinor + withheld, kind.currency) });
     lines.push({ label: 'Tax withheld', value: formatMinor(withheld, kind.currency) });
     lines.push({ label: 'Received', value: formatMinor(Math.abs(paid.amountMinor), currency) });
-  } else if (paid && !across) {
-    lines.push({ label: 'Total', value: `${refund ? '+' : ''}${formatMinor(Math.abs(paid.amountMinor), currency)}` });
-    if (withheld !== 0) lines.push({ label: 'Tax withheld', value: formatMinor(withheld, kind.currency) });
-  }
+  } else if (paid && !across) lines.push({ label: 'Total', value: `${refund ? '+' : ''}${formatMinor(Math.abs(paid.amountMinor), currency)}` });
   // A transfer between currencies (owner, 17 Nov 2026): one Rate row, what the bank gave against the day's market. Its
   // Cost and Withdrawn go: the difference from what the money cost counts nowhere, so the receipt does not weigh it.
   const rate = exchangeRateOf(tx, input.currency, input.ratesToBase ?? {});

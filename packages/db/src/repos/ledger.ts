@@ -2148,15 +2148,23 @@ async function listWith(database: Database, ws: WorkspaceContext, opts: ListTran
   // A reversed annual fee's charge and money back: out of the reports by the fee rule, worked out (never marked).
   const feeOut = await feeLeftOutIds(database, ws);
 
-  // The trade behind each, and its holding (`TransactionView.trade`): one query per page, as bill months are.
-  const tradeOf = new Map(
-    (
-      await database.db.values<[string, TransactionTrade['kind'], string, string, AssetKind | null]>(sql`
-        SELECT t.transaction_id, t.kind, t.account_id, a.name, p.asset_kind FROM investment_trades t
-        JOIN accounts a ON a.id = t.account_id LEFT JOIN asset_profiles p ON p.account_id = t.account_id
-        WHERE t.status = 'active' AND t.transaction_id IN ${txs.map((t) => t.id)}`)
-    ).map(([transactionId, kind, holdingAccountId, holdingName, assetKind]) => [transactionId, { kind, holdingAccountId, holdingName, assetKind: assetKind ?? null }] as const),
+  // The trade behind each, and its holding (`TransactionView.trade`): one query per page, as bill months are. Only a
+  // transaction with one trade is named by it — a switch between two funds is two trades on one transaction, and is
+  // neither of them. A database without the tables (stopped before 0007) names none.
+  const tradeTables = await database.db.values<[string]>(
+    sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('investment_trades', 'asset_profiles')`,
   );
+  const tradeOf = new Map<string, TransactionTrade>();
+  if (tradeTables.length === 2) {
+    const tradeRows = await database.db.values<[string, TransactionTrade['kind'], string, string, AssetKind | null]>(sql`
+      SELECT t.transaction_id, t.kind, t.account_id, a.name, p.asset_kind FROM investment_trades t
+      JOIN accounts a ON a.id = t.account_id LEFT JOIN asset_profiles p ON p.account_id = t.account_id
+      WHERE t.status = 'active' AND t.transaction_id IN ${txs.map((t) => t.id)}
+        AND (SELECT COUNT(*) FROM investment_trades o WHERE o.transaction_id = t.transaction_id AND o.status = 'active') = 1`);
+    for (const [transactionId, kind, holdingAccountId, holdingName, assetKind] of tradeRows) {
+      tradeOf.set(transactionId, { kind, holdingAccountId, holdingName, assetKind: assetKind ?? null });
+    }
+  }
 
   // A purchase split across workspaces: which workspace each of its category lines is in, and the workspaces' names.
   const parts = await splitPartsOfMany(database.db, txs.map((t) => t.id));

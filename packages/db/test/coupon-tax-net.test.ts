@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   categoryIdsByKey,
@@ -8,6 +9,7 @@ import {
   listTransactions,
   periodFlows,
   postTransaction,
+  recordSwitch,
   recordTrade,
   saveAssetProfile,
 } from '../src/index';
@@ -143,7 +145,7 @@ describe('what stays as it was', () => {
     expect(await categoryTotalsBetween(w.database, w.ws, 'income', NOV.from, NOV.to)).toEqual([]);
   });
 
-  it('a sell’s tax is no spending, and the list knows it as a sell', async () => {
+  it('a sell reads as on main while the owner decides: its tax is that category’s spending, its gain income', async () => {
     const w = await world();
     const { transactionId } = await recordTrade(w.database, w.ws, {
       accountId: w.shares.id,
@@ -155,9 +157,41 @@ describe('what stays as it was', () => {
       taxMinor: 3_000,
       cashAccountId: w.bank.id,
     });
-    expect(await categoryTotalsBetween(w.database, w.ws, 'expense', NOV.from, NOV.to)).toEqual([]);
-    expect((await periodFlows(w.database, w.ws, NOV)).spendingMinor).toBe(0);
+    expect(await categoryTotalsBetween(w.database, w.ws, 'expense', NOV.from, NOV.to)).toEqual([
+      { accountId: w.categories['government_taxes.estimated_tax']!, amountBaseMinor: 3_000, transactions: 1 },
+    ]);
+    expect(await categoryTotalsBetween(w.database, w.ws, 'income', NOV.from, NOV.to)).toEqual([
+      { accountId: w.categories['income.realized_gains']!, amountBaseMinor: 500_000, transactions: 1 },
+    ]);
+    // Cashflow never counted a sell's gain or its final tax, and still does not.
+    expect(await periodFlows(w.database, w.ws, NOV)).toMatchObject({ incomeMinor: 0, spendingMinor: 0 });
     const view = (await listTransactions(w.database, w.ws)).find((tx) => tx.id === transactionId)!;
     expect(view.trade).toMatchObject({ kind: 'sell', holdingName: 'Saham Contoh' });
+  });
+
+  it('a switch between two funds is two trades on one transaction, and is named by neither', async () => {
+    const w = await world();
+    const fundA = await createAccount(w.database, w.ws, { name: 'Reksa Contoh A', kind: 'asset', subtype: 'investment', currency: 'IDR' });
+    const fundB = await createAccount(w.database, w.ws, { name: 'Reksa Contoh B', kind: 'asset', subtype: 'investment', currency: 'IDR' });
+    await saveAssetProfile(w.database, w.ws, { accountId: fundA.id, assetKind: 'fund' });
+    await saveAssetProfile(w.database, w.ws, { accountId: fundB.id, assetKind: 'fund' });
+    await recordTrade(w.database, w.ws, { accountId: fundA.id, kind: 'buy', occurredOn: '2026-02-01', unitsMicro: 0, grossMinor: 4_000_000, feeMinor: 0, taxMinor: 0, cashAccountId: w.bank.id });
+    const { switchId: transactionId } = await recordSwitch(w.database, w.ws, { fromAccountId: fundA.id, to: { accountId: fundB.id }, occurredOn: '2026-11-05', amountMinor: 1_000_000, feeMinor: 0 });
+    const view = (await listTransactions(w.database, w.ws)).find((tx) => tx.id === transactionId)!;
+    expect(view.trade).toBeUndefined();
+  });
+});
+
+describe('a coupon whose income line is left out of the report', () => {
+  it('leaves its tax out with it: no spending, and no lone minus on the income side', async () => {
+    const w = await world();
+    const { transactionId } = await w.income(w.bond.id, '2026-11-10', 266_667, 26_667);
+    await w.database.db.run(
+      sql`INSERT INTO transaction_line_excluded (transaction_id, workspace_id, account_id) VALUES (${transactionId}, ${w.ws.workspaceId}, ${w.categories['income.investment']!})`,
+    );
+    expect(await categoryTotalsBetween(w.database, w.ws, 'expense', NOV.from, NOV.to)).toEqual([]);
+    expect(await categoryTotalsBetween(w.database, w.ws, 'income', NOV.from, NOV.to)).toEqual([]);
+    expect((await dailyTotalsIn(w.database, w.ws, 'income', NOV.from, NOV.to)).days).toEqual([]);
+    expect(await periodFlows(w.database, w.ws, NOV)).toMatchObject({ incomeMinor: 0, spendingMinor: 0 });
   });
 });
