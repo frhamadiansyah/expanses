@@ -322,7 +322,8 @@ export function paymentPrefill(row: PaymentRow, today: string): { holdingId: str
     holdingId: row.accountId,
     initial: {
       kind: 'income',
-      occurredOn: today,
+      // The day it was expected, never later than today (owner, 8 Dec 2026): the picker opens beside it to nudge.
+      occurredOn: row.expectedOn && row.expectedOn < today ? row.expectedOn : today,
       gross: typedAmount(grossMinor, currency),
       tax: typedAmount(taxMinor, currency),
       ...(cashAccountId ? { cashAccountId } : {}),

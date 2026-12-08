@@ -277,11 +277,12 @@ describe('the words on the page', () => {
 });
 
 describe('the Dividend form, filled in from an expected payment', () => {
-  it('opens on today, the estimate before tax, the tax at the share’s usual rate, and where its last dividend went', () => {
+  it('opens on the day it was expected, the estimate before tax, the tax at the share’s usual rate, and where its last dividend went', () => {
     const late = build().rows[3]!;
+    expect(late.expectedOn! < TODAY).toBe(true);
     expect(paymentPrefill(late, TODAY)).toEqual({
       holdingId: 'ijkl-broker',
-      initial: { kind: 'income', occurredOn: TODAY, gross: '272.000', tax: '27.200', cashAccountId: 'rdn-ijkl' },
+      initial: { kind: 'income', occurredOn: late.expectedOn, gross: '272.000', tax: '27.200', cashAccountId: 'rdn-ijkl' },
     });
     expect(prefillNote(late)).toBe('Filled in from the expected payment, ex 13 Nov. Change what the bank actually paid.');
   });
@@ -290,6 +291,11 @@ describe('the Dividend form, filled in from an expected payment', () => {
     const fresh = share('ghij', [{ exDate: '2026-11-20', perShare: 100 }]);
     const row = build({ payers: [fresh, abcd], recorded }).rows.find((r) => r.title === 'GHIJ')!;
     expect(paymentPrefill(row, TODAY)).toEqual({ holdingId: 'ghij-broker', initial: { kind: 'income', occurredOn: TODAY, gross: '100.000', tax: '10.000' } });
+  });
+
+  it('opens on today for a payment expected later than today', () => {
+    const ahead = { ...build().rows[3]!, expectedOn: '2099-01-01' };
+    expect(paymentPrefill(ahead, TODAY)?.initial.occurredOn).toBe(TODAY);
   });
 
   it('has nothing to fill for a payment already received', () => {
