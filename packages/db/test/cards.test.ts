@@ -281,6 +281,23 @@ describe('putting a plastic right', () => {
     expect((await listCards(database, ws, bonvoy.id))[0]!.holderName).toBeNull();
   });
 
+  it('frees a deleted or archived card’s digits at its bank: a new card there may take them', async () => {
+    const { database, ws, card } = await workspace();
+    const old = await card('BCA Everyday', 'BCA');
+    await addCard(database, ws, { accountId: old.id, last4: '3001', isPrimary: true });
+    const replacement = await card('BCA Everyday new', 'BCA');
+    const plastic = await addCard(database, ws, { accountId: replacement.id, last4: '3002', isPrimary: true });
+    // Deleting a card account archives it (deleteUnusedAccount); its plastic row stays, for the old rows' digits.
+    await archiveAccount(database, ws, old.id);
+
+    await updateCard(database, ws, { cardId: plastic, last4: '3001' });
+    expect((await listCards(database, ws, replacement.id))[0]!.last4).toBe('3001');
+    // Adding or opening one with the digits of a card gone from the bank is no duplicate either.
+    const third = await card('BCA Third', 'BCA');
+    await archiveAccount(database, ws, replacement.id);
+    await expect(addCard(database, ws, { accountId: third.id, last4: '3001' })).resolves.toBeTruthy();
+  });
+
   it('refuses non-digits and a duplicate at the same bank, but not its own digits', async () => {
     const { database, ws, card } = await workspace();
     const a = await card('Mandiri A', 'Mandiri');

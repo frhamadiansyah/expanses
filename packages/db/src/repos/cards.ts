@@ -237,6 +237,18 @@ async function insertWalletRowTx(tx: Tx, ws: WorkspaceContext, accountId: string
 }
 
 /**
+ * The cards a new card's digits are checked against: those still in use, on an account still open. Deleting or
+ * archiving a card account puts the account away but keeps its plastic row (old rows still read its digits), so a
+ * card gone from the bank must not hold its digits from a new one there (owner, 8 Dec 2026: 3001 deleted, 3002 → 3001).
+ */
+async function cardsInUse(database: Database, ws: WorkspaceContext): Promise<CardRow[]> {
+  const open = new Set(
+    (await database.db.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.workspaceId, ws.workspaceId), isNull(accounts.archivedAt)))).map((row) => row.id),
+  );
+  return (await listCards(database, ws)).filter((card) => open.has(card.accountId));
+}
+
+/**
  * Adds a physical card to an account.
  *
  * Last four digits repeat across banks — a Mandiri card and a BCA card can both end 1467 — so they
@@ -262,7 +274,7 @@ export async function addCard(
   if (last4 !== null) {
     const issuerOf = new Map((await listCardIdentities(database, ws)).map((row) => [row.accountId, row.issuer]));
     const issuer = issuerOf.get(input.accountId) ?? null;
-    for (const existing of await listCards(database, ws)) {
+    for (const existing of await cardsInUse(database, ws)) {
       if (existing.last4 !== last4) continue;
       if ((issuerOf.get(existing.accountId) ?? null) === issuer) {
         throw new CardError('DUPLICATE', `A card ending ${last4} is already recorded${issuer ? ` for ${issuer}` : ''}`);
@@ -315,7 +327,7 @@ export async function createCardAccount(
 
   if (last4 !== null) {
     const issuerOf = new Map((await listCardIdentities(database, ws)).map((row) => [row.accountId, row.issuer]));
-    for (const existing of await listCards(database, ws)) {
+    for (const existing of await cardsInUse(database, ws)) {
       if (existing.last4 === last4 && (issuerOf.get(existing.accountId) ?? null) === issuer) {
         throw new CardError('DUPLICATE', `A card ending ${last4} is already recorded${issuer ? ` for ${issuer}` : ''}`);
       }
@@ -378,7 +390,7 @@ export async function updateCard(
   if (last4 !== null) {
     const issuerOf = new Map((await listCardIdentities(database, ws)).map((row) => [row.accountId, row.issuer]));
     const issuer = issuerOf.get(own.accountId) ?? null;
-    for (const existing of await listCards(database, ws)) {
+    for (const existing of await cardsInUse(database, ws)) {
       if (existing.id === own.id || existing.last4 !== last4) continue;
       if ((issuerOf.get(existing.accountId) ?? null) === issuer) {
         throw new CardError('DUPLICATE', `A card ending ${last4} is already recorded${issuer ? ` for ${issuer}` : ''}`);
