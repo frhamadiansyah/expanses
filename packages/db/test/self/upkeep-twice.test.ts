@@ -18,6 +18,8 @@ import {
   listWorkspaces,
   moveHeldAtToInstitutions,
   moveBudgetFundsOnOpen,
+  pairPastIncomeTrades,
+  recordTrade,
   stampSetAsideTicks,
   saveBudgetAmounts,
   saveExpenseTemplate,
@@ -148,6 +150,16 @@ async function ownerData(): Promise<{ database: Database; ws: WorkspaceContext }
     await saveBudgetAmounts(database, ws, { categoryAccountId: category, amounts: [{ amountMinor: 1_500_000, frequency: 'months', every: 6, startsIn: '2027-01', copiedFromTemplateId: copied, fund: { accountId: savings.id } }] }, '2026-10-27');
   }
 
+  // A coupon recorded before 8 Dec 2026 into the bank, dated before the bank's start day, with no pair beside it: the
+  // open posts its pair — the same row, same id, on both.
+  const bond = await createAccount(database, ws, { name: 'Test bond', kind: 'asset', subtype: 'investment', currency: 'IDR' });
+  await saveAssetProfile(database, ws, { accountId: bond.id, assetKind: 'bond' });
+  await recordTrade(database, ws, { accountId: bond.id, kind: 'buy', occurredOn: '2023-06-01', unitsMicro: 20_000_000 * 1_000_000, grossMinor: 20_000_000, feeMinor: 0, taxMinor: 0, cashAccountId: null });
+  await recordTrade(database, ws, { accountId: bond.id, kind: 'income', occurredOn: '2023-12-10', unitsMicro: 0, grossMinor: 131_000, feeMinor: 0, taxMinor: 13_100, cashAccountId: bank.id });
+  await database.db.run(sql`DELETE FROM audit_log WHERE entity_id IN (SELECT id FROM transactions WHERE external_ref LIKE 'before-app:%')`);
+  await database.db.run(sql`DELETE FROM entries WHERE transaction_id IN (SELECT id FROM transactions WHERE external_ref LIKE 'before-app:%')`);
+  await database.db.run(sql`DELETE FROM transactions WHERE external_ref LIKE 'before-app:%'`);
+
   // A workspace made before default category sets existed: the open gives it its sets.
   await database.db.run(sql`DELETE FROM book_category_sets`);
   await database.db.run(sql`DELETE FROM category_set_members`);
@@ -178,6 +190,8 @@ async function upkeep(database: Database): Promise<void> {
   await moveBudgetFundsOnOpen(database, ws, TODAY);
   // b1 (0151): each fund's first month that needs a tick — the same row on both.
   await stampSetAsideTicks(database, ws, TODAY);
+  // A coupon or a dividend before its bank's start day gets its pair (8 Dec 2026) — the same row on both.
+  await pairPastIncomeTrades(database, ws);
 }
 
 async function copyOf(database: Database): Promise<Database> {
@@ -211,6 +225,6 @@ describe('upkeep run on two copies of one database', () => {
     await upkeep(database);
     const after = await dumpForSelf(database);
     const changed = Object.keys(after).filter((table) => JSON.stringify(after[table]) !== JSON.stringify(before[table]));
-    expect(changed).toEqual(expect.arrayContaining(['point_entries', 'category_sets', 'earn_rules', 'cycle_bonuses', 'goal_stages', 'fx_lot_uses', 'fx_gain_loss', 'entries', 'audit_log', 'holding_links', 'budget_fund_moves', 'sinking_funds', 'goal_earmarks', 'expense_templates']));
+    expect(changed).toEqual(expect.arrayContaining(['point_entries', 'category_sets', 'earn_rules', 'cycle_bonuses', 'goal_stages', 'fx_lot_uses', 'fx_gain_loss', 'entries', 'audit_log', 'holding_links', 'budget_fund_moves', 'sinking_funds', 'goal_earmarks', 'expense_templates', 'transactions']));
   });
 });

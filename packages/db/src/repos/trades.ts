@@ -38,7 +38,7 @@ import { AssetError, assertAccountInWorkspace } from './assets';
 import { adjustSetAsideTx, carryable, lowerSetAsideTx, type SetAsideChoice, setAsideChoiceOfTx, setAsideTablesExist, stillPromisedTx, withSavedStage } from './set-aside-tx';
 import { categoryIdsByKeyTx } from './categories';
 import { systemAccountId } from './accounts';
-import { postTransactionTx, replaceTransactionTx, type TransactionSource, voidTransactionTx } from './ledger';
+import { pastSidesTx, postTransactionTx, replaceTransactionTx, type TransactionSource, voidTransactionTx } from './ledger';
 import { byMoneyHistoryTx, isByMoneyTx, setTradeBasisTx, tradeBasesTx } from './by-money';
 import { goalPartsByTradeTx, markTradeGoalsDirtyTx, writeGoalPartsTx } from './goal-parts';
 
@@ -510,6 +510,13 @@ export async function writeTradeTx(
     excludedFromReport: input.excludedFromReport,
     photoIds: input.photoIds,
     setAside: withSavedStage(input.setAside !== undefined ? input.setAside : saved && carryable(saved, lines) ? saved : null, saved),
+    /*
+     * A coupon or a dividend paid into a money account (a bank, a wallet, cash) dated before that account's start day
+     * leaves its balance as it is (owner, 8 Dec 2026): the opening balance already holds it. The start day rule moves
+     * follow (`pastSidesTx`), posted as a past income's balancing pair; it still counts as income everywhere. Decided
+     * again by every write, so an edit across the start day adds or takes away the pair, and a card never takes one.
+     */
+    ...(input.kind === 'income' && input.cashAccountId ? { pastPurchase: (await pastSidesTx(tx, ws, [input.cashAccountId], input.occurredOn)).length > 0 } : {}),
   };
   /*
    * A charge recorded as this buy (owner, 28 Nov 2026): a captured draft's posting keeps the capture's ref, so the same

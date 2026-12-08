@@ -11,12 +11,13 @@ import { UndoToast } from '../../ui/UndoToast';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { CategoryPicker } from './CategoryPicker';
 import { isEditable } from './draft';
-import { type AmountExtraPart, amountExtraParts, amountLook, type AmountView, categoryButtonLabel, type ListRow, paidWithLook, transferNote, wholeLeftOut } from './list-model';
+import { type AmountExtraPart, amountExtraParts, amountLook, type AmountView, categoryButtonLabel, keptHere, type ListRow, paidWithLook, transferNote, wholeLeftOut } from './list-model';
 import { canRefile, emptyForm, refiledPost } from './tx-form';
 import { ratesForSave } from './tx-save';
 import { RowEventBadge } from '../events/EventMode';
 import { NOT_MONTHLY_LABEL } from './not-monthly';
 import { useEvents } from '../events/queries';
+import { PastBadge } from './PastBadge';
 
 /** An event's name by its id, from the one owner-wide read of events; null for none, or one no longer here. */
 export function useEventName(eventId: string | null): string | null {
@@ -65,6 +66,7 @@ export function TransactionRow({
   amount,
   view = 'report',
   hideEvent = false,
+  keptIn,
 }: {
   row: ListRow;
   /** What `iconMark` says aloud (its workspace's name), for the category button's spoken name. */
@@ -127,6 +129,12 @@ export function TransactionRow({
    * whole sum under it (⊘). `balance` (an account's Recent): every row reads what it moved, excluded or not.
    */
   view?: AmountView;
+  /**
+   * An account's own list (`view="balance"`): the accounts it is for. A row whose balancing pair keeps one of them still
+   * (dated before that account's start day) wears the small ✓ on its icon and its figure in grey, as it moved nothing
+   * there (owner, 8 Dec 2026).
+   */
+  keptIn?: readonly string[];
 }) {
   const transfer = row.type !== 'expense' && row.type !== 'income';
   // A row in an event wears a small plane on its icon where rows from many places mix — not on the event's own page.
@@ -136,8 +144,15 @@ export function TransactionRow({
   // and the whole sum under it with ⊘ (`amountExtraParts`), so the two kinds of left out look alike.
   const allOut = wholeLeftOut(row, view);
   const shownMinor = allOut ? 0 : (amountMinor ?? row.amountMinor);
-  const { sign, plus, muted } = amountLook(row, view);
-  const money = plus ? `+${formatMinor(Math.abs(shownMinor), currency ?? row.currency)}` : formatMinor(shownMinor, currency ?? row.currency);
+  const kept = keptHere(row, keptIn);
+  const look = amountLook(row, view);
+  // Kept still, its way is said by its sign rather than its colour: grey, with + or −.
+  const plus = look.plus || (kept && look.sign > 0);
+  const minus = kept && look.sign < 0;
+  const sign = kept ? 0 : look.sign;
+  const muted = kept || look.muted;
+  const whole = formatMinor(Math.abs(shownMinor), currency ?? row.currency);
+  const money = plus ? `+${whole}` : minus ? `−${whole}` : formatMinor(shownMinor, currency ?? row.currency);
 
   // Money back wears a small return arrow on its category's circle, where a shared row wears its workspace: the
   // category stays the category, and the green plus beside it says the rest. A workspace mark takes the corner first,
@@ -148,7 +163,9 @@ export function TransactionRow({
   const refundMark = !!row.refund && !cashback;
   const mark =
     iconMark ??
-    (refundMark ? (
+    (kept ? (
+      <PastBadge label="Balance stays" testId="row-past-badge" />
+    ) : refundMark ? (
       <span
         className="absolute -right-1 -bottom-1 flex h-[15px] w-[15px] items-center justify-center rounded-full bg-[var(--ph-tint)] text-[var(--ph-surface)] ring-2 ring-[var(--ph-surface)]"
         title="Refund"

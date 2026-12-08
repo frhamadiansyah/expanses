@@ -482,7 +482,8 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
         {/* A past purchase on a money account: read here, changed on its form. */}
         {tx.past && tx.status === 'posted' && !pastMove && (
           <InsetGroup>
-            <InsetRow title="Past purchase" value="Balance unchanged" chevron={false} testId="receipt-past" />
+            {/* A coupon or a dividend dated before its account's start day (8 Dec 2026) is a payment, not a purchase. */}
+            <InsetRow title={isTrade && kind.type === 'income' ? 'Past payment' : 'Past purchase'} value="Balance unchanged" chevron={false} testId="receipt-past" />
           </InsetGroup>
         )}
         {/* A transfer or a card's payment dated before an account was added: that account stayed (owner, 22 Nov 2026). */}

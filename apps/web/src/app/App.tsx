@@ -1,4 +1,4 @@
-import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, moveBudgetFundsEverywhere, stampSetAsideTicksEverywhere, refreshAllPutAway, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
+import { autoLinkInstalmentPlans, linkInvestmentPlansToBuys, moveBudgetFundsEverywhere, pairPastIncomeTradesEverywhere, stampSetAsideTicksEverywhere, refreshAllPutAway, refreshPlanSpreads, repairInstalmentCounting, seedShareListAsked, setActiveBook } from '@expanses/db';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -66,6 +66,12 @@ export function App({ app, sync: given }: { app: AppDb; sync?: SyncService }) {
           if (stamped > 0) void queryClient.invalidateQueries();
         })
         .catch((error: unknown) => console.warn("Stamping bills' set-aside months failed", error));
+      // A coupon or a dividend from before its bank's start day gets its pair, on what the pull brought (8 Dec 2026).
+      void pairPastIncomeTradesEverywhere(app.database)
+        .then((paired) => {
+          if (paired > 0) void queryClient.invalidateQueries();
+        })
+        .catch((error: unknown) => console.warn('Keeping banks still beside coupons from before their start failed', error));
       void upkeepEverywhere(app.database).then((done) => {
         if (done && done.reserved + done.switched > 0) void queryClient.invalidateQueries();
       });
