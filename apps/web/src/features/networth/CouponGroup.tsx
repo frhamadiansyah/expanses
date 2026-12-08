@@ -78,9 +78,7 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
     ? 'Kept once the rate and the next payment are in. With an account to pay into, the app records each coupon on its day, after the tax withheld.'
     : auto && !cashAccountId
       ? 'Choose an account to pay into, and the app records each coupon on its day.'
-      : auto
-        ? 'Recorded on its day into that account, after the tax withheld. It can be edited like any coupon.'
-        : 'Not recorded by the app: record each coupon with Coupon on the bond’s page.';
+      : undefined;
 
   return (
     <>
@@ -146,6 +144,8 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
         </SelectRow>
         <SwitchRow
           label="Record it automatically"
+          // What on and off mean, behind the ⓘ rather than a line always under the group (owner, 8 Dec 2026).
+          info="On: each coupon is recorded on its day into the account it is paid into, after the tax withheld, and can be edited like any coupon. Off: record each coupon with Coupon on the bond’s page."
           checked={auto}
           onChange={(on) => {
             setAuto(on);
