@@ -920,8 +920,9 @@ function HistoryRow({ line, onMore, position }: GroupChild & { line: TradeLine; 
             type="button"
             aria-label={`More for ${line.title}, ${line.subtitle}`}
             onClick={onMore}
-            className="ph-focus flex h-11 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ph-ink-3)]"
+            className="ph-focus -ml-3 flex h-11 w-8 shrink-0 items-center justify-center rounded-full text-[var(--ph-ink-3)]"
           >
+            {/* Pulled in over the row's gap, as a chevron sits by its figure (owner, 8 Dec 2026); the tap area keeps its width. */}
             <MoreVertical size={18} aria-hidden />
           </button>
         )}
