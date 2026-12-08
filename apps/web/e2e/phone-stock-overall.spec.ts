@@ -42,7 +42,8 @@ test('Assets lists a stock once: at one broker its holding, at two one row openi
   const bbca = page.getByTestId('assets-stock-row');
   await expect(bbca).toHaveCount(1);
   await expect(bbca).toContainText('BBCA');
-  await expect(bbca).toContainText('15 lots · 2 brokers');
+  // On a phone the row is the stock's name and value alone; its lots and brokers are on the page it opens.
+  await expect(bbca).not.toContainText('brokers');
   await expect(bbca).toContainText('13.680.000'); // 1.500 × 9.120
   await expect(page.getByRole('link', { name: /^BBCA · / })).toHaveCount(0);
   // The totals are the same holdings added up: the kind, the group and the page all read 13.680.000.
