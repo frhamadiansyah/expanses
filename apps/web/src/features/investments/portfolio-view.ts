@@ -92,6 +92,15 @@ export interface PortfolioInputs {
 export const placeKey = (h: Pick<HoldingLine, 'brokerAccountId' | 'place'>): string =>
   h.brokerAccountId ?? (h.place ? `${PLACE}${h.place.toLowerCase()}` : NO_BROKER);
 
+/**
+ * The broker a holding's link names, as the broker's own account: a pocket's parent when the link names a pocket, so the
+ * broker page, its cash and a holding's Broker row all read one account.
+ */
+export function brokerIdOf(id: string | null, accounts: readonly Pick<AccountRow, 'id' | 'parentId'>[]): string | null {
+  if (!id) return null;
+  return accounts.find((a) => a.id === id)?.parentId ?? id;
+}
+
 const byBaseValue = <T extends { valueBaseMinor: number | null }>(a: T, b: T) => (b.valueBaseMinor ?? -1) - (a.valueBaseMinor ?? -1);
 
 export function portfolioView(p: PortfolioInputs): PortfolioView {
@@ -113,7 +122,9 @@ export function portfolioView(p: PortfolioInputs): PortfolioView {
     if (!held) continue;
     const link = linkOf.get(value.accountId);
     if (!link?.securityId && !LISTED_KINDS.includes(kindOf.get(value.accountId) ?? 'other')) continue;
-    const brokerAccountId = link?.brokerAccountId ?? null;
+    // A link naming a pocket (an account that took a second currency became one) is kept at the pocket's parent: the
+    // broker is one account, whose cash is its pockets.
+    const brokerAccountId = brokerIdOf(link?.brokerAccountId ?? null, p.accounts);
     lines.push({
       accountId: value.accountId,
       name: value.name,

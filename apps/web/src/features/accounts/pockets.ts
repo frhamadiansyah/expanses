@@ -351,9 +351,13 @@ export function moneySummary(accounts: readonly AccountRow[], balances: Readonly
  * The round buttons on the page of an account with pockets, in order. Cash and a wallet lead with Record (the Add
  * screen; Expense, Income and Transfer are tabs in it); Move needs two pockets to move between; Withdraw is cash's and
  * Top up a wallet's; Adjust ends the row. A bank or saving account has no Withdraw or Top up, so it keeps the four
- * it had before pockets in place of Record: Spend and Receive, then Move, then Adjust.
+ * it had before pockets in place of Record: Spend and Receive, then Move, then Adjust. A broker's cash (`fund`) has
+ * Top up, Withdraw, Adjust and Broker, as without pockets.
  */
-export function parentActionKeys(subtype: string, pocketCount: number): ('record' | 'spend' | 'receive' | 'move' | 'withdraw' | 'top-up' | 'adjust')[] {
+export function parentActionKeys(subtype: string, pocketCount: number): ('record' | 'spend' | 'receive' | 'move' | 'withdraw' | 'top-up' | 'adjust' | 'broker')[] {
+  // A broker's cash keeps a plain broker cash account's four, pockets or not (owner, 8 Dec 2026): money goes in and
+  // out by Top up and Withdraw, Adjust asks which pocket, and Broker opens the broker's page. No Move: four buttons.
+  if (subtype === 'fund') return ['top-up', 'withdraw', 'adjust', 'broker'];
   const move = pocketCount >= 2 ? (['move'] as const) : [];
   if (subtype === 'cash') return ['record', ...move, 'withdraw', 'adjust'];
   if (subtype === 'ewallet' || subtype === 'emoney') return ['record', ...move, 'top-up', 'adjust'];

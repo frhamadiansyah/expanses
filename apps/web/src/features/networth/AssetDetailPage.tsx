@@ -54,6 +54,7 @@ import { listedChoiceOf, SOURCE_LABELS } from '../prices/price-sources';
 import { useSecurityPriceChoices } from '../prices/queries';
 import { useYahooClose } from '../prices/yahoo';
 import { brokerNameOf } from '../../lib/account-name';
+import { brokerIdOf } from '../investments/portfolio-view';
 
 /** The kinds of money account: their own page is the account page, whichever list they were opened from. */
 const CASH_SUBTYPES = new Set<string>(CASH_ITEMS.map((item) => item.id));
@@ -202,6 +203,10 @@ function AssetBody({ value }: { value: AssetValueRow }) {
   const heldName = profile.data?.coretaxFields.inst?.trim() ?? '';
   // The broker's cash a fund's or bond's Institution links to, when it does (holding_links.broker_account_id).
   const heldAccount = (kind === 'fund' || kind === 'bond') && brokerId ? everyAccount.find((row) => row.id === brokerId) : undefined;
+  // The broker's cash a share is kept at (holding_links.broker_account_id): its Broker row opens the broker's page.
+  // A link naming a pocket is kept at the pocket's parent, the broker's own account (`brokerIdOf`).
+  const brokerPageId = brokerIdOf(brokerId, everyAccount);
+  const brokerAccount = brokerPageId ? everyAccount.find((row) => row.id === brokerPageId) : undefined;
   const holding = { accountId, name: value.name, currency, byMoney };
   const nameOf = (id: string) => everyAccount.find((row) => row.id === id)?.name ?? 'another fund';
   const unitLabel = unitKind ? UNIT_LABELS[unitKind] : 'units';
@@ -579,7 +584,20 @@ function AssetBody({ value }: { value: AssetValueRow }) {
 
       <Details
         rows={[
-          // A listed share's ticker, broker and custodian are in its Settings; this box keeps the other kinds'.
+          // A listed share's broker, opening the broker's page (owner, 8 Dec 2026): what is kept there, its cash, and its
+          // Buy and Sell. Which broker it is kept at is changed in its Settings.
+          isShare && brokerAccount ? (
+            <InsetRow
+              key="broker"
+              testId="holding-broker-row"
+              title="Broker"
+              value={brokerNameOf(brokerAccount)}
+              valueTone="ink"
+              to="/net-worth/investments/broker/$accountId"
+              params={{ accountId: brokerAccount.id }}
+            />
+          ) : null,
+          // A listed share's ticker and custodian are in its Settings; this box keeps the other kinds'.
           priced && !isShare && stock.security ? (
             <InsetRow
               key="ticker"
