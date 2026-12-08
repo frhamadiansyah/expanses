@@ -54,6 +54,7 @@ import { listedChoiceOf, SOURCE_LABELS } from '../prices/price-sources';
 import { useSecurityPriceChoices } from '../prices/queries';
 import { useYahooClose } from '../prices/yahoo';
 import { brokerNameOf } from '../../lib/account-name';
+import { brokerIdOf } from '../investments/portfolio-view';
 
 /** The kinds of money account: their own page is the account page, whichever list they were opened from. */
 const CASH_SUBTYPES = new Set<string>(CASH_ITEMS.map((item) => item.id));
@@ -203,7 +204,9 @@ function AssetBody({ value }: { value: AssetValueRow }) {
   // The broker's cash a fund's or bond's Institution links to, when it does (holding_links.broker_account_id).
   const heldAccount = (kind === 'fund' || kind === 'bond') && brokerId ? everyAccount.find((row) => row.id === brokerId) : undefined;
   // The broker's cash a share is kept at (holding_links.broker_account_id): its Broker row opens the broker's page.
-  const brokerAccount = brokerId ? everyAccount.find((row) => row.id === brokerId) : undefined;
+  // A link naming a pocket is kept at the pocket's parent, the broker's own account (`brokerIdOf`).
+  const brokerPageId = brokerIdOf(brokerId, everyAccount);
+  const brokerAccount = brokerPageId ? everyAccount.find((row) => row.id === brokerPageId) : undefined;
   const holding = { accountId, name: value.name, currency, byMoney };
   const nameOf = (id: string) => everyAccount.find((row) => row.id === id)?.name ?? 'another fund';
   const unitLabel = unitKind ? UNIT_LABELS[unitKind] : 'units';

@@ -32,4 +32,20 @@ describe('a broker cash account’s buttons', () => {
     actions.find((a) => a.key === 'withdraw')!.run!();
     expect(drafts).toEqual([{ mode: 'transfer', to: 'rdn' }, { mode: 'transfer', account: 'rdn' }]);
   });
+
+  it('a broker cash account with pockets keeps the same four, moving the pocket in the workspace’s currency', () => {
+    const fx = { ...fund('rdn-usd', 'rdn'), currency: 'USD' } as Parameters<typeof actionsFor>[0];
+    const pockets = [fx, fund('rdn-idr', 'rdn')];
+    const drafts: unknown[] = [];
+    let adjusted = 0;
+    const actions = actionsFor(fund('rdn'), pockets, 'IDR', { ...open, newTx: (draft) => drafts.push(draft), adjust: () => (adjusted += 1) });
+    expect(actions.map((action) => action.key)).toEqual(['top-up', 'withdraw', 'adjust', 'broker']);
+    actions.find((a) => a.key === 'top-up')!.run!();
+    actions.find((a) => a.key === 'withdraw')!.run!();
+    actions.find((a) => a.key === 'adjust')!.run!();
+    expect(drafts).toEqual([{ mode: 'transfer', to: 'rdn-idr' }, { mode: 'transfer', account: 'rdn-idr' }]);
+    // Adjust is the page's own: it asks which pocket when there are two.
+    expect(adjusted).toBe(1);
+    expect(actions.find((a) => a.key === 'broker')!.params).toEqual({ accountId: 'rdn' });
+  });
 });

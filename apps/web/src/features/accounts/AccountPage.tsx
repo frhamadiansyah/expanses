@@ -346,14 +346,21 @@ export function actionsFor(
     // Recorded, withdrawn into and topped up from a pocket: the one in the workspace's own currency, or the first —
     // the form's Paid with, Deposit method and From still switch to any other.
     const pocket = (pockets.find((p) => p.currency === baseCurrency) ?? pockets[0])?.id;
+    const fund = account.subtype === 'fund';
     const byKey: Record<string, RoundAction> = {
       record: newTx('record', 'Record', <PenLine size={20} aria-hidden />, { mode: 'expense', ...(pocket ? { account: pocket } : {}) }),
       spend: newTx('spend', 'Spend', <ArrowUpRight size={20} aria-hidden />, { mode: 'expense', ...(pocket ? { account: pocket } : {}) }),
       receive: newTx('receive', 'Receive', <ArrowDownLeft size={20} aria-hidden />, { mode: 'income', ...(pocket ? { account: pocket } : {}) }),
       move: { key: 'move', label: 'Move', glyph: <Repeat size={20} aria-hidden />, to: '/accounts/$accountId/move' as const, params: { accountId: id } },
-      withdraw: { key: 'withdraw', label: 'Withdraw', glyph: <ArrowDownToLine size={20} aria-hidden />, run: () => open.moneyIn('withdraw') },
-      'top-up': { key: 'top-up', label: 'Top up', glyph: <Plus size={20} aria-hidden />, run: () => open.moneyIn('top-up') },
+      // A broker's cash moves in and out by transfer with a current account, as without pockets: into or out of the pocket.
+      withdraw: fund
+        ? newTx('withdraw', 'Withdraw', <ArrowUpFromLine size={20} aria-hidden />, { mode: 'transfer', ...(pocket ? { account: pocket } : {}) })
+        : { key: 'withdraw', label: 'Withdraw', glyph: <ArrowDownToLine size={20} aria-hidden />, run: () => open.moneyIn('withdraw') },
+      'top-up': fund
+        ? newTx('top-up', 'Top up', <ArrowDownToLine size={20} aria-hidden />, { mode: 'transfer', ...(pocket ? { to: pocket } : {}) })
+        : { key: 'top-up', label: 'Top up', glyph: <Plus size={20} aria-hidden />, run: () => open.moneyIn('top-up') },
       adjust: { key: 'adjust', label: 'Adjust', glyph: <SlidersHorizontal size={20} aria-hidden />, run: open.adjust },
+      broker: brokerAction(id),
     };
     return parentActionKeys(account.subtype, pockets.length).map((key) => byKey[key]!);
   }
@@ -363,16 +370,8 @@ export function actionsFor(
       newTx('withdraw', 'Withdraw', <ArrowUpFromLine size={20} aria-hidden />, { mode: 'transfer', account: id }),
       // A broker's cash that disagrees with the broker's app is set to it, as any bank's is (owner, 8 Dec 2026).
       { key: 'adjust', label: 'Adjust', glyph: <SlidersHorizontal size={20} aria-hidden />, run: open.adjust },
-      // The broker's own page: what it keeps and this cash beside it, with Buy and Sell (owner, 8 Dec 2026). A pocket's
-      // broker is its parent, the account its holdings name.
-      {
-        key: 'broker',
-        label: 'Broker',
-        glyph: <Building2 size={20} aria-hidden />,
-        to: '/net-worth/investments/broker/$accountId',
-        params: { accountId: account.parentId ?? id },
-        testId: 'account-broker',
-      },
+      // A pocket's broker is its parent, the account its holdings name.
+      brokerAction(account.parentId ?? id),
     ];
   }
   if (!SPENDABLE_SUBTYPES.includes(account.subtype)) return [];
@@ -400,6 +399,16 @@ export function actionsFor(
   }
   return [spend, receive, newTx('transfer', 'Transfer', <ArrowLeftRight size={20} aria-hidden />, { mode: 'transfer', account: id }), adjust('Adjust')];
 }
+
+/** The broker's own page: what it keeps and its cash beside it, with Buy and Sell (owner, 8 Dec 2026). */
+const brokerAction = (brokerId: string): RoundAction => ({
+  key: 'broker',
+  label: 'Broker',
+  glyph: <Building2 size={20} aria-hidden />,
+  to: '/net-worth/investments/broker/$accountId',
+  params: { accountId: brokerId },
+  testId: 'account-broker',
+});
 
 /** What a foreign balance comes to here, and the rate that says so: "≈ Rp 39.000.000 at 16.250 IDR per 1 USD". */
 function ForeignLine({ currency, minor, rates }: { currency: string; minor: number; rates: { rates: Record<string, number>; stale: string[] } | undefined }) {

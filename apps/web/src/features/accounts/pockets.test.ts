@@ -441,6 +441,10 @@ describe('parentActionKeys', () => {
     expect(parentActionKeys('bank', 2)).toEqual(['spend', 'receive', 'move', 'adjust']);
     expect(parentActionKeys('savings', 2)).toEqual(['spend', 'receive', 'move', 'adjust']);
   });
+  it('a broker’s cash keeps Top up, Withdraw, Adjust and Broker with pockets, and no Move', () => {
+    expect(parentActionKeys('fund', 2)).toEqual(['top-up', 'withdraw', 'adjust', 'broker']);
+    expect(parentActionKeys('fund', 1)).toEqual(['top-up', 'withdraw', 'adjust', 'broker']);
+  });
   it('has no Move with one pocket', () => {
     expect(parentActionKeys('cash', 1)).toEqual(['record', 'withdraw', 'adjust']);
     expect(parentActionKeys('bank', 1)).toEqual(['spend', 'receive', 'adjust']);

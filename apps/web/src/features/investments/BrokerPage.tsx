@@ -48,8 +48,10 @@ export const tradeDestination = (holdingId: string, kind: 'buy' | 'sell') =>
  * Everything at the broker, holdings and cash: in the one currency they share, with the two parts under it; else ≈ in
  * base; else the missing rate named.
  */
-function Total({ total, cashShown, base, rates, left }: { total: BrokerTotal; cashShown: boolean; base: string; rates: Rates; left: boolean }) {
+function Total({ total, cashShown, base, rates, left, ratesLoading }: { total: BrokerTotal; cashShown: boolean; base: string; rates: Rates; left: boolean; ratesLoading: boolean }) {
   const align = left ? 'start' : 'center';
+  // A rate still being read is not a missing one: the figure waits, with no warning.
+  if (total.totalMinor === null && ratesLoading) return <Hero label="Total" minor={null} currency={base} align={align} />;
   if (total.totalMinor === null)
     return (
       <div className={cx('flex flex-col', left ? 'items-start text-left' : 'items-center text-center')} style={{ marginBottom: 18 }}>
@@ -141,7 +143,7 @@ export function BrokerPage({ none = false }: { none?: boolean }) {
 
   const figure = (
     <div data-testid="broker-total">
-      <Total total={total} cashShown={cash.length > 0} base={base} rates={rates} left={!phone} />
+      <Total total={total} cashShown={cash.length > 0} base={base} rates={rates} left={!phone} ratesLoading={cashRates.isPending} />
     </div>
   );
   const cashGroup = cash.length > 0 && (

@@ -2,7 +2,7 @@ import type { AccountRow, AssetProfileRow, AssetValueRow, HoldingLinkRow, Securi
 import { describe, expect, it } from 'vitest';
 import { tradeCashDefault } from '../networth/trade-cash-default';
 import { BROKER_CASH_LINE, tradeDestination } from './BrokerPage';
-import { NO_BROKER, portfolioView } from './portfolio-view';
+import { brokerIdOf, NO_BROKER, portfolioView } from './portfolio-view';
 import { brokerPageModel, brokerTotal, brokerTradeChoices } from './security-view';
 
 /*
@@ -104,5 +104,32 @@ describe('Buy and Sell from the broker page', () => {
     const none = brokerPageModel({ view, key: NO_BROKER, accounts, balances: {}, base: 'IDR' })!;
     const lone = none.rows[0]!.holding;
     expect(tradeCashDefault({ choices: accounts, linkedId: lone.brokerAccountId, trades: [] })).toBeNull();
+  });
+});
+
+describe('a holding linked to a pocket', () => {
+  it('is kept at the pocket’s parent: one broker, its cash the pockets', () => {
+    const withPockets = [
+      account('px', 'Bank Saku', 'Sekuritas Saku', 'IDR'),
+      account('px-idr', 'Bank Saku', 'Sekuritas Saku', 'IDR', 'px'),
+      account('px-usd', 'Bank Saku', 'Sekuritas Saku', 'USD', 'px'),
+    ];
+    expect(brokerIdOf('px-usd', withPockets)).toBe('px');
+    expect(brokerIdOf('px', withPockets)).toBe('px');
+    expect(brokerIdOf(null, withPockets)).toBeNull();
+    const pocketed = portfolioView({
+      values: [value('saku', 'Saham Saku', 'IDR', 10, 900_000, 800_000)],
+      profiles: [{ accountId: 'saku', assetKind: 'stock' } as AssetProfileRow],
+      links: [link('saku', 'saku-s', 'px-idr')],
+      securities: [security('saku-s', 'SAKU', 'IDR')],
+      accounts: withPockets,
+      baseCosts: {},
+      baseCurrency: 'IDR',
+      ratesToBase: {},
+    });
+    expect(pocketed.brokers.map((b) => b.key)).toEqual(['px']);
+    const model = brokerPageModel({ view: pocketed, key: 'px', accounts: withPockets, balances: { 'px-idr': 50_000, 'px-usd': 0 }, base: 'IDR' })!;
+    expect(model.cash.map((c) => c.accountId)).toEqual(['px-idr', 'px-usd']);
+    expect(brokerTotal(model.broker, model.cash, 'IDR', {})).toMatchObject({ currency: 'IDR', totalMinor: 950_000 });
   });
 });
