@@ -65,9 +65,13 @@ describe('recentTrades', () => {
   it('lists only this stock’s holdings, newest first, and pins a foreign buy’s base cost at its own day’s rate', () => {
     const lines = recentTrades(trades, stock, { t1: 28_835_000, t5: 812_500 }, 'IDR');
     expect(lines.map((l) => l.id)).toEqual(['t5', 't4', 't2', 't1']);
-    expect(lines.find((l) => l.id === 't1')).toMatchObject({ title: 'Bought 4 shares', brokerName: 'Interactive Brokers', day: '8 Mar 2025', grossMinor: 182_000, pinnedBaseMinor: 28_835_000, pinnedRate: 15_800 });
+    expect(lines.find((l) => l.id === 't1')).toMatchObject({ title: 'Bought 4 shares', brokerName: 'Interactive Brokers', day: '8 Mar 2025', amountMinor: 182_000, pinnedBaseMinor: 28_835_000, pinnedRate: 15_800 });
     expect(lines.find((l) => l.id === 't2')).toMatchObject({ title: 'Sold 4 shares', pinnedBaseMinor: null, pinnedRate: null });
-    expect(lines.find((l) => l.id === 't4')).toMatchObject({ title: 'Income', pinnedBaseMinor: null });
+    expect(lines.find((l) => l.id === 't4')).toMatchObject({ title: 'Dividend', amountMinor: 1_200, pinnedBaseMinor: null });
+  });
+  it('shows a dividend after the tax withheld — what reached the bank', () => {
+    const taxed = [trade('d1', 'aapl-x', 'income', '2026-03-02', 3_240, 0, undefined, 324)];
+    expect(recentTrades(taxed, stock, {}, 'IDR')[0]).toMatchObject({ title: 'Dividend', amountMinor: 2_916 });
   });
   it('reads the rate off the whole cost, tax included', () => {
     // 182.000 + 500 fee + 1.250 tax = $1.837,50, pinned at Rp 29.032.500: 15.800 per dollar only with the tax counted.
@@ -189,7 +193,7 @@ describe('the stock across brokers', () => {
     expect(combinedSeries([])).toBeNull();
   });
 
-  it('counts this year’s dividends from its own holdings only, before tax', () => {
+  it('counts this year’s dividends from its own holdings only, after the tax withheld', () => {
     const trades = [
       trade('d1', 'a', 'income', '2026-03-14', 41_000),
       trade('d2', 'b', 'income', '2026-08-02', 12_500, 0, undefined, 1_250),
@@ -197,7 +201,8 @@ describe('the stock across brokers', () => {
       trade('d4', 'c', 'income', '2026-05-05', 77_000), // another stock
       trade('b1', 'a', 'buy', '2026-02-01', 5_000_000),
     ];
-    expect(dividendsInYear(trades, ['a', 'b'], '2026')).toBe(53_500);
+    // Rp 41.000 + (Rp 12.500 − Rp 1.250 withheld): what reached the bank.
+    expect(dividendsInYear(trades, ['a', 'b'], '2026')).toBe(52_250);
     expect(dividendsInYear(trades, ['a', 'b'], '2024')).toBe(0);
   });
 
@@ -294,7 +299,7 @@ describe('the fund across places', () => {
       money('t4', 'mm-app', 'income', '2026-04-01', 9_000),
       money('t5', 'other', 'buy', '2026-05-01', 7_000),
     ];
-    expect(recentTrades(trades, model.stock, {}, 'IDR', { fund: true }).map((l) => [l.title, l.brokerName, l.grossMinor])).toEqual([
+    expect(recentTrades(trades, model.stock, {}, 'IDR', { fund: true }).map((l) => [l.title, l.brokerName, l.amountMinor])).toEqual([
       ['Sold', 'Northbank', 100_000],
       ['Bought', 'Northbank', 2_500_000],
       ['Bought', 'Fund App', 1_000_000],

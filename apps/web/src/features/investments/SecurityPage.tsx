@@ -237,7 +237,7 @@ function AcrossBrokers({
             <InsetGroup header="Recent" footer={recentFooter}>
               {recent.map((line) => (
                 // Read-only on purpose: a trade is changed only on its holding's page, which works later sells out again (spec §9).
-                <InsetRow key={line.id} testId="recent-row" title={line.title} subtitle={recentDetail(line, base)} value={<Money minor={line.grossMinor} currency={line.currency} />} valueTone="ink" />
+                <InsetRow key={line.id} testId="recent-row" title={line.title} subtitle={recentDetail(line, base)} value={<Money minor={line.amountMinor} currency={line.currency} />} valueTone="ink" />
               ))}
             </InsetGroup>
           )}
@@ -289,7 +289,7 @@ function AcrossBrokers({
                 { key: 'trade', heading: 'Trade', cell: () => null },
                 { key: 'where', heading: fund ? 'Institution' : 'Broker', cell: (line) => line.brokerName },
                 { key: 'day', heading: 'Day', cell: (line) => line.day },
-                { key: 'amount', heading: 'Amount', numeric: true, cell: (line) => formatMinor(line.grossMinor, line.currency) },
+                { key: 'amount', heading: 'Amount', numeric: true, cell: (line) => formatMinor(line.amountMinor, line.currency) },
                 ...(foreign
                   ? [
                       {

@@ -42,8 +42,8 @@ export interface RecentLine {
   title: string;
   brokerName: string;
   day: string;
-  /** The trade's own figure, in the holding's currency: what was paid or received before fees. */
-  grossMinor: number;
+  /** The trade's own figure, in the holding's currency: what was paid or received before fees — a dividend's after the tax withheld, what reached the bank. */
+  amountMinor: number;
   currency: string;
   /** A foreign buy's cost in base, pinned by the ledger on its day; null for anything else. */
   pinnedBaseMinor: number | null;
@@ -86,10 +86,16 @@ export function recentTrades(
       return {
         id: trade.id,
         accountId: trade.accountId,
-        title: fund ? fundTradeTitle(trade) : trade.kind === 'buy' || trade.kind === 'sell' ? `${KIND[trade.kind]} ${formatUnits(trade.unitsMicro)} shares` : KIND[trade.kind],
+        title: fund
+          ? fundTradeTitle(trade)
+          : trade.kind === 'buy' || trade.kind === 'sell'
+            ? `${KIND[trade.kind]} ${formatUnits(trade.unitsMicro)} shares`
+            : trade.kind === 'income'
+              ? 'Dividend'
+              : KIND[trade.kind],
         brokerName: brokerOf.get(trade.accountId)!,
         day: dayLabel(trade.occurredOn),
-        grossMinor: trade.grossMinor,
+        amountMinor: trade.kind === 'income' ? trade.grossMinor - trade.taxMinor : trade.grossMinor,
         currency: stock.currency,
         pinnedBaseMinor: pinned,
         pinnedRate: pinned !== null && pinned > 0 && cost > 0 ? rateFromAmounts(cost, stock.currency, pinned, base) : null,
@@ -158,10 +164,12 @@ export function combinedSeries(series: readonly (readonly DayBalance[])[]): DayB
   return first.map((day, i) => ({ on: day.on, minor: series.reduce((sum, one) => sum + one[i]!.minor, 0) }));
 }
 
-/** What the stock paid this calendar year across its holdings: each dividend's own figure before tax, as its row reads. */
-export function dividendsInYear(trades: readonly Pick<TradeRow, 'accountId' | 'kind' | 'occurredOn' | 'grossMinor'>[], accountIds: readonly string[], year: string): number {
+/** What the stock paid this calendar year across its holdings: each dividend after the tax withheld — what reached the bank, as its row reads. */
+export function dividendsInYear(trades: readonly Pick<TradeRow, 'accountId' | 'kind' | 'occurredOn' | 'grossMinor' | 'taxMinor'>[], accountIds: readonly string[], year: string): number {
   const held = new Set(accountIds);
-  return trades.filter((t) => t.kind === 'income' && held.has(t.accountId) && t.occurredOn.startsWith(`${year}-`)).reduce((sum, t) => sum + t.grossMinor, 0);
+  return trades
+    .filter((t) => t.kind === 'income' && held.has(t.accountId) && t.occurredOn.startsWith(`${year}-`))
+    .reduce((sum, t) => sum + t.grossMinor - t.taxMinor, 0);
 }
 
 /**
