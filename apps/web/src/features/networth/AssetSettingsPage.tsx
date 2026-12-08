@@ -287,22 +287,26 @@ export function AssetSettingsPage({ accountId }: { accountId: string }) {
             />,
             <ReadOnlyRow key="currency" label="Currency" value={value.currency} />,
           ]) : account && (account.subtype === 'bank' || account.subtype === 'savings') && account.parentId === null ? <SettingsNameRow accountId={accountId} /> : undefined)}
+          // Every box of its own stands above the Tax report, which comes last (owner, 7–8 Dec 2026).
           beforeTax={
-            money && account ? (
-              <AccountSettingsBox account={account} onError={setError} />
-            ) : bond ? (
-              // A bond's own boxes stand above the Tax report, which comes last (owner, 7 Dec 2026).
-              <>
-                <PricesGroup
-                  accountId={accountId}
-                  priced={value.mode === 'market'}
-                  gold={false}
-                  holding={{ name: value.name, currency: value.currency, unitKind: profile.data?.unitKind ?? null }}
-                />
-                <MonthlyPlanGroup accountId={accountId} onlyIfSet />
-                <CouponGroup accountId={accountId} heldAt={profile.data?.coretaxFields.inst?.trim() || null} />
-              </>
-            ) : undefined
+            <>
+              {money && account && <AccountSettingsBox account={account} onError={setError} />}
+              {/*
+               * A holding priced by the unit: its price source, the way to Update prices, and a change of units with no
+               * money (a split, bonus shares), each set seldom, so here rather than on its page.
+               */}
+              <PricesGroup
+                accountId={accountId}
+                priced={value.mode === 'market'}
+                gold={profile.data?.assetKind === 'gold' && profile.data.unitKind === 'grams'}
+                holding={{ name: value.name, currency: value.currency, unitKind: profile.data?.unitKind ?? null }}
+              />
+              {/* A regular monthly buy of it, due on Recurring when its day comes. A bond is not always on sale: only one set before shows. */}
+              <MonthlyPlanGroup accountId={accountId} onlyIfSet={bond} />
+              {/* The same fund at another place, tied into one row on Assets: seldom set, so here rather than on its page. */}
+              {profile.data?.assetKind === 'fund' && <SameFundGroup accountId={accountId} />}
+              {bond && <CouponGroup accountId={accountId} heldAt={profile.data?.coretaxFields.inst?.trim() || null} />}
+            </>
           }
           afterName={
             acquired
@@ -340,25 +344,6 @@ export function AssetSettingsPage({ accountId }: { accountId: string }) {
       )}
 
       {newBrokerOpen && <NewBrokerSheet onSave={(name) => void stock.newBroker(name).then(() => setNewBrokerOpen(false))} onClose={() => setNewBrokerOpen(false)} />}
-
-      {/*
-       * A holding priced by the unit: its price source, the way to Update prices, and a change of units with no money
-       * (a split, bonus shares), each set seldom, so here rather than on its page.
-       */}
-      {value && !bond && (
-        <PricesGroup
-          accountId={accountId}
-          priced={value.mode === 'market'}
-          gold={profile.data?.assetKind === 'gold' && profile.data.unitKind === 'grams'}
-          holding={{ name: value.name, currency: value.currency, unitKind: profile.data?.unitKind ?? null }}
-        />
-      )}
-
-      {/* A regular monthly buy of it: set once, and due on Recurring when its day comes. */}
-      {value && !bond && <MonthlyPlanGroup accountId={accountId} />}
-
-      {/* The same fund at another place, tied into one row on Assets: seldom set, so here rather than on its page. */}
-      {profile.data?.assetKind === 'fund' && <SameFundGroup accountId={accountId} />}
 
 
       {/* A broker's cash account says what the broker charges, for the Buy and Sell sheets. */}
