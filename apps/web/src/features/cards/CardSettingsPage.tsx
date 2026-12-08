@@ -1,5 +1,5 @@
 import { groupTypedAmount, parseGroupedMajor } from '@expanses/core';
-import { type CardRow, listProgrammes, renameAccount, type RewardProgramRow, saveCardIdentity, saveCardTerms, setAccountForSpending, setEarnsInto, setProgramCrediting, spendingSwitchOn } from '@expanses/db';
+import { archiveAccount, type CardRow, deleteUnusedAccount, listProgrammes, renameAccount, type RewardProgramRow, saveCardIdentity, saveCardTerms, setAccountForSpending, setEarnsInto, setProgramCrediting, spendingSwitchOn } from '@expanses/db';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
@@ -8,7 +8,8 @@ import { useBack } from '../../app/BackHeader';
 import { useApp } from '../../app/context';
 import { typedNameOf } from '../../lib/account-name';
 import { cx, ErrorBox } from '../../ui';
-import { InsetGroup, InsetRow, PickerRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { DestructiveRow, InsetGroup, InsetRow, PickerRow, ReadOnlyRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { useBalances } from '../../lib/queries';
 import { ShareWithHouseholdRow } from '../sharing/ShareWithHousehold';
 import { TrackPaymentsSetting } from '../statement-check/TrackPaymentsSetting';
 import { CardFace } from './CardFace';
@@ -113,6 +114,7 @@ export function CardSettingsPage() {
   const [fee, setFee] = useState('');
   const [feeOn, setFeeOn] = useState('');
   const plans = useInstallments(cardId);
+  const balances = useBalances();
   const [plasticSheet, setPlasticSheet] = useState<CardRow | 'new' | null>(null);
   const [loadedName, setLoadedName] = useState<string | null>(null);
   const [loadedTerms, setLoadedTerms] = useState<string | null>(null);
@@ -299,6 +301,49 @@ export function CardSettingsPage() {
 
       {!isDebit && <TrackPaymentsSetting cardAccountId={card.id} />}
       <ShareWithHouseholdRow accountId={card.id} name={card.name} jointSwitch={!isDebit ? 'card' : false} />
+
+      {/*
+       * The way out of a credit card (owner, 8 Dec 2026), as a bank account's Settings has: Archive for a card that was
+       * closed — once nothing is owed on it, so net worth stays right — and Delete for one added by mistake, which the
+       * database allows only while nothing but its opening is recorded on it. A debit card's way out is its account's.
+       */}
+      {!isDebit && (
+        <InsetGroup>
+          <DestructiveRow
+            label="Archive"
+            calm
+            testId="card-archive"
+            muted={(balances.data?.[card.id] ?? 0) !== 0}
+            onClick={() => {
+              if ((balances.data?.[card.id] ?? 0) !== 0) {
+                window.alert('Archiving is available once nothing is owed on this card.');
+                return;
+              }
+              if (!window.confirm(`Archive ${card.name}? It leaves Wallet and the lists; its history stays in reports.`)) return;
+              void run(() => archiveAccount(database, ws, card.id)).then((done) => done && void navigate({ to: '/wallet' }));
+            }}
+          />
+          <DestructiveRow
+            label="Delete"
+            testId="card-delete"
+            onClick={() => {
+              if (!window.confirm(`Delete ${card.name}? Only for a card added by mistake: nothing may be recorded on it but its opening balance. Otherwise pay it off and archive it.`)) return;
+              void deleteUnusedAccount(database, ws, card.id).then(
+                () => run(async () => undefined).then(() => void navigate({ to: '/wallet' })),
+                // Said where the press was, not at the top of a long page.
+                (e: unknown) =>
+                  window.alert(
+                    e instanceof Error && /entries of its own/.test(e.message)
+                      ? `${card.name} has purchases or payments recorded, so it can only be archived once nothing is owed on it.`
+                      : e instanceof Error
+                        ? e.message
+                        : String(e),
+                  ),
+              );
+            }}
+          />
+        </InsetGroup>
+      )}
     </CardScreen>
   );
 }
