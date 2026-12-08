@@ -323,6 +323,22 @@ export const RESEND_ROW_CLOCK_MIN_APP_VERSION = '0.5.23';
 export const BILL_FUND_SPLIT_MIN_APP_VERSION = '0.5.25';
 
 /**
+ * The first app version where a bill's sinking fund's months begin on its workspace's first day of them in the money
+ * flow's walk (owner, 7 Dec 2026, C3; `billFundWalks`): from the 25th, January's set-aside begins on 25 December, not on
+ * 1 January. The walk feeds a member's put_away rows (`bill_fund_reserve`, `fund_share`), so between the 25th and the
+ * month's end a build before this one would count the running month's set-aside a month later. In a shared workspace
+ * the new days wait until every other device there says this version or later; until then every phone walks the
+ * calendar's. A workspace no household shares walks the new days at once. Nothing is held or refused for it, so it is
+ * not a gate a device "waits" on (NEWEST_GATE_VERSION).
+ *
+ * (C4, a moved budget fund's months read back in Cashflow, is no gate: it is read only where no household shares the
+ * workspace — `movedFundHistoryOn` — as the move's record never reaches the partner's phone.)
+ *
+ * Ship order: the iPhone and the Mac ship at the same version.
+ */
+export const FUND_WORKSPACE_MONTHS_MIN_APP_VERSION = '0.5.26';
+
+/**
  * The newest of this build's version gates (fix/standby-version, 5 Dec 2026): a device of a shared workspace that says
  * an older build (or none) holds some changes back — held out of the log, or refused with "Update cicis on … first" —
  * until it updates. The one rule the Sharing screens name a device by. A new gate goes in this list (a test checks

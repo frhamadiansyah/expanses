@@ -1,5 +1,5 @@
 import { addMonths, isoDate, monthlyAt, monthPeriod, type MonthStartDay, periodMonthOf, type SinkingEntry, sinkingMonthCounted } from '@expanses/core';
-import { BILL_FUND_SPLIT_MIN_APP_VERSION } from '../sync/events/version';
+import { BILL_FUND_SPLIT_MIN_APP_VERSION, FUND_WORKSPACE_MONTHS_MIN_APP_VERSION } from '../sync/events/version';
 import { phonesBehindOf } from '../sync/weekly-bills';
 import { setAsideTicksOf } from './set-aside-ticks';
 import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
@@ -12,7 +12,8 @@ import { goalDraws } from '../schema-goals';
 import { type BookMoney, bookMoneyFor, type Unconverted } from './book-currency';
 import { listBudgets } from './budgets';
 import { eventOnlyExists, notEventOnly } from './event-only';
-import { monthStartFor } from './month-start';
+import { billMonthStartsOf, monthStartFor } from './month-start';
+import { movedFundCarriedIds, movedFundHistoryOn, movedFundMonths, movedUntilOf } from './moved-fund-history';
 import { setAsideTablesExist } from './set-aside-tx';
 import { budgetFundColumnsExist } from './share-tables';
 import { sinkingArchiveExists, sinkingEntriesTableExists, sinkingLabelExists, sinkingTableExists } from './sinking-funds';
@@ -262,12 +263,16 @@ export async function savedAndInvestedIn(
     if (!accountId || !isEveryday(accountId) || amountMinor === 0) return;
     goalReservesMinor += readIn(amountMinor, byId.get(accountId)?.currency ?? null, onDate);
   };
+  // A moved budget fund's months before its move are read back (owner, 7 Dec 2026, C4), and what carried its money over —
+  // the bill fund's opening, the goal's earmark — is no new saving. In a shared workspace once every device reads so.
+  const history = await movedFundHistoryOn(database, ws);
+  const carried = history ? await movedFundCarriedIds(database, ws) : { openings: new Set<string>(), contributions: new Set<string>() };
   // Set aside by hand, taken back, moved between goals, a goal's month done.
   const changes = await database.db
-    .select({ goalId: goalContributions.goalId, accountId: goalContributions.accountId, deltaMinor: goalContributions.deltaMinor, occurredOn: goalContributions.occurredOn })
+    .select({ id: goalContributions.id, goalId: goalContributions.goalId, accountId: goalContributions.accountId, deltaMinor: goalContributions.deltaMinor, occurredOn: goalContributions.occurredOn })
     .from(goalContributions)
     .where(and(eq(goalContributions.workspaceId, ws.workspaceId), gte(goalContributions.occurredOn, range.from), lte(goalContributions.occurredOn, range.to)));
-  for (const change of changes) if (goalHere(change.goalId)) reserve(change.accountId, change.deltaMinor, change.occurredOn);
+  for (const change of changes) if (goalHere(change.goalId) && !carried.contributions.has(change.id)) reserve(change.accountId, change.deltaMinor, change.occurredOn);
   if (await setAsideTablesExist(database.db)) {
     // Spent from (what it was for), moved off with the money (a tagged transfer, a buy), or moved on to another account.
     // A borrow leaves the promise standing until it is paid back, so it changes nothing here.
@@ -315,15 +320,28 @@ export async function savedAndInvestedIn(
       // A month the period ends inside (a week, two chosen dates) has not been read whole: its mark is left out.
       if (to <= range.to) months.push(month);
     }
+    // A month up to an amount's move is read from the move alone (C4): a fund given to the amount again after it never
+    // counts those months a second time (its kept months), as the split's fund rows read them (`fundRowsIn`).
+    const movedUntil = history ? await movedUntilOf(database, ws) : new Map<string, string>();
     for (const month of months) {
       for (const budget of await listBudgets(database, ws, month)) {
         for (const amount of budget.amounts) {
+          if (month <= (movedUntil.get(amount.id) ?? '')) continue;
           const read = amount.fundRead?.month;
           if (amount.fund && isSavings(amount.fund.accountId)) fundMarks.set(amount.fund.accountId, (fundMarks.get(amount.fund.accountId) ?? 0) + (read?.markMinor ?? 0) - (read?.paidMinor ?? 0));
           if (!read || !amount.fund || !isEveryday(amount.fund.accountId)) continue;
           if ((byId.get(amount.fund.accountId)?.currency ?? money.currency) !== money.currency) continue;
           fundReservesMinor += read.markMinor - read.paidMinor;
         }
+      }
+    }
+    // C4: a moved fund's months up to its move, as its budget's fund read them — its amount no longer keeps the account.
+    if (history) {
+      for (const at of await movedFundMonths(database, ws, months)) {
+        const net = at.markMinor - at.paidMinor;
+        if (isSavings(at.accountId)) fundMarks.set(at.accountId, (fundMarks.get(at.accountId) ?? 0) + net);
+        if (!isEveryday(at.accountId) || (byId.get(at.accountId)?.currency ?? money.currency) !== money.currency) continue;
+        fundReservesMinor += net;
       }
     }
   }
@@ -336,7 +354,7 @@ export async function savedAndInvestedIn(
   // Its share of a savings account only with the split's rule for bills' funds (BILL_FUND_SPLIT_MIN_APP_VERSION): sent in a
   // shared workspace's fund_share rows, which every phone there must read by the same rule.
   const billShares = await billFundSplitOn(database, ws);
-  const billFunds = await billFundReserves(database, ws, range, opts.today ?? isoDate(), startDay, (accountId) => inMoney(accountId) && (isEveryday(accountId) || (billShares && isSavings(accountId))), scope?.bookId ?? null);
+  const billFunds = await billFundReserves(database, ws, range, opts.today ?? isoDate(), startDay, (accountId) => inMoney(accountId) && (isEveryday(accountId) || (billShares && isSavings(accountId))), scope?.bookId ?? null, carried.openings);
   let billFundReservesMinor = 0;
   for (const [accountId, net] of billFunds) {
     if (isEveryday(accountId)) billFundReservesMinor += net;
@@ -389,6 +407,8 @@ export interface BillFundStep {
   minor: number;
   /** A month's set-aside (YYYY-MM, the fund's month); null for an opening or an extra, and for letting go. */
   month: string | null;
+  /** The opening entry's id, for a step up from an opening: a moved fund's (C4) carried money over, no new saving. */
+  entryId?: string;
 }
 
 /** One bill's sinking fund (a round of it), walked through what it held, day by day. */
@@ -448,9 +468,16 @@ export async function billFundWalks(database: Database, ws: WorkspaceContext, to
     }
   }
   const billIds = [...new Set(funds.map(([key, , , , , , , , billId]) => billId ?? key))];
-  const targets = new Map(
-    (await database.db.values<[string, number | null]>(sql`SELECT id, amount_minor FROM expense_templates WHERE workspace_id = ${ws.workspaceId} AND id IN ${billIds}`)).map(([id, amount]) => [id, amount === null ? null : Number(amount)]),
-  );
+  const billRows = await database.db.values<[string, number | null, string]>(sql`SELECT id, amount_minor, category_account_id FROM expense_templates WHERE workspace_id = ${ws.workspaceId} AND id IN ${billIds}`);
+  const targets = new Map(billRows.map(([id, amount]) => [id, amount === null ? null : Number(amount)]));
+  // Each month begins on its bill's workspace's first day of it (owner, 7 Dec 2026, C3): from the 25th, January's
+  // set-aside begins on 25 December, as the Spending line and every other figure of that month read it.
+  // In a shared workspace once every device there walks so (FUND_WORKSPACE_MONTHS_MIN_APP_VERSION): the walk is sent in
+  // put_away rows; until then every phone walks the calendar's months.
+  const walkBook = bookId ?? ws.bookId ?? null;
+  const byWorkspace = !walkBook || (await phonesBehindOf(database.db, walkBook, FUND_WORKSPACE_MONTHS_MIN_APP_VERSION)).length === 0;
+  const startOf = byWorkspace ? await billMonthStartsOf(database.db, ws, billRows.map(([, , category]) => category)) : new Map<string, number>();
+  const monthStartOfBill = new Map(billRows.map(([id, , category]) => [id, startOf.get(category) ?? 1]));
   // The payments of these bills: their round, their own date, and when they were recorded.
   const payments = await database.db.values<[string, string, string, string]>(sql`
     SELECT p.template_id, p.bill_month, t.occurred_on, t.created_at FROM bill_payments p
@@ -483,10 +510,11 @@ export async function billFundWalks(database: Database, ws: WorkspaceContext, to
     const until = endOn !== null && endOn < today ? endOn : today;
     const ups: BillFundStep[] = [];
     if (legacy > 0) ups.push({ on: createdAt.slice(0, 10), minor: legacy, month: null });
-    for (const entry of facts.entries) if (entry.kind === 'opening' || entry.kind === 'extra') ups.push({ on: entry.occurredOn, minor: entry.amountMinor, month: null });
+    for (const entry of facts.entries) if (entry.kind === 'opening' || entry.kind === 'extra') ups.push({ on: entry.occurredOn, minor: entry.amountMinor, month: null, ...(entry.kind === 'opening' ? { entryId: entry.id } : {}) });
     const skipped = new Set(facts.entries.filter((entry) => entry.kind === 'skip' && entry.month).map((entry) => entry.month!));
-    for (let month = startedMonth; `${month}-01` <= until; month = addMonths(month, 1)) {
-      if (!skipped.has(month)) ups.push({ on: `${month}-01`, minor: sinkingMonthCounted(ticks.get(billId), month, monthlyAt(facts, month)).countedMinor, month });
+    const begins = (month: string) => monthPeriod(month, monthStartOfBill.get(billId) ?? 1).from;
+    for (let month = startedMonth; begins(month) <= until; month = addMonths(month, 1)) {
+      if (!skipped.has(month)) ups.push({ on: begins(month), minor: sinkingMonthCounted(ticks.get(billId), month, monthlyAt(facts, month)).countedMinor, month });
     }
     ups.sort((a, b) => a.on.localeCompare(b.on));
     const steps: BillFundStep[] = [];
@@ -496,7 +524,7 @@ export async function billFundWalks(database: Database, ws: WorkspaceContext, to
       if (step.on > until) break;
       raw += step.minor;
       const next = Math.max(0, target === null ? raw : Math.min(target, raw));
-      steps.push({ on: step.on, minor: next - held, month: step.month });
+      steps.push({ on: step.on, minor: next - held, month: step.month, ...(step.entryId ? { entryId: step.entryId } : {}) });
       held = next;
     }
     if (gives && endOn !== null) steps.push({ on: endOn, minor: -held, month: null });
@@ -550,10 +578,12 @@ async function billFundReserves(
   startDay: MonthStartDay,
   counts: (accountId: string) => boolean,
   bookId: string | null = null,
+  /** Opening entries that carried a moved budget fund's money over (C4): counted in no month — its own months were. */
+  carried: ReadonlySet<string> = new Set(),
 ): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   const months = new Set(fundMonthsIn(range.from, range.to, startDay, periodMonthOf(today, startDay)));
-  const inPeriod = (step: BillFundStep) => (step.month !== null ? months.has(step.month) : step.on >= range.from && step.on <= range.to);
+  const inPeriod = (step: BillFundStep) => (step.month !== null ? months.has(step.month) : step.on >= range.from && step.on <= range.to && !(step.entryId && carried.has(step.entryId)));
   for (const walk of await billFundWalks(database, ws, today, bookId)) {
     if (!counts(walk.accountId)) continue;
     const net = walk.steps.filter(inPeriod).reduce((sum, step) => sum + step.minor, 0);

@@ -1,4 +1,4 @@
-import { isoDate, monthPeriod, periodMonthOf } from '@expanses/core';
+import { isoDate, monthlyAt, monthPeriod, periodMonthOf } from '@expanses/core';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
 import { type BudgetSheetResult, budgetSheetFor } from './budget-sheet';
@@ -7,7 +7,7 @@ import { monthStartFor } from './month-start';
 import { planBillsFor } from './planned-bills';
 import { categoryLinesIn } from './reports';
 import { reservedByBillMonth } from './set-aside-links';
-import { sinkingFundViews } from './sinking-views';
+import { type SinkingFundView, sinkingFactsOf, sinkingFundViews } from './sinking-views';
 
 /*
  * The month's bills as Budget › Spending shows them (owner, 5 Dec 2026, Option 1; design note 2026-12-05-set-aside-
@@ -44,6 +44,28 @@ export interface MonthBillItem {
    * nothing to reserve this month — and Spending reads the line as all of the target reserved.
    */
   fullySavedMinor?: number;
+  /**
+   * An aside in a month its fund already covers (owner, 7 Dec 2026, C2): the fund starts saving in a later month and the
+   * money it already holds — what a budget's fund carried over when it moved to the bill (4 Dec) — reserved this one.
+   * Nothing is left to reserve: Spending reads it as A1 reads a done month (0, the bar full in stripes), at the fund's
+   * usual monthly figure. `minor` is 0 then.
+   */
+  coveredMinor?: number;
+}
+
+/**
+ * The fund's usual monthly figure when `month` is a month it already covers (C2), else null: it has not begun by then
+ * (its first month is later), it already holds an opening — Reserved, carried over from a budget's fund by the move, or
+ * set in its Settings — dated by the month's end, and the month is not past the one it saves for. Read from the fund
+ * alone, which both phones of a shared workspace hold (0150), so both show the same line. A fund started again after its
+ * bill was paid holds no opening: nothing covers its months before it begins, and they stay as they were (no line).
+ */
+export function coveredMonthMinor(fund: SinkingFundView, month: string, monthEnd: string): number | null {
+  if (month >= fund.startedMonth || month > fund.dueMonth) return null;
+  const opening = fund.entries.filter((entry) => entry.kind === 'opening' && entry.occurredOn <= monthEnd).reduce((sum, entry) => sum + entry.amountMinor, 0);
+  if (opening <= 0) return null;
+  const usual = monthlyAt(sinkingFactsOf(fund), fund.startedMonth);
+  return usual > 0 ? usual : null;
 }
 
 export async function monthBillItems(
@@ -112,6 +134,13 @@ export async function monthBillItems(
     const key = `${fund.billId}|aside`;
     const name = nameOf.get(fund.billId) ?? fund.name;
     const base = { key, billId: fund.billId, name, categoryId: fund.categoryAccountId, kind: 'aside' as const, dueOn: null, paid: false, paidMinor: {}, month };
+    const fullySaved = fund.targetMinor > 0 && fund.savedMinor >= fund.targetMinor && month <= fund.dueMonth;
+    // C2 (owner, 7 Dec 2026): a month the fund's money already covers shows, done, rather than vanish at 0 — over or not.
+    const covered = fullySaved ? null : coveredMonthMinor(fund, month, to);
+    if (covered !== null) {
+      items.set(key, { ...base, minor: 0, reservedMinor: 0, coveredMinor: covered });
+      continue;
+    }
     if (month < current) {
       const then = fund.months.find((each) => each.month === month);
       if (then && then.countedMinor > 0) items.set(key, { ...base, minor: then.countedMinor, reservedMinor: then.countedMinor });
@@ -120,7 +149,7 @@ export async function monthBillItems(
     if (fund.dueThisMonthMinor <= 0) {
       // A1 (owner, 5 Dec 2026): the fund already holds its whole round — saved in earlier months, nothing to reserve in
       // this one or any up to the month it is due in. It still shows: 0 of the round's target, all of it reserved.
-      if (fund.targetMinor > 0 && fund.savedMinor >= fund.targetMinor && month <= fund.dueMonth) {
+      if (fullySaved) {
         items.set(key, { ...base, minor: 0, reservedMinor: 0, fullySavedMinor: fund.targetMinor });
       }
       continue;
