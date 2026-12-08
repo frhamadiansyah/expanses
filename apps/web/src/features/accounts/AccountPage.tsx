@@ -331,7 +331,7 @@ function pageCorner(account: AccountRow): CornerAction[] {
  * which, and it adds what only the parent can do: move between its pockets.
  * Adding another currency is the last row of its Pockets list. A pocket is an account, and has an account's actions.
  */
-function actionsFor(
+export function actionsFor(
   account: AccountRow,
   pockets: AccountRow[] | null,
   baseCurrency: string,
@@ -360,6 +360,8 @@ function actionsFor(
     return [
       newTx('top-up', 'Top up', <ArrowDownToLine size={20} aria-hidden />, { mode: 'transfer', to: id }),
       newTx('withdraw', 'Withdraw', <ArrowUpFromLine size={20} aria-hidden />, { mode: 'transfer', account: id }),
+      // A broker's cash that disagrees with the broker's app is set to it, as any bank's is (owner, 8 Dec 2026).
+      { key: 'adjust', label: 'Adjust', glyph: <SlidersHorizontal size={20} aria-hidden />, run: open.adjust },
     ];
   }
   if (!SPENDABLE_SUBTYPES.includes(account.subtype)) return [];
