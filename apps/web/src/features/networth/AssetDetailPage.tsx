@@ -478,8 +478,8 @@ function AssetBody({ value }: { value: AssetValueRow }) {
             : []),
         ]
       : [];
-  const onlyBuys = (trades.data ?? []).every((row) => row.kind === 'buy');
-  const listTitle = estimated ? 'Value history' : byMoney ? 'History' : onlyBuys ? 'Purchases' : 'Buys and sells';
+  // Buys, sells, coupons and dividends alike: one History (owner, 8 Dec 2026). A thing valued by an estimate lists its values.
+  const listTitle = estimated ? 'Value history' : 'History';
   const shown = all ? lines : lines.slice(0, FOLDED);
 
   return (
@@ -648,7 +648,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
 
 
       {forGoals.length > 0 && (
-        <InsetGroup header="For goals" footer="Each buy's or sell's goal is changed from its ⋮ in the list above.">
+        <InsetGroup header="Goal funds">
           {forGoals.map((link) => (
             <InsetRow
               key={link.goalId}
