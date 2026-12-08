@@ -1,5 +1,6 @@
 import { formatMinor, isoDate } from '@expanses/core';
-import { type AccountRow, postTransaction } from '@expanses/db';
+import { type AccountRow, pastSidesOf, postTransaction } from '@expanses/db';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowUpDown } from 'lucide-react';
 import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -12,7 +13,7 @@ import { doorOfForm, postForDoor } from '../goals/set-aside-question';
 import { useSetAside } from '../goals/SetAsideQuestion';
 import { formToPost, settledAmount } from '../transactions/tx-form';
 import { ratesForSave } from '../transactions/tx-save';
-import { currencyName, figureFace, figurePlaceholder, figureFromTyped, moveDescription, moveDraft, moveView, pocketsOf, swapPockets, withPockets } from './pockets';
+import { currencyName, figureFace, figurePlaceholder, figureFromTyped, moveDescription, moveDraft, moveView, pocketMoveInput, pocketsOf, swapPockets, withPockets } from './pockets';
 import { MovePocketRow } from './MovePocketRow';
 import { useHeldRates } from './queries';
 import { rateInput } from '../../lib/grouped-field';
@@ -62,7 +63,20 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
   const rateDate = draft.occurredOn > isoDate() ? isoDate() : draft.occurredOn;
   const canHold = useCanHold();
   const post = useMemo(() => postForDoor(draft, accounts), [draft, accounts]);
-  const door = post ? doorOfForm(draft, post, accounts, canHold) : null;
+  /*
+   * The Transfer tab's start day rule (owner, 22 Nov 2026; here 8 Dec 2026): a pocket dated before its start day keeps
+   * its balance, by the rule the ledger posts by (`pastSidesOf`), said by a ✓ beside that pocket and no words. Money
+   * that left before its pocket was added draws on no goal, so the question is not asked (the ledger agrees).
+   */
+  const startSides = useQuery({
+    queryKey: ['past-sides', ws.workspaceId, draft.moneyId, draft.toId, draft.occurredOn],
+    enabled: !!draft.occurredOn,
+    queryFn: () => pastSidesOf(database, ws, [draft.moneyId, draft.toId].filter(Boolean), draft.occurredOn),
+  });
+  const kept = startSides.data ?? [];
+  const fromKept = kept.includes(draft.moneyId);
+  const toKept = kept.includes(draft.toId);
+  const door = post && !fromKept ? doorOfForm(draft, post, accounts, canHold) : null;
   const setAside = useSetAside(door, { toName: to.name });
 
   const settle = (which: 'amount' | 'toAmount', value: string, currency: string) => {
@@ -79,7 +93,8 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
       const post = formToPost(final, accounts);
       if (post.kind !== 'post') throw new Error('A move between pockets is a plain transfer');
       const ratesToBase = await ratesForSave({ database, ws, draft: final, post, accounts, rateDate, needsRate, resolveRates, onMissing: setNeedsRate, where: 'Rate' });
-      await postTransaction(database, ws, { ...post.input, ratesToBase, setAside: setAside.choice });
+      // A move between own accounts follows the start day rule, as the Transfer tab's save does (`beforeStart`).
+      await postTransaction(database, ws, pocketMoveInput(post.input, { ratesToBase, setAside: setAside.choice }));
       await invalidate();
       await navigate({ to: '/accounts/$accountId', params: { accountId: parent.id } });
     } catch (e) {
@@ -106,6 +121,7 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
         <MovePocketRow
           word="From"
           current={choice(from)}
+          kept={fromKept}
           choices={choices}
           onPick={(id) => choose({ moneyId: id })}
           figure={{
@@ -119,6 +135,7 @@ function MoveBody({ parent, pockets, accounts }: { parent: AccountRow; pockets: 
         <MovePocketRow
           word="To"
           current={choice(to)}
+          kept={toKept}
           choices={choices}
           onPick={(id) => choose({ toId: id })}
           onLine={

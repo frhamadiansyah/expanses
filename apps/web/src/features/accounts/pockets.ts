@@ -1,5 +1,5 @@
 import { CASH_ITEMS, CURRENCIES, currencyInfo, evaluateAmount, exchangeCost, type ExchangeCost, formatMinor, groupTypedAmount, impliedRate, isoDate, parseMajor, sumToBase } from '@expanses/core';
-import { type AccountRow, SPENDABLE_SUBTYPES, pocketParentIds, spendingSwitchOn } from '@expanses/db';
+import { type AccountRow, type SetAsideChoice, SPENDABLE_SUBTYPES, pocketParentIds, spendingSwitchOn } from '@expanses/db';
 import { typedNameOf } from '../../lib/account-name';
 import { keptForSpending } from '../../lib/account-types';
 import { transferRateParts } from '../../lib/withdrawal-rate';
@@ -145,6 +145,15 @@ export function figureFromTyped(raw: string, currency: string, previous?: string
 
 /** "1 pocket", "3 pockets". */
 export const pocketCount = (n: number) => `${n} ${n === 1 ? 'pocket' : 'pockets'}`;
+
+/**
+ * What Move between pockets posts: the Transfer tab's posting as it is, with the start day rule the Transfer tab's save
+ * asks for (`beforeStart`; owner, 8 Dec 2026) — a pocket dated before its own start day keeps its balance, in any pair of
+ * currencies, and an edit through the Transfer form later decides it the same way.
+ */
+export function pocketMoveInput<T extends object>(input: T, extra: { ratesToBase: Record<string, number>; setAside?: SetAsideChoice | null }): T & { ratesToBase: Record<string, number>; setAside?: SetAsideChoice | null; beforeStart: true } {
+  return { ...input, ...extra, beforeStart: true };
+}
 
 export const moveDescription = (parent: AccountRow, from: AccountRow, to: AccountRow) => `${typedNameOf(parent)}: ${from.currency} → ${to.currency}`;
 
