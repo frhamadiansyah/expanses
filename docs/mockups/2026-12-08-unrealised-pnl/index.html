@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unrealised gain mockup</title>
+<meta name="claude:search" content="A side-by-side design comparison of phone screens for a personal finance app's asset list, showing where a total unrealised profit or loss could appear. Options add a gain line under the total, or a row that opens a page listing each holding's cost, value and gain. A UI mockup for choosing a layout.">
+<style>
+  :root { --bg:#f2f2f7; --surface:#fff; --ink:#1c1c1e; --ink2:#3c3c43; --ink3:#8e8e93; --line:#e5e5ea; --fill:#efeff2; --up:#248a3d; --down:#d70015; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e6e6ea; color:var(--ink); font:14px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; padding:24px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .lead { color:var(--ink2); margin:0 0 20px; max-width:1100px; }
+  .cols { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  .col { width:360px; }
+  .tag { display:inline-block; background:#1c1c1e; color:#fff; border-radius:5px; padding:0 6px; font-size:12px; font-weight:600; margin-right:6px; }
+  .col h2 { font-size:15px; margin:0 0 4px; }
+  .note { margin:0 0 10px; color:var(--ink2); font-size:13px; min-height:70px; }
+  .phone { background:var(--bg); border-radius:28px; padding:12px 14px 16px; border:1px solid #d4d4d8; }
+  .phone img { width:100%; display:block; border-radius:14px; }
+  .phone img + img { margin-top:10px; }
+  .rec { outline:2px solid #2563eb; outline-offset:4px; }
+  .nav { display:flex; align-items:center; justify-content:space-between; margin:4px 0 10px; }
+  .round { width:38px; height:38px; border-radius:50%; background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .nav b { font-size:16px; }
+  .hero { background:var(--surface); border-radius:14px; padding:16px 14px 14px; text-align:center; }
+  .hero .big { font-size:30px; font-weight:700; letter-spacing:-.5px; }
+  .gainline { margin-top:4px; font-size:14px; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  .treemap { display:flex; gap:4px; height:120px; margin-top:12px; }
+  .treemap div { border-radius:8px; }
+  .hdr { display:flex; justify-content:space-between; font-size:11px; font-weight:600; letter-spacing:.06em; color:var(--ink3); text-transform:uppercase; margin:14px 4px 6px; }
+  .group { background:var(--surface); border-radius:12px; overflow:hidden; }
+  .row { display:flex; align-items:center; gap:10px; padding:9px 12px; position:relative; min-height:44px; }
+  .row + .row::before { content:""; position:absolute; top:0; right:12px; left:50px; border-top:1px solid var(--line); }
+  .row.flat + .row.flat::before { left:12px; }
+  .circle { width:28px; height:28px; border-radius:50%; background:var(--fill); display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--ink2); flex-shrink:0; }
+  .row .name { flex:1; font-size:15px; min-width:0; }
+  .row .name small { display:block; color:var(--ink3); font-size:12px; margin-top:1px; }
+  .row .val { font-size:15px; text-align:right; white-space:nowrap; }
+  .row .val small { display:block; font-size:12px; margin-top:1px; }
+  .chev { color:#c7c7cc; margin-left:2px; }
+  .foot { font-size:12px; color:var(--ink3); margin:6px 6px 0; }
+  .sum { background:var(--surface); border-radius:14px; padding:14px; }
+  .sum .lbl { font-size:12px; color:var(--ink3); }
+  .sum .big { font-size:26px; font-weight:700; margin-top:2px; }
+  .sum .pair { display:flex; gap:10px; margin-top:10px; }
+  .sum .pair div { flex:1; background:var(--bg); border-radius:10px; padding:8px 10px; }
+  .sum .pair b { display:block; font-size:15px; margin-top:2px; }
+</style>
+</head>
+<body>
+<h1>Unrealised gain and loss: where to see it</h1>
+<p class="lead">Invented holdings: Antam gold bars bought for Rp 18.000.000, worth Rp 24.850.000; ORI025 bought for Rp 10.000.000, worth Rp 9.800.000; a laptop bought for Rp 22.000.000, worth Rp 14.000.000. Today each asset's own page shows its gain, and All trades shows only "Realized this year". Nothing adds up what is held now.</p>
+
+<div class="cols">
+  <div class="col">
+    <h2><span class="tag">Today</span>Assets and All trades</h2>
+    <p class="note">Real screens (phone, built app). No total gain anywhere: only each asset's own page, one at a time.</p>
+    <div class="phone"><img src="today-assets.png" alt="Assets today"><img src="today-alltrades.png" alt="All trades today"></div>
+  </div>
+
+  <div class="col">
+    <h2><span class="tag">A</span>A line under the Assets total</h2>
+    <p class="note">One line under the big figure: what the investments gained against what they cost. Tapping it opens the page in B. Quick to read, nothing else moves.</p>
+    <div class="phone">
+      <div class="nav"><span class="round">‹</span><b>Assets</b><span style="display:flex;gap:8px"><span class="round">%</span><span class="round">＋</span></span></div>
+      <div class="hero">
+        <div class="big">Rp 48.650.000</div>
+        <div class="gainline"><span class="up">▲ Rp 6.650.000 (23,8%)</span> <span style="color:var(--ink3)">unrealised ›</span></div>
+        <div class="treemap"><div style="flex:8;background:linear-gradient(#fbab3a,#f69a08)"></div><div style="flex:2;background:linear-gradient(#36b187,#049a66)"></div></div>
+      </div>
+      <div class="hdr"><span>Investments</span><span>Rp 9.800.000</span></div>
+      <div class="group">
+        <div class="row"><span class="circle"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg></span><span class="name">Government bonds</span><span class="val">Rp 9.800.000</span><span class="chev">⌄</span></div>
+        <div class="row"><span class="circle"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></span><span class="name">All trades</span><span class="chev">›</span></div>
+      </div>
+      <p class="foot">Counts investments only: things like a laptop or a car lose value by use, not by the market.</p>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2><span class="tag">B</span>Its own page: Gain and loss</h2>
+    <p class="note">Opened from A's line, or from a "Gain and loss" row beside All trades. The total held now, what sales made this year, and each holding's cost, value and gain, biggest first.</p>
+    <div class="phone rec">
+      <div class="nav"><span class="round">‹</span><b>Gain and loss</b><span style="width:38px"></span></div>
+      <div class="sum">
+        <div class="lbl">Unrealised, held now</div>
+        <div class="big up">+Rp 6.650.000</div>
+        <div style="font-size:13px;color:var(--ink3)">23,8% on Rp 28.000.000 put in</div>
+        <div class="pair"><div><span class="lbl">Value now</span><b>Rp 34.650.000</b></div><div><span class="lbl">Realized this year</span><b>Rp 0</b></div></div>
+      </div>
+      <div class="hdr"><span>By holding</span><span>Gain</span></div>
+      <div class="group">
+        <div class="row"><span class="circle"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/></svg></span><span class="name">Antam gold bars<small>Cost Rp 18.000.000 · now Rp 24.850.000</small></span><span class="val up">+Rp 6.850.000<small>+38,1%</small></span><span class="chev">›</span></div>
+        <div class="row"><span class="circle"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg></span><span class="name">ORI025<small>Cost Rp 10.000.000 · now Rp 9.800.000</small></span><span class="val down">−Rp 200.000<small>−2,0%</small></span><span class="chev">›</span></div>
+      </div>
+      <div class="hdr"><span>Things</span><span>Value lost</span></div>
+      <div class="group">
+        <div class="row"><span class="circle"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="12" x="3" y="4" rx="2"/><line x1="2" x2="22" y1="20" y2="20"/></svg></span><span class="name">Laptop<small>Cost Rp 22.000.000 · now Rp 14.000.000</small></span><span class="val" style="color:var(--ink3)">−Rp 8.000.000<small>−36,4%</small></span><span class="chev">›</span></div>
+      </div>
+      <p class="foot">Things are listed apart and not in the total above: their value falls with use.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
