@@ -143,6 +143,84 @@ export function AcquiredRow({ label = 'Acquired', value, onChange, position }: G
   );
 }
 
+/** "15 Jul 2026" for an ISO day, as the wheels' row reads it back. */
+export function dayWheelLabel(iso: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  return `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+}
+
+/**
+ * A whole day on one row — "15 Jul 2026" — that opens the same three wheels as Acquired (owner, 8 Dec 2026: wheels, not
+ * a calendar, for a bond's First coupon and Maturity date). Every wheel is a real answer: the day is exact. The years
+ * run well past today, since a bond matures years ahead. `optional` puts "—" at the top of the year wheel, which leaves
+ * the row empty. ✓ answers once, with the whole day; ✕ leaves the row as it was.
+ */
+export function DayWheelRow({
+  label,
+  value,
+  onChange,
+  optional = false,
+  placeholder,
+  info,
+  position,
+}: GroupChild & { label: string; value: string; onChange: (iso: string) => void; optional?: boolean; placeholder?: string; info?: string }) {
+  const [draft, setDraft] = useState<AcquiredParts | null>(null);
+  const today = new Date();
+  const thisYear = today.getFullYear();
+  const open = () => {
+    const iso = dayWheelLabel(value) ? value : '';
+    setDraft(
+      iso
+        ? { year: iso.slice(0, 4), month: String(Number(iso.slice(5, 7))), day: String(Number(iso.slice(8, 10))) }
+        : { year: String(thisYear), month: String(today.getMonth() + 1), day: String(today.getDate()) },
+    );
+  };
+  const change = (patch: Partial<AcquiredParts>) =>
+    setDraft((current) => {
+      if (!current) return current;
+      const next = { ...current, ...patch };
+      // A month or year without the chosen day keeps the month's last day instead.
+      if (next.year !== '' && Number(next.day) > daysIn(next.year, next.month)) next.day = String(daysIn(next.year, next.month));
+      return next;
+    });
+
+  const from = Math.min(1990, Number(value.slice(0, 4)) || 1990);
+  const to = Math.max(thisYear + 40, Number(value.slice(0, 4)) || 0);
+  const years = [
+    ...(optional ? [{ value: '', label: '—' }] : []),
+    ...Array.from({ length: to - from + 1 }, (_, i) => String(from + i)).map((year) => ({ value: year, label: year })),
+  ];
+  const months = MONTHS.map((name, i) => ({ value: String(i + 1), label: name }));
+  const days = draft ? Array.from({ length: daysIn(draft.year || '2000', draft.month) }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })) : [];
+  const pad = (n: string) => n.padStart(2, '0');
+
+  return (
+    <>
+      <PickerRow label={label} value={dayWheelLabel(value)} placeholder={placeholder ?? 'None'} onOpen={open} position={position} info={info} />
+      {draft && (
+        <Sheet
+          title={label}
+          onClose={() => setDraft(null)}
+          confirm={{
+            label: 'Done',
+            run: () => {
+              const iso = draft.year === '' ? '' : `${draft.year}-${pad(draft.month)}-${pad(draft.day)}`;
+              setDraft(null);
+              if (iso !== value) onChange(iso);
+            },
+          }}
+        >
+          <div className="flex gap-[4px] px-[8px] pb-[16px]">
+            <Wheel label="Day" items={days} value={draft.day} onChange={(day) => change({ day })} disabled={draft.year === ''} />
+            <Wheel label="Month" items={months} value={draft.month} onChange={(month) => change({ month })} disabled={draft.year === ''} />
+            <Wheel label="Year" items={years} value={draft.year} onChange={(year) => change({ year })} />
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 /**
  * An amount with its currency on one row, the symbol a space before the figure, in the same ink — "Rp 215.000.000" —
  * rather than a code with a chevron, and only once a figure is typed. The thousands are grouped as they are typed, as

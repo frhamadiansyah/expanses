@@ -5,6 +5,7 @@ import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
 import { InsetGroup, SelectRow, TextRow } from '../../ui/native';
 import { errorHint } from './AssetSettings';
+import { DayWheelRow } from './AssetRows';
 import { institutionOf, sameInstitution } from './institutions';
 import { useAssetProfiles, useBondCoupons } from './queries';
 import { accountChoiceName } from '../../lib/account-name';
@@ -109,23 +110,24 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
             </option>
           ))}
         </SelectRow>
-        <TextRow
+        {/* Wheels, day · month · year, as iOS picks a date — not a calendar (owner, 8 Dec 2026). */}
+        <DayWheelRow
           label="First coupon"
-          type="date"
           value={firstOn}
-          onChange={(e) => setFirstOn(e.target.value)}
-          onBlur={() => {
-            if (firstOn !== (saved?.firstOn ?? '')) void save();
+          placeholder="Required"
+          onChange={(iso) => {
+            setFirstOn(iso);
+            void save({ firstOn: iso });
           }}
           info="The first coupon after the buy. Every coupon from this date is recorded, at the units held on its day. Each falls on this day of the month, or a shorter month’s last day."
         />
-        <TextRow
+        <DayWheelRow
           label="Maturity date"
-          type="date"
           value={maturesOn}
-          onChange={(e) => setMaturesOn(e.target.value)}
-          onBlur={() => {
-            if (maturesOn !== (saved?.maturesOn ?? '')) void save();
+          optional
+          onChange={(iso) => {
+            setMaturesOn(iso);
+            void save({ maturesOn: iso });
           }}
         />
         <TextRow label="Tax withheld" value={tax} suffix="%" onChange={(e) => setTax(e.target.value)} onBlur={() => void save()} inputMode="decimal" placeholder="None" />

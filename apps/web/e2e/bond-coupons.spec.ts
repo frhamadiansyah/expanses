@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openAccount } from './accounts';
-import { fillDay, openNewAsset, notRecorded } from './add-asset';
+import { dayLabel, fillDay, openNewAsset, notRecorded } from './add-asset';
 import { openDrawers } from './drawers';
 import { todayIn } from './today';
 
@@ -27,8 +27,8 @@ test('a bond’s coupon terms record each coupon due when the app opens, and Cou
   await expect(page.getByRole('link', { name: 'Update prices' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Units changed/ })).toHaveCount(0);
   const first = await todayIn(page, 40);
-  await page.getByRole('textbox', { name: 'First coupon' }).fill(first);
-  await page.getByRole('textbox', { name: 'First coupon' }).blur();
+  // Wheels — day, month, year — rather than a calendar (owner, 8 Dec 2026).
+  await fillDay(page, 'First coupon', first);
   // Kept once the rate and the first coupon are in: the footer that asked for them goes.
   await expect(page.getByText(/Kept once the rate and the first coupon are in/)).toHaveCount(0);
   // Auto-record coupons: Off first, then the money accounts; the account picked records each coupon on its day.
@@ -37,7 +37,7 @@ test('a bond’s coupon terms record each coupon due when the app opens, and Cou
   await auto.selectOption({ label: 'BCA Tahapan' });
   // The first coupon stays the date it was set to, however many are recorded after it.
   await page.reload();
-  await expect(page.getByRole('textbox', { name: 'First coupon' })).toHaveValue(first);
+  await expect(page.getByRole('button', { name: `First coupon, ${dayLabel(first)}` })).toBeVisible();
 
   // Opened again: the two coupons due are recorded, once each.
   await page.goto(bondPage);
