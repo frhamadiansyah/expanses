@@ -53,7 +53,7 @@ test('gold reads as grams, what went in, the average and the price, and each pur
   await expect(page.getByTestId('asset-gain')).toContainText('+Rp');
   await expect(page.getByTestId('asset-gain')).toHaveAttribute('data-tone', 'gain');
   const rows = page.getByTestId('asset-history-row');
-  await expect(page.getByRole('heading', { name: 'Purchases' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
   // Newest first: the July buy cost more a gram than today's buyback, the older one less.
   await expect(rows.first()).toContainText('Bought 10 g');
   await expect(rows.first()).toContainText('11 Jul 2026 · Rp 2.599.500/g');
