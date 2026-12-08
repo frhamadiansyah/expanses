@@ -667,17 +667,21 @@ function AssetBody({ value }: { value: AssetValueRow }) {
 
       {forGoals.length > 0 && (
         <InsetGroup header="Goal funds">
-          {forGoals.map((link) => (
-            <InsetRow
-              key={link.goalId}
-              plain
-              title={(goals.data ?? []).find((goal) => goal.id === link.goalId)?.name ?? 'A goal'}
-              subtitle={link.unitsMicro !== null ? `${formatUnits(link.unitsMicro)} ${unitLabel}` : link.moneyMinor != null ? `${formatMinor(link.moneyMinor, currency)} put in` : undefined}
-              value={<Money minor={link.valueMinor} currency={currency} />}
-              valueTone="ink"
-              chevron={false}
-            />
-          ))}
+          {forGoals.map((link) => {
+            const goal = (goals.data ?? []).find((g) => g.id === link.goalId);
+            // A goal this workspace can open is a link to its page (owner, 8 Dec 2026); one it cannot see stays plain.
+            return (
+              <InsetRow
+                key={link.goalId}
+                plain
+                title={goal?.name ?? 'A goal'}
+                subtitle={link.unitsMicro !== null ? `${formatUnits(link.unitsMicro)} ${unitLabel}` : link.moneyMinor != null ? `${formatMinor(link.moneyMinor, currency)} put in` : undefined}
+                value={<Money minor={link.valueMinor} currency={currency} />}
+                valueTone="ink"
+                {...(goal ? { to: '/goals/$goalId' as const, params: { goalId: goal.id } } : { chevron: false })}
+              />
+            );
+          })}
         </InsetGroup>
       )}
 
