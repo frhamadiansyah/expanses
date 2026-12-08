@@ -5,6 +5,7 @@ export { BUSINESS_GROUPS, WORK_GROUPS, businessGroupsFor, defaultCountsAs, type 
 export { eventCategoryIcon } from './categories/event-icons';
 export { isUncategorisedKey, UNCATEGORISED } from './categories/uncategorised';
 export { CARD_CASHBACK, CARD_CASHBACK_FORMER_NAMES, isCardCashbackKey } from './categories/card-cashback';
+export { FINAL_TAX_KEY, incomeWordOf, isWithheldTaxLine, tradeRowName, type WithheldTaxLine, withheldTaxMinor } from './categories/withheld-tax';
 export { CATEGORY_COLOURS, CATEGORY_ICONS, CATEGORY_PALETTE, categoryVisual, isPaletteColour, PASSIVE_INCOME_KEY, TRANSFER_VISUAL, UNKNOWN_VISUAL } from './categories/visuals';
 export {
   CATEGORY_PALETTES,

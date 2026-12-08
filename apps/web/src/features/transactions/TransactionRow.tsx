@@ -272,7 +272,8 @@ export function TransactionRow({
         if (swiped?.suppressClick()) return;
         faceTap?.();
       }}
-      label={label ?? ((row.categoryName && row.moreCounted ? `${row.categoryName} +${row.moreCounted}` : row.categoryName) || (row.type === 'correction' ? 'Balance correction' : transfer ? (row.transferName ?? 'Transfer') : 'Uncategorised'))}
+      // A coupon, a dividend or a sell is named after its holding (`tradeName`), never the tax withheld beside it.
+      label={label ?? (row.tradeName || (row.categoryName && row.moreCounted ? `${row.categoryName} +${row.moreCounted}` : row.categoryName) || (row.type === 'correction' ? 'Balance correction' : transfer ? (row.transferName ?? 'Transfer') : 'Uncategorised'))}
       subtitle={
         <>
           {subtitle ?? (

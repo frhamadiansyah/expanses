@@ -236,6 +236,15 @@ export async function periodFlows(
   const plans = await plansWithStatementDays(database.db, ws);
   const spread = new Set(spreadPurchaseIds(plans));
 
+  // An exchange's gain or loss is neither income nor spending (owner, 17 Nov 2026); the rolls below never read a category.
+  const isCounted = (row: (typeof rows)[number]) =>
+    !excludedIds.has(row.transactionId) && !excludedParts.has(`${row.transactionId}:${row.accountId}`) && !isExchangeResultKey(row.systemKey);
+  const isIncomeCounted = (row: (typeof rows)[number]) => isCounted(row) && row.kind === 'income' && !realizedGains.has(row.accountId) && counts(row.accountId);
+  // Tax withheld (`isWithheldTaxLine`, owner 8 Dec 2026, option A): a final-tax line beside income this reading counts
+  // comes off that income, so a coupon's month reads what reached the bank. Beside income it leaves out (a sell's
+  // realized gain), or on its own, it counts nowhere here, as ever.
+  const withIncome = new Set(rows.filter(isIncomeCounted).map((row) => row.transactionId));
+
   for (const row of rows) {
     const month = periodMonthOf(row.occurredOn, startDay);
     const bucket = byMonth.get(month);
@@ -243,12 +252,13 @@ export async function periodFlows(
     // and is named in `missing`; which side of the ledger a row is on is still read from the owner's figure, so a
     // missing rate never turns a loan payment into something else.
     const read = (money.converts ? money.convert(row.amountMinor, row.currency, row.occurredOn) : row.amountBaseMinor) ?? 0;
-    // An exchange's gain or loss is neither income nor spending (owner, 17 Nov 2026); the rolls below never read a category.
-    const counted = !excludedIds.has(row.transactionId) && !excludedParts.has(`${row.transactionId}:${row.accountId}`) && !isExchangeResultKey(row.systemKey);
+    const counted = isCounted(row);
     if (row.kind === 'expense' && spread.has(row.transactionId)) {
       // spread over its plan's months: counted below, one instalment at a time
-    } else if (counted && row.kind === 'income' && !realizedGains.has(row.accountId) && counts(row.accountId)) {
+    } else if (isIncomeCounted(row)) {
       if (bucket) bucket.incomeMinor += displayAmount('income', read);
+    } else if (counted && row.kind === 'expense' && finalTax.has(row.accountId) && withIncome.has(row.transactionId)) {
+      if (bucket) bucket.incomeMinor -= displayAmount('expense', read);
     } else if (counted && row.kind === 'expense' && !finalTax.has(row.accountId) && counts(row.accountId)) {
       if (bucket) {
         const spent = displayAmount('expense', read);

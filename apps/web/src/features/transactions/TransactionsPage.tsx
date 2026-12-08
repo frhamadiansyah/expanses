@@ -1167,8 +1167,10 @@ export function TransactionsPage() {
         </li>
       );
     }
-    const label =
-      row.type === 'debt'
+    // A coupon, a dividend or a sell is named after its holding (`tradeName`), never the tax withheld beside it.
+    const label = row.tradeName
+      ? row.tradeName
+      : row.type === 'debt'
         ? 'Lend & borrow'
         : row.type === 'transfer'
           ? (row.transferName ?? 'Transfer')

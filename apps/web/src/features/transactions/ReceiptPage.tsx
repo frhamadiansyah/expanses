@@ -1,4 +1,4 @@
-import { formatMinor, isoDate } from '@expanses/core';
+import { formatMinor, isoDate, tradeRowName } from '@expanses/core';
 import {
   eventPostingOf,
   eventTransferOf,
@@ -346,7 +346,8 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
             {spread}
           </span>
         )}
-        <h1 className="text-body font-semibold">{tx.description}</h1>
+        {/* A coupon, a dividend or a sell is called after its holding, as its row is ("Coupon · Bond A 2029"). */}
+        <h1 className="text-body font-semibold">{(tx.trade ? tradeRowName(tx.trade) : null) ?? tx.description}</h1>
         <span className="text-subheadline text-slate-500">
           {[...categoryNames, book?.name].filter(Boolean).join(' · ')}
         </span>
