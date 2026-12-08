@@ -44,7 +44,8 @@ const KIND_OF: Readonly<Record<string, TreeSectionKey>> = {
   emoney: 'wallet',
 };
 
-const MONEY_ORDER: readonly { key: TreeSectionKey; title: string }[] = [
+/** The money kinds in the order every account list draws them, each under its heading. */
+export const MONEY_SECTIONS: readonly { key: TreeSectionKey; title: string }[] = [
   { key: 'cash', title: 'Cash' },
   { key: 'bank', title: 'Bank accounts' },
   { key: 'wallet', title: 'Digital wallets & e-money' },
@@ -52,7 +53,7 @@ const MONEY_ORDER: readonly { key: TreeSectionKey; title: string }[] = [
 ];
 
 /** Every group the sheet can draw, in its order: the money kinds, then Credit cards. */
-export const TREE_SECTIONS: readonly { key: TreeSectionKey; title: string }[] = [...MONEY_ORDER, { key: 'cards', title: 'Credit cards' }];
+export const TREE_SECTIONS: readonly { key: TreeSectionKey; title: string }[] = [...MONEY_SECTIONS, { key: 'cards', title: 'Credit cards' }];
 
 /** Which group an account's subtype is drawn under; anything not named is Other. */
 export const treeKindOf = (subtype: string | undefined): TreeSectionKey => (subtype ? (KIND_OF[subtype] ?? 'other') : 'other');
@@ -140,7 +141,7 @@ export function accountTreeSections(
     return { type: 'parent', parent: entry.parent, last4: digits.size === 1 ? pockets[0]!.last4 || null : null, pockets };
   };
 
-  const sections: TreeSection[] = MONEY_ORDER.map(({ key, title }) => ({ key, title, rows: entries.filter((entry) => entry.kind === key).map(rowOf) }));
+  const sections: TreeSection[] = MONEY_SECTIONS.map(({ key, title }) => ({ key, title, rows: entries.filter((entry) => entry.kind === key).map(rowOf) }));
   if (wantsCards) sections.push({ key: 'cards', title: 'Credit cards', rows: cards.map((option): TreeRow => ({ type: 'single', option, parent: null })) });
   return sections.filter((section) => section.rows.length > 0);
 }

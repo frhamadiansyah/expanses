@@ -826,6 +826,7 @@ function AssetBody({ value }: { value: AssetValueRow }) {
         <ReinvestedSheet
           trade={sheet.trade}
           currency={currency}
+          paymentWord={incomeWordOf(kind)}
           onDone={(said) => {
             setSheet(null);
             setNotice(said);

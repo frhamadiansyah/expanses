@@ -32,9 +32,17 @@ test('a bond’s coupon terms record each coupon due when the app opens, and Cou
   // Kept once the rate and the first coupon are in: the footer that asked for them goes.
   await expect(page.getByText(/Kept once the rate and the first coupon are in/)).toHaveCount(0);
   // Auto-record coupons: Off first, then the money accounts; the account picked records each coupon on its day.
-  const auto = page.getByRole('combobox', { name: 'Auto-record coupons' });
-  await expect(auto.locator('option').first()).toHaveText('Off');
-  await auto.selectOption({ label: 'BCA Tahapan' });
+  // A grouped sheet, as Deposit method is (owner, 8 Dec 2026): Off ticked first, then the accounts under their kind.
+  const auto = page.getByTestId('auto-record-coupons');
+  await expect(auto).toContainText('Off');
+  await auto.getByRole('button').first().click();
+  const sheet = page.getByRole('dialog', { name: 'Auto-record coupons' });
+  await expect(sheet.locator('ul button').first()).toHaveAccessibleName('Off');
+  await expect(sheet.getByRole('button', { name: 'Off', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.getByRole('region', { name: 'Bank accounts' }).getByRole('button', { name: 'BCA Tahapan', exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: 'BCA Tahapan', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(auto).toContainText('BCA Tahapan');
   // The first coupon stays the date it was set to, however many are recorded after it.
   await page.reload();
   await expect(page.getByRole('button', { name: `First coupon, ${dayLabel(first)}` })).toBeVisible();

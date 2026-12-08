@@ -353,3 +353,35 @@ test.describe('in the dark', () => {
     await page.screenshot({ path: `${SHOTS}/overview-dark.png` });
   });
 });
+
+/*
+ * The chart shape reaches the flow (owner, 8 Dec 2026, A): in Pills each bar is a capsule, round at its top and foot as
+ * the ring's pieces are, a short one as round as its height lets it be; in Thin every bar is square, as it always was.
+ */
+test('by thumb: the flow’s bars are capsules in Pills and square in Thin', async ({ page }) => {
+  test.setTimeout(180_000);
+  await seedMonth(page);
+  await page.goto('/transactions');
+  await dismissBanners(page);
+  const flow = page.getByTestId('overview-flow');
+  const bar = (testId: string) => flow.getByTestId(testId).locator('rect');
+  // Pills, the starting shape: every bar rounds by half its 10 px width, a short one by half its height.
+  await expect(bar('flow-type-type:earned')).toHaveAttribute('rx', '5');
+  const bars = flow.getByTestId('flow-chart').locator('rect[width="10"]');
+  expect(await bars.count()).toBeGreaterThan(5);
+  for (let i = 0; i < (await bars.count()); i += 1) {
+    const height = Number(await bars.nth(i).getAttribute('height'));
+    expect(Number(await bars.nth(i).getAttribute('rx'))).toBeCloseTo(Math.min(5, height / 2), 5);
+  }
+  if (process.env.SHOTS_OUT) {
+    await dismissBanners(page);
+    await page.screenshot({ path: `${process.env.SHOTS_OUT}/overview-pills.png` });
+  }
+
+  await page.goto('/categories/colours');
+  await page.getByTestId('chart-shape-thin').click();
+  await expect(page.getByTestId('chart-shape-thin')).toHaveAttribute('aria-checked', 'true');
+  await page.goto('/transactions');
+  await expect(flow.getByTestId('flow-chart')).toBeVisible();
+  for (const testId of ['flow-type-type:earned', 'flow-part-part:essential', 'flow-target-not-spent']) await expect(bar(testId)).not.toHaveAttribute('rx', /.*/);
+});

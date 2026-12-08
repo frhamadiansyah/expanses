@@ -87,9 +87,17 @@ test('a reinvested part leaves the tax behind on the rest', async ({ page }) => 
   const dividend = await openTradeRow(page, /Dividend BBRI/, /Dividend/);
   await dividend.getByRole('button', { name: /^Reinvested/ }).click();
   const reinvested = page.getByRole('dialog', { name: 'Reinvested' });
-  await reinvested.getByLabel(`Reinvested from ${YEAR}-06-10`).fill('400000');
-  await reinvested.getByLabel(`Reinvested into for ${YEAR}-06-10`).selectOption({ label: 'SBN ORI025' });
-  await reinvested.getByRole('button', { name: 'Save', exact: true }).click();
+  // Native rows (owner, 8 Dec 2026): the dividend before tax, the amount typed in its row, Into opening the holdings.
+  await expect(reinvested.getByTestId('reinvested-payment')).toContainText('1.000.000');
+  await expect(reinvested.getByRole('button', { name: 'Save reinvested' })).toBeDisabled();
+  await reinvested.getByLabel('Amount', { exact: true }).fill('400000');
+  await reinvested.getByTestId('reinvested-into').getByRole('button').click();
+  const into = page.getByRole('dialog', { name: 'Into' });
+  await expect(into.getByRole('button').filter({ hasText: /^None$/ })).toBeVisible();
+  await into.getByRole('button', { name: 'SBN ORI025', exact: true }).click();
+  await expect(reinvested.getByTestId('reinvested-into')).toContainText('SBN ORI025');
+  await expect(reinvested.getByLabel('Amount', { exact: true })).toHaveValue('400.000');
+  await reinvested.getByRole('button', { name: 'Save reinvested' }).click();
   await expect(page.getByText(/Recorded as reinvested/)).toBeVisible();
   // All trades' line for it carries the marker.
   await page.goto('/net-worth/investments/trades');
