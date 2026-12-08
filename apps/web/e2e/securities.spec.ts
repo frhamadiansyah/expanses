@@ -142,7 +142,7 @@ test('11: a holding recorded before is given its ticker and broker; its lot sett
   // Stockbit's own account lists what it keeps now.
   await openAssets(page);
   await page.getByRole('link', { name: /^Stockbit/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'Stockbit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Stockbit', exact: true })).toBeVisible();
   await expect(page.getByTestId('broker-holding').filter({ hasText: 'BBCA' })).toContainText('875.000');
 });
 

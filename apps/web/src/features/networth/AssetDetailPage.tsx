@@ -202,6 +202,8 @@ function AssetBody({ value }: { value: AssetValueRow }) {
   const heldName = profile.data?.coretaxFields.inst?.trim() ?? '';
   // The broker's cash a fund's or bond's Institution links to, when it does (holding_links.broker_account_id).
   const heldAccount = (kind === 'fund' || kind === 'bond') && brokerId ? everyAccount.find((row) => row.id === brokerId) : undefined;
+  // The broker's cash a share is kept at (holding_links.broker_account_id): its Broker row opens the broker's page.
+  const brokerAccount = brokerId ? everyAccount.find((row) => row.id === brokerId) : undefined;
   const holding = { accountId, name: value.name, currency, byMoney };
   const nameOf = (id: string) => everyAccount.find((row) => row.id === id)?.name ?? 'another fund';
   const unitLabel = unitKind ? UNIT_LABELS[unitKind] : 'units';
@@ -579,7 +581,20 @@ function AssetBody({ value }: { value: AssetValueRow }) {
 
       <Details
         rows={[
-          // A listed share's ticker, broker and custodian are in its Settings; this box keeps the other kinds'.
+          // A listed share's broker, opening the broker's page (owner, 8 Dec 2026): what is kept there, its cash, and its
+          // Buy and Sell. Which broker it is kept at is changed in its Settings.
+          isShare && brokerAccount ? (
+            <InsetRow
+              key="broker"
+              testId="holding-broker-row"
+              title="Broker"
+              value={brokerNameOf(brokerAccount)}
+              valueTone="ink"
+              to="/net-worth/investments/broker/$accountId"
+              params={{ accountId: brokerAccount.id }}
+            />
+          ) : null,
+          // A listed share's ticker and custodian are in its Settings; this box keeps the other kinds'.
           priced && !isShare && stock.security ? (
             <InsetRow
               key="ticker"

@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   ArrowUpFromLine,
   ArrowUpRight,
+  Building2,
   ChevronRight,
   PenLine,
   Plus,
@@ -222,7 +223,7 @@ function AccountBody({ account, parent, pockets }: { account: AccountRow; parent
         <MaturitySettings accountId={account.id} currency={account.currency!} />
       ) : account.subtype === 'fund' ? (
         // The page is titled by the custodian bank, so what the broker keeps is headed by the broker's own name.
-        <HeldAtBroker brokerAccountId={account.id} header={`Held at ${brokerNameOf(account)}`} />
+        <HeldAtBroker brokerAccountId={account.id} header={`Held at ${brokerNameOf(account)}`} brokerPage={account.parentId ?? account.id} />
       ) : null}
 
       <Recent accountId={account.id} accountIds={pockets ? pocketIds : [account.id]} />
@@ -362,6 +363,16 @@ export function actionsFor(
       newTx('withdraw', 'Withdraw', <ArrowUpFromLine size={20} aria-hidden />, { mode: 'transfer', account: id }),
       // A broker's cash that disagrees with the broker's app is set to it, as any bank's is (owner, 8 Dec 2026).
       { key: 'adjust', label: 'Adjust', glyph: <SlidersHorizontal size={20} aria-hidden />, run: open.adjust },
+      // The broker's own page: what it keeps and this cash beside it, with Buy and Sell (owner, 8 Dec 2026). A pocket's
+      // broker is its parent, the account its holdings name.
+      {
+        key: 'broker',
+        label: 'Broker',
+        glyph: <Building2 size={20} aria-hidden />,
+        to: '/net-worth/investments/broker/$accountId',
+        params: { accountId: account.parentId ?? id },
+        testId: 'account-broker',
+      },
     ];
   }
   if (!SPENDABLE_SUBTYPES.includes(account.subtype)) return [];
@@ -578,7 +589,7 @@ function Recent({ accountId, accountIds }: { accountId: string; accountIds: stri
  * What this broker keeps: every holding whose Kept at names this fund account, with how much of it and what it is
  * worth, each opening its own page. Nothing is drawn while it keeps nothing.
  */
-function HeldAtBroker({ brokerAccountId, header = 'Held at this broker' }: { brokerAccountId: string; header?: string }) {
+function HeldAtBroker({ brokerAccountId, header = 'Held at this broker', brokerPage }: { brokerAccountId: string; header?: string; brokerPage?: string }) {
   const links = useHoldingLinks();
   const securities = useSecurities();
   const values = useAssetValues();
@@ -595,7 +606,11 @@ function HeldAtBroker({ brokerAccountId, header = 'Held at this broker' }: { bro
   });
   if (rows.length === 0) return null;
   return (
-    <InsetGroup header={header}>
+    <InsetGroup
+      header={header}
+      // The header names the broker, and opens its page.
+      headerLink={brokerPage ? { to: '/net-worth/investments/broker/$accountId', params: { accountId: brokerPage }, testId: 'held-at-broker-link' } : undefined}
+    >
       {rows.map((row) => (
         <InsetRow
           key={row.id}

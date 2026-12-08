@@ -1,5 +1,6 @@
-import { formatBps, formatMinor, formatPriceMicro, formatUnits, gainBps, priceMicroFrom, rateFromAmounts } from '@expanses/core';
+import { formatBps, formatMinor, formatPriceMicro, formatUnits, gainBps, priceMicroFrom, rateFromAmounts, sumToBase } from '@expanses/core';
 import { type AccountRow, pocketParentIds, type TradeRow } from '@expanses/db';
+import { brokerNameOf } from '../../lib/account-name';
 import type { DayBalance } from '../accounts/balance-series';
 import { heldLabel, pricedTiles, quantityLabel, type Tile } from '../networth/asset-page';
 import type { BrokerRow, HoldingLine, PortfolioView, StockRow } from './portfolio-view';
@@ -99,6 +100,8 @@ export function recentTrades(
 export interface IdleCash {
   accountId: string;
   label: string;
+  /** The row's name on the broker page: the cash account as every list of money shows it (its custodian bank), a pocket with its currency. */
+  title: string;
   currency: string;
   minor: number;
 }
@@ -115,7 +118,8 @@ export function idleCash(broker: Pick<BrokerRow, 'accountId'>, accounts: readonl
   const holders = pocketParentIds(accounts).has(own.id) ? accounts.filter((a) => a.parentId === own.id && a.archivedAt === null) : [own];
   return holders.map((a) => {
     const currency = a.currency ?? base;
-    return { accountId: a.id, label: holders.length > 1 ? `Cash idle · ${currency}` : 'Cash idle', currency, minor: balances[a.id] ?? 0 };
+    const many = holders.length > 1;
+    return { accountId: a.id, label: many ? `Cash idle · ${currency}` : 'Cash idle', title: many ? `${own.name} · ${currency}` : own.name, currency, minor: balances[a.id] ?? 0 };
   });
 }
 
@@ -239,7 +243,7 @@ export function brokerPageModel(p: {
   balances: Readonly<Record<string, number>> | undefined;
   base: string;
 }): { broker: BrokerRow; cash: IdleCash[]; rows: BrokerHoldingRow[] } | null {
-  const broker = p.view.brokers.find((b) => b.key === p.key);
+  const broker = p.view.brokers.find((b) => b.key === p.key) ?? emptyBroker(p.key, p.accounts);
   if (!broker) return null;
   const stockOf = (h: HoldingLine) => p.view.stocks.find((s) => s.holdings.some((line) => line.accountId === h.accountId));
   const rows = broker.holdings.map((holding): BrokerHoldingRow => {
@@ -253,4 +257,57 @@ export function brokerPageModel(p: {
     };
   });
   return { broker, cash: p.balances ? idleCash(broker, p.accounts, p.balances, p.base) : [], rows };
+}
+
+/**
+ * A broker's cash account that keeps nothing yet (or nothing now): its page still opens, with its cash and the way to
+ * buy, rather than "Nothing is held here". Only a live broker's own account — never a pocket, never any other account.
+ */
+function emptyBroker(key: string, accounts: readonly AccountRow[]): BrokerRow | null {
+  const own = accounts.find((a) => a.id === key);
+  if (!own || own.subtype !== 'fund' || own.parentId !== null || own.archivedAt !== null) return null;
+  return {
+    key, accountId: own.id, place: false, name: brokerNameOf(own), holdings: [], currency: null, valueMinor: null,
+    total: { totalMinor: 0, missing: [] }, costBaseMinor: 0, sharePercent: null,
+  };
+}
+
+/**
+ * What the broker page's figure says: everything here, holdings and the cash beside them. In the one currency they
+ * share, exactly, with the two parts under it; else in base at today's rates (`sumToBase`), each part too; else the
+ * missing rates named, never the rest summed. Idle cash at 0 is no currency of its own.
+ */
+export interface BrokerTotal {
+  /** The one currency every holding and every cash balance here is in — null when there are two. */
+  currency: string | null;
+  /** In `currency`, or in base when it is null; null when a rate is missing. */
+  totalMinor: number | null;
+  holdingsMinor: number | null;
+  cashMinor: number | null;
+  /** The currencies with no rate today, when `totalMinor` is null. */
+  missing: string[];
+}
+
+export function brokerTotal(broker: Pick<BrokerRow, 'holdings'>, cash: readonly Pick<IdleCash, 'currency' | 'minor'>[], base: string, rates: Readonly<Record<string, number>>): BrokerTotal {
+  const holdings = broker.holdings.map((h) => ({ minor: h.valueMinor, currency: h.currency }));
+  const money = cash.filter((c) => c.minor !== 0).map((c) => ({ minor: c.minor, currency: c.currency }));
+  const currencies = new Set([...holdings, ...money].map((a) => a.currency));
+  if (currencies.size <= 1) {
+    const currency = [...currencies][0] ?? broker.holdings[0]?.currency ?? cash[0]?.currency ?? base;
+    const holdingsMinor = holdings.reduce((sum, a) => sum + a.minor, 0);
+    const cashMinor = money.reduce((sum, a) => sum + a.minor, 0);
+    return { currency, totalMinor: holdingsMinor + cashMinor, holdingsMinor, cashMinor, missing: [] };
+  }
+  const inBase = (amounts: { minor: number; currency: string }[]) => sumToBase({ amounts, baseCurrency: base, ratesToBase: rates });
+  const all = inBase([...holdings, ...money]);
+  if (all.totalMinor === null) return { currency: null, totalMinor: null, holdingsMinor: null, cashMinor: null, missing: all.missing };
+  return { currency: null, totalMinor: all.totalMinor, holdingsMinor: inBase(holdings).totalMinor, cashMinor: inBase(money).totalMinor, missing: [] };
+}
+
+/**
+ * The holdings the broker page's Buy or Sell sheet lists: every holding here to buy more of, and only those with
+ * something in them to sell — shares or units held, or a fund tracked by money still worth something.
+ */
+export function brokerTradeChoices(rows: readonly BrokerHoldingRow[], kind: 'buy' | 'sell'): BrokerHoldingRow[] {
+  return kind === 'buy' ? [...rows] : rows.filter(({ holding: h }) => h.unitsMicro > 0 || h.valueMinor > 0);
 }

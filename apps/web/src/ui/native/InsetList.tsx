@@ -61,14 +61,30 @@ export const GROUP_HEADER_CLASS = 'text-caption leading-[14px] font-semibold tra
  * The uppercase is a drawing, applied by CSS, so what a screen reader announces is the sentence that was
  * written rather than a string of shouted letters.
  */
-function GroupHeader({ title, progress, trailing, info }: { title: string; progress?: HeaderProgress; trailing?: ReactNode; info?: ReactNode }) {
+/** Where a group's header leads when the header itself is a way in: a page about what the group lists. */
+export interface HeaderLink {
+  to: LinkProps['to'];
+  params?: LinkProps['params'];
+  testId?: string;
+}
+
+function GroupHeader({ title, progress, trailing, info, link }: { title: string; progress?: HeaderProgress; trailing?: ReactNode; info?: ReactNode; link?: HeaderLink }) {
   const header = groupHeader(title, progress);
   const [explained, setExplained] = useState(false);
+  const heading = <h2 className={GROUP_HEADER_CLASS}>{header.label}</h2>;
   return (
     <div className="px-[4px] pb-[6px]">
     <div className="flex items-baseline justify-between gap-3">
       <span className="flex items-center gap-[6px]">
-        <h2 className={GROUP_HEADER_CLASS}>{header.label}</h2>
+        {link ? (
+          // The header is the way to the page it names, with the list's own chevron after it.
+          <Link to={link.to} params={link.params} data-testid={link.testId} className="ph-focus flex items-center gap-[4px] rounded">
+            {heading}
+            <Chevron />
+          </Link>
+        ) : (
+          heading
+        )}
         {info && (
           <button
             type="button"
@@ -136,6 +152,7 @@ function rowsOf(children: ReactNode, prefix = ''): ReactElement<GroupChild>[] {
  */
 export function InsetGroup({
   header,
+  headerLink,
   progress,
   trailing,
   footer,
@@ -145,6 +162,8 @@ export function InsetGroup({
   children,
 }: {
   header?: string;
+  /** The header opens a page of its own (a broker's, from what it keeps), drawn with a chevron after it. */
+  headerLink?: HeaderLink;
   /** What the group is for, behind an ⓘ beside the header and shown under it only when asked — instead of a footer. */
   info?: ReactNode;
   progress?: HeaderProgress;
@@ -160,7 +179,7 @@ export function InsetGroup({
   const full = useWide(wide);
   return (
     <section className={cx('w-full', full ? '' : 'md:max-w-2xl', className)} style={{ marginBottom: GROUP_GAP }}>
-      {header && <GroupHeader title={header} progress={progress} trailing={trailing} info={info} />}
+      {header && <GroupHeader title={header} progress={progress} trailing={trailing} info={info} link={headerLink} />}
       <div className="overflow-hidden bg-[var(--ph-surface)]" style={{ borderRadius: GROUP_RADIUS }}>
         {items.map((child, index) => cloneElement(child, { position: positions[index] }))}
       </div>

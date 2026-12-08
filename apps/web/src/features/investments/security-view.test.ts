@@ -101,12 +101,12 @@ describe('idleCash', () => {
   ];
   const balances = { 'ib-usd': 45_010, 'ib-idr': 1_250_000, 'ib-old': 99, stockbit: 3_400_000 };
   it('is a plain broker’s own balance in its own currency', () => {
-    expect(idleCash({ accountId: 'stockbit' }, accounts, balances, 'IDR')).toEqual([{ accountId: 'stockbit', label: 'Cash idle', currency: 'IDR', minor: 3_400_000 }]);
+    expect(idleCash({ accountId: 'stockbit' }, accounts, balances, 'IDR')).toEqual([{ accountId: 'stockbit', label: 'Cash idle', title: 'stockbit', currency: 'IDR', minor: 3_400_000 }]);
   });
   it('is each open pocket of a broker holding pockets, each in its own currency, never converted or added', () => {
     expect(idleCash({ accountId: 'ib' }, accounts, balances, 'IDR')).toEqual([
-      { accountId: 'ib-usd', label: 'Cash idle · USD', currency: 'USD', minor: 45_010 },
-      { accountId: 'ib-idr', label: 'Cash idle · IDR', currency: 'IDR', minor: 1_250_000 },
+      { accountId: 'ib-usd', label: 'Cash idle · USD', title: 'ib · USD', currency: 'USD', minor: 45_010 },
+      { accountId: 'ib-idr', label: 'Cash idle · IDR', title: 'ib · IDR', currency: 'IDR', minor: 1_250_000 },
     ]);
   });
   it('is nothing for holdings kept with no broker', () => {
@@ -114,8 +114,8 @@ describe('idleCash', () => {
   });
   it('never reads the parent’s own balance for its pockets, whatever the ledger says it holds', () => {
     const pockets = [
-      { accountId: 'ib-usd', label: 'Cash idle · USD', currency: 'USD', minor: 45_010 },
-      { accountId: 'ib-idr', label: 'Cash idle · IDR', currency: 'IDR', minor: 1_250_000 },
+      { accountId: 'ib-usd', label: 'Cash idle · USD', title: 'ib · USD', currency: 'USD', minor: 45_010 },
+      { accountId: 'ib-idr', label: 'Cash idle · IDR', title: 'ib · IDR', currency: 'IDR', minor: 1_250_000 },
     ];
     expect(idleCash({ accountId: 'ib' }, accounts, { ...balances, ib: 0 }, 'IDR')).toEqual(pockets);
     expect(idleCash({ accountId: 'ib' }, accounts, { ...balances, ib: 777 }, 'IDR')).toEqual(pockets);
