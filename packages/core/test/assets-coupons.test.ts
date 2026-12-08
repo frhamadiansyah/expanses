@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { couponDatesBetween, couponGrossMinor, couponTaxMinor, dueCouponDates, nextCouponOn, previousCouponOn } from '../src/index';
+import { couponDatesBetween, couponGrossMinor, couponRecordedFor, couponTaxMinor, dueCouponDates, nextCouponAfterRecorded, nextCouponOn, previousCouponOn } from '../src/index';
 
 describe('bond coupons', () => {
   it('is par × rate ÷ payments a year, with the tax at its own rate', () => {
@@ -34,5 +34,38 @@ describe('a bond’s schedule over a stretch of time', () => {
       '2026-02-15', '2026-05-15', '2026-08-15', '2026-11-15', '2027-02-15',
     ]);
     expect(couponDatesBetween({ nextOn: '2026-11-15', perYear: 2, payDay: 15, maturesOn: '2026-11-15', from: '2026-01-01', to: '2027-12-31' })).toEqual(['2026-05-15', '2026-11-15']);
+  });
+});
+
+describe('a payment already recorded', () => {
+  it('counts a coupon on its day or near it, never the payment before or after', () => {
+    expect(couponRecordedFor('2026-11-18', 12, ['2026-11-18'])).toBe(true);
+    // Recorded by hand two days late, or on the 20th before the pay day was put back to the 18th.
+    expect(couponRecordedFor('2026-11-18', 12, ['2026-11-20'])).toBe(true);
+    // A month on is the next payment's: the shortest gap (February) is 28 days, and 13 either side never reaches it.
+    expect(couponRecordedFor('2026-12-18', 12, ['2026-11-18'])).toBe(false);
+    expect(couponRecordedFor('2027-02-28', 12, ['2027-01-31'])).toBe(false);
+    expect(couponRecordedFor('2027-03-31', 12, ['2027-02-28'])).toBe(false);
+    // Every 6 months: a coupon a month off is still that payment's.
+    expect(couponRecordedFor('2026-11-15', 2, ['2026-12-10'])).toBe(true);
+    expect(couponRecordedFor('2026-11-15', 2, ['2026-05-15'])).toBe(false);
+    expect(couponRecordedFor('2026-11-15', 12, [])).toBe(false);
+  });
+
+  it('is the payment after the last one recorded, from the first coupon', () => {
+    const terms = { firstOn: '2026-06-18', perYear: 12 as const, payDay: 18, maturesOn: null };
+    // None recorded: the first coupon.
+    expect(nextCouponAfterRecorded({ ...terms, recorded: [] })).toBe('2026-06-18');
+    // 18 Nov recorded by hand (and June to October before it): 18 Dec.
+    expect(nextCouponAfterRecorded({ ...terms, recorded: ['2026-06-18', '2026-07-18', '2026-08-18', '2026-09-18', '2026-10-18', '2026-11-18'] })).toBe('2026-12-18');
+    // One recorded a couple of days early or late is still that payment's.
+    expect(nextCouponAfterRecorded({ ...terms, recorded: ['2026-06-16'] })).toBe('2026-07-18');
+    expect(nextCouponAfterRecorded({ ...terms, recorded: ['2026-06-18', '2026-07-21'] })).toBe('2026-08-18');
+    // The last one deleted: back to it.
+    expect(nextCouponAfterRecorded({ ...terms, recorded: ['2026-06-18'] })).toBe('2026-07-18');
+    // A coupon recorded before the first coupon is no payment of this schedule.
+    expect(nextCouponAfterRecorded({ ...terms, recorded: ['2026-03-01'] })).toBe('2026-06-18');
+    // The last payment recorded: past maturity, so the bond reads as matured.
+    expect(nextCouponAfterRecorded({ ...terms, maturesOn: '2026-07-18', recorded: ['2026-06-18', '2026-07-18'] })).toBe('2026-08-18');
   });
 });

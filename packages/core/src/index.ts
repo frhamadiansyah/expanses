@@ -832,7 +832,7 @@ export {
   shareOf,
 } from './fx/fifo';
 export { classifyInflow, type FxLine, type FxRole, type InflowCost, revalueTransaction, type Revalued, type RevalueInput, spreadBase } from './fx/revalue';
-export { COUPON_FREQUENCIES, type CouponsPerYear, couponDatesBetween, couponGrossMinor, couponTaxMinor, dueCouponDates, nextCouponOn, previousCouponOn } from './assets/coupons';
+export { COUPON_FREQUENCIES, type CouponsPerYear, couponDatesBetween, couponGrossMinor, couponRecordedFor, couponTaxMinor, dueCouponDates, nextCouponAfterRecorded, nextCouponOn, previousCouponOn } from './assets/coupons';
 export {
   bonusItem,
   daysBetween,

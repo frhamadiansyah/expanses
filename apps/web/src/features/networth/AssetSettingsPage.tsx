@@ -293,14 +293,15 @@ export function AssetSettingsPage({ accountId }: { accountId: string }) {
               {money && account && <AccountSettingsBox account={account} onError={setError} />}
               {/*
                * A holding priced by the unit: its price source, the way to Update prices, and a change of units with no
-               * money (a split, bonus shares), each set seldom, so here rather than on its page.
+               * money (a split, bonus shares), each set seldom, so here rather than on its page. Not a bond's (owner,
+               * 8 Dec 2026): its page has Price, and its par changes by a buy or a sell.
                */}
-              <PricesGroup
+              {!bond && <PricesGroup
                 accountId={accountId}
                 priced={value.mode === 'market'}
                 gold={profile.data?.assetKind === 'gold' && profile.data.unitKind === 'grams'}
                 holding={{ name: value.name, currency: value.currency, unitKind: profile.data?.unitKind ?? null }}
-              />
+              />}
               {/* A regular monthly buy of it, due on Recurring when its day comes. A bond is not always on sale: only one set before shows. */}
               <MonthlyPlanGroup accountId={accountId} onlyIfSet={bond} />
               {/* The same fund at another place, tied into one row on Assets: seldom set, so here rather than on its page. */}

@@ -320,7 +320,8 @@ function AssetBody({ value }: { value: AssetValueRow }) {
                         occurredOn: coupon.nextOn <= today ? coupon.nextOn : today,
                         gross: minorToMajorString(nextCoupon.grossMinor, currency),
                         tax: minorToMajorString(nextCoupon.taxMinor, currency),
-                        cashAccountId: coupon.cashAccountId ?? '',
+                        // Its account only while coupons are recorded into it; Off leaves the Deposit method to be picked.
+                        cashAccountId: coupon.auto ? (coupon.cashAccountId ?? '') : '',
                       }
                     : { kind: 'income' },
                 ),
@@ -588,6 +589,27 @@ function AssetBody({ value }: { value: AssetValueRow }) {
         </InsetGroup>
       )}
 
+      {forGoals.length > 0 && (
+        <InsetGroup header="Goal funds">
+          {forGoals.map((link) => {
+            const goal = (goals.data ?? []).find((g) => g.id === link.goalId);
+            // A goal this workspace can open is a link to its page (owner, 8 Dec 2026); one it cannot see stays plain.
+            return (
+              <InsetRow
+                key={link.goalId}
+                plain
+                title={goal?.name ?? 'A goal'}
+                subtitle={link.unitsMicro !== null ? `${formatUnits(link.unitsMicro)} ${unitLabel}` : link.moneyMinor != null ? `${formatMinor(link.moneyMinor, currency)} put in` : undefined}
+                value={<Money minor={link.valueMinor} currency={currency} />}
+                valueTone="ink"
+                {...(goal ? { to: '/goals/$goalId' as const, params: { goalId: goal.id } } : { chevron: false })}
+              />
+            );
+          })}
+        </InsetGroup>
+      )}
+
+      {/* The plain facts come last on every asset's page (owner, 8 Dec 2026): Institution, Next coupon and the rest. */}
       <Details
         rows={[
           // A listed share's broker, opening the broker's page (owner, 8 Dec 2026): what is kept there, its cash, and its
@@ -669,27 +691,6 @@ function AssetBody({ value }: { value: AssetValueRow }) {
           ) : null,
         ]}
       />
-
-
-      {forGoals.length > 0 && (
-        <InsetGroup header="Goal funds">
-          {forGoals.map((link) => {
-            const goal = (goals.data ?? []).find((g) => g.id === link.goalId);
-            // A goal this workspace can open is a link to its page (owner, 8 Dec 2026); one it cannot see stays plain.
-            return (
-              <InsetRow
-                key={link.goalId}
-                plain
-                title={goal?.name ?? 'A goal'}
-                subtitle={link.unitsMicro !== null ? `${formatUnits(link.unitsMicro)} ${unitLabel}` : link.moneyMinor != null ? `${formatMinor(link.moneyMinor, currency)} put in` : undefined}
-                value={<Money minor={link.valueMinor} currency={currency} />}
-                valueTone="ink"
-                {...(goal ? { to: '/goals/$goalId' as const, params: { goalId: goal.id } } : { chevron: false })}
-              />
-            );
-          })}
-        </InsetGroup>
-      )}
 
       {sheet?.kind === 'price' && (
         <PriceSheet

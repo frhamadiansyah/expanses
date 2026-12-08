@@ -1,9 +1,9 @@
-import { type CouponsPerYear, parseRate } from '@expanses/core';
-import { type BondCouponRow, saveBondCoupon } from '@expanses/db';
+import { type CouponsPerYear, isoDate, parseRate } from '@expanses/core';
+import { type BondCouponRow, recordDueCoupons, saveBondCoupon } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
-import { InsetGroup, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { InsetGroup, SelectRow, TextRow } from '../../ui/native';
 import { errorHint } from './AssetSettings';
 import { institutionOf, sameInstitution } from './institutions';
 import { useAssetProfiles, useBondCoupons } from './queries';
@@ -19,11 +19,15 @@ const PAID: { perYear: CouponsPerYear; label: string }[] = [
 /** Where a coupon can be paid into: a money account that is not a pocket's parent. */
 const PAID_INTO = new Set(['bank', 'savings', 'fund', 'ewallet', 'cash']);
 
+/** Auto-record coupons' first choice: nothing recorded by the app. Not an account id (those are uuids). */
+const OFF = 'off';
+
 const percent = (bps: number) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(bps / 100);
 
 /**
- * A bond's coupon, on its Settings: the rate a year, how often and from when it pays, when it matures, the tax withheld,
- * where it is paid into, and whether the app records it on the day. Kept as soon as the rate and the next payment are
+ * A bond's coupon, on its Settings (owner, 8 Dec 2026, docs/mockups/2026-12-08-bond-settings-labels.html): the rate per
+ * year, how often it pays and its first coupon after the buy, when it matures, the tax withheld, and Auto-record coupons —
+ * Off, or the account the app records each coupon into on its day. Kept as soon as the rate and the first coupon are
  * there; each row saves when it is left or changed, as the page's other rows do. The two dates save when left, not on
  * each change: a save remounts these rows (the key below), and on a phone the date wheel reports every turn of year or
  * month as a change, so saving then closed the picker before the month and day were chosen.
@@ -41,51 +45,49 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
   const accounts = useAccounts().data ?? [];
   const profiles = useAssetProfiles().data ?? [];
   const places = accounts.filter((a) => a.kind === 'asset' && PAID_INTO.has(a.subtype) && a.archivedAt === null && a.id !== accountId);
-  // Paid into an account at the institution the bond is held at, when there is one: a bond at Bank Mandiri pays there.
+  // New terms record into an account at the institution the bond is held at, when there is one: a bond at Bank Mandiri pays there.
   const atTheSamePlace = places.find((a) => sameInstitution(institutionOf(a, profiles.find((p) => p.accountId === a.id)), heldAt))?.id ?? '';
   const [rate, setRate] = useState(saved ? percent(saved.rateBps) : '');
   const [perYear, setPerYear] = useState<CouponsPerYear>(saved?.perYear ?? 12);
-  const [nextOn, setNextOn] = useState(saved?.nextOn ?? '');
+  const [firstOn, setFirstOn] = useState(saved?.firstOn ?? '');
   const [maturesOn, setMaturesOn] = useState(saved?.maturesOn ?? '');
   const [tax, setTax] = useState(saved ? percent(saved.taxBps) : '10');
-  const [cashAccountId, setCashAccountId] = useState(saved?.cashAccountId ?? atTheSamePlace);
-  const [auto, setAuto] = useState(saved?.auto ?? true);
+  // Auto-record coupons: Off, or the account. Terms with an account but recording off (as the switch could leave them) read Off.
+  const [recordInto, setRecordInto] = useState(saved ? (saved.auto && saved.cashAccountId ? saved.cashAccountId : OFF) : atTheSamePlace || OFF);
   const [error, setError] = useState<unknown>(null);
 
-  /** Saves what is on screen, with one row's new value, once the rate and the next payment are there. */
-  async function save(patch: Partial<{ rate: string; perYear: CouponsPerYear; nextOn: string; maturesOn: string; tax: string; cashAccountId: string; auto: boolean }> = {}) {
-    const now = { rate, perYear, nextOn, maturesOn, tax, cashAccountId, auto, ...patch };
+  /** Saves what is on screen, with one row's new value, once the rate and the first coupon are there. */
+  async function save(patch: Partial<{ rate: string; perYear: CouponsPerYear; firstOn: string; maturesOn: string; tax: string; recordInto: string }> = {}) {
+    const now = { rate, perYear, firstOn, maturesOn, tax, recordInto, ...patch };
     setError(null);
-    if (!now.rate.trim() || !now.nextOn) return;
+    if (!now.rate.trim() || !now.firstOn) return;
     try {
       await saveBondCoupon(database, ws, {
         accountId,
         rateBps: Math.round(parseRate(now.rate) * 100),
         perYear: now.perYear,
-        nextOn: now.nextOn,
+        firstOn: now.firstOn,
         maturesOn: now.maturesOn || null,
         taxBps: Math.round(parseRate(now.tax.trim() || '0') * 100),
-        cashAccountId: now.cashAccountId || null,
-        auto: now.auto,
+        cashAccountId: now.recordInto === OFF ? null : now.recordInto,
+        auto: now.recordInto !== OFF,
       });
+      // Recorded at once, not at the next open: a first coupon moved earlier, or Auto-record just turned on, fills in
+      // the coupons due (a payment that has one already is passed over).
+      await recordDueCoupons(database, ws, isoDate());
       await invalidate();
     } catch (e) {
       setError(e);
     }
   }
 
-  const footer = !saved
-    ? 'Kept once the rate and the next payment are in. With an account to pay into, the app records each coupon on its day, after the tax withheld.'
-    : auto && !cashAccountId
-      ? 'Choose an account to pay into, and the app records each coupon on its day.'
-      : undefined;
-
   return (
     <>
-      <InsetGroup header="Coupon" footer={footer}>
+      <InsetGroup header="Coupon" footer={saved ? undefined : 'Kept once the rate and the first coupon are in.'}>
         <TextRow
-          label="Rate (% a year)"
+          label="Rate per year"
           value={rate}
+          suffix="%"
           onChange={(e) => setRate(e.target.value)}
           onBlur={() => void save()}
           inputMode="decimal"
@@ -108,17 +110,17 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
           ))}
         </SelectRow>
         <TextRow
-          label="Next payment on"
+          label="First coupon"
           type="date"
-          value={nextOn}
-          onChange={(e) => setNextOn(e.target.value)}
+          value={firstOn}
+          onChange={(e) => setFirstOn(e.target.value)}
           onBlur={() => {
-            if (nextOn !== (saved?.nextOn ?? '')) void save();
+            if (firstOn !== (saved?.firstOn ?? '')) void save();
           }}
-          info="Its day of the month is the day every payment falls on; a shorter month pays on its last day."
+          info="The first coupon after the buy. Every coupon from this date is recorded, at the units held on its day. Each falls on this day of the month, or a shorter month’s last day."
         />
         <TextRow
-          label="Matures on"
+          label="Maturity date"
           type="date"
           value={maturesOn}
           onChange={(e) => setMaturesOn(e.target.value)}
@@ -126,32 +128,24 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
             if (maturesOn !== (saved?.maturesOn ?? '')) void save();
           }}
         />
-        <TextRow label="Tax withheld (%)" value={tax} onChange={(e) => setTax(e.target.value)} onBlur={() => void save()} inputMode="decimal" placeholder="None" />
+        <TextRow label="Tax withheld" value={tax} suffix="%" onChange={(e) => setTax(e.target.value)} onBlur={() => void save()} inputMode="decimal" placeholder="None" />
         <SelectRow
-          label="Paid into"
-          value={cashAccountId}
+          label="Auto-record coupons"
+          // What on and off mean, behind the ⓘ rather than a line always under the group (owner, 8 Dec 2026).
+          info="On: each coupon is recorded on its day into this account, after the tax withheld, and can be edited like any coupon. Off: record each coupon with Coupon on the bond’s page."
+          value={recordInto}
           onChange={(e) => {
-            setCashAccountId(e.target.value);
-            void save({ cashAccountId: e.target.value });
+            setRecordInto(e.target.value);
+            void save({ recordInto: e.target.value });
           }}
         >
-          <option value="">Not set</option>
+          <option value={OFF}>Off</option>
           {places.map((place) => (
             <option key={place.id} value={place.id}>
               {accountChoiceName(place)}
             </option>
           ))}
         </SelectRow>
-        <SwitchRow
-          label="Record it automatically"
-          // What on and off mean, behind the ⓘ rather than a line always under the group (owner, 8 Dec 2026).
-          info="On: each coupon is recorded on its day into the account it is paid into, after the tax withheld, and can be edited like any coupon. Off: record each coupon with Coupon on the bond’s page."
-          checked={auto}
-          onChange={(on) => {
-            setAuto(on);
-            void save({ auto: on });
-          }}
-        />
       </InsetGroup>
     </>
   );

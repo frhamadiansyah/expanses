@@ -111,7 +111,7 @@ describe('a coupon dated before its bank’s start day', () => {
 
   it('auto-recorded coupons from a past Next coupon date: the ones before the start day keep the bank still', async () => {
     const w = await world();
-    await saveBondCoupon(w.database, w.ws, { accountId: w.bond.id, rateBps: 800, perYear: 12, nextOn: '2026-07-10', maturesOn: null, taxBps: 1_000, cashAccountId: w.bank.id, auto: true });
+    await saveBondCoupon(w.database, w.ws, { accountId: w.bond.id, rateBps: 800, perYear: 12, firstOn: '2026-07-10', maturesOn: null, taxBps: 1_000, cashAccountId: w.bank.id, auto: true });
     expect(await recordDueCoupons(w.database, w.ws, '2026-11-20')).toBe(5);
     // Rp40.000.000 at 8% a year, monthly: Rp266.667 before tax, Rp240.000 after. Oct and Nov move the bank.
     expect(await w.balance()).toBe(10_480_000);

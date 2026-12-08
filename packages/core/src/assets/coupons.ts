@@ -69,3 +69,38 @@ export function couponDatesBetween(o: { nextOn: string; perYear: CouponsPerYear;
   }
   return out;
 }
+
+/**
+ * How far either side of a payment's day a coupon recorded still counts as that payment's: under half the shortest gap
+ * between two payments (28 days for a monthly one), so it is never the payment before or after.
+ */
+const SAME_PAYMENT_DAYS: Record<CouponsPerYear, number> = { 12: 13, 4: 44, 2: 90, 1: 182 };
+
+const dayNumber = (date: string) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86_400_000;
+
+/**
+ * Whether the payment on `on` already has its coupon among the days coupons were recorded on: one on its day, or near
+ * enough to be no other payment's — recorded by hand a few days late, or before its pay day was moved. Such a payment is
+ * never recorded again.
+ */
+export function couponRecordedFor(on: string, perYear: CouponsPerYear, recorded: readonly string[]): boolean {
+  const day = dayNumber(on);
+  return recorded.some((other) => Math.abs(dayNumber(other) - day) <= SAME_PAYMENT_DAYS[perYear]);
+}
+
+/**
+ * A bond's next coupon (owner, 8 Dec 2026): the payment after the last one recorded, walked from its first coupon — its
+ * first coupon while none is recorded. A coupon recorded, edited or deleted by hand moves it as the app's own do. Past
+ * maturity it is the payment after the last (so the bond reads as matured).
+ */
+export function nextCouponAfterRecorded(o: { firstOn: string; perYear: CouponsPerYear; payDay: number; maturesOn: string | null; recorded: readonly string[] }): string {
+  if (o.recorded.length === 0) return o.firstOn;
+  const last = Math.max(...o.recorded.map(dayNumber)) + SAME_PAYMENT_DAYS[o.perYear];
+  let next = o.firstOn;
+  for (let on = o.firstOn, walked = 0; walked < 1_000 && dayNumber(on) <= last && (o.maturesOn === null || on <= o.maturesOn); walked += 1) {
+    const after = nextCouponOn(on, o.perYear, o.payDay);
+    if (couponRecordedFor(on, o.perYear, o.recorded)) next = after;
+    on = after;
+  }
+  return next;
+}
