@@ -18,13 +18,14 @@ import {
   replaceTransaction,
   saveAssetProfile,
   saveCardTerms,
+  upsertRate,
   voidTransaction,
 } from '../../src/index';
 import { markReviewedTx } from '../../src/repos/net-worth-sharing';
 import { AuthorityError } from '../../src/sync/authority';
 import { withCapture } from '../../src/sync/capture';
 import { encodeHlc } from '../../src/sync/hlc';
-import { computeItemSummary, itemIdOf, ownSentAccountIds, receivedItems, refreshSummariesTx, sendSummariesTx } from '../../src/sync/net-worth/summaries';
+import { computeItemSummary, itemBaseOf, itemIdOf, ownSentAccountIds, receivedItems, refreshSummariesTx, sendSummariesTx } from '../../src/sync/net-worth/summaries';
 import type { ChangeSet } from '../../src/sync/types';
 import { categoryOf, headOf, Household, type Device } from './household';
 
@@ -591,3 +592,98 @@ describe('computeItemSummary at the edges of a card cycle (task 6 review round 1
   });
 });
 
+
+/*
+ * Household same net worth (owner, 8 Dec 2026): an item in another currency is valued in the base currency on its
+ * owner's phone, at the rate its own Net worth converts at, and that figure travels with the summary (`base`), so the
+ * partner's phone shows the very same figure whatever rate it holds. A new rate on the owner's phone sends it again.
+ */
+describe('an item’s base-currency figure travels with its summary', () => {
+  const rate = (d: Device, value: number, source: 'frankfurter' | 'manual' = 'frankfurter', onDate = today) =>
+    upsertRate(d.database, { fromCurrency: 'USD', toCurrency: 'IDR', onDate, rate: value, source, sourceDate: onDate });
+
+  async function dollars(d: Device): Promise<string> {
+    const account = await createAccount(d.database, d.ws, { name: 'Dollar savings', kind: 'asset', subtype: 'savings', currency: 'USD', openingBalanceMinor: 100_00, openedOn: today, openingRateToBase: 16_000 });
+    return account.id;
+  }
+
+  it('Rina’s dollars reach Andi at her own figure, her rate and its day; an IDR item carries none', async () => {
+    const { home, rina, andi, groupBookId } = await activeGroup();
+    await rate(rina, 16_500);
+    await rate(andi, 17_000);
+    const usd = await dollars(rina);
+    await setShare(rina, usd, 'total');
+    await setShare(rina, rina.bank, 'total');
+    await shareAll(rina);
+    await home.settle();
+    const items = await receivedItems(andi.database, groupBookId);
+    const got = items.find((item) => item.currency === 'USD')!;
+    expect(got.balanceMinor).toBe(100_00);
+    expect(got.base).toEqual({ currency: 'IDR', minor: 1_650_000, rate: 16_500, on: today });
+    // In the base currency nothing is converted, so nothing goes: its summary is byte-for-byte what it was.
+    expect('base' in items.find((item) => item.currency === 'IDR')!).toBe(false);
+  });
+
+  it('a rate typed by hand on Rina’s phone wins there, and so on Andi’s; an earlier day’s rate is used as the sheet uses it', async () => {
+    const { rina } = await activeGroup();
+    const usd = await dollars(rina);
+    const ws = rina.ws;
+    const summaryOf = () => rina.database.transaction((tx) => computeItemSummary(tx, ws, usd, rina.memberId, 'book', today));
+    await rate(rina, 15_000, 'frankfurter', '2020-01-02');
+    expect((await summaryOf()).base).toEqual({ currency: 'IDR', minor: 1_500_000, rate: 15_000, on: '2020-01-02' });
+    await rate(rina, 16_100, 'manual');
+    await rate(rina, 16_900, 'frankfurter'); // never overwrites the hand-typed one
+    expect((await summaryOf()).base).toMatchObject({ minor: 1_610_000, rate: 16_100, on: today });
+  });
+
+  it('a new rate on Rina’s phone sends the summary again on the next sync, with no write at all; an unchanged one sends nothing', async () => {
+    const { home, rina, andi, groupBookId } = await activeGroup();
+    await rate(rina, 16_500);
+    const usd = await dollars(rina);
+    await setShare(rina, usd, 'total');
+    await shareAll(rina);
+    await home.settle();
+    expect(await rina.database.transaction((tx) => refreshSummariesTx(tx, [], today))).toBe(0);
+    await rate(rina, 16_800, 'manual');
+    await home.settle();
+    const [got] = await receivedItems(andi.database, groupBookId);
+    expect(got!.base).toEqual({ currency: 'IDR', minor: 1_680_000, rate: 16_800, on: today });
+  });
+
+  it('a summary from a build before it travelled is sent again once with its base', async () => {
+    const { home, rina, groupBookId } = await activeGroup();
+    await rate(rina, 16_500);
+    const usd = await dollars(rina);
+    await setShare(rina, usd, 'total');
+    await shareAll(rina);
+    await home.settle();
+    const itemId = await itemIdOf(groupBookId, usd);
+    const db = rina.database.db;
+    const [row] = await db.values<[string]>(sql`SELECT summary_json FROM nw_items WHERE item_id = ${itemId}`);
+    const { base: _base, ...older } = JSON.parse(row![0]);
+    await db.run(sql`UPDATE nw_items SET summary_json = ${JSON.stringify(older)} WHERE item_id = ${itemId}`);
+    await db.run(sql`UPDATE nw_sent SET summary_hash = 'older' WHERE item_id = ${itemId}`);
+    expect(await rina.database.transaction((tx) => refreshSummariesTx(tx, [], today))).toBe(1);
+    const [again] = await db.values<[string]>(sql`SELECT summary_json FROM nw_items WHERE item_id = ${itemId}`);
+    expect(JSON.parse(again![0]).base).toMatchObject({ minor: 1_650_000, rate: 16_500 });
+  });
+
+  it('a peer’s base is read defensively: only a whole figure that is exactly its balance at the rate it names', () => {
+    const good = { currency: 'IDR', minor: 1_650_000, rate: 16_500, on: '2026-12-08' };
+    expect(itemBaseOf(good, 100_00, 'USD')).toEqual({ base: good });
+    for (const bad of [
+      null,
+      'x',
+      [1],
+      { ...good, minor: 1_650_001 },
+      { ...good, minor: 1.5 },
+      { ...good, rate: 0 },
+      { ...good, rate: 'x' },
+      { ...good, on: 'today' },
+      { ...good, currency: 'idr' },
+      { ...good, currency: 'USD' },
+    ]) {
+      expect(itemBaseOf(bad, 100_00, 'USD')).toEqual({});
+    }
+  });
+});

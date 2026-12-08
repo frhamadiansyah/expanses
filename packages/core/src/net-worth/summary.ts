@@ -36,6 +36,24 @@ export interface ItemPocketOf {
   name: string;
 }
 
+/**
+ * An item's balance in its owner's base currency, as its owner's phone values it (household same net worth, 8 Dec 2026):
+ * the rate its own Net worth converts at — a rate typed by hand wins there and so here — the day that rate is for, and
+ * the figure `convertMinor(balanceMinor, currency, base currency, rate)` gives. A partner's phone counts this figure as
+ * it is, so both phones add up the same number whatever rate each holds. Only on an item held in another currency than
+ * the base, with a rate known; absent otherwise, so a base-currency item's summary is byte-for-byte what it was.
+ */
+export interface ItemBase {
+  /** The owner's base currency, so a phone with another base never takes it. */
+  currency: string;
+  /** The balance in `currency`. */
+  minor: number;
+  /** Units of `currency` per 1 major unit of the item's currency. */
+  rate: number;
+  /** The day the rate is for (YYYY-MM-DD). */
+  on: string;
+}
+
 /** One owner's item, as sent to the group log (spec §5.2). */
 export interface ItemSummary {
   owner: string;
@@ -99,6 +117,11 @@ export interface ItemSummary {
    * summary is byte-for-byte what it was; a build before this one sends none, which reads as nothing set aside.
    */
   setAsideMinor?: number;
+  /**
+   * The balance in the owner's base currency, valued on the owner's phone (`ItemBase`). A build before this one keeps it
+   * in the summary and converts the balance at its own rate; one that reads it counts the owner's figure.
+   */
+  base?: ItemBase;
   /** Only when the group's mode is joint (§8.4): this item's slice of the owner's tax inputs for the latest finished year. */
   tax: ItemTax;
 }

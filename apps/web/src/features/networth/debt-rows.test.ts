@@ -94,9 +94,10 @@ describe('groupDebts', () => {
       ['Payables', 750_000],
     ]);
     expect(debts.total).toEqual({ totalMinor: 740_460_000, missing: [] });
+    // Each group's rows by name (owner, 8 Dec 2026).
     expect(debts.groups[0]!.rows.map((row) => [row.name, row.minor, row.icon])).toEqual([
-      ['KPR BCA', 712_500_000, 'home'],
       ['Car loan', 18_750_000, 'loan'],
+      ['KPR BCA', 712_500_000, 'home'],
     ]);
   });
 
@@ -146,7 +147,7 @@ describe('groupDebts', () => {
       sample({ people: [person({ personName: 'Dewi', totalMinor: 750_000 }), person({ personName: 'Budi', totalMinor: 4_000, currency: 'USD' })], ratesToBase: { USD: 16_200 } }),
     );
     const people = debts.groups.find((group) => group.kind === 'person')!;
-    expect(people.rows[1]).toMatchObject({ name: 'Budi', minor: 4_000, currency: 'USD', baseMinor: 648_000, personName: 'Budi', detail: 'since 2 Sep' });
+    expect(people.rows[0]).toMatchObject({ name: 'Budi', minor: 4_000, currency: 'USD', baseMinor: 648_000, personName: 'Budi', detail: 'since 2 Sep' });
     // Rp 750.000 and US$40,00 at 16.200: the mockup's Rp 1.398.000, not 750.000 + 4.000.
     expect(people.totalMinor).toBe(1_398_000);
   });
@@ -220,7 +221,7 @@ describe('groupDebts', () => {
 
   it('writes a loan’s details the way the list always has: lender, rate, tenor, and a mortgage said so', () => {
     const debts = groupDebts(sample());
-    expect(debts.groups[0]!.rows.map((row) => row.detail)).toEqual(['BCA · 4,75% · 180 months · mortgage', 'Adira · 4,75% · 36 months']);
+    expect(debts.groups[0]!.rows.map((row) => row.detail)).toEqual(['Adira · 4,75% · 36 months', 'BCA · 4,75% · 180 months · mortgage']);
   });
 
   it('files an owed-to-someone account no person holds under Payables, by its own name', () => {

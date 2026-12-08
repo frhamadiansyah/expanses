@@ -263,7 +263,7 @@ export function AssetsPage() {
   const values = useAssetValues();
   const profiles = useAssetProfiles();
   const accounts = useAccounts();
-  const held = useHeldRates((values.data ?? []).map((row) => row.currency));
+  const held = useHeldRates((values.data ?? []).map((row) => row.currency), undefined, { behind: true });
   // What each holding is a share of, so a stock kept at two brokers is listed once.
   const links = useHoldingLinks();
   const securities = useSecurities();

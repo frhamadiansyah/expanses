@@ -168,8 +168,12 @@ export function useStoredRates() {
   );
 }
 
-/** What reads a rate for a screen's figures: re-read once a rate fetched behind them is saved (`useRatesBehind`). */
-export const RATE_READERS: readonly (readonly string[])[] = [['sheet-inputs'], ['net-worth-series'], ['net-worth', 'received-rates']];
+/**
+ * What reads a rate for a screen's figures: re-read once a rate fetched behind them is saved (`useRatesBehind`). The
+ * held rates too (`useHeldRates`): the Assets and Liabilities lists convert this phone's own rows with them, and must
+ * end on the same rate as Net worth's sheet and the partner's rows (household same net worth, 8 Dec 2026).
+ */
+export const RATE_READERS: readonly (readonly string[])[] = [['sheet-inputs'], ['net-worth-series'], ['net-worth', 'received-rates'], ['held-rates']];
 
 /**
  * The resolver a screen's figures read rates through: the rates this device has stored, at once, and today's fetched
@@ -185,17 +189,19 @@ export const RATE_READERS: readonly (readonly string[])[] = [['sheet-inputs'], [
  * waited for, as before: there is nothing to show it at. A past day is resolved as `useResolveRates` resolves it.
  */
 export function useRatesBehind() {
-  const { database, ws } = useApp();
+  const { database, ws, sync } = useApp();
   const queryClient = useQueryClient();
   return useCallback(
-    (currencies: string[], onDate: string) => ratesBehind({ database, baseCurrency: ws.baseCurrency, queryClient, fetcher }, currencies, onDate),
-    [database, ws, queryClient],
+    // A new rate saved changes what this phone's shared items are worth in the base currency: the sync after it sends
+    // their summaries again (`refreshSummariesTx`), so the partner's phone shows the new figure too.
+    (currencies: string[], onDate: string) => ratesBehind({ database, baseCurrency: ws.baseCurrency, queryClient, fetcher, onSaved: () => sync.nudge() }, currencies, onDate),
+    [database, ws, queryClient, sync],
   );
 }
 
 /** `useRatesBehind`'s resolver, outside React. */
 export async function ratesBehind(
-  o: { database: Database; baseCurrency: string; queryClient: QueryClient; fetcher: RateFetcher; today?: string },
+  o: { database: Database; baseCurrency: string; queryClient: QueryClient; fetcher: RateFetcher; today?: string; onSaved?: () => void },
   currencies: string[],
   onDate: string,
 ): Promise<ResolvedRates> {
@@ -218,6 +224,7 @@ export async function ratesBehind(
         // A rate saved for a currency the figures were drawn at an earlier rate of: they are read again, once.
         if (stored.stale.some((currency) => answer.rates[currency] !== undefined && !answer.stale.includes(currency))) {
           for (const key of RATE_READERS) void queryClient.invalidateQueries({ queryKey: [...key] });
+          o.onSaved?.();
         }
         return answer;
       },

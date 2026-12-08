@@ -69,7 +69,8 @@ function RowFigure({ row, baseCurrency, rates }: { row: DebtRow; baseCurrency: s
   return (
     <ApproxFigure
       figure={formatMinor(row.minor, row.currency)}
-      beneath={[approxLine(row.minor, row.currency, baseCurrency, rates), at].filter(Boolean).join(' · ')}
+      // At the row's own rate: a partner's debt carries its owner's (`ItemSummary.base`), so both phones say the same.
+      beneath={[approxLine(row.minor, row.currency, baseCurrency, row.rate === null ? rates : { ...rates, [row.currency]: row.rate }), at].filter(Boolean).join(' · ')}
     />
   );
 }
@@ -136,7 +137,7 @@ export function DebtsPage() {
   const cardIds = all.filter((a) => a.subtype === 'credit_card' && a.archivedAt === null).map((a) => a.id);
   const cards = useCardFacts(cardIds, today);
   const owedTo = people.data?.youOwe ?? [];
-  const held = useHeldRates([...all.filter((a) => a.kind === 'liability').map((a) => a.currency ?? baseCurrency), ...owedTo.map((p) => p.currency)]);
+  const held = useHeldRates([...all.filter((a) => a.kind === 'liability').map((a) => a.currency ?? baseCurrency), ...owedTo.map((p) => p.currency)], undefined, { behind: true });
   const [showCleared, setShowCleared] = useRemembered('debts:cleared', () => false);
   /*
    * With one tax ID this is the household's page, as Assets is: the total, the squares and the list count what the group

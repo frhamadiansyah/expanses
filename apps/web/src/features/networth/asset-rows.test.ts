@@ -116,11 +116,11 @@ describe('an account with pockets, and totals across currencies', () => {
   ] as AccountRow[];
   const grouping = { accounts, baseCurrency: 'IDR', ratesToBase: { USD: 16_250, SGD: 12_680 } };
 
-  it('shows the pockets as one row for their account, at the ≈ total', () => {
+  it('shows the pockets as one row for their account, at the ≈ total, listed by its name', () => {
     const [cash] = groupAssets(rows, [], grouping);
     expect(cash!.rows.map((row) => [row.accountId, row.name, row.valueMinor, row.currency, row.pockets])).toEqual([
-      ['valas', 'Valas', 58_982_000, 'IDR', 3],
       ['cash', 'Cash', 1_000_000, 'IDR', null],
+      ['valas', 'Valas', 58_982_000, 'IDR', 3],
     ]);
   });
 
@@ -133,7 +133,7 @@ describe('an account with pockets, and totals across currencies', () => {
   it('gives no total when a rate is missing, and names it', () => {
     const groups = groupAssets(rows, [], { ...grouping, ratesToBase: { USD: 16_250 } });
     expect(groups[0]).toMatchObject({ totalMinor: null, missing: ['SGD'] });
-    expect(groups[0]!.rows[0]).toMatchObject({ accountId: 'valas', pockets: 3, missing: ['SGD'] });
+    expect(groups[0]!.rows.find((row) => row.accountId === 'valas')).toMatchObject({ pockets: 3, missing: ['SGD'] });
     expect(totalOf(groups)).toEqual({ totalMinor: null, missing: ['SGD'] });
   });
 });
@@ -147,7 +147,7 @@ describe('a foreign asset that is not a pocket', () => {
     const groups = groupAssets([fund, idr], [], { accounts: [], baseCurrency: 'IDR', ratesToBase: { USD: 16_250 } });
     expect(totalOf(groups)).toEqual({ totalMinor: 17_258_125, missing: [] });
     // The row itself stays in its own currency.
-    expect(groups[0]!.rows[0]).toMatchObject({ accountId: 'fund', valueMinor: 100_050, currency: 'USD', pockets: null, missing: [] });
+    expect(groups[0]!.rows.find((row) => row.accountId === 'fund')).toMatchObject({ valueMinor: 100_050, currency: 'USD', pockets: null, missing: [] });
   });
 
   it('without a rate leaves the total blank and names the currency', () => {

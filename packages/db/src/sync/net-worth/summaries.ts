@@ -1,6 +1,8 @@
 import {
+  convertMinor,
   type CoretaxInputs,
   type CoretaxRowPart,
+  type ItemBase,
   type ItemFace,
   type ItemPocketOf,
   type ItemSheetFacts,
@@ -19,6 +21,7 @@ import { leftOutOfNetWorthTx } from '../../repos/business-net-worth';
 import type { Database, Db } from '../../database';
 import { assetValueSeries } from '../../repos/asset-values';
 import { accountBanksTx, BALANCE_SUBTYPES } from '../../repos/accounts';
+import { findRate } from '../../repos/fx';
 import { type ActiveNetWorthGroup, activeNetWorthGroup, markHeldTx, outsiderDevices, sendAllowance } from '../../repos/net-worth-sharing';
 import { setAsideTotals } from '../../repos/set-aside';
 import { coretaxInputsFor, rowPartOf } from '../../repos/tax-inputs';
@@ -217,7 +220,71 @@ export async function computeItemSummary(
     ...(await faceOfItemTx(tx, accountId, kind, account.subtype, Boolean(jointRow), primary?.[0] ?? null)),
     ...(jointRow && kind === 'asset' ? await setAsideFactsOf(ws, accountId, setAsides ?? freshSetAsideSource(tx, today)) : {}),
     ...(await sortOrderFactsOf(tx, accountId)),
+    ...(await baseFactsOf(tx, currency, ws.baseCurrency, balanceMinor, today)),
   };
+}
+
+/**
+ * The rate an item's own Net worth converts it at on this phone today: the stored rate for today, else the latest
+ * earlier one — what `resolveRates` gives the sheet without a fetcher (a rate typed by hand for the day wins, as it is
+ * never overwritten by a fetched one). Null in the base currency or with no rate stored at all.
+ */
+async function ownRateTx(tx: Db, currency: string, baseCurrency: string, today: string): Promise<{ rate: number; on: string } | null> {
+  if (currency === baseCurrency) return null;
+  const found = await findRate(readView(tx), currency, baseCurrency, today);
+  return found && found.rate > 0 && Number.isFinite(found.rate) ? { rate: found.rate, on: found.onDate } : null;
+}
+
+/**
+ * An item's `base` (`ItemSummary.base`): its balance in the base currency, converted here at the rate its own Net worth
+ * uses (`ownRateTx`), so the partner's phone shows this very figure. Empty — no key at all — for an item in the base
+ * currency, or with no rate stored.
+ */
+async function baseFactsOf(tx: Db, currency: string, baseCurrency: string, balanceMinor: number, today: string): Promise<{ base?: ItemBase }> {
+  const own = await ownRateTx(tx, currency, baseCurrency, today);
+  if (!own) return {};
+  try {
+    return { base: { currency: baseCurrency, minor: convertMinor(balanceMinor, currency, baseCurrency, own.rate), rate: own.rate, on: own.on } };
+  } catch {
+    return {}; // a currency the money library does not know: the partner converts it as before
+  }
+}
+
+/**
+ * A peer's `base`, read defensively: kept only when it is whole and is exactly the item's balance converted at the rate
+ * it names — so a figure counted on this phone is always one the owner's phone could have drawn. Anything else is
+ * dropped, and the item is converted at this phone's own rate, as from a build before it travelled.
+ */
+export function itemBaseOf(sent: unknown, balanceMinor: unknown, currency: unknown): { base?: ItemBase } {
+  if (sent === null || typeof sent !== 'object' || Array.isArray(sent)) return {};
+  const raw = sent as Record<string, unknown>;
+  if (typeof raw.currency !== 'string' || !/^[A-Z]{3}$/.test(raw.currency) || raw.currency === currency) return {};
+  if (typeof currency !== 'string' || typeof balanceMinor !== 'number' || !Number.isSafeInteger(balanceMinor)) return {};
+  if (typeof raw.minor !== 'number' || !Number.isSafeInteger(raw.minor)) return {};
+  if (typeof raw.rate !== 'number' || !Number.isFinite(raw.rate) || raw.rate <= 0) return {};
+  if (typeof raw.on !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.on)) return {};
+  try {
+    if (convertMinor(balanceMinor, currency, raw.currency, raw.rate) !== raw.minor) return {};
+  } catch {
+    return {};
+  }
+  return { base: { currency: raw.currency, minor: raw.minor, rate: raw.rate, on: raw.on } };
+}
+
+/**
+ * Whether a sent summary's `base` was worked at another rate than the item's own Net worth uses now (a new day's rate
+ * fetched, one typed by hand), or is missing though a rate is now known — so the partner's figure follows the owner's
+ * the next sync, not only at the item's next edit. Read lightly: the account's currency and one rate.
+ */
+async function baseRateStaleTx(tx: Db, accountId: string, sent: unknown, today: string): Promise<boolean> {
+  const [row] = await tx.values<[string | null, string]>(sql`
+    SELECT a.currency, w.base_currency FROM accounts a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${accountId}`);
+  if (!row) return false;
+  const baseCurrency = row[1];
+  const own = await ownRateTx(tx, row[0] ?? baseCurrency, baseCurrency, today);
+  const raw = sent !== null && typeof sent === 'object' && !Array.isArray(sent) ? (sent as Record<string, unknown>) : null;
+  const sentRate = raw && raw.currency === baseCurrency && typeof raw.rate === 'number' ? raw.rate : null;
+  return (own?.rate ?? null) !== sentRate;
 }
 
 /**
@@ -737,12 +804,12 @@ export async function receivedItems(database: Database, groupBookId: string): Pr
       const summary = JSON.parse(json) as ItemSummary | null;
       // The owner is the row's, which the writer rule vouches for; never what the summary's own text claims.
       if (summary && typeof summary === 'object') {
-        const { joint, sheet, face, pocketOf, setAsideMinor, sortOrder, ...rest } = summary;
+        const { joint, sheet, face, pocketOf, setAsideMinor, sortOrder, base, ...rest } = summary;
         // Only a literal `true` makes an item joint; anything else a peer sends reads as off. A whole face and a set-aside
         // only on a joint item (a card's face too); a set-aside that is not a whole figure above nought reads as nothing set
         // aside. Any other item keeps its face's four digits and nothing else (partner paid-with).
         const jointFacts = joint === true ? { joint: true as const, ...faceOf(face), ...setAsideOf(setAsideMinor) } : digitsOf(face);
-        out.push({ ...rest, ...transfersOf(summary), ...jointFacts, ...sheetOf(sheet), ...pocketOfSent(pocketOf), ...sortOrderOf(sortOrder), owner, itemId });
+        out.push({ ...rest, ...transfersOf(summary), ...jointFacts, ...sheetOf(sheet), ...pocketOfSent(pocketOf), ...sortOrderOf(sortOrder), ...itemBaseOf(base, rest.balanceMinor, rest.currency), owner, itemId });
       }
     } catch {
       // A summary that does not parse is shown as nothing, not as a wrong number.
@@ -774,7 +841,7 @@ export async function refreshSummariesTx(tx: Db, pending: readonly string[], tod
   );
   for (const [accountId, json] of own) {
     try {
-      const summary = JSON.parse(json) as Pick<ItemSummary, 'period' | 'asOf' | 'pocketOf' | 'face' | 'sortOrder'> | null;
+      const summary = JSON.parse(json) as Pick<ItemSummary, 'period' | 'asOf' | 'pocketOf' | 'face' | 'sortOrder' | 'base'> | null;
       // A period that has ended, or a new year begun: a card's cycle can run over 1 January, and the new year's tax row
       // and December month-end must not wait for the cycle to close (task 10 review round 1).
       if (!summary?.period || summary.period.end < today) ids.add(accountId);
@@ -783,6 +850,8 @@ export async function refreshSummariesTx(tx: Db, pending: readonly string[], tod
       // Partner paid-with: digits or a place the sent summary lacks or has wrong — one sent by a build before they
       // travelled, or an account put in another place by Reorder cards, which marks nothing for a send.
       else if (await paidWithFactsStaleTx(tx, accountId, summary)) ids.add(accountId);
+      // Household same net worth: the rate behind the sent base figure is not the one its own Net worth uses now.
+      else if (await baseRateStaleTx(tx, accountId, summary.base, today)) ids.add(accountId);
     } catch {
       ids.add(accountId);
     }

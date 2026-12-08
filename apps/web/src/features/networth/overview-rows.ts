@@ -1,4 +1,5 @@
 import { formatMinor, type SheetGroup, type SheetRow } from '@expanses/core';
+import { sortByName } from './by-name';
 import type { AccountRow, AccountSetAsideRow, AssetValueRow, GoalPlanRow, IdleCashRow, NetWorthPoint, PersonDebtRow, TradeTemplateRow } from '@expanses/db';
 
 export interface LoanAttention {
@@ -128,6 +129,14 @@ export function attentionItems(
 
 /** A balance sheet row as the overview draws it: `approx` when it adds up pockets held in more than one currency. */
 export type ShownSheetRow = SheetRow & { approx?: boolean };
+
+/**
+ * Each group's rows by name, as every Net worth list is ordered (owner, 8 Dec 2026) — never by Wallet's Reorder cards —
+ * so a household's two phones list the very same rows in the very same order. Two of one name by their figure.
+ */
+export function rowsByName<G extends { rows: readonly SheetRow[] }>(groups: readonly G[]): G[] {
+  return groups.map((group) => ({ ...group, rows: sortByName(group.rows, (a, b) => a.amountMinor - b.amountMinor) }));
+}
 
 /**
  * An account with pockets is one row on the overview, as it is on the Assets page: Wise, at its pockets' total in the

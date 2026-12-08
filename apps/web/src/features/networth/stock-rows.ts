@@ -2,6 +2,7 @@ import type { HoldingLinkRow, SecurityRow } from '@expanses/db';
 import { fundNameKey, placeKey } from '../investments/portfolio-view';
 import { quantityLabel } from './asset-page';
 import type { AssetRow } from './asset-rows';
+import { compareNames } from './by-name';
 
 /** The catalogue item listed shares are opened as: the only drawer whose rows are read by stock. */
 export const LISTED_SHARES = 'stock';
@@ -53,8 +54,8 @@ function keptAt(keys: readonly string[], noun: 'brokers' | 'places'): string {
 }
 
 /**
- * A drawer's rows, one per stock: a listed share held at two or more places folds into one line where its first
- * holding stood, and opens the stock across them; a share held at one place stays as its holding's own row. Mutual
+ * A drawer's rows, one per stock: a listed share held at two or more places folds into one line, by its ticker among the
+ * drawer's names, and opens the stock across them; a share held at one place stays as its holding's own row. Mutual
  * funds fold the same way by name (owner, 8 Dec 2026): two or more live funds named exactly alike — capitals and
  * extra spaces aside — are one line, opening the fund across them. Nothing is stored for it; a rename joins or splits.
  *
@@ -117,5 +118,6 @@ export function linesByStock(drawerKey: string, rows: readonly AssetRow[], { lin
       },
     });
   }
-  return lines;
+  // By what each line is called — a stock's ticker, a fund's or a holding's name — as every Net worth list is ordered.
+  return [...lines].sort((a, b) => compareNames(a.stock?.title ?? a.row!.name, b.stock?.title ?? b.row!.name));
 }
