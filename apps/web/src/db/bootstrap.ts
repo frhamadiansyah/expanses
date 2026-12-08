@@ -17,6 +17,7 @@ import {
   linkFundInstitutionsOnce,
   moveHeldAtToInstitutions,
   pairBeforeAppFees,
+  pairPastIncomeTrades,
   inBook,
   listWorkspaces,
   migrate,
@@ -191,6 +192,14 @@ export async function openAppDb(
       await pairBeforeAppFees(database, contextOf(each), isoDate());
     } catch (error) {
       console.warn(`Adding the fee rows beside fees reversed before the app in ${each.name} failed`, error);
+    }
+    // A coupon or a dividend dated before its bank's start day keeps the bank still (owner, 8 Dec 2026): one recorded
+    // before then gets its balancing pair. Asking again makes nothing; with the owner's devices linked it waits for the
+    // first pull instead (App, `whenSynced`), so it pairs what the other devices hold too, under the same ids.
+    try {
+      if (!linked) await pairPastIncomeTrades(database, contextOf(each));
+    } catch (error) {
+      console.warn(`Keeping banks still beside coupons from before their start in ${each.name} failed`, error);
     }
     // Once (owner, 26 Nov 2026): an every-few-months bill first owed a year late starts at its next occurrence, and a
     // purchase from before a yearly or every-few-months bill began moves off that bill's first month to its own.

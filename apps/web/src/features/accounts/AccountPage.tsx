@@ -551,6 +551,7 @@ function Recent({ accountId, accountIds }: { accountId: string; accountIds: stri
               title="Open the receipt"
               // An account's own rows: each reads what it moved the balance by, excluded from the report or not.
               view="balance"
+              keptIn={accountIds}
               onOpen={() => void navigate({ to: '/transactions/$transactionId', params: { transactionId: row.id } })}
             />
           ))}

@@ -983,6 +983,42 @@ export function setPastPurchase(database: Database, ws: WorkspaceContext, purcha
   });
 }
 
+/**
+ * The balancing pair an income already posted into a money account before its start day was missing (bond coupons and
+ * dividends recorded before 8 Dec 2026): posted now, as `pastPurchase` would have posted it, under an id named by the
+ * income's own (`stableId`), so two linked devices that both put it right hold one pair. Only when the income is still
+ * posted, has no pair yet, and its money account side is dated before that account's start day (`pastSidesTx`) — a
+ * card, a loan or a holding is never one. Whether a pair was posted.
+ */
+export async function pairPastIncomeTx(tx: Db, ws: WorkspaceContext, transactionId: string): Promise<boolean> {
+  const [income] = await tx
+    .select({ occurredOn: transactions.occurredOn, status: transactions.status })
+    .from(transactions)
+    .where(and(eq(transactions.id, transactionId), eq(transactions.workspaceId, ws.workspaceId)));
+  if (!income || income.status !== 'posted') return false;
+  if (await settlementOfTx(tx, ws, transactionId)) return false;
+  const rows = await tx
+    .select({ accountId: entries.accountId, amountMinor: entries.amountMinor, currency: entries.currency, rate: entries.fxRateToBase })
+    .from(entries)
+    .where(and(eq(entries.transactionId, transactionId), eq(entries.workspaceId, ws.workspaceId)));
+  const input: PostTransactionInput = {
+    id: transactionId,
+    stableLines: true,
+    occurredOn: income.occurredOn,
+    description: '',
+    lines: rows.map(({ accountId, amountMinor, currency }) => ({ accountId, amountMinor, currency })),
+    ratesToBase: Object.fromEntries(rows.map((row) => [row.currency, row.rate])),
+  };
+  if ((await cardLineOf(tx, ws, input.lines)) || (await movesOwnMoneyTx(tx, ws, input.lines))) return false;
+  const money = await moneyLinesOf(tx, ws, input.lines);
+  if (money.length === 0) return false;
+  // Every money side before its own start day, as a new income's is decided (`writeTradeTx`); one alone is not enough.
+  const past = await pastSidesTx(tx, ws, money.map((line) => line.accountId), income.occurredOn);
+  if (!money.every((line) => past.includes(line.accountId))) return false;
+  await settleBeforeAppTx(tx, ws, transactionId, input);
+  return true;
+}
+
 export async function postTransaction(database: Database, ws: WorkspaceContext, input: PostTransactionInput): Promise<string> {
   const id = await database.transaction(async (tx) => {
     const id = await postTransactionTx(tx, ws, input);

@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { type InputHTMLAttributes, type ReactNode, useState } from 'react';
 import { Sheet } from '../../app/Sheet';
 import { type GroupChild, InsetGroup, InsetRow, ROW_PAD_X } from '../../ui/native';
+import { PastBadge } from '../transactions/PastBadge';
 
 /**
  * Layout E (owner, 17 Nov 2026): both pockets in one box, each side two lines — a small grey line on top ("From" / the
@@ -33,6 +34,7 @@ export function MovePocketRow({
   figure,
   onLine,
   position,
+  kept = false,
 }: GroupChild & {
   /** "From" or "To": names the picker for a screen reader. */
   word: 'From' | 'To';
@@ -43,6 +45,11 @@ export function MovePocketRow({
   figure: (InputHTMLAttributes<HTMLInputElement> & { 'aria-label': string }) | null;
   /** Drawn centred on the hairline above this row. */
   onLine?: ReactNode;
+  /**
+   * Dated before this pocket's start day: its balance stays (the start day rule), said by the small ✓ beside the
+   * pocket's name, where the Transfer tab lays it on the account's icon — this row has no icon. No words.
+   */
+  kept?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -53,9 +60,16 @@ export function MovePocketRow({
         )}
         {/* Before the row's own parts, so a screen reader meets it between the two pockets, where it is drawn. */}
         {onLine && <div className="absolute top-0 left-1/2 z-[1] -translate-x-1/2 -translate-y-1/2">{onLine}</div>}
-        <button type="button" aria-label={`${word}, ${current.name}`} aria-haspopup="dialog" onClick={() => setOpen(true)} className="ph-focus-inset min-w-0 flex-1 self-stretch text-left">
+        <button type="button" aria-label={`${word}, ${current.name}${kept ? ', Balance stays' : ''}`} aria-haspopup="dialog" onClick={() => setOpen(true)} className="ph-focus-inset min-w-0 flex-1 self-stretch text-left">
           <span className="block truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{word}</span>
-          <span className="block truncate text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">{current.name}</span>
+          <span className="flex min-w-0 items-center gap-[8px]">
+            <span className="truncate text-body leading-[22px] text-[var(--ph-ink)] md:text-subheadline md:leading-[20px]">{current.name}</span>
+            {kept && (
+              <span className="relative h-[10px] w-[10px] shrink-0">
+                <PastBadge label="Balance stays" testId="past-side-badge" />
+              </span>
+            )}
+          </span>
         </button>
         <div className="flex min-w-0 basis-[42%] flex-col items-end">
           <span className="tabular block max-w-full truncate text-footnote leading-[16px] text-[var(--ph-ink-3)]">{current.available}</span>

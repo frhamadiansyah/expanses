@@ -856,3 +856,13 @@ export function outsideEvents<T extends { eventId?: string | null }>(txs: readon
 export function accountsWithTransactions<T extends { id: string }>(accounts: readonly T[], used: ReadonlySet<string>, keepId?: string): T[] {
   return accounts.filter((account) => used.has(account.id) || account.id === keepId);
 }
+
+/**
+ * Whether a row leaves one of these accounts' balance as it was: its balancing pair keeps that account still (dated
+ * before the account's start day — a past purchase, a coupon or a dividend, a side of a transfer). An account's own
+ * list draws it with a small ✓ and a grey figure (owner, 8 Dec 2026). Never for a row seen from another account.
+ */
+export function keptHere(row: { tx?: { past?: boolean; pastAccountIds?: readonly string[] } | null }, accountIds: readonly string[] | undefined): boolean {
+  if (!accountIds || accountIds.length === 0 || !row.tx?.past) return false;
+  return (row.tx.pastAccountIds ?? []).some((id) => accountIds.includes(id));
+}

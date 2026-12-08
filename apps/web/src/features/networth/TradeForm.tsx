@@ -1,5 +1,6 @@
 import { formatPriceMicro, isoDate, type Position, shownRate, tradeCashMovedMinor, tradeRateNeeds, typedRate } from '@expanses/core';
-import { type AccountRow, type RecordTradeInput, recordTrade, replaceTrade, type TradeRow } from '@expanses/db';
+import { type AccountRow, pastSidesOf, type RecordTradeInput, recordTrade, replaceTrade, type TradeRow } from '@expanses/db';
+import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll, useResolveRates } from '../../lib/queries';
@@ -112,6 +113,17 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
   const cardPaid = draft.kind === 'buy' && cashAccount?.subtype === 'credit_card';
   const payers = cashAccounts.filter((account) => account.subtype !== 'credit_card' || draft.kind === 'buy');
   const allAccounts = useAccounts().data ?? [];
+  /*
+   * A coupon or a dividend dated before the account it lands in was started leaves that account's balance as it is, by
+   * the rule the ledger posts by (`pastSidesOf`; owner, 8 Dec 2026): a ✓ on Deposit method's icon, decided live by the
+   * date and the account. No words, no choice.
+   */
+  const keptSide = useQuery({
+    queryKey: ['past-sides', ws.workspaceId, draft.cashAccountId, '', draft.occurredOn],
+    enabled: draft.kind === 'income' && draft.cashAccountId !== '' && !!draft.occurredOn,
+    queryFn: () => pastSidesOf(database, ws, [draft.cashAccountId], draft.occurredOn),
+  });
+  const cashKept = draft.kind === 'income' && draft.cashAccountId !== '' && (keptSide.data ?? []).includes(draft.cashAccountId);
   // A card account with two or more cards offers each card on a buy, as Add expense does (owner, 1 Dec 2026).
   const allCards = useCards().data ?? [];
   // An opening position pays from Opening Balances, which moves in the holding's own currency.
@@ -250,6 +262,8 @@ export function TradeForm({ holdings, goals, cashAccounts, positions, editing, i
             kind={side}
             value={draft.cashAccountId === '' ? pastWord(side) : cashAccount ? tradeMoneyText(cashAccount, cardPaid ? draft.cardId : '', allCards) : ''}
             onClick={() => setPicking(true)}
+            kept={cashKept}
+            divided={buyOrSell}
           />
         )}
         {draft.kind !== 'unit_change' && (

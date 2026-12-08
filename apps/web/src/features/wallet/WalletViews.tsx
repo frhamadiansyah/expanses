@@ -332,6 +332,7 @@ function Recent({ card, accounts }: { card: WalletCard; accounts: readonly Accou
               title="Open the receipt"
               // An account's own rows: each reads what it moved the balance by, excluded from the report or not.
               view="balance"
+              keptIn={pockets.length > 0 ? pockets.map((pocket) => pocket.id) : [card.key]}
               onOpen={() => void navigate({ to: '/transactions/$transactionId', params: { transactionId: row.id } })}
             />
           ))}

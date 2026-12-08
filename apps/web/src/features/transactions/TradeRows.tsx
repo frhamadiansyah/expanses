@@ -8,6 +8,7 @@ import { type BuyMode, goalRowText, payRowText, type TradeSide } from './buy-row
 import { CategoryPicker } from './CategoryPicker';
 import { ChoiceSheet } from './ChoiceSheet';
 import { FieldRow, FormRow, ROW_BODY, RowGlyph, RowLead, type RowPill, SwitchRow } from './FormRow';
+import { PastBadgeOverRow } from './PastBadge';
 import { detailsToggleLabel } from './tx-form';
 
 /*
@@ -42,12 +43,31 @@ export function TradeWorkspaceRow({ name, onClick, disabled = false }: { name: s
   );
 }
 
-/** Paid with or Deposit method: the row Expense and Income lead with, opening the same account sheet. */
-export function TradeMoneyRow({ kind, value, onClick, disabled = false }: { kind: TradeSide; value: string; onClick: () => void; disabled?: boolean }) {
+/**
+ * Paid with or Deposit method: the row Expense and Income lead with, opening the same account sheet. `kept`: a coupon or
+ * a dividend dated before this account's start day leaves its balance as it is, said by the small ✓ on its icon alone
+ * (owner, 8 Dec 2026). `divided`: a row above it in the same group (wrapped for the ✓, it draws its own hairline).
+ */
+export function TradeMoneyRow({
+  kind,
+  value,
+  onClick,
+  disabled = false,
+  kept = false,
+  divided = false,
+}: {
+  kind: TradeSide;
+  value: string;
+  onClick: () => void;
+  disabled?: boolean;
+  kept?: boolean;
+  divided?: boolean;
+}) {
   const { label, caption } = payRowText(kind);
-  return (
+  const row = (
     <FormRow
       lead="value"
+      divided={kept && divided}
       icon={<RowGlyph>{kind === 'buy' ? <CreditCard size={15} /> : <Landmark size={15} />}</RowGlyph>}
       label={label}
       caption={caption}
@@ -56,6 +76,13 @@ export function TradeMoneyRow({ kind, value, onClick, disabled = false }: { kind
       disabled={disabled}
       onClick={onClick}
     />
+  );
+  if (!kept) return row;
+  return (
+    <div className="relative">
+      {row}
+      <PastBadgeOverRow label="Balance stays" testId="past-side-badge" />
+    </div>
   );
 }
 
