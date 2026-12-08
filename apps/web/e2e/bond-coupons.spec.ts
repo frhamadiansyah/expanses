@@ -20,18 +20,31 @@ test('a bond’s coupon terms record each coupon due when the app opens, and Cou
 
   // Rp10.000.000 at 6,3% a year, monthly: Rp52.500 a month, Rp47.250 after the 10% withheld. Two already due.
   await page.getByRole('main').getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Rate (% a year)' }).fill('6,3');
-  await page.getByRole('textbox', { name: 'Rate (% a year)' }).blur();
-  await page.getByRole('textbox', { name: 'Next payment on' }).fill(await todayIn(page, 40));
-  await page.getByRole('combobox', { name: 'Paid into' }).selectOption({ label: 'BCA Tahapan' });
-  // Kept once the rate and the next payment are in: the footer that asked for them goes (what Record it automatically
-  // does sits behind its ⓘ).
-  await expect(page.getByText(/Kept once the rate and the next payment are in/)).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Rate per year' }).fill('6,3');
+  await page.getByRole('textbox', { name: 'Rate per year' }).blur();
+  // The rate and the tax read as percentages, and a bond has no Prices group (its page has Price).
+  await expect(page.getByRole('main').getByText('%').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Update prices' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Units changed/ })).toHaveCount(0);
+  const first = await todayIn(page, 40);
+  await page.getByRole('textbox', { name: 'First coupon' }).fill(first);
+  await page.getByRole('textbox', { name: 'First coupon' }).blur();
+  // Kept once the rate and the first coupon are in: the footer that asked for them goes.
+  await expect(page.getByText(/Kept once the rate and the first coupon are in/)).toHaveCount(0);
+  // Auto-record coupons: Off first, then the money accounts; the account picked records each coupon on its day.
+  const auto = page.getByRole('combobox', { name: 'Auto-record coupons' });
+  await expect(auto.locator('option').first()).toHaveText('Off');
+  await auto.selectOption({ label: 'BCA Tahapan' });
+  // The first coupon stays the date it was set to, however many are recorded after it.
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'First coupon' })).toHaveValue(first);
 
   // Opened again: the two coupons due are recorded, once each.
   await page.goto(bondPage);
   await page.reload();
-  await expect(page.getByText('Rp 52.500').first()).toBeVisible();
+  // Each listed as what reached the bank: Rp52.500 less the Rp5.250 withheld.
+  await expect(page.getByTestId('asset-history-row').filter({ hasText: 'Coupon' })).toHaveCount(2);
+  await expect(page.getByTestId('asset-history-row').filter({ hasText: 'Coupon' }).first()).toContainText('+Rp 47.250');
   await expect(page.getByRole('link', { name: /^Next coupon/ })).toContainText('47.250');
   await page.reload();
   await expect(page.getByRole('main').getByText(/Coupon|Income/).first()).toBeVisible();

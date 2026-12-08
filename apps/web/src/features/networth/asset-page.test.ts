@@ -105,6 +105,9 @@ describe('each purchase on its own', () => {
   it('says a sale and a payment in plain words', () => {
     const income = tradeLine({ kind: 'income', occurredOn: '2026-04-15', unitsMicro: 0, grossMinor: 48_000, feeMinor: 0 }, { ...gold, unitKind: 'shares', lotSize: 100, priceMicro: null, incomeWord: 'Dividend' });
     expect([income.title, income.subtitle, plain(income.value)]).toEqual(['Dividend', '15 Apr 2026', '+Rp 48.000']);
+    // A coupon is what reached the bank, after the tax withheld: Rp266.667 before tax, Rp26.667 withheld.
+    const coupon = tradeLine({ kind: 'income', occurredOn: '2026-11-18', unitsMicro: 0, grossMinor: 266_667, feeMinor: 0, taxMinor: 26_667 }, { ...gold, unitKind: 'face', priceMicro: null, incomeWord: 'Coupon' });
+    expect([coupon.title, plain(coupon.value)]).toEqual(['Coupon', '+Rp 240.000']);
     expect(tradeLine({ kind: 'sell', occurredOn: '2026-05-01', unitsMicro: 5 * M, grossMinor: 12_000_000, feeMinor: 0 }, { ...gold, priceMicro: null }).title).toBe('Sold 5 g');
   });
 });

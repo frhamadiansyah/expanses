@@ -188,7 +188,7 @@ export interface TradeLine {
  * sale and a payment say what they brought in.
  */
 export function tradeLine(
-  trade: { kind: 'buy' | 'sell' | 'income' | 'unit_change'; occurredOn: string; unitsMicro: number; grossMinor: number; feeMinor: number },
+  trade: { kind: 'buy' | 'sell' | 'income' | 'unit_change'; occurredOn: string; unitsMicro: number; grossMinor: number; feeMinor: number; taxMinor?: number },
   o: { unitKind: UnitKind | null; lotSize: number | null; currency: string; priceMicro: number | null; incomeWord: string },
 ): TradeLine {
   const quantity = o.unitKind === 'face' ? formatMinor(faceMinor(trade.unitsMicro, o.currency), o.currency) : quantityLabel(trade.unitsMicro, o.unitKind, o.lotSize);
@@ -208,7 +208,8 @@ export function tradeLine(
     };
   }
   if (trade.kind === 'sell') return { title: `Sold ${quantity}`, subtitle: `${dayLabel(trade.occurredOn)}${at}`, value: formatMinor(trade.grossMinor, o.currency), note: 'received', tone: 'quiet' };
-  if (trade.kind === 'income') return { title: o.incomeWord, subtitle: dayLabel(trade.occurredOn), value: `+${formatMinor(trade.grossMinor, o.currency)}`, note: 'income', tone: 'gain' };
+  // What reached the bank: before tax, less the tax withheld (owner, 8 Dec 2026), as every other list reads a coupon or a dividend.
+  if (trade.kind === 'income') return { title: o.incomeWord, subtitle: dayLabel(trade.occurredOn), value: `+${formatMinor(trade.grossMinor - (trade.taxMinor ?? 0), o.currency)}`, note: 'income', tone: 'gain' };
   return { title: 'Units changed', subtitle: `${dayLabel(trade.occurredOn)} · ${quantity}`, value: '', note: null, tone: 'quiet' };
 }
 

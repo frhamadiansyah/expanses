@@ -216,7 +216,8 @@ export function TradesSection({ book, query = '' }: { book: TradeBook; query?: s
                       <span className="shrink-0 text-right whitespace-nowrap">
                         <span className={cx('tabular block text-subheadline font-semibold', other ? 'text-[var(--ph-ink)]' : out ? 'text-[var(--ph-alarm-tone)]' : 'text-[var(--ph-up-tone)]')}>
                           {other ? (out ? '+' : '−') : out ? '−' : '+'}
-                          {formatMinor(trade.grossMinor, currency)}
+                          {/* A coupon or a dividend is what reached the bank, after the tax withheld (owner, 8 Dec 2026). */}
+                          {formatMinor(trade.kind === 'income' ? trade.grossMinor - trade.taxMinor : trade.grossMinor, currency)}
                         </span>
                         {unitsLine(trade) && <span className="tabular block text-footnote text-[var(--ph-ink-3)]">{unitsLine(trade)}</span>}
                       </span>
