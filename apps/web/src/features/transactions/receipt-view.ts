@@ -1,7 +1,7 @@
-import { billMonthName, formatMinor, isCardCashbackKey, monthName, partFigures } from '@expanses/core';
-import type { AccountRow, CardRow, PersonDebtRow, PurchasePayer, SplitBook, TransactionView, WithdrawalsUsed } from '@expanses/db';
+import { billMonthName, formatMinor, isCardCashbackKey, monthName, partFigures, REALIZED_GAINS_KEY } from '@expanses/core';
+import type { AccountRow, CardRow, PersonDebtRow, PurchasePayer, SplitBook, TransactionTrade, TransactionView, WithdrawalsUsed } from '@expanses/db';
 import { fromWithdrawalsText, receiptWithdrawalLine, transferRateParts } from '../../lib/withdrawal-rate';
-import { classify } from './classify';
+import { classify, sellCashMinor, sellCashOf } from './classify';
 import { isNotCountedLine } from './list-model';
 import type { PurchasePoints } from '../../lib/purchase-points';
 import { formatPoints } from '../cards/useCardPoints';
@@ -79,12 +79,55 @@ function paidEntry(tx: TransactionView) {
  * only be noise.
  */
 export function heroCaption(tx: TransactionView, heroMinor: number): string | null {
+  // A sell's figure is what reached the bank (owner, 8 Dec 2026), said so: never what it sold for. When the costs came to
+  // more, it is what left the bank, Paid; when to exactly it, the figure is 0 and needs no word.
+  if (tx.trade?.kind === 'sell') {
+    const cash = sellCashMinor(tx);
+    return cash > 0 ? 'Received' : cash < 0 ? 'Paid' : null;
+  }
   const { paid } = paidEntry(tx);
   if (!paid) return null;
   // A transfer is never a share: its hero is what landed, which differs from what left by a fee beside it or, between
   // two currencies, by being another currency. It reads as every transfer's receipt does, with no word under it.
   if (classify(tx).type === 'transfer') return null;
   return Math.abs(paid.amountMinor) === heroMinor ? null : 'My share';
+}
+
+/**
+ * A sell's receipt heading (owner, 8 Dec 2026): "Sell", the holding under it, and its money line signed (`sellCashMinor`):
+ * only money received wears a plus. Null for anything else, which keeps its own.
+ */
+export function sellHeading(tx: TransactionView): { title: 'Sell'; holding: string; cashMinor: number } | null {
+  return tx.trade?.kind === 'sell' ? { title: 'Sell', holding: tx.trade.holdingName, cashMinor: sellCashMinor(tx) } : null;
+}
+
+/**
+ * A sell's figures, as its trade recorded them (owner, 8 Dec 2026): Sold for, a fee when there was one, Bought for
+ * (what the holding gave up), the gain or the loss after the fee, the tax withheld when there was some, and what was
+ * Received into the bank. The trade's own figures, never worked out again from prices; the sale's in the holding's
+ * currency, what was received in the bank's.
+ */
+function sellLines(tx: TransactionView, trade: TransactionTrade, accountText: (accountId: string) => string): ReceiptLine[] {
+  const held = tx.entries.filter((entry) => entry.accountId === trade.holdingAccountId);
+  const currency = held[0]?.currency ?? tx.entries[0]!.currency;
+  const boughtMinor = -held.reduce((sum, entry) => sum + entry.amountMinor, 0);
+  const gainMinor = -tx.entries.filter((entry) => entry.accountSystemKey === REALIZED_GAINS_KEY).reduce((sum, entry) => sum + entry.amountMinor, 0);
+  const cash = sellCashOf(tx);
+  const lines: ReceiptLine[] = [{ label: 'Sold for', value: formatMinor(trade.grossMinor, currency) }];
+  if (trade.feeMinor > 0) lines.push({ label: 'Fee', value: formatMinor(trade.feeMinor, currency) });
+  lines.push({ label: 'Bought for', value: formatMinor(boughtMinor, currency) });
+  if (gainMinor !== 0) lines.push({ label: gainMinor > 0 ? 'Gain' : 'Loss', value: formatMinor(Math.abs(gainMinor), currency) });
+  if (trade.taxMinor > 0) lines.push({ label: 'Tax withheld', value: formatMinor(trade.taxMinor, currency) });
+  // What reached the bank, into it; or, when the costs came to more than it sold for, what left the bank, from it; or,
+  // when they came to exactly it, nothing at all: Received 0, with no account, since no money moved.
+  if (cash && cash.amountMinor > 0) {
+    lines.push({ label: 'Received', value: formatMinor(cash.amountMinor, cash.currency) });
+    lines.push({ label: 'Into', value: accountText(cash.accountId) });
+  } else if (cash && cash.amountMinor < 0) {
+    lines.push({ label: 'Paid', value: formatMinor(-cash.amountMinor, cash.currency) });
+    lines.push({ label: 'From', value: accountText(cash.accountId) });
+  } else lines.push({ label: 'Received', value: formatMinor(0, currency) });
+  return lines;
 }
 
 /** "Andi" · "Andi and Putri" · "Andi, Putri and Chika" — the way a person reads a list aloud. */
@@ -163,13 +206,17 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   // prints; its parts follow on the receipt, each in its own workspace.
   // So is one with a part counted in no workspace (Not counted): the charge is more than any workspace counts.
   const across = (!!tx.splitBooks || tx.entries.some(isNotCountedLine)) && !payer && !!left[0];
-  if (across && paid) {
+  // A sell (owner, 8 Dec 2026): the trade's own figures, then the bank it went into, in place of From, Into and Total.
+  const sold = tx.trade?.kind === 'sell' ? tx.trade : null;
+  if (sold) {
+    lines.push(...sellLines(tx, sold, accountText));
+  } else if (across && paid) {
     lines.push({ label: `Charged on ${accountText(paid.accountId)}`, value: formatMinor(Math.abs(paid.amountMinor), currency) });
   } else if (payer) {
     if (payer.paidLabel) lines.push({ label: 'Payment method', value: payer.paidLabel });
     lines.push({ label: 'Paid by', value: payer.mine ? 'Me' : (payer.payerName ?? 'Someone else') });
   } else if (paid) lines.push({ label: left[0] ? (transfer ? 'From' : 'Payment method') : deposit ? 'Deposit method' : 'Paid into', value: accountText(paid.accountId) });
-  if (into) lines.push({ label: 'Into', value: accountText(into.accountId) });
+  if (into && !sold) lines.push({ label: 'Into', value: accountText(into.accountId) });
   // What the account was really charged, never the share that was kept: a split bill's card entry is the whole
   // bill, and the chart's treatment of it changes nothing about what the bank will ask for.
   // Money back on a purchase: its category was credited. Said so, and its total reads as money in.
@@ -179,7 +226,9 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   const cashback = refund && spent.every((entry) => isCardCashbackKey(entry.accountSystemKey));
   if (cashback) lines.push({ label: 'Cashback', value: 'Lowers spending' });
   else if (refund) lines.push({ label: 'Refund', value: 'Money back' });
-  if (paid && !across && withheld !== 0) {
+  if (sold) {
+    // its figures are above
+  } else if (paid && !across && withheld !== 0) {
     lines.push({ label: 'Gross', value: formatMinor(kind.amountMinor + withheld, kind.currency) });
     lines.push({ label: 'Tax withheld', value: formatMinor(withheld, kind.currency) });
     lines.push({ label: 'Received', value: formatMinor(Math.abs(paid.amountMinor), currency) });

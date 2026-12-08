@@ -45,9 +45,11 @@ export const incomeWordOf = (assetKind: AssetKind | null | undefined): string =>
 
 /**
  * What a trade's row is called in a list (owner, 8 Dec 2026): a coupon or a dividend after its holding ("Coupon · Bond A
- * 2029"), never after the tax withheld beside it. Null for a buy, a sell (undecided: it keeps the name its lines give it)
- * and a change of units.
+ * 2029"), never after the tax withheld beside it; a sell, a move from the holding to the bank, "Sell · Contoh Tbk",
+ * never after its gain or its tax. Null for a buy (named as any other move) and a change of units.
  */
 export function tradeRowName(trade: { kind: TradeKind; holdingName: string; assetKind: AssetKind | null | undefined }): string | null {
-  return trade.kind === 'income' ? `${incomeWordOf(trade.assetKind)} · ${trade.holdingName}` : null;
+  if (trade.kind === 'income') return `${incomeWordOf(trade.assetKind)} · ${trade.holdingName}`;
+  if (trade.kind === 'sell') return `Sell · ${trade.holdingName}`;
+  return null;
 }

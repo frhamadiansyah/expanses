@@ -48,7 +48,7 @@ import { pastMoveRow } from './tx-form';
 import { isCardPayment, isCardReimbursement } from '../cards/card-pay';
 import { isCorrection } from './draft';
 import { useChangeable } from './queries';
-import { heroCaption, receiptLines, splitParts } from './receipt-view';
+import { heroCaption, receiptLines, sellHeading, splitParts } from './receipt-view';
 import { instalmentCardOf, instalmentRowValue, spreadCaption } from './turn-into';
 import { TurnIntoSheet } from './TurnIntoSheet';
 import { useInstallments } from '../loans/queries';
@@ -218,6 +218,9 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
   };
 
   const caption = heroCaption(tx, kind.amountMinor);
+  // A sell (owner, 8 Dec 2026): "Sell", its holding beside the date, and a plus on what reached the bank (none on what
+  // left it, or on nothing).
+  const sell = sellHeading(tx);
   // A credit card purchase of this phone's own card can be turned into instalments; one already is reads its plan.
   const plan = (plans.data ?? []).find((row) => row.transactionId === tx.id) ?? null;
   // An investment bought with the card can be turned too (TF 139): never spending, so its plan counts At purchase.
@@ -336,7 +339,7 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
       <section data-testid="receipt-hero" className="flex flex-col items-center gap-1 text-center">
         <CategoryIcon categoryId={kind.categoryIds[0] ?? null} accounts={accounts} transfer={kind.type === 'transfer' || kind.type === 'opening' || kind.type === 'correction'} size="lg" />
         <span data-testid="hero-amount" className={cx('tabular text-3xl font-semibold', tx.status === 'void' && 'text-slate-400 line-through')}>
-          {formatMinor(kind.amountMinor, kind.currency)}
+          {`${sell && sell.cashMinor > 0 ? '+' : ''}${formatMinor(kind.amountMinor, kind.currency)}`}
         </span>
         {/* Which of the two figures this is, when the bill and the share of it are not the same number. */}
         {caption && <span className="text-footnote text-slate-500">{caption}</span>}
@@ -347,11 +350,11 @@ export function ReceiptPage({ transactionId }: { transactionId: string }) {
           </span>
         )}
         {/* A coupon, a dividend or a sell is called after its holding, as its row is ("Coupon · Bond A 2029"). */}
-        <h1 className="text-body font-semibold">{(tx.trade ? tradeRowName(tx.trade) : null) ?? tx.description}</h1>
+        <h1 className="text-body font-semibold">{sell?.title ?? (tx.trade ? tradeRowName(tx.trade) : null) ?? tx.description}</h1>
         <span className="text-subheadline text-slate-500">
           {[...categoryNames, book?.name].filter(Boolean).join(' · ')}
         </span>
-        <span className="text-subheadline text-slate-500">{longDate(tx.occurredOn)}</span>
+        <span className="text-subheadline text-slate-500">{sell ? `${sell.holding} · ${longDate(tx.occurredOn)}` : longDate(tx.occurredOn)}</span>
         {jointNote && (
           <span data-testid="joint-note" className="text-footnote text-[var(--ph-ink-3)]">
             {rowByLine({ recordedBy: jointNote.recordedBy, editedBy: jointNote.editedBy, deleted: false, deletedBy: null }, jointNote.me, jointNote.names)}

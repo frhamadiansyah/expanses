@@ -49,8 +49,13 @@ describe('a trade’s row name', () => {
     expect(tradeRowName({ kind: 'income', holdingName: 'Reksa Contoh', assetKind: null })).toBe('Income · Reksa Contoh');
   });
 
-  it('leaves a sell and a buy as they were', () => {
-    expect(tradeRowName({ kind: 'sell', holdingName: 'Saham Contoh', assetKind: 'stock' })).toBeNull();
+  it('names a sell after its holding, whatever the holding is (owner, 8 Dec 2026: a sell is a move)', () => {
+    expect(tradeRowName({ kind: 'sell', holdingName: 'Contoh Tbk', assetKind: 'stock' })).toBe('Sell · Contoh Tbk');
+    expect(tradeRowName({ kind: 'sell', holdingName: 'Bond A 2029', assetKind: 'bond' })).toBe('Sell · Bond A 2029');
+    expect(tradeRowName({ kind: 'sell', holdingName: 'Emas Contoh', assetKind: null })).toBe('Sell · Emas Contoh');
+  });
+
+  it('leaves a buy and a change of units as they were', () => {
     expect(tradeRowName({ kind: 'buy', holdingName: 'Saham Contoh', assetKind: 'stock' })).toBeNull();
     expect(tradeRowName({ kind: 'unit_change', holdingName: 'Saham Contoh', assetKind: 'stock' })).toBeNull();
   });

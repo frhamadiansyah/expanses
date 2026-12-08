@@ -29,6 +29,22 @@ export interface Classified {
 /** Where money is held: what a transfer moves between, never a holding, a loan or a person. */
 const HOLDS_MONEY = new Set(['cash', 'bank', 'savings', 'ewallet', 'emoney', 'fund', 'other_cash', 'credit_card']);
 
+/**
+ * A sell's money line (owner, 8 Dec 2026): what reached the bank, or — when the fees and tax came to more than it sold
+ * for — what left it, a negative line. Absent when they came to exactly what it sold for: no cash line is written then.
+ * Undefined for anything that is not a sell.
+ */
+export function sellCashOf(tx: Pick<TransactionView, 'entries' | 'trade'>): TransactionView['entries'][number] | undefined {
+  if (tx.trade?.kind !== 'sell') return undefined;
+  const holding = tx.trade.holdingAccountId;
+  return tx.entries
+    .filter((e) => (e.accountKind === 'asset' || e.accountKind === 'liability') && e.accountId !== holding)
+    .sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor))[0];
+}
+
+/** A sell's money line as a signed figure: above 0 received, below 0 paid, 0 when nothing moved (`sellCashOf`). */
+export const sellCashMinor = (tx: Pick<TransactionView, 'entries' | 'trade'>): number => sellCashOf(tx)?.amountMinor ?? 0;
+
 export function classify(tx: TransactionView): Classified {
   const money = tx.entries.filter((e) => e.accountKind === 'asset' || e.accountKind === 'liability');
   // An exchange's gain or loss (withdrawal rate §5, R8) is booked on the transfer it came from; it never makes the
@@ -40,6 +56,23 @@ export function classify(tx: TransactionView): Classified {
   const equity = tx.entries.filter((e) => e.accountKind === 'equity');
   // Sorted by sign: the credit (the account the money came out of) first, then the debit it reached.
   const names = [...new Set([...money].sort((a, b) => a.amountMinor - b.amountMinor).map((e) => e.accountName))];
+
+  /*
+   * A sell is a move, like a buy (owner, 8 Dec 2026, option A): money went from the holding to the bank. Its figure is
+   * what reached the bank; its realized gain or loss and the tax withheld on it are no spending and no income, so they
+   * name nothing here. The trade keeps them (`tx.trade`), for its receipt, its holding and the tax report.
+   */
+  if (tx.trade?.kind === 'sell') {
+    const cash = sellCashOf(tx);
+    const held = money.find((e) => e.accountId === tx.trade!.holdingAccountId);
+    return {
+      type: 'transfer',
+      amountMinor: Math.abs(cash?.amountMinor ?? 0),
+      currency: cash?.currency ?? held?.currency ?? tx.entries[0]!.currency,
+      categoryIds: [],
+      moneyAccountNames: names,
+    };
+  }
 
   /*
    * A transfer with a fee beside it — GoPay topped up from a card, Rp 1.000.000 landing and Rp 10.000 charged on top —

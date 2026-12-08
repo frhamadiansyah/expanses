@@ -2001,6 +2001,13 @@ export interface TransactionTrade {
   holdingName: string;
   /** What the holding is (its asset profile), or null when none was set: a bond's income is a coupon, a share's a dividend. */
   assetKind: AssetKind | null;
+  /**
+   * The trade's own figures, in the holding's currency, as recorded: what it sold or paid for before costs, its fees,
+   * and the tax withheld. A sell's receipt reads them (Sold for, Tax withheld), never working them out from prices.
+   */
+  grossMinor: number;
+  feeMinor: number;
+  taxMinor: number;
 }
 
 /** The day of the oldest recorded transaction, or null when nothing is recorded: where a year picker starts. */
@@ -2156,13 +2163,13 @@ async function listWith(database: Database, ws: WorkspaceContext, opts: ListTran
   );
   const tradeOf = new Map<string, TransactionTrade>();
   if (tradeTables.length === 2) {
-    const tradeRows = await database.db.values<[string, TransactionTrade['kind'], string, string, AssetKind | null]>(sql`
-      SELECT t.transaction_id, t.kind, t.account_id, a.name, p.asset_kind FROM investment_trades t
+    const tradeRows = await database.db.values<[string, TransactionTrade['kind'], string, string, AssetKind | null, number, number, number]>(sql`
+      SELECT t.transaction_id, t.kind, t.account_id, a.name, p.asset_kind, t.gross_minor, t.fee_minor, t.tax_minor FROM investment_trades t
       JOIN accounts a ON a.id = t.account_id LEFT JOIN asset_profiles p ON p.account_id = t.account_id
       WHERE t.status = 'active' AND t.transaction_id IN ${txs.map((t) => t.id)}
         AND (SELECT COUNT(*) FROM investment_trades o WHERE o.transaction_id = t.transaction_id AND o.status = 'active') = 1`);
-    for (const [transactionId, kind, holdingAccountId, holdingName, assetKind] of tradeRows) {
-      tradeOf.set(transactionId, { kind, holdingAccountId, holdingName, assetKind: assetKind ?? null });
+    for (const [transactionId, kind, holdingAccountId, holdingName, assetKind, grossMinor, feeMinor, taxMinor] of tradeRows) {
+      tradeOf.set(transactionId, { kind, holdingAccountId, holdingName, assetKind: assetKind ?? null, grossMinor, feeMinor, taxMinor });
     }
   }
 

@@ -22,7 +22,6 @@ const accounts = [
   account('tax', 'expense', 'category', { name: 'Estimated tax', systemKey: FINAL_TAX_KEY }),
   account('groceries', 'expense', 'category', { name: 'Groceries', systemKey: 'household.groceries' }),
   account('inv', 'income', 'category', { name: 'Investment income', systemKey: 'income.investment' }),
-  account('gains', 'income', 'category', { name: 'Realized gains', systemKey: 'income.realized_gains' }),
 ];
 const byId = new Map(accounts.map((a) => [a.id, a]));
 
@@ -40,22 +39,14 @@ function tx(description: string, lines: [string, number][], trade?: TransactionT
   };
 }
 
-const bondTrade: TransactionTrade = { kind: 'income', holdingAccountId: 'bond', holdingName: 'Bond A 2029', assetKind: 'bond' };
+const bondTrade: TransactionTrade = { kind: 'income', holdingAccountId: 'bond', holdingName: 'Bond A 2029', assetKind: 'bond', grossMinor: 266_667, feeMinor: 0, taxMinor: 26_667 };
 const coupon = tx('Income from Bond A 2029', [['bca', 240_000], ['tax', 26_667], ['inv', -266_667]], bondTrade);
-const dividend = tx('Income from Saham Contoh', [['bca', 450_000], ['tax', 50_000], ['inv', -500_000]], { kind: 'income', holdingAccountId: 'shares', holdingName: 'Saham Contoh', assetKind: 'stock' });
-const untaxed = tx('Income from Bond A 2029', [['bca', 300_000], ['inv', -300_000]], bondTrade);
+const dividend = tx('Income from Saham Contoh', [['bca', 450_000], ['tax', 50_000], ['inv', -500_000]], { kind: 'income', holdingAccountId: 'shares', holdingName: 'Saham Contoh', assetKind: 'stock', grossMinor: 500_000, feeMinor: 0, taxMinor: 50_000 });
+const untaxed = tx('Income from Bond A 2029', [['bca', 300_000], ['inv', -300_000]], { ...bondTrade, grossMinor: 300_000, taxMinor: 0 });
 const taxPaid = tx('Tax paid', [['tax', 700_000], ['bca', -700_000]]);
 const groceries = tx('Groceries', [['groceries', 85_000], ['bca', -85_000]]);
-// A sell of half the shares bought for 5.000.000: 3.000.000 gross, 3.000 tax, 2.997.000 into the bank, 500.000 gain.
-const sell = tx('Sold Saham Contoh', [['bca', 2_997_000], ['tax', 3_000], ['shares', -2_500_000], ['gains', -500_000]], { kind: 'sell', holdingAccountId: 'shares', holdingName: 'Saham Contoh', assetKind: 'stock' });
 
 const rowOf = (view: TransactionView) => buildRows([view], [], accounts, [])[0]!;
-// What main (ab17966cc) printed for this sell, read off main itself: the receipt keeps these lines.
-const SELL_RECEIPT_ON_MAIN = [
-  ['Payment method', 'Saham Contoh'],
-  ['Into', 'BCA Tahapan'],
-  ['Total', 'Rp 2.500.000'],
-];
 
 describe('a coupon with tax withheld, in a list', () => {
   it('is income of what reached the bank, never the tax', () => {
@@ -108,17 +99,7 @@ describe('what stays as it was', () => {
   });
 });
 
-describe('a sell with tax, while the owner decides', () => {
-  // Exactly as on main (ab17966cc): the tax names the row and is its spending; the gain is not touched.
-  it('reads as it did: Estimated tax, its tax the row’s figure and its Out', () => {
-    expect(classify(sell)).toMatchObject({ type: 'expense', amountMinor: 3_000, categoryIds: ['tax'] });
-    expect(classify(sell).taxWithheldMinor).toBeUndefined();
-    const row = rowOf(sell);
-    expect(row).toMatchObject({ type: 'expense', categoryName: 'Estimated tax', amountMinor: 3_000, currency: 'IDR', spentMinor: 3_000, earnedMinor: 0, baseMinor: 3_000 });
-    expect(row.tradeName).toBeUndefined();
-    expect(totals([row])).toEqual({ count: 1, spentMinor: 3_000, incomeMinor: 0 });
-  });
-});
+// A sell is a move (owner, 8 Dec 2026): sell-as-move.test.ts.
 
 describe('a coupon whose income line is left out of the report', () => {
   it('leaves its tax out with it: no Out, no lone minus In', () => {
@@ -139,11 +120,6 @@ describe('the receipt of a coupon with tax withheld', () => {
       ['Tax withheld', 'Rp 26.667'],
       ['Received', 'Rp 240.000'],
     ]);
-  });
-
-  it('a sell keeps the lines it had on main', () => {
-    const lines = receiptLines({ tx: sell, accounts, cards: [], currency: 'IDR', points: null, owed: [] });
-    expect(said(lines)).toEqual(SELL_RECEIPT_ON_MAIN);
   });
 
   it('a coupon with no tax keeps one Total line', () => {

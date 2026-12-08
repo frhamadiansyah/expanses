@@ -45,6 +45,17 @@ export interface CategoryTotal {
   transactions: number;
 }
 
+/** Whether a database has investment trades to read: one stopped before 0007 has none, and so no sell. */
+const tradeTables = new WeakMap<Database['db'], boolean>();
+async function notSellWhere(db: Database['db']): Promise<SQL[]> {
+  if (!tradeTables.get(db)) {
+    const rows = await db.values<[number]>(sql`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'investment_trades'`);
+    if (rows.length === 0) return [];
+    tradeTables.set(db, true);
+  }
+  return [sql`${transactions.id} NOT IN (SELECT transaction_id FROM investment_trades WHERE kind = 'sell' AND status = 'active' AND transaction_id IS NOT NULL)`];
+}
+
 /**
  * The rows a category total is made of, and the day each of them counts on.
  *
@@ -69,8 +80,8 @@ async function categoryRows(
    * line this reading counts is no spending, and on the income side it is read as part of that income line — taken off
    * it, so a coupon's category holds what reached the bank. `categoryId` is the category a row counts in: its own, or for
    * such a tax line the transaction's income line (its largest, should there be several). A sell's realized gain is no
-   * such line (sells undecided), and an income line left out of the report, or out of this workspace, takes its tax with
-   * it: the tax is then neither spending nor income here.
+   * such line (a sell counts nowhere here at all, `notSellWhere`), and an income line left out of the report, or out of
+   * this workspace, takes its tax with it: the tax is then neither spending nor income here.
    */
   const incomeCounted = [
     sql`ia.kind = 'income'`,
@@ -108,6 +119,9 @@ async function categoryRows(
       kind === 'income' ? sql`(${accounts.kind} = 'income' OR ${withheld})` : and(eq(accounts.kind, kind), sql`NOT ${besideIncome}`),
       // An exchange's gain or loss is neither spending nor income (owner, 17 Nov 2026): no ring, bar, budget or split.
       notExchangeResult(accounts.systemKey),
+      // A sell is a move, like a buy (owner, 8 Dec 2026, option A): its realized gain or loss and the tax withheld on it
+      // are no income and no spending anywhere here. The trade keeps them, for the holding, Income and the tax report.
+      ...(await notSellWhere(database.db)),
       ...inPeriod,
       ...(opts.excludeEvents ? [isNull(transactions.eventId)] : []),
       // Narrowed to one book when the context names one; the whole workspace otherwise. Set categories are filed in
