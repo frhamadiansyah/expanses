@@ -175,15 +175,16 @@ function StaleMark({ stale, children }: { stale: boolean; children: ReactNode })
 /**
  * A listed share held at two or more brokers: one row for the stock, at what its holdings come to together, opening
  * the stock across them — where each broker's holding is a row of its own. Drawn as a holding's row is, inside the
- * drawer, so the list reads one row per stock rather than one per stock per broker. A fund tied across places by
- * "Same fund as" is drawn the same way, one row for the fund.
+ * drawer, so the list reads one row per stock rather than one per stock per broker. A fund named exactly alike at two
+ * or more places is drawn the same way, one row for the fund, opening it across its places.
  */
 function StockRowAcross({ stock, tree, mark, section, kind }: { stock: StockLine; tree?: TreePlace; mark?: OwnerMark; section: string; kind: string }) {
   const phone = usePhone();
   return (
     <InsetRow tight={phone}
-      to="/net-worth/investments/security/$securityId"
-      params={{ securityId: stock.securityId }}
+      {...(stock.kind === 'fund'
+        ? { to: '/net-worth/investments/fund/$accountId' as const, params: { accountId: stock.opensId } }
+        : { to: '/net-worth/investments/security/$securityId' as const, params: { securityId: stock.opensId } })}
       testId={`assets-${stock.kind}-row`}
       depth={1}
       tree={tree}
@@ -225,7 +226,7 @@ function Group({ group, baseCurrency, money, stocks, opened = false, kindKey, af
       {group.drawers.flatMap((drawer, index) => {
         const key = `${group.group}:${drawer.key}`;
         const shown = drawers.open.has(key);
-        // Listed shares read one row per stock: a stock at two brokers is one row, opening it across them; tied funds too.
+        // Listed shares read one row per stock: a stock at two brokers is one row, opening it across them; a fund by its name too.
         const lines = shown ? linesByStock(drawer.key, drawer.rows, stocks) : [];
         return [
           <Drawer
@@ -244,7 +245,7 @@ function Group({ group, baseCurrency, money, stocks, opened = false, kindKey, af
             const tree = { first: at === 0, last: at === lines.length - 1 };
             return line.stock ? (
               // A stock across brokers is this phone's own: a received item is never tied to a holding here.
-              <StockRowAcross key={`security:${line.stock.securityId}`} stock={line.stock} tree={tree} mark={markOf?.(group.rows.find((row) => !row.received)?.owner)} section={group.group} kind={drawer.key} />
+              <StockRowAcross key={`${line.stock.kind}:${line.stock.opensId}`} stock={line.stock} tree={tree} mark={markOf?.(group.rows.find((row) => !row.received)?.owner)} section={group.group} kind={drawer.key} />
             ) : (
               <Row key={line.row.accountId} row={line.row} baseCurrency={baseCurrency} money={money} nested tree={tree} mark={markOf?.(line.row.owner)} />
             );

@@ -14,7 +14,6 @@ import { useHoldingLinks } from '../investments/queries';
 import { AssetSettings } from './AssetSettings';
 import { PocketedIdentityGroup } from './PocketedIdentityGroup';
 import { CouponGroup } from './CouponGroup';
-import { SameFundGroup } from './SameFundGroup';
 import { PricesGroup } from './PricesGroup';
 import { MonthlyPlanGroup } from './MonthlyPlanGroup';
 import { SettingsNameRow } from '../accounts/SettingsNameRow';
@@ -303,8 +302,6 @@ export function AssetSettingsPage({ accountId }: { accountId: string }) {
               />
               {/* A regular monthly buy of it, due on Recurring when its day comes. A bond is not always on sale: only one set before shows. */}
               <MonthlyPlanGroup accountId={accountId} onlyIfSet={bond} />
-              {/* The same fund at another place, tied into one row on Assets: seldom set, so here rather than on its page. */}
-              {profile.data?.assetKind === 'fund' && <SameFundGroup accountId={accountId} />}
               {bond && <CouponGroup accountId={accountId} heldAt={profile.data?.coretaxFields.inst?.trim() || null} />}
             </>
           }

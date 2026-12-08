@@ -123,19 +123,23 @@ export function idleCash(broker: Pick<BrokerRow, 'accountId'>, accounts: readonl
   });
 }
 
-/** The stock page's reads, put together: the stock and its recent trades, each foreign buy with its pinned cost. */
+/**
+ * The stock page's reads, put together: the stock and its recent trades, each foreign buy with its pinned cost. A
+ * listed share is found by its security; a mutual fund (`fundOf`) by any one of its places — the fund that place's
+ * name makes it one with.
+ */
 export function securityPageModel(p: {
   view: PortfolioView;
-  securityId: string;
   trades: readonly TradeRow[];
   buyBaseMinor: Readonly<Record<string, number>>;
   base: string;
-  /** A mutual fund tied across places by "Same fund as", rather than a listed share. */
-  fund?: boolean;
-}): { stock: StockRow; recent: RecentLine[] } | null {
-  const stock = p.view.stocks.find((s) => s.securityId === p.securityId);
+} & ({ securityId: string; fundOf?: undefined } | { fundOf: string; securityId?: undefined })): { stock: StockRow; recent: RecentLine[] } | null {
+  const stock =
+    p.fundOf !== undefined
+      ? p.view.stocks.find((s) => s.fund && s.holdings.some((h) => h.accountId === p.fundOf))
+      : p.view.stocks.find((s) => !s.fund && s.securityId === p.securityId);
   if (!stock) return null;
-  return { stock, recent: recentTrades(p.trades, stock, p.buyBaseMinor, p.base, { fund: p.fund }) };
+  return { stock, recent: recentTrades(p.trades, stock, p.buyBaseMinor, p.base, { fund: stock.fund }) };
 }
 
 /**
@@ -228,8 +232,11 @@ export function institutionLine(
 export interface BrokerHoldingRow {
   holding: HoldingLine;
   title: string;
-  /** A stock held at more than one place opens its stock page; one held here alone, or an unlinked holding, its asset page. */
-  opens: { securityId: string } | { accountId: string };
+  /**
+   * A stock held at more than one place opens its stock page, a fund named alike at more than one place the fund across
+   * them (`fundOf`, this place); one held here alone, or an unlinked holding, its asset page.
+   */
+  opens: { securityId: string } | { fundOf: string } | { accountId: string };
 }
 
 /**
@@ -253,7 +260,14 @@ export function brokerPageModel(p: {
       holding,
       title: shared ? `${holding.brokerName} · ${holding.name}` : (stock?.title ?? holding.name),
       // A stock at more than one place opens the stock across them; at this one alone, the holding itself.
-      opens: stock?.securityId && stock.holdings.length > 1 ? { securityId: stock.securityId } : { accountId: holding.accountId },
+      opens:
+        stock && stock.holdings.length > 1
+          ? stock.fund
+            ? { fundOf: holding.accountId }
+            : stock.securityId
+              ? { securityId: stock.securityId }
+              : { accountId: holding.accountId }
+          : { accountId: holding.accountId },
     };
   });
   return { broker, cash: p.balances ? idleCash(broker, p.accounts, p.balances, p.base) : [], rows };

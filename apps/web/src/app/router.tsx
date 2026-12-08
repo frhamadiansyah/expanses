@@ -112,7 +112,7 @@ import { ReceiptRoute } from '../features/transactions/ReceiptPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
 import { AddHoldingPage } from '../features/investments/AddHoldingPage';
 import { BrokerPage } from '../features/investments/BrokerPage';
-import { SecurityPage } from '../features/investments/SecurityPage';
+import { FundAcrossPage, SecurityPage } from '../features/investments/SecurityPage';
 import { SecurityPricePage } from '../features/investments/SecurityPricePage';
 import { DeveloperSettingsPage } from '../features/workspaces/DeveloperSettingsPage';
 import { WorkspacePage } from '../features/workspaces/WorkspacePage';
@@ -482,6 +482,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/trades', component: AllTradesPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/security/$securityId', component: SecurityPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/security/$securityId/price', component: SecurityPricePage }),
+  // A mutual fund across its places, by any one of them: the places are the live funds named exactly alike.
+  createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/fund/$accountId', component: FundAcrossPage }),
   // The static `none` outranks `$accountId`: holdings kept with no broker named.
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/broker/none', component: () => <BrokerPage none /> }),
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/broker/$accountId', component: () => <BrokerPage /> }),

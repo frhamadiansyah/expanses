@@ -199,7 +199,6 @@ function AssetBody({ value }: { value: AssetValueRow }) {
   const boughtWith = (loans.data ?? []).find((loan) => loan.assetAccountId === accountId && loan.status === 'open');
   const owedMinor = boughtWith ? Math.abs(balances.data?.[boughtWith.accountId] ?? 0) : 0;
   const forGoals = (goalLinks.data ?? []).filter((link) => link.accountId === accountId && link.kind === 'tagged');
-  // The other funds it can be the same fund as: every other fund holding, wherever it is held.
   // Where a fund or bond is held: an institution's name, kept as its Nama institusi (0082).
   const institutions = institutionChoices(everyAccount, profiles.data ?? []);
   const heldName = profile.data?.coretaxFields.inst?.trim() ?? '';
@@ -213,8 +212,11 @@ function AssetBody({ value }: { value: AssetValueRow }) {
   const nameOf = (id: string) => everyAccount.find((row) => row.id === id)?.name ?? 'another fund';
   const unitLabel = unitKind ? UNIT_LABELS[unitKind] : 'units';
   const gain = gainPill(value.valueMinor, value.costMinor, currency);
+  // A fund's place in its caption, "Mutual fund · Bibit" (owner, 8 Dec 2026): two places of one fund share its name, so
+  // the title alone cannot tell them apart. A share says its broker in its name already ("BBCA · Stockbit").
+  const fundPlace = kind === 'fund' ? (heldAccount ? brokerNameOf(heldAccount) : heldName) : '';
   const line = heroLine({
-    kindLabel,
+    kindLabel: fundPlace ? `${kindLabel} · ${fundPlace}` : kindLabel,
     mode: value.mode,
     unitKind,
     unitsMicro,

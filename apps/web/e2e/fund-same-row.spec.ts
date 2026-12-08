@@ -1,12 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openAccount } from './accounts';
 import { fillDay, openNewAsset, notRecorded } from './add-asset';
-import { openAsset } from './asset-page';
-import { openAssets } from './drawers';
+import { openAssets, openDrawers } from './drawers';
 import { setInstitution } from './fund-trade';
 
 const HOLDING = /\/net-worth\/assets\/([^/]+)$/;
-const ACROSS = /\/net-worth\/investments\/security\/[^/]+$/;
+const ACROSS = /\/net-worth\/investments\/fund\/[^/]+$/;
 
 test.beforeEach(({ page }) => {
   page.on('dialog', (dialog) => void dialog.accept());
@@ -25,7 +24,17 @@ async function fundAt(page: Page, o: { name: string; amount: string; value: stri
   await page.getByLabel('Amount', { exact: true }).fill(o.amount);
   await page.getByRole('button', { name: 'Add asset' }).last().click();
   await expect(page).toHaveURL(/\/net-worth\/assets$/);
-  await openAsset(page, o.name);
+  // The newest fund is the one still without a place: Assets may already fold it with another of its name.
+  await page.goto('/net-worth/assets');
+  await openDrawers(page);
+  const own = page.getByRole('link', { name: new RegExp(`^${o.name}`) });
+  if ((await page.getByTestId('assets-fund-row').count()) > 0) {
+    await page.getByTestId('assets-fund-row').click();
+    await page.getByTestId('held-at-row').filter({ hasNotText: /Fund App|Northbank/ }).click();
+  } else {
+    await own.last().click();
+  }
+  await expect(page.getByText('Value now')).toBeVisible();
   await page.getByRole('button', { name: 'Value', exact: true }).click();
   await page.getByLabel('Value', { exact: true }).fill(o.value);
   await page.getByRole('button', { name: 'Save value' }).click();
@@ -34,30 +43,37 @@ async function fundAt(page: Page, o: { name: string; amount: string; value: stri
   return HOLDING.exec(new URL(page.url()).pathname)![1]!;
 }
 
-test('the same fund at two places is one row on Assets, opening the fund across its places', async ({ page }) => {
+async function rename(page: Page, accountId: string, name: string) {
+  await page.goto(`/net-worth/assets/${accountId}/settings`);
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Name', { exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: name.trim(), exact: true })).toBeVisible();
+}
+
+test('funds named exactly alike are one row on Assets, opening the fund across its places; a rename joins or splits them', async ({ page }) => {
   await openAccount(page, { subtype: 'bank', name: 'Daybank', balance: '10000000' });
   const app = await fundAt(page, { name: 'Harbour Money Market', amount: '1000000', value: '1052000', place: 'Fund App' });
   const bank = await fundAt(page, { name: 'Harbour MM at bank', amount: '2000000', value: '1950000', place: 'Northbank' });
 
-  // Not tied yet: each place is its own row.
+  // Two names: each place is its own row. Settings has no "Same fund as" any more.
   await openAssets(page);
   await expect(page.getByTestId('assets-fund-row')).toHaveCount(0);
   await expect(page.getByTestId('assets-kind-total-fund')).toContainText('3.002.000');
-
-  // Tied in the second place's Settings, to the first.
   await page.goto(`/net-worth/assets/${bank}/settings`);
-  await expect(page.getByText('Assets shows them as one row, with their total.')).toBeVisible();
-  await page.getByLabel('Same fund as').selectOption({ label: 'Harbour Money Market' });
-  await expect(page.getByLabel('Same fund as')).toHaveValue(app);
+  await expect(page.getByLabel('Name', { exact: true })).toBeVisible();
+  await expect(page.getByText('Same fund as')).toHaveCount(0);
+  await expect(page.getByText('Assets shows them as one row, with their total.')).toHaveCount(0);
+
+  // Renamed to the other's name — other capitals and a stray space — and the two are one fund.
+  await rename(page, bank, 'harbour money market ');
 
   // One row for the fund, at both places together; the drawer's total is the same two values, counted once.
   await openAssets(page);
   const row = page.getByTestId('assets-fund-row');
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Harbour Money Market');
-  await expect(row).toContainText('2 places');
   await expect(row).toContainText('3.002.000'); // 1.052.000 + 1.950.000
-  await expect(page.getByRole('link', { name: /^Harbour MM at bank/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^harbour money market/ })).toHaveCount(0);
   await expect(page.getByTestId('assets-kind-total-fund')).toContainText('3.002.000');
 
   await row.click();
@@ -82,14 +98,30 @@ test('the same fund at two places is one row on Assets, opening the fund across 
   await expect(rows.filter({ hasText: 'Daybank' })).toHaveCount(0);
   await expect(page.getByTestId('recent-row')).toHaveCount(2);
 
+  // A place's own page says where it is, as both now carry one name.
   await rows.filter({ hasText: 'Northbank' }).click();
   await expect(page).toHaveURL(new RegExp(`/net-worth/assets/${bank}$`));
+  await expect(page.getByTestId('asset-card')).toContainText('Mutual fund · Northbank');
+  await page.goto(`/net-worth/assets/${app}`);
+  await expect(page.getByTestId('asset-card')).toContainText('Mutual fund · Fund App');
 
-  // Untied, the two places are their own rows again.
-  await page.goto(`/net-worth/assets/${bank}/settings`);
-  await page.getByLabel('Same fund as').selectOption({ label: 'No other place' });
-  await expect(page.getByLabel('Same fund as')).toHaveValue('none');
+  // All trades names each place, so the two buys of one name are told apart.
+  await page.goto('/net-worth/investments/trades');
+  await expect(page.getByTestId('trade-row').filter({ hasText: 'Fund App' })).toHaveCount(1);
+  await expect(page.getByTestId('trade-row').filter({ hasText: 'Northbank' })).toHaveCount(1);
+
+  // A third buy typed with the name already there: Add asset is unchanged, and it folds into the same row.
+  await fundAt(page, { name: 'Harbour Money Market', amount: '500000', value: '500000', place: 'Third App' });
   await openAssets(page);
-  await expect(page.getByTestId('assets-fund-row')).toHaveCount(0);
+  await expect(page.getByTestId('assets-fund-row')).toHaveCount(1);
+  await expect(page.getByTestId('assets-fund-row')).toContainText('3.502.000');
+  await expect(page.getByTestId('assets-kind-total-fund')).toContainText('3.502.000');
+
+  // Renamed apart, the place is its own row again; the other two stay one.
+  await rename(page, bank, 'Harbour MM at bank');
+  await openAssets(page);
+  await expect(page.getByTestId('assets-fund-row')).toHaveCount(1);
+  await expect(page.getByTestId('assets-fund-row')).toContainText('1.552.000');
   await expect(page.getByRole('link', { name: /^Harbour MM at bank/ })).toHaveCount(1);
+  await expect(page.getByTestId('assets-kind-total-fund')).toContainText('3.502.000');
 });

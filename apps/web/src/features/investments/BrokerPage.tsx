@@ -126,7 +126,9 @@ export function BrokerPage({ none = false }: { none?: boolean }) {
   const holdingTo = ({ opens }: BrokerHoldingRow): Destination =>
     'securityId' in opens
       ? { to: '/net-worth/investments/security/$securityId', params: { securityId: opens.securityId } }
-      : { to: '/net-worth/assets/$accountId', params: { accountId: opens.accountId } };
+      : 'fundOf' in opens
+        ? { to: '/net-worth/investments/fund/$accountId', params: { accountId: opens.fundOf } }
+        : { to: '/net-worth/assets/$accountId', params: { accountId: opens.accountId } };
 
   const actions: RoundAction[] = [
     { key: 'buy', label: 'Buy', glyph: <Plus size={20} aria-hidden />, run: () => setPicking('buy'), testId: 'broker-buy' },
