@@ -1,5 +1,6 @@
 import { formatMinor } from '@expanses/core';
 import { useEffect, useId, useState } from 'react';
+import { barRadius, useChartShape } from '../../ui/chart-shape';
 import { useCategoryMarkColour } from '../categories/CategoryIcon';
 import type { SplitKey } from '../essential-split/split-view';
 import { type FlowNode, type IncomeType, layoutOverview, type OverviewFlow } from './money-flow';
@@ -162,6 +163,9 @@ export function FlowChart({
   onCategory?: (categoryId: string) => void;
 }) {
   const ids = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  // The chart shape (owner, 8 Dec 2026, A): in Pills each bar is a capsule, round at its top and foot as the ring's
+  // pieces are; in Thin the bars stay square, as they always were.
+  const shape = useChartShape();
   // 10.5 rather than 11.5 (owner, 26 Nov 2026): "Salary, wage, or pay" reads in one line, and still well above the smallest.
   const font = 10.5;
   const measure = textWidth(font, 500);
@@ -325,7 +329,12 @@ export function FlowChart({
       </text>
     );
   // Overspent's bar striped darker, as every part past its limit is (owner, 1 Dec 2026, O1); its bands stay plain grey.
-  const rect = (p: Placed) => <rect x={p.x} y={p.y} width={bar} height={Math.max(1.5, p.h)} fill={p.node?.kind === 'over' ? `url(#${ids}-over)` : p.colour} />;
+  const rect = (p: Placed) => {
+    const h = Math.max(1.5, p.h);
+    // A bar shorter than it is wide is as round as its height lets it be: a dot, never a lens.
+    const round = Math.min(barRadius(shape, bar), h / 2);
+    return <rect x={p.x} y={p.y} width={bar} height={h} rx={round || undefined} ry={round || undefined} fill={p.node?.kind === 'over' ? `url(#${ids}-over)` : p.colour} />;
+  };
   const named = (node: FlowNode) => `${node.name}: ${formatMinor(node.amountMinor, currency)}${node.percent ? `, ${node.percent}` : ''}`;
   const columnOf = (column: number, testId: string, labels: Label[], x: number, anchor: 'start' | 'end', tap: (node: FlowNode) => string | null | undefined) =>
     flow.columns[column]!.map((node, index) => (

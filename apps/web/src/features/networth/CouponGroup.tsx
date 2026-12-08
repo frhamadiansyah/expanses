@@ -1,9 +1,13 @@
 import { type CouponsPerYear, isoDate, parseRate } from '@expanses/core';
 import { type BondCouponRow, recordDueCoupons, saveBondCoupon } from '@expanses/db';
+import { Ban } from 'lucide-react';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
-import { InsetGroup, SelectRow, TextRow } from '../../ui/native';
+import { InsetGroup, PickerRow, SelectRow, TextRow } from '../../ui/native';
+import { assetKindTile } from '../ownables/catalogue-view';
+import { MONEY_SECTIONS, treeKindOf } from '../transactions/account-tree';
+import { ChoiceSheet } from '../transactions/ChoiceSheet';
 import { errorHint } from './AssetSettings';
 import { DayWheelRow } from './AssetRows';
 import { institutionOf, sameInstitution } from './institutions';
@@ -56,6 +60,10 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
   // Auto-record coupons: Off, or the account. Terms with an account but recording off (as the switch could leave them) read Off.
   const [recordInto, setRecordInto] = useState(saved ? (saved.auto && saved.cashAccountId ? saved.cashAccountId : OFF) : atTheSamePlace || OFF);
   const [error, setError] = useState<unknown>(null);
+  // The account Auto-record coupons names, while it is one still listed; Off otherwise.
+  const recording = places.find((place) => place.id === recordInto) ?? null;
+  // The Auto-record coupons sheet, open.
+  const [picking, setPicking] = useState(false);
 
   /** Saves what is on screen, with one row's new value, once the rate and the first coupon are there. */
   async function save(patch: Partial<{ rate: string; perYear: CouponsPerYear; firstOn: string; maturesOn: string; tax: string; recordInto: string }> = {}) {
@@ -131,24 +139,40 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
           }}
         />
         <TextRow label="Tax withheld" value={tax} suffix="%" onChange={(e) => setTax(e.target.value)} onBlur={() => void save()} inputMode="decimal" placeholder="None" />
-        <SelectRow
+        {/* A grouped sheet, as Deposit method is, rather than the phone's spinning wheel (owner, 8 Dec 2026). */}
+        <PickerRow
           label="Auto-record coupons"
           // What on and off mean, behind the ⓘ rather than a line always under the group (owner, 8 Dec 2026).
           info="On: each coupon is recorded on its day into this account, after the tax withheld, and can be edited like any coupon. Off: record each coupon with Coupon on the bond’s page."
-          value={recordInto}
-          onChange={(e) => {
-            setRecordInto(e.target.value);
-            void save({ recordInto: e.target.value });
-          }}
-        >
-          <option value={OFF}>Off</option>
-          {places.map((place) => (
-            <option key={place.id} value={place.id}>
-              {accountChoiceName(place)}
-            </option>
-          ))}
-        </SelectRow>
+          value={recording ? accountChoiceName(recording) : 'Off'}
+          onOpen={() => setPicking(true)}
+          testId="auto-record-coupons"
+        />
       </InsetGroup>
+      {picking && (
+        <ChoiceSheet
+          title="Auto-record coupons"
+          value={recordInto}
+          groups={[
+            { choices: [{ value: OFF, label: 'Off', glyph: <Ban size={15} aria-hidden /> }] },
+            ...MONEY_SECTIONS.map((section) => ({
+              title: section.title,
+              choices: places
+                .filter((place) => treeKindOf(place.subtype) === section.key)
+                .map((place) => {
+                  const Glyph = assetKindTile('liquid', place.subtype);
+                  return { value: place.id, label: accountChoiceName(place), caption: place.currency ?? undefined, glyph: <Glyph size={15} aria-hidden /> };
+                }),
+            })),
+          ]}
+          footer="Each coupon is recorded into this account on its day."
+          onPick={(next) => {
+            setRecordInto(next);
+            void save({ recordInto: next });
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </>
   );
 }

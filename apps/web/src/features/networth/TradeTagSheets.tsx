@@ -1,15 +1,20 @@
+import { formatMinor, groupedMajorString, groupTypedAmount } from '@expanses/core';
 import { declareReinvestment, resplitTrade, retagTrade, type TradeRow } from '@expanses/db';
+import { Ban } from 'lucide-react';
 import { useState } from 'react';
-import { Sheet } from '../../app/Sheet';
+import { Sheet, useChanged } from '../../app/Sheet';
 import { useApp } from '../../app/context';
 import { useInvalidateAll } from '../../lib/queries';
 import { ErrorBox } from '../../ui';
-import { GROUP_GAP, InsetGroup, InsetRow, SelectRow } from '../../ui/native';
+import { GROUP_GAP, InsetGroup, InsetRow, PickerRow, ReadOnlyRow, SelectRow, TextRow } from '../../ui/native';
+import { assetKindTile } from '../ownables/catalogue-view';
+import { byKindSections } from '../transactions/buy-in-form';
+import { ChoiceSheet } from '../transactions/ChoiceSheet';
 import { useGoals } from '../goals/queries';
 import { GoalParts } from './GoalParts';
 import { type PartDraft, partsFromTyped, partsToTyped, SPLIT } from './goal-parts-form';
-import { ReinvestCell } from './ReinvestCell';
-import { useAssetValues } from './queries';
+import { useAssetProfiles, useAssetValues } from './queries';
+import { reinvestSave } from './reinvest-form';
 import { draftFromTrade } from './trade-form';
 
 /** The holding a recorded trade belongs to, as the two sheets need it: what it is called and counted in. */
@@ -110,41 +115,85 @@ export function TradeGoalsSheet({ trade, holding, onDone, onClose }: { trade: Tr
 }
 
 /**
- * Reinvested… on a dividend's or a coupon's ⋮: how much of the payment was put back into a holding, which is what
- * puts it outside the objects of tax. Buy & sell's, as Goals… was, and kept the same way: Save keeps it, and nothing
- * typed takes the marker off.
+ * Reinvested on a dividend's or a coupon's ⋮: how much of the payment was put back into a holding, which is what puts it
+ * outside the objects of tax. Drawn as the app's own grouped sheets are (owner, 8 Dec 2026, A,
+ * docs/mockups/2026-12-08-reinvested-paid-into): the payment, the amount typed in its row, and Into, which opens the
+ * holdings under their kind with None first; ✓ keeps it, dim until there is something it can save. Emptying the amount
+ * takes the marker off. The payment is read before tax, as `declareReinvestment` measures it.
  */
-export function ReinvestedSheet({ trade, currency, onDone, onClose }: { trade: TradeRow; currency: string; onDone: (said: string) => void; onClose: () => void }) {
+export function ReinvestedSheet({
+  trade,
+  currency,
+  paymentWord,
+  onDone,
+  onClose,
+}: {
+  trade: TradeRow;
+  currency: string;
+  /** What the payment is called on its holding's page: Coupon, Dividend or Income. */
+  paymentWord: string;
+  onDone: (said: string) => void;
+  onClose: () => void;
+}) {
   const { database, ws } = useApp();
   const invalidate = useInvalidateAll();
   const values = useAssetValues();
+  const profiles = useAssetProfiles();
+  const [amount, setAmount] = useState(() => (trade.reinvestedMinor ? groupedMajorString(trade.reinvestedMinor, currency) : ''));
+  const [into, setInto] = useState(trade.reinvestedIntoAccountId ?? '');
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  // Any holding bought by the unit or by money can be what the payment went back into.
-  const holdings = (values.data ?? []).filter((row) => row.mode === 'market' || row.mode === 'amount').map((row) => ({ accountId: row.accountId, name: row.name }));
+  const dirty = useChanged([amount, into]);
+  // Any holding bought by the unit or by money can be what the payment went back into, listed under its kind.
+  const holdings = (values.data ?? [])
+    .filter((row) => row.mode === 'market' || row.mode === 'amount')
+    .map((row) => ({ accountId: row.accountId, name: row.name, currency: row.currency, kind: (profiles.data ?? []).find((profile) => profile.accountId === row.accountId)?.assetKind ?? null }));
+  const intoName = holdings.find((holding) => holding.accountId === into)?.name ?? null;
+  const ready = reinvestSave({ amount, into }, trade, trade.grossMinor, currency);
+
+  async function save() {
+    if (!ready.ready || busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await declareReinvestment(database, ws, trade.id, { amountMinor: ready.amountMinor, intoAccountId: ready.intoAccountId });
+      await invalidate();
+      onDone(ready.amountMinor > 0 ? 'Recorded as reinvested, so it is not an object of tax.' : 'No longer marked as reinvested.');
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (picking)
+    return (
+      <ChoiceSheet
+        title="Into"
+        value={into}
+        groups={[
+          { choices: [{ value: '', label: 'None', glyph: <Ban size={15} aria-hidden /> }] },
+          ...byKindSections(holdings).map((section) => ({
+            title: section.title,
+            choices: section.rows.map((holding) => {
+              const Glyph = assetKindTile('invest', holding.kind ?? '');
+              return { value: holding.accountId, label: holding.name, caption: holding.currency, glyph: <Glyph size={15} aria-hidden /> };
+            }),
+          })),
+        ]}
+        onPick={setInto}
+        onClose={() => setPicking(false)}
+      />
+    );
 
   return (
-    <Sheet grouped title="Reinvested" onClose={onClose}>
+    <Sheet grouped title="Reinvested" onClose={onClose} dirty={dirty} confirm={{ label: 'Save reinvested', disabled: busy || !ready.ready, run: () => void save() }}>
       <ErrorBox error={error} />
       <InsetGroup footer="Put back into a holding, so it is not an object of tax.">
-        <div className="px-4 py-3">
-          <ReinvestCell
-            trade={trade}
-            holdings={holdings}
-            currency={currency}
-            onSave={(amountMinor, intoAccountId) =>
-              void (async () => {
-                setError(null);
-                try {
-                  await declareReinvestment(database, ws, trade.id, { amountMinor, intoAccountId });
-                  await invalidate();
-                  onDone(amountMinor > 0 ? 'Recorded as reinvested, so it is not an object of tax.' : 'No longer marked as reinvested.');
-                } catch (e) {
-                  setError(e);
-                }
-              })()
-            }
-          />
-        </div>
+        <ReadOnlyRow label={trade.taxMinor > 0 ? `${paymentWord} before tax` : paymentWord} value={formatMinor(trade.grossMinor, currency)} testId="reinvested-payment" />
+        <TextRow label="Amount" prefix={currency} value={amount} inputMode="decimal" onChange={(e) => setAmount(groupTypedAmount(e.target.value, currency, amount))} placeholder="None" />
+        <PickerRow label="Into" value={intoName} placeholder="Not set" onOpen={() => setPicking(true)} testId="reinvested-into" />
       </InsetGroup>
     </Sheet>
   );

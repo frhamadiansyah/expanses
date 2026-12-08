@@ -71,14 +71,17 @@ export interface InvestmentSection {
 export function investmentSections(choices: readonly BuyChoice[], typed: string): InvestmentSection[] {
   const wanted = typed.trim().toLowerCase();
   const matches = (choice: BuyChoice) => !wanted || [choice.label, choice.heldAt ?? ''].some((text) => text.toLowerCase().includes(wanted));
-  const found = choices.filter(matches);
+  return byKindSections(choices.filter(matches));
+}
+
+/**
+ * Holdings under their kind's heading — Bonds, Funds, Stocks, Gold, then Other — in the order given inside each, an
+ * empty kind left out: the Investment sheet's sections, and the Reinvested sheet's Into list (owner, 8 Dec 2026).
+ */
+export function byKindSections<T extends { kind: AssetKind | null }>(rows: readonly T[]): { key: string; title: string; rows: T[] }[] {
   const named = new Set(KIND_SECTIONS.flatMap((section) => section.kinds));
-  const sections: InvestmentSection[] = KIND_SECTIONS.map((section) => ({
-    key: section.key,
-    title: section.title,
-    rows: found.filter((choice) => section.kinds.includes(choice.kind)),
-  }));
-  sections.push({ key: 'other', title: 'Other', rows: found.filter((choice) => !named.has(choice.kind)) });
+  const sections = KIND_SECTIONS.map((section) => ({ key: section.key, title: section.title, rows: rows.filter((row) => section.kinds.includes(row.kind)) }));
+  sections.push({ key: 'other', title: 'Other', rows: rows.filter((row) => !named.has(row.kind)) });
   return sections.filter((section) => section.rows.length > 0);
 }
 
