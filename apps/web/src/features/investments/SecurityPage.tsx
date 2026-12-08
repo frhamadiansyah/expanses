@@ -71,8 +71,6 @@ function HoldingFigure({ h }: { h: HoldingLine }) {
   );
 }
 
-const FUND_FOOTER = 'Each place keeps its own money, value and trades.';
-
 /**
  * `/net-worth/investments/security/$securityId` — one stock across the brokers it is held at, drawn as a holding's own
  * page is: the pushed title, the card with what it is worth now and its figures, then a row per broker opening that
@@ -161,8 +159,6 @@ function AcrossBrokers({
   const recentFooter = foreign ? `The ${base} cost of a buy is fixed at the rate on its day, and it never moves again.` : undefined;
   // A fund is held at an institution by name: each row is that place, never the account it was once linked to.
   const rowTitle = fund ? placeTitle : holdingTitle;
-  // A stock's brokers need no line under them (owner, 8 Dec 2026); a fund's places say each keeps its own.
-  const heldFooter = fund ? FUND_FOOTER : undefined;
   const byUnits = !fund || stock.holdings.every((h) => h.unitsMicro > 0);
 
   return (
@@ -203,7 +199,7 @@ function AcrossBrokers({
 
       {phone ? (
         <>
-          <InsetGroup header="Institutions" footer={heldFooter}>
+          <InsetGroup header="Institutions">
             {stock.holdings.map((h) => (
               <InsetRow
                 key={h.accountId}
@@ -231,7 +227,6 @@ function AcrossBrokers({
         <div>
           <InvestTable<HoldingLine>
             header="Institutions"
-            footer={heldFooter}
             testId="held-at-table"
             rowTestId="held-at-row"
             records={stock.holdings}
