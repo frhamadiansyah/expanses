@@ -54,7 +54,6 @@ import {
   emptyDraft,
   eventsToShare,
   isTicked,
-  jointLineGroup,
   jointOn,
   keepConfirmed,
   NET_WORTH_CHANGED,
@@ -451,7 +450,6 @@ function ShareListBody({ bookId, bookName, detail, setup }: { bookId: string; bo
   const drawGroup = (group: ShareListGroup) => (
     <SwitchGroup
       key={group.key}
-      topLine={list && jointLineGroup(list) === group.key ? <JointSharedLine /> : null}
       group={group}
       draft={draft!}
       disabled={busy}
@@ -553,18 +551,6 @@ function ShareListBody({ bookId, bookName, detail, setup }: { bookId: string; bo
         </Sheet>
       ) : null}
     </div>
-  );
-}
-
-/** One tax ID: why every net worth item reads Shared, said once above the first net worth group that has a fixed item. */
-function JointSharedLine() {
-  return (
-    <p data-testid="share-list-joint-line" className="px-[4px] pb-[8px] text-footnote leading-[16px] text-[var(--ph-ink-3)]">
-      {JOINT_SHARED_LINE}{' '}
-      <Link to="/tax-report" className="text-[var(--ph-tint)]">
-        Change<span aria-hidden> ›</span>
-      </Link>
-    </p>
   );
 }
 

@@ -8,7 +8,7 @@ import { InsetGroup, SwitchRow, TwoPersonGlyph } from '../../ui/native';
 import { chosenJoint, stoppedLine, switchItemShared, useHousehold } from './household';
 import { useQuery } from '@tanstack/react-query';
 import { useActiveNetWorthGroup, useShareSetting } from './net-worth-queries';
-import { JOINT_SHARED_LINE, namesOf, sayNetWorthError, settingOnAdd } from './net-worth-state';
+import { namesOf, sayNetWorthError, settingOnAdd } from './net-worth-state';
 
 /*
  * Each item's own say in household net worth (spec §8.1, D7, D9; simplified 2026-11-13): one "Shared with partner" switch,
@@ -77,7 +77,7 @@ export function ShareWithHouseholdRow({ accountId, name = '', jointSwitch = fals
   return (
     <>
       <ErrorBox error={error} />
-      <InsetGroup footer={locked ? JOINT_SHARED_LINE : stopped ? <span data-testid="share-stopped-line">{stoppedLine(others)}</span> : undefined}>
+      <InsetGroup footer={stopped ? <span data-testid="share-stopped-line">{stoppedLine(others)}</span> : undefined}>
         <SwitchRow
           testId="share-with-household"
           label={ITEM_SHARE_COPY.shared(others)}
