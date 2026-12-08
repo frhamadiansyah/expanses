@@ -17,6 +17,16 @@ export function TwoPersonGlyph({ size = 10 }: { size?: number }) {
   );
 }
 
+/** One person, drawn as `TwoPersonGlyph` draws its front one: a row that is one member's own (owner, 8 Dec 2026, B). */
+export function OnePersonGlyph({ size = 10 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden focusable="false">
+      <circle cx="8" cy="5" r="2.9" />
+      <path d="M2.6 14c0-3.1 2.4-5.4 5.4-5.4s5.4 2.3 5.4 5.4z" />
+    </svg>
+  );
+}
+
 /** The badge itself, set on an icon whose box is `position: relative`. */
 export function TwoPersonMark({ testId = 'owned-together-mark' }: { testId?: string }) {
   return (

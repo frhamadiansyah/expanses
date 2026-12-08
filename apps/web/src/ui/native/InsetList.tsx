@@ -285,6 +285,7 @@ export function RowIcon({ tint, ring, size = 28, mark = false, children }: { tin
       aria-hidden
       className="relative flex shrink-0 items-center justify-center rounded-full"
       data-ring={ring}
+      data-tint={tint?.foreground}
       style={{
         width: size,
         height: size,
