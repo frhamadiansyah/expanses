@@ -1,11 +1,11 @@
-import { CASH_ITEMS, isoDate } from '@expanses/core';
-import { useNavigate } from '@tanstack/react-router';
+import { CASH_ITEMS, formatMinor, isoDate } from '@expanses/core';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeftRight, Percent, Plus, RotateCw } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useApp } from '../../app/context';
 import { useRemembered, useScrollMemory } from '../../lib/page-memory';
 import { useAccounts } from '../../lib/queries';
-import { Empty, ErrorBox, Money } from '../../ui';
+import { cx, Empty, ErrorBox, Money } from '../../ui';
 import { usePhone } from '../../app/use-phone';
 import { CHILD_ROW, type CornerAction, Drawer, Figure, groupedFigure, GroupedRow, Hero, InsetGroup, InsetRow, OnePersonGlyph, Panel, PushedTitle, SCREEN, useDrawers, type TreePlace, TwoPersonGlyph } from '../../ui/native';
 import { assetKindTile, assetSectionTile } from '../ownables/catalogue-view';
@@ -18,6 +18,8 @@ import { type AssetDrawer, type AssetGroup, type AssetRow, groupAssets, liveGrou
 import { useAssetProfiles, useAssetValues, useDueDeposits, useGoneAssets, useJointSheet, useOwnedTogether, useOwnerRings, useOwnSentIds, useSharedNetWorth, useTrades } from './queries';
 import { householdAssetPage, householdFrom, type OwnerMark, ownerMark } from './household-lists';
 import { sharedAssetGroups } from './shared-assets';
+import { gainLossFrom } from './gain-loss';
+import { percentLabel } from './asset-page';
 import { type ByStockInputs, linesByStock, type StockLine } from './stock-rows';
 
 /** The kinds of account whose whole story lives on their own page: money, not things. */
@@ -371,6 +373,24 @@ export function AssetsPage() {
    * month by month (owner, 23 Oct). It used to hold the price tag; Update prices is now in each priced holding's
    * Settings, under Prices. The glyph is a yield's sign, chosen over coins, a hand of them and a sprout (owner, 23 Oct).
    */
+  /*
+   * What the investments held now have gained or lost against what they cost, under the total (owner, 8 Dec 2026, A of
+   * the unrealised mockup): one line, opening the Gain and loss page. Investments only — a laptop or a car loses value
+   * by use, not by a market — so the share is of what they cost, never of the total above it. Said only when there is a
+   * gain or a loss to say and every rate is in.
+   */
+  const gains = values.data && held.data ? gainLossFrom(values.data, baseCurrency, held.data.rates).total : null;
+  const gainLine =
+    gains && gains.gainMinor !== null && gains.gainMinor !== 0 && gains.costMinor ? (
+      <Link
+        to="/net-worth/investments/gain-loss"
+        data-testid="assets-gain-line"
+        className={cx('ph-focus tabular font-medium', gains.gainMinor > 0 ? 'text-[var(--ph-up-tone)]' : 'text-[var(--ph-alarm-tone)]')}
+      >
+        <span aria-hidden>{gains.gainMinor > 0 ? '▲' : '▼'}</span> {formatMinor(Math.abs(gains.gainMinor), baseCurrency)} ({percentLabel(Math.abs(gains.gainMinor), gains.costMinor).slice(1)})
+        <span className="text-[var(--ph-ink-3)]"> {gains.gainMinor > 0 ? 'gain' : 'loss'} ›</span>
+      </Link>
+    ) : undefined;
   const income: CornerAction = { key: 'income', label: 'Passive income', glyph: <Percent size={19} aria-hidden />, to: '/net-worth/investments/dividends' };
   const actions: CornerAction[] = [income, { key: 'add', label: 'Add asset', glyph: <Plus size={22} aria-hidden />, to: '/net-worth/assets/new' }];
 
@@ -394,7 +414,7 @@ export function AssetsPage() {
         <Panel wide className="mb-[18px] space-y-2">
           <div data-testid="assets-total">
             {/* What the list below comes to, in the page's ink: a red total warned about rows that warn about nothing. */}
-            <Hero minor={total.totalMinor} currency={baseCurrency} plain align="center" />
+            <Hero minor={total.totalMinor} currency={baseCurrency} plain align="center" caption={gainLine} />
           </div>
           {shares.shown.length > 0 && (
             <ShareBoxes

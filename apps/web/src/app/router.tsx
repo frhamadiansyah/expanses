@@ -65,6 +65,7 @@ import { MerchantsPage } from '../features/merchants/MerchantsPage';
 import { AddAccountPage, AddMoneyAccountPage } from '../features/ownables/AddAccountPage';
 import { IncomePage } from '../features/investments/IncomePage';
 import { AllTradesPage } from '../features/investments/AllTradesPage';
+import { GainLossPage } from '../features/investments/GainLossPage';
 import { AddAssetPage } from '../features/ownables/AddAssetPage';
 import { addAssetSearch } from '../features/ownables/add-asset-search';
 import { AddCardPage, AddDebtPage } from '../features/ownables/AddDebtPage';
@@ -480,6 +481,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/dividends', component: IncomePage }),
   // Every buy and sell of every holding, off the foot of Assets' Investments.
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/trades', component: AllTradesPage }),
+  // What the holdings held now have gained or lost, opened from the line under the Assets total (8 Dec 2026).
+  createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/gain-loss', component: GainLossPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/security/$securityId', component: SecurityPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/net-worth/investments/security/$securityId/price', component: SecurityPricePage }),
   // A mutual fund across its places, by any one of them: the places are the live funds named exactly alike.
