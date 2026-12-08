@@ -226,25 +226,30 @@ describe('the stock across brokers', () => {
   });
 });
 
-// A fund tied across places by "Same fund as": the same page, in a fund's words, each place by its institution's name.
+// One fund at two places, by its name alone (owner, 8 Dec 2026): the same page, in a fund's words, each place by its institution's name.
 describe('the fund across places', () => {
-  const byMoney = (accountId: string, name: string, valueMinor: number, costMinor: number): AssetValueRow =>
-    ({ accountId, name, currency: 'IDR', planGroup: 'invest', mode: 'amount', unitsMicro: null, stale: false, valueMinor, costMinor, source: 'valuation', asOf: '2026-10-20' }) as AssetValueRow;
+  const byMoney = (accountId: string, name: string, valueMinor: number, costMinor: number, currency = 'IDR'): AssetValueRow =>
+    ({ accountId, name, currency, planGroup: 'invest', mode: 'amount', unitsMicro: null, stale: false, valueMinor, costMinor, source: 'valuation', asOf: '2026-10-20' }) as AssetValueRow;
   const fundProfile = (accountId: string, inst?: string) => ({ accountId, assetKind: 'fund', coretaxFields: inst ? { inst } : {} }) as AssetProfileRow;
-  const view = portfolioView({
-    values: [byMoney('mm-app', 'Harbour MM · app', 1_052_000, 1_000_000), byMoney('mm-bank', 'Harbour MM · bank', 2_340_000, 2_400_000)],
-    profiles: [fundProfile('mm-app', 'Fund App'), fundProfile('mm-bank', 'Northbank')],
-    links: [{ accountId: 'mm-app', securityId: 'mm', brokerAccountId: null }, { accountId: 'mm-bank', securityId: 'mm', brokerAccountId: null }],
-    securities: [{ id: 'mm', ticker: null, name: 'Harbour MM · app', market: '', currency: 'IDR', lotSize: null, kind: 'other', source: 'owner' } as SecurityRow],
-    accounts: [],
-    baseCosts: {},
-    baseCurrency: 'IDR',
-    ratesToBase: {},
-  });
+  const viewOf = (values: AssetValueRow[], o: { links?: HoldingLinkRow[]; securities?: SecurityRow[]; profiles?: AssetProfileRow[] } = {}) =>
+    portfolioView({
+      values,
+      profiles: o.profiles ?? values.map((v) => fundProfile(v.accountId, v.accountId === 'mm-app' ? 'Fund App' : v.accountId === 'mm-bank' ? 'Northbank' : undefined)),
+      links: o.links ?? [],
+      securities: o.securities ?? [],
+      accounts: [],
+      baseCosts: {},
+      baseCurrency: 'IDR',
+      ratesToBase: { USD: 16_000 },
+    });
+  // The same name, once with other capitals and spaces: one fund. Nothing links them.
+  const view = viewOf([byMoney('mm-app', 'Harbour Money Market', 1_052_000, 1_000_000), byMoney('mm-bank', '  harbour  money MARKET ', 2_340_000, 2_400_000)]);
 
   it('adds both places into one fund: its value, what is in it, and each place by its institution', () => {
-    const model = securityPageModel({ view, securityId: 'mm', trades: [], buyBaseMinor: {}, base: 'IDR', fund: true })!;
-    expect(model.stock).toMatchObject({ valueMinor: 3_392_000, costMinor: 3_400_000, unitsMicro: 0 });
+    const model = securityPageModel({ view, fundOf: 'mm-bank', trades: [], buyBaseMinor: {}, base: 'IDR' })!;
+    expect(model.stock).toMatchObject({ fund: true, securityId: null, title: 'Harbour Money Market', valueMinor: 3_392_000, costMinor: 3_400_000, unitsMicro: 0 });
+    // Found by either place: the same fund.
+    expect(securityPageModel({ view, fundOf: 'mm-app', trades: [], buyBaseMinor: {}, base: 'IDR' })!.stock.key).toBe(model.stock.key);
     expect(model.stock.holdings.map((h) => h.place)).toEqual(['Fund App', 'Northbank']);
     expect(heldAtPlaces(model.stock)).toBe('2 places');
     // Places tracked by money have no units to add up: the card says what is in them, never "0 units".
@@ -280,7 +285,7 @@ describe('the fund across places', () => {
   });
 
   it('lists the buys and sells at every place, each by its institution, in money when there are no units', () => {
-    const model = securityPageModel({ view, securityId: 'mm', trades: [], buyBaseMinor: {}, base: 'IDR', fund: true })!;
+    const model = securityPageModel({ view, fundOf: 'mm-bank', trades: [], buyBaseMinor: {}, base: 'IDR' })!;
     const money = (id: string, accountId: string, kind: TradeRow['kind'], on: string, grossMinor: number) => ({ ...trade(id, accountId, kind, on, grossMinor), unitsMicro: 0 });
     const trades = [
       money('t1', 'mm-app', 'buy', '2026-01-15', 1_000_000),
@@ -293,6 +298,50 @@ describe('the fund across places', () => {
       ['Sold', 'Northbank', 100_000],
       ['Bought', 'Northbank', 2_500_000],
       ['Bought', 'Fund App', 1_000_000],
+    ]);
+  });
+  it('keeps funds of other names apart, even ones an earlier "Same fund as" linked to one security', () => {
+    const tied = viewOf([byMoney('mm-app', 'Harbour Money Market', 1_052_000, 1_000_000), byMoney('mm-bank', 'Harbour MM at bank', 2_340_000, 2_400_000)], {
+      links: [{ accountId: 'mm-app', securityId: 'mm', brokerAccountId: null }, { accountId: 'mm-bank', securityId: 'mm', brokerAccountId: null }],
+      securities: [{ id: 'mm', ticker: null, name: 'Harbour Money Market', market: '', currency: 'IDR', lotSize: null, kind: 'other', source: 'owner' }],
+    });
+    expect(tied.stocks.map((s) => [s.title, s.holdings.length, s.securityId])).toEqual([
+      ['Harbour MM at bank', 1, null],
+      ['Harbour Money Market', 1, null],
+    ]);
+    // Neither is a page across places: each opens its own.
+    expect(soleHolding(securityPageModel({ view: tied, fundOf: 'mm-app', trades: [], buyBaseMinor: {}, base: 'IDR' })!.stock)).toBe('mm-app');
+    // Nor does the old tie open as a stock.
+    expect(securityPageModel({ view: tied, securityId: 'mm', trades: [], buyBaseMinor: {}, base: 'IDR' })).toBeNull();
+  });
+
+  it('keeps one name in two currencies as two funds, and a share of that name out of it', () => {
+    const v = viewOf(
+      [byMoney('mm-app', 'Harbour Money Market', 1_052_000, 1_000_000), byMoney('mm-usd', 'Harbour Money Market', 10_000, 10_000, 'USD'), byMoney('share', 'Harbour Money Market', 5_000, 5_000)],
+      { profiles: [fundProfile('mm-app', 'Fund App'), fundProfile('mm-usd'), { accountId: 'share', assetKind: 'stock', coretaxFields: {} } as AssetProfileRow] },
+    );
+    expect(v.stocks.filter((s) => s.fund).map((s) => [s.currency, s.holdings.map((h) => h.accountId)])).toEqual(
+      expect.arrayContaining([['IDR', ['mm-app']], ['USD', ['mm-usd']]]),
+    );
+    expect(v.stocks.find((s) => s.holdings.some((h) => h.accountId === 'share'))!.fund).toBe(false);
+  });
+
+  it('a broker page opens a fund named alike elsewhere across its places, and one held there alone as itself', () => {
+    const at = (accountId: string, name: string) => ({ ...byMoney(accountId, name, 1_000_000, 1_000_000) });
+    const v = portfolioView({
+      values: [at('mm-broker', 'Harbour Money Market'), at('mm-app', 'harbour money market'), at('solo', 'Solo Fund')],
+      profiles: [fundProfile('mm-broker'), fundProfile('mm-app', 'Fund App'), fundProfile('solo')],
+      links: [{ accountId: 'mm-broker', securityId: null, brokerAccountId: 'ib' }, { accountId: 'solo', securityId: null, brokerAccountId: 'ib' }],
+      securities: [],
+      accounts: [account('ib', 'IDR')],
+      baseCosts: {},
+      baseCurrency: 'IDR',
+      ratesToBase: {},
+    });
+    const model = brokerPageModel({ view: v, key: 'ib', accounts: [account('ib', 'IDR')], balances: {}, base: 'IDR' })!;
+    expect(model.rows.map((r) => [r.holding.accountId, r.opens])).toEqual([
+      ['mm-broker', { fundOf: 'mm-broker' }],
+      ['solo', { accountId: 'solo' }],
     ]);
   });
 });

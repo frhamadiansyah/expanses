@@ -51,7 +51,7 @@ describe('linesByStock', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]!.stock).toMatchObject({
       kind: 'stock',
-      securityId: 'bbca',
+      opensId: 'bbca',
       title: 'BBCA',
       subtitle: '15 lots · 2 brokers',
       valueMinor: 13_680_000,
@@ -96,39 +96,66 @@ describe('linesByStock', () => {
   });
 });
 
-// "Same fund as" (spec 2026-10-19-fund-by-amount) ties two places of one fund by giving both the same security.
+// One fund to a name (owner, 8 Dec 2026): live funds named exactly alike, capitals and extra spaces aside, are one row.
 describe('linesByStock, mutual funds', () => {
   const FUND = { key: 'fund', label: 'Mutual fund' };
-  const fund = (accountId: string, over: Partial<AssetRow> = {}) => row(accountId, { kind: FUND, method: 'Money in', ...over });
-  const tied = [{ id: 'mm', ticker: null, name: 'Harbour Money Market', lotSize: null }];
-  const link = (accountId: string, securityId: string | null) => ({ accountId, securityId, brokerAccountId: null });
+  const fund = (accountId: string, name: string, over: Partial<AssetRow> = {}) => row(accountId, { name, kind: FUND, method: 'Money in', ...over });
+  const HMM = 'Harbour Money Market';
   const places = new Map([
     ['mm-app', 'Fund App'],
     ['mm-bank', 'Northbank'],
     ['mm-third', 'Third Broker'],
   ]);
+  const noLinks = { links: [], securities: [], units: new Map<string, number>(), places };
 
-  it('folds a fund tied at two places into one line by its own name, at both values added up', () => {
-    const rows = [fund('mm-app', { valueMinor: 1_052_000 }), fund('loose', { valueMinor: 500_000 }), fund('mm-bank', { valueMinor: 2_340_000 })];
-    const lines = linesByStock('fund', rows, { links: [link('mm-app', 'mm'), link('mm-bank', 'mm'), link('loose', null)], securities: tied, units: new Map(), places });
+  it('folds funds of the same name into one line where the first stood, at both values added up, by nothing but the name', () => {
+    const rows = [fund('mm-app', HMM, { valueMinor: 1_052_000 }), fund('loose', 'Other Fund', { valueMinor: 500_000 }), fund('mm-bank', HMM, { valueMinor: 2_340_000 })];
+    const lines = linesByStock('fund', rows, noLinks);
     expect(lines).toHaveLength(2);
-    expect(lines[0]!.stock).toMatchObject({ kind: 'fund', securityId: 'mm', title: 'Harbour Money Market', subtitle: '2 places', valueMinor: 3_392_000, currency: 'IDR', stale: false });
+    expect(lines[0]!.stock).toMatchObject({ kind: 'fund', opensId: 'mm-app', title: HMM, subtitle: '2 places', valueMinor: 3_392_000, currency: 'IDR', stale: false });
     expect(lines[0]!.stock!.rows.map((one) => one.accountId)).toEqual(['mm-app', 'mm-bank']);
-    // A fund tied to nothing keeps its own row, opening its own page.
+    // A fund of another name keeps its own row, opening its own page.
     expect(lines[1]!.row?.accountId).toBe('loose');
   });
 
-  it('keeps a fund its own row when the place it was tied to is archived or deleted, so not among the rows', () => {
-    const lines = linesByStock('fund', [fund('mm-app')], { links: [link('mm-app', 'mm'), link('mm-bank', 'mm')], securities: tied, units: new Map(), places });
-    expect(lines).toEqual([{ row: expect.objectContaining({ accountId: 'mm-app' }) }]);
-    // The other place sold out: listed as sold, never folded into the live one.
-    const sold = linesByStock('fund', [fund('mm-app'), fund('mm-bank', { sold: true, valueMinor: 0 })], { links: [link('mm-app', 'mm'), link('mm-bank', 'mm')], securities: tied, units: new Map(), places });
+  it('reads the name without its capitals or extra spaces, and draws it as the first place spells it', () => {
+    const rows = [fund('mm-app', '  Harbour  Money Market '), fund('mm-bank', 'harbour money MARKET')];
+    const lines = linesByStock('fund', rows, noLinks);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.stock).toMatchObject({ title: 'Harbour  Money Market', subtitle: '2 places' });
+  });
+
+  it('keeps funds of different names apart, even when an earlier "Same fund as" gave them one security', () => {
+    const rows = [fund('mm-app', HMM), fund('mm-bank', 'Harbour MM at bank')];
+    const tied = {
+      ...noLinks,
+      links: [
+        { accountId: 'mm-app', securityId: 'mm', brokerAccountId: null },
+        { accountId: 'mm-bank', securityId: 'mm', brokerAccountId: null },
+      ],
+      securities: [{ id: 'mm', ticker: null, name: HMM, lotSize: null }],
+    };
+    expect(linesByStock('fund', rows, tied).map((line) => line.row?.accountId)).toEqual(['mm-app', 'mm-bank']);
+    // A rename apart ("Harbour Money Market Bareksa") splits a pair that was one.
+    expect(linesByStock('fund', [fund('mm-app', HMM), fund('mm-bank', `${HMM} Bareksa`)], noLinks).every((line) => line.row)).toBe(true);
+  });
+
+  it('keeps a fund its own row when the other of its name is archived (not among the rows) or sold', () => {
+    expect(linesByStock('fund', [fund('mm-app', HMM)], noLinks)).toEqual([{ row: expect.objectContaining({ accountId: 'mm-app' }) }]);
+    const sold = linesByStock('fund', [fund('mm-app', HMM), fund('mm-bank', HMM, { sold: true, valueMinor: 0 })], noLinks);
     expect(sold.map((line) => line.row?.accountId)).toEqual(['mm-app', 'mm-bank']);
   });
 
-  it('folds three places tied to one another into one line, and asks for a value when any does', () => {
-    const rows = [fund('mm-app'), fund('mm-bank', { stale: true }), fund('mm-third')];
-    const lines = linesByStock('fund', rows, { links: [link('mm-app', 'mm'), link('mm-bank', 'mm'), link('mm-third', 'mm')], securities: tied, units: new Map(), places });
+  it('never folds another member’s shared fund into one of this phone’s, nor one name in two currencies', () => {
+    const received = linesByStock('fund', [fund('mm-app', HMM), fund('item-1', HMM, { received: true, owner: 'partner' })], noLinks);
+    expect(received.map((line) => line.row?.accountId)).toEqual(['mm-app', 'item-1']);
+    const currencies = linesByStock('fund', [fund('mm-app', HMM), fund('mm-usd', HMM, { currency: 'USD' })], noLinks);
+    expect(currencies.map((line) => line.row?.accountId)).toEqual(['mm-app', 'mm-usd']);
+  });
+
+  it('folds three places of one name into one line, and asks for a value when any does', () => {
+    const rows = [fund('mm-app', HMM), fund('mm-bank', HMM, { stale: true }), fund('mm-third', HMM)];
+    const lines = linesByStock('fund', rows, noLinks);
     expect(lines).toHaveLength(1);
     expect(lines[0]!.stock).toMatchObject({ subtitle: '3 places', valueMinor: 3000, stale: true });
   });
@@ -138,8 +165,12 @@ describe('linesByStock, mutual funds', () => {
       ['mm-app', 'Fund App'],
       ['mm-bank', 'fund app'],
     ]);
-    const links = [link('mm-app', 'mm'), link('mm-bank', 'mm')];
-    expect(linesByStock('fund', [fund('mm-app'), fund('mm-bank')], { links, securities: tied, units: new Map(), places: same })[0]!.stock!.subtitle).toBe('2 holdings');
-    expect(linesByStock('fund', [fund('mm-app'), fund('mm-bank')], { links, securities: tied, units: new Map() })[0]!.stock!.subtitle).toBe('2 holdings');
+    expect(linesByStock('fund', [fund('mm-app', HMM), fund('mm-bank', HMM)], { ...noLinks, places: same })[0]!.stock!.subtitle).toBe('2 holdings');
+    expect(linesByStock('fund', [fund('mm-app', HMM), fund('mm-bank', HMM)], { ...noLinks, places: undefined })[0]!.stock!.subtitle).toBe('2 holdings');
+  });
+
+  it('leaves listed shares of one name at two brokers apart unless one ticker links them', () => {
+    const shares = [row('s1', { name: HMM }), row('s2', { name: HMM })];
+    expect(linesByStock('stock', shares, noLinks).every((line) => line.row)).toBe(true);
   });
 });

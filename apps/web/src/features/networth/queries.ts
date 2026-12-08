@@ -34,7 +34,7 @@ import {
   positionsFor,
   postedTradeMoney,
 } from '@expanses/db';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useApp } from '../../app/context';
 import { withShownNames } from '../../lib/account-name';
 import { isMoneyAccount, useAccounts, useRatesBehind } from '../../lib/queries';
@@ -124,6 +124,14 @@ export function usePositions() {
 export function usePrices(accountId: string) {
   const { database, ws } = useApp();
   return useQuery({ queryKey: ['prices', ws.workspaceId, accountId], queryFn: () => listPrices(database, ws, accountId) });
+}
+
+/** `usePrices` for several holdings at once, in their order: each its own security's prices, or its own. */
+export function useHoldingPrices(accountIds: readonly string[]) {
+  const { database, ws } = useApp();
+  return useQueries({
+    queries: accountIds.map((accountId) => ({ queryKey: ['prices', ws.workspaceId, accountId], queryFn: () => listPrices(database, ws, accountId) })),
+  });
 }
 
 export function useValuations(accountId: string) {

@@ -1,4 +1,4 @@
-import { type AssetProfileRow, changeShare, HELD_AT_SUBTYPES, linkHolding, sameFundAs, saveAssetProfile, openBroker } from '@expanses/db';
+import { type AssetProfileRow, changeShare, HELD_AT_SUBTYPES, linkHolding, saveAssetProfile, openBroker } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { asBroker, brokerNameOf } from '../../lib/account-name';
@@ -10,7 +10,7 @@ import { useHoldingLinks, useSecurities } from '../investments/queries';
  * Which ticker a holding is and where it is kept (spec §7.6), for the rows of the asset page's Details: the security
  * it is linked to, the broker it sits at and the brokers it could, and the change of broker, saved as it is picked.
  * A mutual fund (spec 2026-10-19-fund-by-amount) may also be held at a bank or a fund app, may name a place that is
- * not in the app, and may be the same fund as a holding at another place.
+ * not in the app; a fund named exactly alike at another place is the same fund (owner, 8 Dec 2026), by its name alone.
  */
 export function useStockAndBroker(accountId: string, opts: { share?: boolean } = {}) {
   const { database, ws } = useApp();
@@ -27,8 +27,6 @@ export function useStockAndBroker(accountId: string, opts: { share?: boolean } =
   // Where a fund can be held: a broker's cash, a bank, a savings account or a fund app — never a pocket.
   // A broker among them is named by the broker, not by the bank its cash is shown by among money (`asBroker`).
   const places = accounts.filter((a) => a.kind === 'asset' && HELD_AT_SUBTYPES.includes(a.subtype) && a.parentId === null && a.archivedAt === null).map(asBroker);
-  // The other holdings of the same fund: those linked to its security.
-  const samePlaces = link?.securityId ? links.filter((l) => l.securityId === link.securityId && l.accountId !== accountId).map((l) => l.accountId) : [];
   const [error, setError] = useState<unknown>(null);
 
   async function run(work: () => Promise<void>) {
@@ -52,7 +50,6 @@ export function useStockAndBroker(accountId: string, opts: { share?: boolean } =
       const broker = await openBroker(database, ws, { name, currency });
       await setBroker(broker.id);
     });
-  const sameFund = (otherAccountId: string) => run(() => sameFundAs(database, ws, accountId, otherAccountId || null));
   /** A place not in the app, by name: it is the tax report's Nama institusi, written whole as the profile's other fields are. */
   const placeName = (profile: AssetProfileRow, name: string) => run(() => writePlace(profile, name));
   /**
@@ -87,5 +84,5 @@ export function useStockAndBroker(accountId: string, opts: { share?: boolean } =
     });
   }
 
-  return { link, security, ready, brokers, places, samePlaces, keptAt, newBroker, sameFund, placeName, heldAt, error };
+  return { link, security, ready, brokers, places, keptAt, newBroker, placeName, heldAt, error };
 }

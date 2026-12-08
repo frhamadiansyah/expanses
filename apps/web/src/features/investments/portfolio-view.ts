@@ -27,9 +27,12 @@ export interface HoldingLine {
 
 export interface StockRow {
   key: string;
+  /** A listed share's security; null for a mutual fund, which is one fund by its name alone (owner, 8 Dec 2026). */
   securityId: string | null;
-  /** Set for an unlinked holding: its row opens the asset page. */
+  /** Set for an unlinked holding, and for a fund (its first place): its row opens the asset page, or the fund across its places. */
   accountId: string | null;
+  /** A mutual fund: its places are the live funds named exactly alike (`fundNameKey`), whatever they are linked to. */
+  fund: boolean;
   title: string;
   name: string;
   market: string | null;
@@ -93,6 +96,13 @@ export const placeKey = (h: Pick<HoldingLine, 'brokerAccountId' | 'place'>): str
   h.brokerAccountId ?? (h.place ? `${PLACE}${h.place.toLowerCase()}` : NO_BROKER);
 
 /**
+ * What makes two mutual funds one fund (owner, 8 Dec 2026): exactly the same name, capitals and extra spaces aside —
+ * "harbour  money market " is "Harbour Money Market". Nothing is stored for it: renaming one to the other's name joins
+ * them, renaming one apart splits them, and an older build that does not know the rule shows each place on its own.
+ */
+export const fundNameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+
+/**
  * The broker a holding's link names, as the broker's own account: a pocket's parent when the link names a pocket, so the
  * broker page, its cash and a holding's Broker row all read one account.
  */
@@ -146,15 +156,19 @@ export function portfolioView(p: PortfolioInputs): PortfolioView {
 
   const stocksByKey = new Map<string, StockRow>();
   for (const line of lines) {
-    const key = line.securityId ?? `account:${line.accountId}`;
-    const security = line.securityId ? securityOf.get(line.securityId) : undefined;
+    // A fund is one fund by its name in one currency, never by a link: a tie "Same fund as" once made between two
+    // names no longer holds them together, and the fund opens across its places by any one of them.
+    const fund = kindOf.get(line.accountId) === 'fund';
+    const key = fund ? `fund:${line.currency}:${fundNameKey(line.name)}` : (line.securityId ?? `account:${line.accountId}`);
+    const securityId = fund ? null : line.securityId;
+    const security = securityId ? securityOf.get(securityId) : undefined;
     const row = stocksByKey.get(key) ?? {
-      key, securityId: line.securityId, accountId: line.securityId ? null : line.accountId,
+      key, securityId, accountId: securityId ? null : line.accountId, fund,
       title: security ? (security.ticker ?? security.name) : line.name, name: security?.name ?? line.name, market: security?.market || null,
       currency: line.currency, lotSize: security?.lotSize ?? null, unitsMicro: 0, valueMinor: 0, costMinor: 0, costBaseMinor: 0,
       valueBaseMinor: null, gainBps: null, stale: false, holdings: [],
     };
-    // One security, one currency (linkHolding refuses another), so these are same-currency sums.
+    // One security, one currency (linkHolding refuses another), and a fund's key holds its currency: same-currency sums.
     row.unitsMicro += line.unitsMicro;
     row.valueMinor += line.valueMinor;
     row.costMinor += line.costMinor;

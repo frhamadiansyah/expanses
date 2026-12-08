@@ -69,6 +69,11 @@ export function useTradeBook() {
       const account = broker ? (accounts.data ?? []).find((row) => row.id === broker) : undefined;
       return account ? brokerNameOf(account) : null;
     },
+    // A fund's Institution (owner, 8 Dec 2026): two places of one fund share its name, so a line names its place.
+    fundPlace: (accountId: string) => {
+      const profile = profileOf(accountId);
+      return profile?.assetKind === 'fund' ? profile.coretaxFields.inst?.trim() || null : null;
+    },
     goalName: (goalId: string | null | undefined) => (goalId ? ((goals.data ?? []).find((goal) => goal.id === goalId)?.name ?? null) : null),
   };
 }
@@ -162,7 +167,7 @@ export function TradesSection({ book, query = '' }: { book: TradeBook; query?: s
   const needle = query.trim().toLowerCase();
   const matches = (trade: TradeRow) =>
     needle === '' ||
-    [verbOf(trade), titleOf(trade), book.cashName(trade.cashAccountId), book.brokerName(trade.accountId), trade.switchedWith ? book.nameOf(trade.switchedWith.accountId) : '']
+    [verbOf(trade), titleOf(trade), book.cashName(trade.cashAccountId), book.brokerName(trade.accountId), book.fundPlace(trade.accountId), trade.switchedWith ? book.nameOf(trade.switchedWith.accountId) : '']
       .join(' ')
       .toLowerCase()
       .includes(needle);
@@ -185,7 +190,10 @@ export function TradesSection({ book, query = '' }: { book: TradeBook; query?: s
               // A switch moved no cash: it names the other fund instead, and its figure is the fund's own, + in and − out.
               const other = trade.switchedWith ? `${trade.kind === 'buy' ? 'from' : 'into'} ${nameOnly(trade.switchedWith.accountId)}` : null;
               // The second line is the broker or account alone (an opening buy moved no cash, so it names where the holding is kept); the units ride under the amount.
-              const sub = other ?? book.cashName(trade.cashAccountId) ?? book.brokerName(trade.accountId) ?? '';
+              const where = other ?? book.cashName(trade.cashAccountId) ?? book.brokerName(trade.accountId) ?? '';
+              // A fund's place comes first, "Bibit · Daybank", unless the line already is that place (a broker's cash).
+              const place = book.fundPlace(trade.accountId);
+              const sub = place && place.toLowerCase() !== where.toLowerCase() ? [place, where].filter(Boolean).join(' · ') : where;
               return (
                 <li key={trade.id} data-testid="trade-row">
                   <Link

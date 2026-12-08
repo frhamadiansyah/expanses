@@ -1,7 +1,6 @@
 import { formatBps, formatMinor, formatPriceMicro, formatUnits, gainBps, isoDate, priceMicroFrom } from '@expanses/core';
 import type { TradeRow } from '@expanses/db';
 import { Navigate, useParams } from '@tanstack/react-router';
-import { useMemo } from 'react';
 import { useApp } from '../../app/context';
 import { usePhone } from '../../app/use-phone';
 import { cx, Empty, ErrorBox, Money } from '../../ui';
@@ -10,7 +9,7 @@ import { BalanceCard } from '../accounts/BalanceCard';
 import { LINE_DAYS } from '../accounts/queries';
 import { NumberGrid } from '../networth/AssetDetailPage';
 import { gainPill, priceLine, pricedDaySeries } from '../networth/asset-page';
-import { useAssetProfiles, usePrices, useTrades } from '../networth/queries';
+import { useAssetProfiles, useHoldingPrices, useTrades } from '../networth/queries';
 import { InvestTable } from './InvestTable';
 import { type HoldingLine, heldAtPlaces, keptAt, type StockRow } from './portfolio-view';
 import { usePortfolio } from './queries';
@@ -29,6 +28,10 @@ import {
 } from './security-view';
 
 type Rates = Readonly<Record<string, number>>;
+
+/** Two latest prices that are the same figure on the same day — or both none. */
+const samePrice = (a: { onDate: string; priceMicro: number } | undefined, b: { onDate: string; priceMicro: number } | undefined) =>
+  a === b || (a !== undefined && b !== undefined && a.onDate === b.onDate && a.priceMicro === b.priceMicro);
 
 const BACK = { back: 'Assets', backTo: '/net-worth/assets' } as const;
 
@@ -76,26 +79,39 @@ function HoldingFigure({ h }: { h: HoldingLine }) {
  * page is: the pushed title, the card with what it is worth now and its figures, then a row per broker opening that
  * holding, and the latest trades. No round buttons: a buy or a sell is at one broker, on that holding's page.
  *
- * A mutual fund tied across places by "Same fund as" opens here too, in the same design: a row per place, each its
- * institution by name, and its figures in a fund's words — never units added up from a place tracked by money.
+ * A mutual fund at two or more places opens the same design at `/net-worth/investments/fund/$accountId`
+ * (`FundAcrossPage`): a row per place, each its institution by name, and its figures in a fund's words — never units
+ * added up from a place tracked by money.
  *
  * A stock held at one place only has nothing to add to that holding's page, so this address opens it instead.
  */
 export function SecurityPage() {
-  const { ws } = useApp();
   const { securityId = '' } = useParams({ strict: false }) as { securityId?: string };
-  const { view, rates, costs, securities, error, isPending } = usePortfolio();
+  const { securities } = usePortfolio();
+  const security = securities.find((s) => s.id === securityId);
+  return <Across find={{ securityId }} title={security ? (security.ticker ?? security.name) : 'Stock'} known={Boolean(security)} />;
+}
+
+/**
+ * `/net-worth/investments/fund/$accountId` — a mutual fund across its places (owner, 8 Dec 2026): the live funds named
+ * exactly as this one is, capitals and extra spaces aside. Found by any one of its places, as nothing ties them but the
+ * name; a fund left at one place (renamed apart, the other sold) opens that place's own page.
+ */
+export function FundAcrossPage() {
+  const { accountId = '' } = useParams({ strict: false }) as { accountId?: string };
+  const { view } = usePortfolio();
+  const stock = view?.stocks.find((s) => s.fund && s.holdings.some((h) => h.accountId === accountId));
+  return <Across find={{ fundOf: accountId }} title={stock?.title.trim() ?? 'Mutual fund'} known />;
+}
+
+function Across({ find, title, known }: { find: { securityId: string } | { fundOf: string }; title: string; known: boolean }) {
+  const { ws } = useApp();
+  const { view, rates, costs, error, isPending } = usePortfolio();
   const trades = useTrades();
   const profiles = useAssetProfiles();
   const base = ws.baseCurrency;
-  const security = securities.find((s) => s.id === securityId);
-  // A fund: every holding of the security is a mutual fund, as "Same fund as" ties only funds.
-  const fundIds = new Set((profiles.data ?? []).filter((row) => row.assetKind === 'fund').map((row) => row.accountId));
-  const held = view?.stocks.find((s) => s.securityId === securityId)?.holdings ?? [];
-  const fund = held.length > 0 && held.every((h) => fundIds.has(h.accountId));
-  const model = view && profiles.data ? securityPageModel({ view, securityId, trades: trades.data ?? [], buyBaseMinor: costs?.buyBaseMinor ?? {}, base, fund }) : null;
-  const title = security ? (security.ticker ?? security.name) : 'Stock';
-  if (!model || !security)
+  const model = view && profiles.data ? securityPageModel({ view, ...find, trades: trades.data ?? [], buyBaseMinor: costs?.buyBaseMinor ?? {}, base }) : null;
+  if (!model || !known)
     return (
       <div className={SCREEN}>
         <PushedTitle title={title} {...BACK} />
@@ -106,7 +122,7 @@ export function SecurityPage() {
   const sole = soleHolding(model.stock);
   // Replaced, so Back from the holding goes where it came from rather than here and straight back again.
   if (sole !== null) return <Navigate to="/net-worth/assets/$accountId" params={{ accountId: sole }} replace />;
-  return <AcrossBrokers title={title} fund={fund} stock={model.stock} recent={model.recent} trades={trades.data ?? null} base={base} rates={rates} error={error ?? trades.error} />;
+  return <AcrossBrokers title={title} fund={model.stock.fund} stock={model.stock} recent={model.recent} trades={trades.data ?? null} base={base} rates={rates} error={error ?? trades.error} />;
 }
 
 function AcrossBrokers({
@@ -130,26 +146,30 @@ function AcrossBrokers({
 }) {
   const phone = usePhone();
   const today = isoDate();
-  // One security, one price: any of its holdings reads the security's own prices, with where each came from.
-  const prices = usePrices(stock.holdings[0]!.accountId);
-  const latest = prices.data?.[0] ?? null;
   const foreign = stock.currency !== base;
   const ids = stock.holdings.map((h) => h.accountId);
+  // Each holding's own prices: a stock's are its security's, the same at every broker; a fund's places, joined only by
+  // their name, may each keep their own.
+  const priceLists = useHoldingPrices(ids);
+  const pricesError = priceLists.find((one) => one.error)?.error ?? null;
+  const loaded = priceLists.every((one) => one.data) ? priceLists.map((one) => one.data!) : null;
+  // One price for the card only when every place reads the same latest one, with where it came from.
+  const latest = loaded && loaded.every((list) => samePrice(list[0], loaded[0]![0])) ? (loaded[0]![0] ?? null) : null;
 
-  // Each holding's own line, as its page draws it, added up day by day. A holding tracked by money has no units to
-  // price, so a stock with one draws no line rather than part of one.
-  const series = useMemo(() => {
-    if (!trades || !prices.data || stock.holdings.some((h) => h.unitsMicro <= 0)) return null;
-    return combinedSeries(
-      stock.holdings.map((h) =>
-        pricedDaySeries(
-          trades.filter((t) => t.accountId === h.accountId),
-          prices.data,
-          { accountId: h.accountId, currency: stock.currency, today, days: LINE_DAYS },
-        ),
-      ),
-    );
-  }, [trades, prices.data, stock, today]);
+  // Each holding's own line, as its page draws it — by its own prices — added up day by day. A holding tracked by
+  // money has no units to price, so a stock with one draws no line rather than part of one.
+  const series =
+    !trades || !loaded || stock.holdings.some((h) => h.unitsMicro <= 0)
+      ? null
+      : combinedSeries(
+          stock.holdings.map((h, at) =>
+            pricedDaySeries(
+              trades.filter((t) => t.accountId === h.accountId),
+              loaded[at]!,
+              { accountId: h.accountId, currency: stock.currency, today, days: LINE_DAYS },
+            ),
+          ),
+        );
 
   const price = latest ? { priceMicro: latest.priceMicro, label: fund ? 'Price today' : 'Price', info: priceLine({ latest, fetches: false, failed: false, today }) } : null;
   const tiles = fund
@@ -164,7 +184,7 @@ function AcrossBrokers({
   return (
     <div className={SCREEN}>
       <PushedTitle title={title} {...BACK} />
-      <ErrorBox error={error ?? prices.error} />
+      <ErrorBox error={error ?? pricesError} />
 
       {/* The holding page's card: what it is worth now across every broker, the gain, its line, and four figures. */}
       <BalanceCard
