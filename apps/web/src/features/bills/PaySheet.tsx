@@ -228,15 +228,12 @@ export function PaySheet({
 
         <InsetGroup>
           <InsetRow action title="Record payment" disabled={busy || !setAside.ready} onClick={submit} />
+          {onLink && (
+            <InsetRow action title="Link a purchase" disabled={busy} onClick={() => onLink(weekly ? paidOn.slice(0, 7) : month)} className={grey} testId="link-purchase" />
+          )}
           {skipWords && <InsetRow action title={skipWords} disabled={busy} onClick={() => void skip()} className={grey} />}
           {onSeeBill && <InsetRow action title="See bill" onClick={onSeeBill} className={grey} />}
         </InsetGroup>
-
-        {onLink && (
-          <InsetGroup>
-            <InsetRow title="Already recorded? Link a purchase" plain onClick={() => onLink(weekly ? paidOn.slice(0, 7) : month)} testId="link-purchase" />
-          </InsetGroup>
-        )}
       </form>
     </Sheet>
   );
