@@ -7,7 +7,7 @@ import { useRemembered, useScrollMemory } from '../../lib/page-memory';
 import { useAccounts } from '../../lib/queries';
 import { Empty, ErrorBox, Money } from '../../ui';
 import { usePhone } from '../../app/use-phone';
-import { CHILD_ROW, type CornerAction, Drawer, Figure, groupedFigure, GroupedRow, Hero, InsetGroup, InsetRow, Panel, PushedTitle, SCREEN, useDrawers, type TreePlace } from '../../ui/native';
+import { CHILD_ROW, type CornerAction, Drawer, Figure, groupedFigure, GroupedRow, Hero, InsetGroup, InsetRow, OnePersonGlyph, Panel, PushedTitle, SCREEN, useDrawers, type TreePlace, TwoPersonGlyph } from '../../ui/native';
 import { assetKindTile, assetSectionTile } from '../ownables/catalogue-view';
 import { pocketCount } from '../accounts/pockets';
 import { useHeldRates } from '../accounts/queries';
@@ -34,6 +34,11 @@ function KindIcon({ section, kind }: { section: string; kind: string }) {
   return <Glyph size={16} aria-hidden />;
 }
 
+/** Whose a row under its kind is, in its circle: one person, or two for owned together (the app's own drawing). */
+function PeopleGlyph({ together }: { together: boolean }) {
+  return together ? <TwoPersonGlyph size={16} /> : <OnePersonGlyph size={16} />;
+}
+
 /**
  * `nested`: drawn inside its kind's open drawer, one step in and with no circle — the drawer above already wears it, and
  * the name then sits level with the kind's.
@@ -42,11 +47,16 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
   const phone = usePhone();
   // Under its open kind a row is a child: a line above it, the first one's under the kind, from where its name starts.
   const position = nested ? CHILD_ROW : undefined;
-  // While the household files jointly every row keeps its circle, because the ring round it says whose it is.
-  const icon = nested && !mark ? undefined : <KindIcon section={row.section} kind={row.kind.key} />;
-  const iconRing = mark?.ring ?? undefined;
   // Owned together (2026-11-13): the two-person mark on the icon, wherever the row draws one.
-  const iconMark = useOwnedTogether()(row.accountId);
+  const together = useOwnedTogether()(row.accountId);
+  // While the household files jointly every row keeps its circle, to say whose it is. Under its open kind the circle
+  // draws people in its owner's colour, not the kind's icon again (owner, 8 Dec 2026, B): one person for one member's
+  // own, two for owned together — in the colour of the one who added it, the only phone that can delete it.
+  const people = nested && mark;
+  const icon = people ? <PeopleGlyph together={together} /> : nested ? undefined : <KindIcon section={row.section} kind={row.kind.key} />;
+  const iconRing = people ? undefined : (mark?.ring ?? undefined);
+  const iconColour = people ? (mark.ring ?? undefined) : undefined;
+  const iconMark = people ? false : together;
   // A row's own name says whose it is in words; the ring is drawn, not read.
   const title = mark ? (
     <>
@@ -67,6 +77,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         icon={icon}
         iconRing={iconRing}
         iconMark={iconMark}
+        iconColour={iconColour}
         depth={depth}
         position={position}
         tree={tree}
@@ -84,6 +95,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         icon={icon}
         iconRing={iconRing}
         iconMark={iconMark}
+        iconColour={iconColour}
         depth={depth}
         position={position}
         tree={tree}
@@ -102,6 +114,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         icon={icon}
         iconRing={iconRing}
         iconMark={iconMark}
+        iconColour={iconColour}
         depth={depth}
         position={position}
         tree={tree}
@@ -122,6 +135,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
         icon={icon}
         iconRing={iconRing}
         iconMark={iconMark}
+        iconColour={iconColour}
         depth={depth}
         position={position}
         tree={tree}
@@ -144,6 +158,7 @@ function Row({ row, baseCurrency, money, nested = false, tree, mark }: { row: As
       icon={icon}
       iconRing={iconRing}
       iconMark={iconMark}
+        iconColour={iconColour}
       depth={depth}
       position={position}
       tree={tree}
@@ -189,8 +204,8 @@ function StockRowAcross({ stock, tree, mark, section, kind }: { stock: StockLine
       depth={1}
       tree={tree}
       position={CHILD_ROW}
-      icon={mark ? <KindIcon section={section} kind={kind} /> : undefined}
-      iconRing={mark?.ring ?? undefined}
+      icon={mark ? <PeopleGlyph together={false} /> : undefined}
+      iconColour={mark?.ring ?? undefined}
       title={stock.title}
       subtitle={phone ? undefined : stock.subtitle}
       value={<StaleMark stale={stock.stale}><Money minor={stock.valueMinor} currency={stock.currency} /></StaleMark>}

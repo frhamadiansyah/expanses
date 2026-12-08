@@ -1681,20 +1681,24 @@ test('in a joint household every row of Net worth is ringed in its owner’s col
     await expect(ringOf(sheetRow(page, 'Dewi Bank'))).toHaveAttribute('data-ring', PURPLE, { timeout: 1_000 });
   });
   await shot(page, info, 'r2-every-row-ringed');
-  // The Assets page lists the same rows, each ringed too.
+  // The Assets page lists the same rows, under each open kind a person in the owner's colour in place of the kind's
+  // icon again (owner, 8 Dec 2026, B): Fandri's blue, Dewi's purple.
   await eventually(page, async () => {
     await page.goto('/net-worth/assets');
     await openDrawers(page);
     for (const name of ['Fandri Bank', 'Fandri Cash', 'Fandri Valas', 'Fandri gold']) {
-      const rows = page.locator('a, button').filter({ hasText: name }).filter({ has: page.locator('[data-ring]') });
-      await expect(rows.first().locator('[data-ring]').first()).toHaveAttribute('data-ring', BLUE, { timeout: 1_000 });
+      const rows = page.locator('a, button').filter({ hasText: name }).filter({ has: page.locator('[data-tint]') });
+      await expect(rows.first().locator('[data-tint]').first()).toHaveAttribute('data-tint', BLUE, { timeout: 1_000 });
     }
+    const dewi = page.locator('a, button').filter({ hasText: 'Dewi Bank' }).filter({ has: page.locator('[data-tint]') });
+    await expect(dewi.first().locator('[data-tint]').first()).toHaveAttribute('data-tint', PURPLE, { timeout: 1_000 });
   });
+  await page.screenshot({ path: '/private/tmp/claude-501/s/281628771775/scratchpad/assets-person-built.png', fullPage: true });
   if (info.project.name !== 'phone') return;
   // Under an open kind each ringed row keeps its smaller circle, so its name sits further in. The hairline directly under
   // the kind — the first row's — starts at the kind's name; the one between the rows at the row's own name (owner, 28
   // Nov 2026: "the line under parent Cash should be wider, up until the parent Cash 'C'").
-  const ringed = (name: string) => page.locator('a, button').filter({ hasText: name }).filter({ has: page.locator('[data-ring]') }).first();
+  const ringed = (name: string) => page.locator('a, button').filter({ hasText: name }).filter({ has: page.locator('[data-tint]') }).first();
   const banks = await Promise.all(
     ['Fandri Bank', 'Dewi Bank'].map(async (name) => {
       const row = ringed(name);
