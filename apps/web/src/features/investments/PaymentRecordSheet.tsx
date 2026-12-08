@@ -4,7 +4,7 @@ import { useAssetValues } from '../networth/queries';
 import { type PaymentRow, paymentPrefill, prefillNote } from './dividend-payments';
 
 /**
- * A late or expected payment, tapped: the holding's own Dividend (or Coupon) form, filled in from the estimate — today,
+ * A late or expected payment, tapped: the holding's own Dividend (or Coupon) form, filled in from the estimate — the day it was expected (today at the latest),
  * the amount before tax, the tax at the usual rate, Deposit method on the account the last one went to — under a grey
  * line saying so (owner, 7 Dec 2026, "build d1", mockup screen 2). Saving records it as share › Dividend would, so the
  * row it came from turns ✓ with the real figure.
