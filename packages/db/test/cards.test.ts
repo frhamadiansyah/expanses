@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { accountNumberLast4s, addCard, archiveAccount, archiveCard, cardsSchema, createAccount, createCardAccount, getAssetProfile, listCards, listIssuers, listWalletLast4, openCashAccount, saveAssetProfile, saveCardIdentity, updateCard, setAccountNumberLast4, setWalletLast4 } from '../src/index';
+import { accountNumberLast4s, addCard, archiveAccount, archiveCard, cardsSchema, createAccount, createCardAccount, deleteUnusedAccount, listAccounts, saveCardTerms, saveExpenseTemplate, getAssetProfile, listCards, listIssuers, listWalletLast4, openCashAccount, saveAssetProfile, saveCardIdentity, updateCard, setAccountNumberLast4, setWalletLast4 } from '../src/index';
 import { setupDb, type TestDb } from './helpers';
 
 let current: TestDb | undefined;
@@ -18,6 +18,32 @@ async function workspace() {
   };
   return { database, ws, card };
 }
+
+describe('deleting a card opened by mistake (owner, 8 Dec 2026: removed, digits and all; with transactions only archive)', () => {
+  it('removes the card itself, its digits, bank and terms: a new card at that bank takes the same name and digits', async () => {
+    const { database, ws } = await workspace();
+    const old = await createCardAccount(database, ws, { name: 'BCA Everyday', subtype: 'credit_card', currency: 'IDR', issuer: 'BCA', last4: '3001' });
+    await saveCardTerms(database, ws, { accountId: old.id, statementDay: 20, dueDay: 5, creditLimitMinor: 1_000_000_000, annualFeeMinor: null });
+
+    await deleteUnusedAccount(database, ws, old.id);
+
+    const all = await listAccounts(database, ws, { includeArchived: true });
+    expect(all.find((row) => row.id === old.id)).toBeUndefined();
+    expect(await listCards(database, ws, undefined, { withArchived: true })).toEqual([]);
+    const again = await createCardAccount(database, ws, { name: 'BCA Everyday', subtype: 'credit_card', currency: 'IDR', issuer: 'BCA', last4: '3001' });
+    expect((await listCards(database, ws, again.id))[0]!.last4).toBe('3001');
+  });
+
+  it('refuses while a bill still pays from it, and keeps everything', async () => {
+    const { database, ws } = await workspace();
+    const card = await createCardAccount(database, ws, { name: 'BCA Everyday', subtype: 'credit_card', currency: 'IDR', issuer: 'BCA', last4: '3001' });
+    const internet = (await listAccounts(database, ws)).find((row) => row.systemKey === 'utilities.internet_provider')!.id;
+    await saveExpenseTemplate(database, ws, { name: 'Biznet Home', categoryAccountId: internet, moneyAccountId: card.id, amountMinor: 395_000, dayOfMonth: 10, startsMonth: '2026-10' });
+
+    await expect(deleteUnusedAccount(database, ws, card.id)).rejects.toThrow('BCA Everyday is still used by a bill. Change it there first.');
+    expect((await listCards(database, ws, card.id))[0]!.last4).toBe('3001');
+  });
+});
 
 describe('the plastic on an account', () => {
   it('takes a supplementary card beside the primary, each with its own digits', async () => {
@@ -287,7 +313,7 @@ describe('putting a plastic right', () => {
     await addCard(database, ws, { accountId: old.id, last4: '3001', isPrimary: true });
     const replacement = await card('BCA Everyday new', 'BCA');
     const plastic = await addCard(database, ws, { accountId: replacement.id, last4: '3002', isPrimary: true });
-    // Deleting a card account archives it (deleteUnusedAccount); its plastic row stays, for the old rows' digits.
+    // Archiving a card account keeps its plastic row, for the old rows' digits.
     await archiveAccount(database, ws, old.id);
 
     await updateCard(database, ws, { cardId: plastic, last4: '3001' });
