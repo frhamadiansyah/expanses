@@ -1764,7 +1764,7 @@ test('a dollar account reads the same rupiah on both phones whatever rate each h
     await openDrawers(phone);
     const ys = await Promise.all(
       ['Fandri Bank', 'Dewi Bank', 'Arta Bank'].map(async (name) => {
-        const row = phone.locator('a, button').filter({ hasText: name }).filter({ has: phone.locator('[data-ring]') }).first();
+        const row = phone.locator('a, button').filter({ hasText: name }).filter({ has: phone.locator('[data-ring], [data-tint]') }).first();
         return { name, y: (await row.boundingBox())!.y };
       }),
     );
