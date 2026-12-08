@@ -1,4 +1,4 @@
-import { formatMinor, isoDate, parseMajor } from '@expanses/core';
+import { formatMinor, isoDate } from '@expanses/core';
 import { type AccountRow, type AdjustAs, adjustBalance } from '@expanses/db';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useApp } from '../../app/context';
@@ -6,7 +6,7 @@ import { amountInput } from '../../lib/grouped-field';
 import { useBalances, useInvalidateAll, useResolveRates } from '../../lib/queries';
 import { cx, ErrorBox } from '../../ui';
 import { InsetGroup, ReadOnlyRow, TextRow } from '../../ui/native';
-import { adjustChoices, adjustDifference, defaultAdjustAs, differenceWords } from './adjust-model';
+import { adjustActual, adjustChoices, adjustDifference, adjustRoundsNote, defaultAdjustAs, differenceWords } from './adjust-model';
 
 /**
  * Adjust a balance, cash counted or any other: what the app holds, what is actually there, and — once the two differ —
@@ -39,6 +39,7 @@ export function AdjustBalanceForm({
   const inApp = balances.isSuccess ? (balances.data[account.id] ?? 0) : null;
   const difference = inApp === null ? null : adjustDifference(typed, currency, inApp);
   const differs = difference !== null && difference !== 0;
+  const roundsNote = adjustRoundsNote(typed, currency);
   useEffect(() => onCanSave(differs && !busy), [onCanSave, differs, busy]);
 
   async function submit(event: FormEvent) {
@@ -52,7 +53,9 @@ export function AdjustBalanceForm({
         rateToBase = (await resolveRates([currency], onDate)).rates[currency];
         if (rateToBase === undefined) throw new Error(`No ${currency}→${ws.baseCurrency} rate for ${onDate} yet, so this cannot be adjusted on that day.`);
       }
-      await adjustBalance(database, ws, { accountId: account.id, actualMinor: parseMajor(typed, currency), onDate, as, rateToBase });
+      const actual = adjustActual(typed, currency);
+      if (actual === null) return;
+      await adjustBalance(database, ws, { accountId: account.id, actualMinor: actual.minor, onDate, as, rateToBase });
       await invalidate();
       onDone();
     } catch (e) {
@@ -65,7 +68,8 @@ export function AdjustBalanceForm({
   return (
     <form id={formId} onSubmit={submit} className="flex flex-col gap-4">
       <ErrorBox error={error ?? balances.error} />
-      <InsetGroup className="!mb-0">
+      {/* Actual typed with cents in a whole-unit currency: the whole figure it sets, in grey under the box (8 Dec 2026). */}
+      <InsetGroup className="!mb-0" footer={roundsNote ? <span data-testid="adjust-rounds">{roundsNote}</span> : undefined}>
         <ReadOnlyRow label="Balance" value={inApp === null ? null : formatMinor(inApp, currency)} />
         <TextRow label="Actual" inputMode="decimal" placeholder="Amount" {...amountInput(typed, currency, setTyped, { negative: true })} />
         <TextRow label="As of" type="date" value={onDate} max={today} onChange={(e) => setOnDate(e.target.value)} />

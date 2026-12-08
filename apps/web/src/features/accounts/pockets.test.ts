@@ -2,7 +2,7 @@ import { evaluateAmount } from '@expanses/core';
 import type { AccountRow } from '@expanses/db';
 import { describe, expect, it } from 'vitest';
 import { formToPost } from '../transactions/tx-form';
-import { SPENDABLE_KINDS, bankRateText, choosePocketCurrency, figureFace, figurePlaceholder, figureFromTyped, freeOn, freeToSpend, spendingBook, spendingPocketsOf, spendsFrom, moneySummary, moveDraft, moveView, nextPocketCurrency, parentActionKeys, parentTotal, pocketCount, pocketsOf, readPockets, swapPockets, withPockets } from './pockets';
+import { SPENDABLE_KINDS, bankRateText, choosePocketCurrency, figureFace, figurePlaceholder, figureFromTyped, freeOn, freeToSpend, spendingBook, spendingPocketsOf, spendsFrom, moneySummary, moveDraft, moveMinor, MOVE_ROUNDING, moveView, nextPocketCurrency, wholeMove, parentActionKeys, parentTotal, pocketCount, pocketsOf, readPockets, swapPockets, withPockets } from './pockets';
 
 // Ids deliberately out of order: the pockets were made in one millisecond, so only sort_order says which came first.
 const accounts = [
@@ -188,14 +188,15 @@ describe('moving between pockets', () => {
       for (const into of typing('1.630.000')) {
         const draft = { ...toIdr, amount: out, toAmount: into };
         const view = moveView(draft, accounts, 'IDR', rates);
-        const outMinor = evaluateAmount(view.leaves.value, view.leaves.currency);
-        const intoMinor = evaluateAmount(view.arrives!.value, view.arrives!.currency);
-        if (outMinor === null || intoMinor === null) {
-          expect(view.cost).toBeNull();
-          expect(() => formToPost(draft, accounts)).toThrow();
+        // Read as the screen reads it: cents on rupiah taken and rounded (down, arriving; owner, 8 Dec 2026).
+        const outMinor = moveMinor(view.leaves.value, view.leaves.currency, MOVE_ROUNDING.amount);
+        const intoMinor = moveMinor(view.arrives!.value, view.arrives!.currency, MOVE_ROUNDING.toAmount);
+        if (outMinor === null || intoMinor === null || intoMinor === 0) {
+          if (outMinor === null || intoMinor === null) expect(view.cost).toBeNull();
+          expect(() => formToPost(wholeMove(draft, accounts, 'IDR'), accounts)).toThrow();
           continue;
         }
-        const post = formToPost(draft, accounts);
+        const post = formToPost(wholeMove(draft, accounts, 'IDR'), accounts);
         if (post.kind !== 'post') throw new Error('expected a plain posting');
         expect(post.input.lines.find((line) => line.accountId === usd.id)).toMatchObject({ currency: 'USD', amountMinor: -outMinor });
         expect(post.input.lines.find((line) => line.accountId === idr.id)).toMatchObject({ currency: 'IDR', amountMinor: intoMinor });

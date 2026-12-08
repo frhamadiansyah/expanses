@@ -1,4 +1,4 @@
-import { CASH_ITEMS, CURRENCIES, currencyInfo, evaluateAmount, exchangeCost, type ExchangeCost, formatMinor, groupTypedAmount, impliedRate, isoDate, parseMajor, sumToBase } from '@expanses/core';
+import { CASH_ITEMS, CURRENCIES, currencyInfo, evaluateExact, exchangeCost, type ExchangeCost, formatMinor, groupTypedAmount, impliedRate, isoDate, minorToMajorString, parseMajor, type RoundDirection, sumToBase } from '@expanses/core';
 import { type AccountRow, type SetAsideChoice, SPENDABLE_SUBTYPES, pocketParentIds, spendingSwitchOn } from '@expanses/db';
 import { typedNameOf } from '../../lib/account-name';
 import { keptForSpending } from '../../lib/account-types';
@@ -89,12 +89,53 @@ export interface MoveView {
   rateText: string;
 }
 
-/** What the Move screen draws — every figure from the kit's own field records, read by `evaluateAmount`. */
+/**
+ * Which way cents typed on a Move figure in a whole-unit currency (IDR, JPY, KRW: by exponent) are rounded to the whole
+ * figure that posts (owner, 8 Dec 2026, option A): money leaving From rounds up, money arriving in To rounds down. A
+ * currency with cents of its own takes them as it always did.
+ */
+export const MOVE_ROUNDING = { amount: 'up', toAmount: 'down' } as const satisfies Record<'amount' | 'toAmount', RoundDirection>;
+
+/** A Move figure as the whole minor units it posts: cents on a whole-unit currency rounded `direction`; null unreadable. */
+export const moveMinor = (value: string, currency: string, direction: RoundDirection): number | null => evaluateExact(value, currency, { fractional: direction })?.minor ?? null;
+
+/**
+ * The grey line under a Move figure typed with cents in a whole-unit currency: "Posts ₩86.956", the whole figure the
+ * ledger keeps. Null when there are no cents to round (a whole figure, or a currency with cents of its own).
+ */
+export function movePostsNote(value: string, currency: string, direction: RoundDirection): string | null {
+  const read = evaluateExact(value, currency, { fractional: direction });
+  return read && read.exactHundredths !== null ? `Posts ${formatMinor(read.minor, currency)}` : null;
+}
+
+/**
+ * The draft as it posts: each figure typed with cents in a whole-unit currency rounded to whole units (`MOVE_ROUNDING`),
+ * so the Transfer tab's own reading (`formToPost`) takes it as a whole figure. Nothing else changes; a figure that
+ * cannot be read is left as typed, for that reading to refuse in its own words.
+ */
+export function wholeMove(draft: FormDraft, accounts: readonly AccountRow[], baseCurrency: string): FormDraft {
+  const leaves = amountFields(draft, accounts, baseCurrency).amount;
+  const arrives = receivedField(draft, accounts);
+  const whole = (value: string, currency: string, direction: RoundDirection) => {
+    const minor = moveMinor(value, currency, direction);
+    return minor === null ? value : minorToMajorString(minor, currency);
+  };
+  return {
+    ...draft,
+    amount: whole(draft.amount, leaves.currency, MOVE_ROUNDING.amount),
+    ...(arrives ? { toAmount: whole(draft.toAmount, arrives.currency, MOVE_ROUNDING.toAmount) } : {}),
+  };
+}
+
+/**
+ * What the Move screen draws — every figure from the kit's own field records. The rate is read from the whole figures
+ * that post (`MOVE_ROUNDING`), so the screen says what the ledger keeps.
+ */
 export function moveView(draft: FormDraft, accounts: readonly AccountRow[], baseCurrency: string, ratesToBase: Rates): MoveView {
   const leaves = amountFields(draft, accounts, baseCurrency).amount;
   const arrives = receivedField(draft, accounts);
-  const out = evaluateAmount(leaves.value, leaves.currency);
-  const into = arrives ? evaluateAmount(arrives.value, arrives.currency) : null;
+  const out = moveMinor(leaves.value, leaves.currency, MOVE_ROUNDING.amount);
+  const into = arrives ? moveMinor(arrives.value, arrives.currency, MOVE_ROUNDING.toAmount) : null;
   if (!arrives || out === null || into === null) return { leaves, arrives, bankRate: null, cost: null, rateText: '—' };
   const legs = { fromMinor: out, fromCurrency: leaves.currency, toMinor: into, toCurrency: arrives.currency };
   const bankRate = impliedRate(legs);

@@ -1,4 +1,4 @@
-import { formatMinor, parseMajor } from '@expanses/core';
+import { formatMinor, parseFractionalMajor } from '@expanses/core';
 import type { AccountSubtype, AdjustAs } from '@expanses/db';
 /** The sheet's name, the same for every kind of account: cash counted or any other balance, it is an adjustment. */
 export const adjustTitle = 'Adjust balance';
@@ -9,14 +9,31 @@ export const adjustTitle = 'Adjust balance';
  */
 export const defaultAdjustAs = (subtype: AccountSubtype): AdjustAs => (subtype === 'cash' ? 'cashflow' : 'correction');
 
-/** What was typed less what the app holds, or null while nothing readable is typed. */
-export function adjustDifference(typed: string, currency: string, balanceMinor: number): number | null {
+/**
+ * The Actual typed, as the whole figure the balance is set to, or null while nothing readable is typed. A currency with
+ * no cents of its own (IDR, JPY, KRW: by exponent) takes up to two decimals as a bank app shows them, rounded down to
+ * whole units (owner, 8 Dec 2026, option A): ₩214.330,18 sets ₩214.330. `exactHundredths` is the typed figure in
+ * hundredths when it had cents. A currency with cents of its own reads as it always did.
+ */
+export function adjustActual(typed: string, currency: string): { minor: number; exactHundredths: number | null } | null {
   if (typed.trim() === '') return null;
   try {
-    return parseMajor(typed, currency) - balanceMinor;
+    return parseFractionalMajor(typed, currency, 'down');
   } catch {
     return null;
   }
+}
+
+/** What was typed less what the app holds, or null while nothing readable is typed: from the whole figure that posts. */
+export function adjustDifference(typed: string, currency: string, balanceMinor: number): number | null {
+  const actual = adjustActual(typed, currency);
+  return actual === null ? null : actual.minor - balanceMinor;
+}
+
+/** The grey line under Actual typed with cents in a whole-unit currency: "Rounds to ₩214.330". Null otherwise. */
+export function adjustRoundsNote(typed: string, currency: string): string | null {
+  const actual = adjustActual(typed, currency);
+  return actual && actual.exactHundredths !== null ? `Rounds to ${formatMinor(actual.minor, currency)}` : null;
 }
 
 /** "Rp 45.000 less": the part of "… than the balance" set in the colour of the way it moved. */
