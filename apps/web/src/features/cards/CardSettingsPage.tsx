@@ -327,7 +327,7 @@ export function CardSettingsPage() {
             label="Delete"
             testId="card-delete"
             onClick={() => {
-              if (!window.confirm(`Delete ${card.name}? Only for a card added by mistake: nothing may be recorded on it but its opening balance. Otherwise pay it off and archive it.`)) return;
+              if (!window.confirm(`Delete ${card.name}? It is removed for good, with its card digits. Only for a card with nothing recorded on it; a card with transactions can only be archived.`)) return;
               void deleteUnusedAccount(database, ws, card.id).then(
                 () => run(async () => undefined).then(() => void navigate({ to: '/wallet' })),
                 // Said where the press was, not at the top of a long page.
