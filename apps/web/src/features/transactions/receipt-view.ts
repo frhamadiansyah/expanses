@@ -132,7 +132,12 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   // On a transfer, a household placeholder this phone does not list is the partner it stands for: by the member's name
   // as the workspace holds it now, else as the line names it ("Dewi"), as the edit form's To does. A purchase never
   // names one: who paid is the Paid by line's to say.
-  const transfer = classify(tx).type === 'transfer';
+  const kind = classify(tx);
+  const transfer = kind.type === 'transfer';
+  // A coupon or a dividend (owner, 8 Dec 2026): its bank is the Deposit method, as its form calls it, and tax withheld on
+  // it shows what it came to before the tax, the tax, and what was received.
+  const withheld = kind.taxWithheldMinor ?? 0;
+  const deposit = kind.type === 'income' && (tx.trade?.kind === 'income' || withheld !== 0);
   const partnerName = (accountId: string) =>
     transfer && tx.entries.some((entry) => entry.accountId === accountId && entry.placeholder)
       ? (input.memberNames?.get(accountId)?.name ?? tx.entries.find((entry) => entry.accountId === accountId)?.accountName ?? '')
@@ -163,7 +168,7 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   } else if (payer) {
     if (payer.paidLabel) lines.push({ label: 'Payment method', value: payer.paidLabel });
     lines.push({ label: 'Paid by', value: payer.mine ? 'Me' : (payer.payerName ?? 'Someone else') });
-  } else if (paid) lines.push({ label: left[0] ? (transfer ? 'From' : 'Payment method') : 'Paid into', value: accountText(paid.accountId) });
+  } else if (paid) lines.push({ label: left[0] ? (transfer ? 'From' : 'Payment method') : deposit ? 'Deposit method' : 'Paid into', value: accountText(paid.accountId) });
   if (into) lines.push({ label: 'Into', value: accountText(into.accountId) });
   // What the account was really charged, never the share that was kept: a split bill's card entry is the whole
   // bill, and the chart's treatment of it changes nothing about what the bank will ask for.
@@ -174,7 +179,11 @@ export function receiptLines(input: ReceiptInput): ReceiptLine[] {
   const cashback = refund && spent.every((entry) => isCardCashbackKey(entry.accountSystemKey));
   if (cashback) lines.push({ label: 'Cashback', value: 'Lowers spending' });
   else if (refund) lines.push({ label: 'Refund', value: 'Money back' });
-  if (paid && !across) lines.push({ label: 'Total', value: `${refund ? '+' : ''}${formatMinor(Math.abs(paid.amountMinor), currency)}` });
+  if (paid && !across && withheld !== 0) {
+    lines.push({ label: 'Gross', value: formatMinor(kind.amountMinor + withheld, kind.currency) });
+    lines.push({ label: 'Tax withheld', value: formatMinor(withheld, kind.currency) });
+    lines.push({ label: 'Received', value: formatMinor(Math.abs(paid.amountMinor), currency) });
+  } else if (paid && !across) lines.push({ label: 'Total', value: `${refund ? '+' : ''}${formatMinor(Math.abs(paid.amountMinor), currency)}` });
   // A transfer between currencies (owner, 17 Nov 2026): one Rate row, what the bank gave against the day's market. Its
   // Cost and Withdrawn go: the difference from what the money cost counts nowhere, so the receipt does not weigh it.
   const rate = exchangeRateOf(tx, input.currency, input.ratesToBase ?? {});

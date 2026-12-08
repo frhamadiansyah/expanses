@@ -1,4 +1,4 @@
-import { compareWithinDay, dayNet, formatMinor, isExchangeResultKey, isNotCountedKey, isReimbursementKey, isUncategorisedKey, matchesSearch, parsePeriod, transferName, transferSideOf } from '@expanses/core';
+import { compareWithinDay, dayNet, formatMinor, isExchangeResultKey, isNotCountedKey, isReimbursementKey, isTaxedIncomeLine, isUncategorisedKey, isWithheldTaxLine, matchesSearch, parsePeriod, tradeRowName, transferName, transferSideOf } from '@expanses/core';
 import type { AccountRow, CardRow, DraftRow, InstalmentRepayment, SharedTransferRow, SpreadLine, TransactionEntryView, TransactionView } from '@expanses/db';
 import type { PurchasePoints } from '../../lib/purchase-points';
 import { formatPoints } from '../cards/format-points';
@@ -84,6 +84,11 @@ export interface ListRow {
   sidesLast4?: string[];
   /** What a transfer is called when its two accounts say so: "Cash withdrawal", "Credit card payment", "Bank transfer"… Absent otherwise. */
   transferName?: string;
+  /**
+   * What a trade's row is called (`tradeRowName`, owner 8 Dec 2026): "Coupon · Bond A 2029", "Dividend · …", "Sell · …" —
+   * after its holding, never after the tax withheld beside it. Absent on a buy and on anything that is not a trade.
+   */
+  tradeName?: string;
   /**
    * Money a Business or Work workspace paid back (reimbursement, 0.5.16): a transfer named "Reimbursement", counted in no
    * total, listed on that workspace's Cashflow (`ListFilters.reimbursements`) and on the account it landed in.
@@ -519,9 +524,17 @@ export function buildRows(
     // Signed, so money back on a purchase (a refund credits its category) takes away from spending rather than adding to it.
     // `counted` leaves out the lines switched to Exclude from report on their own (0096), which the day's total must not add.
     // An exchange's gain or loss is never one of its lines: it counts nowhere (owner, 17 Nov 2026).
+    // Tax withheld on a coupon or a dividend (owner, 8 Dec 2026, option A) is read on the income side, taken off it — and
+    // left out with it: when every income line it was withheld from is excluded, so is the tax, never a lone minus.
+    const withheld = (e: TransactionEntryView) => isWithheldTaxLine(e, tx.entries);
+    const incomeOff = tx.entries.filter(isTaxedIncomeLine).every((e) => e.excluded);
+    const sideOf = (e: TransactionEntryView) => (withheld(e) ? 'income' : e.accountKind);
+    const lineOff = (e: TransactionEntryView) => e.excluded || (withheld(e) && incomeOff);
     const baseOf = (kind: 'expense' | 'income', counted = false) =>
       (kind === 'expense' ? 1 : -1) *
-        tx.entries.filter((e) => e.accountKind === kind && !isExchangeResultKey(e.accountSystemKey) && !(counted && e.excluded)).reduce((sum, e) => sum + e.amountBaseMinor, 0) || 0;
+        tx.entries.filter((e) => sideOf(e) === kind && !isExchangeResultKey(e.accountSystemKey) && !(counted && lineOff(e))).reduce((sum, e) => sum + e.amountBaseMinor, 0) || 0;
+    // A coupon or a dividend is named after its holding (a sell keeps its own name until the owner decides).
+    const traded = whole.trade ? tradeRowName(whole.trade) : null;
     return {
       kind: 'tx',
       id: tx.id,
@@ -546,6 +559,7 @@ export function buildRows(
       ...(paid.pocketCurrency ? { pocketCurrency: paid.pocketCurrency } : {}),
       ...(paid.sidesLast4 ? { sidesLast4: paid.sidesLast4 } : {}),
       ...(named ? { transferName: named } : {}),
+      ...(traded ? { tradeName: traded } : {}),
       ...(reimbursed ? { reimbursement: true as const } : {}),
       ...(c.feeMinor ? { feeMinor: c.feeMinor, ...(c.feeCurrency ? { feeCurrency: c.feeCurrency } : {}) } : {}),
       holderName: card?.holderName ?? null,
@@ -628,7 +642,7 @@ export function filterRows(rows: readonly ListRow[], f: ListFilters, accounts: r
     if (f.paid.startsWith('acct:') && !row.accountIds.includes(f.paid.slice(5))) return false;
     return matchesSearch(
       // Digits are matched against `last4` alone, so a two-sided row offers each side's.
-      { text: [row.description, row.categoryName, row.parentName, row.accountLabel, ...(row.accountNames ?? []), row.holderName], amountMinor: row.amountMinor, last4: row.last4 ?? row.sidesLast4?.join(' ') ?? null },
+      { text: [row.description, row.tradeName, row.categoryName, row.parentName, row.accountLabel, ...(row.accountNames ?? []), row.holderName], amountMinor: row.amountMinor, last4: row.last4 ?? row.sidesLast4?.join(' ') ?? null },
       f.q,
     );
   });

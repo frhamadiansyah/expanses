@@ -1,4 +1,4 @@
-import { type DayTotal, displayAmount, installmentSchedule, instalmentsFrom, type PartWeight } from '@expanses/core';
+import { type DayTotal, displayAmount, FINAL_TAX_KEY, installmentSchedule, REALIZED_GAINS_KEY, instalmentsFrom, type PartWeight } from '@expanses/core';
 import { and, eq, gte, inArray, isNotNull, isNull, lte, notInArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database } from '../database';
@@ -63,7 +63,30 @@ async function categoryRows(
    * (`spreadIn`). Null reads them as any other row — what working out a spread purchase's parts asks for.
    */
   spread: readonly string[] | null = [],
-): Promise<{ where: SQL; onDate: SQL<string>; share: SQL<number> }> {
+): Promise<{ where: SQL; onDate: SQL<string>; share: SQL<number>; categoryId: SQL<string> }> {
+  /*
+   * Tax withheld (`isWithheldTaxLine`, owner 8 Dec 2026, option A "net"): a final-tax line on a transaction with an income
+   * line this reading counts is no spending, and on the income side it is read as part of that income line — taken off
+   * it, so a coupon's category holds what reached the bank. `categoryId` is the category a row counts in: its own, or for
+   * such a tax line the transaction's income line (its largest, should there be several). A sell's realized gain is no
+   * such line (sells undecided), and an income line left out of the report, or out of this workspace, takes its tax with
+   * it: the tax is then neither spending nor income here.
+   */
+  const incomeCounted = [
+    sql`ia.kind = 'income'`,
+    notExchangeResult(sql`ia.system_key`),
+    sql`(ia.system_key IS NULL OR ia.system_key <> ${REALIZED_GAINS_KEY})`,
+    ...(await partCountedWhere(database.db, transactions.id, sql`ie.account_id`)),
+    ...(ws.bookId ? [sql`ie.account_id IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})`] : []),
+  ];
+  const incomeLine = (column: SQL) => sql`(SELECT ${column} FROM entries ie INNER JOIN accounts ia ON ia.id = ie.account_id
+    WHERE ie.transaction_id = ${transactions.id} AND ${and(...incomeCounted)}
+    ORDER BY ie.amount_minor, ie.account_id LIMIT 1)`;
+  // Beside an income line left out (or not this workspace's), the tax counts nowhere: not spending, and no lone minus.
+  const besideIncome = sql`(${accounts.kind} = 'expense' AND ${accounts.systemKey} IS ${FINAL_TAX_KEY} AND EXISTS (SELECT 1 FROM entries ie INNER JOIN accounts ia ON ia.id = ie.account_id
+    WHERE ie.transaction_id = ${transactions.id} AND ia.kind = 'income' AND ${notExchangeResult(sql`ia.system_key`)} AND (ia.system_key IS NULL OR ia.system_key <> ${REALIZED_GAINS_KEY})))`;
+  const withheld = sql`(${accounts.kind} = 'expense' AND ${accounts.systemKey} IS ${FINAL_TAX_KEY} AND EXISTS ${incomeLine(sql`1`)})`;
+  const categoryId = kind === 'income' ? sql<string>`(CASE WHEN ${accounts.kind} = 'income' THEN ${entries.accountId} ELSE ${incomeLine(sql`ie.account_id`)} END)` : sql<string>`${entries.accountId}`;
   // The budget and Cashflow ask for bills in the month they came out; every other reader keeps the day paid.
   const byBillMonth = opts.billMonths === true && (await billTablesExist(database.db));
   // Whether a bill paid inside its own month counts on the day paid is asked of the workspace's months (0118).
@@ -82,14 +105,14 @@ async function categoryRows(
     where: and(
       eq(entries.workspaceId, ws.workspaceId),
       eq(transactions.status, 'posted'),
-      eq(accounts.kind, kind),
+      kind === 'income' ? sql`(${accounts.kind} = 'income' OR ${withheld})` : and(eq(accounts.kind, kind), sql`NOT ${besideIncome}`),
       // An exchange's gain or loss is neither spending nor income (owner, 17 Nov 2026): no ring, bar, budget or split.
       notExchangeResult(accounts.systemKey),
       ...inPeriod,
       ...(opts.excludeEvents ? [isNull(transactions.eventId)] : []),
       // Narrowed to one book when the context names one; the whole workspace otherwise. Set categories are filed in
       // book_categories too (into their set's book), so this one path covers them.
-      ...(ws.bookId ? [sql`${entries.accountId} IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})`] : []),
+      ...(ws.bookId ? [sql`${categoryId} IN (SELECT category_account_id FROM book_categories WHERE book_id = ${ws.bookId})`] : []),
       // What was marked "not my spending" leaves the chart, the rings and the budgets. It is still on the card,
       // still in the balance, still earning points: only this reading of it changes.
       ...((await extrasTablesExist(database.db)) ? [notExcluded(ws)] : []),
@@ -128,6 +151,7 @@ async function categoryRows(
     share: paid
       ? sql<number>`abs(${ownSum}) * 1.0 / NULLIF((SELECT sum(abs(side.amount_base_minor)) FROM entries side INNER JOIN accounts side_account ON side_account.id = side.account_id WHERE side.transaction_id = ${transactions.id} AND side_account.kind NOT IN ('expense', 'income') AND side.amount_base_minor * ${ownSum} > 0), 0)`
       : sql<number>`1`,
+    categoryId,
   };
 }
 
@@ -164,14 +188,14 @@ async function spreadIn(
   if (kind !== 'expense' || !spread.plans.some(({ plan }) => plan.countMode === 'each_month')) return [];
   const parts = new Map<string, PartWeight[]>();
   if (spread.ids.length > 0) {
-    const { where, share } = await categoryRows(database, ws, kind, '0000-01-01', '9999-12-31', opts, null);
+    const { where, share, categoryId } = await categoryRows(database, ws, kind, '0000-01-01', '9999-12-31', opts, null);
     const rows = await database.db
-      .select({ transactionId: transactions.id, accountId: entries.accountId, total: sql<number>`sum(${entries.amountBaseMinor} * ${share})` })
+      .select({ transactionId: transactions.id, accountId: categoryId, total: sql<number>`sum(${entries.amountBaseMinor} * ${share})` })
       .from(entries)
       .innerJoin(transactions, eq(entries.transactionId, transactions.id))
       .innerJoin(accounts, eq(entries.accountId, accounts.id))
       .where(and(where, inArray(transactions.id, spread.ids)))
-      .groupBy(transactions.id, entries.accountId);
+      .groupBy(transactions.id, categoryId);
     for (const row of rows) {
       const weight = displayAmount(kind, Number(row.total));
       if (!(weight > 0)) continue;
@@ -258,10 +282,10 @@ export async function categoryTotalsBetween(
   opts: CategoryTotalsOptions = {},
 ): Promise<CategoryTotal[]> {
   const spread = await spreadPlans(database, ws, kind);
-  const { where, share } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
+  const { where, share, categoryId } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
   const rows = await database.db
     .select({
-      accountId: entries.accountId,
+      accountId: categoryId,
       total: sql<number>`sum(${entries.amountBaseMinor} * ${share})`,
       // How many transactions made up the total, for a report that says "14 transactions", not just a sum.
       count: sql<number>`count(distinct ${transactions.id})`,
@@ -270,7 +294,7 @@ export async function categoryTotalsBetween(
     .innerJoin(transactions, eq(entries.transactionId, transactions.id))
     .innerJoin(accounts, eq(entries.accountId, accounts.id))
     .where(where)
-    .groupBy(entries.accountId);
+    .groupBy(categoryId);
   const totals = new Map(rows.map((r) => [r.accountId, { amountBaseMinor: displayAmount(kind, Math.round(Number(r.total))), transactions: Number(r.count) }]));
   // Each instalment of a plan counting each month is spending in its purchase's category, one transaction of its own.
   for (const line of opts.onlyBillIds ? [] : await spreadIn(database, ws, kind, from, to, opts, spread)) {
@@ -303,10 +327,10 @@ export async function categoryTotalsIn(
   if (!money.converts) return { rows: await categoryTotalsBetween(database, ws, kind, from, to, opts), currency: money.currency, missing: [] };
 
   const spread = await spreadPlans(database, ws, kind);
-  const { where, onDate, share } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
+  const { where, onDate, share, categoryId } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
   const rows = await database.db
     .select({
-      accountId: entries.accountId,
+      accountId: categoryId,
       amountMinor: entries.amountMinor,
       currency: entries.currency,
       onDate,
@@ -373,10 +397,10 @@ export async function categoryLinesIn(
 ): Promise<{ lines: CategoryLine[]; currency: string; missing: Unconverted[] }> {
   const money = await bookMoneyFor(database, ws);
   const spread = await spreadPlans(database, ws, kind);
-  const { where, onDate, share } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
+  const { where, onDate, share, categoryId } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
   const rows = await database.db
     .select({
-      accountId: entries.accountId,
+      accountId: categoryId,
       amountMinor: entries.amountMinor,
       amountBaseMinor: entries.amountBaseMinor,
       currency: entries.currency,
@@ -514,7 +538,7 @@ export async function dailyTotalsIn(
 ): Promise<{ days: DayTotal[]; currency: string; missing: Unconverted[] }> {
   const money = await bookMoneyFor(database, ws);
   const spread = await spreadPlans(database, ws, kind);
-  const { where, onDate } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
+  const { where, onDate, categoryId } = await categoryRows(database, ws, kind, from, to, opts, spread.ids);
 
   const byDay = new Map<string, number>();
   if (kind === 'income') {
@@ -535,7 +559,7 @@ export async function dailyTotalsIn(
       return at;
     };
     const rows = await database.db
-      .select({ onDate, accountId: entries.accountId, amountMinor: entries.amountMinor, currency: entries.currency, amountBaseMinor: entries.amountBaseMinor })
+      .select({ onDate, accountId: categoryId, amountMinor: entries.amountMinor, currency: entries.currency, amountBaseMinor: entries.amountBaseMinor })
       .from(entries)
       .innerJoin(transactions, eq(entries.transactionId, transactions.id))
       .innerJoin(accounts, eq(entries.accountId, accounts.id))

@@ -1,4 +1,4 @@
-import { accountDisplayName, BANK_NAMED_SUBTYPES, compareWithinDay, isMcc, isNotCountedKey, isSupportedCurrency, NOT_COUNTED_KEY, NOT_COUNTED_LINE, planDayOrder, planPosting, type PostingLine, uuidv7 } from '@expanses/core';
+import { accountDisplayName, type AssetKind, BANK_NAMED_SUBTYPES, compareWithinDay, isMcc, isNotCountedKey, isSupportedCurrency, NOT_COUNTED_KEY, NOT_COUNTED_LINE, planDayOrder, planPosting, type PostingLine, uuidv7 } from '@expanses/core';
 import { and, desc, eq, getTableColumns, gte, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { WorkspaceContext } from '../context';
 import type { Database, Db, Tx } from '../database';
@@ -1984,8 +1984,23 @@ export interface TransactionView {
    * the card was charged. Absent on anything else, so a view built by hand need not name it.
    */
   splitBooks?: SplitBook[];
+  /**
+   * The investment trade that posted it — a buy, a sell, a coupon or a dividend — and the holding it was on: what its
+   * row is named by ("Coupon · Bond A 2029", `tradeRowName`), since a coupon's lines never name its holding. Absent on
+   * anything else, so a view built by hand need not name it.
+   */
+  trade?: TransactionTrade;
   createdAt: string;
   entries: TransactionEntryView[];
+}
+
+/** The trade behind a transaction (`TransactionView.trade`). */
+export interface TransactionTrade {
+  kind: 'buy' | 'sell' | 'income' | 'unit_change';
+  holdingAccountId: string;
+  holdingName: string;
+  /** What the holding is (its asset profile), or null when none was set: a bond's income is a coupon, a share's a dividend. */
+  assetKind: AssetKind | null;
 }
 
 /** The day of the oldest recorded transaction, or null when nothing is recorded: where a year picker starts. */
@@ -2133,6 +2148,24 @@ async function listWith(database: Database, ws: WorkspaceContext, opts: ListTran
   // A reversed annual fee's charge and money back: out of the reports by the fee rule, worked out (never marked).
   const feeOut = await feeLeftOutIds(database, ws);
 
+  // The trade behind each, and its holding (`TransactionView.trade`): one query per page, as bill months are. Only a
+  // transaction with one trade is named by it — a switch between two funds is two trades on one transaction, and is
+  // neither of them. A database without the tables (stopped before 0007) names none.
+  const tradeTables = await database.db.values<[string]>(
+    sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('investment_trades', 'asset_profiles')`,
+  );
+  const tradeOf = new Map<string, TransactionTrade>();
+  if (tradeTables.length === 2) {
+    const tradeRows = await database.db.values<[string, TransactionTrade['kind'], string, string, AssetKind | null]>(sql`
+      SELECT t.transaction_id, t.kind, t.account_id, a.name, p.asset_kind FROM investment_trades t
+      JOIN accounts a ON a.id = t.account_id LEFT JOIN asset_profiles p ON p.account_id = t.account_id
+      WHERE t.status = 'active' AND t.transaction_id IN ${txs.map((t) => t.id)}
+        AND (SELECT COUNT(*) FROM investment_trades o WHERE o.transaction_id = t.transaction_id AND o.status = 'active') = 1`);
+    for (const [transactionId, kind, holdingAccountId, holdingName, assetKind] of tradeRows) {
+      tradeOf.set(transactionId, { kind, holdingAccountId, holdingName, assetKind: assetKind ?? null });
+    }
+  }
+
   // A purchase split across workspaces: which workspace each of its category lines is in, and the workspaces' names.
   const parts = await splitPartsOfMany(database.db, txs.map((t) => t.id));
   const splits = new Map([...parts].map(([transactionId, list]) => [transactionId, list.map((part) => part.bookId)]));
@@ -2216,6 +2249,7 @@ async function listWith(database: Database, ws: WorkspaceContext, opts: ListTran
             }),
         }
       : {}),
+    ...(tradeOf.has(t.id) ? { trade: tradeOf.get(t.id)! } : {}),
     createdAt: t.createdAt,
     entries: (byTx.get(t.id) ?? []).sort((a, b) => b.amountMinor - a.amountMinor),
   }));

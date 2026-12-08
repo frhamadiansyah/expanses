@@ -1,4 +1,4 @@
-import { isExchangeResultKey, isNotCountedKey, isReimbursementKey } from '@expanses/core';
+import { isExchangeResultKey, isNotCountedKey, isReimbursementKey, isWithheldTaxLine } from '@expanses/core';
 import type { TransactionView } from '@expanses/db';
 
 export type TransactionType = 'expense' | 'income' | 'transfer' | 'opening' | 'correction';
@@ -19,6 +19,11 @@ export interface Classified {
   feeMinor?: number;
   /** The currency the fee was charged in: the paying account's, which is not the landed figure's between two currencies. */
   feeCurrency?: string;
+  /**
+   * Tax withheld on income (`isWithheldTaxLine`): a coupon's or a dividend's final tax, already taken off `amountMinor`,
+   * in the income's currency. Absent when none was withheld.
+   */
+  taxWithheldMinor?: number;
 }
 
 /** Where money is held: what a transfer moves between, never a holding, a loan or a person. */
@@ -28,7 +33,9 @@ export function classify(tx: TransactionView): Classified {
   const money = tx.entries.filter((e) => e.accountKind === 'asset' || e.accountKind === 'liability');
   // An exchange's gain or loss (withdrawal rate §5, R8) is booked on the transfer it came from; it never makes the
   // transfer read as spending or income, open in the wrong form, or show the wrong figure on its row.
-  const expenses = tx.entries.filter((e) => e.accountKind === 'expense' && !isExchangeResultKey(e.accountSystemKey));
+  // Tax withheld on a coupon or a dividend (owner, 8 Dec 2026, option A) is no spending: it comes off the income beside it.
+  const withheld = tx.entries.filter((e) => isWithheldTaxLine(e, tx.entries));
+  const expenses = tx.entries.filter((e) => e.accountKind === 'expense' && !isExchangeResultKey(e.accountSystemKey) && !withheld.includes(e));
   const incomes = tx.entries.filter((e) => e.accountKind === 'income' && !isExchangeResultKey(e.accountSystemKey));
   const equity = tx.entries.filter((e) => e.accountKind === 'equity');
   // Sorted by sign: the credit (the account the money came out of) first, then the debit it reached.
@@ -65,7 +72,15 @@ export function classify(tx: TransactionView): Classified {
     };
   }
   if (incomes.length > 0) {
-    return { type: 'income', amountMinor: -incomes.reduce((s, e) => s + e.amountMinor, 0), currency: incomes[0]!.currency, categoryIds: incomes.map((e) => e.accountId), moneyAccountNames: names };
+    const tax = withheld.reduce((s, e) => s + e.amountMinor, 0);
+    return {
+      type: 'income',
+      amountMinor: -incomes.reduce((s, e) => s + e.amountMinor, 0) - tax,
+      currency: incomes[0]!.currency,
+      categoryIds: incomes.map((e) => e.accountId),
+      moneyAccountNames: names,
+      ...(tax !== 0 ? { taxWithheldMinor: tax } : {}),
+    };
   }
   const into = money.find((e) => e.amountMinor > 0) ?? money[0] ?? tx.entries[0]!;
   // Money a Business or Work workspace paid back (reimbursement, 0.5.16) comes from its Reimbursement equity account: a

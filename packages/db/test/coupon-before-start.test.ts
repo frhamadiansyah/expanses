@@ -102,7 +102,8 @@ describe('a coupon dated before its bank’s start day', () => {
     for (const on of ['2026-07-10', '2026-08-10', '2026-09-10', '2026-10-10', '2026-11-10']) await w.coupon(on);
     expect(await w.balance()).toBe(10_480_000);
     const income = await categoryTotalsBetween(w.database, w.ws, 'income', '2026-01-01', '2026-12-31');
-    expect(Math.abs(income.reduce((sum, row) => sum + row.amountBaseMinor, 0))).toBe(5 * 266_667);
+    // Net of the tax withheld (owner, 8 Dec 2026, option A): what reached the bank. The tax report keeps the gross.
+    expect(Math.abs(income.reduce((sum, row) => sum + row.amountBaseMinor, 0))).toBe(5 * 240_000);
     const tax = await incomeInputsFor(w.database, w.ws, 2026);
     expect(tax.reduce((sum, row) => sum + row.grossMinor, 0)).toBe(5 * 266_667);
     expect((await listTrades(w.database, w.ws, { accountId: w.bond.id })).filter((trade) => trade.kind === 'income')).toHaveLength(5);
@@ -160,7 +161,7 @@ describe('coupons recorded before this build', () => {
     expect(await w.balance()).toBe(10_240_000);
     // Income still counts as it did.
     const income = await categoryTotalsBetween(w.database, w.ws, 'income', '2026-01-01', '2026-12-31');
-    expect(Math.abs(income.reduce((sum, row) => sum + row.amountBaseMinor, 0))).toBe(4 * 266_667);
+    expect(Math.abs(income.reduce((sum, row) => sum + row.amountBaseMinor, 0))).toBe(4 * 240_000);
     expect(await checkLedgerIntegrity(w.database, w.ws)).toEqual([]);
   });
 
