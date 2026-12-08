@@ -29,6 +29,22 @@ export interface Classified {
 /** Where money is held: what a transfer moves between, never a holding, a loan or a person. */
 const HOLDS_MONEY = new Set(['cash', 'bank', 'savings', 'ewallet', 'emoney', 'fund', 'other_cash', 'credit_card']);
 
+/**
+ * A sell's money line (owner, 8 Dec 2026): what reached the bank, or — when the fees and tax came to more than it sold
+ * for — what left it, a negative line. Absent when they came to exactly what it sold for: no cash line is written then.
+ * Undefined for anything that is not a sell.
+ */
+export function sellCashOf(tx: Pick<TransactionView, 'entries' | 'trade'>): TransactionView['entries'][number] | undefined {
+  if (tx.trade?.kind !== 'sell') return undefined;
+  const holding = tx.trade.holdingAccountId;
+  return tx.entries
+    .filter((e) => (e.accountKind === 'asset' || e.accountKind === 'liability') && e.accountId !== holding)
+    .sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor))[0];
+}
+
+/** A sell's money line as a signed figure: above 0 received, below 0 paid, 0 when nothing moved (`sellCashOf`). */
+export const sellCashMinor = (tx: Pick<TransactionView, 'entries' | 'trade'>): number => sellCashOf(tx)?.amountMinor ?? 0;
+
 export function classify(tx: TransactionView): Classified {
   const money = tx.entries.filter((e) => e.accountKind === 'asset' || e.accountKind === 'liability');
   // An exchange's gain or loss (withdrawal rate §5, R8) is booked on the transfer it came from; it never makes the
@@ -47,9 +63,8 @@ export function classify(tx: TransactionView): Classified {
    * name nothing here. The trade keeps them (`tx.trade`), for its receipt, its holding and the tax report.
    */
   if (tx.trade?.kind === 'sell') {
-    const holding = tx.trade.holdingAccountId;
-    const cash = money.filter((e) => e.accountId !== holding).sort((a, b) => b.amountMinor - a.amountMinor)[0];
-    const held = money.find((e) => e.accountId === holding);
+    const cash = sellCashOf(tx);
+    const held = money.find((e) => e.accountId === tx.trade!.holdingAccountId);
     return {
       type: 'transfer',
       amountMinor: Math.abs(cash?.amountMinor ?? 0),

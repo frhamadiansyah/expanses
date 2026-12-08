@@ -2,7 +2,7 @@ import { compareWithinDay, dayNet, formatMinor, isExchangeResultKey, isNotCounte
 import type { AccountRow, CardRow, DraftRow, InstalmentRepayment, SharedTransferRow, SpreadLine, TransactionEntryView, TransactionView } from '@expanses/db';
 import type { PurchasePoints } from '../../lib/purchase-points';
 import { formatPoints } from '../cards/format-points';
-import { classify } from './classify';
+import { classify, sellCashMinor } from './classify';
 
 /**
  * The transactions list as data: recorded transactions and drafts not yet recorded, in one shape, so
@@ -725,8 +725,9 @@ export function amountLook(row: ListRow, view: AmountView = 'report'): { sign: -
   if (row.type === 'debt' && row.spentMinor > 0) return { sign: -1, plus: false, muted: false };
   if (row.type === 'debt' && row.earnedMinor > 0) return { sign: 1, plus: false, muted: false };
   if (row.moneyIn) return { sign: 0, plus: true, muted: true };
-  // A sell is a move (owner, 8 Dec 2026), money that came back from a holding: a plus, in no colour, as no income.
-  if (row.type === 'transfer' && row.tx?.trade?.kind === 'sell') return { sign: 0, plus: true, muted: false };
+  // A sell is a move (owner, 8 Dec 2026), money that came back from a holding: a plus, in no colour, as no income — only
+  // when some did come back; costs above what it sold for, or exactly it, leave it unsigned.
+  if (row.type === 'transfer' && row.tx && sellCashMinor(row.tx) > 0) return { sign: 0, plus: true, muted: false };
   return { sign: 0, plus: false, muted: false };
 }
 

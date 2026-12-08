@@ -46,6 +46,10 @@ const gain = tx('Sold 500 Contoh Tbk', [['bca', 2_997_000], ['tax', 3_000], ['sh
 const loss = tx('Sold 500 Contoh Tbk', [['bca', 1_998_000], ['tax', 2_000], ['shares', -2_500_000], ['gains', 500_000]], sold(2_000_000, 2_000));
 const untaxed = tx('Sold 500 Contoh Tbk', [['bca', 3_000_000], ['shares', -2_500_000], ['gains', -500_000]], sold(3_000_000, 0));
 const withFee = tx('Sold 500 Contoh Tbk', [['bca', 2_982_000], ['tax', 3_000], ['shares', -2_500_000], ['gains', -485_000]], sold(3_000_000, 3_000, 15_000));
+// Costs above what it sold for: 10.000 gross, 12.000 fee and 1.000 tax, so 3.000 left the bank (basis 20.000).
+const paidOut = tx('Sold 1 Contoh Tbk', [['bca', -3_000], ['tax', 1_000], ['shares', -20_000], ['gains', 22_000]], sold(10_000, 1_000, 12_000));
+// Costs exactly what it sold for: 10.000 gross, 9.000 fee and 1.000 tax, nothing reached the bank (no cash line at all).
+const nothing = tx('Sold 1 Contoh Tbk', [['tax', 1_000], ['shares', -20_000], ['gains', 19_000]], sold(10_000, 1_000, 9_000));
 const buy = tx('Bought 500 Contoh Tbk', [['shares', 2_500_000], ['bca', -2_500_000]], { kind: 'buy', holdingAccountId: 'shares', holdingName: 'Contoh Tbk', assetKind: 'stock', grossMinor: 2_500_000, feeMinor: 0, taxMinor: 0 }, '2026-02-10');
 const salary = tx('Salary', [['bca', 15_000_000], ['salary', -15_000_000]], undefined, '2026-11-25');
 const groceries = tx('Groceries', [['groceries', 850_000], ['bca', -850_000]], undefined, '2026-11-03');
@@ -103,7 +107,7 @@ describe('a sell, in a list', () => {
 
 describe('a sell, opened', () => {
   it('is headed Sell, after its holding, with what was received', () => {
-    expect(sellHeading(gain)).toEqual({ title: 'Sell', holding: 'Contoh Tbk' });
+    expect(sellHeading(gain)).toEqual({ title: 'Sell', holding: 'Contoh Tbk', cashMinor: 2_997_000 });
     expect(sellHeading(buy)).toBeNull();
     expect(heroCaption(gain, classify(gain).amountMinor)).toBe('Received');
   });
@@ -137,6 +141,37 @@ describe('a sell, opened', () => {
       ['Gain', 'Rp 500.000'],
       ['Received', 'Rp 3.000.000'],
       ['Into', 'BCA Tahapan'],
+    ]);
+  });
+
+  it('costs above what it sold for: what left the bank is Paid, from the bank, with no plus anywhere', () => {
+    expect(sellHeading(paidOut)).toEqual({ title: 'Sell', holding: 'Contoh Tbk', cashMinor: -3_000 });
+    expect(heroCaption(paidOut, classify(paidOut).amountMinor)).toBe('Paid');
+    expect(classify(paidOut)).toMatchObject({ type: 'transfer', amountMinor: 3_000 });
+    expect(amountLook(rowOf(paidOut), 'balance')).toEqual({ sign: 0, plus: false, muted: false });
+    expect(receipt(paidOut)).toEqual([
+      ['Sold for', 'Rp 10.000'],
+      ['Fee', 'Rp 12.000'],
+      ['Bought for', 'Rp 20.000'],
+      ['Loss', 'Rp 22.000'],
+      ['Tax withheld', 'Rp 1.000'],
+      ['Paid', 'Rp 3.000'],
+      ['From', 'BCA Tahapan'],
+    ]);
+  });
+
+  it('costs exactly what it sold for: Received 0, no sign, no word under the figure', () => {
+    expect(sellHeading(nothing)).toEqual({ title: 'Sell', holding: 'Contoh Tbk', cashMinor: 0 });
+    expect(heroCaption(nothing, classify(nothing).amountMinor)).toBeNull();
+    expect(classify(nothing)).toMatchObject({ type: 'transfer', amountMinor: 0 });
+    expect(amountLook(rowOf(nothing), 'balance')).toEqual({ sign: 0, plus: false, muted: false });
+    expect(receipt(nothing)).toEqual([
+      ['Sold for', 'Rp 10.000'],
+      ['Fee', 'Rp 9.000'],
+      ['Bought for', 'Rp 20.000'],
+      ['Loss', 'Rp 19.000'],
+      ['Tax withheld', 'Rp 1.000'],
+      ['Received', 'Rp 0'],
     ]);
   });
 
