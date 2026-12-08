@@ -1,9 +1,9 @@
 import { type CouponsPerYear, parseRate } from '@expanses/core';
-import { type BondCouponRow, removeBondCoupon, saveBondCoupon } from '@expanses/db';
+import { type BondCouponRow, saveBondCoupon } from '@expanses/db';
 import { useState } from 'react';
 import { useApp } from '../../app/context';
 import { useAccounts, useInvalidateAll } from '../../lib/queries';
-import { InsetGroup, InsetRow, SelectRow, SwitchRow, TextRow } from '../../ui/native';
+import { InsetGroup, SelectRow, SwitchRow, TextRow } from '../../ui/native';
 import { errorHint } from './AssetSettings';
 import { institutionOf, sameInstitution } from './institutions';
 import { useAssetProfiles, useBondCoupons } from './queries';
@@ -153,21 +153,6 @@ function CouponRows({ accountId, saved, heldAt }: { accountId: string; saved: Bo
           }}
         />
       </InsetGroup>
-      {saved && (
-        <InsetGroup>
-          <InsetRow
-            plain
-            title="Remove coupon terms"
-            action
-            onClick={() =>
-              void (async () => {
-                await removeBondCoupon(database, ws, accountId);
-                await invalidate();
-              })()
-            }
-          />
-        </InsetGroup>
-      )}
     </>
   );
 }

@@ -85,7 +85,7 @@ test('a reinvested part leaves the tax behind on the rest', async ({ page }) => 
 
   // Rp 400.000 of the Rp 1.000.000 went back in, and the SBN is where it went: said from the dividend's ⋮, Reinvested….
   const dividend = await openTradeRow(page, /Dividend BBRI/, /Dividend/);
-  await dividend.getByRole('button', { name: /^Reinvested…/ }).click();
+  await dividend.getByRole('button', { name: /^Reinvested/ }).click();
   const reinvested = page.getByRole('dialog', { name: 'Reinvested' });
   await reinvested.getByLabel(`Reinvested from ${YEAR}-06-10`).fill('400000');
   await reinvested.getByLabel(`Reinvested into for ${YEAR}-06-10`).selectOption({ label: 'SBN ORI025' });

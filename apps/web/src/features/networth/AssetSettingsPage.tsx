@@ -86,6 +86,7 @@ export function AssetSettingsPage({ accountId }: { accountId: string }) {
   const value = values.data?.find((row) => row.accountId === accountId);
   const account = (accounts.data ?? []).find((row) => row.id === accountId);
   const money = account !== undefined && CASH_SUBTYPES.has(account.subtype);
+  const bond = profile.data?.assetKind === 'bond';
   // A broker's cash names its Broker and its Custodian bank in a box of their own, above the rest (owner, 25 Nov).
   const fundNames = account?.subtype === 'fund' && account.parentId === null;
   // An account with pockets holds nothing itself, so it is no asset and has no value row: its settings are its name
@@ -286,7 +287,27 @@ export function AssetSettingsPage({ accountId }: { accountId: string }) {
             />,
             <ReadOnlyRow key="currency" label="Currency" value={value.currency} />,
           ]) : account && (account.subtype === 'bank' || account.subtype === 'savings') && account.parentId === null ? <SettingsNameRow accountId={accountId} /> : undefined)}
-          beforeTax={money && account ? <AccountSettingsBox account={account} onError={setError} /> : undefined}
+          // Every box of its own stands above the Tax report, which comes last (owner, 7–8 Dec 2026).
+          beforeTax={
+            <>
+              {money && account && <AccountSettingsBox account={account} onError={setError} />}
+              {/*
+               * A holding priced by the unit: its price source, the way to Update prices, and a change of units with no
+               * money (a split, bonus shares), each set seldom, so here rather than on its page.
+               */}
+              <PricesGroup
+                accountId={accountId}
+                priced={value.mode === 'market'}
+                gold={profile.data?.assetKind === 'gold' && profile.data.unitKind === 'grams'}
+                holding={{ name: value.name, currency: value.currency, unitKind: profile.data?.unitKind ?? null }}
+              />
+              {/* A regular monthly buy of it, due on Recurring when its day comes. A bond is not always on sale: only one set before shows. */}
+              <MonthlyPlanGroup accountId={accountId} onlyIfSet={bond} />
+              {/* The same fund at another place, tied into one row on Assets: seldom set, so here rather than on its page. */}
+              {profile.data?.assetKind === 'fund' && <SameFundGroup accountId={accountId} />}
+              {bond && <CouponGroup accountId={accountId} heldAt={profile.data?.coretaxFields.inst?.trim() || null} />}
+            </>
+          }
           afterName={
             acquired
               ? [
@@ -324,27 +345,6 @@ export function AssetSettingsPage({ accountId }: { accountId: string }) {
 
       {newBrokerOpen && <NewBrokerSheet onSave={(name) => void stock.newBroker(name).then(() => setNewBrokerOpen(false))} onClose={() => setNewBrokerOpen(false)} />}
 
-      {/* A bond's coupon: its rate, how often and from when it pays, and whether the app records it on the day. */}
-      {/*
-       * A holding priced by the unit: its price source, the way to Update prices, and a change of units with no money
-       * (a split, bonus shares), each set seldom, so here rather than on its page.
-       */}
-      {value && (
-        <PricesGroup
-          accountId={accountId}
-          priced={value.mode === 'market'}
-          gold={profile.data?.assetKind === 'gold' && profile.data.unitKind === 'grams'}
-          holding={{ name: value.name, currency: value.currency, unitKind: profile.data?.unitKind ?? null }}
-        />
-      )}
-
-      {/* A regular monthly buy of it: set once, and due on Recurring when its day comes. */}
-      {value && <MonthlyPlanGroup accountId={accountId} />}
-
-      {/* The same fund at another place, tied into one row on Assets: seldom set, so here rather than on its page. */}
-      {profile.data?.assetKind === 'fund' && <SameFundGroup accountId={accountId} />}
-
-      {profile.data?.assetKind === 'bond' && <CouponGroup accountId={accountId} heldAt={profile.data.coretaxFields.inst?.trim() || null} />}
 
       {/* A broker's cash account says what the broker charges, for the Buy and Sell sheets. */}
       {account?.subtype === 'fund' && <BrokerFeesGroup accountId={accountId} />}

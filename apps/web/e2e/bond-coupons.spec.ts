@@ -24,7 +24,8 @@ test('a bond’s coupon terms record each coupon due when the app opens, and Cou
   await page.getByRole('textbox', { name: 'Rate (% a year)' }).blur();
   await page.getByRole('textbox', { name: 'Next payment on' }).fill(await todayIn(page, 40));
   await page.getByRole('combobox', { name: 'Paid into' }).selectOption({ label: 'BCA Tahapan' });
-  await expect(page.getByRole('button', { name: 'Remove coupon terms' })).toBeVisible();
+  // Kept once the rate and the next payment are in: the footer then says where each coupon is recorded.
+  await expect(page.getByText(/Recorded on its day into that account/)).toBeVisible();
 
   // Opened again: the two coupons due are recorded, once each.
   await page.goto(bondPage);
